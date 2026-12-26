@@ -24,10 +24,10 @@ module: core
 ## What does the installer use?
 - `pg_install_short_time_text()` (`core.php`): the installer and the upgrade screen run without `init.php`, so `DATE_FORMAT` is not defined there. It reads `date_format` and `time_format` of the `config` row; with no site or no connection it takes the two a new site in the installer's language starts with (`pg_install_time_formats()`, `platform/install-language-date-format.md`).
 - `pg_short_time_text()` alone would write the month first there on every site.
-- The zone is the server's: the installer does not set the site's time zone.
+- The zone there is the person's own, else the site's, else the server's (`pg_install_zone()`, `platform/install-version-news.md`).
 
 ## What stays as it is?
-- An export file: `workspace_notes_export.php`, `workspace_channel_export.php`, `includes/erp/export.php`.
+- The day's shape of an export file: `workspace_notes_export.php`, `workspace_channel_export.php` (the print pages' clock follows the site), `includes/erp/export.php`.
 - Values a form or a script reads: a poll's `closes_date` (`Y-m-d`) and `closes_time` (`H:i`), sort keys, export values.
 
 ## What still prints a fixed d.m pattern?

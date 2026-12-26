@@ -214,7 +214,7 @@ function test_walk_in_queue_signed_link_token()
 	pg_assert_true($token !== pg_waiting_ticket_token(43, 1700000000, $key), 'another number');
 	pg_assert_true($token !== pg_waiting_ticket_token(42, 1700000001, $key), 'another join time');
 	pg_assert_true($token !== pg_waiting_ticket_token(42, 1700000000, str_repeat('x', 32)), 'another site');
-	pg_assert_true($token !== pg_booking_manage_token(42, 1700000000, $key), 'not a booking\'s manage token');
+	pg_assert_true($token !== pg_booking_manage_token(42, str_repeat("a", 64), $key), 'not a booking\'s manage token');
 	pg_assert_same('', pg_waiting_ticket_token(0, 1700000000, $key));
 	pg_assert_same('', pg_waiting_ticket_token(42, 1700000000, ''));
 

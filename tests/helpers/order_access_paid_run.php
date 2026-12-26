@@ -47,6 +47,8 @@ class db
 	public static $audience = 'screen';
 	public static $log = array();
 	public static $spoken = array();
+	public static $bell = array();
+	public static $sign_in = false;
 }
 
 function e($value) { return str_replace("'", "''", (string) $value); }
@@ -60,9 +62,19 @@ function pg_audit_fetch() { return array(); }
 function pg_audit_fetch_by() { return array(); }
 function pg_audit_site_record() {}
 function pg_audit_site_record_many() {}
-function pg_audience_door_join($contact_id, $group_id) { db::$groups[] = array((int) $contact_id, (int) $group_id); }
+function pg_audience_door_join($contact_id, $group_id)
+{
+	$row = array((int) $contact_id, (int) $group_id);
+
+	if (($row[0] > 0) && ($row[1] > 0) && !in_array($row, db::$groups, true)) {
+		db::$groups[] = $row;
+	}
+}
 function pg_order_log_number($order) { return (string) $order['order_number']; }
 function pg_order_access_notify($order_id, $number) { db::$notified[] = (int) $order_id; }
+function create_notification($row) { db::$bell[] = array($row['action'], $row['title'], $row['order_id']); return 1; }
+// No folder here was a deleted note's or conversation's.
+function pg_folders_right_refused_ids() { return array(); }
 function pg_order_receipt_audience() { return db::$audience; }
 function escape($value) { return e($value); }
 function generate_gift_card_code() { static $next = 0; return 'CARD' . (++$next); }
@@ -128,18 +140,20 @@ function db($sql) { return db_q($sql); }
 function db_items($sql) { return db_q($sql)->fetchAll(\PDO::FETCH_ASSOC); }
 function db_item($sql) { return mysqli_fetch_assoc(db_q($sql)); }
 function db_values($sql) { return db_q($sql)->fetchAll(\PDO::FETCH_COLUMN); }
+function pg_stock_web_sql($table = 'products', $asker = 'visitor') { return $table . '.inventory_quantity'; }
 function db_value($sql) { $value = db_q($sql)->fetchColumn(); return ($value === false) ? '' : $value; }
 
 // The modules ask function_exists(), which names the global ones.
 eval('function pg_schema_has($table, $column = "") { return PgOrderAccessPaid\\pg_schema_has($table, $column); }
-	function erp_tx_depth() { return PgOrderAccessPaid\\erp_tx_depth(); }');
+	function erp_tx_depth() { return PgOrderAccessPaid\\erp_tx_depth(); }
+	function pg_mcp_caller_money_closed() { return PgOrderAccessPaid\\db::$sign_in; }');
 
 function source($path)
 {
 	return str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path));
 }
 
-foreach (array('preorder', 'preorder_access', 'order_gift_cards_paid', 'order_access_paid', 'order_membership_back', 'order_completion') as $module) {
+foreach (array('order_line_title', 'preorder', 'preorder_access', 'order_gift_cards_paid', 'order_access_paid', 'order_membership_back', 'order_completion') as $module) {
 	eval('namespace PgOrderAccessPaid; ' . preg_replace(array('/^<\?php/', '/^\s*require_once.*$/m'), '', source('includes/fn/' . $module . '.php')));
 }
 
@@ -161,7 +175,7 @@ function shop(array $order = array(), array $lines = array(1), array $products =
 	db::$con = new \PDO('sqlite::memory:');
 	db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
 	db::$erp_depth = 0;
-	db::$transactions = db::$missing = db::$notified = db::$groups = db::$log = db::$spoken = array();
+	db::$transactions = db::$missing = db::$notified = db::$groups = db::$log = db::$spoken = db::$bell = array();
 	db::$audience = 'screen';
 
 	$insert = function ($table, array $row) {
@@ -170,7 +184,7 @@ function shop(array $order = array(), array $lines = array(1), array $products =
 
 	foreach (array(
 		'orders (id INT, user_id INT, contact_id INT, type TEXT, status TEXT, total INT, paid_at INT, gift_card_short INT, erp_invoice_id INT, order_number TEXT, reference_code TEXT, order_date INT, legal_acceptance TEXT, refund_status TEXT DEFAULT \'\')',
-		'order_items (id INT, order_id INT, product_id INT, quantity INT, price INT DEFAULT 0, access_from TEXT, preorder_date TEXT, saved_for_later INT DEFAULT 0, recurring_profile_id TEXT DEFAULT \'\', recurring_profile_enabled INT DEFAULT 0)',
+		'order_items (id INT, order_id INT, product_id INT, quantity INT, price INT DEFAULT 0, access_from TEXT, preorder_date TEXT, stock_taken INT, saved_for_later INT DEFAULT 0, product_title TEXT DEFAULT \'\', recurring_profile_id TEXT DEFAULT \'\', recurring_profile_enabled INT DEFAULT 0)',
 		'products (id INT, short_description TEXT, access_when_paid INT DEFAULT 1, gift_card INT DEFAULT 0, gift_card_email_subject TEXT, gift_card_email_format TEXT, gift_card_email_body TEXT, gift_card_email_page_id INT DEFAULT 0, membership_renewal INT DEFAULT 0, grant_private_access INT DEFAULT 0, private_folder INT DEFAULT 0, private_days INT DEFAULT 0, send_to_page INT DEFAULT 0, preorder INT DEFAULT 0, preorder_date TEXT, inventory INT DEFAULT 0, inventory_quantity INT DEFAULT 0, recurring_profile_disabled_perform_actions INT DEFAULT 0, recurring_profile_disabled_expire_membership INT DEFAULT 0, recurring_profile_disabled_revoke_private_access INT DEFAULT 0)',
 		'erp_invoices (id INT, doc_type TEXT, status TEXT)',
 		'returned (order_id INT, order_item_id INT, quantity INT)',
@@ -185,6 +199,8 @@ function shop(array $order = array(), array $lines = array(1), array $products =
 	) as $table) {
 		db::$con->exec('CREATE TABLE ' . $table);
 	}
+
+	db::$con->exec('ALTER TABLE products ADD COLUMN contact_group_id INT DEFAULT 0');
 
 	// The store's own private folder (90) holds the folder of product 3.
 	foreach (array(1 => 0, 90 => 1, 3 => 1, 4 => 90) as $id => $parent) {
@@ -266,6 +282,27 @@ function cards()
 		ORDER BY gift_cards.order_item_id, gift_cards.quantity_number");
 }
 
+// The contacts put into a group, over the order's completion and its payment;
+// the group's own door writes a member once.
+function group_sale(array $order, array $lines, array $products, $unpaid = true)
+{
+	shop($order, $lines, $products, $unpaid);
+	db_q('UPDATE order_items SET access_from = NULL');
+	$sold = db_items('SELECT order_items.id AS order_item_id, order_items.quantity, order_items.price, products.* FROM order_items INNER JOIN products ON products.id = order_items.product_id ORDER BY order_items.id');
+	$groups = array();
+
+	// As pg_order_complete_lines() does.
+	foreach ($sold as $line) {
+		if (!pg_order_paid_access_line_hold($line, $unpaid) || !pg_order_paid_access_group_waits($line)) {
+			$groups[] = (int) $line['contact_group_id'];
+		}
+	}
+
+	pg_order_complete_contact_groups(70, array_unique($groups));
+
+	return db::$groups;
+}
+
 function mails() { return (int) db_value('SELECT COUNT(*) FROM email_recipients'); }
 
 $result = array('today' => date('Y-m-d'), 'plus30' => date('Y-m-d', strtotime('+30 day')), 'plus60' => date('Y-m-d', strtotime('+60 day')),
@@ -336,6 +373,40 @@ $result['held'] = array(
 	'off'      => $hold(array('access_when_paid' => '0')),
 	'no access' => $hold(array('grant_private_access' => '0')),
 );
+
+// A product's contact group (12), alone or beside what else it sells.
+$group = array(1 => array('grant_private_access' => 0, 'contact_group_id' => 12), 2 => array('contact_group_id' => 12), 6 => array('contact_group_id' => 12));
+$off = array(1 => array('access_when_paid' => 0) + $group[1]);
+$result['group'] = array('placed' => group_sale(array(), array(array('product_id' => 1, 'quantity' => 2), 1), $group), 'asked early' => pg_order_paid_access_open(1),
+	'unsaid' => array(pg_order_paid_access_receipt_messages(1), pg_order_paid_access_bought_rows(7), pg_order_paid_access_waiting_lines(1)),
+	'paid' => array(pay(), db::$groups));
+$result['group']['twice'] = array(pay(), db::$groups);
+$result['group']['paid at once'] = array(group_sale(array('paid_at' => 5), array(1), $group, false), pg_order_paid_access_open(1), db::$groups);
+$result['group']['nothing to pay'] = array(group_sale(array('total' => 0), array(1), $group, false), pg_order_paid_access_open(1), db::$groups);
+$result['group']['off'] = array(group_sale(array(), array(1), $off), left()['from'], pay(), db::$groups);
+$result['group']['with membership'] = array(group_sale(array(), array(2), $group), pay(), db::$groups);
+$result['group']['card, off'] = array(group_sale(array(), array(6), $group), left()['from']);
+$result['group']['turned off meanwhile'] = array(group_sale(array(), array(1), $group));
+db_q('UPDATE products SET access_when_paid = 0');
+array_push($result['group']['turned off meanwhile'], pay(), db::$groups);
+$result['group']['counter sale'] = array(group_sale(array('type' => 'local', 'user_id' => 99, 'erp_invoice_id' => 12), array(1), $group));
+db_q("INSERT INTO erp_invoices VALUES (12, 'invoice', 'open')");
+array_push($result['group']['counter sale'], pg_order_paid_access_open(1), db::$groups);
+db_q("UPDATE erp_invoices SET status = 'paid'");
+array_push($result['group']['counter sale'], pg_order_paid_access_open(1), db::$groups);
+$result['group']['walk-in'] = array(group_sale(array('contact_id' => 0, 'user_id' => 0), array(1), $group), pay(), db::$groups);
+$result['group']['gift card short'] = array(group_sale(array('gift_card_short' => 700), array(1), $group), pay(), db::$groups);
+db_q('UPDATE orders SET gift_card_short = 0');
+array_push($result['group']['gift card short'], pg_order_paid_access_open(1), db::$groups);
+$result['group']['restored'] = array(group_sale(array('status' => 'cancelled'), array(1), $group), pay(), db::$groups);
+db_q("UPDATE orders SET status = 'complete'");
+array_push($result['group']['restored'], pg_order_paid_access_open(1), db::$groups, pg_order_paid_access_open(1), db::$groups);
+$result['group']['returned'] = array(group_sale(array(), array(1), $group));
+db_q('INSERT INTO returned VALUES (1, 1, 1)');
+array_push($result['group']['returned'], pay(), db::$groups);
+// The store sends the cards first: the group goes on waiting.
+$on = array(6 => array('access_when_paid' => 1, 'grant_private_access' => 0) + $group[6]);
+$result['group']['cards sent first'] = array(group_sale(array(), array(6), $on), pg_order_gift_cards_send(1, 3, 'manager'), db::$groups, pay(), db::$groups);
 
 // The store's own private folder.
 shop(array(), array(3));
@@ -469,6 +540,50 @@ $gift['product deleted'] = array(pay(), count(cards()), mails(), cards()[0]['sub
 shop(array(), array());
 db::$missing = array('products.access_when_paid');
 $gift['no mark to write'] = array(pg_order_paid_access_line_hold(array('order_item_id' => 1, 'gift_card' => 1), true), pg_order_gift_cards_waiting(1), pg_order_gift_card_waiting_labels(1));
+
+// An app connected by sign-in: what the order sold opens, its cards wait for
+// a person of the store, and a visit or the app's next call makes none.
+$held = function () { return array(count(cards()), left()['from'], array_keys(left()['folders']), db::$bell); };
+shop(array(), array($card(array('quantity' => 2)), 1));
+db::$sign_in = true;
+$gift['sign-in'] = array('paid' => array(pay(), $held()), 'waiting' => pg_order_gift_cards_waiting(1), 'again' => array(pay(), $held()),
+	'send' => array(pg_order_gift_cards_send(1, 3, 'manager'), count(cards())));
+pg_order_paid_access_visit_open('(orders.id = 1)');
+db::$sign_in = false;
+pg_order_paid_access_visit_open('(orders.id = 1)');
+$gift['sign-in'] += array('visit' => count(cards()), 'person' => array(pg_order_gift_cards_send(1, 3, 'manager'), count(cards()), mails(), end(db::$log)),
+	'twice' => array(pg_order_gift_cards_send(1, 3, 'manager'), pay(), count(cards()), pg_order_gift_cards_waiting(1)));
+
+// The app's visit opens nothing of an order a person had paid.
+shop(array('paid_at' => 5), array($card(), 1));
+db::$sign_in = true;
+pg_order_paid_access_visit_open('(orders.id = 1)');
+$gift['sign-in reads'] = $held();
+db::$sign_in = false;
+pg_order_paid_access_visit_open('(orders.id = 1)');
+$gift['buyer visits'] = $held();
+
+// Paid by the app, taken back and paid by a person; inside the ERP's own
+// transaction; and an order the app completed already paid.
+shop(array(), array($card()));
+db::$sign_in = true;
+pay();
+db::$sign_in = false;
+db_q('UPDATE orders SET paid_at = 0');
+$gift['a person pays'] = array(array_column(pg_order_gift_cards_waiting(1), 'paid'), pay(), count(cards()));
+shop(array(), array($card()));
+db::$erp_depth = 1;
+db::$sign_in = true;
+$gift['sign-in in the ERP'] = array(pay(), $held(), db::$transactions);
+shop(array('paid_at' => 5), array($card()), array(), false);
+$gift['sign-in completes'] = array(count(cards()), pg_order_paid_access_open(1), $held());
+
+// A card that also sells access waits whole, and is opened whole.
+shop(array(), array(array('product_id' => 6, 'price' => 2500)));
+$gift['sign-in mixed'] = array(pay(), $held());
+db::$sign_in = false;
+array_push($gift['sign-in mixed'], pg_order_gift_cards_send(1, 3, 'manager'), count(cards()), array_keys(left()['folders']), left()['from']);
+
 $result['gift'] = $gift;
 
 echo '@@RESULT@@' . json_encode($result);

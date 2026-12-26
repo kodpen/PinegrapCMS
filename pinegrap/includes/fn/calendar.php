@@ -597,6 +597,28 @@ function pg_calendar_occurrence_availability($event, $detail, $user)
     return pg_calendar_availability_icon($open && !pg_shop_off(), $user);
 }
 
+/**
+ * A day as the upcoming list heads it, after the weekday: the month and the
+ * day in the site's order, with the year of a day that is not in this one.
+ *
+ * @param string $date        YYYY-MM-DD
+ * @param string $date_format DATE_FORMAT, 'month_day' or 'day_month'
+ * @param string $year        this year
+ * @return string plain text
+ */
+function pg_calendar_upcoming_day($date, $date_format, $year)
+{
+    $day = strtotime($date);
+    $month = lang(date('F', $day));
+    $other_year = (date('Y', $day) !== (string) $year) ? date('Y', $day) : '';
+
+    if ($date_format === 'month_day') {
+        return $month . ' ' . date('j', $day) . (($other_year !== '') ? ', ' . $other_year : '');
+    }
+
+    return date('j', $day) . ' ' . $month . (($other_year !== '') ? ' ' . $other_year : '');
+}
+
 function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $link, $number_of_upcoming_events = '', $return = 'html', $output_minimal_calendar = false)
 {
     $sql_join = '';
@@ -1222,13 +1244,7 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                     $event_counter++;
                     // if event start date is not equal to previous event start date, then open new container for this day
                     if (!isset($events[$key - 1]) || ($event['event_start_date'] != $events[$key - 1]['event_start_date'])) {
-                        // If the date format is month and then day, then use that format.
-                        if (DATE_FORMAT == 'month_day') {
-                            $output_day_and_month = h(lang(date('F', strtotime($event['event_start_date']))) . ' ' . date('j', strtotime($event['event_start_date'])));
-                            // Otherwise the date format is day and then month, so use that format.
-                        } else {
-                            $output_day_and_month = h(date('j', strtotime($event['event_start_date'])) . ' ' . lang(date('F', strtotime($event['event_start_date']))));
-                        }
+                        $output_day_and_month = h(pg_calendar_upcoming_day($event['event_start_date'], DATE_FORMAT, date('Y')));
                         $output_calendar_data .= '<p class="row_' . ($event_counter % 2) . '"><span style="font-weight:bold;">' . h(lang(date('l', strtotime($event['event_start_date'])))) . ', ' . $output_day_and_month . '</span><br>';
                     }
                     $output_calendar_classes = '';
@@ -1293,6 +1309,7 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                                 ? date((TIME_FORMAT == 'twelve_hours') ? 'g:i A' : 'H:i', strtotime($event['event_start_date_and_time'])) : '',
                             'range'        => $detail['date_and_time_range'],
                             'availability' => pg_calendar_occurrence_availability($event, $detail, $user),
+                            'over'         => strtotime($detail['end_date_and_time']) < time(),
                         );
                     },
                 ));
@@ -1474,6 +1491,13 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
 
                             if ($day_add) {
                                 $output_day_add = pg_calendar_day_add_link($event['event_start_date'], $calendar_id, get_absolute_time(array('timestamp' => strtotime($event['event_start_date']), 'type' => 'date', 'size' => 'long', 'format' => 'plain_text')), '<span class="bi bi-plus-circle" aria-hidden="true"></span>', 'pg-cal-day-add pg-icon-button');
+                            }
+
+                            // The dashboard's small calendar has no window to open.
+                            if ($by_day && pg_calendar_day_close_offered($events, $event['event_start_date'], $user, date('Y-m-d'), function ($event) use ($event_detail) {
+                                return strtotime($event_detail($event)['end_date_and_time']) < time();
+                            })) {
+                                $output_day_add = '<span class="d-flex align-items-center gap-2">' . $output_day_add . pg_calendar_day_close_menu_html($event['event_start_date'], get_absolute_time(array('timestamp' => strtotime($event['event_start_date']), 'type' => 'date', 'size' => 'long', 'format' => 'plain_text'))) . '</span>';
                             }
 
                             $output_calendar_data .= '<section class="card pg-cal-day mb-3"><div class="card-header d-flex align-items-center justify-content-between gap-3"><h3 class="h6 mb-0">' . $output_day_title . '</h3>' . $output_day_add . '</div><div class="card-body">';
@@ -2443,7 +2467,7 @@ function get_calendar_event($event_id, $recurrence_number)
 
             products.inventory,
 
-            products.inventory_quantity,
+            " . pg_stock_web_sql('products') . " AS inventory_quantity,
 
             products.backorder,
 

@@ -83,7 +83,7 @@ function ws_digest_topics_offered($tool_names)
  * but for lang().
  *
  * @param mixed $value the decoded JSON row, or anything else for the defaults
- * @return array on, writer (claude|ai, '' while nobody chose one), hour
+ * @return array on, writer (claude|ai|model:<id>, '' while nobody chose one), hour
  *               (0-23), channel_id, topics, known (the topics the row
  *               was stored with, ticked or not: every one), by (the administrator who
  *               switched it on, 0 when not known), quiet (the last day
@@ -106,7 +106,7 @@ function ws_digest_normalize($value)
 
     return array(
         'on'         => !empty($value['on']),
-        'writer'     => in_array($value['writer'] ?? '', array('claude', 'ai'), true) ? $value['writer'] : '',
+        'writer'     => (is_string($value['writer'] ?? null) && ws_talk_assistant_known($value['writer'])) ? $value['writer'] : '',
         'hour'       => $hour,
         'channel_id' => max(0, (int) ($value['channel_id'] ?? 0)),
         'topics'     => $topics,
@@ -127,7 +127,7 @@ function ws_digest_normalize($value)
  * @param array $digest       ws_digest_normalize()
  * @param bool  $ai_ready     ws_ai_ready()
  * @param bool  $claude_ready ws_claude_ready()
- * @return string claude or ai
+ * @return string claude, ai or model:<id>
  */
 function ws_digest_writer($digest, $ai_ready, $claude_ready)
 {
@@ -135,10 +135,10 @@ function ws_digest_writer($digest, $ai_ready, $claude_ready)
 
     if (!empty($digest['on'])) {
         // A row on with no writer predates the key: it was read as Claude.
-        return ($writer === 'ai') ? 'ai' : 'claude';
+        return (($writer === 'ai') || (ws_talk_model_id($writer) > 0)) ? $writer : 'claude';
     }
 
-    $chosen = ($writer === 'ai') || (($writer === 'claude') && ((int) ($digest['by'] ?? 0) > 0));
+    $chosen = ($writer === 'ai') || (ws_talk_model_id($writer) > 0) || (($writer === 'claude') && ((int) ($digest['by'] ?? 0) > 0));
 
     if ($chosen) {
         return $writer;
@@ -176,7 +176,7 @@ function ws_digest_seed($hour, $channel_id)
  * summary columns of config, which are not read after that.
  *
  * @param bool $fresh read the row again (after a save)
- * @return array ws_digest_normalize(), writer claude or ai
+ * @return array ws_digest_normalize(), writer claude, ai or model:<id>
  */
 function ws_digest_config($fresh = false)
 {
@@ -215,15 +215,15 @@ function ws_digest_config($fresh = false)
 
 /**
  * The setting with its writer read by ws_digest_writer() from the writers
- * that are ready now.
+ * that are ready now. Only the two the product brings are asked about: a
+ * model assistant writes only where it was chosen.
  *
  * @param array $digest ws_digest_normalize()
  * @return array
  */
 function ws_digest_with_writer($digest)
 {
-    $ready = ws_digest_writers();
-    $digest['writer'] = ws_digest_writer($digest, isset($ready['ai']), isset($ready['claude']));
+    $digest['writer'] = ws_digest_writer($digest, ws_digest_writer_ready('ai'), ws_digest_writer_ready('claude'));
 
     return $digest;
 }
@@ -248,7 +248,35 @@ function ws_digest_save($digest)
 }
 
 /**
- * The writers that are ready, by key.
+ * Can this assistant write a digest now: switched on, with nothing it still
+ * lacks? A model assistant only while a person can talk with it
+ * (ws_talk_assistant_on()).
+ *
+ * @param string $writer ai | claude | model:<id>
+ * @return bool
+ */
+function ws_digest_writer_ready($writer)
+{
+    if ($writer === 'claude') {
+        return function_exists('ws_claude_ready') && ws_claude_schema_ready() && ws_claude_ready();
+    }
+
+    if (!function_exists('ws_ai_ready') || !function_exists('ws_ai_schema_ready') || !ws_ai_schema_ready()) {
+        return false;
+    }
+
+    if ($writer === 'ai') {
+        return ws_ai_ready();
+    }
+
+    $agent = ((ws_talk_model_id($writer) > 0) && ws_talk_assistant_on($writer)) ? ws_model_agent_row(ws_talk_model_id($writer)) : null;
+
+    return $agent && (ws_model_agent_missing($agent) === '');
+}
+
+/**
+ * The writers that are ready, by key, in the order the talks' assistants
+ * have (ws_talk_assistants()).
  *
  * @return array key => name
  */
@@ -256,12 +284,10 @@ function ws_digest_writers()
 {
     $out = array();
 
-    if (function_exists('ws_claude_ready') && ws_claude_schema_ready() && ws_claude_ready()) {
-        $out['claude'] = lang('Claude');
-    }
-
-    if (function_exists('ws_ai_ready') && function_exists('ws_ai_schema_ready') && ws_ai_schema_ready() && ws_ai_ready()) {
-        $out['ai'] = lang('Pinegrap AI');
+    foreach (ws_talk_assistants() as $key) {
+        if (ws_digest_writer_ready($key)) {
+            $out[$key] = ws_digest_writer_name($key);
+        }
     }
 
     return $out;
@@ -270,12 +296,14 @@ function ws_digest_writers()
 /**
  * A writer's name, ready or not.
  *
- * @param string $writer claude or ai
+ * @param string $writer claude, ai or model:<id>
  * @return string
  */
 function ws_digest_writer_name($writer)
 {
-    return ($writer === 'ai') ? lang('Pinegrap AI') : lang('Claude');
+    $name = ws_talk_assistant_name($writer);
+
+    return ($name !== '') ? $name : lang('Claude');
 }
 
 /**
@@ -289,6 +317,10 @@ function ws_digest_channel_allowed($writer, $channel)
 {
     if ($writer === 'ai') {
         return function_exists('ws_ai_channel_allowed') && ws_ai_channel_allowed($channel);
+    }
+
+    if (ws_talk_model_id($writer) > 0) {
+        return ws_model_channel_allowed(array('id' => ws_talk_model_id($writer)), $channel);
     }
 
     return function_exists('ws_claude_channel_allowed') && ws_claude_channel_allowed($channel);
@@ -309,6 +341,14 @@ function ws_digest_channels($writers)
         return $out;
     }
 
+    // The channels each model assistant was let into, in one query.
+    $let = array();
+    $ids = array_values(array_filter(array_map('ws_talk_model_id', array_keys($out))));
+
+    foreach ($ids ? (array) db_items("SELECT * FROM ws_channel_agents WHERE agent_id IN (" . implode(',', $ids) . ")") : array() as $row) {
+        $let[(int) $row['agent_id']][(int) $row['channel_id']] = $row;
+    }
+
     foreach ((array) db_values("SELECT id FROM ws_channels WHERE kind IN ('public', 'private') AND archived_at = 0 ORDER BY name LIMIT 200") as $id) {
         $channel = ws_channel($id);
 
@@ -317,7 +357,9 @@ function ws_digest_channels($writers)
         }
 
         foreach (array_keys($out) as $writer) {
-            if (ws_digest_channel_allowed($writer, $channel)) {
+            $model = ws_talk_model_id($writer);
+
+            if (($model > 0) ? ws_model_channel_verdict($channel, $let[$model][(int) $channel['id']] ?? null) : ws_digest_channel_allowed($writer, $channel)) {
                 $out[$writer][(int) $channel['id']] = (string) $channel['name'];
             }
         }
@@ -390,7 +432,7 @@ function ws_digest_check($input, $stored, $writers, $channels, $offered)
 
     if ($input['on']) {
         if (!$kept_on && !isset($writers[$writer])) {
-            $refused['writer'] = lang('Choose who writes the digest: Claude or Pinegrap AI, once it is ready.');
+            $refused['writer'] = lang('Choose who writes the digest: an assistant that is ready.');
         } elseif (!$kept_on && !isset($channels[$writer][(int) $input['channel_id']])) {
             $refused['channel'] = lang('Choose a channel the writer may be asked in.');
         }
@@ -408,7 +450,7 @@ function ws_digest_check($input, $stored, $writers, $channels, $offered)
         'refused' => $refused,
         'digest'  => ws_digest_normalize(array(
             'on'         => $input['on'],
-            'writer'     => in_array($writer, array('claude', 'ai'), true) ? $writer : $stored['writer'],
+            'writer'     => ws_talk_assistant_known($writer) ? $writer : $stored['writer'],
             'hour'       => $hour_ok ? (int) $hour : $stored['hour'],
             'channel_id' => ((int) $input['channel_id'] > 0) ? (int) $input['channel_id'] : $stored['channel_id'],
             'topics'     => array_merge($topics, $kept),
@@ -500,7 +542,7 @@ function ws_digest_fold($digest, $writer_ready, $channel_name, $problem = '')
     }
 
     return array(
-        'line'      => lang(array('string' => 'Every day at {var:1}', 'vars' => sprintf('%02d:00', (int) $digest['hour']))) . ' · ' . $writer . ' · #' . $channel_name,
+        'line'      => lang(array('string' => 'Every day at {var:1}', 'vars' => pg_form_output_time(sprintf('%02d:00', (int) $digest['hour'])))) . ' · ' . $writer . ' · #' . $channel_name,
         'pill'      => array(lang('On'), 'pg-tone-teal'),
         'attention' => false,
     );
@@ -509,9 +551,9 @@ function ws_digest_fold($digest, $writer_ready, $channel_name, $problem = '')
 /**
  * What keeps a digest that is on, ready and in a channel from being
  * written: 'channel' when its writer may not be asked there (a channel made
- * private, or closed to the writer), 'asker' when Pinegrap AI writes it and
- * the person it is asked for is no longer a member (ws_ai_start() fails
- * every request); '' otherwise. Pure.
+ * private, or closed to the writer), 'asker' when Pinegrap AI or a model
+ * assistant writes it and the person it is asked for is no longer a member
+ * (ws_ai_start() fails every request); '' otherwise. Pure.
  *
  * @param array      $digest       ws_digest_config()
  * @param array|null $channel      ws_channel() of the digest's channel
@@ -528,7 +570,7 @@ function ws_digest_problem($digest, $channel, $asker_member)
         return 'channel';
     }
 
-    return ((string) $digest['writer'] === 'ai') && !$asker_member ? 'asker' : '';
+    return ((string) $digest['writer'] !== 'claude') && !$asker_member ? 'asker' : '';
 }
 
 /**
@@ -569,8 +611,9 @@ function ws_digest_settings_values()
     $problem = '';
 
     if ($digest['on'] && ($channel_name !== '') && isset($writers[$digest['writer']])) {
-        $app = (($digest['writer'] === 'ai') && function_exists('ws_ai_app')) ? ws_ai_app() : null;
-        $asker = (($digest['writer'] === 'ai') && function_exists('ws_digest_ai_asker_id'))
+        $app = ($digest['writer'] !== 'claude') ? ws_talk_assistant_app($digest['writer']) : null;
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_ai.php');
+        $asker = (($digest['writer'] !== 'claude') && function_exists('ws_digest_ai_asker_id'))
             ? ws_digest_ai_asker_id($digest, $app ? (int) $app['owner_user_id'] : 0) : 0;
         $problem = ws_digest_problem($digest, ws_channel((int) $digest['channel_id']), ($asker > 0) && (bool) ws_ai_viewer($asker));
     }
@@ -613,11 +656,11 @@ function ws_digest_settings_card_html($v, $admin)
         $options .= '<option value="">' . h(lang('Nobody is ready yet')) . '</option>';
     }
 
-    foreach (array('claude', 'ai') as $key) {
+    foreach (array_unique(array_merge(ws_talk_assistants_own(), array_keys($writers), array((string) $digest['writer']))) as $key) {
         if (isset($writers[$key])) {
-            $options .= '<option value="' . $key . '"' . (($digest['writer'] === $key) ? ' selected' : '') . '>' . h($writers[$key]) . '</option>';
+            $options .= '<option value="' . h($key) . '"' . (($digest['writer'] === $key) ? ' selected' : '') . '>' . h($writers[$key]) . '</option>';
         } elseif ($digest['on'] && ($digest['writer'] === $key)) {
-            $options .= '<option value="' . $key . '" selected>' . h(ws_digest_writer_name($key)) . ' (' . h(lang('not ready')) . ')</option>';
+            $options .= '<option value="' . h($key) . '" selected>' . h(ws_digest_writer_name($key)) . ' (' . h(lang('not ready')) . ')</option>';
         }
     }
 
@@ -626,7 +669,7 @@ function ws_digest_settings_card_html($v, $admin)
     $hours = '';
 
     for ($hour = 0; $hour <= 23; $hour++) {
-        $hours .= '<option value="' . $hour . '"' . (((int) $digest['hour'] === $hour) ? ' selected' : '') . '>' . sprintf('%02d:00', $hour) . '</option>';
+        $hours .= '<option value="' . $hour . '"' . (((int) $digest['hour'] === $hour) ? ' selected' : '') . '>' . pg_form_output_time(sprintf('%02d:00', $hour)) . '</option>';
     }
 
     // Channel: where any ready writer may be asked; the save checks it

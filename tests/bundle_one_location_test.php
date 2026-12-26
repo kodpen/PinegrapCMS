@@ -166,9 +166,10 @@ class PgTestOneLocation
 
 	public static function start(array $rows, $products = array())
 	{
+		self::load();
 		self::$db = new PDO('sqlite::memory:');
 		self::$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-		self::$db->exec("CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, short_description TEXT DEFAULT '', price INT DEFAULT 100, inventory INT DEFAULT 1,
+		self::$db->exec("CREATE TABLE products (id INTEGER PRIMARY KEY, timestamp INT DEFAULT 0, name TEXT, short_description TEXT DEFAULT '', price INT DEFAULT 100, inventory INT DEFAULT 1,
 			inventory_quantity INT DEFAULT 0, out_of_stock INT DEFAULT 0, out_of_stock_timestamp INT DEFAULT 0, backorder INT DEFAULT 0, bundle INT DEFAULT 0,
 			bundle_backorder INT DEFAULT 0, bundle_pricing TEXT DEFAULT 'fixed', bundle_discount_bp INT DEFAULT 0, selection_type TEXT DEFAULT '', gift_card INT DEFAULT 0, recurring INT DEFAULT 0)");
 		self::$db->exec('CREATE TABLE product_bundle_items (id INTEGER PRIMARY KEY, bundle_id INT, product_id INT, quantity INT, sort_order INT)');
@@ -195,6 +196,15 @@ class PgTestOneLocation
 		}
 
 		self::$told = array();
+		PgTestOneLocationRun\pg_stock_locations_forget();
+	}
+
+	// A location written past the modules, as another request writes it, and
+	// read as a new request reads it.
+	public static function place($sql)
+	{
+		self::$db->exec($sql);
+		PgTestOneLocationRun\pg_stock_locations_forget();
 	}
 
 	public static function run($sql, $values = array())
@@ -249,6 +259,7 @@ class PgTestOneLocation
 		$code = 'namespace PgTestOneLocationRun;
 			const PG_BUNDLE_REFRESH_BATCH = 200;
 			const PG_BUNDLE_COUNTED = "bundle_stock_by_location";
+			const PG_STOCK_WEB_PLACES = "stock_web_places";
 			function pg_config_text_save($name, $value) { db_q("INSERT OR REPLACE INTO config_text VALUES (?, ?)", array($name, $value)); }
 			class db { public static $con; }
 			function db($sql) { return \PgTestOneLocation::run($sql); }
@@ -262,7 +273,7 @@ class PgTestOneLocation
 			function pg_product_gift_select_sql($table) { return ""; }
 			function pg_stock_ready() { return true; }
 			function pg_stock_closed_ready() { return true; }
-			function pg_stock_has_locations($reset = false) { return true; }
+			function pg_stock_has_locations($reset = false) { if ($reset) { pg_stock_locations_forget(); } return true; }
 			function pg_bundles_ready() { return true; }
 			function pg_bundle_backorder_ready() { return true; }
 			function pg_audit() {}
@@ -273,6 +284,7 @@ class PgTestOneLocation
 			function function_exists($name) { return strpos($name, "pg_tr_") !== 0; }
 			function pg_price_history_record() {}
 			function pg_page_cache_mark_dirty() {}
+			function is_file($path) { return false; }
 			function pg_catalog_product_binned($id) { return false; }
 			function pg_stock_waiting_serve($product_id, $was_out) { return 0; }
 			function pg_stock_location_name($id) { return (string) $id; }
@@ -297,8 +309,8 @@ class PgTestOneLocation
 		foreach (array(
 			'pg_bundle_backorder', 'pg_bundle_stock', 'pg_bundle_price', 'pg_bundle_items', 'pg_bundle_items_of', 'pg_bundle_ids_among', 'pg_bundle_ids_containing',
 			'pg_bundle_part_rows', 'pg_bundle_stock_now', 'pg_bundle_quantity_at', 'pg_bundle_rows_now', 'pg_bundle_refresh', 'pg_bundle_refresh_many',
-			'pg_bundle_refresh_for', 'pg_bundle_refresh_all', 'pg_bundle_refresh_due', 'pg_stock_web_places', 'pg_stock_web_places_changed', 'pg_shipping_method_save', 'pg_shipping_method_delete', 'pg_stock_rows_by_product', 'pg_stock_locations', 'pg_stock_default_location',
-			'pg_stock_transfer', 'pg_stock_locations_save', 'pg_stock_closed_refresh_bundles',
+			'pg_bundle_refresh_for', 'pg_bundle_refresh_all', 'pg_bundle_refresh_due', 'pg_stock_web_places', 'pg_stock_web_places_changed', 'pg_shipping_method_save', 'pg_shipping_method_delete', 'pg_stock_rows_by_product', 'pg_stock_locations', 'pg_stock_locations_kept', 'pg_stock_locations_forget', 'pg_stock_default_location',
+			'pg_stock_transfer', 'pg_stock_locations_save', 'pg_stock_closed_refresh_bundles', 'pg_stock_web_moved', 'pg_stock_web_asked', 'pg_stock_web_row_quantity', 'pg_stock_web_quantities', 'pg_stock_web_sql', 'pg_stock_web_places_due',
 		) as $function) {
 			$code .= pg_test_function_source($function);
 		}
@@ -336,7 +348,7 @@ function test_bundle_one_location_transfer_to_a_closed_shelf_tells_it_once()
 {
 	PgTestOneLocation::load();
 	PgTestOneLocation::start(array(1 => array(7 => 12), 2 => array(7 => 6)));
-	PgTestOneLocation::$db->exec('UPDATE stock_locations SET closed_to_sale = 1 WHERE id = 9');
+	PgTestOneLocation::place('UPDATE stock_locations SET closed_to_sale = 1 WHERE id = 9');
 	PgTestOneLocationRun\pg_bundle_refresh(50);
 	PgTestOneLocation::told();
 
@@ -363,7 +375,7 @@ function test_bundle_one_location_follows_the_locations()
 	$save(1);
 	pg_assert_same(array('50: 1 > 3'), PgTestOneLocation::told(), 'and on again');
 
-	PgTestOneLocation::$db->exec('UPDATE stock_locations SET closed_to_sale = 1 WHERE id = 9');
+	PgTestOneLocation::place('UPDATE stock_locations SET closed_to_sale = 1 WHERE id = 9');
 	PgTestOneLocationRun\pg_stock_closed_refresh_bundles(9);
 	pg_assert_same(array('50: 3 > 1'), PgTestOneLocation::told(), 'closed to sale');
 }
@@ -395,6 +407,8 @@ function test_bundle_one_location_one_pass_after_the_update()
 	pg_assert_same(array(0, 1), PgTestOneLocation::figure());
 	pg_assert_same(array('50: 6 > 0'), PgTestOneLocation::told());
 
+	// The next pass is a request of its own.
+	PgTestOneLocationRun\pg_stock_locations_forget();
 	PgTestOneLocation::$reads = 0;
 	pg_assert_same(0, PgTestOneLocationRun\pg_bundle_refresh_due());
 	pg_assert_same(3, PgTestOneLocation::$reads, 'the next ones read the locations, the methods and the mark alone');
@@ -465,7 +479,7 @@ function test_bundle_one_location_reads_do_not_grow_with_the_catalogue()
 		$db = PgTestOneLocation::$db;
 		$db->exec('DELETE FROM products');
 		$db->exec('DELETE FROM product_bundle_items');
-		$db->exec("INSERT INTO stock_locations (id, name) VALUES (11, 'A'), (12, 'B'), (13, 'C')");
+		PgTestOneLocation::place("INSERT INTO stock_locations (id, name) VALUES (11, 'A'), (12, 'B'), (13, 'C')");
 		$db->beginTransaction();
 
 		for ($part = 1; $part <= 50; $part++) {

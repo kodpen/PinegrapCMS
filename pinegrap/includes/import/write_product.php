@@ -8,10 +8,15 @@
  * variant set by pg_catalog_variant_set_create().
  *
  * - A SKU another product holds is not written again: a simple product is
- *   skipped, a variant left out with a note.
+ *   skipped, a variant left out with a note. A product the undo of an import
+ *   put into the Recycle Bin holds nothing: it gives its SKU, its address and
+ *   its barcode to the new one and stays in the bin with its history.
  * - Brand goes to the product's brand, a barcode to its barcode when the
  *   site uses barcodes; a cost is not kept: a product's cost is worked out
  *   by Accounting from purchase invoices (erp_product_costs).
+ * - Tax, shipping, gift card and back order are the file's own where the
+ *   reader says them, else what a new product starts with; a tax class this
+ *   site keeps no rate for is a note.
  * - Categories become browse product groups under the mapped group, found by
  *   name under their parent first; attributes and their options are found
  *   by name and made when missing.
@@ -30,6 +35,9 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_kinds_write.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_meanings.php');
 
 /**
  * Why the writer will not make a product item, '' when it will: the store
@@ -57,18 +65,198 @@ function pg_import_precheck_product($item)
     }
 
     if ($data['type'] === 'simple') {
-        $holder = pg_product_name_holder((string) ($data['sku'] ?? ''));
+        $holder = pg_import_product_holder((string) ($data['sku'] ?? ''));
 
-        return ($holder !== null) ? lang(array('string' => 'Product {var:1} holds this SKU already.', 'vars' => array((int) $holder['id']))) : '';
+        return ($holder !== null) ? pg_import_product_held_text($holder) : '';
     }
 
+    $holders = array();
+
     foreach ((array) ($data['variants'] ?? array()) as $variant) {
-        if (pg_product_name_holder((string) ($variant['sku'] ?? '')) === null) {
+        $holder = pg_import_product_holder((string) ($variant['sku'] ?? ''));
+
+        if ($holder === null) {
             return '';
+        }
+
+        $holders[] = $holder;
+    }
+
+    return pg_import_product_set_held_text($holders);
+}
+
+/**
+ * The product that keeps an item from being written under a SKU, null when
+ * none does: pg_product_name_holder() but for a product the undo of an
+ * import put into the Recycle Bin, which gives way.
+ *
+ * @param string $sku
+ * @return array|null
+ */
+function pg_import_product_holder($sku)
+{
+    $holder = pg_product_name_holder($sku);
+
+    if (($holder === null) || !pg_import_undone_gives_way($holder)) {
+        return $holder;
+    }
+
+    // Behind it another product may hold the code, as its barcode.
+    $other = pg_product_name_holder($sku, (int) $holder['id']);
+
+    return (($other === null) || pg_import_undone_gives_way($other)) ? null : $other;
+}
+
+/**
+ * Whether a holder of a SKU lies in the Recycle Bin because an import was
+ * undone, and not because somebody deleted it.
+ *
+ * @param array $holder pg_product_name_holder()
+ * @return bool
+ */
+function pg_import_undone_gives_way($holder)
+{
+    if ((int) ($holder['recycled'] ?? 0) !== 1) {
+        return false;
+    }
+
+    $data = json_decode((string) db_value("SELECT item_data FROM recycle_bin
+        WHERE item_type = 'product' AND item_id = '" . (int) $holder['id'] . "' ORDER BY id DESC LIMIT 1"), true);
+
+    return is_array($data) && isset($data['import_undone']);
+}
+
+/**
+ * Marks a Recycle Bin record as made by the undo of an import. Restoring the
+ * row deletes the record, and deleting it again by hand writes one without
+ * the mark.
+ *
+ * @param string $item_type 'product' or 'product_group'
+ * @param int    $item_id
+ * @param int    $import_id
+ */
+function pg_import_undone_mark($item_type, $item_id, $import_id)
+{
+    db("UPDATE recycle_bin SET item_data = '" . e(json_encode(array('import_undone' => (int) $import_id))) . "'
+        WHERE item_type = '" . e($item_type) . "' AND item_id = '" . (int) $item_id . "'");
+}
+
+/**
+ * A SKU, name or address with what tells the row of an undone import from
+ * the one that took its place, cut to its column. Pure.
+ *
+ * @param string $text
+ * @param int    $id
+ * @param int    $length
+ * @return string
+ */
+function pg_import_undone_name($text, $id, $length = 100)
+{
+    $suffix = '-undone-' . (int) $id;
+
+    return mb_substr((string) $text, 0, $length - strlen($suffix)) . $suffix;
+}
+
+/**
+ * Takes a SKU, the address and the barcode off the products of an undone
+ * import that hold them in the Recycle Bin, right before the new product is
+ * written. The rows stay: orders, reviews and stock moves hang on their ids.
+ *
+ * @param string $sku
+ * @param string $barcode the new product's, '' for none
+ * @return int the products that gave way
+ */
+function pg_import_undone_release($sku, $barcode)
+{
+    $released = 0;
+
+    foreach (array_unique(array_filter(array(trim((string) $sku), trim((string) $barcode)), 'strlen')) as $code) {
+
+        // A product holds a code as its SKU or as its barcode; two rows at most.
+        for ($holder = pg_product_name_holder($code), $turn = 0; ($holder !== null) && ($turn < 2); $turn++) {
+
+            $id = (int) $holder['id'];
+
+            if (pg_import_undone_gives_way($holder)) {
+                db("DELETE FROM product_barcodes WHERE product_id = '" . $id . "' AND barcode = '" . e($code) . "'");
+
+                if (empty($holder['barcode']) && ($code === trim((string) $sku))) {
+                    $before = pg_audit_fetch('products', $id);
+                    $address = (string) db_value("SELECT address_name FROM products WHERE id = '" . $id . "'");
+                    $address = ($address !== '') ? prepare_catalog_item_address_name(pg_import_undone_name($address, $id, 240), $id, 'product') : '';
+
+                    db("UPDATE products SET name = '" . e(pg_import_undone_name($holder['name'], $id)) . "', address_name = '" . e($address) . "' WHERE id = '" . $id . "'");
+                    pg_audit_record('update', 'products', $id, $before);
+                    $released++;
+                }
+            }
+
+            $holder = pg_product_name_holder($code, $id);
         }
     }
 
-    return lang('Other products hold the SKUs of all its variations already.');
+    return $released;
+}
+
+/**
+ * Takes the name and the address off the groups an undone import left in the
+ * Recycle Bin, right before a group of the same name is made.
+ *
+ * @param string $name
+ * @param string $short_description
+ */
+function pg_import_undone_group_release($name, $short_description)
+{
+    if (!pg_catalog_bin_ready()) {
+        return;
+    }
+
+    foreach ((array) db_items("SELECT product_groups.id, product_groups.name, product_groups.address_name
+        FROM product_groups JOIN recycle_bin ON recycle_bin.item_type = 'product_group' AND recycle_bin.item_id = product_groups.id
+        WHERE product_groups.recycled = '1' AND recycle_bin.item_data LIKE '{\"import_undone\"%'
+        AND (product_groups.name = '" . e($name) . "' OR product_groups.short_description = '" . e($short_description) . "')
+        AND product_groups.name NOT LIKE '%-undone-%'") as $group) {
+
+        $id = (int) $group['id'];
+        $address = (string) $group['address_name'];
+        $address = ($address !== '') ? prepare_catalog_item_address_name(pg_import_undone_name($address, $id, 240), $id, 'product_group') : '';
+
+        db("UPDATE product_groups SET name = '" . e(pg_import_undone_name($group['name'], $id)) . "', address_name = '" . e($address) . "' WHERE id = '" . $id . "'");
+    }
+}
+
+/**
+ * Why a simple product is skipped for its SKU, and where the product that
+ * holds it lies when it is not among the products.
+ *
+ * @param array $holder pg_import_product_holder()
+ * @return string
+ */
+function pg_import_product_held_text($holder)
+{
+    $text = lang(array('string' => 'Product {var:1} holds this SKU already.', 'vars' => array((int) $holder['id'])));
+
+    return !empty($holder['recycled'])
+        ? $text . ' ' . lang('It is in the Recycle Bin: restore it there, or delete it for good and import the file again.')
+        : $text;
+}
+
+/**
+ * The same for a product none of whose variations can be written.
+ *
+ * @param array[] $holders one a variation
+ * @return string
+ */
+function pg_import_product_set_held_text($holders)
+{
+    $text = lang('Other products hold the SKUs of all its variations already.');
+    $binned = array_filter($holders, function ($holder) {
+        return !empty($holder['recycled']);
+    });
+
+    return $binned
+        ? $text . ' ' . lang(array('string' => 'Of them, in the Recycle Bin: {var:1}. Restore them there, or delete them for good and import the file again.', 'vars' => array(implode(', ', array_unique(array_map('intval', array_column($binned, 'id')))))))
+        : $text;
 }
 
 /**
@@ -102,12 +290,15 @@ function pg_import_write_product($item, $import)
     $notes = array_values((array) ($data['notes'] ?? array()));
     $user_id = (int) ($import['user_id'] ?? 0);
     $variants = array();
+    $holders = array();
 
     foreach ((array) ($data['variants'] ?? array()) as $variant) {
-        $holder = pg_product_name_holder($variant['sku']);
+        $holder = pg_import_product_holder($variant['sku']);
 
         if ($holder !== null) {
-            $notes[] = lang(array('string' => 'Variation {var:1} is left out: product {var:2} holds its SKU already.', 'vars' => array($variant['name'], (int) $holder['id'])));
+            $holders[] = $holder;
+            $notes[] = lang(array('string' => 'Variation {var:1} is left out: product {var:2} holds its SKU already.', 'vars' => array($variant['name'], (int) $holder['id'])))
+                . (!empty($holder['recycled']) ? ' ' . lang('That product is in the Recycle Bin.') : '');
             continue;
         }
 
@@ -115,13 +306,13 @@ function pg_import_write_product($item, $import)
     }
 
     if ($data['type'] === 'simple') {
-        $holder = pg_product_name_holder($data['sku']);
+        $holder = pg_import_product_holder($data['sku']);
 
         if ($holder !== null) {
-            return array('result' => 'skipped', 'id' => 0, 'reason' => lang(array('string' => 'Product {var:1} holds this SKU already.', 'vars' => array((int) $holder['id']))));
+            return array('result' => 'skipped', 'id' => 0, 'reason' => pg_import_product_held_text($holder));
         }
     } elseif (!$variants) {
-        return array('result' => 'skipped', 'id' => 0, 'reason' => lang('Other products hold the SKUs of all its variations already.'));
+        return array('result' => 'skipped', 'id' => 0, 'reason' => pg_import_product_set_held_text($holders));
     }
 
     $related = pg_import_related_ids($import);
@@ -140,15 +331,26 @@ function pg_import_write_product($item, $import)
     if (($data['type'] === 'variable') && (count($variants) === 1)) {
         $only = $variants[0];
         $data = array_merge($data, array('sku' => $only['sku'], 'price' => $only['price'], 'compare_at' => $only['compare_at'], 'stock' => $only['stock'], 'barcode' => (string) ($only['barcode'] ?? ''),
-            'weight' => $only['weight'], 'length' => $only['length'], 'width' => $only['width'], 'height' => $only['height']));
+            'weight' => $only['weight'], 'length' => $only['length'], 'width' => $only['width'], 'height' => $only['height']),
+            array_intersect_key($only, array_flip(array('taxable', 'tax_class', 'shippable', 'backorder'))));
         $images = array_merge(pg_import_product_images($import, $related, $only['images'], $notes), $images);
         $variants = array();
     }
+
+    $kept = pg_product_tax_class_drawn() ? array('reduced', 'zero') : array();
+    $notes = array_merge($notes, pg_import_product_kind_notes($data, $variants, $kept, defined('ECOMMERCE_GIFT_CARD') && ECOMMERCE_GIFT_CARD));
+
+    foreach ($variants as $index => $variant) {
+        $variants[$index]['tax_class'] = pg_import_product_tax_class($variant, $kept);
+    }
+
+    $data['tax_class'] = pg_import_product_tax_class($data, $kept);
 
     if (!$variants) {
         $row = pg_import_product_row($data, $user_id);
         $row['full_description'] = pg_import_product_html($import, $related, (string) $data['description'], $notes);
         $row['details'] = pg_import_product_html($import, $related, (string) $data['details'], $notes);
+        $released = pg_import_undone_release($data['sku'], (string) ($data['barcode'] ?? ''));
 
         $id = (int) pg_pb_create_product($row, array(
             'images'       => $images,
@@ -165,7 +367,7 @@ function pg_import_write_product($item, $import)
         pg_import_product_compare_at($id, $data['compare_at']);
         pg_import_product_barcode($id, (string) ($data['barcode'] ?? ''), $notes);
 
-        return array('result' => 'made', 'id' => $id, 'reason' => implode(' ', $notes));
+        return array('result' => 'made', 'id' => $id, 'reason' => implode(' ', $notes), 'counted' => trim(str_repeat('undone_gave_way ', $released)));
     }
 
     $pairs = array();
@@ -184,6 +386,13 @@ function pg_import_write_product($item, $import)
     $set['zone_ids'] = pg_pb_new_product_zone_ids();
     $set['full_description'] = pg_import_product_html($import, $related, (string) $data['description'], $notes);
     $set['details'] = pg_import_product_html($import, $related, (string) $data['details'], $notes);
+
+    $released = 0;
+    pg_import_undone_group_release($set['name'], $set['short_description']);
+
+    foreach ($variants as $variant) {
+        $released += pg_import_undone_release($variant['sku'], (string) ($variant['barcode'] ?? ''));
+    }
 
     $created = pg_catalog_variant_set_create($set, $user_id, array('submit_form' => array(), 'barcode_auto' => false, 'price_source' => 'import'));
 
@@ -215,7 +424,7 @@ function pg_import_write_product($item, $import)
         }
     }
 
-    return array('result' => 'made', 'id' => (int) $created['product_ids'][0], 'reason' => implode(' ', $notes));
+    return array('result' => 'made', 'id' => (int) $created['product_ids'][0], 'reason' => implode(' ', $notes), 'counted' => trim(str_repeat('undone_gave_way ', $released)));
 }
 
 /**
@@ -285,9 +494,8 @@ function pg_import_product_measure_cells($data)
 
 /**
  * The product columns of a simple product item, the starting row the
- * Workspace and the external API write, then the item's own; an item with
- * shippable false (a service) is not shipped. Pure but for the decimal cell
- * reader of the product import.
+ * Workspace and the external API write, then the item's own. Pure but for
+ * the decimal cell reader of the product import.
  *
  * @param array $data
  * @param int   $user_id
@@ -308,11 +516,94 @@ function pg_import_product_row($data, $user_id)
         'inventory' => $tracked ? '1' : '0', 'inventory_quantity' => $tracked ? (int) $data['stock'] : 0,
     );
 
-    if (array_key_exists('shippable', $data) && !$data['shippable']) {
-        $row['shippable'] = '0';
+    foreach (array('title' => 255, 'meta_description' => 255) as $column => $length) {
+        $row[$column] = mb_substr(trim(strip_tags((string) ($data[$column] ?? ''))), 0, $length);
     }
 
-    return array_merge(pg_new_product_row($user_id), $row);
+    $gift_card = !empty($data['gift_card']);
+
+    if ($gift_card) {
+        $defaults = pg_new_product_defaults(true);
+        $row['gift_card'] = '1';
+        $row['taxable'] = $defaults['taxable'] ? '1' : '0';
+        $row['shippable'] = $defaults['shippable'] ? '1' : '0';
+    }
+
+    return array_merge(pg_new_product_row($user_id), $row, pg_import_product_kind_cells($data));
+}
+
+/**
+ * The columns an item or one of its variations says for itself: taxable,
+ * shippable and backorder (true or false in the item; left out or null when
+ * the file does not say) and a tax class kept here. Pure.
+ *
+ * @param array $data
+ * @return array<string,string>
+ */
+function pg_import_product_kind_cells($data)
+{
+    $cells = array();
+
+    foreach (array('taxable', 'shippable', 'backorder') as $column) {
+        if (isset($data[$column])) {
+            $cells[$column] = $data[$column] ? '1' : '0';
+        }
+    }
+
+    if (in_array($data['tax_class'] ?? '', array('reduced', 'zero'), true)) {
+        $cells['tax_class'] = $data['tax_class'];
+    }
+
+    return $cells;
+}
+
+/**
+ * The rate class (products.tax_class) of an item's tax class as the old shop
+ * names it, '' for one this site does not keep: WooCommerce's own two extra
+ * classes are reduced-rate and zero-rate. Pure.
+ *
+ * @param array    $data
+ * @param string[] $kept the classes this site keeps, none while it has no Rate Class field
+ * @return string
+ */
+function pg_import_product_tax_class($data, $kept)
+{
+    $class = preg_replace('/-rate$/', '', str_replace(' ', '-', mb_strtolower(trim((string) ($data['tax_class'] ?? '')))));
+
+    return in_array($class, $kept, true) ? $class : '';
+}
+
+/**
+ * What the report says of a product's tax class and gift card. Pure.
+ *
+ * @param array    $data
+ * @param array[]  $variants      the variations written, none for a simple product
+ * @param string[] $kept          pg_import_product_tax_class()
+ * @param bool     $gift_cards_on Gift Cards are on in Site Settings
+ * @return string[]
+ */
+function pg_import_product_kind_notes($data, $variants, $kept, $gift_cards_on)
+{
+    $notes = array();
+    $lost = array();
+
+    foreach ($variants ?: array($data) as $row) {
+        $class = trim((string) ($row['tax_class'] ?? ''));
+
+        if (($class !== '') && (($row['taxable'] ?? true) !== false) && (pg_import_product_tax_class($row, $kept) === '')) {
+            $lost[$class] = $class;
+        }
+    }
+
+    if ($lost) {
+        $notes[] = lang(array('string' => 'Its tax class or tax code ({var:1}) is not carried over: check Tax Rate (%) on the product.', 'vars' => array(implode(', ', $lost))));
+    }
+
+    if (!empty($data['gift_card']) && !$gift_cards_on) {
+        $notes[] = lang('It is a gift card, and gift cards are turned off in Site Settings: turn them on before it is sold.');
+    }
+
+    return $notes;
 }
 
 /**
@@ -330,6 +621,8 @@ function pg_import_product_row($data, $user_id)
 function pg_import_product_variant_set($data, $variants, $pairs, $parent_id, $images, $user_id)
 {
     $common = pg_import_product_row($data, $user_id);
+    $common_title = $common['title'];
+    $common_description = $common['meta_description'];
 
     foreach (array('name', 'short_description', 'price', 'inventory', 'inventory_quantity', 'gtin', 'full_description', 'details', 'title', 'meta_description') as $own) {
         unset($common[$own]);
@@ -353,7 +646,7 @@ function pg_import_product_variant_set($data, $variants, $pairs, $parent_id, $im
             'recurring'          => array(),
             'gtin'               => '',
             'barcode'            => '',
-        ) + pg_import_product_measure_cells($variant);
+        ) + pg_import_product_measure_cells($variant) + pg_import_product_kind_cells($variant);
 
         foreach ($pairs[$index] as $pair) {
             $axes[$pair['attribute_id']] = array('id' => $pair['attribute_id'], 'default_option_id' => 0);
@@ -371,8 +664,8 @@ function pg_import_product_variant_set($data, $variants, $pairs, $parent_id, $im
         'enabled'           => !empty($data['enabled']),
         'keywords'          => (string) $data['keywords'],
         'images'            => array_values($images),
-        'title'             => '',
-        'meta_description'  => '',
+        'title'             => $common_title,
+        'meta_description'  => $common_description,
         'attribute_meta'    => array_values($axes),
         'common'            => $common,
         'zone_ids'          => array(),
@@ -494,6 +787,7 @@ function pg_import_product_category($path, $mapped, $user_id, &$notes)
             ORDER BY id LIMIT 1");
 
         if ($found <= 0) {
+            pg_import_undone_group_release($name, $name);
             $found = (int) pg_catalog_group_create(array(
                 'name'              => get_unique_name(array('name' => $name, 'type' => 'product_group')),
                 'enabled'           => '1',
@@ -514,7 +808,8 @@ function pg_import_product_category($path, $mapped, $user_id, &$notes)
 
 /**
  * The attribute_id / option_id pair of an axis and its value, the attribute
- * and the option found by name or made.
+ * and the option found by name or made. An attribute made here gets the
+ * meaning its name says; one the shop has is not changed.
  *
  * @param string $axis
  * @param string $value
@@ -532,6 +827,11 @@ function pg_import_product_option($axis, $value, $user_id)
         db("INSERT INTO product_attributes (name, label, created_user_id, created_timestamp, last_modified_user_id, last_modified_timestamp)
             VALUES ('" . e($axis) . "', '" . e($axis) . "', '" . (int) $user_id . "', UNIX_TIMESTAMP(), '" . (int) $user_id . "', UNIX_TIMESTAMP())");
         $attribute_id = (int) mysqli_insert_id(db::$con);
+        $meaning = pg_product_meaning_of_name($axis);
+
+        if (($attribute_id > 0) && ($meaning !== '') && pg_product_attribute_kinds_ready()) {
+            pg_product_attribute_settings_save($attribute_id, array('meaning' => $meaning));
+        }
     }
 
     $option_id = (int) db_value("SELECT id FROM product_attribute_options
@@ -542,6 +842,10 @@ function pg_import_product_option($axis, $value, $user_id)
         db("INSERT INTO product_attribute_options (product_attribute_id, label, no_value, sort_order)
             VALUES ('" . $attribute_id . "', '" . e($value) . "', '0', '" . $sort_order . "')");
         $option_id = (int) mysqli_insert_id(db::$con);
+
+        // A label the attribute's kind does not read is kept as the source
+        // has it: the option is drawn by its label.
+        pg_product_attribute_option_fields_write($option_id, array('label' => $value), pg_product_attribute_setting($attribute_id)['kind']);
     }
 
     return array('attribute_id' => $attribute_id, 'option_id' => $option_id);
@@ -550,7 +854,8 @@ function pg_import_product_option($axis, $value, $user_id)
 /**
  * The barcode of a made product, kept where the product screen keeps it
  * (product_barcodes) when this site uses barcodes; a code that does not fit
- * the site's barcode type or another product holds is a note.
+ * the site's barcode type or another product holds is a note. A site without
+ * barcodes keeps an EAN or UPC as the product's GTIN.
  *
  * @param int      $product_id
  * @param string   $barcode
@@ -560,7 +865,17 @@ function pg_import_product_barcode($product_id, $barcode, &$notes)
 {
     $barcode = trim((string) $barcode);
 
-    if (($barcode === '') || !defined('BARCODE_ENABLED') || !BARCODE_ENABLED) {
+    if ($barcode === '') {
+        return;
+    }
+
+    if (!defined('BARCODE_ENABLED') || !BARCODE_ENABLED) {
+        $gtin = pg_product_feed_gtin($barcode);
+
+        if ($gtin !== '') {
+            db("UPDATE products SET gtin = '" . e($gtin) . "' WHERE id = '" . (int) $product_id . "'");
+        }
+
         return;
     }
 
@@ -592,19 +907,24 @@ function pg_import_product_compare_at($product_id, $cents)
 /**
  * Undo of one made product: into the Recycle Bin, then its variant set's
  * group when no live product is left in it, and a category group this
- * import's person made since the import started when it holds nothing.
+ * import's person made since the import started when it holds nothing. What
+ * goes into the bin is marked, so the same item of a later import takes its
+ * place (pg_import_undone_gives_way()).
  *
  * @param int $item_id
+ * @return array|null binned: true, or kept and why for a product that stays
+ *                    on sale as part of a bundle; null when it was gone or in
+ *                    the bin before
  */
 function pg_import_unwrite_product($item_id)
 {
     $item_id = (int) $item_id;
 
     if (!pg_catalog_bin_ready()) {
-        return;
+        return null;
     }
 
-    $import = db_item("SELECT imports.user_id, imports.started_at FROM import_items
+    $import = db_item("SELECT imports.id, imports.user_id, imports.started_at FROM import_items
         JOIN imports ON imports.id = import_items.import_id
         WHERE import_items.kind = 'product' AND import_items.item_id = '" . $item_id . "'
         ORDER BY import_items.id DESC LIMIT 1");
@@ -613,7 +933,14 @@ function pg_import_unwrite_product($item_id)
         FROM products_groups_xref JOIN product_groups ON product_groups.id = products_groups_xref.product_group
         WHERE products_groups_xref.product = '" . $item_id . "'");
 
-    pg_catalog_bin_product($item_id, $user_id);
+    $answer = null;
+
+    if (pg_catalog_bin_product($item_id, $user_id) !== false) {
+        pg_import_undone_mark('product', $item_id, (int) ($import['id'] ?? 0));
+        $answer = array('binned' => true);
+    } elseif (pg_bundle_is_component($item_id)) {
+        $answer = array('kept' => (string) db_value("SELECT short_description FROM products WHERE id = '" . $item_id . "'"), 'why' => lang('It is part of a bundle, so it stays.'));
+    }
 
     while ($groups) {
         $group = array_shift($groups);
@@ -629,6 +956,8 @@ function pg_import_unwrite_product($item_id)
         $children = (int) db_value("SELECT COUNT(*) FROM product_groups WHERE parent_id = '" . (int) $group['id'] . "'" . pg_catalog_bin_live_sql('product_groups'));
 
         if (($products === 0) && ($children === 0) && (pg_catalog_bin_group((int) $group['id'], $user_id) !== false)) {
+            pg_import_undone_mark('product_group', (int) $group['id'], (int) ($import['id'] ?? 0));
+
             // A category made for this group alone may now be empty too.
             $parent = db_item("SELECT id, parent_id, display_type, user, timestamp FROM product_groups WHERE id = '" . (int) $group['parent_id'] . "'");
 
@@ -637,4 +966,6 @@ function pg_import_unwrite_product($item_id)
             }
         }
     }
+
+    return $answer;
 }

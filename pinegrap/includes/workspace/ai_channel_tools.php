@@ -418,7 +418,8 @@ function ws_ai_channel_pinegrap()
  * The tools a request is given here: each only when its asking message
  * asks for that action and the request was asked in a channel, never a
  * talk, a task, a note or a flow's job; the rule is asked again when the
- * tool is called.
+ * tool is called. The tools that make a picture, a video or a document
+ * (ws_ai_made_tools()) need no such word.
  *
  * @param array    $row  ws_ai_requests row
  * @param callable $tool ws_ai_tools()'s maker of a tool
@@ -453,7 +454,9 @@ function ws_ai_channel_tools($row, $tool)
         }
     }
 
-    return $tools;
+    ws_ai_cards_load();
+
+    return array_merge($tools, ws_ai_made_tools($tool));
 }
 
 /**

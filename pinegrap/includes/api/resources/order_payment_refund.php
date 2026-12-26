@@ -29,6 +29,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_processed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund.php');
+require_once(dirname(__FILE__) . '/orders.php');
 
 // The whole orders row, or 404: the gates read columns an older schema lacks,
 // and what a missing one means is theirs to say.
@@ -259,22 +260,35 @@ function api_order_payment_answer($changed, $recorded, $awaited, $notice, $curre
 
 }
 
-// Refuse the payment of an order whose gift cards are not made yet with 403
-// moves_money_closed when the caller is an app connected by sign-in over MCP
-// ('moves_money_path'): recording it makes cards that are money to spend. A
-// dry run included. The REST API, an application key and a team devices
-// session pass; includes/mcp/tools.php is loaded only over MCP.
-function api_orders_payment_cards_gate($id) {
+// Refuse a call that would have orders paid whose gift cards are not made yet
+// with 403 moves_money_closed when the caller is an app connected by sign-in
+// over MCP ('moves_money_path'): the payment makes cards that are money to
+// spend. The one gate of every route that records a payment or closes an
+// order's invoice, asked before api_dry_run_stop() so a dry run is refused
+// too; $order_ids is one order or a list of the orders the call would pay.
+// The REST API, an application key and a team devices session pass.
+function api_orders_payment_cards_gate($order_ids, $field = 'id') {
 
-	if (!function_exists('pg_mcp_caller_money_closed') || !pg_mcp_caller_money_closed() || (pg_order_gift_cards_waiting($id) === array())) {
+	if (!pg_order_gift_cards_caller_closed()) {
 
 		return;
 
 	}
 
-	list($status, $code, $message) = pg_mcp_money_closed_refusal();
+	foreach (array_unique(array_map('intval', (array)$order_ids)) as $id) {
 
-	api_fail($status, $code, $message, 'id');
+		// On an order already paid no payment makes them, only a person.
+		$waiting = ($id > 0) ? pg_order_gift_cards_waiting($id) : array();
+
+		if (in_array(false, array_column($waiting, 'paid'), true)) {
+
+			list($status, $code, $message) = pg_mcp_money_closed_refusal();
+
+			api_fail($status, $code, $message, $field);
+
+		}
+
+	}
 
 }
 
@@ -1065,7 +1079,7 @@ function api_orders_refund_service($params) {
 		// the key back, and the same call would send the money again.
 		$message = trim($done['error'] . ' ' . lang(array(
 			'string' => 'The money may have been sent all the same. Nothing was recorded on the order: look for the refund on {var:1}\'s own screen before asking again.',
-			'vars'   => array($service))));
+			'vars'   => array($service))) . ' ' . pg_order_refund_unclear_hint());
 
 	} else {
 

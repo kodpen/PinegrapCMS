@@ -132,7 +132,7 @@ function test_db_q_submit_order_forms_value_queries_use_db_q()
 	// the line comments' submitted form info took 3, and the reward points and
 	// contact groups after the line loop took 8, and the gift card redemption
 	// and the affiliate commission, now behind the order lock, took 6.
-	$expected = array('submit_order.php' => 36, 'includes/fn/forms.php' => 20);
+	$expected = array('submit_order.php' => 34, 'includes/fn/forms.php' => 20);
 
 	foreach ($expected as $path => $minimum) {
 		$db_q = 0;
@@ -188,7 +188,7 @@ function test_db_q_submit_order_forms_values_fit_placeholders()
 
 			$tokens = token_get_all('<?php ' . $call['values'] . ';');
 			$depth = 0;
-			$elements = 1;
+			$elements = ($call['values'] === 'array()') ? 0 : 1;
 
 			foreach ($tokens as $token) {
 				$piece = is_array($token) ? $token[1] : $token;

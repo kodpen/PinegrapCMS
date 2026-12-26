@@ -473,9 +473,37 @@ function ws_note($note_id)
         return null;
     }
 
+    $ahead = ws_row_ahead('note', $note_id);
+
+    if ($ahead !== false) {
+        return $ahead;
+    }
+
     $row = db_item("SELECT * FROM ws_notes WHERE id = '" . (int) $note_id . "'");
 
     return is_array($row) ? $row : null;
+}
+
+/**
+ * Reads notes and whom they are shared with together, for ws_note() and
+ * ws_note_access() to answer from (rows_ahead.php). Whether a person may open
+ * one is asked of each as ever.
+ *
+ * @param int[] $note_ids
+ * @return int[] the channels the notes are of or shared in
+ */
+function ws_notes_ahead($note_ids)
+{
+    $notes = ws_notes_ready() ? ws_rows_ahead_read('note', "SELECT * FROM ws_notes", 'id', $note_ids) : array();
+
+    if (!$notes) {
+        return array();
+    }
+
+    $shares = ws_note_shares_map(array_keys($notes));
+    ws_rows_ahead_keep('note_shares', array_keys($notes), $shares, array());
+
+    return array_merge(array_map('ws_note_channel_of', array_values($notes)), $shares ? array_column(array_merge(...array_values($shares)), 'channel_id') : array());
 }
 
 /**
@@ -505,6 +533,10 @@ function ws_note_access($viewer, $note, $shares = null)
     }
 
     if ($shares === null) {
+        $shares = ws_row_ahead('note_shares', $note['id']);
+    }
+
+    if (!is_array($shares)) {
         $shares = db_items("SELECT user_id, channel_id, can_edit FROM ws_note_shares WHERE note_id = '" . (int) $note['id'] . "'");
     }
 
@@ -1098,7 +1130,7 @@ function ws_note_versions($viewer, $note)
             'id'         => (int) $row['id'],
             'title'      => (string) $row['title'],
             'saved'      => ws_time_label($row['saved_at']),
-            'saved_full' => ((int) $row['saved_at'] > 0) ? date('d.m.Y H:i', (int) $row['saved_at']) : '',
+            'saved_full' => ((int) $row['saved_at'] > 0) ? date('d.m.Y ' . pg_time_format_code(), (int) $row['saved_at']) : '',
             'by'         => $people[(int) $row['saved_by']] ?? null,
             // The application whose key saved this state; null: the person.
             'app'        => $app,
@@ -2108,12 +2140,15 @@ function ws_note_delete_rows($note, $by)
         ws_note_card_retire($share['message_id']);
     }
 
-    // Nobody keeps access to the note's files through it; the files stay in
-    // the file manager, where staff still see them.
+    // Its files stay in the file manager. The note's author alone keeps them,
+    // beside an administrator (pg_file_open_left()): the others' rights go
+    // with the note or not at all.
+    db("START TRANSACTION");
     ws_note_folder_sync($note, true);
 
     db("DELETE FROM ws_note_shares WHERE note_id = '" . $id . "'");
     db("DELETE FROM ws_notes WHERE id = '" . $id . "'");
+    db("COMMIT");
     ws_note_places_forget_note($id);
     ws_ref_source_write('note', array($id => array()));
 
@@ -2433,7 +2468,7 @@ function ws_note_card_words($viewer, $note)
  * The ws_message_send() options of a note card's message: who it is written
  * as, nothing else. Pure.
  *
- * @param array $options app_id, via_client_id
+ * @param array $options app_id, via_client_id, unattended (a flow shares it)
  * @return array
  */
 function ws_note_card_send_options($options)
@@ -2444,6 +2479,10 @@ function ws_note_card_send_options($options)
         if ((int) ($options[$key] ?? 0) > 0) {
             $out[$key] = (int) $options[$key];
         }
+    }
+
+    if (!empty($options['unattended'])) {
+        $out['unattended'] = true;
     }
 
     return $out;
@@ -3391,7 +3430,9 @@ function ws_note_readers_of($note, $shares, $members)
  * the Recycle Bin follows too: it comes back with its rights.
  *
  * @param array $note
- * @param bool  $gone the note is being deleted: nobody keeps access
+ * @param bool  $gone the note is being deleted: its author alone keeps the
+ *                    access, and only when they read the note until now
+ *                    (ws_folder_left_behind())
  */
 function ws_note_folder_sync($note, $gone = false)
 {
@@ -3401,11 +3442,40 @@ function ws_note_folder_sync($note, $gone = false)
         return;
     }
 
-    $wanted = $gone ? array() : ws_note_readers($note);
+    $wanted = ws_note_readers($note);
+
+    if ($gone) {
+        ws_folder_left_behind($folder_id, in_array((int) $note['user_id'], $wanted, true) ? (int) $note['user_id'] : 0);
+
+        return;
+    }
+
     $held = array_map('intval', (array) db_values("SELECT aclfolder_user FROM aclfolder WHERE aclfolder_folder = '" . $folder_id . "' AND aclfolder_rights = 1"));
 
     ws_folder_grant($folder_id, array_diff($wanted, $held));
     ws_folder_revoke($folder_id, array_diff($held, $wanted));
+}
+
+/**
+ * Leaves the author's right on a deleted note's folder, staff's too, with the
+ * end date that tells it from any other (PG_FILE_AUTHOR_KEPT): nothing else
+ * says whose the files were.
+ *
+ * @param int $folder_id
+ * @param int $user_id
+ */
+function ws_note_folder_keep_author($folder_id, $user_id)
+{
+    $where = "aclfolder_folder = '" . (int) $folder_id . "' AND aclfolder_user = '" . (int) $user_id . "'";
+
+    db("DELETE FROM aclfolder WHERE " . $where . " AND (aclfolder_rights = 0 OR aclfolder_rights IS NULL)");
+
+    if ((int) db_value("SELECT COUNT(*) FROM aclfolder WHERE " . $where) > 0) {
+        db("UPDATE aclfolder SET expiration_date = '" . PG_FILE_AUTHOR_KEPT . "' WHERE " . $where);
+    } else {
+        db("INSERT INTO aclfolder (aclfolder_user, aclfolder_folder, aclfolder_rights, expiration_date)
+            VALUES ('" . (int) $user_id . "', '" . (int) $folder_id . "', '1', '" . PG_FILE_AUTHOR_KEPT . "')");
+    }
 }
 
 /**
@@ -3423,6 +3493,35 @@ function ws_note_channel_sync($channel_id)
         INNER JOIN ws_note_shares s ON s.note_id = n.id
         WHERE s.channel_id = '" . (int) $channel_id . "' AND n.folder_id > 0") as $note) {
         ws_note_folder_sync($note);
+    }
+}
+
+/**
+ * The notes shared in a channel, read before it is deleted with its shares.
+ *
+ * @param int $channel_id
+ * @return int[]
+ */
+function ws_note_ids_shared_in($channel_id)
+{
+    return (ws_notes_ready() && ws_note_folders_ready())
+        ? array_map('intval', (array) db_values("SELECT DISTINCT note_id FROM ws_note_shares WHERE channel_id = '" . (int) $channel_id . "'")) : array();
+}
+
+/**
+ * The folders of these notes follow who may read each now. A note that is
+ * gone is passed over.
+ *
+ * @param int[] $note_ids
+ */
+function ws_note_folders_follow($note_ids)
+{
+    foreach ($note_ids as $note_id) {
+        $note = ws_note($note_id);
+
+        if ($note) {
+            ws_note_folder_sync($note);
+        }
     }
 }
 
@@ -3579,6 +3678,15 @@ function ws_note_claude_ask($viewer, $note, $text)
     // Pinegrap AI (ai.php) is asked the same way, with its own tag.
     $agent = (function_exists('ws_ai_asked') && ws_ai_schema_ready() && ws_ai_asked($text) && !ws_claude_asked($text)) ? 'ai' : 'claude';
 
+    // A model assistant is asked by its tag, where neither of the two is.
+    if (($agent === 'claude') && !ws_claude_asked($text)) {
+        $agent = ws_note_model_asked($text, ws_talk_model_rows()) ?: 'claude';
+    }
+
+    if (!ws_user_may_use_assistants((int) $viewer['id'])) {
+        return array('ok' => false, 'error' => ws_assistants_off_note(), 'request_id' => 0);
+    }
+
     if (!ws_note_claude_ready() || (($agent === 'claude') && !ws_claude_asked($text))) {
         return array('ok' => false, 'error' => lang('Invalid request.'), 'request_id' => 0);
     }
@@ -3589,6 +3697,13 @@ function ws_note_claude_ask($viewer, $note, $text)
 
     if (($agent === 'claude') && !ws_claude_ready()) {
         return array('ok' => false, 'error' => ws_plain_text($viewer, ws_claude_setup_hint()), 'request_id' => 0);
+    }
+
+    $model = (ws_talk_model_id($agent) > 0) ? ws_model_agent_row(ws_talk_model_id($agent)) : null;
+    $missing = $model ? ws_model_agent_missing($model) : '';
+
+    if ($missing !== '') {
+        return array('ok' => false, 'error' => lang(array('string' => '{var:1} cannot answer yet: {var:2}', 'vars' => array((string) $model['name'], $missing))), 'request_id' => 0);
     }
 
     $existing = (int) db_value("SELECT id FROM ws_ai_requests
@@ -3611,16 +3726,74 @@ function ws_note_claude_ask($viewer, $note, $text)
         return array('ok' => false, 'error' => lang(array('string' => 'Claude already has {var:1} requests of yours waiting. Please wait for those to be answered.', 'vars' => WS_CLAUDE_PER_PERSON)), 'request_id' => 0);
     }
 
-    // Written with its assistant in one go: a request to Pinegrap AI must
+    $refused = $model ? ws_talk_ask_refusal($agent, $waiting, false, (string) $model['name']) : '';
+
+    if ($refused !== '') {
+        return array('ok' => false, 'error' => $refused, 'request_id' => 0);
+    }
+
+    // Written with its assistant in one go: a request to another must
     // never sit in the table as Claude's, where Claude's run would take it.
     list($pv_column, $pv_value) = pg_ai_prompt_version_insert();
 
-    db("INSERT INTO ws_ai_requests (channel_id, message_id, note_id, note_text, requested_by, status, " . (($agent === 'ai') ? 'agent, ' : '') . "created_at" . $pv_column . ")
-        VALUES ('0', '0', '" . (int) $note['id'] . "', '" . e($text) . "', '" . (int) $viewer['id'] . "', 'queued', " . (($agent === 'ai') ? "'ai', " : '') . "'" . time() . "'" . $pv_value . ")");
+    db("INSERT INTO ws_ai_requests (channel_id, message_id, note_id, note_text, requested_by, status, " . (($agent !== 'claude') ? 'agent, ' : '') . "created_at" . $pv_column . ")
+        VALUES ('0', '0', '" . (int) $note['id'] . "', '" . e($text) . "', '" . (int) $viewer['id'] . "', 'queued', " . (($agent !== 'claude') ? "'" . e($agent) . "', " : '') . "'" . time() . "'" . $pv_value . ")");
 
     $request_id = (int) mysqli_insert_id(db::$con);
 
     return array('ok' => ($request_id > 0), 'error' => ($request_id > 0) ? '' : lang('Invalid request.'), 'request_id' => $request_id);
+}
+
+/**
+ * The model assistant a line of a note asks: the first whose application's
+ * tag stands in it. Pure.
+ *
+ * @param string  $text
+ * @param array[] $rows ws_talk_model_rows()
+ * @return string model:<id>, '' for none
+ */
+function ws_note_model_asked($text, $rows)
+{
+    foreach ((array) $rows as $key => $row) {
+        if (((int) $row['app_id'] > 0) && (strpos((string) $text, '<@app:' . (int) $row['app_id'] . '>') !== false)) {
+            return (string) $key;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * The model assistant whose answer a person's note got last.
+ *
+ * @param int $note_id
+ * @param int $user_id the person who asked
+ * @return string model:<id>, '' when another assistant answered
+ */
+function ws_note_answered_model($note_id, $user_id)
+{
+    $agent = (string) db_value("SELECT agent FROM ws_ai_requests
+        WHERE note_id = '" . (int) $note_id . "' AND requested_by = '" . (int) $user_id . "' AND status = 'answered' AND agent <> 'claude'
+        ORDER BY answered_at DESC, id DESC LIMIT 1");
+
+    return (ws_talk_model_id($agent) > 0) ? $agent : '';
+}
+
+/**
+ * The line an assistant's answer goes under in a note: its name. Pure but
+ * for the name.
+ *
+ * @param string $agent ws_ai_requests.agent
+ * @return string
+ */
+function ws_note_answer_heading($agent)
+{
+    if (ws_talk_model_id($agent) === 0) {
+        return ((string) $agent === 'ai') ? '**Pinegrap AI:**' : '**Claude:**';
+    }
+
+    // One line of plain words: a mark in the name would end the bold.
+    return '**' . trim(preg_replace('/[*<>\\s]+/u', ' ', ws_talk_assistant_name($agent))) . ':**';
 }
 
 /**
@@ -3629,7 +3802,7 @@ function ws_note_claude_ask($viewer, $note, $text)
  *
  * @param array $viewer
  * @param int   $note_id
- * @return array[] id, status, text, error
+ * @return array[] id, status, text, error, agent, name ('' for the two others)
  */
 function ws_note_claude_state($viewer, $note_id)
 {
@@ -3648,6 +3821,7 @@ function ws_note_claude_state($viewer, $note_id)
             'text'   => ws_plain_text($viewer, (string) $row['note_text']),
             'error'  => (string) $row['error'],
             'agent'  => (string) ($row['agent'] ?? 'claude'),
+            'name'   => (ws_talk_model_id((string) ($row['agent'] ?? '')) > 0) ? ws_talk_assistant_name((string) $row['agent']) : '',
         );
     }
 
@@ -3655,24 +3829,28 @@ function ws_note_claude_state($viewer, $note_id)
 }
 
 /**
- * An assistant's answer as it fits under the note: whole when the note has
+ * An assistant's answer as it fits under the note, its last line ($tail,
+ * the link to what it proposed) always whole: whole when the note has
  * room for it, shortened with an ellipsis to what is left otherwise, null
  * when fewer than 20 characters are left. The note itself is never cut.
  *
  * @param string $body    the note as it stands
  * @param string $heading the line the answer goes under
  * @param string $answer
+ * @param string $tail '' for none
  * @return string|null
  */
-function ws_note_answer_fit($body, $heading, $answer)
+function ws_note_answer_fit($body, $heading, $answer, $tail = '')
 {
-    $room = WS_NOTE_MAX - mb_strlen($body) - mb_strlen($heading) - 3;
+    // A line of its own, apart from a list the answer may end with.
+    $tail = ($tail !== '') ? "\n\n" . $tail : '';
+    $room = WS_NOTE_MAX - mb_strlen($body) - mb_strlen($heading) - 3 - mb_strlen($tail);
 
     if ($room < 20) {
         return null;
     }
 
-    return (mb_strlen($answer) > $room) ? rtrim(mb_substr($answer, 0, $room - 1)) . '…' : $answer;
+    return ((mb_strlen($answer) > $room) ? rtrim(mb_substr($answer, 0, $room - 1)) . '…' : $answer) . $tail;
 }
 
 /**
@@ -3707,13 +3885,13 @@ function ws_note_claude_deliver($viewer, $note, $request_id)
 
     $note = ws_note($note['id']);
     $before = (string) $note['body'];
-    $heading = ((string) ($row['agent'] ?? 'claude') === 'ai') ? '**Pinegrap AI:**' : '**Claude:**';
+    $heading = ws_note_answer_heading((string) ($row['agent'] ?? 'claude'));
 
     // The note is never cut to make room: an answer longer than what the
     // note has left is shortened instead, and when nothing fits the request
     // is set aside as failed, with the reason the screen shows, and the
     // note stays as it is.
-    $answer = ws_note_answer_fit($before, $heading, $answer);
+    $answer = ws_note_answer_fit($before, $heading, $answer, ws_ai_note_line($row));
 
     if ($answer === null) {
         db("UPDATE ws_ai_requests SET status = 'failed', note_done = 0, error = '" . e(lang('The note is full, so the answer could not be written under the line that asked.')) . "'

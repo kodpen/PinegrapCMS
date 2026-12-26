@@ -16,12 +16,12 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+include('init.php');
+
 // The file is written a row at a time, several queries a row: a file of
 // tens of thousands of rows stopped at PHP's default 30 seconds part way
 // through, with no result screen.
-ini_set('max_execution_time', '9999');
-
-include('init.php');
+pg_ini_set('max_execution_time', '9999');
 
 // A file over post_max_size empties the whole request; say so instead of
 // drawing the form again as if nothing had been sent.
@@ -31,6 +31,9 @@ validate_contacts_access($user);
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_import.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_screen.php');
+
+$liveform = new liveform('import_contacts');
 
 if (!$_POST) {
     // get all contact groups
@@ -63,13 +66,20 @@ if (!$_POST) {
         $output_contact_groups .= '
         <div class="col-12 md:col-4 my-3">
             <div class="d-flex align-items-center gap-3">
-                <input type="checkbox" class="pg-switch" name="contact_group_' . $contact_group['id'] . '" id="contact_group_' . $contact_group['id'] . '" value="1">
+                <input type="checkbox" class="pg-switch" name="contact_group_' . $contact_group['id'] . '" id="contact_group_' . $contact_group['id'] . '" value="1"' . (($liveform->get_field_value('contact_group_' . $contact_group['id']) === '1') ? ' checked' : '') . '>
                 <label class="pg-text-2 text-break" for="contact_group_' . $contact_group['id'] . '">' . h($contact_group['name']) . '</label>
             </div>
         </div>';
        
     }
     
+    // A refused file brings the form back as it was filled in.
+    $import_mode = $liveform->get_field_value('import_mode');
+    $import_mode = in_array($import_mode, array('only_import_unique_contacts', 'update_member_contacts'), true) ? $import_mode : 'import_all_contacts';
+    $mode_checked = function ($mode) use ($import_mode) {
+        return ($mode === $import_mode) ? ' checked' : '';
+    };
+
     // One Summary row of the status column: a label (plain text), its value
     // (HTML) and, unless it is the last row, the line under it.
     $status_row = function ($label, $value, $last) {
@@ -96,6 +106,7 @@ if (!$_POST) {
 <main id="content" class="container-fluid">
     <div class="row">
         <div class="col-12">
+            ' . $liveform->output_errors() . pg_list_run_notes('contacts', $user) . '
             <form id="import_contacts_form" name="form" action="import_contacts.php" method="post" class="product_form" enctype="multipart/form-data">
                 ' . get_token_field() . '
                 <input type="hidden" id="send_to" name="send_to" value="' . (isset($_REQUEST['send_to']) ? h($_REQUEST['send_to']) : '') . '" />
@@ -113,22 +124,23 @@ if (!$_POST) {
                                     <div id="file_help" class="form-text">' . h(lang('The first row of the file names the columns. A file exported from the contacts list can be imported as it is.')) . ' ' . h(lang('Recognised headings include First Name, Last Name, Email, Company, Job Title, Mobile Phone, Business Phone, Address, City, Zip Code, Country, Description and the column names of the export.')) . ' ' . h(lang('The headings may also be in Turkish, German, French or Spanish.')) . ' ' . h(lang('Spreadsheets drop the first zeros of a number and shorten long ones. Format the phone, zip code, member ID and affiliate code columns as text; the file of Export to Excel already is.')) . '</div>
                                     ' . pg_sheet_import_hint() . pg_upload_limit_hint() . '
                                 </div>
+                                ' . pg_csv_set_field($liveform->get_field_value('encoding'), true) . '
                                 ' . pg_import_dates_line() . '
                                 <div class="my-5" role="radiogroup" aria-labelledby="import_mode_label">
                                     <div class="form-label pg-field-label" id="import_mode_label">' . lang('Import Mode') . '</div>
                                     <div class="d-flex align-items-start gap-2 mb-3">
-                                        <input value="import_all_contacts" class="pg-radio" type="radio" id="import_all_contacts" name="import_mode" checked>
+                                        <input value="import_all_contacts" class="pg-radio" type="radio" id="import_all_contacts" name="import_mode"' . $mode_checked('import_all_contacts') . '>
                                         <label class="pg-text-2" for="import_all_contacts">' . h(lang('Import all contacts')) . '</label>
                                     </div>
                                     <div class="d-flex align-items-start gap-2 mb-3">
-                                        <input value="only_import_unique_contacts" class="pg-radio" type="radio" id="only_import_unique_contacts" name="import_mode" aria-describedby="only_import_unique_contacts_help">
+                                        <input value="only_import_unique_contacts" class="pg-radio" type="radio" id="only_import_unique_contacts" name="import_mode" aria-describedby="only_import_unique_contacts_help"' . $mode_checked('only_import_unique_contacts') . '>
                                         <div>
                                             <label class="pg-text-2" for="only_import_unique_contacts">' . h(lang('Only import contacts with unique email addresses')) . '</label>
                                             <div class="pg-field-help mt-0" id="only_import_unique_contacts_help">' . h(lang('A contact already on file with the address is not changed; it joins the contact groups selected below.')) . '</div>
                                         </div>
                                     </div>
                                     <div class="d-flex align-items-start gap-2 mb-3">
-                                        <input value="update_member_contacts" class="pg-radio" type="radio" id="update_member_contacts" name="import_mode" aria-describedby="update_member_contacts_help">
+                                        <input value="update_member_contacts" class="pg-radio" type="radio" id="update_member_contacts" name="import_mode" aria-describedby="update_member_contacts_help"' . $mode_checked('update_member_contacts') . '>
                                         <div>
                                             <label class="pg-text-2" for="update_member_contacts">' . h(lang('Update the contacts whose member ID matches')) . '</label>
                                             <div class="pg-field-help mt-0" id="update_member_contacts_help">' . h(lang('Filled cells replace what the contact has; empty cells clear nothing. A row without a match becomes a new contact. Nobody is opted in who was not.')) . '</div>
@@ -230,6 +242,8 @@ if (!$_POST) {
 </main>' .
     output_footer();
 
+    $liveform->remove_form();
+
 } else {
     // The form asks about the chosen file before the import, in JSON.
     if (isset($_POST['read_headings'])) {
@@ -244,43 +258,72 @@ if (!$_POST) {
 
     validate_token_field();
 
-    // A workbook comes in as the CSV file of its chosen sheet.
-    $sheet_refusal = pg_sheet_import_upload('file', lang('Import Contacts'));
+    // An import that was cut off is continued, begun again or given up; else a
+    // file was sent.
+    $run = pg_list_run_answer('contacts', $user);
+    $handle = null;
 
-    if ($sheet_refusal !== '') {
-        output_error(h($sheet_refusal) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    if (!$run) {
+        // A refused file brings the form back with its choices and the reason
+        // (HTML).
+        $refuse = function ($message) use ($liveform) {
+            $liveform->add_fields_to_session();
+            $liveform->mark_error('file', $message);
+            go(PATH . SOFTWARE_DIRECTORY . '/import_contacts.php?send_to=' . urlencode((string) ($_REQUEST['send_to'] ?? '')));
+        };
+
+        // A workbook comes in as the CSV file of its chosen sheet.
+        $sheet_refusal = pg_sheet_import_upload('file', lang('Import Contacts'));
+
+        if ($sheet_refusal !== '') {
+            $refuse(h($sheet_refusal));
+        }
+
+        // if no file was uploaded
+        if (!$_FILES['file']['name']) {
+            $refuse(lang('Please select a file.'));
+        }
+
+        $upload_limits = pg_upload_limits();
+        $upload_refusal = pg_upload_file_refusal($_FILES['file'], $upload_limits['file_max']);
+
+        if ($upload_refusal !== '') {
+            $refuse(h($upload_refusal));
+        }
+
+        // get file handle for uploaded CSV file
+        $handle = pg_csv_open($_FILES['file']['tmp_name'], $open_error, pg_csv_set_posted(), $csv_read);
+
+        if (!$handle) {
+            $refuse(h(pg_csv_open_message($open_error, $csv_read)));
+        }
+
+        // The header line says which separator the file uses (Excel in Turkish
+        // writes ';').
+        $separator = pg_csv_read_separator($handle);
+        $csv_escape = pg_contact_import_csv_escape($_FILES['file']['tmp_name']);
+        // get column names from first row of CSV file
+        $columns = fgetcsv($handle, 100000, $separator, '"', $csv_escape);
+
+        // if file is empty
+        if (!$columns) {
+            $refuse(lang('The file was empty.'));
+        }
+
+        $run = pg_list_run_file('contacts', $user, $_FILES['file'], $columns, $csv_escape, lang('Import Contacts'), $csv_read);
     }
 
-    // if no file was uploaded
-    if (!$_FILES['file']['name']) {
-        output_error(lang('Please select a file.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    if ($run['refusal'] !== '') {
+        output_error(h($run['refusal']) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
     }
 
-    $upload_limits = pg_upload_limits();
-    $upload_refusal = pg_upload_file_refusal($_FILES['file'], $upload_limits['file_max']);
-
-    if ($upload_refusal !== '') {
-        output_error(h($upload_refusal) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    if ($run['answer'] === 'drop') {
+        $liveform_view_contacts = new liveform('view_contacts');
+        $liveform_view_contacts->add_notice(h(lang('The import was given up. The rows that were done stay.')));
+        go(PATH . SOFTWARE_DIRECTORY . '/view_contacts.php');
     }
 
-    // get file handle for uploaded CSV file
-    $handle = pg_csv_open($_FILES['file']['tmp_name'], $open_error);
-
-    if (!$handle) {
-        output_error(h(pg_csv_open_message($open_error)) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
-    }
-
-    // The header line says which separator the file uses (Excel in Turkish
-    // writes ';').
-    $separator = pg_csv_read_separator($handle);
-    $csv_escape = pg_contact_import_csv_escape($_FILES['file']['tmp_name']);
-    // get column names from first row of CSV file
-    $columns = fgetcsv($handle, 100000, $separator, '"', $csv_escape);
-
-    // if file is empty
-    if (!$columns) {
-        output_error(lang('The file was empty.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
-    }
+    $columns = $run['head']['columns'];
 
     // create array with column field names
     $column_names = pg_contact_import_columns($columns, 'convert_column_name');
@@ -326,19 +369,27 @@ if (!$_POST) {
     // result instead of silently by the non-strict session.
     $column_lengths = pg_import_column_lengths(db_items("SHOW COLUMNS FROM contacts"));
 
-    // Rows changed or skipped, as array(line, reason).
-    $problems = array();
+    // What the import changes in its result is noted with the row, so that
+    // one that is cut off goes on with it: see pg_list_run_apply().
+    $note = function (...$change) use (&$run) {
+        pg_list_run_note($run, $change);
+    };
 
-    // The insert's values for one row, its problems added to $problems, with
+    // A row changed or skipped, with its reason; $skipped for the second.
+    $name_row = function ($line, $reason, $skipped = false) use ($note) {
+        $note('>', 'problems', $skipped ? array($line, $reason, true) : array($line, $reason));
+    };
+
+    // The insert's values for one row, its problems named, with
     // the opt-in columns of pg_contact_import_row_opt_in() last.
-    $contact_values = function ($row, $line, $opt_in_columns) use ($column_names, $columns, $column_lengths, &$problems) {
+    $contact_values = function ($row, $line, $opt_in_columns) use ($column_names, $columns, $column_lengths, $name_row) {
         $data_list = '';
 
         foreach ($column_names as $key => $column) {
             $read = pg_contact_import_value($column, $row[$key] ?? '', $column_lengths[$column] ?? 0, trim((string) $columns[$key]));
 
             if ($read['problem'] !== '') {
-                $problems[] = array($line, $read['problem']);
+                $name_row($line, $read['problem']);
             }
 
             if ($column === 'opt_in') {
@@ -350,7 +401,7 @@ if (!$_POST) {
                 $read = pg_import_affiliate_code($read['value'], trim((string) $columns[$key]));
 
                 if ($read['problem'] !== '') {
-                    $problems[] = array($line, $read['problem']);
+                    $name_row($line, $read['problem']);
                 }
             }
 
@@ -403,67 +454,70 @@ if (!$_POST) {
         return validate_contact_access($user, $contact_id) == true;
     };
 
-    $imported_contacts = 0;
-    $updated_contacts = 0;
-    $unaddressed_contacts = 0;
+    $keys = array_merge(array_keys($column_names), $consent_columns['asks'], $consent_columns['refuses']);
+    $rows = $handle ? pg_list_run_csv_rows($handle, $separator, $csv_escape, 1 + pg_csv_row_lines($columns)) : null;
+    $run_refusal = pg_list_run_begin($run, $rows, $keys, array(
+        // Contacts written, corrected, and written without an address.
+        'created' => 0,
+        'updated' => 0,
+        'unaddressed' => 0,
+        // Contacts on file before that joined a ticked group, by id, and how
+        // many memberships run again, by the group they came back to.
+        'joined' => array(),
+        'restarted' => array(),
+        // Contacts the file makes opted in whose address opted out earlier,
+        // and ones an update opted out because their new address did.
+        'kept_opted_out' => 0,
+        'moved_opted_out' => 0,
+        // The contacts this import added, the opted-in ones among them, and
+        // how many that were on file before a no in the file opted out.
+        'contacts' => array(),
+        'opted_in' => array(),
+        'opted_out_on_file' => 0,
+        // Rows whose Opt In cell said neither yes nor no.
+        'silent' => 0,
+        // Contacts created and not yet in the audit trail: written in
+        // batches, so a large file neither reads every new row at once nor
+        // one at a time.
+        'audit' => array(),
+        // The group rows written, announced once a group after the file.
+        'joins' => array(),
+        'announced' => array(),
+        'problems' => array(),
+        'users' => array(),
+    ));
 
-    // Contacts on file before that joined a ticked group, by id, and how many
-    // memberships run again, by the name of the group they came back to.
-    $joined_known = array();
-    $restarted_members = array();
-    $rows_with_values = 0;
+    if ($run_refusal !== '') {
+        output_error(h($run_refusal) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    }
 
-    // Contacts the file makes opted in whose address opted out earlier.
-    $kept_opted_out = 0;
-
-    // Contacts an update opted out because their new address opted out earlier.
-    $moved_opted_out = 0;
-
-    // The contacts this import added opted in, by id, and how many contacts
-    // that were on file before it a no in the file opted out.
-    $added_opted_in = array();
-    $opted_out_on_file = 0;
-    $added_ids = array();
-
-    // Rows whose Opt In cell said neither yes nor no.
-    $silent_opt_in = 0;
-
-    // Contacts created and not yet in the audit trail: written in batches, so
-    // a large file neither reads every new row at once nor one at a time.
-    $audit_created = array();
-
-    // The group rows written, announced once a group after the file.
-    $joins = array();
-
-    $next_line = 1 + pg_csv_row_lines($columns);
-
-    // loops through all rows of data in CSV file
-    while ($row = fgetcsv($handle, 100000, $separator, '"', $csv_escape)) {
-        // The file line the row starts on.
-        $line = $next_line;
-        $next_line += pg_csv_row_lines($row);
-
-        // Assume that this line does not have a value,
-        // until we find out otherwise.
-        $line_has_value = false;
-
-        // Loop through the columns for this line,
-        // in order to determine if at least one has a value.
-        foreach ($row as $value) {
-            // If the value is not blank, then this line has at least one value,
-            // so remember that and break out of loop.
-            if (trim($value) != '') {
-                $line_has_value = true;
-                break;
-            }
+    // The new contact of a row; one that an earlier try of the row wrote is
+    // not written again.
+    $add_contact = function ($row, $line, $row_opt_in) use (&$run, $contact_values, $column_list, $user) {
+        if ($run['made']) {
+            return $run['made'];
         }
 
-        // If this line has at least one value, then continue to process it.
-        if ($line_has_value == true) {
-            $rows_with_values++;
+        $data_list = $contact_values($row, $line, $row_opt_in['values']) . "'$user[id]', UNIX_TIMESTAMP()";
+        mysqli_query(db::$con, "INSERT INTO contacts ($column_list) VALUES ($data_list)") or output_error('Query failed.');
+        $run['past_contacts'] = true;
+
+        return mysqli_insert_id(db::$con);
+    };
+
+    // Contacts corrected by the file are asked about once, after it.
+    pg_contact_left_behind_batch(true);
+
+    // loops through all rows of data in CSV file
+    while ($entry = pg_list_run_next($run)) {
+        // The file line the row starts on.
+        $line = $entry['line'];
+        $row = $entry['cells'];
+
+        if (!pg_list_run_gone($run, $line)) {
             $contact_id = 0;
             $row_opt_in = pg_contact_import_row_opt_in(pg_contact_import_consent_values(array(), $row, $consent_columns), $opt_in_agreed);
-            $kept_before = $kept_opted_out;
+            $row_kept = false;
 
             // The address as it is stored, for the insert and for every
             // comparison below.
@@ -481,21 +535,21 @@ if (!$_POST) {
             // spreadsheet shortened.
             if (pg_contact_import_row_empty($row, $column_names)) {
                 foreach (pg_contact_import_shortened_problems($row, $column_names, $columns) as $problem) {
-                    $problems[] = array($line, $problem);
+                    $name_row($line, $problem);
                 }
 
-                $problems[] = array($line, ($refused_address !== '')
+                $name_row($line, ($refused_address !== '')
                     ? lang(array('string' => 'The e-mail address "{var:1}" cannot be used and the row names nobody else, so it was not imported.', 'vars' => array($refused_address)))
                     : lang('The row has nothing that names a contact, so it was not imported.'), true);
                 continue;
             }
 
             if ($row_opt_in['silent']) {
-                $silent_opt_in++;
+                $note('+', 'silent');
             }
 
             foreach (pg_contact_import_consent_problems($row, $consent_columns, $columns) as $problem) {
-                $problems[] = array($line, $problem);
+                $name_row($line, $problem);
             }
 
             // A member's row with an unreadable end date makes no contact; a no
@@ -504,8 +558,12 @@ if (!$_POST) {
 
             $row_action = '';
             $known_id = 0;
+            $run['made'] = ($run['resumed'] && empty($run['past_contacts']))
+                ? pg_list_run_contact_made($run, pg_list_run_contact_texts($row, $column_names, $columns, $column_lengths), $user['id'])
+                : 0;
 
-            if ($updates_members) {
+            // A contact the row itself wrote before is no match to correct.
+            if ($updates_members && !$run['made']) {
                 $member_id = ($member_id_key === false)
                     ? array('value' => '', 'problem' => '')
                     : pg_contact_import_value('member_id', $row[$member_id_key] ?? '', $column_lengths['member_id'] ?? 0, 'member_id');
@@ -514,23 +572,28 @@ if (!$_POST) {
                 $known_id = $decision['contact_id'];
 
                 if (($row_action === 'skip') && ($decision['reason'] !== 'end')) {
-                    $problems[] = array($line, pg_contact_import_member_skip_sentence($decision['reason'], $row[$member_id_key]), true);
+                    $name_row($line, pg_contact_import_member_skip_sentence($decision['reason'], $row[$member_id_key] ?? ''), true);
                 }
             }
 
             if (isset($email_address_key) && ($email_address['problem'] !== '') && ($row_action !== 'skip')) {
-                $problems[] = array($line, ($row_action === 'update')
+                $name_row($line, ($row_action === 'update')
                     ? pg_contact_import_kept_sentence(trim((string) $columns[$email_address_key]), $refused_address)
                     : $email_address['problem']);
             }
 
             if ($member_end_problem !== '') {
-                $problems[] = array($line, $member_end_problem, true);
+                $name_row($line, $member_end_problem, true);
             }
 
             // The address the row stands for: a no in it reaches the contacts
             // that have it, and its left lists are not joined again.
             $row_address = isset($email_address_key) ? $row[$email_address_key] : '';
+
+            // Of a new contact only: a row that updates one opts nobody in.
+            if (($row_action !== 'update') && ($row_action !== 'skip')) {
+                $row_opt_in = pg_contact_import_hold_refusal($row_opt_in, $row_address, $opt_in_key !== false);
+            }
 
             switch (($member_end_problem === '') ? $_POST['import_mode'] : '') {
                 case 'update_member_contacts':
@@ -541,26 +604,30 @@ if (!$_POST) {
                     if ($row_action === 'update') {
                         // The contact may be one of this file's, whose create
                         // line has to stand before its update line.
-                        pg_audit_record_many('create', 'contacts', pg_audit_created_rows($audit_created));
-                        $audit_created = array();
+                        pg_list_run_audit($run);
 
+                        $begun = pg_list_run_doing($run, $known_id, true);
                         $read = pg_contact_import_update_values($row, $column_names, $columns, $column_lengths);
                         $written = pg_contact_import_update($known_id, $read['values'], $row_opt_in['refused'], $user['id']);
 
+                        if ($begun) {
+                            $written = pg_list_run_update_again($known_id, $written, $begun, $row_opt_in['refused'], $user['id']);
+                        }
+
                         foreach (array_merge($read['problems'], $written['problems']) as $problem) {
-                            $problems[] = array($line, $problem);
+                            $name_row($line, $problem);
                         }
 
                         $row_address = $written['after']['email_address'];
-                        $updated_contacts++;
+                        $note('+', 'updated');
 
                         if (($written['before']['opt_in'] === '1') && ($written['after']['opt_in'] !== '1')) {
-                            if (isset($added_ids[$known_id])) {
-                                unset($added_opted_in[$known_id]);
+                            if (isset($run['totals']['contacts'][$known_id])) {
+                                $note('-', 'opted_in', $known_id);
                             } elseif ($row_opt_in['refused']) {
-                                $opted_out_on_file++;
+                                $note('+', 'opted_out_on_file');
                             } else {
-                                $moved_opted_out++;
+                                $note('+', 'moved_opted_out');
                             }
                         }
 
@@ -569,32 +636,22 @@ if (!$_POST) {
 
                     // A row without a match is imported as in the next mode.
                 case 'import_all_contacts':
-                    $data_list = $contact_values($row, $line, $row_opt_in['values']) . "'$user[id]', UNIX_TIMESTAMP()";
-                    
-                    // insert row of data into database
-                    $query = "INSERT INTO contacts ($column_list) VALUES ($data_list)";
-                    $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-                    
-                    $contact_id = mysqli_insert_id(db::$con);
-                    
+                    $contact_id = $add_contact($row, $line, $row_opt_in);
+
                     // if e-mail address exists
                     if (isset($email_address_key) && ($row[$email_address_key] != '')) {
                         // check to see if contact should be opted out
-                        $query = "SELECT id FROM contacts WHERE " . pg_contact_refused_sql() . " AND (email_address = ?) AND (id != ?)";
-                        $result = db_q($query, array((string) $row[$email_address_key], (string) $contact_id)) or output_error('Query failed.');
+                        $query = "SELECT id FROM contacts WHERE " . pg_contact_refused_sql() . " AND (" . pg_email_address_sql('email_address', $row[$email_address_key]) . ") AND (id != ?)";
+                        $result = db_q($query, array((string) $contact_id)) or output_error('Query failed.');
                         
                         // if a contact was found
                         if (mysqli_num_rows($result) > 0) {
                             $query = "UPDATE contacts SET opt_in = 0" . pg_contact_answered_sql() . " WHERE (id = ?) AND (opt_in = 1)";
                             $result = db_q($query, array((string) $contact_id)) or output_error('Query failed.');
-                            $kept_opted_out += max(0, (int) mysqli_affected_rows(db::$con));
+                            $row_kept = mysqli_affected_rows(db::$con) > 0;
                         }
                     }
 
-                    $audit_created[] = $contact_id;
-                    
-                    $imported_contacts++;
-                    
                     break;
                     
                 case 'only_import_unique_contacts':
@@ -602,16 +659,16 @@ if (!$_POST) {
                     $unique = true;
                     
                     // if e-mail address data was supplied in CSV file
-                    if (isset($email_address_key)) {
+                    if (isset($email_address_key) && !$run['made']) {
                         // if e-mail address is not empty
                         if ($row[$email_address_key] != '') {
                             // the contacts that have the e-mail address already
-                            $address_ids = pg_contact_import_ids("SELECT id FROM contacts WHERE email_address = ? ORDER BY id", array((string) $row[$email_address_key]));
+                            $address_ids = pg_contact_import_ids("SELECT id FROM contacts WHERE " . pg_email_address_sql('email_address', $row[$email_address_key]) . " ORDER BY id", array());
                             $unique = !$address_ids;
 
                             if (!$unique) {
                                 $known_id = pg_contact_import_known_contact($address_ids, $may_edit);
-                                $problems[] = array($line, ($known_id > 0)
+                                $name_row($line, ($known_id > 0)
                                     ? lang(array('string' => 'A contact with the e-mail address "{var:1}" already exists, so the row was not imported.', 'vars' => array($row[$email_address_key])))
                                     : lang(array('string' => 'A contact with the e-mail address "{var:1}" already exists and you may not edit it, so the row was not imported.', 'vars' => array($row[$email_address_key]))));
                             }
@@ -624,27 +681,29 @@ if (!$_POST) {
 
                     // if contact is unique
                     if ($unique == true) {
-                        $data_list = $contact_values($row, $line, $row_opt_in['values']) . "'$user[id]', UNIX_TIMESTAMP()";
-                        
-                        // insert row of data into database
-                        $query = "INSERT INTO contacts ($column_list) VALUES ($data_list)";
-                        $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-                        
-                        $contact_id = mysqli_insert_id(db::$con);
-
-                        $audit_created[] = $contact_id;
-
-                        $imported_contacts++;
+                        $contact_id = $add_contact($row, $line, $row_opt_in);
                     }
                     
                     break;
             }
             
             if ($contact_id) {
-                $added_ids[$contact_id] = true;
+                $contact_id = (int) $contact_id;
+                $note('=', 'contacts', $contact_id, 1);
+                $note('>', 'audit', $contact_id);
+                $note('+', 'created');
+
+                // One that an earlier try wrote may be opted out by now.
+                if ($run['made'] && ($row_opt_in['values']['opt_in'] === '1')) {
+                    $row_kept = (pg_contact_import_stored($contact_id)['opt_in'] !== '1');
+                }
+
+                if ($row_kept || !empty($row_opt_in['held'])) {
+                    $note('+', 'kept_opted_out');
+                }
 
                 if (!isset($email_address_key) || ($row[$email_address_key] === '')) {
-                    $unaddressed_contacts++;
+                    $note('+', 'unaddressed');
                 }
 
                 if (in_array('affiliate_approved', $column_names, true)) {
@@ -652,8 +711,8 @@ if (!$_POST) {
                 }
 
                 // Opted in, unless the address opted out earlier.
-                if (($row_opt_in['values']['opt_in'] === '1') && ($kept_opted_out === $kept_before)) {
-                    $added_opted_in[$contact_id] = true;
+                if (($row_opt_in['values']['opt_in'] === '1') && !$row_kept) {
+                    $note('=', 'opted_in', $contact_id, 1);
 
                     if ($opt_in_key === false) {
                         pg_contact_import_consent(isset($email_address_key) ? $row[$email_address_key] : '', $contact_id);
@@ -664,19 +723,15 @@ if (!$_POST) {
             // A no in the file counts for the address, also when the row
             // itself is left out because a contact with it exists.
             if ($row_opt_in['refused'] && ($row_address !== '')) {
-                foreach (pg_contact_import_refuse_address($row_address, $contact_id, $audit_created) as $refused_id) {
-                    if (isset($added_ids[$refused_id])) {
-                        unset($added_opted_in[$refused_id]);
-                    } else {
-                        $opted_out_on_file++;
-                    }
-                }
+                pg_list_run_refuse($run, $row_address, $contact_id);
             }
 
             // if contact was created, assign contact to contact groups
             if ($contact_id) {
+                $joined = pg_list_run_was($run, array('>', 'joins'));
+
                 // loop through all checked contact groups
-                foreach ($contact_groups as $contact_group) {
+                foreach ($joined ? array() : pg_list_run_groups_left($contact_id, $contact_groups, $run['made'] > 0) as $contact_group) {
                     // assign contact to this contact group
                     $query =
                         "INSERT INTO contacts_contact_groups_xref (
@@ -688,7 +743,9 @@ if (!$_POST) {
                     $result = db_q($query, array((string) $contact_id, (string) $contact_group['id'])) or output_error('Query failed.');
                 }
 
-                $joins = pg_contact_import_joins_add($joins, $contact_id, $contact_groups);
+                if (!$joined && $contact_groups) {
+                    $note('>', 'joins', array($contact_id, array_map('intval', array_column($contact_groups, 'id'))));
+                }
 
                 // A list the address left stays left for the new contact.
                 if ($contact_groups && isset($email_address_key) && ($row[$email_address_key] != '')) {
@@ -701,7 +758,7 @@ if (!$_POST) {
                             AND (contacts.id != '" . (int) $contact_id . "')
                             AND (opt_in.opt_in = 0)"), 'contact_group_id');
 
-                    foreach (pg_contact_import_list_opt_outs(array_column($contact_groups, 'id'), $left_group_ids) as $left_group_id) {
+                    foreach (pg_contact_import_list_opt_outs(pg_list_run_lists_left($contact_id, array_column($contact_groups, 'id'), $run['made'] > 0), $left_group_ids) as $left_group_id) {
                         db_q("INSERT INTO opt_in (contact_id, contact_group_id, opt_in) VALUES (?, ?, '0')", array((string) $contact_id, (string) $left_group_id)) or output_error('Query failed.');
                     }
                 }
@@ -710,11 +767,20 @@ if (!$_POST) {
             // A contact already on file joins the ticked groups it is not in,
             // never a list its address left.
             if ($known_id) {
+                $begun = pg_list_run_doing($run, $known_id, false);
                 $joined = pg_contact_import_join_known($known_id, $row_address, array_column($contact_groups, 'id'), !$updates_members);
-                $joins = pg_contact_import_joins_add($joins, $known_id, $joined);
 
-                if ($joined && !isset($added_ids[$known_id])) {
-                    $joined_known[$known_id] = true;
+                // An earlier try of the row may have joined it to some.
+                if ($begun) {
+                    $joined = array_values(array_intersect(array_diff(pg_list_run_groups($known_id), $begun['groups']), array_column($contact_groups, 'id')));
+                }
+
+                if ($joined) {
+                    $note('>', 'joins', array($known_id, array_map('intval', $joined)));
+                }
+
+                if ($joined && !isset($run['totals']['contacts'][$known_id])) {
+                    $note('=', 'joined', $known_id, 1);
                 }
             }
 
@@ -722,35 +788,43 @@ if (!$_POST) {
             if ($row_action === 'update') {
                 $membership_group = pg_membership_restart_join($known_id, $written['before'], $written['after']);
 
+                if (($membership_group === '') && $begun && !in_array((int) MEMBERSHIP_CONTACT_GROUP_ID, $begun['groups'], true)
+                    && pg_membership_restarted($written['before'], $written['after'], date('Y-m-d')) && in_array((int) MEMBERSHIP_CONTACT_GROUP_ID, pg_list_run_groups($known_id), true)) {
+                    $membership_group = (string) db_value("SELECT name FROM contact_groups WHERE id = '" . (int) MEMBERSHIP_CONTACT_GROUP_ID . "'");
+                }
+
                 if ($membership_group !== '') {
-                    $restarted_members[$membership_group] = ($restarted_members[$membership_group] ?? 0) + 1;
+                    $note('+', 'restarted', $membership_group);
                 }
             }
 
-            if (count($audit_created) >= 200) {
-                pg_audit_record_many('create', 'contacts', pg_audit_created_rows($audit_created));
-                $audit_created = array();
+            if (count($run['totals']['audit']) >= 200) {
+                pg_list_run_audit($run);
             }
         }
     }
-    fclose($handle);
 
-    if ($rows_with_values === 0) {
+    $totals = $run['totals'];
+    $problems = $totals['problems'];
+
+    if ($run['head']['total'] === 0) {
+        pg_list_run_finish($run);
         output_error(h(lang('The file has no rows under its headings, so nothing was imported.')) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
     }
 
-    pg_audit_record_many('create', 'contacts', pg_audit_created_rows($audit_created));
+    pg_list_run_audit($run);
+    pg_contact_left_behind_batch(false);
 
     // After every row and its opt_in rows: "joined a group" campaign profiles
     // and flows start for the imported contacts, as for every other door.
-    pg_contact_import_announce_joins($joins);
+    $run_result = pg_list_run_result($run, pg_list_run_announce($run));
     
     $import_result = pg_contact_import_result($import_mode, array(
-        'created' => $imported_contacts,
-        'updated' => $updated_contacts,
-        'skipped' => $rows_with_values - $imported_contacts - $updated_contacts,
-        'joined' => count($joined_known),
-        'unaddressed' => $unaddressed_contacts,
+        'created' => $totals['created'],
+        'updated' => $totals['updated'],
+        'skipped' => $run['head']['total'] - $totals['created'] - $totals['updated'],
+        'joined' => count($totals['joined']),
+        'unaddressed' => $totals['unaddressed'],
     ));
 
     log_activity($import_result['notices'][0], $_SESSION['sessionusername']);
@@ -761,7 +835,7 @@ if (!$_POST) {
         $liveform_view_contacts->add_notice(h($notice));
     }
 
-    foreach ($restarted_members as $group_name => $count) {
+    foreach ($totals['restarted'] as $group_name => $count) {
         $liveform_view_contacts->add_notice(h(lang(array('string' => 'Contacts whose membership runs again, so they are back in the contact group {var:1}: {var:2}', 'vars' => array((string) $group_name, pg_format_number($count, 0))))));
     }
 
@@ -769,9 +843,9 @@ if (!$_POST) {
         $liveform_view_contacts->add_warning(h(lang('The file has no Member ID column, so no contact could be matched and its rows became new contacts.')));
     }
 
-    $opt_in_result = pg_contact_import_opt_in_result($imported_contacts, count($added_opted_in), $opted_out_on_file, $kept_opted_out, $updates_members, $moved_opted_out, $silent_opt_in);
+    $opt_in_result = pg_contact_import_opt_in_result($totals['created'], count($totals['opted_in']), $totals['opted_out_on_file'], $totals['kept_opted_out'], $updates_members, $totals['moved_opted_out'], $totals['silent']);
 
-    foreach ($opt_in_result['notices'] as $notice) {
+    foreach (array_merge($opt_in_result['notices'], $run_result['notices']) as $notice) {
         $liveform_view_contacts->add_notice(h($notice));
     }
 
@@ -783,7 +857,7 @@ if (!$_POST) {
         $liveform_view_contacts->add_warning(h(lang(array('string' => 'These columns fill the same field as an earlier column and were left out: {var:1}', 'vars' => array(pg_csv_headings_text($repeated_headings))))));
     }
 
-    foreach ($opt_in_result['warnings'] as $warning) {
+    foreach (array_merge($run_result['warnings'], $opt_in_result['warnings']) as $warning) {
         $liveform_view_contacts->add_warning(h($warning));
     }
 
@@ -793,6 +867,8 @@ if (!$_POST) {
         $liveform_view_contacts->add_warning('<span class="text-break">' . implode('<br>', array_map('h', pg_csv_problem_list($updates_members ? pg_contact_import_skipped_first($problems) : $problems))) . '</span>');
     }
     
+    pg_list_run_finish($run);
+
     // If there is a send to value then send user back to that screen
     if ((isset($_REQUEST['send_to']) == TRUE) && ($_REQUEST['send_to'] != '')) {
         header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path(($_REQUEST['send_to'] ?? '')));

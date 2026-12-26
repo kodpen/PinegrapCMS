@@ -24,6 +24,7 @@ include('init.php');
 pg_guest_page_language();
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/application_jurors.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
 
 // A personal page: never kept by a cache, never indexed, never framed, and
 // the signed address is not handed to another site as a referrer.
@@ -42,14 +43,14 @@ $af_fix = pg_application_fix_find($af_token);
 $af_state = pg_application_fix_link_state($af_fix['entry'] ?? null, $af_fix['program']['status'] ?? 0, $af_fix['program']['closes_at'] ?? 0, time());
 $af_page = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/application_fix.php';
 $af_form_name = $af_fix ? (string) db_value("SELECT form_name FROM custom_form_pages WHERE page_id = '" . (int) $af_fix['program']['page_id'] . "'") : '';
-$af_title = ($af_form_name !== '') ? $af_form_name : ($af_fix['program']['name'] ?? lang('Your entry'));
+$af_title = ($af_form_name !== '') ? $af_form_name : ($af_fix['program']['name'] ?? lang('Your application'));
 
 if ($af_state !== 'open') {
     $af_words = array(
         'invalid' => array(404, lang('This link is not valid. A newer correction link may have replaced it.')),
-        'expired' => array(410, lang('This link has expired: the programme no longer takes entries.')),
-        'decided' => array(410, lang('A decision was made on your entry, so it can no longer be changed.')),
-        'done'    => array(200, lang('Your entry meets the programme\'s rules. Thank you, nothing more is needed.')),
+        'expired' => array(410, lang('This link has expired: the programme no longer takes applications.')),
+        'decided' => array(410, lang('A decision was made on your application, so it can no longer be changed.')),
+        'done'    => array(200, lang('Your application meets the programme\'s rules. Thank you, nothing more is needed.')),
     );
     set_response_code($af_words[$af_state][0]);
     print output_header_secure(array('title' => $af_title))
@@ -92,6 +93,8 @@ foreach ($af_fix['entry']['eligibility_note'] ? (json_decode((string) $af_fix['e
 }
 
 $af_inputs = '';
+// The page takes any file the site does not block (pg_application_fix_upload_refusal()).
+$af_takes = pg_file_box_takes(array(), pg_upload_limits()['file_max']);
 
 foreach ($af_fields as $field) {
     $id = (int) $field['id'];
@@ -100,7 +103,8 @@ foreach ($af_fields as $field) {
 
     if ((string) $field['type'] === 'file upload') {
         $control = (($field['file'] !== '') ? '<div class="pg-field-help mb-2">' . h(lang(array('string' => 'Sent now: {var:1}', 'vars' => array($field['file'])))) . '</div>' : '')
-            . '<input type="file" class="pg-input" id="af_' . $id . '" name="' . $name . '">';
+            . '<input type="file" class="pg-input" id="af_' . $id . '" name="' . $name . '"' . pg_file_box_attributes_html($af_takes, 'af_' . $id) . '>'
+            . pg_file_box_line_html($af_takes, 'af_' . $id, 'pg-field-help mt-2');
     } elseif ($field['options'] && ((string) $field['type'] === 'check box')) {
         $control = '';
 
@@ -127,14 +131,15 @@ foreach ($af_fields as $field) {
 }
 
 $af_content = (($af_error !== '') ? '<div class="alert theme-danger" role="alert">' . h($af_error) . '</div>' : '')
-    . (!empty($_GET['again']) ? '<div class="alert theme-warning" role="status">' . h(lang('Your answers were saved, but the entry does not meet the programme\'s rules yet.')) . '</div>' : '')
-    . '<p>' . h(lang(array('string' => 'Your entry to "{var:1}" does not meet the programme\'s rules yet:', 'vars' => array($af_fix['program']['name'])))) . '</p>'
+    . (!empty($_GET['again']) ? '<div class="alert theme-warning" role="status">' . h(lang('Your answers were saved, but the application does not meet the programme\'s rules yet.')) . '</div>' : '')
+    . '<p>' . h(lang(array('string' => 'Your application to "{var:1}" does not meet the programme\'s rules yet:', 'vars' => array($af_fix['program']['name'])))) . '</p>'
     . (($af_reasons !== '') ? '<ul class="mb-5">' . $af_reasons . '</ul>' : '')
     . '<form method="post" action="' . h(pg_tr_script_url($af_page . '?t=' . $af_token)) . '" enctype="multipart/form-data">' . get_token_field()
     . '<input type="hidden" name="t" value="' . h($af_token) . '">'
     . $af_inputs
-    . '<p class="pg-field-help">' . h(lang('Only these answers can be changed; the rest of your entry stays as you sent it.')) . '</p>'
+    . '<p class="pg-field-help">' . h(lang('Only these answers can be changed; the rest of your application stays as you sent it.')) . '</p>'
     . '<button type="submit" class="pg-button pg-button-fill">' . h(lang('Save the corrections')) . '</button></form>';
+$af_content = pg_file_box_inject($af_content);
 
 print output_header_secure(array('title' => $af_title))
     . pg_secure_card('bi-pencil-square', $af_title, $af_content)

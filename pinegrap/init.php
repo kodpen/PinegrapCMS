@@ -899,7 +899,7 @@ if (version_compare(PHP_VERSION, '5.1.3', '>=') == true) {
     }
 
     // Update timezone in MySQL to match PHP timezone.
-    db("SET time_zone='" . date('P') . "'");
+    pg_site_session_zone_set();
 
     // Otherwise this is a site with an old PHP version, so just set the server timezone to empty string.
 } else {
@@ -1197,13 +1197,18 @@ if (ECOMMERCE == true) {
     if (isset($_SESSION['ecommerce']['order_id']) && ($_SESSION['ecommerce']['order_id'] ?? '')) {
 
         $order = db_item(
-            "SELECT status FROM orders WHERE id = '" . e(($_SESSION['ecommerce']['order_id'] ?? '')) . "'"
+            "SELECT id, status, transaction_id, payment_method FROM orders WHERE id = '" . e(($_SESSION['ecommerce']['order_id'] ?? '')) . "'"
         );
 
         // If order was not found (e.g. deleted), or has already been completed, then this order
         // is not allowed to be active for the visitor, so remove it from session.
         if (!$order or $order['status'] != 'incomplete') {
             unset($_SESSION['ecommerce']['order_id']);
+
+        // A form may write the customer or the billing details: an order under a payment takes
+        // them from the visit that started the payment alone.
+        } elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+            pg_order_under_payment_visit($order, $_GET);
         }
     }
 

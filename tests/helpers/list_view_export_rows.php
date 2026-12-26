@@ -72,6 +72,17 @@ function list_view_export_rows_users()
 	return array('columns' => $columns, 'cells' => pg_list_cells_export(list_view_export_rows_blank($columns), pg_user_list_export_figures($row)));
 }
 
+function list_view_export_rows_comments()
+{
+	$record = array('id' => '7', 'page_id' => '4', 'item_id' => '0', 'item_type' => '', 'subject' => '', 'name' => 'Ada', 'message' => 'Merhaba', 'rating' => '4',
+		'file_name' => null, 'published' => '0', 'publish_date_and_time' => '2030-05-06 14:30:00', 'publish_cancel' => '1', 'featured' => '1', 'page_name' => 'blog',
+		'page_type' => 'standard', 'page_folder' => '1', 'comments_rating' => '1', 'created_username' => 'admin', 'reference_code' => null,
+		'product_group_address_name' => null, 'product_address_name' => null, 'verified_order_id' => '0', 'kind' => 'comment', 'answer_count' => '0',
+		'created_timestamp' => (string) list_view_export_rows_time());
+
+	return array('columns' => pg_comment_list_columns(true), 'cells' => pg_comment_list_cells($record, array()));
+}
+
 function list_view_export_rows_contacts()
 {
 	$columns = pg_contact_list_columns('all_contacts', true, true) + pg_contact_list_hot_columns(array(), true);
@@ -244,6 +255,18 @@ function list_view_export_rows_key_codes()
 	return array('columns' => pg_key_code_list_columns(), 'cells' => pg_key_code_list_row_cells($key_code, '2026-11-05', array()));
 }
 
+function list_view_export_rows_short_links()
+{
+	$link = array(
+		'id' => '7', 'name' => 'promo', 'destination_type' => 'url', 'page_id' => '0', 'page_name' => null, 'product_group_id' => '0', 'product_id' => '0',
+		'product_group_address_name' => null, 'product_address_name' => null, 'url' => '/new', 'file_id' => '0', 'file_name' => null, 'tracking_code' => '', 'redirect_code' => '301', 'is_pattern' => '0',
+		'created_timestamp' => (string) list_view_export_rows_time(), 'last_modified_timestamp' => (string) list_view_export_rows_time(),
+		'created_username' => 'ali', 'last_modified_username' => 'ali',
+	);
+
+	return array('columns' => pg_short_link_list_columns(true, true), 'cells' => pg_short_link_list_cells($link, array()));
+}
+
 function list_view_export_rows_stock_moves()
 {
 	$record = array(
@@ -318,10 +341,18 @@ function list_view_export_rows_erp_orders_to_invoice()
 {
 	$order = array(
 		'id' => '12', 'order_number' => '1042', 'order_date' => (string) list_view_export_rows_time(), 'total' => '125050', 'status' => 'complete',
-		'payment_method' => 'Credit/Debit Card', 'transaction_id' => '', 'paid_at' => (string) list_view_export_rows_time(), 'gift_card_short' => '0', 'customer' => 'Yıldız Ltd',
+		'payment_method' => 'Credit/Debit Card', 'transaction_id' => '', 'paid_at' => (string) list_view_export_rows_time(), 'gift_card_short' => '0', 'billing_company' => 'Yıldız Ltd',
 	);
 
 	return array('columns' => pg_erp_order_invoice_list_columns(), 'cells' => pg_erp_order_invoice_list_rows(array($order), '/erp_orders_to_invoice.php')[0]['cells']);
+}
+
+function list_view_export_rows_not_found()
+{
+	$record = array('id' => '7', 'path' => 'eski/adres', 'referrer' => 'https://example.com/a', 'hit_count' => '1204', 'crawler_hits' => '0',
+		'first_seen' => (string) list_view_export_rows_time(), 'last_seen' => (string) list_view_export_rows_time());
+
+	return array('columns' => pg_not_found_log_list_columns(), 'cells' => pg_not_found_log_list_rows(array($record), array(), '/view_not_found_log.php')[0]['cells']);
 }
 
 // The builder of each server list, by its name in pg_list_table_definitions().
@@ -331,13 +362,16 @@ function list_view_export_rows_builders()
 		'view_pages' => 'list_view_export_rows_pages',
 		'view_users' => 'list_view_export_rows_users',
 		'view_contacts' => 'list_view_export_rows_contacts',
+		'view_comments' => 'list_view_export_rows_comments',
 		'view_submitted_forms' => 'list_view_export_rows_submitted_forms',
 		'view_products' => 'list_view_export_rows_products',
 		'view_orders' => 'list_view_export_rows_orders',
 		'view_gift_cards' => 'list_view_export_rows_gift_cards',
 		'view_key_codes' => 'list_view_export_rows_key_codes',
+		'view_short_links' => 'list_view_export_rows_short_links',
 		'view_log' => 'list_view_export_rows_site_log',
 		'view_audit_log' => 'list_view_export_rows_audit',
+		'view_not_found_log' => 'list_view_export_rows_not_found',
 		'view_waf_log' => 'list_view_export_rows_waf',
 		'view_stock_moves' => 'list_view_export_rows_stock_moves',
 		'view_commissions' => 'list_view_export_rows_commissions',

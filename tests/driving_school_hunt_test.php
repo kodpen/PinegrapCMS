@@ -107,7 +107,7 @@ function test_driving_school_moved_words_follow_the_message()
 	$mailed = 'Your booking has been moved. An e-mail with the new time is on its way.';
 
 	pg_assert_same(lang($mailed), pg_booking_manage_moved_text(true));
-	pg_assert_same(lang('Your booking has been moved. Keep the address of this page: an earlier link no longer opens the booking.'), pg_booking_manage_moved_text(false));
+	pg_assert_same(lang('Your booking has been moved. The link you have opens it as before.'), pg_booking_manage_moved_text(false));
 
 	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/booking_manage.php');
 	pg_assert_contains("pg_booking_manage_moved_text(pg_booking_message_mailed(\$bm_id, 'rescheduled', (int) \$bm_row['updated_at']))", $page);
@@ -116,10 +116,10 @@ function test_driving_school_moved_words_follow_the_message()
 
 function test_driving_school_office_hears_that_nothing_was_sent()
 {
-	pg_assert_same('', pg_booking_untold_text(true));
-	pg_assert_same(lang('No e-mail or text message was sent to the customer. Please tell them yourself.'), pg_booking_untold_text(false));
+	pg_assert_same(lang('No e-mail or text message was sent to the customer. Please tell them yourself.'), pg_booking_message_told_text(array()));
 
 	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_booking.php');
-	pg_assert_contains("\$move_tell ? pg_booking_untold_text(pg_booking_message_made(\$booking_id, 'rescheduled', \$booking_now)) : ''", $page, 'a move the customer is told of');
-	pg_assert_contains('pg_booking_untold_text(pg_booking_message_made($booking_id, $booking_event, $booking_now))', $page, 'a cancel and a request confirmed');
+	pg_assert_contains("pg_booking_message_told_notice(\$notice, \$booking, 'rescheduled', \$booking_now, \$user)", $page, 'a move the customer is told of');
+	pg_assert_contains('pg_booking_message_told_notice($notice, $after, $booking_event, $booking_now, $user)', $page, 'a cancel and a request confirmed');
+	pg_assert_contains("pg_booking_message_told_notice(\$notice, \$after, 'confirmed', \$booking_now, \$user)", $page, 'a visitor\'s hold confirmed');
 }

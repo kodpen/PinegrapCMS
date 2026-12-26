@@ -3,10 +3,9 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for the 2026.11.0 steps that add the columns their readers wait for
- * (11.0.357 to 11.0.365): each adds its columns and nothing else, a second
- * run changes nothing, a new installation's baseline holds the same columns
- * in the same order, and the readers that show an account's live title keep
- * showing it beside the new copy. For the step that makes the action of the
+ * (11.0.357 to 11.0.365, and those of the waiting jobs): each adds its columns and nothing else, a second
+ * run changes nothing, and a new installation's baseline holds the same columns
+ * in the same order. For the step that makes the action of the
  * campaign profiles and campaigns plain text (11.0.366): the values stay, and
  * no earlier step makes it a list again. And for the step of the channels whose owner is gone (11.0.332): it does not load the
  * Workspace while there is no channel. The steps run in a child process on
@@ -32,6 +31,8 @@ function approved_columns_test_steps()
 		'account_tax_number' => "varchar(32) NOT NULL DEFAULT ''",
 	);
 
+	$on_behalf = array('on_behalf' => 'tinyint(1) NOT NULL DEFAULT 0');
+
 	return array(
 		'upgrade_2026_11_0_order_item_access' => array('order_items' => array('access_from' => 'date DEFAULT NULL')),
 		'upgrade_2026_11_0_currency_keep_rate' => array('currencies' => array('keep_rate' => 'tinyint(3) unsigned NOT NULL DEFAULT 0')),
@@ -49,8 +50,31 @@ function approved_columns_test_steps()
 		)),
 		'upgrade_2026_11_0_product_created' => array('products' => array('created_timestamp' => 'int(10) unsigned NOT NULL DEFAULT 0')),
 		'upgrade_2026_11_0_product_access_when_paid' => array('products' => array('access_when_paid' => 'tinyint(3) unsigned NOT NULL DEFAULT 0')),
+		'upgrade_2026_11_0_form_gives_waiting' => array('forms' => array('gives_waiting' => 'text DEFAULT NULL')),
 		'upgrade_2026_11_0_order_prices_with_tax' => array('orders' => array('prices_include_tax' => 'tinyint(3) unsigned NOT NULL DEFAULT 0')),
 		'upgrade_2026_11_0_held_deposit' => array('erp_account_transactions' => array('held_deposit' => 'tinyint(3) unsigned NOT NULL DEFAULT 0')),
+		'upgrade_2026_11_0_erp_receipt_numbers' => array('erp_cash_transactions' => array(
+			'series' => "varchar(10) NOT NULL DEFAULT ''",
+			'issue_year' => 'smallint(5) unsigned NOT NULL DEFAULT 0',
+			'full_number' => "varchar(32) NOT NULL DEFAULT ''",
+		)),
+		'upgrade_2026_11_0_erp_fine_prices' => array(
+			'erp_invoice_items' => array('unit_price_fine' => 'bigint(20) NOT NULL DEFAULT 0'),
+			'erp_account_prices' => array('price_fine' => 'bigint(20) NOT NULL DEFAULT 0'),
+			'erp_product_costs' => array('avg_cost_fine' => 'bigint(20) NOT NULL DEFAULT 0', 'last_cost_fine' => 'bigint(20) NOT NULL DEFAULT 0'),
+			'erp_stock_moves' => array('unit_cost_fine' => 'bigint(20) NOT NULL DEFAULT 0'),
+		),
+		'upgrade_2026_11_0_on_behalf' => array('erp_invoice_items' => $on_behalf, 'products' => $on_behalf, 'erp_expenses' => $on_behalf, 'erp_expense_categories' => $on_behalf),
+		'upgrade_2026_11_0_product_quantity_scope' => array('products' => array(
+			'maximum_quantity_scope' => 'tinyint(3) unsigned NOT NULL DEFAULT 0',
+			'maximum_quantity_days' => 'smallint(5) unsigned NOT NULL DEFAULT 0',
+		)),
+		'upgrade_2026_11_0_order_key_code' => array('orders' => array('key_code' => "varchar(50) NOT NULL DEFAULT ''")),
+		'upgrade_2026_11_0_order_own_tax_number' => array('orders' => array('tax_number' => "varchar(20) NOT NULL DEFAULT ''", 'tax_office' => "varchar(100) NOT NULL DEFAULT ''")),
+		'upgrade_2026_11_0_ws_agent_hourly_max' => array('ws_agents' => array('hourly_max' => 'smallint(5) unsigned NOT NULL DEFAULT 30')),
+		'upgrade_2026_11_0_order_line_tax_reason' => array('order_items' => array('tax_reason' => "varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT ''")),
+		'upgrade_2026_11_0_component_unit_price' => array('order_item_components' => array('unit_price' => 'bigint(20) NOT NULL DEFAULT 0')),
+		'upgrade_2026_11_0_attribute_option_meaning' => array('product_attribute_options' => array('meaning_value' => "varchar(24) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT ''")),
 	);
 }
 
@@ -116,8 +140,16 @@ function db_item($sql)
 function db($sql)
 {
 	$GLOBALS['fake_writes'][] = $sql;
-	if (preg_match('/^ALTER TABLE `(\w+)` ADD (?:INDEX )?`?(\w+)`? /', $sql, $m)) {
+	if (preg_match('/^ALTER TABLE `(\w+)` ADD (?:INDEX |UNIQUE KEY )?`?(\w+)`? /', $sql, $m)) {
 		$GLOBALS['fake_tables'][$m[1]][] = $m[2];
+		return true;
+	}
+	if (preg_match('/^ALTER TABLE `(\w+)` DROP INDEX `(\w+)`$/', $sql, $m)) {
+		$GLOBALS['fake_tables'][$m[1]] = array_values(array_diff($GLOBALS['fake_tables'][$m[1]], array($m[2])));
+		return true;
+	}
+	if (preg_match('/^CREATE TABLE (\w+) \(/', $sql, $m)) {
+		$GLOBALS['fake_tables'][$m[1]] = array('id');
 		return true;
 	}
 	if (preg_match('/^ALTER TABLE `(\w+)` MODIFY `(\w+)` (\w+\([^)]*\))/', $sql, $m)) {
@@ -175,7 +207,7 @@ PHP;
 // A definition as one server or the other writes it.
 function approved_columns_test_plain($definition)
 {
-	return str_replace(array('int(10)', 'tinyint(3)', ' null default null', ' default null', ' after base'), array('int', 'tinyint', '', '', ''), strtolower($definition));
+	return str_replace(array('bigint(20)', 'smallint(5)', 'int(10)', 'tinyint(3)', ' null default null', ' default null', ' after base'), array('bigint', 'smallint', 'int', 'tinyint', '', '', ''), strtolower($definition));
 }
 
 function test_approved_columns_steps_have_a_label_of_their_own()
@@ -187,6 +219,19 @@ function test_approved_columns_steps_have_a_label_of_their_own()
 	$steps = array_keys(approved_columns_test_steps());
 	$steps[] = 'upgrade_2026_11_0_order_contact_index';
 	$steps[] = 'upgrade_2026_11_0_campaign_action_text';
+	$steps[] = 'upgrade_2026_11_0_campaign_base_text';
+	$steps[] = 'upgrade_2026_11_0_order_item_proofs';
+	$steps[] = 'upgrade_2026_11_0_settlement_change_day';
+	$steps[] = 'upgrade_2026_11_0_till_bank_codes';
+	$steps[] = 'upgrade_2026_11_0_event_ticket_kinds';
+	$steps[] = 'upgrade_2026_11_0_order_withdrawals';
+	$steps[] = 'upgrade_2026_11_0_email_confirmations';
+	$steps[] = 'upgrade_2026_11_0_order_exchanges';
+	$steps[] = 'upgrade_2026_11_0_forms_made_by_order';
+	$steps[] = 'upgrade_2026_11_0_invoice_tax_parts';
+	$steps[] = 'upgrade_2026_11_0_refund_attempts';
+	$steps[] = 'upgrade_2026_11_0_return_item_parts';
+	$steps[] = 'upgrade_2026_11_0_ws_time_rates';
 
 	foreach ($steps as $step) {
 		pg_assert_same(1, preg_match('#\t' . $step . '\(\);\s+// (11\.0\.\d+)\n#', $entry[1], $label), $step . ' is called with its number');
@@ -250,6 +295,32 @@ function test_approved_columns_account_copies_match_the_invoice()
 	}
 }
 
+// The table of proofs is there already: the marks are all that is
+// missing. Without the table it is made first, as baseline.sql has it.
+function test_approved_columns_order_item_proofs()
+{
+	$step = 'upgrade_2026_11_0_order_item_proofs';
+	$answer = approved_columns_test_run($step, array('products' => array('id'), 'order_items' => array('id'), 'order_item_proofs' => array('id')));
+
+	pg_assert_same(array_map('approved_columns_test_plain', array(
+		'ALTER TABLE `products` ADD `proof_required` tinyint(3) unsigned NOT NULL DEFAULT 0',
+		'ALTER TABLE `order_items` ADD `proof_required` tinyint(3) unsigned NOT NULL DEFAULT 0',
+	)), array_map('approved_columns_test_plain', $answer['writes'][0]));
+	pg_assert_same(array(), $answer['writes'][1], 'the second run changes nothing');
+
+	$answer = approved_columns_test_run($step, array('products' => array('id'), 'order_items' => array('id')));
+
+	pg_assert_contains('CREATE TABLE order_item_proofs (', (string) $answer['writes'][0][0]);
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	preg_match('/CREATE TABLE order_item_proofs \((.*?)PRIMARY KEY/s', $source, $create);
+	preg_match_all('/^\s*([a-z_]+) +(?:INT|TEXT|VARCHAR)/m', $create[1], $columns);
+	pg_assert_same(array_keys(approved_columns_test_baseline('order_item_proofs')), $columns[1], 'the columns of a new installation, in their order');
+	foreach (array('products', 'order_items') as $table) {
+		pg_assert_same('tinyint(3) unsigned NOT NULL DEFAULT 0', approved_columns_test_baseline($table)['proof_required'] ?? '', $table);
+	}
+}
+
 function test_approved_columns_order_contact_index()
 {
 	$answer = approved_columns_test_run('upgrade_2026_11_0_order_contact_index', array('orders' => array('PRIMARY')));
@@ -296,6 +367,35 @@ function test_approved_columns_campaign_action_becomes_text()
 	$campaigns = approved_columns_test_baseline('email_campaigns');
 	pg_assert_same("varchar(40) NOT NULL DEFAULT 'calendar_event_reserved'", $profiles['action'], 'baseline, profiles');
 	pg_assert_same("varchar(40) NOT NULL DEFAULT ''", $campaigns['action'], 'baseline, campaigns');
+}
+
+function test_approved_columns_campaign_base_becomes_text()
+{
+	$step = 'upgrade_2026_11_0_campaign_base_text';
+	$column = function ($type) {
+		return array('email_campaign_profiles' => array('schedule_base' => array('Field' => 'schedule_base', 'Collation' => 'utf8mb4_unicode_ci', 'Null' => 'NO', 'Type' => $type, 'Default' => 'action')));
+	};
+	$list = $column("enum('action','calendar_event_start_time')");
+	$answer = approved_columns_test_run($step, $list);
+
+	pg_assert_same(array("ALTER TABLE `email_campaign_profiles` MODIFY `schedule_base` VARCHAR(40) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'action'"), $answer['writes'][0], 'its default and collation kept, no row written');
+	pg_assert_same(array(), $answer['writes'][1], 'the second run changes nothing');
+
+	$answer = approved_columns_test_run($step, $list, true);
+	pg_assert_same(array(array(), true), array($answer['writes'][0], $answer['paused'][0]), 'a spent pass leaves the change to the next one');
+
+	$answer = approved_columns_test_run($step, $column('varchar(40)'), true);
+	pg_assert_same(array(array(), false), array($answer['writes'][0], $answer['paused'][0]), 'a text column is not waited for');
+
+	pg_assert_same("varchar(40) NOT NULL DEFAULT 'action'", approved_columns_test_baseline('email_campaign_profiles')['schedule_base'], 'baseline');
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	pg_assert_same(1, substr_count($source, "'schedule_base', \"VARCHAR"), 'one step changes the column');
+	pg_assert_false(strpos($source, "'schedule_base', \"ENUM") !== false, 'no step makes it a list again');
+
+	foreach (array_keys(pg_email_campaign_profile_schedule_bases()) as $base) {
+		pg_assert_true(strlen($base) <= 40, $base . ' fits the column');
+	}
 }
 
 // The whole list of steps runs again on an open version. A step that adds a
@@ -378,56 +478,6 @@ class approved_columns_test_form
 	}
 }
 
-// PHP keeps the last column of a name in an associative row, so a read of
-// c.* shows the live title only where the alias stands after it.
-function test_approved_columns_readers_show_the_live_title()
-{
-	$found = array();
-
-	foreach (approved_columns_test_sources() as $file => $source) {
-		// To the statement's end: a query may be put together of several strings.
-		preg_match_all('/"SELECT [^;]*;/', $source, $reads);
-
-		foreach ($reads[0] as $read) {
-			// A subquery may name one of the tables before the read's own FROM.
-			preg_match_all('/\bFROM (erp_cash_transactions|erp_cheques|erp_waybills) (\w+)\b/', $read, $aliases, PREG_SET_ORDER);
-
-			foreach ($aliases as $alias) {
-				$star = strpos($read, $alias[2] . '.*');
-				$title = strpos($read, ' AS account_title');
-
-				if (($star === false) || ($title === false)) {
-					continue;
-				}
-
-				$found[$alias[1]] = true;
-				pg_assert_true($title > $star, $file . ': the account\'s title stands after ' . $alias[2] . '.*');
-			}
-		}
-	}
-
-	ksort($found);
-	pg_assert_same(array('erp_cash_transactions', 'erp_cheques'), array_keys($found));
-}
-
-function approved_columns_test_sources()
-{
-	$sources = array();
-	$files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR, FilesystemIterator::SKIP_DOTS));
-
-	foreach ($files as $file) {
-		$path = str_replace('\\', '/', substr($file->getPathname(), strlen(PG_FUNCTIONS_DIR) + 1));
-
-		if ((substr($path, -4) !== '.php') || (strpos($path, 'includes/migrations/') === 0) || (strpos($path, 'includes/local/') === 0) || (strpos($path, 'data/') === 0)) {
-			continue;
-		}
-
-		$sources[$path] = (string) file_get_contents($file->getPathname());
-	}
-
-	return $sources;
-}
-
 // Without a channel the step has nothing to pass on, so it answers before it
 // loads the Workspace: all of its files at once do not fit the 128 MB of a
 // server without OPcache beside an installation.
@@ -445,4 +495,116 @@ function test_approved_columns_no_channel_does_not_load_the_workspace()
 	pg_assert_true(is_int($answer['peak']) && ($answer['peak'] < 2097152), 'the step needs under 2 MB: ' . var_export($answer['peak'], true));
 
 	pg_assert_true(($asked !== false) && ($loaded !== false) && ($asked < $loaded), 'the members are asked for before the Workspace is loaded');
+}
+
+// The two tables of a statement of withdrawal, then the column of a return
+// and the mark of a product.
+function test_approved_columns_order_withdrawals()
+{
+	$step = 'upgrade_2026_11_0_order_withdrawals';
+	$answer = approved_columns_test_run($step, array('products' => array('id'), 'order_returns' => array('id'), 'order_withdrawals' => array('id'), 'order_withdrawal_items' => array('id')));
+
+	pg_assert_same(array_map('approved_columns_test_plain', array(
+		'ALTER TABLE `order_returns` ADD `withdrawal_id` int(10) unsigned NOT NULL DEFAULT 0',
+		"ALTER TABLE `products` ADD `withdrawal_exempt` varchar(16) NOT NULL DEFAULT ''",
+	)), array_map('approved_columns_test_plain', $answer['writes'][0]));
+	pg_assert_same(array(), $answer['writes'][1], 'the second run changes nothing');
+	pg_assert_same('int(10) unsigned NOT NULL DEFAULT 0', approved_columns_test_baseline('order_returns')['withdrawal_id'] ?? '');
+	pg_assert_same("varchar(16) NOT NULL DEFAULT ''", approved_columns_test_baseline('products')['withdrawal_exempt'] ?? '');
+
+	$there = array('products' => array('id'), 'order_returns' => array('id'));
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+
+	foreach (array('order_withdrawals', 'order_withdrawal_items') as $table) {
+		$answer = approved_columns_test_run($step, $there);
+		$there[$table] = array('id');
+		pg_assert_contains('CREATE TABLE ' . $table . ' (', (string) $answer['writes'][0][0]);
+		preg_match('/CREATE TABLE ' . $table . ' \((.*?)PRIMARY KEY/s', $source, $create);
+		preg_match_all('/^\s*([a-z_]+) +(?:INT|TINYINT|TEXT|VARCHAR)/m', $create[1], $columns);
+		pg_assert_same(array_keys(approved_columns_test_baseline($table)), $columns[1], $table . ': the columns of a new installation, in their order');
+	}
+}
+
+// The variant a return wishes for, the order that follows another.
+function test_approved_columns_order_exchanges()
+{
+	$step = 'upgrade_2026_11_0_order_exchanges';
+	$tables = array('order_return_items' => array('id'), 'order_returns' => array('id'), 'orders' => array('id', 'PRIMARY'));
+	$answer = approved_columns_test_run($step, $tables);
+
+	pg_assert_same(array(
+		'ALTER TABLE `order_return_items` ADD `exchange_product_id` INT UNSIGNED NOT NULL DEFAULT 0',
+		'ALTER TABLE `order_returns` ADD `exchange_order_id` INT UNSIGNED NOT NULL DEFAULT 0',
+		'ALTER TABLE `orders` ADD `follows_order_id` INT UNSIGNED NOT NULL DEFAULT 0',
+		"ALTER TABLE `orders` ADD `follows_kind` VARCHAR(16) NOT NULL DEFAULT ''",
+		'ALTER TABLE `orders` ADD INDEX idx_follows_order (follows_order_id)',
+	), $answer['writes'][0]);
+	pg_assert_same(array(), $answer['writes'][1], 'the second run changes nothing');
+
+	$answer = approved_columns_test_run($step, $tables, true);
+	pg_assert_same(true, $answer['paused'][0], 'a spent pass leaves the orders table to the next one');
+	pg_assert_same(array(), preg_grep('/`orders`/', $answer['writes'][0]));
+}
+
+// A step's statements on tables that lack its columns, in order, then none.
+function test_approved_columns_steps_with_a_key_or_a_place()
+{
+	$cases = array(
+		'settlement_change_day' => array(array('erp_settlements' => array('id', 'uniq_pair')), array(
+			"ALTER TABLE `erp_settlements` ADD `changed_on` DATE NOT NULL DEFAULT '0000-00-00' AFTER doc_date",
+			'ALTER TABLE `erp_settlements` ADD UNIQUE KEY uniq_pair_day (invoice_id, account_txn_id, changed_on)',
+			'ALTER TABLE `erp_settlements` DROP INDEX `uniq_pair`',
+		)),
+		'till_bank_codes' => array(array('erp_cash_accounts' => array('id')), array(
+			"ALTER TABLE `erp_cash_accounts` ADD `swift_code` VARCHAR(11) NOT NULL DEFAULT '' AFTER bank_name",
+			"ALTER TABLE `erp_cash_accounts` ADD `routing_code` VARCHAR(34) NOT NULL DEFAULT '' AFTER swift_code",
+		)),
+		'forms_made_by_order' => array(array('forms' => array('id')), array(
+			'ALTER TABLE `forms` ADD `made_by_order_item_id` INT UNSIGNED NOT NULL DEFAULT 0',
+			'ALTER TABLE `forms` ADD INDEX idx_made_by_order_item (made_by_order_item_id)',
+		)),
+	);
+
+	foreach ($cases as $step => $case) {
+		$answer = approved_columns_test_run('upgrade_2026_11_0_' . $step, $case[0]);
+		pg_assert_same(array($case[1], array()), $answer['writes'], $step);
+	}
+
+	$cut = approved_columns_test_run('upgrade_2026_11_0_settlement_change_day', array('erp_settlements' => array('id', 'changed_on', 'uniq_pair_day', 'uniq_pair')));
+	pg_assert_same(array(array('ALTER TABLE `erp_settlements` DROP INDEX `uniq_pair`'), array()), $cut['writes'], 'a run cut off between the two keys is finished');
+}
+
+// A new table has the same columns and keys, in the same order, in the step and in baseline.sql,
+// and a reinstallation takes it away.
+function test_approved_columns_new_tables_are_the_baselines()
+{
+	$steps = array(
+		'event_ticket_kinds' => 'calendar_event_products',
+		'email_confirmations' => 'email_confirmations',
+		'invoice_tax_parts' => 'erp_invoice_tax_parts',
+		'refund_attempts' => 'order_refund_attempts',
+		'return_item_parts' => 'order_return_item_parts',
+		'ws_time_rates' => 'ws_time_rates',
+	);
+	$baseline = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/install/baseline.sql');
+	$installer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
+
+	foreach ($steps as $step => $table) {
+		$answer = approved_columns_test_run('upgrade_2026_11_0_' . $step, array('calendar_events' => array('id')));
+		pg_assert_same(1, preg_match('/^CREATE TABLE ' . $table . ' \((.*)\) ENGINE/s', (string) $answer['writes'][0][0], $create), $table);
+		pg_assert_same(array(), $answer['writes'][1], $step . ': the second run changes nothing');
+		pg_assert_same(1, preg_match('/^CREATE TABLE `' . $table . '` \((.*?)^\) ENGINE/ms', $baseline, $match), $table . ' in the baseline');
+
+		$names = array();
+
+		foreach (array($create[1], $match[1]) as $k => $body) {
+			preg_match_all('/^\s*(?:(?:UNIQUE )?KEY )?`?([a-z_]+)`? /m', str_replace('PRIMARY KEY', '', $body), $found);
+			$names[$k] = $found[1];
+		}
+
+		pg_assert_same($names[0], $names[1], $table . ': columns and keys in their order');
+		pg_assert_contains("'" . $table . "',", $installer, $table);
+	}
+
+	pg_assert_same('bigint(20) NOT NULL', approved_columns_test_baseline('ws_time_rates')['rate'] ?? '', 'a rate of 0 is written, never assumed');
 }

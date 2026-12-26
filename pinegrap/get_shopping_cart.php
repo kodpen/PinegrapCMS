@@ -32,7 +32,9 @@ function get_shopping_cart($properties) {
 
     // A cart in a market prints its amounts as they are, in its currency.
     $display = pg_market_cart_display_begin();
-    $output = get_shopping_cart_content($properties);
+    $output = pg_db_keeping(function () use ($properties) {
+        return get_shopping_cart_content($properties);
+    });
     pg_order_display_end($display);
 
     return $completed_order_line . $output;
@@ -88,6 +90,8 @@ function get_shopping_cart_content($properties) {
     $_SESSION['ecommerce']['billing_information_page_id'] = $next_page_id_without_shipping;
     
     $form = new liveform('shopping_cart');
+
+    pg_checkout_gone_tell($form);
     
     // If a reference code was passed in the query string, then retrieve order.
 
@@ -371,7 +375,7 @@ function get_shopping_cart_content($properties) {
                     products.selection_type,
                     products.default_quantity,
                     products.inventory,
-                    products.inventory_quantity,
+                    " . pg_stock_web_sql('products') . " AS inventory_quantity,
                     products.backorder,
                     products.out_of_stock_message
                 FROM products_groups_xref
@@ -692,7 +696,7 @@ function get_shopping_cart_content($properties) {
                         products.full_description,
                         products.details,
                         products.inventory,
-                        products.inventory_quantity,
+                        " . pg_stock_web_sql('products') . " AS inventory_quantity,
                         products.out_of_stock_message,
                         products.price as product_price,
                         products.recurring,
@@ -829,7 +833,7 @@ function get_shopping_cart_content($properties) {
                     
                     // if calendars is enabled and this order item is for a calendar event reservation, then add calendar event name and date and time range to description
                     if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
-                        $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
+                        $calendar_event = pg_calendar_event_reserved($calendar_event_id, $recurrence_number);
                         
                         $output_description .=
                             '<p>
@@ -876,7 +880,8 @@ function get_shopping_cart_content($properties) {
                             $discounted = TRUE;
                         }
                         
-                        $output_product_price = prepare_price_for_output(pg_market_cart_line_list($original_product_price * 100, $product_id, $product_price * 100, $discounted), $discounted, $product_price * 100, 'html');
+                        $output_product_price = prepare_price_for_output(pg_market_cart_line_list($original_product_price * 100, $product_id, $product_price * 100, $discounted, $order_item_id), $discounted, $product_price * 100, 'html')
+                            . pg_tax_note_cart_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $order_item_id, $product_id);
                     }
                     
                     $total_price = $product_price * $quantity;
@@ -1363,7 +1368,7 @@ function get_shopping_cart_content($properties) {
                             '<tr class="products data row_' . ($row_count % 2) . '">
                                 <td class="mobile_left" style="vertical-align: top">' . h($name) . '</td>
                                 <td class="mobile_right mobile_width" style="vertical-align: top; width: 100%">' . $output_description . '</td>
-                                <td class="mobile_left" style="vertical-align: top">' . h(lang($payment_period)) . '</td>
+                                <td class="mobile_left" style="vertical-align: top">' . h(pg_order_view_period_told($payment_period, $recurring_schedule_editable_by_customer, $number_of_payments)) . '</td>
                                 <td class="mobile_left" style="vertical-align: top; margin-left: .5em">' . $output_quantity . '</td>
                                 <td class="mobile_left" style="vertical-align: top; text-align: right; margin-left: .5em">' . $output_product_price . '</td>
                                 <td class="mobile_right" style="vertical-align: top; text-align: right; white-space: nowrap; margin-left: .5em">' . $output_total_price_or_donation_amount_text_box . '</td>
@@ -1525,6 +1530,11 @@ function get_shopping_cart_content($properties) {
                 $total_label = lang('Subtotal');
             }
             
+            // Prices that hold their tax have none to come.
+            if (pg_order_include_tax((int) ($_SESSION['ecommerce']['order_id'] ?? 0))) {
+                $taxable_products_exist = false;
+            }
+
             // if tax and shipping are active
             if ((ECOMMERCE_TAX == true) && ($taxable_products_exist == true) && (ECOMMERCE_SHIPPING == TRUE) && ($shippable_products_exist == true)) {
                 $output_total_warning = '<div class="order_totals data" style="margin-bottom: 15px; text-align: center">' . lang(array('string' => '{var:1} does not include any applicable taxes or shipping charges which will be calculated during checkout.', 'vars' => h($total_label))) . '</div>';
@@ -1540,6 +1550,12 @@ function get_shopping_cart_content($properties) {
             // else nothing is active so do not prepare any message
             } else {
                 $output_total_warning = '';
+            }
+
+            $tax_taken_out_text = pg_cart_tax_taken_out_text((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+
+            if ($tax_taken_out_text !== '') {
+                $output_total_warning = '<div class="order_totals data" style="margin-bottom: 15px; text-align: center">' . h($tax_taken_out_text) . '</div>' . $output_total_warning;
             }
 
             // if there is a recurring product
@@ -1897,7 +1913,7 @@ function get_shopping_cart_content($properties) {
                     products.selection_type,
                     products.default_quantity,
                     products.inventory,
-                    products.inventory_quantity,
+                    " . pg_stock_web_sql('products') . " AS inventory_quantity,
                     products.backorder,
                     products.out_of_stock_message
                 FROM products_groups_xref
@@ -2176,6 +2192,10 @@ function get_shopping_cart_content($properties) {
             $date_and_time_fields = array();
             $time_fields = array();
 
+            // The products' pictures, read once for all recipients: none whose file
+            // was deleted.
+            $line_pictures = pg_shop_order_pictures($order_id);
+
             foreach ($recipients as $key => $recipient) {
 
                 $recipient['shipping'] = false;
@@ -2214,7 +2234,7 @@ function get_shopping_cart_content($properties) {
                         products.full_description,
                         products.details,
                         products.inventory,
-                        products.inventory_quantity,
+                        " . pg_stock_web_sql('products') . " AS inventory_quantity,
                         products.out_of_stock_message,
                         products.price / 100 AS product_price,
                         products.recurring,
@@ -2394,6 +2414,8 @@ function get_shopping_cart_content($properties) {
 
                     $item['image_url'] = '';
 
+                    $item['image_name'] = $line_pictures[$item['product_id']] ?? '';
+
                     if ($item['image_name'] != '') {
                         $item['image_url'] = pg_product_picture_url($item['image_name'], PATH);
                     }
@@ -2433,7 +2455,7 @@ function get_shopping_cart_content($properties) {
                     $item['calendar_event'] = false;
 
                     if (CALENDARS and $item['calendar_event_id']) {
-                        $item['calendar_event'] = get_calendar_event($item['calendar_event_id'], $item['recurrence_number']);
+                        $item['calendar_event'] = pg_calendar_event_reserved($item['calendar_event_id'], $item['recurrence_number']);
                     }
 
                     // If this item is a gift card, then prepare info.
@@ -2686,6 +2708,12 @@ function get_shopping_cart_content($properties) {
                                         }
                                         $item['fields'][$field_key]['files'][$quantity_number] = $pg_kept_file;
                                         $item['fields'][$field_key]['accept'] = pg_pfu_accept_attribute(pg_pfu_rule_clean($field['rules'] ?? null));
+                                        // The box's attributes (accept among them) and the
+                                        // line under it, for a layout that prints them.
+                                        require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
+                                        $pg_file_takes = pg_file_box_for_rule($field['rules'] ?? null);
+                                        $item['fields'][$field_key]['file_box'][$quantity_number] = pg_file_box_attributes_html($pg_file_takes, $html_name);
+                                        $item['fields'][$field_key]['file_line'][$quantity_number] = pg_file_box_line_html($pg_file_takes, $html_name);
                                         $pg_form_has_file = true;
 
                                         break;
@@ -2712,6 +2740,7 @@ function get_shopping_cart_content($properties) {
                                                 WHERE
                                                     page_id = '" . $submitted_form['page_id'] . "'
                                                     AND (rss_field = 'title')
+                                                    AND (office_use_only = 0)
                                                 ORDER BY sort_order");
 
                                             $title = get_submitted_form_title($submitted_form['id']);
@@ -2782,7 +2811,8 @@ function get_shopping_cart_content($properties) {
 
                     // If this item is not a donation then prepare price.
                     if ($item['selection_type'] != 'donation') {
-                        $item['price_info'] = prepare_price_for_output(pg_market_cart_line_list($item['product_price'] * 100, $item['product_id'], $item['price'] * 100, $item['discounted']), $item['discounted'], $item['price'] * 100, 'html');
+                        $item['price_info'] = prepare_price_for_output(pg_market_cart_line_list($item['product_price'] * 100, $item['product_id'], $item['price'] * 100, $item['discounted'], $item['id']), $item['discounted'], $item['price'] * 100, 'html')
+                            . pg_tax_note_cart_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $item['id'], $item['product_id']);
                     }
 
                     // If this item is a donation, then prepare donation amount field.
@@ -2842,6 +2872,12 @@ function get_shopping_cart_content($properties) {
 
                         $payment_periods = pg_order_view_period_add($payment_periods, $item['payment_period'], $item['amount'], 0);
 
+                        // The layout prints the period beside the item: a
+                        // fixed number of payments is told with it.
+                        if (pg_order_view_schedule_told(1, 0, $item['number_of_payments'])) {
+                            $item['payment_period'] = pg_order_view_period_told($item['payment_period'], $item['recurring_schedule_editable_by_customer'], $item['number_of_payments']);
+                        }
+
                     }
 
                     // If there is an offer applied to this order item
@@ -2892,6 +2928,21 @@ function get_shopping_cart_content($properties) {
                 $total = $subtotal - $discount;
 
                 $total_info = prepare_price_for_output($total * 100, false, $discounted_price = '', 'html');
+            }
+
+            // Prices that hold their tax have none to come, which the layout
+            // says of taxable items.
+            if (pg_order_include_tax((int) ($_SESSION['ecommerce']['order_id'] ?? 0))) {
+                $taxable_items = false;
+            }
+
+            // Under the last figure the layout prints.
+            $tax_taken_out_html = pg_cart_tax_taken_out_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+
+            if ($discount) {
+                $total_info .= $tax_taken_out_html;
+            } else {
+                $subtotal_info .= $tax_taken_out_html;
             }
 
             // Loop through payment periods in order to prepare info

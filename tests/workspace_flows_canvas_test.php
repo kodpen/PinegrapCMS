@@ -419,7 +419,7 @@ JS
 	}
 
 	pg_assert_same(array('start', 'message', 'people', 'assist', 'logic', 'records', 'system', 'end', 'values'), $result['order'], 'groups in the order a flow is built');
-	pg_assert_same(array('records:change,row_add,row_set,row_get,rows_get,record_get,list_records,contact_group', 'system:webhook,web_check,start_flow,mcp,ai,agent'), $result['records'], 'the boxes on records and table rows have a group of their own, out of System');
+	pg_assert_same(array('records:change,row_add,row_set,row_get,rows_get,record_get,records_find,list_records,contact_group', 'system:webhook,web_check,start_flow,mcp,ai,agent'), $result['records'], 'the boxes on records and table rows have a group of their own, out of System');
 	pg_assert_same(array(true, true, true, false, false, false, false, true, false), $result['open'], 'at first Message and People are open, Assistant, Logic, Records and tables, System and Values folded');
 	pg_assert_same(true, $result['openSearched'], 'a search unfolds the groups');
 	pg_assert_same(array(false, true, false), $result['openChosen'], 'a group stays as the person folded it');
@@ -906,7 +906,7 @@ function test_workspace_flows_canvas_list_start_sentence_per_kind()
 function test_workspace_flows_canvas_list_carries_sentence_and_channel()
 {
 	$actions = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
-	$list = substr($actions, strpos($actions, "case 'ws_flow_list':"), 4000);
+	$list = substr($actions, strpos($actions, "case 'ws_flow_list':"), 5000);
 
 	pg_assert_contains('ws_flows_starts($viewer, $rows)', $list, 'starts read once for the list');
 	pg_assert_contains("'start_text'", $list, 'the start sentence');
@@ -1329,6 +1329,13 @@ function ws_flows_canvas_test_node(array $names, $script)
 	preg_match('/^ *var VAR_TOKEN = [^\n]*;\n/m', $source, $variable);
 	$body .= $variable[0] ?? '';
 
+	// A setting's line names its values, whose token a script may bring itself.
+	if (in_array('valueLabel', $names, true) && (strpos($script, 'var VALUE_TOKEN') === false)) {
+		preg_match('/^ *var VALUE_TOKEN = [^\n]*;\n/m', $source, $value);
+		$body .= $value[0] ?? '';
+	}
+
+
 	// A field splits its help (helpSplit(), the "?" of helpAsk()); a value
 	// text cuts its chips out with valueParts() and an e-mail's words.
 	if (in_array('field', $names, true) || in_array('valueField', $names, true)) {
@@ -1375,7 +1382,7 @@ function ws_flows_canvas_test_node(array $names, $script)
 function test_workspace_flows_canvas_run_poll_failures_are_told()
 {
 	$result = ws_flows_canvas_test_node(
-		array('runOpen', 'stopPoll', 'schedulePoll', 'pollRun', 'pollDone', 'pollResume', 'pollFailed', 'drawRunBar', 'runSide'),
+		array('runOpen', 'stopPoll', 'schedulePoll', 'pollRun', 'pollDone', 'pollResume', 'pollFailed', 'drawRunBar', 'runSide', 'startedBy'),
 		<<<'JS'
 function applyRun(run) { state.run = run; return false; }
 function drawRunViews() { drawRunBar(); K.clear(ui.side); runSide(); }
@@ -1454,7 +1461,7 @@ JS
 function test_workspace_flows_canvas_runs_list_failure_is_told()
 {
 	$result = ws_flows_canvas_test_node(
-		array('loadRuns', 'loadStartsWaiting', 'noRunText', 'runsStatusLine', 'runsSide', 'loadRunList', 'sideRunList'),
+		array('loadRuns', 'loadStartsWaiting', 'noRunText', 'runsStatusLine', 'runsSide', 'startedBy', 'loadRunList', 'sideRunList'),
 		<<<'JS'
 function drawSettings() { K.clear(ui.side); runsSide(); }
 function openRun() {}
@@ -1511,7 +1518,7 @@ JS
 function test_workspace_flows_canvas_runs_say_how_many_wait()
 {
 	$result = ws_flows_canvas_test_node(
-		array('loadRuns', 'loadStartsWaiting', 'noRunText', 'runsStatusLine', 'runsSide', 'loadRunList', 'sideRunList'),
+		array('loadRuns', 'loadStartsWaiting', 'noRunText', 'runsStatusLine', 'runsSide', 'startedBy', 'loadRunList', 'sideRunList'),
 		<<<'JS'
 function drawSettings() { K.clear(ui.side); runsSide(); }
 function openRun() {}
@@ -1573,7 +1580,7 @@ JS
 function test_workspace_flows_canvas_both_run_lists_share_load_more_and_retry()
 {
 	$result = ws_flows_canvas_test_node(
-		array('loadRuns', 'loadStartsWaiting', 'noRunText', 'runsStatusLine', 'runsSide', 'loadCountRuns', 'countsSide', 'countRunLine', 'countShown', 'loadRunList', 'sideRunList'),
+		array('loadRuns', 'loadStartsWaiting', 'noRunText', 'runsStatusLine', 'runsSide', 'startedBy', 'loadCountRuns', 'countsSide', 'countRunLine', 'countShown', 'loadRunList', 'sideRunList'),
 		<<<'JS'
 var asked = [];
 K.api = function (action, query) {
@@ -2017,6 +2024,68 @@ JS
 	pg_assert_same(array('ref' => '{{node.web_check_1.text}}', 'op' => 'eq', 'redrawn' => 1), $result['after'], 'a text after "is more than" goes back to "is"');
 	pg_assert_same(array('eq', 'neq', 'contains', 'empty', 'not_empty'), $result['textOps'], 'a text\'s comparisons');
 	pg_assert_same(1, $result['alone'], 'a box with nothing before offers no value');
+}
+
+// A value of the start that is one of a few (where a submitted form's record
+// came from) is picked by its label; a value left from another field goes.
+function test_workspace_flows_canvas_condition_one_of_a_few()
+{
+	$result = ws_flows_canvas_test_node(
+		array('nodeById', 'kindOf', 'rawTitle', 'titleOf', 'namedTitle', 'nameOf', 'orderedNodes', 'stepLists', 'arrowMaps', 'boxesBefore', 'sureBefore', 'boxValues', 'taskFieldValues', 'flowLoops', 'loopOf', 'valueGroups', 'valueSources', 'valueNames',
+			'field', 'textInput', 'changeInput', 'siteDecimal', 'siteNumber', 'siteShown', 'conditionValue', 'conditionCompare', 'conditionValueRule', 'valueOps', 'startsOnTask', 'conditionFieldValue', 'conditionMeta'),
+		<<<'JS'
+var uid = 0;
+var VALUE_OPS = { number: ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'empty', 'not_empty'], text: ['eq', 'neq', 'contains', 'empty', 'not_empty'] };
+var KINDS = { event: { into: false, out: ['next'] }, condition: { name: 'Condition', into: true, out: ['yes', 'no'] } };
+var FL = {
+    outputs: { condition: [] },
+    trigger_outputs: { kinds: { event: [{ key: 'record_id', type: 'number', label: 'Record' }] }, events: { 'form.submitted': [{ key: 'source', type: 'text', label: 'Where from', values: { site: 'Sent on the site', order: 'Made by an order' } }] } },
+    steps: { operators: { eq: 'is', neq: 'is not', contains: 'contains', empty: 'is empty', not_empty: 'is not empty' }, where: { operators: {}, types: {} }, task_fields: {} }
+};
+K.select = function (options, value) {
+    var node = new FakeNode('select');
+    options.forEach(function (option) {
+        var item = new FakeNode('option', '', option[1]);
+        item.value = String(option[0]);
+        node.appendChild(item);
+    });
+    node.value = String(value);
+    return node;
+};
+function refreshNode() {}
+function drawSettings() {}
+state = { edit: true, graph: { nodes: [{ id: 'start', kind: 'event', label: '', config: { event: 'form.submitted' }, x: 0, y: 0 }, { id: 'cond', kind: 'condition', label: '', config: {}, x: 0, y: 1 }], edges: [{ from: 'start', to: 'cond', on: 'next' }] } };
+function controls(box) { return box.children.map(function (wrap) { return wrap.children[1]; }); }
+function options(select) { return select.children.map(function (item) { return item.value + '=' + item.textContent; }); }
+var rule = { type: 'value', ref: '{{trigger.record_id}}', op: 'gt', value: '7' };
+var node = nodeById('cond');
+node.config.rule = rule;
+var form = new FakeNode('div');
+conditionValueRule(form, node, rule);
+var pick = controls(form)[0];
+pick.value = '{{trigger.source}}';
+pick.listeners.change.forEach(function (fn) { fn(); });
+var out = { rule: [rule.op, rule.value] };
+form = new FakeNode('div');
+conditionValueRule(form, node, rule);
+out.ops = options(controls(form)[1]).map(function (item) { return item.split('=')[0]; });
+out.values = options(controls(form)[2]);
+var value = controls(form)[2];
+value.value = 'order';
+value.listeners.change.forEach(function (fn) { fn(); });
+out.kept = rule.value;
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('eq', ''), $result['rule'], 'the number typed for another value is gone');
+	pg_assert_same(array('eq', 'neq', 'empty', 'not_empty'), $result['ops']);
+	pg_assert_same(array('=fl_cond_value_pick', 'site=Sent on the site', 'order=Made by an order'), $result['values'], 'in words');
+	pg_assert_same('order', $result['kept'], 'kept by its key');
 }
 
 // A condition on a task field: a start that waits for a task's event in one
@@ -2639,7 +2708,7 @@ JS
 function test_workspace_flows_canvas_table_write_boxes()
 {
 	$result = ws_flows_canvas_test_node(
-		array('kindOf', 'stepLists', 'rowWriteTables', 'rowWriteTable', 'rowWriteColumns', 'memberKind', 'paletteItems', 'rowTable', 'rowWay', 'rowCells', 'rowWriteMeta', 'cellPlaces', 'siteDecimal', 'siteNumber', 'siteShown', 'cellShown', 'cellKept', 'setCell', 'fieldTexts', 'openFields'),
+		array('kindOf', 'stepLists', 'rowWriteTables', 'rowWriteTable', 'rowWriteColumns', 'memberKind', 'paletteItems', 'rowTable', 'rowWay', 'rowCells', 'valueLabel', 'rowWriteMeta', 'cellPlaces', 'siteDecimal', 'siteNumber', 'siteShown', 'cellShown', 'cellKept', 'setCell', 'fieldTexts', 'openFields'),
 		<<<'JS'
 var KINDS = { row: { into: false, out: ['next'] }, row_add: { into: true, out: ['done', 'failed'] }, row_set: { into: true, out: ['done', 'failed'] } };
 var PALETTE = [['row', 'fl_kind_row'], ['row_add', 'fl_kind_row_add'], ['row_set', 'fl_kind_row_set']];
@@ -2708,7 +2777,7 @@ JS
 function test_workspace_flows_canvas_row_get_box()
 {
 	$result = ws_flows_canvas_test_node(
-		array('kindOf', 'stepLists', 'rowWriteTables', 'memberKind', 'paletteItems', 'rowTable', 'rowWay', 'rowCellValues', 'rowWriteMeta', 'boxValues', 'taskFieldValues', 'fieldTexts'),
+		array('kindOf', 'stepLists', 'rowWriteTables', 'memberKind', 'paletteItems', 'rowTable', 'rowWay', 'rowCellValues', 'valueLabel', 'rowWriteMeta', 'boxValues', 'taskFieldValues', 'fieldTexts'),
 		<<<'JS'
 var KINDS = { row: { into: false, out: ['next'] }, row_add: { into: true, out: ['done', 'failed'] }, row_get: { into: true, out: ['done', 'failed'] } };
 var PALETTE = [['row', 'fl_kind_row'], ['row_add', 'fl_kind_row_add'], ['row_get', 'fl_kind_row_get']];
@@ -2758,7 +2827,7 @@ JS
 function test_workspace_flows_canvas_row_choice()
 {
 	$result = ws_flows_canvas_test_node(
-		array('stepLists', 'rowTable', 'rowWay', 'rowByOptions', 'rowWriteMeta'),
+		array('stepLists', 'rowTable', 'rowWay', 'rowByOptions', 'valueLabel', 'rowWriteMeta'),
 		<<<'JS'
 var FL = { steps: { tables: [{ id: 5, name: 'Counters', edit: true, columns: [] }] } };
 var names = { '{{node.loop.index}}': { label: 'Repeat › Item number' } };
@@ -2816,7 +2885,7 @@ function test_workspace_flows_canvas_rows_get_box()
 {
 	$result = ws_flows_canvas_test_node(
 		array('nodeById', 'kindOf', 'stepLists', 'rowWriteTables', 'memberKind', 'paletteItems', 'rowTable', 'rowWay', 'rowByOptions', 'rowCellValues', 'rowsTotalValues', 'rowsItemLabels',
-			'rowWriteMeta', 'whereList', 'oneValue', 'whereShown', 'whereKept', 'cellPlaces', 'siteDecimal', 'siteNumber', 'siteShown', 'cellShown', 'boxValues', 'taskFieldValues', 'fieldTexts', 'listValue', 'fieldTakes'),
+			'valueLabel', 'rowWriteMeta', 'whereList', 'oneValue', 'whereShown', 'whereKept', 'cellPlaces', 'siteDecimal', 'siteNumber', 'siteShown', 'cellShown', 'boxValues', 'taskFieldValues', 'fieldTexts', 'listValue', 'fieldTakes'),
 		<<<'JS'
 var KINDS = { rows_get: { into: true, out: ['done', 'failed'] }, row_get: { into: true, out: ['done', 'failed'] }, for_each: { into: true, out: ['each', 'failed'] } };
 var PALETTE = [['row_get', 'fl_kind_row_get'], ['rows_get', 'fl_kind_rows_get']];
@@ -2929,7 +2998,7 @@ function ws_flows_canvas_test_groups()
 		'people' => array('#b49cff', array('task', 'task_open', 'checkin', 'approval', 'task_digest', 'lead')),
 		'assist' => array('#d29cff', array('write_post', 'assist')),
 		'message' => array('#6ea8ff', array('post', 'email', 'sms', 'whatsapp', 'notify', 'report')),
-		'system' => array('#45c4d6', array('web_check', 'webhook', 'change', 'start_flow', 'start_action', 'mcp', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'list_records', 'contact_group', 'ai', 'agent'))
+		'system' => array('#45c4d6', array('web_check', 'webhook', 'change', 'start_flow', 'start_action', 'mcp', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'records_find', 'list_records', 'contact_group', 'ai', 'agent'))
 	);
 }
 
@@ -3521,7 +3590,7 @@ JS
 // template" behind the config's template_save.
 function test_workspace_flows_canvas_saved_templates()
 {
-	$result = ws_flows_canvas_test_node(array('templatesKept', 'templateCard', 'savedMark', 'savedTools'), <<<'JS'
+	$result = ws_flows_canvas_test_node(array('templatesKept', 'offerCard', 'templateCard', 'savedMark', 'savedTools'), <<<'JS'
 var KINDS = { manual: { name: 'fl_kind_manual' } };
 var FL = { template_categories: { team: 'Team', site: 'Site', sales: 'Sales', saved: 'Saved on this site' } };
 K.flowIcon = function (kind) { return new FakeNode('svg', 'ws-flow-icon ' + kind); };
@@ -3841,7 +3910,7 @@ function test_workspace_flows_canvas_titles_name_their_values()
 {
 	pg_assert_contains('textInput(rawTitle(node)', ws_flows_canvas_test_function('nodeForm'));
 
-	$out = ws_flows_canvas_test_node(array('rawTitle', 'titleOf', 'namedTitle'), <<<'JS'
+	$out = ws_flows_canvas_test_node(array('rawTitle', 'titleOf', 'namedTitle', 'stepOf'), <<<'JS'
 var VALUE_TOKEN = /\{\{(?:node\.([a-z][a-z0-9_]{0,31})\.([a-z_][a-z0-9_]{0,31})|trigger\.([a-z_][a-z0-9_]{0,31}))\}\}/g;
 var KINDS = { manual: { name: 'Started by hand', into: false }, task: { name: 'Task', into: true }, approval: { name: 'Approval', into: true }, constants: { name: 'Constants', into: false, pure: true } };
 function kindOf(node) { return KINDS[node.kind]; }
@@ -3858,7 +3927,10 @@ function boxValues(node) {
     var keys = { start: [['trigger.', 'name', 'Name']], d30: [['node.d30.', 'value', 'value']], t1: [['node.t1.', 'task_id', 'Task']] }[node.id] || [];
     return keys.map(function (key) { return { token: '{{' + key[0] + key[1] + '}}', key: key[1], label: key[2] }; });
 }
-console.log(JSON.stringify(state.graph.nodes.map(function (node) { return [titleOf(node), rawTitle(node)]; })));
+var drawn = state.graph.nodes.map(function (node) { return [titleOf(node), rawTitle(node)]; });
+state.run = { steps: [{ node_id: 't1', title: 'Finish (counter 3) for Ali' }, { node_id: 't3', title: null }, { node_id: 't4', title: null }] };
+drawn.push(state.graph.nodes.map(titleOf));
+console.log(JSON.stringify(drawn));
 JS
 	);
 
@@ -3870,6 +3942,12 @@ JS
 	pg_assert_same('Approval', $out[3][0], 'a value no box gives: the kind name');
 	pg_assert_same('After [Task › Task]', $out[4][0], 'a box whose title holds values is named by its kind');
 	pg_assert_same('Plain', $out[5][0]);
+
+	// In a run the box is named by the task it opened; one that opened none
+	// the reader sees keeps the name of the canvas.
+	pg_assert_same('Finish (counter 3) for Ali', $out[6][2], 'the filled title');
+	pg_assert_same('After [Task › Task]', $out[6][4], 'no title given');
+	pg_assert_same('Plain', $out[6][5]);
 }
 
 // A typed number is read by the site's separators (siteNumber()), never by

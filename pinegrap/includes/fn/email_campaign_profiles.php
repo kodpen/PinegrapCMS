@@ -106,15 +106,23 @@ function pg_email_campaign_profile_save($profile_id, $values, $user_id)
 
 /**
  * Deletes a campaign profile. The campaigns it made stay; profiles that
- * follow it send nothing until they are given another trigger.
+ * follow it send nothing until they are given another trigger. A booking
+ * action's is remembered, so the site is not given another
+ * (pg_booking_mail_profile_ensure()).
  *
  * @param int $profile_id
  * @return bool false when the query failed
  */
 function pg_email_campaign_profile_delete($profile_id)
 {
+    $action = (string) db_value("SELECT action FROM email_campaign_profiles WHERE id = '" . (int) $profile_id . "'");
+
     if (!db_q("DELETE FROM email_campaign_profiles WHERE id = ?", array((int) $profile_id))) {
         return false;
+    }
+
+    if (in_array($action, pg_booking_mail_actions(), true)) {
+        pg_booking_mail_profile_remember($action);
     }
 
     pg_email_campaign_profile_texts_read($profile_id);

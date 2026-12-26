@@ -724,9 +724,83 @@ function pg_sales_watch_flow_alerts(array $judged)
     return $stopped;
 }
 
+/**
+ * The seconds a channel told as closed is not told so again: the 8 weeks its
+ * norm looks back, after which nothing is expected of it any more.
+ */
+define('PG_SALES_WATCH_CLOSED_WINDOW', 8 * 7 * 86400);
+
+/**
+ * Whether orders stopped because what was bought is not for sale now: the
+ * orders of the 8 weeks that hold something still for sale would not call
+ * the same windows unusual.
+ *
+ * @param array|null $result     pg_sales_watch_judge_orders() of all orders
+ * @param array|null $still_norm pg_sales_watch_norm() of the orders that hold
+ *                               something still for sale
+ * @param int[]      $times      the channel's order times
+ * @param int        $end
+ * @param int        $interval
+ * @param float      $alpha
+ * @return bool
+ */
+function pg_sales_watch_closed_for_now($result, $still_norm, array $times, $end, $interval, $alpha)
+{
+    return is_array($result) && (pg_sales_watch_judge_orders($still_norm, $times, $end, $interval, $alpha) === null);
+}
+
+/**
+ * The orders-stopped sentence of a channel whose goods are not for sale.
+ *
+ * @param string $label
+ * @param array  $result pg_sales_watch_judge_orders()
+ * @return string
+ */
+function pg_sales_watch_closed_sentence($label, array $result)
+{
+    return pg_sales_watch_orders_sentence($label, $result) . '. '
+        . lang('Most of what was bought in the last 8 weeks is off sale or out of stock now, so this is told only once.');
+}
+
 // ----------------------------------------------------------------------------
 // Reading the orders
 // ----------------------------------------------------------------------------
+
+/**
+ * The hourly counts of a channel's orders that hold something still for sale:
+ * a product on sale that is in stock, not tracked or sold on back order. A
+ * line that names no product (a marketplace line not matched yet) says
+ * nothing about it and counts. Read only when a channel's orders stopped.
+ *
+ * @param int $cut        hour index the norm ends before
+ * @param int $account_id the marketplace account, 0 for the site
+ * @return array hour index => orders
+ */
+function pg_sales_watch_still_for_sale_counts($cut, $account_id)
+{
+    $counts = array();
+
+    foreach ((array) db_items(
+        "SELECT FLOOR(orders.order_date / 3600) AS hour, COUNT(DISTINCT orders.id) AS orders
+        FROM orders
+        INNER JOIN order_items ON order_items.order_id = orders.id
+        LEFT JOIN products ON products.id = order_items.product_id"
+        . (((int) $account_id > 0) ? "
+        INNER JOIN marketplace_order_map ON marketplace_order_map.order_id = orders.id" : '') . "
+        WHERE
+            (orders.order_date >= '" . (((int) $cut - (8 * 168) - 26) * 3600) . "')
+            AND (orders.order_date < '" . ((int) $cut * 3600) . "')
+            AND " . (((int) $account_id > 0)
+                ? "(marketplace_order_map.account_id = '" . (int) $account_id . "')"
+                : "(orders.type = 'online') AND (orders.status <> 'incomplete')") . "
+            AND ((order_items.product_id = 0)
+                OR ((products.enabled = 1) AND ((products.inventory = 0) OR (products.inventory_quantity > 0) OR (products.backorder = 1))))
+        GROUP BY hour") as $row) {
+        $counts[(int) $row['hour']] = (int) $row['orders'];
+    }
+
+    return $counts;
+}
 
 /**
  * Where the norm cache is.
@@ -919,7 +993,7 @@ function pg_sales_watch_norm_data($now)
     }
 
     // Written whole and renamed into place, so a reader never sees half.
-    $temp = $path . '.' . getmypid() . '.tmp';
+    $temp = $path . '.' . (function_exists('getmypid') ? getmypid() : uniqid()) . '.tmp';
 
     if (@file_put_contents($temp, (string) json_encode($data)) !== false) {
         if (!@rename($temp, $path)) {
@@ -1000,6 +1074,7 @@ function pg_sales_watch_check($now)
         }
 
         $judged = array();
+        $closed = array();
 
         foreach ($channels as $key => $channel) {
 
@@ -1009,10 +1084,28 @@ function pg_sales_watch_check($now)
                 continue;
             }
 
-            $judged[$key] = array(
-                'label'  => $channel['label'],
-                'result' => pg_sales_watch_judge_orders($norm, isset($times[$key]) ? $times[$key] : array(), $channel['end'], $channel['interval'], $alpha),
-            );
+            $own = isset($times[$key]) ? $times[$key] : array();
+            $result = pg_sales_watch_judge_orders($norm, $own, $channel['end'], $channel['interval'], $alpha);
+
+            // A shop whose season is over sells nothing on purpose: told once,
+            // and not judged beside the channels that go on.
+            if (is_array($result) && pg_sales_watch_closed_for_now(
+                $result,
+                pg_sales_watch_norm(pg_sales_watch_still_for_sale_counts($data['cut'], $channel['account_id']), $data['cut']),
+                $own, $channel['end'], $channel['interval'], $alpha
+            )) {
+                $closed[$key] = pg_sales_watch_closed_sentence($channel['label'], $result);
+                continue;
+            }
+
+            $judged[$key] = array('label' => $channel['label'], 'result' => $result);
+        }
+
+        foreach ($closed as $key => $detail) {
+            if (pg_ops_alert_due(pg_ops_alert_last_sent('orders_stopped', $key . '_closed'), $now, PG_SALES_WATCH_CLOSED_WINDOW)) {
+                pg_ops_alert('orders_stopped', $detail, $key . '_closed');
+                $found['orders_stopped'] = 'orders_stopped';
+            }
         }
 
         foreach (pg_sales_watch_flow_alerts($judged) as $subject => $detail) {

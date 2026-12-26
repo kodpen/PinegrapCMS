@@ -210,7 +210,7 @@ function test_custom_form_rename_moves_rules()
 	$js = _test_cf_shown_source('assets/js/style_designer.src.js');
 	$start = strpos($js, 'function _cfRenameField(');
 	$body = substr($js, $start, strpos($js, "\n    }\n", $start) - $start);
-	pg_assert_contains("['required_when', 'shown_when']", $body, 'both rule kinds follow the rename');
+	pg_assert_contains("['required_when', 'shown_when', 'not_before']", $body, 'both rule kinds follow the rename');
 	pg_assert_contains('_cfRuleRenameField(rules[kind], was, name)', $body, 'in either shape (tests/custom_form_condition_rows_test.php)');
 }
 

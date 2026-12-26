@@ -26,8 +26,8 @@ function test_privacy_export_sections_are_pinned()
 	pg_assert_same(
 		array(
 			'user', 'sessions', 'two_step', 'identities', 'passkeys', 'push_subscriptions', 'site_push',
-			'contact', 'contact_groups', 'address_book',
-			'orders', 'order_items', 'ship_tos', 'order_documents', 'returns', 'refunds', 'gift_cards', 'subscriptions', 'event_tickets', 'cart_quotes',
+			'contact', 'contact_groups', 'tax_exemptions', 'address_book',
+			'orders', 'order_items', 'ship_tos', 'order_documents', 'returns', 'refunds', 'order_proofs', 'gift_cards', 'subscriptions', 'event_tickets', 'cart_quotes',
 			'form_submissions', 'signatures', 'applications', 'comments', 'comment_likes', 'fediverse', 'prototype_reviews', 'watchers', 'wishlist', 'stock_notify', 'customer_rhythm', 'bookings', 'feedback', 'volunteers', 'volunteer_documents', 'volunteer_hours', 'queue', 'courses', 'journey_visits', 'journey', 'interest_score', 'journey_browsers', 'campaigns', 'consents', 'ad_conversions',
 			'mail', 'mail_bounces', 'sms', 'whatsapp', 'whatsapp_received', 'chats', 'support_requests', 'erp_accounts', 'erp_documents', 'document_mails', 'workspace',
 			'privacy_requests',
@@ -328,6 +328,23 @@ function test_privacy_export_conditions()
 	pg_assert_same('', _pg_privacy_export_any(array('', '')), 'no condition');
 	pg_assert_same('(a OR b)', _pg_privacy_export_any(array('a', '', 'b')), 'joined');
 	pg_assert_same(array(2, 5), _pg_privacy_export_column(array(array('id' => '5'), array('id' => '2'), array('id' => '0'), array()), 'id'), 'column ids');
+}
+
+// A line that waits for its order's payment has no day of access yet; the mark
+// the software keeps in its place is not the person's data. Any other line is
+// written as it is stored.
+function test_privacy_export_order_lines_say_no_mark()
+{
+	$db = new PDO('sqlite::memory:');
+	$db->exec('CREATE TABLE order_items (id INT, order_id INT, access_from TEXT, quantity INT)');
+	$db->exec("INSERT INTO order_items VALUES (1, 7, '" . PG_ACCESS_WAITS_PAYMENT . "', 1), (2, 7, '" . PG_ACCESS_WAITS_PAYMENT_CARDS_SENT . "', 1),
+		(3, 7, '2026-11-03', 2), (4, 7, NULL, 1), (5, 8, '2026-11-04', 1)");
+
+	$rows = $db->query(_pg_privacy_export_order_items_sql('order_id IN (7)', true))->fetchAll(PDO::FETCH_ASSOC);
+
+	pg_assert_same(array(null, null, '2026-11-03', null), array_column($rows, 'access_from'));
+	pg_assert_same(array('id', 'order_id', 'access_from', 'quantity'), array_keys($rows[0]), 'the same columns');
+	pg_assert_false(strpos(_pg_privacy_export_order_items_sql('order_id IN (7)', false), 'access_from') !== false, 'before the upgrade');
 }
 
 // The summary escapes what the records hold and lists every section.
@@ -634,7 +651,7 @@ function test_privacy_export_whatsapp_messages()
 		isset($sent[2]) ? $sent[2] : '',
 		'sent columns'
 	);
-	pg_assert_contains("pg_privacy_address_where('whatsapp_outbox', 'recipient', \$phones, \$meant)", isset($sent[1]) ? $sent[1] : '', 'sent by number');
+	pg_assert_contains("pg_privacy_address_where('whatsapp_outbox', 'recipient', \$phones, \$number_meant)", isset($sent[1]) ? $sent[1] : '', 'sent by number');
 	pg_assert_contains("_pg_privacy_export_in('contact_id', \$contact_ids)", isset($sent[1]) ? $sent[1] : '', 'sent by contact');
 
 	pg_assert_same(1, preg_match('/\$whatsapp_where = ([^;]*?);\s*\$sections\[\'whatsapp_received\'\] = _pg_privacy_export_select\("SELECT ([^"]*?) FROM whatsapp_inbox /', $source, $received), 'one read of whatsapp_inbox');
@@ -643,7 +660,7 @@ function test_privacy_export_whatsapp_messages()
 		isset($received[2]) ? $received[2] : '',
 		'received columns'
 	);
-	pg_assert_contains("pg_privacy_address_where('whatsapp_inbox', 'from_number', \$phones, \$meant)", isset($received[1]) ? $received[1] : '', 'received by number');
+	pg_assert_contains("pg_privacy_address_where('whatsapp_inbox', 'from_number', \$phones, \$number_meant)", isset($received[1]) ? $received[1] : '', 'received by number');
 	pg_assert_contains("_pg_privacy_export_in('contact_id', \$contact_ids)", isset($received[1]) ? $received[1] : '', 'received by contact');
 }
 
@@ -668,7 +685,7 @@ function test_privacy_export_reads_document_mails_and_leads_as_the_erasure()
 
 	$collect = pg_test_function_source('pg_privacy_export_collect');
 
-	pg_assert_contains('$erase_scope = pg_privacy_erase_scope($found);', $collect, 'the erasure\'s scope');
+	pg_assert_contains('$erase_scope = pg_privacy_erase_scope($found, true);', $collect, 'the erasure\'s scope');
 	pg_assert_contains("_pg_privacy_export_in('id', \$erase_scope['ad_conversion_ids'])", $collect, 'Lead and sign-up rows');
 	pg_assert_contains("_pg_privacy_export_in('order_id', \$order_ids)", $collect, 'the orders\' rows stay');
 	pg_assert_contains('_pg_privacy_erase_document_mail_rows($erase_scope)', $collect, 'the document e-mails');
@@ -701,4 +718,57 @@ function test_privacy_screens_tables_fit_a_phone()
 		pg_assert_same(substr_count($source, 'pg-card-table'), 2 * substr_count($source, 'pg-card-table pg-card-table-fit'), $file);
 		pg_assert_contains('pg-card-table pg-card-table-fit', $source, $file);
 	}
+}
+
+// A file the person sent is named in the pack, wherever its row sits: a bare
+// number says nothing to them or to the staff who send the files along.
+function test_privacy_export_names_the_files()
+{
+	pg_assert_true(function_exists('pg_privacy_export_name_files'), 'the files are named');
+
+	if (!function_exists('pg_privacy_export_name_files')) {
+		return;
+	}
+
+	$sections = array(
+		'contact' => array('rows' => array(array('id' => '1', 'file_id' => '0')), 'truncated' => false),
+		'orders' => array('rows' => array(array('id' => '4', 'form_answers' => array(array('name' => 'Prescription', 'file_id' => '7')))), 'truncated' => false),
+		'form_submissions' => array('rows' => array(array('id' => '5', 'fields' => array(array('name' => 'CV', 'data' => '', 'file_id' => '8'), array('name' => 'Old', 'file_id' => '9')))), 'truncated' => true),
+		'chats' => array('rows' => array(array('id' => '6', 'messages' => array(array('attachment_file_id' => '8')))), 'truncated' => false),
+	);
+	$files = array(
+		7 => array('id' => '7', 'name' => 'recete-1.pdf', 'description' => 'Reçete Ğ.pdf', 'size' => '12', 'attachment' => '1'),
+		8 => array('id' => '8', 'name' => 'cv.pdf', 'description' => 'a note of the library', 'size' => '34', 'attachment' => '0'),
+	);
+
+	pg_assert_same(array(7, 8, 9), pg_privacy_export_file_ids($sections), 'every file once, at any depth, 0 is none');
+
+	$named = pg_privacy_export_name_files($sections, $files);
+
+	pg_assert_same(array('name' => 'recete-1.pdf', 'description' => 'Reçete Ğ.pdf', 'size' => 12), $named['orders']['rows'][0]['form_answers'][0]['file'], 'a product form answer, with the name the customer gave it');
+	pg_assert_same(array('name' => 'cv.pdf', 'description' => '', 'size' => 34), $named['form_submissions']['rows'][0]['fields'][0]['file'], 'a form\'s upload; a library file\'s text is the staff\'s');
+	pg_assert_same('cv.pdf', $named['chats']['rows'][0]['messages'][0]['file']['name'], 'a chat\'s attachment');
+	pg_assert_false(isset($named['form_submissions']['rows'][0]['fields'][1]['file']), 'a file that is gone is not named');
+	pg_assert_same($sections['contact'], $named['contact'], 'a row without a file is as it was');
+	pg_assert_true($named['form_submissions']['truncated'], 'the section says it was cut');
+	pg_assert_contains('return pg_privacy_export_name_files($sections, ', pg_test_function_source('pg_privacy_export_collect'), 'the collector names them');
+}
+
+function test_privacy_export_support_mail_names_its_files()
+{
+    $mails = pg_privacy_export_mail_files(
+        array(array('id' => '7', 'subject' => 'Broken lamp'), array('id' => '8', 'subject' => 'Thanks')),
+        array(
+            array('sender_id' => '7', 'file_id' => '41', 'file_name' => 'Fiş Ğ.jpg'),
+            array('sender_id' => '7', 'file_id' => '42', 'file_name' => 'lamp.jpg'),
+            array('sender_id' => '9', 'file_id' => '43', 'file_name' => 'other.pdf'),
+        )
+    );
+
+    pg_assert_same(array(
+        array('file_id' => 41, 'file_name' => 'Fiş Ğ.jpg'),
+        array('file_id' => 42, 'file_name' => 'lamp.jpg'),
+    ), $mails[0]['files'], 'the files sent with the mail');
+    pg_assert_same(array(), $mails[1]['files'], 'a mail without a file says so');
+    pg_assert_same(array(41, 42), pg_privacy_export_file_ids($mails), 'they are named like any other file');
 }

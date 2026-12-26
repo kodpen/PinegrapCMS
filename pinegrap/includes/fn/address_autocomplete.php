@@ -786,7 +786,7 @@ function pg_addr_throttled()
  * A pick fills the boxes pg_addr_boxes() answers (a Turkish address: the
  * İlçe in the city box): the country first, with a change event, so the
  * labels and the state pick list follow it; then the state, matched by
- * name, then by value (state_code; never on the panel's list of state ids,
+ * name (either one of a state named in two scripts), then by value (state_code; never on the panel's list of state ids,
  * where a provider's code such as Mapbox's "34" for İstanbul is another
  * state's id); a state the list does not hold empties the list, so the
  * state of an address picked before is not kept; a box the answer leaves
@@ -798,7 +798,9 @@ function pg_addr_throttled()
  * An address the browser fills in by itself asks for nothing: its input
  * event is trusted too, but carries no inputType (Firefox:
  * insertReplacementText), and the list would open over the filled boxes.
- * The list is an ARIA combobox: arrow keys, Enter, Escape.
+ * The list is an ARIA combobox: arrow keys, Enter, Escape. It is as wide as
+ * the box itself, not as its padded column, and the mouse moves the same
+ * mark as the arrow keys.
  *
  * @return string
  */
@@ -827,8 +829,9 @@ function norm(s){return String(s||"").replace(/[İIı]/g,"i").normalize("NFD").r
 function fire(el,type){el.dispatchEvent(new Event(type,{bubbles:true}));}
 function typed(ev){return ev.isTrusted&&!!ev.inputType&&ev.inputType!=="insertReplacementText";}
 function put(el,v,onlyEmpty){if(!el||!el.tagName||v===""||(onlyEmpty&&el.value!==""))return;v=String(v);if(el.maxLength>0&&v.length>el.maxLength)v=v.slice(0,el.maxLength).replace(/\s+$/,"");el.value=v;fire(el,"input");fire(el,"change");}
+function named(t,m){var p=/^([^A-Za-z]+) \((.+)\)$/.exec(t);return norm(t)===m||(!!p&&(norm(p[1])===m||norm(p[2])===m));}
 function pick(sel,code,name){var i,k,o,c=norm(code),m=norm(name);
-for(k=0;k<2;k++)for(i=0;i<sel.options.length;i++){o=sel.options[i];if(o.value!==""&&(k?(c&&norm(o.value)===c):(m&&norm(o.text)===m))){sel.value=o.value;return true;}}return false;}
+for(k=0;k<2;k++)for(i=0;i<sel.options.length;i++){o=sel.options[i];if(o.value!==""&&(k?(c&&norm(o.value)===c):(m&&named(o.text,m)))){sel.value=o.value;return true;}}return false;}
 function fill(f,p,b){var e=f.elements,c=e[p+"country"];
 if(c&&c.tagName==="SELECT"&&b.country){var was=c.value;if(pick(c,b.country,"")&&c.value!==was)fire(c,"change");}
 put(e[p+"address_1"],b.address_1);put(e[p+"address_2"],b.address_2,true);put(e[p+"city"],b.city);put(e[p+"zip_code"],b.zip_code);
@@ -837,16 +840,16 @@ if(!s)return;if(s.tagName==="SELECT"){if(pick(s,ids?"":b.state_code,b.state))fir
 function hook(inp){if(inp.getAttribute("data-pg-addr-hooked"))return;var f=inp.form,m=/^(.*)address_1$/.exec(inp.name);if(!f||!m)return;
 inp.setAttribute("data-pg-addr-hooked","1");var p=m[1],id="pg-addr-list-"+(++n),list=document.createElement("ul"),items=[],act=-1,timer=0;
 list.id=id;list.setAttribute("role","listbox");list.setAttribute("aria-label",C.label);list.hidden=true;
-list.style.cssText="position:absolute;z-index:1050;left:0;right:0;margin:2px 0 0;padding:4px 0;list-style:none;max-height:16rem;overflow:auto;background:var(--bs-body-bg,#fff);color:var(--bs-body-color,inherit);border:1px solid var(--bs-border-color,#ccc);border-radius:.375rem;box-shadow:0 .5rem 1rem rgba(0,0,0,.15)";
+list.style.cssText="position:absolute;z-index:1050;box-sizing:border-box;margin:2px 0 0;padding:4px 0;list-style:none;max-height:16rem;overflow:auto;background:var(--bs-body-bg,#fff);color:var(--bs-body-color,inherit);border:1px solid var(--bs-border-color,#ccc);border-radius:.375rem;box-shadow:0 .5rem 1rem rgba(0,0,0,.15)";
 var wrap=inp.parentNode;if(getComputedStyle(wrap).position==="static")wrap.style.position="relative";inp.insertAdjacentElement("afterend",list);
 inp.setAttribute("role","combobox");inp.setAttribute("aria-autocomplete","list");inp.setAttribute("aria-expanded","false");inp.setAttribute("aria-controls",id);
 function close(){list.hidden=true;act=-1;inp.setAttribute("aria-expanded","false");inp.removeAttribute("aria-activedescendant");}
-function mark(i){act=i;Array.prototype.forEach.call(list.children,function(li,k){li.setAttribute("aria-selected",k===i?"true":"false");li.style.background=k===i?"var(--bs-tertiary-bg,#eee)":"";});
+function mark(i){act=i;Array.prototype.forEach.call(list.children,function(li,k){li.setAttribute("aria-selected",k===i?"true":"false");li.style.background=k===i?"var(--bs-secondary-bg,#e9ecef)":"";});
 if(i>=0){inp.setAttribute("aria-activedescendant",list.children[i].id);list.children[i].scrollIntoView({block:"nearest"});}else inp.removeAttribute("aria-activedescendant");}
 function show(s){items=s;list.innerHTML="";if(!s.length){close();return;}
 s.forEach(function(it,k){var li=document.createElement("li");li.id=id+"-"+k;li.setAttribute("role","option");li.textContent=it.label;li.style.cssText="padding:.375rem .75rem;cursor:pointer";
-li.addEventListener("mousedown",function(ev){ev.preventDefault();choose(k);});list.appendChild(li);});
-list.hidden=false;inp.setAttribute("aria-expanded","true");mark(-1);}
+li.addEventListener("mousemove",function(){if(act!==k)mark(k);});li.addEventListener("mousedown",function(ev){ev.preventDefault();choose(k);});list.appendChild(li);});
+list.style.left=inp.offsetLeft+"px";list.style.width=inp.offsetWidth+"px";list.hidden=false;inp.setAttribute("aria-expanded","true");mark(-1);}
 function choose(k){var it=items[k];clearTimeout(timer);++seq;close();if(!it)return;
 post(f,{action:"fill",id:it.id,lang:document.documentElement.lang||""},function(j){if(j.boxes)fill(f,p,j.boxes);});}
 inp.addEventListener("input",function(ev){if(!typed(ev)){if(ev.isTrusted){clearTimeout(timer);++seq;close();}return;}clearTimeout(timer);var q=inp.value.trim();if(q.length+(q.match(/[\u0E00-\u0E7F\u3041-\u30FA\u3400-\u9FFF\uAC00-\uD7A3]/g)||[]).length<3){++seq;close();return;}

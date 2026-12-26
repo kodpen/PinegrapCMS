@@ -1,6 +1,5 @@
 {
     "X": "X",
-    "X (mm)": "X (mm)",
     "X-Dry-Run must be true or false.": "X-Dry-Run true veya false olmalıdır.",
     "XML Sitemap": "XML Site Haritası",
     "Xero gave a token but would not list its organisations: {var:1}": "Xero bir anahtar verdi ama kuruluşlarını listelemedi: {var:1}",
@@ -14,5 +13,6 @@
     "Xero takes no withheld tax and no second tax on a line, so this invoice was not sent.": "Xero satırda tevkifat ya da ikinci vergi almadığı için bu fatura gönderilmedi.",
     "Xero was connected to several organisations. Choose the one the site's sales go to under Connection details.": "Xero birden çok kuruluşa bağlandı. Sitenin satışlarının gideceğini Bağlantı bilgileri altında seçin.",
     "Xero was connected, but no organisation was allowed. Connect it again and choose the organisation the site's sales go to.": "Xero bağlandı ama hiçbir kuruluşa izin verilmedi. Yeniden bağlayın ve sitenin satışlarının gideceği kuruluşu seçin.",
-    "Xero's call limit is nearly reached.": "Xero'nun istek sınırına neredeyse ulaşıldı."
+    "Xero's call limit is nearly reached.": "Xero'nun istek sınırına neredeyse ulaşıldı.",
+    "xAI does not train on what is sent through its API unless you allow it, and deletes it after 30 days; it does not promise the region it is processed in.": "xAI, siz izin vermedikçe API'siyle gönderilenlerle model eğitmez ve bunları 30 gün sonra siler; hangi bölgede işlendiği konusunda söz vermez."
 }

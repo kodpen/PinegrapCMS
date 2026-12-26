@@ -68,7 +68,8 @@ function test_order_form_hunt_dropdown_columns_qualified()
 	$branch = _order_form_hunt_branch('drop-down selection');
 	preg_match('/"SELECT(.*?)FROM products\b/s', $branch, $m);
 	pg_assert_true(isset($m[1]), 'the product query found');
-	foreach (preg_split('/\s*,\s*/', trim($m[1] ?? '')) as $column) {
+	$columns = str_replace('" . pg_stock_web_sql(\'products\') . "', 'products.inventory_quantity', trim($m[1] ?? ''));
+	foreach (preg_split('/\s*,\s*/', $columns) as $column) {
 		pg_assert_same(0, strpos($column, 'products.'), 'column ' . $column . ' names its table');
 	}
 }
@@ -108,4 +109,21 @@ function test_order_form_hunt_stock_rule()
 	pg_assert_same('short', pg_cart_add_stock_refusal($tracked, 3), 'three of two');
 	pg_assert_same('', pg_cart_add_stock_refusal(array('backorder' => '1') + $tracked, 9), 'backordered');
 	pg_assert_same('', pg_cart_add_stock_refusal(array('inventory' => '0') + $tracked, 9), 'not tracked');
+}
+
+// The list layout shows its refusals above the whole form: each names the
+// product it means. The drop-down layout has one product, the one picked.
+function test_order_form_hunt_refusals_name_the_product()
+{
+	$product = array('name' => 'MUG-1', 'short_description' => 'Mug <white>');
+
+	pg_assert_same('Mug &lt;white&gt;: Not enough stock. Available: 1', pg_of_refusal_named($product, 'Not enough stock. Available: 1'));
+	pg_assert_same('MUG-1: Full.', pg_of_refusal_named(array('name' => 'MUG-1', 'short_description' => ''), 'Full.'), 'the SKU of a product without a title');
+	pg_assert_same('Full.', pg_of_refusal_named(array(), 'Full.'));
+
+	$list = _order_form_hunt_branch('list');
+
+	pg_assert_same(2, substr_count($list, 'pg_of_refusal_named($product, lang(array(\'string\' => \'Not enough stock.'), 'check box and quantity box');
+	pg_assert_same(2, substr_count($list, 'pg_of_refusal_named($product, $preorder_refusal)'), 'the pre-order limit');
+	pg_assert_same(1, substr_count($list, 'pg_of_refusal_named($product, h($form_refusal))'), 'the forms of a line');
 }

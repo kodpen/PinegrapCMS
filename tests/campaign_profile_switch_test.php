@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/email_sql.php');
+
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/templates.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php');
@@ -394,11 +396,11 @@ function test_campaign_profile_switch_tick_locked()
 // caught at the switch was mailed by the profile and by the flow.
 function test_campaign_profile_switch_mailed_person_sql()
 {
-	pg_assert_same("(r.email_address = 'ayse@example.org' OR r.contact_id = '12')", pg_profile_flow_event_person_sql('ayse@example.org', 12));
-	pg_assert_same("(r.email_address = 'ayse@example.org')", pg_profile_flow_event_person_sql('ayse@example.org', 0), 'no contact');
+	pg_assert_same("(r.email_address = 'ayse@example.org' OR r.contact_id = '12')", pg_test_email_sql_plain(pg_profile_flow_event_person_sql('ayse@example.org', 12)));
+	pg_assert_same("(r.email_address = 'ayse@example.org')", pg_test_email_sql_plain(pg_profile_flow_event_person_sql('ayse@example.org', 0)), 'no contact');
 	pg_assert_same("(r.contact_id = '12')", pg_profile_flow_event_person_sql('', 12), 'no address');
 	pg_assert_same('', pg_profile_flow_event_person_sql('', 0), 'nobody: nothing to find');
-	pg_assert_same("(r.email_address = 'o\\'neil@example.org')", pg_profile_flow_event_person_sql("o'neil@example.org", 0), 'escaped');
+	pg_assert_same("(r.email_address = 'o\\'neil@example.org')", pg_test_email_sql_plain(pg_profile_flow_event_person_sql("o'neil@example.org", 0)), 'escaped');
 }
 
 // A tick switches at least one chain whatever its plan cost: the budget is
@@ -539,4 +541,97 @@ function test_campaign_profile_switch_recorded()
 	$tick = substr($tick, 0, strpos($tick, "\n}\n"));
 
 	pg_assert_contains('pg_profile_flow_switch_recorded(', $tick, 'the tick records them');
+}
+
+// The installer writes its shipping e-mail after the update steps marked the
+// starter's rows: its own mark covers every profile there is, keeps the
+// chains already switched and starts nothing over.
+function test_campaign_profile_switch_new_site_state()
+{
+	$state = pg_profile_flow_switch_new_site(9, 2000, array(8 => 41));
+
+	pg_assert_same('due', $state['status']);
+	pg_assert_same(9, $state['ceiling']);
+	pg_assert_same(array(8 => 41), $state['switched']);
+	pg_assert_same(array(), $state['failed'], 'an earlier installation\'s refusal of the same id says nothing here');
+	pg_assert_same(true, $state['new_site']);
+	pg_assert_same($state, pg_profile_flow_switch_parse(pg_profile_flow_switch_guard() . json_encode($state)));
+}
+
+// A tick under way while the installer marks again keeps the newer mark, and
+// what the tick itself switched; its "done" waits for the next tick.
+function test_campaign_profile_switch_marked_again()
+{
+	$mine = array('status' => 'done', 'switched' => array(8 => 41), 'done_at' => 1500, 'report' => array('plan' => array())) + pg_profile_flow_switch_due(8, 1000);
+	$file = pg_profile_flow_switch_new_site(9, 1400, array());
+
+	$kept = pg_profile_flow_switch_marked_again($mine, $file);
+	pg_assert_same('due', $kept['status']);
+	pg_assert_same(9, $kept['ceiling']);
+	pg_assert_same(0, $kept['done_at']);
+	pg_assert_same(null, $kept['report']);
+	pg_assert_same(true, $kept['new_site']);
+	pg_assert_same(array(8 => 41), $kept['switched']);
+
+	$own = array('status' => 'running') + pg_profile_flow_switch_due(8, 1000);
+	pg_assert_same($mine, pg_profile_flow_switch_marked_again($mine, $own), 'the mark it began from');
+	pg_assert_same($mine, pg_profile_flow_switch_marked_again($mine, null), 'no file');
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+	$tick = substr($source, strpos($source, 'function pg_profile_flow_switch_tick('));
+	$tick = substr($tick, 0, strpos($tick, "\n}\n"));
+	pg_assert_false(strpos($tick, 'pg_profile_flow_switch_write(') !== false, 'every write of the tick looks at the file first');
+	pg_assert_contains("empty(\$state['new_site'])", $tick, 'no bell line on a new site');
+}
+
+// A new site has no history of profiles to read about.
+function test_campaign_profile_switch_new_site_notice()
+{
+	$every = array('profiles' => null, 'flows' => array());
+	$new = pg_profile_flow_switch_new_site(9, 1000, array());
+
+	pg_assert_same('', pg_profile_flow_switch_notice($new, '', array(), false, $every));
+
+	$done = array('status' => 'done', 'done_at' => 1100, 'switched' => array(9 => 41),
+		'report' => array('plan' => array('done' => array(9 => 41), 'left' => array()), 'profiles' => array(9 => array('name' => 'Order Shipped', 'action' => 'order_shipped')), 'stats' => array())) + $new;
+
+	pg_assert_same('', pg_profile_flow_switch_notice($done, '25.12.2026', array(), false, $every));
+	pg_assert_same('', pg_profile_flow_switch_notice($done, '25.12.2026', array(), true, $every));
+	pg_assert_contains('Order Shipped', pg_profile_flow_switch_notice(array('new_site' => false) + $done, '25.12.2026', array(), false, $every), 'an upgraded site reads it');
+}
+
+// An installation in one request leaves its mark under the database's name
+// alone; the site reads it unless its own file is newer.
+function test_campaign_profile_switch_installed_file()
+{
+	$folder = sys_get_temp_dir() . '/pg_switch_' . getmypid() . '_';
+	$own = $folder . 'own.php';
+	$installed = $folder . 'installed.php';
+
+	pg_assert_same($own, pg_profile_flow_switch_newer($own, $installed), 'neither is there');
+	touch($installed, 2000);
+	pg_assert_same($installed, pg_profile_flow_switch_newer($own, $installed), 'the installation\'s alone');
+	touch($own, 1000);
+	pg_assert_same($installed, pg_profile_flow_switch_newer($own, $installed), 'a reinstallation over an older site');
+	touch($own, 3000);
+	pg_assert_same($own, pg_profile_flow_switch_newer($own, $installed), 'the site\'s own is newer');
+	unlink($installed);
+	pg_assert_same($own, pg_profile_flow_switch_newer($own, $installed));
+	unlink($own);
+}
+
+// A site installed from a beta: its profiles are all the installer's (made
+// by the end of the installation) and one stands above the old mark.
+function test_campaign_profile_switch_beta_site()
+{
+	$t = 1798158994;
+	$rows = array(array('id' => 8, 'created_timestamp' => $t - 8), array('id' => 9, 'created_timestamp' => $t + 120));
+
+	pg_assert_true(pg_profile_flow_switch_beta_site($t, $rows, 8, array()));
+	pg_assert_true(pg_profile_flow_switch_beta_site($t, $rows, 0, array()), 'no mark was ever written');
+	pg_assert_false(pg_profile_flow_switch_beta_site(0, $rows, 8, array()), 'not a new installation');
+	pg_assert_false(pg_profile_flow_switch_beta_site($t, $rows, 9, array()), 'marked already');
+	pg_assert_false(pg_profile_flow_switch_beta_site($t, $rows, 8, array(9 => 41)), 'turned already');
+	pg_assert_false(pg_profile_flow_switch_beta_site($t, array(), 0, array()));
+	pg_assert_false(pg_profile_flow_switch_beta_site($t, array_merge($rows, array(array('id' => 10, 'created_timestamp' => $t + 86400))), 8, array()), 'a person made one since');
 }

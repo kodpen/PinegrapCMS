@@ -19,6 +19,7 @@
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_address_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_preference_lists.php');
 
 // if user has not yet completed form
@@ -111,6 +112,25 @@ if (!$_POST) {
     $posted_id = (isset($_POST['id']) && is_string($_POST['id'])) ? $_POST['id'] : '';
     $posted_sig = (isset($_POST['sig']) && is_string($_POST['sig'])) ? $_POST['sig'] : '';
 
+    // The signed-in account, by the session's id: the session's username is a
+    // copy taken at sign-in that goes stale when the account is renamed in
+    // another browser, and a later account can take the old name.
+    $signed_in_user_id = (pg_session_signed_in() == true) ? pg_session_user_id($_SESSION) : 0;
+
+    // A member who leaves the address alone saves the rest, even when that
+    // address would be refused today; only a new one is checked. It is saved
+    // as stored: the browser posts the domain in another spelling.
+    $address_kept = false;
+
+    if ($signed_in_user_id > 0) {
+        $stored_address = (string) db_value("SELECT user_email FROM user WHERE user_id = '" . (int) $signed_in_user_id . "'");
+        $address_kept = pg_email_preferences_address_kept($stored_address, $liveform->get_field_value('email_address'));
+
+        if ($address_kept) {
+            $liveform->assign_field_value('email_address', $stored_address);
+        }
+    }
+
     $liveform->validate_required_field('email_address', lang('Email is required.'));
 
     // An address longer than its column would be stored cut, as another
@@ -162,7 +182,7 @@ if (!$_POST) {
     }
 
     // validate e-mail address
-    if (validate_email_address($liveform->get_field_value('email_address')) == false) {
+    if (!$address_kept && (validate_email_address($liveform->get_field_value('email_address')) == false)) {
         // The typed address stays in the box, so a typo is corrected rather
         // than the whole address typed again.
         $liveform->mark_error('email_address', lang('Please enter a valid email address.'));
@@ -181,11 +201,6 @@ if (!$_POST) {
     // Set by a visitor not signed in who typed a new address: what the page
     // says about the link mailed to it.
     $address_proof_notice = '';
-    
-    // The signed-in account, by the session's id: the session's username is a
-    // copy taken at sign-in that goes stale when the account is renamed in
-    // another browser, and a later account can take the old name.
-    $signed_in_user_id = (pg_session_signed_in() == true) ? pg_session_user_id($_SESSION) : 0;
 
     // if user is logged in
     if ($signed_in_user_id > 0) {
@@ -203,7 +218,7 @@ if (!$_POST) {
             (string) $signed_in_user_id)) or output_error('Query failed.');
         
         // if e-mail address is already in use by another user
-        if (mysqli_num_rows($result) > 0) {
+        if (!$address_kept && (mysqli_num_rows($result) > 0)) {
             $liveform->mark_error('email_address', lang('That email address is already in use. Please enter a different email address.'));
             
             // send user back to e-mail preferences screen
@@ -265,8 +280,8 @@ if (!$_POST) {
             pg_audience_door_join($contact_id, (int) REGISTRATION_CONTACT_GROUP_ID);
         }
         
-        // if e-mail address has changed and user's current e-mail address is the same as the user's current username,
-        if (($liveform->get_field_value('email_address') != $current_email_address) && ($current_email_address == $current_username)) {
+        // if e-mail address has changed and the current username is the current e-mail address, in any letter case,
+        if (($liveform->get_field_value('email_address') != $current_email_address) && pg_email_address_matches($current_email_address, $current_username)) {
             // prepare sql to update user's username
             $sql_update_username = "user_username = ?, ";
             $sql_update_username_values = array((string) $liveform->get_field_value('email_address'));
@@ -278,17 +293,30 @@ if (!$_POST) {
         // A pending reset or set password link went to the old address: a new
         // address ends it, so the old mailbox cannot set the password, and
         // the new address is not proven yet. The fragment compares with the
-        // stored address, so it comes before user_email in the SET.
-        $sql_clear_reset_link = pg_user_reset_link_clear_sql((string) $liveform->get_field_value('email_address'));
+        // stored address, so it comes before user_email in the SET. An address
+        // left alone stays as it is, with what hangs on it.
+        $sql_address = '';
+        $sql_address_values = array();
+
+        if (!$address_kept) {
+            $sql_address = pg_user_reset_link_clear_sql((string) $liveform->get_field_value('email_address')) . ' user_email = ?,';
+            $sql_address_values = array((string) $liveform->get_field_value('email_address'));
+        }
+
+        $user_before = pg_audit_fetch('user', (int) $user_id);
 
         // update user
-        $query = "UPDATE user SET $sql_clear_reset_link user_email = ?,$sql_update_username user_contact = ? WHERE user_id = ?";
+        $query = "UPDATE user SET $sql_address $sql_update_username user_contact = ? WHERE user_id = ?";
         $result = db_q($query, array_merge(
-            array((string) $liveform->get_field_value('email_address')),
+            $sql_address_values,
             $sql_update_username_values,
             array((string) $contact_id, (string) $user_id))) or output_error('Query failed.');
-        
+
+        // Staff see on the account that its address changed, and by whom.
+        pg_audit_site_record('update', 'user', (int) $user_id, $user_before);
+
         pg_email_move_bookings((int) $user_id, $current_email_address, $liveform->get_field_value('email_address'));
+        pg_account_address_changed((int) $user_id, $current_email_address, $liveform->get_field_value('email_address'), $address_proven);
 
         // if username was changed
         if ($sql_update_username) {
@@ -395,8 +423,8 @@ if (!$_POST) {
         $lists_posted);
     
     // get all contacts with e-mail address, so they can be updated
-    $query = "SELECT id, first_name FROM contacts WHERE email_address = ?";
-    $result = db_q($query, array((string) $current_email_address)) or output_error('Query failed.');
+    $query = "SELECT id, first_name FROM contacts WHERE " . pg_email_address_sql('email_address', $current_email_address);
+    $result = db_q($query, array()) or output_error('Query failed.');
     
     $contacts = array();
     
@@ -472,20 +500,31 @@ if (!$_POST) {
         $stored_opt_in = 1;
     }
 
+    pg_contact_left_behind_batch(true);
+
+    // An address left alone is not written to the contacts that have it. The
+    // member's own contact with another address takes the account's, unless
+    // that one is no address.
+    $contact_address_written = function ($contact) use ($address_kept, $main_contact_in_array, $contact_id, $current_email_address) {
+        return !$address_kept
+            || (!$main_contact_in_array && ((int) $contact['id'] === (int) $contact_id) && validate_email_address($current_email_address));
+    };
+
     // loop through all contacts in order to update them
     foreach ($contacts as $contact) {
         // update contact
         $audit_before = pg_audit_fetch('contacts', (int) $contact['id']);
+        $write_address = $contact_address_written($contact);
         $query =
             "UPDATE contacts
             SET
-                email_address = ?,
+                " . ($write_address ? 'email_address = ?,' : '') . "
                 " . (($opt_in_saved !== null) ? "opt_in = ?" . pg_contact_answered_sql() . "," : '') . "
                 $sql_update_user
                 timestamp = UNIX_TIMESTAMP()
             WHERE id = ?";
         $result = db_q($query, array_merge(
-            array((string) $liveform->get_field_value('email_address')),
+            $write_address ? array((string) $liveform->get_field_value('email_address')) : array(),
             ($opt_in_saved !== null) ? array($opt_in_saved) : array(),
             array((string) $contact['id']))) or output_error('Query failed.');
         pg_audit_site_record('update', 'contacts', (int) $contact['id'], $audit_before);
@@ -555,6 +594,8 @@ if (!$_POST) {
             }
         }
     }
+
+    pg_contact_left_behind_batch(false);
     
     if ($user_id > 0) {
         pg_email_move_waiting_mail($current_email_address, $liveform->get_field_value('email_address'));

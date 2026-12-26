@@ -255,7 +255,8 @@ function test_workspace_mail_send_answers_find_the_conversation()
 
 	$find = workspace_mail_send_test_source('includes/workspace/mail.php');
 	pg_assert_contains("AND rfc_message_hash IN (\" . implode(',', \$hashes) . \") AND conversation_id > 0", $find, 'references: anyone');
-	pg_assert_contains("AND customer_email = '\" . e(\$from_email) . \"'\");", $find, 'the tag: the customer only');
+	pg_assert_contains("if (is_array(\$row) && \$row && (pg_email_address_matches(\$from_email, (string) \$row['customer_email'])", $find, 'the tag: the customer only');
+	pg_assert_contains("|| pg_email_address_matches(\$from_email, pg_support_request_address_now(\$row)))) {", $find, 'or the address the customer is answered at');
 
 	$send = workspace_mail_send_test_source('includes/workspace/mail_send.php');
 	pg_assert_contains("e(\$input['to'][0])", $send, 'the customer is the first To');
@@ -306,6 +307,8 @@ function test_workspace_mail_send_orphans_wiring()
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_queue.php');
 
 	$code = pg_test_function_source('ws_mail_send_orphans_run');
+	pg_assert_contains('ws_mail_send_orphans_from($now)', $code, 'the rows are the ones its look asks for');
+	$code .= pg_test_function_source('ws_mail_send_orphans_from');
 
 	foreach (array('LEFT JOIN mail_outbox AS o ON o.id = i.outbox_id', 'o.id IS NULL', "i.send_state = 'queued'", 'i.outbox_id > 0', "i.direction = 'out'", 'WS_MAIL_SEND_ORPHAN_DAYS * 86400', 'ws_mail_send_ref((int) $row[\'id\'], 0)', 'ws_mail_send_outcome(') as $part) {
 		pg_assert_contains($part, $code, $part);

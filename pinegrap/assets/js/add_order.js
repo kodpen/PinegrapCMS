@@ -90,6 +90,7 @@
         summaryCard: byId('pg_sale_summary_card'),
         pay: byId('pg_sale_pay'),
         invoice: byId('pg_sale_invoice'),
+        walkin: byId('pg_sale_walkin'),
         ledger: byId('pg_sale_ledger'),
         done: byId('pg_sale_done'),
         complete: byId('pg_sale_complete'),
@@ -142,15 +143,16 @@
     // The currency's smallest unit in hundredths: 100 without decimals.
     var moneyStep = (cfg.step > 1) ? cfg.step : 1;
 
-    function amountText(cents) {
+    // whole: a chip's round figure, without decimals.
+    function amountText(cents, whole) {
         var parts = (Math.abs(cents) / 100).toFixed(2).split('.');
         // A whole amount of a currency without decimals prints none.
-        var fraction = ((moneyStep > 1) && (cents % moneyStep === 0)) ? '' : (decimalMark + parts[1] + ((cfg.decimals === 3) ? '0' : ''));
+        var fraction = (whole || (moneyStep > 1) && (cents % moneyStep === 0)) ? '' : (decimalMark + parts[1] + ((cfg.decimals === 3) ? '0' : ''));
         return parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, thousandsMark) + fraction;
     }
 
-    function money(cents) {
-        return ((cents < 0) ? '-' : '') + cfg.symbol + amountText(cents);
+    function money(cents, whole) {
+        return window.pgMoneyPlaced(cfg.sign, amountText(cents, whole), cfg.symbol, '', cents < 0);
     }
 
     // A typed amount in thousandths, by the site's own decimal mark
@@ -363,9 +365,11 @@
     }
 
     // The screen may no longer match the server after a failed request, so
-    // it is redrawn from the server rather than guessed.
+    // it is redrawn from the server rather than guessed. It names the cart it
+    // shows: one completed meanwhile comes back as the sale
+    // (local_sale_finished()).
     function refresh() {
-        return getJson({ request: 'state' }).then(function (answer) {
+        return getJson({ request: 'state', cart_id: state.cartId }).then(function (answer) {
             apply(answer, { quiet: true });
         }).catch(function () {});
     }
@@ -416,6 +420,12 @@
 
         if (options.quiet) {
             return;
+        }
+
+        // What came onto the cart or left it with the product: seen by who
+        // looks at the product box, not at the rows.
+        if (d.notice) {
+            toast(d.notice, (d.level === 'warning') ? 'warning' : 'info');
         }
 
         var lineError = !d.ok && (d.line_id > 0);
@@ -577,6 +587,7 @@
             el.ledger.innerHTML = customer.ledger || '';
         }
         applyWhen();
+        refreshWalkin();
     }
 
     // Always written again: the switch shows what the server has, also after
@@ -604,6 +615,8 @@
     }
 
     function showDone(result) {
+        // The sale stands: nothing is left to try again.
+        productError('');
         el.done.innerHTML = result.html;
         el.done.hidden = false;
         el.summaryCard.hidden = true;
@@ -810,6 +823,38 @@
         line.querySelector('span').textContent = line.hidden ? '' : fill(t.cashToTake, [money(cash)]);
     }
 
+    // Whether the sale leaves an amount owed with nobody picked to owe it:
+    // collected later, or a split whose parts (sum) do not cover the total.
+    function walkinOwes(sale, sum) {
+        if (sale.customer.contact_id || sale.customer.account_id) {
+            return false;
+        }
+        if (sale.method === 'split') {
+            return (sum > 0) && (sum < sale.total);
+        }
+        return (sale.method === 'later') && ((sale.count === 0) || (sale.total > 0));
+    }
+
+    // The line that says the walk-in account owes it. Its box is a live
+    // region, so it is written only when it comes or goes.
+    function refreshWalkin() {
+        if (!el.walkin) {
+            return;
+        }
+        var owes = walkinOwes(state, (state.method === 'split') ? partsSum() : 0);
+        if (el.walkin.hidden === owes) {
+            el.walkin.querySelector('span').textContent = owes ? t.walkinOwes : '';
+            el.walkin.hidden = !owes;
+        }
+    }
+
+    // What the split parts cover, in cents.
+    function partsSum() {
+        return countedParts().reduce(function (all, part) {
+            return all + part.amount;
+        }, 0);
+    }
+
     // The second part follows what the first leaves until someone types in
     // it; the line under the parts says what stays on the account.
     function refreshSplit() {
@@ -821,11 +866,9 @@
             var rest = Math.max(0, state.total - first);
             splitRows[1].querySelector('[data-part-amount]').value = (first > 0 && rest > 0) ? amountText(rest).split(thousandsMark).join('') : '';
         }
-        var sum = 0;
-        countedParts().forEach(function (part) {
-            sum += part.amount;
-        });
+        var sum = partsSum();
         refreshCash();
+        refreshWalkin();
         var line = byId('pg_sale_split_rest');
         if (line) {
             var over = sum > state.total;
@@ -924,6 +967,7 @@
 
     function refreshChange() {
         refreshCash();
+        refreshWalkin();
         if (!el.received) {
             return;
         }
@@ -935,7 +979,7 @@
             if (state.total > 0) {
                 chips += '<button type="button" class="no-submit" data-sale-recv="' + due + '">' + esc(t.exact) + '</button>';
                 quickAmounts(due).forEach(function (value) {
-                    chips += '<button type="button" class="no-submit" data-sale-recv="' + (value * 100) + '">' + esc(money(value * 100).slice(0, -(decimalMark.length + 2))) + '</button>';
+                    chips += '<button type="button" class="no-submit" data-sale-recv="' + (value * 100) + '">' + esc(money(value * 100, true)) + '</button>';
                 });
             }
             var focus = saveFocus(el.quick);
@@ -1368,7 +1412,7 @@
 
         if (window.pgTyping.length(q) < 2) {
             if (cfg.canErp && (q.length > 0)) {
-                showCustomers([], q);
+                showCustomers([], q, null);
             } else {
                 customerList.close();
             }
@@ -1377,7 +1421,7 @@
 
         getJson({ request: 'search_customers', q: q }).then(function (data) {
             if (ticket === customerTicket) {
-                showCustomers((data && data.results) || [], q);
+                showCustomers((data && data.results) || [], q, data && data.number);
             }
         }).catch(function () {
             if (ticket === customerTicket) {
@@ -1387,7 +1431,10 @@
         });
     }
 
-    function showCustomers(results, q) {
+    // number: whether an account already has the text typed as its tax number
+    // (local_sale_number_held()), and what to do when it is not in the list.
+    function showCustomers(results, q, number) {
+        number = number || { held: false, note: '' };
         var items = results.slice();
         var html = results.map(function (c, index) {
             return '<div class="pg-sale-res" role="option" id="pg_sale_copt_' + index + '" data-index="' + index + '" aria-selected="false">'
@@ -1395,14 +1442,18 @@
                 + (c.sub ? '<small>' + esc(c.sub) + '</small>' : '') + '</div>';
         }).join('');
 
-        if (!results.length) {
+        // A plain line in the list is not an option, so it is read out.
+        if (number.note) {
+            html += '<div class="pg-sale-res-empty text-break">' + esc(number.note) + '</div>';
+            announce(number.note);
+        } else if (!results.length) {
             html = '<div class="pg-sale-res-empty">' + esc(t.noCustomers) + '</div>';
-            // A plain line in the list is not an option, so it is read out.
             announce(t.noCustomers);
         }
 
         // Somebody the shop has not met yet: a new account from the name typed.
-        if (cfg.canErp && el.accountModal) {
+        // A second account of a tax number would be refused.
+        if (cfg.canErp && el.accountModal && !number.held) {
             var index = items.length;
             items.push({ kind: 'new' });
             html += '<div class="pg-sale-res pg-sale-res-new" role="option" id="pg_sale_copt_' + index + '" data-index="' + index + '" aria-selected="false">'

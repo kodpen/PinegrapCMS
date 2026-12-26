@@ -25,9 +25,9 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 function test_submitted_form_delete_comments_every_path()
 {
 	$paths = array(
-		'edit_submitted_form.php' => 'pg_submitted_form_delete($id)',
-		'delete_submitted_forms.php' => 'pg_submitted_form_delete($form_id)',
-		'view_submitted_forms.php' => "pg_submitted_form_delete(\$form['id'])",
+		'edit_submitted_form.php' => 'pg_submitted_form_delete($id, $fee_ask)',
+		'delete_submitted_forms.php' => 'pg_submitted_form_delete($form_id, ',
+		'view_submitted_forms.php' => "pg_submitted_form_delete(\$form['id'], ",
 	);
 
 	foreach ($paths as $file => $call) {

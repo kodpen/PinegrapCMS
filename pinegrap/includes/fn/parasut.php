@@ -10,13 +10,14 @@
 
 // A module of functions.php: Parasut accounting integration.
 //
-// Loaded by functions.php through require_once, never on its own. The
-// functions were moved here from functions.php as they were; PG_FUNCTIONS_DIR
-// is the software directory (what dirname(__FILE__) was in functions.php),
-// see the note at the top of functions.php.
+// Loaded by the files that name its functions, through require_once before
+// they do, and not by functions.php: most requests never ask for Paraşüt.
+// PG_FUNCTIONS_DIR is the software directory.
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
 // NOTE (2026.1.29): the legacy cancel_order() helper was removed. It wrote the
 // misspelled enum value 'canceled', which the 2026.1.26 schema change dropped
@@ -997,7 +998,7 @@ function _parasut_token_cache_write($cache, $owner = null)
         return;
     }
 
-    $temporary = PARASUT_TOKEN_CACHE . '.' . getmypid() . '.tmp';
+    $temporary = PARASUT_TOKEN_CACHE . '.' . (function_exists('getmypid') ? getmypid() : uniqid()) . '.tmp';
 
     if (file_put_contents($temporary, json_encode($cache), LOCK_EX) === false) {
         return;
@@ -2658,7 +2659,7 @@ function parasut_product_body_without_code($body, $result)
  * after the document too. A cart (incomplete) took nothing.
  *
  * A cancel through process_order_cancellation() puts the stock back
- * (unless the order had a tracking number or the person said no) and
+ * (the units that have not left, unless the person said otherwise) and
  * records the units on the lines: a cancelled order whose lines carry
  * stock_returned (parasut_order_stock_returned_sql()) holds no stock. A
  * restore takes it again and clears the record.
@@ -3300,7 +3301,7 @@ function parasut_order_contact_attributes($order, $id_number, $country = null)
         'account_type' => 'customer',
         'contact_type' => $contact_type,
         'name' => $name,
-        'email' => $order['billing_email_address'] ?? '',
+        'email' => pg_privacy_shown_address($order['billing_email_address'] ?? ''),
         'phone' => $order['billing_phone_number'] ?? '',
     ];
 
@@ -3579,14 +3580,19 @@ function _parasut_order_invoice_load()
  * rate's total out of reach (an order placed before the checkout settled
  * its charges, Pay with iyzico's instalment charge) goes the kurus lower
  * that reaches it, and the invoice comes to that much less (erp_order_lines()).
+ * An order whose prices hold their tax has no charge to lower on its goods
+ * alone: its lines go the kurus lower (erp_edoc_parasut_lowered_lines()), and
+ * 'document' is what is left. totals stay what the customer was charged and
+ * name it as rates_left.
  *
  * @param array     $order          orders row
  * @param array     $items          order_items rows joined with the product (short_description,
  *                                  product_tax_rate, product_start, product_selection_type), saved_for_later left out
  * @param bool|null $charges_taxed  The charges hold VAT; null asks the store (erp_shipping_taxed())
  * @param bool|null $clearcommerce  The gateway charges recurring lines itself; null reads the store's
- * @return array ['lines' => array, 'totals' => array, 'expected' => int kurus, 'charged' => int
- *                lines the checkout charged]
+ * @return array ['lines' => array, 'totals' => array, 'expected' => int kurus the totals must
+ *                come to, 'document' => int kurus the document must, 'charged' => int lines the
+ *                checkout charged]
  */
 function parasut_order_invoice_lines($order, $items, $charges_taxed = null, $clearcommerce = null)
 {
@@ -3595,12 +3601,56 @@ function parasut_order_invoice_lines($order, $items, $charges_taxed = null, $cle
         ? erp_order_lines($order, $charged, $charges_taxed, true)
         : array('lines' => array(), 'totals' => array('grand_total' => 0, 'charges_left' => 0));
 
+    $total = (int) ($order['total'] ?? 0) + (int) ($order['gift_card_discount'] ?? 0) - (int) $built['totals']['charges_left'];
+    $lowered = !empty($order['prices_include_tax'])
+        ? erp_edoc_parasut_lowered_lines($built['lines'])
+        : array('lines' => $built['lines'], 'left' => 0);
+    $built['totals']['rates_left'] = $lowered['left'];
+
     return array(
-        'lines' => $built['lines'],
+        'lines' => $lowered['lines'],
         'totals' => $built['totals'],
-        'expected' => (int) ($order['total'] ?? 0) + (int) ($order['gift_card_discount'] ?? 0) - (int) $built['totals']['charges_left'],
+        'expected' => $total,
+        'document' => $total - $lowered['left'],
         'charged' => count($charged),
     );
+}
+
+/**
+ * What an order's invoice comes to at Paraşüt when that is lower than the
+ * total (erp_edoc_parasut_lowered_lines()), for the order screen's totals;
+ * null for an order whose prices do not hold their tax, one that gets no
+ * invoice, one whose invoice does not go to Paraşüt and one that goes there
+ * at its total.
+ *
+ * @param array $order  orders row
+ * @return array|null ['total' => int kurus of the invoice, 'left' => int kurus lower at Paraşüt]
+ */
+function parasut_order_document_lower($order)
+{
+    if (empty($order['prices_include_tax']) || !empty($order['erp_invoiced_outside'])
+        || !in_array((string) ($order['status'] ?? ''), parasut_order_billable_statuses(), true)) {
+        return null;
+    }
+
+    _parasut_order_invoice_load();
+    $state = parasut_order_erp_invoice((int) $order['id'])['state'];
+    $goes = parasut_order_documents_in_erp() ? (erp_edoc_active() === 'parasut') : parasut_order_buttons_on();
+
+    if (($state === 'other') || (($state === 'none') && !$goes)) {
+        return null;
+    }
+
+    // Only the figures count here; the names stay with the document.
+    $items = (array) db_items("SELECT order_items.*, '' AS short_description,
+            products.tax_rate AS product_tax_rate, products.start AS product_start, products.selection_type AS product_selection_type
+        FROM order_items
+        LEFT JOIN products ON order_items.product_id = products.id
+        WHERE order_items.order_id = '" . (int) $order['id'] . "' AND order_items.saved_for_later = 0
+        ORDER BY order_items.id ASC");
+    $built = parasut_order_invoice_lines($order, $items);
+
+    return ($built['totals']['rates_left'] > 0) ? array('total' => $built['expected'], 'left' => $built['totals']['rates_left']) : null;
 }
 
 /**
@@ -4869,7 +4919,7 @@ function _parasut_create_invoice_claimed($order_id, &$notices)
     }
 
     // The lines, read the way the ERP reads them for the order's invoice.
-    $items = (array) db_items("SELECT order_items.*, products.short_description,
+    $items = (array) db_items("SELECT order_items.*, " . pg_order_line_title_sql() . " AS short_description,
             products.tax_rate AS product_tax_rate, products.start AS product_start, products.selection_type AS product_selection_type
         FROM order_items
         LEFT JOIN products ON order_items.product_id = products.id
@@ -5151,7 +5201,7 @@ function _parasut_create_invoice_claimed($order_id, &$notices)
     // A record that differs is deleted again before it becomes a document;
     // one that cannot be deleted stays on the order, so the button does not
     // raise a second record beside it.
-    $check = erp_edoc_parasut_total_check($attributes, array('grand_total' => $built['expected']));
+    $check = erp_edoc_parasut_total_check($attributes, array('grand_total' => $built['document']));
 
     if (!$check['ok']) {
         $deleted = _parasut_request('DELETE', _parasut_prefix() . '/sales_invoices/' . rawurlencode($sales_invoice_id), null, $token);
@@ -5162,12 +5212,12 @@ function _parasut_create_invoice_claimed($order_id, &$notices)
             db("UPDATE orders SET parasut_invoice_id = '' WHERE id = '" . escape($order_id) . "'");
             $message = lang(array(
                 'string' => 'Paraşüt computed {var:1} for the invoice where the order comes to {var:2}; the record was deleted there and nothing was issued.',
-                'vars' => array(erp_money_out_currency($check['total'], $currency), erp_money_out_currency($built['expected'], $currency)),
+                'vars' => array(erp_money_out_currency($check['total'], $currency), erp_money_out_currency($built['document'], $currency)),
             ));
         } else {
             $message = lang(array(
                 'string' => 'Paraşüt computed {var:1} for the invoice where the order comes to {var:2}, and the record could not be deleted there ({var:3}): it is still at Paraşüt as id {var:4}, not issued. Delete it on Paraşüt\'s screen.',
-                'vars' => array(erp_money_out_currency($check['total'], $currency), erp_money_out_currency($built['expected'], $currency), _parasut_extract_error($deleted), $sales_invoice_id),
+                'vars' => array(erp_money_out_currency($check['total'], $currency), erp_money_out_currency($built['document'], $currency), _parasut_extract_error($deleted), $sales_invoice_id),
             ));
         }
 
@@ -5514,7 +5564,7 @@ function _parasut_create_shipment_claimed($order_id, &$notices)
                             order_items.product_id,
                             order_items.quantity,
                             order_items.product_name,
-                            products.short_description,
+                            " . pg_order_line_title_sql() . " AS short_description,
                             products.parasut_product_id,
                             products.inventory
                         FROM order_items

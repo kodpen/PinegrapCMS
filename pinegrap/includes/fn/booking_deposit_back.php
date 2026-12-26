@@ -358,6 +358,8 @@ function pg_booking_deposit_list_question($question, array $counts)
  */
 function pg_booking_deposit_may_cancel($user_id, $booking)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+
     $user = ((int) $user_id > 0) ? db_item("SELECT user_id AS id, user_role AS role FROM user WHERE user_id = '" . (int) $user_id . "'") : null;
 
     return $user && pg_booking_agenda_scope_allows(pg_booking_agenda_user_scope($user), $booking['staff_id']);
@@ -379,8 +381,10 @@ function pg_booking_deposit_may_cancel($user_id, $booking)
  * @param bool|null $cancel       the answer to the question, null for none
  * @param int       $user_id      who cancelled the order
  * @param int|null  $now
- * @return array|null outcome (cancelled, kept, told, failed, passed) and
- *                    facts; null for an order without a standing booking
+ * @return array|null outcome (cancelled, kept, told, failed, passed), facts,
+ *                    and untold: it was cancelled and no e-mail, text
+ *                    message or flow tells the customer; null for an order without a
+ *                    standing booking
  */
 function pg_booking_deposit_order_cancelled($order_id, $order_number, $cancel, $user_id, $now = null)
 {
@@ -410,7 +414,11 @@ function pg_booking_deposit_order_cancelled($order_id, $order_number, $cancel, $
         $outcome = pg_booking_deposit_cancel_booking($booking, $order_number, $now) ? 'cancelled' : 'failed';
     }
 
-    return array('outcome' => $outcome, 'facts' => pg_booking_deposit_of_order($order_id, $now, (int) $booking['id']));
+    return array(
+        'outcome' => $outcome,
+        'facts'   => pg_booking_deposit_of_order($order_id, $now, (int) $booking['id']),
+        'untold'  => ($outcome === 'cancelled') && !pg_booking_message_ways_made($booking, 'cancelled', $now),
+    );
 }
 
 /**
@@ -423,6 +431,8 @@ function pg_booking_deposit_order_cancelled($order_id, $order_number, $cancel, $
  */
 function pg_booking_deposit_cancel_booking($booking, $order_number, $now)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+
     $customer = pg_booking_customer($booking);
     $customer['notes'] = pg_booking_cancel_notes($customer['notes'],
         lang(array('string' => 'Order #{var:1} of the deposit was cancelled.', 'vars' => array($order_number))), lang('Cancelled'));
@@ -520,11 +530,20 @@ function pg_booking_deposit_cancel_notices($result, $opens)
 
     $text = lang($texts[$result['outcome']] + array('vars' => array(pg_booking_deposit_name($result['facts']))));
 
-    return array(array(
+    $link = $opens ? ' <a href="edit_booking.php?id=' . (int) $result['facts']['id'] . '">' . h(lang('Open the booking')) . '</a>' : '';
+    $notices = array(array(
         'warning' => ($result['outcome'] === 'failed'),
         'text'    => $text,
-        'html'    => h($text) . ($opens ? ' <a href="edit_booking.php?id=' . (int) $result['facts']['id'] . '">' . h(lang('Open the booking')) . '</a>' : ''),
+        'html'    => h($text) . $link,
     ));
+
+    // The order's own cancellation e-mail does not name the booking.
+    if (!empty($result['untold'])) {
+        $text = lang(array('string' => 'No message about the cancelled booking was sent to the customer: {var:1}. Please tell them yourself.', 'vars' => array(pg_booking_deposit_name($result['facts']))));
+        $notices[] = array('warning' => true, 'text' => $text, 'html' => h($text) . $link);
+    }
+
+    return $notices;
 }
 
 /**
@@ -572,8 +591,10 @@ function pg_booking_deposit_bulk_notices(array $results, $user)
     }
 
     foreach ($results as $result) {
-        if ($result['outcome'] === 'failed') {
-            $notices = array_merge($notices, pg_booking_deposit_cancel_notices_for($result, $user));
+        foreach (pg_booking_deposit_cancel_notices_for($result, $user) as $notice) {
+            if ($notice['warning']) {
+                $notices[] = $notice;
+            }
         }
     }
 

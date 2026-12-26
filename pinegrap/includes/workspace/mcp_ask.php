@@ -112,9 +112,12 @@ function ws_mcp_alias_named($body, $servers)
  *
  * @param string $body
  * @param int    $message_id
+ * @param int|null $answered the server whose tools or agent gave the answer the
+ *                           message replies to, 0 for none, when the caller read
+ *                           it already (ws_thread_messages_read()); null reads it
  * @return array|null the server's row, whether it is turned on or not
  */
-function ws_mcp_ask_server($body, $message_id = 0)
+function ws_mcp_ask_server($body, $message_id = 0, $answered = null)
 {
     if (!ws_mcp_ready() || empty(ws_mcp_servers())) {
         return null;
@@ -128,6 +131,10 @@ function ws_mcp_ask_server($body, $message_id = 0)
 
     if (((int) $message_id <= 0) || ws_ai_asked($body)) {
         return null;
+    }
+
+    if ($answered !== null) {
+        return ((int) $answered > 0) ? ws_mcp_server((int) $answered) : null;
     }
 
     $message = ws_message((int) $message_id);
@@ -1114,7 +1121,7 @@ function ws_mcp_call_run($viewer, $change, $channel)
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(WS_MCP_ASK_TIMEOUT_JOB + 30);
+        pg_time_limit(WS_MCP_ASK_TIMEOUT_JOB + 30);
     }
 
     $conn = ws_mcp_connection($server, WS_MCP_ASK_TIMEOUT_JOB, (int) $viewer['id'], true);

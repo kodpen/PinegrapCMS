@@ -67,7 +67,7 @@ if (!empty($_POST['rows_count'])) {
         }
     }
 
-    $rows_held = pg_coll_rows_held_ids($rows_form_ids);
+    $rows_held = pg_coll_rows_held_ids($rows_form_ids, true);
 
     $question = pg_coll_rows_delete_question(
         lang(array('string'=>'WARNING: Selected {var:1} will be permanently deleted.','vars'=>array(lang('submitted form(s)')))),
@@ -81,6 +81,11 @@ if (!empty($_POST['rows_count'])) {
     $contacts_part = pg_submitted_form_contacts_question(count($rows_contacts),
         ($rows_contacts && $may_delete_contacts) ? pg_submitted_form_contacts_kept($rows_contacts, $rows_form_ids, $user) : array(),
         $may_delete_contacts);
+
+    // Their unpaid fee orders, and the switch for the e-mails of the cancel.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_fee_delete.php');
+    $fee_part = pg_form_fee_delete_question(pg_form_fee_delete_read(array_merge($rows_form_ids, is_array($rows_held) ? $rows_held : array())), true, false);
+    $question = trim($question . ' ' . $fee_part['text']);
 
     // The number of rows, which the list adds to a button's own question.
     $rows_selected = ' ' . lang(array('string' => 'Rows selected: {var:1}', 'vars' => array(pg_format_number(count((array) $form_ids), 0))));
@@ -97,6 +102,7 @@ if (!empty($_POST['rows_count'])) {
         'check' => ($contacts_part['check'] !== null)
             ? array('label' => $contacts_part['check']['label'], 'message' => trim($question . ' ' . $contacts_part['check']['content']) . $rows_selected)
             : null,
+        'checks' => ($fee_part['check'] !== null) ? array(array('name' => 'tell_customer') + $fee_part['check']) : array(),
     ));
     exit;
 }
@@ -121,7 +127,7 @@ if ($form_ids) {
 
     // Hundreds of forms, each with its files, comments and bell rows.
     if (function_exists('set_time_limit')) {
-        @set_time_limit(0);
+        pg_time_limit(0);
     }
 
     // The contacts the forms name, read while the forms are there.
@@ -156,7 +162,7 @@ if ($form_ids) {
         // if user has access to edit this form's custom form then user has access to delete form
         if (check_edit_access($row['folder_id']) == true) {
             // The record with its files, signatures, views and comment thread.
-            if (pg_submitted_form_delete($form_id) === false) {
+            if (pg_submitted_form_delete($form_id, array('mail' => !empty($_POST['tell_customer']))) === false) {
                 output_error(lang('Query failed.'));
             }
 
@@ -169,6 +175,11 @@ if ($form_ids) {
     if ($number_of_forms > 0) {
         log_activity(lang(array('string'=>'{var:1} submitted form(s) were deleted','vars'=>$number_of_forms)), $_SESSION['sessionusername']);
         $liveform->add_notice(lang(array('string'=>'{var:1} form(s) have been deleted.','vars'=>$number_of_forms)) );
+
+        // What became of their fee orders.
+        foreach (pg_form_fee_delete_notices(pg_form_fee_delete_results(), true, ($user['role'] < 3) || $user['manage_ecommerce']) as $fee_notice) {
+            $liveform->{$fee_notice['warning'] ? 'add_warning' : 'add_notice'}($fee_notice['html']);
+        }
 
         // Only the contacts of forms that did go; one whose other form was
         // left is kept for that form.

@@ -61,6 +61,7 @@ $db->exec("CREATE TABLE products_images_xref (product INT, file_name TEXT)");
 $db->exec("CREATE TABLE files (id INTEGER PRIMARY KEY, name TEXT, folder INT, attachment TEXT DEFAULT \'0\')");
 // Folder 1 is public, 2 is private.
 $db->exec("INSERT INTO files (name, folder) VALUES (\'a.jpg\', 1), (\'b.jpg\', 1), (\'c.jpg\', 1), (\'closed.jpg\', 2), (\'cover.jpg\', 1), (\'x.jpg\', 1), (\'y z.jpg\', 1)");
+$db->exec("CREATE TABLE folder (folder_id INT, folder_parent INT, folder_name TEXT)");
 $db->exec("INSERT INTO products_images_xref VALUES (1, \'a.jpg\'), (2, \'y z.jpg\'), (1, \'b.jpg\')");
 // Product 1 saved again, dragged into another order, between two of product 2.
 $db->exec("DELETE FROM products_images_xref WHERE product = 1");
@@ -68,12 +69,14 @@ $db->exec("INSERT INTO products_images_xref VALUES (1, \'c.jpg\'), (1, \'https:/
 function e($value) { return str_replace("\'", "\'\'", (string) $value); }
 function db_items($sql) { global $db; return $db->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_values($sql) { global $db; return $db->query($sql)->fetchAll(PDO::FETCH_COLUMN); }
+function db_page_items($sql) { return db_items($sql); }
+function pg_page_read($text, $read) { return call_user_func($read); }
 function encode_url_path($path) { return str_replace("%2F", "/", rawurlencode((string) $path)); }
 function pg_normalize_url_slashes($url) { return $url; }
 function pg_feed_structured_data_on() { return true; }
 function pg_files_public_sql() { return "(files.folder IN (1)) AND (files.attachment = \'0\')"; }
 function pg_recycle_bin_folder_ids() { return array(); }
-require_once(PG_FUNCTIONS_DIR . "/includes/fn/product_pictures.php");
+require_once(PG_FUNCTIONS_DIR . "/includes/fn/product_own_picture.php");
 ' . implode("\n", array_map('pg_test_function_source', $functions)) . '
 $list = pg_sw_list_product_read(array(array("id" => 1, "image_name" => "cover.jpg"), array("id" => 2, "image_name" => ""), array("id" => 3, "image_name" => "a.jpg")), array("product.images" => true));
 echo json_encode(array(
@@ -93,8 +96,8 @@ function test_product_pictures_shop_order_in_lists()
 
 	pg_assert_true(isset($run['list']), isset($run['error']) ? $run['error'] : 'the readers ran');
 	pg_assert_same(
-		array('/cover.jpg', '/c.jpg', 'https://cdn.example.com/0.jpg', '/closed.jpg', '/b.jpg', '/gone.jpg', '/a.jpg'),
-		$run['list'][1], 'the main picture, then the order saved; a picture on another site by its own address');
+		array('/cover.jpg', '/c.jpg', 'https://cdn.example.com/0.jpg', '/closed.jpg', '/b.jpg', '/a.jpg'),
+		$run['list'][1], 'the main picture, then the order saved; a picture on another site by its own address, one whose file was deleted left out');
 	pg_assert_same(array('/y%20z.jpg', '/x.jpg'), $run['list'][2], 'another product, written in between');
 	pg_assert_same(array('/a.jpg'), $run['list'][3], 'one with its main picture alone');
 }
@@ -131,7 +134,8 @@ function test_product_pictures_shop_order_on_the_designed_page()
 {
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
 
-	pg_assert_same(4, preg_match_all('/pg_product_more_images\((?!\))/', $source), 'the page, its variants, its fields and the feeds');
+	pg_assert_same(3, preg_match_all('/pg_product_more_images\((?!\))/', $source), 'the listing, the variants and the feeds');
+	pg_assert_same(2, substr_count($source, 'pg_shop_gallery('), 'the page and its fields');
 	pg_assert_same(0, preg_match('/SELECT (?:product, )?file_name FROM products_images_xref/', $source), 'no read of its own');
 }
 
@@ -168,10 +172,10 @@ function test_product_pictures_shop_order_no_sorted_read()
 // The product screen's printed label and the printed order.
 function test_product_pictures_shop_order_printed_ones_use_the_address()
 {
-	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/product_builder.php');
+	$label = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/product_label.php');
 	$print = pg_test_read_source(PG_FUNCTIONS_DIR . '/print_order.php');
 
-	pg_assert_contains("productImageSrc:  ' . json_encode(pg_file_page_address(\$values['image_name']), JSON_HEX_TAG)", $screen, 'the label');
+	pg_assert_contains("'productImageSrc' => pg_file_page_address(", $label, 'the label');
 	pg_assert_same(3, substr_count($print, 'src="\' .  h(pg_file_page_address($image_name))') + substr_count($print, 'src="\' . h(pg_file_page_address($image_name))'), 'the lines of a parcel and the others');
 	pg_assert_same(0, substr_count($print, 'pg_product_picture_url('), 'no address without the file\'s change time');
 }

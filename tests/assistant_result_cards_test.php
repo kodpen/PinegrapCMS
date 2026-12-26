@@ -114,7 +114,7 @@ function test_assistant_result_document_write_keeps_newest()
 {
 	$source = assistant_result_cards_test_source('includes/workspace/assistant_talk_results.php', 'ws_talk_document_write');
 
-	pg_assert_contains('ws_channel_is_assistant_talk($channel)', $source, 'only in a talk');
+	pg_assert_contains("if (ws_ai_made_window(\$row) === '')", $source, 'only in a talk or a channel');
 	pg_assert_contains('ws_talk_documents_add(', $source, 'the newest kept');
 	pg_assert_false(strpos($source, 'ws_store_file_bytes') !== false, 'never a file');
 	pg_assert_false(strpos($source, 'INSERT') !== false, 'no row');
@@ -201,7 +201,7 @@ function test_assistant_result_cards_script()
 
 	$talk = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
 
-	pg_assert_contains('{leave: leave, goOn: goOn, again: again, post: post,', $talk);
+	pg_assert_contains('{leave: leave, goOn: closed ? null : goOn, again: again, post: post,', $talk);
 }
 
 // The words the cards draw come from the server, translated.

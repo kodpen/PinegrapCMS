@@ -31,13 +31,14 @@ function api_guide_route_ids() {
 
 	$money = !function_exists('pg_mcp_caller_money_open') || pg_mcp_caller_money_open();
 
-	return api_guide_route_ids_for(api_schema(), api_current_scopes(), $money);
+	return api_guide_route_ids_for(api_schema(), api_current_scopes(), $money, function_exists('pg_mcp_caller_money_open'));
 
 }
 
 // The ids of the routes of $schema that $scopes cover; $money false leaves
-// out every route marked 'moves_money' or 'makes_media'. Pure.
-function api_guide_route_ids_for($schema, $scopes, $money) {
+// out every route marked 'moves_money' or 'makes_media', and $mcp true every
+// route that is no tool ('mcp' => false). Pure.
+function api_guide_route_ids_for($schema, $scopes, $money, $mcp = false) {
 
 	$ids = array();
 
@@ -50,6 +51,12 @@ function api_guide_route_ids_for($schema, $scopes, $money) {
 		}
 
 		if (!$money && (!empty($route['moves_money']) || !empty($route['makes_media']))) {
+
+			continue;
+
+		}
+
+		if ($mcp && isset($route['mcp']) && ($route['mcp'] === false)) {
 
 			continue;
 

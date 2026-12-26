@@ -62,7 +62,7 @@ function get_order_form($properties) {
                 products.number_of_payments,
                 products.payment_period,
                 products.inventory,
-                products.inventory_quantity,
+                " . pg_stock_web_sql('products') . " AS inventory_quantity,
                 products.backorder,
                 products.out_of_stock_message
             FROM products_groups_xref
@@ -90,6 +90,9 @@ function get_order_form($properties) {
 
     // preorder_label: "Pre-order, ships from <date>", '' when none runs.
     $products = pg_preorder_label_rows($products);
+
+    // No picture whose file was deleted, asked once for the form.
+    $products = pg_shop_rows_pictures($products);
 
     if ($layout_type == 'system') {
         

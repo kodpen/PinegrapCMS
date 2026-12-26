@@ -163,6 +163,7 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
         'refunds_oldest'    => null,
         'low_stock'         => null,
         'no_zone'           => null,
+        'zone_method'       => null,
         'forms_today'       => null,
         'forms_week'        => null,
         'seo_critical'      => null,
@@ -192,11 +193,16 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
 
     if ((ECOMMERCE == true) && (($user['role'] < 3) || ($user['manage_ecommerce'] == true))) {
 
-        $sig['out_of_stock'] = (int) db_value("SELECT COUNT(*) FROM products WHERE out_of_stock = '1'" . pg_catalog_bin_live_sql('products'));
+        // What the products list's view shows: its own condition.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
+        $sig['out_of_stock'] = (int) db_value("SELECT COUNT(*) FROM products WHERE " . pg_product_out_of_stock_where() . pg_catalog_bin_live_sql('products'));
 
         // Products on sale that ship nowhere, by the products list's own rule.
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
         $sig['no_zone'] = pg_product_no_zone_on_sale();
+
+        // The zones of goods on sale that no shipping method serves.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/zone_without_method.php');
+        $sig['zone_method'] = pg_zone_unserved_on_sale();
 
         // Today against the same stretch of yesterday, which is what makes the
         // number mean something: eleven orders is good news or bad news depending
@@ -477,16 +483,13 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
         }
 
         // Running low but not out yet -- the out of stock count above already
-        // covers zero. Only where the shop has set a threshold of its own; a
-        // made-up line would call a shop that keeps two of everything short of
-        // stock every single day. Products sold on backorder never run out, and
-        // ones that do not track stock have no level to run low on.
-        if (defined('ECOMMERCE_LOW_STOCK_THRESHOLD') && ((int) ECOMMERCE_LOW_STOCK_THRESHOLD > 0)) {
-            $sig['low_stock'] = (int) db_value(
-                "SELECT COUNT(*) FROM products
-                 WHERE inventory = '1' AND backorder != '1'
-                 AND inventory_quantity BETWEEN 1 AND " . (int) ECOMMERCE_LOW_STOCK_THRESHOLD
-                 . pg_catalog_bin_live_sql('products'));
+        // covers zero. Only where the shop has set a threshold or a product has a
+        // minimum of its own; a made-up line would call a shop that keeps two of
+        // everything short of stock every single day.
+        $low_stock_where = pg_product_low_stock_site_where();
+
+        if ($low_stock_where !== '') {
+            $sig['low_stock'] = (int) db_value("SELECT COUNT(*) FROM products WHERE " . $low_stock_where . pg_catalog_bin_live_sql('products'));
         }
 
         // Offers that stop within the week. Switched off ones are left out: an
@@ -501,21 +504,20 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
              AND end_date <= '" . e(date('Y-m-d', strtotime('+7 days'))) . "'");
     }
 
-    // Form submissions, today and over the week, in one pass. Roles above User
+    // What visitors and customers sent through the forms, today and over the
+    // week, in one pass: nobody waits for an answer to a record staff made
+    // (a post, an import, a template's samples). Roles above User
     // only: for a User with the forms permission the submitted forms screen
     // narrows the list to the folders they may edit, and a site-wide count would
     // promise rows the link does not show. Nothing while Forms is switched off.
     if ((FORMS === true) && ($user['role'] < 3)) {
 
-        $greeting_forms = db_item(
-            "SELECT
-                SUM(CASE WHEN submitted_timestamp >= " . (int) ($greeting_now - 86400) . " THEN 1 ELSE 0 END) AS forms_today,
-                COUNT(*) AS forms_week
-             FROM forms
-             WHERE complete = '1' AND submitted_timestamp >= " . (int) $greeting_week_start);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_visitor.php');
 
-        $sig['forms_today'] = (int) ($greeting_forms['forms_today'] ?? 0);
-        $sig['forms_week']  = (int) ($greeting_forms['forms_week'] ?? 0);
+        $greeting_forms = pg_form_visitor_count($greeting_week_start, $greeting_now - 86400);
+
+        $sig['forms_today'] = $greeting_forms['recent'];
+        $sig['forms_week']  = $greeting_forms['count'];
     }
 
     if ($user['role'] < 3) {
@@ -680,6 +682,10 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
 
     foreach (pg_dashboard_brief_no_zone_advice($sig['no_zone']) as $greeting_zone_text) {
         $greeting_options[] = array('tier' => 1, 'topic' => 'no_zone', 'text' => $greeting_zone_text);
+    }
+
+    foreach (pg_dashboard_brief_zone_method_advice($sig['zone_method']) as $greeting_zone_text) {
+        $greeting_options[] = array('tier' => 1, 'topic' => 'zone_method', 'text' => $greeting_zone_text);
     }
 
     if ($has_perf && pg_dashboard_brief_pages_slower($sig['perf_today'], $sig['perf_before'])) {
@@ -942,14 +948,14 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
 
         $greeting_forms_count = (int) $sig['forms_week'];
 
-        $greeting_forms_link = $greeting_link(pg_dashboard_brief_forms_url($greeting_week_start, $greeting_now), lang(array(
+        $greeting_forms_link = $greeting_link(pg_form_visitor_list_url($greeting_week_start, $greeting_now), lang(array(
             'string' => '{var:1} form{suffix:1}',
             'vars'   => pg_format_number($greeting_forms_count, 0),
             'suffix' => array(($greeting_forms_count == 1) ? '' : 's'))));
 
-        $greeting_options[] = array('tier' => 2, 'topic' => 'forms', 'text' => lang(array(
-            'string' => '{var:1} came in this week, and the people who filled them in are waiting to hear back.',
-            'vars' => $greeting_forms_link)));
+        $greeting_options[] = array('tier' => 2, 'topic' => 'forms', 'text' => ($greeting_forms_count === 1)
+            ? lang(array('string' => '{var:1} came in this week, and the person who filled it in is waiting to hear back.', 'vars' => $greeting_forms_link))
+            : lang(array('string' => '{var:1} came in this week, and the people who filled them in are waiting to hear back.', 'vars' => $greeting_forms_link)));
         $greeting_options[] = array('tier' => 2, 'topic' => 'forms', 'text' => lang(array(
             'string' => 'Somebody is waiting on an answer to the {var:1} sent in this week.',
             'vars' => $greeting_forms_link)));
@@ -1499,10 +1505,13 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
     }
 
     if (((int) $sig['low_stock']) > 0) {
-        $greeting_plain[] = array('topic' => 'stock', 'text' => lang(array(
-            'string' => '{var:1} product{suffix:1} {suffix:2} down to the last few, though not out yet.',
-            'vars'   => pg_format_number($sig['low_stock'], 0),
-            'suffix' => array(($sig['low_stock'] == 1) ? '' : 's', ($sig['low_stock'] == 1) ? 'is' : 'are'))));
+        $low_stock_vars = pg_format_number($sig['low_stock'], 0);
+        $low_stock_suffix = array(($sig['low_stock'] == 1) ? '' : 's', ($sig['low_stock'] == 1) ? 'is' : 'are');
+
+        // A product at its own minimum may have many left, or none.
+        $greeting_plain[] = array('topic' => 'stock', 'text' => pg_product_stock_minimums_used()
+            ? lang(array('string' => '{var:1} product{suffix:1} {suffix:2} running low in stock.', 'vars' => $low_stock_vars, 'suffix' => $low_stock_suffix))
+            : lang(array('string' => '{var:1} product{suffix:1} {suffix:2} down to the last few, though not out yet.', 'vars' => $low_stock_vars, 'suffix' => $low_stock_suffix)));
     }
 
     if (((int) $sig['forms_today']) > 0) {
@@ -1805,34 +1814,6 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
 }
 
 /**
- * The forms list on the forms the brief counted: every form, complete and
- * submitted between $start and $now. The list keeps its range, form, search,
- * date type and its Unread, Not answered, payment and last-24-hours filters
- * in the session, so each is set here; one left there hid counted forms. The
- * same filters as the new dashboard's figures (pg_dashboard_v2_counted_list_url()).
- * Pure.
- *
- * @param int $start
- * @param int $now
- * @return string
- */
-function pg_dashboard_brief_forms_url($start, $now)
-{
-    require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
-
-    return pg_dashboard_list_url('view_submitted_forms.php', array(
-        'advanced_filters' => 'false',
-        'custom_form'      => '[All]',
-        'query'            => '',
-        'date_type'        => 'submitted',
-        'unread'           => '0',
-        'payment'          => 'any',
-        'answered'         => 'any',
-        'recent'           => '0',
-    ), (int) $start, (int) $now);
-}
-
-/**
  * One row of the brief's sales-map pass as a place a sentence can name, with
  * the link to the orders it counted. A row without a state has no place to
  * name (pg_sales_map_label() calls it "Unknown") and no text to filter the
@@ -2043,6 +2024,38 @@ function pg_dashboard_brief_no_zone_advice($no_zone)
     return array(($count === 1)
         ? lang(array('string' => '{var:1} cannot be shipped to any address until it is given a shipping zone with a country.', 'vars' => $products))
         : lang(array('string' => '{var:1} cannot be shipped to any address until they are given a shipping zone with a country.', 'vars' => $products)));
+}
+
+/**
+ * The greeting's advice about shipping zones no shipping method serves,
+ * escaped: their names, or, for a shop whose methods reach no country at
+ * all, that nothing can be shipped. Both open All Shipping Methods. Pure.
+ *
+ * @param array|null $unserved pg_zone_unserved_on_sale()
+ * @return array one escaped sentence, or none
+ */
+function pg_dashboard_brief_zone_method_advice($unserved)
+{
+    $names = (array) ($unserved['zones'] ?? array());
+
+    if (!$names) {
+        return array();
+    }
+
+    $link = function ($text) {
+        return '<a class="pg-brief-link" href="view_shipping_methods.php">' . h($text) . '</a>';
+    };
+
+    if (empty($unserved['method_set'])) {
+        return array(lang(array(
+            'string' => 'Nothing in the shop can be shipped until a shipping method serves a zone: {var:1}.',
+            'vars' => $link(lang('All Shipping Methods'))))
+            . (empty($unserved['method_protected']) ? '' : ' ' . h(pg_shipping_method_protected_text())));
+    }
+
+    return array((count($names) === 1)
+        ? lang(array('string' => 'No shipping method serves the zone {var:1}, so the checkout refuses an address that only it covers.', 'vars' => $link($names[0])))
+        : lang(array('string' => 'No shipping method serves the zones {var:1}, so the checkout refuses an address that only they cover.', 'vars' => $link(pg_zone_names_text($names)))));
 }
 
 /**

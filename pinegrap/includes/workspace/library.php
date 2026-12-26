@@ -157,16 +157,17 @@ function ws_library_granted($viewer)
     static $cache = array();
 
     $id = (int) $viewer['id'];
+    $key = ws_person_key($id);
 
-    if (!isset($cache[$id])) {
+    if (!isset($cache[$key])) {
         if ((int) $viewer['role'] < 3) {
-            $cache[$id] = array_keys(ws_library_folders());
+            $cache[$key] = array_keys(ws_library_folders());
         } else {
-            $cache[$id] = function_exists('get_folders_that_user_has_access_to') ? array_map('intval', (array) get_folders_that_user_has_access_to($id)) : array();
+            $cache[$key] = function_exists('get_folders_that_user_has_access_to') ? array_map('intval', (array) get_folders_that_user_has_access_to($id)) : array();
         }
     }
 
-    return $cache[$id];
+    return $cache[$key];
 }
 
 /**
@@ -179,13 +180,13 @@ function ws_library_open($viewer)
 {
     static $cache = array();
 
-    $id = (int) $viewer['id'];
+    $key = ws_person_key($viewer['id']);
 
-    if (isset($cache[$id])) {
-        return $cache[$id];
+    if (isset($cache[$key])) {
+        return $cache[$key];
     }
 
-    return $cache[$id] = ws_library_open_set(ws_library_parents(), ws_library_granted($viewer), ws_library_closed_tops());
+    return $cache[$key] = ws_library_open_set(ws_library_parents(), ws_library_granted($viewer), ws_library_closed_tops());
 }
 
 /**
@@ -270,10 +271,10 @@ function ws_library_file($viewer, $file_id)
         return $missing;
     }
 
-    // A team chat attachment opens only for a side of its conversation or a
-    // role-0 administrator (get_file.php); its channel copy would open for
-    // every member, so anyone else hears that there is no such file.
-    if (pg_chat_attachment_refused($row['id'], $viewer)) {
+    // The copy opens for every reader of the conversation, so who may not
+    // open the file itself hears that there is no such file. The signing key
+    // is answered with its own reason below.
+    if (!pg_file_withheld($row['name']) && pg_file_refused($row['id'], $viewer)) {
         return $missing;
     }
 

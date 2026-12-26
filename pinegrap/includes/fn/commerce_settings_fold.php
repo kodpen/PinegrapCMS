@@ -19,6 +19,11 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The largest number the low-stock box takes.
+if (!defined('PG_LOW_STOCK_THRESHOLD_MAX')) {
+    define('PG_LOW_STOCK_THRESHOLD_MAX', 1000000);
+}
+
 /**
  * The rows' keys in reading order: a shop's set-up first, its programmes
  * after. A key is its card's id without pgset-.
@@ -27,7 +32,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_commerce_fold_order()
 {
-    return array('store', 'payments', 'shipping', 'address-autocomplete', 'stock-locations', 'giftcards', 'rewards', 'reference-price', 'affiliate', 'referral', 'feeds');
+    return array('store', 'payments', 'shipping', 'address-autocomplete', 'stock-locations', 'giftcards', 'rewards', 'reference-price', 'proofs', 'affiliate', 'referral', 'feeds');
 }
 
 /**
@@ -55,6 +60,8 @@ function pg_commerce_fold_face($key)
             return array('name' => lang('Rewards'), 'icon' => 'bi-award', 'tone' => 'pg-tone-violet');
         case 'reference-price':
             return array('name' => lang('Reference price'), 'icon' => 'bi-tag', 'tone' => 'pg-tone-blue');
+        case 'proofs':
+            return array('name' => lang('Proofs'), 'icon' => 'bi-check2-square', 'tone' => 'pg-tone-amber');
         case 'affiliate':
             return array('name' => lang('Affiliate programme'), 'icon' => 'bi-people', 'tone' => 'pg-tone-shop');
         case 'referral':
@@ -179,17 +186,60 @@ function pg_tax_zone_covers_sql()
 }
 
 /**
- * The query that finds one enabled shipping method whose zone lists a
- * country; with none the checkout refuses every order that ships.
+ * The condition of a shipping method that serves its zones: switched on, not
+ * past its end time and not Protected, as the checkout asks for a shopper. A
+ * start time ahead, business addresses only or some weekdays still serve: the
+ * checkout opens those by itself, and the shop has set the zone up.
  *
+ * @param string $now       SQL of the present time
+ * @param bool   $protected the Protected methods instead, which the checkout
+ *                          offers to staff alone
+ *                          (get_protected_shipping_method_filter())
+ * @return string SQL condition on shipping_methods
+ */
+function pg_shipping_method_serves_where($now = 'NOW()', $protected = false)
+{
+    return "shipping_methods.status = 'enabled' AND shipping_methods.end_time >= " . $now
+        . ' AND shipping_methods.protected ' . ($protected ? '<>' : '=') . " '0'";
+}
+
+/**
+ * The query that finds one shipping method that serves
+ * (pg_shipping_method_serves_where()) a zone with a country; with none the
+ * checkout refuses every shopper's order that ships.
+ *
+ * @param string $now       SQL of the present time
+ * @param bool   $protected pg_shipping_method_serves_where()
  * @return string
  */
-function pg_shipping_method_reaches_sql()
+function pg_shipping_method_reaches_sql($now = 'NOW()', $protected = false)
 {
     return "SELECT 1 FROM shipping_methods
         INNER JOIN shipping_methods_zones_xref ON shipping_methods_zones_xref.shipping_method_id = shipping_methods.id
         INNER JOIN zones_countries_xref ON zones_countries_xref.zone_id = shipping_methods_zones_xref.zone_id
-        WHERE shipping_methods.status = 'enabled' LIMIT 1";
+        WHERE " . pg_shipping_method_serves_where($now, $protected) . ' LIMIT 1';
+}
+
+/**
+ * Whether a Protected method is why no method reaches a country: one would,
+ * were it not Protected. Asked once pg_shipping_method_reaches_sql() finds
+ * none.
+ *
+ * @return bool
+ */
+function pg_shipping_method_protected_reaches()
+{
+    return (bool) db_value(pg_shipping_method_reaches_sql('NOW()', true));
+}
+
+/**
+ * Why a shop with a Protected method reads that it has none.
+ *
+ * @return string not escaped
+ */
+function pg_shipping_method_protected_text()
+{
+    return lang('A Protected method counts as none: only staff can choose it.');
 }
 
 /**
@@ -205,9 +255,11 @@ function pg_shipping_method_reaches_sql()
  *                              (pg_commerce_fold_unconnected()), '' for none
  * @param bool     $method_set  a shipping method on reaches a country
  *                              (pg_shipping_method_reaches_sql())
+ * @param bool     $method_protected with none, a Protected method is why
+ *                              (pg_shipping_method_protected_reaches())
  * @return array line, pill, attention
  */
-function pg_commerce_fold_shipping($store_on, $shipping_on, $multi, $carriers, $unconnected = '', $method_set = true)
+function pg_commerce_fold_shipping($store_on, $shipping_on, $multi, $carriers, $unconnected = '', $method_set = true, $method_protected = false)
 {
     if (!$shipping_on) {
         return pg_commerce_fold_state($store_on, lang('Off'), pg_commerce_fold_pill(true, false));
@@ -220,7 +272,7 @@ function pg_commerce_fold_shipping($store_on, $shipping_on, $multi, $carriers, $
     }
 
     if ($store_on && !$method_set) {
-        return pg_commerce_fold_state($store_on, lang('No shipping method reaches a country yet'), array(lang('None'), 'pg-tone-amber'), true);
+        return pg_commerce_fold_state($store_on, lang('No shipping method reaches a country yet') . ($method_protected ? '. ' . pg_shipping_method_protected_text() : ''), array(lang('None'), 'pg-tone-amber'), true);
     }
 
     $line = $multi ? lang('Several recipients an order') : lang('One recipient an order');
@@ -659,11 +711,53 @@ function pg_commerce_settings_reveal($id, $label, $icon, $html)
 }
 
 /**
+ * The box of the shop's low-stock threshold on the Store row; where
+ * config.php sets it, the value unchangeable with a line saying so. A
+ * disabled box is not posted, so a save leaves the stored one. Pure but for
+ * lang().
+ *
+ * @param int  $value pg_product_stock_threshold(), 0 draws an empty box
+ * @param bool $fixed pg_product_stock_threshold_fixed()
+ * @return string
+ */
+function pg_low_stock_threshold_field($value, $fixed)
+{
+    $value = (int) $value;
+
+    return '
+                    <div class="pg-f-lg">
+                        <label class="form-label" for="ecommerce_low_stock_threshold">' . lang('Low in stock at') . '</label>
+                        <input type="number" min="0" max="' . PG_LOW_STOCK_THRESHOLD_MAX . '" step="1" class="form-control" id="ecommerce_low_stock_threshold" name="ecommerce_low_stock_threshold" value="' . (($value > 0) ? $value : '') . '" placeholder="' . h(lang('None')) . '" aria-describedby="ecommerce_low_stock_threshold_help"' . ($fixed ? ' disabled' : '') . '/>
+                        <div class="form-text" id="ecommerce_low_stock_threshold_help">' . h(lang('In the panel, a product with its own minimum in the ERP is low at that minimum and any other product at this number, and shoppers are told "Last 3 left" by this number alone.'))
+        . ($fixed ? ' ' . h(lang('Set in config.php (ECOMMERCE_LOW_STOCK_THRESHOLD). Change it there.')) : '') . '</div>
+                    </div>';
+}
+
+/**
+ * Store the threshold typed in the box; empty or 0 is none. Nothing is
+ * written where config.php sets it.
+ *
+ * @param mixed $typed
+ * @return bool false when it could not be written
+ */
+function pg_low_stock_threshold_save($typed)
+{
+    if (pg_product_stock_threshold_fixed()) {
+        return true;
+    }
+
+    $value = pg_parse_whole_number($typed, PG_LOW_STOCK_THRESHOLD_MAX);
+
+    return pg_config_text_save('ecommerce_low_stock_threshold', ($value > 0) ? (string) $value : '');
+}
+
+/**
  * The pane's script for pg_commerce_settings_reveal(): a click opens or
  * closes the box the button names; typing in the filter of
  * pg_commerce_settings_group_ticks() narrows its list; a switch with
- * data-pg-commerce-shows shows the note it names while on. Delegated to the
- * document, so the pane's markup may be replaced after a save. Pure.
+ * data-pg-commerce-shows shows the note it names while on; one with
+ * data-pg-commerce-asks asks its question when it is turned from what is
+ * stored, and goes back on a no. Delegated to the document, so the pane's markup may be replaced after a save. Pure.
  *
  * @return string
  */
@@ -716,6 +810,31 @@ function pg_commerce_settings_reveal_script()
                 if (note) {
                     note.hidden = !field.checked;
                 }
+            });
+
+            // A switch that asks (data-pg-commerce-asks) does so when it
+            // leaves the stored state, not on the way back to it.
+            document.addEventListener("change", function (event) {
+                var field = event.target;
+                var text = (field && field.getAttribute) ? field.getAttribute("data-pg-commerce-asks") : null;
+
+                if (!text || (field.checked === field.defaultChecked)) {
+                    return;
+                }
+
+                var title = field.getAttribute("data-pg-commerce-asks-title");
+                var answer = (typeof window.pgConfirm === "function")
+                    ? window.pgConfirm({ title: title, message: text, confirmText: field.getAttribute("data-pg-commerce-asks-ok"), variant: "primary", look: "a", afterClose: true })
+                    : Promise.resolve(window.confirm(title + "\n\n" + text));
+
+                answer.then(function (yes) {
+                    if (!yes) {
+                        field.checked = field.defaultChecked;
+                        field.dispatchEvent(new Event("change", { bubbles: true }));
+                    }
+
+                    field.focus();
+                });
             });
 
             document.addEventListener("click", function (event) {

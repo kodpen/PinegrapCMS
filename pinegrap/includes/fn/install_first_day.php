@@ -7,8 +7,8 @@
  * name" field (how the posted value is cleaned, when it is refused, and the
  * site's title and organization name written from it), the last screen's
  * sign-in grant, the marker that starts the site's people on the new
- * dashboard, and the enabled "Order Shipped" e-mail. Loaded by
- * install/index.php and includes/install_design_template.php.
+ * dashboard, the enabled "Order Shipped" e-mail and the owner of the sample
+ * records. Loaded by install/index.php and includes/install_design_template.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -59,6 +59,25 @@ function pg_install_writes_new_site_state($new_site_language)
     return is_string($new_site_language) && ($new_site_language !== '');
 }
 
+// The query that gives a new site's sample records (posts, team members,
+// tickets) to the administrator the installation made, or '' when nothing is to
+// be given: a restored backup's records ('' as $new_site_language) are its
+// visitors' and stay theirs. The starter's dump holds no accounts, so its
+// samples name one that does not exist and would count as sent by visitors
+// (pg_form_visitor_sql()). The contact goes too: the dump does not hold it,
+// and a staff account's record with the contact of somebody else counts as
+// that person's. Pure.
+function pg_install_samples_owner_sql($new_site_language, $user_id)
+{
+    $user_id = (int) $user_id;
+
+    if (($user_id <= 0) || (pg_install_writes_new_site_state($new_site_language) == false)) {
+        return '';
+    }
+
+    return "UPDATE forms SET user_id = '" . $user_id . "', contact_id = '0', last_modified_user_id = '" . $user_id . "'";
+}
+
 // The encryption key the installation writes into data/config.php. A
 // restored backup ($new_site_language '') holds values sealed with the key
 // of the site it was taken from (the backup destination's secrets, mail and
@@ -88,9 +107,18 @@ function pg_install_url_scheme($stored)
 // What the Language step's "An unfinished restore" alert tells to do: a
 // backup is continued by choosing it again; a new site from the baseline
 // ($baseline) by installing a new site again with a design template or
-// with the design chosen later, the two that load the baseline. Pure but for lang().
-function pg_install_unfinished_restore_hint($baseline)
+// with the design chosen later, the two that load the baseline. $swapped: the
+// loaded tables are the site's already, and what follows them is missing.
+// Pure but for lang().
+function pg_install_unfinished_restore_hint($baseline, $swapped = false, $closed = false)
 {
+    if ($swapped) {
+        return $baseline
+            ? lang('The database is the new site\'s already, but its installation did not finish. Install a new site again, with a design template or with the design chosen later, to continue where it stopped.')
+            : lang('The database is the backup\'s already, but the restore did not finish. Choose the same backup and start the installation to finish it.')
+                . ($closed ? '' : ' ' . lang('Discarding only forgets this restore and leaves the site as it is now.'));
+    }
+
     return $baseline
         ? lang('The site still runs on its own tables. Install a new site again, with a design template or with the design chosen later, to continue where it stopped, or discard what was loaded.')
         : lang('The site still runs on its own tables. Choose the same backup and start the installation to continue where it stopped, or discard what was loaded.');
@@ -490,9 +518,34 @@ function pg_install_order_shipped_profile($language, $from_name, $email_address)
 // Give a new installation one enabled "Order Shipped" e-mail, once the
 // starter site and any design template chosen at setup are in place (the
 // template takes away the starter's pages, and with them the page of its
-// own shipping e-mail). Returns what was done: 'keep', 'enable', 'add', or
-// '' when a query failed.
+// own shipping e-mail), and mark it to become a flow at the general job's
+// first tick (includes/fn/campaign_profile_switch.php), as the profiles of an
+// upgraded site do; where data/ cannot be written it stays a profile. Asked
+// again once the flow is made, it leaves all as it is: the profile turned on
+// again would mail beside its flow. Returns what was done: 'keep', 'enable',
+// 'add', or '' when a query failed.
 function pg_install_order_shipped_mail($language, $user_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+
+    $converted = array_map('intval', array_keys(pg_profile_flow_converted()));
+
+    if ($converted && (db_value("SELECT id FROM email_campaign_profiles WHERE action = 'order_shipped' AND id IN (" . implode(', ', $converted) . ") LIMIT 1") > 0)) {
+        return 'keep';
+    }
+
+    $done = pg_install_order_shipped_write($language, $user_id);
+
+    if ($done !== '') {
+        pg_profile_flow_switch_mark_new_site(time());
+    }
+
+    return $done;
+}
+
+// The profile pg_install_order_shipped_mail() writes or enables; returns the
+// same.
+function pg_install_order_shipped_write($language, $user_id)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
 

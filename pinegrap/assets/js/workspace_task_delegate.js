@@ -12,8 +12,13 @@
  *
  * The server keeps the runs and decides who may start, stop or take back
  * one (includes/workspace/delegation.php). What a run proposes waits under
- * its answer, drawn as the channel draws a change, for the person who asked
- * to apply or set aside (includes/workspace/changes.php). While a run is
+ * its answer on the channel's own cards (changeCards() of
+ * assets/js/workspace.js), for the person who asked to apply or set aside
+ * (includes/workspace/changes.php); so does the card "Permission needed". What it
+ * drew and wrote stands there on the Assistant's own cards
+ * (pg_assistant_cards.js, made()), a live page on the channel's
+ * (workspace_page_card.js); while something is still being drawn the part is
+ * read again, and only the cards that changed are drawn anew. While a run is
  * under way the part reads it again every few seconds; a run of Pinegrap AI
  * is carried on by the screens waiting for it (ws_ai_kick), one call at a
  * time and not more often than every few seconds, as the channel screen does.
@@ -86,214 +91,19 @@
         return img;
     }
 
-    // ── A change a run proposed ─────────────────────────────────────────
+    // The instruction being written, by task: the page is drawn again when a
+    // file joins the task, and the words stay.
+    var drafts = {};
 
-    // The card of one proposed change, as the channel draws it
-    // (changesNode in assets/js/workspace.js), with the decision taken on
-    // the task instead of in a channel. done(change) runs after it is
-    // applied or set aside.
-    function changeCard(change, agent, h, done, taskId) {
-        var card = h.el('div', 'ws-draft ws-change ws-change-' + change.status + ' ws-change-do-' + change.action);
-        var head = h.el('div', 'ws-draft-head');
-        var icons = { create: 'bi-plus-square', 'delete': 'bi-trash3', add: 'bi-box-arrow-in-right', remove: 'bi-box-arrow-right' };
+    // How many files the runs attached, as they stand. Pure.
+    function filesMade(delegation) {
+        return ((delegation && delegation.runs) || []).reduce(function (count, item) {
+            var made = item.made || {};
 
-        head.appendChild(h.icon(change.status === 'applied' ? 'bi-check2-circle' : (icons[change.action] || 'bi-pencil-square')));
-
-        var what = h.el('span', 'ws-change-record');
-
-        if (change.record_html) {
-            html(what, change.record_html);
-        } else if (change.record_label) {
-            what.appendChild(h.el('b', '', change.record_label));
-        }
-
-        head.appendChild(what);
-
-        if (change.action_label) {
-            head.appendChild(h.el('span', 'ws-change-action', change.action_label));
-        }
-
-        head.appendChild(h.el('span', 'ws-change-type', change.type_label));
-        card.appendChild(head);
-
-        if (change.hidden) {
-            card.appendChild(h.el('div', 'ws-draft-meta', h.t('change_hidden', change.count)));
-        } else if (change.fields.length) {
-            var list = h.el('dl', 'ws-change-fields');
-
-            change.fields.forEach(function (field) {
-                var value = h.el('dd');
-
-                list.appendChild(h.el('dt', '', field.label));
-
-                if (field.html) {
-                    value.appendChild(html(h.el('span', 'ws-change-to'), field.html));
-                } else if ((field.to === '') && (field.from !== '')) {
-                    value.appendChild(h.el('span', 'ws-change-held', field.from));
-                } else {
-                    if (field.from !== '') {
-                        value.appendChild(h.el('span', 'ws-change-from', field.from));
-                        value.appendChild(h.icon('bi-arrow-right', 'ws-change-arrow'));
-                    }
-
-                    value.appendChild(h.el('span', 'ws-change-to', field.to));
-                }
-
-                list.appendChild(value);
-            });
-
-            card.appendChild(list);
-        }
-
-        if (change.reason) {
-            card.appendChild(h.el('div', 'ws-draft-text', change.reason));
-        }
-
-        if (change.warning && (change.status === 'pending')) {
-            var warning = h.el('div', 'ws-change-warning');
-            warning.appendChild(h.icon('bi-exclamation-triangle', 'me-1'));
-            warning.appendChild(document.createTextNode(change.warning));
-            card.appendChild(warning);
-        }
-
-        if (change.picture) {
-            card.appendChild(h.pictureLine(change.picture));
-        }
-
-        if (change.off_sale) {
-            card.appendChild(h.pictureLine(change.off_sale));
-        }
-
-        var actions = h.el('div', 'ws-draft-actions');
-        var buttons = [];
-
-        function decide(action) {
-            buttons.forEach(function (other) { other.disabled = true; });
-
-            h.api(action, { change_id: change.id }).then(function (answer) {
-                var warnings = (answer && answer.warnings) || [];
-
-                // A task has no decision message to say them in, so they stay
-                // on the screen until they are read.
-                if (warnings.length) {
-                    var said = h.el('ul', 'small mb-0');
-
-                    warnings.forEach(function (line) {
-                        said.appendChild(h.el('li', '', line));
-                    });
-
-                    h.ask(h.t('dg_change_done'), '', false, said, { info: true });
-                } else if (action === 'ws_ai_change_apply') {
-                    h.toast(h.t(change.agent ? 'mcp_agent_sent' : 'dg_change_done'), 'success');
-                }
-
-                done(change);
-            }).catch(function (error) {
-                h.fail(error);
-                done(change);
-            });
-        }
-
-        if (change.can_apply) {
-            var apply = lookButton(h, 'pg-button pg-button-quiet pg-button-sm', h.t('change_apply'), 'bi-check2');
-
-            apply.addEventListener('click', function () {
-                var go = change.warning ? h.ask(change.warning, h.t('change_apply'), true) : Promise.resolve(true);
-
-                go.then(function (yes) {
-                    if (yes) {
-                        decide('ws_ai_change_apply');
-                    }
-                });
-            });
-
-            buttons.push(apply);
-            actions.appendChild(apply);
-        }
-
-        if (change.can_dismiss) {
-            var dismiss = lookButton(h, 'pg-button pg-button-ghost pg-button-sm', h.t('change_dismiss'), 'bi-x-lg');
-
-            dismiss.addEventListener('click', function () {
-                decide('ws_ai_change_dismiss');
-            });
-
-            buttons.push(dismiss);
-            actions.appendChild(dismiss);
-        }
-
-        // A call of an MCP server's tool runs with the asker's own account,
-        // connected from here; the sign-in comes back to this task.
-        if (change.connect) {
-            var connect = lookButton(h, 'pg-button pg-button-quiet pg-button-sm', h.t(change.connect.again ? 'mcp_connect_again' : 'mcp_connect_me'), 'bi-box-arrow-in-right');
-
-            connect.addEventListener('click', function () {
-                connect.disabled = true;
-                h.mcpConnect(change.connect.server_id, 0, function () {
-                    connect.disabled = false;
-                }, taskId);
-            });
-
-            actions.appendChild(connect);
-        }
-
-        if (actions.childNodes.length) {
-            card.appendChild(actions);
-        }
-
-        if ((change.status === 'pending') && !change.can_apply) {
-            card.appendChild(h.el('div', 'ws-draft-done', change.blocked || (change.no_right ? h.t('change_no_right') : (change.proposer ? h.t('proposal_change_waiting', change.asker, change.proposer) : h.t('change_waiting', change.asker)))));
-        } else if ((change.status === 'pending') && change.account) {
-            var account = h.el('div', 'ws-draft-done', h.t('mcp_account', change.account.alias) + ' ');
-            var off = h.el('a', '', h.t('mcp_disconnect_me'));
-
-            off.href = '#';
-            off.addEventListener('click', function (event) {
-                event.preventDefault();
-
-                h.ask(h.t('mcp_disconnect_ask', change.account.alias), h.t('mcp_disconnect_me'), true).then(function (yes) {
-                    if (!yes) {
-                        return;
-                    }
-
-                    h.api('ws_mcp_disconnect_me', { server_id: change.account.server_id }).then(function () {
-                        h.toast(h.t('mcp_disconnected'), 'success');
-                        done(change);
-                    }).catch(h.fail);
-                });
-            });
-
-            account.appendChild(off);
-            card.appendChild(account);
-        } else if (change.status === 'applied') {
-            card.appendChild(h.el('div', 'ws-draft-done', h.t('change_applied', change.decided_by, change.decided)));
-        } else if (change.status === 'dismissed') {
-            card.appendChild(h.el('div', 'ws-draft-done', h.t('change_dismissed', change.decided_by)));
-        } else if (change.status === 'stale') {
-            card.appendChild(h.el('div', 'ws-draft-done fg-emphasis-warning', change.proposer ? h.t('proposal_change_stale', change.proposer) : h.t((agent === 'ai') ? 'ai_change_stale' : 'change_stale')));
-        } else if (change.status === 'failed') {
-            card.appendChild(h.el('div', 'ws-draft-done fg-emphasis-danger', h.t('change_failed', change.error)));
-        }
-
-        return card;
-    }
-
-    function changesBox(item, h, done, taskId) {
-        var box = h.el('div', 'ws-drafts ws-changes ws-task-delegate-changes');
-
-        // A run of an MCP server's own agent waits here for the approval
-        // its tool asks for before it is sent (mcp_agent.php). Changes an
-        // application proposed on the task (proposals.php) are headed by
-        // its name.
-        var proposer = (item.changes[0] && item.changes[0].proposer) || '';
-
-        box.appendChild(h.el('div', 'ws-drafts-title', proposer ? h.t('proposal_changes', proposer) : h.t((item.agent === 'mcp') ? 'mcp_agent_changes' : ((item.agent === 'ai') ? 'ai_changes' : 'claude_changes'))));
-
-        item.changes.forEach(function (change) {
-            box.appendChild(changeCard(change, item.agent, h, done, taskId));
-        });
-
-        return box;
+            return count + ['pictures', 'videos', 'designs', 'pages'].reduce(function (sum, kind) {
+                return sum + (made[kind] || []).length;
+            }, 0);
+        }, 0);
     }
 
     // ── The drawer ─────────────────────────────────────────────────────
@@ -303,6 +113,10 @@
         var state = task.delegation;
         var timer = null;
         var busy = false;
+        // The channel's cards, made with the first proposal drawn.
+        var cards = null;
+        // What each run made, by the run's id.
+        var madeBoxes = {};
         // Where Stop stands when the place that draws the part has a heading
         // of its own (underHeading()); null: the part draws its own head.
         var bar = null;
@@ -321,7 +135,7 @@
                 timer = null;
             }
 
-            if (!state || !state.open) {
+            if (!state || (!state.open && !state.drawing)) {
                 return;
             }
 
@@ -339,8 +153,26 @@
                     return h.api('ws_task_delegation', { task_id: task.id });
                 }).then(function (data) {
                     var was = state.open;
+                    var files = filesMade(state);
 
-                    update(data.delegation);
+                    // Nothing new: an open live page or a playing video of
+                    // an earlier run goes on.
+                    if (JSON.stringify(data.delegation) === JSON.stringify(state)) {
+                        schedule();
+                        return;
+                    }
+
+                    // Nothing runs, a drawing goes on: the box to write in
+                    // stays as it is.
+                    if (!was && !data.delegation.open) {
+                        remade(data.delegation);
+                    } else {
+                        update(data.delegation);
+                    }
+
+                    if (filesMade(state) > files) {
+                        h.freshTask(task.id);
+                    }
 
                     if (was && !state.open && onChange) {
                         onChange();
@@ -377,7 +209,7 @@
             update(data.task.delegation);
         }
 
-        function act(action, payload, control, message) {
+        function act(action, payload, control, message, sent) {
             if (busy) {
                 return Promise.resolve();
             }
@@ -392,6 +224,11 @@
 
             return h.api(action, payload).then(function (data) {
                 busy = false;
+
+                if (sent) {
+                    sent();
+                }
+
                 done(data, message);
             }).catch(function (error) {
                 busy = false;
@@ -404,22 +241,121 @@
             });
         }
 
-        // A proposal applied or set aside: the task drawn again when it was
-        // the task or its notes that changed (a call of an MCP server's tool
-        // leaves its decision as a note), the runs read again otherwise.
-        function decided(change) {
+        // What a run made, in a holder of its own so it is drawn anew alone.
+        function madeBox(item) {
+            var as = JSON.stringify(item.made || null);
+
+            if (madeBoxes[item.id] && (madeBoxes[item.id].madeAs === as)) {
+                return madeBoxes[item.id];
+            }
+
+            var box = h.el('div', 'ws-task-delegate-made');
+
+            box.madeAs = as;
+
+            if (item.made && window.pgAssistantCards) {
+                box.appendChild(window.pgAssistantCards.made(item.made, {
+                    done: reread,
+                    again: reread
+                }));
+                (item.made.pages || []).forEach(function (page) {
+                    if (page.file && page.file.page && window.PGWsPageCard) {
+                        box.appendChild(h.pageCard(page));
+                    }
+                });
+            }
+
+            return box;
+        }
+
+        // The runs' cards that changed, in place; the rest is not touched.
+        function remade(delegation) {
+            state = delegation;
+            task.delegation = delegation;
+            state.runs.forEach(function (item) {
+                var old = madeBoxes[item.id];
+                var now = old ? madeBox(item) : null;
+
+                if (now && (now !== old)) {
+                    madeBoxes[item.id] = now;
+                    old.replaceWith(now);
+                }
+            });
+            schedule();
+        }
+
+        // Read at once: a piece was finished, or a new run started.
+        function reread() {
+            var files = filesMade(state);
+
+            h.api('ws_task_delegation', { task_id: task.id }).then(function (data) {
+                if (!state.open && !data.delegation.open) {
+                    remade(data.delegation);
+                } else {
+                    update(data.delegation);
+                }
+
+                if (visible() && (filesMade(state) > files)) {
+                    h.freshTask(task.id);
+                }
+            }).catch(function () {});
+        }
+
+        // What the task's own proposals stood at when they were last drawn:
+        // id => status, of the kinds that change the task or its notes (a
+        // call of an MCP server's tool leaves its decision as a note).
+        function standing() {
+            var out = {};
+
+            (state ? state.runs : []).forEach(function (item) {
+                (item.changes || []).forEach(function (change) {
+                    if (((change.type === 'task') && (change.action === 'update')) || (change.type === 'task_note') || (change.type === 'mcp_call')) {
+                        out[change.id] = change.status;
+                    }
+                });
+            });
+
+            return out;
+        }
+
+        // A proposal applied, set aside or a slice further: the runs are read
+        // again, and the task drawn again when it was the task or its notes
+        // that changed.
+        function decided() {
+            var before = standing();
+
             if (onChange) {
                 onChange();
             }
 
-            if ((change.type === 'task') || (change.type === 'task_note') || (change.type === 'mcp_call')) {
-                h.openTask(task.id);
+            h.api('ws_task_delegation', { task_id: task.id }).then(function (data) {
+                update(data.delegation);
+
+                var after = standing();
+
+                if (Object.keys(before).some(function (id) { return after[id] !== before[id]; })) {
+                    h.openTask(task.id);
+                }
+            }).catch(function () {});
+        }
+
+        // A task has no decision message to say the warnings in, so they
+        // stay on the screen until they are read.
+        function told(answer, change) {
+            var warnings = (answer && answer.warnings) || [];
+
+            if (!warnings.length) {
+                h.toast(h.t(change.agent ? 'mcp_agent_sent' : 'dg_change_done'), 'success');
                 return;
             }
 
-            h.api('ws_task_delegation', { task_id: task.id }).then(function (data) {
-                update(data.delegation);
-            }).catch(function () {});
+            var said = h.el('ul', 'small mb-0');
+
+            warnings.forEach(function (line) {
+                said.appendChild(h.el('li', '', line));
+            });
+
+            h.ask(h.t('dg_change_done'), '', false, said, { info: true });
         }
 
         function run(item) {
@@ -456,8 +392,20 @@
                 main.appendChild(html(h.el('div', 'ws-msg-body ws-task-delegate-answer'), item.answer));
             }
 
+            madeBoxes[item.id] = madeBox(item);
+            main.appendChild(madeBoxes[item.id]);
+
             if (item.changes && item.changes.length) {
-                main.appendChild(changesBox(item, h, decided, task.id));
+                cards = cards || h.changeCards({ task_id: task.id, sync: decided, told: told });
+
+                var box = cards(item.changes, item.agent === 'ai');
+
+                box.classList.add('ws-task-delegate-changes');
+                main.appendChild(box);
+            }
+
+            if (item.permission && window.pgAssistantPermission) {
+                main.appendChild(window.pgAssistantPermission.card(item.permission, null, decided));
             }
 
             if (!item.answer || item.open) {
@@ -514,6 +462,8 @@
             text.maxLength = state.max;
             text.placeholder = (withKey === '') ? h.t('dg_instruction') : h.t('dg_follow_hint');
             text.setAttribute('aria-label', (withKey === '') ? h.t('dg_hand') : h.t('dg_follow'));
+            text.value = drafts[task.id] || '';
+            text.addEventListener('input', function () { drafts[task.id] = text.value; });
             form.appendChild(text);
 
             var send = lookButton(h, 'pg-button pg-button-quiet pg-button-sm', (withKey === '') ? h.t('dg_hand') : h.t('dg_send'), (withKey === '') ? 'bi-stars' : 'bi-send');
@@ -546,7 +496,9 @@
                     return;
                 }
 
-                act('ws_task_delegate', { agent: agent, text: text.value }, send, (withKey === '') ? h.t('dg_started') : h.t('dg_sent'));
+                act('ws_task_delegate', { agent: agent, text: text.value }, send, (withKey === '') ? h.t('dg_started') : h.t('dg_sent'), function () {
+                    delete drafts[task.id];
+                });
             });
 
             connect.addEventListener('click', function () {

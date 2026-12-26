@@ -74,15 +74,18 @@ $query =
         price,
         default_quantity,
         inventory,
-        inventory_quantity,
+        " . pg_stock_web_sql('products') . " AS inventory_quantity,
         backorder,
         shippable
     FROM products
     WHERE id = ?";
 $result = db_q($query, array((string) $liveform->get_field_value('product_id'))) or output_error('Query failed');
 
-// If a product could not be found, then output error.
-if (mysqli_num_rows($result) == 0) {
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+
+// If a product could not be found, or only pages closed to the visitor list
+// it, then output error.
+if ((mysqli_num_rows($result) == 0) || pg_catalog_product_closed($liveform->get_field_value('product_id'))) {
     $liveform->mark_error('product_id', lang('Sorry, we could not determine which item you wanted to add. Please make sure you complete the selections.'));
     go($liveform->get_field_value('current_url'));
 }

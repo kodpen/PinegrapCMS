@@ -245,10 +245,10 @@ function test_booking_messages_times_in_site_zone()
 	pg_assert_same(array('date' => '30/10/2026', 'time' => '10:00 – 10:45', 'zone' => 'Europe/Istanbul', 'start' => '2026-10-30 10:00:00'), $times);
 
 	// The autumn change in Berlin (2026-10-25 03:00 CEST → 02:00 CET): the
-	// same UTC hour reads an hour apart either side.
+	// range names the zone on both ends.
 	$times = pg_booking_message_times(1792886400, 1792890000, 'Europe/Berlin', 'n/j/Y', 'g:i A');
 	pg_assert_same('10/25/2026', $times['date']);
-	pg_assert_same('2:00 AM – 2:00 AM', $times['time'], 'before and after the change');
+	pg_assert_same('2:00 AM CEST – 2:00 AM CET', $times['time'], 'before and after the change');
 }
 
 // Every field the form lists is filled, the start as a date and time.
@@ -280,6 +280,9 @@ function test_booking_messages_place_text()
 {
 	pg_assert_same('Main St 1, 34000 Istanbul, TR', pg_booking_place_text(array('address_1' => 'Main St 1', 'address_2' => ' ', 'zip_code' => '34000', 'city' => 'Istanbul', 'country' => 'TR')));
 	pg_assert_same('', pg_booking_place_text(array()));
+	// A new site knows its country alone, which is no place to come to.
+	pg_assert_same('', pg_booking_place_text(array('address_1' => '', 'city' => ' ', 'country' => 'Poland')));
+	pg_assert_same('Gdynia, Poland', pg_booking_place_text(array('city' => 'Gdynia', 'country' => 'Poland')));
 }
 
 // A reminder goes at its moment once; after a long stop only the nearest

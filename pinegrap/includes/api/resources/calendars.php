@@ -69,19 +69,22 @@ function api_calendar_ids_visible($owner = null) {
 
 	$id = (int)$owner['id'];
 
-	if (!isset($ids[$id])) {
+	// Read anew once the person is asked again (ws_person_ask_again()).
+	$key = $id . '.' . (int)($GLOBALS['ws_person_rounds'][$id] ?? 0);
 
-		$ids[$id] = array();
+	if (!isset($ids[$key])) {
+
+		$ids[$key] = array();
 
 		foreach (api_rows("SELECT calendar_id FROM users_calendars_xref WHERE user_id = '" . $id . "'") as $row) {
 
-			$ids[$id][] = (int)$row['calendar_id'];
+			$ids[$key][] = (int)$row['calendar_id'];
 
 		}
 
 	}
 
-	return $ids[$id];
+	return $ids[$key];
 
 }
 
@@ -248,6 +251,13 @@ function api_calendar_event_present($row, $extras = array(), $full = false) {
 	if ($full) {
 
 		$out['description'] = (string)$row['full_description'];
+
+	}
+
+	// Only on the answer to a change that asked for them to be told.
+	if (isset($extras['reserved_told'])) {
+
+		$out['reserved_told'] = api_calendar_reserved_told_present($extras['reserved_told']);
 
 	}
 
@@ -517,7 +527,8 @@ function api_calendar_events_get_for($owner, $params) {
 }
 
 // What api_calendar_event_present() returns, declared for the OpenAPI document.
-// description is added by the single-event endpoint only.
+// description is added by the single-event endpoint only, reserved_told by a
+// change sent with notify_reserved.
 function api_calendar_event_schema() {
 
 	return array(
@@ -545,7 +556,36 @@ function api_calendar_event_schema() {
 		'created_at'        => 'datetime?',
 		'updated_at'        => 'datetime?',
 		'updated_at_unix'   => 'integer',
-		'description'       => 'string'
+		'description'       => 'string',
+		'reserved_told'     => 'CalendarReservedTold'
+	);
+
+}
+
+// How many of the people who reserved were told of a change, of
+// pg_calendar_event_notice_send(). Nobody is named and no number is answered:
+// whoever has to be called stands on the orders.
+function api_calendar_reserved_told_present($sent) {
+
+	return array(
+		'people'   => (int)$sent['people'],
+		'email'    => (int)$sent['told'],
+		'text'     => (int)$sent['texted'],
+		// E-mails kept in the queue of a site no scheduled job sends from.
+		'waiting'  => (int)$sent['waiting'],
+		'not_told' => (int)$sent['failed']
+	);
+
+}
+
+function api_calendar_reserved_told_schema() {
+
+	return array(
+		'people'   => 'integer',
+		'email'    => 'integer',
+		'text'     => 'integer',
+		'waiting'  => 'integer',
+		'not_told' => 'integer'
 	);
 
 }
@@ -916,7 +956,7 @@ function api_calendar_event_fields_in($params, $row = null) {
 
 }
 
-function api_calendar_event_answer($id, $status = 200) {
+function api_calendar_event_answer($id, $status = 200, $told = null) {
 
 	$id = (int)$id;
 
@@ -928,7 +968,15 @@ function api_calendar_event_answer($id, $status = 200) {
 
 	}
 
-	api_ok(api_calendar_event_present($row, api_calendar_event_extras(array($id)), true), $status);
+	$extras = api_calendar_event_extras(array($id));
+
+	if ($told !== null) {
+
+		$extras['reserved_told'] = $told;
+
+	}
+
+	api_ok(api_calendar_event_present($row, $extras, true), $status);
 
 }
 
@@ -1170,8 +1218,6 @@ function api_calendar_events_update($params) {
 				last_modified_user_id = '" . (int)$app['owner']['id'] . "', last_modified_timestamp = UNIX_TIMESTAMP()
 			WHERE id = '" . $id . "'");
 
-		pg_calendar_event_messages_follow($id, $waiting_messages);
-
 	} else {
 
 		api_exec("UPDATE calendar_events SET last_modified_user_id = '" . (int)$app['owner']['id'] . "',
@@ -1187,6 +1233,13 @@ function api_calendar_events_update($params) {
 		require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_back.php');
 
 		pg_calendar_event_back_forget($id);
+
+	}
+
+	// Once the skipped dates are cleared: a series starts with the first left.
+	if (!empty($set)) {
+
+		pg_calendar_event_messages_follow($id, $waiting_messages);
 
 	}
 
@@ -1224,13 +1277,16 @@ function api_calendar_events_update($params) {
 		'vars'   => array(isset($set['name']) ? $set['name'] : (string)$row['name'], $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
 
+	$told = null;
+
 	if (!empty($set)) {
 
-		pg_calendar_event_notice_send($reserved_before, $app['owner']['username']);
+		$sent = pg_calendar_event_notice_send($reserved_before, $app['owner']['username']);
+		$told = !empty($params['notify_reserved']) ? $sent : null;
 
 	}
 
-	api_calendar_event_answer($id);
+	api_calendar_event_answer($id, 200, $told);
 
 }
 
@@ -1250,7 +1306,11 @@ function api_calendar_events_delete($params) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_notice.php');
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_orders.php');
+
 	$reserved_before = pg_calendar_event_notice_before($id, !empty($params['notify_reserved']));
+
+	$reserved_orders = pg_calendar_event_orders_reserved($id);
 
 	api_exec("DELETE FROM calendar_events WHERE id = '" . $id . "'");
 
@@ -1274,9 +1334,18 @@ function api_calendar_events_delete($params) {
 		'vars'   => array((string)$row['name'], $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
 
-	pg_calendar_event_notice_send($reserved_before, $app['owner']['username']);
+	pg_calendar_event_orders_kept((string)$row['name'], $reserved_orders, $app['owner']['username']);
 
-	api_ok(array('id' => $id, 'deleted' => true));
+	$sent = pg_calendar_event_notice_send($reserved_before, $app['owner']['username']);
+	$answer = array('id' => $id, 'deleted' => true);
+
+	if (!empty($params['notify_reserved'])) {
+
+		$answer['reserved_told'] = api_calendar_reserved_told_present($sent);
+
+	}
+
+	api_ok($answer);
 
 }
 
@@ -1741,7 +1810,7 @@ function api_calendar_reservation_present($row, $with_customer) {
 		$customer = array(
 			'contact_id' => ((int)$row['contact_id'] > 0) ? (int)$row['contact_id'] : null,
 			'name'       => trim((string)$row['billing_first_name'] . ' ' . (string)$row['billing_last_name']),
-			'email'      => (string)$row['billing_email_address']
+			'email'      => pg_privacy_shown_address($row['billing_email_address'], 'api')
 		);
 
 	}
@@ -1779,7 +1848,7 @@ function api_calendar_reservation_customer_schema() {
 	return array(
 		'contact_id' => 'integer?',
 		'name'       => 'string',
-		'email'      => 'string'
+		'email'      => 'string?'
 	);
 
 }

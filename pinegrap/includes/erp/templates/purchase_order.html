@@ -45,6 +45,10 @@
     .lines .c { text-align: center; }
     .lines td.no { overflow-wrap: normal; white-space: nowrap; }
     .lines .muted { color: #666; font-size: 8pt; margin-top: 1px; }
+    .small th, .small td { padding-left: 3px; padding-right: 3px; font-size: 7pt; }
+    .small .unit, .small .muted { font-size: 6.5pt; }
+    .smaller th, .smaller td { padding-left: 2px; padding-right: 2px; font-size: 5.5pt; }
+    .smaller .unit, .smaller .muted { font-size: 5.5pt; }
     .totals { width: auto; margin-left: auto; margin-top: 12px; page-break-inside: avoid; }
     .totals td { padding: 3px 0 3px 20px; font-size: 9.5pt; }
     .totals td.v { text-align: right; white-space: nowrap; }
@@ -64,9 +68,7 @@
             <div class="seller">
                 {{#seller.logo_data_uri}}<img class="logo" src="{{seller.logo_data_uri}}" alt=""><br>{{/seller.logo_data_uri}}
                 <div class="name">{{seller.title}}</div>
-                {{#seller.address_1}}{{seller.address_1}}<br>{{/seller.address_1}}
-                {{#seller.address_2}}{{seller.address_2}}<br>{{/seller.address_2}}
-                {{seller.locality}}<br>
+                {{#seller.address_lines}}{{text}}<br>{{/seller.address_lines}}
                 {{#seller.vkn}}{{label.tax_id}}: <b>{{seller.vkn}}</b>{{/seller.vkn}}
                 {{#seller.tax_office}} &nbsp;{{label.tax_office}}: <b>{{seller.tax_office}}</b>{{/seller.tax_office}}<br>
                 {{#seller.web_address}}{{seller.web_address}}{{/seller.web_address}}
@@ -96,8 +98,7 @@
             <div class="party">
                 <div class="label">{{label.bill_to}}</div>
                 <div class="name">{{account.title}}</div>
-                {{#account.address}}{{account.address}}<br>{{/account.address}}
-                {{account.locality}}<br>
+                {{#account.address_lines}}{{text}}<br>{{/account.address_lines}}
                 {{#account.tax_number}}{{label.account_tax_id}}: <b>{{account.tax_number}}</b>{{/account.tax_number}}
                 {{#account.tax_office}} &nbsp;{{label.tax_office}}: <b>{{account.tax_office}}</b>{{/account.tax_office}}<br>
                 {{#account.email}}{{account.email}}{{/account.email}}
@@ -108,7 +109,7 @@
     </tr>
 </table>
 
-<table class="lines">
+<table class="lines {{lines_size}}">
     <thead>
         <tr>
             <th class="c" style="width:4%">#</th>

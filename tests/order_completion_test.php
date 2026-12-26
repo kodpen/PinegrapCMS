@@ -110,7 +110,7 @@ function test_order_completion_tail_writes_in_order()
 		'address book' => array('"INSERT INTO address_book ('),
 		'ship and delivery dates' => array("delivery_date = '", 'delivery_date = ?'),
 		'order campaigns' => array("'action' => 'order_completed'"),
-		'stock' => array('UPDATE products SET inventory_quantity = (inventory_quantity - ?)'),
+		'stock' => array('pg_stock_order_take('),
 		'stock announced' => array('pg_product_stock_changed('),
 		'reservation spots' => array("pg_reservation_spots_write(\$calendar_event_id"),
 		'membership extended' => array('UPDATE contacts SET expiration_date = ? WHERE member_id = ?'),
@@ -835,7 +835,7 @@ function test_order_completion_checkout_page_column_guarded()
 
 	pg_assert_same(1, substr_count($source, "pg_schema_has('orders', 'checkout_page_id')"), 'the completing UPDATE asks by exact name');
 	pg_assert_contains("array_filter(array('checkout_page_id', 'legal_acceptance', 'payment_driver'), function (\$column) {\n                        return pg_schema_has('orders', \$column);", $source, 'the redirect asks for each column by exact name');
-	pg_assert_contains("array('checkout_page_id' => pg_order_checkout_page_id(\$page_id))", $source, 'the completing UPDATE writes the page');
+	pg_assert_contains("array('checkout_page_id' => pg_order_checkout_page_id(\$settings_page_id))", $source, 'the completing UPDATE writes the page');
 	pg_assert_true(in_array('checkout_page_id', pg_order_complete_columns(), true), 'a column the completion may write');
 
 	$migration = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');

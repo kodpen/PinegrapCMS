@@ -177,7 +177,8 @@ function pg_submitted_form_create_check($liveform, $fields, $page_id, $complete,
  * form, after pg_submitted_form_create_check() found nothing: the forms row
  * (the creating user as the submitter; no visitor columns), one form_data row
  * per field, the uploads, the signatures, the address name, and on request
- * the notification e-mails a visitor's submission would send.
+ * the notification e-mails a visitor's submission would send. Announces
+ * nothing: each caller does (pg_submitted_form_typed_announce()).
  *
  * @param object $liveform
  * @param array  $fields   pg_submitted_form_fields()
@@ -190,13 +191,24 @@ function pg_submitted_form_create_check($liveform, $fields, $page_id, $complete,
  *                          an entry with file_id names a file already stored,
  *                          pg_submitted_form_given_file_id())
  * @param bool   $send_notifications  Only for a completed record
- * @return array|false  id and reference_code, false when the record could not be written
+ * @param array|null $customer  the confirmed customer the record is typed in
+ *                          for (pg_submission_customer_check()), null for none
+ * @param string $begun_code the reference code a caller has kept for this
+ *                          record before: one that is there was cut off
+ *                          while it was written, and is written to its end
+ * @return array|false  id, reference_code and contact_id (0 for none), false when the record could not be written
  */
-function pg_submitted_form_create($liveform, $fields, $page_id, $complete, $user_id, $office_use_only_access, $pretty_urls, $files, $send_notifications)
+function pg_submitted_form_create($liveform, $fields, $page_id, $complete, $user_id, $office_use_only_access, $pretty_urls, $files, $send_notifications, $customer = null, $begun_code = '')
 {
-    $reference_code = generate_form_reference_code();
+    $reference_code = ($begun_code !== '') ? $begun_code : generate_form_reference_code();
+    $begun = ($begun_code !== '') ? db_item("SELECT id, contact_id, submitted_timestamp, last_modified_timestamp FROM forms WHERE reference_code = '" . e($begun_code) . "'") : null;
 
-    $result = db_q(
+    // Somebody has saved it since: theirs stays.
+    if ($begun && ((int) $begun['last_modified_timestamp'] !== (int) $begun['submitted_timestamp'])) {
+        return array('id' => (int) $begun['id'], 'reference_code' => $reference_code, 'contact_id' => (int) $begun['contact_id']);
+    }
+
+    $result = $begun ? db_q("DELETE FROM form_data WHERE form_id = ?", array((string) $begun['id'])) : db_q(
         "INSERT INTO forms (
             page_id,
             complete,
@@ -212,7 +224,7 @@ function pg_submitted_form_create($liveform, $fields, $page_id, $complete, $user
         return false;
     }
 
-    $form_id = (int) mysqli_insert_id(db::$con);
+    $form_id = $begun ? (int) $begun['id'] : (int) mysqli_insert_id(db::$con);
     pg_record_revisions_forget($form_id);
 
     // The signatures drawn on the form, stored after the loop.
@@ -285,6 +297,14 @@ function pg_submitted_form_create($liveform, $fields, $page_id, $complete, $user
         update_submitted_form_address_name($form_id);
     }
 
+    // Before anything is sent or entered, so that both know the customer.
+    $contact_id = 0;
+
+    if ($customer !== null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/submission_customer.php');
+        $contact_id = pg_submission_customer_tie($page_id, $form_id, $reference_code, $complete, $user_id, $customer);
+    }
+
     // A completed record enters the form's open application programme
     // whoever made it, apart from the e-mails: the entry sends nothing, and
     // a second call for the same record changes nothing.
@@ -298,10 +318,50 @@ function pg_submitted_form_create($liveform, $fields, $page_id, $complete, $user
     // Off unless asked for: the record was made by a member of staff or an
     // integration, not by a visitor waiting for a confirmation.
     if ($complete && $send_notifications) {
-        pg_send_custom_form_notifications($page_id, $form_id, 0);
+        pg_send_custom_form_notifications($page_id, $form_id, $contact_id);
     }
 
-    return array('id' => $form_id, 'reference_code' => (string) $reference_code);
+    return array('id' => $form_id, 'reference_code' => (string) $reference_code, 'contact_id' => $contact_id);
+}
+
+/**
+ * Announces form.submitted for a completed record staff typed in on Add
+ * Submitted Form with "Send notification e-mails" on, the switch that starts
+ * the form's "form submitted" campaign profiles; a record saved quietly is
+ * announced to nobody. At once for a form with a fee too, as a form sent on
+ * the site is. The API and the Workspace, which write through the same
+ * pg_submitted_form_create(), announce by themselves.
+ *
+ * @param int    $page_id        the custom form
+ * @param int    $form_id        forms.id
+ * @param string $form_name
+ * @param string $reference_code
+ * @param bool   $complete       false: saved for later
+ * @param bool   $notify         "Send notification e-mails" was on
+ * @param int    $contact_id     the confirmed customer, 0 for none
+ * @return bool whether it was announced
+ */
+function pg_submitted_form_typed_announce($page_id, $form_id, $form_name, $reference_code, $complete, $notify, $contact_id = 0)
+{
+    // A form switched off sends nothing and starts no profile
+    // (pg_send_custom_form_notifications()).
+    if (!$complete || !$notify || !db_value("SELECT enabled FROM custom_form_pages WHERE page_id = '" . (int) $page_id . "'")) {
+        return false;
+    }
+
+    // Without the listeners: the record's user is the member of staff, who
+    // would get the sender's satisfaction survey, and a customer who called
+    // was not on the site.
+    pg_announce('form.submitted', array(
+        'id'             => (int) $form_id,
+        'form_id'        => (int) $page_id,
+        'form_name'      => (string) $form_name,
+        'reference_code' => (string) $reference_code,
+        'contact_id'     => ((int) $contact_id > 0) ? (int) $contact_id : null,
+        'source'         => 'panel',
+    ), array('listeners' => false));
+
+    return true;
 }
 
 /**
@@ -538,13 +598,19 @@ function pg_submitted_form_forget_replaced(array $file_ids, $form_id = 0)
  * rows (pg_seo_record_delete()), then announces
  * form.submission.deleted. The rows its Record rows fields list go with it,
  * each deleted the same way once the record is gone
- * (pg_coll_rows_delete_rows()).
+ * (pg_coll_rows_delete_rows()). Its unpaid fee order is cancelled with it
+ * (pg_form_fee_delete_apply()); what became of it is read with
+ * pg_form_fee_delete_results().
  *
  * @param int|string $form_id
+ * @param array      $fee_ask what the door says of the fee order
+ *                            (pg_form_fee_delete_apply()); left out: nobody
+ *                            is e-mailed and no payment service is asked, as
+ *                            for the rows deleted with a record
  * @return array|false  The names of the files deleted with it and its rows,
  *                      false when the record could not be deleted
  */
-function pg_submitted_form_delete($form_id)
+function pg_submitted_form_delete($form_id, array $fee_ask = array())
 {
     $form_id = (int) $form_id;
 
@@ -555,12 +621,17 @@ function pg_submitted_form_delete($form_id)
     // What the announcement names, read while the row is there.
     $record = db_item("SELECT page_id, reference_code FROM forms WHERE id = '" . $form_id . "'");
 
-    // The rows its Record rows fields list, read while their codes are there.
-    $row_ids = pg_coll_rows_held_ids(array($form_id));
+    // The rows its Record rows fields list, read while their codes are there;
+    // one another record still lists stays.
+    $row_ids = pg_coll_rows_held_ids(array($form_id), true);
 
     if ($row_ids === false) {
         return false;
     }
+
+    // Its fee order, read while the record names it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_fee_delete.php');
+    $fees = pg_form_fee_delete_read(array($form_id));
 
     // Only the files the record owns go: an upload nothing else names. A
     // library picture chosen in the Preview stays (record_files.php).
@@ -584,6 +655,13 @@ function pg_submitted_form_delete($form_id)
     }
 
     db_q("DELETE FROM form_data WHERE (form_id = ?) AND (form_id != '0')", array((string) $form_id));
+
+    // A record that lists it as one of its rows still has its text in the
+    // site search.
+    if ($record) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_search_rows.php');
+        pg_search_rows_deleted($record['page_id'], $record['reference_code']);
+    }
 
     // Its e-mails and WhatsApp message that have not left yet.
     pg_submitted_form_mails_drop(array($form_id));
@@ -639,6 +717,10 @@ function pg_submitted_form_delete($form_id)
     if ($row_ids) {
         $deleted_files = array_merge($deleted_files, pg_coll_rows_delete_rows($row_ids, 'pg_submitted_form_delete'));
     }
+
+    // Last, once everything of the record is gone: the order is read again,
+    // and one paid meanwhile stays.
+    pg_form_fee_delete_apply($fees, $fee_ask);
 
     return $deleted_files;
 }

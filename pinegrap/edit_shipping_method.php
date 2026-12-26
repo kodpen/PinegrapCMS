@@ -29,6 +29,7 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM shipping_methods WHERE id
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/shipping_method_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/zone_without_method.php');
 
 if (!$_POST) {
     $result = db_q("SELECT * FROM shipping_methods WHERE id = ?", array($id)) or output_error('Query failed.');
@@ -45,11 +46,17 @@ if (!$_POST) {
 
     $values = pg_shipping_method_form_row_values($shipping_method, implode(',', $excluded_transit_dates));
 
+    // Another name shows on the orders that used the method: the name says so.
+    $values['has_orders'] = pg_shipping_method_has_orders($id);
+
     // The line under the transit days when the carrier's measured days
     // differ from them by a day or more.
     $summary = pg_delivery_tower_summary();
     $transit_check = $summary ? pg_delivery_tower_arrival_check(array_merge($shipping_method, array('carrier' => pg_delivery_tower_method_carrier($shipping_method))), $summary['figures']) : null;
     $values['transit_check'] = $transit_check ? pg_delivery_tower_arrival_sentence($shipping_method['name'], $transit_check) : '';
+
+    // The zones that only this method serves, for the Delete confirmation.
+    $delete_leaves = pg_zone_left_text(pg_zone_left_names(pg_zone_unserved(), pg_zone_unserved($id)));
 
     $output =
     pg_page_shell([
@@ -74,7 +81,7 @@ if (!$_POST) {
                     <div class="container">
                         <div class="btn-group flex-wrap justify-content-center">
                             ' . pg_save_bar_return_button() . '
-                            <button type="submit" name="submit_delete" value="Delete" class="btn my-1 btn-solid theme-danger" formnovalidate data-confirm-content="' . h(implode(' ', array_map('lang', pg_shipping_method_form_delete_confirm(...pg_shipping_method_form_delete_counts($id))))) . '"><span class="material-icons me-3">delete</span><span class="pg-btn-label">' . lang(array('string'=>'Delete') ) . '</span></button>
+                            <button type="submit" name="submit_delete" value="Delete" class="btn my-1 btn-solid theme-danger" formnovalidate data-confirm-content="' . h(implode(' ', array_map('lang', pg_shipping_method_form_delete_confirm(...pg_shipping_method_form_delete_counts($id)))) . (($delete_leaves !== '') ? ' ' . $delete_leaves : '')) . '"><span class="material-icons me-3">delete</span><span class="pg-btn-label">' . lang(array('string'=>'Delete') ) . '</span></button>
                             <button type="submit" id="save_button" name="submit_save" value="Save" class="btn my-1 btn-solid theme-success"><span class="material-icons me-3">save</span><span class="pg-btn-label">' . lang(array('string'=>'Save') ) . '</span></button>
                         </div>
                     </div>
@@ -91,6 +98,8 @@ if (!$_POST) {
 
     validate_token_field();
 
+    $unserved = pg_zone_unserved();
+
     // if shipping method was selected for delete
     if (($_POST['submit_delete'] ?? '') == 'Delete') {
         pg_shipping_method_delete($id, (string) ($_POST['name'] ?? '')) or output_error('Query failed.');
@@ -101,7 +110,8 @@ if (!$_POST) {
 
     // else shipping method was not selected for delete
     } else {
-        $columns = pg_shipping_method_form_columns($_POST, (array) db_item("SELECT * FROM shipping_methods WHERE id = '" . (int) $id . "'"));
+        $stored = (array) db_item("SELECT * FROM shipping_methods WHERE id = '" . (int) $id . "'");
+        $columns = pg_shipping_method_form_columns($_POST, $stored);
 
         $saved_id = pg_shipping_method_save($id, $columns, (array) ($_POST['allowed_zones'] ?? array()), pg_shipping_method_excluded_dates($_POST['excluded_transit_dates'] ?? ''), (int) $user['id']) or output_error('Query failed.');
 
@@ -109,12 +119,24 @@ if (!$_POST) {
 
         (new liveform('view_shipping_methods'))->add_notice(lang('The shipping method has been saved.'));
 
+        // A browser without scripts could not say on the form what another name does.
+        if (pg_shipping_method_rename_unsaid($_POST, $stored['name'] ?? '', $columns['name']) && pg_shipping_method_has_orders($saved_id)) {
+            (new liveform('view_shipping_methods'))->add_notice(h($columns['name']) . ': ' . h(pg_shipping_method_rename_text()) . ' <a href="add_shipping_method.php">' . h(lang('Create Shipping Method')) . '</a>');
+        }
+
         // A method saved with no zone is offered to no address: the list says so.
         $no_zone_notice = pg_shipping_method_no_zone_notice(pg_shipping_method_stored_zone_ids($saved_id));
 
         if ($no_zone_notice !== '') {
             (new liveform('view_shipping_methods'))->add_warning(h($columns['name']) . ': ' . h($no_zone_notice));
         }
+    }
+
+    // The zones the save or the delete left with no method: the list says so.
+    $left_text = pg_zone_left_text(pg_zone_left_names($unserved, pg_zone_unserved()), !empty($columns['protected']));
+
+    if ($left_text !== '') {
+        (new liveform('view_shipping_methods'))->add_warning(h($left_text));
     }
 
     // forward user to view shipping methods screen

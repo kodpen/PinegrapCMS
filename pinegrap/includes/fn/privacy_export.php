@@ -29,6 +29,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 /**
  * The sections of a pack, in the order they are written, with their names.
  *
@@ -46,6 +48,7 @@ function pg_privacy_export_sections()
         'site_push'          => lang('Site notifications'),
         'contact'            => lang('Contact'),
         'contact_groups'     => lang('Contact groups'),
+        'tax_exemptions'     => lang('Tax exemption certificates'),
         'address_book'       => lang('Address book'),
         'orders'             => lang('Orders'),
         'order_items'        => lang('Order items'),
@@ -53,13 +56,14 @@ function pg_privacy_export_sections()
         'order_documents'    => lang('Accepted documents'),
         'returns'            => lang('Returns'),
         'refunds'            => lang('Refunds'),
+        'order_proofs'       => lang('Proofs of order lines'),
         'gift_cards'         => lang('Gift cards'),
         'subscriptions'      => lang('Subscriptions'),
         'event_tickets'      => lang('Event tickets'),
         'cart_quotes'        => lang('Cart quotes'),
         'form_submissions'   => lang('Form submissions'),
         'signatures'         => lang('Signatures'),
-        'applications'       => lang('Applications'),
+        'applications'       => (lang(array('string' => 'Applications (to a programme)', 'if_known' => true)) ?? lang('Applications')),
         'comments'           => lang('Comments and reviews'),
         'comment_likes'      => lang('Comment likes'),
         'fediverse'          => lang('Fediverse follow, likes and boosts'),
@@ -390,6 +394,7 @@ function pg_privacy_export_document(array $person, array $collected, array $meta
     }
 
     $time = isset($meta['time']) ? (int) $meta['time'] : time();
+    $own_notes = pg_privacy_own_notes_line(isset($sections['workspace']['rows']) ? $sections['workspace']['rows'] : array());
 
     return array(
         'format'       => 'pinegrap-personal-data',
@@ -404,7 +409,8 @@ function pg_privacy_export_document(array $person, array $collected, array $meta
             'actors'      => array_values(isset($person['actors']) ? (array) $person['actors'] : array()),
         ),
         'sections'     => $sections,
-    ) + ($unsure ? array('unsure_forms' => $unsure) : array());
+    ) + ($unsure ? array('unsure_forms' => $unsure) : array())
+        + (($own_notes !== '') ? array('own_notes' => $own_notes) : array());
 }
 
 /**
@@ -618,6 +624,10 @@ function pg_privacy_export_summary_html(array $document)
         $html .= '<p>' . h((string) $unsure['note']) . '</p>';
     }
 
+    if (!empty($document['own_notes'])) {
+        $html .= '<p class="muted">' . h((string) $document['own_notes']) . '</p>';
+    }
+
     if (array_filter($sections, function ($section) {
         return !empty($section['truncated']);
     })) {
@@ -688,7 +698,7 @@ function pg_privacy_export_summary_html(array $document)
         foreach ($consents as $key => $row) {
             $html .= '<tr><td>' . h((string) $key) . '</td>'
                 . '<td>' . h(_pg_privacy_export_consent_answer((string) ($row['status'] ?? ''))) . '</td>'
-                . '<td>' . h(_pg_privacy_export_time((int) ($row['created_at'] ?? 0))) . '</td>'
+                . '<td>' . h($row['days'] ?? _pg_privacy_export_time((int) ($row['created_at'] ?? 0))) . '</td>'
                 . '<td>' . h((string) ($row['source'] ?? '')) . '</td></tr>';
         }
 
@@ -790,22 +800,9 @@ function pg_privacy_export_pdf($html, $paper = 'A4')
         return false;
     }
 
-    $cache_directory = PG_FUNCTIONS_DIR . '/data/cache/dompdf';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pdf_options.php');
 
-    if (!is_dir($cache_directory)) {
-        @mkdir($cache_directory, 0755, true);
-    }
-
-    $options = new \Dompdf\Options();
-    $options->setIsRemoteEnabled(false);
-    $options->setIsPhpEnabled(false);
-    $options->setDefaultFont('DejaVu Sans');
-    $options->setChroot(PG_FUNCTIONS_DIR);
-    $options->setFontCache($cache_directory);
-    $options->setTempDir($cache_directory);
-    $options->setLogOutputFile('');
-
-    $dompdf = new \Dompdf\Dompdf($options);
+    $dompdf = new \Dompdf\Dompdf(pg_pdf_options($html, $hold));
     pg_pdf_rtl_prepare($dompdf, $html);
     $dompdf->loadHtml(pg_pdf_drawable_text($html), 'UTF-8');
     $dompdf->setPaper($paper, 'portrait');
@@ -820,10 +817,11 @@ function pg_privacy_export_pdf($html, $paper = 'A4')
  *
  * @param array $input  any of email, user_id, contact_id, and who is meant
  *                      when several people share the address: people (ticked
- *                      keys), address_only
+ *                      keys), address_only, number_only
  * @return array  person (emails, user_ids, contact_ids), users and contacts
  *                (rows keyed by id); with a shared address also people,
- *                choose and meant (pg_privacy_people_narrow())
+ *                choose and meant (pg_privacy_people_narrow()); with a shared
+ *                number also number (pg_privacy_people_with_numbers())
  */
 function pg_privacy_export_find(array $input)
 {
@@ -868,8 +866,10 @@ function pg_privacy_export_find(array $input)
 
     // Everybody who has one of the addresses, also when the person was opened
     // by id: with different names among them, or once an erasure has found
-    // the address shared, staff tick who is meant.
+    // the address shared, staff tick who is meant. A shared phone number is
+    // asked about by itself.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_numbers.php');
     pg_privacy_address_left(null, array(), true);
     pg_privacy_address_left_by(null, true);
     $where = _pg_privacy_export_in('email_address', $found['person']['emails']);
@@ -881,7 +881,7 @@ function pg_privacy_export_find(array $input)
     $kept = pg_privacy_address_kept($found['person']['emails']);
 
     if (($kept === null) && !pg_privacy_people_shared($contacts)) {
-        return $found;
+        return pg_privacy_people_with_numbers($found, $input);
     }
 
     $users += _pg_privacy_export_users(_pg_privacy_export_any(array(
@@ -889,7 +889,23 @@ function pg_privacy_export_find(array $input)
         _pg_privacy_export_in('user_email', $found['person']['emails']),
     )));
 
-    return pg_privacy_people_narrow(array('person' => $found['person'], 'users' => $users, 'contacts' => $contacts), pg_privacy_export_seed($input), $input, $kept);
+    return pg_privacy_people_with_numbers(pg_privacy_people_narrow(array('person' => $found['person'], 'users' => $users, 'contacts' => $contacts), pg_privacy_export_seed($input), $input, $kept), $input);
+}
+
+/**
+ * The query of the order lines, as they are stored. A line whose access waits
+ * for its order's payment has a mark in access_from, not a day: null is
+ * written for it. The second column of that name replaces the first in the row.
+ *
+ * @param string $where  condition on order_items
+ * @param bool   $access the column access_from is there
+ * @return string
+ */
+function _pg_privacy_export_order_items_sql($where, $access)
+{
+    return "SELECT order_items.*"
+        . ($access ? ", CASE WHEN " . pg_order_paid_access_waits_sql() . " THEN NULL ELSE order_items.access_from END AS access_from" : '') . "
+        FROM order_items WHERE " . $where . " ORDER BY order_id, id";
 }
 
 /**
@@ -900,6 +916,8 @@ function pg_privacy_export_find(array $input)
  */
 function pg_privacy_export_collect(array $found)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+
     $person = $found['person'];
     $users = array_values($found['users']);
     $contacts = array_values($found['contacts']);
@@ -971,6 +989,10 @@ function pg_privacy_export_collect(array $found)
         $contact_ids
     );
 
+    if (pg_schema_has('contact_tax_exemptions', 'contact_id')) {
+        $sections['tax_exemptions'] = _pg_privacy_export_select("SELECT id, contact_id, country, state, certificate_number, valid_until, note, created_at FROM contact_tax_exemptions WHERE " . _pg_privacy_export_in('contact_id', $contact_ids) . " ORDER BY contact_id, id", $contact_ids);
+    }
+
     $sections['address_book'] = _pg_privacy_export_select("SELECT * FROM address_book WHERE " . _pg_privacy_export_in('user', $user_ids) . " ORDER BY id", $user_ids);
 
     // Orders, carts and the lines saved for later included, and what hangs off them.
@@ -1002,7 +1024,7 @@ function pg_privacy_export_collect(array $found)
         }
     }
 
-    $sections['order_items'] = _pg_privacy_export_select("SELECT * FROM order_items WHERE " . _pg_privacy_export_in('order_id', $order_ids) . " ORDER BY order_id, id", $order_ids);
+    $sections['order_items'] = _pg_privacy_export_select(_pg_privacy_export_order_items_sql(_pg_privacy_export_in('order_id', $order_ids), pg_schema_has('order_items', 'access_from')), $order_ids);
 
     // What a gift card line says: who it is from, its message and where it
     // goes, also before a card is issued from it.
@@ -1051,6 +1073,12 @@ function pg_privacy_export_collect(array $found)
         $sections['refunds'] = _pg_privacy_export_select("SELECT * FROM order_refunds WHERE " . _pg_privacy_export_in('order_id', $order_ids) . " ORDER BY id", $order_ids);
     }
 
+    // The proofs of the orders' lines, without the staff who sent or approved
+    // one: their names are not the person's data.
+    if (pg_schema_has('order_item_proofs', 'answer_name')) {
+        $sections['order_proofs'] = _pg_privacy_export_select("SELECT id, order_id, order_item_id, version, status, file_id, note, sent_at, IF(answered_at = 0, '', IF(answered_by > 0, 'staff', 'buyer')) AS answered_by, IF(answered_by > 0, '', answer_name) AS answer_name, answer_note, answered_at, reminders, reminded_at FROM order_item_proofs WHERE " . _pg_privacy_export_in('order_id', $order_ids) . " ORDER BY order_id, order_item_id, version", $order_ids);
+    }
+
     // Gift cards bought in the person's orders or sent to them, and their
     // store credit; the code is a bearer secret, so only its end is written.
     $gift_parts = array(
@@ -1084,9 +1112,10 @@ function pg_privacy_export_collect(array $found)
     if ($order_ids && function_exists('pg_event_tickets_ready') && pg_event_tickets_ready()) {
         $sections['event_tickets'] = _pg_privacy_export_select(
             "SELECT t.id, t.order_id, t.unit, t.calendar_event_id, t.recurrence_number, t.state, t.used_at,
-                o.order_number, COALESCE(NULLIF(TRIM(p.short_description), ''), p.name) AS product_name
+                o.order_number, COALESCE(NULLIF(TRIM(" . pg_order_line_title_sql('oi', 'p') . "), ''), p.name) AS product_name
             FROM event_tickets AS t
             LEFT JOIN orders AS o ON o.id = t.order_id
+            LEFT JOIN order_items AS oi ON oi.id = t.order_item_id
             LEFT JOIN products AS p ON p.id = t.product_id
             WHERE " . _pg_privacy_export_in('t.order_id', $order_ids) . "
             ORDER BY t.order_id, t.id",
@@ -1141,9 +1170,9 @@ function pg_privacy_export_collect(array $found)
         }
     }
 
-    // Form submissions: the ones the erasure takes, read from its own scope as
-    // is all it finds by more than an id or an address.
-    $erase_scope = pg_privacy_erase_scope($found);
+    // Form submissions: the ones the erasure's scope finds, with every row
+    // they list, as is all it finds by more than an id or an address.
+    $erase_scope = pg_privacy_erase_scope($found, true);
     $form_ids = $erase_scope['form_ids'];
 
     $form_where = pg_privacy_export_forms_where($user_ids, $contact_ids, $form_ids, 'f.', $erase_scope['member_ids']);
@@ -1357,23 +1386,19 @@ function pg_privacy_export_collect(array $found)
 
     // The person's own mobile numbers, as the erasure takes them: not an
     // address book's or a shipment's, which may be a recipient's, whose
-    // messages are theirs. One that somebody not meant has too is no more
-    // than a shared address.
+    // messages are theirs. A shared one goes by its own tick.
     $phones = pg_privacy_export_phones(array_merge($contacts, isset($sections['orders']) ? $sections['orders']['rows'] : array()));
 
-    if (is_array($meant)) {
-        $meant['own'] = array_merge($meant['own'], pg_privacy_people_own($phones, $meant['others_phones']));
-    }
+    $number_meant = pg_privacy_number_meant($found, $phones);
 
     // Satisfaction survey answers, by the contact or by the hash of an
     // address or number the survey went to, with the survey's name. The
     // link's hash, the person hash and the staff following it up are left
     // out; a score is given only once answered (pg_feedback_export_row()).
     if (pg_schema_has('feedback_responses', 'person_hash')) {
-        $feedback_hashes = pg_feedback_person_hashes(array_merge($emails, $phones));
         $feedback_where = _pg_privacy_export_any(array(
             _pg_privacy_export_in('r.contact_id', $contact_ids),
-            pg_privacy_address_where('feedback_responses', 'person_hash', $feedback_hashes, is_array($meant) ? array('own' => pg_feedback_person_hashes($meant['own'])) + $meant : null, 'r.'),
+            pg_privacy_feedback_where($emails, $phones, $meant, $number_meant, 'r.'),
         ));
 
         $sections['feedback'] = _pg_privacy_export_select(
@@ -1413,7 +1438,7 @@ function pg_privacy_export_collect(array $found)
         $queue_where = _pg_privacy_export_any(array(
             _pg_privacy_export_in('t.contact_id', $contact_ids),
             pg_privacy_address_where('waiting_tickets', 'email', $emails, $meant, 't.'),
-            pg_privacy_address_where('waiting_tickets', 'phone', $phones, $meant, 't.'),
+            pg_privacy_address_where('waiting_tickets', 'phone', $phones, $number_meant, 't.'),
         ));
 
         $sections['queue'] = _pg_privacy_export_select(
@@ -1490,6 +1515,8 @@ function pg_privacy_export_collect(array $found)
         ));
 
         $sections['consents'] = _pg_privacy_export_select("SELECT * FROM consent_log WHERE " . $consent_where . " ORDER BY created_at DESC, id DESC", ($consent_where !== '') ? array(1) : array(), array(), array('person_token'));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/lone_box_people.php');
+        $sections['consents']['rows'] = pg_lone_box_days($sections['consents']['rows']);
     }
 
     // The ad services' events of the person's orders, with the ids kept for
@@ -1518,7 +1545,7 @@ function pg_privacy_export_collect(array $found)
     }
 
     if (pg_schema_has('sms_outbox', 'recipient')) {
-        $sms_where = _pg_privacy_export_any(array(pg_privacy_address_where('sms_outbox', 'recipient', $phones, $meant), _pg_privacy_export_in('id', $erase_scope['booking_sms_ids'])));
+        $sms_where = _pg_privacy_export_any(array(pg_privacy_address_where('sms_outbox', 'recipient', $phones, $number_meant), _pg_privacy_export_in('id', $erase_scope['booking_sms_ids'])));
         $sections['sms'] = _pg_privacy_export_select("SELECT id, created_at, send_after, status, attempts, sent_at, kind, recipient, body, reference FROM sms_outbox WHERE " . $sms_where . " ORDER BY id", ($sms_where !== '') ? array(1) : array());
     }
 
@@ -1527,12 +1554,12 @@ function pg_privacy_export_collect(array $found)
     // read: it can carry an offer's key code, and the template's name says
     // what was sent.
     if (pg_schema_has('whatsapp_outbox', 'recipient')) {
-        $whatsapp_where = _pg_privacy_export_any(array(pg_privacy_address_where('whatsapp_outbox', 'recipient', $phones, $meant), _pg_privacy_export_in('contact_id', $contact_ids)));
+        $whatsapp_where = _pg_privacy_export_any(array(pg_privacy_address_where('whatsapp_outbox', 'recipient', $phones, $number_meant), _pg_privacy_export_in('contact_id', $contact_ids)));
         $sections['whatsapp'] = _pg_privacy_export_select("SELECT id, created_at, send_after, status, attempts, sent_at, kind, recipient, reference, contact_id, template_name, template_language, category, delivery, delivered_at, read_at FROM whatsapp_outbox WHERE " . $whatsapp_where . " ORDER BY id", ($whatsapp_where !== '') ? array(1) : array());
     }
 
     if (pg_schema_has('whatsapp_inbox', 'from_number')) {
-        $whatsapp_where = _pg_privacy_export_any(array(pg_privacy_address_where('whatsapp_inbox', 'from_number', $phones, $meant), _pg_privacy_export_in('contact_id', $contact_ids)));
+        $whatsapp_where = _pg_privacy_export_any(array(pg_privacy_address_where('whatsapp_inbox', 'from_number', $phones, $number_meant), _pg_privacy_export_in('contact_id', $contact_ids)));
         $sections['whatsapp_received'] = _pg_privacy_export_select("SELECT id, received_at, from_number, profile_name, contact_id, type, body, media_mime FROM whatsapp_inbox WHERE " . $whatsapp_where . " ORDER BY id", ($whatsapp_where !== '') ? array(1) : array());
     }
 
@@ -1688,17 +1715,88 @@ function pg_privacy_export_collect(array $found)
         $workspace[] = ws_personal_plans_export($contact_ids, $limit);
     }
 
+    // The notes that go with the person's account.
+    $workspace[] = pg_privacy_own_notes_export($user_ids, $limit);
+
     $sections['workspace'] = pg_privacy_export_join($workspace);
 
     // The person's own privacy requests, found as the erasure finds them.
     // An unproven row (its address never confirmed) is not read: it may
     // have been sent by someone else in the person's name.
     if (pg_schema_has('privacy_requests', 'received_at')) {
-        $request_sql = pg_privacy_export_requests_sql($user_ids, $contact_ids, $emails, $meant);
+        $request_sql = pg_privacy_export_requests_sql($user_ids, $contact_ids, $emails, $meant, pg_privacy_erase_held_requests());
         $sections['privacy_requests'] = _pg_privacy_export_select($request_sql, ($request_sql !== '') ? array(1) : array());
     }
 
-    return $sections;
+    $files = array();
+
+    foreach (array_chunk(pg_privacy_export_file_ids($sections), 500) as $chunk) {
+        $files += (array) db_items("SELECT id, name, description, size, attachment FROM files WHERE " . _pg_privacy_export_in('id', $chunk), 'id');
+    }
+
+    return pg_privacy_export_name_files($sections, $files);
+}
+
+/**
+ * The columns by which a row of the pack names a file (files.id).
+ *
+ * @return string[]
+ */
+function _pg_privacy_export_file_columns()
+{
+    return array('file_id', 'attachment_file_id');
+}
+
+/**
+ * The files the rows of a pack name, at any depth (an order's answers, a
+ * submission's fields, a chat's messages), each once. Pure.
+ *
+ * @param array $rows
+ * @return int[] ascending
+ */
+function pg_privacy_export_file_ids(array $rows)
+{
+    $ids = array();
+
+    foreach ($rows as $key => $value) {
+        if (is_array($value)) {
+            $ids = array_merge($ids, pg_privacy_export_file_ids($value));
+        } elseif (in_array($key, _pg_privacy_export_file_columns(), true)) {
+            $ids[] = $value;
+        }
+    }
+
+    return _pg_privacy_export_ids($ids);
+}
+
+/**
+ * The rows of a pack with each file they name as "file": its name on the
+ * site, the text kept with an upload (a product form's keeps the name the
+ * customer gave it) and its size. The number alone tells neither the person
+ * nor the staff who send the files along which file is meant. A file that is
+ * gone gets nothing; a library file's text is the staff's and is left out.
+ * Pure.
+ *
+ * @param array   $rows
+ * @param array[] $files files.id => name, description, size, attachment
+ * @return array
+ */
+function pg_privacy_export_name_files(array $rows, array $files)
+{
+    foreach ($rows as $key => $value) {
+        if (is_array($value)) {
+            $rows[$key] = pg_privacy_export_name_files($value, $files);
+        } elseif (in_array($key, _pg_privacy_export_file_columns(), true) && isset($files[(int) $value])) {
+            $file = $files[(int) $value];
+            $rows['file'] = array(
+                'name'        => (string) $file['name'],
+                'description' => ((int) $file['attachment'] === 1) ? (string) $file['description'] : '',
+                'size'        => (int) $file['size'],
+            );
+        }
+    }
+
+    return $rows;
 }
 
 /**
@@ -1746,6 +1844,8 @@ function pg_privacy_export_document_mail(array $row, $own, array $emails)
  */
 function pg_privacy_export_orders_where(array $user_ids, array $contact_ids, array $emails, $has_type, $meant = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+
     $by_user = _pg_privacy_export_in('user_id', $user_ids);
 
     if (($by_user !== '') && $has_type) {
@@ -1866,10 +1966,13 @@ function pg_privacy_export_named_rows(array $cells)
  * @param int[]    $contact_ids
  * @param string[] $emails
  * @param array|null $meant  who is meant when the address is shared
+ * @param int[]    $held  requests left out: kept for their answer alone
  * @return string  a SELECT without LIMIT, '' when the person has nothing to find them by
  */
-function pg_privacy_export_requests_sql(array $user_ids, array $contact_ids, array $emails, $meant = null)
+function pg_privacy_export_requests_sql(array $user_ids, array $contact_ids, array $emails, $meant = null, array $held = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+
     $where = _pg_privacy_export_any(array(
         is_array($meant) ? pg_privacy_address_where('privacy_requests', 'email', $emails, $meant) : _pg_privacy_export_in('email', $emails),
         // A request is tied to a contact by its address alone.
@@ -1882,7 +1985,7 @@ function pg_privacy_export_requests_sql(array $user_ids, array $contact_ids, arr
     }
 
     return "SELECT id, kind, source, status, result, name, email, contact_id, user_id, message, answer, received_at, due_at, closed_at"
-        . " FROM privacy_requests WHERE (status <> 'unproven') AND (received_at > 0) AND " . $where . " ORDER BY received_at, id";
+        . " FROM privacy_requests WHERE (status <> 'unproven') AND (received_at > 0) AND " . $where . ($held ? " AND NOT " . _pg_privacy_export_in('id', $held) : '') . " ORDER BY received_at, id";
 }
 
 /**
@@ -1921,6 +2024,7 @@ function pg_privacy_export_fediverse_sql(array $actors)
  */
 function _pg_privacy_export_support_requests(array $user_ids, array $contact_ids, array $emails, $limit, $meant = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_status.php');
 
     $support = array();
@@ -1950,8 +2054,18 @@ function _pg_privacy_export_support_requests(array $user_ids, array $contact_ids
     if ($ids && pg_schema_has('ws_mail_items', 'conversation_id')) {
         $drafts = pg_schema_has('ws_mail_items', 'send_state') ? " AND send_state <> 'draft'" : '';
 
-        foreach ((array) db_items("SELECT id, conversation_id, direction, from_email, from_name, to_list, cc_list, subject, body_text, sent_at, created_at
-            FROM ws_mail_items WHERE " . _pg_privacy_export_in('conversation_id', $ids) . $drafts . " ORDER BY conversation_id, id LIMIT " . ((int) $limit * 20)) as $mail) {
+        $items = (array) db_items("SELECT id, conversation_id, direction, from_email, from_name, to_list, cc_list, subject, body_text, sent_at, created_at
+            FROM ws_mail_items WHERE " . _pg_privacy_export_in('conversation_id', $ids) . $drafts . " ORDER BY conversation_id, id LIMIT " . ((int) $limit * 20));
+        $files = array();
+
+        // A mail's attachments are messages of the conversation's card, one a
+        // file, written as sent by the mail.
+        foreach (array_chunk(_pg_privacy_export_column($items, 'id'), 1000) as $chunk) {
+            $files = array_merge($files, (array) db_items("SELECT sender_id, file_id, file_name FROM ws_messages
+                WHERE sender_kind = 'mail' AND file_id > 0 AND deleted_at = 0 AND " . _pg_privacy_export_in('sender_id', $chunk) . " ORDER BY id"));
+        }
+
+        foreach (pg_privacy_export_mail_files($items, $files) as $mail) {
             $mails[(int) $mail['conversation_id']][] = pg_privacy_export_clean($mail);
         }
     }
@@ -1961,6 +2075,29 @@ function _pg_privacy_export_support_requests(array $user_ids, array $contact_ids
     }
 
     return $read;
+}
+
+/**
+ * The mails of a support request with the files sent in each, under the name
+ * the sender gave them. Pure.
+ *
+ * @param array[] $mails ws_mail_items rows
+ * @param array[] $files sender_id (the mail), file_id, file_name
+ * @return array[] the mails, each with files
+ */
+function pg_privacy_export_mail_files(array $mails, array $files)
+{
+    $of_mail = array();
+
+    foreach ($files as $file) {
+        $of_mail[(int) $file['sender_id']][] = array('file_id' => (int) $file['file_id'], 'file_name' => (string) $file['file_name']);
+    }
+
+    foreach ($mails as $index => $mail) {
+        $mails[$index]['files'] = $of_mail[(int) $mail['id']] ?? array();
+    }
+
+    return $mails;
 }
 
 /**
@@ -2180,7 +2317,8 @@ function _pg_privacy_export_column(array $rows, $column)
 
 /**
  * "column IN (…)" for some ids or texts; '' when there is none. Ids are
- * written as integers, texts escaped and quoted.
+ * written as integers, texts escaped and quoted, e-mail addresses compared
+ * exactly and in every spelling (pg_email_addresses_sql()).
  *
  * @param string $column  a trusted column name, optionally with its alias
  * @param array  $values
@@ -2189,12 +2327,18 @@ function _pg_privacy_export_column(array $rows, $column)
 function _pg_privacy_export_in($column, array $values)
 {
     $list = array();
+    $addresses = array();
 
     foreach ($values as $value) {
+        if (is_string($value) && (preg_match('/^[^\s@]+@[^\s@]+$/D', $value) === 1)) {
+            $addresses[] = $value;
+            continue;
+        }
+
         $list[] = is_int($value) ? (string) $value : "'" . e((string) $value) . "'";
     }
 
-    if (!$list) {
+    if (!$list && !$addresses) {
         return '';
     }
 
@@ -2202,7 +2346,17 @@ function _pg_privacy_export_in($column, array $values)
         return '`' . str_replace('`', '', $part) . '`';
     }, explode('.', (string) $column)));
 
-    return $column . ' IN (' . implode(', ', array_unique($list)) . ')';
+    $plain = $column . ' IN (' . implode(', ', array_unique($list)) . ')';
+
+    if (!$addresses) {
+        return $plain;
+    }
+
+    // mail_bounces.address compares exactly, and an old row of it may hold a
+    // capital letter that is not Latin.
+    $exact = ($column === '`address`') ? pg_mail_bounce_address_sql($addresses, $column) : pg_email_addresses_sql($column, $addresses);
+
+    return $list ? '(' . $plain . ' OR ' . $exact . ')' : $exact;
 }
 
 /**

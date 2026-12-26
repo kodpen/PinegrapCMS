@@ -22,6 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_library.php');
+
 // An export file: its format line and the largest file an import reads.
 define('PG_LIBRARY_EXPORT_FORMAT', 'pinegrap-library');
 define('PG_LIBRARY_EXPORT_MAX', 1048576);

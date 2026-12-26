@@ -1693,6 +1693,46 @@ function pg_price_reference_rule()
 }
 
 /**
+ * What the bulk price change dialogs (Modify Products, the Catalog Manager's
+ * Bulk Edit Products) say under the price: the change is made at once and
+ * stays, so a sale for some days is better made as an offer. Under a
+ * lowest-price rule the storefront puts a reference price only beside a price
+ * an offer reduced (pg_price_reference_page()), so a price lowered by hand
+ * stands alone; under "manual" the compare-at price may stand beside it.
+ *
+ * @param string $rule       pg_price_reference_rule()
+ * @param string $offers_url the offers screen, or '' for a user who may not open it
+ * @return string HTML
+ */
+function pg_bulk_price_change_hint($rule, $offers_url)
+{
+    $html = h(lang('Prices change at once and stay changed. For a sale of a few days, make an offer on a product group instead: it starts and ends by itself and shows the old price.'));
+
+    if ($offers_url !== '') {
+        $html .= ' <a href="' . h($offers_url) . '" target="_blank">' . h(lang('All Offers')) . '</a>';
+    }
+
+    if (pg_price_history_window_start($rule, 0) !== null) {
+        $html .= '<div class="mt-3">' . h(lang('A price lowered here shows no old price beside it; only an offer does.')) . '</div>';
+    }
+
+    return $html;
+}
+
+/**
+ * pg_bulk_price_change_hint() for the signed-in user: the link stands only
+ * for a user the offers screen opens to (validate_ecommerce_access()).
+ *
+ * @return string HTML
+ */
+function pg_bulk_price_change_hint_html()
+{
+    $opens = defined('USER_ROLE') && ((USER_ROLE < 3) || (defined('USER_MANAGE_ECOMMERCE') && USER_MANAGE_ECOMMERCE));
+
+    return pg_bulk_price_change_hint(pg_price_reference_rule(), $opens ? 'view_offers.php' : '');
+}
+
+/**
  * The moment a rule's window begins, or null for a rule that reads no
  * history (manual) or is not one.
  *
@@ -1820,6 +1860,10 @@ function pg_price_history_window_sql($ids, $channel, $start, $end)
  * price comes back with the kind 'current'. A row without a currency counts
  * as the base currency's.
  *
+ * A row pg_price_history_mark_unpriced() marked is from before the product's
+ * first price and is no price of the window. An 'initial' one inside the
+ * window still says that the time before it is unknown.
+ *
  * For manual it is the compare-at price, only when above the current price.
  *
  * @param array      $rows       the product's rows from pg_price_history_window_sql() (id, changed_at, price, currency, source), any order
@@ -1857,6 +1901,7 @@ function pg_price_history_reference($rows, $current, $rule, $window_end, $compar
     $oldest = null;
     $lowest = null;
     $other_currency = false;
+    $unknown_before = false;
 
     foreach ((array) $rows as $row) {
         if (!is_array($row) || !isset($row['price'], $row['changed_at']) || !is_numeric($row['changed_at'])) {
@@ -1866,6 +1911,14 @@ function pg_price_history_reference($rows, $current, $rule, $window_end, $compar
         $price = pg_price_history_minor_units($row['price']);
 
         if ($price === null) {
+            continue;
+        }
+
+        if (!empty($row['unpriced'])) {
+            if (isset($row['source']) && ($row['source'] === 'initial') && ((int) $row['changed_at'] > $start) && ((int) $row['changed_at'] < $end)) {
+                $unknown_before = true;
+            }
+
             continue;
         }
 
@@ -1902,7 +1955,7 @@ function pg_price_history_reference($rows, $current, $rule, $window_end, $compar
         $at_start = null;
     }
 
-    if (($at_start === null) && (($oldest === null) || ($oldest['source'] === 'initial') || $other_currency)) {
+    if (($at_start === null) && (($oldest === null) || ($oldest['source'] === 'initial') || $other_currency || $unknown_before)) {
         return array('price' => $current, 'kind' => 'current', 'days' => $days);
     }
 
@@ -2061,9 +2114,10 @@ function pg_price_history_page_since_sql($ids, $channel, $now)
  * advertised, and a reference beside a regular price says nothing. Under
  * manual a product gets its compare-at price when above the price shown.
  *
- * Two statements at most per page, never one per product: the moment the
- * oldest current price began, then the window rows of every product, which
- * are grouped by product here.
+ * Two statements per page, never one per product: the moment the oldest
+ * current price began, then the window rows of every product, which are
+ * grouped by product here. A third asks, for the products whose first row
+ * read is 0, whether they had a price before it.
  *
  * For a visitor in a market an item's 'list' (products.price) tells what the
  * page shows there. A product with a fixed price there has its history on the
@@ -2207,6 +2261,15 @@ function pg_price_reference_lowest($items, $rule, $now, $channel, $currency)
         $by_product[(int) $row['product_id']][] = pg_price_history_rebased($row, $move, $currency);
     }
 
+    $priced_before = array();
+    $zero_first = pg_price_history_zero_first($by_product);
+
+    if ($zero_first) {
+        foreach ((array) db_items(pg_price_history_priced_before_sql($zero_first, $channel, $start)) as $row) {
+            $priced_before[(int) $row['product_id']] = true;
+        }
+    }
+
     foreach ($reduced as $id) {
         $rows = isset($by_product[$id]) ? $by_product[$id] : array();
 
@@ -2214,6 +2277,7 @@ function pg_price_reference_lowest($items, $rule, $now, $channel, $currency)
             $rows = pg_price_history_since_initial($rows);
         }
 
+        $rows = pg_price_history_mark_unpriced($rows, isset($priced_before[$id]));
         $end = pg_price_history_reference_window_end($rows, $now, $items[$id]['price'], $currency);
         $reference = pg_price_history_reference($rows, $items[$id]['price'], $rule, $end, null, $currency);
 
@@ -2223,6 +2287,99 @@ function pg_price_reference_lowest($items, $rule, $now, $channel, $currency)
     }
 
     return $out;
+}
+
+/**
+ * The products whose first row read is a price of 0: only for these it
+ * matters whether a price above 0 lies before the rows read. Pure.
+ *
+ * @param array $by_product product id => rows (id, changed_at, price), any order
+ * @return int[]
+ */
+function pg_price_history_zero_first(array $by_product)
+{
+    $ids = array();
+
+    foreach ($by_product as $id => $rows) {
+        $first = null;
+
+        foreach ($rows as $row) {
+            $at = array('time' => (int) $row['changed_at'], 'id' => (int) $row['id'], 'price' => pg_price_history_minor_units($row['price']));
+
+            if (($first === null) || pg_price_history_row_before($at, $first)) {
+                $first = $at;
+            }
+        }
+
+        if (($first !== null) && ($first['price'] === 0)) {
+            $ids[] = (int) $id;
+        }
+    }
+
+    return $ids;
+}
+
+/**
+ * The query for the products that had a price above 0 at or before a moment.
+ *
+ * @param int[]  $ids
+ * @param string $channel
+ * @param int    $before unix time, included
+ * @return string '' when there is no product id or the channel is not one
+ */
+function pg_price_history_priced_before_sql($ids, $channel, $before)
+{
+    $channel = pg_price_history_channel($channel);
+    $ids = pg_price_history_ids($ids);
+
+    if (($channel === null) || !$ids) {
+        return '';
+    }
+
+    return "SELECT DISTINCT product_id
+        FROM product_price_history
+        WHERE
+            (product_id IN (" . implode(',', $ids) . "))
+            AND (channel = '" . $channel . "')
+            AND (changed_at <= '" . (int) $before . "')
+            AND (price > 0)";
+}
+
+/**
+ * A product's rows with 'unpriced' => true on those of price 0 from before
+ * its first price above 0. A product may be saved before it has a price (a
+ * bundle priced by its parts always is), and it was never offered at that 0.
+ * A 0 after a real price is a price like any other. Pure.
+ *
+ * @param array $rows          id, changed_at, price, any order
+ * @param bool  $priced_before a price above 0 lies before these rows
+ * @return array
+ */
+function pg_price_history_mark_unpriced(array $rows, $priced_before)
+{
+    if ($priced_before) {
+        return $rows;
+    }
+
+    $first = null;
+
+    foreach ($rows as $row) {
+        $at = array('time' => (int) $row['changed_at'], 'id' => (int) $row['id']);
+
+        if ((pg_price_history_minor_units($row['price']) > 0) && (($first === null) || pg_price_history_row_before($at, $first))) {
+            $first = $at;
+        }
+    }
+
+    foreach ($rows as $key => $row) {
+        $at = array('time' => (int) $row['changed_at'], 'id' => (int) $row['id']);
+
+        if ((pg_price_history_minor_units($row['price']) === 0) && (($first === null) || pg_price_history_row_before($at, $first))) {
+            $rows[$key]['unpriced'] = true;
+        }
+    }
+
+    return $rows;
 }
 
 /**

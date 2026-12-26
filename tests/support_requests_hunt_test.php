@@ -64,17 +64,17 @@ function test_support_requests_hunt_duplicate_counts_as_taken_in()
 
 function test_support_requests_hunt_account_where_leaves_plain_boxes_out()
 {
-	pg_assert_same("c.user_id = '5' AND b.transport NOT IN ('whatsapp', 'sms') AND c.box_id NOT IN ('3', '8')",
-		pg_support_request_account_where('5', array(3, '8', 0, -1)), 'plain boxes cannot fill the rows read');
-	pg_assert_same("c.user_id = '5' AND b.transport NOT IN ('whatsapp', 'sms')", pg_support_request_account_where(5, array()));
-	pg_assert_same("c.user_id = '5' AND b.transport NOT IN ('whatsapp', 'sms')", pg_support_request_account_where(5));
+	$own = " AND ((1 = 0) OR c.source IN ('form', 'chat'))";
+	pg_assert_same("c.user_id = '5' AND b.transport NOT IN ('whatsapp', 'sms') AND c.box_id NOT IN ('3', '8')" . $own,
+		pg_support_request_account_where('5', array(3, '8', 0, -1), array()), 'plain boxes cannot fill the rows read');
+	pg_assert_same("c.user_id = '5' AND b.transport NOT IN ('whatsapp', 'sms')" . $own, pg_support_request_account_where(5, array(), array()));
 }
 
 function test_support_requests_hunt_wiring()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/support_requests.php');
 
-	pg_assert_true(strpos($source, 'pg_support_request_account_where($user_id, ws_mail_plain_box_ids())') !== false, 'the account read passes the plain boxes');
+	pg_assert_true(strpos($source, 'pg_support_request_account_where($user_id, ws_mail_plain_box_ids(), $addresses, ') !== false, 'the account read passes the plain boxes');
 	pg_assert_true(strpos($source, 'pg_support_request_reply_message_id((int) $conversation[\'id\'], (string) $text, time(), $host)') !== false, 'the reply uses the stable Message-ID');
 	pg_assert_true(strpos($source, 'pg_support_request_reply_taken($result)') !== false, 'a duplicate is no failure');
 }

@@ -15,6 +15,7 @@ module: product_form_pieces, order_completion
 ## Which helpers check it?
 - `pg_line_quantity_refusal_text($product, $quantity, $reader)`: one reader for this limit and the gift card's, '' or the sentence. `pg_order_item_quantity_refusal()` is the same by cart line id, `pg_product_form_quantity_refusals()` for a list of lines.
 - `$reader`: 'cart', 'quote' or 'staff' where a smaller maximum quantity or stock is checked next, so that limit speaks (`pg_product_form_smaller_limit()`); '' where nothing is.
+- For 'staff' the stock is `local_sale_product_stock()`, the till's own location, as for a plain product (PR #20446). Before, it was the total: 150 pieces with 10 of 500 at the till were answered "put the rest on a second order" instead of "Only 10 in stock".
 - `add_order_item()` writes nothing over the limit, returns false and records the sentence; the caller shows `pg_line_quantity_refusal_take()`.
 
 ## Which doors refuse it?

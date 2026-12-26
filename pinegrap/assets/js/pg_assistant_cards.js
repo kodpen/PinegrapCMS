@@ -76,6 +76,14 @@
  *   picture, PDF, presentation, video) and "Send to channel" (ghost). A
  *   row's file is drawn by this tab (pgAssistantPieces.download()); the
  *   card's status line counts the pages or frames, or says it failed.
+ * - livePage(): a live page of the talk (line.pages, ws_talk_page_cards()):
+ *   its name and "Open page", which runs it in the card in the guarded
+ *   frame (live_page.php) until it is closed.
+ * - made(): what an answer in a channel made: the same picture, video and
+ *   document cards with the buttons this reader may press, "Draw again" for
+ *   the person who asked (action assistant_channel_again). On a task what a
+ *   run made, its canvases too; the holder is told when a piece is done and
+ *   when a new run started (hooks.done(), hooks.again()).
  * - links(): the records and reports the answer names, as small quiet
  *   buttons that open them in the same tab.
  * - picker(): the assistant's picture and name in the writing box; with two
@@ -92,6 +100,11 @@
  */
 (function () {
     "use strict";
+
+    // The panel's talk and the Studio's Assistant tab both bring it.
+    if (window.pgAssistantCards) {
+        return;
+    }
 
     var seq = 0;
 
@@ -193,8 +206,9 @@
     var compareDialog = null;
 
     // A list of rows as a table: head, rows (text cells, the first one the
-    // row's name) and an empty cell's words.
-    function table(head, rows, words) {
+    // row's name) and an empty cell's words; keep, the columns whose cells
+    // stay on one line (a product code, a price).
+    function table(head, rows, words, keep) {
         var node = el("table", "table pg-assistant-compare");
         var line = el("tr", "");
         head.forEach(function (text) {
@@ -212,6 +226,9 @@
                 var cell = el(index ? "td" : "th", (index && !text) ? "pg-text-meta" : "", text || (index ? words.nothing : ""));
                 if (!index) {
                     cell.scope = "row";
+                }
+                if (keep && keep.indexOf(index) !== -1) {
+                    cell.classList.add("text-nowrap");
                 }
                 tr.appendChild(cell);
             });
@@ -253,7 +270,7 @@
         // A variant set's columns are its attributes: a wide one scrolls in
         // its own box, never the window.
         var box = el("div", "table-responsive");
-        box.appendChild(table(head, rows, words));
+        box.appendChild(table(head, rows, words, list && list.keep));
         compareDialog.body.appendChild(box);
         if (list && list.more) {
             compareDialog.body.appendChild(el("p", "pg-text-meta", count(words, "more_one", "more", list.more)));
@@ -420,26 +437,31 @@
             }
             node.appendChild(bare);
         }
-        // A product switched off goes on being sold: said before Apply and
-        // after it. Words and links in turn, the links to lists last.
-        if (data.off_sale) {
-            var goesOn = el("p", "pg-text-meta pg-assistant-card-warning");
+        // A product switched off goes on being sold, an account keeps its
+        // other ways in when its e-mail changes: said before Apply and after
+        // it. Words and links in turn, the links to lists last.
+        [data.off_sale, data.ways_in].forEach(function (said) {
+            if (!said) {
+                return;
+            }
+
+            var line = el("p", "pg-text-meta pg-assistant-card-warning");
             var lists = 0;
-            data.off_sale.pieces.forEach(function (piece) {
+            said.pieces.forEach(function (piece) {
                 if (piece.list) {
-                    goesOn.appendChild(document.createTextNode(lists ? " · " : " "));
+                    line.appendChild(document.createTextNode(lists ? " · " : " "));
                     lists += 1;
                 }
                 if (piece.url) {
                     var place = el("a", "", piece.text);
                     place.href = piece.url;
-                    goesOn.appendChild(place);
+                    line.appendChild(place);
                 } else {
-                    goesOn.appendChild(document.createTextNode(piece.text));
+                    line.appendChild(document.createTextNode(piece.text));
                 }
             });
-            node.appendChild(goesOn);
-        }
+            node.appendChild(line);
+        });
         // A leave stands for the job, and this one is asked all the same.
         if (data.asks && data.status === "pending") {
             node.appendChild(el("p", "pg-text-meta pg-assistant-card-asks", data.asks));
@@ -812,16 +834,24 @@
         frame.appendChild(image);
         node.appendChild(frame);
         node.appendChild(el("div", "pg-assistant-card-title", data.name));
-        node.appendChild(el("p", "pg-text-meta", data.pending ? words.drawing : data.size));
+        node.appendChild(el("p", "pg-text-meta", data.pending ? (data.said || words.drawing) : data.size));
+        // In a channel a reader without the right on the file is told so.
+        if (data.no_edit) {
+            node.appendChild(el("p", "pg-text-meta", words.no_edit));
+        }
 
         var foot = el("div", "pg-assistant-card-foot");
         var edit = el("a", "pg-button pg-button-sm pg-button-fill", words.edit_canvas);
         var send = el("a", "pg-button pg-button-sm pg-button-quiet", words.send_channel);
 
-        edit.href = data.edit;
-        send.href = data.send;
-        foot.appendChild(edit);
-        foot.appendChild(send);
+        if (data.edit) {
+            edit.href = data.edit;
+            foot.appendChild(edit);
+        }
+        if (data.send) {
+            send.href = data.send;
+            foot.appendChild(send);
+        }
 
         if (again) {
             var redraw = button("pg-button-ghost pg-assistant-card-dismiss", words.draw_again);
@@ -831,7 +861,9 @@
             foot.appendChild(redraw);
         }
 
-        node.appendChild(foot);
+        if (foot.firstChild) {
+            node.appendChild(foot);
+        }
 
         return node;
     }
@@ -881,12 +913,14 @@
         var save = el("a", "pg-button pg-button-sm pg-button-quiet", words.download);
 
         open.href = data.open;
-        send.href = data.send;
         save.href = data.url;
         save.download = data.name;
         foot.appendChild(open);
         foot.appendChild(save);
-        foot.appendChild(send);
+        if (data.send) {
+            send.href = data.send;
+            foot.appendChild(send);
+        }
 
         if (again) {
             var redraw = button("pg-button-ghost pg-assistant-card-dismiss", words.draw_again);
@@ -1187,6 +1221,53 @@
 
     // A design's card. Its Download menu's rows come from the server; a
     // row's file is drawn by this tab and handed to the browser.
+    // The page runs only once it is opened, and stops when it is closed; the
+    // panel takes nothing from its frame but its height.
+    function livePage(data, words) {
+        var node = el("div", "pg-card-inner pg-assistant-card pg-assistant-picture");
+        var holder = el("div", "pg-assistant-page-frame");
+        var foot = el("div", "pg-assistant-card-foot");
+        var toggle = button("pg-button-fill", words.page_open);
+        var frame = null;
+
+        function sized(event) {
+            if (!frame || !document.contains(frame)) {
+                window.removeEventListener("message", sized);
+                return;
+            }
+            if ((event.source === frame.contentWindow) && event.data && (event.data.pg === "guarded-frame") && isFinite(event.data.height)) {
+                frame.style.height = Math.max(120, Math.min(480, Math.round(event.data.height))) + "px";
+            }
+        }
+
+        toggle.setAttribute("aria-expanded", "false");
+        toggle.addEventListener("click", function () {
+            if (frame) {
+                frame.remove();
+                frame = null;
+                window.removeEventListener("message", sized);
+            } else {
+                frame = document.createElement("iframe");
+                frame.setAttribute("sandbox", data.sandbox);
+                frame.setAttribute("referrerpolicy", "no-referrer");
+                frame.title = data.name;
+                frame.src = data.frame;
+                window.addEventListener("message", sized);
+                holder.appendChild(frame);
+            }
+            toggle.textContent = frame ? words.close : words.page_open;
+            toggle.setAttribute("aria-expanded", frame ? "true" : "false");
+        });
+
+        node.appendChild(holder);
+        node.appendChild(el("div", "pg-assistant-card-title", data.name));
+        node.appendChild(el("p", "pg-text-meta", words.page));
+        foot.appendChild(toggle);
+        node.appendChild(foot);
+
+        return node;
+    }
+
     function design(data, words) {
         var node = el("div", "pg-card-inner pg-assistant-card pg-assistant-picture pg-assistant-design");
         var frame = el("div", "pg-assistant-picture-frame");
@@ -1200,14 +1281,13 @@
         frame.appendChild(image);
         node.appendChild(frame);
         node.appendChild(el("div", "pg-assistant-card-title", data.name));
-        node.appendChild(el("p", "pg-text-meta", data.pending ? words.drawing : data.size));
+        node.appendChild(el("p", "pg-text-meta", data.pending ? (data.said || words.drawing) : data.size));
 
         var foot = el("div", "pg-assistant-card-foot");
         var open = el("a", "pg-button pg-button-sm pg-button-fill", words.open);
         var send = el("a", "pg-button pg-button-sm pg-button-ghost", words.send_channel);
 
         open.href = data.open;
-        send.href = data.send;
         foot.appendChild(open);
 
         if (pieces && pieces.download && (data.rows || []).length) {
@@ -1254,7 +1334,10 @@
             foot.appendChild(wrap);
         }
 
-        foot.appendChild(send);
+        if (data.send) {
+            send.href = data.send;
+            foot.appendChild(send);
+        }
         node.appendChild(foot);
         status.setAttribute("role", "status");
         node.appendChild(status);
@@ -1267,9 +1350,11 @@
         var designs = item.designs || [];
         var videos = item.videos || [];
         var documents = item.documents || [];
+        // A task draws its live pages itself, with the channel's card.
+        var pages = item.task ? [] : (item.pages || []);
         var pieces = window.pgAssistantPieces;
 
-        if (!designs.length && !videos.length && !documents.length) {
+        if (!designs.length && !videos.length && !documents.length && !pages.length) {
             return null;
         }
 
@@ -1278,12 +1363,15 @@
         designs.forEach(function (one) {
             box.appendChild(design(one, words));
         });
+        pages.forEach(function (one) {
+            box.appendChild(livePage(one, words));
+        });
         videos.forEach(function (one) {
             box.appendChild(video(one, words, job.again));
         });
         documents.forEach(function (one, index) {
-            box.appendChild(documentCard(one, words, job.post, (pieces && pieces.documentPdf && item.id) ? function () {
-                return pieces.documentPdf(item.id, index);
+            box.appendChild(documentCard(one, words, job.post, (pieces && pieces.documentPdf && (item.id || item.request) && (job.pdf !== false)) ? function () {
+                return pieces.documentPdf(item.id || {request_id: item.request}, index);
             } : null));
         });
 
@@ -1534,9 +1622,20 @@
                 option.classList.toggle("is-active", at === active);
             });
             list.setAttribute("aria-activedescendant", options[active].id);
+            // A long list scrolls: the chosen row is in sight.
+            options[active].scrollIntoView({block: "nearest"});
+        }
+
+        // The canvas's stage keeps the focus where it is, so a press there
+        // brings the list no focusout.
+        function beside(event) {
+            if (!wrap.contains(event.target)) {
+                hide(false);
+            }
         }
 
         function show() {
+            window.addEventListener("pointerdown", beside, true);
             list.hidden = false;
             open.setAttribute("aria-expanded", "true");
             mark(active);
@@ -1544,6 +1643,7 @@
         }
 
         function hide(back) {
+            window.removeEventListener("pointerdown", beside, true);
             list.hidden = true;
             open.setAttribute("aria-expanded", "false");
             if (back) {
@@ -1611,5 +1711,139 @@
         return wrap;
     }
 
-    window.pgAssistantCards = {steps: steps, card: card, leave: leave, goOn: goOn, marks: marks, links: links, pictures: pictures, results: results, under: under, picker: picker};
+    // A panel action from a window with no road of its own: a Promise of its
+    // data, refused with the server's sentence.
+    function post(request) {
+        request.token = window.software_token || "";
+
+        return window.fetch((window.path || "/") + (window.software_directory || "pinegrap") + "/api.php", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {"Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest", "Accept": "application/json"},
+            body: JSON.stringify(request)
+        }).then(function (answer) {
+            return answer.json();
+        }).catch(function () {
+            return null;
+        }).then(function (answer) {
+            if (answer && answer.status === "success") {
+                return answer.data || {};
+            }
+            throw (answer && answer.message) || "";
+        });
+    }
+
+    // An answer of this person in an open channel, or a run of theirs on a
+    // task, waits for a piece: the server is asked every four seconds until
+    // nothing waits there, and pg_assistant_pieces.js draws what it offers.
+    // In a channel the finished card comes with the conversation's own poll;
+    // a task's holder is told by done(), the newest one that asked.
+    var watched = {};
+
+    function watch(place, done) {
+        var pieces = window.pgAssistantPieces;
+        var key = place.task_id ? "task:" + place.task_id : "channel:" + place.channel_id;
+
+        if (!pieces) {
+            return;
+        }
+        if (watched[key]) {
+            watched[key].done = done;
+            return;
+        }
+        watched[key] = {done: done};
+
+        (function ask() {
+            var request = {action: "assistant_channel_sync", drawing: pieces.drawing()};
+
+            if (place.task_id) {
+                request.task_id = place.task_id;
+            } else {
+                request.channel_id = place.channel_id;
+            }
+
+            post(request).then(function (data) {
+                if (!data.waiting) {
+                    var tell = watched[key].done;
+
+                    delete watched[key];
+                    if (tell) {
+                        tell();
+                    }
+                    return;
+                }
+
+                pieces.take(data.offered);
+                window.setTimeout(ask, 4000);
+            }, function () {
+                window.setTimeout(ask, 15000);
+            });
+        })();
+    }
+
+    // "Draw again" pressed under a channel's answer or a task's run, by its
+    // id: the screen draws them anew, and the press outlives that.
+    var pressed = {};
+
+    // What an answer in a channel made (assistant_channel_cards.php): the
+    // talk's cards with the reader's buttons, a line for each video still
+    // to be drawn, and what a press of "Draw again" came to. hooks, on a
+    // task: done(), again().
+    function made(data, hooks) {
+        var words = data.words;
+        var key = data.request ? "request:" + data.request : data.id;
+        var box = el("div", "pg-assistant-made");
+        var state = el("p", "pg-text-meta pg-assistant-download-status");
+
+        function show() {
+            var now = pressed[key] || {};
+
+            state.textContent = now.said || "";
+            state.classList.toggle("fg-danger", !!now.failed);
+            box.querySelectorAll(".pg-assistant-picture button.pg-assistant-card-dismiss").forEach(function (one) {
+                one.disabled = !!(now.busy || now.done);
+            });
+        }
+
+        function again() {
+            if (pressed[key] && (pressed[key].busy || pressed[key].done)) {
+                return;
+            }
+            pressed[key] = {busy: true};
+            show();
+            post(data.request ? {action: "assistant_channel_again", request_id: data.request} : {action: "assistant_channel_again", message_id: data.id}).then(function () {
+                pressed[key] = {done: true, said: words.again_done};
+                if (hooks && hooks.again) {
+                    hooks.again();
+                }
+            }, function (message) {
+                pressed[key] = {failed: true, said: message || words.failed};
+            }).then(show);
+        }
+
+        var redraw = data.again ? again : null;
+        var drawn = pictures(data.pictures, words, redraw);
+        var rest = results(data, words, {again: redraw, post: data.member ? post : null, pdf: data.member});
+
+        if (drawn) {
+            box.appendChild(drawn);
+        }
+        if (rest) {
+            box.appendChild(rest);
+        }
+        (data.lines || []).forEach(function (line) {
+            box.appendChild(el("p", "pg-text-meta", line));
+        });
+        state.setAttribute("role", "status");
+        box.appendChild(state);
+        show();
+
+        if (data.watch) {
+            watch(data.task ? {task_id: data.task} : {channel_id: data.channel}, hooks && hooks.done);
+        }
+
+        return box;
+    }
+
+    window.pgAssistantCards = {steps: steps, card: card, leave: leave, goOn: goOn, marks: marks, links: links, pictures: pictures, results: results, made: made, under: under, picker: picker, post: post};
 })();

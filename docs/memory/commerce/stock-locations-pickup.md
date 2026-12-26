@@ -21,8 +21,8 @@ module: stock_pickup
 - A site without locations: the list comes back unchanged, no query.
 
 ## Where is the place named?
-- `pg_stock_pickup_describe($method_id, $description, $html, $enabled_only)` adds "Pickup at: <name>, <address on one line>" after the method's description: checkout lists, `get_order_receipt.php` and `get_order_preview.php` (system layout escaped, custom layout arrays plain because the templates escape), `get_order_receipt_in_plain_text.php` (the confirmation mails) and `get_view_order_screen_content.php` (#19282).
-- `view_order.php` shows it under the shipping method link.
+- `pg_stock_pickup_describe($method_id, $description, $html, $enabled_only)` adds "Pickup at: <name>, <address on one line>" after the method's description ("; " between, a space after a full stop): checkout lists, `get_order_receipt.php` and `get_order_preview.php` (custom layouts escape themselves), `get_order_receipt_in_plain_text.php` (the confirmation mails) and `get_view_order_screen_content.php` (#19282).
+- `view_order.php` shows it, the designed order page too.
 - The checkout names enabled locations only; a placed order's receipts, order screen and `^^pickup_place^^` pass `$enabled_only` false, so a location turned off since stays named. A method moved or deleted changes it on old orders.
 - order_shipped gets `^^pickup_place^^` (`pg_stock_pickup_mail_fields()`, empty for a delivery). There is no ready-for-pickup status: a pickup order marked shipped gets the shipped mail's text.
 

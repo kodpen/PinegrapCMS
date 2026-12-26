@@ -236,7 +236,7 @@ function pg_payment_notify_order($answer)
     // The cancellation's own void records its refund here, not in
     // refunded_amount (pg_payment_notify_refund_known()).
     $refunded .= pg_schema_has('orders', 'refund_status') ? ', refund_status, refund_reference' : '';
-    $columns = "id, status, transaction_id, reference_code, payment_method, total, " . $paid_at . $charged . $refunded;
+    $columns = "id, order_number, status, transaction_id, reference_code, payment_method, total, " . $paid_at . $charged . $refunded;
 
     if (($answer['status'] ?? '') === 'saved') {
         $columns .= ", discount, discount_offer_id, shipping, (SELECT COALESCE(SUM(ship_tos.shipping_cost), 0) FROM ship_tos WHERE ship_tos.order_id = orders.id) AS shipping_now";
@@ -247,6 +247,12 @@ function pg_payment_notify_order($answer)
     // A payment of an earlier attempt: the order keeps a later one's id.
     if (!is_array($order) && (pg_payment_notify_attempt_order_id($answer) > 0)) {
         $order = db_item("SELECT " . $columns . " FROM orders WHERE id = '" . pg_payment_notify_attempt_order_id($answer) . "'");
+    }
+
+    // The fee of a submitted form that was deleted while its payment ran.
+    if (is_array($order) && (((string) $order['status'] === 'incomplete') || pg_order_payment_pending($order))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_fee_delete.php');
+        $order['record_gone'] = pg_form_fee_record_gone((int) $order['id']);
     }
 
     return is_array($order) ? $order : null;
@@ -451,7 +457,8 @@ function pg_payment_notify_source($key, $answer)
  *                  line
  *   recorded       a payment for an order placed with its payment pending,
  *                  for the order's total: 200, a log line, and the caller
- *                  marks the order paid (mark_paid)
+ *                  marks the order paid (mark_paid); with an alert beside it
+ *                  when the submitted form it is the fee of was deleted
  *   complete       a payment taken or authorized for an order still
  *                  incomplete, which is the order's own payment id or an
  *                  earlier attempt of it (pg_payment_notify_attempt_of_order()), for its
@@ -465,7 +472,8 @@ function pg_payment_notify_source($key, $answer)
  *                  since (pg_payment_notify_second_payment()),
  *                  a payment or a saved card for an order still incomplete
  *                  that does not match it, a payment for an order cancelled before its
- *                  payment was recorded, a pending payment for another amount, a refund
+ *                  payment was recorded, a payment for the fee of a submitted form that
+ *                  was deleted (record_gone), a pending payment for another amount, a refund
  *                  for more than the order records as refunded (made on the
  *                  service's own screen), a failed payment of a placed order,
  *                  a cancellation or a dispute: 200, a log line and an alert
@@ -498,6 +506,9 @@ function pg_payment_notify_outcome($key, $answer, $order, $store_currency = '')
         return $outcome;
     }
 
+    // The lines name the order as every screen does.
+    $order_name = is_array($order) ? pg_order_log_number($order) : '';
+
     $order_transaction = (is_array($order) && isset($order['transaction_id'])) ? (string) $order['transaction_id'] : '';
 
     $second = function ($order_id, $result, $payment = '') use ($outcome, $key, $answer) {
@@ -512,7 +523,7 @@ function pg_payment_notify_outcome($key, $answer, $order, $store_currency = '')
     }
 
     if (is_array($order) && in_array($answer['status'], array('paid', 'authorized'), true) && pg_payment_notify_not_started($answer, $order, $store_currency)) {
-        return $second((int) $order['id'], 'not_started');
+        return $second($order_name, 'not_started');
     }
 
     // A metadata order id from another shop on the same account names an
@@ -523,7 +534,7 @@ function pg_payment_notify_outcome($key, $answer, $order, $store_currency = '')
         $outcome['status'] = 'unknown_order';
 
         if (pg_payment_notify_second_payment($answer, $order)) {
-            return $second((int) $order['id'], pg_payment_notify_second_result($order), $order_transaction);
+            return $second($order_name, pg_payment_notify_second_result($order), $order_transaction);
         }
 
         return $outcome;
@@ -543,10 +554,9 @@ function pg_payment_notify_outcome($key, $answer, $order, $store_currency = '')
     if (($order_transaction === '') && ((string) $order['status'] !== 'incomplete')
         && (((string) $order['status'] !== 'cancelled') || ((int) ($order['paid_at'] ?? 0) > 0))
         && pg_payment_notify_second_payment($answer, $order)) {
-        return $second((int) $order['id'], pg_payment_notify_second_result($order));
+        return $second($order_name, pg_payment_notify_second_result($order));
     }
 
-    $order_id = (int) $order['id'];
     $source = pg_payment_notify_source($key, $answer);
     $outcome['source'] = $source;
 
@@ -567,29 +577,36 @@ function pg_payment_notify_outcome($key, $answer, $order, $store_currency = '')
 
         if (pg_payment_notify_saved_matches($answer, $order, $store_currency)) {
             $outcome['status'] = 'complete';
-            $outcome['log'] = array(pg_payment_notify_line($key, $source, $order_id, 'completed'));
+            $outcome['log'] = array(pg_payment_notify_line($key, $source, $order_name, 'completed'));
             $outcome['complete'] = true;
 
             return $outcome;
         }
 
-        $line = pg_payment_notify_line($key, $source, $order_id, 'saved_not_matching');
+        $line = pg_payment_notify_line($key, $source, $order_name, 'saved_not_matching');
     } elseif (($answer['status'] === 'paid') && pg_order_payment_pending($order)) {
         if (($order_transaction !== '') && ($answer['amount'] !== null) && ((int) $answer['amount'] === (int) ($order['total'] ?? -1))) {
             $outcome['status'] = 'recorded';
-            $outcome['log'] = array(pg_payment_notify_line($key, $source, $order_id, 'recorded'));
+            $outcome['log'] = array(pg_payment_notify_line($key, $source, $order_name, 'recorded'));
             $outcome['mark_paid'] = true;
+
+            // The fee of a submitted form that is gone: the money came, so
+            // it is recorded, and the staff are told to give it back.
+            if (!empty($order['record_gone'])) {
+                $outcome['log'] = array(pg_payment_notify_line($key, $source, $order_name, 'recorded_gone'));
+                $outcome['alert'] = $outcome['log'][0];
+            }
 
             return $outcome;
         }
 
-        $line = pg_payment_notify_line($key, $source, $order_id, ($order_transaction === '') ? 'not_started' : 'not_total');
+        $line = pg_payment_notify_line($key, $source, $order_name, ($order_transaction === '') ? 'not_started' : 'not_total');
     } elseif (in_array($answer['status'], array('paid', 'authorized'), true)) {
         // Cancelled before its payment was recorded (a pending capture the
         // operator gave up on, a basket cancelled while the visitor paid):
         // the money arrived on an order the store no longer ships.
         if (((string) $order['status'] === 'cancelled') && ((int) ($order['paid_at'] ?? 0) === 0)) {
-            $line = pg_payment_notify_line($key, $source, $order_id, 'cancelled');
+            $line = pg_payment_notify_line($key, $source, $order_name, 'cancelled');
             $outcome['status'] = 'alerted';
             $outcome['log'] = array($line);
             $outcome['alert'] = $line;
@@ -603,20 +620,31 @@ function pg_payment_notify_outcome($key, $answer, $order, $store_currency = '')
             return $outcome;
         }
 
+        // The fee of a submitted form that is gone: as for a cancelled order,
+        // the money arrived for something the store no longer gives.
+        if (!empty($order['record_gone'])) {
+            $line = pg_payment_notify_line($key, $source, $order_name, 'record_gone');
+            $outcome['status'] = 'alerted';
+            $outcome['log'] = array($line);
+            $outcome['alert'] = $line;
+
+            return $outcome;
+        }
+
         if (pg_payment_notify_matches_order($answer, $order, $store_currency)) {
             $outcome['status'] = 'complete';
-            $outcome['log'] = array(pg_payment_notify_line($key, $source, $order_id, 'completed'));
+            $outcome['log'] = array(pg_payment_notify_line($key, $source, $order_name, 'completed'));
             $outcome['complete'] = true;
 
             return $outcome;
         }
 
-        $line = pg_payment_notify_line($key, $source, $order_id, 'not_matching');
+        $line = pg_payment_notify_line($key, $source, $order_name, 'not_matching');
     } elseif (($answer['status'] === 'refunded') && pg_payment_notify_refund_known($answer, $order)) {
         // A refund the store made itself (the order screen's, a return's):
         // the order already records it, so there is nothing to check.
         $outcome['status'] = 'nothing';
-        $outcome['log'] = array(pg_payment_notify_line($key, $source, $order_id, 'known_refund'));
+        $outcome['log'] = array(pg_payment_notify_line($key, $source, $order_name, 'known_refund'));
 
         return $outcome;
     } elseif (($answer['status'] === 'cancelled') && ((string) $order['status'] === 'incomplete')) {
@@ -627,7 +655,7 @@ function pg_payment_notify_outcome($key, $answer, $order, $store_currency = '')
 
         return $outcome;
     } else {
-        $line = pg_payment_notify_line($key, $source, $order_id, 'unchanged');
+        $line = pg_payment_notify_line($key, $source, $order_name, (pg_payment_notify_dispute($answer) !== '') ? 'disputed' : 'unchanged');
     }
 
     $outcome['status'] = 'alerted';
@@ -755,6 +783,38 @@ function pg_payment_notify_elsewhere($outcome, $answer, $order, $back = null)
 }
 
 /**
+ * The outcome of a refund the order does not record, when a refund of it got
+ * no clear answer: the message may be about that one, and cannot name its
+ * lines, so the line and the alert say where staff record it.
+ *
+ * @param array      $outcome pg_payment_notify_outcome()
+ * @param array|null $unclear pg_order_refund_unclear()
+ * @return array the outcome
+ */
+function pg_payment_notify_unclear_refund($outcome, $unclear)
+{
+    if (!is_array($unclear)) {
+        return $outcome;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_unclear.php');
+
+    $said = ' ' . pg_staff_lang(function () {
+        // Short: an alert is cut, and the button is what it is for.
+        return lang(array(
+            'string' => 'If this refund got no clear answer before: "{var:1}" > "{var:2}" on the order.',
+            'vars'   => array(lang('Refund'), pg_order_refund_record_label())));
+    });
+    $outcome['alert'] .= $said;
+
+    if (!empty($outcome['log'])) {
+        $outcome['log'][count($outcome['log']) - 1] .= $said;
+    }
+
+    return $outcome;
+}
+
+/**
  * Whether a cancelled order's payment was given back by the cancellation's
  * void: refund_status 'refunded' and a refund reference that is the
  * service's (pg_payment_cancel_outcome() writes the refund id, else the
@@ -775,22 +835,63 @@ function pg_payment_notify_order_voided($order)
 }
 
 /**
+ * The number of the dispute a notify() answer reports, '' for any other
+ * message. Pure.
+ *
+ * @param array $answer pg_payment_answer() of notify()
+ * @return string
+ */
+function pg_payment_notify_dispute($answer)
+{
+    return (isset($answer['raw']['dispute']) && is_string($answer['raw']['dispute'])) ? $answer['raw']['dispute'] : '';
+}
+
+/**
+ * What the alert of a message is about, for the once-a-day rule of
+ * pg_ops_alert(): the order. A payment beside the order's own is told by its
+ * own number, and a dispute by the dispute's, so an alert the order had
+ * earlier that day does not hold them back: a dispute has a last day to
+ * answer it. Pure.
+ *
+ * @param array      $outcome pg_payment_notify_outcome()
+ * @param array      $answer  pg_payment_answer() of notify()
+ * @param array|null $order   pg_payment_notify_order()
+ * @return string
+ */
+function pg_payment_notify_alert_subject($outcome, $answer, $order)
+{
+    $subject = pg_payment_alert_subject(is_array($order) ? (int) $order['id'] : pg_payment_notify_attempt_order_id($answer));
+
+    if (!empty($outcome['second'])) {
+        return $subject . '_' . $answer['transaction_id'];
+    }
+
+    $dispute = pg_payment_notify_dispute($answer);
+
+    return ($dispute !== '') ? $subject . '_' . $dispute : $subject;
+}
+
+/**
  * The site log line of a message about an order, in the software language:
  * the service's own line, then what the store did with it.
  *
  * @param string $key      driver key
  * @param string $source   the service's line (its answer's first log line)
- * @param int    $order_id
+ * @param int|string $order_id how the line names the order
+ *                         (pg_order_log_number(): its order number, the row
+ *                         id only for one still incomplete)
  * @param string $result   recorded, not_total, completed, not_completed,
- *                         cancelled, not_matching, saved_not_matching,
+ *                         cancelled, record_gone, recorded_gone, not_matching, saved_not_matching,
  *                         saved_not_completed, known_refund,
  *                         second_payment, second_placed, second_cancelled,
- *                         second_incomplete, second_deleted, not_started or
- *                         unchanged
+ *                         second_incomplete, second_deleted, not_started,
+ *                         let_go_back, let_go_unclear, let_go_kept,
+ *                         disputed or unchanged
  * @param array  $detail   completed: number (the order number);
  *                         second_payment, second_cancelled,
  *                         second_incomplete: payment (the one the order keeps);
- *                         not_completed, saved_not_completed: reason
+ *                         not_completed, saved_not_completed,
+ *                         let_go_kept, let_go_unclear: reason
  * @return string
  */
 function pg_payment_notify_line($key, $source, $order_id, $result, array $detail = array())
@@ -818,6 +919,12 @@ function pg_payment_notify_line($key, $source, $order_id, $result, array $detail
         case 'cancelled':
             return pg_log_lang(array('string' => '{var:1} for order #{var:2}, which was cancelled before its payment was recorded. The order was not changed: refund the payment on {var:3}\'s own screen or restore the order.', 'vars' => array($source, $order_id, $service)));
 
+        case 'record_gone':
+            return pg_log_lang(array('string' => '{var:1} for order #{var:2}, the fee of a submitted form that was deleted. The order was not completed: refund the payment on {var:3}\'s own screen.', 'vars' => array($source, $order_id, $service)));
+
+        case 'recorded_gone':
+            return pg_log_lang(array('string' => '{var:1} for order #{var:2}, the fee of a submitted form that was deleted. The payment was recorded: give it back on the order\'s screen.', 'vars' => array($source, $order_id)));
+
         case 'second_payment':
             return pg_log_lang(array('string' => '{var:1} for order #{var:2}, which keeps another payment, {var:3}: the customer may have paid twice. The order was not changed: check both payments on {var:4}\'s own screen and refund the one that is not owed.', 'vars' => array($source, $order_id, isset($detail['payment']) ? $detail['payment'] : '', $service)));
 
@@ -836,8 +943,20 @@ function pg_payment_notify_line($key, $source, $order_id, $result, array $detail
         case 'second_deleted':
             return pg_log_lang(array('string' => '{var:1} for order #{var:2}, which was deleted. No order holds this payment: refund it on {var:3}\'s own screen.', 'vars' => array($source, $order_id, $service)));
 
+        case 'let_go_back':
+            return pg_log_lang(array('string' => '{var:1} for order #{var:2}, which had let go of this payment: its cart was opened again after the payment ran out. The order was not changed and the money was given back.', 'vars' => array($source, $order_id)));
+
+        case 'let_go_unclear':
+            return pg_log_lang(array('string' => '{var:1} for order #{var:2}, which had let go of this payment: its cart was opened again after the payment ran out. The order was not changed. No clear answer came to the request to give the money back: look on {var:3}\'s own screen whether it went back before you refund it. {var:4}', 'vars' => array($source, $order_id, $service, isset($detail['reason']) ? $detail['reason'] : '')));
+
+        case 'let_go_kept':
+            return pg_log_lang(array('string' => '{var:1} for order #{var:2}, which had let go of this payment: its cart was opened again after the payment ran out. The order was not changed. The money could not be given back automatically. MANUAL REFUND REQUIRED: refund it on {var:3}\'s own screen. {var:4}', 'vars' => array($source, $order_id, $service, isset($detail['reason']) ? $detail['reason'] : '')));
+
         case 'known_refund':
             return pg_log_lang(array('string' => '{var:1} for order #{var:2}. The order already records this refund: the store made it itself. The order was not changed.', 'vars' => array($source, $order_id)));
+
+        case 'disputed':
+            return pg_log_lang(array('string' => '{var:1} for order #{var:2}. Answer it on {var:3}\'s own screen in time, and do not refund this payment meanwhile. The order was not changed.', 'vars' => array($source, $order_id, $service)));
 
         case 'saved_not_matching':
             return pg_log_lang(array('string' => '{var:1} for order #{var:2}, which is still incomplete, but the card was not saved for the order as it is now. Nothing was charged and the order was not completed.', 'vars' => array($source, $order_id)));
@@ -1022,11 +1141,29 @@ function pg_payment_callback_receive()
         $order = pg_payment_notify_order($answer);
     }
 
-    $order = pg_payment_notify_wait_placed($answer, $order, function () use ($answer) {
-        return pg_payment_notify_order($answer);
-    }, function () {
-        sleep(1);
-    });
+    $let_go = pg_payment_let_go_find($answer, $order);
+
+    if ($let_go === null) {
+        $order = pg_payment_notify_wait_placed($answer, $order, function () use ($answer) {
+            return pg_payment_notify_order($answer);
+        }, function () {
+            sleep(1);
+        });
+    }
+
+    // Nobody opens the cart between the look at the payment it holds and the
+    // completion, and two deliveries of a message do not give back twice. The
+    // service sends the message again when the order stays busy.
+    $locked_id = is_array($order) ? (int) $order['id'] : (int) ($let_go['order_id'] ?? 0);
+
+    if (($locked_id > 0) && in_array($answer['status'], array('paid', 'authorized', 'saved'), true)) {
+        if (!pg_payment_order_lock($locked_id, pg_payment_notify_refund_wait())) {
+            pg_payment_callback_answer(503, array('status' => 'busy'));
+        }
+
+        $order = pg_payment_notify_order($answer);
+        $let_go = pg_payment_let_go_find($answer, $order);
+    }
 
     if (is_array($order) ? !pg_payment_notify_own_payment($answer, (string) $order['transaction_id']) : $answer['success']) {
         $answer['raw']['attempt_started'] = pg_payment_notify_attempt_started($answer);
@@ -1040,6 +1177,11 @@ function pg_payment_callback_receive()
 
     // The currency the order's amounts are in: its charged one, else the base.
     $outcome = pg_payment_notify_outcome($key, $answer, $order, pg_order_amount_currency(is_array($order) ? $order : array(), defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : ''));
+
+    // A payment the order let go of never counts for it.
+    if ($let_go !== null) {
+        $outcome = pg_payment_let_go_notified($key, $answer, $let_go, $order);
+    }
 
     // The completion runs before the log line, which names its result: the
     // order's number, another request completing it first (nothing), or a
@@ -1090,7 +1232,7 @@ function pg_payment_callback_receive()
     // A refund made on the service's own screen is not on the order, but the
     // money left the till all the same. The message counts everything
     // refunded on the payment so far.
-    if (($answer['status'] === 'refunded') && is_array($order) && in_array($outcome['status'], array('alerted', 'nothing'), true)) {
+    if (($answer['status'] === 'refunded') && ($let_go === null) && is_array($order) && in_array($outcome['status'], array('alerted', 'nothing'), true)) {
         $back = pg_order_auto_receipt_back((int) $order['id'], (int) $answer['amount']);
     }
 
@@ -1098,6 +1240,8 @@ function pg_payment_callback_receive()
     // money pays another invoice, the line and the alert say which. After the
     // till: a payment it wrote needs no recording by hand.
     if (($outcome['alert'] !== '') && ($answer['status'] === 'refunded') && is_array($order)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_unclear.php');
+        $outcome = pg_payment_notify_unclear_refund($outcome, pg_order_refund_unclear($order));
         $outcome = pg_payment_notify_elsewhere($outcome, $answer, $order, $back);
     }
 
@@ -1116,13 +1260,7 @@ function pg_payment_callback_receive()
     }
 
     if ($outcome['alert'] !== '') {
-        if ($outcome['second']) {
-            // Told by its own number: an alert the order had earlier that day
-            // does not hold it back.
-            pg_ops_alert('payment_notice', $outcome['alert'], pg_payment_alert_subject(is_array($order) ? (int) $order['id'] : pg_payment_notify_attempt_order_id($answer)) . '_' . $answer['transaction_id']);
-        } else {
-            pg_ops_alert('payment_notice', $outcome['alert'], pg_payment_alert_subject((int) $order['id']));
-        }
+        pg_ops_alert('payment_notice', $outcome['alert'], pg_payment_notify_alert_subject($outcome, $answer, $order));
     }
 
     $reply = pg_payment_callback_reply($answer, $outcome);

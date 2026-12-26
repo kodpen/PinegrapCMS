@@ -491,6 +491,8 @@ function pg_submitted_form_contacts_delete(array $contacts, array $user)
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
     }
 
+    pg_contact_left_behind_batch(true);
+
     foreach (array_chunk(array_keys(array_diff_key($contacts, $kept)), 200) as $chunk) {
         $audit_before = pg_audit_fetch_many('contacts', $chunk);
 
@@ -505,9 +507,13 @@ function pg_submitted_form_contacts_delete(array $contacts, array $user)
         $deleted += max(0, (int) mysqli_affected_rows(db::$con));
         db_q("DELETE FROM contacts_contact_groups_xref WHERE contact_id IN (" . $in . ")") or output_error(lang('Query failed.'));
         db_q("DELETE FROM opt_in WHERE contact_id IN (" . $in . ")") or output_error(lang('Query failed.'));
+        pg_tax_exemptions_contact_deleted($chunk);
 
         pg_audit_record_many('delete', 'contacts', $audit_before);
+        pg_contact_left_behind($audit_before);
     }
+
+    pg_contact_left_behind_batch(false);
 
     return array('deleted' => $deleted, 'kept' => $kept);
 }

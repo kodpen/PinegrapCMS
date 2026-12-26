@@ -22,10 +22,11 @@
 // Example: /usr/bin/php /path/to/livesite/import_design.php http://example.com tag 10
 // Example with no tag: /usr/bin/php /path/to/livesite/import_design.php http://example.com '' 10
 
-ini_set('max_execution_time', 0);
-ini_set('memory_limit', '-1');
-
 include('init.php');
+
+pg_ini_set('max_execution_time', 0);
+pg_ini_set('memory_limit', '-1');
+
 require('url_to_absolute.php');
 require_once('update_imported_items.php');
 $command_line = '';
@@ -993,7 +994,7 @@ function import_design_after_failed_save()
         // A new connection starts on the server's time zone; init.php set
         // the site's on the first one.
         if (isset(db::$con) && db::$con) {
-            @mysqli_query(db::$con, "SET time_zone='" . date('P') . "'");
+            pg_site_session_zone_set();
         }
     }
 

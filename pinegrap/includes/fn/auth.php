@@ -747,7 +747,7 @@ function pg_member_register($form, $opts = array())
         setcookie('software[remember_me]', $remember ? 'true' : 'false', time() + 315360000, '/');
     }
 
-    pg_session_sign_in($new_user_id, $username);
+    pg_session_sign_in($new_user_id, $username, 'new_account');
 
     // The device token, remembered or a session one, is minted and bound to
     // this session in one place: a token minted beside it left the session
@@ -1046,7 +1046,7 @@ function pg_member_activate_write($form, array $opts, $contact_id, $email)
         setcookie('software[remember_me]', $remember ? 'true' : 'false', time() + 315360000, '/');
     }
 
-    pg_session_sign_in($new_user_id, $username);
+    pg_session_sign_in($new_user_id, $username, 'new_account');
 
     // Minted and bound in one place, as in pg_member_register().
     pg_login_set_device_cookie($new_user_id, $remember);
@@ -1515,7 +1515,7 @@ function pg_account_security_section()
         // on the row as a tooltip rather than in another column.
         $device_title = trim((string) $r['user_agent']);
         $device_title = (($device_title !== '') ? ($device_title . "\n") : '')
-            . lang('First seen') . ': ' . date('Y-m-d H:i', (int) $r['created_at']);
+            . lang('First seen') . ': ' . date('Y-m-d ' . pg_time_format_code(), (int) $r['created_at']);
 
         $passkey_id = $passkey_column ? (int) $r['passkey_id'] : 0;
         $passkey_html = '';
@@ -1978,7 +1978,7 @@ function pg_post_password_signin($user_id, $username)
         return false;
     }
 
-    pg_session_sign_in($user_id, $username);
+    pg_session_sign_in($user_id, $username, 'reset_link');
     return true;
 }
 
@@ -2141,7 +2141,7 @@ function pg_require_owed_install_run($row)
     $state = pg_restore_state_read();
 
     if (!is_array($state) || !isset($state['phase'], $state['owed']) || ($state['phase'] !== 'upgrade')
-        || !pg_install_owed_outstanding($state['owed'], is_file(pg_install_owed_design_note_path()), time())) {
+        || !pg_install_owed_outstanding($state['owed'], pg_install_design_waits(pg_install_owed_design_note_path()), time())) {
         return;
     }
 
@@ -2274,7 +2274,8 @@ function pg_password_changed_sql()
 // address that differs only so is still a different string. An unchanged
 // address leaves a link the owner just asked for alone. A new address is
 // not proven yet either: user_email_verified_at goes back to 0 with it
-// (pg_user_email_verified_at_column()). $verified_column true/false says
+// (pg_user_email_verified_at_column()); the same address in another letter
+// case is no new one and stays proven. $verified_column true/false says
 // whether that column is there; null asks the schema. Pure when it is given.
 function pg_user_reset_link_clear_sql($new_email, $verified_column = null)
 {
@@ -2285,7 +2286,7 @@ function pg_user_reset_link_clear_sql($new_email, $verified_column = null)
     }
 
     return "token = IF(" . $same . ", token, NULL), token_timestamp = IF(" . $same . ", token_timestamp, 0),"
-        . ($verified_column ? " user_email_verified_at = IF(" . $same . ", user_email_verified_at, 0)," : '');
+        . ($verified_column ? " user_email_verified_at = IF(" . pg_email_address_exact_sql('user_email') . " = " . pg_email_address_exact_sql("'" . escape(pg_email_one_spelling($new_email)) . "'") . ", user_email_verified_at, 0)," : '');
 }
 
 // Does the user table carry user_email_verified_at yet (11.0.324)? 0 means
@@ -2303,8 +2304,8 @@ function pg_user_email_verified_at_column()
     return $has;
 }
 
-// Records that the account's address was proven now. Nothing before the
-// upgrade added the column.
+// Records that the account's address was proven now; its support requests
+// follow it. Nothing before the upgrade added the column.
 function pg_user_email_verified_stamp($user_id)
 {
     if (((int) $user_id <= 0) || !pg_user_email_verified_at_column()) {
@@ -2312,6 +2313,9 @@ function pg_user_email_verified_stamp($user_id)
     }
 
     db("UPDATE user SET user_email_verified_at = UNIX_TIMESTAMP() WHERE user_id = '" . (int) $user_id . "'");
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_request_address.php');
+    pg_support_requests_follow_account((int) $user_id);
 }
 
 // The columns the sign-in queries read, with or without the algo column, so
@@ -2579,7 +2583,8 @@ function pg_auth_token_pinned($selector)
 // Revoke every token a user holds, of every kind - what a password change and
 // a "sign out everywhere" both call. Its single-selector sibling lives in
 // includes/authentication.php with the rest of the token primitives.
-function pg_auth_token_revoke_user($user_id, $respect_pin = false)
+// $keep_device is the external API's device that stays signed in, 0 for none.
+function pg_auth_token_revoke_user($user_id, $respect_pin = false, $keep_device = 0)
 {
     $where = "user_id = '" . (int) $user_id . "'";
 
@@ -2612,7 +2617,7 @@ function pg_auth_token_revoke_user($user_id, $respect_pin = false)
     // would not be what either of them says.
     require_once(PG_FUNCTIONS_DIR . '/includes/api/devices.php');
 
-    api_devices_revoke_user($user_id);
+    api_devices_revoke_user($user_id, $keep_device);
 }
 
 /**
@@ -3228,27 +3233,23 @@ function validate_contact_access($user, $contact_id)
         return true;
         // else user does not have a role greater than user role, so do further checks to see if user has access
     } else {
-        // get all contact groups that contact is in
-        $query = "SELECT contact_group_id as id
+        // the contact is in one of the contact groups the user was given
+        $query = "SELECT contacts_contact_groups_xref.contact_group_id
 
             FROM contacts_contact_groups_xref
 
-            WHERE contact_id = ?";
-        $result = db_q($query, array((string) $contact_id)) or output_error(lang('Query failed.'));
-        $contact_groups = array();
-        // loop through all contact groups in order to add them to array
-        while ($row = mysqli_fetch_assoc($result)) {
-            $contact_groups[] = $row;
-        }
-        // loop through all contact groups in order to determine if user has access to contact group
-        foreach ($contact_groups as $contact_group) {
-            // if user has access to contact group, then user has access to contact, so return true
-            if (validate_contact_group_access($user, $contact_group['id'])) {
-                return true;
-            }
-        }
-        // we have not returned true by now, so user does not have access to contact, so return false
-        return false;
+            INNER JOIN users_contact_groups_xref ON users_contact_groups_xref.contact_group_id = contacts_contact_groups_xref.contact_group_id
+
+            WHERE
+
+                (contacts_contact_groups_xref.contact_id = ?)
+
+                AND (users_contact_groups_xref.user_id = ?)
+
+            LIMIT 1";
+        $result = db_q($query, array((string) $contact_id, (string) $user['id'])) or output_error(lang('Query failed.'));
+
+        return mysqli_num_rows($result) > 0;
     }
 }
 function validate_contacts_access($user, $only_return = false)
@@ -3509,10 +3510,17 @@ function validate_calendar_event_access($calendar_event_id)
         return false;
     }
 }
+// Whether a person has the campaign right: any role above the user role, or
+// the right to manage e-mails. $user is a validate_user() array, whose rights
+// are booleans. Pure.
+function pg_user_email_access($user)
+{
+    return ($user['role'] < 3) || ($user['manage_emails'] == true);
+}
 function validate_email_access($user)
 {
     // if user has a role greater than user role OR user has access to manage emails, return true
-    if ($user['role'] < 3 || $user['manage_emails'] == true) {
+    if (pg_user_email_access($user)) {
         return true;
         // else user does not have access, so return false
     } else {
@@ -3666,7 +3674,7 @@ function we_host()
             }
         }
         // check reverse DNS for SERVER_ADDR
-        $rdns = @gethostbyaddr($server_addr);
+        $rdns = function_exists('gethostbyaddr') ? @gethostbyaddr($server_addr) : '';
         if ($rdns && stripos($rdns, 'cpls43.srvpanel.com') !== false) {
             return true;
         }
@@ -3675,7 +3683,7 @@ function we_host()
     if ($server_addr) {
         foreach ($known_hosts as $known) {
             if (!filter_var($known, FILTER_VALIDATE_IP)) {
-                $resolved = @gethostbyname($known);
+                $resolved = function_exists('gethostbyname') ? @gethostbyname($known) : '';
                 if ($resolved && $resolved !== $known && $resolved === $server_addr) {
                     return true;
                 }
@@ -5346,17 +5354,23 @@ function initialize_user()
     // password was wrong, and hand the endpoint's token exemption to a request
     // that never proved anything.
     //
+    // Nor on a request that opens no session (PG_NO_SESSION: webhooks, feeds,
+    // the page speed beacon every page sends). Nothing would keep the sign-in,
+    // so each such request made it anew, and a browser's cookie must not
+    // decide what those addresses answer.
+    //
     // And only once the auth_tokens table exists (upgrade bridge): before
     // that there is nothing to verify against, and the cookie is left alone
     // rather than cleared - after the upgrade it is checked for real.
     if ((REMEMBER_ME == true)
         && (isset($_SESSION['sessionuserid']) == false)
         && !defined('API_USERNAME')
+        && !defined('PG_NO_SESSION')
         && !pg_auth_anonymous_run()
         && pg_auth_tokens_table_exists()
         && (pg_sign_in_cookie() !== '')) {
 
-        $token_user_id = pg_auth_token_verify(pg_sign_in_cookie());
+        $token_user_id = pg_auth_token_verify(pg_sign_in_cookie(), $returned);
 
         // What refuses a remembered device, asked from the one function
         // get_file.php asks too (includes/authentication.php), so a file
@@ -5395,9 +5409,8 @@ function initialize_user()
             }
 
             if (is_array($user) && isset($user['id'])) {
-                pg_session_sign_in($user['id'], $user['username']);
+                pg_session_sign_in($user['id'], $user['username'], $returned ? 'remembered' : 'same_return');
                 pg_session_bind_token(pg_sign_in_cookie_selector(), $user['id']);
-                log_activity(pg_log_lang(array('string' => 'user logged in')), $user['username']);
             } else {
                 $user = null;
             }
@@ -6873,9 +6886,10 @@ function pg_password_fields_clear($form, array $fields)
 
 /**
  * @param  string $email Address the reset was requested for
+ * @param  string $text  What a refusal says, '' for the password reset's
  * @return void          Denies and exits when either ceiling is passed
  */
-function pg_password_reset_guard($email = '')
+function pg_password_reset_guard($email = '', $text = '')
 {
     if (!function_exists('waf_rate_exceeded') || !isset(db::$con) || !db::$con) {
         return;
@@ -6892,13 +6906,13 @@ function pg_password_reset_guard($email = '')
     }
 
     if ($ip !== '' && waf_rate_exceeded($ip, 'pwreset-ip', $limits['address'], $limits['address_window'])) {
-        pg_password_reset_deny($limits['address_window']);
+        pg_password_reset_deny($limits['address_window'], $text);
     }
 
     $wait = pg_password_reset_target_wait($email);
 
     if ($wait > 0) {
-        pg_password_reset_deny($wait);
+        pg_password_reset_deny($wait, $text);
     }
 }
 
@@ -6940,7 +6954,7 @@ function pg_password_reset_target_wait($email)
  * reachable without signing in, so anything that varies with whether an
  * account exists is an oracle for harvesting valid addresses.
  */
-function pg_password_reset_deny($retry_after)
+function pg_password_reset_deny($retry_after, $text = '')
 {
     // Recorded in the firewall log, not just refused.
     //
@@ -6978,9 +6992,9 @@ function pg_password_reset_deny($retry_after)
     }
 
     output_error(
-        lang(array(
+        (($text !== '') ? h($text) : lang(array(
             'string' => 'Too many password reset requests. Please wait {var:1} minutes and try again.',
-            'vars'   => max(1, (int) round($retry_after / 60))))
+            'vars'   => max(1, (int) round($retry_after / 60)))))
         . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
 }
 
@@ -8017,8 +8031,8 @@ function initialize_developer_security()
         // The user's stored unlock is read only for a page the list locks,
         // not on every request of a signed-in user.
         if (pg_developer_page_listed($file_name, $locked_pages, $pin)) {
-            $query = "SELECT user_devpasspin FROM user WHERE user_username = ?";
-            $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error(lang('Query failed.'));
+            $query = "SELECT user_devpasspin FROM user WHERE " . pg_email_address_sql('user_username', $_SESSION['sessionusername']);
+            $result = db_q($query, array()) or output_error(lang('Query failed.'));
             $row = mysqli_fetch_assoc($result);
             $devpasspin = is_array($row) ? $row['user_devpasspin'] : '';
 

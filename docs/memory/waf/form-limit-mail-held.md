@@ -9,7 +9,7 @@ module: custom_form
 - Before (#19138, PR #19693): a script that typed a customer's address three times closed every such form to that customer for the day; the enquiry was stored nowhere and nobody was told.
 
 ## Where is it decided?
-- `pg_cf_address_limit_outcome()` (pure, `includes/fn/custom_form.php`): '' (room), `hold`, `paid`, `refuse`. `pg_cf_throttle_take()` hands the full `cfr` row back through its third argument instead of refusing; a caller without it (`email_address_proof.php`) is refused as before.
+- `pg_cf_address_limit_outcome()` (pure, `includes/fn/custom_form.php`): '' (room), `hold`, `paid`, `refuse`. `pg_cf_throttle_take()` hands the full `cfr` row back through its third argument instead of refusing; a caller without it (`email_address_proof.php`) is refused as before. A saved form finished by its sender counts here too: `pg_form_finish_address_held()`, only `hold`.
 
 ## What does `hold` leave out?
 - The sender's e-mail (a watcher who is the sender too), the WhatsApp message, the double opt-in mail and group, the account of auto-registration, the offer code, the "form submitted" campaigns, satisfaction surveys, the support box's automatic answer (`X-Auto-Response-Suppress: All`).

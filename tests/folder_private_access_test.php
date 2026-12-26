@@ -17,12 +17,17 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
+
 function _folder_private_access_run()
 {
 	static $result = null;
 
 	if ($result === null) {
-		$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/folder_private_access_run.php') . ' 2>&1');
+		// The helper and the code it runs each read today's date.
+		$output = pg_test_in_one(PG_TEST_ONE_DAY, function () {
+			return (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/folder_private_access_run.php') . ' 2>&1');
+		});
 		$parts = explode('@@RESULT@@', $output);
 		$result = (count($parts) === 2) ? json_decode($parts[1], true) : null;
 
@@ -146,7 +151,7 @@ function test_folder_private_access_in_the_recycle_bin()
 function test_folder_private_access_readers_ask_one_rule()
 {
 	foreach (array(
-		'get_file.php'                => 'check_private_access($file[\'folder_id\'])',
+		'includes/fn/file_open.php'   => 'pg_folder_private_access($folder_id, $viewer[\'id\'], $viewer[\'role\'])',
 		'get_page.php'                => 'check_private_access($folder_id)',
 		'get_photo_gallery.php'       => 'check_private_access($folder_id)',
 		'includes/fn/course_blocks.php' => 'check_private_access((int) $folder_id)',

@@ -143,7 +143,7 @@ function ws_assist_fallback_wake($config, $request, $now)
  */
 function ws_assist_passed_text($from, $to, $at)
 {
-    return lang(array('string' => 'The job passed from {var:1} to {var:2} at {var:3}.', 'vars' => array((string) $from, (string) $to, date('H:i', (int) $at))));
+    return lang(array('string' => 'The job passed from {var:1} to {var:2} at {var:3}.', 'vars' => array((string) $from, (string) $to, pg_short_time_text((int) $at, 'time'))));
 }
 
 /**
@@ -240,7 +240,11 @@ function ws_assist_second_line($verdict)
         return lang('Second pair of eyes: looking');
     }
 
-    return !empty($verdict['ok']) ? lang('Second pair of eyes: suitable')
+    if (!empty($verdict['ok'])) {
+        return lang('Second pair of eyes: suitable');
+    }
+
+    return ((string) ($verdict['reason'] ?? '') === '') ? lang('Second pair of eyes: not suitable')
         : lang(array('string' => 'Second pair of eyes: not suitable · "{var:1}"', 'vars' => (string) ($verdict['reason'] ?? '')));
 }
 
@@ -893,7 +897,9 @@ function ws_assist_second_card($card, $job)
             continue;
         }
 
-        $card['rows'][$index]['line'] = trim((string) $row['line'] . (((string) $row['line'] !== '') ? ' · ' : '') . ws_assist_second_line($verdict));
+        if (empty($row['closed'])) {
+            $card['rows'][$index]['line'] = trim((string) $row['line'] . (((string) $row['line'] !== '') ? ' · ' : '') . ws_assist_second_line($verdict));
+        }
 
         if (is_array($verdict) && empty($verdict['ok']) && in_array('diff', (array) $row['buttons'], true)) {
             $card['foot']['approve'] -= in_array('apply', (array) $row['buttons'], true) ? 1 : 0;

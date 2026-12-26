@@ -790,10 +790,99 @@
             var from = cell(h.t('tt_from'), dayInput(data.from));
             var to = cell(h.t('tt_to'), dayInput(data.today));
             var rate = cell(h.t('tt_rate', data.currency), input('text', ''));
-            var tax = cell(h.t('tt_tax'), input('text', '20'));
+            var tax = cell(data.tax.label, input('text', data.tax.rate));
 
             rate.inputMode = 'decimal';
             tax.inputMode = 'decimal';
+
+            // A rate for each person whose time the days hold: shown empty
+            // with the rate for everybody in it, and kept while the days change.
+            var own = {};
+            var people = [];
+            var asked = 0;
+            var group = h.el('fieldset', 'col-12 d-none');
+            var list = h.el('div', '');
+            var made = h.el('div', 'col-12 small fg-secondary');
+
+            group.appendChild(h.el('legend', 'pg-field-label', h.t('tt_person_rates')));
+            group.appendChild(list);
+            group.appendChild(h.el('div', 'small fg-secondary', h.t('tt_person_rates_help')));
+            made.setAttribute('role', 'status');
+
+            // "200", "200,00" and "1.200" / "1200": one figure, told apart
+            // only for the sentence; the server reads the typed text itself.
+            function figure(text) {
+                var parts = String(text).replace(/\s/g, '').match(/^(.*?)(?:[.,](\d{1,2}))?$/);
+                return parts[1].replace(/[.,]/g, '') + '.' + (parts[2] || '').replace(/0+$/, '');
+            }
+
+            function typedRate(person) {
+                return (own[person.id] ? own[person.id].value.trim() : '') || rate.value.trim();
+            }
+
+            function sayLines() {
+                var differ = people.some(function (person) { return figure(typedRate(person)) !== figure(typedRate(people[0])); });
+
+                people.forEach(function (person) { own[person.id].placeholder = rate.value.trim(); });
+                made.textContent = people.length ? h.t(differ ? 'tt_lines_person' : 'tt_lines_task') : '';
+            }
+
+            function drawPeople(rows) {
+                people = rows;
+                h.clear(list);
+
+                rows.forEach(function (person) {
+                    var line = h.el('div', 'ws-task-time-row mb-2');
+                    var name = h.el('label', 'ws-grow', person.name);
+                    var box = own[person.id] || input('text', '');
+
+                    if (!own[person.id]) {
+                        box.id = h.nextId('ws-task-time-inv-');
+                        box.inputMode = 'decimal';
+                        box.classList.add('ws-task-time-rate');
+                        box.addEventListener('input', sayLines);
+                        own[person.id] = box;
+                    }
+
+                    name.htmlFor = box.id;
+                    line.appendChild(name);
+                    line.appendChild(h.el('span', 'ws-task-time-amount', person.label));
+                    line.appendChild(box);
+                    list.appendChild(line);
+                });
+
+                // One person has the one rate.
+                group.classList.toggle('d-none', rows.length < 2);
+                sayLines();
+            }
+
+            function askPeople() {
+                var turn = ++asked;
+
+                h.api('ws_task_time_channel', { channel_id: channel.id, people: 1, from: from.value, to: to.value }).then(function (answer) {
+                    if (turn === asked) {
+                        drawPeople(answer.people || []);
+                    }
+                }).catch(h.fail);
+            }
+
+            // The rates of the people shown, and of them alone.
+            function ownRates() {
+                var rates = {};
+
+                if (people.length > 1) {
+                    people.forEach(function (person) { rates[person.id] = own[person.id].value; });
+                }
+
+                return rates;
+            }
+
+            rate.addEventListener('input', sayLines);
+            from.addEventListener('change', askPeople);
+            to.addEventListener('change', askPeople);
+            form.appendChild(group);
+            form.appendChild(made);
+            askPeople();
 
             var actions = h.el('div', 'col-12 d-flex gap-3');
             var save = lookButton(h, 'pg-button pg-button-quiet pg-button-sm', h.t('tt_invoice'), 'bi-receipt');
@@ -801,14 +890,15 @@
             save.addEventListener('click', function () {
                 save.disabled = true;
 
-                h.api('ws_task_time_invoice', { channel_id: channel.id, from: from.value, to: to.value, rate: rate.value, tax_rate: tax.value }).then(function (result) {
+                h.api('ws_task_time_invoice', { channel_id: channel.id, from: from.value, to: to.value, rate: rate.value, rates: ownRates(), tax_rate: tax.value }).then(function (result) {
                     h.toast(h.t('tt_invoiced', result.invoice_id, result.entries), 'success', { href: result.url, label: h.t('tt_open_draft') });
                     draw(result.card);
                 }).catch(function (error) {
                     save.disabled = false;
                     h.fail(error);
 
-                    var field = { rate: rate, tax_rate: tax, from: from, to: to }[error.field];
+                    var person = /^rates\[(\d+)\]$/.exec(error.field || '');
+                    var field = person ? own[person[1]] : { rate: rate, tax_rate: tax, from: from, to: to }[error.field];
 
                     if (field) {
                         field.focus();

@@ -136,6 +136,7 @@ $GLOBALS["subscribed"] = 0;
 $GLOBALS["lines"] = array(11 => array(array("order_id" => 3, "order_item_id" => 30, "quantity" => 1, "private_days" => 30)));
 $GLOBALS["order_date"] = strtotime("2027-04-10 15:00:00");
 $GLOBALS["sale"] = array("enabled" => "1", "selection_type" => "", "inventory" => "0", "inventory_quantity" => "0", "backorder" => "0");
+function pg_stock_web_sql($table) { return $table . ".inventory_quantity"; }
 function e($v) { return addslashes((string) $v); }
 function lang($t) { return is_array($t) ? $t["string"] : $t; }
 function pg_log_lang($t) { return is_array($t) ? $t["string"] . "|" . implode("|", (array) $t["vars"]) : $t; }
@@ -188,6 +189,7 @@ function create_auto_email_campaigns($p) {
 	foreach ($p["fields"] as $field) { $fields[$field["name"]] = $field["data"]; }
 	$GLOBALS["sent"][] = array("claimed" => $GLOBALS["store"]["access_ending_mails_at"], "fields" => $fields) + $p;
 }
+require($pg_dir . "/includes/fn/order_line_title.php");
 require($pg_dir . "/includes/fn/access_ending_mails.php");
 ' . $setup . '
 $now = strtotime("2027-05-07 09:05:00");

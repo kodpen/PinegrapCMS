@@ -13,7 +13,7 @@ module: report_view
 
 ## Which chart does a level get?
 - `pg_report_view_chart_kind($level)` on the first summarize-by level: `line` for year, month, day; `map` for billing country (world map, `pg_sales_map_country_code()`, two spellings of a country are one place); `none` without a level or for a level of one person's details (names, addresses, phone, e-mail, card, IP, PO, reference and tracking codes); `bars` for every other named level (billing state included: a state has no country beside it to pick a map).
-- The line runs over the finest date level the report starts with (`pg_report_view_time_groups()`): year, month, day draws days named "2026 Ekim 11"; year alone draws years. A single year was a line of one point.
+- The line runs over the finest date level the report starts with (`pg_report_view_time_groups()`): year, month, day draws days; year alone years. `report-line-date-names.md`, `report-line-empty-days.md`.
 - The order report measures money (`pg_report_view_chart()`, "Total by …"); the visitor report counts visitors (`pg_report_view_visitor_chart()`, "Visitors by …", its country level the map). Both go through `pg_report_view_chart_by()` with a measure: what is ranked, drawn, written in a row and said on hover.
 - Bars and the map's rows list the ten largest totals (`PG_REPORT_VIEW_ROWS`); map shading is four steps by rank (`pg_report_view_steps()`), a lone place the darkest.
 - A point says its figures on hover and keyboard focus (the plot's tip), a bar prints them, a country says them through `pgDash.chartTips` (`dashboard-v2-chart-tips.md`).

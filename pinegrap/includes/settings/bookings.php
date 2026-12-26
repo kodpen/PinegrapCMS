@@ -64,6 +64,7 @@ $booking_faces = array(
     array('staff', 'pgset-booking-staff', lang('Staff'), 'bi-people', 'pg-tone-team'),
     array('policy', 'pgset-booking-policy', lang('Booking rules'), 'bi-sliders', 'pg-tone-violet'),
     array('messages', 'pgset-booking-messages', lang('Messages'), 'bi-envelope', 'pg-tone-blue'),
+    array('contact', 'pgset-booking-contact', lang('Contact for bookings'), 'bi-telephone', 'pg-tone-amber'),
     array('texts', 'pgset-booking-texts', lang('Booking widget texts'), 'bi-chat-left-text', 'pg-tone-teal'),
 );
 
@@ -125,6 +126,7 @@ if (!$booking_ready) {
         'staff'    => array($booking_not_ready, $booking_note),
         'policy'   => array($booking_not_ready, $booking_note),
         'messages' => array($booking_not_ready, $booking_note),
+        'contact'  => array($booking_not_ready, $booking_note),
         'texts'    => array($booking_not_ready, $booking_note),
     ));
 
@@ -520,7 +522,8 @@ $output_booking_staff = '
                     <div class="col-12">' . (($output_booking_staff !== '')
                         ? '
                         <div data-pg-booking-members>' . $output_booking_staff . '
-                        </div>'
+                        </div>
+                        <div class="pg-text-meta mt-2">' . h(lang('The services of one staff member share that person\'s time: while one is booked, the others are not offered for the same hours.')) . '</div>'
                         : '
                         <div class="pg-text-meta">' . h($booking_candidates
                             ? lang('Nobody takes bookings yet. Add a staff member, then choose their services and hours.')
@@ -654,6 +657,16 @@ foreach (pg_booking_settings_step_choices($booking_policy['step_minutes']) as $s
     $booking_step_options .= '<option value="' . $step . '"' . (($booking_policy['step_minutes'] === $step) ? ' selected="selected"' : '') . '>' . (($step === 0) ? lang('The length of the service') : lang(array('string' => 'Every {var:1} minutes', 'vars' => $step))) . '</option>';
 }
 
+// A reminder that comes too late to change the booking says so under the box.
+$booking_late = '';
+
+foreach (pg_booking_settings_reminders_late($booking_policy['reminder_hours'], $booking_policy['cancel_hours']) as $hours) {
+    $booking_late .= '<div>' . h($hours . ' ' . lang('hours before') . ': ' . lang('This reminder arrives when the customer can no longer change the booking online.')) . '</div>';
+}
+
+$booking_late = ($booking_late !== '') ? '
+                        <div class="form-text" id="booking_reminder_hours_late">' . $booking_late . '</div>' : '';
+
 $output_booking_policy =
     $booking_number('booking_lead_minutes', 'booking_lead_minutes', lang('Lead time'), $booking_policy['lead_minutes'], lang('min'), 0, 43200,
         lang('The earliest a booking may start, counted from now.'))
@@ -672,9 +685,9 @@ $output_booking_policy =
                         <label for="booking_reminder_hours" class="form-label">' . lang('Reminders') . '</label>
                         <label class="form-control form-adorn form-adorn-end">
                             <span class="form-adorn-text" aria-hidden="true">' . lang('hours before') . '</span>
-                            <input type="text" name="booking_reminder_hours" id="booking_reminder_hours" class="form-ghost" value="' . h(implode(', ', $booking_policy['reminder_hours'])) . '" maxlength="20" spellcheck="false" autocomplete="off" aria-describedby="booking_reminder_hours_help"/>
+                            <input type="text" name="booking_reminder_hours" id="booking_reminder_hours" class="form-ghost" value="' . h(implode(', ', $booking_policy['reminder_hours'])) . '" maxlength="20" spellcheck="false" autocomplete="off" aria-describedby="booking_reminder_hours_help' . (($booking_late !== '') ? ' booking_reminder_hours_late' : '') . '"/>
                         </label>
-                        <div class="form-text" id="booking_reminder_hours_help">' . lang('Up to three, separated by commas, each between 1 and 168, such as 24, 2. Empty sends none. Whether a mail or a text goes is shown under Messages.') . '</div>
+                        <div class="form-text" id="booking_reminder_hours_help">' . lang('Up to three, separated by commas, each between 1 and 168, such as 24, 2. Empty sends none. Whether a mail or a text goes is shown under Messages.') . '</div>' . $booking_late . '
                     </div>'
     . $booking_switch('booking_reschedule', 'booking_reschedule', lang('Visitors may move their booking'), $booking_policy['reschedule'],
         lang('The link in the confirmation offers another time within the cancellation window.'))
@@ -685,7 +698,8 @@ $output_booking_policy =
 // ── Messages ──
 // Which booking mails and texts go: a switched-on campaign profile with a
 // booking action, a switched-on SMS event. Each is set on its own screen;
-// this row only shows it and posts nothing.
+// this row shows it, and posts only the button that
+// makes the reminder's e-mail.
 $booking_mail_profiles = db_items(
     "SELECT action, schedule_length, schedule_unit, schedule_time, purpose FROM email_campaign_profiles
     WHERE (enabled = '1') AND (action_item_id = '0')
@@ -702,7 +716,13 @@ if (function_exists('pg_sms_message_settings')) {
     }
 }
 
-$booking_messages = pg_booking_settings_messages(is_array($booking_mail_profiles) ? $booking_mail_profiles : array(), $booking_sms_events, $booking_policy['reminder_hours']);
+// The profiles still to come: the first moved or cancelled booking brings its
+// own; the reminder's is made with the button.
+$booking_mail_first = array_values(array_filter(array('booking_rescheduled', 'booking_cancelled'), 'pg_booking_mail_profile_due'));
+$booking_mail_flows = array_values(array_filter(pg_booking_mail_actions(), 'pg_booking_flow_mails'));
+$booking_reminder_offer = $booking_policy['reminder_hours'] && pg_booking_mail_profile_due('booking_reminder', true);
+
+$booking_messages = pg_booking_settings_messages(is_array($booking_mail_profiles) ? $booking_mail_profiles : array(), $booking_sms_events, $booking_policy['reminder_hours'], $booking_mail_first, $booking_mail_flows);
 
 $booking_message_faces = array(
     'mails' => array('bi-envelope', 'blue', OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_email_campaign_profiles.php'),
@@ -730,7 +750,31 @@ $output_booking_messages = '
                     <div class="col-12">
                         <div class="pg-card-inner">' . $booking_message_rows . '
                         </div>
-                        <div class="pg-text-meta mt-2">' . h($booking_messages['meta']) . '</div>
+                        <div class="pg-text-meta mt-2">' . h($booking_messages['meta']) . '</div>' . ($booking_reminder_offer ? '
+                        <button type="submit" name="booking_reminder_mail" value="1" class="pg-button pg-button-quiet pg-button-sm mt-3"><i class="bi bi-envelope-plus" aria-hidden="true"></i>' . lang('Save and make the reminder e-mail') . '</button>' : '') . '
+                    </div>';
+
+
+// ── Contact for bookings ──
+// What is typed here, and in its place what a customer is given now.
+$booking_contact = pg_booking_contact_settings();
+$booking_contact_given = pg_booking_contact();
+
+$output_booking_contact = '
+                    <div class="col-12">
+                        <div class="form-text">' . lang('Given to customers on their booking page and in booking messages once a booking can no longer be changed online.') . '</div>
+                    </div>
+                    <div class="pg-f-md">
+                        <label for="booking_contact_phone" class="form-label">' . lang('Phone number') . '</label>
+                        <input type="tel" name="booking_contact_phone" id="booking_contact_phone" class="form-control" value="' . h($booking_contact['phone']) . '" maxlength="40" autocomplete="off" aria-describedby="booking_contact_phone_help"/>
+                        <div class="form-text" id="booking_contact_phone_help">' . lang('Shown as you type it. With the country code, customers abroad can call it too.') . '</div>
+                    </div>
+                    <div class="pg-f-md">
+                        <label for="booking_contact_email" class="form-label">' . lang('E-mail address') . '</label>
+                        <input type="email" name="booking_contact_email" id="booking_contact_email" class="form-control" value="' . h($booking_contact['email']) . '" maxlength="191" autocomplete="off" spellcheck="false" aria-describedby="booking_contact_email_help"/>
+                        <div class="form-text" id="booking_contact_email_help">' . (($booking_contact['email'] === '') && ($booking_contact_given['email'] !== '')
+                            ? h(lang(array('string' => 'Left empty, customers are given {var:1}.', 'vars' => array($booking_contact_given['email']))))
+                            : lang('Left empty, customers are given the reply address of the confirmation e-mail, else the site\'s address.')) . '</div>
                     </div>';
 
 
@@ -758,5 +802,6 @@ $pg_settings_cards[] = $booking_fold(array(
     'staff'    => array($booking_lines['staff'], $output_booking_staff, $booking_add_staff),
     'policy'   => array($booking_lines['policy'], $output_booking_policy),
     'messages' => array($booking_messages['line'], $output_booking_messages),
+    'contact'  => array(implode(' · ', array_filter(array($booking_contact_given['phone'], $booking_contact_given['email']), 'strlen')) ?: lang('Not set'), $output_booking_contact),
     'texts'    => array($booking_lines['texts'], $output_booking_texts),
 ));

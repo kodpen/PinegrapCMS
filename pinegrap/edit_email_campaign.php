@@ -20,9 +20,11 @@ include('init.php');
 require_once(dirname(__FILE__) . '/includes/forms/email_campaign_form.php');
 require_once(dirname(__FILE__) . '/includes/fn/email_campaign_send.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_right.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_got.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_content.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_merge_fields.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_test_send.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_words.php');
 $user = validate_user();
@@ -63,6 +65,11 @@ if ($user['role'] == 3) {
 // campaign does, and stores nothing.
 $refusals = array();
 
+// Fields the campaign would send as written, not shown to the person yet: a
+// save that lets it go draws the form once more with them named.
+$ask_unfilled = false;
+$taken_design_body = null;
+
 if ($_POST) {
         validate_token_field();
 
@@ -70,12 +77,19 @@ if ($_POST) {
         // the status and the start time only; the form below is not posted.
         if (isset($_POST['held_answer'])) {
             $held_answer = is_string($_POST['held_answer']) ? $_POST['held_answer'] : '';
-            $held_subject = (string) db_value("SELECT subject FROM email_campaigns WHERE id = '" . $id . "'");
+            $held_campaign = db_item("SELECT id, type, subject, body, format, created_user_id, page_id, action, action_item_id FROM email_campaigns WHERE id = '" . $id . "'");
+            $held_subject = (string) $held_campaign['subject'];
 
             include_once('liveform.class.php');
             $edit_liveform = new liveform('edit_email_campaign');
 
-            if (!pg_email_campaign_held_answer($id, $held_answer, $user['id'], time())) {
+            if (($held_answer === 'send') && (pg_email_campaign_sender_refusal($user['id'], $held_campaign) !== '')) {
+                $edit_liveform->add_warning(h(pg_email_campaign_sender_refused_text()));
+            } elseif (($held_answer === 'send') && pg_campaign_unfilled_unread(pg_campaign_unfilled_fields('email', $held_campaign), $_POST['unfilled_shown'] ?? '')) {
+                // Not released: the screen names the fields first.
+                header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_email_campaign.php?id=' . $id . '&unfilled=ask');
+                exit;
+            } elseif (!pg_email_campaign_held_answer($id, $held_answer, $user['id'], time())) {
                 $edit_liveform->add_warning(lang('Nothing was changed: the campaign is no longer paused.'));
             } elseif ($held_answer === 'send') {
                 log_activity(lang(array('string' => 'campaign (subject: {var:1}) was released to be sent now', 'vars' => array($held_subject))), $_SESSION['sessionusername']);
@@ -107,6 +121,7 @@ if ($_POST) {
                 subject,
                 format,
                 page_id,
+                action,
                 start_time
             FROM email_campaigns
             WHERE id = ?";
@@ -196,14 +211,39 @@ if ($_POST) {
 
             $test_addresses = $test_check['addresses'];
         }
+
+        if (!$refusals && ($new_status === 'ready')) {
+            $unfilled_body = $_POST['body'];
+
+            if ($body_kind === 'html') {
+                $unfilled_body = pg_mail_decode_merge_fields(pg_email_campaign_posted_text($_POST, 'html_body'));
+            } elseif ($body_kind === 'design') {
+                // "Take the design again": the page as it is drawn now, which
+                // the save below stores.
+                $design_folder = (($type == 'manual') && !empty($_POST['take_design'])) ? db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $row['page_id'] . "'") : '';
+
+                if (((string) $design_folder !== '') && check_view_access($design_folder)) {
+                    $taken_design_body = pg_email_campaign_design_body($row['page_id']);
+                }
+
+                $unfilled_body = ($taken_design_body !== null) ? $taken_design_body : (string) db_value("SELECT body FROM email_campaigns WHERE id = '" . $id . "'");
+            }
+
+            $ask_unfilled = pg_campaign_unfilled_unread(
+                pg_campaign_unfilled_fields('email', array('type' => $type, 'action' => $row['action'], 'subject' => $_POST['subject'], 'body' => $unfilled_body, 'format' => $format)),
+                $_POST['unfilled_shown'] ?? '');
+        }
 }
 
-// if form has not been submitted yet, or its save was refused
-if (!$_POST || $refusals) {
+// if form has not been submitted yet, or its save was refused or asks first
+$drawn_again = $refusals || $ask_unfilled;
+
+if (!$_POST || $drawn_again) {
     // get e-mail campaign information
     $query = 
         "SELECT 
             email_campaigns.type,
+            email_campaigns.action,
             email_campaigns.subject,
             email_campaigns.format,
             email_campaigns.body,
@@ -235,6 +275,7 @@ if (!$_POST || $refusals) {
     $format = $row['format'];
     $body = $row['body'];
     $row_body = $row['body'];
+    $campaign_action = $row['action'];
     $status = $row['status'];
     $status_was = $status;
     $email_campaign_profile_id = $row['email_campaign_profile_id'];
@@ -274,21 +315,18 @@ if (!$_POST || $refusals) {
         ));
     }
 
-    // A campaign held for being more than a day late asks what to do with it.
+    // A campaign held for its scheduler's right, or for being more than a day
+    // late, asks what to do with it (its card is drawn below).
     $held = pg_email_campaign_held(array('id' => $id, 'type' => $type, 'status' => $status, 'start_time' => $start_time), time());
-
-    if ($held !== null) {
-        $output_button_bar .= pg_campaign_held_card('edit_email_campaign.php', $id, $held);
-    }
 
     // A completed campaign is shown with its values as text.
     $readonly = ($status == 'complete');
 
-    // A refused save shows what was posted, not what is stored. The status
+    // A save not made shows what was posted, not what is stored. The status
     // and purpose only when they are ones the form offers.
     $typed_start_time = null;
 
-    if ($refusals) {
+    if ($drawn_again) {
         $subject = pg_email_campaign_posted_text($_POST, 'subject');
         $body = $_POST['body'];
         $from_name = $_POST['from_name'];
@@ -348,7 +386,7 @@ if (!$_POST || $refusals) {
         
         $output_status_options = '<option value="ready"' . $ready_status . '>' . h(get_email_campaign_status_name('ready')) . '</option>';
         
-        $output_status_options .= '<option value="paused"' . $paused_status . '>' . lang('Paused') . '</option>';
+        $output_status_options .= '<option value="paused"' . $paused_status . '>' . h(isset($held['reason']) ? lang('On hold') : lang('Paused')) . '</option>';
         
         $output_status_options .= '<option value="cancelled"' . $cancelled_status . '>' . lang('Cancelled') . '</option>';
         
@@ -478,7 +516,7 @@ if (!$_POST || $refusals) {
     } elseif ($content['kind'] === 'html') {
         $content['html'] = pg_campaign_content_without_footer($body);
 
-        if ($refusals) {
+        if ($drawn_again) {
             $content['html'] = pg_email_campaign_posted_text($_POST, 'html_body');
         }
     } else {
@@ -500,9 +538,34 @@ if (!$_POST || $refusals) {
         $content['test'] = array(
             'own'     => (string) $user['email_address'],
             // A refused test address is shown as it was typed.
-            'addresses' => $refusals ? pg_email_campaign_posted_text($_POST, 'test_addresses') : '',
+            'addresses' => $drawn_again ? pg_email_campaign_posted_text($_POST, 'test_addresses') : '',
             'samples' => ($format == 'html') ? pg_campaign_test_sample_photos($body) : 0,
         );
+    }
+
+    // The fields this kind of campaign cannot fill, named while it can still
+    // go out; the marks say with the next save that they were read.
+    $output_unfilled = '';
+
+    if (!$readonly) {
+        $content['fields_help'] = pg_campaign_fields_help('email', $type, $campaign_action);
+        $unfilled = pg_campaign_unfilled_fields('email', array(
+            'type'    => $type,
+            'action'  => $campaign_action,
+            'subject' => $subject,
+            'body'    => ($content['kind'] === 'html') ? pg_mail_decode_merge_fields($content['html']) : (($content['kind'] === 'text') ? $body : (($taken_design_body !== null) ? $taken_design_body : $row_body)),
+            'format'  => $format,
+        ));
+        $output_unfilled = pg_campaign_unfilled_alert($unfilled, $content['fields_help'], $ask_unfilled
+            ? lang('Nothing has been saved yet. Correct the text, or press the same button again to go on as it is.')
+            : ((($_GET['unfilled'] ?? '') === 'ask') ? lang('Nothing has been sent yet.') : ''));
+        $output_form_start .= pg_campaign_unfilled_field($unfilled);
+
+        if ($held !== null) {
+            $output_button_bar .= pg_campaign_held_card('edit_email_campaign.php', $id, $held,
+                pg_email_campaign_sender_refusal($user['id'], db_item("SELECT id, created_user_id, page_id, action, action_item_id FROM email_campaigns WHERE id = '" . $id . "'")) === '',
+                'email', pg_campaign_unfilled_field($unfilled));
+        }
     }
 
     // Prepare to area differently based on the type of campaign.
@@ -631,7 +694,7 @@ if (!$_POST || $refusals) {
         )
     ) . '
 <main id="content" class="container-fluid">
-                ' . $edit_liveform->get_warnings() . $edit_liveform->output_notices() . pg_email_campaign_refusals_alert($refusals) . '
+                ' . $edit_liveform->get_warnings() . $edit_liveform->output_notices() . pg_email_campaign_refusals_alert($refusals) . $output_unfilled . '
                 ' . $output_button_bar . '
                 ' . $output_form_start . '
                 ' . pg_email_campaign_layout(
@@ -699,7 +762,7 @@ if (!$_POST || $refusals) {
             output_error(lang('You are not authorized to send that page for the body of the campaign.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
         }
 
-        $sql_body = "body = '" . escape(pg_email_campaign_design_body($row['page_id'])) . "',";
+        $sql_body = "body = '" . escape(($taken_design_body !== null) ? $taken_design_body : pg_email_campaign_design_body($row['page_id'])) . "',";
         $took_design = true;
     }
 
@@ -747,7 +810,7 @@ if (!$_POST || $refusals) {
     $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
 
     if (($type == 'manual') && ($status == 'paused') && ($new_status != 'paused')) {
-        pg_campaign_held_bell_clear('email', $id);
+        pg_email_campaign_held_clear($id);
     }
     
     log_activity(lang(array('string'=>'campaign (subject: {var:1}) was modified','vars'=>$subject)), $_SESSION['sessionusername']);
@@ -760,6 +823,14 @@ if (!$_POST || $refusals) {
     // Somebody else changed the status while this screen was open.
     $status_moved_text = $status_moved
         ? h(lang(array('string' => 'The status was changed to "{var:1}" while this screen was open. It stays so.', 'vars' => array(get_email_campaign_status_name($new_status)))))
+        : '';
+
+    // Scheduled by somebody who may not send it: said now, not first at its
+    // send time.
+    $refused_text = (($type == 'manual') && ($new_status === 'ready'))
+        ? pg_campaign_save_refused_text(
+            pg_email_campaign_sender_refusal($user['id'], db_item("SELECT id, created_user_id, page_id, action, action_item_id FROM email_campaigns WHERE id = '" . $id . "'")),
+            $new_status, 'email', email_campaign_job_enabled())
         : '';
 
     // A test: the campaign as just saved, to the checked addresses, at most
@@ -790,6 +861,10 @@ if (!$_POST || $refusals) {
             $edit_liveform->add_warning($status_moved_text);
         }
 
+        if ($refused_text !== '') {
+            $edit_liveform->add_warning(h($refused_text));
+        }
+
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_email_campaign.php?id=' . $id);
         exit;
     }
@@ -803,20 +878,30 @@ if (!$_POST || $refusals) {
             $edit_liveform->add_warning($status_moved_text);
         }
 
+        if ($refused_text !== '') {
+            $edit_liveform->add_warning(h($refused_text));
+        }
+
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_email_campaign.php?id=' . $id);
         exit;
     }
 
-    $liveform->add_notice(pg_email_campaign_saved_html($new_status, $id, pg_messages_campaign_start_time($saved_start_time), time(), email_campaign_job_enabled()));
+    if ($refused_text !== '') {
+        $liveform->add_notice(h(lang('The campaign has been saved.')));
+        $liveform->add_warning(h($refused_text));
+    } else {
+        $liveform->add_notice(pg_email_campaign_saved_html($new_status, $id, pg_messages_campaign_start_time($saved_start_time), time(), email_campaign_job_enabled()));
+    }
 
     if ($status_moved_text !== '') {
         $liveform->add_warning($status_moved_text);
     }
 
     // If there is a send to set, then forward user to send to. A campaign that
-    // waits for "Send Campaign" goes to the campaigns list instead of another
-    // screen: only there is the notice that says so shown.
-    $waits = (pg_email_campaign_waits_text($new_status, email_campaign_job_enabled()) !== '');
+    // waits for "Send Campaign", or will be put on hold, goes to the campaigns
+    // list instead of another screen: only there is the notice that says so
+    // shown.
+    $waits = ($refused_text !== '') || (pg_email_campaign_waits_text($new_status, email_campaign_job_enabled()) !== '');
 
     if (($_POST['send_to'] != '') && (!$waits || (strpos($_POST['send_to'], '/view_email_campaigns.php') !== false))) {
         header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($_POST['send_to']));

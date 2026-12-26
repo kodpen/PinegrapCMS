@@ -264,11 +264,14 @@ if ($contact_ids) {
                     $query = "DELETE FROM opt_in WHERE contact_id = ?";
                     $result = db_q($query, array((string) $contact_id)) or output_error('Query failed.');
 
+                    pg_tax_exemptions_contact_deleted(array($contact_id));
+
                     $number_of_contacts++;
                 }
             }
 
             pg_audit_record_many('delete', 'contacts', $audit_before);
+            pg_contact_left_behind($audit_before);
             
             // if more than 0 contacts were deleted, then log activity
             if ($number_of_contacts > 0) {

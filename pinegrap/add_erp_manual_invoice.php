@@ -51,7 +51,7 @@ if (!$_POST) {
 
     erp_invoice_form_prefill($liveform, null, is_string($_GET['direction'] ?? null) ? $_GET['direction'] : 'sales');
 
-    $card_options = array();
+    $card_options = array('currency_follows' => $fresh);
     // The document to copy and the account card the screen was opened from
     // are one value each: an array (?copy[]=x) cast to 1 and took the first.
     $copy_id = max(0, is_scalar($_GET['copy'] ?? null) ? (int) $_GET['copy'] : 0);
@@ -90,6 +90,7 @@ if (!$_POST) {
     $card_account_id = is_scalar($_GET['account_id'] ?? null) ? (int) $_GET['account_id'] : 0;
     if (($card_account_id > 0) && !$liveform->field_in_session('account_id')) {
         $liveform->assign_field_value('account_id', (string) $card_account_id);
+        $liveform->assign_field_value('currency', erp_fx_account_currency($card_account_id));
     }
 
     echo
@@ -118,6 +119,7 @@ if (!$_POST) {
             'save_bar' => '
             <nav class="buttons navigation text-center mb-7" aria-label="' . h(lang('data edit buttons')) . '">
                 <div class="container">
+                    ' . erp_zero_price_ask((string) $liveform->get_field_value('zero_price_question'), 'button[name="erp_action"][value="issue"]', lang('Issue the invoice with a line at 0?'), lang('Issue It Like This')) . '
                     <div class="btn-group flex-wrap justify-content-center">
                         <button type="submit" name="erp_action" value="draft" data-pg-save-shortcut class="btn my-1 btn-outline theme-secondary"><i class="bi bi-save me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Save Draft') . '</span></button>
                         <button type="submit" name="erp_action" value="issue" class="btn my-1 btn-solid theme-success"><i class="bi bi-receipt me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Issue the Invoice') . '</span></button>
@@ -141,7 +143,7 @@ if (!$_POST) {
     // Every field of the form but the lines is one value. One posted as an
     // array counts as not given: (int) read an array account as account 1,
     // (string) wrote "Array" into the notes and trim() stopped the request.
-    pg_request_single_values(array_merge(erp_invoice_form_single_fields(), array('erp_action')));
+    pg_request_single_values(array_merge(erp_invoice_form_single_fields(), array('erp_action', 'zero_price_ok', 'zero_price_question')));
 
     $liveform->add_fields_to_session();
 
@@ -163,9 +165,11 @@ if (!$_POST) {
 
     if ($action === 'issue') {
 
+        $data['zero_price_ok'] = ((string) ($_POST['zero_price_ok'] ?? '') === '1');
         $result = erp_invoice_create_manual($data);
 
         if (!$result['success']) {
+            $liveform->assign_field_value('zero_price_question', !empty($result['zero_price']) ? $result['error'] : '');
             $liveform->mark_error($result['field'] ?? '_error', h($result['error']));
             go($self_url);
         }
@@ -182,12 +186,22 @@ if (!$_POST) {
             $liveform_document->add_warning(h($credit_warning));
         }
 
+        if (($twice_warning = erp_supplier_invoice_twice_warning((int) $result['invoice_id'])) !== '') {
+            $liveform_document->add_warning($twice_warning);
+        }
+
         foreach (array_merge(erp_stock_sale_short_warnings((int) $result['invoice_id']), erp_stock_fraction_warnings((int) $result['invoice_id'])) as $stock_warning) {
             $liveform_document->add_warning($stock_warning);
         }
 
         foreach (erp_stock_waiting_notices() as $stock_notice) {
             $liveform_document->add_notice($stock_notice);
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_measure.php');
+
+        if (($measure_notice = erp_stock_measure_notice((int) $result['invoice_id'])) !== '') {
+            $liveform_document->add_notice($measure_notice);
         }
 
         pg_form_saved_once_remember('add_erp_manual_invoice', PATH . SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . (int) $result['invoice_id'], 'edit_erp_invoice');
@@ -207,6 +221,10 @@ if (!$_POST) {
     $liveform->remove_form();
     $liveform_draft = new liveform('edit_erp_invoice_draft');
     $liveform_draft->add_notice(lang('The draft has been saved. It has no number yet; issue it when it is ready.'));
+
+    if (($twice_warning = erp_supplier_invoice_twice_warning((int) $result['invoice_id'])) !== '') {
+        $liveform_draft->add_warning($twice_warning);
+    }
 
     pg_form_saved_once_remember('add_erp_manual_invoice', PATH . SOFTWARE_DIRECTORY . '/edit_erp_invoice_draft.php?id=' . (int) $result['invoice_id'], 'edit_erp_invoice_draft');
 

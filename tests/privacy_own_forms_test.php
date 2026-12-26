@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_forms.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
 
 function test_privacy_own_forms_right()
 {
@@ -108,7 +109,7 @@ function test_privacy_own_forms_readers()
 // without contact fields too: the account is asked only for one without.
 function test_privacy_own_forms_sender_is_tied_to_the_contact()
 {
-	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/custom_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/form_gives.php');
 	$from = strpos($source, '// if there is a contact, then add contact to contact groups and connect contact to submitted form');
 	$tie = strpos($source, 'SET contact_id = ?', (int) $from);
 

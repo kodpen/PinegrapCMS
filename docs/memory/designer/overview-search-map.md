@@ -12,7 +12,7 @@ description: Designer Overview (DP13): the tree search part (name, text, class, 
 - 120 ms after typing, `_sdTreeSearchSet(q)` puts `.sd-ov-searching` on `#sd-overview-section`: the path, the tree and the map hide (the tree is then drawn later, `_sdPanelDefer()`), `#sd-ov-results` shows.
 - Each result: the row's icon (`_sdTreeIconHtml()`), the name (designer label, else name) with the words marked, after it the row hint (`_sdTreeRowHint()`) when more than one element shows that name, labels included: "App option · Tally"; or the matching id, class or text cut around the words; and its path (section to parent; past four steps: the section, "…", the last two).
 - ArrowUp, ArrowDown move the active result (`aria-activedescendant` on the box, a combobox); Enter or a click selects the element (`_sdTreeSearchPick()`): the search ends, the canvas scrolls to it and its row is opened and shown. The first Esc clears, the second leaves the box.
-- Ctrl+F (Cmd+F) goes to the box when the focus is in the Overview, or the pointer is over it and no other field is typed in; otherwise the browser's find.
+- Ctrl+F (Cmd+F) goes to the box when the focus is in the Overview, or the pointer is over it and no other field is typed in; otherwise Find & Replace opens (`designer-shortcut-letter.md`).
 
 ## Where does the code live?
 - The part `treesearch` (`assets/js/style_designer_treesearch.js`, `pg_designer_parts()`), loaded at the first search; it reads the page through `_sdTreeSearchHost(q)` and takes only `_sdT` and `esc` from the kit.

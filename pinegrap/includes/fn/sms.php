@@ -110,7 +110,7 @@ function pg_sms_providers()
             'user_label'       => lang('Account SID'),
             'password_label'   => lang('Auth Token'),
             'help'             => lang(array(
-                'string' => 'Enter the Account SID and Auth Token of your {var:1} account (Console › Account Info) and, as the sender, one of its phone numbers in international form (+14155550100) or a Messaging Service SID (MG…). Saving checks them with {var:1}. {var:1} sends to every country its geographic permissions allow; a number typed without a country code is read as a Turkish one. To remove the account from this site, switch SMS off and empty the Account SID.',
+                'string' => 'Enter the Account SID and Auth Token of your {var:1} account (Console › Account Info) and, as the sender, one of its phone numbers in international form (+14155550100) or a Messaging Service SID (MG…). Saving checks them with {var:1}. {var:1} sends to every country its geographic permissions allow; a number typed without a country code is read by the country of the contact, else by that of this site. To remove the account from this site, switch SMS off and empty the Account SID.',
                 'vars'   => array($twilio))),
             'refused_fields'   => array('20003' => 'password'),
             'user_sends'       => false,
@@ -817,12 +817,17 @@ function pg_sms_marketing_identity_filled($marketing)
 }
 
 /**
- * The reason a marketing message is refused while the identity is empty.
+ * The reason a marketing message is refused while the identity is empty; the
+ * settings ask the MERSİS number in Turkey alone.
  *
  * @return string
  */
 function pg_sms_marketing_identity_missing()
 {
+    if (strtoupper(trim(pg_address_default_country())) !== 'TR') {
+        return lang('A marketing SMS needs the sender identity: fill in the trade name in Settings › Communication › SMS Messages.');
+    }
+
     return lang('A marketing SMS needs the sender identity: fill in the trade name or the MERSİS number in Settings › Communication › SMS Messages.');
 }
 
@@ -2163,6 +2168,16 @@ function pg_sms_queue_next_id($lanes = null)
 }
 
 /**
+ * How long the queue keeps a message that was sent.
+ *
+ * @return int seconds
+ */
+function pg_sms_queue_sent_kept()
+{
+    return 604800;
+}
+
+/**
  * Sends what is due in the queue. Called by job.php on every run and by the
  * Run now button of the queue screen. Bounded by wall-clock time, so a
  * provider that does not answer, which costs its timeout per message, does
@@ -2319,7 +2334,7 @@ function pg_sms_queue_run($seconds = 15, $marketing = true)
     // Sent messages are kept a week and the others a month, as the mail queue
     // keeps its rows, so the queue screen can show what happened; then they
     // are swept.
-    db("DELETE FROM sms_outbox WHERE (status = 'sent') AND (sent_at < " . (time() - 604800) . ")");
+    db("DELETE FROM sms_outbox WHERE (status = 'sent') AND (sent_at < " . (time() - pg_sms_queue_sent_kept()) . ")");
     db("DELETE FROM sms_outbox WHERE (status IN ('failed', 'uncertain')) AND (created_at < " . (time() - 2592000) . ")");
 
     return $result;

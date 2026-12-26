@@ -40,6 +40,20 @@ function pg_of_product_available($product)
 }
 
 /**
+ * A refusal of one row of the list layout with the product it means before
+ * it: the message stands above the whole form, away from the row's box. Pure.
+ *
+ * @param array  $product products columns
+ * @param string $refusal the sentence, HTML
+ * @return string HTML
+ */
+function pg_of_refusal_named($product, $refusal)
+{
+    $name = trim((string)pg_product_store_name($product['short_description'] ?? '', $product['name'] ?? ''));
+    return ($name === '') ? (string)$refusal : h($name) . ': ' . $refusal;
+}
+
+/**
  * The number of payments a recurring product's schedule posts to the order
  * form, the cart and the express order: blank is no limit (0), else a whole
  * number as pg_cart_posted_quantity() reads it ("1,5" is refused), within the
@@ -244,16 +258,17 @@ function _pg_of_products($group_id)
 {
     $group_id = (int)$group_id;
     if ($group_id <= 0 || !db_value("SELECT enabled FROM product_groups WHERE id = '" . $group_id . "'")) return array();
-    return (array)db_items(
+    // No picture whose file was deleted, asked once for the form.
+    return pg_shop_rows_pictures(db_items(
         "SELECT products.id, products.name, products.image_name, products.short_description,
             products.full_description, products.price, products.selection_type, products.default_quantity,
             products.shippable, products.recurring, products.recurring_schedule_editable_by_customer,
             products.start, products.number_of_payments, products.payment_period, products.inventory,
-            products.inventory_quantity, products.backorder, products.out_of_stock_message
+            " . pg_stock_web_sql('products') . " AS inventory_quantity, products.backorder, products.out_of_stock_message
         FROM products_groups_xref
         LEFT JOIN products ON products.id = products_groups_xref.product
         WHERE (products_groups_xref.product_group = '" . $group_id . "') AND (products.enabled = '1')
-        ORDER BY products_groups_xref.sort_order, products.name");
+        ORDER BY products_groups_xref.sort_order, products.name"));
 }
 
 // The enabled product groups that hold an enabled product: the groups whose
@@ -324,7 +339,7 @@ function _pg_of_schedule_html($id, $values)
     $f = 'of_' . $id . '_';
     $html = '<fieldset class="border rounded p-3 mt-2"><legend class="fs-6 fw-semibold w-auto px-1">' . h(lang('Payment Schedule')) . '</legend>'
         . '<div class="row g-2">'
-        . '<div class="col-sm-4"><label class="form-label small" for="' . $f . 'period">' . h(lang('Frequency')) . '*</label>'
+        . '<div class="col-sm-4"><label class="form-label small" for="' . $f . 'period">' . h((lang(array('string' => 'Frequency (of payments)', 'if_known' => true)) ?? lang('Frequency'))) . '*</label>'
         . '<select class="form-select form-select-sm" id="' . $f . 'period" name="recurring_payment_period_' . $id . '">' . $options . '</select></div>'
         . '<div class="col-sm-4"><label class="form-label small" for="' . $f . 'count">' . h(lang('Number of Payments')) . ($rules['payments_required'] ? '*' : '') . '</label>'
         . '<input type="text" inputmode="numeric" autocomplete="off" class="form-control form-control-sm' . ($values['count_refused'] ? ' is-invalid' : '') . '" id="' . $f . 'count" name="recurring_number_of_payments_' . $id . '" maxlength="9" value="' . h($values['count']) . '">'
@@ -355,7 +370,7 @@ function _pg_of_schedule_controls()
 // in the label's sentence, and the start date show by the gateway's rules.
 function _pg_of_part_schedule_field($name)
 {
-    $labels = array('recurring_payment_period' => lang('Frequency'), 'recurring_number_of_payments' => lang('Number of Payments'),
+    $labels = array('recurring_payment_period' => (lang(array('string' => 'Frequency (of payments)', 'if_known' => true)) ?? lang('Frequency')), 'recurring_number_of_payments' => lang('Number of Payments'),
         'recurring_start_date' => lang('Start Date'));
     $label = $labels[$name];
     $caption = ($name === 'recurring_number_of_payments')
@@ -633,9 +648,11 @@ function pg_of_row_html($row_tree, $product, $posted, $prefill, $schedule, $widg
     $html = '';
     foreach ($t['children'] as $child) $html .= _render_tree_node($child, 0, 0);
     // The classic page adds the out-of-stock words of a product whose stock
-    // ran out, backordered or not.
+    // ran out, backordered or not. One that cannot be ordered and has none is
+    // called out of stock, as on its own page: its row has no box to tick.
     $out_of_stock = (!empty($p['inventory']) && (int)$p['inventory_quantity'] === 0
         && (string)$p['out_of_stock_message'] !== '<p></p>') ? (string)$p['out_of_stock_message'] : '';
+    if ($rf['order_form_unavailable'] && pg_civ_stock_note(true, $out_of_stock, '') === '') $out_of_stock = h(lang('Out of stock'));
     $html = _pg_sw_fill_tokens($html, array(
         '__id'                   => (string)$pid,
         '__name'                 => h((string)$p['name']),
@@ -773,7 +790,7 @@ function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array()
         _pg_member_fill_control($tree, 'quantity', $qty);
     }
     if ($of_flags['has_recipient_choice']) {
-        _pg_acct_select_options($tree, 'ship_to', _pg_acct_pairs(get_recipient_options()), (string)$lf->get_field_value('ship_to'));
+        _pg_acct_select_options($tree, 'ship_to', _pg_acct_pairs(get_recipient_options(false)), (string)$lf->get_field_value('ship_to'));
         _pg_member_fill_control($tree, 'add_name', (string)$lf->get_field_value('add_name'));
     }
     _pg_member_edit_control($tree, 'submit_add', function (&$node) use ($add_label) {

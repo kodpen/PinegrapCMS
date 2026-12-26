@@ -743,7 +743,7 @@ $room_card = function ($sample_key = 'superior') use ($el, $para, $span, $link, 
 // A board plan's card (the rates page and the room page): the name, what
 // it adds to the rate, a line, what it holds and a link that opens the
 // booking request with the plan chosen.
-$plan_card = function ($key) use ($el, $heading, $para, $link, $col, $check_list, $icon_tile, $rate_plans, $plan_price, $query) {
+$plan_card = function ($key, $extra = array()) use ($el, $heading, $para, $link, $col, $check_list, $icon_tile, $rate_plans, $plan_price, $query) {
     $p = $rate_plans[$key];
     return $col(array(
         $el('article', 'card h-100 border-0 shadow-sm rounded-4', lang('Plan Card'), array(
@@ -753,7 +753,7 @@ $plan_card = function ($key) use ($el, $heading, $para, $link, $col, $check_list
                 $para($plan_price($key), 'pht-price fw-semibold mb-2'),
                 $para($p['text'], 'small text-body-secondary mb-3'),
                 $check_list($p['points'], 'list-unstyled small mb-4'),
-                $link(lang('Ask with this plan'), '{{page:book}}?' . $query(array('plan' => $p['title'])), 'btn btn-outline-primary mt-auto'),
+                $link(lang('Ask with this plan'), '{{page:book}}?' . $query(array('plan' => $p['title'])), 'btn btn-outline-primary mt-auto', array(), $extra),
             )),
         )),
     ), '6', '4');
@@ -917,7 +917,7 @@ $messages = function ($class = '') {
 // visitor. $w: the words (title, empty, heading, label, sign_in, submit,
 // watch_box, follow, unfollow, close, reopen), reply (each comment can be
 // answered and shared), watch (the boxes to follow the thread).
-$comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, $bind, $show_when, $loop, $widget_root, $messages) {
+$comment_thread = function ($w) use ($el, $heading, $para, $link, $image, $span, $attr, $bind, $show_when, $loop, $widget_root, $messages) {
     $actions = array();
     if ($w['reply']) {
         $actions[] = $link(lang('Reply'), '#', 'link-primary', array(), array('_bindings' => array('action' => 'comment_reply')));
@@ -949,6 +949,10 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
                 $el('p', 'mb-0 pg-hide-if-empty', lang('Quoted text'), array(), array('text' => lang('Quoted text'), '_bindings' => array('text' => '__comment_quote'))),
             ), $show_when('comment_has_quote')),
             $el('div', 'mt-2', lang('Message'), array(), array('text' => lang('Comment text'), '_bindings' => array('text' => '__comment_message_html'))),
+            $el('div', 'mt-3', lang('Photo'), array(
+                $image('', lang('Photo'), 'img-thumbnail', array('loading' => 'lazy', 'maxWidth' => '160px', 'maxHeight' => '160px',
+                    '_bindings' => array('src' => '__comment_file_url'))),
+            ), $show_when('comment_has_image')),
             $el('p', 'small mt-3 mb-0', lang('Attachment'), array(
                 $link('file.pdf', '#', 'me-2', array(), array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__comment_file_url', 'text' => '__comment_file_name'))),
                 $span('12 KB', 'text-body-secondary', lang('Value'), $bind('__comment_file_size')),

@@ -34,6 +34,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 require_once(dirname(dirname(__FILE__)) . '/outbound/webhooks.php');
 require_once(dirname(dirname(__FILE__)) . '/list_order.php');
+require_once(dirname(dirname(dirname(__FILE__))) . '/fn/product_own_picture.php');
+require_once(dirname(__FILE__) . '/products.php');
 
 // The shape of a group on the wire. $full adds the long text and the option
 // lists, which the listing leaves out: a page of fifty groups carrying every
@@ -53,8 +55,8 @@ function api_product_group_present($row, $extras = array(), $full = false, $with
 		'sort_order'  => (int)$row['sort_order'],
 		'title'       => $row['title'],
 		'short_description' => $row['short_description'],
-		'image'       => (!empty($row['image_name']))
-			? pg_product_picture_url($row['image_name'])
+		'image'       => (!empty($extras['images'][$id]))
+			? pg_product_picture_url($extras['images'][$id])
 			: null,
 		// How the shop itself presents the group: browse is a category page,
 		// select is a single article with the variants chosen on it. A
@@ -81,6 +83,13 @@ function api_product_group_present($row, $extras = array(), $full = false, $with
 		$out['meta_description'] = $row['meta_description'];
 		$out['meta_keywords']    = $row['meta_keywords'];
 		$out['keywords']         = $row['keywords'];
+		// None whose file was deleted: its address answers 404.
+		$pictures = pg_product_group_pictures($row);
+		$here     = pg_product_pictures_read($pictures);
+
+		$out['images'] = array_map('pg_product_picture_url', array_values(array_filter($pictures, function ($name) use ($here) {
+			return pg_product_picture_shown($name, $here) !== '';
+		})));
 
 	}
 
@@ -93,7 +102,7 @@ function api_product_group_present($row, $extras = array(), $full = false, $with
 // per row, for the same reason the product listing does not.
 function api_product_group_extras($ids, $with_options = false) {
 
-	$extras = array('attributes' => array(), 'products' => array());
+	$extras = array('attributes' => array(), 'products' => array(), 'images' => array());
 
 	$ids = array_values(array_unique(array_map('intval', $ids)));
 
@@ -104,6 +113,15 @@ function api_product_group_extras($ids, $with_options = false) {
 	}
 
 	$in = implode(',', $ids);
+
+	// The groups' own pictures, asked once: none whose file was deleted.
+	$covers = pg_product_rows_pictures_shown(api_rows("SELECT id, image_name FROM product_groups WHERE id IN (" . $in . ") AND image_name != ''"));
+
+	foreach ($covers as $row) {
+
+		$extras['images'][(int)$row['id']] = $row['image_name'];
+
+	}
 
 	// A binned product keeps its group links so that restoring it puts it back
 	// where it was, but it is off the shop: GET /products does not list it and
@@ -474,6 +492,16 @@ function api_product_groups_update($params) {
 
 	}
 
+	// The whole list of pictures, the cover first: a column for the cover,
+	// rows of their own for the others.
+	$images = api_products_images($params);
+
+	if ($images !== null) {
+
+		$set[] = "image_name = '" . escape(isset($images[0]) ? $images[0] : '') . "'";
+
+	}
+
 	// Publishing is not one column. It runs down the tree, so it is only sent
 	// on when the value actually changes - the same check the group screen
 	// makes before calling the same function.
@@ -548,6 +576,12 @@ function api_product_groups_update($params) {
 				timestamp = UNIX_TIMESTAMP()
 			WHERE id = '" . $id . "'
 			LIMIT 1");
+
+		if ($images !== null) {
+
+			pg_product_group_pictures_more_save($id, $images, array('api' => true));
+
+		}
 
 	}
 
@@ -785,6 +819,8 @@ function api_product_groups_create($params) {
 		? api_product_group_product_ids($params['product_ids'], 'product_ids')
 		: array();
 
+	$images = api_products_images($params);
+
 	api_dry_run_stop('created', 'product_group', array('name' => $name, 'parent_id' => $parent_id, 'products' => count($product_ids)));
 
 	$id = pg_catalog_group_create(api_product_group_create_data($params, $name, $parent_id, $product_ids), $app['owner'], array('api' => true));
@@ -792,6 +828,12 @@ function api_product_groups_create($params) {
 	if ($id <= 0) {
 
 		api_fail_server(lang('The product group could not be created.'));
+
+	}
+
+	if ($images) {
+
+		pg_product_group_pictures_save($id, $images, array('api' => true));
 
 	}
 
@@ -818,6 +860,8 @@ function api_product_groups_create($params) {
 // (pg_variant_whole_plan(), pg_variant_whole_row_problem()). Shaped as pg_pb_decode_variants() shapes the
 // screen's rows; a row sent without a price is priced by the rules.
 function api_product_group_variant_rows($raw) {
+
+	require_once(dirname(__FILE__) . '/inventory.php');
 
 	$rows = array();
 	$skus = array();
@@ -1583,6 +1627,7 @@ function api_product_group_schema() {
 		'meta_description' => 'string',
 		'meta_keywords'    => 'string',
 		'keywords'         => 'string',
+		'images'           => 'string[]',
 		'child_ids'        => 'integer[]',
 		'affected'         => array('groups' => 'integer', 'products' => 'integer'),
 		'added'            => 'integer',

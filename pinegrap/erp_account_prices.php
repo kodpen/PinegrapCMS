@@ -144,8 +144,11 @@ $output_price_account = '';
 if ($shared) {
     $options_html = '<option value="0">' . h(lang('Its own prices')) . '</option>';
 
-    foreach (erp_account_price_pointer_options(erp_accounts(array('kind' => 'customer')), $account_id, $price_account_id) as $option_id => $option_title) {
-        $options_html .= '<option value="' . (int) $option_id . '"' . (($option_id === $price_account_id) ? ' selected' : '') . '>' . h($option_title) . '</option>';
+    $listed_accounts = erp_accounts(array('kind' => 'customer'));
+    $account_labels = erp_account_list_labels($listed_accounts);
+
+    foreach (array_keys(erp_account_price_pointer_options($listed_accounts, $account_id, $price_account_id)) as $option_id) {
+        $options_html .= '<option value="' . (int) $option_id . '"' . (($option_id === $price_account_id) ? ' selected' : '') . '>' . h($account_labels[$option_id]) . '</option>';
     }
 
     // An account others follow cannot follow another (one hop): the list is
@@ -280,7 +283,7 @@ pg_page_shell([
             <div class="card my-7" id="erp_prices">
                 ' . ($list_rows ? pg_list_table_html($list['source'], $list['page'], lang('Account prices')) : '<p class="text-center fg-secondary py-7 mb-0">' . lang('No product has a price of its own for this account yet. Find one below and add it.') . '</p>') . '
                 ' . (($account_rate > 0) ? '<p class="pg-text-2 px-5 mt-5 mb-0">' . h(lang(array('string' => 'Every product that is not on this list: {var:1}% off its list price.', 'vars' => erp_account_rate_shown($account_rate, erp_number_separators()['decimal'])))) . '</p>' : '') . '
-                <div class="form-text px-5 pb-5">' . lang('A price replaces the list price; with no price, the discount applies to the list price. Clear both to take the product off the list. Prices are in the catalogue\'s basis, the way the list price is.'). '</div>
+                <div class="form-text px-5 pb-5">' . lang('A price replaces the list price; with no price, the discount applies to the list price. Clear both to take the product off the list. Prices are in the catalogue\'s basis, the way the list price is.') . ' ' . lang('An account price above the list price raises nothing: the list price is charged.'). '</div>
             </div>
 
             ' . ((!$readonly && $ready) ? '<div class="card pg-card my-7">

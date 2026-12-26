@@ -12,7 +12,7 @@ description: A scheduled action converted into a flow (anchor converted, #2558):
 
 ## How does it run?
 - `ws_flow_anchor_start()` also takes a `manual` start box: card Run now or a chain; publishing it keeps the row active with rule trigger (not cancelled). Start box says "Started by “X”.", "Started by hand." or the kind.
-- Context adds `anchor_id`, `source`, `source_result`; `ws_step_action_row()` (steps.php) makes the boxes write as the action: id, card, channel, name, {{run}}, chain source run `sched_run`, "since the last run" from the run before.
+- Context adds `anchor_id`, `source`, `source_result`; `ws_step_action_row()` (steps.php) makes the boxes write as the action: id, card, channel, name, {{run}}, chain source run `sched_run`, "since the last run" by `workspace-flows-count-window.md`.
 - `ws_scheduled_execute()` does not report a converted start; the run's end (`ws_flow_run_refresh()`, heal, cancel, `ws_flow_runs_cancel_ids()`) calls `ws_flow_anchor_run_ended()`: `ws_scheduled_runs` status (cancelled = skipped), a "flow run N …" line, a one-off failed, then `ws_scheduled_report()` with `ws_scheduled_run_news()`. A condition box that left on no makes it skipped with its sentence (`ws_flow_anchor_skip_reason()`), as its rules did.
 
 ## Who changes it?

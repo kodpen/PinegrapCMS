@@ -21,6 +21,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The labels and actions of the 3D drawings part.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_layer.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_things.php');
+
 /**
  * The parts of the editor that keep their own labels: the core, then each
  * tool beside its script (assets/js/pg_image_editor_<part>.js), in the
@@ -31,7 +35,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_image_editor_parts()
 {
-    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'svgpictures', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'notes', 'shadow', 'light', 'style', 'menu');
+    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'svgpictures', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'notes', 'shadow', 'drawing3d', 'drawing3dhand', 'drawing3dloop', 'drawing3dturning', 'light', 'style', 'menu');
 }
 
 /**
@@ -45,6 +49,11 @@ function pg_image_editor_parts()
 function pg_image_editor_strings()
 {
     $strings = array();
+
+    // Loaded only where the editor is: every request loads this file.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_hand.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_turning.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_loop.php');
 
     foreach (pg_image_editor_parts() as $part) {
         $strings = array_merge($strings, call_user_func('pg_image_editor_strings_' . $part));
@@ -95,6 +104,8 @@ function pg_image_editor_strings_core()
         // Save leaves the canvas open: the line over the stage says it.
         'saved'          => lang('Saved'),
         'saveError'      => lang('The image could not be saved.'),
+        // A new canvas sent before anything was put on it.
+        'canvasEmpty'    => lang('The canvas is empty. Add something to it first.'),
         'done'           => lang('Done'),
         'cancel'         => lang('Cancel'),
         'fullscreen'     => lang('Full screen'),
@@ -255,6 +266,9 @@ function pg_image_editor_config()
         // The right panel's Assistant tab (pg_image_editor_assistant.js);
         // null where the person has no talk with an assistant.
         'assistant'      => pg_image_editor_assistant_config(isset($GLOBALS['user']) ? $GLOBALS['user'] : null),
+        // 3D drawings (pg_image_editor_drawing3d.js); null while they are
+        // not offered.
+        'drawing3d'      => pg_image_editor_drawing3d_config(),
     );
 }
 
@@ -883,122 +897,36 @@ function pg_image_editor_refusal($message, $status = 200, $code = '')
 }
 
 /**
- * Whether a file is a Workspace conversation's that this person does not
- * read, so the editor neither opens, sends nor writes it: the rule
- * get_file.php applies to its address (pg_ws_channel_file_verdict(),
- * pg_ws_note_file_verdict()). Staff pass every folder's edit check, so
- * without it a manager outside a private channel, mailbox room, direct
- * message or note read its pictures through the editor (open, versions,
- * base) and could write over them.
+ * Whether a request of the editor names a file this person may not open
+ * (pg_file_open()): the edit right on its folder alone neither reads nor
+ * copies it. A file that is not there, and an ERP document, are left to the
+ * action, which says so in its own words.
  *
- * @param array $row  files row: id, name, folder
- * @param array $user validate_user(): id, role, manage_workspace
+ * @param array $files pg_image_editor_request_files(): ids, names
+ * @param array $user
  * @return bool
  */
-function pg_image_editor_workspace_closed($row, $user)
+function pg_image_editor_files_refused($files, $user)
 {
-    $folder = (int) $row['folder'];
-    $me = (int) $user['id'];
-    $role = (int) $user['role'];
-    $channel = null;
-    $legacy = false;
+    $where = array();
 
-    if (($folder > 0) && pg_schema_has('ws_channels', 'folder_id')) {
-        $channel = db_item("SELECT id AS channel_id, kind, 0 AS deleted_at FROM ws_channels WHERE folder_id = '" . $folder . "' LIMIT 1");
+    if ($files['ids']) {
+        $where[] = 'id IN (' . implode(',', array_map('intval', $files['ids'])) . ')';
+    }
 
-        // A channel's own note is read by whoever reads its channel.
-        if (!$channel && pg_schema_has('ws_notes', 'owner_channel_id')) {
-            $channel = db_item("SELECT c.id AS channel_id, c.kind, 0 AS deleted_at FROM ws_notes n
-                INNER JOIN ws_channels c ON c.id = n.owner_channel_id
-                WHERE n.folder_id = '" . $folder . "' AND n.owner_channel_id > 0 LIMIT 1");
+    if ($files['names']) {
+        $where[] = "name IN ('" . implode("', '", array_map('e', $files['names'])) . "')";
+    }
+
+    $rows = $where ? db_items("SELECT id, name, folder AS folder_id, attachment FROM files WHERE " . implode(' OR ', $where)) : array();
+
+    foreach (pg_files_open(is_array($rows) ? $rows : array(), $user) as $answer) {
+        if (!$answer['open'] && ($answer['reason'] !== 'erp')) {
+            return true;
         }
-
-        // A person's note shared in a public channel is read by the team.
-        if (!$channel && pg_schema_has('ws_notes', 'folder_id') && pg_schema_has('ws_note_shares')) {
-            $channel = db_item("SELECT c.id AS channel_id, c.kind, 0 AS deleted_at FROM ws_notes n
-                INNER JOIN ws_note_shares s ON s.note_id = n.id AND s.channel_id > 0
-                INNER JOIN ws_channels c ON c.id = s.channel_id AND c.kind = 'public'
-                WHERE n.folder_id = '" . $folder . "' LIMIT 1");
-        }
-    } elseif (($folder <= 0) && preg_match('/^ws-[0-9]+-[0-9]+-[0-9a-f]+\./i', (string) $row['name']) && pg_schema_has('ws_messages')) {
-        // An attachment from before the channels' folders.
-        $legacy = true;
-        $channel = db_item("SELECT m.channel_id, m.deleted_at, c.kind FROM ws_messages m
-            LEFT JOIN ws_channels c ON c.id = m.channel_id
-            WHERE m.file_id = '" . (int) $row['id'] . "' ORDER BY m.id LIMIT 1");
-        $channel = $channel ? $channel : array('channel_id' => 0, 'deleted_at' => 0, 'kind' => '');
     }
 
-    $note = null;
-
-    if (!$channel && ($folder > 0) && pg_schema_has('ws_notes', 'folder_id')) {
-        $note = db_item("SELECT id, user_id, " . (pg_schema_has('ws_notes', 'owner_channel_id') ? 'owner_channel_id' : '0 AS owner_channel_id') . "
-            FROM ws_notes WHERE folder_id = '" . $folder . "' LIMIT 1");
-    }
-
-    if (!$channel && !$note) {
-        return false;
-    }
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/workspace_file_gate.php');
-
-    $excluded = pg_schema_has('ws_profiles') && ((int) db_value("SELECT excluded FROM ws_profiles WHERE user_id = '" . $me . "'") === 1);
-    $team = pg_ws_file_team($role, $excluded, !empty($user['manage_workspace']));
-
-    if ($note) {
-        if ((int) $note['owner_channel_id'] > 0) {
-            $reader = (bool) db_value("SELECT 1 FROM ws_channel_members WHERE channel_id = '" . (int) $note['owner_channel_id'] . "' AND user_id = '" . $me . "' LIMIT 1");
-        } else {
-            $reader = ((int) $note['user_id'] === $me) || (bool) db_value("SELECT 1 FROM ws_note_shares s
-                LEFT JOIN ws_channel_members m ON m.channel_id = s.channel_id AND s.channel_id > 0 AND m.user_id = '" . $me . "'
-                WHERE s.note_id = '" . (int) $note['id'] . "' AND (s.user_id = '" . $me . "' OR m.user_id IS NOT NULL) LIMIT 1");
-        }
-
-        return (pg_ws_note_file_verdict($role, $reader, $team) === 'refuse') || pg_image_editor_note_locked($folder, $me);
-    }
-
-    $id = (int) $channel['channel_id'];
-    $kind = (string) $channel['kind'];
-    $in = ($id > 0) && ($kind !== 'public') && (bool) db_value("SELECT 1 FROM ws_channel_members WHERE channel_id = '" . $id . "' AND user_id = '" . $me . "' LIMIT 1");
-
-    // Staff who opened a private channel for inspection while no member of
-    // staff is in it.
-    $audit = ($id > 0) && $team && !$in && ($role < 3) && !empty($_SESSION['software']['ws_audit'][$id])
-        && !db_value("SELECT 1 FROM ws_channel_members m JOIN user u ON u.user_id = m.user_id WHERE m.channel_id = '" . $id . "' AND u.user_role < 3 LIMIT 1");
-
-    return (pg_image_editor_workspace_verdict($legacy, $kind, $role, $team, $in, $audit, (int) $channel['deleted_at'] > 0) === 'refuse')
-        || (!$legacy && pg_image_editor_note_locked($folder, $me));
-}
-
-// Whether the folder is a note's behind this person's closed notes lock, as
-// get_file.php asks it after the readers' verdict.
-function pg_image_editor_note_locked($folder, $user_id)
-{
-    if (((int) $folder <= 0) || !pg_schema_has('ws_note_locks') || !pg_schema_has('ws_notes', 'folder_id')) {
-        return false;
-    }
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
-
-    return ws_note_lock_folder_closed((int) $folder, (int) $user_id);
-}
-
-/**
- * The address rule of get_file.php for a channel's file, as the editor asks
- * it: open (a reader of the channel), folder (the folder's own rights
- * decide) or refuse. An attachment from before the channels' folders
- * (legacy) opens only to the channel's readers while its message stands.
- * Pure.
- *
- * @return string
- */
-function pg_image_editor_workspace_verdict($legacy, $kind, $role, $team, $in, $audit, $deleted)
-{
-    if (!$legacy) {
-        return pg_ws_channel_file_verdict($kind, $role, $team, $in, $audit);
-    }
-
-    return ($team && ($kind !== '') && !$deleted && (($kind === 'public') || $in || $audit)) ? 'open' : 'refuse';
+    return false;
 }
 
 /**
@@ -1033,8 +961,8 @@ function pg_image_editor_file($file_id, $user)
         return array('refusal' => pg_image_editor_refusal(lang('Access denied'), 403));
     }
 
-    // A conversation's file opens only for its readers, as by its address.
-    if (pg_image_editor_workspace_closed($row, $user)) {
+    // Only who may open the file, as by its address.
+    if (pg_file_refused($row['id'], $user)) {
         return array('refusal' => pg_image_editor_refusal(lang('Sorry, we could not find the file.')));
     }
 
@@ -1499,7 +1427,7 @@ function pg_image_editor_save($request, $user)
         return pg_image_editor_refusal(lang('Invalid request.'));
     }
 
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     if ($check['artboard']) {
         return pg_image_editor_save_canvas($request, $check['artboard'], $mode, $user);
@@ -1604,6 +1532,8 @@ function pg_image_editor_save($request, $user)
     // A copy keeps no document: its pictures live in its pixels only.
     if ($mode === 'replace') {
         $record = pg_image_editor_pictures_saved($record, $request, (int) $file['row']['folder'], $user);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_loop.php');
+        $record = pg_drawing_3d_loops_saved($record, $request, (int) $file['row']['folder'], $user);
     }
 
     if (($mode === 'replace') && $base && ($record[0]['status'] === 'success')) {
@@ -1899,10 +1829,14 @@ function pg_image_editor_api($body, $user)
         return pg_image_editor_save($request, $user);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_hand.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_turning.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_loop.php');
+
     // Any other action is a tool's, pg_image_editor_action_<name>($request,
     // $user) at the end of this file. The name is checked first, so a request
     // reaches only those functions.
-    if (preg_match('/^[a-z][a-z_]{0,30}$/', $action) && function_exists('pg_image_editor_action_' . $action)) {
+    if (preg_match('/^[a-z][a-z0-9_]{0,30}$/D', $action) && function_exists('pg_image_editor_action_' . $action)) {
         return call_user_func('pg_image_editor_action_' . $action, $request, $user);
     }
 
@@ -4040,10 +3974,17 @@ function pg_image_editor_picture_list($value)
  *
  * @param array $record   pg_image_editor_record()'s answer
  * @param array $request  the save request; its doc_object is changed
- * @return array $record, with pictures: layer id => {id, url}
+ * @return array $record, with pictures: layer id => {id, url}, and turns
+ *               when the save carried views (pg_drawing_3d_turns_saved())
  */
 function pg_image_editor_pictures_saved($record, &$request, $folder, $user)
 {
+    // The views of a turning object are kept as they came, by their own part.
+    if (isset($request['turns'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_turning.php');
+        $record = pg_drawing_3d_turns_saved($record, $request, $folder, $user);
+    }
+
     $list = pg_image_editor_picture_list(isset($request['pictures']) ? $request['pictures'] : null);
 
     if (($record[0]['status'] !== 'success') || !$list || !check_edit_access($folder) || pg_folder_binned($folder)) {
@@ -4306,8 +4247,8 @@ function pg_image_editor_canvas_file($file_id, $user)
         return array('refusal' => pg_image_editor_refusal(lang('Access denied'), 403));
     }
 
-    // A conversation's file opens only for its readers, as by its address.
-    if (pg_image_editor_workspace_closed($row, $user)) {
+    // Only who may open the file, as by its address.
+    if (pg_file_refused($row['id'], $user)) {
         return array('refusal' => pg_image_editor_refusal(lang('Sorry, we could not find the file.')));
     }
 
@@ -4504,6 +4445,10 @@ function pg_image_editor_save_canvas($request, $board, $mode, $user)
 
     $record = pg_image_editor_record(($mode === 'replace') ? 'replace' : 'new', $name, $folder, $kind, $row, $user);
     $record = pg_image_editor_pictures_saved($record, $request, $folder, $user);
+
+    // The loops of 3D drawings, for a page's pictures.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_loop.php');
+    $record = pg_drawing_3d_loops_saved($record, $request, $folder, $user);
 
     if ($record[0]['status'] === 'success') {
         $record[0]['mode'] = $mode;
@@ -5134,7 +5079,7 @@ function pg_image_editor_canvas_export($source, $name, $folder_id, $format, $use
             return $fail(lang('Invalid request.'));
         }
 
-        @set_time_limit(60);
+        pg_time_limit(60);
 
         list($edit, $engine) = pg_image_editor_export_edit($check['edit'], $export);
         $report = pg_image_edit_apply($source, $edit, $engine);
@@ -5502,7 +5447,7 @@ function pg_image_editor_action_estimate($request, $user)
 
     $export = pg_image_editor_export_start($export, $request, $source);
 
-    @set_time_limit(60);
+    pg_time_limit(60);
 
     list($edit, $engine) = pg_image_editor_export_edit($edit, $export);
     $report = pg_image_edit_apply($source, $edit, $engine);
@@ -5659,8 +5604,8 @@ function pg_image_editor_svg_file($file_id, $user)
         return array('refusal' => pg_image_editor_refusal(lang('Access denied'), 403));
     }
 
-    // A conversation's file opens only for its readers, as by its address.
-    if (pg_image_editor_workspace_closed($row, $user)) {
+    // Only who may open the file, as by its address.
+    if (pg_file_refused($row['id'], $user)) {
         return array('refusal' => pg_image_editor_refusal(lang('Sorry, we could not find the file.')));
     }
 
@@ -6665,7 +6610,7 @@ function pg_image_editor_animation_open($file_id, $user)
         return null;
     }
 
-    if (pg_image_editor_workspace_closed($row, $user)) {
+    if (pg_file_refused($row['id'], $user)) {
         return pg_image_editor_refusal(lang('Sorry, we could not find the file.'));
     }
 
@@ -6920,7 +6865,7 @@ function pg_image_editor_action_animation($request, $user)
         return pg_image_editor_refusal(lang('Invalid request.'));
     }
 
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     $canvas = pg_image_editor_canvas_is_doc($doc);
     $file_id = isset($request['file_id']) ? (int) $request['file_id'] : 0;
@@ -6964,7 +6909,7 @@ function pg_image_editor_action_animation($request, $user)
                 return pg_image_editor_refusal(lang('ERP documents are read-only in the file manager.'), 403);
             }
 
-            if (pg_image_editor_workspace_closed($self['row'], $user)) {
+            if (pg_file_refused($self['row']['id'], $user)) {
                 return pg_image_editor_refusal(lang('Sorry, we could not find the file.'));
             }
 
@@ -7021,7 +6966,7 @@ function pg_image_editor_action_animation($request, $user)
         $target = $made['row'];
 
         if (pg_folder_binned((int) $target['folder']) || !check_edit_access((int) $target['folder']) || (((int) $target['design'] === 1) && ($user['role'] > 1))
-            || pg_image_editor_workspace_closed($target, $user)) {
+            || pg_file_refused($target['id'], $user)) {
             return pg_image_editor_refusal(lang('Access denied'), 403);
         }
 
@@ -7573,7 +7518,7 @@ function pg_image_editor_render($path, $request, $png = false)
         return $refused;
     }
 
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     $edit = $check['edit'];
     $edit['first_frame'] = true;
@@ -8846,7 +8791,7 @@ function pg_image_editor_upload_place($request, $user, $format, $stem_default, $
         return pg_image_editor_refusal(lang('Access denied'), 403);
     }
 
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     $stem = pg_file_name_stem(trim(isset($request['name']) ? (string) $request['name'] : ''));
     $name = get_unique_name(array('name' => prepare_file_name((($stem !== '') ? $stem : $stem_default) . '.' . $format), 'type' => 'file'));
@@ -9470,7 +9415,7 @@ function pg_image_editor_strings_starts()
         'startStoryTipsHead'      => lang('Did you know?'),
         'startStoryTipsLine'      => lang('Three things our customers love'),
         'startStoryTipsOne'       => lang('Free delivery on every order'),
-        'startStoryTipsTwo'       => lang('Returns within 30 days'),
+        'startStoryTipsTwo'       => lang('Easy returns'),
         'startStoryTipsThree'     => lang('Friendly help every day'),
         'startStoryTipsMore'      => lang('Swipe up to learn more'),
         'startBannerSaleSmall'    => lang('End of season'),
@@ -9719,6 +9664,8 @@ function pg_image_editor_strings_looks()
 function pg_image_editor_strings_frames()
 {
     return pg_image_editor_strings_layouts() + pg_image_editor_strings_devices() + array(
+        // The panel's title over a selected frame.
+        'layer_frame'       => lang('Picture frame'),
         'elementSet_frames' => lang('Picture frames'),
         'frameCircle'       => lang('Circle'),
         'frameRounded'      => lang('Rounded square'),
@@ -9735,6 +9682,17 @@ function pg_image_editor_strings_frames()
         'frameRemove'       => lang('Remove picture'),
         'frameError'        => lang('The picture could not be put in the frame.'),
         'frameFor'          => lang('Pick a picture to fill the frame.'),
+        // Asked before a save or an export that would show an empty frame.
+        'framesEmptyOne'     => lang('One picture frame is still empty'),
+        'framesEmptyMany'    => lang('{n} picture frames are still empty'),
+        'framesEmptyNote'    => lang('An empty frame comes out as a grey shape with the words “{words}”.'),
+        'framesEmptyWhere'   => lang('On: {list}'),
+        'framesEmptyMore'    => lang('and {n} more'),
+        'framesEmptyShow'    => lang('Go to the first one'),
+        'framesEmptyShowOne' => lang('Go to the frame'),
+        'framesEmptyDrop'    => lang('Take the empty ones out'),
+        'framesEmptyDropOne' => lang('Take it out'),
+        'framesEmptyKeep'    => lang('Go on as it is'),
     );
 }
 
@@ -10115,6 +10073,7 @@ function pg_image_editor_strings_notes()
         'notesName'    => lang(array('string' => 'Note {var:1}', 'vars' => '{n}')),
         'notesRemove'  => lang(array('string' => 'Remove note {var:1}', 'vars' => '{n}')),
         'notesShow'    => lang('Show it on the canvas'),
+        'notesStood'   => lang(array('string' => 'Note {var:1} is shown faded where it stood.', 'vars' => '{n}')),
         'notesKeys'    => lang('The arrow keys move the note, with Shift by 10 pixels. Alt with an arrow key sizes an area. Delete removes the note.'),
         'notesScope'   => lang('With notes the assistant may change the whole canvas.'),
         // Where a note stands.

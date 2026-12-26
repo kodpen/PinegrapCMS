@@ -22,6 +22,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/advanced_filters.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_hold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_link_search.php');
 
 // A value changed in place on the list (pg_list_edit_request() in
 // includes/fn/output.php), answered in JSON before the screen is drawn.
@@ -242,15 +243,6 @@ if (($_GET['summary'] ?? '') === 'cards') {
 // or a period changed there keeps it open.
 $summary_query = ($summary_view ? '&view=summary' : '') . '&list_tab=' . urlencode($list_tab);
 
-$date_type_last_modified_selected = '';
-$date_type_submitted_selected = '';
-
-if (($_SESSION['software']['forms']['view_submitted_forms']['date_type'] ?? '') == 'last modified') {
-    $date_type_last_modified_selected = ' selected="selected"';
-} else {
-    $date_type_submitted_selected = ' selected="selected"';
-}
-
 // find the oldest date type timestamp (this will be used later in a couple of places)
 $query = "SELECT MIN($date_type_column) FROM forms";
 $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
@@ -373,21 +365,20 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
     echo "\xEF\xBB\xBF";
 
     // The import recognises these leading columns (pg_submitted_form_import_fixed_columns()).
-    echo '"' . implode('","', pg_submitted_form_export_columns()) . '"';
+    $headings = pg_submitted_form_export_columns();
 
     // if custom form is a quiz, then include quiz score column
     if ($quiz == 1) {
-        print ',"quiz_score"';
+        $headings[] = 'quiz_score';
     }
 
     foreach ($export_fields as $export_field) {
-        // replace quotation mark with two quotation marks
-        $column_name = str_replace('"', '""', $export_field['name']);
-
-        print ',"' . $column_name . '"';
+        $headings[] = $export_field['name'];
     }
 
-    print "\n";
+    // Written as the import reads it: a cell ending in a backslash does not
+    // take the next one into itself.
+    print pg_csv_export_line($headings, array());
 
     // get all forms that match filters (the folder rule is part of them)
     $query =
@@ -420,25 +411,6 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
     $number_of_forms = 0;
 
     foreach ($forms as $form) {
-        $form_name = csv_cell($form['form_name']);
-        $quiz_score = $form['quiz_score'];
-        $reference_code = csv_cell($form['reference_code']);
-
-        if ($form['complete']) {
-            $status = lang('Complete');
-        } else {
-            $status = lang('Incomplete');
-        }
-
-        $address_name = csv_cell($form['address_name']);
-        $tracking_code = csv_cell($form['tracking_code']);
-        $affiliate_code = csv_cell($form['affiliate_code']);
-        $http_referer = csv_cell($form['http_referer']);
-        $submitted = pg_csv_export_time($form['submitted_timestamp']);
-        $last_modified = pg_csv_export_time($form['last_modified_timestamp']);
-        $member_id = csv_cell($form['member_id']);
-        $form_editor = csv_cell($form['form_editor']);
-
         $ip_address = $form['ip_address'];
         
         // If the IP address is 0.0.0.0, then we don't know the IP address, so set the value to empty string.
@@ -446,11 +418,26 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
             $ip_address = '';
         }
 
-        print '"' . $form_name . '","' . $reference_code . '","' . $status . '","' . $address_name . '","' . $tracking_code . '","' . $affiliate_code . '","' . $http_referer . '","' . $ip_address . '","' . $submitted . '","' . $last_modified . '","' . $member_id . '","' . $form_editor . '"';
+        // Guarded against formulas: the text cells, by their place below.
+        $cells = array(
+            $form['form_name'],
+            $form['reference_code'],
+            $form['complete'] ? lang('Complete') : lang('Incomplete'),
+            $form['address_name'],
+            $form['tracking_code'],
+            $form['affiliate_code'],
+            $form['http_referer'],
+            $ip_address,
+            pg_csv_export_time($form['submitted_timestamp']),
+            pg_csv_export_time($form['last_modified_timestamp']),
+            $form['member_id'],
+            $form['form_editor'],
+        );
+        $text_cells = array(0, 1, 3, 4, 5, 6, 10, 11);
 
         // if custom form is a quiz, then include quiz score
         if ($quiz == 1) {
-            print ',"' . $quiz_score . '"';
+            $cells[] = $form['quiz_score'];
         }
 
         // The stored values of this form, by field; a check box group keeps
@@ -463,10 +450,11 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         }
 
         foreach (pg_submitted_form_export_row($export_fields, $values) as $data) {
-            print ',"' . csv_cell($data) . '"';
+            $text_cells[] = count($cells);
+            $cells[] = $data;
         }
 
-        print "\n";
+        print pg_csv_export_line($cells, $text_cells);
 
         $number_of_forms++;
     }
@@ -507,9 +495,13 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
 
     $number_of_forms = 0;
 
+    // Thousands of forms, each with its files, comments and bell rows, as
+    // under Delete Selected: cut off half way, nothing said what was gone.
+    pg_time_limit(0);
+
     foreach ($forms as $form) {
         // The record with its files, signatures, views and comment thread.
-        if (pg_submitted_form_delete($form['id']) === false) {
+        if (pg_submitted_form_delete($form['id'], array('mail' => !empty($_GET['tell_customer']))) === false) {
             output_error(lang('Query failed.'));
         }
 
@@ -539,6 +531,11 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         log_activity(lang(array('string'=>'{var:1} submitted form(s) from custom form(s) ({var:2}) were deleted','vars'=>array(pg_format_number($number_of_forms, 0),$custom_form_list ) )) , $_SESSION['sessionusername']);
 
         $liveform->add_notice( lang(array('string'=>'{var:1} form(s) were deleted','vars'=>pg_format_number($number_of_forms, 0))) );
+
+        // What became of their fee orders.
+        foreach (pg_form_fee_delete_notices(pg_form_fee_delete_results(), true, ($user['role'] < 3) || $user['manage_ecommerce']) as $fee_notice) {
+            $liveform->{$fee_notice['warning'] ? 'add_warning' : 'add_notice'}($fee_notice['html']);
+        }
     } else {
         $liveform->add_notice(lang('No forms were deleted'));
     }
@@ -679,6 +676,26 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         $output_answered_filter .= '<a class="pg-button pg-button-quiet pg-button-sm active" role="button" aria-pressed="true" title="' . h(lang('Show every date in the range again')) . '" href="view_submitted_forms.php?recent=0' . h($summary_query) . '"><i class="bi bi-clock-history" aria-hidden="true"></i>' . h($recent_labels[$recent]) . '<i class="bi bi-x" aria-hidden="true"></i></a>';
     }
 
+    // Three filters only a link sets, each a chip that takes it off: the words
+    // a link searched the list for ('query'), the dates read by when a form
+    // was submitted ('date_type'), not by its last change, and what visitors
+    // sent ('sender', pg_form_visitor_sql()). They stand on
+    // a line of their own: on a phone the toolbar's filters are a row that
+    // scrolls sideways, where a chip is out of sight.
+    $link_search = pg_submitted_form_list_value($list_state, 'query');
+    $link_search_off = 'view_submitted_forms.php?query=' . $summary_query;
+    $output_link_filters = pg_list_link_search_chip($link_search, $link_search_off);
+
+    if ($date_type_column === 'submitted_timestamp') {
+        $output_link_filters .= pg_list_link_chip('calendar-check', lang('By submission date'),
+            lang('Filter the dates by the last change again'), 'view_submitted_forms.php?date_type=last+modified' . $summary_query);
+    }
+
+    if (pg_submitted_form_list_value($list_state, 'sender') === 'visitors') {
+        $output_link_filters .= pg_list_link_chip('person', lang('Sent by visitors'),
+            lang('Show the forms staff made or saved for later too'), 'view_submitted_forms.php?sender=any' . $summary_query);
+    }
+
     // The question names the contacts the selected forms made and, on a site
     // with Record rows fields, the rows that go too: the selection is counted
     // by delete_submitted_forms.php (rows_count) as the button is pressed, which
@@ -757,6 +774,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         foreach (pg_submitted_form_list_field_boxes($checked_page_ids, pg_submitted_form_list_field_rows($checked_page_ids)) as $box) {
             $field_id = $box['id'];
             $field_label = pg_submitted_form_list_field_label($box['label'], $box['name']);
+            $field_label['text'] = pg_form_answers_label($field_label['text'], !empty($box['retired']));
 
             $output_form_fields .=
             '<div class="col-12 sm:col-6 md:col-12 my-1">
@@ -904,7 +922,9 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
     $may_design = pg_designer_is_full($user);
     $output_create_button = pg_submitted_form_create_button($may_design, $output_add_submitted_form_url);
 
-    if (!pg_submitted_form_live_forms($custom_forms)) {
+    if ($link_search !== '') {
+        $list_source['empty'] = pg_list_link_search_empty($link_search, $link_search_off);
+    } elseif (!pg_submitted_form_live_forms($custom_forms)) {
         $list_source['empty'] = pg_submitted_form_list_no_form_empty($may_design);
     } else {
         $list_source['empty'] = pg_submitted_form_list_older_empty(
@@ -939,7 +959,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
                 }
             }
 
-            $mass_rows = pg_coll_rows_in_use() ? (array) pg_coll_rows_held_ids($mass_ids) : array();
+            $mass_rows = pg_coll_rows_in_use() ? (array) pg_coll_rows_held_ids($mass_ids, true) : array();
             $mass_rows_count = count($mass_rows);
             $mass_named_count = pg_coll_reference_named_count(array_merge($mass_target_ids, $mass_rows), $mass_ids);
         }
@@ -952,9 +972,24 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         $mass_question = trim(pg_coll_rows_delete_question(lang('WARNING: All forms that match the filters will be permanently deleted. This includes forms from all result pages that might exist. Please make sure that you perform an update to the filters before you attempt to delete. An update will allow you to see which forms will be deleted before you actually delete them. If you would like to continue with the deletion, please click OK. Otherwise, please click Cancel.'), $mass_rows_count, true, $mass_named_count)
             . ' ' . pg_submitted_form_contacts_question((int) ($mass_contacts_row['contacts'] ?? 0), array(), false)['stay']);
 
+        // The fee orders that go with them, and the switch for their e-mails.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_fee_delete.php');
+        $mass_fee = array('text' => '', 'check' => null);
+
+        if (pg_form_payment_ready()) {
+            $mass_fee_result = db_q("SELECT forms.id " . $list_filter['from'] . " " . $list_filter['where'] . ((trim($list_filter['where']) === '') ? 'WHERE' : ' AND') . " (forms.order_id > 0)", $list_filter['params']);
+            $mass_fee_ids = array();
+
+            while ($mass_fee_result && ($mass_row = mysqli_fetch_assoc($mass_fee_result))) {
+                $mass_fee_ids[] = (int) $mass_row['id'];
+            }
+
+            $mass_fee = pg_form_fee_delete_question(pg_form_fee_delete_read($mass_fee_ids), true, false);
+        }
+
         $output_delete_forms_button = ' 
         <div class=" btn-group btn-group-sm flex-wrap">
-            <button type="submit" name="submit_data" value="Delete Forms" class="pg-button pg-button-ghost fg-emphasis-danger" data-confirm-content="' . h($mass_question) . '"><span class="bi bi-trash3-fill" aria-hidden="true"></span>' . lang(array('string'=>'Delete All Forms') ) . '</button>
+            <button type="submit" name="submit_data" value="Delete Forms" class="pg-button pg-button-ghost fg-emphasis-danger" ' . pg_form_fee_delete_confirm(trim($mass_question . ' ' . $mass_fee['text']), $mass_fee['check']) . '><span class="bi bi-trash3-fill" aria-hidden="true"></span>' . lang(array('string'=>'Delete All Forms') ) . '</button>
         </div>';
     }
 
@@ -965,6 +1000,10 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         lang('Period')      => pg_list_period_heading($_SESSION['software']['forms']['view_submitted_forms'] ?? array()),
         lang('Custom Form') => $view_forms_name,
     ));
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/lone_box_people.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/lone_box_people_screen.php');
+    $output_ticked_consents = pg_lone_box_entry_html($user);
 
     $output .=
     pg_page_shell(
@@ -1016,6 +1055,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
                 ' . $liveform->output_errors() . '
                 ' . $liveform->get_warnings() . '
                 ' . $liveform->output_notices() . '
+                ' . $output_ticked_consents . '
                 ' . pg_screen_toolbar(array(
                     'primary'   => $output_create_button,
                     'secondary' => array(
@@ -1060,6 +1100,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
                     ), $output_date_range_time, '', ($summary_view ? array('view' => 'summary') : array()) + array('list_tab' => $list_tab)),
                 ), array('class' => 'navigation')) . '
                 ' . $output_advanced_filters . '
+                ' . (($output_link_filters !== '') ? '<div class="d-flex flex-wrap gap-2 mb-4">' . $output_link_filters . '</div>' : '') . '
                 ' . ($summary_page_ids ? pg_submitted_form_list_view_tabs($summary_view, $list_tab) : '') . '
                 ' . ($summary_view ? '
                 <section class="pg-form-summary" data-pg-form-summary="view_submitted_forms.php?summary=cards&amp;list_tab=' . h(urlencode($list_tab)) . '" aria-busy="true" aria-label="' . h(lang('Summary')) . '">

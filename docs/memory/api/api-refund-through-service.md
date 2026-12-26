@@ -13,6 +13,7 @@ module: order_refund
 - With the ERP on and an owner with ERP rights (`pg_order_refund_by_lines()`) lines, as the screen asks: without them 422, whose `errors` name each open `line_id`. `amount` is then only compared (409 `amount_mismatch`).
 - On an invoiced order the ids are the invoice's lines, and `return_invoice_id` names the invoice a return is due on: `POST /erp/invoices/{id}/return` takes the same lines.
 - Else `amount`, in hundredths. More than total less refunded_amount: 409 with the screen's sentence.
+- What the lines gave goes back with them (`commerce/order-refund-by-lines-gives-back.md`): 409 `gift_card_spent` names a used gift card, 409 `gift_card_busy` one an order is using now.
 
 ## And the booking whose deposit the order is?
 - `cancel_booking` true cancels it with a refund of all that is left, behind the gate `orders.update` asks (`bookings:write`, 403). Left out it stays and its staff member is told (`commerce/booking-deposit-given-back.md`).
@@ -23,8 +24,8 @@ module: order_refund
 
 ## What when the payment service gives no clear answer?
 - As the screen: nothing is booked, the service's words are given. The route answers 200 with `changed` false and `service_refund.unclear` true: an error would give the Idempotency-Key back and the same call would send the money again.
-- The Site Log line (`pg_order_refund_unclear_line()`) is the trace, written for the screen's refund too. For an hour (`PG_ORDER_REFUND_UNCLEAR_WAIT`) any API refund of the order is refused with 409 `refund_unclear`, until `confirm_unclear` true says a person looked. Architect (2026-12-24).
-- The screen shows the warning and is not held back.
+- The Site Log line (`pg_order_refund_unclear_line()`) is the trace, written for the screen's refund too. For an hour (`PG_ORDER_REFUND_UNCLEAR_WAIT`) any API refund of the order is refused with 409 `refund_unclear`, until `confirm_unclear` true says a person looked, or staff recorded it on View Order (`commerce/order-refund-record-only.md`). Architect (2026-12-24).
+- The screen shows the warning, is not held back and offers to record the refund.
 - Limit: the line is found by its text, so a software language changed within the hour hides it.
 
 ## Who is refused?

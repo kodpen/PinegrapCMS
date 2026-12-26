@@ -141,20 +141,53 @@ function pg_required_product_sold($product)
 
 /**
  * Puts the product another one requires in the cart. False when it cannot be
- * bought now; the caller then shows pg_required_product_error().
+ * bought now; the caller then shows pg_required_product_error(). It goes to
+ * the recipient of the line that requires it, so a gift sent to one address
+ * opens no second parcel; a line that goes to nobody leaves it to
+ * add_order_item().
  *
  * @param int $product_id
+ * @param int $order_item_id the line that requires it
  * @return bool
  */
-function pg_required_product_add($product_id)
+function pg_required_product_add($product_id, $order_item_id)
 {
     if (pg_base_move_sale_held()) {
         return false;
     }
 
-    $product = db_item("SELECT enabled, selection_type, inventory, inventory_quantity, backorder FROM products WHERE id = '" . (int) $product_id . "'");
+    $product = db_item("SELECT enabled, selection_type, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder FROM products WHERE id = '" . (int) $product_id . "'");
 
-    return pg_required_product_sold($product ? $product : null) && (add_order_item($product_id, 1, 0, '', '') !== false);
+    if (!pg_required_product_sold($product ? $product : null)) {
+        return false;
+    }
+
+    $recipient = (string) db("SELECT ship_tos.ship_to_name FROM order_items INNER JOIN ship_tos ON ship_tos.id = order_items.ship_to_id WHERE order_items.id = '" . (int) $order_item_id . "'");
+
+    return add_order_item($product_id, 1, 0, $recipient, '') !== false;
+}
+
+/**
+ * Tells the shopper that a required product was put in the cart. Both are
+ * named as the cart lists them; the item code only where a product has no
+ * short description. HTML. Pure.
+ *
+ * @param array $product  the line that requires it: short_description, and
+ *                        name or product_name
+ * @param array $required short_description, name
+ * @return string
+ */
+function pg_required_product_notice($product, $required)
+{
+    $names = array();
+
+    foreach (array($product, $required) as $item) {
+        $names[] = h(pg_product_store_name(trim((string) ($item['short_description'] ?? '')), (string) ($item['name'] ?? $item['product_name'] ?? '')));
+    }
+
+    return lang(array(
+        'string' => '{var:1} requires {var:2}, so {var:2} has been added to your order.',
+        'vars'   => $names));
 }
 
 /**
@@ -475,7 +508,8 @@ function pg_cart_price_changes_take($order_id)
 }
 
 /**
- * What the shopper reads about the prices that moved, a sentence a product.
+ * What the shopper reads about the prices that moved, a sentence a product,
+ * after the one about the shop's changed rule for the tax in its prices.
  * HTML. Told where a cart or checkout page is drawn, which prices the cart
  * here first: a sent form keeps them for the page after it, and an order
  * being paid completes as it was sent.
@@ -494,13 +528,25 @@ function pg_cart_price_change_notices($order_id)
 
     update_order_item_prices();
 
+    $rule = pg_cart_tax_rule_notices($order_id);
     $changes = pg_cart_price_changes_take($order_id);
 
     if (!$changes) {
-        return array();
+        return $rule;
     }
 
-    // The amounts are in the cart's own money.
+    return array_merge($rule, pg_cart_price_change_sentences($order_id, $changes));
+}
+
+/**
+ * One sentence a product for prices that moved. HTML.
+ *
+ * @param int   $order_id the cart, whose own money the amounts are in
+ * @param array $changes  name, from, to (minor units)
+ * @return string[]
+ */
+function pg_cart_price_change_sentences($order_id, $changes)
+{
     $display = pg_order_display_begin($order_id);
     $notices = array();
 

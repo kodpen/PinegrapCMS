@@ -238,7 +238,8 @@ function pg_search_index_match($query)
  * a folder that exists, is not archived and is not in the Recycle Bin, and
  * is still in the site search; an item without a page (a file) is not in a
  * binned folder, and there is a file of its name (the row's title) in its
- * folder, which is not archived. The index is rebuilt once a day, so a page binned or
+ * folder, which is not archived. A comment's or a form's upload is never
+ * found: the folder says nothing of who may open it. The index is rebuilt once a day, so a page binned or
  * removed after a run was still found, with a link that answered 404, and a
  * page taken out of the site search was listed until then: the hourly delta
  * pass reads only searchable pages.
@@ -275,7 +276,7 @@ function pg_search_items_live_sql(array $binned_folder_ids, $draft_folder_id = n
          . " AND (search_items.page_id <> 0 OR EXISTS (SELECT 1 FROM files"
          . " INNER JOIN folder ON folder.folder_id = files.folder"
          . " WHERE files.name = search_items.title AND files.folder = search_items.folder_id"
-         . " AND files.design = '0' AND folder.folder_archived = '0'))";
+         . " AND files.design = '0' AND files.attachment = '0' AND folder.folder_archived = '0'))";
     if ($ids) {
         $sql .= " AND search_items.folder_id NOT IN (" . implode(',', $ids) . ")";
     }
@@ -292,13 +293,55 @@ function pg_search_items_live_sql(array $binned_folder_ids, $draft_folder_id = n
  */
 function pg_search_index_changed_files_sql()
 {
-    return "SELECT DISTINCT files.id, files.name, files.folder AS folder_id, files.description, files.type, files.size"
+    return "SELECT DISTINCT files.id, files.name, files.folder AS folder_id, files.attachment, files.description, files.type, files.size"
         . " FROM search_items INNER JOIN files ON files.name = search_items.title"
         . " INNER JOIN folder ON folder.folder_id = files.folder"
         . " WHERE search_items.page_id = 0"
         . " AND (search_items.folder_id <> files.folder OR search_items.timestamp <= files.timestamp)"
-        . " AND files.design = '0' AND folder.folder_archived = '0'"
+        . " AND files.design = '0' AND files.attachment = '0' AND folder.folder_archived = '0'"
         . " ORDER BY files.id ASC";
+}
+
+/**
+ * Take out of the index the rows of files whose folder alone does not say who
+ * may open them (pg_files_beyond_folder()): the search knows no more of a
+ * reader than the folders they may view. Every run starts with it, so a row
+ * from before this rule, or of a file that became one since, goes within the
+ * hour.
+ *
+ * @return int rows taken out
+ */
+function pg_search_index_drop_beyond()
+{
+    $after = 0;
+    $dropped = 0;
+
+    do {
+        $rows = db_items(
+            "SELECT search_items.id AS item_id, files.id, files.name, files.folder AS folder_id, files.attachment
+            FROM search_items INNER JOIN files ON files.name = search_items.title
+            WHERE search_items.page_id = 0 AND search_items.id > '" . $after . "'
+            ORDER BY search_items.id ASC
+            LIMIT 500");
+        $rows = is_array($rows) ? $rows : array();
+        $beyond = pg_files_beyond_folder($rows);
+        $items = array();
+
+        foreach ($rows as $row) {
+            $after = (int) $row['item_id'];
+
+            if (isset($beyond[(int) $row['id']])) {
+                $items[] = (int) $row['item_id'];
+            }
+        }
+
+        if ($items) {
+            db("DELETE FROM search_items WHERE id IN (" . implode(',', $items) . ")");
+            $dropped += count($items);
+        }
+    } while (count($rows) === 500);
+
+    return $dropped;
 }
 
 /**
@@ -607,6 +650,19 @@ function pg_search_index_refresh_soon()
         "UPDATE cron_runs SET last_run_at = LEAST(last_run_at, UNIX_TIMESTAMP() - ?)
          WHERE job_name = 'update_search_index'",
         array($interval)) !== false;
+}
+
+/**
+ * Have the whole index written again from the next scheduled tick, a pass
+ * under way included: it starts over.
+ *
+ * @return bool true when the job was made due
+ */
+function pg_search_index_rebuild_soon()
+{
+    pg_search_index_state_write(array('done' => true));
+
+    return pg_search_index_refresh_soon();
 }
 
 /**
@@ -1102,6 +1158,8 @@ function pg_search_index_delta_named(array $rows, array $live, array $old)
  */
 function pg_search_index_delta_named_targets()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_search_rows.php');
+
     $pages = array();
 
     foreach (db_items(
@@ -1140,7 +1198,7 @@ function pg_search_index_delta_named_targets()
             $names = implode(', ', $names);
             $found = pg_search_index_delta_named(
                 $rows,
-                (array) db_items("SELECT reference_code, address_name, last_modified_timestamp FROM forms WHERE $in_forms AND (address_name IN ($names))"),
+                pg_search_rows_dated(db_items("SELECT reference_code, address_name, last_modified_timestamp FROM forms WHERE $in_forms AND (address_name IN ($names))"), pg_search_rows_changed()),
                 $old_ready ? (array) db_items(
                     "SELECT form_old_address.address_name AS old_name, forms.reference_code, forms.address_name
                     FROM form_old_address
@@ -1361,16 +1419,31 @@ function pg_search_index_delta_new_targets()
     $codes = array();
 
     foreach (pg_search_open_lists() as $open) {
-        foreach (array_chunk(pg_search_open_list_records($open, isset($open['ids']) ? max(1, count($open['ids'])) : 500), 500) as $records) {
-            $urls = array();
+        $codes += pg_search_index_delta_new_of_list($open);
+    }
 
-            foreach ($records as $record) {
-                $urls[] = "'" . e($record['url']) . "'";
-            }
+    return $codes;
+}
 
-            $rows = (array) db_values("SELECT url FROM search_items WHERE url IN (" . implode(', ', $urls) . ")");
-            $codes += pg_search_index_delta_new($records, $rows);
+/**
+ * The records one of those lists shows that have no row in the index yet.
+ *
+ * @param array $open an entry of pg_search_open_lists()
+ * @return array reference code => true
+ */
+function pg_search_index_delta_new_of_list(array $open)
+{
+    $codes = array();
+
+    foreach (array_chunk(pg_search_open_list_records($open, isset($open['ids']) ? max(1, count($open['ids'])) : 500), 500) as $records) {
+        $urls = array();
+
+        foreach ($records as $record) {
+            $urls[] = "'" . e($record['url']) . "'";
         }
+
+        $rows = (array) db_values("SELECT url FROM search_items WHERE url IN (" . implode(', ', $urls) . ")");
+        $codes += pg_search_index_delta_new($records, $rows);
     }
 
     return $codes;
@@ -1405,14 +1478,16 @@ function pg_search_index_delta_new(array $records, array $urls)
 /**
  * What the delta stage re-indexes now: the pages of the index's scope whose
  * own row is older than the page's last change, and the reference codes of
- * the records whose row is older than the record's last change, and of
- * those on the site that have no row yet.
+ * the records whose row is older than the last change of the record or of
+ * one of its Record rows (site_search_rows.php), and of those on the site
+ * that have no row yet.
  *
  * @return array pages (int[]), records (reference code => true)
  */
 function pg_search_index_delta_targets()
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/background_render.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_search_rows.php');
 
     $types = array();
 
@@ -1457,14 +1532,14 @@ function pg_search_index_delta_targets()
     $forms = array();
 
     foreach (array_chunk(array_values($codes), 500) as $chunk) {
-        foreach (db_items("SELECT reference_code, last_modified_timestamp FROM forms WHERE reference_code IN (" . implode(', ', $chunk) . ")") as $form) {
+        foreach (pg_search_rows_dated(db_items("SELECT reference_code, last_modified_timestamp FROM forms WHERE reference_code IN (" . implode(', ', $chunk) . ")"), pg_search_rows_changed()) as $form) {
             $forms[$form['reference_code']] = (int) $form['last_modified_timestamp'];
         }
     }
 
     return array(
         'pages'   => pg_search_index_delta_pages($pages, $page_rows),
-        'records' => pg_search_index_delta_records($record_rows, $forms) + pg_search_index_delta_named_targets() + pg_search_index_delta_new_targets(),
+        'records' => pg_search_index_delta_records($record_rows, $forms) + pg_search_index_delta_named_targets() + pg_search_index_delta_new_targets() + pg_search_rows_due(),
     );
 }
 

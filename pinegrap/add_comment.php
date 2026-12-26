@@ -300,8 +300,8 @@ $query =
         user.user_id,
         user.user_role
     FROM user
-    WHERE user.user_username = ?";
-$result = db_q($query, array((string) ($_SESSION['sessionusername'] ?? ''))) or output_error('Query failed.');
+    WHERE " . pg_email_address_sql('user.user_username', $_SESSION['sessionusername'] ?? '');
+$result = db_q($query, array()) or output_error('Query failed.');
 $row = mysqli_fetch_assoc($result);
 
 // A visitor who is not signed in has no row: no user, no role.
@@ -479,7 +479,7 @@ if ($item_type == 'submitted_form') {
                         WHERE
                             (
                                 (user_id = '" . USER_ID . "')
-                                OR ((email_address = '" . escape(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . "') AND (email_address != ''))
+                                OR ((" . pg_email_address_sql('email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . ") AND (email_address != ''))
                             )
                             AND (page_id = '" . escape($page_id) . "')
                             AND (item_id = '" . $submitted_form['id'] . "')
@@ -890,43 +890,10 @@ if ($comment_id != '') {
     $_SESSION['software']['added_comments'][] = $comment_id;
 }
 
-// if comment is published, and if this is a form item view, then update the submitted_form_info table so that form list views can show comment info
+// A published comment on a form record: the record's comment count and newest
+// comment follow, for the form list views.
 if (($published == '1') && ($page_type == 'form item view')) {
-    // Get the number of views so we do not lose that data when we delete record below.
-    $number_of_views = db_value("SELECT number_of_views FROM submitted_form_info WHERE (submitted_form_id = '" . escape($item_id) . "') AND (page_id = '" . escape($page_id) . "')");
-
-    // get the number of published comments for this submitted form and page
-    $query =
-        "SELECT COUNT(*)
-        FROM comments
-        WHERE
-            (page_id = ?)
-            AND (item_id = ?)
-            AND (item_type = ?)
-            AND (published = '1')";
-    $result = db_q($query, array((string) $page_id, (string) $item_id, (string) $item_type)) or output_error('Query failed.');
-    $row = mysqli_fetch_row($result);
-    $number_of_comments = $row[0];
-    
-    // delete the current record if one exists
-    $query = "DELETE FROM submitted_form_info WHERE (submitted_form_id = ?) AND (page_id = ?)";
-    $result = db_q($query, array((string) $item_id, (string) $page_id)) or output_error('Query failed.');
-    
-    // insert a new record
-    $query = 
-        "INSERT INTO submitted_form_info (
-            submitted_form_id,
-            page_id,
-            number_of_views,
-            number_of_comments,
-            newest_comment_id)
-         VALUES (
-            ?,
-            ?,
-            ?,
-            ?,
-            ?)";
-    $result = db_q($query, array((string) $item_id, (string) $page_id, (string) $number_of_views, (string) $number_of_comments, (string) $comment_id)) or output_error('Query failed.');
+    pg_comment_refresh_record_info($page_id, $item_type, $item_id);
 }
 
 // The conditional administrators and the form editor of a record's thread,
@@ -985,8 +952,8 @@ if (count($administrator_email_addresses) > 0) {
                     contacts.last_name
                 FROM user
                 LEFT JOIN contacts ON user.user_contact = contacts.id
-                WHERE user.user_username = ?";
-            $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error('Query failed');
+                WHERE " . pg_email_address_sql('user.user_username', $_SESSION['sessionusername']);
+            $result = db_q($query, array()) or output_error('Query failed');
             $row = mysqli_fetch_assoc($result);
             $first_name = $row['first_name'];
             $last_name = $row['last_name'];

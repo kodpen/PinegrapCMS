@@ -539,6 +539,7 @@ function _pg_delivery_problems_select($carrier = 'shipping_tracking_numbers.carr
             orders.type AS order_type,
             orders.billing_first_name,
             orders.billing_last_name,
+            orders.billing_country,
             ship_tos.ship_to_name,
             ship_tos.first_name AS ship_to_first_name,
             ship_tos.last_name AS ship_to_last_name,

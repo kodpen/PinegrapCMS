@@ -611,11 +611,15 @@ function ws_bulk_work_count($what, $count)
 
 /**
  * The card's heading and the decision's. Every member reads the decision, so
- * words a person wrote are not repeated.
+ * words a person wrote are not repeated, and without $values, where some of
+ * them could not open the records, only the fields are named.
  *
+ * @param array $spec
+ * @param int   $count
+ * @param bool  $values ws_change_decision_named() of the records
  * @return string
  */
-function ws_bulk_work_summary($spec, $count)
+function ws_bulk_work_summary($spec, $count, $values = true)
 {
     $type = (string) $spec['type'];
     $text = ws_bulk_work_count($type . ':' . $spec['action'], $count);
@@ -627,6 +631,10 @@ function ws_bulk_work_summary($spec, $count)
     $kind = ws_change_types()[$type] ?? array('fields' => array());
 
     if ((int) ($spec['from'] ?? 0) > 0) {
+        if (!$values) {
+            return $text . ' · ' . $kind['fields']['assignees'][2];
+        }
+
         return $text . ' · ' . $kind['fields']['assignees'][2] . ': ' . ws_person_name((int) $spec['from']) . ' → ' . ws_change_people_names((array) $spec['to']);
     }
 
@@ -638,10 +646,10 @@ function ws_bulk_work_summary($spec, $count)
         }
     }
 
-    foreach ($given as $name => $values) {
+    foreach ($given as $name => $held) {
         $field = ws_change_field($kind, $name);
-        $said = (count($values) === 1) && $field && (in_array($field[0], array('enum', 'date', 'bool'), true) || in_array($name, array('assignees', 'people', 'due_time', 'start_time', 'end_time', 'column'), true));
-        $value = reset($values);
+        $said = $values && (count($held) === 1) && $field && (in_array($field[0], array('enum', 'date', 'bool'), true) || in_array($name, array('assignees', 'people', 'due_time', 'start_time', 'end_time', 'column'), true));
+        $value = reset($held);
         $text .= ' · ' . ($field ? $field[2] : $name) . ($said ? ': ' . ((($name === 'assignees') && empty($value)) ? lang('Nobody') : ws_change_show($type, $name, $value, 80)) : '');
     }
 
@@ -1146,7 +1154,7 @@ function ws_bulk_work_undo($viewer, $change)
     $taken = array();
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(120);
+        pg_time_limit(120);
     }
 
     foreach (array_reverse(ws_bulk_work_undo_of($change), true) as $key => $one) {
@@ -1195,7 +1203,7 @@ function ws_bulk_work_guide()
  */
 function ws_bulk_work_sent($row, $bulk)
 {
-    $channel = ws_channel((int) $row['channel_id']);
+    $channel = ws_channel(ws_ai_request_channel_id($row));
 
     if (($bulk['type'] === 'task') && is_array($bulk['rows'] ?? null) && $channel && !ws_channel_is_assistant_talk($channel)) {
         foreach ($bulk['rows'] as $index => $one) {
@@ -1217,6 +1225,7 @@ function ws_bulk_work_sent($row, $bulk)
 function ws_bulk_work_refusal($bulk, $seen, $scopes)
 {
     $type = (string) $bulk['type'];
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     $refused = ($type === 'task') ? ws_ai_ws_writes_scope_refusal($type, $scopes) : ws_ai_wk_scope_refusal($type, '', '', $scopes);
     $values = is_string($bulk['values'] ?? null) ? json_decode($bulk['values'], true) : ($bulk['values'] ?? array());
     $ids = is_array($bulk['ids'] ?? null) ? $bulk['ids'] : preg_split('/[\s,;]+/', (string) ($bulk['ids'] ?? ''), -1, PREG_SPLIT_NO_EMPTY);

@@ -17,7 +17,7 @@ description: Operations Desk bug hunt (widget 9, ops card, 2026-12-19): refund w
 - Gates: widget 9 and the card's `shop` gate are the same (Commerce on; role < 3 or `manage_ecommerce`); the ship lane needs shipping on, the refund lane `orders.refund_status`.
 - To ship: the orders list's quick filter of that name over 30 days (`dashboard-ops-ship-paid-only.md`), so the lane counts what its list shows; digital lines carry `ship_to_id` 0 and never count; partial shipments count what is left. Value in base (`pg_order_base_sql()`).
 - To refund: the three waiting states, as the orders list's Refund Pending filter and its strip sum; rows in the order's charged currency, sum in base (`commerce/refund-amounts-base-currency.md`). Rows open `view_order.php` of the order.
-- Out of stock: `out_of_stock = '1'` without the bin, the products list's own filter (`pg_product_out_of_stock_where()`); running low only with a threshold, from tracked stock. Rows open `edit_product.php`.
+- Out of stock: `out_of_stock = '1'` and on sale, without the bin, the products list's own filter (`pg_product_out_of_stock_where()`); running low only with a threshold, from tracked stock. Rows open `edit_product.php`.
 - Labels through `lang()`, numbers through `pg_format_number()`, names and titles escaped in the widget (`h()`) and written as text in the card. A failed query reads as zero rows.
 
 ## What was left?

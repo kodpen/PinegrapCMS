@@ -27,6 +27,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_current.php');
+
 /**
  * The driver to ask about the payment an incomplete order keeps. Pure.
  *
@@ -70,11 +72,12 @@ function pg_payment_earlier_driver($order)
  * @return array answer (pg_payment_answer() to act on in place of the new
  *               payment, null to go on), driver and method (whose answer it
  *               is), log (lines to write when going on), order (the row as it
- *               is now)
+ *               is now), unpaid (true once the service said that nothing of
+ *               it is left; false with a null answer when it was not asked)
  */
 function pg_payment_earlier($order, $amount, $key, $states, $io = array())
 {
-    $go_on = array('answer' => null, 'driver' => '', 'method' => '', 'log' => array(), 'order' => $order);
+    $go_on = array('answer' => null, 'driver' => '', 'method' => '', 'log' => array(), 'order' => $order, 'unpaid' => false);
     $driver = pg_payment_earlier_driver($order);
     $io += array(
         'alert' => function ($line, $subject) {
@@ -111,7 +114,7 @@ function pg_payment_earlier($order, $amount, $key, $states, $io = array())
             $order['transaction_id'] = '';
         }
 
-        return array('log' => $answer['log'], 'order' => $order) + $go_on;
+        return array('log' => $answer['log'], 'order' => $order, 'unpaid' => true) + $go_on;
     }
 
     // The account may not ask at all: told once a day, not for every order

@@ -74,6 +74,7 @@ function pg_schema_has($table, $column = null) { return (int) db_value("SELECT C
 function pg_audit_ready() { return true; }
 function pg_audit_fetch_many($table, $ids) { return array(); }
 function pg_audit_record_many($action, $table, $rows) {}
+function pg_contact_left_behind($before) {}
 function pg_contact_heading_name($row) { return trim($row['first_name'] . ' ' . $row['last_name']); }
 function pg_contact_of_address($address) { return (int) db_value("SELECT id FROM contacts WHERE email_address = '" . e($address) . "' ORDER BY id LIMIT 1"); }
 function pg_consent_log_ready() { return true; }
@@ -88,6 +89,7 @@ function pg_contact_import_refuse_address($address, $contact_id, array $unaudite
     db("UPDATE contacts SET opt_in = 0 WHERE email_address = '" . e($address) . "'");
     return $ids;
 }
+function pg_catalog_product_binned($id) { return false; }
 function pg_import_column_lengths($rows) { return array(); }
 function pg_not_found_log_item_named($name) { return $name === 'news/hello'; }
 function pg_sw_request_segment($name) { return substr($name, strpos($name, '/') + 1); }

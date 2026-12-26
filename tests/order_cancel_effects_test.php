@@ -105,32 +105,62 @@ function test_order_cancel_effects_payment_lines()
 	pg_assert_same('The payment was already refunded in full. Cancelling the order does not touch it.', _order_cancel_effects_text($done, 'payment'), 'refunded in full');
 }
 
-// The cancel box's "Put the stock back" switch: shown only when the cancel
-// would put units back, on unless the order has a tracking number.
-function test_order_cancel_stock_switch_shown_and_default()
+// A bought label whose parcel is still here is named with a way to it: the
+// cancel leaves it.
+function test_order_cancel_effects_name_the_bought_labels()
 {
-	pg_assert_same(null, pg_order_cancel_stock_switch(0, false, false), 'nothing to put back: no switch');
-	pg_assert_same(null, pg_order_cancel_stock_switch(-2, false, false), 'never a negative count');
+	$one = array(array('text' => '1Z999', 'href' => '#shipment-labels-7'));
+	$effect = function ($labels) {
+		foreach (pg_order_cancel_effects(array('labels' => $labels)) as $effect) {
+			if ($effect['key'] === 'label') {
+				return $effect;
+			}
+		}
+		return null;
+	};
 
-	$switch = pg_order_cancel_stock_switch(3, false, false);
-	pg_assert_same(true, $switch['on'], 'no tracking number: on');
-	pg_assert_same(3, $switch['units'], 'the units');
-	pg_assert_same('{var:1} units go back to the stock.', $switch['line']['string'], 'the count line');
-	pg_assert_same(array(3), $switch['line']['vars'], 'the count');
-	pg_assert_same(null, $switch['counter'], 'not a counter sale: no counter line');
+	pg_assert_same(null, $effect(array()), 'no label, no line');
+	pg_assert_same('A shipping label was bought for this order. Cancel it with the carrier.', $effect($one)['text']['string']);
+	pg_assert_same($one, $effect($one)['links']);
+	pg_assert_same('Shipping labels were bought for this order. Cancel them with the carrier.', $effect(array_merge($one, $one))['text']['string']);
 
-	$switch = pg_order_cancel_stock_switch(3, true, false);
-	pg_assert_same(false, $switch['on'], 'a tracking number: off');
-
-	$switch = pg_order_cancel_stock_switch(1, false, false);
-	pg_assert_same('1 unit goes back to the stock.', $switch['line']['string'], 'one unit');
+	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/view_order.php');
+	pg_assert_contains("pg_order_parcels_left(\$cancel_order_id)['label']", $source, 'the box asks the one rule');
+	pg_assert_contains("id=\"shipment-labels-' . (int) \$ship_to_id", $source, 'the link has its target');
 }
 
-function test_order_cancel_stock_switch_counter_sale()
+// The cancel box's stock switches: the units that have not left, on, and the
+// sent ones, off; one with no units is not drawn.
+function test_order_cancel_stock_switches()
 {
-	$switch = pg_order_cancel_stock_switch(2, false, true);
-	pg_assert_same(true, $switch['on'], 'a counter sale has no tracking number: on');
-	pg_assert_same('The goods are expected back at the counter.', $switch['counter']['string'], 'the counter line');
+	pg_assert_same(array(), pg_order_cancel_stock_switches(array('here' => 0, 'sent' => 0), false), 'nothing to put back: no switch');
+	pg_assert_same(array(), pg_order_cancel_stock_switches(array('here' => -2, 'sent' => 0), false), 'never a negative count');
+
+	$switches = pg_order_cancel_stock_switches(array('here' => 3, 'sent' => 0), false);
+	pg_assert_same(array('put_stock_back'), array_column($switches, 'name'), 'nothing sent: one switch');
+	pg_assert_same(true, $switches[0]['on'], 'on');
+	pg_assert_same(array(array('string' => '{var:1} units go back to the stock.', 'vars' => array(3))), $switches[0]['lines'], 'the count line alone');
+
+	$switches = pg_order_cancel_stock_switches(array('here' => 1, 'sent' => 0), false);
+	pg_assert_same('1 unit goes back to the stock.', $switches[0]['lines'][0]['string'], 'one unit');
+
+	$switches = pg_order_cancel_stock_switches(array('here' => 3, 'sent' => 1), false);
+	pg_assert_same(array('put_stock_back' => true, 'put_sent_stock_back' => false), array_column($switches, 'on', 'name'), 'part sent: the second is off');
+	pg_assert_same(array(3, 1), array_column($switches, 'units'), 'each its own number');
+	pg_assert_same(array('string' => '{var:1} units have not left and go back to the stock.', 'vars' => array(3)), $switches[0]['lines'][0]);
+	pg_assert_same('1 unit was sent. Turn this on only when the goods came back.', $switches[1]['lines'][0]['string']);
+
+	$switches = pg_order_cancel_stock_switches(array('here' => 0, 'sent' => 4), false);
+	pg_assert_same(array('put_sent_stock_back'), array_column($switches, 'name'), 'all sent: the second alone');
+	pg_assert_same(false, $switches[0]['on'], 'off');
+	pg_assert_same(array(4), $switches[0]['lines'][0]['vars']);
+}
+
+function test_order_cancel_stock_switches_counter_sale()
+{
+	$switches = pg_order_cancel_stock_switches(array('here' => 2, 'sent' => 0), true);
+	pg_assert_same(true, $switches[0]['on'], 'a counter sale has no parcel: on');
+	pg_assert_same('The goods are expected back at the counter.', $switches[0]['lines'][1]['string'], 'the counter line');
 }
 
 // What the posted box hands process_order_cancellation(): the default when
@@ -196,6 +226,32 @@ function test_order_view_counter_payment_with_erp()
 	$sale = pg_order_view_counter_payment(array('erp' => true, 'receipts' => $receipts, 'total' => 12000, 'cancelled' => true));
 	pg_assert_same('Paid at the counter: give the money back by hand. Receipts {var:1} stay in the ERP.', $sale['note']['string'], 'two receipts');
 	pg_assert_same(array('#41, #42'), $sale['note']['vars'], 'both named');
+}
+
+// The buyer paid at the till and the store has yet to record it: never called
+// unpaid, on the screen or on the paper the buyer takes home.
+function test_order_view_counter_payment_to_record()
+{
+	$receipts = array(array('id' => 41, 'method' => 'cash', 'till' => 'Till 1', 'amount' => 7000));
+	$money = function ($cents) { return (string) $cents; };
+
+	$sale = pg_order_view_counter_payment(array('erp' => true, 'receipts' => array(), 'total' => 12000, 'paid_now' => true));
+	pg_assert_same('Paid at the counter', $sale['title']['string']);
+	pg_assert_same(array(array('string' => 'Payment to record'), 'amber'), $sale['pill']);
+	pg_assert_same('<div><strong>Paid at the counter</strong></div>', pg_order_print_counter_payment($sale, array(), 12000, $money), 'the paper asks for nothing');
+
+	$part = pg_order_view_counter_payment(array('erp' => true, 'receipts' => $receipts, 'total' => 12000, 'paid_now' => true));
+	pg_assert_same('Payment to record', $part['pill'][0]['string'], 'recorded in part');
+	pg_assert_false(strpos(pg_order_print_counter_payment($part, $receipts, 5000, $money), 'Still to be paid') !== false);
+
+	pg_assert_same(null, pg_order_view_counter_payment(array('erp' => true, 'receipts' => $receipts, 'total' => 7000, 'paid_now' => true))['pill'], 'recorded in full');
+
+	$sale = pg_order_view_counter_payment(array('erp' => true, 'receipts' => array(), 'total' => 12000, 'paid_now' => true, 'cancelled' => true));
+	pg_assert_same('Paid at the counter: give the money back by hand.', $sale['note']['string'], 'cancelled');
+	pg_assert_same(null, $sale['pill']);
+
+	$later = pg_order_view_counter_payment(array('erp' => true, 'receipts' => array(), 'total' => 12000, 'paid_now' => false));
+	pg_assert_contains('Still to be paid', pg_order_print_counter_payment($later, array(), 12000, $money), 'collected later as before');
 }
 
 function test_order_view_counter_method_words()

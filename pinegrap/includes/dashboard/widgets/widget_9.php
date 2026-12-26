@@ -460,6 +460,7 @@ function pg_dashboard_ops_refund_list($limit)
             orders.order_number,
             orders.billing_first_name,
             orders.billing_last_name,
+            orders.billing_country,
             orders.total,
             orders.payment_method,
             orders.transaction_id,
@@ -558,18 +559,18 @@ function pg_dashboard_ops_refunds()
 }
 
 /**
- * The condition of a product running low, or '' when the shop has set no
- * threshold.
+ * The condition of a product running low, or '' when the shop has neither a
+ * threshold nor a product with a minimum.
  *
  * @return string
  */
 function pg_dashboard_ops_low_stock_where()
 {
-    // Running low, only where the shop has set a threshold of its own: a
-    // made-up line would call a shop that keeps two of everything short of
-    // stock every day. The products list's "Running low" view reads the
-    // same condition.
-    return pg_product_low_stock_where(pg_product_stock_threshold());
+    // Running low, only where the shop has set a threshold or a product has a
+    // minimum of its own: a made-up line would call a shop that keeps two of
+    // everything short of stock every day. The products list's "Running low"
+    // view reads the same condition.
+    return pg_product_low_stock_site_where();
 }
 
 /**
@@ -580,11 +581,12 @@ function pg_dashboard_ops_low_stock_where()
  */
 function pg_dashboard_ops_stock_counts()
 {
-    // Not filtered on inventory, so it agrees with the products list's own
-    // out of stock filter: a product can be marked out of stock without
-    // inventory tracking. Products in the Recycle Bin are left out, as that
-    // list leaves them out of its rows and its count.
-    $out = (int) db_value("SELECT COUNT(*) FROM products WHERE out_of_stock = '1'" . pg_catalog_bin_live_sql('products'));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
+
+    // The products list's own condition, so both agree. Products in the
+    // Recycle Bin are left out, as that list leaves them out of its rows and
+    // its count.
+    $out = (int) db_value("SELECT COUNT(*) FROM products WHERE " . pg_product_out_of_stock_where() . pg_catalog_bin_live_sql('products'));
 
     $low_where = pg_dashboard_ops_low_stock_where();
     $low = ($low_where !== '')
@@ -598,42 +600,64 @@ function pg_dashboard_ops_stock_counts()
  * The shop's stock now: products tracked with the pieces under them, their
  * value at the current price and the products out of stock. One aggregate,
  * read by dashboard widget 3 and the new dashboard's Stock part, so both
- * show the same figures.
+ * show the same figures. The value counts the pieces at locations closed to
+ * sale too; the pieces are the ones for sale. A supplier's units are no
+ * goods of the shop: they are in the pieces, not in the value.
  *
- * @return array products, pieces, value (minor units), out
+ * @return array pg_dashboard_stock_summary_from_row()
  */
 function pg_dashboard_stock_summary()
 {
-    // The out of stock count is not filtered on inventory, so it agrees with
-    // the lane above and the products list's own filter. Products in the
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
+
+    // The out of stock count reads the products list's own condition, so it
+    // agrees with the lane above and that list. Products in the
     // Recycle Bin are left out, as the products list leaves them out.
+    //
+    // A bundle's stock is worked out from its parts: counted as well, the
+    // bottles of a case would be in the pieces and the value twice.
+    $counted = 'products.inventory = 1' . (pg_bundles_ready() ? ' AND products.bundle = 0' : '');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_supplier_held.php');
+
     return pg_dashboard_stock_summary_from_row(db_item(
         "SELECT
-            COALESCE(SUM(CASE WHEN products.inventory = 1 THEN 1 ELSE 0 END), 0) AS product_count,
-            COALESCE(SUM(CASE WHEN products.inventory = 1 THEN products.inventory_quantity ELSE 0 END), 0) AS quantity_total,
-            COALESCE(SUM(CASE WHEN products.inventory = 1 THEN products.price * products.inventory_quantity ELSE 0 END), 0) AS stock_value,
-            COALESCE(SUM(CASE WHEN products.out_of_stock = '1' THEN 1 ELSE 0 END), 0) AS out_of_stock_count
+            COALESCE(SUM(CASE WHEN " . pg_stock_supplier_held_where() . " AND " . $counted . " THEN products.price * products.inventory_quantity ELSE 0 END), 0) AS supplier_value,
+            COALESCE(SUM(CASE WHEN " . $counted . " THEN 1 ELSE 0 END), 0) AS product_count,
+            COALESCE(SUM(CASE WHEN " . $counted . " THEN products.inventory_quantity ELSE 0 END), 0) AS quantity_total,
+            COALESCE(SUM(CASE WHEN " . $counted . " THEN products.price * products.inventory_quantity ELSE 0 END), 0) AS stock_value,
+            COALESCE(SUM(CASE WHEN " . pg_product_out_of_stock_where() . " THEN 1 ELSE 0 END), 0) AS out_of_stock_count
         FROM products
         WHERE (1 = 1)" . pg_catalog_bin_live_sql('products')
-    ));
+    ), pg_stock_closed_sum(), pg_shop_money_step());
 }
 
 /**
  * The stock summary's row as integers; a failed query reads as zero. The
- * value is in minor units, rounded rather than cut. Pure.
+ * value is in minor units, rounded rather than cut, and leaves out what the
+ * suppliers hold. Pure.
  *
  * @param array|false|null $row
- * @return array products, pieces, value, out
+ * @param array            $closed pg_stock_closed_sum()
+ * @return array products, pieces (for sale), value (all of it), out,
+ *               closed_pieces, closed_value (the part of value that is
+ *               closed to sale)
+ * @param int              $step   the shop currency's smallest unit in
+ *                                 hundredths (pg_shop_money_step()): the values are
+ *                                 summed exact and rounded to it once
  */
-function pg_dashboard_stock_summary_from_row($row)
+function pg_dashboard_stock_summary_from_row($row, array $closed = array(), $step = 1)
 {
     $row = is_array($row) ? $row : array();
+    $closed_value = (int) ($closed['value'] ?? 0);
 
     return array(
         'products' => (int) ($row['product_count'] ?? 0),
         'pieces'   => (int) ($row['quantity_total'] ?? 0),
-        'value'    => (int) round((float) ($row['stock_value'] ?? 0)),
+        'value'    => pg_round_to_step((int) round((float) ($row['stock_value'] ?? 0) - (float) ($row['supplier_value'] ?? 0)) + $closed_value, $step),
         'out'      => (int) ($row['out_of_stock_count'] ?? 0),
+        'closed_pieces' => (int) ($closed['pieces'] ?? 0),
+        'closed_value'  => pg_round_to_step($closed_value, $step),
     );
 }
 
@@ -646,6 +670,8 @@ function pg_dashboard_stock_summary_from_row($row)
  */
 function pg_dashboard_ops_out_of_stock_list($limit)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
+
     return db_items(
         "SELECT
             products.id,
@@ -655,7 +681,7 @@ function pg_dashboard_ops_out_of_stock_list($limit)
             products.price,
             products.out_of_stock_timestamp AS timestamp
         FROM products
-        WHERE products.out_of_stock = '1'" . pg_catalog_bin_live_sql('products') . "
+        WHERE " . pg_product_out_of_stock_where() . pg_catalog_bin_live_sql('products') . "
         ORDER BY products.out_of_stock_timestamp DESC
         LIMIT " . max(1, (int) $limit));
 }
@@ -686,10 +712,15 @@ function pg_dashboard_ops_stock()
     }
 
     // A picture deleted in the File Manager leaves image_name behind; the
-    // badge then keeps its icon instead of an empty <img>.
-    $thumb = function ($row, $icon) {
-        return (!empty($row['image_name']) && ((pg_product_picture_outside($row['image_name']) !== '') || is_file(FILE_DIRECTORY_PATH . '/' . basename($row['image_name']))))
-            ? '<img src="' . h(pg_product_picture_url($row['image_name'], PATH)) . '" alt="">'
+    // badge then keeps its icon. Both lists are asked for together.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+    $pictures = pg_product_pictures_read(array_merge(array_column((array) $rows, 'image_name'), array_column((array) $low_rows, 'image_name')));
+
+    $thumb = function ($row, $icon) use ($pictures) {
+        $image = pg_product_picture_shown($row['image_name'], $pictures);
+
+        return ($image !== '')
+            ? '<img src="' . h(pg_product_picture_url($image, PATH)) . '" alt="">'
             : '<i class="bi ' . $icon . '"></i>';
     };
 
@@ -729,6 +760,10 @@ function pg_dashboard_ops_stock()
 
     if ($output_rows === '') {
         $output_rows = pg_widget_empty('bi-check2-circle', lang('Every product is in stock.'), 'good');
+    } else {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
+        $closed_note = pg_stock_closed_note(pg_stock_closed_sum()['pieces']);
+        $output_rows .= ($closed_note !== '') ? '<div class="pg-text-meta px-5 py-3">' . h($closed_note) . '</div>' : '';
     }
 
     $sub = ($low_count > 0)

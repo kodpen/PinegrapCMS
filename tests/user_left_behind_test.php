@@ -51,6 +51,22 @@ function test_user_left_behind_names_bookings_ahead()
 	pg_assert_contains("bookings.status IN ('requested', 'confirmed') AND bookings.end_at >", $source, 'only what is still to come');
 }
 
+// A customer visit on the plan goes on standing there with nobody going: the
+// question named the open tasks of a sales rep and none of their visits.
+function test_user_left_behind_names_customer_visits_ahead()
+{
+	pg_assert_same('What is left behind: customer visits ahead that lose this person: 2; open tasks given to the account: 1.', pg_user_left_behind_text(array('tasks' => 1, 'visits' => 2)));
+	pg_assert_same(
+		'Disable this account? Customer visits ahead with this person, which stay as they are: 2.',
+		pg_user_disable_question(array('visits' => 2), array('subscriptions' => array(), 'credit' => '', 'points' => 0)),
+		'a disabled person goes to none of them either'
+	);
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
+	pg_assert_contains("e.kind = 'visit' AND e.ends_at >", $source, 'only what is still to come');
+	pg_assert_contains("'visits'  => array('ws_event_people', 'user_id',", $source, 'counted where the plan is there');
+}
+
 // Deleting ends the credit and the points; a subscription goes on.
 function test_user_still_has_names_what_a_customer_keeps()
 {
@@ -82,9 +98,9 @@ function test_user_disable_question()
 {
 	$none = array('subscriptions' => array(), 'credit' => '', 'points' => 0);
 
-	pg_assert_same('', pg_user_disable_question(array('tasks' => 3, 'notes' => 1, 'tables' => 1, 'keys' => 0), $none), 'tasks, notes and tables stay: nothing to ask');
+	pg_assert_same('', pg_user_disable_question(array('notes' => 1, 'tables' => 1, 'keys' => 0), $none), 'notes and tables stay: nothing to ask');
 	pg_assert_same(
-		'Disable this account? What stops while it is disabled: running flows: 1; scheduled messages and actions: 2; the person\'s applications (Site API): 4. They go on when it is enabled again.',
+		'Disable this account? What stops while it is disabled: running flows: 1; scheduled messages and actions: 2; the person\'s applications (Site API): 4. They go on when it is enabled again. Open tasks given to this person, which stay as they are: 3.',
 		pg_user_disable_question(array('flows' => 1, 'waiting' => 2, 'keys' => 4, 'tasks' => 3), $none)
 	);
 	pg_assert_same(
@@ -96,7 +112,7 @@ function test_user_disable_question()
 // The save that disabled the account: one text, '' when nothing is left.
 function test_user_disabled_text()
 {
-	pg_assert_same('', pg_user_disabled_text(array('tasks' => 3, 'notes' => 1, 'tables' => 1, 'flows' => 0), array()), 'the plain notice');
+	pg_assert_same('', pg_user_disabled_text(array('notes' => 1, 'tables' => 1, 'flows' => 0), array()), 'the plain notice');
 	pg_assert_same(
 		'What stops while it is disabled: running flows: 1; the person\'s applications (Site API): 4. They go on when it is enabled again.'
 		. ' Bookings ahead with this person, which stay as they are: 1,200.'
@@ -125,13 +141,13 @@ function test_user_disabled_text_and_recipients_on_edit_user()
 	pg_assert_contains("lang('The user has been saved.') . ((\$disabled_text !== '') ? ' ' . h(\$disabled_text) : '') . ((\$disabled_link !== '') ? ' ' . \$disabled_link : '')", $edit, 'in the one notice, escaped');
 
 	pg_assert_contains("pg_mail_recipients_left(array(\$row['user_email'] ?? ''))", $edit, 'the Delete question names the recipients');
-	pg_assert_contains('pg_user_delete_question_button($output_delete_button, $left_text, $still_has)', $edit);
+	pg_assert_contains('pg_user_delete_question_button($output_delete_button, $left_text, $still_has,', $edit);
 }
 
 function test_user_questions_are_wired()
 {
 	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_user.php');
-	pg_assert_contains('pg_user_disable_question($left_behind, $still_has)', $edit);
+	pg_assert_contains('pg_user_disable_question($left_behind, $still_has, $held[\'hidden\'])', $edit);
 
 	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_users.php');
 	$answer = strpos($list, 'pg_user_delete_selected_question($user, $selected ?: array())');

@@ -273,9 +273,9 @@ function pg_stock_transfer_ref($product_id, $from_id, $to_id, $now)
  * Move $quantity units of a product from one location to another: two
  * pg_stock_change() calls in one transaction, so both rows change or
  * neither does. The product's total is the same afterwards, so nothing is
- * announced and no marketplace is queued (they read the total); only the
- * bundles it is in are worked out again, whose stock is what one location
- * can give. Between a
+ * announced; what one location can give is another than before, so the
+ * bundles it is in, the marketplaces, the stored pages and a system that asks
+ * for products changed since are told (pg_stock_web_moved()). Between a
  * location closed to sale and an open one the total changes, and the change
  * is announced as any other. An order that waits at the receiving location
  * takes its units first; one announcement follows, with what is left.
@@ -377,33 +377,48 @@ function pg_stock_transfer($product_id, $from_id, $to_id, $quantity, $note = '',
             'quantity' => (int) $open['after'],
         ));
     } else {
-        pg_bundle_refresh_for($product_id);
+        pg_stock_web_moved($product_id);
     }
 
     return array('ok' => true, 'error' => '', 'ref' => $ref, 'from' => $taken, 'to' => $given);
 }
 
 /**
- * What a transfer did to the product's stock, after the notice that names
- * the units: '' when the total is as it was. Pure.
+ * The notice of a transfer: the units that were moved, then what it did to
+ * the product's stock, nothing when the total is as it was. Pure.
  *
- * @param array $moved pg_stock_transfer()'s answer
- * @return string HTML, with a leading space
+ * @param int    $quantity the units moved
+ * @param string $name     the product's name, plain text
+ * @param array  $moved    pg_stock_transfer()'s answer
+ * @return string HTML
  */
-function pg_stock_transfer_total_html(array $moved)
+function pg_stock_transfer_notice_html($quantity, $name, array $moved)
 {
+    $one = ((int) $quantity === 1);
     $before = (int) $moved['from']['total_before'];
     $after = (int) $moved['to']['total'];
+    $vars = array((int) $quantity, h($name));
+    $html = $one
+        ? lang(array('string' => '{var:1} unit of {var:2} was moved.', 'vars' => $vars))
+        : lang(array('string' => '{var:1} units of {var:2} were moved.', 'vars' => $vars));
 
     if ($after === $before) {
-        return '';
+        return $html;
     }
 
     $vars = array(pg_format_number($before, 0), pg_format_number($after, 0));
 
-    return ' ' . h(($after > $before)
-        ? lang(array('string' => 'They are for sale again: the product\'s stock went from {var:1} to {var:2}.', 'vars' => $vars))
-        : lang(array('string' => 'They are no longer for sale: the product\'s stock went from {var:1} to {var:2}.', 'vars' => $vars)));
+    if ($after > $before) {
+        $total = $one
+            ? lang(array('string' => 'It is for sale again: the product\'s stock went from {var:1} to {var:2}.', 'vars' => $vars))
+            : lang(array('string' => 'They are for sale again: the product\'s stock went from {var:1} to {var:2}.', 'vars' => $vars));
+    } else {
+        $total = $one
+            ? lang(array('string' => 'It is no longer for sale: the product\'s stock went from {var:1} to {var:2}.', 'vars' => $vars))
+            : lang(array('string' => 'They are no longer for sale: the product\'s stock went from {var:1} to {var:2}.', 'vars' => $vars));
+    }
+
+    return $html . ' ' . h($total);
 }
 
 /**
@@ -622,7 +637,7 @@ function pg_stock_locations_turned_off(array $plan, array $locations)
  * that does not track its stock, a bundle (its rows are never kept up) and
  * one in the Recycle Bin, none of which the Transfer dialog takes. An order
  * waits as the pick waves read it (pg_pick_waiting_addresses()): placed in
- * the last PG_PICK_WAITING_DAYS days, nothing keeping its payment open, and
+ * the last PG_PICK_WAITING_DAYS days (an advance order: out in them), nothing keeping its payment open, and
  * units still to send.
  *
  * @param array $location_ids
@@ -670,7 +685,7 @@ function pg_stock_locations_held(array $location_ids)
         INNER JOIN orders ON orders.id = ship_tos.order_id
         WHERE (shipping_methods.stock_location_id IN (" . $ids . "))
             AND (orders.status IN ('complete', 'exported'))
-            AND (orders.order_date >= '" . (time() - PG_PICK_WAITING_DAYS * 86400) . "')") as $row) {
+            AND (orders.order_date >= '" . (time() - pg_preorder_order_days(PG_PICK_WAITING_DAYS, PG_PICK_WAITING_DAYS, time()) * 86400) . "')") as $row) {
         $places[(int) $row['id']] = (int) $row['stock_location_id'];
     }
 
@@ -1008,11 +1023,7 @@ function pg_stock_move_list_source($user, $params)
 
     $state = pg_list_state('view_stock_moves', pg_list_table_sort_columns(pg_list_table_columns($columns)), array('sort' => 'created', 'order' => 'desc'));
     $labels = pg_stock_move_reason_labels();
-    $names = array();
-
-    foreach ($locations as $location) {
-        $names[(int) $location['id']] = (string) $location['name'];
-    }
+    $names = pg_stock_move_location_names($locations);
 
     return pg_list_table_source(array(
         'list' => 'view_stock_moves',
@@ -1142,12 +1153,30 @@ function pg_stock_move_ref_cell($ref, array $refs)
 }
 
 /**
+ * The locations' names as the history writes them: one closed to sale says
+ * so, as its units are in no total. Pure but for the word.
+ *
+ * @param array $locations pg_stock_locations()
+ * @return array location id => plain text
+ */
+function pg_stock_move_location_names(array $locations)
+{
+    $names = array();
+
+    foreach ($locations as $location) {
+        $names[(int) $location['id']] = (string) $location['name'] . (pg_stock_location_is_closed($location) ? ' (' . lang('Closed to sale') . ')' : '');
+    }
+
+    return $names;
+}
+
+/**
  * One line of the history. The date, the change and the quantity after
  * carry their values for "Export this view to Excel".
  *
  * @param array $record a record of pg_stock_move_list_source()'s read
  * @param array $labels pg_stock_move_reason_labels()
- * @param array $names  location id => name
+ * @param array $names  pg_stock_move_location_names()
  * @param array $refs   pg_stock_move_refs()
  * @return array array('id', 'class', 'cells')
  */
@@ -1204,20 +1233,14 @@ function pg_stock_product_moves_card($product_id)
         return '';
     }
 
-    $names = array();
-    $labels_of = array();
-
-    foreach (pg_stock_locations() as $location) {
-        $names[(int) $location['id']] = (string) $location['name'];
-        $labels_of[(int) $location['id']] = (string) $location['name'] . (pg_stock_location_is_closed($location) ? ' (' . lang('Closed to sale') . ')' : '');
-    }
+    $names = pg_stock_move_location_names(pg_stock_locations());
 
     $labels = pg_stock_move_reason_labels();
     $rows = '';
     $stock = '';
 
     foreach (pg_stock_rows($product_id) as $location_id => $quantity) {
-        $stock .= '<li class="d-flex justify-content-between gap-3"><span class="text-break">' . h(isset($labels_of[$location_id]) ? $labels_of[$location_id] : '#' . $location_id) . '</span><span>' . (int) $quantity . '</span></li>';
+        $stock .= '<li class="d-flex justify-content-between gap-3"><span class="text-break">' . h(isset($names[$location_id]) ? $names[$location_id] : '#' . $location_id) . '</span><span>' . (int) $quantity . '</span></li>';
     }
 
     $moves = db_items(

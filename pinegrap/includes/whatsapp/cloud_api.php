@@ -351,7 +351,7 @@ function pg_whatsapp_cloud_debug_parse($answer, $app, $now)
     if ($expires > 0) {
         return $refuse(lang(array(
             'string' => 'This access token expires on {var:1}. Generate a system user token that never expires.',
-            'vars'   => array(gmdate('Y-m-d H:i', $expires) . ' UTC'))));
+            'vars'   => array(gmdate('Y-m-d ' . pg_time_format_code(), $expires) . ' UTC'))));
     }
 
     $scopes = (isset($data['scopes']) && is_array($data['scopes'])) ? array_map('strval', $data['scopes']) : array();

@@ -203,6 +203,9 @@ function ws_mail_conversation_set($viewer, $conversation_id, $changes)
         return array('ok' => false, 'error' => 'holder_moved');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_request_address.php');
+    pg_support_request_address_follow((int) $conversation['id']);
+
     $card = ws_message((int) $conversation['message_id']);
 
     // The card is drawn again for everybody reading the channel.
@@ -900,7 +903,7 @@ function ws_mail_auto_reply($box, $item_id)
     // folder has no writer either.
     $recent = (int) db_value("SELECT COUNT(*) FROM ws_mail_items
         WHERE box_id = '" . (int) $box['id'] . "' AND " . ws_mail_auto_reply_sql() . "
-            AND to_list = '" . e((string) $conversation['customer_email']) . "' AND created_at > '" . (time() - WS_MAIL_AUTO_REPLY_EVERY) . "'");
+            AND " . pg_email_address_sql('to_list', (string) $conversation['customer_email']) . " AND created_at > '" . (time() - WS_MAIL_AUTO_REPLY_EVERY) . "'");
 
     if (!ws_mail_auto_reply_due($box, (string) $item['auth'], $recent)) {
         return false;

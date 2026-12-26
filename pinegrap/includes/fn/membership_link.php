@@ -38,9 +38,10 @@ function pg_membership_link_number($number)
 
 /**
  * The end date the account's contact gets: a lifetime membership on either
- * side wins, else the later date. A date column left empty on a contact
- * without a member number is no lifetime membership
- * (pg_order_membership_lifetime()). Pure.
+ * side wins, else the later date. A contact without a member number has no
+ * membership, whatever its date column holds: neither an empty date
+ * (pg_order_membership_lifetime()) nor an old one
+ * (pg_order_membership_counted_end()) counts. Pure.
  *
  * @param mixed $own_member_id the account's contact
  * @param mixed $own_end
@@ -56,7 +57,7 @@ function pg_membership_link_end($own_member_id, $own_end, $end)
         return '0000-00-00';
     }
 
-    return max($own_end, $end);
+    return max(pg_order_membership_counted_end($own_member_id, $own_end), $end);
 }
 
 /**
@@ -285,6 +286,20 @@ function pg_membership_link_visitor()
     $page = pg_page_type_live_row('membership entrance', 'page_folder AS folder_id');
 
     return ($page === null) || ($page['folder_id'] == '') || (check_edit_access($page['folder_id']) == false);
+}
+
+/**
+ * Whether a page of the Membership Entrance type sends its signed-in visitor
+ * on instead of opening: only an account that can still link a membership
+ * has something to do there. Pure.
+ *
+ * @param bool $link_visitor pg_membership_link_visitor()
+ * @param bool $member       the account's membership runs
+ * @return bool
+ */
+function pg_membership_entrance_forwards($link_visitor, $member)
+{
+    return !$link_visitor || $member;
 }
 
 /**

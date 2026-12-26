@@ -22,6 +22,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/access_ending_mails.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_merge_fields.php');
 
 /** Seconds a saved profile spends on its waiting campaigns; the send takes the rest. */
 define('PG_CAMPAIGN_PRESENT_SECONDS', 10);
@@ -37,11 +38,10 @@ define('PG_CAMPAIGN_PRESENT_BATCH', 200);
  */
 function pg_campaign_present_send_fields()
 {
-    return array(
-        'name', 'first_name', 'last_name', 'action_date_and_time',
-        'calendar_event_date_and_time_range', 'calendar_event_start_date_and_time', 'calendar_event_end_date_and_time',
-        'order_reference_code',
-    );
+    return array_values(array_unique(array_merge(
+        pg_campaign_merge_field_names('email', 'automatic', 'calendar_event_reserved'),
+        pg_campaign_merge_field_names('email', 'automatic', 'order_abandoned')
+    )));
 }
 
 /**
@@ -151,7 +151,8 @@ function pg_campaign_present_body_language($format, $body)
  * The language a waiting campaign was written in, when the site still
  * serves it beside its own; '' for the site's own language. One about an
  * order takes the language the customer ordered in. A plain booking
- * text may show it only by the service's translated name.
+ * text may show it only by its built-in subject or the service's translated
+ * name.
  *
  * @param array $row pg_campaign_present_rows() row
  * @return string
@@ -173,6 +174,13 @@ function pg_campaign_present_language(array $row)
 
     if (($code !== '') || ($row['format'] === 'html') || (strncmp($row['action'], 'booking_', 8) !== 0) || !($languages = pg_tr_served_languages())) {
         return $code;
+    }
+
+    // The site's own language is asked first: its wording may be another's too.
+    $spoken = pg_booking_mail_subject_language($row['action'], $row['subject'], array_merge(array(pg_tr_source_language()), $languages));
+
+    if ($spoken !== '') {
+        return ($spoken === pg_tr_source_language()) ? '' : $spoken;
     }
 
     $booking = pg_booking_message_row((int) $row['action_item_id']);
@@ -257,7 +265,8 @@ function pg_campaign_present_rows($condition, $limit)
  * from the record as it is now. Null when the record is gone.
  *
  * @param array $row
- * @return array|null fields, data, person (a booking's: pg_booking_message_person())
+ * @return array|null fields, data, person and booking (a booking's:
+ *                    pg_booking_message_person(), pg_booking_message_context())
  */
 function pg_campaign_present_action_data(array $row)
 {
@@ -282,20 +291,22 @@ function pg_campaign_present_action_data(array $row)
             return null;
         }
 
-        $values = pg_booking_message_values($booking, pg_booking_message_context($booking));
+        $context = pg_booking_message_context($booking);
+        $values = pg_booking_message_values($booking, $context);
         $values['service'] = pg_tr_data_text($values['service']);
 
         return array(
             'fields' => pg_booking_mail_fields($values),
             'data'   => array('booking' => $booking),
             'person' => pg_booking_message_person($booking),
+            'booking' => $context,
         );
     }
 
     if ($action === 'order_review_request') {
         $order_number = db_value("SELECT order_number FROM orders WHERE id = '" . (int) $row['order_id'] . "'");
         $detail_page = (string) pg_sw_catalog_detail_page_name(0);
-        $targets = ($order_number && ($detail_page !== '')) ? pg_review_request_targets((int) $row['order_id']) : array();
+        $targets = ($order_number && ($detail_page !== '')) ? pg_review_request_targets_left((int) $row['order_id'], pg_review_request_targets((int) $row['order_id'])) : array();
         $links = pg_review_request_links($targets, $detail_page);
 
         return $links ? array(
@@ -400,8 +411,14 @@ function pg_campaign_present_text(array $row, array &$drawn)
             return null;
         }
 
+        if (isset($action['booking'])) {
+            $words = pg_booking_mail_words_read($row['action'], array('subject' => $row['profile_subject'], 'format' => $row['profile_format'], 'body' => $row['profile_body']));
+            $row['profile_subject'] = $words['subject'];
+            $row['profile_body'] = $words['body'];
+        }
+
         $subject = isset($action['person']) ? pg_booking_mail_subject($row['profile_subject'], $action['person']) : (string) $row['profile_subject'];
-        $body = (string) $row['profile_body'];
+        $body = isset($action['booking']) ? pg_booking_mail_body($row['profile_body'], $action['booking']['closed'], $action['booking']['contact']) : (string) $row['profile_body'];
 
         if ($html) {
             $key = implode(' ', array('body', (int) $row['email_campaign_profile_id'], $language, ($row['profile_purpose'] === 'commercial') ? (int) $row['created_timestamp'] : 0));

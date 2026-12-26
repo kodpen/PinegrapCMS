@@ -1,6 +1,6 @@
 ---
 name: assistant-panel-cards-bulk-mcp
-description: A bulk change's and an MCP call's card in a talk with an assistant (panel column, Workspace talk): Apply asked first with the number of records, the slices carried on, the account line
+description: A bulk change's and an MCP call's card in a talk with an assistant (the panel's column): Apply asked first with the number of records, the slices carried on, the account line
 module: assistant_panel
 ---
 

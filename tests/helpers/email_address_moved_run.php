@@ -25,8 +25,11 @@ define('SOFTWARE_DIRECTORY', 'pinegrap');
 $pg_moved_input = json_decode((string) $argv[1], true);
 $pg_moved_seen = array('writes' => array(), 'audit' => array());
 
-function _pg_moved_sql($sql) { return trim((string) preg_replace('/\s+/', ' ', (string) $sql)); }
+require_once(__DIR__ . '/email_sql.php');
+
+function _pg_moved_sql($sql) { return pg_test_email_sql_plain(trim((string) preg_replace('/\s+/', ' ', (string) $sql))); }
 function e($value) { return addslashes((string) $value); }
+function escape($value) { return e($value); }
 function escape_like($value) { return str_replace(array('\\', '%', '_'), array('\\\\', '\\%', '\\_'), (string) $value); }
 
 function db_value($sql)
@@ -70,7 +73,23 @@ function pg_consent_log_answers(array $person, array $answers, $source)
 	$pg_moved_seen['consent'][] = array($person, $answers, $source);
 }
 
+// What staff's change tells the consent log (includes/fn/consent_staff.php).
+function pg_audit_actor() { return array('source' => 'panel'); }
+function pg_consent_log_ready() { return true; }
+function pg_consent_log_current(array $rows) { return array(); }
+function pg_consent_log_change($last, $answer) { return $answer ? 'granted' : 'refused'; }
+function pg_privacy_person_token($email) { return 'token of ' . $email; }
+
+function pg_consent_log_record(array $event)
+{
+	global $pg_moved_seen;
+	$pg_moved_seen['staff'][] = $event['status'] . ' ' . $event['source'] . ' ' . $event['contact_id'] . ' ' . $event['person_token'];
+
+	return 1;
+}
+
 function pg_booking_ready() { return pg_schema_has('bookings', 'hold_until'); }
+function pg_stock_notify_ready() { return pg_schema_has('stock_notify', 'sent_at'); }
 function pg_audit_ready() { return pg_schema_has('audit_log'); }
 
 function pg_audit_fetch_by($table, $column, $value)

@@ -19,6 +19,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 if (!function_exists('pg_order_access_folder_and_above')) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
 }
@@ -269,11 +271,11 @@ function pg_access_ending_sale($user_id, $folder_id)
             orders.order_date,
             orders.legal_acceptance,
             order_items.product_id,
-            products.short_description,
+            " . pg_order_line_title_sql() . " AS short_description,
             products.enabled,
             products.selection_type,
             products.inventory,
-            products.inventory_quantity,
+            " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity,
             products.backorder
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id

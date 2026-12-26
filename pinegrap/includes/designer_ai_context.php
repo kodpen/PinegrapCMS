@@ -236,6 +236,8 @@ function pg_design_ai_context_fold($messages, $lines, $keep = PG_DESIGN_AI_FOLD_
  */
 function pg_design_ai_context_step($row, $state)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+
     if (!is_array($state) || empty($state['messages']) || !pg_design_ai_is_design_request($row)) {
         return $state;
     }
@@ -282,6 +284,8 @@ function pg_design_ai_context_step($row, $state)
  */
 function pg_design_ai_context_brief($row, $brief)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+
     if (!pg_design_ai_is_design_request($row)) {
         return;
     }
@@ -312,6 +316,8 @@ function pg_design_ai_context_brief($row, $brief)
  */
 function pg_design_ai_compress($user, $id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+
     $row = pg_design_ai_request($id);
 
     if (!$row || !pg_design_ai_is_design_request($row) || ((int) $row['requested_by'] !== (int) $user['id']) || ($row['agent'] !== 'ai')) {

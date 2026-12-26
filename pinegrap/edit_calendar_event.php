@@ -20,6 +20,7 @@ include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_notice.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_orders.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_back.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_waits.php');
 $user = validate_user();
@@ -253,7 +254,7 @@ if (!$_POST) {
     $places_reserved = pg_calendar_event_places_reserved($id);
     $delete_question = lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('event'))));
     $output_delete_notice = ($places_reserved > 0)
-        ? ' data-confirm-check-name="notify_reserved_delete" data-confirm-check-label="' . h(lang('Notify the people who reserved')) . '" data-confirm-check-content="' . h($delete_question . ' ' . pg_calendar_event_reserved_text($places_reserved, true)) . '"'
+        ? ' data-confirm-check-name="notify_reserved_delete" data-confirm-check-label="' . h(lang('Notify the people who reserved')) . '" data-confirm-check-content="' . h($delete_question . ' ' . pg_calendar_event_reserved_text($places_reserved, true, pg_calendar_event_texts_on())) . '"'
         : '';
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in.php');
@@ -333,6 +334,7 @@ if (!$_POST) {
 
         // Those who reserved, read while the event is still there.
         $reserved_before = pg_calendar_event_notice_before($liveform->get_field_value('id'), $liveform->get_field_value('notify_reserved_delete') == 1);
+        $reserved_orders = pg_calendar_event_orders_reserved($liveform->get_field_value('id'));
         
         // delete calendar event
         $query = "DELETE FROM calendar_events WHERE id = ?";
@@ -366,7 +368,13 @@ if (!$_POST) {
         $liveform->remove_form();
         $liveform_calendars = new liveform('calendars');
         $liveform_calendars->add_notice(lang(array('string'=>'{var:1} was deleted successfully','vars'=>lang('Event') )));
-        pg_calendar_event_notice_show($liveform_calendars, $reserved_words);
+        pg_calendar_event_notice_show($liveform_calendars, $reserved_words, $user);
+        $reserved_orders_text = pg_calendar_event_orders_kept($calendar_event_name, $reserved_orders, $_SESSION['sessionusername']);
+
+        if ($reserved_orders_text !== '') {
+            $liveform_calendars->add_warning(h($reserved_orders_text));
+        }
+
         header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/calendars.php');
         
         
@@ -433,6 +441,11 @@ if (!$_POST) {
             exit();
         }
 
+        // The reminders that wait for this event, with the start they were
+        // timed from: read before the removed instances are cleared, as a
+        // series starts with the first instance left.
+        $waiting_messages = pg_calendar_event_messages_waiting($liveform->get_field_value('id'));
+
         // A removed instance is stored by its number in the series: when the
         // instances move to other days, the numbers would remove other days,
         // so they are cleared. A new clock time keeps them.
@@ -476,9 +489,6 @@ if (!$_POST) {
             }
         }
         
-        // The reminders that wait for this event, with the start they were
-        // timed from.
-        $waiting_messages = pg_calendar_event_messages_waiting($liveform->get_field_value('id'));
         $spots_before = pg_calendar_event_spots_settings($liveform->get_field_value('id'));
         $places_reserved = pg_calendar_event_places_reserved($liveform->get_field_value('id'));
         $when_and_where = pg_calendar_event_when_and_where($liveform->get_field_value('id'));
@@ -675,7 +685,7 @@ if (!$_POST) {
         // Those who reserved the event before it moved.
         $reserved_words = pg_calendar_event_notice_words(
             $places_reserved,
-            $when_and_where !== pg_calendar_event_when_and_where($liveform->get_field_value('id')),
+            pg_calendar_event_moved($when_and_where, pg_calendar_event_when_and_where($liveform->get_field_value('id'))),
             $notify_reserved,
             pg_calendar_event_notice_send($reserved_before, $_SESSION['sessionusername']));
 
@@ -696,7 +706,7 @@ if (!$_POST) {
            
             $liveform_calendars->add_notice(lang(array('string'=>'{var:1} was edited successfully','vars'=>lang('Event') )));
 
-            pg_calendar_event_notice_show($liveform_calendars, $reserved_words);
+            pg_calendar_event_notice_show($liveform_calendars, $reserved_words, $user);
 
             header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/calendars.php');
         }

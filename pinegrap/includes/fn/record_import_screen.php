@@ -115,7 +115,7 @@ function pg_record_import_screen_post($user, $liveform)
 {
     $step = (string) (is_string($_POST['step'] ?? null) ? $_POST['step'] : '');
 
-    if (!in_array($step, array('start', 'discard', 'download'), true)) {
+    if (!in_array($step, array('start', 'discard', 'download', 'drop'), true)) {
         return;
     }
 
@@ -150,6 +150,28 @@ function pg_record_import_screen_post($user, $liveform)
         go(pg_record_import_screen_url());
     }
 
+    if ($step === 'drop') {
+        $run = pg_record_import_give_up($user, $token);
+
+        if (!$run['ok']) {
+            $liveform->add_error(h($run['message']));
+        }
+
+        go(pg_record_import_screen_url($run['ok'] ? $token : ''));
+    }
+
+    // Confirmed anew: the same file's correction that was cut off ends.
+    $cut = pg_record_import_open($user, $token)['cut'] ?? '';
+
+    if (($cut !== '') && ((pg_record_import_state_read($cut)['status'] ?? '') === 'writing')) {
+        $ended = pg_record_import_give_up($user, $cut);
+
+        if (!$ended['ok']) {
+            $liveform->add_error(h($ended['message']));
+            go(pg_record_import_screen_url($token));
+        }
+    }
+
     // A small file is written at once; the rest is asked for by the screen.
     $run = pg_record_import_write($user, $token, 2);
 
@@ -178,6 +200,7 @@ function pg_record_import_screen_preview($user, $liveform, $page_id, $path)
         'key'         => is_string($_POST['correct_key'] ?? null) ? $_POST['correct_key'] : '',
         'empty_cells' => !empty($_POST['correct_empty']),
         'add_new'     => !empty($_POST['correct_new']),
+        'encoding'    => pg_csv_set_posted(),
     ));
 
     if (!$preview['ok']) {
@@ -257,7 +280,7 @@ function pg_record_import_screen_forms()
 {
     $html = '';
 
-    foreach (array('start', 'discard', 'download') as $step) {
+    foreach (array('start', 'discard', 'download', 'drop') as $step) {
         $html .= '
             <form id="record_import_' . $step . '" action="import_submitted_forms.php" method="post" hidden>' . get_token_field() . '<input type="hidden" name="step" value="' . $step . '"></form>';
     }
@@ -384,10 +407,34 @@ function pg_record_import_screen_unfinished($user)
         $html .= '
             <div class="alert theme-warning d-flex flex-wrap align-items-center gap-3 mb-7" role="status"><span class="flex-grow-1">'
             . h(lang(array('string' => 'A correction of {var:1} is not finished: {var:2} of {var:3} line(s) are done.', 'vars' => array($form_name, pg_format_number($run['position'], 0), pg_format_number($run['total'], 0))))) . '</span>
-                <a class="pg-button pg-button-quiet pg-button-sm" href="' . h(pg_record_import_screen_url($run['token'])) . '">' . h(lang('Continue')) . '</a></div>';
+                <a class="pg-button pg-button-quiet pg-button-sm" href="' . h(pg_record_import_screen_url($run['token'])) . '">' . h(lang('Continue')) . '</a>
+                <button type="submit" form="record_import_drop" name="import" value="' . h($run['token']) . '" class="pg-button pg-button-danger pg-button-sm" data-confirm-content="'
+                . h(lang('Give this correction up? The records that are done stay corrected, and their restore file is kept.')) . '">' . h(lang('Give Up')) . '</button></div>';
     }
 
     return $html;
+}
+
+/**
+ * What a preview says when a correction with the very same file was cut off.
+ *
+ * @param array $state
+ * @return string
+ */
+function pg_record_import_screen_cut($state)
+{
+    $cut = (($state['cut'] ?? '') !== '') ? pg_record_import_state_read($state['cut']) : null;
+
+    if (!$cut || ($cut['status'] !== 'writing')) {
+        return '';
+    }
+
+    $run = pg_record_import_progress($cut);
+
+    return '
+                        <div class="alert theme-warning d-flex flex-wrap align-items-center gap-3 mb-7" role="status"><span class="flex-grow-1">'
+        . h(lang(array('string' => 'A correction with this same file was cut off: {var:1} of {var:2} line(s) are done. Continue it with the choices of the first time, or confirm this preview to begin again.', 'vars' => array(pg_format_number($run['position'], 0), pg_format_number($run['total'], 0))))) . '</span>
+                            <a class="pg-button pg-button-quiet pg-button-sm" href="' . h(pg_record_import_screen_url($state['cut'])) . '">' . h(lang('Continue')) . '</a></div>';
 }
 
 /**
@@ -417,7 +464,7 @@ function pg_record_import_screen_run($user, $token, $query)
 
     if ($state['status'] === 'preview') {
         $writes = pg_record_import_progress($state)['total'];
-        $parts['main'] = pg_record_import_screen_preview_notes($state) . pg_record_import_screen_figures($state) . pg_record_import_screen_rows($user, $token, $state, $query);
+        $parts['main'] = pg_record_import_screen_cut($state) . pg_record_import_screen_preview_notes($state) . pg_record_import_screen_figures($state) . pg_record_import_screen_rows($user, $token, $state, $query);
         $parts['buttons'] = '<button type="submit" form="record_import_discard" name="import" value="' . h($token) . '" class="pg-button pg-button-quiet">' . h(lang('Discard the upload')) . '</button>'
             . (($writes > 0) ? '<button type="submit" form="record_import_start" name="import" value="' . h($token) . '" class="pg-button pg-button-fill"><i class="bi bi-check-lg" aria-hidden="true"></i>' . h(($state['restore'] !== '') ? lang('Put the Records Back') : lang('Confirm the Changes')) . '</button>' : '');
 
@@ -432,7 +479,8 @@ function pg_record_import_screen_run($user, $token, $query)
     }
 
     $progress = pg_record_import_progress($state);
-    $parts['main'] = pg_record_import_screen_figures($state)
+    $parts['main'] = (!empty($state['given_up']) ? '
+                        <div class="alert theme-warning mb-7">' . h(lang(array('string' => 'This correction was given up: {var:1} of {var:2} line(s) are done.', 'vars' => array(pg_format_number($progress['position'], 0), pg_format_number($progress['total'], 0))))) . '</div>' : '') . pg_record_import_screen_figures($state)
         . ($progress['restore'] ? '
                         <div class="card mb-7">
                             <h2 class="card-header bg-reset border-0 pg-title-section">' . h(lang('The Records as They Were')) . '</h2>
@@ -458,6 +506,11 @@ function pg_record_import_screen_summary($state, $form_name)
 {
     $rows = array(array(lang('Custom Form'), $form_name));
 
+    // Which character set the plan's texts were read in.
+    if (pg_csv_read_text($state['set'] ?? null) !== '') {
+        $rows[] = array(lang('File'), pg_csv_read_text($state['set']));
+    }
+
     if ($state['restore'] === '') {
         $keys = pg_record_import_key_options($state['page_id']);
         $rows[] = array(lang('A record is named by'), (string) ($keys[$state['key'] ?? ''] ?? ''));
@@ -469,7 +522,7 @@ function pg_record_import_screen_summary($state, $form_name)
 
     foreach ($rows as $index => $row) {
         $html .= '
-                                    <div class="d-flex justify-content-between gap-3 py-2' . (($index === count($rows) - 1) ? '' : ' border-bottom') . '"><dt class="fw-normal">' . h($row[0]) . '</dt><dd class="mb-0 fw-bold text-end ' . (($index < 2) ? 'text-break' : 'text-nowrap') . '">' . h($row[1]) . '</dd></div>';
+                                    <div class="d-flex justify-content-between gap-3 py-2' . (($index === count($rows) - 1) ? '' : ' border-bottom') . '"><dt class="fw-normal">' . h($row[0]) . '</dt><dd class="mb-0 fw-bold text-end ' . (($index < count($rows) - 2) ? 'text-break' : 'text-nowrap') . '">' . h($row[1]) . '</dd></div>';
     }
 
     return '
@@ -491,18 +544,19 @@ function pg_record_import_screen_preview_notes($state)
 {
     // A restore file's plan has no columns.
     $names = array_map('pg_csv_headings_text', $state['headings']);
-    $notes = array();
+    $notes = pg_submitted_form_import_notes($state['headings']);
 
     foreach (array(
-        'unknown'  => lang(array('string' => 'These columns name no field of the form and were left out: {var:1}', 'vars' => array($names['unknown']))),
-        'repeated' => lang(array('string' => 'These columns name a field an earlier column already fills and were left out: {var:1}', 'vars' => array($names['repeated']))),
-        'rows'     => lang(array('string' => 'These columns fill a rows field and were left out, so no record takes over another record\'s rows: {var:1}', 'vars' => array($names['rows']))),
-        'files'    => lang(array('string' => 'These columns fill a file upload field and were left out, as a file is changed on the record itself: {var:1}', 'vars' => array($names['files']))),
+        'files'    => lang(array('string' => 'These columns fill a file upload field and are left out, as a file is changed on the record itself: {var:1}', 'vars' => array($names['files']))),
         'seconds'  => lang(array('string' => 'These fields keep hours and minutes, so the seconds in the file are left out: {var:1}. Use a Text Box field for a finish time or a duration.', 'vars' => array($names['seconds']))),
     ) as $list => $sentence) {
         if ($names[$list] !== '') {
             $notes[] = $sentence;
         }
+    }
+
+    if (!empty($state['address'])) {
+        $notes[] = lang('The file changes the e-mail address of records. The accounts that sent those records go on seeing them; that is changed on the record itself, together with its address.');
     }
 
     return (($state['restore'] !== '') ? '

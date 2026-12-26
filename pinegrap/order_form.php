@@ -103,7 +103,7 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                     products.payment_period,
                     products.shippable,
                     products.inventory,
-                    products.inventory_quantity,
+                    " . pg_stock_web_sql('products') . " AS inventory_quantity,
                     products.backorder
                 FROM products_groups_xref
                 LEFT JOIN products ON products.id = products_groups_xref.product
@@ -158,11 +158,11 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                             // A check box adds the default quantity: refused, as on the product
                             // page, when the product tracks stock with fewer left and no back orders.
                             if (($available == TRUE) && (pg_cart_add_stock_refusal($product, pg_product_default_quantity($product['default_quantity'])) === 'short')) {
-                                $liveform->mark_error('product_' . $product['id'], lang(array('string' => 'Not enough stock. Available: {var:1}', 'vars' => array((int) $product['inventory_quantity']))));
+                                $liveform->mark_error('product_' . $product['id'], pg_of_refusal_named($product, lang(array('string' => 'Not enough stock. Available: {var:1}', 'vars' => array((int) $product['inventory_quantity'])))));
 
                             // A pre-order takes no more than its limit.
                             } elseif (($available == TRUE) && (($preorder_refusal = pg_preorder_add_refusal($product['id'], pg_product_default_quantity($product['default_quantity']))) !== '')) {
-                                $liveform->mark_error('product_' . $product['id'], $preorder_refusal);
+                                $liveform->mark_error('product_' . $product['id'], pg_of_refusal_named($product, $preorder_refusal));
 
                             // if the product is available, then add product
                             } elseif ($available == TRUE) {
@@ -205,14 +205,14 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                             $form_refusal = ($available == TRUE) ? pg_product_form_add_refusal($product['id'], $liveform->get_field_value('product_' . $product['id'])) : '';
 
                             if ($form_refusal !== '') {
-                                $liveform->mark_error('product_' . $product['id'], h($form_refusal));
+                                $liveform->mark_error('product_' . $product['id'], pg_of_refusal_named($product, h($form_refusal)));
 
                             } elseif (($available == TRUE) && (pg_cart_add_stock_refusal($product, (int) $liveform->get_field_value('product_' . $product['id'])) === 'short')) {
-                                $liveform->mark_error('product_' . $product['id'], lang(array('string' => 'Not enough stock. Available: {var:1}', 'vars' => array((int) $product['inventory_quantity']))));
+                                $liveform->mark_error('product_' . $product['id'], pg_of_refusal_named($product, lang(array('string' => 'Not enough stock. Available: {var:1}', 'vars' => array((int) $product['inventory_quantity'])))));
 
                             // A pre-order takes no more than its limit.
                             } elseif (($available == TRUE) && (($preorder_refusal = pg_preorder_add_refusal($product['id'], (int) $liveform->get_field_value('product_' . $product['id']))) !== '')) {
-                                $liveform->mark_error('product_' . $product['id'], $preorder_refusal);
+                                $liveform->mark_error('product_' . $product['id'], pg_of_refusal_named($product, $preorder_refusal));
 
                             // if the product is available, then add quantity
                             } elseif ($available == TRUE) {
@@ -239,7 +239,7 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                         // A box the shopper filled with no whole number ("2,5", "-1")
                         // says so instead of leaving the product out in silence.
                         } elseif (($posted_quantity === null) && (trim((string) $liveform->get_field_value('product_' . $product['id'])) !== '')) {
-                            $liveform->mark_error('product_' . $product['id'], lang('Please enter a valid quantity.'));
+                            $liveform->mark_error('product_' . $product['id'], pg_of_refusal_named($product, lang('Please enter a valid quantity.')));
                         }
                         break;
                         
@@ -261,7 +261,7 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                         $donation_refusal = pg_donation_amount_refusal($typed_donation, $donation_amount, pg_donation_amount_in_cart($product['id']));
 
                         if ($donation_refusal !== '') {
-                            $liveform->mark_error('donation_' . $product['id'], $donation_refusal);
+                            $liveform->mark_error('donation_' . $product['id'], pg_of_refusal_named($product, $donation_refusal));
                         } else {
                             // if the product is available, then add donation
                             if ($available == TRUE) {
@@ -546,7 +546,7 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                     products.price,
                     products.default_quantity,
                     products.inventory,
-                    products.inventory_quantity,
+                    " . pg_stock_web_sql('products') . " AS inventory_quantity,
                     products.backorder
                 FROM products
                 INNER JOIN products_groups_xref ON products_groups_xref.product = products.id

@@ -589,7 +589,7 @@ function erp_accountant_collect($from, $to, $options = array())
     foreach ($vat as $item) {
         $vat_rows[] = array(
             $kind_labels[$item['key']],
-            ($item['tax'] === 'tax2') ? $tax2_label : erp_tax_label('tax'),
+            erp_vat_tax_name($item),
             $item['rate'],
             count($item['documents']),
             $item['net'],
@@ -656,7 +656,7 @@ function erp_accountant_collect($from, $to, $options = array())
 
     $sheets['vat'] = array('title' => lang('VAT summary'), 'columns' => array(
         array('label' => lang('Documents'), 'type' => 'text', 'width' => 46),
-        array('label' => lang('Tax'), 'type' => 'text', 'width' => 12),
+        array('label' => lang('Tax'), 'type' => 'text', 'width' => 24),
         array('label' => lang('Rate (%)'), 'type' => 'number', 'width' => 9),
         array('label' => lang('Count'), 'type' => 'int', 'width' => 8),
         array('label' => lang(array('string' => 'Taxable amount ({var:1})', 'vars' => $base)), 'type' => 'money', 'width' => 18),
@@ -693,7 +693,7 @@ function erp_accountant_collect($from, $to, $options = array())
     if ($with_cash) {
         $cash_rows = array();
 
-        foreach ((array) db_items("SELECT c.*, a.title AS account_title, a.tax_number AS account_tax_number, t.name AS till_name, x.doc_type AS cancelled_doc_type
+        foreach ((array) db_items("SELECT c.*, " . erp_account_copy_select('erp_cash_transactions', 'c', 'a') . ", t.name AS till_name, x.doc_type AS cancelled_doc_type
             FROM erp_cash_transactions c
             LEFT JOIN erp_cash_transactions x ON c.doc_type = 'cancel' AND x.id = c.doc_id
             LEFT JOIN erp_accounts a ON a.id = c.account_id
@@ -834,14 +834,29 @@ function erp_accountant_collect($from, $to, $options = array())
     ), 'rows' => $balance_rows);
 
     $stock_value = 0;
+    $stock_closed = 0;
+    $closed_units = 0;
+    $supplier_rows = array();
 
     if (function_exists('erp_stock_ready') && erp_stock_ready()) {
         $stock_rows = array();
 
-        foreach (erp_stock_costed_products() as $product) {
+        $costed = erp_stock_costed_products();
+        $closed_units = array_sum(array_column($costed, 'closed_quantity'));
+
+        foreach ($costed as $product) {
             $tracked = ((int) $product['inventory'] === 1);
-            $value = $tracked ? (int) round((int) $product['avg_cost'] * max(0, (int) $product['inventory_quantity'])) : 0;
-            $stock_value += $value;
+            $worth = erp_stock_worth($product);
+            $stock_value += $worth['total'];
+            $stock_closed += $worth['closed'];
+            $worth = erp_stock_worth_whole($worth, erp_home_unit());
+
+            // Not the shop's goods: on a sheet of their own, in no value.
+            if (!empty($product['supplier_held'])) {
+                $supplier_rows[] = array(erp_stock_product_label($product), (string) $product['product_sku'],
+                    $tracked ? (int) $product['inventory_quantity'] : '', (int) $product['avg_cost']);
+                continue;
+            }
 
             $stock_rows[] = array(
                 (trim((string) $product['product_name']) !== '') ? (string) $product['product_name'] : (string) $product['product_sku'],
@@ -850,9 +865,18 @@ function erp_accountant_collect($from, $to, $options = array())
                 (int) $product['avg_cost'],
                 (int) $product['last_cost'],
                 ((string) $product['last_cost_date'] > '0000-00-00') ? (string) $product['last_cost_date'] : '',
-                $tracked ? $value : '',
+                $tracked ? $worth['total'] : '',
             );
+
+            // Goods at a location closed to sale stand apart, when there are any.
+            if ($closed_units > 0) {
+                array_push($stock_rows[count($stock_rows) - 1], $tracked ? $worth['closed_units'] : '', $tracked ? $worth['sale'] : '', $tracked ? $worth['closed'] : '');
+            }
         }
+
+        $worth = erp_stock_worth_whole(array('total' => $stock_value, 'closed' => $stock_closed), erp_home_unit());
+        $stock_value = $worth['total'];
+        $stock_closed = $worth['closed'];
 
         $sheets['stock'] = array('title' => lang('Stock value'), 'columns' => array(
             array('label' => lang('Product'), 'type' => 'text', 'width' => 34),
@@ -863,6 +887,22 @@ function erp_accountant_collect($from, $to, $options = array())
             array('label' => lang('Last purchase date'), 'type' => 'date', 'width' => 12),
             array('label' => lang('Stock value'), 'type' => 'money', 'width' => 15),
         ), 'rows' => $stock_rows);
+
+        if ($closed_units > 0) {
+            array_push($sheets['stock']['columns'],
+                array('label' => lang('Units closed to sale'), 'type' => 'int', 'width' => 12),
+                array('label' => lang('Value for sale'), 'type' => 'money', 'width' => 15),
+                array('label' => lang('Value closed to sale'), 'type' => 'money', 'width' => 15));
+        }
+
+        if (!empty($supplier_rows)) {
+            $sheets['stock_supplier'] = array('title' => lang('At the supplier'), 'columns' => array(
+                array('label' => lang('Product'), 'type' => 'text', 'width' => 34),
+                array('label' => lang('SKU'), 'type' => 'text', 'width' => 14),
+                array('label' => lang('Stock'), 'type' => 'int', 'width' => 9),
+                array('label' => lang('Average cost'), 'type' => 'money', 'width' => 14),
+            ), 'rows' => $supplier_rows);
+        }
     }
 
     $summary['collections'] = $collections;
@@ -957,6 +997,16 @@ function erp_accountant_collect($from, $to, $options = array())
 
     if (isset($sheets['stock'])) {
         $summary_rows[] = array(lang('Stock value (when the pack was prepared)'), $money($stock_value));
+
+        if ($closed_units > 0) {
+            $summary_rows[] = array(lang('Value for sale'), $money($stock_value - $stock_closed));
+            $summary_rows[] = array(lang('Value closed to sale'), $money($stock_closed));
+        }
+
+        // The sheet "At the supplier" lists them.
+        if (!empty($supplier_rows)) {
+            $summary_rows[] = array(erp_stock_supplier_note(count($supplier_rows)) . ' (' . lang('At the supplier') . ')', array('v' => count($supplier_rows), 't' => 'int'));
+        }
     }
 
     $summary_rows[] = array();
@@ -1460,7 +1510,7 @@ function erp_accountant_document_file($entry, $render, $user_id)
 function erp_accountant_more_time()
 {
     if (function_exists('set_time_limit')) {
-        @set_time_limit(300);
+        pg_time_limit(300);
     }
 }
 

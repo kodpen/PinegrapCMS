@@ -124,7 +124,7 @@
 
     // A time field's "16:05" on the site's clock; '' for none.
     function clockText(value) {
-        return value ? window.PGWsDates.text(Date.parse('2000-01-01T' + value.slice(0, 5) + ':00Z') / 1000, 'time', 'UTC') : '';
+        return window.PGWsDates.clock(value ? value.slice(0, 5) : '');
     }
 
     // ── The chips and "Add to the task" (pure) ───────────────────────────
@@ -234,7 +234,9 @@
             case 'refs': return (facts.refs || 0) > 0;
             case 'links': return links ? !!((links.blocked_by || []).length || (links.blocks || []).length) : !!(task.blocked_by || []).length;
             case 'approval': return !!(task.approvals && (task.approvals.items || []).length);
-            case 'assistant': return !!task.delegate_name;
+            // Asked in a note, or taken back since: its answers and cards
+            // still stand there.
+            case 'assistant': return !!task.delegate_name || !!((task.delegation && task.delegation.runs) || []).length;
             case 'time': return !!(task.time && ((task.time.total > 0) || (task.time.timer && task.time.timer.here)));
         }
 
@@ -1013,7 +1015,7 @@
         var h = ctx.h;
         var field = ctx.drawer.fields.people;
         var allowed = ctx.drawer.allowed;
-        var people = (h.boot().people || []).filter(function (member) { return !allowed || allowed.indexOf(member.id) !== -1; });
+        var people = h.peopleWithLeft(h.boot().people, field.value(), ctx.task && ctx.task.assignees).filter(function (member) { return !allowed || allowed.indexOf(member.id) !== -1; });
         var search = h.el('input', 'pg-input pg-input-sm ws-tr-search');
         var list = h.el('div', 'ws-tr-options');
 
@@ -1035,7 +1037,16 @@
                 var face = h.el('span', 'ws-tr-person');
 
                 face.appendChild(h.avatar(member));
-                face.appendChild(document.createTextNode(member.name));
+
+                if (member.left) {
+                    var told = h.el('span', 'ws-tr-person-left', member.name);
+
+                    told.appendChild(h.el('span', 'pg-text-meta', h.t('person_left')));
+                    face.appendChild(told);
+                } else {
+                    face.appendChild(document.createTextNode(member.name));
+                }
+
                 list.appendChild(option(ctx, face, chosen.indexOf(member.id) !== -1, function () {
                     var ids = field.value();
                     var at = ids.indexOf(member.id);
@@ -1492,11 +1503,11 @@
     }
 
     // The repeat in the words of its box; '' when the task does not repeat.
+    // Not the pick list's own text: a rule of one's own reads "Custom…" there.
     function repeatText(ctx) {
-        var f = ctx.drawer.fields;
-        var choice = f.repeat ? f.repeat.node.querySelector('select') : null;
+        var repeat = ctx.drawer.fields.repeat;
 
-        return (choice && (choice.value !== 'none') && (choice.selectedIndex >= 0)) ? choice.options[choice.selectedIndex].text : '';
+        return repeat ? repeat.words() : '';
     }
 
     // The people's faces, then their first names.

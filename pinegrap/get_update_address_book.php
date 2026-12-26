@@ -109,14 +109,7 @@ function get_update_address_book($properties = array()) {
         $country_options[$label] = $country['code'];
     }
 
-    $states = db_items(
-        "SELECT
-            states.name,
-            states.code,
-            countries.code AS country_code
-        FROM states
-        LEFT JOIN countries ON countries.id = states.country_id
-        ORDER BY states.name");
+    $states = pg_state_rows();
 
     // Loop through the states in order to add them to countries.
     foreach ($states as $state) {
@@ -232,7 +225,7 @@ function get_update_address_book($properties = array()) {
                     ' . $output_address_type_row . '
                     <tr>
                         <td>' . lang('Phone') . '</td>
-                        <td>' . $form->output_field(array('type'=>'tel', 'name'=>'phone_number', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
+                        <td>' . $form->output_field(array('type'=>'tel', 'name'=>'phone_number', 'autocomplete'=>'tel', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
                     </tr>
                 </table>
                 <input type="submit" name="submit" value="' . h(lang('Submit')) . '" class="software_input_submit_primary submit_button" />&nbsp;&nbsp;&nbsp;<input type="button" name="cancel" value="' . h(lang('Cancel')) . '" onclick="javascript:window.location.href=\'' . h(escape_javascript(pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY))) . '\'" class="software_input_submit_secondary cancel_button">
@@ -293,6 +286,7 @@ function get_update_address_book($properties = array()) {
         }
 
         $form->set('phone_number', 'maxlength', 50);
+        $form->set('phone_number', 'autocomplete', 'tel');
 
         $system .=
             get_token_field() . '

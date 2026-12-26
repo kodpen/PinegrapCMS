@@ -60,9 +60,11 @@ function test_email_keep_opt_out_wins()
 	pg_assert_same(true, $seen['answer'], 'opted out');
 	pg_assert_same(array("UPDATE contacts SET opt_in = '0' WHERE (email_address = 'o\\'neil@example.com') AND (opt_in = '1')"), $seen['writes'], 'the write');
 	pg_assert_same(array(array('panel', array(9))), $seen['audit'], 'the contact written has its line from the caller');
+	pg_assert_same(array("refused panel 4 token of o'neil@example.com"), $seen['staff'], 'the refusal stands for the address');
 
 	$seen = _email_moved_run('pg_email_keep_opt_out', array(4, 'a@example.com', true), array(1));
 	pg_assert_same(array(array('site', array(9))), $seen['audit'], 'a visitor\'s change');
+	pg_assert_false(isset($seen['staff']), 'whose own answer the site keeps');
 
 	foreach (array(array(4, 'a@example.com'), array(4, ' ')) as $args) {
 		$seen = _email_moved_run('pg_email_keep_opt_out', $args, array(0));
@@ -168,7 +170,7 @@ function test_unsubscribe_follows_a_moved_contact_merged_away()
 	$seen = _email_moved_run('pg_email_unsubscribe_addresses', array('old@example.com'), array(0), array(array($first), array(), array($first, $last), array(array('email_address' => "o'third@example.com"))));
 	pg_assert_same(array("o'third@example.com"), $seen['answer'], 'the last address the person gave');
 	pg_assert_contains("(source = 'site')", $seen['reads'][2], 'only the moves the person made');
-	pg_assert_contains("email_address IN ('o\\'third@example.com')", $seen['reads'][3], 'while a contact has it');
+	pg_assert_contains("email_address = 'o\\'third@example.com'", $seen['reads'][3], 'while a contact has it');
 
 	$seen = _email_moved_run('pg_email_unsubscribe_addresses', array('old@example.com'), array(0), array(array($first), array(), array($first), array()));
 	pg_assert_same(array('old@example.com'), $seen['answer'], 'no contact has it');
@@ -299,13 +301,13 @@ function test_link_left_card_tells_nothing_about_the_new_address()
 function test_account_address_change_takes_its_coming_bookings()
 {
 	$seen = _email_moved_run('pg_email_move_bookings', array(7, 'old@example.com', "n'ew@example.com", 1000));
-	pg_assert_same(array("UPDATE bookings SET email = 'n\\'ew@example.com' WHERE (user_id = '7') AND (email = 'old@example.com') AND (end_at > '1000') AND (status IN ('held', 'requested', 'confirmed'))"), $seen['writes'], 'the account\'s own, still to come, made with the old address');
+	pg_assert_same("UPDATE bookings SET email = 'n\\'ew@example.com' WHERE (user_id = '7') AND (email = 'old@example.com') AND (end_at > '1000') AND (status IN ('held', 'requested', 'confirmed'))", $seen['writes'][0] ?? '', 'the account\'s own, still to come, made with the old address');
 
 	foreach (array(
 		'no account' => array(array(0, 'old@example.com', 'new@example.com', 1000), array()),
 		'the same address' => array(array(7, 'old@example.com', 'OLD@example.com', 1000), array()),
 		'none before' => array(array(7, '', 'new@example.com', 1000), array()),
-		'no bookings yet' => array(array(7, 'old@example.com', 'new@example.com', 1000), array('bookings.hold_until')),
+		'neither table yet' => array(array(7, 'old@example.com', 'new@example.com', 1000), array('bookings.hold_until', 'stock_notify.sent_at')),
 	) as $label => $case) {
 		$seen = _email_moved_run('pg_email_move_bookings', $case[0], array(), array(), $case[1]);
 		pg_assert_same(array(), $seen['writes'], $label);
@@ -314,6 +316,19 @@ function test_account_address_change_takes_its_coming_bookings()
 	pg_assert_contains('pg_email_move_bookings((int) $user_id, $current_email_address, $liveform->get_field_value(\'email_address\'));', _email_moved_source('email_preferences.php'), 'E-mail Preferences');
 	pg_assert_contains("pg_email_move_bookings(\$user_id, \$stored['user_email'], \$fields['email'] ?? '');", _email_moved_source('includes/fn/user_write.php'), 'Edit User and the /users API');
 	pg_assert_contains("pg_email_move_bookings(\$user_id, \$stored['email'], \$change['value']);", _email_moved_source('includes/fn/user_list_edit.php'), 'the Users list');
+}
+
+// A member's back-in-stock or waiting list request holds the address it was
+// made with, and the notice goes there: it takes the new one with the account.
+function test_account_address_change_takes_its_waiting_stock_requests()
+{
+	$update = "UPDATE stock_notify SET email_address = 'n\\'ew@example.com' WHERE (user_id = '7') AND (email_address = 'old@example.com') AND (sent_at = 0)";
+
+	$seen = _email_moved_run('pg_email_move_bookings', array(7, 'old@example.com', "n'ew@example.com", 1000));
+	pg_assert_same($update, $seen['writes'][1] ?? '', 'the account\'s own, still waiting, made with the old address');
+
+	$seen = _email_moved_run('pg_email_move_bookings', array(7, 'old@example.com', "n'ew@example.com", 1000), array(), array(), array('bookings.hold_until'));
+	pg_assert_same(array($update), $seen['writes'], 'on a site without bookings too');
 }
 
 // A campaign or an automatic e-mail made before the change waits with the old
@@ -361,10 +376,10 @@ function test_workspace_contact_change_keeps_the_address_opted_out()
 	pg_assert_same($opt_out, $seen['writes'][0] ?? null, 'a switch proposed as it stood is no answer');
 
 	$seen = _email_moved_run('ws_change_contact_address_kept', array(4, array('opt_in' => '0') + $stored, array('email' => 'new@example.com', 'opt_in' => true)), array(1), array(), $no_mark);
-	pg_assert_same(array('UPDATE contacts SET opt_in = ? WHERE email_address = ?', array('1', 'new@example.com')), $seen['writes'][0] ?? null, 'a switch turned on answers for the address');
+	pg_assert_same(array("UPDATE contacts SET opt_in = ? WHERE email_address = 'new@example.com'", array('1')), $seen['writes'][0] ?? null, 'a switch turned on answers for the address');
 
 	$seen = _email_moved_run('ws_change_contact_address_kept', array(4, $stored, array('opt_in' => false)), array(), array(), $no_mark);
-	pg_assert_same(array(array('UPDATE contacts SET opt_in = ? WHERE email_address = ?', array('0', 'old@example.com'))), $seen['writes'], 'the opt-in alone goes to the whole address');
+	pg_assert_same(array(array("UPDATE contacts SET opt_in = ? WHERE email_address = 'old@example.com'", array('0'))), $seen['writes'], 'the opt-in alone goes to the whole address');
 
 	$seen = _email_moved_run('ws_change_contact_address_kept', array(4, array('email_address' => '') + $stored, array('email' => 'new@example.com')), array(1), array(), $no_mark);
 	pg_assert_same(array($opt_out), $seen['writes'], 'an address written into an empty box');

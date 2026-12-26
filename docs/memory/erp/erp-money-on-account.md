@@ -21,7 +21,7 @@ description: Money an ERP account holds that no document has taken: how it is me
 
 ## Why are currencies kept apart?
 - A receipt closes only a document in its own currency (`erp_settlement_allocate()`), so 300 EUR stops no reminder for 200 GBP.
-- Aging's column is in the base currency like the rest of its row, at the average rate the money was booked at, with the foreign amount under it. No rate of today is used.
+- Aging's column is in the base currency like the rest of its row, at the average rate the money was booked at, with the foreign amount under it, rounded to the base currency's smallest unit (whole yen; ¥20,543.99 before #20989, #20962). No rate of today is used.
 
 ## Where is it shown?
 - To the customer on My Invoices and in the reconciliation letter; it also lowers the late payment fee: `erp-held-money-named.md`.

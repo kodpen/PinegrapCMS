@@ -235,7 +235,7 @@ function erp_api_waybills_create($params)
     $read = function ($open_account) use ($invoice_id, $order_id, $ship_to_id, $owner) {
         // The address is asked for by its own code, so a caller can tell an
         // order of several addresses from one it cannot ship.
-        $check_address = function ($from) {
+        $check_address = function ($from) use ($invoice_id) {
             $code = (string) ($from['code'] ?? '');
 
             if ($code === 'ship_to_required') {
@@ -246,6 +246,10 @@ function erp_api_waybills_create($params)
             }
             if ($code === 'no_goods') {
                 api_fail(409, 'no_goods', $from['error']);
+            }
+            // The answer names the notes that hold the address's units.
+            if ($code === 'nothing_left') {
+                api_fail(409, ($invoice_id > 0) ? 'invoice_already_shipped' : 'order_already_shipped', $from['error']);
             }
         };
 
@@ -333,7 +337,8 @@ function erp_api_waybills_create($params)
     }
 
     // The order's notes: one for the whole order stands in the way of every
-    // address, one for an address of that address alone.
+    // address, one for an address of that address alone, where its units are
+    // not known.
     $order_waybills = erp_waybills_for_order($ships_order);
     $check_note = function ($address_id) use ($order_waybills, $ships_order, $invoice_id) {
         $shipped = erp_waybill_address_note($order_waybills, $address_id);
@@ -354,8 +359,9 @@ function erp_api_waybills_create($params)
     $check_note(0);
 
     $data = $compose($read(false));
+    $units = ($ships_order > 0) ? erp_waybill_order_address($ships_order, (int) $data['ship_to_id'])['units'] : null;
 
-    if ($ships_order > 0) {
+    if (($ships_order > 0) && ($units === null)) {
         $check_note((int) $data['ship_to_id']);
     }
 
@@ -377,6 +383,16 @@ function erp_api_waybills_create($params)
         api_fail_validation(lang('Enter at least one line.'), 'lines');
     }
 
+    // Asked before the rehearsal ends, and again by the writer under the
+    // order's lock.
+    if ($units !== null) {
+        $refusal = erp_waybill_units_refusal($units, $built['lines'], $built['rows']);
+
+        if ($refusal['code'] !== '') {
+            api_fail_validation($refusal['error'], 'lines');
+        }
+    }
+
     api_dry_run_stop('created', 'erp_waybill', array(
         'account_id' => (int) $data['account_id'],
         'order_id' => (int) ($data['order_id'] ?? 0),
@@ -394,7 +410,11 @@ function erp_api_waybills_create($params)
     $made = erp_waybill_create($data);
 
     if (!$made['success']) {
-        api_fail_validation($made['error'], erp_api_waybill_field($made['error']));
+        if ($made['code'] === 'nothing_left') {
+            api_fail(409, ($invoice_id > 0) ? 'invoice_already_shipped' : 'order_already_shipped', $made['error']);
+        }
+
+        api_fail_validation($made['error'], (strpos((string) $made['field'], 'lines[') === 0) ? 'lines' : erp_api_waybill_field($made['error']));
     }
 
     erp_api_log(lang(array(
@@ -480,7 +500,8 @@ function erp_api_waybills_invoice($params)
                 api_fail_validation(lang('Order not found.'), 'id');
             }
 
-            erp_api_order_invoice_check($order);
+            $total = erp_api_order_invoice_check($order);
+            erp_api_order_invoice_cards_gate($order_id, $total, 'id');
         }
     } elseif (!is_array(erp_account((int) $waybill['account_id']))) {
         api_fail_validation(lang('That account could not be found.'), 'id');
@@ -825,12 +846,14 @@ function erp_api_stock_minimums_save($params)
 
     $levels = array();
 
-    foreach ((array) db_items("SELECT p.id, p.name AS product_sku, p.short_description AS product_name,
-            p.inventory_quantity, p.enabled, COALESCE(m.min_quantity, 0) AS min_quantity
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
+
+    foreach (pg_stock_closed_attach((array) db_items("SELECT p.id, p.name AS product_sku, p.short_description AS product_name,
+            p.inventory_quantity, p.enabled, " . erp_stock_minimum_columns_sql() . "
         FROM products p
         LEFT JOIN erp_stock_minimums m ON m.product_id = p.id
         WHERE p.id IN (" . implode(',', array_keys($values)) . ")" . pg_catalog_bin_live_sql('p') . "
-        ORDER BY p.id ASC") as $row) {
+        ORDER BY p.id ASC"), 'id') as $row) {
         $levels[] = erp_api_stock_level_present($row);
     }
 

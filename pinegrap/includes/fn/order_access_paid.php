@@ -3,9 +3,10 @@
  * Pinegrap - Enterprise Website Platform
  *
  * What an order line sells and opens only once the order is paid: folder
- * access with its start page, and membership days, when the product says so
- * with "Open when the order is paid" (products.access_when_paid), and gift
- * cards, always (includes/fn/order_gift_cards_paid.php).
+ * access with its start page, membership days and the product's contact
+ * group, when the product says so with "Open when the order is paid"
+ * (products.access_when_paid), and gift cards, always
+ * (includes/fn/order_gift_cards_paid.php).
  *
  * A line that waits for the payment carries PG_ACCESS_WAITS_PAYMENT, a day
  * that never comes, in order_items.access_from. It is written when the order
@@ -31,6 +32,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once __DIR__ . '/order_line_title.php';
 require_once __DIR__ . '/order_gift_cards_paid.php';
 
 /**
@@ -46,24 +48,41 @@ function pg_order_paid_access_ready()
 
 /**
  * Whether a product sells something this module can hold back: membership
- * days, or private access with a folder or a start page. Pure.
+ * days, private access with a folder or a start page, or a contact group its
+ * buyer joins. A reader that tells the buyer what waits, or asks what was
+ * handed over, does not read contact_group_id: a group alone is neither. Pure.
  *
  * @param array $product membership_renewal, grant_private_access,
- *                       private_folder, send_to_page
+ *                       private_folder, send_to_page, contact_group_id
  * @return bool
  */
 function pg_order_paid_access_sells(array $product)
 {
     return ((int) ($product['membership_renewal'] ?? 0) > 0)
+        || ((int) ($product['contact_group_id'] ?? 0) > 0)
         || (!empty($product['grant_private_access'])
             && (((int) ($product['private_folder'] ?? 0) > 0) || ((int) ($product['send_to_page'] ?? 0) > 0)));
+}
+
+/**
+ * Whether a product's contact group is joined when the order is paid, not
+ * with the order. A gift card line waits whatever its product says, but its
+ * group only with the setting. Pure.
+ *
+ * @param array $product access_when_paid (absent: off), contact_group_id
+ * @return bool
+ */
+function pg_order_paid_access_group_waits(array $product)
+{
+    return !empty($product['access_when_paid']) && ((int) ($product['contact_group_id'] ?? 0) > 0);
 }
 
 /**
  * Marks a line of an order being completed as waiting for the payment, when
  * its product opens only then or is a gift card. A line has one mark: the
  * access a gift card product sells besides waits with its card, whatever the
- * product says.
+ * product says. A gift card an app connected by sign-in completes waits
+ * though its order is paid.
  *
  * @param array $line   order_item_id, gift_card, access_when_paid (absent:
  *                      off) and what pg_order_paid_access_sells() reads
@@ -73,6 +92,8 @@ function pg_order_paid_access_sells(array $product)
 function pg_order_paid_access_line_hold(array $line, $unpaid)
 {
     $waits = !empty($line['gift_card']) || (!empty($line['access_when_paid']) && pg_order_paid_access_sells($line));
+
+    $unpaid = $unpaid || (!empty($line['gift_card']) && pg_order_gift_cards_caller_closed());
 
     if (!$unpaid || !$waits || !pg_order_paid_access_ready()) {
         return false;
@@ -85,7 +106,8 @@ function pg_order_paid_access_line_hold(array $line, $unpaid)
 /**
  * The condition on orders that nothing is owed any more: the payment
  * arrived or there was nothing to pay, and no gift card left a part unpaid.
- * A counter sale keeps no payment date: its invoice being paid says it.
+ * A counter sale left owed keeps no payment date: its invoice being paid
+ * says it.
  *
  * @return string
  */
@@ -136,12 +158,19 @@ function pg_order_paid_access_line_claim(array $line, $keep = false)
  * Inside an open ERP transaction it runs in it, and rolls back with the
  * receipt; otherwise in one of its own.
  *
- * @param int $order_id
+ * A caller that may make no gift card (pg_order_gift_cards_caller_closed())
+ * leaves the lines with cards to make waiting for a person of the store,
+ * whoever let it come this far, and the staff are told.
+ *
+ * @param int  $order_id
+ * @param bool $visit    the buyer's own visit asks: what waits for a person
+ *                       of the store goes on waiting
  * @return int the lines opened
  */
-function pg_order_paid_access_open($order_id)
+function pg_order_paid_access_open($order_id, $visit = false)
 {
     $order_id = (int) $order_id;
+    $closed = pg_order_gift_cards_caller_closed();
 
     if (($order_id <= 0) || !pg_order_paid_access_ready()) {
         return 0;
@@ -171,6 +200,7 @@ function pg_order_paid_access_open($order_id)
     );
     $own = !(function_exists('erp_tx_depth') && (erp_tx_depth() > 0));
     $opened = 0;
+    $held = 0;
     $opened_lines = array();
 
     if ($own) {
@@ -179,6 +209,15 @@ function pg_order_paid_access_open($order_id)
 
     try {
         foreach ($lines as $line) {
+            if ($closed && !empty($line['gift_card']) && (pg_order_gift_cards_left($line) > 0)) {
+                $held += pg_order_gift_cards_line_hold($line) ? 1 : 0;
+                continue;
+            }
+
+            if ($visit && !empty($line['waits_person'])) {
+                continue;
+            }
+
             if (!pg_order_paid_access_line_claim($line)) {
                 continue;
             }
@@ -217,6 +256,10 @@ function pg_order_paid_access_open($order_id)
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
             pg_order_access_notify($order_id, pg_order_log_number($order));
         }
+    }
+
+    if ($held > 0) {
+        pg_order_gift_cards_held_notify($order_id, pg_order_log_number($order));
     }
 
     return $opened;
@@ -282,6 +325,9 @@ function pg_order_paid_access_line_open(array $line, array $buyer)
         pg_order_membership_others_join($buyer['member_contact_id']);
     }
 
+    // The product's contact group; a contact already in it is left as it is.
+    pg_order_complete_contact_groups($buyer['contact_id'], array((int) ($line['contact_group_id'] ?? 0)));
+
     // The folder and the start page.
     if (empty($line['preorder_waits']) && empty($line['access_ended'])) {
         pg_order_complete_line_folder_access($line, $buyer['user_id']);
@@ -299,7 +345,8 @@ function pg_order_paid_access_line_open(array $line, array $buyer)
  * @param int $order_id
  * @return array rows: order_item_id, quantity, price, the product's access
  *               and gift card fields, cards_sent (by the store, before the
- *               payment), preorder_waits, membership_ended and access_ended
+ *               payment), waits_person (PG_ACCESS_WAITS_PERSON),
+ *               preorder_waits, membership_ended and access_ended
  *               (the line's recurring profile ended and took them back)
  */
 function pg_order_paid_access_lines($order_id)
@@ -315,12 +362,14 @@ function pg_order_paid_access_lines($order_id)
             order_items.quantity,
             order_items.price,
             products.membership_renewal,
+            products.contact_group_id,
             products.grant_private_access,
             products.private_folder,
             products.private_days,
             products.send_to_page,
             " . pg_order_gift_card_line_sql() . " AS gift_card,
             " . pg_order_paid_access_waits_sql(true) . " AS cards_sent,
+            (IFNULL(order_items.access_from, '') = '" . PG_ACCESS_WAITS_PERSON . "') AS waits_person,
             products.gift_card_email_subject,
             products.gift_card_email_format,
             products.gift_card_email_body,
@@ -342,14 +391,16 @@ function pg_order_paid_access_lines($order_id)
 
 /**
  * Opens what paid orders still hold when their buyer looks at them, should
- * the request that recorded the payment have ended before it could.
+ * the request that recorded the payment have ended before it could. Cards
+ * that wait for a person of the store are left to them, and an app connected
+ * by sign-in that reads the order opens nothing.
  *
  * @param string $where condition on orders
  * @return void
  */
 function pg_order_paid_access_visit_open($where)
 {
-    if (!pg_order_paid_access_ready()) {
+    if (!pg_order_paid_access_ready() || pg_order_gift_cards_caller_closed()) {
         return;
     }
 
@@ -363,7 +414,7 @@ function pg_order_paid_access_visit_open($where)
             AND " . pg_order_paid_access_settled_sql() . pg_order_item_active_sql());
 
     foreach (is_array($ids) ? $ids : array() as $order_id) {
-        pg_order_paid_access_open((int) $order_id);
+        pg_order_paid_access_open((int) $order_id, true);
     }
 }
 
@@ -390,7 +441,7 @@ function pg_order_paid_access_waiting_lines($order_id)
             order_items.id AS order_item_id,
             order_items.product_id,
             order_items.quantity,
-            products.short_description AS name,
+            " . pg_order_line_title_sql() . " AS name,
             products.membership_renewal,
             products.grant_private_access,
             products.private_folder,
@@ -465,7 +516,7 @@ function pg_order_paid_access_bought_rows($user_id)
             order_items.id AS order_item_id,
             order_items.quantity,
             products.id,
-            products.short_description AS name
+            " . pg_order_line_title_sql() . " AS name
         FROM orders
         INNER JOIN order_items ON order_items.order_id = orders.id
         INNER JOIN products ON products.id = order_items.product_id
@@ -474,7 +525,7 @@ function pg_order_paid_access_bought_rows($user_id)
             AND (orders.status IN ('complete', 'exported'))
             AND " . pg_order_paid_access_waits_sql() . "
             AND ((products.membership_renewal > 0) OR ((products.grant_private_access = '1') AND (products.private_folder > 0)))" . pg_order_item_active_sql() . "
-        ORDER BY products.short_description ASC, products.id ASC");
+        ORDER BY name ASC, products.id ASC");
 
     $list = array();
     $returned = array();

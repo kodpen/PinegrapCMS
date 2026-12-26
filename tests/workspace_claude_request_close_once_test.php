@@ -69,9 +69,20 @@ function test_workspace_claude_answer_in_note_closes_once()
 	$answer = workspace_claude_close_once_test_source('ws_api_claude_answer');
 	$start = (int) strpos($answer, "(int) (\$row['note_id'] ?? 0) > 0");
 	$note = (string) substr($answer, $start, (int) strpos($answer, "(int) (\$row['task_id'] ?? 0) > 0") - $start);
-	$checked = workspace_claude_close_once_test_order($note, "UPDATE ws_ai_requests SET status = 'answered'", 'ws_notify(', 'a note answer');
+	$close = strpos($note, 'ws_ai_note_answer($row, ');
+	$checked = strpos($note, "if (!\$kept['closed'])");
 
-	pg_assert_contains("api_fail(409, 'closed'", (string) substr($note, $checked, 200), 'a second answer gets 409 closed');
+	pg_assert_true(($close !== false) && ($checked !== false) && ($close < $checked) && ($checked < strpos($note, 'ws_notify(')), 'closed, then asked whether this call closed it, then told');
+	pg_assert_true(strrpos(substr($note, 0, (int) $close), 'api_dry_run_stop(') !== false, 'a dry run stops before the close');
+	pg_assert_contains("api_fail(409, 'closed'", (string) substr($note, (int) $checked, 200), 'a second answer gets 409 closed');
+
+	// The one close of both assistants: under a lock, only an open request,
+	// and the cards go to the talk before the note's words are kept.
+	$one = workspace_claude_close_once_test_source('ws_ai_note_answer');
+	pg_assert_true(strpos($one, 'GET_LOCK(') < strpos($one, 'SELECT status FROM ws_ai_requests'), 'read again under the lock');
+	pg_assert_true(strpos($one, 'SELECT status FROM ws_ai_requests') < strpos($one, 'ws_ai_note_talk_post('), 'before anything is written');
+	pg_assert_true(strpos($one, 'ws_ai_note_talk_post(') < strpos($one, "UPDATE ws_ai_requests SET status = 'answered'"), 'the note is never answered without its link');
+	pg_assert_contains("AND status IN ('queued', 'sent', 'running')", $one, 'only an open request is closed');
 }
 
 function test_workspace_claude_answer_no_answer_closes_once()

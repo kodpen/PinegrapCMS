@@ -10,11 +10,11 @@ module: country_words
 
 ## Which words follow the store's country now? (`includes/fn/country_words.php`)
 - The tax's name: `pg_country_tax_name()` (US "Sales tax", CA "Tax", AU, IN, NZ, SG "GST", JP "Consumption tax"; VAT elsewhere). A NEW site gets it in `config.erp_tax_name`; a running site's empty box still means VAT in the ERP.
-- `pg_store_tax_word()`: the name in the settings, else the country's, else VAT. Shipped templates write it over their "VAT" when opened, and their sample number +90 555 ... takes the country's calling code (`pg_design_template_for_store()`).
+- `pg_store_tax_word()`: the name in the settings, else the country's, else VAT. Shipped templates write it over their "VAT" when opened, and their sample numbers take its calling code (`shipped-sample-phone-numbers.md`).
 - The installer's line under the country asks the same name ("10% GST"), and `pg_install_region_tax_named()` writes it for a country with a region file and one without.
 - The installer builds the checkout and order pages in the browser without the store's data: `pg_design_starter_for_store()` puts the words in when the layouts are handed in. The editor's own starters read `regionData.country_words` (`_sdTaxWord()`, `_sdTaxOfficeAsked()`).
 - The Tax Office box is written into a new design only where `pg_vat_tax_boxes_offered()` (Turkey, EU); a design that has the box keeps it. Outside them the hint under the tax number no longer speaks of an EU VAT id.
-- The invoice's title: AU, IN, SG, ZA print "TAX INVOICE", a return "ADJUSTMENT NOTE" (AU) or "CREDIT NOTE", when the document carries tax and the seller has a tax number; what the tax offices say: [[invoice-title-by-country]].
+- The invoice's title: AE, AU, IN, SG, ZA print "TAX INVOICE", a return "ADJUSTMENT NOTE" (AU), "TAX CREDIT NOTE" (AE) or "CREDIT NOTE", when the document carries tax and the seller has a tax number; what the tax offices say: [[invoice-title-by-country]].
 - The order of an address is not here: order pages made from widgets print "H2X 1Y4 Montréal QC" where the panel prints "Montréal, QC H2X 1Y4"; PR #20062 cures it with one function for every place. The ERP's `erp_address_locality()` took India, New Zealand and Singapore meanwhile.
 
 ## What trap did the sandbox show?

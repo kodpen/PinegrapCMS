@@ -111,7 +111,7 @@ function test_api_settings_drawer_advanced_fields_are_form_fields()
 function api_settings_new_dialog_source()
 {
 	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/api/app_new_view.php');
-	$dialog = substr($source, (int) strpos($source, '<dialog class="drawer drawer-end" id="api_new"'));
+	$dialog = substr($source, (int) strpos($source, '<dialog class="dialog md-down:dialog-fullscreen" id="api_new"'));
 
 	return substr($dialog, 0, (int) strpos($dialog, '</dialog>'));
 }
@@ -144,7 +144,7 @@ function test_api_settings_sheets_and_guide_boxes_are_labelled()
 
 	pg_assert_contains('<div class="pg-list-row-title" id="\' . $id . \'_label">\' . h($label) . \'</div>', $source, 'each one-time value is named by its row');
 	pg_assert_contains('api_app_value_box($id, $value, $id . \'_label\', $masked)', $source, 'and its Copy button says what it copies');
-	pg_assert_contains('<div class="pg-list-row-title"\' . (($step[\'value_id\'] !== \'\') ? \' id="\' . $id . \'_label"\' : \'\') . \'>', $source, 'a guide step with a value names it');
+	pg_assert_contains('<div class="pg-list-row-title text-wrap"\' . (($step[\'value_id\'] !== \'\') ? \' id="\' . $id . \'_label"\' : \'\') . \'>', $source, 'a guide step with a value names it');
 	pg_assert_true(strpos($source, '<div class="pg-start-copy mb-5">') === false, 'no value box carries its own spacing');
 }
 

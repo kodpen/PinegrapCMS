@@ -334,7 +334,7 @@ function pg_rec_edit_record($form_id)
  *
  * @param array $record  pg_rec_edit_record()
  * @return array field id => row (id, name, label, type, wysiwyg, required,
- *               rss_field, control, value, file_name)
+ *               rss_field, office_use_only, control, value, file_name)
  */
 function pg_rec_edit_fields($record)
 {
@@ -343,7 +343,7 @@ function pg_rec_edit_fields($record)
     $fields = array();
 
     foreach ((array) db_items(
-        "SELECT id, name, label, type, wysiwyg, multiple, required, maxlength, rss_field
+        "SELECT id, name, label, type, wysiwyg, multiple, required, maxlength, rss_field, office_use_only
         FROM form_fields
         WHERE page_id = '" . $page_id . "'
         ORDER BY sort_order ASC, id ASC") as $field
@@ -586,7 +586,8 @@ function pg_rec_edit_title($record, $fields)
 function pg_rec_edit_rights($user, $record)
 {
     $may = pg_rec_edit_may($user, ((int) ($user['role'] ?? 3) <= 2) || check_edit_access((int) $record['folder_id']));
-    $approval_on = function_exists('pg_content_proposals_on') && pg_content_proposals_on();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');
+    $approval_on = pg_content_proposals_on();
 
     return array('may' => $may, 'waits' => $may && pg_rec_edit_waits($user, $approval_on));
 }
@@ -660,10 +661,10 @@ function pg_rec_edit_picture_refusal($value)
         return lang('Please choose an image (JPG, PNG, GIF or WebP).');
     }
 
-    $file = db_item("SELECT name, folder, attachment, design FROM files WHERE id = '" . (int) $value . "' LIMIT 1");
+    $file = db_item("SELECT id, name, folder, attachment, design FROM files WHERE id = '" . (int) $value . "' LIMIT 1");
 
     if (
-        !pg_rec_edit_picture_file_ok($file, $file && pg_folder_binned((int) $file['folder']), $file && (pg_file_chat_conversations((int) $value) !== array()))
+        !pg_rec_edit_picture_file_ok($file, $file && pg_folder_binned((int) $file['folder']), $file && (pg_files_beyond_folder(array($file)) !== array()))
         || !check_view_access((int) $file['folder'])
     ) {
         return lang('Please choose an image (JPG, PNG, GIF or WebP).');
@@ -676,16 +677,17 @@ function pg_rec_edit_picture_refusal($value)
  * Whether a files row may be a record's picture, by the pickers' rule
  * (pg_picker_files_where()): an image name, in a folder, not an attachment
  * (another record's form upload, a volunteer document), not a design file,
- * not in the Recycle Bin (purged with it) and not a team chat attachment.
+ * not in the Recycle Bin (purged with it) and not one that belongs to
+ * something beside its folder, as a team chat's does.
  * A file id can be sent by hand, so the save asks what "Choose a
  * picture…" would offer. Pure.
  *
  * @param array|null $file    files row: name, folder, attachment, design
  * @param bool       $binned  its folder is in the Recycle Bin
- * @param bool       $chat    a panel team chat message carries it
+ * @param bool       $beyond  pg_files_beyond_folder() names it
  * @return bool
  */
-function pg_rec_edit_picture_file_ok($file, $binned, $chat)
+function pg_rec_edit_picture_file_ok($file, $binned, $beyond)
 {
     return is_array($file)
         && pg_coll_image_name_ok((string) ($file['name'] ?? ''))
@@ -693,7 +695,7 @@ function pg_rec_edit_picture_file_ok($file, $binned, $chat)
         && empty($file['attachment'])
         && empty($file['design'])
         && !$binned
-        && !$chat;
+        && !$beyond;
 }
 
 /**
@@ -731,9 +733,10 @@ function pg_rec_edit_check($record, $fields, $write)
 
         pg_submitted_form_check_field($liveform, $field, $record['page_id'], $pretty_urls, (string) $record['id']);
 
-        // A reference takes what the read offered.
+        // A reference takes what the read offered, and an older record asked
+        // for by itself.
         if (($field['control'] === 'reference') && ($field['reference_page_id'] > 0) && !$liveform->check_field_error($id)) {
-            pg_coll_check_field($liveform, $field, array((int) $id => array('kind' => 'reference', 'reference_page_id' => (int) $field['reference_page_id'], 'options' => $field['options'])));
+            pg_coll_check_field($liveform, $field, array((int) $id => array('kind' => 'reference', 'reference_page_id' => (int) $field['reference_page_id'], 'options' => $field['options'] + pg_reference_visitor_options($field['reference_page_id'], array(), $value))));
         }
 
         if (in_array($field['control'], array('choice', 'check'), true) && !$liveform->check_field_error($id)) {
@@ -1140,7 +1143,7 @@ function pg_rec_edit_draft_fields($fields, $changes)
 /**
  * The text the first field of an RSS role gives the record's head (the
  * description is the meta description), as plain text; null when the form
- * has no field of that role. Pure.
+ * has no field of that role that visitors may read. Pure.
  *
  * @param array  $fields  pg_rec_edit_fields()
  * @param string $role    'title', 'description'
@@ -1148,7 +1151,7 @@ function pg_rec_edit_draft_fields($fields, $changes)
  */
 function pg_rec_edit_rss_text($fields, $role)
 {
-    foreach ((array) $fields as $field) {
+    foreach (pg_form_list_view_search_fields((array) $fields, false) as $field) {
         if ((string) ($field['rss_field'] ?? '') === (string) $role) {
             $text = html_entity_decode(strip_tags((string) $field['value']), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 

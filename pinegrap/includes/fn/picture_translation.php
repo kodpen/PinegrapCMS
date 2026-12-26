@@ -2485,7 +2485,7 @@ function pg_picture_tr_animation_answer($request, $user)
         return $drop(pg_image_editor_refusal(lang('Invalid request.')));
     }
 
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     $path = FILE_DIRECTORY_PATH . '/picture-language.' . (function_exists('getmypid') ? getmypid() : uniqid()) . '.' . mt_rand() . '.tmp';
 
@@ -2785,7 +2785,7 @@ function pg_picture_tr_draw_photo($request, $file, $live)
         return $fail(pg_image_editor_refusal(lang('Invalid request.')));
     }
 
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     $edit = $check['edit'];
     $edit['first_frame'] = true;

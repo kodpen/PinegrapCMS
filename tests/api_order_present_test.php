@@ -97,6 +97,7 @@ function test_api_order_present_the_eu_vat_id()
 	pg_assert_same(gmdate('Y-m-d\TH:i:s\Z', 1793023380), $order['vat_checked_at'], 'the check time as an ISO moment');
 	pg_assert_same('WAPIAAAAW1234567', $order['vat_request_id'], 'the consultation number');
 
+	$row['tax_exempt'] = '0';
 	$row['vat_id'] = '';
 	$row['vat_checked_at'] = '0';
 	$row['vat_request_id'] = '';
@@ -104,6 +105,22 @@ function test_api_order_present_the_eu_vat_id()
 
 	pg_assert_same('', $order['vat_id'], 'empty when no id was confirmed');
 	pg_assert_same(null, $order['vat_checked_at'], 'null when never checked');
+	pg_assert_same(false, $order['reverse_charge'], 'no reverse charge');
+}
+
+// Once an erasure took the number the order is still said to be a reverse
+// charge, by a field of its own.
+function test_api_order_present_an_erased_vat_id()
+{
+	$row = api_order_present_test_row();
+	$row['tax_exempt'] = '1';
+	$row['vat_id'] = PG_VAT_ID_ERASED;
+	$row['vat_checked_at'] = '1793023380';
+	$row['vat_request_id'] = '';
+	$order = api_order_present($row);
+
+	pg_assert_same(array(null, true, true), array($order['vat_id'], $order['reverse_charge'], $order['tax_exempt']), 'no number, the reverse charge stays');
+	pg_assert_same(gmdate('Y-m-d\TH:i:s\Z', 1793023380), $order['vat_checked_at'], 'and the day of the check');
 }
 
 function test_api_order_present_an_order_never_cancelled()
@@ -243,6 +260,12 @@ function test_api_order_present_the_payment_state()
 	pg_assert_false(strpos(api_order_select(array()), 'paid_at') !== false, 'left out when it does not');
 	pg_assert_same('datetime?', api_order_schema()['payment']['paid_at']);
 	pg_assert_same('boolean?', api_order_schema()['payment']['awaiting_payment']);
+
+	// A counter sale paid at the till whose money is not recorded yet.
+	pg_assert_same(null, $payment['to_record'], 'null on a site without the columns');
+	pg_assert_same(true, api_order_present(array('payment_to_record' => '1') + $row)['payment']['to_record']);
+	pg_assert_same(false, api_order_present(array('payment_to_record' => '0') + $row)['payment']['to_record']);
+	pg_assert_same('boolean?', api_order_schema()['payment']['to_record']);
 }
 
 // GET /orders/{id} lists the lines View Order lists: a line a shopper saved

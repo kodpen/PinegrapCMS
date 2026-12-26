@@ -79,14 +79,14 @@ function test_workspace_ref_search_fold_exact_columns()
 function test_workspace_ref_search_fold_every_kind()
 {
 	$kinds = array(
-		'invoice'        => "array('a.title'), array('i.full_number'))",
+		'invoice'        => "array(pg_name_search_column('a.title')), array('i.full_number'))",
 		'task'           => "array('title'))",
 		'channel'        => "array('name'))",
-		'cart_quote'     => "array('c.first_name', 'c.last_name', \"CONCAT(c.first_name, ' ', c.last_name)\", 'c.company'), array('c.email_address'))",
-		'erp_account'    => "array('title'), array('email'))",
-		'waybill'        => "array('a.title'), array('w.full_number'))",
-		'receipt'        => "array('a.title', 'c.description'))",
-		'edoc'           => "array('supplier_title'), array('gib_number'))",
+		'cart_quote'     => "pg_name_search_columns(array('c.first_name', 'c.last_name', \"CONCAT(c.first_name, ' ', c.last_name)\", 'c.company')), array('c.email_address'))",
+		'erp_account'    => "array(pg_name_search_column('title')), array('email'))",
+		'waybill'        => "array(pg_name_search_column('a.title')), array('w.full_number'))",
+		'receipt'        => "array_merge(pg_name_search_columns(ws_erp_account_copy_search_columns('erp_cash_transactions', 'c', 'a')), array('c.description')))",
+		'edoc'           => "array(pg_name_search_column('supplier_title')), array('gib_number'))",
 		'calendar_event' => "array('name', 'location'))",
 		'plan'           => "array('title'))",
 	);

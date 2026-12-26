@@ -1007,6 +1007,7 @@ function ws_mcp_agent_context($row)
         return $fail(lang('That MCP server could not be found.'));
     }
 
+    ws_person_ask_again((int) $row['requested_by']);
     $asker = ws_ai_viewer((int) $row['requested_by']);
 
     if (!$asker) {
@@ -1164,18 +1165,27 @@ function ws_mcp_agent_call_end($call, $error)
  * the request for the next one to carry on.
  *
  * @param array  $row
- * @param array  $context      as ws_mcp_agent_context() answers it
  * @param string $tool         the tool that answered
  * @param string $answer
  * @param int    $call_id      the record of the call
  * @param string $conversation the agent's conversation, '' for none
  * @return bool answered
  */
-function ws_mcp_agent_post($row, $context, $tool, $answer, $call_id, $conversation = '')
+function ws_mcp_agent_post($row, $tool, $answer, $call_id, $conversation = '')
 {
     $current = (string) db_value("SELECT status FROM ws_ai_requests WHERE id = '" . (int) $row['id'] . "'");
 
     if ($current !== 'running') {
+        return false;
+    }
+
+    // The agent may have worked for minutes: whoever asked, the place and the
+    // agent in it are asked anew before its answer is written.
+    $context = ws_mcp_agent_context($row);
+
+    if ($context['error'] !== '') {
+        ws_mcp_agent_fail($row, $context['error']);
+
         return false;
     }
 
@@ -1404,7 +1414,7 @@ function ws_mcp_agent_run($row, $timeout)
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit($timeout * 2 + 30);
+        pg_time_limit($timeout * 2 + 30);
     }
 
     $conn = ws_mcp_agent_connection($server, $timeout, (int) $asker['id']);
@@ -1468,7 +1478,7 @@ function ws_mcp_agent_run($row, $timeout)
         return false;
     }
 
-    return ws_mcp_agent_post($row, $context, $tool['name'], $answer, $call_id, $kept);
+    return ws_mcp_agent_post($row, $tool['name'], $answer, $call_id, $kept);
 }
 
 /* ---------------------------------------------------------------------------
@@ -1624,7 +1634,7 @@ function ws_mcp_agent_approved($viewer, $change, $call, $server)
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(WS_MCP_AGENT_TIMEOUT * 2 + 30);
+        pg_time_limit(WS_MCP_AGENT_TIMEOUT * 2 + 30);
     }
 
     $conn = ws_mcp_agent_connection($server, WS_MCP_AGENT_TIMEOUT, (int) $viewer['id'], true);
@@ -1697,7 +1707,7 @@ function ws_mcp_agent_approved($viewer, $change, $call, $server)
     // The call ran: the proposal is applied even when the answer could not
     // be posted any more (the request was stopped meanwhile); the line under
     // the message says that.
-    ws_mcp_agent_post($row, $context, $tool, $answer, (int) $call['id'], $kept);
+    ws_mcp_agent_post($row, $tool, $answer, (int) $call['id'], $kept);
 
     $reply_id = (int) db_value("SELECT reply_message_id FROM ws_ai_requests WHERE id = '" . (int) $row['id'] . "' AND status = 'answered'");
 
@@ -1823,7 +1833,7 @@ function ws_mcp_agent_poll($row, $timeout)
                 return false;
             }
 
-            return ws_mcp_agent_post($row, $context, $tool, $outcome['answer'], $call ? (int) $call['id'] : 0, $outcome['conversation']);
+            return ws_mcp_agent_post($row, $tool, $outcome['answer'], $call ? (int) $call['id'] : 0, $outcome['conversation']);
 
         case 'failed':
             $error = trim(lang('The work ended with an error') . ': ' . $task['error'], ': ');
@@ -1928,7 +1938,7 @@ function ws_mcp_agent_cancel($viewer, $request_id)
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(WS_MCP_AGENT_POLL_TIMEOUT * 2 + 30);
+        pg_time_limit(WS_MCP_AGENT_POLL_TIMEOUT * 2 + 30);
     }
 
     $reason = lang(array('string' => 'Stopped by {var:1}.', 'vars' => ws_person_name((int) $viewer['id'])));
@@ -2008,7 +2018,7 @@ function ws_mcp_agent_kick($budget = 1, $timeout = WS_MCP_AGENT_TIMEOUT)
     ws_mcp_agent_watchdog();
 
     if (function_exists('ignore_user_abort')) {
-        @ignore_user_abort(true);
+        pg_ignore_user_abort(true);
     }
 
     $started = time();
@@ -2028,7 +2038,9 @@ function ws_mcp_agent_kick($budget = 1, $timeout = WS_MCP_AGENT_TIMEOUT)
             }
 
             $status = 'working';
-            ws_mcp_agent_poll($row, $timeout);
+            ws_request_carry(function () use ($row, $timeout) {
+                return ws_mcp_agent_poll($row, $timeout);
+            });
 
             if ((time() - $started) >= $budget) {
                 return array('status' => $status);
@@ -2055,7 +2067,9 @@ function ws_mcp_agent_kick($budget = 1, $timeout = WS_MCP_AGENT_TIMEOUT)
 
         $status = 'working';
         ws_mcp_agent_touch($row);
-        ws_mcp_agent_run(array_merge($row, array('status' => 'running')), $timeout);
+        ws_request_carry(function () use ($row, $timeout) {
+            return ws_mcp_agent_run(array_merge($row, array('status' => 'running')), $timeout);
+        });
 
         if ((time() - $started) >= $budget) {
             break;

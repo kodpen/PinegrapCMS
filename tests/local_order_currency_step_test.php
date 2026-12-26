@@ -52,6 +52,7 @@ function get_tax_rate_for_address($country, $state) { return ($country === 'JP')
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 
 require $pg_dir . '/includes/fn/order_currency.php';
+require $pg_dir . '/includes/fn/tax_inside.php';
 require $pg_dir . '/includes/fn/ecommerce.php';
 require $pg_dir . '/includes/fn/order_completion.php';
 require $pg_dir . '/includes/fn/local_order.php';

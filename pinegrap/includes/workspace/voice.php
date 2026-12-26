@@ -2361,11 +2361,11 @@ function ws_voice_kick($budget = 60)
     }
 
     if (function_exists('ignore_user_abort')) {
-        @ignore_user_abort(true);
+        pg_ignore_user_abort(true);
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(WS_VOICE_CALL_TIMEOUT + 60);
+        pg_time_limit(WS_VOICE_CALL_TIMEOUT + 60);
     }
 
     $started = time();
@@ -3261,27 +3261,41 @@ function ws_voice_api_present($file_id)
  */
 function ws_voice_panel_present($file_id)
 {
-    if (!ws_voice_schema_ready() || ((int) $file_id <= 0)) {
-        return null;
+    return ws_voice_panels_present(array($file_id))[(int) $file_id] ?? null;
+}
+
+/**
+ * ws_voice_panel_present() for a page of messages, in one query.
+ *
+ * @param int[] $file_ids
+ * @return array file id => recording; a file that is none is left out
+ */
+function ws_voice_panels_present($file_ids)
+{
+    $ids = array_filter(array_map('intval', (array) $file_ids), function ($id) {
+        return $id > 0;
+    });
+    $out = array();
+
+    if (!$ids || !ws_voice_schema_ready()) {
+        return $out;
     }
 
-    $row = db_item("SELECT status, duration_ms, peaks, transcript, language, provider, model FROM ws_voice WHERE file_id = '" . (int) $file_id . "'");
+    foreach ((array) db_items("SELECT file_id, status, duration_ms, peaks, transcript, language, provider, model FROM ws_voice WHERE file_id IN (" . implode(',', $ids) . ")") as $row) {
+        $done = ($row['status'] === 'done');
 
-    if (!is_array($row)) {
-        return null;
+        $out[(int) $row['file_id']] = array(
+            'status'      => ((string) $row['status'] !== '') ? (string) $row['status'] : 'none',
+            'duration_ms' => (int) $row['duration_ms'],
+            'peaks'       => (string) $row['peaks'],
+            'transcript'  => $done ? (string) $row['transcript'] : '',
+            'language'    => $done ? (string) $row['language'] : '',
+            'provider'    => $done ? (string) $row['provider'] : '',
+            'model'       => $done ? (string) $row['model'] : '',
+        );
     }
 
-    $done = ($row['status'] === 'done');
-
-    return array(
-        'status'      => ((string) $row['status'] !== '') ? (string) $row['status'] : 'none',
-        'duration_ms' => (int) $row['duration_ms'],
-        'peaks'       => (string) $row['peaks'],
-        'transcript'  => $done ? (string) $row['transcript'] : '',
-        'language'    => $done ? (string) $row['language'] : '',
-        'provider'    => $done ? (string) $row['provider'] : '',
-        'model'       => $done ? (string) $row['model'] : '',
-    );
+    return $out;
 }
 
 /**

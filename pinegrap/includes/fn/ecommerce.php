@@ -463,7 +463,7 @@ function add_order_item($product_id, $quantity, $donation_amount, $ship_to, $add
             gift_card,
             maximum_quantity,
             inventory,
-            inventory_quantity,
+            " . pg_stock_web_sql('products') . " AS inventory_quantity,
             backorder
         FROM products
         WHERE
@@ -693,6 +693,7 @@ function remove_order_item($order_item_id)
     $query = "DELETE FROM order_items WHERE id = ?";
     $result = db_q($query, array((string) $order_item_id)) or output_error(lang('Query failed.'));
     db("DELETE FROM order_item_gift_cards WHERE order_item_id = '" . escape($order_item_id) . "'");
+    pg_tax_parts_lines_left($order_item_id);
     // A file a shopper uploaded with the line's product form goes with its answer.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
     pg_pfu_remove_line_files($order_item_id);
@@ -845,6 +846,67 @@ function pg_ship_to_has_paid_line($ship_to_id, $except_item_id = 0)
 
         LIMIT 1");
 }
+// The lines without a price that would travel alone: no line with a price is in
+// their recipient. A gift and a free product need one beside them, the way the
+// checkout asks. A piece the shopper chose and "the cheapest item" freed
+// (pg_offer_action_target()) does not: the pieces that earned it are paid for,
+// and "3 for 2" sent to three addresses could not be ordered. $lines hold
+// ship_to_id, price, added_by_offer, discounted_by_offer and
+// discount_product_target. $own_free_alone is the shop's switch
+// (pg_free_products_alone_on()): a product whose own price is 0 may then go
+// alone, never a line an offer added or made free, and never one a price list,
+// a market's price or an empty donation took to 0. The lines then hold the
+// product's price (product_price, null for a deleted one) and selection_type
+// too. Pure.
+function pg_free_lines_alone($lines, $own_free_alone = false)
+{
+    $paid = array();
+    foreach ($lines as $line) {
+        if ((int) $line['price'] > 0) {
+            $paid[(int) $line['ship_to_id']] = true;
+        }
+    }
+    return array_values(array_filter($lines, function ($line) use ($paid, $own_free_alone) {
+        $freed = ((int) $line['added_by_offer'] === 0) && ((int) $line['discounted_by_offer'] === 1) && (pg_offer_action_target($line) === 'cheapest');
+        if ($own_free_alone && ((int) $line['added_by_offer'] === 0) && isset($line['product_price']) && ((int) $line['product_price'] === 0) && ($line['selection_type'] !== 'donation')) {
+            return false;
+        }
+        return ((int) $line['ship_to_id'] > 0) && ((int) $line['price'] <= 0) && !$freed && !isset($paid[(int) $line['ship_to_id']]);
+    }));
+}
+// Whether the shop lets products whose own price is 0 be shipped with no paid
+// line beside them: a config_text row, '1' on, none off.
+function pg_free_products_alone_on()
+{
+    return function_exists('pg_config_text') && (pg_config_text('ecommerce_free_products_alone') === '1');
+}
+// pg_free_lines_alone() of an order's active lines, each with the product's
+// name (product_name, the item code) and short_description.
+function pg_cart_free_lines_alone($order_id)
+{
+    return pg_free_lines_alone((array) db_items("SELECT
+
+            order_items.id,
+            order_items.ship_to_id,
+            order_items.price,
+            order_items.added_by_offer,
+            order_items.discounted_by_offer,
+            order_items.product_name,
+            products.short_description,
+            products.price AS product_price,
+            products.selection_type,
+            offer_actions.discount_product_target
+
+        FROM order_items
+
+        LEFT JOIN products ON order_items.product_id = products.id
+
+        LEFT JOIN offer_actions ON order_items.offer_action_id = offer_actions.id
+
+        WHERE (order_items.order_id = '" . e($order_id) . "') AND (order_items.ship_to_id > 0)" . pg_order_item_active_sql() . "
+
+        ORDER BY order_items.id"), pg_free_products_alone_on());
+}
 // The recipient the cart gives every shippable product when the site ships
 // to one address: the buyer's own, the one create_or_get_ship_to('', '')
 // finds or opens. Looked up here without opening it, so a caller can ask
@@ -992,9 +1054,13 @@ function pg_cart_remove_line($order_item_id)
 // remembers the refusal for the rest of the order.
 //
 // $ship_to_id is 0 when the site does not ship or ships to one address.
+// $gift_lines carries the paid lines gifts were taken from through one pass of
+// apply_offers_to_cart(): cart line id => the line as it stood before its first
+// gift, and the gifts since. A row holds one unit price, which does not say
+// which pieces an earlier gift took.
 // Returns false only when nothing could be done, so the caller can fall back
 // to asking.
-function apply_offer_gift_to_cart($offer_id, $offer_action_id, $ship_to_id = 0)
+function apply_offer_gift_to_cart($offer_id, $offer_action_id, $ship_to_id = 0, &$gift_lines = array())
 {
     $order_id = ($_SESSION['ecommerce']['order_id'] ?? '');
     if (!$order_id) {
@@ -1025,6 +1091,7 @@ function apply_offer_gift_to_cart($offer_id, $offer_action_id, $ship_to_id = 0)
     if (!$action || !$action['add_product_product_id'] || !$action['add_product_quantity'] || ($action['product_name'] === NULL)) {
         return true;
     }
+    $action['product_price'] = pg_cart_new_line_price($action['add_product_product_id'], $ship_to_id ?: ((ECOMMERCE_SHIPPING == true) && ($action['product_shippable'] == 1) ? (int) pg_single_recipient_ship_to_id() : 0), $action['product_price']);
     $discounted_price = pg_offer_gift_price($action['product_price'], $action['add_product_discount_amount'], $action['add_product_discount_percentage'], pg_market_cart_step());
     $discounted_by_offer = (($action['add_product_discount_amount'] != 0) || ($action['add_product_discount_percentage'] != 0)) ? 1 : 0;
 
@@ -1047,9 +1114,9 @@ function apply_offer_gift_to_cart($offer_id, $offer_action_id, $ship_to_id = 0)
     // instead of adding the same thing twice.
     //
     // The line's own offer action tells whether its unit price is an average:
-    // "the cheapest item is free" and an earlier gift discount only some of
-    // the units and spread that over the line.
-    $paid_order_item = db_item("SELECT
+    // "the cheapest item is free" discounts only some of the units and spreads
+    // that over the line.
+    $paid_order_item = pg_market_cart_offer_row(db_item("SELECT
 
             order_items.id,
 
@@ -1059,9 +1126,11 @@ function apply_offer_gift_to_cart($offer_id, $offer_action_id, $ship_to_id = 0)
 
             order_items.discounted_by_offer,
 
-            offer_actions.type AS line_offer_action_type,
+            offer_actions.discount_product_target,
 
-            offer_actions.discount_product_target AS line_offer_action_target
+            offer_actions.discount_product_amount,
+
+            offer_actions.discount_product_percentage
 
         FROM order_items
 
@@ -1075,7 +1144,7 @@ function apply_offer_gift_to_cart($offer_id, $offer_action_id, $ship_to_id = 0)
 
             AND (order_items.added_by_offer = '0')" . pg_order_item_active_sql() . $sql_ship_to . "
 
-        ORDER BY order_items.id ASC LIMIT 1");
+        ORDER BY order_items.id ASC LIMIT 1"));
     if ($paid_order_item) {
         // Note this happens even when the shopper refused the free copy: they
         // are buying this one, and the offer's discount is theirs.
@@ -1083,17 +1152,33 @@ function apply_offer_gift_to_cart($offer_id, $offer_action_id, $ship_to_id = 0)
         // The gift is the action's quantity, not the whole line: the other
         // units keep the price they stand at, and a gift never raises that
         // price. That price is the line's unit price, unless the line already
-        // carries a partly discounted unit spread over it (the cheapest item,
-        // an earlier gift): then the paid units stand at the list price, or
-        // the member's agreed price, and the gift is taken off the line's
-        // total at that price (pg_offer_gift_line_unit_price()).
-        $paid_unit_price = (int) $paid_order_item['price'];
-        if (($paid_order_item['discounted_by_offer'] == 1)
-            && (($paid_order_item['line_offer_action_type'] == 'add product') || (pg_offer_action_target(array('discount_product_target' => $paid_order_item['line_offer_action_target'])) == 'cheapest'))) {
-            $member_prices = pg_market_cart_member_prices(pg_erp_member_prices());
-            $paid_unit_price = isset($member_prices[(int) $action['add_product_product_id']]) ? (int) $member_prices[(int) $action['add_product_product_id']]['price'] : (int) $action['product_price'];
+        // carries a partly discounted unit spread over it (the cheapest item):
+        // then the paid units stand at the list price, or the member's agreed
+        // price, and the gift is taken off the line's total at that price
+        // (pg_offer_gift_line_unit_price()). A further gift is worked out with
+        // the ones before it from the line as it stood before the first, so
+        // no piece is given twice (pg_offer_gifts_line_unit_price()).
+        $line_id = (int) $paid_order_item['id'];
+        if (!isset($gift_lines[$line_id])) {
+            $paid_unit_price = (int) $paid_order_item['price'];
+            $covered_units = 0;
+            $covered_unit_price = 0;
+            if (($paid_order_item['discounted_by_offer'] == 1) && (pg_offer_action_target($paid_order_item) == 'cheapest')) {
+                $member_prices = pg_market_cart_member_prices(pg_erp_member_prices());
+                $paid_unit_price = isset($member_prices[(int) $action['add_product_product_id']]) ? (int) pg_cart_line_price($paid_order_item['id'], $member_prices[(int) $action['add_product_product_id']]['price']) : (int) $action['product_price'];
+                $covered_unit_price = pg_offer_product_discount_price($action['product_price'], $paid_order_item['discount_product_amount'], $paid_order_item['discount_product_percentage'], pg_market_cart_step());
+                $covered_units = pg_offer_covered_units($paid_order_item['price'], $paid_order_item['quantity'], $paid_unit_price, $covered_unit_price);
+            }
+            $gift_lines[$line_id] = array(
+                'unit_price'         => $paid_order_item['price'],
+                'quantity'           => $paid_order_item['quantity'],
+                'paid_unit_price'    => $paid_unit_price,
+                'covered_units'      => $covered_units,
+                'covered_unit_price' => $covered_unit_price,
+                'gifts'              => array());
         }
-        $line_price = pg_offer_gift_line_unit_price($paid_order_item['price'], $paid_order_item['quantity'], $paid_unit_price, $discounted_price, $action['add_product_quantity'], pg_market_cart_step());
+        $gift_lines[$line_id]['gifts'][] = array('units' => $action['add_product_quantity'], 'unit_price' => $discounted_price);
+        $line_price = pg_offer_gifts_line_unit_price($gift_lines[$line_id], $gift_lines[$line_id]['gifts'], pg_market_cart_step());
         db("UPDATE order_items
 
             SET
@@ -1112,6 +1197,15 @@ function apply_offer_gift_to_cart($offer_id, $offer_action_id, $ship_to_id = 0)
 
     // A gift the shopper took out of this order is not pushed back in.
     if (pg_offer_gift_refused($offer_id, $offer_action_id)) {
+        return true;
+    }
+
+    // Neither is one the stock does not cover: the cart's check would take it
+    // out again on every page, and the order could never be placed. Of a gift
+    // of several pieces the shopper gets those that are left.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/offer_gift_stock.php');
+    $action['add_product_quantity'] = pg_offer_gift_units($order_id, $action['add_product_product_id'], $action['add_product_quantity']);
+    if ($action['add_product_quantity'] <= 0) {
         return true;
     }
 
@@ -1705,21 +1799,31 @@ function pg_order_record_payment_plan(array $order): string
  */
 function pg_order_record_payment(int $order_id, int $user_id = 0, string $only = ''): bool
 {
-    $order = db_item("SELECT payment_method, transaction_id, paid_at, status, order_date, type"
-        . (pg_order_gift_card_short_ready() ? ', gift_card_short' : '')
-        . " FROM orders WHERE id = '" . $order_id . "'");
-
-    $plan = is_array($order) ? pg_order_record_payment_plan($order) : '';
-
-    if (($only !== '') && ($plan !== $only)) {
+    // Under the cancel lock, so no payment is recorded on an order that is
+    // being cancelled: the order is read as that left it.
+    if (!pg_order_cancel_lock($order_id)) {
         return false;
     }
 
-    if ($plan === 'gift_card_short') {
-        return pg_order_gift_card_short_paid($order_id, $user_id) > 0;
-    }
+    try {
+        $order = db_item("SELECT payment_method, transaction_id, paid_at, status, order_date, type"
+            . (pg_order_gift_card_short_ready() ? ', gift_card_short' : '')
+            . " FROM orders WHERE id = '" . $order_id . "'");
 
-    return ($plan === 'payment') && pg_order_mark_paid($order_id, $user_id);
+        $plan = is_array($order) ? pg_order_record_payment_plan($order) : '';
+
+        if (($only !== '') && ($plan !== $only)) {
+            return false;
+        }
+
+        if ($plan === 'gift_card_short') {
+            return pg_order_gift_card_short_paid($order_id, $user_id) > 0;
+        }
+
+        return ($plan === 'payment') && pg_order_mark_paid($order_id, $user_id);
+    } finally {
+        pg_order_cancel_unlock($order_id);
+    }
 }
 
 /**
@@ -2060,7 +2164,7 @@ function pg_erp_auto_invoice_defer($order_id, $trigger)
 
             // A host can disable it, and PHP 8 then has no such function.
             if (function_exists('ignore_user_abort')) {
-                @ignore_user_abort(true);
+                pg_ignore_user_abort(true);
             }
 
             foreach ($entries as $entry) {
@@ -2142,10 +2246,12 @@ function pg_order_quick_edit_columns()
 /**
  * The order list's status cell, drawn the one way the list and the answer to
  * a quick edit both use: the status pill, "Awaiting Payment" for a bank
- * transfer whose money has not arrived, and the Parasut mark.
+ * transfer whose money has not arrived, "Waiting for proof approval", and the
+ * Parasut mark.
  *
  * @param array $order      status, payment_method, paid_at, parasut_exported
- *                          and parasut_invoice_id of an order
+ *                          and parasut_invoice_id of an order, proof_waits
+ *                          (pg_order_proofs_waiting())
  * @param bool  $paid_known whether orders.paid_at exists (the 2026.4.4
  *                          upgrade); without it nothing is known to be unpaid
  * @return string
@@ -2169,6 +2275,10 @@ function pg_order_list_status_html($order, $paid_known)
         $html .= ' ' . pg_pill(lang('Awaiting Payment'), 'amber');
     }
 
+    if (!empty($order['proof_waits'])) {
+        $html .= ' ' . pg_pill(lang('Waiting for proof approval'), 'amber');
+    }
+
     // parasut_exported is set by two different things: the spreadsheet export
     // and an invoice raised through the API. Only parasut_invoice_id tells
     // them apart, so the tooltip is chosen from that rather than claiming an
@@ -2176,7 +2286,13 @@ function pg_order_list_status_html($order, $paid_known)
     // unsure mark a create with no answer leaves there is no invoice: the
     // order is marked to be checked at Paraşüt instead.
     $parasut_invoice_id = trim((string) ($order['parasut_invoice_id'] ?? ''));
-    $parasut_unsure = parasut_order_invoice_unsure($parasut_invoice_id);
+    $parasut_unsure = false;
+
+    if ($parasut_invoice_id !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+        $parasut_unsure = parasut_order_invoice_unsure($parasut_invoice_id);
+    }
+
     $parasut_invoiced = ($parasut_invoice_id !== '') && !$parasut_unsure;
 
     if (((int) ($order['parasut_exported'] ?? 0) != 0) || $parasut_invoiced) {
@@ -2268,6 +2384,9 @@ function pg_order_quick_update($order_id, $field, $value)
             'previous'     => $previous,
         ));
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+    $order['proof_waits'] = isset(pg_order_proofs_waiting(array($order_id))[$order_id]);
 
     return array(
         'ok'    => true,
@@ -2541,16 +2660,13 @@ function pg_order_card_data_sweep_where(): string
  * The general job's card data sweep, at most once an hour (a tick between
  * passes reads one small file under data/temp). The export and Remove Card
  * Data clear at once; this catches every other path that processes an order
- * (status edits in the list, the external API, Workspace, ShipWorks).
+ * (status edits in the list, the external API, Workspace, ShipWorks). It runs
+ * with the shop switched off too: its last orders are processed after that.
  *
  * @return int orders cleared
  */
 function pg_order_card_data_sweep(): int
 {
-    if (!defined('ECOMMERCE') || !ECOMMERCE) {
-        return 0;
-    }
-
     $path = PG_FUNCTIONS_DIR . '/data/temp/card_data_swept.txt';
     $last = is_file($path) ? (int) @file_get_contents($path) : 0;
     $now = time();
@@ -2604,6 +2720,61 @@ function pg_shipping_zones_shared(array $destination_zones, array $product_zones
 }
 
 /**
+ * The question of pg_product_shipping_zone_ids(), in one place:
+ * pg_product_shipping_zones_keep() answers it ahead. Pure.
+ */
+function pg_product_shipping_zones_sql($product_id)
+{
+    return "SELECT zone_id FROM products_zones_xref WHERE product_id = '" . (int) $product_id . "'";
+}
+
+/**
+ * The shipping zones a product may go to.
+ *
+ * @param int $product_id
+ * @return array zone ids
+ */
+function pg_product_shipping_zone_ids($product_id)
+{
+    return db_values(pg_product_shipping_zones_sql($product_id));
+}
+
+/**
+ * Reads the shipping zones of several products in one query, so that
+ * pg_product_shipping_zone_ids() asks nothing for them while the page is
+ * drawn (pg_db_keeping()). Outside it nothing is read.
+ *
+ * @param array $product_ids
+ */
+function pg_product_shipping_zones_keep($product_ids)
+{
+    if (!pg_db_is_keeping()) {
+        return;
+    }
+
+    $zones = array();
+
+    foreach ($product_ids as $product_id) {
+        if (((int) $product_id > 0) && (pg_db_kept_answer('db_values', pg_product_shipping_zones_sql($product_id)) === null)) {
+            $zones[(int) $product_id] = array();
+        }
+    }
+
+    if (count($zones) < 2) {
+        return;
+    }
+
+    foreach (db_items("SELECT product_id, zone_id FROM products_zones_xref WHERE product_id IN (" . implode(',', array_keys($zones)) . ")") as $row) {
+        $zones[(int) $row['product_id']][] = $row['zone_id'];
+    }
+
+    foreach ($zones as $product_id => $zone_ids) {
+        pg_db_keep('db_values', pg_product_shipping_zones_sql($product_id), $zone_ids);
+    }
+}
+
+
+/**
  * The shipping zones a recipient's cart lines may be sent by to an address,
  * the first one being the one that is charged
  * (pg_shipping_zones_shared()).
@@ -2627,22 +2798,12 @@ function get_valid_zones($ship_to_id, $country_code, $state_code)
     while ($row = mysqli_fetch_assoc($result)) {
         $order_items[] = $row['product_id'];
     }
-    $zones_for_order_items = array();
-    // loop through all order items
-    foreach ($order_items as $product_id) {
-        $zones_for_order_item = array();
-        // get all allowed zones for this order item
-        $query = "SELECT zone_id
+    // get all allowed zones for each order item, read once for all of them
+    $zones_for_order_items = pg_db_keeping(function () use ($order_items) {
+        pg_product_shipping_zones_keep($order_items);
 
-                 FROM products_zones_xref
-
-                 WHERE product_id = ?";
-        $result = db_q($query, array((string) $product_id)) or output_error(lang('Query failed.'));
-        while ($row = mysqli_fetch_assoc($result)) {
-            $zones_for_order_item[] = $row['zone_id'];
-        }
-        $zones_for_order_items[] = $zones_for_order_item;
-    }
+        return array_map('pg_product_shipping_zone_ids', $order_items);
+    });
 
     return pg_shipping_zones_shared(get_valid_zones_for_destination($country_code, $state_code), $zones_for_order_items);
 }
@@ -2672,23 +2833,38 @@ function get_valid_zones_for_destination($country_code, $state_code)
  */
 function validate_product_for_destination($product_id, $country_code, $state_code)
 {
-    $query = "SELECT zone_id
-
-             FROM products_zones_xref
-
-             WHERE product_id = ?";
-    $result = db_q($query, array((string) $product_id)) or output_error(lang('Query failed.'));
-    $zones = array();
-
-    while ($row = mysqli_fetch_assoc($result)) {
-        $zones[] = (int) $row['zone_id'];
-    }
+    $zones = array_map('intval', pg_product_shipping_zone_ids($product_id));
 
     if (!$zones) {
         return false;
     }
 
     return (bool) array_intersect($zones, get_valid_zones_for_destination($country_code, $state_code));
+}
+
+/**
+ * validate_product_for_destination() of the lines a page draws for one
+ * recipient: the products' zones and the address's are read once for all.
+ *
+ * @param array  $product_ids
+ * @param string $country_code
+ * @param string $state_code
+ * @return array product id => bool
+ */
+function pg_products_for_destination($product_ids, $country_code, $state_code)
+{
+    $product_ids = array_unique(array_map('intval', $product_ids));
+
+    return pg_db_keeping(function () use ($product_ids, $country_code, $state_code) {
+        pg_product_shipping_zones_keep($product_ids);
+        $may_go = array();
+
+        foreach ($product_ids as $product_id) {
+            $may_go[$product_id] = validate_product_for_destination($product_id, $country_code, $state_code);
+        }
+
+        return $may_go;
+    });
 }
 
 // The condition that keeps a query to the lines that are in the cart. A line
@@ -2945,6 +3121,7 @@ function pg_order_drop_saved_lines($order_id)
     pg_pfu_remove_line_files($ids);
     db("DELETE FROM form_data WHERE (order_item_id IN (" . $list . ")) AND (order_item_id != '0')");
     db("DELETE FROM order_items WHERE id IN (" . $list . ")");
+    pg_tax_parts_lines_left($ids);
 
     foreach ($ship_to_ids as $ship_to_id) {
         $empty = db_value("SELECT id FROM ship_tos
@@ -2965,9 +3142,8 @@ function get_order_subtotal()
         return 0;
     }
     $query = "SELECT price, quantity FROM order_items WHERE order_id = ?" . pg_order_item_active_sql();
-    $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error(lang('Query failed.'));
     $order_subtotal = 0;
-    while ($row = mysqli_fetch_assoc($result)) {
+    foreach (db_q_rows($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) as $row) {
         $order_subtotal += $row['price'] * $row['quantity'];
     }
     return $order_subtotal;
@@ -3060,6 +3236,16 @@ function update_order_item_prices()
     // no offer has touched costs that member their price, not the list price.
     $member_prices = pg_erp_member_prices();
     $order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
+    // Where the prices hold their tax, a line whose buyer pays none is
+    // charged the price without the shop's rate for it.
+    $untaxed_before = pg_cart_untaxed_lines($order_id);
+    $untaxed = array();
+
+    foreach (pg_cart_tax_rule_follow($order_id) ? pg_cart_untaxed_rates($order_id) : array() as $untaxed_id => $untaxed_rate) {
+        $untaxed[$untaxed_id] = array('rate' => $untaxed_rate, 'typed' => null);
+    }
+
+    pg_cart_untaxed_lines($order_id, $untaxed);
     $comparable = pg_cart_priced_as($order_id)
         && !pg_cart_payment_waits($_SESSION['ecommerce'] ?? null, $_SERVER['REQUEST_METHOD'] ?? '', pg_payment_is_return_mode($_GET['mode'] ?? ''));
     // loop through all order items
@@ -3087,9 +3273,18 @@ function update_order_item_prices()
                     ? pg_market_cart_amount($member_prices[(int) $order_items[$key]['product_id']]['price'])
                     : pg_market_cart_price($order_items[$key]['product_price'], $order_items[$key]['product_id']);
                 $list_price = $agreed ? pg_market_cart_price($order_items[$key]['product_price'], $order_items[$key]['product_id']) : $price;
+                $typed_price = (int) $price;
+                $price = pg_cart_line_price($order_items[$key]['id'], $price);
+                $list_price = pg_cart_line_price($order_items[$key]['id'], $list_price);
+
+                if (isset($untaxed[(int) $order_items[$key]['id']])) {
+                    $untaxed[(int) $order_items[$key]['id']]['typed'] = $typed_price;
+                }
+
+                $price_was = pg_cart_line_price_was($order_items[$key]['price'], $untaxed_before[(int) $order_items[$key]['id']] ?? null, $typed_price, $price);
                 // A price the shop changed is told on the next cart or
                 // checkout page, before the shopper pays it.
-                if (pg_cart_line_price_moved(array('product_price' => $list_price) + $order_items[$key], $price, $agreed, $comparable)) {
+                if (pg_cart_line_price_moved(array('product_price' => $list_price, 'price' => $price_was) + $order_items[$key], $price, $agreed, $comparable)) {
                     pg_cart_price_change_keep($order_id, $order_items[$key]['id'], $order_items[$key], $order_items[$key]['price'], $price);
                 }
                 if ((string) $order_items[$key]['price'] !== (string) $price) {
@@ -3103,6 +3298,8 @@ function update_order_item_prices()
             remove_order_item($order_items[$key]['id']);
         }
     }
+
+    pg_cart_untaxed_lines($order_id, $untaxed);
     // A product that stopped shipping after it was added needs no address and
     // no shipping. After the prices: a rate can depend on the subtotal.
     pg_cart_take_unshipped_lines((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
@@ -3159,6 +3356,12 @@ function pg_marketplace_product_changed($product_id, $priority = 5)
 
     require_once($connectors);
 
+    // The sets a marketplace's order can take may be others while the
+    // bundle's own figure, the most any place gives, stayed as it was.
+    foreach ((pg_bundles_ready() && (pg_stock_web_asked('channel') !== null)) ? pg_bundle_ids_containing($product_id) : array() as $bundle_id) {
+        mp_enqueue($bundle_id, 'stock_price', $priority);
+    }
+
     return mp_enqueue($product_id, 'stock_price', $priority);
 }
 
@@ -3203,41 +3406,293 @@ function pg_marketplace_products_changed($product_ids)
 
 
 /**
- * The low-stock line this site runs, 0 when it runs none.
+ * The shop's low-stock threshold, 0 when it has none: how many units left
+ * make a product low that has no minimum of its own, and what the cart's
+ * "Last N left" goes by for every product.
  *
- * ECOMMERCE_LOW_STOCK_THRESHOLD is set by hand in data/config.php and has no
- * settings screen; the cart widget's warning reads the same constant.
+ * ECOMMERCE_LOW_STOCK_THRESHOLD in data/config.php wins where it is set; else
+ * the box in Site Settings (config_text ecommerce_low_stock_threshold).
  *
  * @return int
  */
 function pg_product_stock_threshold()
 {
-    return (defined('ECOMMERCE_LOW_STOCK_THRESHOLD') && ((int) ECOMMERCE_LOW_STOCK_THRESHOLD > 0))
-        ? (int) ECOMMERCE_LOW_STOCK_THRESHOLD
-        : 0;
+    $fixed = pg_product_stock_threshold_fixed() ? ECOMMERCE_LOW_STOCK_THRESHOLD : null;
+
+    return pg_product_stock_threshold_pick($fixed, (($fixed === null) && function_exists('pg_config_text')) ? pg_config_text('ecommerce_low_stock_threshold') : '');
 }
 
 
 /**
- * The condition of a product running low under a threshold, or '' for no
- * threshold: what the dashboard's "Running low" counts and the products
- * list's "Running low" view shows. Products on backorder never run out, and
- * ones that do not track stock have no level to run low on; a product at 0
- * is out of stock, not low. Pure.
+ * Whether data/config.php sets the threshold, so that the box in Site
+ * Settings only shows it.
  *
- * @param int $threshold the low-stock line, pg_product_stock_threshold()
- * @return string SQL over products, or ''
+ * @return bool
  */
-function pg_product_low_stock_where($threshold)
+function pg_product_stock_threshold_fixed()
 {
-    $threshold = (int) $threshold;
+    return defined('ECOMMERCE_LOW_STOCK_THRESHOLD');
+}
 
-    if ($threshold <= 0) {
-        return '';
+
+/**
+ * The threshold out of the two places it can be set in. Pure.
+ *
+ * @param mixed  $fixed  config.php's value, null where it sets none
+ * @param string $stored the box's value, '' for none
+ * @return int
+ */
+function pg_product_stock_threshold_pick($fixed, $stored)
+{
+    return max(0, (int) (($fixed === null) ? $stored : $fixed));
+}
+
+
+/**
+ * Whether a product's own minimum (erp_stock_minimums) counts: only while the
+ * ERP is on, and once its table is there.
+ *
+ * @return bool
+ */
+function pg_product_stock_minimums_on()
+{
+    return defined('ERP_ENABLED') && ERP_ENABLED && pg_schema_has('erp_stock_minimums');
+}
+
+
+/**
+ * Whether any product has a minimum that counts, asked once a request: a shop
+ * without one keeps the plain condition of its threshold.
+ *
+ * @return bool
+ */
+function pg_product_stock_minimums_used()
+{
+    static $used = null;
+
+    if ($used === null) {
+        $used = pg_product_stock_minimums_on() && (db_value("SELECT product_id FROM erp_stock_minimums WHERE min_quantity > 0 LIMIT 1") != '');
     }
 
-    return "(products.inventory = '1' AND products.backorder != '1'"
-        . " AND products.inventory_quantity BETWEEN 1 AND " . $threshold . ')';
+    return $used;
+}
+
+
+/**
+ * A product's own minimum as a column of a query over products, 0 for none.
+ *
+ * @param bool|null $on null asks pg_product_stock_minimums_on()
+ * @return string
+ */
+function pg_product_stock_minimum_sql($on = null)
+{
+    if (!(($on === null) ? pg_product_stock_minimums_on() : $on)) {
+        return '0';
+    }
+
+    // What was typed on a set is the need of its parts, never its own.
+    $set = pg_product_stock_set_minimums_used() ? "IF(products.bundle = '1', 0, " : '';
+
+    return $set . "COALESCE((SELECT own_minimum.min_quantity FROM erp_stock_minimums AS own_minimum WHERE own_minimum.product_id = products.id), 0)" . (($set !== '') ? ')' : '');
+}
+
+
+/**
+ * Whether a set on sale has a minimum: only then is a part asked what the
+ * sets need of it, and every other shop keeps its plain queries.
+ *
+ * @param bool $again read again, after minimums were saved in this request
+ * @return bool
+ */
+function pg_product_stock_set_minimums_used($again = false)
+{
+    static $used = null;
+
+    if (($used === null) || $again) {
+        $used = pg_product_stock_minimums_on() && pg_bundles_ready() && (db_value("SELECT set_minimum.product_id
+            FROM erp_stock_minimums AS set_minimum
+            INNER JOIN products AS minimum_set ON minimum_set.id = set_minimum.product_id AND minimum_set.bundle = '1' AND minimum_set.enabled = '1'" . pg_catalog_bin_live_sql('minimum_set') . "
+            WHERE set_minimum.min_quantity > 0 LIMIT 1") != '');
+    }
+
+    return $used;
+}
+
+
+/**
+ * How many units the sets that hold a product need of it, as a column: a
+ * set's stock is what its parts allow, so a set at its minimum of M that
+ * holds N of a part needs M x N of it on the shelf. The largest need of the
+ * sets counts, not their sum: every set's stock, and the part sold alone,
+ * reads the same units. Only sets on sale and out of the Recycle Bin ask.
+ *
+ * @param string    $table the products table or its alias in the query
+ * @param bool|null $used  null asks pg_product_stock_set_minimums_used()
+ * @return string
+ */
+function pg_product_stock_set_minimum_sql($table = 'products', $used = null)
+{
+    if (!(($used === null) ? pg_product_stock_set_minimums_used() : $used)) {
+        return '0';
+    }
+
+    return "COALESCE((SELECT MAX(set_minimum.min_quantity * minimum_part.quantity)
+        FROM product_bundle_items AS minimum_part
+        INNER JOIN products AS minimum_set ON minimum_set.id = minimum_part.bundle_id AND minimum_set.bundle = '1' AND minimum_set.enabled = '1'" . pg_catalog_bin_live_sql('minimum_set') . "
+        INNER JOIN erp_stock_minimums AS set_minimum ON set_minimum.product_id = minimum_part.bundle_id
+        WHERE minimum_part.product_id = " . $table . ".id), 0)";
+}
+
+
+/**
+ * The minimum a product is held to: the larger of its own, which counts while
+ * it is on sale, and what the sets that hold it need, which counts while they
+ * are, as a part switched off is still sold inside them. A set has none: its
+ * minimum is its parts' need. Pure.
+ *
+ * @param array $product min_quantity, set_minimum, bundle and enabled; each
+ *                       may be absent (none, none, no set, on sale)
+ * @return int 0 for none
+ */
+function pg_product_stock_need($product)
+{
+    if ((string) ($product['bundle'] ?? '0') === '1') {
+        return 0;
+    }
+
+    $own = ((string) ($product['enabled'] ?? '1') === '1') ? (int) ($product['min_quantity'] ?? 0) : 0;
+
+    return max(0, $own, (int) ($product['set_minimum'] ?? 0));
+}
+
+
+/**
+ * Whether a product is low in stock: the one answer of the panel and of the
+ * ERP's Low badge. On sale and tracked, a product with a minimum of its own is
+ * low at or under it, whatever the threshold says; one without a minimum is
+ * low from the shop's threshold down to one unit, unless it is sold on
+ * backorder. pg_product_low_stock_where() is its SQL twin and changes with
+ * it. What a shopper reads goes by the threshold alone, not by this. Pure.
+ *
+ * @param array $product   inventory_quantity; min_quantity, set_minimum and
+ *                         bundle (pg_product_stock_need()), backorder, and
+ *                         enabled and inventory, which count as on when absent
+ * @param int   $threshold pg_product_stock_threshold(), 0 for none
+ * @return bool
+ */
+function pg_product_stock_low($product, $threshold)
+{
+    if ((string) ($product['inventory'] ?? '1') !== '1') {
+        return false;
+    }
+
+    $quantity = (int) $product['inventory_quantity'];
+    $minimum = pg_product_stock_need($product);
+
+    if ($minimum > 0) {
+        return $quantity <= $minimum;
+    }
+
+    if ((string) ($product['enabled'] ?? '1') !== '1') {
+        return false;
+    }
+
+    return ((string) ($product['backorder'] ?? '0') !== '1') && ($quantity >= 1) && ($quantity <= (int) $threshold);
+}
+
+
+/**
+ * pg_product_stock_low() as a condition over products, or '' when neither a
+ * threshold nor a minimum is in use. Pure.
+ *
+ * @param int  $threshold pg_product_stock_threshold(), 0 for none
+ * @param bool $minimums  pg_product_stock_minimums_used()
+ * @param bool $sets      pg_product_stock_set_minimums_used()
+ * @return string SQL over products, or ''
+ */
+function pg_product_low_stock_where($threshold, $minimums = false, $sets = false)
+{
+    $threshold = (int) $threshold;
+    $base = "products.enabled = '1' AND products.inventory = '1'";
+    $under = ($threshold > 0) ? "products.backorder != '1' AND products.inventory_quantity BETWEEN 1 AND " . $threshold : '';
+
+    if (!$minimums) {
+        return ($under !== '') ? '(' . $base . ' AND ' . $under . ')' : '';
+    }
+
+    $own = "EXISTS (SELECT 1 FROM erp_stock_minimums AS low_minimum WHERE low_minimum.product_id = products.id"
+        . " AND low_minimum.min_quantity > 0 AND low_minimum.min_quantity >= products.inventory_quantity)";
+
+    if ($sets) {
+        // The need is worked out once a product, so it is compared, not joined.
+        $need = pg_product_stock_set_minimum_sql('products', true);
+        $any = "EXISTS (SELECT 1 FROM erp_stock_minimums AS any_minimum WHERE any_minimum.product_id = products.id AND any_minimum.min_quantity > 0)";
+
+        return "(products.inventory = '1' AND (GREATEST(products.inventory_quantity, 1) <= " . $need
+            . " OR (products.enabled = '1' AND ((products.bundle = '0' AND " . $own . ')'
+            . (($under !== '') ? ' OR (' . $under . " AND NOT (products.bundle = '0' AND " . $any . ') AND ' . $need . ' = 0)' : '') . '))))';
+    }
+
+    if ($under === '') {
+        return '(' . $base . ' AND ' . $own . ')';
+    }
+
+    return '(' . $base . ' AND (' . $own . ' OR (' . $under
+        . " AND NOT EXISTS (SELECT 1 FROM erp_stock_minimums AS any_minimum WHERE any_minimum.product_id = products.id AND any_minimum.min_quantity > 0))))";
+}
+
+
+/**
+ * This site's condition of a product low in stock, or '' when nothing can
+ * be: what the dashboards count and the products list's "Running low" shows.
+ *
+ * @return string SQL over products, or ''
+ */
+function pg_product_low_stock_site_where()
+{
+    return pg_product_low_stock_where(pg_product_stock_threshold(), pg_product_stock_minimums_used(), pg_product_stock_set_minimums_used());
+}
+
+
+/**
+ * The line a stock write is held against for stock.low: the product's own
+ * minimum, else the shop's threshold; 0 for none. A product off sale is never
+ * low by its minimum. Pure.
+ *
+ * @param int  $minimum   the product's own minimum, 0 for none
+ * @param int  $threshold pg_product_stock_threshold(), 0 for none
+ * @param bool $on_sale   products.enabled
+ * @param int  $for_sets  pg_product_stock_set_minimum_sql()'s value
+ * @return int
+ */
+function pg_product_stock_low_line($minimum, $threshold, $on_sale = true, $for_sets = 0)
+{
+    if ((int) $for_sets > 0) {
+        return max((int) $for_sets, $on_sale ? (int) $minimum : 0);
+    }
+
+    if ((int) $minimum > 0) {
+        return $on_sale ? (int) $minimum : 0;
+    }
+
+    return max(0, (int) $threshold);
+}
+
+
+/**
+ * pg_product_stock_low_line() of a stored product, for a writer that has not
+ * read its minimum. Reads nothing while no minimum counts.
+ *
+ * @param int $product_id
+ * @return int
+ */
+function pg_product_stock_low_line_of($product_id)
+{
+    $row = pg_product_stock_minimums_on()
+        ? db_item("SELECT enabled, " . pg_product_stock_minimum_sql(true) . " AS min_quantity, " . pg_product_stock_set_minimum_sql() . " AS set_minimum FROM products WHERE id = '" . (int) $product_id . "' LIMIT 1")
+        : null;
+
+    return pg_product_stock_low_line($row ? $row['min_quantity'] : 0, pg_product_stock_threshold(), $row ? ((string) $row['enabled'] === '1') : true, $row ? $row['set_minimum'] : 0);
 }
 
 
@@ -3286,7 +3741,7 @@ function pg_product_stock_low_crossed($threshold, $before, $after)
  * @param bool     $tracked    products.inventory after the write
  * @param int|null $before     stock before the write; null when it was not tracked
  * @param int      $after      stock left after the write
- * @param int      $threshold  the low-stock line, 0 for none (pg_product_stock_threshold())
+ * @param int      $threshold  the low-stock line, 0 for none (pg_product_stock_low_line())
  * @param string   $source     the writer: checkout, local_sale, panel, barcode, bulk_edit
  * @param array|null $location id, name, quantity (left there) when the site keeps
  *                             stock per location; adds location_id, location_name
@@ -3451,7 +3906,7 @@ function pg_product_stock_changed($product_id, $before, $after, $source, $locati
         }
     }
 
-    $row = db_item("SELECT name, inventory, inventory_quantity FROM products WHERE id = '" . $product_id . "' LIMIT 1");
+    $row = db_item("SELECT name, enabled, inventory, inventory_quantity, " . pg_product_stock_minimum_sql() . " AS min_quantity, " . pg_product_stock_set_minimum_sql() . " AS set_minimum FROM products WHERE id = '" . $product_id . "' LIMIT 1");
 
     if (!$row) {
         return null;
@@ -3467,7 +3922,7 @@ function pg_product_stock_changed($product_id, $before, $after, $source, $locati
         ((string) $row['inventory'] === '1'),
         ($before === null) ? null : (int) $before,
         $after,
-        pg_product_stock_threshold(),
+        pg_product_stock_low_line($row['min_quantity'], pg_product_stock_threshold(), (string) $row['enabled'] === '1', $row['set_minimum']),
         $source,
         $location);
 
@@ -3475,6 +3930,12 @@ function pg_product_stock_changed($product_id, $before, $after, $source, $locati
         foreach ($events as $event) {
             pg_announce($event[0], $event[1]);
         }
+    }
+
+    // A location ran out, or has units again, while others kept the total up:
+    // the stored pages say the other.
+    if (pg_stock_web_place_flips($before, $after, $location) && (pg_stock_web_asked('public') !== null) && function_exists('pg_page_cache_mark_dirty')) {
+        pg_page_cache_mark_dirty();
     }
 
     pg_marketplace_product_changed($product_id);
@@ -4221,10 +4682,11 @@ function pg_catalog_variant_set_product($data, $variant, $group_id, $ai_posted)
         $product['compare_at_price'] = $variant['compare_at_price'];
     }
 
-    // So do a weight and sizes of its own (an import's variation).
-    foreach (array('weight', 'length', 'width', 'height') as $measure) {
-        if (isset($variant[$measure])) {
-            $product[$measure] = $variant[$measure];
+    // So does what an import's variation says of its own: weight, sizes, tax,
+    // shipping and back order.
+    foreach (array('weight', 'length', 'width', 'height', 'taxable', 'tax_class', 'shippable', 'backorder') as $own) {
+        if (isset($variant[$own])) {
+            $product[$own] = $variant[$own];
         }
     }
 
@@ -5028,7 +5490,7 @@ function pg_import_yes_no($value)
  * - opt_in, affiliate_approved: pg_import_yes_no(); empty or unknown is 0,
  *   an unknown one with a problem ("Evet" stored as 0 before, silently).
  * - expiration_date: pg_date_input_iso() (site order with / - , . or ISO);
- *   empty or unreadable is 0000-00-00 (no end), an unreadable one with a
+ *   empty, zeros only or unreadable is 0000-00-00 (no end), an unreadable one with a
  *   problem ("31.12.2026" was stored as no end, silently).
  * - a text cell longer than $max_length is cut there, with a problem (the
  *   non-strict session cut it without a word).
@@ -5063,7 +5525,9 @@ function pg_import_contact_value($column_name, $value, $max_length = 0, $heading
     }
 
     if ($column_name === 'expiration_date') {
-        if (($value === '') || ($value === '0000-00-00')) {
+        // A date of zeros only, with or without a time, is how other systems
+        // write "no end".
+        if (($value === '') || preg_match('~^0+(([-/.])0+\2 ?0+([ T][0:.]+)?)?$~D', $value)) {
             return array('value' => '0000-00-00', 'problem' => '');
         }
 
@@ -5627,9 +6091,10 @@ function pg_tax_spread($total, $weights, $step = 1)
  *                         the lines charged today in the order of their ids
  * @param int   $discount  the order discount charged today, minor units
  * @param int   $step      the order currency's smallest unit in hundredths (pg_tax_by_rate())
+ * @param mixed $include   whether the amounts hold their tax (pg_order_include_tax())
  * @return int
  */
-function pg_order_charged_tax($lines, $discount, $step = 1)
+function pg_order_charged_tax($lines, $discount, $step = 1, $include = 0)
 {
     $amounts = array();
     $subtotal = array_sum(pg_order_discount_amounts($lines));
@@ -5670,7 +6135,7 @@ function pg_order_charged_tax($lines, $discount, $step = 1)
         $taxed[$key] = array('amount' => $amounts[$key] - $shares[$key], 'rate' => (float) $line['rate']);
     }
 
-    return max(0, array_sum(pg_tax_by_rate($taxed, $step)));
+    return max(0, array_sum(pg_tax_lines_by_rule($include, $taxed, $step)));
 }
 
 /**
@@ -5695,9 +6160,10 @@ function pg_order_charged_tax($lines, $discount, $step = 1)
  * @param int      $step       the order currency's smallest unit in hundredths: whole units, as
  *                             pg_order_charged_tax() charged them, unless the order was charged
  *                             in hundredths (pg_money_step_kept())
+ * @param mixed    $include    whether the amounts hold their tax (orders.prices_include_tax)
  * @return array  key => int, in the order given
  */
-function pg_order_line_charged_taxes($lines, $discount, $order_tax = null, $step = 1)
+function pg_order_line_charged_taxes($lines, $discount, $order_tax = null, $step = 1, $include = 0)
 {
     $step = pg_money_step_kept($step, array_merge(array((int) $order_tax), array_column((array) $lines, 'tax')));
     $taxes = array();
@@ -5737,11 +6203,11 @@ function pg_order_line_charged_taxes($lines, $discount, $order_tax = null, $step
             foreach ($charged as $key => $line) {
                 $taxed[$key] = array('amount' => $amounts[$key] - $shares[$key], 'rate' => (float) $line['rate']);
             }
-            foreach (pg_tax_by_rate($taxed, $step) as $key => $tax) {
+            foreach (pg_tax_lines_by_rule($include, $taxed, $step) as $key => $tax) {
                 $taxes[$key] = $tax;
             }
         } else {
-            foreach (pg_tax_spread(pg_order_charged_tax($charged, $discount, $step) - $donation_tax, $own, $step) as $key => $tax) {
+            foreach (pg_tax_spread(pg_order_charged_tax($charged, $discount, $step, $include) - $donation_tax, $own, $step) as $key => $tax) {
                 $taxes[$key] = $tax;
             }
         }
@@ -5800,7 +6266,7 @@ function pg_order_items_charged_tax($item_ids, $discount)
         );
     }
 
-    return pg_order_charged_tax(pg_order_discount_order_lines($lines, $order_id), $discount, pg_order_money_step($order_id));
+    return pg_order_charged_tax(pg_order_discount_order_lines($lines, $order_id), $discount, pg_order_money_step($order_id), pg_order_include_tax($order_id));
 }
 
 /**
@@ -5866,9 +6332,10 @@ function pg_order_page_figures($order, $session)
  *
  * @param array $lines  id => ['amount' => int minor units, 'rate' => float percent, 'alone' => bool]
  * @param int   $step   the order currency's smallest unit in hundredths (pg_tax_by_rate())
+ * @param mixed $include whether the amounts hold their tax (pg_order_include_tax())
  * @return array  id => int, in the order of the ids
  */
-function pg_order_line_taxes($lines, $step = 1)
+function pg_order_line_taxes($lines, $step = 1, $include = 0)
 {
     $lines = (array) $lines;
     ksort($lines);
@@ -5877,13 +6344,13 @@ function pg_order_line_taxes($lines, $step = 1)
 
     foreach ($lines as $id => $line) {
         if (!empty($line['alone'])) {
-            $taxes[$id] = pg_tax_by_rate(array($id => $line), $step)[$id];
+            $taxes[$id] = pg_tax_lines_by_rule($include, array($id => $line), $step)[$id];
         } else {
             $together[$id] = $line;
         }
     }
 
-    foreach (pg_tax_by_rate($together, $step) as $id => $tax) {
+    foreach (pg_tax_lines_by_rule($include, $together, $step) as $id => $tax) {
         $taxes[$id] = $tax;
     }
 
@@ -5936,8 +6403,12 @@ function pg_order_charges_taxed()
  */
 function pg_order_charges_settle_rates()
 {
-    $invoiced = (defined('ERP_ENABLED') && ERP_ENABLED)
-        || (function_exists('parasut_order_buttons_on') && parasut_order_buttons_on());
+    $invoiced = defined('ERP_ENABLED') && ERP_ENABLED;
+
+    if (!$invoiced) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+        $invoiced = parasut_order_buttons_on();
+    }
 
     return $invoiced
         && defined('ECOMMERCE_TAX') && (ECOMMERCE_TAX == true)
@@ -6059,9 +6530,10 @@ function pg_order_charge_shares($gross, $groups)
  * @param int   $step      the order currency's smallest unit in hundredths: above 1 (a
  *                         currency without decimals) the charges stay as they are, as a
  *                         minor unit lower would leave a fraction of a unit
+ * @param mixed $include   whether the amounts hold their tax (pg_order_include_tax())
  * @return array  name => int, as they are charged
  */
-function pg_order_charges_reachable($lines, $discount, $charges, $step = 1)
+function pg_order_charges_reachable($lines, $discount, $charges, $step = 1, $include = 0)
 {
     $charged = array_map('intval', (array) $charges);
 
@@ -6091,20 +6563,20 @@ function pg_order_charges_reachable($lines, $discount, $charges, $step = 1)
         $nets[$key] = array('amount' => $amounts[$key] - (int) ($shares[$key] ?? 0), 'rate' => max(0, (float) $line['rate']));
     }
 
-    $taxes = pg_tax_by_rate($nets);
+    $taxes = pg_tax_lines_by_rule($include, $nets);
     $totals = array();
     $groups = array();
 
     foreach ($nets as $key => $net) {
         $group = number_format($net['rate'], 3, '.', '');
-        $totals[$group] = ($totals[$group] ?? 0) + $net['amount'] + (int) $taxes[$key];
+        $totals[$group] = ($totals[$group] ?? 0) + $net['amount'] + pg_order_tax_added($include, $taxes[$key]);
 
         if ($net['amount'] > 0) {
             if (!isset($groups[$group])) {
                 $groups[$group] = array('rate' => $net['rate'], 'net' => 0, 'total' => 0);
             }
 
-            $groups[$group]['net'] += $net['amount'];
+            $groups[$group]['net'] += pg_line_amount_without_tax($include, $net['amount'], $taxes[$key]);
         }
     }
 
@@ -6225,7 +6697,7 @@ function pg_order_items_charges_reachable($item_ids, $discount, $charges)
         );
     }
 
-    return pg_order_charges_reachable(pg_order_shipping_apart($order_id, pg_order_discount_order_lines($lines, $order_id)), $discount, $charges, pg_order_money_step($order_id));
+    return pg_order_charges_reachable(pg_order_shipping_apart($order_id, pg_order_discount_order_lines($lines, $order_id)), $discount, $charges, pg_order_money_step($order_id), pg_order_include_tax($order_id));
 }
 
 /**
@@ -6243,9 +6715,10 @@ function pg_order_items_charges_reachable($item_ids, $discount, $charges)
  * @param int   $installment  the instalment charge the bank quoted, minor units
  * @param int   $step         the order currency's smallest unit in hundredths; in whole units it is
  *                            taken as quoted, like the other charges
+ * @param mixed $include      whether the lines' amounts hold their tax (pg_order_include_tax())
  * @return int  the instalment charge to take
  */
-function pg_order_installment_charge($lines, $discount, $charges, $installment, $step = 1)
+function pg_order_installment_charge($lines, $discount, $charges, $installment, $step = 1, $include = 0)
 {
     $installment = (int) $installment;
 
@@ -6256,13 +6729,45 @@ function pg_order_installment_charge($lines, $discount, $charges, $installment, 
     $charges = array_map('intval', (array) $charges);
     $charges['installment'] = $installment;
 
-    return (int) pg_order_charges_reachable($lines, $discount, $charges, $step)['installment'];
+    return (int) pg_order_charges_reachable($lines, $discount, $charges, $step, $include)['installment'];
+}
+
+/**
+ * Whether a line's row holds exactly the tax update_order_item_taxes() would
+ * write to it. A column the database does not have yet is no difference; one
+ * that is NULL is. Pure.
+ *
+ * @param array  $row       held_tax_total, held_tax and, where the columns
+ *                          exist, held_tax_rate and held_tax_country, as read
+ * @param int    $tax_total
+ * @param float  $rate
+ * @param string $country   pg_tax_line_country()
+ * @return bool
+ */
+function pg_order_line_tax_held(array $row, $tax_total, $rate, $country)
+{
+    $written = array(
+        'held_tax_total' => (string) (int) $tax_total,
+        'held_tax' => '0',
+        'held_tax_rate' => number_format((float) $rate, 3, '.', ''),
+        'held_tax_country' => (string) $country,
+    );
+
+    foreach (array_intersect_key($written, $row) as $column => $value) {
+        if (($row[$column] === null) || ((string) $row[$column] !== $value)) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 /**
  * Takes the tax of every line of the session's order and writes it to
- * order_items.tax_total (and tax_rate): a line with a recipient on the
- * recipient's address, a line without one on the billing address.
+ * order_items.tax_total (and tax_rate) where the row holds another: a line
+ * with a recipient on the recipient's address, a line without one on the
+ * billing address. Its named parts are written beside it
+ * (pg_order_line_tax_parts_save()).
  *
  * @param array $ship_to_addresses ship_to_id => [country, state] taken instead of the
  *                                 stored ship_tos address. The express order widget passes
@@ -6275,6 +6780,9 @@ function update_order_item_taxes($ship_to_addresses = array())
 {
     // The shipping of a recipient who pays no tax follows the same addresses.
     pg_order_tax_addresses($ship_to_addresses);
+    // Where the prices hold their tax, a buyer the addresses leave without
+    // tax is charged the price without the shop's.
+    pg_cart_prices_settle((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $ship_to_addresses);
 
     // get information from order
     $query = "SELECT
@@ -6302,6 +6810,8 @@ function update_order_item_taxes($ship_to_addresses = array())
     $tax_mode = function_exists('pg_vat_order_tax_mode')
         ? pg_vat_order_tax_mode($tax_exempt, (string) ($row['vat_id'] ?? ''))
         : ($tax_exempt ? 'exempt' : 'taxed');
+    // A certificate exempts the lines taxed in its place, not the order.
+    $exempt_places = pg_checkout_exempt_places($tax_mode, (int) ($_SESSION['ecommerce']['order_id'] ?? 0));
 
     // The rate each line is charged at goes with its tax (order_items.tax_rate,
     // 11.0.59): the order's invoice prints it and takes the line's tax at it
@@ -6320,19 +6830,24 @@ function update_order_item_taxes($ship_to_addresses = array())
     };
 
     // if order is tax-exempt by the box, clear tax from all order items
-    if ($tax_mode === 'exempt') {
+    if (($tax_mode === 'exempt') && ($exempt_places === null)) {
         $query = "UPDATE order_items
 
                  SET tax_total = 0, tax = 0" . $rate_sql(0) . $country_sql('') . "
 
                  WHERE order_id = ?";
         $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error(lang('Query failed.'));
+        pg_order_line_tax_parts_save((int) ($_SESSION['ecommerce']['order_id'] ?? 0), array(), array());
         // else order is not tax-exempt, so we need to apply taxes to order items
     } else {
         // Each line's amount and the rate it is charged at, gathered over every
         // recipient, and whether it is charged with the order: the taxes are
         // then taken together (pg_order_line_taxes()).
         $lines = array();
+        // What each line's row holds of its tax now.
+        $held = array();
+        $with_rate = pg_schema_has('order_items', 'tax_rate');
+        $with_country = pg_schema_has('order_items', 'tax_country');
         $with_saved = pg_schema_has('order_items', 'saved_for_later');
         $clearcommerce = defined('ECOMMERCE_CREDIT_DEBIT_CARD') && ECOMMERCE_CREDIT_DEBIT_CARD
             && defined('ECOMMERCE_PAYMENT_GATEWAY') && (ECOMMERCE_PAYMENT_GATEWAY == 'ClearCommerce');
@@ -6343,6 +6858,7 @@ function update_order_item_taxes($ship_to_addresses = array())
         $billing_list_country = '';
         $billing_address_tax_rate = pg_tax_rate_for_buyer_address($billing_country, $billing_state, $today, $billing_list_country);
         $with_class = pg_schema_has('products', 'tax_class');
+        $site_country = (($tax_mode === 'reverse_charge') && function_exists('pg_erp_store_country')) ? (string) pg_erp_store_country() : '';
         // get all ship tos
         $query = "SELECT
 
@@ -6372,6 +6888,7 @@ function update_order_item_taxes($ship_to_addresses = array())
             $shipping_address_tax_rate = false;
             $shipping_list_country = '';
             $line_country = $billing_country;
+            $line_state = $billing_state;
             // if this ship to is a real recipient, get tax rate for shipping address
             if ($ship_to['ship_to_id'] > 0) {
                 $ship_to_address = isset($ship_to_addresses[(int) $ship_to['ship_to_id']])
@@ -6379,7 +6896,9 @@ function update_order_item_taxes($ship_to_addresses = array())
                     : array('country' => $ship_to['country'], 'state' => $ship_to['state']);
                 $shipping_address_tax_rate = pg_tax_rate_for_buyer_address((string) ($ship_to_address['country'] ?? ''), (string) ($ship_to_address['state'] ?? ''), $today, $shipping_list_country);
                 $line_country = (string) ($ship_to_address['country'] ?? '');
+                $line_state = (string) ($ship_to_address['state'] ?? '');
             }
+            $line_mode = pg_tax_mode_at($tax_mode, $exempt_places, $line_country, $line_state);
             // get all order items for this ship to
             $query = "SELECT
 
@@ -6389,7 +6908,15 @@ function update_order_item_taxes($ship_to_addresses = array())
 
                         order_items.quantity,
 
-                        order_items.recurring_start_date," . ($with_saved ? "
+                        order_items.recurring_start_date,
+
+                        order_items.tax_total AS held_tax_total,
+
+                        order_items.tax AS held_tax," . ($with_rate ? "
+
+                        order_items.tax_rate AS held_tax_rate," : "") . ($with_country ? "
+
+                        order_items.tax_country AS held_tax_country," : "") . ($with_saved ? "
 
                         order_items.saved_for_later," : "") . "
 
@@ -6426,11 +6953,14 @@ function update_order_item_taxes($ship_to_addresses = array())
                 // base is the whole line, not one unit: rounding a unit and then
                 // multiplying gives a different answer above quantity one.
                 $line_quantity = max(1, (int) $order_item['quantity']);
+                $held[(int) $order_item['id']] = $order_item;
                 $lines[(int) $order_item['id']] = array(
                     'amount' => (int) $order_item['price'] * $line_quantity,
-                    'country' => $line_country,
+                    'country' => ($line_mode === 'exempt') ? '' : $line_country,
                     'ship_to_id' => (int) $ship_to['ship_to_id'],
-                    'rate' => pg_tax_class_line_rate(pg_tax_switched_on(), $order_item['taxable'], $order_item['tax_rate'], $zone_rate, $list_country, (string) ($order_item['tax_class'] ?? 'standard'), $today),
+                    // Whose zone's named taxes the line's tax is split over.
+                    'place' => array((string) $line_country, (string) $line_state),
+                    'rate' => pg_buyer_line_tax_rate($order_item, $line_mode, (int) $ship_to['ship_to_id'], $line_country, $site_country, $zone_rate, $list_country, $today, pg_tax_switched_on()),
                     // A line saved for later is no part of the sale.
                     'alone' => !empty($order_item['saved_for_later'])
                         || !pg_order_line_charged_today($order_item['recurring'], $order_item['recurring_start_date'], $order_item['start'], $today, $clearcommerce),
@@ -6441,15 +6971,22 @@ function update_order_item_taxes($ship_to_addresses = array())
         // Under the reverse charge a line delivered outside the seller's
         // country, or without a recipient, is charged no tax.
         if ($tax_mode === 'reverse_charge') {
-            $lines = pg_vat_reverse_charge_lines($lines, $tax_mode, function_exists('pg_erp_store_country') ? (string) pg_erp_store_country() : '');
+            $lines = pg_vat_reverse_charge_lines($lines, $tax_mode, $site_country);
         }
 
         // tax is left at zero. It held the unit amount and is no longer
         // written, so anything still reading it shows nothing rather than
         // quietly multiplying a line amount by the quantity again.
-        $taxes = pg_order_line_taxes($lines, pg_order_money_step((int) ($_SESSION['ecommerce']['order_id'] ?? 0)));
+        $taxed_order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
+        $taxes = pg_order_line_taxes($lines, pg_order_money_step($taxed_order_id), pg_order_include_tax($taxed_order_id));
 
         foreach ($lines as $id => $line) {
+            // A page that only shows the cart again works out what the row
+            // holds already: that is not written.
+            if (pg_order_line_tax_held($held[$id], (int) $taxes[$id], $line['rate'], pg_tax_line_country(pg_tax_switched_on(), false, $line['country'], $today))) {
+                continue;
+            }
+
             $query = "UPDATE order_items
 
                      SET tax_total = ?, tax = '0'" . $rate_sql($line['rate']) . $country_sql($line['country']) . "
@@ -6457,6 +6994,8 @@ function update_order_item_taxes($ship_to_addresses = array())
                      WHERE id = ?";
             $result = db_q($query, array((string) (int) $taxes[$id], (string) (int) $id)) or output_error(lang('Query failed.'));
         }
+
+        pg_order_line_tax_parts_save($taxed_order_id, $lines, $taxes, pg_order_money_step($taxed_order_id));
     }
 }
 // Does this shopper meet the conditions an offer sets on them?
@@ -6591,71 +7130,236 @@ function pg_offer_action_targets_product($offer_action, $product_id)
 
 // Which way the action is aimed. Rows written before the column existed, and
 // installations that have not run the upgrade, read as 'product', which is what
-// they have always meant.
+// they have always meant. The cheapest item has four stored values
+// (pg_offer_cheapest_target_value()); all of them answer 'cheapest' here, and
+// pg_offer_cheapest_options() tells them apart.
 function pg_offer_action_target($offer_action)
 {
     $target = isset($offer_action['discount_product_target']) ? (string) $offer_action['discount_product_target'] : '';
-    if (($target != 'group') && ($target != 'cheapest')) {
-        $target = 'product';
+    if (in_array($target, array('cheapest', 'cheapest_each', 'cheapest_group', 'cheapest_group_each'), true)) {
+        return 'cheapest';
     }
-    return $target;
+    return ($target === 'group') ? 'group' : 'product';
 }
 
-// The least expensive line the customer is paying for, out of $lines (id,
-// price, added_by_offer, product_selection_type). Lines an offer put in the
-// cart are skipped - a gift is already free, and discounting it again would
-// let one offer eat another's - and so are donations: their price is the
-// amount the visitor typed, not an item, and a small donation was picked as
-// "the cheapest item" and set to 0. A tie goes to the lowest row id so the
-// same line wins every time the cart is recalculated. 0 when no line counts.
-function pg_offer_cheapest_line_id($lines)
+// The two switches of a "cheapest item" result, read from its stored target:
+// 'repeat', one item for every full quantity the offer's rule asks instead of
+// one in all, and 'group', the cheapest among the products the rule counts
+// instead of the whole cart. Both are off for any other target. Pure.
+function pg_offer_cheapest_options($offer_action)
 {
-    $cheapest_id    = 0;
-    $cheapest_price = 0;
-    foreach ((array) $lines as $line) {
-        $id    = (int) $line['id'];
-        $price = (int) $line['price'];
-        if (((int) $line['added_by_offer'] !== 0) || ($price <= 0) || (($line['product_selection_type'] ?? '') === 'donation')) {
-            continue;
-        }
-        if (($cheapest_id === 0) || ($price < $cheapest_price) || (($price === $cheapest_price) && ($id < $cheapest_id))) {
-            $cheapest_id    = $id;
-            $cheapest_price = $price;
-        }
-    }
-    return $cheapest_id;
+    $target = isset($offer_action['discount_product_target']) ? (string) $offer_action['discount_product_target'] : '';
+    return array(
+        'repeat' => in_array($target, array('cheapest_each', 'cheapest_group_each'), true),
+        'group'  => in_array($target, array('cheapest_group', 'cheapest_group_each'), true));
 }
 
-// The cheapest line of the cart (pg_offer_cheapest_line_id()), of one
-// recipient when $ship_to_id is given.
+// The value offer_actions.discount_product_target (varchar(20)) holds for a
+// "cheapest item" result with these switches. Pure.
+function pg_offer_cheapest_target_value($repeat, $group)
+{
+    return 'cheapest' . ($group ? '_group' : '') . ($repeat ? '_each' : '');
+}
+
+// Whether a cart line is money in another form rather than an item: a donation
+// (the amount the visitor typed) or a gift card, whose balance is the line's
+// price (pg_order_gift_card_value()), so one freed by an offer is worth
+// nothing. $line holds product_selection_type and product_gift_card. Pure.
+function pg_offer_line_is_money($line)
+{
+    return (($line['product_selection_type'] ?? '') === 'donation') || ((int) ($line['product_gift_card'] ?? 0) === 1);
+}
+
+// The cheapest $units pieces the customer is paying for, out of $lines (id,
+// price, quantity, added_by_offer, product_selection_type, product_gift_card),
+// as cart line id => pieces of that line. Lines an offer put in the cart are
+// skipped - a gift is already free, and discounting it again would let one
+// offer eat another's - and so is money in another form
+// (pg_offer_line_is_money()). A tie goes to the lowest row id so the same
+// lines win every time the cart is recalculated. Empty when no line counts.
+// Pure.
+function pg_offer_cheapest_line_units($lines, $units)
+{
+    $paid = array_filter((array) $lines, 'pg_offer_line_is_paid_piece');
+    usort($paid, function ($a, $b) {
+        return ((int) $a['price'] <=> (int) $b['price']) ?: ((int) $a['id'] <=> (int) $b['id']);
+    });
+    $picked = array();
+    foreach ($paid as $line) {
+        if ($units <= 0) {
+            break;
+        }
+        $take = min((int) $units, (int) $line['quantity']);
+        if ($take > 0) {
+            $picked[(int) $line['id']] = $take;
+            $units -= $take;
+        }
+    }
+    return $picked;
+}
+
+// Whether a cart line is an item the shopper pays for: not a line an offer
+// added, not money in another form (pg_offer_line_is_money()) and not free.
+// Pure.
+function pg_offer_line_is_paid_piece($line)
+{
+    return ((int) $line['added_by_offer'] === 0) && ((int) $line['price'] > 0) && !pg_offer_line_is_money($line);
+}
+
+// The quantities an offer's rule asks, as a list of array('quantity' => N,
+// 'products' => ids, or null when every product counts): the rule row's
+// required products, and the "product group" and "cart quantity" conditions.
+// Empty when the offer asks for no quantity.
+function pg_offer_rule_counts($offer_id)
+{
+    $counts = array();
+    $rule = db_item("SELECT offer_rules.id, offer_rules.required_quantity
+
+        FROM offers
+
+        INNER JOIN offer_rules ON offer_rules.id = offers.offer_rule_id
+
+        WHERE offers.id = '" . e($offer_id) . "'");
+    if ($rule) {
+        $product_ids = array_map('intval', (array) db_values("SELECT product_id FROM offer_rules_products_xref WHERE offer_rule_id = '" . e($rule['id']) . "'"));
+        if ($product_ids) {
+            $counts[] = array('quantity' => max(1, (int) $rule['required_quantity']), 'products' => $product_ids);
+        }
+    }
+    foreach (pg_offer_conditions($offer_id) as $condition) {
+        if ($condition['type'] == 'cart quantity') {
+            $counts[] = array('quantity' => max(1, (int) $condition['int_value']), 'products' => null);
+        } elseif ($condition['type'] == 'product group') {
+            $group_ids = array_filter(array_map('intval', explode(',', (string) $condition['text_value'])));
+            $counts[] = array(
+                'quantity' => max(1, (int) $condition['int_value']),
+                'products' => $group_ids ? array_map('intval', pg_offer_group_products($group_ids)) : array());
+        }
+    }
+    return $counts;
+}
+
+// How many times the paid pieces of $lines fill the quantities an offer's rule
+// asks ($counts, pg_offer_rule_counts()): with several quantities, the one
+// filled the fewest times decides. Never below 1, since the caller asks about
+// an offer that applies, and 1 for a rule that asks for no more than one
+// piece: repeating that would discount every piece in the cart. Pure.
+function pg_offer_rule_times($counts, $lines)
+{
+    $times = null;
+    $repeats = false;
+    foreach ((array) $counts as $count) {
+        $products = ($count['products'] === null) ? null : array_flip($count['products']);
+        $pieces = 0;
+        foreach ((array) $lines as $line) {
+            if (pg_offer_line_is_paid_piece($line) && (($products === null) || isset($products[(int) $line['product_id']]))) {
+                $pieces += (int) $line['quantity'];
+            }
+        }
+        $filled = intdiv($pieces, max(1, (int) $count['quantity']));
+        $times = ($times === null) ? $filled : min($times, $filled);
+        $repeats = $repeats || ((int) $count['quantity'] >= 2);
+    }
+    return $repeats ? max(1, $times) : 1;
+}
+
+// The pieces a "cheapest item" result discounts, as cart line id => pieces.
+// "Cheapest of the group" looks only at the products the rule names; a rule
+// that names none (a quantity of the whole cart) counts them all. Pure.
+function pg_offer_cheapest_pick($offer_action, $counts, $lines)
+{
+    $options = pg_offer_cheapest_options($offer_action);
+    $units = $options['repeat'] ? pg_offer_rule_times($counts, $lines) : 1;
+    if ($options['group']) {
+        $named = null;
+        foreach ((array) $counts as $count) {
+            if ($count['products'] !== null) {
+                $named = (array) $named + array_flip($count['products']);
+            }
+        }
+        if ($named !== null) {
+            $lines = array_filter((array) $lines, function ($line) use ($named) {
+                return isset($named[(int) $line['product_id']]);
+            });
+        }
+    }
+    return pg_offer_cheapest_line_units($lines, $units);
+}
+
+// pg_offer_cheapest_pick() for an offer that applies to the current cart;
+// empty for a result aimed at a product or a group. $ship_to_id: the pieces of
+// that recipient alone, for an offer judged by each recipient's items
+// (pg_offer_action_target_shippable()); 0 is the whole cart.
 //
-// Read fresh on every call: apply_offers_to_cart() collects its discounts and
-// writes them after the pass, so the prices this reads do not move underneath
-// it, but a second pass in the same request must see the new ones.
-function pg_offer_cheapest_item_id($ship_to_id = 0)
+// Read fresh on every call, since the cart moves between two passes of one
+// request. A line that already carries an offer's discount counts at the price
+// it goes back to: get_best_offer_id() is also asked after the discounts are
+// written, and a freed line, then at 0, would drop out of the count and make
+// the same offer worth less than when it was applied.
+function pg_offer_cheapest_units($offer_id, $offer_action, $ship_to_id = 0)
 {
     $order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
-    if ($order_id <= 0) {
-        return 0;
+    if (($order_id <= 0) || (pg_offer_action_target($offer_action) != 'cheapest')) {
+        return array();
     }
     $sql_recipient = ((int) $ship_to_id > 0) ? "AND (order_items.ship_to_id = '" . e($ship_to_id) . "')" : '';
-    return pg_offer_cheapest_line_id(db_items("SELECT
+    $lines = (array) db_items("SELECT
 
             order_items.id,
+            order_items.product_id,
             order_items.price,
+            order_items.quantity,
             order_items.added_by_offer,
-            products.selection_type AS product_selection_type
+            order_items.discounted_by_offer,
+            products.price AS product_price,
+            products.selection_type AS product_selection_type,
+            products.gift_card AS product_gift_card
 
         FROM order_items
 
         LEFT JOIN products ON order_items.product_id = products.id
 
-        WHERE (order_items.order_id = '" . e($order_id) . "') AND (order_items.added_by_offer = '0') AND (order_items.price > 0)" . pg_order_item_active_sql() . " $sql_recipient"));
+        WHERE (order_items.order_id = '" . e($order_id) . "') AND (order_items.added_by_offer = '0')" . pg_order_item_active_sql() . " $sql_recipient");
+    $member_prices = null;
+    foreach ($lines as $key => $line) {
+        if (((int) $line['discounted_by_offer'] !== 1) || ($line['product_price'] === null)) {
+            continue;
+        }
+        if ($member_prices === null) {
+            $member_prices = pg_market_cart_member_prices(pg_erp_member_prices());
+        }
+        $lines[$key]['price'] = pg_offer_restored_line_price(pg_cart_line_offer_row($line), $member_prices) ?? $line['price'];
+    }
+    $options = pg_offer_cheapest_options($offer_action);
+    return pg_offer_cheapest_pick($offer_action, ($options['repeat'] || $options['group']) ? pg_offer_rule_counts($offer_id) : array(), $lines);
+}
+
+// Whether a "cheapest item" result takes a piece of the current cart, for an
+// offer whose conditions the whole cart meets: with the scope "Recipient" one
+// of the recipients has to meet them alone.
+function pg_offer_cheapest_applies($offer_id, $scope, $offer_action)
+{
+    $ship_to_ids = array();
+    if ((ECOMMERCE_SHIPPING == true) && (ECOMMERCE_RECIPIENT_MODE != 'single recipient') && ($scope != 'order')) {
+        $ship_to_ids = (array) db_values("SELECT DISTINCT ship_to_id FROM order_items
+
+            WHERE (order_id = '" . e($_SESSION['ecommerce']['order_id'] ?? '') . "') AND (ship_to_id > 0)" . pg_order_item_active_sql());
+    }
+    if (!$ship_to_ids) {
+        return (bool) pg_offer_cheapest_units($offer_id, $offer_action);
+    }
+    foreach ($ship_to_ids as $ship_to_id) {
+        if (validate_offer($offer_id, $ship_to_id) && pg_offer_cheapest_units($offer_id, $offer_action, $ship_to_id)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 // Does this product discount apply to this cart line? A cheapest-line target
-// cannot answer from the product alone, so the line and the scope come in too.
-function pg_offer_action_targets_item($offer_action, $order_item, $ship_to_id = 0)
+// cannot answer from the product alone: $cheapest_units says which lines it
+// takes (pg_offer_cheapest_units()).
+function pg_offer_action_targets_item($offer_action, $order_item, $cheapest_units = array())
 {
     // A donation is the amount the visitor typed: no product discount takes
     // it, even one that names the donation product.
@@ -6663,7 +7367,7 @@ function pg_offer_action_targets_item($offer_action, $order_item, $ship_to_id = 
         return false;
     }
     if (pg_offer_action_target($offer_action) == 'cheapest') {
-        return ((int) $order_item['id'] == pg_offer_cheapest_item_id($ship_to_id));
+        return isset($cheapest_units[(int) $order_item['id']]);
     }
     return pg_offer_action_targets_product($offer_action, $order_item['product_id']);
 }
@@ -6679,16 +7383,17 @@ function pg_offer_restored_line_price($order_item, $member_prices)
         return null;
     }
     $product_id = (int) $order_item['product_id'];
-    return isset($member_prices[$product_id]) ? $member_prices[$product_id]['price'] : $order_item['product_price'];
+    return isset($member_prices[$product_id]) ? pg_cart_line_price($order_item['id'] ?? 0, $member_prices[$product_id]['price']) : $order_item['product_price'];
 }
 
 // How many units of a cart line a product discount covers. "The cheapest item
-// is free" frees one item, not every unit of the line that item sits on; a
-// product or group target discounts the whole line.
-function pg_offer_action_discounted_units($offer_action, $quantity)
+// is free" frees the pieces picked on that line ($line_units, one unless the
+// offer repeats), not every unit of it; a product or group target discounts
+// the whole line.
+function pg_offer_action_discounted_units($offer_action, $quantity, $line_units = 1)
 {
     if (pg_offer_action_target($offer_action) == 'cheapest') {
-        return min(1, (int) $quantity);
+        return min((int) $line_units, (int) $quantity);
     }
     return (int) $quantity;
 }
@@ -6738,24 +7443,108 @@ function pg_offer_unit_price_down($unit_price, $step = 1)
 // units' own price frees a second unit in full. The result rounds down, as
 // pg_offer_spread_unit_price() does (at most quantity - 1 minor units per
 // spread stay with the customer). A gift never raises the line's price, and
-// one as large as the line charges every unit the gift price. $step as in
-// pg_offer_spread_unit_price().
-function pg_offer_gift_line_unit_price($line_unit_price, $quantity, $paid_unit_price, $gift_unit_price, $gift_units, $step = 1)
+// one as large as a line without discounted units charges every unit the
+// gift price. $step as in
+// pg_offer_spread_unit_price(). $covered_units of the line already stand at
+// $covered_unit_price ("the cheapest item" at a part of its price, for more
+// than one piece): a gift takes the units at the paid price first, and one of
+// those only for what is still paid on it.
+function pg_offer_gift_line_unit_price($line_unit_price, $quantity, $paid_unit_price, $gift_unit_price, $gift_units, $step = 1, $covered_units = 0, $covered_unit_price = 0)
 {
     $quantity = (int) $quantity;
     $gift_units = (int) $gift_units;
     $gift_unit_price = min((float) $gift_unit_price, (float) $paid_unit_price);
-    if ($gift_units >= $quantity) {
-        return (int) round($gift_unit_price);
+    if (($gift_units >= $quantity) && ((int) $covered_units <= 0)) {
+        return (int) round(min($gift_unit_price, (float) $line_unit_price));
     }
     if ($gift_units <= 0) {
         return (int) round((float) $line_unit_price);
     }
-    $line_total = ((float) $line_unit_price * $quantity) - ($gift_units * ((float) $paid_unit_price - round($gift_unit_price)));
-    if ($line_total < 0) {
-        $line_total = 0;
+    $taken = pg_offer_take_pieces(pg_offer_line_pieces($quantity, $paid_unit_price, $covered_units, $covered_unit_price), $gift_units, $gift_unit_price);
+    return pg_offer_unit_price_down(max(0, ((float) $line_unit_price * $quantity) - $taken['off']) / $quantity, $step);
+}
+
+// The pieces of a cart line by the price they stand at: $covered_units at
+// $covered_unit_price, the others at $paid_unit_price. Pure.
+function pg_offer_line_pieces($quantity, $paid_unit_price, $covered_units = 0, $covered_unit_price = 0)
+{
+    $quantity = max(0, (int) $quantity);
+    $covered_units = min($quantity, max(0, (int) $covered_units));
+    return array(
+        array('units' => $quantity - $covered_units, 'price' => (float) $paid_unit_price),
+        array('units' => $covered_units, 'price' => (float) $covered_unit_price));
+}
+
+// Take $units pieces of a line at $unit_price each: the dearest pieces first,
+// each once, and only for what is still paid on it, so a piece that already
+// stands at or below $unit_price gives nothing. Answers the pieces as they
+// then stand ('pieces') and what came off the line in all ('off'). Pure.
+function pg_offer_take_pieces($pieces, $units, $unit_price)
+{
+    usort($pieces, function ($a, $b) {
+        return $b['price'] <=> $a['price'];
+    });
+    $units = max(0, (int) $units);
+    $unit_price = round((float) $unit_price);
+    $left = array();
+    $off = 0;
+    foreach ($pieces as $piece) {
+        $taken = min($units, $piece['units']);
+        $units -= $taken;
+        if ($taken > 0) {
+            $price = min($piece['price'], $unit_price);
+            $off += $taken * ($piece['price'] - $price);
+            $left[] = array('units' => $taken, 'price' => $price);
+        }
+        if ($piece['units'] > $taken) {
+            $left[] = array('units' => $piece['units'] - $taken, 'price' => $piece['price']);
+        }
     }
-    return pg_offer_unit_price_down($line_total / $quantity, $step);
+    return array('pieces' => $left, 'off' => $off);
+}
+
+// The unit price of a paid cart line all of $gifts ('units', 'unit_price') are
+// taken from. $line is the line before the first of them: 'unit_price',
+// 'quantity', 'paid_unit_price', 'covered_units', 'covered_unit_price' as in
+// pg_offer_gift_line_unit_price(), which answers for a single gift. Several
+// gifts share the line's pieces (pg_offer_take_pieces()): one that finds no
+// full-price piece left takes a discounted one for what is still paid on it.
+// They are taken cheapest first, whatever order the offers were walked in, so
+// the rounding of each spread falls the same way too. Pure.
+function pg_offer_gifts_line_unit_price($line, $gifts, $step = 1)
+{
+    $gifts = array_values($gifts);
+    if (count($gifts) == 1) {
+        return pg_offer_gift_line_unit_price($line['unit_price'], $line['quantity'], $line['paid_unit_price'], $gifts[0]['unit_price'], $gifts[0]['units'], $step, $line['covered_units'], $line['covered_unit_price']);
+    }
+    $quantity = (int) $line['quantity'];
+    $unit_price = (int) round((float) $line['unit_price']);
+    if ($quantity <= 0) {
+        return $unit_price;
+    }
+    usort($gifts, function ($a, $b) {
+        return array((float) $a['unit_price'], (int) $b['units']) <=> array((float) $b['unit_price'], (int) $a['units']);
+    });
+    $pieces = pg_offer_line_pieces($quantity, $line['paid_unit_price'], $line['covered_units'], $line['covered_unit_price']);
+    foreach ($gifts as $gift) {
+        $taken = pg_offer_take_pieces($pieces, $gift['units'], $gift['unit_price']);
+        $pieces = $taken['pieces'];
+        $unit_price = pg_offer_unit_price_down(max(0, ($unit_price * $quantity) - $taken['off']) / $quantity, $step);
+    }
+    return $unit_price;
+}
+
+// How many units of a line stand at $covered_unit_price, out of the line's
+// average unit price: the discount the whole line carries over the discount of
+// one unit. The average is rounded down by less than one minor unit, so the
+// nearest whole number is the count. Pure.
+function pg_offer_covered_units($line_unit_price, $quantity, $paid_unit_price, $covered_unit_price)
+{
+    $off = (float) $paid_unit_price - (float) $covered_unit_price;
+    if ($off <= 0) {
+        return 0;
+    }
+    return max(0, min((int) $quantity, (int) round(((float) $paid_unit_price - (float) $line_unit_price) * (int) $quantity / $off)));
 }
 
 // The unit price a gift (an 'add product' result) is charged at: the product's
@@ -6819,13 +7608,13 @@ function pg_offer_action_has_product_target($offer_action)
 // Order scope or recipient scope for a product discount. A product that is not
 // shipped has no recipient, so the discount belongs to the order. A group
 // answers with its products: if none of them ships, the group is in the same
-// position as a single unshippable product.
-function pg_offer_action_target_shippable($offer_action)
+// position as a single unshippable product. The cheapest item is looked for
+// among each recipient's items, so it answers with the cart ($ship_tos, by id):
+// 1 when a line of it goes to a recipient.
+function pg_offer_action_target_shippable($offer_action, $ship_tos = array())
 {
-    // The cheapest line can be any product, so the discount is worked out at
-    // the order level rather than guessed per recipient.
     if (pg_offer_action_target($offer_action) == 'cheapest') {
-        return 0;
+        return array_filter(array_keys((array) $ship_tos)) ? 1 : 0;
     }
     $group_id = isset($offer_action['discount_product_group_id']) ? (int) $offer_action['discount_product_group_id'] : 0;
     if ($group_id > 0) {
@@ -6840,6 +7629,18 @@ function pg_offer_action_target_shippable($offer_action)
             LIMIT 1") ? 1 : 0;
     }
     return isset($offer_action['discount_product_shippable']) ? (int) $offer_action['discount_product_shippable'] : 0;
+}
+
+// The groups of $ship_tos (by id) a product discount is judged for. The items
+// that are not shipped stand under id 0, which is no recipient: asked about it,
+// validate_offer() answers for the whole order, so "the cheapest item" of an
+// offer judged by recipient leaves the group out. Pure.
+function pg_offer_action_ship_tos($offer_action, $scope, $ship_tos)
+{
+    if (($scope == 'recipient') && (pg_offer_action_target($offer_action) == 'cheapest')) {
+        unset($ship_tos[0]);
+    }
+    return $ship_tos;
 }
 
 // What the customer is shown for an offer in the cart's "Applied offers" list.
@@ -7494,6 +8295,31 @@ function pg_order_discount_offer_update_sql($order_id, $offer_id)
     return "UPDATE orders SET discount_offer_id = '0' WHERE (id = '" . $order_id . "') AND (discount_offer_id != '0')";
 }
 
+// Whether one of an offer's results is "the cheapest item". The pieces such an
+// offer asks for are items the shopper buys: money in another form
+// (pg_offer_line_is_money()) fills none of its quantities. Results do not
+// change while a request runs, so they are read once per offer.
+function pg_offer_frees_cheapest($offer_id)
+{
+    static $answers = array();
+    $offer_id = (int) $offer_id;
+    if (!isset($answers[$offer_id])) {
+        $answers[$offer_id] = false;
+        foreach ((array) db_items("SELECT offer_actions.discount_product_target
+
+            FROM offers_offer_actions_xref
+
+            INNER JOIN offer_actions ON offer_actions.id = offers_offer_actions_xref.offer_action_id
+
+            WHERE (offers_offer_actions_xref.offer_id = '" . $offer_id . "') AND (offer_actions.type = 'discount product')") as $offer_action) {
+            if (pg_offer_action_target($offer_action) == 'cheapest') {
+                $answers[$offer_id] = true;
+            }
+        }
+    }
+    return $answers[$offer_id];
+}
+
 // Conditions about the cart that do not fit the offer_rules row. The answer
 // depends on what is in the basket right now, and apply_offers_to_cart() moves
 // the basket while it runs, so nothing here is cached.
@@ -7507,7 +8333,7 @@ function pg_offer_cart_conditions_met($offer_id, $ship_to_id = 0)
     foreach ($conditions as $condition) {
         if ($condition['type'] == 'cart quantity') {
             $needed = ((int) $condition['int_value'] > 0) ? (int) $condition['int_value'] : 1;
-            if (pg_offer_cart_quantity($ship_to_id) < $needed) {
+            if (pg_offer_cart_quantity($ship_to_id, pg_offer_frees_cheapest($offer_id)) < $needed) {
                 return false;
             }
             continue;
@@ -7537,26 +8363,30 @@ function pg_offer_cart_conditions_met($offer_id, $ship_to_id = 0)
         }
         $quantity = ((int) $condition['int_value'] > 0) ? (int) $condition['int_value'] : 1;
         if (check_for_products_in_cart(array(
-            'products'  => $products,
-            'quantity'  => $quantity,
-            'recipient' => array('id' => $ship_to_id))) == false) {
+            'products'   => $products,
+            'quantity'   => $quantity,
+            'items_only' => pg_offer_frees_cheapest($offer_id),
+            'recipient'  => array('id' => $ship_to_id))) == false) {
             return false;
         }
     }
     return true;
 }
 
-// The pieces among $lines (quantity, product_selection_type) that count toward
-// a "cart quantity" condition. A donation line is left out: its price is the
-// amount the visitor typed, not a piece, and since a donation is never the
-// cheapest item, counting it let a donation of 1 minor unit complete "buy N,
-// cheapest free" and make a real product free. A line whose product was
-// deleted (no selection type) still counts.
-function pg_offer_counted_quantity($lines)
+// The pieces among $lines (quantity, product_selection_type,
+// product_gift_card) that count toward a "cart quantity" condition. A donation
+// line is left out: its price is the amount the visitor typed, not a piece,
+// and since a donation is never the cheapest item, counting it let a donation
+// of 1 minor unit complete "buy N, cheapest free" and make a real product
+// free. $items_only leaves out every line that is money in another form, a
+// gift card too, for an offer that frees the cheapest item
+// (pg_offer_frees_cheapest()). A line whose product was deleted (no selection
+// type) still counts.
+function pg_offer_counted_quantity($lines, $items_only = false)
 {
     $quantity = 0;
     foreach ((array) $lines as $line) {
-        if (($line['product_selection_type'] ?? '') === 'donation') {
+        if ((($line['product_selection_type'] ?? '') === 'donation') || ($items_only && pg_offer_line_is_money($line))) {
             continue;
         }
         $quantity += (int) $line['quantity'];
@@ -7568,7 +8398,7 @@ function pg_offer_counted_quantity($lines)
 // A gift the offer itself put there does not help the customer reach the
 // threshold that earns it, so rows an offer added are left out, and so are
 // donations.
-function pg_offer_cart_quantity($ship_to_id = 0)
+function pg_offer_cart_quantity($ship_to_id = 0, $items_only = false)
 {
     $order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
     if (($order_id <= 0) || pg_offer_guest_view()) {
@@ -7578,13 +8408,14 @@ function pg_offer_cart_quantity($ship_to_id = 0)
     return pg_offer_counted_quantity(db_items("SELECT
 
             order_items.quantity,
-            products.selection_type AS product_selection_type
+            products.selection_type AS product_selection_type,
+            products.gift_card AS product_gift_card
 
         FROM order_items
 
         LEFT JOIN products ON order_items.product_id = products.id
 
-        WHERE (order_items.order_id = '" . e($order_id) . "') AND (order_items.added_by_offer = '0')" . pg_order_item_active_sql() . " $sql_recipient"));
+        WHERE (order_items.order_id = '" . e($order_id) . "') AND (order_items.added_by_offer = '0')" . pg_order_item_active_sql() . " $sql_recipient"), $items_only);
 }
 
 // What the lines an offer put in the cart cost, in minor units, out of $lines
@@ -7645,13 +8476,13 @@ function validate_offer($offer_id, $ship_to_id = 0, $subtotal = '')
             AND (offers.start_date <= CURRENT_DATE())
 
             AND (CURRENT_DATE() <= offers.end_date)";
-    $result = db_q($query, array((string) $offer_id)) or output_error(lang('Query failed.'));
+    $rows = db_q_rows($query, array((string) $offer_id));
     // if an offer was not found, then the offer is not valid, so return false
-    if (mysqli_num_rows($result) == 0) {
+    if (!$rows) {
         return false;
     }
     // The required subtotal in the cart's currency.
-    $row = pg_market_cart_offer_row(mysqli_fetch_assoc($result));
+    $row = pg_market_cart_offer_row($rows[0]);
     $scope = $row['scope'];
     // Conditions that live outside the offer_rules row are checked before
     // anything else: an offer with no rule at all is otherwise valid for
@@ -7722,6 +8553,7 @@ function validate_offer($offer_id, $ship_to_id = 0, $subtotal = '')
                     check_for_products_in_cart(array(
                         'products' => $required_products,
                         'quantity' => $required_quantity,
+                        'items_only' => pg_offer_frees_cheapest($offer_id),
                         'recipient' => array(
                             'id' => $ship_to_id
                         )
@@ -7756,7 +8588,8 @@ function validate_offer($offer_id, $ship_to_id = 0, $subtotal = '')
         if (
             $subtotal >= $required_subtotal and (!$required_products or check_for_products_in_cart(array(
                 'products' => $required_products,
-                'quantity' => $required_quantity
+                'quantity' => $required_quantity,
+                'items_only' => pg_offer_frees_cheapest($offer_id)
             )))
         ) {
             return true;
@@ -7770,11 +8603,10 @@ function get_offer_code_for_special_offer_code($special_offer_code)
 {
     $offer_code = '';
     $query = "SELECT code FROM offers WHERE code = ?";
-    $result = db_q($query, array((string) $special_offer_code)) or output_error(lang('Query failed.'));
+    $rows = db_q_rows($query, array((string) $special_offer_code));
     // If an offer was found, use that code.
-    if (mysqli_num_rows($result) > 0) {
-        $row = mysqli_fetch_assoc($result);
-        $offer_code = $row['code'];
+    if ($rows) {
+        $offer_code = $rows[0]['code'];
         // Otherwise an offer was not found, so check if there is an active key code.
     } else {
         $offer_code = db_value("SELECT offers.code
@@ -8252,7 +9084,7 @@ function apply_offers_to_cart()
     $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error(lang('Query failed.'));
     $order_items = array();
     while ($row = mysqli_fetch_assoc($result)) {
-        $order_items[] = pg_market_cart_offer_row($row);
+        $order_items[] = pg_cart_line_offer_row($row);
     }
     // The signed-in member's agreed prices (pg_erp_member_prices()): an item
     // stripped of its offer goes back to that member's price, and an offer
@@ -8443,7 +9275,7 @@ function apply_offers_to_cart()
     $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error(lang('Query failed.'));
     $ship_tos = array();
     while ($row = mysqli_fetch_assoc($result)) {
-        $row = pg_market_cart_offer_row($row);
+        $row = pg_cart_line_offer_row($row);
         // if this ship to has not been added yet, then add it
         if (isset($ship_tos[$row['ship_to_id']]) == false) {
             $ship_tos[$row['ship_to_id']] = array();
@@ -8529,7 +9361,7 @@ function apply_offers_to_cart()
             if (($offer_action['type'] == 'discount product') && (pg_offer_action_has_product_target($offer_action)) && (($offer_action['discount_product_amount'] != 0) || ($offer_action['discount_product_percentage'] != 0))) {
                 $scope = '';
                 // if this offer should be applied at the order level then remember that
-                if ((ECOMMERCE_SHIPPING == false) || (ECOMMERCE_RECIPIENT_MODE == 'single recipient') || ($offer['scope'] == 'order') || (pg_offer_action_target_shippable($offer_action) == 0)) {
+                if ((ECOMMERCE_SHIPPING == false) || (ECOMMERCE_RECIPIENT_MODE == 'single recipient') || ($offer['scope'] == 'order') || (pg_offer_action_target_shippable($offer_action, $ship_tos) == 0)) {
                     $scope = 'order';
                     // else this offer should be applied at the recipient level, so remember that
                 } else {
@@ -8538,32 +9370,36 @@ function apply_offers_to_cart()
                 // if the scope is order and the offer is valid or the scope is recipient,
                 // then prepare to discount order items
                 if ((($scope == 'order') && (validate_offer($offer['id'], 0, $subtotal) == true)) || ($scope == 'recipient')) {
+                    $cheapest_units = ($scope == 'order') ? pg_offer_cheapest_units($offer['id'], $offer_action) : array();
                     // loop through ship tos in order to loop through order items
-                    foreach ($ship_tos as $ship_to) {
+                    foreach (pg_offer_action_ship_tos($offer_action, $scope, $ship_tos) as $ship_to) {
                         // if the scope is recipient and the offer is valid for this recipient or the scope is order,
                         // then prepare to discount order items
                         if ((($scope == 'recipient') && (validate_offer($offer['id'], $ship_to['id'], $subtotal) == true)) || ($scope == 'order')) {
+                            if ($scope == 'recipient') {
+                                $cheapest_units = pg_offer_cheapest_units($offer['id'], $offer_action, $ship_to['id']);
+                            }
                             // loop through order items for this ship to in order to prepare to discount them
                             foreach ($ship_to['order_items'] as $order_item) {
                                 // if this offer discounts this product
                                 // and this order item was not added by an offer,
                                 // then prepare to discount it
-                                if ((pg_offer_action_targets_item($offer_action, $order_item, ($scope == 'recipient') ? $ship_to['id'] : 0)) && ($order_item['added_by_offer'] == 0)) {
+                                if ((pg_offer_action_targets_item($offer_action, $order_item, $cheapest_units)) && ($order_item['added_by_offer'] == 0)) {
                                     $discounted_price = pg_offer_product_discount_price($order_item['product_price'], $offer_action['discount_product_amount'], $offer_action['discount_product_percentage'], pg_market_cart_step());
                                     // The price the item stands at without an offer: the list
                                     // price, or the member's agreed price, which an offer has to
                                     // beat to take the item (erp_storefront_price()).
                                     $line_price = $order_item['product_price'];
                                     if (isset($member_prices[(int) $order_item['product_id']])) {
-                                        $member = $member_prices[(int) $order_item['product_id']];
+                                        $member = pg_cart_line_member_price($order_item['id'], $member_prices[(int) $order_item['product_id']]);
                                         if (erp_storefront_price($member['list'], $member['terms'], $discounted_price)['source'] !== 'offer') {
                                             continue;
                                         }
                                         $line_price = $member['price'];
                                     }
-                                    // The cheapest-item target discounts one unit; the
-                                    // other units of its line keep the line's price.
-                                    $discounted_price = pg_offer_spread_unit_price($line_price, $order_item['quantity'], $discounted_price, pg_offer_action_discounted_units($offer_action, $order_item['quantity']), pg_market_cart_step());
+                                    // The cheapest-item target discounts the units it picked;
+                                    // the others of the line keep the line's price.
+                                    $discounted_price = pg_offer_spread_unit_price($line_price, $order_item['quantity'], $discounted_price, pg_offer_action_discounted_units($offer_action, $order_item['quantity'], $cheapest_units[(int) $order_item['id']] ?? 0), pg_market_cart_step());
                                     // if this offer is going to discount the product more than any previous offer so far, use this offer
                                     if ((isset($discounted_order_items[$order_item['id']]) == false) || ($discounted_price < $discounted_order_items[$order_item['id']]['price'])) {
                                         // if this is the first offer that has discounted this order item, then prepare array
@@ -8676,7 +9512,7 @@ function apply_offers_to_cart()
     $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error(lang('Query failed.'));
     $order_items = array();
     while ($row = mysqli_fetch_assoc($result)) {
-        $order_items[] = pg_market_cart_offer_row($row);
+        $order_items[] = pg_cart_line_offer_row($row);
     }
     // create array that will keep track of offers and actions that have added products
     $offers_and_offer_actions = array();
@@ -8707,6 +9543,13 @@ function apply_offers_to_cart()
             if (($order_item['offer_action_add_product_discount_amount'] != 0) || ($order_item['offer_action_add_product_discount_percentage'] != 0)) {
                 $discounted_by_offer = 1;
             }
+            // The pieces the stock leaves. With none left the line stays as it
+            // is: the cart's check takes it out and tells the shopper, once.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/offer_gift_stock.php');
+            $gift_units = pg_offer_gift_units($_SESSION['ecommerce']['order_id'] ?? 0, $order_item['product_id'], $order_item['offer_action_add_product_quantity'], $order_item['id']);
+            if ($gift_units <= 0) {
+                $gift_units = $order_item['offer_action_add_product_quantity'];
+            }
             // update order item quantity and price and mark order item as having been affected by an offer
             $query = "UPDATE order_items
 
@@ -8719,7 +9562,7 @@ function apply_offers_to_cart()
                     discounted_by_offer = ?
 
                 WHERE id = ?";
-            $result = db_q($query, array((string) $order_item['offer_action_add_product_quantity'], (string) $discounted_price, (string) $discounted_by_offer, (string) $order_item['id'])) or output_error(lang('Query failed.'));
+            $result = db_q($query, array((string) $gift_units, (string) $discounted_price, (string) $discounted_by_offer, (string) $order_item['id'])) or output_error(lang('Query failed.'));
             // if it has not already been remembered that this offer and action have added a product, then remember that
             if (in_array($order_item['offer_id'] . '_' . $order_item['offer_action_id'], $offers_and_offer_actions) == false) {
                 $offers_and_offer_actions[] = $order_item['offer_id'] . '_' . $order_item['offer_action_id'];
@@ -8735,6 +9578,8 @@ function apply_offers_to_cart()
     // pending offers are offers that add product(s) that are ready for the customer to select to add them to the order
     $pending_offers = array();
     $discounted_ship_tos = array();
+    // the paid lines gifts are taken from in this pass (apply_offer_gift_to_cart())
+    $gift_lines = array();
     // loop through the offers in order prepare to apply offers that discount order, add product, and/or discount shipping
     foreach ($offers as $offer) {
         // loop through the offers actions for this offer, in order to prepare to apply offers
@@ -8799,7 +9644,7 @@ function apply_offers_to_cart()
                                         $gift_ship_to_id = get_ship_to_id_for_offer_gift($offer['id']);
                                     }
                                     if ((!$gift_needs_recipient || $gift_ship_to_id)
-                                        && (apply_offer_gift_to_cart($offer['id'], $offer_action['id'], $gift_ship_to_id) == true)) {
+                                        && (apply_offer_gift_to_cart($offer['id'], $offer_action['id'], $gift_ship_to_id, $gift_lines) == true)) {
                                         // placed
                                     } else {
                                         // if this offer has not been added as a pending offer yet, then prepare array
@@ -8870,7 +9715,7 @@ function apply_offers_to_cart()
                                         // qualified for this one - so the gift is
                                         // placed rather than offered.
                                         if (mysqli_num_rows($result) == 0) {
-                                            if (apply_offer_gift_to_cart($offer['id'], $offer_action['id'], $ship_to['id']) == false) {
+                                            if (apply_offer_gift_to_cart($offer['id'], $offer_action['id'], $ship_to['id'], $gift_lines) == false) {
                                                 // if this offer has not been added as a pending offer yet, then prepare array
                                                 if (isset($pending_offers[$offer['id']]) == false) {
                                                     $pending_offers[$offer['id']] = $offer;
@@ -9078,9 +9923,10 @@ function pg_offer_group_upsell_met($offer_id, $trigger_quantity, $ship_to_id = 0
             $products[] = array('id' => (int) $product_id);
         }
         if (check_for_products_in_cart(array(
-            'products'  => $products,
-            'quantity'  => $needed,
-            'recipient' => array('id' => $ship_to_id))) == false) {
+            'products'   => $products,
+            'quantity'   => $needed,
+            'items_only' => pg_offer_frees_cheapest($offer_id),
+            'recipient'  => array('id' => $ship_to_id))) == false) {
             return false;
         }
     }
@@ -9120,6 +9966,7 @@ function check_upsell($offer, $ship_to_id = 0, $subtotal = '')
         (($offer['upsell_trigger_subtotal'] == 0) or ($offer['offer_rule_required_subtotal'] == 0) or ($subtotal >= $offer['offer_rule_required_subtotal'] - $offer['upsell_trigger_subtotal'])) and (!$offer['upsell_trigger_quantity'] or !$offer['offer_rule_required_quantity'] or !$required_products or check_for_products_in_cart(array(
             'products' => $required_products,
             'quantity' => $offer['offer_rule_required_quantity'] - $offer['upsell_trigger_quantity'],
+            'items_only' => pg_offer_frees_cheapest($offer['id']),
             'recipient' => array(
                 'id' => $ship_to_id
             )
@@ -9219,7 +10066,7 @@ function get_best_offer_id($offer_code, $scope = '')
     $result = db_q($query, array((string) $cart_order_id)) or output_error(lang('Query failed.'));
     $ship_tos = array();
     while ($row = mysqli_fetch_assoc($result)) {
-        $row = pg_market_cart_offer_row($row);
+        $row = pg_cart_line_offer_row($row);
         // if this ship to has not been added yet, then add it
         if (isset($ship_tos[$row['ship_to_id']]) == false) {
             $ship_tos[$row['ship_to_id']] = array();
@@ -9310,7 +10157,7 @@ function get_best_offer_id($offer_code, $scope = '')
             if (($offer_action['type'] == 'discount product') && (pg_offer_action_has_product_target($offer_action)) && (($offer_action['discount_product_amount'] != 0) || ($offer_action['discount_product_percentage'] != 0))) {
                 $scope = '';
                 // if this offer should be applied at the order level then remember that
-                if ((ECOMMERCE_SHIPPING == false) || (ECOMMERCE_RECIPIENT_MODE == 'single recipient') || ($offer['scope'] == 'order') || (pg_offer_action_target_shippable($offer_action) == 0)) {
+                if ((ECOMMERCE_SHIPPING == false) || (ECOMMERCE_RECIPIENT_MODE == 'single recipient') || ($offer['scope'] == 'order') || (pg_offer_action_target_shippable($offer_action, $ship_tos) == 0)) {
                     $scope = 'order';
                     // else this offer should be applied at the recipient level, so remember that
                 } else {
@@ -9319,32 +10166,36 @@ function get_best_offer_id($offer_code, $scope = '')
                 // if the scope is order and the offer is valid or the scope is recipient,
                 // then determine discount amount
                 if ((($scope == 'order') && (validate_offer($offer['id'], 0, $subtotal) == true)) || ($scope == 'recipient')) {
+                    $cheapest_units = ($scope == 'order') ? pg_offer_cheapest_units($offer['id'], $offer_action) : array();
                     // loop through ship tos in order to loop through order items
-                    foreach ($ship_tos as $ship_to) {
+                    foreach (pg_offer_action_ship_tos($offer_action, $scope, $ship_tos) as $ship_to) {
                         // if the scope is recipient and the offer is valid for this recipient or the scope is order,
                         // then determine discount amount
                         if ((($scope == 'recipient') && (validate_offer($offer['id'], $ship_to['id'], $subtotal) == true)) || ($scope == 'order')) {
+                            if ($scope == 'recipient') {
+                                $cheapest_units = pg_offer_cheapest_units($offer['id'], $offer_action, $ship_to['id']);
+                            }
                             // loop through order items for this ship to in order to determine discount amount
                             foreach ($ship_to['order_items'] as $order_item) {
                                 // if this offer discounts this product
                                 // and this order item was not added by an offer,
                                 // then determine discount
-                                if ((pg_offer_action_targets_item($offer_action, $order_item, ($scope == 'recipient') ? $ship_to['id'] : 0)) && ($order_item['added_by_offer'] == 0)) {
+                                if ((pg_offer_action_targets_item($offer_action, $order_item, $cheapest_units)) && ($order_item['added_by_offer'] == 0)) {
                                     $discounted_price = pg_offer_product_discount_price($order_item['product_price'], $offer_action['discount_product_amount'], $offer_action['discount_product_percentage'], pg_market_cart_step());
                                     // The price the item stands at without an offer: the list
                                     // price, or the member's agreed price, which an offer has to
                                     // beat to take the item (erp_storefront_price()).
                                     $line_price = $order_item['product_price'];
                                     if (isset($member_prices[(int) $order_item['product_id']])) {
-                                        $member = $member_prices[(int) $order_item['product_id']];
+                                        $member = pg_cart_line_member_price($order_item['id'], $member_prices[(int) $order_item['product_id']]);
                                         if (erp_storefront_price($member['list'], $member['terms'], $discounted_price)['source'] !== 'offer') {
                                             continue;
                                         }
                                         $line_price = $member['price'];
                                     }
                                     // Worked out as apply_offers_to_cart() charges it: the
-                                    // cheapest-item target is worth one unit of its line.
-                                    $discounted_price = pg_offer_spread_unit_price($line_price, $order_item['quantity'], $discounted_price, pg_offer_action_discounted_units($offer_action, $order_item['quantity']), pg_market_cart_step());
+                                    // cheapest-item target is worth the units it picked.
+                                    $discounted_price = pg_offer_spread_unit_price($line_price, $order_item['quantity'], $discounted_price, pg_offer_action_discounted_units($offer_action, $order_item['quantity'], $cheapest_units[(int) $order_item['id']] ?? 0), pg_market_cart_step());
                                     // if this offer is going to discount the product more than any previous offer so far, use this offer
                                     if ((isset($discounted_order_items[$order_item['id']]) == false) || ($discounted_price < $discounted_order_items[$order_item['id']]['price'])) {
                                         // if this is the first offer that has discounted this order item, then prepare array
@@ -9529,11 +10380,10 @@ function get_best_shipping_discount_offer($ship_to_id, $shipping_method_id)
 {
     // get special offer code that shopper might have entered
     $query = "SELECT special_offer_code FROM orders WHERE id = ?";
-    $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error(lang('Query failed.'));
-    $row = mysqli_fetch_assoc($result);
+    $rows = db_q_rows($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? '')));
 
-    // $row is null when there is no order in the session yet.
-    $special_offer_code = isset($row['special_offer_code']) ? $row['special_offer_code'] : '';
+    // No row when there is no order in the session yet.
+    $special_offer_code = isset($rows[0]['special_offer_code']) ? $rows[0]['special_offer_code'] : '';
     $offer_code = '';
     // if there is a special offer code for this order, then get offer code because the special offer code might just be a key code
     if ($special_offer_code != '') {
@@ -9561,11 +10411,7 @@ function get_best_shipping_discount_offer($ship_to_id, $shipping_method_id)
             AND ((offers.require_code = 0) OR (offers.code = ?))
 
         ORDER BY offers.code ASC";
-    $result = db_q($query, array((string) $offer_code)) or output_error(lang('Query failed.'));
-    $offers = array();
-    while ($row = mysqli_fetch_assoc($result)) {
-        $offers[] = $row;
-    }
+    $offers = db_q_rows($query, array((string) $offer_code));
     // prepare to get best offers (including non-competing offers and competing offers that are the best offer)
     // competing offers are offers that share the same code but where only the best offer will be applied
     $best_offers = array();
@@ -9633,11 +10479,7 @@ function get_best_shipping_discount_offer($ship_to_id, $shipping_method_id)
                     AND (offer_actions.discount_shipping_percentage != '0')
 
                     AND (offer_actions_shipping_methods_xref.shipping_method_id = ?)";
-            $result = db_q($query, array((string) $offer['id'], (string) $shipping_method_id)) or output_error(lang('Query failed.'));
-            $offer_actions = array();
-            while ($row = mysqli_fetch_assoc($result)) {
-                $offer_actions[] = $row;
-            }
+            $offer_actions = db_q_rows($query, array((string) $offer['id'], (string) $shipping_method_id));
             // loop through the offer actions in order to find the best shipping discount
             foreach ($offer_actions as $offer_action) {
                 // if this offer provides the best shipping discount so far then remember that
@@ -9665,11 +10507,10 @@ function check_if_active_shipping_discount_offer_exists()
 {
     // get special offer code that shopper might have entered
     $query = "SELECT special_offer_code FROM orders WHERE id = ?";
-    $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error(lang('Query failed.'));
-    $row = mysqli_fetch_assoc($result);
+    $rows = db_q_rows($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? '')));
 
-    // $row is null when there is no order in the session yet.
-    $special_offer_code = isset($row['special_offer_code']) ? $row['special_offer_code'] : '';
+    // No row when there is no order in the session yet.
+    $special_offer_code = isset($rows[0]['special_offer_code']) ? $rows[0]['special_offer_code'] : '';
     $offer_code = '';
     // if there is a special offer code for this order, then get offer code because the special offer code might just be a key code
     if ($special_offer_code != '') {
@@ -10082,7 +10923,9 @@ function add_pending_offers($liveform, $redirect = true)
         }
     }
 }
-function initialize_order()
+// $view: a page that only shows the cart brings its owner up to date; it changes
+// nothing in it.
+function initialize_order($view = false)
 {
     // A visit without a cart goes on with the one the visitor left.
     pg_cart_saved_before_write();
@@ -10101,8 +10944,9 @@ function initialize_order()
             // user/contact info for order. Both sides are numbers: a user with no
             // contact has USER_CONTACT_ID null where the row holds 0, and compared
             // as text the order was rewritten (with '', warning 1366) on every change.
-            if ($order && (((int) $order['user_id'] !== (int) USER_ID) || ((int) $order['contact_id'] !== (int) USER_CONTACT_ID))) {
+            if ($order && (((int) $order['user_id'] !== (int) USER_ID) || ((int) $order['contact_id'] !== (int) USER_CONTACT_ID)) && pg_order_under_payment_may_bind((int) $_SESSION['ecommerce']['order_id'])) {
                 db_q("UPDATE orders SET user_id = ?, contact_id = ? WHERE id = ?", array((int) USER_ID, (int) USER_CONTACT_ID, (int) $_SESSION['ecommerce']['order_id']));
+                pg_payment_order_unlock((int) $_SESSION['ecommerce']['order_id']);
                 pg_cart_saved_remember();
             }
         }
@@ -10202,6 +11046,10 @@ function initialize_order()
         }
     }
     pg_cart_saved_after_write();
+
+    if (!$view) {
+        pg_cart_staff_unreminded((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+    }
 }
 // $read: the groups and products of several groups read together
 // (_pg_sw_search_groups_read()), so that a list asks once for all of its groups;
@@ -10224,6 +11072,8 @@ function get_price_range($product_group_id, $discounted_product_prices, $read = 
     // cheapest product in base is not always the cheapest there
     // (pg_price_range_shown()).
     $market_range = null;
+    // Whether one of the prices holds a tax the page says (pg_tax_note_range_html()).
+    $holds_tax = false;
     $product_groups = array();
     if ($read !== null) {
         $product_groups = $read['groups'][$product_group_id] ?? array();
@@ -10265,6 +11115,7 @@ function get_price_range($product_group_id, $discounted_product_prices, $read = 
             }
         }
         $number_of_products = $number_of_products + $price_range['number_of_products'];
+        $holds_tax = $holds_tax || $price_range['holds_tax'];
         // if a discounted product exists in this product group, then remember that and store original price
         if ($price_range['discounted_products_exist'] == true) {
             $discounted_products_exist = true;
@@ -10302,6 +11153,7 @@ function get_price_range($product_group_id, $discounted_product_prices, $read = 
     // update the number of products in this product group
     $number_of_products = $number_of_products + count($products);
     pg_market_prices_read($products);
+    $holds_tax = $holds_tax || pg_tax_note_due(array_column($products, 'id'));
     // loop through all products in order to get price range
     foreach ($products as $product) {
         if (pg_market_pricing()) {
@@ -10339,6 +11191,7 @@ function get_price_range($product_group_id, $discounted_product_prices, $read = 
         'number_of_products' => $number_of_products,
         'discounted_products_exist' => $discounted_products_exist,
         'original_price' => $original_price,
+        'holds_tax' => $holds_tax,
         'market' => $market_range
     );
     return $price_range;
@@ -10353,31 +11206,32 @@ function get_price_info($properties)
     if ($item['type'] == 'product group') {
         // in a market, the range of its prices there
         $item['price_range'] = pg_price_range_shown($item['price_range']);
+        $tax_note = pg_tax_note_range_html($item['price_range']);
         // if there are non-donation products in product group, then output price range
         if ($item['price_range']['non_donation_products_exist'] == true) {
             // if the smallest price and largest price are the same, then just output a price without a range
             if ($item['price_range']['smallest_price'] == $item['price_range']['largest_price']) {
                 // if there is only one product and it is discounted, then prepare to show original price and discounted price
                 if (($item['price_range']['number_of_products'] == 1) && ($item['price_range']['discounted_products_exist'] == true)) {
-                    return pg_shown_price_output($item['price_range']['original_price'], true, $item['price_range']['smallest_price'], 'html');
+                    return pg_shown_price_output($item['price_range']['original_price'], true, $item['price_range']['smallest_price'], 'html') . $tax_note;
                     // else there is more than one product or there are no discounted products, so prepare to just show original price
                 } else {
                     // if this product group has a select display type and there are discounted products in it, then prepare to output single price with discounted styling
                     if (($item['display_type'] == 'select') && ($item['price_range']['discounted_products_exist'] == true)) {
-                        return '<span class="software_discounted_price">' . pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html') . '</span>';
+                        return '<span class="software_discounted_price">' . pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html') . '</span>' . $tax_note;
                         // else this product group does not have a select display type or there are no discounted products in it, so prepare to output single price without discounted styling
                     } else {
-                        return pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html');
+                        return pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html') . $tax_note;
                     }
                 }
                 // else the smallest price and largest price are not the same, so output price range
             } else {
                 // if this product group has a select display type and there are discounted products in it, then prepare to output price range with discounted styling
                 if (($item['display_type'] == 'select') && ($item['price_range']['discounted_products_exist'] == true)) {
-                    return '<span class="software_discounted_price">' . pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html', $show_code = false) . ' - ' . pg_shown_price_output($item['price_range']['largest_price'], false, $discounted_price = '', 'html') . '</span>';
+                    return '<span class="software_discounted_price">' . pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html', $show_code = false) . ' - ' . pg_shown_price_output($item['price_range']['largest_price'], false, $discounted_price = '', 'html') . '</span>' . $tax_note;
                     // else this product group does not have a select display type or there are no discounted products in it, so prepare to output price without discounted styling
                 } else {
-                    return pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html', $show_code = false) . ' - ' . pg_shown_price_output($item['price_range']['largest_price'], false, $discounted_price = '', 'html');
+                    return pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html', $show_code = false) . ' - ' . pg_shown_price_output($item['price_range']['largest_price'], false, $discounted_price = '', 'html') . $tax_note;
                 }
             }
         }
@@ -10755,16 +11609,94 @@ function get_discounted_product_prices($for_member = true, &$offer_ends = null)
     }
     return $discounted_product_prices;
 }
+
+/**
+ * get_discounted_product_prices() for the parts of a drawn page (the product,
+ * the products beside it, its structured data), worked out once a page
+ * (pg_page_read()). A visitor with no account, no cart and no offer code sees
+ * the prices everybody gets, so one answer serves the page and its structured
+ * data.
+ *
+ * @param bool       $for_member false: the prices everybody gets
+ * @param array|null $offer_ends filled with product id => end date (Y-m-d)
+ * @return array product id => minor units
+ */
+function pg_page_offer_prices($for_member = true, &$offer_ends = null)
+{
+    $visitor = array(
+        defined('USER_ID') ? (int) USER_ID : 0,
+        (string) ($_SESSION['ecommerce']['order_id'] ?? ''),
+        (string) ($_SESSION['ecommerce']['special_offer_code'] ?? ''),
+    );
+    $everybody = !$for_member || ($visitor === array(0, '', ''));
+
+    // The tables the prices come from, for pg_page_read().
+    $answer = pg_page_read(
+        'offers offer_actions offers_offer_actions_xref offer_rules offer_rules_products_xref offer_conditions key_codes'
+            . ' products product_groups products_groups_xref orders order_items ship_tos user contacts_contact_groups_xref'
+            . ' erp_accounts erp_account_prices currencies ' . ($everybody ? 'everybody' : json_encode($visitor)),
+        function () use ($everybody) {
+            $ends = array();
+            $prices = get_discounted_product_prices(!$everybody, $ends);
+
+            return array(is_array($prices) ? $prices : array(), (array) $ends);
+        }
+    );
+
+    // The visitor's own offers in a market are the same rows then.
+    if ($for_member && $everybody) {
+        pg_market_visitor_offers(true, pg_market_visitor_offers(false));
+    }
+
+    $offer_ends = $answer[1];
+
+    return $answer[0];
+}
+
 // ── Money and number display ────────────────────────────────────────────
 //
 // One rule for every figure a person reads, the one the ERP uses too
 // (erp_number_separators()). The software writes 1,234.56; a language file
 // that writes figures differently says so by translating the sample
 // "1,234.56" (tr.json: "1.234,56"), and the separators are read from that
-// translation. The currency symbol stands in front of the figure ($1,234.56,
-// -$10.00). Only display follows this: typed amounts are read with either
+// translation. The currency symbol stands where the language writes it
+// (pg_money_placed(): $1,234.56, 1.234,56 €). Only display follows this: typed amounts are read with either
 // separator (pg_parse_amount()), and form values, files and the API keep the
 // machine format 1234.56.
+
+/**
+ * The sample figure of a panel language in a store's country. Spanish is one
+ * language with two ways of writing a figure: 1.234,56 in Spain and most of
+ * South America, 1,234.56 from Mexico to Panama, in the Caribbean, in Peru
+ * and in the United States. Every other language keeps its own sample. Pure.
+ *
+ * @param string $language
+ * @param string $sample  the language file's "1,234.56"
+ * @param string $country two letters, '' when the store names none
+ * @return string
+ */
+function pg_number_sample_for_country($language, $sample, $country)
+{
+    $point = array('MX', 'GT', 'HN', 'SV', 'NI', 'PA', 'DO', 'PR', 'PE', 'US');
+
+    return (($language === 'es') && in_array(strtoupper((string) $country), $point, true)) ? '1,234.56' : (string) $sample;
+}
+
+/**
+ * The store's country as two letters, the one the country list opens with
+ * (the ERP reads the same row, erp_default_country_code()).
+ *
+ * @return string '' when the list names none, or no database is open
+ */
+function pg_number_store_country()
+{
+    // A figure may be written before there is a database (the installer).
+    if (!class_exists('db', false) || empty(db::$con)) {
+        return '';
+    }
+
+    return strtoupper(trim((string) db_value("SELECT code FROM countries WHERE default_selected = 1 ORDER BY id ASC LIMIT 1")));
+}
 
 /**
  * Decimal and thousands separators of the language being written
@@ -10792,6 +11724,7 @@ function pg_number_separators()
         // Settings > Languages and Translation, else the known languages.
         $own = $other ? pg_tr_number_sample($language) : '';
         if ($own !== '') $sample = $own;
+        elseif ($language === 'es') $sample = pg_number_sample_for_country($language, $sample, pg_number_store_country());
         // "1<thousands>234<decimal>56"; the thousands separator may be empty
         // ("1234,56") or a space.
         if (preg_match('/^1(\D?)234(\D)56$/u', $sample, $m) && ($m[1] !== $m[2])) {
@@ -11014,7 +11947,8 @@ function pg_money_mask_html($separators = null, $decimals = 2)
 }
 
 /**
- * An amount of money for display: the minus sign, the symbol, the figure.
+ * An amount of money for display: the figure with its minus sign and symbol
+ * where the language writes them (pg_money_placed()).
  *
  * The amount is in major units (lira, not kuruş) and already in the currency
  * the symbol belongs to - no conversion happens here.
@@ -11042,7 +11976,7 @@ function pg_format_money($amount, $symbol = null, $suffix = '', $code = null)
         $negative = '-';
         $amount = abs($amount);
     }
-    return $negative . $symbol . pg_money_figure($amount, $code) . $suffix;
+    return pg_money_placed(pg_money_figure($amount, $code), $symbol, $suffix, $negative);
 }
 
 /**
@@ -11257,7 +12191,7 @@ function pg_whole_number_in_range($raw, $min, $max)
  */
 function pg_normalize_amount($value)
 {
-    $raw = trim(str_replace(array("\u{00A0}", ' '), '', (string) $value));
+    $raw = trim(str_replace(array("\u{00A0}", "\u{202F}", "\u{2009}", ' '), '', (string) $value));
     if (($raw === '') || !preg_match('/^-?[0-9.,]+$/', $raw) || !preg_match('/[0-9]/', $raw)) {
         return $raw;
     }
@@ -11266,7 +12200,8 @@ function pg_normalize_amount($value)
 
 /**
  * What the storefront scripts need to write money the same way: a data
- * attribute value (JSON) with the separators, the visitor's symbol and how
+ * attribute value (JSON) with the separators, the place of the sign
+ * (pg_money_sign_pattern()), the visitor's symbol and how
  * many decimals a whole amount prints with (pg_currency_written_decimals()) in the
  * visitor's currency and in the base one. "whole" is true when a converted
  * amount is shown in whole units (pg_money_converted()).
@@ -11285,6 +12220,7 @@ function pg_money_format_json()
     return json_encode(array(
         'decimal'   => $s['decimal'],
         'thousands' => $s['thousands'],
+        'sign'      => pg_money_sign_pattern(),
         'symbol'    => $symbol,
         'suffix'    => defined('VISITOR_CURRENCY_CODE_FOR_OUTPUT') ? VISITOR_CURRENCY_CODE_FOR_OUTPUT : '',
         'rate'      => pg_visitor_amount(1),
@@ -11354,30 +12290,29 @@ function prepare_price_for_output($original_price, $discounted, $discounted_pric
         case 'html':
             // if the product is discounted by an offer, then prepare to show original price and discounted price
             if ($discounted == true) {
-                return '<span style="text-decoration: line-through; white-space: nowrap">' . $original_negative . $output_symbol . pg_money_figure($original_amount, $currency['code']) . $output_code . '</span> <span style="white-space: nowrap" class="software_discounted_price">' . $discounted_negative . $output_symbol . pg_money_figure($discounted_amount, $currency['code']) . $output_code . '</span>';
+                return '<span style="text-decoration: line-through; white-space: nowrap">' . pg_money_placed(pg_money_figure($original_amount, $currency['code']), $output_symbol, $output_code, $original_negative) . '</span> <span style="white-space: nowrap" class="software_discounted_price">' . pg_money_placed(pg_money_figure($discounted_amount, $currency['code']), $output_symbol, $output_code, $discounted_negative) . '</span>';
                 // else the product is not discounted by an offer, so prepare to just show the product price
             } else {
-                return '<span style="white-space: nowrap">' . $original_negative . $output_symbol . pg_money_figure($original_amount, $currency['code']) . $output_code . '</span>';
+                return '<span style="white-space: nowrap">' . pg_money_placed(pg_money_figure($original_amount, $currency['code']), $output_symbol, $output_code, $original_negative) . '</span>';
             }
             break;
         // if the format is plain text then prepare to show price with no styling
         case 'plain_text':
             // if the product is discounted by an offer, then prepare to show original price and discounted price
             if ($discounted == true) {
-                return lang(array('string' => '{var:1} (was {var:2})', 'vars' => array($discounted_negative . $output_symbol . pg_money_figure($discounted_amount, $currency['code']) . $output_code, $original_negative . $output_symbol . pg_money_figure($original_amount, $currency['code']) . $output_code)));
+                return lang(array('string' => '{var:1} (was {var:2})', 'vars' => array(pg_money_placed(pg_money_figure($discounted_amount, $currency['code']), $output_symbol, $output_code, $discounted_negative), pg_money_placed(pg_money_figure($original_amount, $currency['code']), $output_symbol, $output_code, $original_negative))));
                 // else the product is not discounted by an offer, so prepare to just show the product price
             } else {
-                return $original_negative . $output_symbol . pg_money_figure($original_amount, $currency['code']) . $output_code;
+                return pg_money_placed(pg_money_figure($original_amount, $currency['code']), $output_symbol, $output_code, $original_negative);
             }
             break;
     }
 }
 // Takes an amount in dollars (not cents) for base currency, and returns negative symbol,
-// if necessary, base currency symbol, and the amount (e.g. -$10.00).  This is used
+// if necessary, base currency symbol, and the amount (e.g. -$10.00), each where the
+// language writes it (pg_money_placed()).  This is used
 // by various screens where currency conversion is not necessary and
-// the amount is never discounted.  The purpose of this function is so that
-// the negative symbol will appear before the currency symbol instead of after
-// the currency symbol, which would look weird.
+// the amount is never discounted.
 function prepare_amount($amount)
 {
     // Remove any commas that might exist in amount, because number_format()
@@ -11395,7 +12330,7 @@ function prepare_amount($amount)
         $negative_symbol = '-';
         $amount = abs($amount);
     }
-    return $negative_symbol . BASE_CURRENCY_SYMBOL . pg_money_figure($amount, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
+    return pg_money_placed(pg_money_figure($amount, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''), BASE_CURRENCY_SYMBOL, '', $negative_symbol);
 }
 // Create function that is responsible for checking minimum and maximum quantity for products
 // and adjusting order items as necessary.
@@ -11692,6 +12627,9 @@ function check_inventory($liveform)
     // cart (includes/fn/stock_holds.php): read once for every product and
     // taken off the stock at the location. With no holds nothing changes.
     $held = pg_stock_hold_held_for(array_column($products, 'id'), $stock_location_id, $cart_order_id);
+    // Where the cart can be collected whole on another day: read at the first
+    // line cut, while the cart is still whole.
+    $later = null;
     // loop through products in order to check inventory for order items
     foreach ($products as $product) {
         $at_location = pg_stock_quantity_at($product['id'], $stock_location_id, $product['inventory_quantity']);
@@ -11755,9 +12693,14 @@ function check_inventory($liveform)
                 $product_description = lang('an item');
             }
             $stock = pg_cart_line_stock_allowance($order_item['quantity'], $product['inventory_quantity'], $product['starting_inventory_quantity'], $product['minimum_quantity']);
+            if (($later === null) && ($stock['remove'] || ($stock['allowed'] < $order_item['quantity']))) {
+                $later = pg_stock_pickup_later($cart_order_id);
+            }
             if ($stock['remove']) {
                 remove_order_item($order_item['id']);
-                if ($stock['unavailable']) {
+                if ($later) {
+                    $liveform->add_notice(pg_stock_pickup_later_notice($later, h($product_description), true));
+                } elseif ($stock['unavailable']) {
                     $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because it is not currently available.', 'vars' => h($product_description))) . $product['out_of_stock_message'] . $held_words);
                 } else {
                     $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because the availabilty of the item is currently limited.', 'vars' => h($product_description))) . $held_words);
@@ -11777,7 +12720,8 @@ function check_inventory($liveform)
                     require_once(PG_FUNCTIONS_DIR . '/shipping.php');
                     update_shipping_cost_for_ship_to($order_item['ship_to_id']);
                 }
-                $liveform->add_notice(lang(array('string' => 'We\'re sorry, the quantity you entered for {var:1} has been reduced because the availabilty of the item is currently limited.', 'vars' => h($product_description))) . $held_words);
+                $liveform->add_notice($later ? pg_stock_pickup_later_notice($later, h($product_description), false)
+                    : lang(array('string' => 'We\'re sorry, the quantity you entered for {var:1} has been reduced because the availabilty of the item is currently limited.', 'vars' => h($product_description))) . $held_words);
             }
             // decrement the inventory quantity for the product,
             // so as we loop through these order items we can dynamically know how much inventory quantity is left
@@ -12786,6 +13730,12 @@ function pg_product_copy_extra_sql($row, $ai_fields, $now = null)
         $values .= "'" . (((string) $row['access_when_paid'] === '1') ? 1 : 0) . "',";
     }
 
+    // A copy is made to order as its product is.
+    if (array_key_exists('proof_required', $row)) {
+        $columns .= 'proof_required,';
+        $values .= "'" . (((string) $row['proof_required'] === '1') ? 1 : 0) . "',";
+    }
+
     if (array_key_exists('bundle', $row) && array_key_exists('bundle_pricing', $row) && array_key_exists('bundle_discount_bp', $row)) {
         $bp = (int) $row['bundle_discount_bp'];
 
@@ -13508,6 +14458,7 @@ function duplicate_product($id)
 
                 '" . escape($submit_form_field['value']) . "')");
     }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_kinds_write.php');
     // Get product attributes in order to duplicate them.
     $attributes = db_items("SELECT
 
@@ -13515,7 +14466,7 @@ function duplicate_product($id)
 
             option_id,
 
-            sort_order
+            sort_order" . (pg_product_attribute_kinds_ready() ? ", image_name" : "") . "
 
         FROM products_attributes_xref
 
@@ -13540,6 +14491,8 @@ function duplicate_product($id)
                 '" . $attribute['option_id'] . "',
 
                 '" . $attribute['sort_order'] . "')");
+
+        pg_product_option_picture_copy($new_product_id, $attribute);
     }
 
     // Get product groups in order to duplicate them.
@@ -13836,13 +14789,13 @@ function pg_key_code_import_flag($value)
 /**
  * An expiration date cell of an imported key code file as the column keeps
  * it: Y-m-d, '0000-00-00' for an empty cell (the code does not expire, as
- * the export writes it), false for a cell that is not a date. Besides the
- * export's Y-m-d, a date Excel wrote back in the computer's own format
- * reads: day.month.year with dots, and with slashes or dashes in the site's
- * order (DATE_FORMAT), the other order when the site's is not a date
- * (12/31/2026 on a day-first site). A two-digit year or a time after the
- * date is not read: the row is reported instead of a code that never
- * expires.
+ * the export writes it) or one of zeros only (pg_date_input_zero()), false
+ * for a cell that is not a date. Besides the export's Y-m-d, a date Excel
+ * wrote back in the computer's own format reads: day.month.year with dots,
+ * and with slashes or dashes in the site's order (DATE_FORMAT), the other
+ * order when the site's is not a date (12/31/2026 on a day-first site). A
+ * two-digit year or a time after the date is not read: the row is reported
+ * instead of a code that never expires.
  *
  * @param string $value
  * @param string $date_format month_day | day_month
@@ -13852,7 +14805,7 @@ function pg_key_code_import_date($value, $date_format)
 {
     $value = trim((string) $value);
 
-    if (($value === '') || ($value === '0000-00-00')) {
+    if (($value === '') || pg_date_input_zero($value)) {
         return '0000-00-00';
     }
 
@@ -14057,79 +15010,73 @@ function pg_key_code_export_line($key_code)
         '"' . csv_cell($key_code['last_modified_username']) . '"' . "\n";
 }
 
-// Gets flat array of product groups for menu on catalog and catalog detail pages.
+// Gets flat array of product groups for menu on catalog and catalog detail pages:
+// the group 'id' and what is below it, depth first, each with its level. The
+// groups are read a level at a time, so a menu of many groups costs as many
+// queries as it is deep. 'address' adds each group's address_name.
 function get_product_groups($properties)
 {
     $id = $properties['id'];
     $display_type = $properties['display_type'] ?? '';
-    if (isset($properties['level'])) {
-        $level = $properties['level'];
-    } else {
-        $level = 0;
-    }
     $status = $properties['status'] ?? '';
+    $columns = 'id, name' . (!empty($properties['address']) ? ', address_name' : '');
+    // Get info for this product group.
+    $product_group = db_item("SELECT $columns FROM product_groups WHERE id = '" . e($id) . "'");
+    $sql = '';
+    if ($status != '') {
+        $sql .= " AND (enabled = '" . (($status == 'enabled') ? 1 : 0) . "')";
+    }
+    if ($display_type) {
+        $sql .= " AND (display_type = '" . e($display_type) . "')";
+    }
     // 'live' leaves the groups in the Recycle Bin (and so everything under
     // them) out of the subtree.
-    $live = !empty($properties['live']);
-    // The groups above this one on the walk. A parent_id ring, which a
+    if (!empty($properties['live'])) {
+        $sql .= pg_catalog_bin_live_sql('product_groups');
+    }
+    // A group already read is not read again: a parent_id ring, which a
     // hand-edited database or an old save could leave behind, would otherwise
-    // recurse until the request dies.
-    $seen = $properties['seen'] ?? array();
-    $seen[(int) $id] = true;
-    // Get info for this product group.
-    $product_group = db_item("SELECT
-
-            id,
-
-            name
-
-        FROM product_groups
-
-        WHERE id = '" . e($id) . "'");
-    $product_group['level'] = $level;
-    $product_groups = array();
-    $product_groups[] = $product_group;
-    $sql_status = "";
-    if ($status != '') {
-        if ($status == 'enabled') {
-            $sql_status = "AND (enabled = '1')";
-        } else {
-            $sql_status = "AND (enabled = '0')";
+    // keep the walk going until the request dies.
+    $seen = array((int) $id => true);
+    $children = array();
+    $parents = array((int) $id);
+    while ($parents) {
+        $next = array();
+        foreach (array_chunk($parents, 1000) as $ids) {
+            foreach ((array) db_items("SELECT $columns, parent_id
+                FROM product_groups
+                WHERE (parent_id IN (" . implode(',', $ids) . "))$sql
+                ORDER BY sort_order, name, id") as $child) {
+                if (!isset($seen[(int) $child['id']])) {
+                    $seen[(int) $child['id']] = true;
+                    $next[] = (int) $child['id'];
+                    $parent_id = (int) $child['parent_id'];
+                    unset($child['parent_id']);
+                    $children[$parent_id][] = $child;
+                }
+            }
         }
+        $parents = $next;
     }
-    $sql_display_type = "";
-    if ($display_type) {
-        $sql_display_type = "AND (display_type = '" . e($display_type) . "')";
-    }
-    $child_product_groups = db_items("SELECT id
-
-        FROM product_groups
-
-        WHERE
-
-            (parent_id = '" . e($id) . "')
-
-            $sql_status
-
-            $sql_display_type
-
-            " . ($live ? pg_catalog_bin_live_sql('product_groups') : '') . "
-
-        ORDER BY sort_order, name");
-    foreach ((array) $child_product_groups as $product_group) {
-        if (isset($seen[(int) $product_group['id']])) {
-            continue;
+    $product_group['level'] = $properties['level'] ?? 0;
+    $product_groups = array($product_group);
+    // The groups still to be listed, the next one last.
+    $waiting = array();
+    $below = (int) $id;
+    $level = $product_group['level'];
+    while (true) {
+        foreach (array_reverse($children[$below] ?? array()) as $child) {
+            $child['level'] = $level + 1;
+            $waiting[] = $child;
         }
-        $product_groups = array_merge($product_groups, get_product_groups(array(
-            'id' => $product_group['id'],
-            'level' => $level + 1,
-            'display_type' => $display_type,
-            'status' => $status,
-            'live' => $live,
-            'seen' => $seen
-        )));
+        if (!$waiting) {
+            return $product_groups;
+        }
+        $product_group = array_pop($waiting);
+        $product_groups[] = $product_group;
+        $below = (int) $product_group['id'];
+        $level = $product_group['level'];
     }
-    return $product_groups;
 }
 // Returns an SQL filter to only get non-protected shipping methods for visitors that should not
 // have access to protected shipping methods.
@@ -14151,8 +15098,9 @@ function get_protected_shipping_method_filter()
  *
  * Responsibilities:
  *   1. Status check (idempotency).
- *   2. Pre-shipment guard — CUSTOMERS ONLY, keyed on tracking code.
- *      $is_admin === true skips it entirely.
+ *   2. What the customer may cancel — CUSTOMERS ONLY
+ *      (pg_customer_order_cancel_answer()): an order nothing of which was
+ *      handed over, used or begun. $is_admin === true skips it entirely.
  *   3. Persist cancellation columns (status / cancelled_at / cancelled_by /
  *      cancellation_reason).
  *   4. Cancel the review request e-mail that has not been sent yet, and
@@ -14170,16 +15118,17 @@ function get_protected_shipping_method_filter()
  * nothing to give back, and they were then taken from an order complete again.
  *
  * Returns associative array ('busy': the lock could not be had, nothing was
- * written; 'money_elsewhere': see $money_elsewhere, nothing was written):
- *   ['status' => 'success'|'already'|'shipped'|'not_found'|'busy'|'money_elsewhere'|'error',
+ * written; 'closed': the customer may not cancel it any more, message says
+ * why; 'money_elsewhere': see $money_elsewhere, nothing was written):
+ *   ['status' => 'success'|'already'|'shipped'|'closed'|'not_found'|'busy'|'money_elsewhere'|'error',
  *    'message' => 'human-readable string for the operator/log',
  *    'refund_status' => '' | 'pending' | 'refunded' | 'failed' | 'manual_required',
  *    'order_id' => (int)]
  *
  * Callers are responsible for CSRF + ownership/permission gates. This function
  * trusts $is_admin to mean "caller has already validated the user is an admin".
- * That flag is load-bearing: besides the activity-log note, it BYPASSES the
- * pre-shipment guard. Never pass true from a visitor-reachable path without
+ * That flag is load-bearing: besides the activity-log note, it BYPASSES what
+ * the customer may cancel. Never pass true from a visitor-reachable path without
  * having checked the role first.
  *
  * @param int      $order_id       Target order PK
@@ -14197,11 +15146,11 @@ function get_protected_shipping_method_filter()
  *                                 detail-screen modal, where the operator has
  *                                 explicitly confirmed "void the payment".
  *                                 Pass FALSE to suppress it.
- * @param bool|null $put_stock_back NULL (default) puts back what the sale
- *                                 took unless the order has a tracking
- *                                 number (pg_order_cancel_puts_stock_back());
- *                                 TRUE / FALSE force it. A marketplace's own
- *                                 cancel passes TRUE.
+ * @param bool|null $put_stock_back the units that have not left the shop:
+ *                                 NULL (default) and TRUE put them back,
+ *                                 FALSE does not
+ *                                 (pg_order_cancel_stock_back()). Those that
+ *                                 left: 'sent_stock_back' in $ask.
  * @param bool|null $cancel_subscriptions NULL (default) or TRUE cancels the
  *                                 running subscriptions the order started
  *                                 (subscriptions.order_id) with it; FALSE,
@@ -14222,13 +15171,24 @@ function get_protected_shipping_method_filter()
  *                                 TRUE and FALSE are the person's answer.
  *                                 NULL (default): nobody was asked, so it
  *                                 stays and its staff member is told.
+ * @param array|null $ask what else the caller says: 'mail' FALSE sends the
+ *                                 customer no e-mail; 'unpaid_only' TRUE
+ *                                 answers 'paid' and writes nothing once the
+ *                                 order's payment is recorded;
+ *                                 'fee_record_deleted' TRUE beside it: the
+ *                                 order is the unpaid fee of a form record
+ *                                 its sender just deleted, and goes with it;
+ *                                 'sent_stock_back' TRUE puts back the units
+ *                                 that left the shop too, for goods that came
+ *                                 back (a marketplace's own cancel does).
+ *                                 NULL (default): none of them.
  * @return array also 'stock_put_back' => units put back (0 on every answer
  *               but 'success') and, on 'success', 'subscriptions' => the
  *               order's subscriptions as 'cancelled', 'left' (could not be
  *               cancelled) and 'kept', and 'booking' => what became of the
  *               booking, null for an order that is no booking's deposit
  */
-function process_order_cancellation($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null, $cancel_subscriptions = null, $money_elsewhere = null, $cancel_booking = null)
+function process_order_cancellation($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null, $cancel_subscriptions = null, $money_elsewhere = null, $cancel_booking = null, $ask = null)
 {
     $order_id = (int) $order_id;
 
@@ -14237,7 +15197,7 @@ function process_order_cancellation($order_id, $reason = '', $is_admin = false, 
     }
 
     try {
-        return process_order_cancellation_locked($order_id, $reason, $is_admin, $user_id, $attempt_refund, $put_stock_back, $cancel_subscriptions, $money_elsewhere, $cancel_booking);
+        return process_order_cancellation_locked($order_id, $reason, $is_admin, $user_id, $attempt_refund, $put_stock_back, $cancel_subscriptions, $money_elsewhere, $cancel_booking, $ask);
     } finally {
         pg_order_cancel_unlock($order_id);
     }
@@ -14300,7 +15260,7 @@ function pg_order_cancel_reason_text($reason)
 
 // The cancellation itself, the order's cancel lock held. Only
 // process_order_cancellation() calls it.
-function process_order_cancellation_locked($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null, $cancel_subscriptions = null, $money_elsewhere = null, $cancel_booking = null)
+function process_order_cancellation_locked($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null, $cancel_subscriptions = null, $money_elsewhere = null, $cancel_booking = null, $ask = null)
 {
     $order_id = (int) $order_id;
     if ($order_id <= 0) {
@@ -14314,22 +15274,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         return pg_order_cancel_reason_text($mail_reason);
     });
 
-    // Minimal selection — enough for cancel gating + email + refund.
-    // refunded_amount: what the order screen or a return gave back already,
-    // which the cancellation must not return a second time. paid_at tells a
-    // bank transfer or pending payment that arrived from one that did not.
-    $order = db_item(
-        "SELECT id, status, user_id, payment_method, transaction_id, total,
-                " . (pg_schema_has('orders', 'refunded_amount') ? 'refunded_amount' : '0 AS refunded_amount') . ",
-                " . (pg_schema_has('orders', 'paid_at') ? 'paid_at' : 'NULL AS paid_at') . ",
-                billing_first_name, billing_last_name, billing_email_address,
-                order_number, order_date,
-                " . (pg_schema_has('orders', 'type') ? 'type' : "'' AS type") . ",
-                " . (pg_schema_has('orders', 'charged_currency') ? 'charged_currency' : "'' AS charged_currency") . pg_payment_provider_select('') . "
-         FROM orders
-         WHERE id = '" . e($order_id) . "'
-         LIMIT 1"
-    );
+    $order = pg_order_cancel_row($order_id);
 
     if (!$order) {
         return array('status' => 'not_found', 'message' => lang('Order not found.'), 'refund_status' => '', 'order_id' => $order_id);
@@ -14350,64 +15295,34 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         return array('status' => 'error', 'message' => pg_order_status_move_refusal($order['status'], 'cancelled'), 'refund_status' => '', 'order_id' => $order_id);
     }
 
-    // ── Pre-shipment guard (CUSTOMERS ONLY) ─────────────────────────────
-    // Admins are never blocked. An operator cancelling from the panel has
-    // context the code does not — a customer phoned, the courier returned the
-    // parcel, the order was a duplicate — so the shipment state is advisory
-    // for them, not a lock. The ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED define
-    // therefore governs the SELF-SERVICE path only.
-    //
-    // "Shipped" means a tracking code exists (see _order_has_shipped).
-    // ship_date is NOT consulted: it is often pre-filled with a planned
-    // dispatch date at order time, and gating on it locked customers out of
-    // orders that had not actually left yet.
-    $cancel_until_shipped = !defined('ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED')
-        || ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED !== false;
-    if (!$is_admin && $cancel_until_shipped && _order_has_shipped($order_id)) {
-        return array('status' => 'shipped', 'message' => lang('Order has already shipped.'), 'refund_status' => '', 'order_id' => $order_id);
-    }
+    // ── What the customer may cancel (CUSTOMERS ONLY) ────────────────────
+    // Staff are never blocked: an operator cancelling from the panel has
+    // context the code does not (a customer phoned, the courier returned the
+    // parcel). A form record's own delete ends its unpaid fee whoever deletes
+    // it. The refusal comes before the refund is tried or anything is written.
+    $refund_unread = false;
 
-    // $attempt_refund overrides the config define when the caller is explicit
-    // (admin detail screen: the operator confirmed a modal that says the
-    // payment will be voided, so honour that regardless of the site default).
-    if ($attempt_refund === null) {
-        $auto_refund = defined('ECOMMERCE_ORDER_CANCEL_AUTO_REFUND') && ECOMMERCE_ORDER_CANCEL_AUTO_REFUND === true;
-    } else {
-        $auto_refund = (bool) $attempt_refund;
-    }
-    // The money left on the order decides (pg_order_cancel_payment_plan()):
-    // an order refunded in full is not voided and not flagged, and one partly
-    // refunded is not voided either (a void reverses the whole payment); its
-    // remaining amount is flagged. The cancel window asks the same.
-    $cancel_driver = pg_payment_cancel_driver($order);
-    $payment_plan  = pg_order_cancel_payment_plan(
-        $order['total'],
-        $order['refunded_amount'],
-        $order['payment_method'],
-        (string) ($order['transaction_id'] ?? ''),
-        $cancel_driver,
-        $auto_refund,
-        ($order['paid_at'] === null) ? null : (int) $order['paid_at'],
-        pg_order_card_uncharged($order)
-    );
+    if (!$is_admin && !(!empty($ask['fee_record_deleted']) && !empty($ask['unpaid_only']))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_order_cancel.php');
+        $answer = pg_customer_order_cancel_answer($order_id);
 
-    // A void gives the whole payment back. Part of that money can pay another
-    // invoice by now (freed from this order's after a return): a person is
-    // asked before anything is written, and with nobody to ask the payment is
-    // left to the operator, as one no service can void.
-    $elsewhere = array('amount' => 0);
-
-    if ($payment_plan['action'] === 'void') {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
-        $elsewhere = pg_refund_elsewhere($order_id, $payment_plan['remaining']);
-
-        if (pg_refund_elsewhere_asks($elsewhere, $money_elsewhere)) {
-            if ($money_elsewhere !== null) {
-                return array('status' => 'money_elsewhere', 'message' => pg_refund_elsewhere_text($elsewhere), 'refund_status' => '', 'order_id' => $order_id, 'elsewhere' => $elsewhere);
-            }
-
-            $payment_plan['action'] = 'manual';
+        if (!$answer['can']) {
+            return array('status' => ($answer['reason'] === 'shipped') ? 'shipped' : 'closed', 'message' => pg_customer_order_cancel_text($answer), 'refund_status' => '', 'order_id' => $order_id);
         }
+
+        $refund_unread = $answer['unread'];
+    }
+
+    // Who gives the payment back; the customer's order page says the same
+    // beforehand (pg_order_cancel_leaves_refund()).
+    $payment_plan  = pg_order_cancel_settle($order, $refund_unread, $attempt_refund, $money_elsewhere);
+    $cancel_driver = $payment_plan['driver'];
+    $refund_unread = $payment_plan['unread'];
+    $elsewhere     = $payment_plan['elsewhere'];
+
+    // A person who can answer is asked before anything is written.
+    if ($payment_plan['asks'] && ($money_elsewhere !== null)) {
+        return array('status' => 'money_elsewhere', 'message' => pg_refund_elsewhere_text($elsewhere), 'refund_status' => '', 'order_id' => $order_id, 'elsewhere' => $elsewhere);
     }
 
     $reason_clean = trim(mb_substr((string) $reason, 0, 500));
@@ -14430,9 +15345,13 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
             cancellation_reason = '" . escape($reason_clean) . "',
             " . pg_order_touch_sql() . "
          WHERE id = '" . e($order_id) . "'
-           AND status NOT IN ('cancelled', 'incomplete')"
+           AND status NOT IN ('cancelled', 'incomplete')" . ((!empty($ask['unpaid_only']) && pg_schema_has('orders', 'paid_at')) ? " AND paid_at = 0" : '')
     );
     if (mysqli_affected_rows(db::$con) < 1) {
+        if (!empty($ask['unpaid_only']) && ((string) db_value("SELECT status FROM orders WHERE id = '" . e($order_id) . "'") !== 'cancelled')) {
+            return array('status' => 'paid', 'message' => lang('This order is not awaiting payment.'), 'refund_status' => '', 'order_id' => $order_id);
+        }
+
         return array('status' => 'already', 'message' => lang('Order was already cancelled.'), 'refund_status' => '', 'order_id' => $order_id);
     }
 
@@ -14562,15 +15481,13 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     // ── Put the order's stock back ─────────────────────────────────────
     // Only what the sale took, once: the guarded status write above lets one
     // request through, and the put-back records the units on the line
-    // (stock_returned), which a restore takes again. Without a caller's
-    // choice an order with a tracking number keeps its stock: its goods left.
-    $stock_put_back = 0;
-    if (pg_order_cancel_puts_stock_back($put_stock_back, _order_has_shipped($order_id))) {
-        // A marketplace's own cancel (no user) keeps its source, so the
-        // other marketplaces hear of the stock first in their queue.
-        $stock_source = (((string) $order['type'] === 'marketplace') && ((int) $user_id === 0)) ? 'marketplace' : 'cancel';
-        $stock_put_back = (int) pg_order_stock_put_back($order_id, $stock_source);
-    }
+    // (stock_returned), which a restore takes again. The units that left the
+    // shop stay out unless the caller asked for them. A marketplace's own
+    // cancel (no user) keeps its source, so the other marketplaces hear of
+    // the stock first in their queue.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_stock.php');
+    $stock_source = (((string) $order['type'] === 'marketplace') && ((int) $user_id === 0)) ? 'marketplace' : 'cancel';
+    $stock_put_back = pg_order_cancel_stock_back($order_id, $put_stock_back, !empty($ask['sent_stock_back']), $stock_source);
     if ($stock_put_back > 0) {
         log_activity(pg_log_lang(array(
             'string' => 'Order #{var:1}: stock put back: {var:2} units.',
@@ -14586,6 +15503,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     // record the outcome on the order row so the operator can audit.
     $refund_status_outcome = '';
     $refund_reference      = '';
+    $refund_refusal        = '';
     $refund_columns_exist  = _orders_has_refund_columns();
 
     $void_lock = '';
@@ -14627,6 +15545,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
 
         $refund_status_outcome = $cancel_outcome['refund_status'];
         $refund_reference      = $cancel_outcome['refund_reference'];
+        $refund_refusal        = $cancel_outcome['refusal'];
     } elseif ($payment_plan['action'] === 'manual') {
         // No auto-refund — but money did change hands, so flag for the operator.
         // The amounts are named in the currency the order was charged in
@@ -14651,7 +15570,17 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
                     return pg_refund_elsewhere_text($elsewhere);
                 })))));
         }
+        if ($refund_unread) {
+            log_activity(pg_log_lang(array(
+                'string' => 'Order #{var:1}: its payment was not refunded by itself. The customer cancelled it, and an event, product, booking or form it rests on could not be read, so check whether anything of it was used or begun.',
+                'vars'   => array($order_log_number))));
+        }
     }
+
+    // Whether the payment is staff's to give back, for the e-mail and the
+    // staff notices. Kept before the card money below, which sets the same
+    // refund status: afterwards the status cannot tell the two apart.
+    $payment_by_hand = ($refund_status_outcome === 'manual_required');
 
     // What gift cards paid of the order does not go back to them by itself,
     // and orders.total has it taken off already: an order paid by gift card
@@ -14691,11 +15620,11 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
 
     // ── Customer email notification ─────────────────────────────────────
     // Defensive: a flaky SMTP server must not block the cancel itself.
-    $email_enabled = !defined('ECOMMERCE_CANCEL_EMAIL_NOTIFICATION')
-        || ECOMMERCE_CANCEL_EMAIL_NOTIFICATION !== false;
+    $email_enabled = (!defined('ECOMMERCE_CANCEL_EMAIL_NOTIFICATION')
+        || ECOMMERCE_CANCEL_EMAIL_NOTIFICATION !== false) && (($ask['mail'] ?? null) !== false);
     if ($email_enabled && pg_order_cancellation_mails_customer($order)) {
         try {
-            _send_order_cancellation_email($order, $mail_reason, $refund_status_outcome);
+            _send_order_cancellation_email($order, $mail_reason, $refund_status_outcome, $payment_by_hand);
         } catch (\Throwable $e) {
             log_activity(pg_log_lang(array('string' => 'Cancellation email failed for order #{var:1}: {var:2}', 'vars' => array($order_log_number, $e->getMessage()))));
         } catch (\Exception $e) {
@@ -14718,6 +15647,11 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         'status'        => 'success',
         'message'       => lang('Order cancelled.'),
         'refund_status' => $refund_status_outcome,
+        // Whether staff have payment money to give back; refund_status also
+        // stands for gift card money alone.
+        'payment_by_hand' => $payment_by_hand,
+        // The payment service's own words for a void it refused.
+        'refund_refusal' => $refund_refusal,
         'order_id'      => $order_id,
         'stock_put_back' => $stock_put_back,
         'subscriptions'  => $subscriptions,
@@ -14738,7 +15672,9 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
 // arrived (Offline Payment, a method whose service left the payment pending or
 // a card nobody charged, pg_order_card_uncharged(), paid_at still 0) owes no payment money: nothing was taken. A row without
 // paid_at (a schema before the column) cannot tell, so its payment counts as
-// arrived. The order screen, the orders list card, the dashboard lane and the
+// arrived. Where the books name receipts (pg_order_cancel_received()) they say
+// what came in, marked paid or not: a deposit is owed back in full, and no
+// more than it. The order screen, the orders list card, the dashboard lane and the
 // cancel notices all read it, so they show one figure.
 function pg_order_cancel_refund_owed(array $order)
 {
@@ -14747,7 +15683,9 @@ function pg_order_cancel_refund_owed(array $order)
         && ((int) $order['paid_at'] === 0)
         && (($method === 'Offline Payment') || pg_order_payment_may_pend($method, (string) ($order['transaction_id'] ?? '')) || pg_order_card_uncharged($order));
 
-    $payment = $unpaid ? 0 : max(0, (int) round((float) ($order['total'] ?? 0)) - (int) round((float) ($order['refunded_amount'] ?? 0)));
+    $came = pg_order_cancel_received($order);
+    $came = ($came !== null) ? $came : ($unpaid ? 0 : (int) round((float) ($order['total'] ?? 0)));
+    $payment = max(0, $came - (int) round((float) ($order['refunded_amount'] ?? 0)));
     if (array_key_exists('gift_card_owed', $order)) {
         $gift_card = max(0, (int) round((float) $order['gift_card_owed']));
     } else {
@@ -14766,6 +15704,11 @@ function pg_order_cancel_refund_owed_sql($has_paid_at, $has_refunded_amount)
 
     if ($has_paid_at) {
         $payment = "(CASE WHEN ((orders.payment_method = 'Offline Payment') OR " . pg_order_card_uncharged_sql() . ' OR ' . pg_order_payment_may_pend_sql('orders') . ") AND orders.paid_at = 0 THEN 0 ELSE " . $payment . " END)";
+    }
+
+    // LEAST() of NULL is NULL: with no receipt in the books the line above holds.
+    if ($has_paid_at && $has_refunded_amount && pg_order_cancel_received_ready()) {
+        $payment = 'COALESCE(GREATEST(0, LEAST(' . pg_order_cancel_asked_sql() . ', ' . pg_order_cancel_received_sql() . ') - CAST(COALESCE(orders.refunded_amount, 0) AS SIGNED)), ' . $payment . ')';
     }
 
     // order_refunds arrived with refunded_amount (2026.1.14).
@@ -14848,24 +15791,58 @@ function pg_order_refund_instruction($payment_method, $provider = '')
         return lang('The payment was NOT refunded automatically. Send the amount back to the customer by bank transfer.');
     }
 
+    // A counter sale names no method.
+    if ((string) $payment_method === '') {
+        return lang('The payment was NOT refunded automatically. Give the amount back to the customer.');
+    }
+
     return ((string) $provider !== '')
         ? lang(array('string' => 'The payment was NOT refunded automatically. Refund it on the provider\'s own screen ({var:1}).', 'vars' => array(h($provider))))
         : lang('The payment was NOT refunded automatically. Process the refund in your payment provider dashboard.');
 }
 
+// Why the payment service gave no money back on a cancellation, in its own
+// words ($refusal, process_order_cancellation()'s refund_refusal), HTML; ''
+// when it gave no reason. A payment the buyer's bank has taken back is refused
+// this way, and must not be refunded once more.
+function pg_order_refund_refusal_text($provider, $refusal)
+{
+    $refusal = trim((string) $refusal);
+
+    if ($refusal === '') {
+        return '';
+    }
+
+    return lang(array('string' => 'The answer of {var:1}: {var:2}', 'vars' => array(
+        h(((string) $provider !== '') ? $provider : lang('the payment service')), h($refusal))));
+}
+
+// What the panel says beside a refund still waiting on a cancelled order: a
+// payment the buyer took back at their bank has gone back already. '' for a
+// bank transfer, which no bank takes back that way. Plain text.
+function pg_order_refund_taken_back_text($payment_method)
+{
+    if (in_array((string) $payment_method, array('', 'Offline Payment'), true)) {
+        return '';
+    }
+
+    return lang('If the buyer\'s bank has already taken this payment back from you (a chargeback), do not refund it as well: only mark the refund as processed.');
+}
+
 // What a bulk cancel on the Orders list tells the operator about money, as
 // the per-row Cancel button tells it for one order (cancel_order.php): each
 // entry of $cancelled is array('order' => the re-read orders row,
-// 'refund_status' => process_order_cancellation()'s). Returns the order
-// numbers (pg_order_log_number()) whose payment was refunded ('refunded'),
+// 'refund_status' and 'payment_by_hand' => process_order_cancellation()'s).
+// Returns the order numbers (pg_order_log_number()) whose payment was refunded ('refunded'),
 // whose payment must go back by bank transfer ('transfer') or in the payment
 // provider's dashboard ('provider'), and that gift cards paid part of
 // ('gift_card'), with that part's sum in base minor units ('gift_card_amount',
 // pg_order_gift_card_owed_base(): orders charged in different currencies add
-// up in the money the cards hold).
+// up in the money the cards hold). A counter sale's payment goes back from
+// the till ('counter').
 function pg_order_bulk_cancel_refunds(array $cancelled)
 {
-    $groups = array('refunded' => array(), 'transfer' => array(), 'provider' => array(), 'gift_card' => array(), 'gift_card_amount' => 0);
+    $groups = array('refunded' => array(), 'transfer' => array(), 'counter' => array(), 'provider' => array(), 'gift_card' => array(), 'gift_card_amount' => 0);
 
     foreach ($cancelled as $entry) {
         $order  = (array) ($entry['order'] ?? array());
@@ -14875,9 +15852,13 @@ function pg_order_bulk_cancel_refunds(array $cancelled)
 
         if ($status === 'refunded') {
             $groups['refunded'][] = $number;
-        } elseif ((($status === 'manual_required') || ($status === 'failed'))
-            && (($owed['payment'] > 0) || ($owed['gift_card'] <= 0))) {
+        } elseif (!empty($entry['payment_by_hand'])) {
             $groups[((string) ($order['payment_method'] ?? '') === 'Offline Payment') ? 'transfer' : 'provider'][] = $number;
+        }
+
+        // A counter sale names no method: no payment service holds its money.
+        if (((string) ($order['payment_method'] ?? '') === '') && (end($groups['provider']) === $number)) {
+            $groups['counter'][] = array_pop($groups['provider']);
         }
 
         if ($owed['gift_card'] > 0) {
@@ -14955,22 +15936,27 @@ function pg_order_log_status($status)
 // A void takes no amount and reverses the whole payment, so a payment partly
 // refunded already (the order screen's or a return's refund) is not voided:
 // what is left goes to the operator. Amounts are minor units.
-function pg_order_cancel_payment_plan($total_cents, $refunded_cents, $payment_method, $transaction, $cancel_driver, $auto_refund, $paid_at = null, $card_uncharged = false)
+// $received is pg_order_cancel_received(): what the books say came in, null
+// when they name nothing. It arrived whatever $paid_at says, and it is what is
+// on the order; 'part' is there when it does not cover the total. A counter
+// sale names no method, so its deposit alone is staff's to give back.
+function pg_order_cancel_payment_plan($total_cents, $refunded_cents, $payment_method, $transaction, $cancel_driver, $auto_refund, $paid_at = null, $card_uncharged = false, $received = null)
 {
-    $total_cents     = (int) $total_cents;
+    $part            = ($received !== null) && ((int) $received < (int) $total_cents);
+    $total_cents     = (int) (($received !== null) ? $received : $total_cents);
     $refunded_cents  = max(0, (int) $refunded_cents);
     $remaining       = max(0, $total_cents - $refunded_cents);
     $payment_method  = (string) $payment_method;
     $transaction_id  = is_bool($transaction) ? '' : (string) $transaction;
     $has_transaction = is_bool($transaction) ? $transaction : ($transaction_id !== '');
-    $unpaid          = ($paid_at !== null) && ((int) $paid_at === 0)
+    $unpaid          = ($received === null) && ($paid_at !== null) && ((int) $paid_at === 0)
         && (($payment_method === 'Offline Payment') || pg_order_payment_may_pend($payment_method, $transaction_id) || $card_uncharged);
 
     if ($remaining <= 0) {
         $action = 'none';
     } elseif ($auto_refund && $has_transaction && (string) $cancel_driver !== '' && $refunded_cents === 0) {
         $action = 'void';
-    } elseif ($payment_method !== '' && !$unpaid) {
+    } elseif (($payment_method !== '' || $part) && !$unpaid) {
         $action = 'manual';
     } else {
         $action = 'none';
@@ -14978,12 +15964,108 @@ function pg_order_cancel_payment_plan($total_cents, $refunded_cents, $payment_me
 
     $plan = array('action' => $action, 'remaining' => $remaining, 'refunded' => $refunded_cents);
 
+    if ($part) {
+        $plan['part'] = true;
+    }
+
     // The cancel window says why it refunds nothing (pg_order_cancel_effects()).
-    if ($card_uncharged && ($remaining > 0)) {
+    if ($card_uncharged && ($received === null) && ($remaining > 0)) {
         $plan['card_uncharged'] = true;
     }
 
     return $plan;
+}
+
+// The orders row a cancellation decides on: its gates, the refund and the
+// e-mail. refunded_amount: what the order screen or a return gave back
+// already, which the cancellation must not return a second time. paid_at tells
+// a bank transfer or pending payment that arrived from one that did not.
+// Null when there is no such order.
+function pg_order_cancel_row($order_id)
+{
+    $order = db_item(
+        "SELECT id, status, user_id, payment_method, transaction_id, total,
+                " . (pg_schema_has('orders', 'refunded_amount') ? 'refunded_amount' : '0 AS refunded_amount') . ",
+                " . (pg_schema_has('orders', 'paid_at') ? 'paid_at' : 'NULL AS paid_at') . ",
+                billing_first_name, billing_last_name, billing_email_address,
+                order_number, order_date,
+                " . (pg_schema_has('orders', 'type') ? 'type' : "'' AS type") . ",
+                " . (pg_schema_has('orders', 'charged_currency') ? 'charged_currency' : "'' AS charged_currency") . pg_payment_provider_select('') . "
+         FROM orders
+         WHERE id = '" . (int) $order_id . "'
+         LIMIT 1"
+    );
+
+    return (is_array($order) && $order) ? $order : null;
+}
+
+// Who gives the payment of $order (pg_order_cancel_row()) back once it is
+// cancelled: pg_order_cancel_payment_plan() with the site's settings, and
+// what turns its 'void' into 'manual'. It writes nothing and asks no payment
+// service. $unread is pg_customer_order_cancel_answer()'s, false for staff.
+// $attempt_refund overrides the site's auto refund when the caller is
+// explicit (the order screen's window says that the payment is voided), null
+// follows it. $money_elsewhere is process_order_cancellation()'s. Beside the
+// plan's own keys the answer has:
+//  'driver'    the driver that cancels the payment, '' for none;
+//  'unread'    the refund is staff's only because of $unread;
+//  'elsewhere' pg_refund_elsewhere(), amount 0 when nothing was looked for;
+//  'asks'      the refund is staff's unless somebody confirms that amount.
+function pg_order_cancel_settle(array $order, $unread = false, $attempt_refund = null, $money_elsewhere = null)
+{
+    $auto_refund = ($attempt_refund === null)
+        ? (defined('ECOMMERCE_ORDER_CANCEL_AUTO_REFUND') && ECOMMERCE_ORDER_CANCEL_AUTO_REFUND === true)
+        : (bool) $attempt_refund;
+    $driver = pg_payment_cancel_driver($order);
+
+    $plan = pg_order_cancel_payment_plan(
+        $order['total'],
+        $order['refunded_amount'],
+        $order['payment_method'],
+        (string) ($order['transaction_id'] ?? ''),
+        $driver,
+        $auto_refund,
+        ($order['paid_at'] === null) ? null : (int) $order['paid_at'],
+        pg_order_card_uncharged($order),
+        pg_order_cancel_received($order)
+    ) + array('driver' => $driver, 'unread' => false, 'elsewhere' => array('amount' => 0), 'asks' => false);
+
+    if ($plan['action'] !== 'void') {
+        return $plan;
+    }
+
+    // A customer's cancel that rests on something deleted since never gives
+    // the money back by itself, whoever asked for it: staff look first.
+    if ($unread) {
+        $plan['action'] = 'manual';
+        $plan['unread'] = true;
+
+        return $plan;
+    }
+
+    // A void gives the whole payment back. Part of that money can pay another
+    // invoice by now (freed from this order's after a return): with nobody to
+    // confirm it the payment is left to the operator, as one no service can
+    // void.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
+    $plan['elsewhere'] = pg_refund_elsewhere((int) $order['id'], $plan['remaining']);
+
+    if (pg_refund_elsewhere_asks($plan['elsewhere'], $money_elsewhere)) {
+        $plan['action'] = 'manual';
+        $plan['asks'] = true;
+    }
+
+    return $plan;
+}
+
+// Whether the customer's own cancel of the order would leave payment money
+// for staff to give back, for the sentence above the cancel button. $unread
+// is pg_customer_order_cancel_answer()'s.
+function pg_order_cancel_leaves_refund($order_id, $unread)
+{
+    $order = pg_order_cancel_row($order_id);
+
+    return ($order !== null) && (pg_order_cancel_settle($order, $unread)['action'] === 'manual');
 }
 
 // The site log line that tells the operator what a cancelled order took off
@@ -15417,7 +16499,14 @@ function pg_order_restore_gift_cards($order_id, $order_number, $cancelled_at)
            AND expiration_date = '" . e($expired_on) . "'"
     );
 
+    // A card whose line was refunded stays stopped.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_rights.php');
+    $refunded_gift_cards = $expired_gift_cards ? pg_order_refund_cards_stopped_ids($order_id) : array();
+
     foreach ((array) $expired_gift_cards as $expired_gift_card) {
+        if (in_array((int) $expired_gift_card['id'], $refunded_gift_cards, true)) {
+            continue;
+        }
         $expiration_before = pg_gift_card_expiration_before_cancel($expired_gift_card['notes'], $order_number);
         if ($expiration_before === null) {
             continue;
@@ -15591,53 +16680,11 @@ function pg_gift_card_expiration_before_cancel($notes, $order_number, $templates
 }
 
 /**
- * Has this order physically gone out?
- *
- * The operator's workflow is the source of truth here: an order counts as
- * shipped the moment a TRACKING NUMBER is recorded — not when a ship_date is
- * filled in. ship_tos.ship_date is a *planned* dispatch date that gets set at
- * order time on many configurations, so gating on it blocked cancellation of
- * orders that had not left the building yet. It is deliberately ignored.
- *
- * The numbers live in shipping_tracking_numbers, one row per parcel, hanging
- * off the ship_to rather than the order: an order can go to several addresses
- * and an address can take several parcels.
- *
- * orders.tracking_code is NOT consulted, though it was until 2026.4.4. That
- * column is the campaign code the visitor arrived with (get_tracking_code(),
- * the ?t= parameter, stored beside referral_source_code and the utm_* fields)
- * and has nothing to do with a carrier. Reading it here meant every order
- * placed through a campaign link counted as shipped from the second it was
- * placed, and the customer was told "already shipped" when they tried to
- * cancel it.
- *
- * Only the CUSTOMER-facing cancel path consults this. Admins cancel regardless
- * (see process_order_cancellation()).
- *
- * @param  int  $order_id
- * @return bool
- */
-function _order_has_shipped($order_id)
-{
-    $order_id = (int) $order_id;
-    if ($order_id <= 0) return false;
-
-    // Blank rows don't count as shipped.
-    $parcels = (int) db_value(
-        "SELECT COUNT(*) FROM shipping_tracking_numbers
-         WHERE order_id = '" . e($order_id) . "'
-           AND TRIM(number) != ''"
-    );
-
-    return $parcels > 0;
-}
-
-/**
  * The query of the unpaid bank transfer sweep (job.php): complete Offline
  * Payment orders not paid, placed before the threshold, without an ERP
  * invoice and, with the column, not put on the customer's account; the
- * oldest first. A shipped order (a parcel with a number, as
- * _order_has_shipped() reads it, or a line marked shipped without one) is
+ * oldest first. A shipped order (a parcel with a number, a bought label's
+ * too, or a line marked shipped without one) is
  * left out here, not after the batch is read: the sweep never cancels one,
  * so fifty of them at the front of the list kept every later order from
  * being cancelled. A cash-on-delivery order (pg_order_is_cod_sql()) is left
@@ -15716,12 +16763,25 @@ function pg_order_cancellation_mails_customer($order)
 }
 
 /**
+ * Whether the site sends cancellation e-mails at all: the setting is on and
+ * the site has a sender address.
+ *
+ * @return bool
+ */
+function pg_order_cancellation_mail_on()
+{
+    return (!defined('ECOMMERCE_CANCEL_EMAIL_NOTIFICATION') || (ECOMMERCE_CANCEL_EMAIL_NOTIFICATION !== false))
+        && defined('EMAIL_ADDRESS') && (EMAIL_ADDRESS !== '');
+}
+
+/**
  * Hand a cancellation email to the mail queue, for pg_order_mail_address().
  * Skips silently when there is no address or required globals
  * (EMAIL_ADDRESS / ORGANIZATION_NAME) aren't configured. $reason is
- * process_order_cancellation()'s, a text or a closure.
+ * process_order_cancellation()'s, a text or a closure. $payment_by_hand is
+ * what the cancellation found: staff have payment money to give back.
  */
-function _send_order_cancellation_email($order, $reason, $refund_status)
+function _send_order_cancellation_email($order, $reason, $refund_status, $payment_by_hand)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
     $to = pg_order_mail_address((int) ($order['id'] ?? 0));
@@ -15744,8 +16804,8 @@ function _send_order_cancellation_email($order, $reason, $refund_status)
     $customer     = pg_person_name($order['billing_first_name'] ?? '', $order['billing_last_name'] ?? '', $order['billing_country'] ?? '');
 
     // What was given back before and what gift cards and store credit paid,
-    // from the function the cancel box reads. The manual sentence is about
-    // payment money: an order that owes card money alone has its own.
+    // from the function the cancel box reads. The card money has a sentence
+    // of its own among them.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_parts.php');
     $parts = pg_order_cancel_parts_of($order);
 
@@ -15756,7 +16816,7 @@ function _send_order_cancellation_email($order, $reason, $refund_status)
 
     // Staff cancel from the panel: the mail speaks the customer's language,
     // not theirs.
-    $mail = pg_order_mail_lang($language, function () use ($order, $order_number, $total_amount, $customer, $from_name, $reason, $refund_status, $parts) {
+    $mail = pg_order_mail_lang($language, function () use ($order, $order_number, $total_amount, $customer, $from_name, $reason, $refund_status, $payment_by_hand, $parts) {
         // In the currency the order was charged in, as its receipt named it.
         $amount_str = $total_amount > 0 ? pg_order_money($order, $total_amount) : '';
 
@@ -15774,8 +16834,7 @@ function _send_order_cancellation_email($order, $reason, $refund_status)
             $refund_paragraph = '<p style="margin:0 0 12px;">'
                 . h(lang('Your payment has been refunded to the original payment method. Bank settlement may take a few business days.'))
                 . '</p>';
-        } elseif (($refund_status === 'manual_required' || $refund_status === 'failed' || $refund_status === 'pending')
-            && (($parts['payment'] > 0) || ($parts['cards'] <= 0))) {
+        } elseif ($payment_by_hand) {
             $refund_paragraph = '<p style="margin:0 0 12px;">'
                 . h(lang('Payment refunds are processed manually. Please contact us for refund status.'))
                 . '</p>';
@@ -15844,7 +16903,7 @@ function iyzipay_cancel_payment($options, $payment_id, $conversation_id, $reason
     $reason = (string) $reason;
 
     if ($payment_id === '') {
-        log_activity(pg_log_lang(array('string' => 'Iyzipay payment could not be cancelled because the payment id is empty ({var:1}).', 'vars' => array($reason))));
+        log_activity(pg_log_lang(array('string' => 'iyzico payment could not be cancelled because the payment id is empty ({var:1}).', 'vars' => array($reason))));
         return false;
     }
 
@@ -15862,16 +16921,16 @@ function iyzipay_cancel_payment($options, $payment_id, $conversation_id, $reason
         $cancel = \Iyzipay\Model\Cancel::create($request, $options);
 
         if ($cancel->getStatus() == 'success') {
-            log_activity(pg_log_lang(array('string' => 'Iyzipay payment {var:1} was cancelled: {var:2}.', 'vars' => array($payment_id, $reason))));
+            log_activity(pg_log_lang(array('string' => 'iyzico payment {var:1} was cancelled: {var:2}.', 'vars' => array($payment_id, $reason))));
             return true;
         }
 
         $error_message = method_exists($cancel, 'getErrorMessage') ? (string) $cancel->getErrorMessage() : '';
         log_activity(pg_log_lang(array(
-            'string' => 'Iyzipay payment {var:1} could not be cancelled ({var:2}). MANUAL REFUND REQUIRED. Gateway message: {var:3}',
+            'string' => 'iyzico payment {var:1} could not be cancelled ({var:2}). MANUAL REFUND REQUIRED. Gateway message: {var:3}',
             'vars' => array($payment_id, $reason, ($error_message !== '') ? $error_message : pg_log_lang(array('string' => '(no message)'))))));
     } catch (\Throwable $e) {
-        log_activity(pg_log_lang(array('string' => 'Iyzipay payment {var:1} could not be cancelled ({var:2}). MANUAL REFUND REQUIRED. {var:3}', 'vars' => array($payment_id, $reason, $e->getMessage()))));
+        log_activity(pg_log_lang(array('string' => 'iyzico payment {var:1} could not be cancelled ({var:2}). MANUAL REFUND REQUIRED. {var:3}', 'vars' => array($payment_id, $reason, $e->getMessage()))));
     }
 
     return false;
@@ -15933,11 +16992,9 @@ function pg_erp_overdue_badge_sql($today)
 
 /**
  * What is overdue on the rows pg_erp_overdue_badge_sql() counts, in the base
- * currency: each invoice's booked base total less the base of what was paid
- * by today and of its live returns dated by today, as the aging report's open_base reads it
- * (erp_aging_invoices()). A foreign invoice paid at a higher rate can read
- * as over-covered in base while money is still owed in its own currency; it
- * adds nothing rather than a negative.
+ * currency: of each invoice's booked base total the share that is still open
+ * in its own currency, less what was paid by today and its live returns dated
+ * by today, as the aging report's open_base reads it (erp_aging_open_base()).
  *
  * @param string $today Y-m-d
  * @return string
@@ -15945,10 +17002,14 @@ function pg_erp_overdue_badge_sql($today)
 function pg_erp_overdue_amount_sql($today)
 {
     $today = pg_erp_overdue_day($today);
+    $unit = defined('BASE_CURRENCY_CODE') ? pg_currency_minor_step((string) BASE_CURRENCY_CODE) : 1;
+    // Whole units of a currency without decimals, unless the invoice was
+    // booked with a fraction.
+    $step = ($unit > 1) ? 'IF(i.grand_total_base % ' . $unit . ' = 0, ' . $unit . ', 1)' : '1';
 
-    return "SELECT COALESCE(SUM(GREATEST(0, i.grand_total_base
-            - (SELECT COALESCE(SUM(s.amount_base), 0) FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date <= '" . $today . "')
-            - COALESCE(ret.returned_base, 0))), 0)
+    return "SELECT COALESCE(SUM(ROUND(i.grand_total_base * (i.grand_total
+            - (SELECT COALESCE(SUM(s.amount), 0) FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date <= '" . $today . "')
+            - COALESCE(ret.returned, 0)) / i.grand_total / " . $step . ") * " . $step . "), 0)
         FROM erp_invoices i
         " . pg_erp_returns_join_sql($today) . "
         WHERE " . pg_erp_overdue_where_sql($today);
@@ -16346,6 +17407,45 @@ function pg_carrier_number_clean($value)
 }
 
 /**
+ * How long a carrier's tax number may be typed: the 11 digits of a TCKN in
+ * Turkey, elsewhere what the column holds.
+ *
+ * @return int
+ */
+function pg_carrier_number_max()
+{
+    return (pg_erp_store_country() === 'TR') ? 11 : pg_carrier_number_width();
+}
+
+/**
+ * Why a carrier's tax number cannot be kept as it was sent, for a caller
+ * without the form's box, which types no further than its width. Outside
+ * Turkey a character pg_carrier_number_clean() would drop is told too; in
+ * Turkey it keeps the digits of whatever fits.
+ *
+ * @param string $value
+ * @return string '' when it can be kept
+ */
+function pg_carrier_number_refusal($value)
+{
+    $value = trim((string) $value);
+
+    if ($value === '') {
+        return '';
+    }
+
+    if (mb_strlen($value) > pg_carrier_number_max()) {
+        return lang(array('string' => '{var:1} is longer than the {var:2} characters accepted.', 'vars' => array('carrier_tax_number', pg_carrier_number_max())));
+    }
+
+    if ((pg_erp_store_country() !== 'TR') && ($value !== (string) pg_carrier_number_clean($value))) {
+        return lang('A tax number holds letters, digits, spaces, dots, dashes and slashes.');
+    }
+
+    return '';
+}
+
+/**
  * The carrier number field of the shipping method form: label, input and
  * help text for the store's country.
  *
@@ -16361,7 +17461,7 @@ function pg_carrier_number_field($value)
     }
 
     return '<label for="carrier_vkn" class="form-label">' . lang('Carrier tax number') . '</label>
-        <input value="' . $value . '" type="text" name="carrier_vkn" id="carrier_vkn" class="form-control" maxlength="' . pg_carrier_number_width() . '" />
+        <input value="' . $value . '" type="text" name="carrier_vkn" id="carrier_vkn" class="form-control" maxlength="' . pg_carrier_number_max() . '" />
         <div class="form-text">' . lang('The tax number of the carrier, as it prints it on its own invoices.') . '</div>';
 }
 
@@ -16965,7 +18065,7 @@ function pg_product_more_images($product_ids)
 
     $images = array();
 
-    foreach (db_items(
+    foreach (db_page_items(
         "SELECT product, file_name
         FROM products_images_xref
         WHERE product IN (" . implode(',', $ids) . ") AND file_name != ''") as $row) {
@@ -16986,7 +18086,9 @@ function pg_product_more_images($product_ids)
 // dot and as many decimals as it has (1499.99, 1799.988 for a formula's
 // =B2*1,2, 1799.9879999999998 when Excel writes all seventeen digits, 1E+3),
 // and a .xlsx or .ods cell comes through as exactly that: it is read as the
-// number it is and rounded to the minor unit. Anything else was typed: a
+// number it is; the import leaves a third decimal out by name
+// (pg_products_import_row_prices()), any other caller has it rounded to the
+// minor unit. Anything else was typed: a
 // currency symbol or code, a decimal comma, grouping (₺15,00, 12,50,
 // 1.234,56, 1 234,56, 1.234 TL), read by the product screen's own rule,
 // pg_pb_price_figure() (the figure behind pg_pb_price_to_cents()), so a
@@ -17011,7 +18113,8 @@ function pg_products_import_price_cents($value)
  *
  * With $comma, the file writes its decimals with a comma
  * (pg_products_import_comma_prices()), so a point groups thousands: 1.234 is
- * 1234, not 1.23.
+ * 1234, not 1.23, and 1,250 is one and a quarter
+ * (pg_products_import_comma_cell()).
  *
  * @param mixed $value
  * @param bool  $comma
@@ -17023,13 +18126,21 @@ function pg_products_import_price_read($value, $comma = false)
     $too_large = array('cents' => null, 'too_large' => true);
     $value = trim((string) $value);
 
-    if ($comma && preg_match('/^[1-9]\d{0,2}(\.\d{3})+$/D', $value)) {
-        $value = str_replace('.', '', $value);
+    // A price a spreadsheet took for a date: Ara.50 was 12.50, and its
+    // letters would be left out below like a currency's.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/sheet_import.php');
+
+    if (pg_sheet_date_cell($value)) {
+        return $refused;
+    }
+
+    if ($comma) {
+        $value = pg_products_import_comma_cell($value);
     }
 
     if (preg_match('/^\d+(\.\d+)?([eE][+-]?\d+)?$/', $value)) {
 
-        $amount = round(((float) $value) * 100);
+        $amount = pg_amount_figure_minor($value);
 
         if (!is_finite($amount) || pg_product_price_too_large($amount)) {
             return $too_large;
@@ -17048,7 +18159,7 @@ function pg_products_import_price_read($value, $comma = false)
     $figure = (string) preg_replace('/[^0-9.,]/', '', $matches[1]);
     $digits = strlen((string) preg_replace('/[^0-9]/', '', $figure));
 
-    if ($digits === 0) {
+    if (($digits === 0) || pg_amount_typed_unreadable($figure)) {
         return $refused;
     }
 
@@ -17058,13 +18169,34 @@ function pg_products_import_price_read($value, $comma = false)
 
     // Bounded as a float, before the int cast: on a 32-bit build the cast
     // would wrap an amount above the top into a wrong or negative price.
-    $amount = round(((float) pg_pb_price_figure($figure)) * 100);
+    $amount = pg_amount_figure_minor(pg_pb_price_figure($figure));
 
     if (!is_finite($amount) || pg_product_price_too_large($amount)) {
         return $too_large;
     }
 
     return array('cents' => (int) $amount, 'too_large' => false);
+}
+
+/**
+ * A price cell of a file written with a decimal comma as a plain figure where
+ * its three digits would be read the other way: 1.234 is 1234 and 1,250 is
+ * 1.250. Any other cell comes back as it is. Pure.
+ *
+ * @param string $value
+ * @return string
+ */
+function pg_products_import_comma_cell($value)
+{
+    if (preg_match('/^[1-9]\d{0,2}(\.\d{3})+$/D', $value)) {
+        return str_replace('.', '', $value);
+    }
+
+    if (preg_match('/^[\p{Sc}\p{L}\s\x{00A0}\x{202F}]*(\d+),(\d{3,})[\p{Sc}\p{L}\s\x{00A0}\x{202F}]*$/Du', $value, $parts)) {
+        return $parts[1] . '.' . $parts[2];
+    }
+
+    return $value;
 }
 
 /**
@@ -17099,7 +18231,9 @@ function pg_products_import_comma_prices($cells)
 // extra_shipping_cost, compare_at_price) to its position. Returns
 // array('prices' => array(column => minor units), 'refused' => bool,
 // 'too_large' => bool, 'rounded' => bool): 'rounded' tells that an amount had
-// a fraction the shop's currency does not have and was rounded. An empty cell
+// a fraction the shop's currency does not have and was rounded. A third
+// decimal other than 0 refuses the row too, with a
+// sentence for each such cell in 'fractions'. An empty cell
 // (or spaces alone) is left out, as is a compare_at_price that starts with a minus sign, which leaves the stored one
 // alone; a cell that is not an amount, or is one the price columns cannot
 // hold ('too_large'), refuses the whole row.
@@ -17113,7 +18247,9 @@ function pg_products_import_row_prices($row, $money_positions, $comma = false)
 {
     $prices = array();
     $rounded = false;
+    $fractions = array();
     $step = pg_shop_money_step();
+    $currency = pg_shop_currency_code();
 
     foreach ($money_positions as $money_column => $money_position) {
         $cell = trim(pg_products_import_row_value($row, $money_position));
@@ -17128,8 +18264,18 @@ function pg_products_import_row_prices($row, $money_positions, $comma = false)
             return array('prices' => array(), 'refused' => true, 'too_large' => $read['too_large'], 'rounded' => false);
         }
 
+        $fraction = pg_money_cell_refusal((string) $money_column, $comma ? pg_products_import_comma_cell($cell) : $cell, $currency);
+
+        if ($fraction !== '') {
+            $fractions[] = $fraction;
+        }
+
         $prices[$money_column] = pg_round_to_step($read['cents'], $step);
         $rounded = $rounded || ($prices[$money_column] !== $read['cents']);
+    }
+
+    if ($fractions) {
+        return array('prices' => array(), 'refused' => true, 'too_large' => false, 'rounded' => false, 'fractions' => $fractions);
     }
 
     return array('prices' => $prices, 'refused' => false, 'too_large' => false, 'rounded' => $rounded);
@@ -17224,6 +18370,7 @@ function pg_products_import_fixed_column($heading)
         'private_folder_id' => 'private_folder',
         'private_days' => 'private_days',
         'access_when_paid' => 'access_when_paid',
+        'proof_required' => 'proof_required',
         'start_page_id' => 'send_to_page',
         'reward_points' => 'reward_points',
         'gift_card' => 'gift_card',
@@ -17547,13 +18694,16 @@ function pg_barcode_scan_choice($barcode_of, $code_of)
 /**
  * The product a scan on the barcode stock screens moves
  * (barcode_increase_inventory.php, barcode_decrease_inventory.php), or why
- * none is moved (pg_barcode_scan_choice()).
+ * none is moved (pg_barcode_scan_choice()). A code that is neither a barcode
+ * nor a product code is looked for as the products' GTIN and MPN
+ * (pg_whole_code_product()): the number printed on the goods is kept there.
  *
- * @param string $code the scanned code
+ * @param string $code  the scanned code
+ * @param bool   $whole false leaves the GTIN and MPN to the caller
  * @return array 'id' => int (0 when no product has the code),
  *               'refusal' => string ('' unless the code is two products')
  */
-function pg_barcode_scan_product($code)
+function pg_barcode_scan_product($code, $whole = true)
 {
     // A typed code with a blank around it is the same code, as the counter
     // sale screen reads it.
@@ -17570,6 +18720,10 @@ function pg_barcode_scan_product($code)
 
     $id = pg_barcode_scan_choice($barcode_of, $code_of);
 
+    if (($id === 0) && $whole) {
+        return pg_whole_code_product($code);
+    }
+
     if ($id !== null) {
         return array('id' => $id, 'refusal' => '');
     }
@@ -17579,6 +18733,55 @@ function pg_barcode_scan_product($code)
     return array('id' => 0, 'refusal' => lang(array(
         'string' => '{var:1} is a barcode of {var:2} and the product code of another product. Change one of them, then scan again.',
         'vars' => array($code, pg_product_holder_label($holder ? $holder : array('id' => $barcode_of))))));
+}
+
+/**
+ * The product among those a whole code names: the one there is, 0 for none,
+ * null for more than one, as nothing says which of them was meant. Pure.
+ *
+ * @param array $ids product ids
+ * @return int|null
+ */
+function pg_whole_code_choice(array $ids)
+{
+    if (count($ids) > 1) {
+        return null;
+    }
+
+    return $ids ? (int) reset($ids) : 0;
+}
+
+/**
+ * The product whose ID / SKU, MPN, GTIN or barcode is the scanned code, its
+ * signs aside (pg_product_search_whole_sql()), or why none is taken. Asked
+ * once the exact barcode and product code found nothing. A product in the
+ * Recycle Bin is not looked at.
+ *
+ * @param string $code the scanned code
+ * @return array 'id' => int (0 when no product has the code),
+ *               'refusal' => string ('' unless several products have it)
+ */
+function pg_whole_code_product($code)
+{
+    $code = is_scalar($code) ? trim((string) $code) : '';
+
+    if ($code === '') {
+        return array('id' => 0, 'refusal' => '');
+    }
+
+    $id = pg_whole_code_choice((array) db_values(
+        "SELECT products.id FROM products
+        WHERE " . pg_product_search_whole_sql($code) . pg_catalog_bin_live_sql('products') . "
+        ORDER BY products.id
+        LIMIT 2"));
+
+    if ($id !== null) {
+        return array('id' => $id, 'refusal' => '');
+    }
+
+    return array('id' => 0, 'refusal' => lang(array(
+        'string' => 'More than one product has the code {var:1}. Correct the GTIN or MPN of one of them, then scan again.',
+        'vars' => array($code))));
 }
 
 /**

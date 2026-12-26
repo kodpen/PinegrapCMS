@@ -16,12 +16,17 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
+
 function _order_access_paid_run()
 {
 	static $result = null;
 
 	if ($result === null) {
-		$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/order_access_paid_run.php') . ' 2>&1');
+		// The helper and the code it runs each read today's date.
+		$output = pg_test_in_one(PG_TEST_ONE_DAY, function () {
+			return (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/order_access_paid_run.php') . ' 2>&1');
+		});
 		$parts = explode('@@RESULT@@', $output);
 		$result = (count($parts) === 2) ? json_decode($parts[1], true) : null;
 
@@ -194,10 +199,70 @@ function test_order_access_paid_sells()
 		'start page'      => array(true, array('grant_private_access' => '1', 'send_to_page' => '9')),
 		'switched off'    => array(false, array('grant_private_access' => '0', 'private_folder' => '3', 'send_to_page' => '9')),
 		'names no folder' => array(false, array('grant_private_access' => '1', 'private_folder' => '0')),
+		'contact group'   => array(true, array('contact_group_id' => '12')),
+		'no group'        => array(false, array('contact_group_id' => '0')),
 		'nothing'         => array(false, array()),
 	) as $name => list($expected, $product)) {
 		pg_assert_same($expected, pg_order_paid_access_sells($product), $name);
 	}
+}
+
+// A product's contact group is joined when the order is paid, where the
+// product opens when the order is paid.
+function test_order_access_paid_contact_group()
+{
+	pg_assert_same(array(true, false, false), array(
+		pg_order_paid_access_group_waits(array('access_when_paid' => '1', 'contact_group_id' => '12')),
+		pg_order_paid_access_group_waits(array('access_when_paid' => '0', 'contact_group_id' => '12')),
+		pg_order_paid_access_group_waits(array('access_when_paid' => '1', 'contact_group_id' => '0')),
+	));
+
+	$lines = _order_access_paid_source('includes/fn/order_completion.php');
+
+	pg_assert_contains("if (!(\$waits_payment && pg_order_paid_access_group_waits(\$product)) && !in_array(\$contact_group_id, \$contact_groups)) {", $lines, 'the completion leaves a waiting group out');
+
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	$run = _order_access_paid_run()['group'];
+	$in = array(array(70, 12));
+
+	pg_assert_same(array(), $run['placed'], 'a transfer not paid: no group');
+	pg_assert_same(0, $run['asked early'], 'whoever asks');
+	pg_assert_same(array(array(), array(), array()), $run['unsaid'], 'the buyer is told nothing about a group alone');
+	pg_assert_same(array(2, $in), $run['paid'], 'two lines, one of two units, join once');
+	pg_assert_same(array(0, $in), $run['twice'], 'a payment recorded twice');
+	pg_assert_same(array($in, 0, $in), $run['paid at once'], 'with the order');
+	pg_assert_same(array($in, 0, $in), $run['nothing to pay'], 'with the order');
+	pg_assert_same(array($in, array(null), 0, $in), $run['off'], 'the setting off: with the order, and no line waits');
+	pg_assert_same(array(array(), 1, array(array(70, 5), array(70, 12))), $run['with membership'], 'beside the members\' group');
+	pg_assert_same(array($in, array(PG_ACCESS_WAITS_PAYMENT)), $run['card, off'], 'a gift card waits, the group of a product with the setting off does not');
+	pg_assert_same(array(array(), 1, $in), $run['turned off meanwhile'], 'a sale keeps the rule it was made with');
+	pg_assert_same(array(array(), 0, array(), 1, $in), $run['counter sale'], 'sold to be paid later');
+	pg_assert_same(array(array(), 1, array()), $run['walk-in'], 'nobody to join');
+	pg_assert_same(array(array(), 0, array(), 1, $in), $run['gift card short'], 'the rest is still owed');
+	pg_assert_same(array(array(), 0, array(), 1, $in, 0, $in), $run['restored'], 'a cancelled order joins once it is restored and paid');
+	pg_assert_same(array(array(), 1, array()), $run['returned'], 'given back before the payment');
+	pg_assert_same(array(array(), 1, array(), 1, $in), $run['cards sent first'], 'the cards go early, the group waits');
+}
+
+// The product screen, the offer editor and the API say when the group is joined.
+function test_order_access_paid_contact_group_is_said()
+{
+	$builder = _order_access_paid_source('product_builder.php');
+	$script = _order_access_paid_source('assets/js/product_builder.js');
+
+	pg_assert_contains("|| ((int) \$v('contact_group_id') > 0)) ? '' : 'd-none')", $builder, 'the setting is shown for a group alone');
+	pg_assert_contains("id=\"pg_pb_group_before_payment\">' . lang('This group is joined before the payment')", $builder);
+	pg_assert_contains("$('#membership_renewal, #grant_private_access, #contact_group_id, #access_when_paid').on('input change'", $script, 'and follows the group picked');
+
+	$offers = _order_access_paid_source('edit_offer_f.php');
+
+	pg_assert_contains("(contact_group_id > 0) AND (access_when_paid = 0) AND (enabled = 1)", $offers, 'a product on sale with the setting off');
+	pg_assert_contains("'groupBeforePayment'     => lang('This group is joined before the payment'),", _order_access_paid_source('edit_offer.php'));
+	pg_assert_contains('groupPaymentNote(c.group_id)', _order_access_paid_source('assets/js/offer_editor.js'));
+	pg_assert_contains("'The group a buyer joins: when the order is paid with access_when_paid on, with the order when it is off.'", _order_access_paid_source('includes/api/schema.php'));
 }
 
 // Every way an order becomes paid ends in the one opening function.
@@ -262,7 +327,7 @@ function test_order_access_paid_mark_is_never_a_day()
 
 	pg_assert_same(array('3'), array_map('strval', $readers['open']), 'a line with the mark is not open');
 	pg_assert_same(array(array(1, null), array(1, null), array(0, $run['today'])), $readers['fields'], 'no day for it in the API');
-	pg_assert_contains("IN ('9999-12-31', '9999-12-30')) THEN NULL", $readers['day']);
+	pg_assert_contains("IN ('9999-12-31', '9999-12-29', '9999-12-30')) THEN NULL", $readers['day']);
 	pg_assert_same(array(PG_ACCESS_WAITS_PAYMENT, PG_ACCESS_WAITS_PAYMENT, null), $readers['visit'][1], 'the pre-order steps pass over it');
 }
 

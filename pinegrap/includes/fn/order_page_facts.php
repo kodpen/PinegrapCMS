@@ -95,22 +95,17 @@ function pg_order_line_original($status, $order_date, $product_id, $product_mino
 /**
  * How much of an order's payment came back, in the words of the designed
  * order page and the shop's order screen. A refund still to be made or one
- * the payment service refused reads "in progress". Pure.
+ * the payment service refused reads "in progress"; otherwise what came back
+ * of the payment and the gift cards says it (pg_order_refund_state()). Pure.
  *
- * @param string $refund_status orders.refund_status
- * @param int    $total         orders.total, minor units
- * @param int    $refunded      orders.refunded_amount, minor units
+ * @param array $order the orders row pg_order_refund_state() takes
  * @return string '' without a refund
  */
-function pg_order_page_refund_words($refund_status, $total, $refunded)
+function pg_order_page_refund_words(array $order)
 {
-    $words = pg_sw_entity_refund_words((string) $refund_status);
+    $words = pg_sw_entity_refund_words((string) ($order['refund_status'] ?? ''));
 
-    if (($words !== '') || ((int) $refunded <= 0)) {
-        return $words;
-    }
-
-    return ((int) $refunded >= (int) $total) ? (string) lang('Refunded') : (string) lang('Partially refunded');
+    return ($words !== '') ? $words : pg_sw_entity_refund_words(pg_order_refund_state($order));
 }
 
 /**
@@ -119,7 +114,8 @@ function pg_order_page_refund_words($refund_status, $total, $refunded)
  * layout saved earlier carries it. Amounts print as the page's totals do.
  *
  * @param array $order the orders row: status, total, and once the schema has
- *                     them refunded_amount, refund_status, cancellation_reason
+ *                     them refunded_amount, refund_status, cancellation_reason,
+ *                     and what else pg_order_refund_state() reads
  * @param callable|null $money minor units to HTML; null prints as the page does
  * @return string HTML, '' when there is nothing to say
  */
@@ -140,7 +136,7 @@ function pg_order_page_state_html($order, $money = null)
     $cancelled = ($status === 'cancelled');
     $total = (int) ($order['total'] ?? 0);
     $refunded = max(0, (int) ($order['refunded_amount'] ?? 0));
-    $refund_words = pg_order_page_refund_words((string) ($order['refund_status'] ?? ''), $total, $refunded);
+    $refund_words = pg_order_page_refund_words($order);
     $reason = trim((string) ($order['cancellation_reason'] ?? ''));
     $lines = array();
 

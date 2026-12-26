@@ -43,8 +43,8 @@ if (!defined('WS_TALK_DESIGNS')) {
 /**
  * A canvas drawn by draw_canvas for a request of a talk: named in the
  * request's work file for the answer's card, and its picture left to the
- * person's open panel tab when the server did not draw it. Nothing for a
- * request of a channel.
+ * person's open panel tab when the server did not draw it; on a task the
+ * same, under the run. Nothing for a request of a channel.
  *
  * @param array $row     the request (ws_ai_requests)
  * @param array $message the canvas's message
@@ -53,6 +53,14 @@ if (!defined('WS_TALK_DESIGNS')) {
  */
 function ws_talk_design_kept($row, $message, $user_id)
 {
+    if ((int) ($row['task_id'] ?? 0) > 0) {
+        ws_ai_cards_load();
+        ws_ai_task_made_kept($row, $message, 'designs');
+        ws_talk_design_pending($row, $message, $user_id);
+
+        return;
+    }
+
     $channel = ws_channel((int) $message['channel_id']);
 
     if (!ws_channel_is_assistant_talk($channel)) {
@@ -86,7 +94,7 @@ function ws_talk_design_kept($row, $message, $user_id)
  */
 function ws_talk_design_pending($row, $message, $user_id)
 {
-    if (!ws_channel_is_assistant_talk(ws_channel((int) $message['channel_id']))) {
+    if (((int) ($row['task_id'] ?? 0) <= 0) && !ws_channel_is_assistant_talk(ws_channel((int) $message['channel_id']))) {
         return;
     }
 
@@ -117,8 +125,8 @@ function ws_talk_design_line($payload)
 
 /**
  * Does a canvas document move: a layer's entrance, loop, exit or keys in
- * any scene, the board's own move, or two scenes and their passing
- * (Editor.animMoves()). Pure.
+ * any scene, the loop of a 3D drawing, the board's own move, or two scenes
+ * and their passing (Editor.animMoves()). Pure.
  *
  * @param array $doc decoded as arrays
  * @return bool
@@ -151,6 +159,11 @@ function ws_talk_design_moves($doc)
         }
 
         if (!empty($layer['keys'])) {
+            return true;
+        }
+
+        // The loop of a 3D drawing plays in the video.
+        if (!empty($layer['loop3d']) && empty($layer['hidden'])) {
             return true;
         }
     }
@@ -215,8 +228,13 @@ function ws_talk_design_card($design, $name, $doc, $version, $base, $site)
     return array(
         'file_id' => $file_id,
         'name'    => pg_row_own_name((string) $name, $file_id),
-        // The version in the address: an edit draws the picture anew.
-        'url'     => $site . (function_exists('encode_url_path') ? encode_url_path((string) $name) : rawurlencode((string) $name)) . '?v=' . (int) $version,
+        // The version in the address, and whether its picture is still to be
+        // drawn: an edit, and the picture that comes in, are asked for anew.
+        'url'     => ws_canvas_picture_url($site . (function_exists('encode_url_path') ? encode_url_path((string) $name) : rawurlencode((string) $name)), array(
+            'version_no' => (int) $version,
+            'pending'    => ((string) ($doc['picture'] ?? '') === 'pending'),
+            'server'     => ((string) ($doc['picture'] ?? '') === 'server'),
+        )),
         'size'    => ($scenes > 1) ? $size . ' · ' . lang(array('string' => '{var:1} pages', 'vars' => array($scenes))) : $size,
         'scenes'  => $scenes,
         'pending' => ((string) ($doc['picture'] ?? '') === 'pending'),
@@ -260,6 +278,11 @@ function ws_talk_design_cards($files)
     foreach ($ids as $id) {
         $newest = isset($names[$id]) ? pg_file_versions_newest($id) : null;
         $docs[$id] = $newest ? array(json_decode((string) $newest['doc_json'], true), (int) $newest['version_no']) : array(null, 0);
+
+        // A person's save carries an agent's mark along, its picture drawn.
+        if (is_array($docs[$id][0])) {
+            $docs[$id][0]['picture'] = ws_canvas_doc_mark($docs[$id][0], (string) $newest['source']);
+        }
     }
 
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
@@ -279,14 +302,48 @@ function ws_talk_design_cards($files)
     return $out;
 }
 
+/**
+ * The live pages of the answers whose work files ws_talk_extras() has read,
+ * each as the frame that runs it (live_page.php): only one the reader still
+ * reads the message of.
+ *
+ * @param array $viewer ws_viewer()
+ * @param array $files  answer id => ws_talk_work_file()
+ * @return array answer id => card[]: file_id, name, frame, sandbox
+ */
+function ws_talk_page_cards($viewer, $files)
+{
+    $out = array();
+
+    foreach ((array) $files as $answer_id => $file) {
+        foreach ((array) ($file['pages'] ?? array()) as $page) {
+            $message = ws_message((int) ($page['message_id'] ?? 0));
+            $name = $message ? (string) db_value("SELECT name FROM files WHERE id = '" . (int) $message['file_id'] . "'") : '';
+
+            if (($name === '') || ((int) $message['deleted_at'] > 0) || !ws_can_read_channel($viewer, ws_channel((int) $message['channel_id']))) {
+                continue;
+            }
+
+            $card = ws_page_card((int) $message['id'], (int) $message['file_id'], false);
+
+            if ($card) {
+                $out[(int) $answer_id][] = array('file_id' => (int) $message['file_id'], 'name' => pg_row_own_name($name, (int) $message['file_id']))
+                    + array_intersect_key($card, array('frame' => 1, 'sandbox' => 1));
+            }
+        }
+    }
+
+    return $out;
+}
+
 /* ---------------------------------------------------------------------------
    Download
    ------------------------------------------------------------------------ */
 
 /**
- * The canvas message of a talk the viewer reads, by its file: the talk's
- * read gate asked again. Null for a file of a channel, of another person's
- * talk, or deleted.
+ * The canvas message of a talk or a channel the viewer reads, by its file:
+ * the read gate asked again. Null for a file of another person's talk, of a
+ * channel's earlier conversation, or deleted.
  *
  * @param array $viewer  ws_viewer()
  * @param int   $file_id
@@ -298,7 +355,7 @@ function ws_talk_design_reach($viewer, $file_id)
     $message = ($file_id > 0) ? db_item("SELECT * FROM ws_messages WHERE file_id = '" . $file_id . "' AND deleted_at = 0 ORDER BY id LIMIT 1") : null;
     $channel = $message ? ws_channel((int) $message['channel_id']) : null;
 
-    if (!$channel || !ws_channel_is_assistant_talk($channel) || !ws_can_read_channel($viewer, $channel)) {
+    if (!$channel || !ws_can_read_channel($viewer, $channel) || ws_message_in_past($message)) {
         return null;
     }
 
@@ -352,24 +409,12 @@ function ws_talk_document_pdf($document)
         return false;
     }
 
-    $cache = PG_FUNCTIONS_DIR . '/data/cache/dompdf';
-
-    if (!is_dir($cache)) {
-        @mkdir($cache, 0755, true);
-    }
-
     $text = (string) ($document['text'] ?? '');
     $html = function_exists('ws_render_body') ? ws_render_body($text, array(), null, false, null, null, true) : nl2br(h($text));
-    $options = new \Dompdf\Options();
-    $options->setIsRemoteEnabled(false);
-    $options->setIsPhpEnabled(false);
-    $options->setDefaultFont('DejaVu Sans');
-    $options->setChroot(PG_FUNCTIONS_DIR);
-    $options->setFontCache($cache);
-    $options->setTempDir($cache);
-    $options->setLogOutputFile('');
 
-    $dompdf = new \Dompdf\Dompdf($options);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pdf_options.php');
+
+    $dompdf = new \Dompdf\Dompdf(pg_pdf_options($html, $hold));
     pg_pdf_rtl_prepare($dompdf, ws_talk_document_pdf_html((string) ($document['title'] ?? ''), $html));
     $dompdf->loadHtml(pg_pdf_drawable_text(ws_talk_document_pdf_html((string) ($document['title'] ?? ''), $html)), 'UTF-8');
     $dompdf->setPaper('A4', 'portrait');
@@ -399,7 +444,7 @@ function ws_talk_download_name($title, $extension)
  *
  *   { file_id, kind: open }          -> { doc, name, editor }
  *   { file_id, kind: pptx, slides }  -> { name, data } (base64)
- *   { message_id, index, kind: document } -> { name, data } (base64)
+ *   { message_id or request_id (a run on a task), index, kind: document } -> { name, data } (base64)
  *
  * @param array $viewer  ws_viewer()
  * @param array $request
@@ -411,14 +456,26 @@ function ws_talk_download($viewer, $request)
     $refused = array('status' => 'error', 'message' => lang('Invalid request.'));
 
     if ($kind === 'document') {
-        $message = ws_message((int) ($request['message_id'] ?? 0));
-        $channel = $message ? ws_channel((int) $message['channel_id']) : null;
+        $request_id = (int) ($request['request_id'] ?? 0);
 
-        if (!$channel || ((int) $message['deleted_at'] > 0) || !ws_channel_is_assistant_talk($channel) || !ws_can_read_channel($viewer, $channel)) {
-            return $refused;
+        if ($request_id > 0) {
+            // A run's document, for whoever may see the task.
+            $task_id = (int) db_value("SELECT task_id FROM ws_ai_requests WHERE id = '" . $request_id . "'");
+
+            if (($task_id <= 0) || !ws_can_see_task($viewer, ws_task($task_id))) {
+                return $refused;
+            }
+        } else {
+            $message = ws_message((int) ($request['message_id'] ?? 0));
+            $channel = $message ? ws_channel((int) $message['channel_id']) : null;
+
+            if (!$channel || ((int) $message['deleted_at'] > 0) || !ws_can_read_channel($viewer, $channel)) {
+                return $refused;
+            }
+
+            $request_id = (int) db_value("SELECT id FROM ws_ai_requests WHERE reply_message_id = '" . (int) $message['id'] . "' LIMIT 1");
         }
 
-        $request_id = (int) db_value("SELECT id FROM ws_ai_requests WHERE reply_message_id = '" . (int) $message['id'] . "' LIMIT 1");
         $documents = ($request_id > 0) ? array_values((array) (ws_talk_work_file($request_id)['documents'] ?? array())) : array();
         $document = $documents[(int) ($request['index'] ?? -1)] ?? null;
         $pdf = is_array($document) ? ws_talk_document_pdf($document) : false;

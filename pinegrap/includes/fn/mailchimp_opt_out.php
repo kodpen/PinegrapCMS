@@ -28,13 +28,14 @@ const PG_MAILCHIMP_OPT_OUT_ROW = 'mailchimp_opt_out_sent_';
  * The addresses that refused: one of their contacts did
  * (pg_contact_refused_sql()) and none is opted in. The campaign send leaves
  * out an address nobody asked as well (pg_email_campaign_address_refused());
- * MailChimp is not told to unsubscribe that one.
+ * MailChimp is not told to unsubscribe that one. An address comes once for
+ * each contact: a DISTINCT would drop one that differs by an accent alone.
  *
  * @return string
  */
 function pg_mailchimp_opt_out_query()
 {
-    return "SELECT DISTINCT out_contact.email_address AS address
+    return "SELECT out_contact.email_address AS address
         FROM contacts AS out_contact
         WHERE
             " . pg_contact_refused_sql('out_contact') . "
@@ -42,7 +43,7 @@ function pg_mailchimp_opt_out_query()
             AND NOT EXISTS (
                 SELECT 1 FROM contacts AS in_contact
                 WHERE
-                    (in_contact.email_address = out_contact.email_address)
+                    " . pg_email_address_outer_sql('in_contact.email_address', 'out_contact.email_address', 'out_contact.id') . "
                     AND (in_contact.opt_in = '1'))";
 }
 
@@ -195,12 +196,12 @@ function pg_mailchimp_opt_out_moved(array $opted_out)
     $addresses = array();
 
     foreach (array_chunk(pg_mailchimp_opt_out_former(db_items(pg_mailchimp_moved_query()), $opted_out), 500, true) as $former) {
-        $list = "'" . implode("', '", array_map('e', array_keys($former))) . "'";
+        $list = array_map('strval', array_keys($former));
 
         $addresses = array_merge($addresses, pg_mailchimp_opt_out_unused(
             $former,
-            db_items("SELECT email_address FROM contacts WHERE email_address IN (" . $list . ")"),
-            db_items("SELECT user_email, user_contact FROM user WHERE user_email IN (" . $list . ")")));
+            db_items("SELECT email_address FROM contacts WHERE " . pg_email_addresses_sql('email_address', $list)),
+            db_items("SELECT user_email, user_contact FROM user WHERE " . pg_email_addresses_sql('user_email', $list))));
     }
 
     return $addresses;

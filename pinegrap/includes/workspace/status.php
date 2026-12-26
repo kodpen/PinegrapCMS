@@ -148,10 +148,10 @@ function ws_status_facts($viewer, $channel)
 
     $decisions = array();
 
-    foreach ((array) db_items("SELECT id, body FROM ws_messages
+    foreach (ws_rows_as_read($viewer, (array) db_items("SELECT id, body FROM ws_messages
         WHERE channel_id = '" . $channel_id . "' AND kind = 'decision' AND deleted_at = 0
             AND GREATEST(marked_at, created_at) >= '" . $week_ago . "'
-        ORDER BY id DESC LIMIT 5") as $row) {
+        ORDER BY id DESC LIMIT 5")) as $row) {
         $lines = preg_split('/\r?\n/', trim((string) $row['body']));
         $line = ws_plain_excerpt($viewer, (string) $lines[0], 160);
 
@@ -513,11 +513,12 @@ function ws_checkin_start_check($viewer, $channel, $question, $options = array()
  * @param string $question
  * @param int    $app_id        the application it is asked as, 0 for the person
  * @param int    $via_client_id the OAuth client a person's question is asked through
+ * @param bool   $unattended    a flow or a scheduled action asks it (ws_message_send())
  * @return array ok, error, message_id, checkin_id
  */
-function ws_checkin_start($viewer, $channel, $question, $app_id = 0, $via_client_id = 0)
+function ws_checkin_start($viewer, $channel, $question, $app_id = 0, $via_client_id = 0, $unattended = false)
 {
-    $options = array('app_id' => (int) $app_id, 'via_client_id' => (int) $via_client_id);
+    $options = array('app_id' => (int) $app_id, 'via_client_id' => (int) $via_client_id, 'unattended' => (bool) $unattended);
     $checked = ws_checkin_start_check($viewer, $channel, $question, $options);
 
     if (!$checked['ok']) {
@@ -919,7 +920,7 @@ function ws_status_action($viewer, $action, $request)
         // Can take a few seconds: the form shows that it is writing.
         case 'ws_status_ai':
             if (function_exists('set_time_limit')) {
-                @set_time_limit(ws_ai_call_timeout() + 15);
+                pg_time_limit(ws_ai_call_timeout() + 15);
             }
 
             $text = ws_status_ai_draft($viewer, $channel, ws_status_facts($viewer, $channel));

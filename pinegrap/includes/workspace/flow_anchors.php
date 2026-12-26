@@ -318,7 +318,7 @@ function ws_flow_task_field_lists($viewer)
         return array();
     }
 
-    $ids = array_map('intval', array_column(ws_channels_for($viewer), 'id'));
+    $ids = ws_channel_ids_for($viewer);
     $out = array();
 
     if (empty($ids)) {
@@ -337,12 +337,32 @@ function ws_flow_task_field_lists($viewer)
 }
 
 /**
+ * Where a submitted form's record came from, as form.submitted says it in
+ * source (api_webhook_event_payloads()): each value with the words the flow
+ * editor shows for it. Pure.
+ *
+ * @return array value => label
+ */
+function ws_flow_form_sources()
+{
+    return array(
+        'site'      => lang('Sent on the site'),
+        'draft'     => lang('Saved for later, completed afterwards'),
+        'panel'     => lang('Added in the panel'),
+        'api'       => lang('Added through the API'),
+        'workspace' => lang('Added in the Workspace'),
+        'order'     => lang('Made by an order'),
+    );
+}
+
+/**
  * What each event's payload gives {{trigger.<field>}} beside its name and
  * record: the single values the code that announces it always sends
  * (pg_announce(), ws_event()); a list (a task's assignees, a delivery's
- * parcels) is never one. Pure.
+ * parcels) is never one. A value that is one of a few carries them in
+ * values (value => label), so a condition offers a list. Pure.
  *
- * @return array event => list of key, type, label
+ * @return array event => list of key, type, label, values
  */
 function ws_flow_event_outputs()
 {
@@ -398,7 +418,7 @@ function ws_flow_event_outputs()
         $value('name', 'text', lang('Guest\'s name')));
     // Volunteer shifts (pg_volunteer_event_payload()).
     $volunteer = array($value('programme', 'text', lang('Programme')), $value('contact_id', 'number', lang('Contact')));
-    $place = array_merge($volunteer, array($value('shift_id', 'number', lang('Shift')), $value('role_name', 'text', lang('Role')), $value('place', 'text', lang('Place')),
+    $place = array_merge($volunteer, array($value('shift_id', 'number', lang('Shift')), $value('role_name', 'text', (lang(array('string' => 'Role (of a volunteer)', 'if_known' => true)) ?? lang('Role'))), $value('place', 'text', lang('Place')),
         $value('start_at', 'text', lang('Start'))));
     $booking = array($value('name', 'text', lang('Name')), $value('email', 'text', lang('E-mail')), $value('start_at', 'text', lang('Start')),
         $value('end_at', 'text', lang('End')), $value('status', 'text', lang('Status')), $value('service_name', 'text', lang('Service')),
@@ -410,6 +430,9 @@ function ws_flow_event_outputs()
         $value('desk_name', 'text', lang('Desk')), $value('state', 'text', lang('Status')), $value('name', 'text', lang('Name')),
         $value('phone', 'text', lang('Mobile number')), $value('email', 'text', lang('E-mail')), $value('contact_id', 'number', lang('Contact')),
         $value('booking_id', 'number', lang('Booking')));
+
+    // A proof of an order line (pg_order_proof_event_payload()).
+    $proof = array($order, $value('order_item_id', 'number', lang('Order line')), $value('version', 'number', lang('Version')), $value('proof_id', 'number', lang('Proof')));
 
     return array(
         'order.created'          => array($order),
@@ -423,6 +446,9 @@ function ws_flow_event_outputs()
         'order.return.approved'  => $return,
         'order.return.received'  => $return,
         'order.return.refunded'  => array_merge($return, array($value('refund_method', 'text', lang('How it was refunded')))),
+        'order.proof.sent'       => $proof,
+        'order.proof.approved'   => array_merge($proof, array($value('answered_by', 'text', lang('Answered by (buyer or staff)')))),
+        'order.proof.changes_requested' => $proof,
         'marketplace.order.imported' => array($order, $value('provider', 'text', lang('Marketplace')), $value('remote_order_id', 'text', lang('The marketplace\'s order number'))),
         'shipment.problem'       => $problem,
         'shipment.problem_resolved' => array_merge($problem, array($value('reason', 'text', lang('What settled it')))),
@@ -443,7 +469,8 @@ function ws_flow_event_outputs()
         'stock.low'              => array($value('name', 'text', lang('Product')), $value('quantity', 'number', lang('Quantity')), $value('threshold', 'number', lang('Threshold'))),
         'customer.created'       => array($value('email', 'text', lang('E-mail'))),
         'customer.updated'       => array($value('email', 'text', lang('E-mail'))),
-        'form.submitted'         => array(),
+        // order_id only for a record an order made.
+        'form.submitted'         => array($value('source', 'text', lang('Where the record came from')) + array('values' => ws_flow_form_sources()), $value('order_id', 'number', lang('Order'))),
         'application.scored'     => array($value('reference_code', 'text', lang('Reference code')), $value('program_name', 'text', lang('Programme')), $value('category', 'text', lang('Category')),
             $value('round', 'number', lang('Round')), $value('total', 'number', lang('Weighted total')), $value('score_raw', 'number', lang('Mean')), $value('reviews_sent', 'number', lang('Reviews sent'))),
         'application.decided'    => array($value('reference_code', 'text', lang('Reference code')), $value('program_name', 'text', lang('Programme')), $value('category', 'text', lang('Category')),
@@ -464,7 +491,7 @@ function ws_flow_event_outputs()
         'prototype.changes_requested' => array_merge($prototype, array($value('note', 'text', lang('Note')))),
         'prototype.commented'    => array_merge($prototype, array($value('text', 'text', lang('Comment')), $value('parent_id', 'number', lang('Answers comment')))),
         'calendar_event.reserved' => array($value('recurrence_number', 'number', lang('Repeat')), $value('quantity', 'number', lang('Quantity')), $value('order_id', 'number', lang('Order')), $order, $value('contact_id', 'number', lang('Contact')),
-            $value('start_at', 'text', lang('The reserved start'))),
+            $value('start_at', 'text', lang('The reserved start')), $value('end_at', 'text', lang('The reserved end'))),
         'booking.created'        => $booking,
         'booking.confirmed'      => $booking,
         'booking.rescheduled'    => $booking,
@@ -486,7 +513,8 @@ function ws_flow_event_outputs()
         'erp.edoc.received'      => array($value('gib_number', 'text', lang('Document number')), $value('invoice_type', 'text', lang('Type')), $value('issue_date', 'text', lang('Issue date')),
             $value('supplier_title', 'text', lang('Supplier')), $value('supplier_tax_number', 'text', lang('Tax number')), $value('currency', 'text', lang('Currency'))),
         'erp.quote.accepted'     => $quote,
-        'erp.quote.rejected'     => $quote,
+        'erp.quote.rejected'     => array_merge($quote, array($value('answered_by', 'text', lang('Answered by')), $value('note', 'text', lang('Note')))),
+        'erp.quote.change_requested' => array_merge($quote, array($value('note', 'text', lang('Note')))),
         'course.completed'       => array($value('name', 'text', lang('Course')), $value('user_id', 'number', lang('User')), $value('contact_id', 'number', lang('Contact')),
             $value('completed_at', 'text', lang('Completed on'))),
         'feedback.received'      => $feedback,
@@ -1045,7 +1073,7 @@ function ws_flow_anchor_set_status($flow_id, $status)
  *
  * @param array $flow
  * @param array $trigger the box that starts the flow
- * @param array $fill    what ws_scheduled_execute() hands its step
+ * @param array $fill    what ws_scheduled_execute() hands its step, and by_hand, by_user
  * @return array
  */
 function ws_flow_anchor_context($flow, $trigger, $fill)
@@ -1057,6 +1085,11 @@ function ws_flow_anchor_context($flow, $trigger, $fill)
         'flow_name'  => (string) ($flow['name'] ?? ''),
         'sched_run'  => (int) ($fill['run_id'] ?? 0),
     );
+
+    // Who pressed Run now (ws_flow_run_starter()).
+    if (!empty($fill['by_hand']) && ((int) ($fill['by_user'] ?? 0) > 0)) {
+        $context['by_hand'] = (int) $fill['by_user'];
+    }
 
     // A converted action's run: its steps write as the action, and the end
     // of the run is written back to the action's run.
@@ -1575,7 +1608,7 @@ function ws_flow_run_now($viewer, $flow, $data = array())
         $token = 'now.' . bin2hex(random_bytes(16));
     }
 
-    $ran = ws_scheduled_execute($anchor['id'], true, array('start_key' => ws_flow_start_key($token)));
+    $ran = ws_scheduled_execute($anchor['id'], true, array('start_key' => ws_flow_start_key($token), 'by_user' => (int) $viewer['id']));
     $run = ws_flow_run_for_token($viewer, $flow_id, $token);
 
     // Not run: another request holds the anchor (the same token's run is

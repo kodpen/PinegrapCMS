@@ -718,6 +718,8 @@ $request_widgets = array(
                 $detail(lang('Kind'), '', lang('Kind'), $bound($sample_kind, 'kind')),
                 $detail(lang('Reply by'), '', lang('Reply by'), $bound($contact_choices[0][1], 'reply_by')),
                 $detail(lang('Name'), '', lang('Name'), $sender_name(), true),
+                $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
             ),
             lang('Message'), $sample_message, 'message',
@@ -771,6 +773,8 @@ $request_widgets = array(
                 $detail(lang('When'), '', lang('When'), $viewing_when(), true),
                 $detail(lang('Number of people'), '', lang('Number of people'), $bound($sample_party, 'party')),
                 $detail(lang('Name'), '', lang('Name'), $sender_name(), true),
+                $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
             ),
             lang('Notes'), $sample_note, 'notes',
@@ -781,7 +785,7 @@ $request_widgets = array(
         lang('No messages yet. The gallery confirms the time here.'), lang('Write to us')),
 
     'my_viewings_list' => $request_list('my_viewings', 'viewing', 'viewing_view', $viewing_row, array(), '',
-        lang('No private viewings yet. Book one and see the works with someone from the gallery.')),
+        lang('No viewing requests yet. Ask for one and see the works with someone from the gallery.')),
 
     'staff_viewings_list' => $request_list('staff_viewings', 'viewing', 'viewing_view', $viewing_row,
         array('first_name', 'last_name', 'email', 'exhibition', 'party', 'status'),

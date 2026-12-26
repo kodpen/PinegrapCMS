@@ -9,7 +9,7 @@ module: importers
 - Why: before #13340 the first pass and `_next()` compared the whole cell, so a virtual or downloadable variation was not gathered under its parent. It failed as an orphan ("Its parent product … is not in the file") and its parent was refused with no variation.
 
 ## When is the sale price the price?
-- `pg_import_woocommerce_money($row, $today)`: only when today (server date, Y-m-d) is not before `Date sale price starts` and not after `Date sale price ends`; both days count, an empty or unreadable day sets no limit. Outside them the regular price is the price and there is no compare-at price.
+- `pg_import_woocommerce_money($row, $today)`: only when today (server date, Y-m-d) is not before `Date sale price starts` and not after `Date sale price ends`; both days count, an empty, zero (0000-00-00) or unreadable day sets no limit. Outside them the regular price is the price and there is no compare-at price.
 - Why: the export keeps a sale planned for later in Sale price with its days; before #13340 the product sold at the sale price from the import on.
 
 Tests: `test_import_woocommerce_virtual_variations`, `test_import_woocommerce_sale_window` in `tests/import_woocommerce_test.php`.

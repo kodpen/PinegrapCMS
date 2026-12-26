@@ -6,7 +6,8 @@
  * the same orders' Order Report, API sales report and Profit and loss lines,
  * for the shop given as JSON in the first argument, on an in-memory SQLite
  * copy of the tables they read, in a PHP of its own so its stubs meet no other
- * test's functions. Prints one JSON object for tests/gift_card_sales_test.php.
+ * test's functions. Prints one JSON object for tests/gift_card_sales_test.php
+ * and tests/erp_profit_workbook_test.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -91,8 +92,10 @@ function waf_table_has_column($table, $column) { return pg_schema_has($table, $c
 function pg_config_text($key) { return ''; }
 function pg_config_text_save($key, $value) { return true; }
 function api_money($amount) { return (int) $amount; }
+// This shop's refunds name no lines, so no unit was given back before it was sent.
+function pg_orders_units_to_send(array $order_ids, $now = null) { return array(); }
 
-foreach (array('fn/ecommerce', 'fn/order_currency', 'fn/order_discount_donation', 'fn/order_report', 'erp/bootstrap', 'fn/gift_card_sales',
+foreach (array('fn/ecommerce', 'fn/tax_inside', 'fn/order_currency', 'fn/order_discount_donation', 'fn/order_report', 'erp/bootstrap', 'fn/gift_card_sales',
     'api/resources/reports', 'dashboard/v2/cards/goals', 'dashboard/widgets/widget_3') as $file) {
     require_once(PG_FUNCTIONS_DIR . '/includes/' . $file . '.php');
 }
@@ -103,6 +106,28 @@ $out = array('queries' => count($queries), 'products' => pg_gift_card_sale_produ
 $out['sold'] = array_map(function ($sale) { return $sale['sold']; }, $sales);
 $out['carts'] = array_map(function ($sale) { return $sale['sold']; }, $carts);
 $out['between'] = pg_gift_card_sales_between($shop['from'], $shop['to']);
+
+// The labels and amounts of the Profit and loss workbook's first sheet, for a
+// report of the same days with nothing else in it.
+if (class_exists('ZipArchive')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/xlsx_write.php');
+    $path = tempnam(sys_get_temp_dir(), 'pgt');
+    erp_profit_workbook(array(
+        'from' => $shop['from'], 'to' => $shop['to'], 'totals' => erp_profit_finish(erp_profit_blank()), 'months' => array(), 'products' => array(), 'accounts' => array(),
+        'orders' => array('included' => false), 'expenses' => array('categories' => array()), 'exchange_rows' => 0, 'rounding_rows' => 0, 'uncosted_lines' => 0, 'zero_cost_lines' => 0,
+        'goods_lost' => array('returns' => array('rows' => 0), 'not_back' => array('rows' => 0), 'counts' => array('rows' => 0), 'picks' => array('rows' => 0)),
+    ), $path);
+    $zip = new ZipArchive();
+    $zip->open($path);
+    preg_match_all('/<row [^>]*>(.*?)<\/row>/s', (string) $zip->getFromName('xl/worksheets/sheet1.xml'), $rows);
+    $zip->close();
+    unlink($path);
+
+    foreach ($rows[1] as $row) {
+        preg_match_all('/<(?:v|t xml:space="preserve")>([^<]*)</', $row, $cells);
+        $out['workbook'][] = $cells[1];
+    }
+}
 
 // The Order Report's grand total and the API's days, over the placed orders.
 $grand = pg_order_report_bucket('');

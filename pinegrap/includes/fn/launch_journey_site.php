@@ -191,15 +191,20 @@ function pg_launch_journey_taxes_shipping_facts()
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
     $no_zone = pg_product_no_zone_on_sale();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/zone_without_method.php');
+    $unserved = pg_zone_unserved_on_sale();
+    $method_set = (bool) db_value(pg_shipping_method_reaches_sql());
 
     return pg_launch_journey_taxes_shipping_missing(array(
         'tax_on'      => defined('ECOMMERCE_TAX') && ECOMMERCE_TAX,
         'tax_set'     => pg_tax_by_country_on() || (bool) db_value(pg_tax_zone_covers_sql()),
         'shipping_on' => defined('ECOMMERCE_SHIPPING') && ECOMMERCE_SHIPPING,
-        'method_set'  => (bool) db_value(pg_shipping_method_reaches_sql()),
+        'method_set'  => $method_set,
+        'method_protected' => !$method_set && pg_shipping_method_protected_reaches(),
         'zone_set'    => !empty($no_zone['has_zone']),
         'zone_any'    => !empty($no_zone['any_zone']),
         'no_zone'     => (int) ($no_zone['products'] ?? 0),
+        'zones_unserved' => (array) ($unserved['zones'] ?? array()),
         'on_sale'     => (int) $sale['on_sale'],
         'taxable'     => (int) $sale['taxable'],
         'shippable'   => (int) $sale['shippable'],
@@ -367,6 +372,13 @@ function pg_launch_journey_facts($user, $purpose)
     $facts['mail_ready'] = pg_mail_settings_ready();
     if ($facts['mail_ready']) {
         $facts += pg_launch_journey_mail_facts(pg_mail_domain_health());
+
+        // A shop's shipping e-mail leaves as a campaign does, and campaigns
+        // do not follow the way chosen for system e-mail by themselves.
+        if ($shop) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_sending_rows.php');
+            $facts['mail_automatic_php'] = (pg_mail_way_read('campaign')['way'] === 'mail');
+        }
     }
 
     // Legal texts: the personal-data notice, cookie consent, and a shop's

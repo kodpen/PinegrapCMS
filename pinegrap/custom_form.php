@@ -20,6 +20,8 @@
 define('PG_CUSTOM_FORM_ENTRY', true);
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_finish.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_account_mails.php');
 
 // The visitor is back from a payment service's 3-D Secure or hosted page for
 // a form's fee: the service's request carries no form token
@@ -194,8 +196,8 @@ if (USER_LOGGED_IN == true) {
                 contacts.business_country
              FROM user
              LEFT JOIN contacts ON user.user_contact = contacts.id
-             WHERE user.user_username = ?";
-    $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error('Query failed.');
+             WHERE " . pg_email_address_sql('user.user_username', $_SESSION['sessionusername']);
+    $result = db_q($query, array()) or output_error('Query failed.');
     $row = mysqli_fetch_assoc($result);
     $user_id = $row['user_id'];
     $contact_id = $row['contact_id'];
@@ -222,16 +224,22 @@ if (check_view_access($folder_id) == false) {
 
 /* end: check that user has access to submit this form */
 
+// The page the form was drawn on, which goes on showing what the form led to.
+$drawn_on = pg_safe_redirect_path($_POST['send_to'] ?? '', PATH . encode_url_path(get_page_name((int) $_POST['page_id'])));
+
 // if form is disabled, output error
 if (!$enabled) {
-    output_error(lang('The form is disabled.'));
+    output_error(pg_cf_late_refusal_html($drawn_on));
 }
+
+// Two devices of one member are asked one after the other.
+require_once(dirname(__FILE__) . '/includes/fn/form_one_answer.php');
+pg_form_one_answer_hold((int) $_POST['page_id'], $return_settings, (int) $user_id);
 
 // A signed-in visitor who already sent the form is not shown it again ("If User
 // has already submitted form in the past, then show"), so a second answer is not
 // stored either: the visitor goes to the page or the message the form shows. Staff
 // who opened the form from the panel or in edit mode may send it.
-$drawn_on = pg_safe_redirect_path($_POST['send_to'] ?? '', PATH . encode_url_path(get_page_name((int) $_POST['page_id'])));
 $answered = pg_cf_answered_screen((int) $_POST['page_id'], $return_settings,
     check_edit_access($folder_id) && ((($_POST['office_use_only'] ?? '') === 'true') || pg_cf_answered_from_panel($drawn_on)));
 
@@ -245,7 +253,7 @@ if ($answered['show'] != '') {
 $application_refusal = pg_application_submit_refusal((int) $_POST['page_id']);
 
 if ($application_refusal !== '') {
-    output_error(h($application_refusal));
+    output_error(pg_cf_late_refusal_html($drawn_on, $application_refusal));
 }
 
 include_once('liveform.class.php');
@@ -312,6 +320,9 @@ while ($row = mysqli_fetch_assoc($result)) {
     $fields[] = $row;
 }
 
+// A question taken off the page with its answers kept is not asked here.
+$fields = array_values(pg_cf_asked_fields($fields, is_string($_POST['page_id'] ?? null) ? (int) $_POST['page_id'] : 0));
+
 // The hidden fields the form carries, the CAPTCHA answer, and every field but a
 // check box group or a multi-select post a single value. The CAPTCHA honeypot
 // (body) is left out: anything in it, an array too, marks the submitter a bot.
@@ -360,7 +371,7 @@ if (
 $pretty_urls = check_if_pretty_urls_are_enabled($_POST['page_id']);
 
 // A reference takes the records the form offered this visitor.
-$collection_kinds = pg_reference_visitor_kinds(pg_coll_field_kinds(is_string($_POST['page_id'] ?? null) ? (int) $_POST['page_id'] : 0));
+$collection_kinds = pg_reference_visitor_kinds(pg_coll_field_kinds(is_string($_POST['page_id'] ?? null) ? (int) $_POST['page_id'] : 0), array(), $liveform);
 
 // The query of the address the form was drawn on: ?show_<field id>=false
 // there draws the field hidden, and it still posts its default
@@ -617,7 +628,8 @@ foreach ($fields as $field_key => $field) {
                     'id' => $row['id'],
                     'data' => is_scalar($liveform->get_field_value($row['id'])) ? (string) $liveform->get_field_value($row['id']) : '',
                     'kind' => $collection_kinds[(int) $row['id']]['kind'] ?? '',
-                    'rss' => $row['rss_field']);
+                    'rss' => $row['rss_field'],
+                    'office_use_only' => $row['office_use_only']);
             }, $fields)))
             && ((string) $address_field['id'] === (string) $field['id'])
         ) {
@@ -885,6 +897,10 @@ if ($liveform->check_form_errors() == false) {
     // answer: set by the last field bound to opt_in, as that one is stored.
     $contact_opt_in_asked = false;
 
+    // A yes that is not written here: with double opt-in the press on the
+    // mailed link writes it.
+    $contact_opt_in_waits = false;
+
     // The same for the SMS marketing question, a field bound to opt_in_sms:
     // no contacts column holds it, so its posted value is kept here for the
     // consent log.
@@ -897,6 +913,13 @@ if ($liveform->check_form_errors() == false) {
 
     // The signatures drawn on the form, stored after the loop.
     $signature_pending = array();
+
+    // How many options each check box field has: a box alone is one answer.
+    $box_options = array();
+
+    foreach ((array) db_items("SELECT form_field_id, COUNT(*) AS options FROM form_field_options WHERE page_id = '" . (int) $_POST['page_id'] . "' GROUP BY form_field_id") as $row) {
+        $box_options[(int) $row['form_field_id']] = (int) $row['options'];
+    }
     
     // loop through all fields
     foreach ($fields as $field_key => $field) {
@@ -932,6 +955,10 @@ if ($liveform->check_form_errors() == false) {
             $liveform->assign_field_value($field['id'], prepare_rich_text_editor_content_for_input(pg_sanitize_rich_text($liveform->get_field_value($field['id']))));
         }
         
+        if ($field['type'] == 'check box') {
+            $liveform->assign_field_value($field['id'], pg_cf_lone_box_value($liveform->get_field_value($field['id']), $box_options[(int) $field['id']] ?? 0));
+        }
+
         // if this field has multiple values (i.e. check box group or pick list)
         if (is_array($liveform->get_field_value($field['id'])) == true) {
             foreach ($liveform->get_field_value($field['id']) as $value) {
@@ -1015,13 +1042,14 @@ if ($liveform->check_form_errors() == false) {
                 // or carries its default, a designed hidden input is
                 // stored as a text box, and a field hidden through the
                 // address posts its default.
+                $contact_answer = pg_cf_opt_in_answer($field, $liveform->get_field_value($field['id']));
                 $field_asked = ($field['office_use_only'] == 0)
                     && pg_cf_type_has_options($field['type'])
                     && !(isset($send_to_query['show_' . $field['id']]) && ($send_to_query['show_' . $field['id']] === 'false'));
 
                 if (!pg_cf_contact_column($field['contact_field'])) {
                     $contact_sms_opt_in_asked = $field_asked && !isset($sms_question_dropped[$field_key]);
-                    $contact_sms_opt_in = $liveform->get_field_value($field['id']);
+                    $contact_sms_opt_in = $contact_answer;
 
                 // if contact_field is image and type is file upload we can use file id for connect to contact image
                 } else if(($field['contact_field'] == 'image') && ($field['type'] == 'file upload')){
@@ -1033,16 +1061,24 @@ if ($liveform->check_form_errors() == false) {
                     if($field['contact_field'] == 'image'){
                         $sql_update_contact .= "file_id = '0', ";
                     }
-                    $sql_update_contact .= $field['contact_field'] . " = '" . escape($liveform->get_field_value($field['id'])) . "', ";
+                    $contact_opt_in_by_staff = ($field['office_use_only'] == 1) && $office_use_only;
+                    $contact_opt_in_held = ($field['contact_field'] == 'opt_in')
+                        && pg_fs_opt_in_waits($double_opt_in, $contact_group_id, $field_asked, (int) $contact_answer === 1, $contact_opt_in_by_staff);
+
+                    if (!$contact_opt_in_held) {
+                        $sql_update_contact .= $field['contact_field'] . " = '" . escape($contact_answer) . "', ";
+                    }
 
                     if ($field['contact_field'] == 'opt_in') {
                         $contact_opt_in_asked = $field_asked;
+                        $contact_opt_in_waits = $contact_opt_in_held && $field_asked;
 
                         // A 0 out of a field the visitor did not see is no
                         // answer, unless staff filled the field in.
                         if (
-                            pg_contact_unasked_ready()
-                            && ($field_asked || (($field['office_use_only'] == 1) && $office_use_only) || ((int) $liveform->get_field_value($field['id']) === 1))
+                            !$contact_opt_in_held
+                            && pg_contact_unasked_ready()
+                            && ($field_asked || $contact_opt_in_by_staff || ((int) $contact_answer === 1))
                         ) {
                             $sql_update_contact .= "opt_in_unasked = '0', ";
                         }
@@ -1201,6 +1237,8 @@ if ($liveform->check_form_errors() == false) {
                 WHERE id = '$form_id'");
         }
 
+        pg_form_saved_keep_connect((int) $form_id, $reference_code, $connect_to_contact);
+
         $url = build_url(array(
             'url' => $liveform->get('send_to'),
             'parameters' => array($_POST['page_id'] . '_save_confirmation' => 'true')));
@@ -1349,7 +1387,7 @@ if ($liveform->check_form_errors() == false) {
             // A kiosk's browser is the next visitor's too and stays signed out:
             // the set password link goes by e-mail (pg_form_account_kiosk_mail()).
             if (!USER_LOGGED_IN && !pg_form_account_in_kiosk($_SESSION)) {
-                pg_session_sign_in($user_id, $username);
+                pg_session_sign_in($user_id, $username, 'form');
                 pg_form_account_mark($user_id);
 
                 // Bind this fresh session to a device token, so it is in the
@@ -1360,8 +1398,6 @@ if ($liveform->check_form_errors() == false) {
 
                 require_once(dirname(__FILE__) . '/connect_user_to_order.php');
                 connect_user_to_order();
-
-                log_activity(pg_log_lang(array('string' => 'user was auto-logged in by custom form auto-registration')), $_SESSION['sessionusername']);
             }
 
             // Update the submitter for the submitted form, so it matches
@@ -1384,380 +1420,49 @@ if ($liveform->check_form_errors() == false) {
         }
     }
 
-    $key_code = '';
+    // What the form gives: the offer's key code, the contact with its
+    // membership and groups, the private folder. The finish of a form saved
+    // for later calls the same function (includes/fn/form_gives.php).
+    $gives = pg_form_gives(array(
+        'page_id'                  => (int) $_POST['page_id'],
+        'form_id'                  => (int) $form_id,
+        'reference_code'           => $reference_code,
+        'complete'                 => ($complete == 1),
+        'contact_group_id'         => $contact_group_id,
+        'double_opt_in'            => $double_opt_in,
+        'membership'               => $membership,
+        'membership_days'          => $membership_days,
+        'membership_start_page_id' => $membership_start_page_id,
+        'offer'                    => $offer,
+        'offer_id'                 => $offer_id,
+        'offer_days'               => $offer_days,
+        'offer_eligibility'        => $offer_eligibility,
+        'quiz_need'                => $quiz_need,
+        'private'                  => $private,
+        'private_folder_id'        => $private_folder_id,
+        'private_days'             => $private_days,
+        'private_start_page_id'    => $private_start_page_id,
+        'fee_owed'                 => ($form_fee !== null),
+    ), array(
+        'user_id'             => $user_id,
+        'contact_id'          => $contact_id,
+        'email'               => $submitter_email_address,
+        'connect'             => ($connect_to_contact != 'false'),
+        'for_someone_else'    => $contact_for_someone_else,
+        'existing_user_found' => $auto_registration_existing_user_found,
+        'contact_groups'      => $contact_groups,
+        'address_over'        => ($form_address_outcome !== ''),
+        'own_contact'         => USER_LOGGED_IN && !$contact_for_someone_else,
+    ), array(
+        'sql'              => $sql_update_contact,
+        'opt_in_asked'     => $contact_opt_in_asked,
+        'opt_in_waits'     => $contact_opt_in_waits,
+        'sms_opt_in_asked' => $contact_sms_opt_in_asked,
+        'sms_opt_in'       => $contact_sms_opt_in,
+    ));
+    $contact_id = $gives['contact_id'];
+    $key_code = $gives['key_code'];
 
-    // If this form grants an offer, then deal with that.
-    if ($offer && $offer_id) {
-        $offer_code = db_value("SELECT code FROM offers WHERE id = '$offer_id'");
-
-        // If an offer was found, then continue.
-        if ($offer_code != '') {
-            // Assume the visitor is not eligible until we find out otherwise.
-            $eligible = false;
-
-            switch ($offer_eligibility) {
-                case 'everyone':
-                    $eligible = true;
-                    break;
-
-                case 'new_contacts':
-                    if (
-                        ($submitter_email_address != '')
-                        && !pg_cf_quiz_address_known($submitter_email_address, (int) $_POST['page_id'], $quiz_need)
-                    ) {
-                        $eligible = true;
-                    }
-
-                    break;
-                
-                case 'existing_contacts':
-                    if (
-                        ($submitter_email_address != '')
-                        && pg_cf_quiz_address_known($submitter_email_address, (int) $_POST['page_id'], $quiz_need)
-                    ) {
-                        $eligible = true;
-                    }
-
-                    break;
-            }
-
-            // If the visitor is eligible for the offer, then create key code.
-            if ($eligible == true) {
-                $key_code = $reference_code;
-
-                // A code with no end date keeps the zero date, as the panel writes it.
-                $expiration_date = '0000-00-00';
-
-                // If a number of validity days has been defined, then calculate expiration date.
-                if ($offer_days) {
-                    $expiration_date = date('Y-m-d', strtotime('+' . $offer_days . ' day'));
-                }
-
-                db(
-                    "INSERT INTO key_codes (
-                        code,
-                        offer_code,
-                        enabled,
-                        expiration_date,
-                        single_use,
-                        report,
-                        notes,
-                        user,
-                        timestamp)
-                    VALUES (
-                        '$key_code',
-                        '" . e($offer_code) . "',
-                        '1',
-                        '" . $expiration_date . "',
-                        '1',
-                        'offer_code',
-                        '',
-                        '" . (int) USER_ID . "',
-                        UNIX_TIMESTAMP())");
-
-                log_activity(pg_log_lang(array('string'=>'key code ({var:1}) was created because a custom form, that grants an offer, was submitted','vars'=>$reference_code)), $_SESSION['sessionusername'] ?? '');
-            }
-        }
-    }
-    
-    // If the custom form grants membership access, and if connect to contact is on, then update the contact's member id (i.e. reference code) and expiration date and set user's start page if necessary
-    if (($membership == 1) && ($membership_days > 0) && ($connect_to_contact != 'false')) {
-        // Create expiration date based on membership_days value, in calendar
-        // days: a clock change is no part of the count.
-        $expiration_date = date('Y-m-d', pg_calendar_days_later($membership_days));
-        
-        // Add member_id and expiration_date to query.
-        $sql_update_contact .= 
-            "member_id = '" . $reference_code . "', 
-            expiration_date = '" . $expiration_date . "', ";
-        
-        // if there is a membership start page selected for this custom form, then check if page still exists and set user's start page if necessary
-        if ($membership_start_page_id != 0) {
-            // check if membership start page still exists
-            $query = "SELECT page_id FROM page WHERE page_id = ?";
-            $result = db_q($query, array((string) $membership_start_page_id)) or output_error('Query failed.');
-            
-            // if the membership start page still exists, then continue to set user's start page
-            if (mysqli_num_rows($result) > 0) {
-                $query = "UPDATE user SET user_home = ? WHERE user_id = ?";
-                $result = db_q($query, array((string) $membership_start_page_id, (string) $user_id)) or output_error('Query failed.');
-            }
-        }
-    }
-    
-    // if contact needs to be updated, create contact if necessary and then update contact
-    if ($sql_update_contact) {
-        // if contact does not exist, create new contact
-        if (!$contact_id) {
-            $query = "INSERT INTO contacts
-                     SET
-                        description = '',
-                        " . pg_cf_new_contact_opt_in_sql((int) $contact_group_id) . ",
-                        user = ?,
-                        timestamp = UNIX_TIMESTAMP()";
-            $result = db_q($query, array((int) $user_id)) or output_error('Query failed.');
-            $contact_id = mysqli_insert_id(db::$con);
-            $new_contact_id = $contact_id;
-
-            // If there is a user for this submitted form,
-            // and it is not an existing user that was found via auto-registation
-            // then connect contact record to user record.
-            // We don't want to connect the contact to the user record
-            // if the user was found via auto-registation,
-            // because this visitor did not login as that user,
-            // so we don't want the visitor to be allowed to destroy
-            // and existing connection to some other contact. A form filled
-            // in for somebody else is not connected to the signed-in user
-            // either: the contact is that other person's.
-            if (($user_id) && ($auto_registration_existing_user_found == false) && !$contact_for_someone_else) {
-                $query = "UPDATE user SET user_contact = ? WHERE user_id = ?";
-                $result = db_q($query, array((string) $contact_id, (string) $user_id)) or output_error('Query failed.');
-            }
-        }
-        
-        // a contact made above is traced once it is filled in, as a create
-        $audit_before = empty($new_contact_id) ? pg_audit_fetch('contacts', (int) $contact_id) : array();
-        $query = "UPDATE contacts
-                 SET
-                    $sql_update_contact
-                    user = '" . (int) $user_id . "',
-                    timestamp = UNIX_TIMESTAMP()
-                 WHERE id = '$contact_id'";
-        $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-
-        if (empty($new_contact_id)) {
-            pg_audit_site_record('update', 'contacts', (int) $contact_id, $audit_before);
-        } else {
-            // A new contact of an address that turned off all e-mail keeps
-            // that, unless the form asked or signs up to a mailing list.
-            pg_cf_new_contact_keep_opt_out((int) $contact_id, $contact_opt_in_asked, (int) $contact_group_id);
-        }
-
-        // The visitor's answers go to the consent log as stored: the opt_in
-        // column keeps the posted value cast to an integer; the SMS answer
-        // counts only while SMS is ready and the contact has a mobile number
-        // after the save (pg_cf_sms_answers()). A contact filled in for
-        // somebody else holds that person's values, not the visitor's answer.
-        // A repeated answer writes nothing (pg_consent_log_answers()).
-        if (($contact_opt_in_asked || $contact_sms_opt_in_asked) && !$contact_for_someone_else) {
-            $consent_contact = db_item("SELECT email_address, opt_in, mobile_phone, home_country, business_country FROM contacts WHERE id = '" . (int) $contact_id . "'");
-
-            if ($consent_contact) {
-                $consent_answers = pg_cf_sms_answers($contact_sms_opt_in_asked, $consent_contact['mobile_phone'], $contact_sms_opt_in, pg_sms_contact_countries($consent_contact));
-
-                if ($contact_opt_in_asked) {
-                    $consent_answers['email:marketing'] = ((int) $consent_contact['opt_in'] === 1);
-                }
-
-                pg_consent_log_answers(
-                    array(
-                        'email' => $consent_contact['email_address'],
-                        'user_id' => (int) $user_id,
-                        'contact_id' => (int) $contact_id),
-                    $consent_answers,
-                    'form');
-            }
-        }
-    }
-
-    // Announced only now: the row above was created empty and has just been
-    // filled in from the submitted form.
-    if (!empty($new_contact_id)) {
-        pg_audit_site_record('create', 'contacts', (int) $new_contact_id);
-        pg_announce_contact_created($new_contact_id, null, $form_address_outcome !== '');
-    }
-    
-    // A completed entry on a volunteer programme's form becomes an
-    // application of that contact (includes/fn/volunteer_programmes.php).
-    if ($contact_id && ($complete == 1)) {
-        pg_volunteer_application_record((int) ($_POST['page_id'] ?? 0), (int) $form_id, (int) $contact_id);
-    }
-
-    // if there is a contact, then add contact to contact groups and connect contact to submitted form
-    if ($contact_id) {
-        // The form's own group. With double opt-in the contact joins it only
-        // through the confirmation link (includes/fn/form_subscription.php).
-        // Kept apart because the loop below reuses $contact_group_id.
-        $form_contact_group_id = (int) $contact_group_id;
-        $form_contact_group_held = ($double_opt_in === 1)
-            && ($form_contact_group_id > 0)
-            && pg_fs_hold_group($double_opt_in, $form_contact_group_id, pg_fs_is_member($contact_id, $form_contact_group_id))
-            && (pg_fs_group($form_contact_group_id) !== null);
-
-        // if contact group is set for custom form, add it to array
-        if (($contact_group_id != 0) && !$form_contact_group_held) {
-            $contact_groups[] = $contact_group_id;
-        }
-        
-        // if the custom form grants membership access,
-        // and the membership contact group is set,
-        // and the membership contact group has not already been added to the contact groups array
-        // then add membership contact group to contact groups array
-        if (($membership == 1) && ($membership_days > 0) && (MEMBERSHIP_CONTACT_GROUP_ID != 0) && (in_array(MEMBERSHIP_CONTACT_GROUP_ID, $contact_groups) == false)) {
-            $contact_groups[] = MEMBERSHIP_CONTACT_GROUP_ID;
-        }
-
-        // The registration or membership group may be the form's group too;
-        // the contact joins it through that, and nothing waits for a link.
-        if ($form_contact_group_held && in_array($form_contact_group_id, array_map('intval', $contact_groups), true)) {
-            $form_contact_group_held = false;
-        }
-        
-        // loop through contact groups that contact should be added to
-        foreach ($contact_groups as $contact_group_id) {
-            // check if contact group exists
-            // a group filled by rules is never written by a form
-            $query = "SELECT id FROM contact_groups WHERE (id = ?) AND " . pg_audience_hand_sql();
-            $result = db_q($query, array((string) $contact_group_id)) or output_error('Query failed.');
-            
-            // if contact group exists
-            if (mysqli_num_rows($result) > 0) {
-                // check if contact is already in contact group
-                $query =
-                    "SELECT contact_id
-                    FROM contacts_contact_groups_xref
-                    WHERE
-                        (contact_id = ?)
-                        AND (contact_group_id = ?)";
-                $result = db_q($query, array((string) $contact_id, (string) $contact_group_id)) or output_error('Query failed.');
-                
-                // if contact is not already in contact group, then add contact to contact group
-                if (mysqli_num_rows($result) == 0) {
-                    $query =
-                        "INSERT INTO contacts_contact_groups_xref (
-                            contact_id,
-                            contact_group_id)
-                        VALUES (?, ?)";
-                    $result = db_q($query, array((string) $contact_id, (string) $contact_group_id)) or output_error('Query failed.');
-
-                    // The same seam every other door announces through, so a
-                    // "joined a group" profile, flow and the members_changed
-                    // webhook start for a form sign-up too.
-                    $joined = pg_fs_confirm_joined($contact_id, mysqli_affected_rows(db::$con));
-
-                    if ($joined && function_exists('pg_announce_contact_group_members')) {
-                        pg_announce_contact_group_members($contact_group_id, $joined);
-                    }
-                }
-            }
-        }
-
-        // A signed-in visitor who left the form's list on the e-mail
-        // preferences screen and signs up again through a single opt-in form
-        // is subscribed again: the group's opt_in row 0 would otherwise keep
-        // every mail of the list away (pg_fs_resubscribe()).
-        if (!$form_contact_group_held
-            && in_array($form_contact_group_id, array_map('intval', $contact_groups), true)
-            && pg_fs_resubscribe(
-                $double_opt_in,
-                $form_contact_group_id,
-                USER_LOGGED_IN && !$contact_for_someone_else,
-                pg_fs_group_opt_in($contact_id, $form_contact_group_id))
-            && (pg_fs_group($form_contact_group_id) !== null)) {
-            pg_fs_resubscribe_write($contact_id, $form_contact_group_id);
-        }
-
-        // A member's sign-up to a mailing list is their yes to marketing
-        // e-mail; with double opt-in the press on the mailed link is.
-        if (!$form_contact_group_held && ($double_opt_in !== 1)
-            && in_array($form_contact_group_id, array_map('intval', $contact_groups), true)
-            && ($form_contact_group = pg_fs_group($form_contact_group_id))
-            && pg_fs_sign_up_opts_in(
-                (int) $form_contact_group['email_subscription'] === 1,
-                USER_LOGGED_IN && !$contact_for_someone_else,
-                $contact_opt_in_asked)) {
-            pg_fs_opt_in_write($contact_id, (int) $user_id);
-        }
-
-        // connect contact to submitted form
-        $query =
-            "UPDATE forms
-            SET contact_id = ?
-            WHERE id = ?";
-        $result = db_q($query, array((string) $contact_id, (string) $form_id)) or output_error('Query failed.');
-        pg_lead_tie('form', (int) $contact_id, (int) $form_id); // visitor journey: the form sent (and its group yes) ties the consenting browser
-        pg_lead_became('form', (int) $contact_id, (int) $form_id); // the contact's first form: its first and last touch
-
-        // Mail the confirmation link to the contact's own address.
-        if ($form_contact_group_held) {
-            pg_fs_hold_submission($form_id, $contact_id, $form_contact_group_id);
-        }
-    }
-
-    // If this form grants private access and there is a user,
-    // then give user access to private folder, and set start page, if necessary.
-    // There should almost always be a user here, however there are very rare situations
-    // where, for example, if auto-registration was enabled, but there is no email address field,
-    // there might be no user at this point.  The admin should resolve that themselves.
-    if ($private && $private_folder_id && $user_id) {
-        // Get access control values for this user and folder.
-        $row = db_item(
-            "SELECT 
-                aclfolder_rights AS rights,
-                expiration_date
-            FROM aclfolder
-            WHERE
-                (aclfolder_user = '" . $user_id . "')
-                AND (aclfolder_folder = '$private_folder_id')");
-
-        $rights = $row['rights'];
-        $expiration_date = $row['expiration_date'];
-
-        // If the user does not have edit rights and does not have infinite private rights already,
-        // then continue to give user private access or extend it.
-        if (
-            ($rights != 2)
-            && 
-            (
-                ($rights != 1)
-                || ($expiration_date != '0000-00-00')
-            )
-        ) {
-            // Delete existing access control record if one exists, so we can add a new one.
-            db(
-                "DELETE FROM aclfolder
-                WHERE
-                    (aclfolder_user = '" . $user_id . "')
-                    AND (aclfolder_folder = '$private_folder_id')");
-
-            $new_expiration_date = '';
-
-            // If the private access is limited in length, then prepare new expiration date.
-            if ($private_days) {
-                // The expiration date is the number of calendar days from today.
-                $calculated_expiration_date = pg_cf_private_expiry_date(date('Y-m-d'), $private_days);
-
-                // If the calculated expiration is greater than the previous expiration date,
-                // then use the calculated expiration date.
-                if ($calculated_expiration_date > $expiration_date) {
-                    $new_expiration_date = $calculated_expiration_date;
-
-                // Otherwise just use the old expiration date (we don't want to reduce the expiration date).
-                } else {
-                    $new_expiration_date = $expiration_date;
-                }
-            }
-
-            // Add access control record in order to give user private access.
-            db(
-                "INSERT INTO aclfolder (
-                    aclfolder_user,
-                    aclfolder_folder,
-                    aclfolder_rights,
-                    expiration_date)
-                VALUES (
-                    '" . $user_id . "',
-                    '$private_folder_id',
-                    '1',
-                    '$new_expiration_date')");
-        }
-
-        // If a start page is set, then set start page for user.
-        if ($private_start_page_id) {
-            db("UPDATE user SET user_home = '$private_start_page_id' WHERE user_id = '" . $user_id . "'");
-        }
-    }
-    
     // Remember in session that visitor submitted this form, so we know that
     // this visitor is allowed to view the confirmation for this form on
     // custom form confirmation and form item view pages.
@@ -1830,6 +1535,28 @@ if ($liveform->check_form_errors() == false) {
     // An account opened in kiosk mode is handed over by e-mail alone.
     if (!empty($_SESSION['software']['custom_form_auto_registration'][$form_id]['kiosk'])) {
         $_SESSION['software']['custom_form_auto_registration'][$form_id] = pg_form_account_kiosk_mail($_SESSION['software']['custom_form_auto_registration'][$form_id]);
+
+    // Elsewhere the link gets an e-mail of its own when neither the copy nor
+    // the page that follows brings it.
+    } else if (isset($_SESSION['software']['custom_form_auto_registration'][$form_id])) {
+        $_SESSION['software']['custom_form_auto_registration'][$form_id] = pg_form_account_tell_new(
+            $_SESSION['software']['custom_form_auto_registration'][$form_id],
+            (!$quiz_passed || pg_cf_confirmation_shows_message($confirmation_type, $confirmation_page_id)) ? 0 : (int) $confirmation_page_id,
+            (int) $_POST['page_id']);
+    }
+
+    // A signed-out visitor whose address has an account got nothing that goes
+    // to an account, and only that address is told why. Not when a fee is
+    // owed: sending the form again would owe it again
+    // (pg_form_account_tell_paid() tells the payer).
+    if ($auto_registration_existing_user_found && !USER_LOGGED_IN && ($form_fee === null)) {
+        pg_form_account_tell_known((int) $existing_user_id, $submitter_email_address, array(
+            'page_id'           => (int) $_POST['page_id'],
+            'private'           => $private,
+            'private_folder_id' => $private_folder_id,
+            'private_days'      => $private_days,
+            'membership'        => (($membership == 1) && ($membership_days > 0) && ($connect_to_contact != 'false')),
+        ));
     }
     
     // If the user is allowed to select to be a watcher
@@ -1981,6 +1708,7 @@ if ($liveform->check_form_errors() == false) {
         'form_name'      => $form_name,
         'reference_code' => $reference_code,
         'contact_id'     => ((int) $contact_id > 0) ? (int) $contact_id : null,
+        'source'         => 'site',
         // Whoever listens writes nothing to the sender either; a flow's
         // boxes ask ws_flow_address_held_line().
         'address_held'   => ($form_address_outcome !== '')
@@ -2004,6 +1732,9 @@ if ($liveform->check_form_errors() == false) {
     if ($form_fee !== null) {
         pg_form_payment_start((int) $_POST['page_id'], (int) $form_id, $reference_code, $form_fee, (int) $contact_id, $submitter_email_address, (int) $user_id, $send_to);
     }
+
+    // Staff find the record in the bell, a quiz that was not passed too.
+    create_notification(array('action'=>'form_submited', 'type'=>'success','form_id'=>$form_id, 'title'=>$reference_code,'user'=>$username));
 
     // A quiz that was not passed: back to the form with a notice.
     if (!$quiz_passed) {
@@ -2079,11 +1810,6 @@ if ($liveform->check_form_errors() == false) {
 
         header('Location: ' . $url);
     }
-    //create Submit form notification.
-    create_notification(array('action'=>'form_submited', 'type'=>'success','form_id'=>$form_id, 'title'=>$reference_code,'user'=>$username));
-
-    
-
 
 // else an error does exist
 } else {

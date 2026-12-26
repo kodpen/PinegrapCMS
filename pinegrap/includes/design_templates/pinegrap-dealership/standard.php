@@ -346,7 +346,7 @@ $standard_pages[] = array(
                     $col(array(
                         $el('div', 'accordion', lang('FAQ'), array(
                             $faq(21, lang('Where do I see my test drive, trade-in or finance request?'), lang('In My Test Drives, My Trade-ins or My Finance Requests, once you are signed in with the address you sent it from. Its page shows the status and the messages from the showroom.'), lang('test drive, trade-in, finance, request, status'), 'dl-help-faq'),
-                            $faq(22, lang('How do I change the day of my test drive?'), lang('Open the test drive\'s page and write to us there; we confirm the new day by e-mail.'), lang('change, reschedule, cancel, test drive day'), 'dl-help-faq'),
+                            $faq(22, lang('How do I change the day of my test drive?'), lang('Open the test drive\'s page and write to us there; we confirm the new day by e-mail.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'), lang('change, reschedule, cancel, test drive day'), 'dl-help-faq'),
                             $faq(23, lang('How do I send more photos of my car for the trade-in?'), lang('Open the trade-in\'s page and attach them to a message there. Only you and the showroom can open them.'), lang('photos, trade-in, attach, service book'), 'dl-help-faq'),
                             $faq(24, lang('How do I hear about new arrivals first?'), lang('Sign up for the newsletter: new and used cars reach your inbox as they arrive.'), lang('new arrivals, newsletter, notify, offers'), 'dl-help-faq'),
                             $faq(25, lang('Where do I find your answer to my message?'), lang('In your inbox: sign in and open Inbox from the menu under your name. Every reply is on the conversation page, and you can write back there.'), lang('inbox, reply, answer, conversation'), 'dl-help-faq'),
@@ -792,6 +792,10 @@ $standard_widgets = array(
                                     $icon('bi-person-circle', 'fs-5 text-primary'),
                                     $span(lang('Jane'), '', lang('First Name'), $bind('first_name')),
                                     $span(lang('Cooper'), '', lang('Last Name'), $bind('last_name')),
+                                )),
+                                $el('div', 'small mb-3', lang('Contact Details'), array(
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Email'), array($span(lang('Email') . ': ', 'text-body-secondary', lang('Label')), $span('jane.cooper@example.com', 'pg-field-value text-break', lang('Email'), $bind('email')))),
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Phone'), array($span(lang('Phone') . ': ', 'text-body-secondary', lang('Label')), $span('+90 555 000 00 00', 'pg-field-value', lang('Phone'), $bind('phone')))),
                                 )),
                                 $el('div', 'lh-lg', lang('Message'), array(), array_merge(
                                     array('text' => lang('Hello, does the blue City come with a tow bar, and could I see it on Saturday?')), $bind('message'))),

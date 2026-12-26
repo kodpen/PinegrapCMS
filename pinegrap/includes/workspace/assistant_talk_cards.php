@@ -180,6 +180,11 @@ function ws_talk_work_line($name, $args, $result, $now)
         return null;
     }
 
+    // A 3D drawing laid on the canvas is told as that.
+    if (($name === 'change_canvas') && !empty($result['placed'])) {
+        $name = 'place_3d';
+    }
+
     $ok = !(is_array($result) && isset($result['error']));
     $report = (($name === 'read_report') && $ok && is_scalar($args['report'] ?? null)) ? (string) $args['report'] : '';
     $line = array('tool' => $name, 'ok' => $ok, 'report' => $report, 'at' => (int) $now);
@@ -286,6 +291,10 @@ function ws_talk_work_label($tool)
         return lang('Wrote a document');
     }
 
+    if ($tool === 'ask_person') {
+        return lang('Asked you before the job');
+    }
+
     if ($tool === 'draft_feedback') {
         return lang('Drafted feedback to Kodpen');
     }
@@ -298,12 +307,47 @@ function ws_talk_work_label($tool)
         return lang('Not drawn: no panel tab was open.');
     }
 
+    // Asked for in a note and stopped, or its asker lost the right
+    // (assistant_note_cards.php).
+    if (in_array($tool, array('piece_refused_video', 'piece_refused_picture'), true)) {
+        return lang('Not kept: the request was stopped or the right to it was taken back.');
+    }
+
     if (in_array($tool, array('piece_failed_video', 'piece_failed_picture'), true)) {
         return lang('Not drawn: the panel tab could not draw it.');
     }
 
+    // The loop of a 3D drawing on a talk's design (canvas_ai_loop3d.php).
+    if ($tool === 'piece_drawn_loop') {
+        return lang('Made the loop of the 3D drawing');
+    }
+
+    if ($tool === 'piece_stopped_loop') {
+        return lang('The loop was stopped: its drawing was changed or taken away.');
+    }
+
+    if ($tool === 'piece_used_loop') {
+        return lang('No loop was made: today\'s 3D drawings are used up.');
+    }
+
+    if (in_array($tool, array('piece_failed_loop', 'piece_ended_loop'), true)) {
+        return lang('No loop was made: the 3D drawing stays a still.');
+    }
+
     if ($tool === 'change_canvas') {
         return lang('Prepared changes for the canvas');
+    }
+
+    if ($tool === 'read_3d_guide') {
+        return lang('Read how a 3D drawing is made');
+    }
+
+    if ($tool === 'draw_3d') {
+        return lang('Drew a 3D draft');
+    }
+
+    if ($tool === 'place_3d') {
+        return lang('Placed a 3D drawing');
     }
 
     if ($tool === 'fill_screen') {
@@ -560,7 +604,9 @@ function ws_talk_change_card($change, $icon)
     // So is every part of a task given whole (task_whole.php).
     // And every row of a card of work, with what each came to (bulk_work.php).
     $work = $bulk && !empty($bulk['work']);
-    $folds = $pictures || $work || (((string) ($change['type'] ?? '') === 'task') && ($action === 'create'));
+    // And every set of a card of variant sets (bulk_variant_sets.php).
+    $sets = $bulk && !empty($bulk['sets']);
+    $folds = $pictures || $work || $sets || (((string) ($change['type'] ?? '') === 'task') && ($action === 'create'));
     $more = ($folds && !$pictures) ? 0 : $more;
 
     // E-mail conversations: what was left as it was and why, and how an
@@ -590,9 +636,10 @@ function ws_talk_change_card($change, $icon)
             $rows[$index]['row'] = (int) ($fields[$index]['row'] ?? 0);
         }
 
-        if (is_array($progress) && !empty($progress['errors'])) {
-            $note .= ' · ' . implode(' · ', (array) $progress['errors']);
-        }
+    }
+
+    if (($pictures || $sets) && is_array($progress) && !empty($progress['errors'])) {
+        $note .= ' · ' . implode(' · ', (array) $progress['errors']);
     }
 
     // An MCP call runs with the asker's own account: which one, or what is
@@ -634,6 +681,8 @@ function ws_talk_change_card($change, $icon)
         'picture'     => is_array($change['picture'] ?? null) ? $change['picture'] : null,
         // A product switched off that goes on being sold: pieces.
         'off_sale'    => is_array($change['off_sale'] ?? null) ? $change['off_sale'] : null,
+        // The other ways in an account keeps when its e-mail changes: pieces.
+        'ways_in'     => is_array($change['ways_in'] ?? null) ? $change['ways_in'] : null,
         // A quiet line under the rows (a settings change: "Changes the whole
         // site."), and a card that is applied by itself, never with others.
         'note'        => $note,
@@ -665,19 +714,20 @@ function ws_talk_change_card($change, $icon)
         'elsewhere'   => (!$here && !$draft && ($status === 'pending')) ? lang('Decide it in the Workspace.') : '',
         'compare'     => ($here && !$bulk && !$mcp && ($action !== 'create') && !empty($compare) && empty($change['hidden'])) ? $compare : array(),
         // A card of a kind with rows: every row under "Compare".
-        'table'       => ($here && !$mcp && !$folds && empty($change['hidden'])) ? ws_talk_change_table($change) : null,
+        'table'       => ($here && !$mcp && (!$folds || $sets) && empty($change['hidden'])) ? ws_talk_change_table($change) : null,
     );
 }
 
 /**
  * The rows of a change whose card shows only some of them, for "Compare":
- * a variant set's variants (its matrix), a bulk change's records before and
- * after, and a new record's fields and lines past the card's rows. At most
+ * a variant set's variants (its matrix; of many sets, ws_bulk_sets_table()),
+ * a bulk change's records before and after, and a new record's fields and lines past the card's rows. At most
  * WS_TALK_COMPARE_ROWS, and how many more there are; null for a change with
  * nothing to add to its card. Pure but for lang().
  *
  * @param array $change ws_changes_map() entry
- * @return array|null head (string[]), rows (string[][]), more, note
+ * @return array|null head (string[]), rows (string[][]), more, note, keep
+ *                    (the columns whose cells stay on one line)
  */
 function ws_talk_change_table($change)
 {
@@ -686,6 +736,11 @@ function ws_talk_change_table($change)
     $rows = array();
     $total = null;
     $note = '';
+    $keep = array();
+
+    if (!empty($change['bulk']['sets'])) {
+        return ws_bulk_sets_table($change['fields'] ?? array());
+    }
 
     if ($action === 'bulk') {
         $bulk = (array) ($change['bulk'] ?? array());
@@ -713,6 +768,10 @@ function ws_talk_change_table($change)
                 return rtrim((string) $name, ': ');
             }, (array) ($field['matrix']['head'] ?? array()));
 
+            // The SKU and the price.
+            $price = (int) ($field['matrix']['price'] ?? 0);
+            $keep = ($price > 0) ? array($price - 1, $price) : array();
+
             foreach ((array) ($field['matrix']['rows'] ?? array()) as $row) {
                 $manual = !empty($row['manual']);
                 $note = $manual ? '* ' . (string) ($field['matrix']['manual'] ?? '') : $note;
@@ -737,7 +796,7 @@ function ws_talk_change_table($change)
     $total = ($total === null) ? count($rows) : $total;
     $rows = array_slice($rows, 0, WS_TALK_COMPARE_ROWS);
 
-    return array('head' => $head, 'rows' => $rows, 'more' => max(0, $total - count($rows)), 'note' => $note);
+    return array('head' => $head, 'rows' => $rows, 'more' => max(0, $total - count($rows)), 'note' => $note, 'keep' => $keep);
 }
 
 /**
@@ -812,11 +871,13 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         // A page's request (the Studio's, or one a talk started): its
         // proposals are cards under its answer (designer_ai_reach.php).
         if (((int) $request['page_id'] > 0) && ((int) $request['note_id'] === 0)) {
-            $designs[] = (int) $request['id'];
+            $designs[(int) $request['reply_message_id']] = (int) $request['id'];
         }
     }
 
-    $design_cards = ($designs && function_exists('ws_design_ai') && ws_design_ai()) ? pg_design_ai_talk_cards($designs) : array();
+    // And those that stand under a line itself: asked in the talk, on a task
+    // or in a note (assistant_page_proposals.php).
+    $design_cards = (function_exists('ws_design_ai') && ws_design_ai()) ? pg_design_ai_answer_cards($answers, $designs, $viewer) : array();
     // The tasks each answer proposed (ws_ai_drafts, claude.php).
     $tasks = function_exists('ws_claude_drafts_map') ? ws_claude_drafts_map($viewer, $answers) : array();
 
@@ -848,7 +909,7 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
     $made = array();
 
     foreach ($files as $id => $file) {
-        if (!empty($file['videos']) || !empty($file['documents']) || !empty($file['designs'])) {
+        if (!empty($file['videos']) || !empty($file['documents']) || !empty($file['designs']) || !empty($file['pages'])) {
             $made[$id] = $file;
         }
     }
@@ -857,6 +918,8 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
     // A document card's "Save as a draft post": the reader's homes, read
     // only when an answer holds a document (ai_posts.php).
     $offer = null;
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
 
     foreach ($results as $made_id => $result) {
         if (!empty($result['documents']) && ($offer === null) && function_exists('ws_ai_posts_document_offer')) {
@@ -870,6 +933,12 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
 
     // The designs each request drew (assistant_talk_design.php).
     $drawn = ($made && function_exists('ws_talk_design_cards')) ? ws_talk_design_cards($made) : array();
+    $live = $made ? ws_talk_page_cards($viewer, $made) : array();
+    // The requests with a piece still to be drawn: the open talk reads their
+    // answers again when it is (pg_assistant_talk.js).
+    $drawing = array_column(array_filter(ws_talk_pieces_read((int) $viewer['id']), function ($piece) {
+        return (string) ($piece['state'] ?? '') === 'waiting';
+    }), 'request', 'request');
     $refs = ws_refs_resolve($viewer, call_user_func_array('array_merge', array_merge(array(array()), array_values($tokens))));
     $icons = empty($changes) ? array() : ws_talk_change_icons($viewer);
     $screens = ws_talk_report_screens();
@@ -904,7 +973,7 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
 
         $cards = ws_talk_cards_refused(ws_talk_cards_asks($cards, $asks), $leaves[$id]['refused'] ?? array());
 
-        $cards = array_merge($cards, (array) ($design_cards[$requests[$id] ?? 0] ?? array()));
+        $cards = array_merge($cards, (array) ($design_cards[$id] ?? array()));
         // The posts it drafted, as decided cards with Open where the reader
         // may open them (ai_posts.php).
         $cards = array_merge($cards, function_exists('ws_ai_posts_cards') ? ws_ai_posts_cards($files[$id], $viewer) : array());
@@ -938,12 +1007,18 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         $lines[$index]['videos'] = (array) ($results[$id]['videos'] ?? array());
         $lines[$index]['documents'] = (array) ($results[$id]['documents'] ?? array());
         $lines[$index]['designs'] = (array) ($drawn[$id] ?? array());
+        $lines[$index]['drawing'] = isset($drawing[$requests[$id] ?? 0]);
+        $lines[$index]['pages'] = (array) ($live[$id] ?? array());
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_feedback.php');
+
         // The message to Kodpen it drafted (ai_feedback.php).
         $lines[$index]['feedback'] = function_exists('ws_ai_feedback_card_of') ? ws_ai_feedback_card_of($requests[$id] ?? 0, $files[$id]) : null;
         // A permission its application lacked (assistant_permission_card.php).
         $lines[$index]['permission'] = function_exists('ws_ai_permission_card_of') ? ws_ai_permission_card_of($requests[$id] ?? 0, $files[$id], $viewer) : null;
         // The operations it carries to the open canvas (assistant_talk_canvas.php).
         $lines[$index]['canvas'] = function_exists('ws_talk_canvas_line_ops') ? ws_talk_canvas_line_ops($files[$id]) : array();
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_fill.php');
+
         // The values it wrote into the open form (ai_screen_fill.php).
         $lines[$index]['fill'] = function_exists('ws_ai_fill_line') ? ws_ai_fill_line($requests[$id] ?? 0, $files[$id]) : null;
         // The line its request answers: a canvas runs the operations only
@@ -1101,7 +1176,7 @@ function ws_talk_answer_cards($viewer, $message_id)
  */
 function ws_talk_answer_all_cards($viewer, $message_id)
 {
-    return array_merge(ws_talk_answer_cards($viewer, (int) $message_id), ws_talk_answer_design_cards((int) $message_id), ws_talk_answer_post_cards((int) $message_id), ws_talk_answer_task_cards($viewer, (int) $message_id));
+    return array_merge(ws_talk_answer_cards($viewer, (int) $message_id), ws_talk_answer_design_cards($viewer, (int) $message_id), ws_talk_answer_post_cards((int) $message_id), ws_talk_answer_task_cards($viewer, (int) $message_id));
 }
 
 /**
@@ -1180,13 +1255,13 @@ function ws_talk_answer_leave($viewer, $message_id)
 
 /**
  * The design proposals' cards of one answer (designer_ai_reach.php), as
- * ws_talk_extras() puts them after its changes; none for an answer whose
- * request is not a page's.
+ * ws_talk_extras() puts them after its changes.
  *
- * @param int $message_id the answer
+ * @param array $viewer
+ * @param int   $message_id the answer
  * @return array[]
  */
-function ws_talk_answer_design_cards($message_id)
+function ws_talk_answer_design_cards($viewer, $message_id)
 {
     if (((int) $message_id <= 0) || !function_exists('ws_design_ai') || !ws_design_ai()) {
         return array();
@@ -1194,11 +1269,9 @@ function ws_talk_answer_design_cards($message_id)
 
     $request = db_item("SELECT id, page_id, note_id FROM ws_ai_requests WHERE reply_message_id = '" . (int) $message_id . "' ORDER BY id DESC LIMIT 1");
 
-    if (!is_array($request) || ((int) $request['page_id'] <= 0) || ((int) $request['note_id'] !== 0)) {
-        return array();
-    }
+    $design = is_array($request) && ((int) $request['page_id'] > 0) && ((int) $request['note_id'] === 0);
 
-    return (array) (pg_design_ai_talk_cards(array((int) $request['id']))[(int) $request['id']] ?? array());
+    return (array) (pg_design_ai_answer_cards(array((int) $message_id), $design ? array((int) $message_id => (int) $request['id']) : array(), $viewer)[(int) $message_id] ?? array());
 }
 
 /**
@@ -1210,6 +1283,8 @@ function ws_talk_answer_design_cards($message_id)
  */
 function ws_talk_answer_post_cards($message_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
+
     if (((int) $message_id <= 0) || !function_exists('ws_ai_posts_cards')) {
         return array();
     }

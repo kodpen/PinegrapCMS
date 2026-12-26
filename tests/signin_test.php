@@ -471,18 +471,6 @@ function test_signin_same_address_user_needs_the_stored_address()
 	pg_assert_same(0, pg_signin_same_address_user(array('x', array('user_id' => '3')), 'jane@sirket.com'), 'malformed rows');
 }
 
-// Why a verified address nobody matched is refused: the same account tied to
-// another person at the provider, or only a look-alike in use.
-function test_signin_address_refusal()
-{
-	$exact = array('user_id' => '9', 'user_email' => 'jane@sirket.com');
-	$alike = array('user_id' => '4', 'user_email' => 'jane@şirket.com');
-	pg_assert_same('', pg_signin_address_refusal('jane@sirket.com', array()), 'nobody uses it');
-	pg_assert_same('connected', pg_signin_address_refusal('jane@sirket.com', array($exact)), 'the address is an account\'s');
-	pg_assert_same('connected', pg_signin_address_refusal('Jane@Sirket.com', array($alike, $exact)), 'the exact one decides over a look-alike');
-	pg_assert_same('in_use', pg_signin_address_refusal('jane@sirket.com', array($alike)), 'only a look-alike');
-}
-
 // The shared rule: letter case aside, never an accent-folded look-alike; the
 // forgot password name answers the same.
 function test_signin_email_address_matches()
@@ -497,8 +485,8 @@ function test_signin_email_address_matches()
 }
 
 // pg_signin_match_user() ties an identity only to a row whose stored address
-// passes the exact-match rule, and the callback refuses a look-alike before
-// anything is opened.
+// passes the exact-match rule, and the callback refuses an address whose
+// account is connected to somebody else before anything is opened.
 function test_signin_match_user_source_uses_the_exact_match()
 {
 	$fn = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/signin.php');
@@ -519,12 +507,11 @@ function test_signin_match_user_source_uses_the_exact_match()
 	pg_assert_true($same !== false && strpos(substr($fn, $same, 600), 'pg_email_address_matches(') !== false, 'the rule is pg_email_address_matches()');
 
 	$cb = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/signin.php');
-	$refusal = strpos($cb, 'pg_signin_address_refusal($email, pg_signin_address_accounts($email))');
-	$in_use = strpos($cb, "if (\$address_refusal === 'in_use')");
+	$refusal = strpos($cb, 'if (!$user_id && pg_signin_address_accounts($email)) {');
 	$membership = strpos($cb, '$_SESSION[\'software\'][\'google_membership_pending\'] = array(');
 	$create = strpos($cb, 'pg_signin_create_member($identity)');
-	pg_assert_true($refusal !== false && $in_use !== false && $membership !== false && $create !== false
-		&& $refusal < $in_use && $in_use < $membership && $in_use < $create, 'a look-alike is refused before an account is handed over or opened');
+	pg_assert_true($refusal !== false && $membership !== false && $create !== false
+		&& $refusal < $membership && $refusal < $create, 'an address already connected is refused before an account is handed over or opened');
 }
 
 // The block list stops a provider sign-in that would reach a member or open
@@ -587,7 +574,7 @@ function test_signin_new_account_tells_registration_address()
 {
 	$cb = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/signin.php');
 	$opened = strpos($cb, 'pg_signin_opened_mark($user_id);');
-	$sign_in = strpos($cb, 'pg_session_sign_in($user_id, $username);');
+	$sign_in = strpos($cb, 'pg_session_sign_in($user_id, $username, \'provider\'');
 	$notice = strpos($cb, 'pg_signin_opened_notice($user_id);');
 	pg_assert_true($opened !== false && $sign_in !== false && $notice !== false && $opened < $sign_in && $sign_in < $notice,
 		'the notice goes after the new account is signed in');
@@ -631,7 +618,7 @@ function test_signin_remembers_only_with_remember_me_on()
 	pg_assert_true(strpos($cb, '$remember = (REMEMBER_ME == TRUE);') !== false, 'the flag follows the setting');
 	pg_assert_true(strpos($cb, 'pg_login_set_device_cookie($user_id, true)') === false, 'no token is kept regardless');
 	pg_assert_true(strpos($cb, 'pg_login_set_device_cookie($user_id, $remember)') !== false, 'the token follows the flag');
-	pg_assert_true(strpos($cb, "pg_mfa_gate(\$user_id, \$username, \$send_to, \$remember, \$step_origin, \$step_return)") !== false, 'the second step carries the flag');
+	pg_assert_true(strpos($cb, "pg_mfa_gate(\$user_id, \$username, \$send_to, \$remember, \$step_origin, \$step_return, \$label)") !== false, 'the second step carries the flag');
 	pg_assert_true(strpos($cb, 'pg_device_limit_gate($user_id, $username, $send_to, $remember)') !== false, 'the device limit carries the flag');
 	pg_assert_true(preg_match('/if \(REMEMBER_ME == TRUE\) \{\s*setcookie\(\'software\[remember_me\]\', \'true\'/', $cb) === 1, 'the remember-me box cookie only while the setting is on');
 }

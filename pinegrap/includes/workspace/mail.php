@@ -796,6 +796,8 @@ function ws_mail_eml_sweep($limit = 500)
  */
 function ws_mail_find_conversation($box, $parsed, $from_email)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_request_address.php');
+
     $hashes = array();
 
     foreach (ws_mail_thread_ids($parsed) as $id) {
@@ -827,7 +829,10 @@ function ws_mail_find_conversation($box, $parsed, $from_email)
             : db_items("SELECT " . $columns . " FROM ws_mail_items WHERE conversation_id = '" . $conversation_id . "'
                 AND " . ws_mail_drafts_excluded_sql() . " ORDER BY id DESC LIMIT 200");
 
-        if (ws_mail_sender_took_part($from_email, (string) $row['customer_email'], (array) $mails)) {
+        // A closed conversation keeps the account's old address until it
+        // opens again: its customer writes from the new one.
+        if (ws_mail_sender_took_part($from_email, (string) $row['customer_email'], (array) $mails)
+            || pg_email_address_matches($from_email, pg_support_request_address_now($row))) {
             return $row;
         }
     }
@@ -836,9 +841,10 @@ function ws_mail_find_conversation($box, $parsed, $from_email)
 
     if ($tag > 0) {
         $row = db_item("SELECT * FROM ws_mail_conversations
-            WHERE id = '" . $tag . "' AND box_id = '" . (int) $box['id'] . "' AND customer_email = '" . e($from_email) . "'");
+            WHERE id = '" . $tag . "' AND box_id = '" . (int) $box['id'] . "'");
 
-        if (is_array($row) && $row) {
+        if (is_array($row) && $row && (pg_email_address_matches($from_email, (string) $row['customer_email'])
+            || pg_email_address_matches($from_email, pg_support_request_address_now($row)))) {
             return $row;
         }
     }
@@ -935,6 +941,31 @@ function ws_mail_ingest_unwind($result, $item_id, $conversation_id)
     }
 
     return array_merge($result, array('status' => 'refused', 'reason' => 'not_saved'));
+}
+
+/**
+ * The records a new conversation's sender is tied to: the contact the sender
+ * is, and the account with the address. Nothing unless the box's server
+ * vouched for the sender. An account speaks for an address only once the
+ * address is proven (pg_proven_email_address()); the contact is the same
+ * either way.
+ *
+ * @param string $auth       ws_mail_auth()
+ * @param string $from_email
+ * @param string $from_name
+ * @return array contact_id, user_id
+ */
+function ws_mail_sender_records($auth, $from_email, $from_name)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+
+    $user_id = ($auth === 'pass') ? (int) db_value("SELECT user_id FROM user WHERE " . pg_email_address_sql('user_email', $from_email) . " ORDER BY user_id LIMIT 1") : 0;
+    $contact_id = ($auth === 'pass') ? pg_contact_of_person($from_email, $from_name, $user_id) : 0;
+
+    return array(
+        'contact_id' => $contact_id,
+        'user_id'    => (pg_proven_email_address($user_id, $from_email) !== '') ? $user_id : 0,
+    );
 }
 
 /**
@@ -1035,7 +1066,7 @@ function ws_mail_ingest($raw, $box, $options = array())
     // Blocked mail kept for the sender does not count toward the hold, and a
     // mail a person brings in from the blocked ones is never held.
     if (empty($options['past_block']) && ((int) db_value("SELECT COUNT(*) FROM ws_mail_items
-        WHERE box_id = '" . $box_id . "' AND from_email = '" . e($from_email) . "' AND created_at > '" . ($now - 3600) . "'"
+        WHERE box_id = '" . $box_id . "' AND " . pg_email_address_sql('from_email', $from_email) . " AND created_at > '" . ($now - 3600) . "'"
         . ($blocks ? ' AND blocked_at = 0' : '')) >= WS_MAIL_SENDER_HOURLY)) {
         return array_merge($result, array('status' => 'held'));
     }
@@ -1109,6 +1140,8 @@ function ws_mail_ingest($raw, $box, $options = array())
         // A new mail opens a conversation that waited or was closed again.
         db("UPDATE ws_mail_conversations SET last_in_at = '" . $now . "', status = 'open', closed_at = 0, updated_at = '" . $now . "'
             WHERE id = '" . $conversation_id . "'");
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_request_address.php');
+        pg_support_request_address_follow($conversation_id);
 
         if ($parent_id > 0) {
             ws_message_touch($parent_id);
@@ -1125,10 +1158,7 @@ function ws_mail_ingest($raw, $box, $options = array())
             $contact_id = max(0, (int) ($options['tie']['contact_id'] ?? 0));
             $user_id = max(0, (int) ($options['tie']['user_id'] ?? 0));
         } else {
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
-
-            $user_id = ($auth === 'pass') ? (int) db_value("SELECT user_id FROM user WHERE " . pg_email_address_sql('user_email', $from_email) . " ORDER BY user_id LIMIT 1") : 0;
-            $contact_id = ($auth === 'pass') ? pg_contact_of_person($from_email, $from_name, $user_id) : 0;
+            list($contact_id, $user_id) = array_values(ws_mail_sender_records($auth, $from_email, $from_name));
         }
 
         $opened_row = db("INSERT INTO ws_mail_conversations (box_id, channel_id, subject, customer_email, customer_name, contact_id, user_id,

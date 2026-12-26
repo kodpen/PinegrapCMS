@@ -126,6 +126,11 @@
             notes: notes
         });
 
+        // Whether it lies in Files: a loop of a 3D drawing is kept there.
+        if (this.drawing3dLoopKeeps && this.drawing3dLoopKeeps()) {
+            outline.files = true;
+        }
+
         this.assistAsked = this.assistLine(scope);
         this.assistAsked.notes = notes;
 
@@ -134,6 +139,12 @@
         // line sent right after a scene opened) is left out.
         if (this.assistPic && (this.assistPicScene === this.assistAsked.scene)) {
             outline.picture = this.assistPic;
+
+            // The notes' numbers on a copy of it, drawn as the line goes, so
+            // they are always the ones told beside it.
+            if (notes.length) {
+                outline.picture = this.notePicture(outline.picture, notes);
+            }
         }
 
         return { canvas: JSON.stringify(outline) };
@@ -287,6 +298,7 @@
         // stops, and renderPanel() draws a new one when the tab shows.
         if (this.assistTab !== 'assistant') {
             this.assistPic = null;
+            this.assistPicFlat = null;
             this.assistPicTurn = (this.assistPicTurn || 0) + 1;
 
             return;
@@ -386,12 +398,16 @@
                 return flat.toDataURL('image/jpeg', quality);
             });
             self.assistPic = data ? { data: data, scale: size.scale, x: Math.round(box.x || 0), y: Math.round(box.y || 0) } : null;
+            // Its pixels and the part of the canvas they show, for the notes'
+            // numbers.
+            self.assistPicFlat = data ? { canvas: flat, box: box } : null;
             self.assistPicScene = scene;
         }).catch(function () {
             // A picture that cannot be read (a foreign image) is left out;
             // the line goes with its outline.
             if (turn === self.assistPicTurn) {
                 self.assistPic = null;
+                self.assistPicFlat = null;
             }
         });
     };
@@ -597,7 +613,15 @@
 
             if (self.assistTalk && (self.assistTab === 'assistant')) {
                 self.assistTalk.focus();
+
+                // Words another part began a line with before the talk was
+                // read.
+                if (self.assistBegin) {
+                    self.assistTalk.begin(self.assistBegin);
+                }
             }
+
+            self.assistBegin = '';
         }).fail(function () {
             self.assistFailed('');
         }).always(function () {
@@ -622,7 +646,8 @@
     var DID = { add: 'assistDidAdd', remove: 'assistDidRemove', text: 'assistDidText', box: 'assistDidBox', style: 'assistDidStyle', order: 'assistDidOrder',
         name: 'assistDidName', lock: 'assistDidLock', unlock: 'assistDidUnlock', size: 'assistDidSize', background: 'assistDidBackground', scene: 'assistDidScene',
         look: 'assistDidLook' };
-    var WHY = { gone: 'assistGone', outside: 'assistOutside', locked: 'assistLocked', nottext: 'assistNotText', noboard: 'assistNoBoard', nofit: 'assistNoFit' };
+    var WHY = { gone: 'assistGone', outside: 'assistOutside', locked: 'assistLocked', nottext: 'assistNotText', noboard: 'assistNoBoard', nofit: 'assistNoFit',
+        noplace: 'assistNoPlace', noroom: 'drawing3dNoRoom' };
 
     // A free photo's step: the picture's own fields the canvas's step does
     // not set, carried onto the layer it added.
@@ -652,7 +677,12 @@
     }
 
     function stepWaits(op) {
-        return photoWaits(op) || sizeWaits(op);
+        return photoWaits(op) || sizeWaits(op) || drawingWaits(op);
+    }
+
+    // Whether a step is a 3D drawing whose pixels are still to read.
+    function drawingWaits(op) {
+        return !!(op && (op.op === 'add') && (op.type === 'drawing3d') && !op.src && !op.drawingFailed);
     }
 
     // A picture's own size, as the canvas's "Picture from Files" measures
@@ -693,6 +723,11 @@
 
                     return copy;
                 });
+            }
+
+            // Its pixels as the canvas keeps a photo's (pg_image_editor_drawing3d.js).
+            if (drawingWaits(op)) {
+                return self.assistDrawing(op);
             }
 
             if (!photoWaits(op)) {
@@ -758,14 +793,18 @@
     }
 
     // Runs an answer's operations on the document as it stands now, each one
-    // undo step; a refused one changes nothing and the rest go on. line is
+    // undo step but a 3D drawing's swap; a refused one changes nothing and the rest go on. line is
     // what the line it answers went with (assistLine()): its scope, its
     // chosen layers and its scene, also when another one is open now.
     // Answers the job: its rows, how many ran and the history's last step
     // then.
     Editor.prototype.assistRun = function (ops, line) {
-        var self = this, rows = [], n = 0, scene, at, request;
-        var make = { name: function (l) { return self.layerName(l); } };
+        var self = this, rows = [], n = 0, scene, at, request, last = 0;
+        // The steps that put a new 3D drawing in an old one's place are one
+        // step of the history (pg_image_editor_drawing3d.js).
+        var swaps = M.assistSwaps ? M.assistSwaps(this.doc, ops) : [];
+        // drawn: the 3D drawings laid here, by their id, each its layer's id.
+        var make = { name: function (l) { return self.layerName(l); }, drawn: {} };
 
         if (this.newText) {
             make.text = function (x, y) { return self.newText(x, y); };
@@ -801,8 +840,8 @@
             return !!mark && !!entry && (entry.layers[id] !== undefined) && (entry.layers[id] !== mark);
         };
 
-        ops.slice(0, JOB_MAX).forEach(function (op) {
-            var r, live = self.doc, away = !!at && (at !== live.scene);
+        ops.slice(0, JOB_MAX).forEach(function (op, i) {
+            var r, swap = swaps[i] || 0, live = self.doc, away = !!at && (at !== live.scene);
 
             // The line's scene was deleted since: nothing else is changed
             // in its place.
@@ -815,6 +854,12 @@
             // A photo whose pixels could not be read is not added.
             if (op && op.photo && (!op.src || op.sizeFailed)) {
                 rows.push({ ok: false, text: t('assistPhotoFailed') });
+
+                return;
+            }
+
+            if (op && (op.type === 'drawing3d') && !op.src) {
+                rows.push({ ok: false, text: t('assistDrawingFailed') });
 
                 return;
             }
@@ -863,8 +908,13 @@
 
                         return did;
                     });
-                }, null, true);
-                n++;
+                }, swap ? 'assist3d-' + swap : null, true);
+                n += (swap && (swap === last)) ? 0 : 1;
+                last = swap;
+
+                if (op.type === 'drawing3d') {
+                    make.drawn[op.drawing3d.id] = r.layer;
+                }
 
                 // The steps after a new scene go on it.
                 at = r.scene;
@@ -873,9 +923,15 @@
             rows.push({ ok: r.ok, text: rowText(r) });
         });
 
+        this.history.key = null;
+
         if (n) {
             this.keepSelection();
             this.render();
+        }
+
+        if (this.assistDrawn) {
+            this.assistDrawn(Object.keys(make.drawn).map(function (id) { return make.drawn[id]; }));
         }
 
         return { rows: rows, n: n, top: n ? this.history.past[this.history.past.length - 1] : null, undone: false };
@@ -1117,6 +1173,7 @@
         // The canvas's picture drawn last (assistPictureDraw()) and its
         // scene's mark, the drawing under way, its timer and the photo's base it drew on.
         this.assistPic = null;
+        this.assistPicFlat = null;
         this.assistPicScene = 0;
         this.assistPicTurn = 0;
         this.assistPicTimer = 0;

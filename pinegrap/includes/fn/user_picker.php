@@ -54,7 +54,7 @@ function pg_user_picker_may_search($role)
 /**
  * The search condition: every word of the query is found in the username,
  * the e-mail address, the first or the last name (the users list's own
- * search, with İ, I, ı and i as one letter when $charset is given), among
+ * search: a name in any spelling pg_name_search_where() knows, with İ, I, ı and i as one letter when $charset is given), among
  * the accounts the viewer sees on the users list (an administrator every
  * one, a designer or manager the roles below their own), staff only when
  * asked. Null when the viewer may not search or the query has no word.
@@ -83,7 +83,8 @@ function pg_user_picker_search_where($query, $viewer_role, $staff_only = false, 
         $charset = pg_list_search_connection_charset();
     }
 
-    $where = pg_list_search_where($terms, array('user.user_username', 'user.user_email', 'contacts.first_name', 'contacts.last_name'), array(), (string) $charset);
+    $where = pg_list_search_where($terms, array(pg_name_search_column('user.user_username'), 'user.user_email',
+        pg_name_search_column('contacts.first_name'), pg_name_search_column('contacts.last_name')), array(), (string) $charset);
 
     return array(
         'sql' => '(' . $where['sql'] . ')'
@@ -181,7 +182,7 @@ function pg_user_picker_label($value, $by = 'id')
         "SELECT user.user_username, contacts.first_name, contacts.last_name
         FROM user
         LEFT JOIN contacts ON contacts.id = user.user_contact
-        WHERE " . (($by === 'username') ? "user.user_username = '" . e((string) $value) . "'" : "user.user_id = '" . (int) $value . "'") . "
+        WHERE " . (($by === 'username') ? pg_email_address_sql('user.user_username', $value) : "user.user_id = '" . (int) $value . "'") . "
         LIMIT 1");
 
     if (is_array($row) && isset($row['user_username'])) {

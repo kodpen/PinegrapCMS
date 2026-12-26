@@ -11,11 +11,13 @@ description: Bug hunt of a person who leaves the team (2026-12-22): what is let 
 - E-mail conversations they hold go back to nobody (`ws_gone_mail_release()`): open and waiting ones; of a deleted account the closed ones too. Before, the customer's next mail notified only the person who had left.
 - A conversation still in their name (closed when they left, or held since before this rule) goes back to nobody when its customer writes again: `conversation-of-gone-holder.md`.
 - An open approval request only they could still settle (rule "all", or nobody of the team, customer or agent still to answer: `ws_gone_approval_stuck()`, pure) gets a line in its channel, and its asker the inbox kind `approval_answered` with the gone person as actor, which reads "Somebody you asked to approve is no longer on the team". The request stays open; asker or staff take it back. No vote is dropped.
+- Their running task timer stops (`ws_gone_timer_stop()`), and a task or plan item keeps naming them until a save takes them off: `employee-leaves-hunt.md`.
 
 ## What else was fixed?
 - A check-in does not wait for one (`ws_status_cards_map()`), a direct message with one is read only (`ws_direct_reachable()`), and their Send later mail is held as a draft (`mail-send-later.md`).
 - A walk-in desk left open or paused by a deleted or disabled account reads Closed, can be opened by the next staff member and removed (`pg_waiting_desk_left()`, `pg_waiting_desk_release_left()`); a number still at it stays for whoever opens it, and holds the removal.
-- Edit User's Delete question and the Users list's notice after Delete name what is left behind (`includes/fn/user_left_behind.php`): bookings ahead, open tasks, application keys, notes and tables nobody else opens; the question also the running flows and scheduled messages, which the deletion closes (`gone-person-flows.md`). What the person still has with the shop, and the question before disabling: `core/user-delete-question.md`.
+- Edit User's Delete question and the Users list's notice after Delete name what is left behind (`includes/fn/user_left_behind.php`): bookings ahead, customer visits ahead, open tasks, application keys, notes and tables nobody else opens; the question also the running flows and scheduled messages, which the deletion closes (`gone-person-flows.md`). What the person still has with the shop, and the question before disabling: `core/user-delete-question.md`.
+- A customer visit ahead stays on the Work Calendar without the person who left; staff give it to somebody else (#20246).
 
 ## What read clean?
 - Flows, scheduled messages, repeating tasks, the calendar address and its sync, connected accounts, shared mailboxes (site accounts, not a person's), prototype links (they stay open: owner), push, API keys of a disabled owner, booking staff, reviewers of applications, mail rules and the away stand-in.

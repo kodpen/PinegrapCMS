@@ -161,6 +161,7 @@ pg_notification_record_opened('comment_id', $comment_id, $user);
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_moderation.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/comment_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
 $liveform = new liveform('edit_comment', $_REQUEST['id']);
 
 // A verified buyer's review keeps their stars and words: drawn as text and
@@ -187,6 +188,9 @@ if (!$_POST) {
         $liveform->assign_field_value('rating', $rating);
         $liveform->assign_field_value('seller_reply', $seller_reply);
         $liveform->assign_field_value('question_answer', ($question_answer !== null) ? (string) $question_answer['message'] : '');
+
+        $liveform->assign_field_value('opened_values', pg_form_opened_text(
+            array('question_answer' => ($question_answer !== null) ? $question_answer['message'] : '') + $row, pg_comment_form_opened_kinds()));
 
         if ($published) {
             $liveform->assign_field_value('publish', 'published');
@@ -215,7 +219,7 @@ if (!$_POST) {
                 $month_and_day_format = 'j/n';
             }
 
-            $liveform->assign_field_value('publish_date_and_time', date($month_and_day_format . '/Y g:i A', time() + 3600));
+            $liveform->assign_field_value('publish_date_and_time', date($month_and_day_format . '/Y ' . pg_time_format_code(), time() + 3600));
 
             $liveform->assign_field_value('publish_cancel', '1');
 
@@ -446,6 +450,7 @@ if (!$_POST) {
                     ' . get_token_field() . '
                     ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'send_to')) . '
                     ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'id')) . '
+                    ' . pg_form_opened_field($liveform->get_field_value('opened_values')) . '
                     <div class="row">
                         <div class="col-12 lg:col-8 2xl:col-9 order-1">
                             <div class="card mb-7">
@@ -664,7 +669,6 @@ if (!$_POST) {
         }
 
         $columns += pg_comment_form_publish_columns($liveform);
-        $new_published = $columns['published'];
 
         // The store's reply to a product review, dated when it is first
         // written or changed (includes/fn/reviews.php).
@@ -682,6 +686,13 @@ if (!$_POST) {
             $columns['rating'] = (string) pg_comment_rating_value($liveform->get_field_value('rating'));
         }
 
+        // What nobody changed here is not written: a comment taken off the
+        // site while the screen was open was published again.
+        $untouched = pg_comment_form_untouched($liveform->get_field_value('opened_values'),
+            $columns + array('question_answer' => $liveform->get_field_value('question_answer')));
+        $columns = array_diff_key($columns, array_flip($untouched));
+        $new_published = (string) ($columns['published'] ?? $row['published']);
+
         pg_comment_form_save($comment_id, $columns, (int) $user['id']) or output_error('Query failed.');
 
         log_activity( lang(array('string'=>'comment on page ({var:1}) was modified','vars'=>get_page_name($page_id))), $_SESSION['sessionusername']);
@@ -689,7 +700,7 @@ if (!$_POST) {
         // The staff answer to a product question, written under the name of
         // the member of staff who answers.
         if ($comment_kind === 'question') {
-            $answer_saved = pg_product_question_answer_save($comment_id, $liveform->get_field_value('question_answer'), (int) $user['id'], (string) ($user['username'] ?? ''));
+            $answer_saved = in_array('question_answer', $untouched, true) ? '' : pg_product_question_answer_save($comment_id, $liveform->get_field_value('question_answer'), (int) $user['id'], (string) ($user['username'] ?? ''));
 
             // The asker hears of a new answer once: here when the question
             // was already published; a question published in this save is

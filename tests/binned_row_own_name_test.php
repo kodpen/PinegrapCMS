@@ -135,7 +135,7 @@ function test_lists_and_pickers_name_a_binned_row_by_its_own_name()
 		'includes/fn/product_list.php', 'includes/fn/prototype_comments.php', 'includes/fn/signature.php', 'includes/fn/submitted_form_list.php', 'includes/fn/user_list.php',
 		'includes/settings/api.php', 'includes/settings/fediverse.php', 'includes/settings/privacy.php',
 		'includes/workspace/assistant_talk_screen.php', 'includes/workspace/refs.php', 'includes/workspace/scheduled.php', 'includes/workspace/watch.php',
-		'includes/workspace/ai_agenda_kinds.php', 'includes/workspace/api_canvas.php', 'includes/workspace/api_claude.php', 'includes/workspace/api_page.php',
+		'includes/workspace/ai_agenda_kinds.php', 'includes/workspace/api_canvas.php', 'includes/workspace/api_page.php', 'includes/workspace/request_place.php',
 		'includes/workspace/assist_page_new.php', 'includes/workspace/change_page.php', 'includes/workspace/file_edits.php',
 		'includes/workspace/mail_compose.php', 'includes/workspace/mail_forward.php', 'includes/workspace/record_ai_site.php',
 	);

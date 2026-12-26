@@ -235,7 +235,8 @@ function pg_credit_account_uses($user_id, array $card_ids)
  * @return array  shown, balance, balance_info, cards (each with
  *                kind_label, amount_info, balance_info, last_day_info,
  *                state_label and uses with amount_info, date_info,
- *                view_url), convert (pg_credit_account_convert())
+ *                view_url), convert (pg_credit_account_convert(); while the
+ *                shop is off no form and closed_info, plain text)
  */
 function pg_credit_account_view($user_id, $view_order_url, $now)
 {
@@ -255,7 +256,9 @@ function pg_credit_account_view($user_id, $view_order_url, $now)
     }
 
     $cards = pg_credit_account_cards($rows, pg_credit_account_uses($user_id, $card_ids), $now);
-    $convert = pg_credit_account_convert(pg_credit_account_points($user_id));
+    // Points are not turned into credit nobody can spend.
+    $shop_off = pg_shop_off();
+    $convert = $shop_off ? $empty['convert'] : pg_credit_account_convert(pg_credit_account_points($user_id));
 
     // Plain text: the symbol may be stored as an HTML entity, and the
     // templates escape what they print.
@@ -285,6 +288,11 @@ function pg_credit_account_view($user_id, $view_order_url, $now)
     }
 
     $balance = pg_credit_balance($user_id, $now);
+
+    if ($shop_off) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/shop_owed.php');
+        $convert['closed_info'] = pg_shop_owed_credit_text($balance, (ECOMMERCE_EMAIL_ADDRESS != '') ? ECOMMERCE_EMAIL_ADDRESS : EMAIL_ADDRESS);
+    }
 
     return array(
         'shown'        => pg_credit_account_shown($cards, $convert),
@@ -331,13 +339,18 @@ function pg_credit_account_tone($state)
 
 /**
  * The reward points conversion form of the store credit section, with its
- * form token; '' when it is not offered. Site output, Bootstrap 5.3.8.
+ * form token; '' when it is not offered. In its place, while the shop is off,
+ * what to do with a balance (closed_info). Site output, Bootstrap 5.3.8.
  *
  * @param array $convert  pg_credit_account_convert()
  * @return string
  */
 function pg_credit_account_convert_html(array $convert)
 {
+    if (!empty($convert['closed_info'])) {
+        return '<p class="mb-3">' . h($convert['closed_info']) . '</p>';
+    }
+
     if (empty($convert['shown'])) {
         return '';
     }

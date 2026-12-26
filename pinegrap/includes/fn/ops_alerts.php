@@ -164,6 +164,14 @@ function pg_ops_alert_codes()
             'url'    => 'view_subscriptions.php',
             'window' => 604800,
         ),
+        // An order came in from a marketplace while the shop is switched off
+        // (mp_order_shop_off_tell()); the record is the order. In no group: a
+        // group of the shop's is not shown while the shop is off.
+        'marketplace_shop_off' => array(
+            'label' => lang('A marketplace sold while Commerce is off'),
+            'type'  => 'warning',
+            'url'   => 'marketplace_settings.php',
+        ),
         'storage_unreachable' => array(
             'label' => lang('The object storage cannot be reached'),
             'type'  => 'error',
@@ -782,7 +790,8 @@ function pg_ops_alert_reader_url($code, $role, $hosted = null)
  * @param int|string|null $role
  * @param int             $product_id     the row's product, or the account
  *                                        of connection_stopped, or the
- *                                        subscription of renewals_waiting; 0
+ *                                        subscription of renewals_waiting, or
+ *                                        the order of marketplace_shop_off; 0
  *                                        for none
  * @param bool            $product_exists whether that product's row is there
  * @param bool|null       $hosted         pg_hosted() when null
@@ -796,7 +805,7 @@ function pg_ops_alert_bell_url($code, $role, $product_id, $product_exists, $host
         return 'edit_product.php?id=' . (int) $product_id;
     }
 
-    if (in_array($code, array('connection_stopped', 'renewals_waiting'), true)) {
+    if (in_array($code, array('connection_stopped', 'renewals_waiting', 'marketplace_shop_off'), true)) {
         return pg_ops_alert_code_url($code, $codes, $product_id);
     }
 
@@ -848,7 +857,8 @@ function pg_ops_alert_about_shop($code)
  * @param string $code   a code of the catalogue
  * @param array  $codes  pg_ops_alert_codes()
  * @param int    $record the connected account of connection_stopped, or the
- *                       subscription of renewals_waiting, 0 for the list
+ *                       subscription of renewals_waiting, or the order of
+ *                       marketplace_shop_off, 0 for the list
  * @return string
  */
 function pg_ops_alert_code_url($code, array $codes, $record = 0)
@@ -871,6 +881,10 @@ function pg_ops_alert_code_url($code, array $codes, $record = 0)
 
     if (($code === 'renewals_waiting') && ((int) $record > 0)) {
         return 'view_subscriptions.php?id=' . (int) $record;
+    }
+
+    if (($code === 'marketplace_shop_off') && ((int) $record > 0)) {
+        return 'view_order.php?id=' . (int) $record;
     }
 
     return $codes[$code]['url'];
@@ -1079,7 +1093,8 @@ function pg_ops_alert_reads_bell($state_read, $subject)
  * @param string $subject what the alert is about, for the once-a-day rule
  * @param int    $product_id the product the bell row opens, or the connected
  *                           account of connection_stopped, or the
- *                           subscription of renewals_waiting; 0 for the
+ *                           subscription of renewals_waiting, or the order
+ *                           of marketplace_shop_off; 0 for the
  *                           code's own screen
  * @return array array('sent' => bool, 'notification_id' => int, 'email' => bool)
  */
@@ -1398,6 +1413,23 @@ function pg_ops_backup_stale($newest, $now)
 }
 
 /**
+ * Since when the site has been without a recent whole backup: the last one's
+ * time once it is stale (pg_ops_backup_stale()). A site that never had one
+ * counts from its first try, when a try was made and never finished. Pure.
+ *
+ * @param int $newest unix time of the newest whole backup, 0 for none
+ * @param int $tried  when the unfinished backup was first tried, 0 for none
+ * @param int $now
+ * @return int 0 when there is nothing to tell
+ */
+function pg_ops_backup_gap($newest, $tried, $now)
+{
+    $since = ((int) $newest > 0) ? (int) $newest : (int) $tried;
+
+    return pg_ops_backup_stale($since, $now) ? $since : 0;
+}
+
+/**
  * The scheduled jobs that stopped running, by key.
  *
  * Reads the catalogue's stale_after exactly as System Status does, with three
@@ -1612,29 +1644,49 @@ function pg_ops_cron_stalled_text(array $stalled, array $jobs, array $runs)
 }
 
 /**
- * Backups: a newest backup more than a month old.
+ * Backups: a newest backup more than a month old, told once until a whole
+ * backup ends the gap.
  *
  * A failed run and a failed remote copy are told by the backup itself, at the
  * moment they happen (auto_backup.php, pg_backup_remote_record()).
  *
  * @param int $now
- * @return string the code of the problem found, '' for none; pg_ops_alert()
- *                decides whether it is told again
+ * @return string the code of the problem found, '' for none
  */
 function pg_ops_alerts_check_backup($now)
 {
+    // Parts of a backup nothing goes on with, also once the job is off.
+    pg_backup_parts_sweep($now);
+
     // Switched off in config.php: a decision, not a fault.
     if (defined('SOFTWARE_AUTO_BACKUP') && (SOFTWARE_AUTO_BACKUP == false)) {
         return '';
     }
 
-    $found = pg_backup_newest();
+    // Taken out of the general job's list, with no schedule of its own that
+    // still runs it: switched off as well.
+    $jobs = pg_cron_jobs();
+    $runs = pg_cron_health_last_runs();
+    $last = isset($runs['auto_backup']) ? (int) $runs['auto_backup'] : 0;
 
-    if (!pg_ops_backup_stale($found['newest'], $now)) {
+    if (!pg_ops_cron_expected('auto_backup', $jobs['auto_backup'], pg_cron_dispatch_list(), defined('JOB_DISPATCH_ENABLED') && JOB_DISPATCH_ENABLED, pg_cron_inactive_jobs())
+        && (($now - $last) > PG_BACKUP_WARN_AGE)) {
         return '';
     }
 
-    pg_ops_alert('backup_stale', pg_ops_backup_stale_text($found['newest']));
+    $found = pg_backup_newest();
+    $unfinished = pg_backup_unfinished();
+    $since = pg_ops_backup_gap($found['newest'], ($unfinished !== null) ? $unfinished['since'] : 0, $now);
+
+    if ($since === 0) {
+        return '';
+    }
+
+    // Told once for a gap: again only after a whole backup has ended it.
+    if (pg_ops_alert_last_sent('backup_stale') <= $since) {
+        pg_ops_alert('backup_stale', trim((($found['newest'] > 0) ? pg_ops_backup_stale_text($found['newest']) : lang('No backup has been finished yet.'))
+            . ' ' . pg_backup_unfinished_text($unfinished)));
+    }
 
     return 'backup_stale';
 }

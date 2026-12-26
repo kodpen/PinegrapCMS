@@ -92,6 +92,29 @@ if (($import !== null) && (($_GET['export'] ?? '') === 'redirects') && pg_import
     exit();
 }
 
+// The customers the file marks tax exempt, all of them, as a CSV file.
+if (($import !== null) && (($_GET['export'] ?? '') === 'tax-exempt') && pg_import_writer_load('contact')) {
+    $exempt = pg_import_tax_exempt_contacts($import);
+
+    log_activity(lang(array('string' => '{var:1} contacts were exported', 'vars' => pg_format_number($exempt['total'], 0))), $_SESSION['sessionusername']);
+
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: no-store, private');
+    pg_csv_download_start('import-' . (int) $import['id'] . '-tax-exempt.csv');
+
+    $line = function ($cells) {
+        return rtrim(pg_csv_export_line($cells, array_keys($cells)), "\r\n") . "\n";
+    };
+
+    echo $line(array(lang('First Name'), lang('Last Name'), lang('Company'), lang('Email'), lang('Mobile Phone'), lang('Business Phone')));
+
+    foreach ($exempt['contacts'] as $contact) {
+        echo $line(array($contact['first_name'], $contact['last_name'], $contact['company'], $contact['email_address'], $contact['mobile_phone'], $contact['business_phone']));
+    }
+
+    exit();
+}
+
 // The short requests: a few seconds of work, then the screen asks again. The
 // session is closed first so other panel tabs do not wait behind them.
 if ($import_ajax) {
@@ -99,7 +122,7 @@ if ($import_ajax) {
     session_write_close();
 
     if (function_exists('ignore_user_abort')) {
-        @ignore_user_abort(true);
+        pg_ignore_user_abort(true);
     }
 
     $import_step = (string) ($_POST['step'] ?? '');
@@ -155,8 +178,8 @@ $import_choices = function ($type) {
             }
         }
     } elseif ($type === 'form_field') {
-        foreach ((array) db_items("SELECT id, page_id, label, name, type FROM form_fields WHERE page_id > 0 ORDER BY page_id, sort_order, id") as $row) {
-            $choices[(string) (int) $row['id']] = array('label' => ((string) $row['label'] !== '') ? (string) $row['label'] : (string) $row['name'], 'form' => (int) $row['page_id'], 'type' => (string) $row['type']);
+        foreach ((array) db_items("SELECT id, page_id, label, name, type" . (pg_coll_ready() ? ', collection_kind' : '') . " FROM form_fields WHERE page_id > 0 ORDER BY page_id, sort_order, id") as $row) {
+            $choices[(string) (int) $row['id']] = array('label' => ((string) $row['label'] !== '') ? (string) $row['label'] : (string) $row['name'], 'form' => (int) $row['page_id'], 'type' => (string) $row['type'], 'kind' => (string) ($row['collection_kind'] ?? ''));
         }
     } elseif ($type === 'folder') {
         $rows = array();
@@ -210,7 +233,7 @@ $import_mapping_rows = function ($kind, $file = '') use ($import_choices) {
         if ($type === 'form_field') {
             $types = (array) ($row['field_types'] ?? array());
             $row['choices'] = array_filter($row['choices'], function ($choice) use ($types) {
-                return pg_import_field_fits($choice['type'] ?? '', $types);
+                return pg_import_field_fits($choice['type'] ?? '', $types, $choice['kind'] ?? '');
             });
         }
 
@@ -268,7 +291,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if (function_exists('set_time_limit')) {
-            @set_time_limit(60);
+            pg_time_limit(60);
         }
 
         pg_import_dry_run($new_id, 20);
@@ -342,6 +365,15 @@ $status_labels = array(
     'undone'   => lang('Undone'),
 );
 
+// A finished import of a file that broke off does not say Done alone.
+$status_text = function ($status, $cut) use ($status_labels) {
+    return ($cut && ($status === 'done')) ? lang('Done, but the file ended early') : (string) ($status_labels[$status] ?? $status);
+};
+
+$notice = function ($text, $theme, $icon) {
+    return '<div class="alert ' . $theme . ' my-7" role="status"><i class="bi ' . $icon . ' me-3" aria-hidden="true"></i>' . h($text) . '</div>';
+};
+
 $card = function ($title, $body) {
     return '<div class="card my-7">
         <h2 class="card-header bg-reset border-0 pg-title-section">' . h($title) . '</h2>
@@ -376,16 +408,17 @@ $counts_table = function ($counts, $labels) use ($writer_kinds) {
 };
 
 // The Undo card, also on a running import, which it stops first.
-$undo_card = function ($label) use ($card) {
+$undo_card = function ($label, $products) use ($card) {
     return $card(lang('Undo'), '
-        <p>' . h(lang('Removes everything this import made. Items that were changed since are removed too.')) . '</p>
+        <p>' . h(lang('Removes everything this import made. Items that were changed since are removed too.')) . '</p>'
+        . ($products ? '
+        <p>' . h(lang('Products go to the Recycle Bin and keep their orders there; the same file can then be imported again.')) . '</p>' : '') . '
         <p id="pg_import_undo_progress" role="status" aria-live="polite"></p>
         <button type="button" id="pg_import_undo" class="btn btn-outline theme-danger"><i class="bi bi-arrow-counterclockwise me-5" aria-hidden="true"></i><span class="pg-btn-label">' . h($label) . '</span></button>');
 };
 
 // The screen is a form column (what the operator fills or acts on) and a
-// sticky status column written after it (the file, what it holds or what
-// was made); a step with something to send has its buttons in a sticky bar
+// sticky status column written after it (the file and what it holds); a step with something to send has its buttons in a sticky bar
 // below both. A form wraps the whole row so the bar's buttons submit it.
 $main = '';
 $side = '';
@@ -432,12 +465,12 @@ if ($import === null) {
 
     $list = '';
 
-    foreach ((array) db_items("SELECT id, kind, file_name, status, counts, created_at FROM imports ORDER BY id DESC LIMIT 50") as $row) {
+    foreach ((array) db_items("SELECT id, kind, file_name, status, counts, created_at, (report LIKE '%\"cut\":{%') AS cut FROM imports ORDER BY id DESC LIMIT 50") as $row) {
         $totals = pg_import_totals((array) json_decode((string) $row['counts'], true));
         $list .= '<tr>
             <td><a href="import.php?id=' . (int) $row['id'] . '">' . h($row['file_name']) . '</a></td>
             <td>' . h($kinds[$row['kind']] ?? $row['kind']) . '</td>
-            <td>' . h($status_labels[$row['status']] ?? $row['status']) . '</td>
+            <td>' . h($status_text($row['status'], !empty($row['cut']))) . '</td>
             <td class="text-end">' . h(pg_format_number($totals['made'], 0)) . '</td>
             <td>' . h(get_absolute_time(array('timestamp' => (int) $row['created_at'], 'format' => 'plain_text'))) . '</td>
         </tr>';
@@ -456,11 +489,18 @@ if ($import === null) {
 } else {
 
     $status = $import['status'];
+    $cut = (array) (($status === 'dry_run') ? ($import['report']['dry']['cut'] ?? array()) : ($import['report']['cut'] ?? array()));
+    // Before a run has ended its counts do not say yet whether it makes products.
+    $makes_products = ($status === 'running') ? ($import['kind'] !== 'wordpress') : !empty($import['counts']['product']['made']);
     $summary = $card(lang('Summary'), '<dl class="mb-0">'
         . $summary_row(lang('File'), (string) $import['file_name'])
         . $summary_row(lang('Kind'), (string) ($kinds[$import['kind']] ?? $import['kind']))
-        . $summary_row(lang('Status'), (string) ($status_labels[$status] ?? $status), true) . '
+        . $summary_row(lang('Status'), $status_text($status, (bool) $cut), true) . '
             </dl>');
+
+    if ($cut && ($status !== 'undone')) {
+        $main .= $notice(pg_import_cut_sentence($cut, $status !== 'dry_run'), 'theme-warning', 'bi-exclamation-triangle');
+    }
 
     if ($status === 'dry_run') {
 
@@ -468,6 +508,9 @@ if ($import === null) {
 
         // The dry run tallies what the writer will refuse under failed.
         $side .= $summary . $card(lang('What the file holds'), $counts_table($dry['counts'] ?? array(), array('made' => lang('New'), 'skipped' => lang('Imported already'), 'failed' => lang('Will be skipped')))
+            . (!empty($dry['page_refusal']) ? '<p>' . h(lang(array('string' => 'The pages in the file will be skipped: {var:1}', 'vars' => array((string) $dry['page_refusal'])))) . '</p>' : '')
+            . (!empty($dry['tax_exempt']) ? '<p>' . h(lang(array('string' => 'Customers the file marks tax exempt: {var:1}', 'vars' => array(pg_format_number((int) $dry['tax_exempt'], 0))))) . '</p>
+            <p class="small fg-secondary">' . h(pg_import_tax_exempt_sentence()) . '</p>' : '')
             . (empty($dry['complete']) ? '<p class="small fg-secondary mb-0">' . h(lang('The file is large; only its first part was counted. The import reads all of it.')) . '</p>' : '')
             . '<p class="small fg-secondary mt-5 mb-0">' . h(lang('Nothing is overwritten: an item imported already is skipped and named in the report. Everything the import makes can be undone for 30 days.')) . '</p>
             <p class="small fg-secondary mt-3 mb-0">' . h(lang(array('string' => 'An upload that is not started is removed with its file after {var:1} days.', 'vars' => array(PG_IMPORT_UNSTARTED_DAYS)))) . '</p>');
@@ -549,8 +592,8 @@ if ($import === null) {
             $sample .= '<tr>
                 <td>' . h($writer_kinds[$line['kind'] ?? ''] ?? ($line['kind'] ?? '')) . '</td>
                 <td>' . h((string) ($line['title'] ?? '')) . '</td>
-                <td>' . h((string) ($line['detail'] ?? '')) . '</td>
-                <td>' . (!empty($line['gone']) ? h(lang('Imported already, and deleted on this site since.')) : (!empty($line['seen']) ? h(lang('Imported already')) : h((string) ($line['refusal'] ?? '')))) . '</td>
+                <td class="text-break" style="min-width:14rem;">' . h((string) ($line['detail'] ?? '')) . '</td>
+                <td style="min-width:14rem;">' . (!empty($line['gone']) ? h(lang('Imported already, and deleted on this site since.')) : (!empty($line['seen']) ? h(lang('Imported already')) : h((string) ($line['refusal'] ?? '')))) . '</td>
             </tr>';
         }
 
@@ -576,18 +619,57 @@ if ($import === null) {
             <p id="pg_import_progress" role="status" aria-live="polite">' . h(lang(array('string' => '{var:1} item(s) read: {var:2} made, {var:3} skipped, {var:4} failed.', 'vars' => array((int) $import['cursor'], $totals['made'], $totals['skipped'], $totals['failed'])))) . '</p>
             <p class="small fg-secondary mb-0">' . h(lang('You can leave this screen; the general job carries on.')) . '</p>');
 
-        $main .= $undo_card(lang('Stop and undo the import'));
+        $main .= $undo_card(lang('Stop and undo the import'), $makes_products);
 
     } else {
 
-        $report = $card(lang('Report'), $counts_table($import['counts'], array('made' => lang('Made'), 'skipped' => lang('Skipped'), 'failed' => lang('Failed'))));
+        // The groups of the check, with what failed beside them.
+        $groups = pg_import_result_groups($import['counts']);
+        $report = $card(lang('Report'), ($groups !== null)
+            ? $counts_table($groups, array('made' => lang('Made'), 'seen' => lang('Imported already'), 'skipped' => lang('Skipped'), 'failed' => lang('Failed')))
+            : $counts_table($import['counts'], array('made' => lang('Made'), 'skipped' => lang('Skipped'), 'failed' => lang('Failed'))));
 
         $redirects = (int) ($import['counts']['redirect']['made'] ?? 0);
+        $binned = (int) ($import['report']['binned'] ?? 0);
+
+        if ($binned > 0) {
+            $main .= $notice(lang(array('string' => 'Products the undo moved to the Recycle Bin: {var:1}. They keep their orders there. Importing the file again makes them anew.', 'vars' => array(pg_format_number($binned, 0)))), 'theme-info', 'bi-info-circle');
+        }
 
         if (($redirects > 0) && ($status !== 'undone')) {
             $main .= $card(lang('Redirects'), '
                 <p>' . h(lang(array('string' => '{var:1} old address(es) now send visitors to what they became (301). They are listed with the short links.', 'vars' => array(pg_format_number($redirects, 0))))) . '</p>
                 <a class="btn btn-outline theme-secondary" href="' . h($screen_url . '?id=' . (int) $import['id'] . '&export=redirects') . '"><i class="bi bi-download me-5" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Download the redirects (CSV)')) . '</span></a>');
+        }
+
+        // The customers the file marks tax exempt: the first of them here,
+        // all of them in the file. After Undo only who stayed is named.
+        $exempt = pg_import_writer_load('contact') ? pg_import_tax_exempt_contacts($import, 50) : array('total' => 0, 'gone' => 0, 'no_contact' => 0);
+
+        if (($exempt['total'] > 0) || (($status !== 'undone') && ($exempt['gone'] + $exempt['no_contact'] > 0))) {
+            $names = '';
+
+            foreach ($exempt['contacts'] as $contact) {
+                $names .= '<tr>
+                    <td><a href="edit_contact.php?id=' . (int) $contact['id'] . '">' . h(pg_import_tax_exempt_name($contact)) . '</a></td>
+                    <td>' . h($contact['company']) . '</td>
+                    <td class="text-break" style="min-width:14rem;">' . h($contact['email_address']) . '</td>
+                </tr>';
+            }
+
+            $more = $exempt['total'] - count($exempt['contacts']);
+            $main .= $card(lang('Tax exempt in the old shop'), '
+                <p>' . h(lang(array('string' => 'Customers the file marks tax exempt: {var:1}', 'vars' => array(pg_format_number($exempt['total'] + $exempt['gone'] + $exempt['no_contact'], 0))))) . '</p>
+                <p>' . h(pg_import_tax_exempt_sentence()) . '</p>'
+                . (($exempt['gone'] > 0) ? '<p>' . h(lang(array('string' => 'Deleted here since, so not named: {var:1}', 'vars' => array(pg_format_number($exempt['gone'], 0))))) . '</p>' : '')
+                . (($exempt['no_contact'] > 0) ? '<p>' . h(lang(array('string' => 'Rows marked tax exempt that made no contact: {var:1}', 'vars' => array(pg_format_number($exempt['no_contact'], 0))))) . '</p>' : '')
+                . (($names !== '') ? '<div class="table-responsive"><table class="table"><thead><tr>
+                    <th scope="col">' . h(lang('Name')) . '</th>
+                    <th scope="col">' . h(lang('Company')) . '</th>
+                    <th scope="col">' . h(lang('Email')) . '</th>
+                </tr></thead><tbody>' . $names . '</tbody></table></div>'
+                . (($more > 0) ? '<p>' . h(lang(array('string' => 'and {var:1} more.', 'vars' => array(pg_format_number($more, 0))))) . '</p>' : '') . '
+                <a class="pg-button pg-button-quiet pg-button-sm" href="' . h($screen_url . '?id=' . (int) $import['id'] . '&export=tax-exempt') . '"><i class="bi bi-download" aria-hidden="true"></i>' . h(lang('Download the customers (CSV)')) . '</a>' : ''));
         }
 
         $lines = '';
@@ -598,7 +680,7 @@ if ($import === null) {
                 <td>' . h($line_results[$line['result'] ?? ''] ?? lang('Skipped')) . '</td>
                 <td>' . h($writer_kinds[$line['kind'] ?? ''] ?? ($line['kind'] ?? '')) . '</td>
                 <td>' . h((string) (($line['title'] ?? '') !== '' ? $line['title'] : ($line['key'] ?? ''))) . '</td>
-                <td>' . h((string) ($line['reason'] ?? '')) . '</td>
+                <td style="min-width:14rem;">' . h((string) ($line['reason'] ?? '')) . '</td>
             </tr>';
         }
 
@@ -622,18 +704,13 @@ if ($import === null) {
         }
 
         if (pg_import_undo_open($status, $import['finished_at'], time())) {
-            $main .= $undo_card(lang('Undo the import'));
+            $main .= $undo_card(lang('Undo the import'), $makes_products);
         }
 
-        // The counts sit beside the notes and Undo; with neither (undone,
-        // or past its 30 days with nothing to note) they fill the form
-        // column instead of leaving it empty.
-        if ($main === '') {
-            $main = $report;
-            $side .= $summary;
-        } else {
-            $side .= $summary . $report;
-        }
+        // The counts open the form column: their five columns do not fit the
+        // status column.
+        $main = $report . $main;
+        $side .= $summary;
     }
 }
 
@@ -641,7 +718,7 @@ $import_texts = array(
     'progress' => lang('{var:1} item(s) read: {var:2} made, {var:3} skipped, {var:4} failed.'),
     'undo'     => lang('{var:1} removed, {var:2} left.'),
     'kept'     => lang('{var:1} item(s) of a kind this site cannot remove yet stay.'),
-    'confirm'  => lang('Remove everything this import made?'),
+    'confirm'  => lang('Remove everything this import made?') . (!empty($makes_products) ? ' ' . lang('Products go to the Recycle Bin.') : ''),
     'confirm_button' => lang('Undo the import'),
     'error'    => lang('The request did not get an answer; try again.'),
 );

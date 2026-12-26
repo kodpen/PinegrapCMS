@@ -1802,7 +1802,7 @@ function pg_write_permission_repair()
     $failed = array();
 
     foreach ($todo as $item) {
-        @chmod($item['path'], $item['mode']);
+        function_exists('chmod') && @chmod($item['path'], $item['mode']);
 
         clearstatcache(true, $item['path']);
 
@@ -2385,6 +2385,7 @@ function get_system_status_checks()
     //   cart      → card orders without a payment
     //   credit-card → payment mode       arrow-left-right → post-quantum key exchange
     //   mailbox   → automatic e-mails      gift     → gift cards that carry tax
+    //   ui-radios → forms with nothing to choose
     //
     // Where the family offers a natural negative form (unlock, shield-slash,
     // database-x) use it for the failing state: it reinforces the colour instead
@@ -2457,6 +2458,8 @@ function get_system_status_checks()
         'Card Data'                => 'Card Data',
         'Automatic E-mails'        => 'Auto E-mails',
         'Taxed Gift Cards'         => 'Gift cards',
+        'Form Choices'             => 'Form choices',
+        'Return Period'            => 'Return period',
     );
 
     // The three checks that answer "can someone get in": files that have been
@@ -2508,6 +2511,8 @@ function get_system_status_checks()
         'Card Data',
         'Automatic E-mails',
         'Taxed Gift Cards',
+        'Form Choices',
+        'Return Period',
     );
 
     // Records one check. Named $makeIcon still, and still called as
@@ -4149,6 +4154,17 @@ function get_system_status_checks()
     $backup_message = $backup_reading['remote_note']
         ? rtrim(lang($backup_reading['message'])) . ' ' . lang('The last remote backup copy failed.')
         : $backup_reading['message'];
+
+    // The date of the last whole backup, and the one that is being written.
+    // Neither changes the colour or the figure.
+    if (!$auto_backup_off) {
+        $backup_message = implode(' ', array_filter(array(
+            lang($backup_message),
+            ($backup_age_state === 'warn') ? pg_ops_backup_stale_text($backup_newest) : '',
+            pg_backup_unfinished_text(pg_backup_unfinished()),
+        )));
+    }
+
     $score -= $weights['backup'] * $backup_reading['share'];
 
     $output .= $makeIcon(
@@ -5371,6 +5387,46 @@ function get_system_status_checks()
             lang('Not sent'),
             pg_settings_link('mail_sending', 'pgset-mail-campaign')
         );
+    }
+
+    // Forms with nothing to choose (includes/fn/reference_choice_status.php)
+    //
+    // A tile only while a required reference field of a form offers a visitor
+    // who is not signed in no record: such a form takes no entry from them.
+    // Its rows lead to the forms. Reported, not scored: a shop may take
+    // entries from its members alone.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/reference_choice_status.php');
+
+    $form_choices = pg_reference_choice_status();
+
+    if ($form_choices !== null) {
+        $output .= $makeIcon(
+            'bi-ui-radios',
+            'fg-warning',
+            'Form Choices',
+            'A required field of these forms offers nothing to a visitor who is not signed in, so they cannot send the form, or add a row to it. The field offers the records that a record view shows: open one of the views to everyone, or make the field optional.',
+            pg_format_number($form_choices['count'], 0),
+            '',
+            $form_choices['rows']
+        );
+    }
+
+    // The return period (includes/fn/return_period.php)
+    //
+    // A tile only while the number search engines are told has not been saved
+    // in E-Commerce, so returns do not go by it. Reported, not scored.
+    if (defined('ECOMMERCE') && (ECOMMERCE === true)) {
+
+        if (pg_return_period_unsaved()) {
+            $output .= $makeIcon(
+                'bi-arrow-return-left',
+                'fg-warning',
+                'Return Period',
+                'The return period search engines are told, and who pays for sending goods back, have not been saved in their new place. So buyers still have 14 days and are told nothing of the cost. Check both in E-Commerce and save the screen: they count from then on.',
+                lang('Not saved'),
+                pg_settings_link('commerce', 'pgset-store')
+            );
+        }
     }
 
     // Notices that wait a day (includes/fn/campaign_profile_start.php)

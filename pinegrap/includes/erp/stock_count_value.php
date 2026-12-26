@@ -3,8 +3,9 @@
  * Pinegrap - Enterprise Website Platform
  *
  * ERP - what a stock count's differences are worth at the products' average
- * cost, for the count's screen. Information only: a count writes no entry
- * and no stock move, so nothing here is stored or booked.
+ * cost, for the count's screen and the goods lost in Profit and loss.
+ * Information only: a count writes no entry, so nothing here is stored or
+ * booked.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -41,7 +42,9 @@ function erp_stock_count_value($cost, $diff, $currency)
 
 /**
  * The average costs of a count's products in one read, for a caller that
- * goes over every line (erp_stock_cost() reads one product at a time).
+ * goes over every line (erp_stock_cost() reads one product at a time). A
+ * product whose count is a supplier's has none here: the pieces that miss
+ * from it are no loss of the shop's.
  *
  * @param int $count_id
  * @return array product id => row with avg_cost, as erp_stock_cost() gives it
@@ -54,10 +57,12 @@ function erp_stock_count_costs($count_id)
         return $costs;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_supplier_held.php');
+
     foreach ((array) db_items("SELECT c.product_id, c.avg_cost
         FROM erp_stock_count_items i
         INNER JOIN erp_product_costs c ON c.product_id = i.product_id
-        WHERE i.count_id = '" . (int) $count_id . "'") as $row) {
+        WHERE i.count_id = '" . (int) $count_id . "' AND NOT " . pg_stock_supplier_held_where('c.product_id')) as $row) {
         $costs[(int) $row['product_id']] = $row;
     }
 
@@ -93,6 +98,40 @@ function erp_stock_count_value_totals(array $lines)
 }
 
 /**
+ * The totals of an applied count, line by line as its screen and the API
+ * draw it: the changes of the lines, those of products deleted since too.
+ *
+ * @param array $count erp_stock_counts row: id, applied_at
+ * @return array erp_stock_count_value_totals()
+ */
+function erp_stock_count_applied_totals(array $count)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_count_screen.php');
+
+    $count_id = (int) $count['id'];
+    $items = erp_stock_count_items($count_id);
+    $bundles = pg_bundle_ids_among(array_column($items, 'product_id'));
+    $moved = erp_stock_count_moved($count);
+    $costs = erp_stock_count_costs($count_id);
+    $lines = array();
+
+    foreach ($items as $item) {
+        $product_id = (int) $item['product_id'];
+        $lines[$product_id] = erp_stock_count_line_change($item, true, isset($bundles[$product_id]), $moved)['diff'];
+    }
+
+    foreach (erp_stock_count_gone_items($count_id) as $item) {
+        $lines[(int) $item['product_id']] = erp_stock_count_gone_row($item, 'applied', $moved)['diff'];
+    }
+
+    foreach ($lines as $product_id => $diff) {
+        $lines[$product_id] = array('diff' => $diff, 'value' => erp_stock_count_value($costs[$product_id] ?? null, $diff, BASE_CURRENCY_CODE));
+    }
+
+    return erp_stock_count_value_totals($lines);
+}
+
+/**
  * A value with a currency's marks and its own number of decimals, a plus
  * before what is more. Pure.
  *
@@ -106,8 +145,8 @@ function erp_stock_count_value_format($value, array $marks, $decimals)
     $value = (int) $value;
     $separators = erp_number_separators();
 
-    return (($value > 0) ? '+' : (($value < 0) ? '-' : ''))
-        . $marks['symbol'] . number_format(abs($value) / 100, (int) $decimals, $separators['decimal'], $separators['thousands']) . $marks['suffix'];
+    return pg_money_placed(number_format(abs($value) / 100, (int) $decimals, $separators['decimal'], $separators['thousands']),
+        $marks['symbol'], $marks['suffix'], ($value > 0) ? '+' : (($value < 0) ? '-' : ''));
 }
 
 /**

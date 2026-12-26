@@ -213,6 +213,9 @@ function test_product_insights_margin_fold()
 	// No product cost known, or no revenue: left out.
 	pg_assert_same(null, pg_product_insights_margin_fold(array(array('revenue' => 1000, 'net' => 1000, 'cost_product' => 0, 'state' => 'incomplete'))));
 	pg_assert_same(null, pg_product_insights_margin_fold(array()));
+
+	// A service without a cost: 0 is its cost.
+	pg_assert_same(array('margin' => 97.0, 'state' => 'final'), pg_product_insights_margin_fold(array(array('revenue' => 1000, 'net' => 970, 'cost_product' => 0, 'state' => 'final'))));
 }
 
 function test_product_insights_figures()
@@ -564,16 +567,28 @@ function test_product_insights_card_html_no_sales()
 	pg_assert_contains(lang('Carts and interest'), $html, 'interest still shown');
 }
 
-// The card's counts go through a closure ($count('{var:1} carts', ...)), so
+// One reads "1 cart", "1 unit", "1 person", "1 review".
+function test_product_insights_one_reads_right()
+{
+    $carts = array('left_carts' => 1, 'left_units' => 1, 'open_carts' => 2, 'open_units' => 2, 'saved_carts' => 1);
+    $interest = array('favourites' => 1, 'waiting' => 3, 'rating_count' => 1, 'rating_avg' => 4.0);
+    $html = pg_product_insights_interest_html(array('carts' => $carts, 'interest' => $interest), 'view_orders.php');
+
+    foreach (array('cart' => 1, 'carts' => 2, 'unit' => 1, 'person' => 1, 'people' => 3, 'review' => 1) as $word => $number) {
+        pg_assert_contains(h(lang(array('string' => '{var:1} ' . $word, 'vars' => array($number)))) . '<', $html);
+    }
+}
+
+// The card's counts go through a closure ($count('{var:1} cart', '{var:1} carts', ...)), so
 // the language check, which reads literal lang() calls, never sees them: a
 // phrase without its Turkish line showed "0 carts" on a Turkish panel.
 function test_product_insights_count_phrases_translated()
 {
     $source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/product_insights.php');
-    preg_match_all("/\\\$count\\('([^']+)'/", $source, $found);
-    $phrases = array_unique($found[1]);
+    preg_match_all("/\\\$count\\('([^']+)', '([^']+)'/", $source, $found);
+    $phrases = array_unique(array_merge($found[1], $found[2]));
 
-    pg_assert_true(count($phrases) >= 4, 'phrases found');
+    pg_assert_same(6, count($phrases), 'three phrases, each for one and for many');
 
     $tr = array();
     foreach (glob(PG_FUNCTIONS_DIR . '/includes/local/tr/*.json') as $shard) {
@@ -683,4 +698,32 @@ function test_product_insights_dates_follow_the_date_order()
 	pg_assert_same('May 17', $result['day'], 'a day bucket, month first');
 	pg_assert_same(1, substr_count($result['cells'], 'May 17 2021'), 'the date of an old sale once');
 	pg_assert_true(strpos($result['cells'], '17 May') === false, 'no day-first date beside it');
+}
+
+// A product that goes out inside bundles: the pieces are read from the parts
+// the sold lines kept, over the orders and lines the card counts, and said on
+// a line of their own; Units sold stays what it was.
+function test_product_insights_in_bundles()
+{
+	$counted = pg_product_insights_counted_sql(true, true);
+	$sql = pg_product_insights_in_bundles_from(42, 1700000000, $counted, ' AND order_items.saved_for_later = 0');
+
+	pg_assert_true(strpos($sql, "order_item_components.product_id = '42'") !== false, 'the part, not the line');
+	pg_assert_true(strpos($sql, "order_items.product_id") === false, 'the line is the bundle\'s');
+	pg_assert_true(strpos($sql, $counted . ' AND order_items.saved_for_later = 0') !== false, 'the orders and lines the card counts');
+	pg_assert_true(strpos($sql, "orders.order_date >= '1700000000'") !== false, 'the card\'s period');
+	pg_assert_true(strpos(pg_product_insights_in_bundles_from(42, 0, $counted, ''), 'order_date') === false, 'no floor for All');
+
+	$window = array('period' => '30d', 'unit' => 'day', 'prev_start' => 1, 'buckets' => array(2));
+	$sales = array('units' => 3, 'revenue' => 30, 'orders' => 2, 'web_orders' => 2, 'before' => null, 'chart' => array());
+	$views = array('views' => null, 'before' => null, 'since' => '');
+	$out = pg_product_insights_figures($window, $sales + array('in_bundles' => 1234), 0, $views, null, false, array(), array(), 1);
+
+	pg_assert_same(3, $out['figures']['units'], 'Units sold counts none of them');
+	pg_assert_same(1234, $out['figures']['in_bundles']);
+	pg_assert_contains(h(lang(array('string' => 'Also sold in bundles: {var:1}', 'vars' => array(pg_format_number(1234, 0))))), pg_product_insights_in_bundles_html($out));
+
+	$out = pg_product_insights_figures($window, $sales, 0, $views, null, false, array(), array(), 1);
+	pg_assert_same('', pg_product_insights_in_bundles_html($out), 'in no bundle: no line');
+	pg_assert_same('', pg_product_insights_in_bundles_html(array('figures' => array())), 'a read kept from before the line');
 }

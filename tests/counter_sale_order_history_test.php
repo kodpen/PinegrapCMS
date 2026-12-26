@@ -64,6 +64,7 @@ $pdo->exec("INSERT INTO orders VALUES
 	(109, 3, 0, NULL, 'complete', 0)");
 function csoh_rows($sql) {
 	global $pdo;
+	$GLOBALS['asked'] = ($GLOBALS['asked'] ?? 0) + 1;
 	if (strpos($sql, 'SHOW COLUMNS') === 0) { return array(array('Field' => 'type')); }
 	return $pdo->query(str_replace('<=>', 'IS', $sql))->fetchAll(PDO::FETCH_ASSOC);
 }
@@ -75,10 +76,16 @@ function csoh_ids($user_id) {
 	return array_map('intval', array_column(csoh_rows("SELECT id FROM orders WHERE " . pg_order_rights_orders_sql($user_id) . " ORDER BY id"), 'id'));
 }
 PHP
+		. _csoh_function('includes/fn/order_completion.php', 'pg_order_rights_contact_account_sql')
 		. _csoh_function('includes/fn/order_completion.php', 'pg_order_rights_user_id')
+		. _csoh_function('includes/fn/order_completion.php', 'pg_order_rights_sales_contact_id')
 		. _csoh_function('includes/fn/order_completion.php', 'pg_order_rights_orders_sql')
-		. str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');", '', _csoh_function('includes/fn/product_form_uploads.php', 'pg_pfu_file_lines'))
+		. _csoh_function('includes/fn/order_completion.php', 'pg_order_account_orders_sql')
+		. _csoh_function('includes/fn/order_completion.php', 'pg_order_given_orders_sql')
+		. str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');", '', _csoh_function('includes/fn/product_form_uploads.php', 'pg_pfu_files_lines'))
+		. _csoh_function('includes/fn/product_form_uploads.php', 'pg_pfu_file_lines')
 		. _csoh_function('includes/workspace/watch.php', 'ws_watch_order_customer')
+		. _csoh_function('includes/fn/courses_admin.php', 'pg_course_first_orders_sources')
 		. "\n" . $script);
 }
 
@@ -110,7 +117,10 @@ function test_counter_sale_order_history_lists_ask_the_buyer()
 	$designed = _csoh_function('includes/fn/widgets_account.php', '_pg_my_account_extras');
 	$classic = _csoh_source('get_my_account.php');
 
-	pg_assert_contains('WHERE " . pg_order_rights_orders_sql($viewer[\'id\']) . " AND status IN (\'complete\', \'exported\', \'cancelled\')', $designed, 'the designed My Account');
+	pg_assert_contains('$history_sql = pg_order_history_sql($viewer[\'id\']);', $designed, 'the designed My Account');
+	pg_assert_same(2, substr_count($designed, 'FROM orders'), 'the list and its count');
+	pg_assert_same(2, substr_count($designed, 'WHERE " . $history_sql'), 'by the one condition');
+	pg_assert_contains('pg_order_rights_orders_sql($user_id) . " AND (orders.status IN (\'complete\', \'exported\', \'cancelled\'))', _csoh_function('includes/fn/order_completion.php', 'pg_order_history_sql'), 'its condition');
 	pg_assert_contains('$own_orders_sql = pg_order_rights_orders_sql(USER_ID);', $classic, 'the classic page');
 	pg_assert_same(2, substr_count($classic, '" . $own_orders_sql . "'), 'its placed and its cancelled orders');
 }
@@ -193,4 +203,120 @@ function test_counter_sale_order_pages_belong_to_the_buyer()
 
 	pg_assert_contains($read, $classic, 'the classic page');
 	pg_assert_true(strpos($classic, $read) < strpos($classic, 'pg_order_view_owner_matches('), 'before the check');
+}
+
+// The list's condition and the single order's account are one answer: for two
+// accounts of one contact, one account, a walk-in sale and a site order.
+function test_counter_sale_belongs_to_one_account_in_a_list_as_on_its_page()
+{
+	$answers = _csoh_run(<<<'PHP'
+$pdo->exec("INSERT INTO user VALUES (5, 20), (6, 20)");
+$pdo->exec("INSERT INTO orders VALUES (110, 5, 20, '', 'complete', 0), (111, 6, 20, NULL, 'complete', 0)");
+$answers = function () {
+	$out = array('page' => array(), 'list' => array(), 'given' => array(), 'course' => array());
+	$accounts = array_map('intval', array_column(csoh_rows("SELECT user_id FROM user"), 'user_id'));
+	foreach (csoh_rows("SELECT * FROM orders ORDER BY id") as $order) {
+		$owner = pg_order_rights_user_id($order);
+		if (in_array($owner, $accounts, true)) { $out['page'][$owner][] = (int) $order['id']; }
+	}
+	foreach ($accounts as $account) {
+		$ids = csoh_ids($account);
+		if ($ids) { $out['list'][$account] = $ids; }
+		$ids = array_map('intval', array_column(csoh_rows("SELECT id FROM orders WHERE " . pg_order_given_orders_sql($account) . " ORDER BY id"), 'id'));
+		if ($ids) { $out['given'][$account] = $ids; }
+	}
+	foreach (pg_course_first_orders_sources(implode(',', $accounts), true) as $source) {
+		foreach (csoh_rows("SELECT orders.id AS id, " . $source['account'] . " AS account FROM orders " . $source['join'] . " WHERE " . $source['where'] . " ORDER BY orders.id") as $row) {
+			$out['course'][(int) $row['account']][] = (int) $row['id'];
+		}
+	}
+	foreach ($out as $reader => $lists) { ksort($lists); $out[$reader] = array_map(function ($ids) { sort($ids); return $ids; }, $lists); }
+	return $out;
+};
+$out = array('two' => $answers());
+$pdo->exec("DELETE FROM user WHERE user_id = 2");
+$out['left'] = $answers();
+echo json_encode($out);
+PHP
+	);
+
+	if ($answers === null) {
+		return;
+	}
+
+	$with = array('1' => array(101), '2' => array(102, 105, 106), '3' => array(109), '5' => array(110), '6' => array(111));
+	pg_assert_same($with, $answers['two']['page'], 'the single order');
+	pg_assert_same($with, $answers['two']['list'], 'the lists');
+
+	// What an account was given is another question: every sale of its contact.
+	$given = array('1' => array(101), '2' => array(102, 105, 106), '3' => array(109), '5' => array(102, 106, 110), '6' => array(102, 106, 111));
+	pg_assert_same($given, $answers['two']['given'], 'what each account was given');
+	pg_assert_same($given, $answers['two']['course'], 'a course\'s learners: the same');
+
+	$left = array('1' => array(101), '3' => array(109), '5' => array(102, 106, 110), '6' => array(111));
+	pg_assert_same($left, $answers['left']['page'], 'the account is gone: the single order');
+	pg_assert_same($left, $answers['left']['list'], 'the account is gone: the lists');
+}
+
+// A list asks for its account's condition once, with one query.
+function test_counter_sale_list_condition_is_one_query()
+{
+	$count = _csoh_run(<<<'PHP'
+$pdo->exec("INSERT INTO user VALUES (5, 20)");
+$GLOBALS['asked'] = 0;
+pg_order_rights_orders_sql(5);
+echo json_encode($GLOBALS['asked']);
+PHP
+	);
+
+	if ($count === null) {
+		return;
+	}
+
+	pg_assert_same(1, $count, 'the account\'s contact and whose its counter sales are, together');
+}
+
+function test_counter_sale_account_is_named_in_one_place()
+{
+	$source = _csoh_source('includes/fn/order_completion.php');
+
+	foreach (array('pg_order_rights_user_id', 'pg_order_rights_sales_contact_id') as $reader) {
+		pg_assert_contains('pg_order_rights_contact_account_sql(', _csoh_function('includes/fn/order_completion.php', $reader), $reader);
+	}
+
+	pg_assert_contains('pg_order_rights_sales_contact_id($user_id)', _csoh_function('includes/fn/order_completion.php', 'pg_order_rights_orders_sql'), 'the lists');
+
+	pg_assert_same(1, substr_count($source, 'SELECT MIN(rights_account.user_id)'), 'the rule itself');
+}
+
+// The order's screen names the account that holds the sale's rights when the
+// contact has more than one, with a link for who may open it.
+function test_counter_sale_screen_names_its_account()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_view.php');
+
+	$account = array('user_id' => '2', 'user_username' => 'ayse<b>', 'user_role' => '3', 'accounts' => '2');
+	$plain = pg_order_view_sale_account_html($account, false);
+
+	pg_assert_contains('ayse&lt;b&gt;<span class="pg-kv-note">', $plain, 'the name, escaped');
+	pg_assert_same(false, strpos($plain, '<a '), 'no link for who may not open it');
+	pg_assert_contains('<a class="pg-link-secondary" href="edit_user.php?id=2">ayse&lt;b&gt;</a>', pg_order_view_sale_account_html($account, true), 'a link for who may');
+	pg_assert_same('', pg_order_view_sale_account_html(null, true), 'one account: no line');
+
+	$screen = _csoh_source('view_order.php');
+	pg_assert_contains('$order_is_local ? pg_order_view_sale_account($contact_id, $order_customer_id) : null', $screen, 'a counter sale alone');
+	pg_assert_contains("pg_can_open_user(\$user, \$sale_account['user_role'])", $screen, 'the screen\'s own rule for a link');
+
+	$found = _csoh_run(_csoh_function('includes/fn/order_view.php', 'pg_order_view_sale_account') . <<<'PHP'
+$pdo->exec("ALTER TABLE user ADD COLUMN user_username TEXT DEFAULT 'name'");
+$pdo->exec("ALTER TABLE user ADD COLUMN user_role INTEGER DEFAULT 3");
+$pdo->exec("INSERT INTO user (user_id, user_contact) VALUES (5, 20)");
+$ask = function ($contact_id, $user_id) { $row = pg_order_view_sale_account($contact_id, $user_id); return $row ? array((int) $row['user_id'], (int) $row['accounts']) : null; };
+echo json_encode(array($ask(20, 2), $ask(10, 1), $ask(30, 0), $ask('', 0)));
+PHP
+	);
+
+	if ($found !== null) {
+		pg_assert_same(array(array(2, 2), null, null, null), $found, 'two accounts, one account, no account, a walk-in sale');
+	}
 }

@@ -16,10 +16,10 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
-// set memory limit to unlimited
-ini_set('memory_limit', '-1');
-
 include('init.php');
+
+// set memory limit to unlimited
+pg_ini_set('memory_limit', '-1');
 
 $user = validate_user();
 validate_visitors_access($user);
@@ -1240,8 +1240,10 @@ if (!$_POST) {
             $report_view_levels[] = (string) $liveform->get_field_value('summarize_by_' . $level);
         }
 
-        // The line runs over the finest date level the report starts with.
-        list($report_view_groups, $report_view_names, $report_view_last) = pg_report_view_time_groups($results, $report_view_levels, 'update_summarize_by_name');
+        // The line runs over the finest date level the report starts with, the
+        // days without a visitor at zero up to today. The days before the
+        // first one kept may only have been cleaned up, so none is added.
+        list($report_view_groups, $report_view_names, $report_view_last) = pg_report_view_time_groups($results, $report_view_levels, 'update_summarize_by_name', array(0, isset($stop_timestamp) ? min($stop_timestamp, $report_now) : 0));
         $report_view_label = (string) array_search($report_view_last, $summarize_by_options, true);
     } elseif ($report_view_kind !== 'none') {
         if ($report_view_kind === 'map') {

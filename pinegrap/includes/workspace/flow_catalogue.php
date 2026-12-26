@@ -78,6 +78,7 @@ function ws_flow_setting_values()
         'task_open.priority' => $priorities,
         'delay.unit'         => array_keys(ws_flow_delay_units()),
         'delay.mode'         => array('for', 'until'),
+        'delay.side'         => array('before', 'after'),
         'delay.passed'       => array('go', 'end'),
         'email.recipient'    => ws_flow_mail_recipients(),
         'email.purpose'      => ws_flow_mail_purposes(),
@@ -99,6 +100,9 @@ function ws_flow_setting_values()
         'row_get.match'      => ws_wtable_where_joins(),
         'rows_get.match'     => ws_wtable_where_joins(),
         'rows_get.dir'       => ws_wtable_sort_directions(),
+        'records_find.match' => ws_wtable_where_joins(),
+        // The newest record first.
+        'records_find.dir'   => array_reverse(ws_wtable_sort_directions()),
         // A derived value box's rule: join first, as ws_flow_derived_normalize() keeps an unknown one.
         'value.rule'         => array_values(array_unique(array_merge(array('join'), array_keys(ws_flow_derived_rules())))),
         'value.op'           => ws_flow_derived_operators(),
@@ -384,6 +388,7 @@ function ws_flow_choice_kinds($kinds, $config)
         'row_set'       => !empty($edit_tables),
         'no_order'      => !empty($steps['no_order']),
         'record_get'    => $count('reads') > 0,
+        'records_find'  => $count('reads') > 0,
         'list_records'  => $count('list_pages') > 0,
         'contact_group' => $count('groups') > 0,
         'ai'            => !empty($steps['ai']),
@@ -466,21 +471,29 @@ function ws_flow_choice_fields($fields)
  * gives ({{trigger.KEY}}), the kinds of record a condition looks at and a
  * change changes, the comparisons, the counts a report sends, the ways a
  * time repeats, the events a run leaves on, the limits, and the kinds the
- * person may add. Each list is cut to the person's rights by the config.
- * Pure.
+ * person may add. Each list is cut to the person's rights by the config; the
+ * records a start's filter offers, each a name, are left out for an
+ * application without the scope that reads them (change_scopes.php). Pure.
  *
- * @param array    $config ws_flow_js_config() for mode flows
- * @param string[] $kinds  every kind, ws_flow_kinds() order
+ * @param array         $config ws_flow_js_config() for mode flows
+ * @param string[]      $kinds  every kind, ws_flow_kinds() order
+ * @param string[]|null $scopes ws_change_reader_scopes(), null for a person
  * @return array
  */
-function ws_flow_choices($config, $kinds)
+function ws_flow_choices($config, $kinds, $scopes = null)
 {
     $steps = is_array($config['steps'] ?? null) ? $config['steps'] : array();
     $events = is_array($steps['events'] ?? null) ? $steps['events'] : array();
     $triggers = is_array($config['trigger_outputs'] ?? null) ? $config['trigger_outputs'] : array();
     $event_outputs = (array) ($triggers['events'] ?? array());
     $value = function ($output) {
-        return array('key' => (string) $output['key'], 'type' => (string) $output['type'], 'label' => (string) $output['label']);
+        $choices = array();
+
+        foreach ((array) ($output['values'] ?? array()) as $key => $label) {
+            $choices[] = array('key' => (string) $key, 'label' => (string) $label);
+        }
+
+        return array('key' => (string) $output['key'], 'type' => (string) $output['type'], 'label' => (string) $output['label'], 'values' => $choices);
     };
 
     $starts = array();
@@ -499,9 +512,16 @@ function ws_flow_choices($config, $kinds)
             }
         }
 
+        $fills = ($filter === 'page') ? 'page_id' : ((!empty($info['per_channel']) || !empty($options)) ? 'status' : null);
+        $named = ws_change_event_filter_kind($filter);
+
+        if (($named !== '') && !ws_change_kind_read($named, $scopes)) {
+            $options = array();
+        }
+
         // The event start's own two values, then those its payload gives,
         // as ws_flow_trigger_outputs() puts them.
-        $outputs = array(array('key' => 'event', 'type' => 'text', 'label' => lang('What happened')), array('key' => 'record_id', 'type' => 'number', 'label' => lang('Record')));
+        $outputs = array($value(array('key' => 'event', 'type' => 'text', 'label' => lang('What happened'))), $value(array('key' => 'record_id', 'type' => 'number', 'label' => lang('Record'))));
         $keys = array('event', 'record_id');
 
         foreach ((array) ($event_outputs[$event] ?? array()) as $output) {
@@ -514,7 +534,7 @@ function ws_flow_choices($config, $kinds)
         $starts[] = array(
             'event'        => (string) $event,
             'label'        => (string) ($info['label'] ?? ''),
-            'filter'       => ($filter === 'page') ? 'page_id' : ((!empty($info['per_channel']) || !empty($options)) ? 'status' : null),
+            'filter'       => $fills,
             'filter_label' => isset($info['filter_label']) ? (string) $info['filter_label'] : null,
             'options'      => $options,
             'per_channel'  => !empty($info['per_channel']),

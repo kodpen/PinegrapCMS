@@ -18,7 +18,7 @@ module: email_campaign_pick
 ## Why is it picked once?
 - `pg_email_campaign_claim_query()` takes only rows with an empty token: nothing is sent before the pick, also when it fails (tried at the next run). The pick clears the marks last, in one transaction under `GET_LOCK`; without marks no run picks again, after a pause or a failed delivery either.
 - Doors: the job (`pg_email_campaigns_pick_due()`, only when the campaign's turn comes within the run's number of mails) and Send now (`pg_email_campaign_pick_at_send()`).
-- The rules are run fresh, not read from the group's stored members. A group they name is recomputed first when older than 15 minutes. While the base currency moves the pick waits.
+- The rules are run fresh, not read from the group's stored members. The campaign's included rule groups and the groups their rules name are recomputed first when older than 15 minutes (architect, 2026-12-25, #20573): the check before each e-mail reads stored members, and dropped who had left one list and just met the other group's rules. While the base currency moves the pick waits.
 - 100,000 people: about a second and 30 MB, 500 rows a statement.
 
 ## What if a group changed meanwhile?
@@ -34,4 +34,4 @@ module: email_campaign_pick
 
 Tests: `tests/email_campaign_pick_test.php`.
 
-Related: docs/memory/core/email-campaign-send-claims.md, docs/memory/core/audiences-overview.md
+Related: docs/memory/core/email-campaign-scheduler-right.md (asked before the pick), docs/memory/core/email-campaign-send-claims.md, docs/memory/core/audiences-overview.md

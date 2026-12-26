@@ -207,7 +207,11 @@ function test_workspace_flows_list_form_changes_in_place()
 	$clock = (string) strstr($delay, "dateInput('time'");
 	$clock = substr($clock, 0, (int) strpos($clock, "\n        });"));
 
-	pg_assert_contains('amountField()', $clock, 'the amount\'s field follows the time of day');
-	pg_assert_false(strpos($clock, 'drawSettings(') !== false, 'the form is not drawn under the calendar');
+	$redraw = (string) strstr($delay, 'var redrawAmount = ');
+	$redraw = substr($redraw, 0, (int) strpos($redraw, "\n        };"));
+
+	pg_assert_contains('redrawAmount()', $clock, 'the amount\'s field follows the time of day');
+	pg_assert_contains('insertBefore(amountField(), before)', $redraw, 'only the amount\'s field is drawn again');
+	pg_assert_false(strpos($clock . $redraw, 'drawSettings(') !== false, 'the form is not drawn under the calendar');
 	pg_assert_same(2, substr_count(ws_flows_list_form_test_function('constantsFields'), "value.inputMode = (row.type === 'number') ? 'decimal' : 'text';"), 'the keypad follows the type chosen');
 }

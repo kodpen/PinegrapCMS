@@ -484,13 +484,52 @@ function pg_booking_widget_rows($services)
 }
 
 /**
+ * The answers of the fields a design adds to the details form beside the
+ * widget's own five, as the lines the booking's notes begin with: "Animal's
+ * name: Rex". There is no column for them, and staff read the notes. A file
+ * does not go with the details: its line says so, so staff can ask for it. At
+ * most 30 answers, each label cut to 100 characters and each answer to 1000.
+ *
+ * @param mixed $answers list of array(label, value[, file])
+ * @return string[]
+ */
+function pg_booking_widget_answer_lines($answers)
+{
+    $lines = array();
+    $text = function ($value, $width) {
+        $value = trim((string) preg_replace('/[\s\x00-\x1F\x7F]+/u', ' ', is_scalar($value) ? (string) $value : ''));
+
+        // "<5 kg" is an answer, so nothing is stripped; a tag is broken instead.
+        return mb_substr((string) preg_replace('~<(?=[a-z/!?])~i', '< ', $value), 0, $width, 'UTF-8');
+    };
+
+    foreach (array_slice(is_array($answers) ? $answers : array(), 0, 30) as $answer) {
+        $label = $text($answer['label'] ?? '', 100);
+        $value = $text($answer['value'] ?? '', 1000);
+
+        if (!is_array($answer) || ($value === '')) {
+            continue;
+        }
+
+        if (!empty($answer['file'])) {
+            $value = lang(array('string' => '{var:1} (the file was not sent)', 'vars' => $value));
+        }
+
+        $lines[] = ($label !== '') ? $label . ': ' . $value : $value;
+    }
+
+    return $lines;
+}
+
+/**
  * The visitor's details from the widget's form, cleaned and checked: name
  * and e-mail are needed, the phone may hold digits, spaces, + ( ) . - only,
  * the notes keep their line ends. A consent value is checked only when the
  * form sent one (the page has the box): then it must be true. Each value is
- * cut to its column.
+ * cut to its column. The answers of fields a design adds to the form stand
+ * before the notes, a line each (pg_booking_widget_answer_lines()).
  *
- * @param array $input name, email, phone, notes, consent
+ * @param array $input name, email, phone, notes, consent, answers
  * @return array values (name, email, phone, notes), errors (field => sentence)
  */
 function pg_booking_widget_details_clean($input)
@@ -508,6 +547,12 @@ function pg_booking_widget_details_clean($input)
     $phone = pg_phone_number_pasted($text('phone'));
     $notes = str_replace(array("\r\n", "\r"), "\n", $text('notes'));
     $notes = $cut(trim((string) preg_replace('/[\x00-\x09\x0B-\x1F\x7F]/u', '', strip_tags($notes))), 1000);
+    $answers = pg_booking_widget_answer_lines($input['answers'] ?? null);
+
+    if ($answers) {
+        $notes = trim(implode("\n", $answers) . "\n\n" . $notes);
+    }
+
     $errors = array();
 
     if ($name === '') {
@@ -595,14 +640,19 @@ function pg_booking_widget_done_text($status, $texts, $id = 0)
  */
 function pg_booking_widget_manage($id, $now)
 {
-    $row = db_item("SELECT status, end_at, manage_token FROM bookings WHERE id = '" . (int) $id . "' LIMIT 1");
+    $row = db_item("SELECT id, status, start_at, end_at, manage_token FROM bookings WHERE id = '" . (int) $id . "' LIMIT 1");
 
     if (!is_array($row) || !in_array((string) $row['status'], array('requested', 'confirmed'), true)
-        || !pg_booking_manage_token_valid(pg_booking_manage_token((int) $id, (int) $row['end_at'], pg_booking_key()), (string) $row['manage_token'], (int) $row['end_at'], $now)) {
+        || ((int) $now > (int) $row['end_at'])) {
         return null;
     }
 
-    return array('url' => pg_booking_manage_url((int) $id, (int) $row['end_at']), 'label' => lang('Change or cancel your booking'));
+    $url = pg_booking_manage_url((int) $id, (string) $row['manage_token']);
+
+    return ($url !== '') ? array(
+        'url'   => $url,
+        'label' => pg_booking_change_closed($row, pg_booking_policy(), (int) $now) ? lang('View booking') : lang('Change or cancel your booking'),
+    ) : null;
 }
 
 /* ---------------------------------------------------------------------------
@@ -1085,7 +1135,8 @@ function pg_booking_release_session_hold($now)
 }
 
 /**
- * A time as the site's clock writes it, in the site's zone.
+ * A time as the site's clock writes it, in the site's zone; one in the hour
+ * the clocks repeat names which of the two it is (2:00 AM CEST).
  *
  * @param int    $time
  * @param string $zone
@@ -1100,14 +1151,13 @@ function pg_booking_time_label($time, $zone)
         return '';
     }
 
-    return $moment->format(function_exists('pg_time_format_code') ? pg_time_format_code() : 'H:i');
+    $repeated = pg_booking_repeated_zone($time, $zone);
+
+    return $moment->format(function_exists('pg_time_format_code') ? pg_time_format_code() : 'H:i') . (($repeated !== '') ? ' ' . $repeated : '');
 }
 
 /**
- * The labels of a day's times, start => label: pg_booking_time_label(),
- * with the zone's name for the hour (EDT, EST, +03) added to the times of
- * a label that comes more than once. On the night the clock goes back an
- * hour comes twice, and its two times would read the same. Pure.
+ * The labels of a day's times, start => label (pg_booking_time_label()). Pure.
  *
  * @param int[]  $starts
  * @param string $zone
@@ -1119,14 +1169,6 @@ function pg_booking_time_labels($starts, $zone)
 
     foreach ((array) $starts as $start) {
         $labels[(int) $start] = pg_booking_time_label((int) $start, $zone);
-    }
-
-    $counts = array_count_values($labels);
-
-    foreach ($labels as $start => $label) {
-        if (($counts[$label] > 1) && ($label !== '')) {
-            $labels[$start] = $label . ' ' . (new DateTime('@' . $start))->setTimezone(new DateTimeZone($zone))->format('T');
-        }
     }
 
     return $labels;

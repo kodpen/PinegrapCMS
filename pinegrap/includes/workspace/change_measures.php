@@ -33,7 +33,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/measure_units.php');
 function ws_change_measures_marked($types)
 {
     foreach ($types as $key => $type) {
-        foreach (array('fields', 'create') as $part) {
+        foreach (array('fields', 'create', 'update') as $part) {
             foreach (array('weight', 'length', 'width', 'height') as $name) {
                 if ((($type[$part][$name][0] ?? '') === 'decimal') && is_array($type[$part][$name][1])) {
                     $types[$key][$part][$name][1][4] = $name;

@@ -295,13 +295,13 @@ function pg_email_campaign_insert($values, $picked, $user_id)
 
     // One statement a batch: 20,000 single inserts took most of the save.
     foreach (pg_email_campaign_recipient_batches($picked['recipients'], $picked['contact_ids']) as $batch) {
-        $values = array();
+        $row_values = array();
 
         foreach ($batch as $row) {
-            array_push($values, (string) $email_campaign_id, $row[0], (string) $row[1]);
+            array_push($row_values, (string) $email_campaign_id, $row[0], (string) $row[1]);
         }
 
-        $written = db_q(pg_email_campaign_recipient_insert_query(count($batch)), $values);
+        $written = db_q(pg_email_campaign_recipient_insert_query(count($batch)), $row_values);
 
         // A row the table refuses is left out alone, not with its batch.
         if ($written === false) {
@@ -451,6 +451,16 @@ function pg_email_campaign_recipient_count($user, $checked)
 }
 
 /**
+ * Why a checked campaign is not made when its groups give no address.
+ *
+ * @return string plain text
+ */
+function pg_email_campaign_nobody_to_send_to()
+{
+    return lang('The contact groups chosen hold no address this campaign may go to.');
+}
+
+/**
  * Makes the campaign pg_email_campaign_text_check() found right: picks its
  * recipients, then writes it paused.
  *
@@ -464,7 +474,7 @@ function pg_email_campaign_text_create($user, $checked)
     $picked = pg_email_campaign_pick_recipients($user, $checked['values']['purpose'], pg_email_campaign_checked_groups($checked), $checked['entered']);
 
     if (is_array($picked) && empty($picked['recipients'])) {
-        return array('id' => 0, 'error' => lang('The contact groups chosen hold no address this campaign may go to.'), 'failed' => false);
+        return array('id' => 0, 'error' => pg_email_campaign_nobody_to_send_to(), 'failed' => false);
     }
 
     $id = is_array($picked) ? pg_email_campaign_insert($checked['values'], $picked, (int) $user['id']) : 0;
@@ -716,17 +726,10 @@ function pg_email_campaign_prepare_html_body($body, $tracking_name, $with_footer
 
     $email_preferences_url = URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/email_preferences.php?id=<email_address_id></email_address_id>';
     
-    // The country alone is no address.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
-    $country = pg_organization_address_given(pg_organization_address()) ? h(ORGANIZATION_COUNTRY) : '';
-
     $footer =
 			     '<div class="software_email_footer" style="font-family: arial; font-size: 11px; color: #666666; text-align: center; background-color: #ffffff; padding: 5px; margin-top: 15px">
 			         <a href="' . $page_url . '" style="color: #666666">' . lang('View this email at our site') . '</a><br>
-			         ' . h(ORGANIZATION_NAME) . '
-			         ' . h(ORGANIZATION_ADDRESS_1) . '
-			         ' . h(ORGANIZATION_ADDRESS_2) . '
-			         ' . h(ORGANIZATION_CITY) . ' ' . h(ORGANIZATION_STATE) . ' ' . h(ORGANIZATION_ZIP_CODE) . ' ' . $country . '<br>
+			         ' . pg_mail_organization_html(pg_mail_organization(), "\n\t\t\t         ") . '<br>
 			         <a href="' . $email_preferences_url . '" style="color: #666666">' . lang('Update email preferences') . '</a>' . lang(' or ') . '<a href="' . $email_preferences_url . '" style="color: #666666">' . lang('unsubscribe') . '</a><br>
 			     </div>
 			     </body>';

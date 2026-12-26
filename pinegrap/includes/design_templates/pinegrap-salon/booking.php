@@ -164,7 +164,7 @@ $booking_pages[] = array(
     'search'  => false,
     'sitemap' => false,
     'tree'    => $page(array(
-        $page_header(lang('My Appointments'), lang('Your bookings, their status and our messages, newest first.')),
+        $page_header(lang('My Appointments'), lang('Your appointment requests, their status and our messages, newest first.')),
         $el('section', 'py-5', lang('Content'), array(
             $container(array(
                 $row(array(
@@ -180,7 +180,7 @@ $booking_pages[] = array(
                         )),
                         $el('div', 'p-4 rounded-4 border', lang('Change or Cancel'), array(
                             $heading('h2', lang('Need to change or cancel?'), 'h6 fw-bold mb-2'),
-                            $para(lang('Open the booking and write to us under it, or call us. Please let us know a day ahead, so someone else can have the time.'), 'small text-body-secondary mb-0'),
+                            $para(lang('Open the booking and write to us under it, or call us. Please let us know a day ahead, so someone else can have the time.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'), 'small text-body-secondary mb-0'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -418,6 +418,9 @@ $booking_widgets = array(
                                             $span(' ', '', lang('Text')),
                                             $span(lang('Cooper'), '', lang('Last Name'), $bind('last_name')),
                                         ), true),
+                                        $detail(lang('Been to us before'), '', lang('Been to us before'), array_merge(array('text' => lang('First time with us')), $bind('first_visit'))),
+                                        $detail(lang('Email'), 'text-break', lang('Email'), array_merge(array('text' => 'jane.cooper@example.com'), $bind('email'))),
+                                        $detail(lang('Phone'), '', lang('Phone'), array_merge(array('text' => '+90 555 000 00 00'), $bind('phone'))),
                                         $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), array_merge(array('text' => 'ABC123'), $bind('reference_code')))
                                     )),
                                 )),
@@ -487,7 +490,7 @@ $booking_widgets = array(
             'viewer_filter_submitter' => true,
             'viewer_filter_watcher'   => true,
             'viewer_filter_editor'    => true,
-            'empty_message'           => lang('No bookings yet. Book your first visit in two minutes.'),
+            'empty_message'           => lang('No appointment requests yet. Ask for your first appointment in two minutes.'),
         ),
         'tree'   => $widget_root(array(
             $el('div', 'list-group', lang('Booking List'), array(

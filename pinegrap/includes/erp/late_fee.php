@@ -163,7 +163,8 @@ function erp_late_fee_settings_save($rate_text, $tax_rate_text)
  * part off, and on what is still open to the as-of date. A payment on or
  * before the starting day earns nothing; one after the as-of date is not
  * known yet. A month is thirty days. Rounded once, at the end, half away
- * from zero.
+ * from zero, to $step: a fee is an amount on an invoice, so in a currency
+ * without decimals it is whole.
  *
  * @param int    $total       What the invoice claims, kurus
  * @param string $due_date    Y-m-d
@@ -172,9 +173,10 @@ function erp_late_fee_settings_save($rate_text, $tax_rate_text)
  * @param string $after       Y-m-d, the last day already charged, or ''
  * @param string $as_of       Y-m-d
  * @param float  $rate        Percent a month
+ * @param int    $step        the smallest unit of the amounts' currency (pg_currency_minor_step())
  * @return array ['fee' => kurus, 'days' => int (days charged), 'average' => kurus (average owed over them)]
  */
-function erp_late_fee_for_invoice($total, $due_date, $reductions, $after, $as_of, $rate)
+function erp_late_fee_for_invoice($total, $due_date, $reductions, $after, $as_of, $rate, $step = 1)
 {
     $none = array('fee' => 0, 'days' => 0, 'average' => 0);
     $start = (string) $due_date;
@@ -230,9 +232,9 @@ function erp_late_fee_for_invoice($total, $due_date, $reductions, $after, $as_of
     return array(
         // Percent a month over thirty days: the rate at three places
         // (100000) times 30, the exact product rounded half away from zero.
-        'fee' => (int) erp_multiply_units($kurus_days, erp_decimal_units($rate, 3), 3000000),
+        'fee' => (int) erp_multiply_units($kurus_days, erp_decimal_units($rate, 3), 3000000 * $step) * $step,
         'days' => $days,
-        'average' => (int) round($kurus_days / $days),
+        'average' => (int) erp_multiply_units($kurus_days, 1, $days * $step) * $step,
     );
 }
 
@@ -253,20 +255,22 @@ function erp_late_fee_for_invoice($total, $due_date, $reductions, $after, $as_of
  * @param string $after       Y-m-d, the last day already charged, or ''
  * @param string $as_of       Y-m-d
  * @param float  $rate        Percent a month
+ * @param int    $step        erp_home_unit()
  * @return array ['fee' => base minor units, 'days' => int, 'average' => base minor units]
  */
-function erp_late_fee_for_document($total, $total_base, $due_date, $reductions, $after, $as_of, $rate)
+function erp_late_fee_for_document($total, $total_base, $due_date, $reductions, $after, $as_of, $rate, $step = 1)
 {
-    $fee = erp_late_fee_for_invoice((int) $total, $due_date, $reductions, $after, $as_of, $rate);
+    $as_booked = ((int) $total === (int) $total_base) || ((int) $total <= 0);
+    $fee = erp_late_fee_for_invoice((int) $total, $due_date, $reductions, $after, $as_of, $rate, $as_booked ? $step : 1);
 
-    if (((int) $total === (int) $total_base) || ((int) $total <= 0) || ($fee['days'] <= 0)) {
+    if ($as_booked || ($fee['days'] <= 0)) {
         return $fee;
     }
 
     return array(
-        'fee' => (int) erp_multiply_units($fee['fee'], (int) $total_base, (int) $total),
+        'fee' => (int) erp_multiply_units($fee['fee'], (int) $total_base, (int) $total * $step) * $step,
         'days' => $fee['days'],
-        'average' => (int) erp_multiply_units($fee['average'], (int) $total_base, (int) $total),
+        'average' => (int) erp_multiply_units($fee['average'], (int) $total_base, (int) $total * $step) * $step,
     );
 }
 
@@ -349,15 +353,16 @@ function erp_late_fee_day($value)
  * @param string $after     Y-m-d, the day before the first one counted, or ''
  * @param string $as_of     Y-m-d
  * @param float  $rate      Percent a month
+ * @param int    $step      erp_home_unit(): each invoice's fee is whole in it, so the lines add up to the total
  * @return array ['total' => base minor units, 'lines' => as erp_late_fee_account()]
  */
-function erp_late_fee_lines($invoices, $after, $as_of, $rate)
+function erp_late_fee_lines($invoices, $after, $as_of, $rate, $step = 1)
 {
     $result = array('total' => 0, 'lines' => array());
 
     foreach ($invoices as $invoice) {
         $fee = erp_late_fee_for_document((int) $invoice['grand_total'], (int) $invoice['grand_total_base'], (string) $invoice['effective_due'],
-            $invoice['reductions'], $after, $as_of, $rate);
+            $invoice['reductions'], $after, $as_of, $rate, $step);
 
         if ($fee['fee'] <= 0) {
             continue;
@@ -389,9 +394,10 @@ function erp_late_fee_lines($invoices, $after, $as_of, $rate)
  * @param string $after     Y-m-d, the day before the period
  * @param string $as_of     Y-m-d
  * @param float  $rate      Percent a month
+ * @param int    $step      erp_home_unit()
  * @return array|null ['from' => Y-m-d, 'to' => Y-m-d, 'total' => base minor units], null for nothing left out
  */
-function erp_late_fee_left_out($invoices, $charged, $after, $as_of, $rate)
+function erp_late_fee_left_out($invoices, $charged, $after, $as_of, $rate, $step = 1)
 {
     $charged = (string) $charged;
     $to = min((string) $after, (string) $as_of);
@@ -400,8 +406,8 @@ function erp_late_fee_left_out($invoices, $charged, $after, $as_of, $rate)
         return null;
     }
 
-    $whole = erp_late_fee_lines($invoices, $charged, $as_of, $rate);
-    $period = erp_late_fee_lines($invoices, $after, $as_of, $rate);
+    $whole = erp_late_fee_lines($invoices, $charged, $as_of, $rate, $step);
+    $period = erp_late_fee_lines($invoices, $after, $as_of, $rate, $step);
 
     if ($whole['total'] <= $period['total']) {
         return null;
@@ -481,17 +487,18 @@ function erp_late_fee_account($account_id, $from = '', $as_of = '')
         return $result;
     }
 
+    $unit = erp_home_unit();
     $days = erp_held_money_history($account_id, $as_of);
-    $matched_only = erp_late_fee_lines($invoices, $after, $as_of, $result['rate']);
+    $matched_only = erp_late_fee_lines($invoices, $after, $as_of, $result['rate'], $unit);
     $invoices = erp_held_money_cover($invoices, $days, erp_base_currency(), erp_fx_enabled());
-    $sum = erp_late_fee_lines($invoices, $after, $as_of, $result['rate']);
+    $sum = erp_late_fee_lines($invoices, $after, $as_of, $result['rate'], $unit);
 
     $result['held'] = $days ? end($days) : array();
     $result['deposits'] = erp_held_deposit_amounts($account_id, 'sales', $as_of);
     $result['held_off'] = max(0, $matched_only['total'] - $sum['total']);
     $result['total'] = $sum['total'];
     $result['lines'] = $sum['lines'];
-    $result['left_out'] = erp_late_fee_left_out($invoices, $charged, $after, $as_of, $result['rate']);
+    $result['left_out'] = erp_late_fee_left_out($invoices, $charged, $after, $as_of, $result['rate'], $unit);
 
     return $result;
 }
@@ -821,6 +828,40 @@ function erp_late_fee_draft($account_id, $from, $as_of, $user_id)
 }
 
 /**
+ * What the late fee invoice says to the customer: its line and its notes, in
+ * the language the account is written to in, dates in that language's form.
+ *
+ * @param array  $fee       erp_late_fee_account()
+ * @param string $language  erp_account_language()
+ * @return array ['line' => string, 'notes' => string[]]
+ */
+function erp_late_fee_invoice_texts($fee, $language)
+{
+    return erp_outsider_lang($language, function () use ($fee) {
+        $notes = array(lang(array('string' => 'Late payment fee at {var:1} a month on what was owed past the due date.', 'vars' => erp_percent_text($fee['rate']))));
+
+        foreach ($fee['lines'] as $line) {
+            $notes[] = lang(array('string' => '{var:1} (due {var:2}): {var:3} owed on average for {var:4} day(s), fee {var:5}', 'vars' => array(
+                $line['full_number'],
+                erp_document_date($line['due_date']),
+                erp_money_out($line['average']),
+                $line['days'],
+                erp_money_out($line['fee']),
+            )));
+        }
+
+        if ($fee['held_off'] > 0) {
+            $notes[] = lang(array('string' => 'Money on the account that is matched to no invoice lowered this fee by {var:1}, in its own currency and from the day it came in.', 'vars' => erp_money_out($fee['held_off'])));
+        }
+
+        return array(
+            'line'  => lang(array('string' => 'Late payment fee {var:1}', 'vars' => erp_document_date($fee['from']) . ' - ' . erp_document_date($fee['to']))),
+            'notes' => $notes,
+        );
+    });
+}
+
+/**
  * erp_late_fee_draft() under the account's lock.
  *
  * @param array    $account
@@ -846,23 +887,7 @@ function erp_late_fee_draft_locked($account, $from, $as_of, $user_id, $fail)
         return $fail(lang('There is no late payment fee to charge for this period.'));
     }
 
-    $period = prepare_form_data_for_output($fee['from'], 'date', false) . ' - ' . prepare_form_data_for_output($fee['to'], 'date', false);
-    $notes = array(lang(array('string' => 'Late payment fee at {var:1} a month on what was owed past the due date.', 'vars' => erp_percent_text($fee['rate']))));
-
-    foreach ($fee['lines'] as $line) {
-        $notes[] = lang(array('string' => '{var:1} (due {var:2}): {var:3} owed on average for {var:4} day(s), fee {var:5}', 'vars' => array(
-            $line['full_number'],
-            prepare_form_data_for_output($line['due_date'], 'date', false),
-            erp_money_out($line['average']),
-            $line['days'],
-            erp_money_out($line['fee']),
-        )));
-    }
-
-    if ($fee['held_off'] > 0) {
-        $notes[] = lang(array('string' => 'Money on the account that is matched to no invoice lowered this fee by {var:1}, in its own currency and from the day it came in.', 'vars' => erp_money_out($fee['held_off'])));
-    }
-
+    $texts = erp_late_fee_invoice_texts($fee, erp_account_language((int) $account['id']));
     $tax_rate = ($fee['tax_rate'] === null) ? (float) erp_account_zone_rate((int) $account['id']) : (float) $fee['tax_rate'];
 
     $saved = erp_invoice_draft_save(array(
@@ -872,10 +897,10 @@ function erp_late_fee_draft_locked($account, $from, $as_of, $user_id, $fail)
         'due_date' => '',
         'currency' => erp_base_currency(),
         'series' => erp_invoice_series('sales'),
-        'notes' => implode("\n", $notes),
+        'notes' => implode("\n", $texts['notes']),
         'created_by' => (int) $user_id,
         'lines' => array(array(
-            'description' => lang(array('string' => 'Late payment fee {var:1}', 'vars' => $period)),
+            'description' => $texts['line'],
             'quantity' => 1,
             'unit_code' => 'C62',
             'unit_price' => (int) $fee['total'],

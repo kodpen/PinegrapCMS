@@ -141,16 +141,15 @@ function pg_install_region_timezone($asked, $own)
 }
 
 // The region of a country that has no file: the country selected, its
-// currency as the only one, its time zone, the United States' states as every
-// site has them, and no tax zone, shipping zone or shipping method, as a rate
+// currency as the only one, its time zone, its own states where
+// its addresses need one (pg_install_region_filled()), and no tax zone, shipping zone or shipping method, as a rate
 // nobody read or a carrier nobody has would be worse than none. An empty array
 // for a country the table does not hold.
 function pg_install_region_build($country)
 {
     $countries = pg_install_countries_data();
-    $default = pg_install_region_data('default');
 
-    if (!isset($countries['countries'][$country], $default['states'])) {
+    if (!isset($countries['countries'][$country])) {
         return array();
     }
 
@@ -162,7 +161,7 @@ function pg_install_region_build($country)
 
     return pg_install_region_filled(array(
         'country' => $country,
-        'states' => $default['states'],
+        'states' => array(),
         'currencies' => array(
             array('code' => $code, 'name' => $currency['name'], 'symbol' => $currency['symbol'], 'exchange_rate' => '1.00000', 'base' => 1),
         ),
@@ -256,11 +255,19 @@ function pg_install_region_data($region)
 }
 
 // A region's data with the parts a file may leave out: without transit_days
-// no country adds a day.
+// no country adds a day, and the states of a country whose addresses require
+// one are the shipped ones (pg_country_states()) where the file lists none. No
+// zone names them: a zone that lists a country and none of its states covers
+// the whole country (pg_zone_address_zones()).
 function pg_install_region_filled($data)
 {
     if (!isset($data['transit_days'])) {
         $data['transit_days'] = array_fill_keys(array_keys(pg_install_countries_data()['countries']), 0);
+    }
+
+    if (isset($data['country'], $data['states']) && !in_array($data['country'], array_column($data['states'], 'country'), true)) {
+        require_once PG_FUNCTIONS_DIR . '/includes/fn/country_states.php';
+        $data['states'] = array_merge($data['states'], pg_country_states($data['country']));
     }
 
     return $data;
@@ -323,6 +330,20 @@ function pg_install_region_problems($data)
             $problems[] = 'a tax zone without a name or a rate';
         }
 
+        // The named taxes of a zone (GST and QST), whose sum is its rate.
+        if (isset($zone['taxes'])) {
+            $taxes = pg_install_region_zone_taxes($zone, function ($name) {
+                return $name['string'];
+            });
+            $typed = pg_zone_taxes_typed($taxes);
+
+            if (!$taxes || in_array('', array_column($taxes, 'name'), true) || $typed['errors']) {
+                $problems[] = 'a tax zone with a tax that has no name of its own or no rate';
+            } elseif ($typed['rate'] !== pg_zone_taxes_rate(array(array('rate' => $zone['tax_rate'])))) {
+                $problems[] = 'a tax zone whose rate ' . $zone['tax_rate'] . ' is not the sum of its taxes, ' . $typed['rate'];
+            }
+        }
+
         foreach ($zone['countries'] as $code) {
             if (!isset($data['transit_days'][$code])) {
                 $problems[] = 'a tax zone names an unknown country ' . $code;
@@ -334,6 +355,21 @@ function pg_install_region_problems($data)
                 if (!isset($states[$country . ':' . $code])) {
                     $problems[] = 'a tax zone names an unknown state ' . $country . ' ' . $code;
                 }
+            }
+        }
+    }
+
+    // Taxes the shop adds itself, with the page they were read at and the day.
+    if (isset($data['provincial_taxes'])) {
+        $provincial = $data['provincial_taxes'];
+
+        if ((strpos((string) ($provincial['page'] ?? ''), 'https://') !== 0) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($provincial['read'] ?? ''))) {
+            $problems[] = 'provincial taxes without the page and the day they were read';
+        }
+
+        foreach ((array) ($provincial['taxes'] ?? array()) as $tax) {
+            if (!isset($states[$data['country'] . ':' . ($tax['state'] ?? '')]) || (trim((string) ($tax['name'] ?? '')) === '') || !((float) ($tax['rate'] ?? 0) > 0)) {
+                $problems[] = 'a provincial tax without a known state, a name or a rate';
             }
         }
     }
@@ -437,6 +473,32 @@ function pg_install_region_config($config, $language, $country = '')
     return $config;
 }
 
+// The named taxes of a region's tax zone as pg_zone_taxes() gives a site's:
+// 'taxes' holds a name (array('string' => English), as a zone's) and a rate
+// each, in the order they print. $say turns a name entry into its text; an
+// entry without a name or a rate gives ''. Pure.
+function pg_install_region_zone_taxes($zone, $say)
+{
+    $taxes = array();
+
+    foreach ((array) ($zone['taxes'] ?? array()) as $tax) {
+        $taxes[] = array(
+            'name' => isset($tax['name']['string']) ? $say($tax['name']) : '',
+            'rate' => (string) ($tax['rate'] ?? ''),
+        );
+    }
+
+    return $taxes;
+}
+
+// Whether a new site in this country starts with prices that hold their tax
+// (the setting of includes/fn/tax_inside.php): everywhere but in the countries
+// listed here, where a price is stated without its sales tax. Pure.
+function pg_install_prices_include_tax($country)
+{
+    return !in_array(strtoupper((string) $country), array('US', 'CA'), true);
+}
+
 // The statements that write a region's data into a database loaded from the
 // baseline, its names in the given language.
 function pg_install_region_statements($data, $language)
@@ -500,6 +562,10 @@ function pg_install_region_statements($data, $language)
                 . ' INNER JOIN countries ON countries.id = states.country_id WHERE countries.code = ' . $quote($country)
                 . ' AND states.code IN (' . $codes($list) . ') ORDER BY states.id';
         }
+
+        if (!empty($zone['taxes'])) {
+            $statements[] = pg_zone_taxes_seed_sql(pg_install_region_zone_taxes($zone, $say), $quote);
+        }
     }
 
     // A zone's id is kept in a session variable named by its key, which the
@@ -557,6 +623,10 @@ function pg_install_region_statements($data, $language)
 
             $statements[] = 'INSERT INTO excluded_transit_dates (shipping_method_id, date) VALUES ' . implode(', ', $dates);
         }
+    }
+
+    if (pg_install_prices_include_tax($data['country'])) {
+        $statements[] = "INSERT INTO config_text (name, value) VALUES ('ecommerce_prices_include_tax', '1') ON DUPLICATE KEY UPDATE value = VALUES(value)";
     }
 
     $set = array();

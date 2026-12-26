@@ -49,8 +49,8 @@ function pg_explorer_list_filter($request)
 // reason, when that folder is gone or is in the bin itself (a binned folder is
 // named as it was before the bin parked its name). An item out of a folder
 // this person does not see ($hidden_ids, pg_explorer_direct_folders_hidden())
-// is refused by Restore: the entry says that instead of a folder, and never
-// names the one it came from. Only folders, pages and files go back into a
+// never names the one it came from: a file goes back there, anything else is
+// refused by Restore, and the entry says so. Only folders, pages and files go back into a
 // folder; other rows name none. $map is pg_explorer_folder_map(); $bin_id is
 // 0 when there is no bin.
 function pg_explorer_bin_entry($row, $retention_days, $map, $now, $bin_id = 0, $root_id = 0, $hidden_ids = array())
@@ -64,7 +64,9 @@ function pg_explorer_bin_entry($row, $retention_days, $map, $now, $bin_id = 0, $
         $target = pg_explorer_restore_target($origin_id, $map, $bin_id, $root_id, $hidden_ids);
         $target_name = isset($map[$target['id']]) ? (string) $map[$target['id']]['folder_name'] : '';
 
-        if ($target['reason'] === 'hidden') {
+        if (($target['reason'] === 'hidden') && (($row['item_type'] ?? '') === 'file')) {
+            $origin_name = lang('A folder you cannot open');
+        } elseif ($target['reason'] === 'hidden') {
             $origin_name = lang('Stays in the Recycle Bin: it came from a folder you cannot open.');
         } elseif ($target['reason'] === 'gone') {
             $origin_name = lang(array('string' => '{var:1} (its folder is gone)', 'vars' => array($target_name)));
@@ -80,6 +82,44 @@ function pg_explorer_bin_entry($row, $retention_days, $map, $now, $bin_id = 0, $
         'deleted_at' => (int) $row['deleted_at'],
         'days_left' => max(0, $retention_days - $age_days),
         'origin_name' => $origin_name);
+}
+
+// $files (rows of pg_explorer_file_payload()) with those of a deleted note or
+// conversation closed to somebody who may not open them, who neither moves,
+// renames nor deletes them. Only the files in such a folder are asked.
+function pg_explorer_left_files_closed($files, $user)
+{
+    $folders = array_flip(pg_folders_left_ids(array_unique(array_column($files, 'folder_id'))));
+    $asked = array_filter($files, function ($file) use ($folders) {
+        return isset($folders[(int) $file['folder_id']]);
+    });
+    $refused = $asked ? array_flip(pg_files_refused_ids(array_column($asked, 'id'), $user, array('left'))) : array();
+
+    foreach ($files as $index => $file) {
+        if (isset($refused[(int) $file['id']])) {
+            $files[$index] = array_merge(pg_explorer_bin_closed_file($file), array('can_edit' => false));
+        }
+    }
+
+    return $files;
+}
+
+// A file's row for somebody who may not open the file: its name, size and
+// dates, nothing of what is in it.
+function pg_explorer_bin_closed_file($payload)
+{
+    return array_merge($payload, array(
+        'closed' => true,
+        'is_image' => false,
+        'video_frame' => false,
+        'length_label' => '',
+        'length_spoken' => '',
+        'video_width' => 0,
+        'video_height' => 0,
+        'image_width' => 0,
+        'image_height' => 0,
+        'description' => '',
+        'pptx_canvas' => false));
 }
 
 // The flat all-files view: every file in every visible, unarchived folder
@@ -446,6 +486,10 @@ function pg_explorer_handle_list($type, $request, $user, $folders_that_user_has_
 
     $bin_entries = array();
 
+    if (!$recycle['inside']) {
+        $files = pg_explorer_left_files_closed($files, $user);
+    }
+
     if ($recycle['available'] && $recycle['inside']) {
         $map_for_names = pg_explorer_folder_map();
         $rows = db_items(
@@ -468,6 +512,20 @@ function pg_explorer_handle_list($type, $request, $user, $folders_that_user_has_
                 $bin_entry['deleted_exact'] = pg_explorer_exact_time($row['deleted_at']);
                 $bin_entry['deleted_by'] = pg_explorer_editor_name((string) $row['deleted_username']);
                 $bin_entries[$row['item_type'] . ':' . $row['item_id']] = $bin_entry;
+            }
+        }
+
+        // A file this person may not open is listed by its name alone, with no
+        // picture, player or text, and says why it cannot be restored.
+        $refusals = pg_files_refusals(array_column($files, 'id'), $user);
+
+        foreach ($files as $index => $file) {
+            if (isset($refusals[$file['id']])) {
+                $files[$index] = pg_explorer_bin_closed_file($file);
+
+                if (($refusals[$file['id']] === 'bin') && isset($bin_entries['file:' . $file['id']])) {
+                    $bin_entries['file:' . $file['id']]['origin_name'] = lang('Stays in the Recycle Bin: the place it came from is gone, and only somebody who may open it can restore it.');
+                }
             }
         }
 

@@ -174,7 +174,7 @@ function test_currency_step_wiring()
 	$root = PG_FUNCTIONS_DIR . '/';
 	$submit = file_get_contents($root . 'submit_order.php');
 	pg_assert_contains('$money_step = pg_order_money_step(', $submit);
-	pg_assert_contains('pg_order_charged_tax($charged_lines, $discount, $money_step)', $submit);
+	pg_assert_contains('pg_order_charged_tax($charged_lines, $discount, $money_step, $include_tax)', $submit);
 	pg_assert_contains('pg_round_to_step(pg_percent_of($total, ECOMMERCE_SURCHARGE_PERCENTAGE), $money_step)', $submit);
 	pg_assert_contains('$gift_card_balance - $credit_balance, $money_step)', $submit);
 
@@ -182,7 +182,7 @@ function test_currency_step_wiring()
 	pg_assert_contains('pg_order_line_taxes($lines, pg_order_money_step(', $ecommerce);
 	pg_assert_same(6, substr_count($ecommerce, "_discount_percentage'], pg_market_cart_step())"), 'every gift price of the cart');
 	pg_assert_same(2, substr_count($ecommerce, 'pg_market_cart_round(pg_percent_off('), 'percentage offers on shipping');
-	pg_assert_same(2, substr_count($ecommerce, "['discount_product_percentage'], pg_market_cart_step())"), 'offers on lines');
+	pg_assert_same(3, substr_count($ecommerce, "['discount_product_percentage'], pg_market_cart_step())"), 'offers on lines, and a gift on such a line');
 
 	foreach (array('shipping.php' => 2, 'shipping_method.php' => 1, 'get_shipping_method.php' => 2) as $file => $count) {
 		pg_assert_same($count, substr_count(file_get_contents($root . $file), 'pg_market_cart_round(pg_percent_off('), $file);
@@ -233,7 +233,7 @@ function db_value($sql) { return (strpos($sql, "exchange_rate") !== false) ? "0.
 function pg_schema_has($table, $column = null) { return $table !== "config_text"; }
 ';
 
-	foreach (array('fn/order_currency.php', 'fn/markets.php', 'fn/ecommerce.php', 'fn/market_cart.php', 'fn/market_prices.php', 'fn/markets_site.php', 'fn/product_feeds.php', 'fn/widgets_cart.php', 'fn/subscription_renewal.php') as $name) {
+	foreach (array('fn/tax_inside.php', 'fn/cart_tax_inside.php', 'fn/order_currency.php', 'fn/markets.php', 'fn/ecommerce.php', 'fn/market_cart.php', 'fn/market_prices.php', 'fn/markets_site.php', 'fn/product_feeds.php', 'fn/widgets_cart.php', 'fn/subscription_renewal.php') as $name) {
 		$script .= 'require_once ' . var_export($root . $name, true) . ";\n";
 	}
 
@@ -958,10 +958,12 @@ function test_currency_step_typed_refund()
 		function pg_currency_name_and_code($name, $code) { return $name . " (" . $code . ")"; }
 		function pg_return_refund_order_open($status) { return $status === "complete"; }
 		function pg_return_staff_actions($status, $row = null) { return array(); }
+		function pg_return_can_refund($row) { return $row["status"] === "received"; }
 		function pg_return_status_label($status) { return $status; }
 		function pg_return_refund_split($method, $amount, $remaining, $owed = 0) { return ($amount <= $remaining + $owed) ? array("payment" => $amount, "gift_card" => 0) : null; }
 		require $pg_dir . "/includes/fn/order_currency.php";
-		require $pg_dir . "/includes/api/resources/returns.php";
+		require dirname($pg_dir) . "/tests/helpers/file_alone.php";
+		pg_test_file_alone($pg_dir . "/includes/api/resources/returns.php");
 		$plan = function ($code, $remaining = 716400, $suggested = 100000) {
 			return array("driver" => "", "remaining" => $remaining, "gift_card_owed" => 0, "suggested" => $suggested, "order" => array("charged_currency" => $code, "status" => "complete"));
 		};

@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 
 // A profile counts when enabled, for every order, and plain text or an HTML
 // page that is still there.
@@ -35,16 +36,107 @@ function test_order_shipped_mail_profile_sends()
 	pg_assert_false(pg_order_shipped_mail_profile_sends(array()));
 }
 
-// Ready wins; a disabled profile a flow was made of says "flow"; else none.
+// Ready wins; without a profile that sends, a live flow that mails says
+// "flow"; else none.
 function test_order_shipped_mail_status_of()
 {
 	$off = array('id' => 4, 'enabled' => '0', 'action_item_id' => '0', 'format' => 'plain_text', 'page_name' => null);
 	$on = array('id' => 5, 'enabled' => '1', 'action_item_id' => '0', 'format' => 'plain_text', 'page_name' => null);
 
-	pg_assert_same('none', pg_order_shipped_mail_status_of(array(), array()));
-	pg_assert_same('none', pg_order_shipped_mail_status_of(array($off), array()));
-	pg_assert_same('flow', pg_order_shipped_mail_status_of(array($off), array(4 => 12)));
-	pg_assert_same('ready', pg_order_shipped_mail_status_of(array($off, $on), array(4 => 12)));
+	pg_assert_same('none', pg_order_shipped_mail_status_of(array(), false));
+	pg_assert_same('none', pg_order_shipped_mail_status_of(array($off), false), 'its flow paused or deleted: nobody mails');
+	pg_assert_same('flow', pg_order_shipped_mail_status_of(array($off), true));
+	pg_assert_same('flow', pg_order_shipped_mail_status_of(array(), true), 'a flow drawn by hand, no profile left');
+	pg_assert_same('ready', pg_order_shipped_mail_status_of(array($off, $on), true));
+}
+
+// A flow mails the customer of an event when it starts on that event and has
+// a Send an e-mail box to the record's person, or to an address read from
+// the run; one that only tells the shop's own people does not.
+function test_order_shipped_flow_mails()
+{
+	$graph = function ($event, $mail, $kind = 'email') {
+		return array('v' => 1, 'edges' => array(), 'nodes' => array(
+			array('id' => 'start', 'kind' => 'event', 'config' => array('event' => $event)),
+			array('id' => 'mail_9', 'kind' => $kind, 'config' => $mail)));
+	};
+	$person = array('recipient' => 'record_person', 'to' => '');
+
+	pg_assert_true(pg_event_flow_mails_of($graph('order.shipped', $person), 'order.shipped'));
+	pg_assert_true(pg_event_flow_mails_of($graph('order.shipped', array('to' => '{{trigger.email}}')), 'order.shipped'), 'an address of the run');
+	pg_assert_false(pg_event_flow_mails_of($graph('order.shipped', array('recipient' => 'typed', 'to' => 'depot@example.com')), 'order.shipped'), 'the shop\'s own address');
+	pg_assert_false(pg_event_flow_mails_of($graph('order.delivered', $person), 'order.shipped'), 'another event');
+	pg_assert_false(pg_event_flow_mails_of($graph('order.shipped', $person, 'sms'), 'order.shipped'), 'no e-mail box');
+	pg_assert_false(pg_event_flow_mails_of(null, 'order.shipped'));
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+	pg_assert_contains("f.status = 'live'", $source, 'a paused or deleted flow is not asked');
+}
+
+// A box counts only while it can send: a text of its own, or a page that is
+// there. One such box is enough, and the shop's own mail is none.
+function test_event_flow_mails_by_what_its_boxes_send()
+{
+	$graph = function ($boxes, $event = 'order.shipped') {
+		$nodes = array(array('id' => 'start', 'kind' => 'event', 'config' => array('event' => $event)));
+
+		foreach ($boxes as $at => $config) {
+			$nodes[] = array('id' => 'mail_' . $at, 'kind' => 'email', 'config' => $config + array('recipient' => 'record_person', 'to' => '', 'page_id' => 0));
+		}
+
+		return array('v' => 1, 'edges' => array(), 'nodes' => $nodes);
+	};
+	$text = array('subject' => 'On its way', 'body' => 'Your order was shipped.');
+	$shop = array('recipient' => 'typed', 'to' => 'depot@example.com');
+
+	pg_assert_false(pg_event_flow_mails_of($graph(array(array('page_id' => 71))), 'order.shipped', array(12)), 'its page was deleted');
+	pg_assert_false(pg_event_flow_mails_of($graph(array(array('page_id' => 71))), 'order.shipped', array()), 'no page is there');
+	pg_assert_true(pg_event_flow_mails_of($graph(array(array('page_id' => 71))), 'order.shipped', array(12, 71)), 'its page is there');
+	pg_assert_true(pg_event_flow_mails_of($graph(array(array('page_id' => '71'))), 'order.shipped', array('71')), 'ids as the database gives them');
+	pg_assert_true(pg_event_flow_mails_of($graph(array($text)), 'order.shipped', array()), 'a text body');
+	pg_assert_true(pg_event_flow_mails_of($graph(array(array('page_id' => 71), $text)), 'order.shipped', array()), 'one of two can send');
+	pg_assert_false(pg_event_flow_mails_of($graph(array(array('page_id' => 71), array('page_id' => 72))), 'order.shipped', array()), 'neither can');
+	pg_assert_false(pg_event_flow_mails_of($graph(array(array('page_id' => 71), $shop + $text)), 'order.shipped', array()), 'only the shop is told');
+	pg_assert_false(pg_event_flow_mails_of($graph(array(array('recipient' => 'typed', 'to' => '{{trigger.email}}', 'page_id' => 71))), 'order.shipped', array()), 'an address of the run, the page deleted');
+
+	pg_assert_same(array(71, 0, 72), pg_event_flow_mail_pages($graph(array(array('page_id' => '71'), $text, $shop + array('page_id' => 5), array('page_id' => 72))), 'order.shipped'), 'the boxes to the person, 0 for a text');
+	pg_assert_same(array(), pg_event_flow_mail_pages($graph(array(array('page_id' => 71)), 'order.delivered'), 'order.shipped'), 'another event');
+	pg_assert_same(array(), pg_event_flow_mail_pages(null, 'order.shipped'));
+}
+
+// The pages of every flow of the event are asked for in one query, and a
+// site whose flows send texts asks for none.
+function test_event_flow_mails_reads_the_pages_once()
+{
+	$run = function ($configs, $there) {
+		$rows = array();
+
+		foreach ($configs as $config) {
+			$rows[] = array('graph' => json_encode(array('nodes' => array(
+				array('id' => 'start', 'kind' => 'event', 'config' => array('event' => 'booking.rescheduled')),
+				array('id' => 'mail_1', 'kind' => 'email', 'config' => $config + array('recipient' => 'record_person'))))));
+		}
+
+		return pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir);
+			$rows = ' . var_export($rows, true) . ';
+			$there = ' . var_export($there, true) . ';
+			$asked = array();
+			function pg_flows_enabled() { return true; }
+			function e($text) { return addslashes($text); }
+			function db_items($sql) { return $GLOBALS["rows"]; }
+			function db_values($sql) {
+				$GLOBALS["asked"][] = $sql;
+				preg_match("/IN \\(([\\d, ]+)\\)/", $sql, $match);
+				return array_values(array_intersect(array_map("trim", explode(",", $match[1])), $GLOBALS["there"]));
+			}
+			require $pg_dir . "/includes/fn/order_ship_mark.php";
+			echo json_encode(array(pg_event_flow_mails("booking.rescheduled"), count($asked)));');
+	};
+
+	pg_assert_same(array(false, 1), $run(array(array('page_id' => 71), array('page_id' => 72), array('page_id' => 71)), array()), 'three flows, no page left');
+	pg_assert_same(array(true, 1), $run(array(array('page_id' => 71), array('page_id' => 72), array('page_id' => 73)), array('73')), 'the last one can send');
+	pg_assert_same(array(true, 0), $run(array(array('page_id' => 71), array('body' => 'Moved.')), array()), 'a text needs no page');
+	pg_assert_same(array(false, 0), $run(array(), array()), 'no flow');
 }
 
 // The line promises the e-mail only when it is sent, warns with "Set it up"
@@ -114,6 +206,72 @@ function test_order_ship_mark_request()
 	pg_assert_true($typed['shipped']);
 }
 
+// 36 of 60 boxes typed beside a line, the rest not in the shop yet: the mark
+// sends what was typed. It wrote 60, and the delivery note followed.
+function test_order_ship_mark_keeps_a_typed_quantity()
+{
+	$recipient = array('id' => '2', 'delivery_date' => '0000-00-00');
+	$items = array(
+		array('id' => '9', 'quantity' => '60', 'shipped_quantity' => '0', 'show_shipped_quantity' => '0'),
+		array('id' => '10', 'quantity' => '19', 'shipped_quantity' => '0', 'show_shipped_quantity' => '0'),
+	);
+	$sent = function ($items, $post) use ($recipient) {
+		$typed = pg_order_opened_shipped_request($post, $items);
+		pg_assert_same('', $typed['error']);
+
+		return array_column(pg_order_ship_mark_request($recipient, $items, '2026-12-25', array(), $typed['items'])['items'], 'shipped_quantity', 'id');
+	};
+	$post = function ($first, $was) {
+		return array(
+			'order_item_id_9_shipped_quantity' => $first, 'order_item_id_9_shipped_quantity_was' => $was,
+			'order_item_id_10_shipped_quantity' => '', 'order_item_id_10_shipped_quantity_was' => '');
+	};
+
+	pg_assert_same(array(9 => 36, 10 => 19), $sent($items, $post('36', '')), 'a line nobody touched is sent in full');
+	pg_assert_same(array(9 => 60, 10 => 19), $sent($items, $post('', '')));
+	pg_assert_same(array(9 => 0, 10 => 19), $sent($items, $post('0', '')), 'a line that stays here');
+
+	// The rest goes later: the 36 of the first part stand in the box untouched.
+	$items[0] = array('shipped_quantity' => '36', 'show_shipped_quantity' => '1') + $items[0];
+
+	pg_assert_same(array(9 => 60, 10 => 19), $sent($items, $post('36', '36')));
+	pg_assert_same(array(9 => 60, 10 => 19), $sent($items, $post('', '36')), 'an emptied box says nothing');
+}
+
+// A part marked by one person leaves the address offered: the press of a
+// second one, or a double click, from a screen that shows less than what is
+// stored would write over it and send the e-mail again.
+function test_order_ship_mark_knows_an_older_screen()
+{
+	$items = array(array('id' => '9', 'quantity' => '60', 'shipped_quantity' => '36', 'show_shipped_quantity' => '1'));
+	$post = function ($was) {
+		return array('order_item_id_9_shipped_quantity' => '36', 'order_item_id_9_shipped_quantity_was' => $was);
+	};
+
+	pg_assert_true(pg_order_opened_shipped_older($post(''), $items));
+	pg_assert_true(pg_order_opened_shipped_older($post('20'), $items));
+	pg_assert_false(pg_order_opened_shipped_older($post('36'), $items), 'the rest, pressed from a fresh screen');
+	pg_assert_false(pg_order_opened_shipped_older(array(), $items), 'a card without the boxes says nothing');
+
+	$order = file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+
+	pg_assert_true(strpos($order, "pg_order_opened_shipped_older(\$_POST, \$ship_mark['items'])") > strpos($order, 'pg_order_ship_mark_read($order_id, $ship_to_id)'), 'asked of what is read under the lock');
+}
+
+// A quantity Save refuses is refused by the mark too, on its own box.
+function test_order_ship_mark_refuses_a_quantity_out_of_range()
+{
+	$items = array(array('id' => '9', 'quantity' => '60', 'shipped_quantity' => '0', 'show_shipped_quantity' => '0'));
+
+	foreach (array('61', '2,5', 'x') as $quantity) {
+		$typed = pg_order_opened_shipped_request(array(
+			'order_item_id_9_shipped_quantity' => $quantity, 'order_item_id_9_shipped_quantity_was' => ''), $items);
+
+		pg_assert_same('order_item_id_9_shipped_quantity', $typed['field'], $quantity);
+		pg_assert_true($typed['error'] !== '');
+	}
+}
+
 // The screens: the card's button and its post branch through update_order(),
 // the hidden default button, and the bulk question read from the one status.
 // Two people marking one shipment in the same second each found it unmarked,
@@ -127,7 +285,7 @@ function test_order_ship_mark_is_checked_and_written_under_one_lock()
 
 	foreach (array(
 		'/view_order.php' => array("get_field_value('submit_mark_shipped') !== ''", 'pg_order_ship_mark_read(', 'update_order(array('),
-		'/edit_orders.php' => array("case 'mark_shipped':", 'SELECT id, order_number, status FROM orders', 'update_order(array('),
+		'/edit_orders.php' => array("case 'mark_shipped':", 'SELECT id, order_number, status, last_modified_timestamp FROM orders', 'update_order(array('),
 		'/includes/workspace/change_order_ship.php' => array('function ws_order_ship_write(', 'ws_order_ship_check(', 'update_order(array('),
 	) as $file => $marks) {
 		$source = file_get_contents(PG_FUNCTIONS_DIR . $file);
@@ -150,6 +308,7 @@ function test_order_ship_mark_screens()
 	pg_assert_contains("update_order(array('order' => array('id' => \$order_id, 'recipients' => array(\$ship_mark_request))))", $order);
 	pg_assert_contains('<button type="submit" class="d-none" tabindex="-1" aria-hidden="true"></button>', $order);
 	pg_assert_contains('pg_order_opened_tracking_request($_POST, $ship_to_id,', $order);
+	pg_assert_contains("pg_order_opened_shipped_request(\$_POST, \$ship_mark['items'])", $order);
 
 	// The mark is offered by the address's own told parcels, so marking one
 	// address (or a label bought for it) leaves the others offered.

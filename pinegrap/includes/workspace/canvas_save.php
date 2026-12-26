@@ -178,12 +178,14 @@ function ws_canvas_save_message($viewer, $message_id)
 /**
  * The document a canvas's saved file keeps: the canvas's own, without the
  * marks of the agent's version (picture, by), which belong to the channel.
- * null when the file is no canvas any more.
+ * null when the file is no canvas any more. The full sizes its 3D drawings
+ * still wait for are taken where they are ready.
  *
  * @param int $file_id the canvas's file
+ * @param int $user_id who saves it
  * @return object|null decoded as objects
  */
-function ws_canvas_save_doc($file_id)
+function ws_canvas_save_doc($file_id, $user_id)
 {
     $doc = ws_canvas_open_doc((int) $file_id);
 
@@ -192,6 +194,12 @@ function ws_canvas_save_doc($file_id)
     }
 
     unset($doc->picture, $doc->by);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_layer.php');
+
+    if (pg_drawing_3d_wanted($doc)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_draw.php');
+        ws_canvas_drawings_settle($doc, (int) db_value("SELECT folder FROM files WHERE id = '" . (int) $file_id . "'"), (int) $user_id);
+    }
 
     return $doc;
 }
@@ -242,7 +250,7 @@ function ws_canvas_save_write($viewer, $values)
         return array('ok' => false, 'error' => $saved['error'], 'id' => 0);
     }
 
-    $doc = ($format === 'png') ? ws_canvas_save_doc((int) $message['file_id']) : null;
+    $doc = ($format === 'png') ? ws_canvas_save_doc((int) $message['file_id'], (int) $viewer['id']) : null;
 
     if ($doc) {
         pg_image_editor_canvas_keep((int) $saved['id'], $doc, (int) $viewer['id'], 'new', true);
@@ -368,7 +376,7 @@ function ws_canvas_save_pptx($message, $source, $name, $folder_id, $user_id)
         return array('ok' => false, 'error' => $error, 'id' => 0, 'name' => '');
     };
 
-    $object = ws_canvas_save_doc((int) $message['file_id']);
+    $object = ws_canvas_save_doc((int) $message['file_id'], $user_id);
     $doc = $object ? json_decode(json_encode($object), true) : null;
     $board = is_array($doc) ? (array) ($doc['artboard'] ?? array()) : array();
 
@@ -384,7 +392,7 @@ function ws_canvas_save_pptx($message, $source, $name, $folder_id, $user_id)
     $slides = array();
     $error = '';
 
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     foreach (ws_canvas_save_slides($doc) as $index => $slide) {
         $png = $slide['open'] ? (string) @file_get_contents($source) : '';

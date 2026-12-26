@@ -24,16 +24,16 @@ module: privacy, contact_unasked
 - A box a layout adds by script is not seen: it counts as not asked and its tick is not written.
 - `pg_sign_up_opt_in_asked($_POST)` reads it for an entrance post without `pg_widget_id`. No such field at all (a page opened before the update, a form a site wrote by hand): asked only with a ticked box, so no refusal is written that nobody gave. A hand-written form that wants its unticked box recorded posts the field itself.
 - The field only says that the question was there: the yes is still the ticked box, and "true" without a tick is a no.
-- Custom form: `opt_in_not_drawn` (`consent-log-writer-gaps.md`).
+- Custom form, designed or classic with a layout of its own: `opt_in_not_drawn` (`consent-log-writer-gaps.md`).
 
 ## What stays as it was?
-- `orders.opt_in` still follows the old rule (no box with 'false' is 1, a designed order without the box is 0).
+- `orders.opt_in` still follows the old rule (no box with 'false' is 1, a designed order without the box is 0); a form fee's or a deposit's order is 0.
 - A signed-in buyer whose card is not updated: the contact found is not written at all.
 
 ## Why?
 - Before, a sign-up on a page without the box wrote 0 to every contact with that address, so a newsletter subscriber who signed up was unsubscribed; a designed express order without the box did the same to the contact it updated.
 
 ## Tests?
-- `tests/opt_in_not_asked_test.php` (the rule, that each path above uses it, the entrances' and the custom form's hidden fields); `tests/checkout_opt_in_consent_test.php` (the log call after the UPDATE).
+- `tests/opt_in_not_asked_test.php` (the rule, its paths, the hidden fields); `tests/checkout_opt_in_consent_test.php` (the log call after the UPDATE).
 
 Related: docs/memory/core/new-contact-keeps-opt-out.md, docs/memory/core/consent-log-writer-gaps.md, docs/memory/core/consent-log-checkout-writer.md

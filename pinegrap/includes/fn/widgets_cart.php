@@ -908,7 +908,10 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     }
 
     // A link whose cart was ordered or removed meanwhile says so.
-    if (pg_preview_as_may_write()) pg_cart_link_note_add($_pg_cart_form_lf);
+    if (pg_preview_as_may_write()) {
+        pg_cart_link_note_add($_pg_cart_form_lf);
+        pg_checkout_gone_tell($_pg_cart_form_lf);
+    }
 
     // Make sure offers/prices/inventory checks have run for this cart so the
     // discount / shipping / tax computed below reflect the latest state.
@@ -920,7 +923,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     // A background render (the designer's Preview) reads the order as it
     // stands: the session's order is the operator's own cart there.
     $_pg_cart_write = pg_preview_as_may_write();
-    if ($_pg_cart_write && function_exists('initialize_order') && !empty($_SESSION['ecommerce']['order_id'])) initialize_order();
+    if ($_pg_cart_write && function_exists('initialize_order') && !empty($_SESSION['ecommerce']['order_id'])) initialize_order(true);
     // The product's minimum and maximum quantity and the calendar event's
     // places are checked around the stock, as the legacy cart does: left to
     // the submit, the cart showed and totalled a quantity the payment step
@@ -1103,6 +1106,12 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     pg_cart_add_shipping_row($tree_decoded);
     $_pg_cart_names_shipping = pg_sw_placed($tree_decoded, '__cart_shipping');
 
+    // What a subscription charges after today, above the Checkout button of
+    // a layout that places the notice nowhere.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/renewal_words.php');
+    pg_renewal_place($tree_decoded);
+    $_pg_cart_renewals = '';
+
     // A classic layout lists the rows in two tables: the second place is
     // drawn row by row with the first.
     $_cart_extra_tpl = array();
@@ -1195,6 +1204,9 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     $order_id = (isset($_SESSION['ecommerce']['order_id']) && !pg_preview_as_flag('empty')) ? (int)($_SESSION['ecommerce']['order_id'] ?? '') : 0;
     $sub_cents      = 0;
     $tax_cents      = 0;
+    $_pg_named_taxes = array();
+    // Until the checkout took the tax on the buyer's address.
+    $_pg_tax_estimated = true;
     $surcharge_cents= 0;
     $discount_cents = 0;
     $shipping_cents = 0;
@@ -1259,8 +1271,9 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         // The lines go in the order of their ids, as the checkout reads
         // them, so a minor unit left over by the spread lands alike.
         $tax_cents = 0;
+        $_pg_include = 0;
         $_pg_tax_lines = db_items(
-            "SELECT oi.price, oi.quantity, oi.tax_total, oi.recurring_start_date,
+            "SELECT oi.id AS item_id, oi.price, oi.quantity, oi.tax_total, oi.recurring_start_date,
                     oi.ship_to_id, p.taxable, p.tax_rate, p.recurring, p.start AS start_days, p.selection_type"
              . (pg_schema_has('products', 'tax_class') ? ", p.tax_class" : "")
              . (pg_schema_has('order_items', 'tax_rate') ? ", oi.tax_rate AS charged_rate" : "") . "
@@ -1278,15 +1291,30 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 $_pg_tax_lines = pg_cart_tax_lines_today($_pg_tax_lines, $order_id);
             }
             // Without an address the preview is the shop's own rate, by class.
-            $tax_cents = pg_cart_estimate_tax(
-                pg_shop_own_rate_lines($_pg_tax_lines),
+            $_pg_include = pg_order_include_tax($order_id);
+            $_pg_tax_lines = pg_shop_own_rate_lines($_pg_tax_lines);
+            $_pg_estimate = array(
                 $_pg_def_rate,
                 $discount_cents,
                 date('Y-m-d'),
                 (defined('ECOMMERCE_CREDIT_DEBIT_CARD') && ECOMMERCE_CREDIT_DEBIT_CARD == true)
                     && (defined('ECOMMERCE_PAYMENT_GATEWAY') && ECOMMERCE_PAYMENT_GATEWAY == 'ClearCommerce'),
-                pg_order_money_step((int) ($_SESSION['ecommerce']['order_id'] ?? 0))
+                pg_order_money_step((int) ($_SESSION['ecommerce']['order_id'] ?? 0)),
+                $_pg_include
             );
+            $tax_cents = pg_cart_estimate_tax($_pg_tax_lines, ...$_pg_estimate);
+            if ($_pg_tax_lines) $_pg_tax_estimated = pg_cart_tax_is_estimate($_pg_tax_lines, ...$_pg_estimate);
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+            $_pg_named_taxes = pg_cart_tax_lines($order_id, $_pg_tax_lines, $tax_cents, $_pg_estimate);
+
+            // The amounts charged again, with the tax this page counts.
+            if (array_filter(array_column($_pg_tax_lines, 'recurring'))) {
+                $_pg_line_taxes = array();
+                foreach (pg_cart_estimate_line_taxes($_pg_tax_lines, $_pg_def_rate, $_pg_estimate[2], $_pg_estimate[3], $_pg_estimate[4], $_pg_include) as $_k => $_line_tax) {
+                    $_pg_line_taxes[(int)$_pg_tax_lines[$_k]['item_id']] = $_line_tax;
+                }
+                $_pg_cart_renewals = pg_renewal_notice_html(pg_renewal_order_lines($order_id, $_pg_line_taxes));
+            }
         }
 
         // Surcharge — never computed in cart phase; checkout step adds it
@@ -1295,7 +1323,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         $surcharge_cents = 0;
 
         // Total — formula matches what submit_order.php writes to orders.total.
-        $total_cents = $sub_cents + $tax_cents + $surcharge_cents + $shipping_cents - $discount_cents;
+        $total_cents = $sub_cents + pg_order_tax_added($_pg_include, $tax_cents) + $surcharge_cents + $shipping_cents - $discount_cents;
         if ($total_cents < 0) $total_cents = 0;
 
         // ── Applied / eligible offers info ──────────────────────────────
@@ -1356,7 +1384,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         if ($_pg_order_code !== '' && function_exists('get_offer_code_for_special_offer_code')) {
             $_pg_offer_code = (string)get_offer_code_for_special_offer_code($_pg_order_code);
         }
-        $_pg_auto_query = "SELECT id, description, code, require_code
+        $_pg_auto_query = "SELECT id, description, code, require_code, scope
                            FROM offers
                            WHERE status = 'enabled'
                              AND start_date <= CURRENT_DATE()
@@ -1432,8 +1460,8 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                         // A group target counts when the cart holds any
                         // product of that group, the same test the discount
                         // loop applies item by item.
-                        if (isset($_pg_act['discount_product_target']) && ($_pg_act['discount_product_target'] === 'cheapest')) {
-                            if (!empty($_pg_cart_pids)) {
+                        if (pg_offer_action_target($_pg_act) === 'cheapest') {
+                            if (pg_offer_cheapest_applies($_pg_aid, $_pg_aor['scope'], $_pg_act)) {
                                 $_pg_has_applicable = true;
                                 break;
                             }
@@ -1539,7 +1567,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                     p.form_name,
                     p.form_quantity_type,
                     p.selection_type,
-                    p.inventory, p.inventory_quantity, p.backorder,
+                    p.inventory, " . pg_stock_web_sql('p') . " AS inventory_quantity, p.backorder,
                     p.out_of_stock_message" . pg_preorder_select_sql('p', pg_product_preorder_ready()) . ",
                     p.gift_card AS product_is_gift_card,
                     oi.ship_to_id, st.ship_to_name,
@@ -1605,6 +1633,9 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 }
             }
         }
+        // No picture whose file was deleted, asked once for the cart.
+        if (is_array($rows)) $rows = pg_shop_rows_pictures($rows, 'product_id');
+        if (is_array($rows)) _pg_cart_item_forms_keep($rows, 'product_has_form');
         // The Preview's case "Long": the lines with the most text first.
         if (is_array($rows)) $rows = pg_preview_as_rows($rows, array('product_name', 'short_description', 'full_description'));
         if (is_array($rows)) {
@@ -1615,7 +1646,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 // the product (a market's cart is not in base currency); a
                 // donation has none.
                 $orig_cents = _pg_cart_row_reference_cents($unit_cents, isset($r['product_orig_price'])
-                    ? pg_market_cart_line_list($r['product_orig_price'], $r['product_id'], $unit_cents, true) : null, (string)($r['selection_type'] ?? ''));
+                    ? pg_market_cart_line_list($r['product_orig_price'], $r['product_id'], $unit_cents, true, $r['item_id']) : null, (string)($r['selection_type'] ?? ''));
                 $line_cents = $unit_cents * $qty;
                 $orig_line_cents = $orig_cents * $qty;
                 $has_d      = ($unit_cents < $orig_cents) ? 1 : 0;
@@ -1797,6 +1828,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                     // catalog cards / product detail / cross-sell so the
                     // visitor sees a consistent "this was discounted"
                     // strike-through everywhere their product is shown.
+                    'unit_tax_note'            => pg_tax_note_cart_html($order_id, (int)$r['item_id'], (int)$r['product_id']),
                     'unit_orig_price'          => $unit_orig_price_str,
                     'line_orig_total'          => $line_orig_total_str,
                     'has_discount'             => (string)$has_d,
@@ -2070,7 +2102,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 // the unified strike+new HTML block (red strike-through
                 // original + green discounted) so binding to "Birim fiyat"
                 // / "Satır toplamı" Just Works without composing two spans.
-                '__item_price'             => !empty($item['has_discount']) ? $item['unit_price_block'] : $item['unit_price'],
+                '__item_price'             => (!empty($item['has_discount']) ? $item['unit_price_block'] : $item['unit_price']) . ($item['unit_tax_note'] ?? ''),
                 '__item_total'             => !empty($item['has_discount']) ? $item['line_total_block'] : $item['line_total'],
                 '__item_image'             => h($item['image']),
                 '__item_url'               => h($item['url']),
@@ -2086,7 +2118,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 // Pre-rendered strike+new HTML — drop-in for designers
                 // who want the unified discount visual without composing
                 // their own bound spans.
-                '__item_price_block_html'  => isset($item['unit_price_block']) ? $item['unit_price_block'] : $item['unit_price'],
+                '__item_price_block_html'  => (isset($item['unit_price_block']) ? $item['unit_price_block'] : $item['unit_price']) . ($item['unit_tax_note'] ?? ''),
                 '__item_total_block_html'  => isset($item['line_total_block']) ? $item['line_total_block'] : $item['line_total'],
                 // Per-item product-form data (a gift card's recipient,
                 // message, delivery date …). Empty for products without
@@ -2117,8 +2149,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
             // quantity is > 0 and <= threshold. Empty tokens collapse via the
             // standard preg_replace cleanup line below — designer who doesn't
             // place the token sees no change.
-            $_low_thresh = (defined('ECOMMERCE_LOW_STOCK_THRESHOLD') && (int)ECOMMERCE_LOW_STOCK_THRESHOLD > 0)
-                ? (int)ECOMMERCE_LOW_STOCK_THRESHOLD : 0;
+            $_low_thresh = pg_product_stock_threshold();
             $_inv_tracked = (int)(isset($item['inventory']) ? $item['inventory'] : 0);
             $_inv_qty     = (int)(isset($item['inventory_quantity']) ? $item['inventory_quantity'] : 0);
             $_inv_backord = (int)(isset($item['backorder']) ? $item['backorder'] : 0);
@@ -2177,15 +2208,15 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
 
             // ── Calendar event reservation ─────────────────────────────
             // Same gate as legacy: the CALENDARS module must be on AND the
-            // row must actually reference an event. get_calendar_event()
-            // resolves the recurrence, so a weekly class shows the specific
-            // occurrence the visitor booked rather than the series.
+            // row must actually reference an event. A weekly class with
+            // places of its own per date shows the date the visitor booked;
+            // one whose dates share their places shows the whole series.
             $_cal_name  = '';
             $_cal_range = '';
             if (defined('CALENDARS') && CALENDARS == true
                 && !empty($item['calendar_event_id'])
                 && function_exists('get_calendar_event')) {
-                $_cal = get_calendar_event((int)$item['calendar_event_id'], (int)$item['recurrence_number']);
+                $_cal = pg_calendar_event_reserved((int)$item['calendar_event_id'], (int)$item['recurrence_number']);
                 if (is_array($_cal)) {
                     $_cal_name  = (string)($_cal['name'] ?? '');
                     // date_and_time_range is pre-formatted markup from the
@@ -2322,7 +2353,8 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         '__ship_to_key'                => '0',
         // Summary numbers (currency symbol included)
         '__cart_subtotal'              => $fmt_money($sub_cents),
-        '__cart_tax'                   => $fmt_money($tax_cents),
+        '__cart_tax'                   => pg_cart_tax_estimate_html(
+            pg_order_tax_amount_html($order_id, $fmt_money($tax_cents), $tax_cents, true, $_pg_named_taxes), $_pg_tax_estimated && $tax_cents > 0),
         '__cart_surcharge'             => $fmt_money($surcharge_cents),
         '__cart_discount'              => $fmt_money($discount_cents),
         '__cart_shipping'              => pg_order_shipping_amount_html($order_id, $fmt_money($shipping_cents)),
@@ -2384,10 +2416,11 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         // mentioned when the cart holds a shippable item AND the site charges
         // shipping; tax only when the site charges tax. Empty when neither
         // applies (all-digital cart on a tax-free site) — no filler sentence.
-        // A tax figure already on screen is the default-rate estimate, so
-        // the sentence says so rather than that tax is yet to come.
+        // A tax figure already on screen is called an estimate until the
+        // checkout took it on the buyer's address; the sentence is then
+        // silent about it.
         '__tax_shipping_notice'        => _pg_cart_tax_shipping_notice($has_shippable_item, $tax_cents > 0,
-            $_pg_cart_names_shipping && $shipping_cents > 0),
+            $_pg_cart_names_shipping && $shipping_cents > 0, $_pg_include, $_pg_tax_estimated),
 
         // Offline-payment toggle. NOT a customer control — legacy gates it on
         // ECOMMERCE_OFFLINE_PAYMENT plus a logged-in user who is either staff
@@ -2413,6 +2446,9 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         '__cart_today_total'           => $_recurring_cents > 0 ? $fmt_money($_today_cents) : '',
         '__cart_recurring_total'       => $_recurring_cents > 0 ? $fmt_money($_recurring_cents) : '',
         '__has_recurring_items'        => $_recurring_cents > 0 ? '1' : '',
+        // A sentence per subscription: what is charged after today, how much
+        // and how often. Empty when nothing is.
+        '__renewal_notice'             => $_pg_cart_renewals,
         '__applied_offers_count'       => (string)$applied_offers_count,
 
         // Saved-cart link alert: same UX as Express Order. Visitor sees a
@@ -2558,10 +2594,15 @@ function pg_express_order_tax_pass($order_id, $ship_tos, $fields, $same_as_shipp
     if ((int) $order_id > 0) {
         $addresses = pg_express_order_tax_addresses($ship_tos, $fields, $same_as_shipping);
         $map = $addresses['ship_tos'];
+        // Drawing the page is no form of the visit's: an order somebody else is
+        // paying keeps its billing address.
         if ($addresses['billing']['country'] !== '') {
-            db("UPDATE orders SET billing_country = '" . e($addresses['billing']['country']) . "',"
-             . " billing_state = '" . e($addresses['billing']['state']) . "'"
-             . " WHERE id = '" . (int) $order_id . "'");
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_under_payment.php');
+            pg_order_under_payment_bill((int) $order_id, function () use ($addresses, $order_id) {
+                db("UPDATE orders SET billing_country = '" . e($addresses['billing']['country']) . "',"
+                 . " billing_state = '" . e($addresses['billing']['state']) . "'"
+                 . " WHERE id = '" . (int) $order_id . "'");
+            });
         }
     }
 
@@ -2604,7 +2645,10 @@ function pg_express_order_total_lines($items)
  * (pg_order_shipping_costs()), plus that shipping as shipping_drawn: the
  * totals may charge it a minor unit lower (pg_order_charges_reachable()), and
  * the page's shipping script keeps that while the methods picked are the
- * stored ones. shipping_untaxed is the line that says it is without tax.
+ * stored ones. shipping_untaxed is the line that says it is without tax,
+ * tax_included the tax as a cart whose prices hold it says it ('' else) and
+ * tax_taken_out the line about a tax taken out of the prices; tax_lines the
+ * tax by name (pg_order_tax_lines()).
  *
  * @param int   $order_id
  * @param array $lines           pg_express_order_total_lines()
@@ -2631,6 +2675,7 @@ function pg_express_order_live_totals($order_id, $lines, $needs_shipping)
         return pg_order_line_charged_today(!empty($line['recurring']), $line['recurring_start_date'], $line['start_days'], date('Y-m-d'), $clearcommerce);
     }), 'tax_rate') + $by_id);
     $step = pg_order_money_step((int) $order_id);
+    $include = pg_order_include_tax($order_id);
     $totals = pg_express_order_charged_totals(
         $lines,
         $order_discount,
@@ -2640,11 +2685,16 @@ function pg_express_order_live_totals($order_id, $lines, $needs_shipping)
         date('Y-m-d'),
         $clearcommerce,
         pg_order_charges_settle_rates(),
-        $step
+        $step,
+        $include
     );
+    $totals['tax_included'] = pg_order_tax_included_text($include, $totals['tax']);
+    $totals['tax_taken_out'] = pg_cart_tax_taken_out_text($order_id);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+    $totals['tax_lines'] = pg_order_tax_lines($order_id, $totals['tax'], $order_discount);
     $totals['shipping_drawn'] = $shipping_drawn;
     $totals['shipping_untaxed'] = pg_order_shipping_untaxed_text($shipping_costs, false);
-    return $totals + pg_express_order_gift_card_room($lines, $order_discount, $gift_card_balance, date('Y-m-d'), $clearcommerce, $step);
+    return $totals + pg_express_order_gift_card_room($lines, $order_discount, $gift_card_balance, date('Y-m-d'), $clearcommerce, $step, $include);
 }
 
 /**
@@ -2659,9 +2709,10 @@ function pg_express_order_live_totals($order_id, $lines, $needs_shipping)
  * @param string $today             Y-m-d
  * @param bool   $clearcommerce     the gateway charges recurring lines itself
  * @param int    $step              the cart currency's smallest unit in hundredths
+ * @param mixed  $include           whether the prices hold their tax (pg_order_include_tax())
  * @return array gift_card_credit, gift_card_cards, gift_card_lines, minor units
  */
-function pg_express_order_gift_card_room($lines, $order_discount, $gift_card_balance, $today, $clearcommerce, $step = 1)
+function pg_express_order_gift_card_room($lines, $order_discount, $gift_card_balance, $today, $clearcommerce, $step = 1, $include = 0)
 {
     $room = array('gift_card_credit' => 0, 'gift_card_cards' => 0, 'gift_card_lines' => 0);
     $credit = max(0, (int) ($gift_card_balance['credit'] ?? 0));
@@ -2670,11 +2721,11 @@ function pg_express_order_gift_card_room($lines, $order_discount, $gift_card_bal
 
     foreach ((array) $lines as $line) {
         if (!empty($line['gift_card'])) continue;
-        $charged = pg_order_charged_today_totals($lines, $order_discount, $today, $clearcommerce, $step);
+        $charged = pg_order_charged_today_totals($lines, $order_discount, $today, $clearcommerce, $step, $include);
         return array(
             'gift_card_credit' => $credit,
             'gift_card_cards'  => $cards,
-            'gift_card_lines'  => (int) pg_gift_card_lines_part($charged['charged'], $charged['discount'], $step),
+            'gift_card_lines'  => (int) pg_gift_card_lines_part($charged['charged'], $charged['discount'], $step, $include),
         );
     }
     return $room;
@@ -2726,7 +2777,12 @@ function pg_express_order_live_tax_answer($totals)
         'gift_card_discount', 'gift_card_credit', 'gift_card_cards', 'gift_card_lines') as $key) {
         $answer[$key] = (int) ($totals[$key] ?? 0);
     }
-    $answer['shipping_untaxed'] = (string) ($totals['shipping_untaxed'] ?? '');
+    foreach (array('shipping_untaxed', 'tax_included', 'tax_taken_out') as $key) {
+        $answer[$key] = (string) ($totals[$key] ?? '');
+    }
+    $answer['tax_lines'] = array_map(function ($line) {
+        return array('name' => pg_tax_line_name($line), 'amount' => (int) $line['amount']);
+    }, $totals['tax_lines'] ?? array());
     return $answer;
 }
 
@@ -2744,12 +2800,13 @@ function pg_express_order_live_tax_answer($totals)
  * @param bool       $known   the address is the line's own; false for a stand-in or none
  * @param array      $order   mode (pg_vat_order_tax_mode()), site_country, date (Y-m-d)
  *                            and rates: every tax zone's and listed rate of now
- * @return array today_rate => float|null (null without an address), today_rates => float[]
+ * @return array today_rate => float|null (null without an address), today_rates => float[],
+ *               today_known => bool: the line's own address (or the exempt box) gives the rate
  */
 function pg_cart_line_today_rates($line, $address, $known, $order)
 {
     if ($order['mode'] === 'exempt') {
-        return array('today_rate' => 0.0, 'today_rates' => array(0.0));
+        return array('today_rate' => 0.0, 'today_rates' => array(0.0), 'today_known' => true);
     }
 
     $rate = null;
@@ -2766,7 +2823,7 @@ function pg_cart_line_today_rates($line, $address, $known, $order)
     }
 
     if ($known && ($rate !== null)) {
-        return array('today_rate' => $rate, 'today_rates' => array($rate));
+        return array('today_rate' => $rate, 'today_rates' => array($rate), 'today_known' => true);
     }
 
     // No tax is always possible: an address in no zone, or the reverse charge.
@@ -2777,7 +2834,30 @@ function pg_cart_line_today_rates($line, $address, $known, $order)
         $rates = array_merge($rates, array_map('floatval', (($own === null) || ($own === '')) ? $order['rates'] : array($own)));
     }
 
-    return array('today_rate' => $rate, 'today_rates' => array_values(array_unique($rates)));
+    return array('today_rate' => $rate, 'today_rates' => array_values(array_unique($rates)), 'today_known' => false);
+}
+
+/**
+ * Whether the order's billing address is the buyer's own. Opening the express
+ * order page writes the shop's default country on the order before anybody
+ * typed an address: that country alone is nobody's.
+ *
+ * @param array  $order           billing_country, billing_state, billing_address_1, billing_city, billing_zip_code
+ * @param string $default_country the country the checkout's form starts with
+ * @return bool
+ */
+function pg_cart_billing_is_buyers($order, $default_country)
+{
+    $country = trim((string) ($order['billing_country'] ?? ''));
+
+    if ($country === '') return false;
+    if (strcasecmp($country, trim((string) $default_country)) !== 0) return true;
+
+    foreach (array('billing_state', 'billing_address_1', 'billing_city', 'billing_zip_code') as $field) {
+        if (trim((string) ($order[$field] ?? '')) !== '') return true;
+    }
+
+    return false;
 }
 
 /**
@@ -2786,13 +2866,14 @@ function pg_cart_line_today_rates($line, $address, $known, $order)
  *
  * @param array $lines    rows: ship_to_id, taxable, tax_rate, tax_class
  * @param int   $order_id the cart
- * @return array the lines, each with today_rate and today_rates
+ * @param array $addresses ship_to_id => [country, state] taken instead of the stored ones
+ * @return array the lines, each with today_rate, today_rates and today_known
  */
-function pg_cart_tax_lines_today($lines, $order_id)
+function pg_cart_tax_lines_today($lines, $order_id, $addresses = array())
 {
     $order_id = (int) $order_id;
     $with_vat = function_exists('pg_vat_order_ready') && pg_vat_order_ready();
-    $row = db_item("SELECT billing_country, billing_state, tax_exempt" . ($with_vat ? ", vat_id" : "")
+    $row = db_item("SELECT billing_country, billing_state, billing_address_1, billing_city, billing_zip_code, tax_exempt" . ($with_vat ? ", vat_id" : "")
         . " FROM orders WHERE id = '" . $order_id . "'");
 
     if (!is_array($row) || !$row || !$lines) return $lines;
@@ -2802,13 +2883,14 @@ function pg_cart_tax_lines_today($lines, $order_id)
         if (trim((string) $country) === '') return null;
         $list_country = '';
         $zone_rate = pg_tax_rate_for_buyer_address((string) $country, (string) $state, $date, $list_country);
-        return array('country' => (string) $country, 'zone_rate' => $zone_rate, 'list_country' => $list_country);
+        return array('country' => (string) $country, 'state' => (string) $state, 'zone_rate' => $zone_rate, 'list_country' => $list_country);
     };
     $billing = $read($row['billing_country'], $row['billing_state']);
     $recipients = array();
 
     foreach ((array) db_items("SELECT id, country, state FROM ship_tos WHERE order_id = '" . $order_id . "'") as $ship_to) {
-        $recipients[(int) $ship_to['id']] = $read($ship_to['country'], $ship_to['state']);
+        $address = $addresses[(int) $ship_to['id']] ?? $ship_to;
+        $recipients[(int) $ship_to['id']] = $read($address['country'] ?? '', $address['state'] ?? '');
     }
 
     $rates = (array) db_values("SELECT DISTINCT tax_rate FROM tax_zones");
@@ -2825,11 +2907,16 @@ function pg_cart_tax_lines_today($lines, $order_id)
         'date'         => $date,
         'rates'        => array_filter($rates),
     );
+    $mode = $order['mode'];
+    $exempt_places = pg_checkout_exempt_places($mode, $order_id);
+    $buyers = pg_cart_billing_is_buyers($row, _eo_default_country());
 
     foreach ($lines as $key => $line) {
         $ship_to_id = (int) ($line['ship_to_id'] ?? 0);
         $own = ($ship_to_id > 0) ? ($recipients[$ship_to_id] ?? null) : $billing;
+        $order['mode'] = pg_tax_mode_at($mode, $exempt_places, $own['country'] ?? '', $own['state'] ?? '');
         $lines[$key] = pg_cart_line_today_rates($line, ($own !== null) ? $own : $billing, $own !== null, $order) + $line;
+        $lines[$key]['has_address'] = $buyers || (($ship_to_id > 0) && ($own !== null));
     }
 
     return $lines;
@@ -2887,9 +2974,11 @@ function pg_cart_tax_lines_today($lines, $order_id)
  * @param string|null $today         Y-m-d; null for today
  * @param bool        $clearcommerce the gateway charges recurring lines itself
  * @param int         $step          the cart currency's smallest unit in hundredths (pg_order_line_taxes())
+ * @param mixed       $include       whether the prices hold their tax (pg_order_include_tax())
+ * @param bool|null   $previewed     set to whether the taxes are the preview, not the checkout's
  * @return array  key => ['tax' => int minor units, 'rate' => float|null], in the order given
  */
-function pg_cart_estimate_line_taxes($lines, $default_rate, $today = null, $clearcommerce = false, $step = 1)
+function pg_cart_estimate_line_taxes($lines, $default_rate, $today = null, $clearcommerce = false, $step = 1, $include = 0, &$previewed = null)
 {
     $estimate = array();
     $preview = array();
@@ -2938,12 +3027,14 @@ function pg_cart_estimate_line_taxes($lines, $default_rate, $today = null, $clea
     }
 
     foreach ($charged as $group) {
-        if ((int) array_sum(pg_order_line_taxes($group['lines'], $step)) !== $group['stored']) $untaxed = true;
+        if ((int) array_sum(pg_order_line_taxes($group['lines'], $step, $include)) !== $group['stored']) $untaxed = true;
     }
+
+    $previewed = $untaxed;
 
     if (!$untaxed) return $estimate;
 
-    $taxes = pg_order_line_taxes($preview, $step);
+    $taxes = pg_order_line_taxes($preview, $step, $include);
     foreach (array_keys($estimate) as $key) {
         $estimate[$key] = isset($preview[$key])
             ? array('tax' => (int) $taxes[$key], 'rate' => $preview[$key]['rate'])
@@ -2971,12 +3062,13 @@ function pg_cart_estimate_line_taxes($lines, $default_rate, $today = null, $clea
  * @param string|null $today           Y-m-d; null for today
  * @param bool        $clearcommerce   the gateway charges recurring lines itself
  * @param int         $step            the cart currency's smallest unit in hundredths
+ * @param mixed       $include         whether the prices hold their tax (pg_order_include_tax())
  * @return int minor units
  */
-function pg_cart_estimate_tax($lines, $default_rate, $order_discount = 0, $today = null, $clearcommerce = false, $step = 1)
+function pg_cart_estimate_tax($lines, $default_rate, $order_discount = 0, $today = null, $clearcommerce = false, $step = 1, $include = 0)
 {
     $today = ($today === null) ? date('Y-m-d') : (string) $today;
-    $estimate = pg_cart_estimate_line_taxes($lines, $default_rate, $today, $clearcommerce, $step);
+    $estimate = pg_cart_estimate_line_taxes($lines, $default_rate, $today, $clearcommerce, $step, $include);
     $order_lines = array();
 
     foreach ((array) $lines as $key => $line) {
@@ -2992,9 +3084,48 @@ function pg_cart_estimate_tax($lines, $default_rate, $order_discount = 0, $today
         );
     }
 
-    $charged = pg_order_charged_today_totals($order_lines, $order_discount, $today, $clearcommerce, $step);
+    $charged = pg_order_charged_today_totals($order_lines, $order_discount, $today, $clearcommerce, $step, $include);
 
     return $charged['tax'] + $charged['later_tax'];
+}
+
+/**
+ * Whether the tax pg_cart_estimate_tax() gives is still an estimate: the
+ * preview, or a tax no address of the buyer stands behind. It is not once
+ * the checkout's tax pass took every taxable line on the order's address and
+ * its taxes still fit the cart. Takes that function's arguments; pure.
+ *
+ * @param array $lines  as for pg_cart_estimate_tax(), with has_address where
+ *                      read (pg_cart_tax_lines_today())
+ * @return bool false for a cart with nothing taxable
+ */
+function pg_cart_tax_is_estimate($lines, $default_rate, $order_discount = 0, $today = null, $clearcommerce = false, $step = 1, $include = 0)
+{
+    $previewed = false;
+    pg_cart_estimate_line_taxes($lines, $default_rate, $today, $clearcommerce, $step, $include, $previewed);
+
+    foreach ((array) $lines as $line) {
+        if (empty($line['taxable'])) continue;
+        if ($previewed) return true;
+        if (isset($line['has_address']) && !$line['has_address']) return true;
+        // The tax pass writes the rate, 0 included, on every line it takes.
+        if (array_key_exists('charged_rate', $line) && (string) $line['charged_rate'] === '') return true;
+    }
+
+    return false;
+}
+
+/**
+ * The cart's tax with the word under it that it is an estimate.
+ *
+ * @param string $html      the tax as it is printed
+ * @param bool   $estimated
+ * @return string HTML; $html alone for a tax the checkout took
+ */
+function pg_cart_tax_estimate_html($html, $estimated)
+{
+    return $estimated ? '<span style="display: block; text-align: end">' . $html . '</span>'
+        . '<small class="pg-cart-tax-estimate" style="display: block; text-align: end">' . h(lang('Estimated, final at checkout')) . '</small>' : $html;
 }
 
 /**
@@ -3016,11 +3147,12 @@ function pg_cart_estimate_tax($lines, $default_rate, $order_discount = 0, $today
  * @param string $today           Y-m-d
  * @param bool   $clearcommerce   the gateway charges recurring lines itself
  * @param int    $step            the cart currency's smallest unit in hundredths (pg_order_charged_tax())
+ * @param mixed  $include         whether the prices hold their tax (pg_order_include_tax())
  * @return array subtotal, discount, tax (of the lines charged today), charged (those lines as
  *               pg_order_charged_tax() reads them, each with its gift_card and donation flags), later_tax (the
  *               lines charged later, as given)
  */
-function pg_order_charged_today_totals($lines, $order_discount, $today, $clearcommerce, $step = 1)
+function pg_order_charged_today_totals($lines, $order_discount, $today, $clearcommerce, $step = 1, $include = 0)
 {
     $subtotal = 0;
     $tax = 0;
@@ -3049,7 +3181,7 @@ function pg_order_charged_today_totals($lines, $order_discount, $today, $clearco
     $discount = pg_order_charged_discount($order_discount, min($subtotal, array_sum(pg_order_discount_amounts($charged))));
 
     if ($discount && ($subtotal > 0)) {
-        $tax = pg_order_charged_tax($charged, $discount, $step);
+        $tax = pg_order_charged_tax($charged, $discount, $step, $include);
     }
 
     return array(
@@ -3076,9 +3208,10 @@ function pg_order_charged_today_totals($lines, $order_discount, $today, $clearco
  * @param int   $step      the order currency's smallest unit in hundredths: whole units, as the
  *                         checkout charges them, unless an amount was kept in hundredths
  *                         (pg_money_step_kept())
+ * @param mixed $include   whether the amounts hold their tax, which is then no part of its own
  * @return int  never below zero
  */
-function pg_gift_card_lines_part($charged, $discount, $step = 1)
+function pg_gift_card_lines_part($charged, $discount, $step = 1, $include = 0)
 {
     $amounts = array();
     $any = false;
@@ -3096,12 +3229,12 @@ function pg_gift_card_lines_part($charged, $discount, $step = 1)
 
     $step = pg_money_step_kept($step, array_merge(array((int) $discount), $amounts, array_column((array) $charged, 'tax')));
     $shares = pg_order_discount_shares($discount, $charged, $step);
-    $taxes = pg_order_line_charged_taxes($charged, $discount, null, $step);
+    $taxes = pg_order_line_charged_taxes($charged, $discount, null, $step, $include);
     $part = 0;
 
     foreach ((array) $charged as $key => $line) {
         if (!empty($line['gift_card'])) {
-            $part += $amounts[$key] - $shares[$key] + max(0, (int) ($taxes[$key] ?? 0));
+            $part += $amounts[$key] - $shares[$key] + pg_order_tax_added($include, max(0, (int) ($taxes[$key] ?? 0)));
         }
     }
 
@@ -3210,7 +3343,7 @@ function pg_order_items_gift_card_lines_part($item_ids, $discount)
         );
     }
 
-    return pg_gift_card_lines_part(pg_order_discount_order_lines($lines, $order_id), $discount, pg_order_money_step($order_id));
+    return pg_gift_card_lines_part(pg_order_discount_order_lines($lines, $order_id), $discount, pg_order_money_step($order_id), pg_order_include_tax($order_id));
 }
 
 /**
@@ -3242,9 +3375,10 @@ function pg_order_items_gift_card_lines_part($item_ids, $discount)
  * @param int          $step              the cart currency's smallest unit in hundredths (pg_market_cart_step()):
  *                                        the tax, the cards and the surcharge in whole units of a currency
  *                                        without decimals
+ * @param mixed        $include           whether the prices hold their tax (pg_order_include_tax())
  * @return array subtotal, discount, tax, shipping, gift_card_discount, total, surcharge, total_with_surcharge
  */
-function pg_express_order_charged_totals($lines, $order_discount, $shipping, $gift_card_balance, $surcharge_percent, $today, $clearcommerce, $settle_rates = false, $step = 1)
+function pg_express_order_charged_totals($lines, $order_discount, $shipping, $gift_card_balance, $surcharge_percent, $today, $clearcommerce, $settle_rates = false, $step = 1, $include = 0)
 {
     $only_gift_cards = true;
 
@@ -3255,7 +3389,7 @@ function pg_express_order_charged_totals($lines, $order_discount, $shipping, $gi
         }
     }
 
-    $today_totals = pg_order_charged_today_totals($lines, $order_discount, $today, $clearcommerce, $step);
+    $today_totals = pg_order_charged_today_totals($lines, $order_discount, $today, $clearcommerce, $step, $include);
     $subtotal = $today_totals['subtotal'];
     $discount = $today_totals['discount'];
     $tax = $today_totals['tax'];
@@ -3264,17 +3398,17 @@ function pg_express_order_charged_totals($lines, $order_discount, $shipping, $gi
     $shipping = (int) $shipping;
 
     if ($settle_rates && ($shipping > 0)) {
-        $shipping = pg_order_charges_reachable($charged, $discount, array('shipping' => $shipping), $step)['shipping'];
+        $shipping = pg_order_charges_reachable($charged, $discount, array('shipping' => $shipping), $step, $include)['shipping'];
     }
 
-    $total = $subtotal - $discount + $tax + $shipping;
+    $total = $subtotal - $discount + pg_order_tax_added($include, $tax) + $shipping;
     $gift_card_discount = 0;
 
     if (($total > 0) && !$only_gift_cards) {
         $balances = is_array($gift_card_balance)
             ? $gift_card_balance + array('credit' => 0, 'cards' => 0)
             : array('credit' => $gift_card_balance, 'cards' => 0);
-        $gift_card_discount = pg_gift_card_applied_discount($total, pg_gift_card_lines_part($charged, $discount, $step),
+        $gift_card_discount = pg_gift_card_applied_discount($total, pg_gift_card_lines_part($charged, $discount, $step, $include),
             $balances['credit'], $balances['cards'], $step)['discount'];
     }
 
@@ -3282,7 +3416,7 @@ function pg_express_order_charged_totals($lines, $order_discount, $shipping, $gi
     $surcharge = ((float) $surcharge_percent > 0) ? pg_round_to_step(pg_percent_of($total, $surcharge_percent), $step) : 0;
 
     if ($settle_rates && ($surcharge > 0)) {
-        $surcharge = pg_order_charges_reachable($charged, $discount, array('shipping' => $shipping, 'surcharge' => $surcharge), $step)['surcharge'];
+        $surcharge = pg_order_charges_reachable($charged, $discount, array('shipping' => $shipping, 'surcharge' => $surcharge), $step, $include)['surcharge'];
     }
 
     return array(
@@ -3464,25 +3598,14 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     // empty `$shopping_cart_label` / `$special_offer_code_label`. A tiny
     // INSERT IGNORE keeps the rest of the system happy.
     if ($_eo_page_id > 0 && $_eo_write) {
-        // Compute offline_payment_always_allowed default from the global
-        // toggle. Without this, picking "Çevrimdışı Ödeme" from the radio
-        // list hits the "Seçilen ödeme yöntemi mevcut değil" guard in
-        // submit_order.php (the per-page flag defaults to 0 — legacy
-        // expressorder_pages admin had to set it manually). When the global
-        // setting is enabled, the operator's clear intent is "offline payment
-        // is acceptable" — we mirror that into the per-page row.
-        $_eo_offline_default = (defined('ECOMMERCE_OFFLINE_PAYMENT') && ECOMMERCE_OFFLINE_PAYMENT == true) ? 1 : 0;
-
-        if (!pg_express_order_page_row_add($_eo_page_id, $cfg, $_eo_offline_default)) {
-            // Defensive sync for EXISTING rows: when the global toggle is on
-            // and the per-page flag is still 0, surface the operator's intent
-            // by enabling it. We never DISABLE — if the operator explicitly
-            // turned it off on a specific page, that wins.
-            if ($_eo_offline_default === 1) {
-                db("UPDATE express_order_pages SET offline_payment_always_allowed = 1
-                     WHERE page_id = '" . (int)$_eo_page_id . "' AND offline_payment_always_allowed = 0");
-            }
+        // The row says whether the page offers offline payment on every order.
+        // It starts by the store's box and later follows the widget's switch
+        // alone (includes/fn/offline_payment_offer.php).
+        if (!pg_express_order_page_row_add($_eo_page_id, $cfg)) {
+            pg_express_order_offline_store($_eo_page_id, $cfg);
         }
+
+        pg_checkout_page_drawn_note('express_order', $_eo_page_id);
 
         // Sync cfg.next_page_id to express_order_pages.next_page_id so
         // submit_order.php's success redirect lands on the designer's chosen
@@ -3546,7 +3669,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     // Only an order already in the session is brought up to date; viewing
     // the page creates none (see the shopping cart widget above). Without
     // an order the cart is empty and the widget shows its empty message.
-    if ($_eo_write && function_exists('initialize_order') && !empty($_SESSION['ecommerce']['order_id'])) initialize_order();
+    if ($_eo_write && function_exists('initialize_order') && !empty($_SESSION['ecommerce']['order_id'])) initialize_order(true);
     // Quantity limits and event places as well as the stock, as the legacy
     // express order page checks them (see the shopping cart widget above).
     // Units held for a payment the visitor left are freed (see the shopping
@@ -3628,6 +3751,11 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
             $_eo_same = (string)$_eo_lf->get_field_value('billing_same_as_shipping');
         }
     }
+    // The tax-exempt box is opened on the same addresses, before the tax:
+    // ticked by a certificate, or taken off with it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_exemption_box.php');
+    $_eo_exempt = pg_checkout_exempt_open($order_id, pg_express_order_tax_addresses($_eo_ship_tos, $_eo_tax_fields, $_eo_same), $_eo_write);
+    if ($_eo_lf && !empty($_eo_exempt['changed'])) $_eo_lf->assign_field_value('tax_exempt', $_eo_exempt['ticked']);
     if ($_eo_write) pg_express_order_tax_pass($order_id, $_eo_ship_tos, $_eo_tax_fields, $_eo_same);
 
     // ── Load cart items + per-recipient totals ───────────────────────────────
@@ -3649,7 +3777,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
                     p.shippable, p.image_name, p.address_name, p.enabled AS product_enabled,
                     p.selection_type, p.gift_card,
                     p.form, p.form_name, p.form_quantity_type,
-                    p.inventory, p.inventory_quantity, p.backorder, p.out_of_stock_message,
+                    p.inventory, " . pg_stock_web_sql('p') . " AS inventory_quantity, p.backorder, p.out_of_stock_message,
                     oi.added_by_offer, oi.calendar_event_id, oi.recurrence_number,
                     p.recurring, p.payment_period, p.recurring_schedule_editable_by_customer,
                     p.number_of_payments AS product_number_of_payments,
@@ -3665,6 +3793,8 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         if (is_array($items)) $items = pg_preview_as_rows($items, array('product_name', 'short_description', 'full_description'));
         // preorder_label: "Pre-order, ships from <date>", '' when none runs.
         if (is_array($items)) $items = pg_preorder_label_rows($items, 'product_id');
+        // No picture whose file was deleted, asked once for the page.
+        if (is_array($items)) $items = pg_shop_rows_pictures($items, 'product_id');
     }
     $cart_count = is_array($items) ? count($items) : 0;
 
@@ -3679,7 +3809,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         $items[$_i]['image'] = (string)($_it['image_name'] ?? '');
         $items[$_i]['line_cents'] = (int)$_it['price'] * (int)$_it['quantity'];
         $_cal = (defined('CALENDARS') && CALENDARS == true && !empty($_it['calendar_event_id']) && function_exists('get_calendar_event'))
-            ? get_calendar_event((int)$_it['calendar_event_id'], (int)$_it['recurrence_number']) : null;
+            ? pg_calendar_event_reserved((int)$_it['calendar_event_id'], (int)$_it['recurrence_number']) : null;
         $items[$_i]['calendar_event'] = is_array($_cal) ? $_cal : array();
     }
 
@@ -3736,6 +3866,11 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     $tax_cents      = $_eo_totals['tax'];
     $ship_cents     = $_eo_totals['shipping'];
     $gc_disc_cents  = $_eo_totals['gift_card_discount'];
+    // What of it is the customer's store credit, named apart in the totals.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+    $_eo_gift_cards = pg_credit_applied_cards($order_id);
+    $_eo_gift_kinds = pg_credit_applied_kinds($_eo_gift_cards);
+    $_eo_gift_parts = pg_credit_discount_split($_eo_gift_cards, $gc_disc_cents);
     $total_cents    = $_eo_totals['total'];
 
     // The surcharge is added by submit_order.php only when the visitor pays
@@ -3805,6 +3940,8 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     if (!is_array($recipients)) $recipients = array();
 
     // ── Section: Cart summary ────────────────────────────────────────────────
+    // Read ahead here, after the store credit, which drops what is kept.
+    if (is_array($items)) _pg_cart_item_forms_keep($items);
     $cart_html = _eo_render_cart_summary($items, $widget_id, $form_id, $_eo_fmt, $_eo_lf, $gift_card_data);
 
     // ── Section: Shipping (multi-recipient, Phase 2) ─────────────────────────
@@ -3876,16 +4013,21 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     // draws them instead of the card inputs, for the total the card pays.
     // At a total of 0 they only save the card of an order with a subscription.
     $_eo_hosted_card_html = _eo_hosted_card_html(($total_cents > 0) ? $total_with_surcharge_cents : 0);
+    // It drops what is kept: the lines drawn below read their forms from this.
+    if (is_array($items)) _pg_cart_item_forms_keep($items);
     // The cash-on-delivery code's field follows the payment methods
     // (includes/fn/sms_codes.php); a tree that draws both payment sections
     // keeps the first one's.
     $_eo_cod_html = ($total_cents > 0) ? pg_sms_cod_field_html() : '';
+    // Read as submit_order.php weighs the posted method.
+    $_eo_offline_offered = pg_express_order_offline_offered($_eo_page_id, $cfg, (int)$order_id);
     // A line paid again later needs a method at a total of 0 too.
     $payment_html = ($total_cents > 0 || pg_payment_order_recurring((int)($_SESSION['ecommerce']['order_id'] ?? 0)))
-        ? _eo_render_payment_methods($_eo_lf, $cfg, $_eo_hosted_card_html) . $_eo_cod_html
+        ? _eo_render_payment_methods($_eo_lf, $cfg, $_eo_hosted_card_html, $_eo_offline_offered) . $_eo_cod_html
         : '<div class="alert alert-info mb-3">' . h(lang('No payment is required for this order.')) . '</div>';
 
     // ── Section: Order totals sidebar ────────────────────────────────────────
+    $_eo_tax_html = pg_order_tax_amount_html($order_id, $_eo_fmt($tax_cents), $tax_cents, true, $_eo_totals['tax_lines'] ?? null);
     // Pass surcharge separately so the sidebar can show it as its own line
     // (only when ECOMMERCE_SURCHARGE_PERCENTAGE > 0 AND payment is CC).
     // Visitor sees the post-surcharge total in the "Toplam" row when CC is
@@ -3896,9 +4038,17 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         $_eo_fmt, $needs_shipping, array(
             'tax'       => defined('ECOMMERCE_TAX') && ECOMMERCE_TAX === true,
             'gift_card' => $_eo_live_rows['has_gift_card'],
+            'gift_kinds' => $_eo_gift_kinds,
+            'gift_parts' => $_eo_gift_parts,
             'surcharge' => $_eo_live_rows['has_surcharge'],
-        )
+        ),
+        $_eo_tax_html
     );
+
+    // What a subscription charges after today, above Complete Order.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/renewal_words.php');
+    $_eo_renewals = array_filter(array_column($items, 'recurring'))
+        ? pg_renewal_live_html(pg_renewal_notice_html(pg_renewal_order_lines($order_id))) : '';
 
     // ── Terms row ────────────────────────────────────────────────────────────
     // The terms page is read as submit_order.php reads it.
@@ -3925,7 +4075,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         'billing'                => $billing_html,            // legacy full block
         'billing_country_select' => _eo_render_billing_country_select($_eo_lf),
         'payment'                => $payment_html,            // legacy full block
-        'payment_methods'        => _eo_render_payment_methods_only($_eo_lf, $_eo_hosted_card_html) . $_eo_cod_html,
+        'payment_methods'        => _eo_render_payment_methods_only($_eo_lf, $_eo_hosted_card_html, $_eo_offline_offered) . $_eo_cod_html,
         'installment'            => _eo_render_installment_box($_eo_lf),
         'terms'                  => $_eo_draws_terms ? _eo_render_terms_section($_eo_lf) : '',
         'totals'                 => $totals_html,
@@ -3995,12 +4145,14 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
                    'shipping_drawn' => $_eo_shipping_drawn,
                    'shipping'       => $ship_cents,
                    'total'          => $total_with_surcharge_cents,
+                   'gift_card_rows' => $_eo_gift_cards,
                ) + $_eo_totals)
                . _pg_qty_stepper_inline_js()
                . _pg_eo_modal_relocate_inline_js()
                . _pg_eo_terms_accept_inline_js()
                . _pg_eo_address_inline_js()
-               . _pg_remove_from_cart_inline_js();
+               . _pg_remove_from_cart_inline_js()
+               . pg_payment_button_script(array_keys(array_filter(pg_payment_builtin_switches())), $form_id);
 
     // ── Wrap everything in the form ──────────────────────────────────────────
     // Single big form (mirrors legacy template line 184). All inputs above
@@ -4131,6 +4283,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
             $_eo_ship_rid = (int)$recipients[0]['id'];
         }
         $_eo_sms_box = _eo_sms_box_shown(!empty($_SESSION['software']['ghost']));
+        $_eo_exempt_lines = pg_tax_exempt_box_html(pg_tax_exempt_box_lines($_eo_exempt));
         $_eo_vis_ctx = array(
             // The SMS marketing box: while SMS is on and the buyer has not
             // said yes already.
@@ -4165,12 +4318,11 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
             'has_legal_kvkk'         => ($_eo_kvkk['url'] !== '') || ($_eo_kvkk['consent'] !== ''),
             'has_legal_kvkk_notice'  => $_eo_kvkk['url'] !== '',
             'has_legal_kvkk_consent' => $_eo_kvkk['consent'] !== '',
-            // Site-level tax-exempt switch. Both flags must be ON: tax
-            // calculation must be enabled AND the operator must have
-            // explicitly opened the exemption option. When false, the
-            // tax_exempt checkbox is dropped from the tree before render.
-            'tax_exempt_allowed' => (defined('ECOMMERCE_TAX') && ECOMMERCE_TAX === true
-                                  && defined('ECOMMERCE_TAX_EXEMPT') && ECOMMERCE_TAX_EXEMPT === true),
+            // The tax-exempt box (pg_checkout_exempt_open()): offered with
+            // Tax and Allow tax-exempt on. When false, the tax_exempt
+            // checkbox is dropped from the tree before render; its part
+            // stays while a line takes the box's place.
+            'tax_exempt_allowed' => !empty($_eo_exempt['shown']) || ($_eo_exempt_lines !== ''),
             // ── Granular totals-table row visibility ──────────────────────
             // Each flag corresponds to one row in the order summary table.
             // When false, the entire <tr> (label + value) drops from the
@@ -4224,14 +4376,27 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         ));
         // A row's own flags stay for the row pass.
         $_eo_row_flag_names = array_keys(pg_cart_row_flags(array()));
+        // The gift card line names the store credit that pays it; where plain
+        // cards pay too, each has a line.
+        $_eo_gift_split = pg_credit_name_line($tree_decoded_for_eo, '__cart_gift_card_discount', '__cart_store_credit',
+            $_eo_gift_kinds['credit'] > 0, $_eo_gift_kinds['cards'] > 0);
+        $_eo_vis_ctx['has_store_credit_line'] = $_eo_gift_parts['credit'] > 0;
+        $_eo_vis_ctx['has_gift_card_line'] = $_eo_gift_parts['cards'] > 0;
+        $_eo_live_rows['has_store_credit_line'] = $_eo_live_rows['has_gift_card'] && $_eo_gift_kinds['credit'] > 0;
+        $_eo_live_rows['has_gift_card_line'] = $_eo_live_rows['has_gift_card'] && $_eo_gift_kinds['cards'] > 0;
         _eo_keep_live_rows($tree_decoded_for_eo, $_eo_vis_ctx, $_eo_live_rows);
         // A layout saved without the gift card code box or the store credit
         // box gets it here.
         $_eo_adds_credit = pg_eo_store_credit_wanted($tree_decoded_for_eo, $sections_html['store_credit']);
         $_eo_adds_gift_box = pg_eo_gift_card_box_wanted($tree_decoded_for_eo, $_eo_vis_ctx['has_gift_card_code']);
         _eo_apply_visibility_bindings($tree_decoded_for_eo, $_eo_vis_ctx, array_fill_keys($_eo_row_flag_names, true));
+        if ($_eo_exempt !== null) {
+            $_eo_exempt_drawn = pg_tax_exempt_box_tree($tree_decoded_for_eo, $_eo_exempt['shown'], $_eo_exempt_lines);
+            if ($_eo_exempt['shown']) pg_checkout_exempt_drawn($order_id, $_eo_exempt_drawn);
+        }
         if ($_eo_adds_gift_box) pg_eo_add_gift_card_box($tree_decoded_for_eo);
         if ($_eo_adds_credit) pg_eo_add_store_credit($tree_decoded_for_eo);
+        pg_renewal_place($tree_decoded_for_eo);
         // The boxes the widget adds by itself where the design shows none are
         // marked, so the finish pass finds these copies (pg_sw_box_settle()).
         _eo_apply_section_bindings($tree_decoded_for_eo, array(
@@ -4244,6 +4409,12 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         // while the tree still draws the opt-in box: it tells the handlers
         // the visitor was asked, which the consent log needs. The handlers
         // read the box itself the same way with or without it.
+        // Staff who act as the customer are not asked for them: no box.
+        if (pg_consent_staff_session($_SESSION['software'] ?? null)) {
+            _pg_member_drop_controls($tree_decoded_for_eo, function ($tag, $attrs, $node) {
+                return (string)($node['props']['_bindings']['eo_field'] ?? $attrs['name'] ?? '') === 'opt_in';
+            });
+        }
         $_eo_opt_in_marker = _eo_tree_asks_opt_in($tree_decoded_for_eo)
             ? '<input type="hidden" name="opt_in_displayed" value="true">' : '';
         // The SMS box's mark, only while it is offered and still drawn: a
@@ -4441,9 +4612,11 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         $static_vars = _eo_compute_static_tokens(array(
             'subtotal_cents'             => $sub_cents,
             'tax_cents'                  => $tax_cents,
+            'tax_html'                   => $_eo_tax_html,
             'shipping_cents'             => $ship_cents,
             'discount_cents'             => $discount_cents,
-            'gift_card_discount_cents'   => $gc_disc_cents,
+            'gift_card_discount_cents'   => $_eo_gift_split ? $_eo_gift_parts['cards'] : $gc_disc_cents,
+            'store_credit_cents'         => $_eo_gift_parts['credit'],
             'surcharge_cents'            => $surcharge_cents,
             'total_cents'                => $total_cents,
             'total_with_surcharge_cents' => $total_with_surcharge_cents,
@@ -4463,6 +4636,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         // A classic layout's words and values.
         $static_vars += array(
             '^^__currency_code^^'               => h($_eo_currency_code),
+            '^^__renewal_notice^^'              => $_eo_renewals,
             '^^__shopping_cart_label^^'         => h($_eo_word('cart_section_label', 'shopping_cart_label', lang('cart'))),
             '^^__update_button_label^^'         => h($_eo_word('update_button_label', 'update_button_label', lang('Update'))),
             '^^__purchase_now_button_label^^'   => h($_eo_word('purchase_button_label', 'purchase_now_button_label', lang('Place Order'))),
@@ -4483,6 +4657,9 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         // it is the visitor who would otherwise read it: this renderer was the
         // only one that let a raw ^^token^^ reach the browser.
         $designed_body = pg_sw_sweep_tokens($designed_body);
+        // The day and hour of what is reserved, when the lines do not say it.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_reserved_events.php');
+        $designed_body = pg_checkout_reserved_events_html((array)$items, (string)$tree_json) . $designed_body;
 
         // ── 5b. The offer boxes and the messages, added above the form where
         // the design shows none: a tree without the section, or one whose
@@ -4533,7 +4710,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
             . '</form>'
             . $eo_modal_fallback
             . $widget_js
-            . _eo_state_list_scripts($form_id)
+            . _eo_state_list_scripts($form_id, $designed_body)
             . '</div>';
         // Whether the tree drew the terms box, for submit_order.php.
         pg_checkout_terms_note($_eo_page_id, $form_html);
@@ -4588,6 +4765,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         .     '<section class="pg-eo-section pg-eo-totals position-lg-sticky" style="top:1rem">'
         .       '<h2 class="h4 mb-3">' . h(lang('Order summary')) . '</h2>'
         .       $totals_html
+        .       $_eo_renewals
         .       $buttons_html
         .     '</section>'
         .   '</div>'
@@ -4596,6 +4774,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         // Terms modal — outside the form so Bootstrap backdrop works.
         . _eo_render_terms_modal_html($cfg)
         . $widget_js
+        . _eo_state_list_scripts($form_id, $shipping_html . $billing_html)
         . '</div>';
 
     pg_checkout_terms_note($_eo_page_id, $form_html);
@@ -4632,6 +4811,17 @@ if (!class_exists('pg_liveform_snapshot')) {
         public function check_field_error($field)
         {
             return !empty($this->fields[$field]['error']);
+        }
+
+        // Every failed field, as liveform::field_error_texts() gives them:
+        // '' for one marked without a message.
+        public function field_error_texts()
+        {
+            $errors = $this->field_errors();
+            foreach ($this->fields as $field => $f) {
+                if (is_array($f) && !empty($f['error']) && !isset($errors[$field])) $errors[$field] = '';
+            }
+            return $errors;
         }
 
         // Each failed field's message as text: field name => message.
@@ -4906,7 +5096,7 @@ function _pg_render_cart_item_recurring_schedule($row, $lf, $form_attr)
 
     $html = '<fieldset class="pg-cart-recurring-set border rounded p-3 mb-3" data-pg-recurring-item="' . $s['item_id'] . '">'
           . '<legend class="float-none w-auto px-2 fs-6 fw-semibold">' . h(lang('Payment Schedule')) . '</legend>'
-          . $field($names['period'], lang('Frequency'),
+          . $field($names['period'], (lang(array('string' => 'Frequency (of payments)', 'if_known' => true)) ?? lang('Frequency')),
                 '<select class="form-select' . $invalid('period') . '" required' . $form_attr
               . ' id="' . h($names['period']) . '" name="' . h($names['period']) . '">' . $s['options_html'] . '</select>', true)
           . $field($names['payments'], lang('Number of Payments'),
@@ -5175,18 +5365,21 @@ function _pg_cart_shipping_starter_row($kind)
 // Neither applies (all-digital cart, tax-free site) → empty string, so the
 // bound element collapses instead of printing a disclaimer about nothing.
 //
-// When the totals already show a tax amount (the estimate at the site's
-// default rate), "tax will be calculated at checkout" contradicts the row
-// above it; the sentence then calls that figure an estimate instead. The
-// same for a stored shipping cost: it is the chosen method's.
+// When the totals already show a tax amount before the checkout took it,
+// "tax will be calculated at checkout" contradicts the row above it; the
+// sentence then calls that figure an estimate instead. A tax the checkout
+// took on the buyer's address is no longer spoken of. A stored shipping cost
+// is said to be the chosen method's.
 //
 // @param bool $has_shippable_item Cart contains at least one shippable item
 // @param bool $tax_shown          The totals show a tax amount
 // @param bool $shipping_shown     The totals show a shipping cost
+// @param mixed $include           The prices hold their tax: none is still to come
+// @param bool $tax_estimated      The checkout has not taken the tax yet (pg_cart_tax_is_estimate())
 // @return string                  Plain sentence (already lang()'d), or ''
-function _pg_cart_tax_shipping_notice($has_shippable_item, $tax_shown = false, $shipping_shown = false)
+function _pg_cart_tax_shipping_notice($has_shippable_item, $tax_shown = false, $shipping_shown = false, $include = 0, $tax_estimated = true)
 {
-    $tax_applies = (!defined('ECOMMERCE_TAX') || ECOMMERCE_TAX == true);
+    $tax_applies = $tax_estimated && !$include && (!defined('ECOMMERCE_TAX') || ECOMMERCE_TAX == true);
     $ship_applies = $has_shippable_item
                  && (!defined('ECOMMERCE_SHIPPING') || ECOMMERCE_SHIPPING == true);
 
@@ -5636,7 +5829,7 @@ function _pg_render_quick_add($group_id, $label, $post_url, $send_to)
     $rows = db_items(
         "SELECT products.id, products.name, products.short_description, products.price,
                 products.shippable, products.selection_type, products.default_quantity,
-                products.inventory, products.inventory_quantity, products.backorder,
+                products.inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, products.backorder,
                 products.out_of_stock_message
          FROM products_groups_xref
          LEFT JOIN products ON products.id = products_groups_xref.product

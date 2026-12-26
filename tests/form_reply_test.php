@@ -117,7 +117,7 @@ function form_reply_test_classes()
 		'edit_comment.php'                               => 'leaves_out',
 		'edit_page.php'                                  => 'site',
 		'edit_pages.php'                                 => 'site',
-		'get_file.php'                                   => 'attachments',
+		'includes/fn/file_open.php'                      => 'attachments',
 		'get_form_item_view.php'                         => 'site',
 		'get_form_list_view.php'                         => 'site',
 		'get_form_view_directory_screen_content.php'     => 'site',
@@ -147,7 +147,6 @@ function form_reply_test_classes()
 		'includes/fn/form_saved_once.php'                => 'site',
 		'includes/fn/forms.php'                          => 'site',
 		'includes/fn/mail.php'                           => 'by_id',
-		'includes/fn/order_completion.php'               => 'site',
 		'includes/fn/output.php'                         => 'site',
 		'includes/fn/page_copy_parts.php'                => 'site',
 		'includes/fn/privacy.php'                        => 'meets',
@@ -163,7 +162,9 @@ function form_reply_test_classes()
 		'includes/migrations/2026.11.0.php'              => 'recount',
 		'includes/notifications.php'                     => 'by_id',
 		'includes/record_files.php'                      => 'attachments',
+		'includes/workspace/assist_names.php'            => 'by_id',
 		'includes/workspace/assist_upkeep.php'           => 'leaves_out',
+		'includes/workspace/change_open.php'             => 'by_id',
 		'includes/workspace/scheduled.php'               => 'waiting',
 		'job.php'                                        => 'waiting',
 		'update_search_index.php'                        => 'site',
@@ -671,6 +672,7 @@ $GLOBALS['sql'] = array(); $GLOBALS['lines'] = array(); $GLOBALS['card'] = array
 class db { public static $con; }
 function db($sql) { $GLOBALS['sql'][] = $sql; return true; }
 function db_q($sql, $values) { $GLOBALS['sql'][] = $sql . ' ' . json_encode($values); return true; }
+function db_item($sql) { return null; }
 function mysqli_insert_id_stub() { return 77; }
 function ws_mail_hash($id, $other) { return 'h'; }
 function ws_person_name($id) { return 'Ann'; }

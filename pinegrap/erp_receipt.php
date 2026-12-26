@@ -662,7 +662,8 @@ if ($receipt_cheque !== null) {
                                 <p>' . lang('The till and the account get an opposite movement of the same amount, dated today; nothing is deleted. Every invoice this money closed will ask for it again.') . '</p>
                                 ' . (($cancel_orders !== '') ? '<p>' . $cancel_orders . '</p>' : '') . '
                                 <label for="reason" class="form-label">' . lang('Reason for the cancellation') . '</label>
-                                <textarea name="reason" id="reason" class="form-control" rows="3" maxlength="200" required></textarea>
+                                <textarea name="reason" id="reason" class="form-control" rows="3" maxlength="200" aria-describedby="reason_help" required></textarea>
+                                <div class="form-text" id="reason_help">' . lang('The reason is for the books and is not shown to the customer or supplier.') . '</div>
                             </div>
                             <div class="dialog-footer">
                                 <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="dialog">' . lang('Close') . '</button>

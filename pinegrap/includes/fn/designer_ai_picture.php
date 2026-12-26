@@ -299,6 +299,7 @@ function pg_design_ai_picture_doc($bw, $bh, $background, $base, $layers, $catalo
             $op['font'] = 'Roboto';
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layer_write.php');
         $layer = ws_canvas_write_layer($doc, $op, null, $catalog);
 
         if (!is_array($layer)) {
@@ -339,6 +340,8 @@ function pg_design_ai_picture_doc($bw, $bh, $background, $base, $layers, $catalo
  */
 function pg_design_ai_picture_base($user, $value)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_attach.php');
+
     $value = is_scalar($value) ? trim((string) $value) : '';
     $id = ctype_digit($value) ? (int) $value : 0;
 
@@ -415,6 +418,8 @@ function pg_design_ai_picture_op($args, $src)
  */
 function pg_design_ai_picture_precheck($tree, $earlier, $args)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+
     $ops = array_values((array) $earlier);
     $ops[] = pg_design_ai_picture_op($args, (defined('PATH') ? (string) PATH : '/') . 'picture.png');
     $result = pg_design_ai_apply_ops($tree, $ops);
@@ -424,13 +429,18 @@ function pg_design_ai_picture_precheck($tree, $earlier, $args)
 
 /**
  * A drawn picture whose call was refused afterwards is taken away again:
- * its versions, its files row and its file, all written by this call.
+ * its versions, its files row and its file, all written by this call, and the
+ * 3D drawing under it.
  *
  * @param array $drawn pg_design_ai_picture_draw()'s answer
  */
 function pg_design_ai_picture_forget($drawn)
 {
     pg_picture_drawing_forget((int) ($drawn['file_id'] ?? 0), (string) ($drawn['name'] ?? ''));
+
+    if (!empty($drawn['laid'])) {
+        pg_picture_drawing_3d_forget($drawn['laid']);
+    }
 }
 
 /**
@@ -441,11 +451,15 @@ function pg_design_ai_picture_forget($drawn)
  * @param array $page pg_design_ai_page()
  * @param array $tree the tree the request is answered on
  * @param array $args the tool's arguments
+ * @param array|null $ground the 3D draft under the layers
+ *                           (pg_picture_drawing_3d_asked())
  * @return array error, or ok: file_id, url, name, width, height, alt,
- *               node, pending (the browser draws it)
+ *               node, pending (the browser draws it), laid (what the draft
+ *               was kept as, pg_picture_drawing_3d_ground())
  */
-function pg_design_ai_picture_draw($user, $page, $tree, $args)
+function pg_design_ai_picture_draw($user, $page, $tree, $args, $ground = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_attach.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layer_write.php');
 
     $node_id = pg_design_ai_picture_arg($args, 'node');
@@ -467,8 +481,8 @@ function pg_design_ai_picture_draw($user, $page, $tree, $args)
     }
 
     $props = (array) $node['props'];
-    $bw = pg_design_ai_picture_side($args['width'] ?? null, pg_design_ai_picture_own($props, 'width'), PG_DESIGN_AI_PICTURE_WIDTH);
-    $bh = pg_design_ai_picture_side($args['height'] ?? null, pg_design_ai_picture_own($props, 'height'), PG_DESIGN_AI_PICTURE_HEIGHT);
+    $bw = pg_design_ai_picture_side($args['width'] ?? null, pg_design_ai_picture_own($props, 'width'), $ground ? min(PG_DESIGN_AI_PICTURE_SIDE_MAX, $ground['board'][0]) : PG_DESIGN_AI_PICTURE_WIDTH);
+    $bh = pg_design_ai_picture_side($args['height'] ?? null, pg_design_ai_picture_own($props, 'height'), $ground ? min(PG_DESIGN_AI_PICTURE_SIDE_MAX, $ground['board'][1]) : PG_DESIGN_AI_PICTURE_HEIGHT);
 
     if (($bw === null) || ($bh === null)) {
         return array('error' => 'width and height are ' . PG_DESIGN_AI_PICTURE_SIDE_MIN . ' to ' . PG_DESIGN_AI_PICTURE_SIDE_MAX . ' pixels. Nothing was drawn.');
@@ -477,6 +491,10 @@ function pg_design_ai_picture_draw($user, $page, $tree, $args)
     $base = null;
 
     if (pg_design_ai_picture_arg($args, 'file') !== '') {
+        if ($ground) {
+            return array('error' => 'A picture takes file or drawing, not both. Nothing was drawn.');
+        }
+
         $base = pg_design_ai_picture_base($user, $args['file']);
 
         if (!$base) {
@@ -497,18 +515,29 @@ function pg_design_ai_picture_draw($user, $page, $tree, $args)
         return array('error' => $folder['error']);
     }
 
+    $laid = $ground ? pg_picture_drawing_3d_ground($made['doc'], $ground, (int) $folder['folder'], (int) $user['id']) : null;
+
+    if ($ground && !$laid) {
+        return array('error' => ws_canvas_design3d_lost());
+    }
+
     // Kept as an agent's version: the Artifact Canvas opens it with its
     // layers, and its texts enter the site's translation. A pending one is
     // drawn by its card.
-    $written = pg_picture_drawing_write((int) $user['id'], $made['doc'], array(
+    $written = pg_picture_drawing_write((int) $user['id'], $laid ? $laid['doc'] : $made['doc'], array(
         'folder' => (int) $folder['folder'],
         'name'   => pg_image_editor_canvas_file_name(mb_substr(pg_design_ai_picture_arg($args, 'name'), 0, 80), 'png', lang('Picture')),
+        'own'    => $laid ? pg_picture_drawing_3d_paths($laid) : array(),
         'paths'  => function ($src) use ($base) {
             return ($base && ((string) $src === (string) $base['url'])) ? pg_file_local_copy($base['id']) : '';
         },
     ));
 
     if ($written['error'] !== '') {
+        if ($laid) {
+            pg_picture_drawing_3d_forget($laid);
+        }
+
         return array('error' => 'The picture could not be saved.');
     }
 
@@ -529,7 +558,7 @@ function pg_design_ai_picture_draw($user, $page, $tree, $args)
         'alt'     => mb_substr(pg_design_ai_picture_arg($args, 'alt'), 0, 250),
         'node'    => $node_id,
         'pending' => $written['pending'],
-    );
+    ) + ($laid ? array('laid' => $laid) : array());
 }
 
 /**
@@ -709,16 +738,18 @@ function pg_design_ai_picture_summary($doc)
  * @param int   $file_id
  * @param int   $version
  * @param mixed $picture the PNG as a data: address
+ * @param bool  $asked   the caller knows the person asked for this very
+ *                       picture, so no right on its folder is asked
  * @return array ok, error
  */
-function pg_design_ai_picture_take($user, $file_id, $version, $picture)
+function pg_design_ai_picture_take($user, $file_id, $version, $picture, $asked = false)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas.php');
 
     $refuse = array('ok' => false, 'error' => lang('Invalid request.'));
     $file = db_item("SELECT name, folder FROM files WHERE id = '" . (int) $file_id . "'");
 
-    if (!$file || !pg_file_versions_ready() || !check_edit_access((int) $file['folder'])) {
+    if (!$file || !pg_file_versions_ready() || (!$asked && !check_edit_access((int) $file['folder']))) {
         return $refuse;
     }
 

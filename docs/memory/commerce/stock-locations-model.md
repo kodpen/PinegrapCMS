@@ -24,6 +24,7 @@ module: stock_locations
 
 ## When do rows appear?
 - `pg_stock_location_add()`: the first location becomes the default and gets one row per product with `inventory = 1` from its total (`INSERT IGNORE ... SELECT`, rerunnable; no move, the total is unchanged). A product that starts tracking later gets its default row on its first write (`pg_stock_seed_product()`).
+- Two orders that both seed a missing row deadlock on InnoDB: the seed reads `products` with a shared lock, then the total's UPDATE waits for the other's. Only when a tracked product has no row yet; no way to get there is known (#20063).
 
 ## Who announces?
 - Not the writer: its caller passes the returned `before`/`after` (or `total_before`/`total`) to `pg_product_stock_changed()` once per product (`api/api-webhook-stock-events.md`), which also queues the marketplace.

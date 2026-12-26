@@ -359,16 +359,17 @@ function erp_account_refresh_balance($account_id)
 /**
  * The statement's rows with the supplier's own number beside the store's on
  * each purchase invoice: "PGFA2026000000004 (ABC-118)". The supplier, who is
- * sent the reconciliation letter, knows the paper by that number alone. Pure.
+ * sent the reconciliation letter, knows the paper by that number alone. A
+ * return carries the number of the invoice it was raised against. Pure.
  *
  * @param array $rows     erp_account_transactions rows
- * @param array $numbers  erp_invoices id => supplier_invoice_no
+ * @param array $numbers  erp_invoices id, a return's too => supplier_invoice_no
  * @return array
  */
 function erp_statement_supplier_numbers(array $rows, array $numbers)
 {
     foreach ($rows as $index => $row) {
-        $number = ((string) $row['doc_type'] === 'invoice') ? trim((string) ($numbers[(int) $row['doc_id']] ?? '')) : '';
+        $number = in_array((string) $row['doc_type'], array('invoice', 'return'), true) ? trim((string) ($numbers[(int) $row['doc_id']] ?? '')) : '';
         $description = trim((string) $row['description']);
 
         if (($number === '') || ($number === $description)) {
@@ -443,8 +444,11 @@ function erp_account_statement($account_id, $from = '', $to = '')
     $rows = (array) db_items("SELECT * FROM erp_account_transactions WHERE " . $where . " ORDER BY doc_date ASC, id ASC");
 
     $numbers = array();
-    foreach ((array) db_items("SELECT id, supplier_invoice_no FROM erp_invoices
-        WHERE account_id = '" . $account_id . "' AND direction = 'purchase' AND supplier_invoice_no <> ''") as $invoice) {
+    foreach ((array) db_items("SELECT i.id, IF(i.doc_type = 'return', p.supplier_invoice_no, i.supplier_invoice_no) AS supplier_invoice_no
+        FROM erp_invoices i
+        LEFT JOIN erp_invoices p ON p.id = i.parent_invoice_id
+        WHERE i.account_id = '" . $account_id . "' AND i.direction = 'purchase'
+          AND IF(i.doc_type = 'return', p.supplier_invoice_no, i.supplier_invoice_no) <> ''") as $invoice) {
         $numbers[(int) $invoice['id']] = (string) $invoice['supplier_invoice_no'];
     }
     $rows = erp_statement_money_words(erp_statement_supplier_numbers($rows, $numbers));

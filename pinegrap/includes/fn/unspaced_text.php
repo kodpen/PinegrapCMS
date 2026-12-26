@@ -291,7 +291,8 @@ function pg_csv_country_encoding($bytes, $language)
 }
 
 /**
- * Bytes in an encoding of pg_csv_country_encoding() as UTF-8.
+ * Bytes in an encoding of pg_csv_country_encoding() as UTF-8, a byte with no
+ * letter there as the replacement mark, as pg_text_page_utf8() writes it.
  *
  * @param string $bytes
  * @param string $encoding
@@ -303,7 +304,20 @@ function pg_csv_country_utf8($bytes, $encoding)
         return pg_text_page_utf8($bytes, 'CP874');
     }
 
-    return (string) mb_convert_encoding((string) $bytes, 'UTF-8', $encoding);
+    $before = mb_substitute_character();
+    mb_substitute_character(0xFFFD);
+
+    // The byte FF is no part of a character in any of these sets, but an older
+    // mbstring gives a letter for it in GB18030 and CP950.
+    $parts = explode("\xFF", (string) $bytes);
+
+    foreach ($parts as $i => $part) {
+        $parts[$i] = (string) mb_convert_encoding($part, 'UTF-8', $encoding);
+    }
+
+    mb_substitute_character($before);
+
+    return implode("\xEF\xBF\xBD", $parts);
 }
 
 /**
@@ -428,6 +442,37 @@ function pg_text_code_page_fitting($bytes, $language)
 }
 
 /**
+ * The character set of a name a file or a server says it by (iso-8859-9,
+ * latin1, shift_jis, windows-1254), in either case of letters. A set this
+ * software reads by its wider Windows twin answers the twin. The one map of
+ * these names. Pure.
+ *
+ * @param string $name
+ * @return string 'UTF-8' or as pg_text_file_encoding(), '' for a name whose
+ *                set is not read here
+ */
+function pg_text_set_by_name($name)
+{
+    $name = strtolower(trim((string) $name, " \t\"'"));
+    $names = array(
+        'utf-8' => 'UTF-8', 'utf8' => 'UTF-8',
+        'iso-8859-1' => 'Windows-1252', 'latin1' => 'Windows-1252',
+        'iso-8859-9' => 'Windows-1254', 'latin5' => 'Windows-1254',
+        'shift_jis' => 'SJIS-win', 'shift-jis' => 'SJIS-win', 'sjis' => 'SJIS-win', 'x-sjis' => 'SJIS-win', 'windows-31j' => 'SJIS-win', 'cp932' => 'SJIS-win', 'sjis-win' => 'SJIS-win',
+        'euc-kr' => 'UHC', 'ks_c_5601-1987' => 'UHC', 'cp949' => 'UHC', 'uhc' => 'UHC',
+        'gb2312' => 'GB18030', 'gbk' => 'GB18030', 'cp936' => 'GB18030', 'gb18030' => 'GB18030',
+        'big5' => 'CP950', 'cp950' => 'CP950',
+        'windows-874' => 'CP874', 'tis-620' => 'CP874', 'cp874' => 'CP874',
+    );
+
+    if (preg_match('/^(?:windows-|cp)(125[0-8])$/D', $name, $page)) {
+        return 'Windows-' . $page[1];
+    }
+
+    return isset($names[$name]) ? $names[$name] : '';
+}
+
+/**
  * The encoding an XML or HTML file that is not UTF-8 says it is in, by its
  * XML declaration or meta tag, when its bytes agree. Pure.
  *
@@ -444,17 +489,9 @@ function pg_text_declared_encoding($bytes)
         return '';
     }
 
-    $said = strtolower($said[1]);
-    $names = array(
-        'iso-8859-1' => 'Windows-1252', 'iso-8859-9' => 'Windows-1254',
-        'shift_jis' => 'SJIS-win', 'shift-jis' => 'SJIS-win', 'x-sjis' => 'SJIS-win', 'windows-31j' => 'SJIS-win',
-        'euc-kr' => 'UHC', 'ks_c_5601-1987' => 'UHC',
-        'gb2312' => 'GB18030', 'gbk' => 'GB18030', 'gb18030' => 'GB18030',
-        'big5' => 'CP950', 'windows-874' => 'CP874', 'tis-620' => 'CP874',
-    );
-    $encoding = preg_match('/^(?:windows-|cp)(125[0-8])$/', $said, $page) ? 'Windows-' . $page[1] : (isset($names[$said]) ? $names[$said] : '');
+    $encoding = pg_text_set_by_name($said[1]);
 
-    if ($encoding === '') {
+    if (($encoding === '') || ($encoding === 'UTF-8')) {
         return '';
     }
 
@@ -645,6 +682,67 @@ function pg_text_page_utf8($bytes, $page)
     }
 
     return strtr((string) $bytes, $tables[$page]);
+}
+
+/**
+ * Bytes read in one character set from the first to the last, a part that
+ * would be UTF-8 by itself too; a byte with no letter in the set as the
+ * replacement mark.
+ *
+ * @param string $bytes
+ * @param string $encoding a set of pg_office_csv_sets()
+ * @return string
+ */
+function pg_text_set_utf8($bytes, $encoding)
+{
+    return (stripos($encoding, 'windows-') === 0) ? pg_text_page_utf8($bytes, $encoding) : pg_csv_country_utf8($bytes, $encoding);
+}
+
+/**
+ * pg_text_set_utf8() for bytes that have to be in the set: null when one has
+ * no letter there or a letter of several bytes is cut short. The bytes of
+ * the two-byte sets are looked at here, as an older mbstring drops half a
+ * letter without a word. Pure.
+ *
+ * @param string $bytes    whole lines
+ * @param string $encoding 'utf-8' or a set of pg_office_csv_sets()
+ * @return string|null
+ */
+function pg_text_set_strict($bytes, $encoding)
+{
+    $bytes = (string) $bytes;
+    $encoding = strtolower((string) $encoding);
+
+    if ($encoding === 'utf-8') {
+        return mb_check_encoding($bytes, 'UTF-8') ? $bytes : null;
+    }
+
+    if (preg_match('/[\x80-\xFF]/', $bytes) !== 1) {
+        return $bytes;
+    }
+
+    $letters = array(
+        'sjis-win' => '[\xA1-\xDF]|[\x81-\x9F\xE0-\xFC][\x40-\x7E\x80-\xFC]',
+        'uhc'      => '[\x81-\xFE][\x41-\x5A\x61-\x7A\x81-\xFE]',
+        'gb18030'  => '[\x81-\xFE][\x40-\x7E\x80-\xFE]|[\x81-\xFE][0-9][\x81-\xFE][0-9]',
+        'cp950'    => '[\x81-\xFE][\x40-\x7E\xA1-\xFE]',
+    );
+
+    if (isset($letters[$encoding])) {
+        // What is no letter is all that stays.
+        if (preg_replace('/[\x00-\x7F]+|' . $letters[$encoding] . '/', '', $bytes) !== '') {
+            return null;
+        }
+
+        // A pair of bytes that is no letter comes out as the mark.
+        $text = pg_text_set_utf8($bytes, $encoding);
+
+        return (strpos($text, "\xEF\xBF\xBD") === false) ? $text : null;
+    }
+
+    $high = (string) preg_replace('/[\x00-\x7F]+/', '', count_chars($bytes, 3));
+
+    return (strtr($high, array_fill_keys(array_keys(pg_text_page_letters($encoding)), '')) === '') ? pg_text_set_utf8($bytes, $encoding) : null;
 }
 
 /**

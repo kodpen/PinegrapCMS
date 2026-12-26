@@ -195,7 +195,7 @@ function ws_agent_request_label($status, $handle, $error, $next_try, $now, $repl
     switch ((string) $status) {
         case 'queued':
             return ((int) $next_try > (int) $now)
-                ? array('label' => lang(array('string' => 'Waiting: {var:1} could not be reached. Next try: {var:2}.', 'vars' => array($handle, date('H:i', (int) $next_try)))), 'icon' => 'bi-hourglass-split')
+                ? array('label' => lang(array('string' => 'Waiting: {var:1} could not be reached. Next try: {var:2}.', 'vars' => array($handle, pg_short_time_text((int) $next_try, 'time')))), 'icon' => 'bi-hourglass-split')
                 : array('label' => lang(array('string' => 'Waiting for {var:1}', 'vars' => $handle)), 'icon' => 'bi-hourglass-split');
 
         case 'sent':
@@ -380,7 +380,7 @@ function ws_agent_request_progress_line($row)
 
     return array(
         'note'  => $note ? $note['text'] : '',
-        'since' => lang(array('string' => 'since {var:1}', 'vars' => date('H:i', (int) $row['claimed_at']))),
+        'since' => lang(array('string' => 'since {var:1}', 'vars' => pg_short_time_text((int) $row['claimed_at'], 'time'))),
     );
 }
 
@@ -402,19 +402,57 @@ function ws_agent_request_state_value($row)
 }
 
 /**
+ * Several requests with the agents they name read in one query and handed on
+ * with each (agents_read), for ws_agent_request_state().
+ *
+ * @param array[] $rows ws_ai_requests rows
+ * @return array[]
+ */
+function ws_agent_requests_with_agents($rows)
+{
+    $agents = array();
+
+    foreach ((array) $rows as $row) {
+        $parsed = ws_agent_request_parse(ws_agent_request_line_value((string) ($row['agent'] ?? '')));
+
+        if ($parsed) {
+            $agents[(int) $parsed['id']] = null;
+        }
+    }
+
+    if (!$agents || !ws_agents_ready()) {
+        return $rows;
+    }
+
+    foreach ((array) db_items("SELECT id, handle, kind, door_kind, door_failures, door_last_knock FROM ws_agents WHERE id IN (" . implode(',', array_keys($agents)) . ")") as $agent) {
+        $agents[(int) $agent['id']] = $agent;
+    }
+
+    foreach ($rows as $index => $row) {
+        $rows[$index]['agents_read'] = $agents;
+    }
+
+    return $rows;
+}
+
+/**
  * Where an agent's request stands, as the line under its message says it
  * (ws_claude_request_state()'s shape). A push door or a model that failed
  * says when it is tried again.
  *
- * @param array $row ws_ai_requests
+ * @param array $row ws_ai_requests, with agents_read when read for a list
  * @return array id, status, label, icon, session_url, agent
  */
 function ws_agent_request_state($row)
 {
     $parsed = ws_agent_request_parse(ws_agent_request_state_value($row));
-    $agent = ($parsed && function_exists('ws_agents_ready') && ws_agents_ready())
-        ? db_item("SELECT handle, kind, door_kind, door_failures, door_last_knock FROM ws_agents WHERE id = '" . (int) $parsed['id'] . "'")
-        : null;
+    $agent = null;
+
+    if ($parsed && array_key_exists((int) $parsed['id'], $row['agents_read'] ?? array())) {
+        $agent = $row['agents_read'][(int) $parsed['id']];
+    } elseif ($parsed && function_exists('ws_agents_ready') && ws_agents_ready()) {
+        $agent = db_item("SELECT handle, kind, door_kind, door_failures, door_last_knock FROM ws_agents WHERE id = '" . (int) $parsed['id'] . "'");
+    }
 
     $handle = is_array($agent) ? '@' . $agent['handle'] : lang('The agent');
     $next_try = 0;

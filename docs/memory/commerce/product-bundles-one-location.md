@@ -10,15 +10,14 @@ module: bundles, stock_locations
 - Untracked parts limit nowhere; a part without `product_stock` rows stands at the default location; a bundle on back order sells past the figure.
 
 ## Which places can a web order use?
-- `pg_stock_web_places()` (`stock_locations.php`), made for every product, asked by the bundles so far: the default, and each location named by a shipping method that is on, not protected and within its dates; the location on and open to sale. The stored figure is nobody's in particular, so the public's methods count.
-- The weekday and the cut-off time are not asked, or the figure and its notices would turn every week. On a day the pickup is not offered the cart still takes such a set out.
-- A plain product still counts every open location in its total: the page can sell one the cart takes out.
+- `pg_stock_web_places()` (`stock_locations.php`), for every product ([[stock-web-order-figure]]): the default, and each location named by a shipping method that is on, not protected and within its dates; the location on and open to sale. The stored figure is nobody's in particular, so the public's methods count.
+- The weekday and the cut-off time are not asked, or the figure and its notices would turn every week. On a day the pickup is not offered the cart still takes such a set out, and names the place and the day.
 
 ## Who counts at one location instead?
 - The cart: `pg_bundle_check_inventory()`. The till and a saved line that comes back: `pg_bundle_quantity_at()`; before, the till showed the bundle's own `product_stock` row, seeded once and never kept up. `GET /inventory`: `pg_bundle_stock_by_location()`.
 
 ## What refreshes it when no total moves?
-- A transfer: `pg_stock_transfer()` calls `pg_bundle_refresh_for()`; when the total moves the part's own announcement does it.
+- A transfer: `pg_stock_web_moved()`; when the total moves the part's own announcement does it.
 - `pg_stock_web_places_changed()`: the Stock locations card (on, off, default, added), a shipping method saved, deleted or switched on the list. Closing or opening: `pg_stock_closed_refresh_bundles()`.
 - The general job (`pg_bundle_refresh_due()`): only when the places differ from the `config_text` row `bundle_stock_by_location`: once after the update, and when a method's start or end date passes.
 - Units held for a payment lower no stored figure; the cart takes them off.

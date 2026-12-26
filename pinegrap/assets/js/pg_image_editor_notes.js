@@ -8,8 +8,11 @@
  * opens a box for its words; Enter confirms, Escape takes a mark with no
  * words away. The notes stand as chips above the talk's writing box and go
  * with the next line in the canvas's outline (M.assistOutline(), checked
- * again in includes/workspace/assistant_talk_canvas_notes.php); once the
- * line is sent they leave the canvas, and the sent line shows them.
+ * again in includes/workspace/assistant_talk_canvas_notes.php), their
+ * numbers drawn on the picture beside it (notePicture()); once the line is
+ * sent they leave the canvas, and the sent line shows them: a press on one
+ * shows its mark faded where it stood, until the next press elsewhere,
+ * Escape or the talk's next line.
  *
  * A note is never part of the design: it lives beside the document, not in
  * it, so no undo step, version, save, export or thumbnail holds one. A note
@@ -168,6 +171,140 @@
         return { x: Math.round(Math.max(edge, Math.min(x, room.w - size.w - edge))), y: Math.round(Math.max(edge, Math.min(y, room.h - size.h - edge))) };
     }
 
+    // A place [x, y] or [x, y, w, h] of the canvas in the pixels of its
+    // picture: box is the part of the canvas drawn (M.saveBox()), size the
+    // picture's (M.assistPictureSize()).
+    function pictured(place, box, size) {
+        var kx = size.w / Math.max(1, box.w), ky = size.h / Math.max(1, box.h);
+
+        return { x: (place[0] - (box.x || 0)) * kx, y: (place[1] - (box.y || 0)) * ky, w: (place[2] || 0) * kx, h: (place[3] || 0) * ky };
+    }
+
+    // Where the notes' numbers stand in the picture, all in its pixels: rows
+    // [{ n, place (pictured()), point }] in, out for each row that shows in
+    // it { n, dot { x, y } or null, frame { x, y, w, h } or null, badge
+    // { x, y, w, h } with x, y its middle, line [x, y] where the badge
+    // points }. A badge has one size whatever the canvas's, stands beside
+    // its point, never over it, and never over another badge.
+    function placed(rows, size) {
+        var u = M.clamp(Math.min(size.w, size.h) / 22, 9, 15), dots = [], badges = [], out = [];
+        var into = function (v, half, most) { return (most < half * 2) ? most / 2 : M.clamp(v, half, most - half); };
+
+        rows.forEach(function (row) {
+            var p = row.place, x0 = Math.max(2, p.x), y0 = Math.max(2, p.y), x1 = Math.min(size.w - 2, p.x + p.w), y1 = Math.min(size.h - 2, p.y + p.h), item = { n: row.n, dot: null, frame: null };
+
+            if ((p.x > size.w) || (p.y > size.h) || (p.x + p.w < 0) || (p.y + p.h < 0)) {
+                return;
+            }
+
+            if (row.point) {
+                item.dot = { x: M.clamp(p.x, 3, Math.max(3, size.w - 3)), y: M.clamp(p.y, 3, Math.max(3, size.h - 3)) };
+                dots.push(item.dot);
+            } else {
+                // A hair-thin layer still gets a frame to see.
+                x0 = Math.min(x0, Math.max(0, x1 - 8));
+                y0 = Math.min(y0, Math.max(0, y1 - 8));
+                item.frame = { x: x0, y: y0, w: Math.max(8, x1 - x0), h: Math.max(8, y1 - y0) };
+            }
+
+            out.push(item);
+        });
+
+        out.forEach(function (item) {
+            var w = u * (2 + 0.45 * (String(item.n).length - 1)), h = u * 2, from = item.dot || item.frame, tries = [], best = null, d, a;
+
+            function clear(b) {
+                return badges.every(function (o) { return (Math.abs(o.x - b.x) >= (o.w + b.w) / 2 + 2) || (Math.abs(o.y - b.y) >= (o.h + b.h) / 2 + 2); })
+                    && dots.every(function (o) { return (Math.abs(o.x - b.x) >= b.w / 2 + 4) || (Math.abs(o.y - b.y) >= b.h / 2 + 4); });
+            }
+
+            // A frame's corner and along its top edge; then around, further
+            // out each time.
+            for (d = 0; item.frame && (d <= item.frame.w); d += w + 3) {
+                tries.push([from.x + d, from.y]);
+            }
+
+            for (d = u + 11; d < size.w + size.h; d += u) {
+                for (a = -1; a < 7; a++) {
+                    tries.push([from.x + Math.cos(a * Math.PI / 4) * d, from.y + Math.sin(a * Math.PI / 4) * d]);
+                }
+            }
+
+            tries.some(function (t) {
+                var b = { x: into(t[0], w / 2 + 2, size.w), y: into(t[1], h / 2 + 2, size.h), w: w, h: h };
+
+                best = clear(b) ? b : null;
+
+                return !!best;
+            });
+            // No room is left on a tiny picture: over what is there.
+            item.badge = best || { x: into(from.x, w / 2 + 2, size.w), y: into(from.y, h / 2 + 2, size.h), w: w, h: h };
+            item.line = [from.x, from.y];
+            badges.push(item.badge);
+        });
+
+        return out;
+    }
+
+    // Paints them: magenta edged with white and dark, so they read on any
+    // ground.
+    function painted(g, marks) {
+        var ink = '#c2006b';
+
+        function stroke(path, dash) {
+            [['rgba(0, 0, 0, 0.6)', 6, []], ['#ffffff', 4, []], [ink, 2.5, dash]].forEach(function (s) {
+                g.beginPath();
+                path();
+                g.strokeStyle = s[0];
+                g.lineWidth = s[1];
+                g.setLineDash(s[2]);
+                g.stroke();
+            });
+            g.setLineDash([]);
+        }
+
+        function pill(b, grow) {
+            var r = b.h / 2 + grow, half = (b.w - b.h) / 2;
+
+            g.beginPath();
+            g.arc(b.x - half, b.y, r, Math.PI / 2, Math.PI * 1.5);
+            g.arc(b.x + half, b.y, r, -Math.PI / 2, Math.PI / 2);
+            g.closePath();
+            g.fill();
+        }
+
+        marks.forEach(function (m) {
+            if (m.frame) {
+                stroke(function () { g.rect(m.frame.x, m.frame.y, m.frame.w, m.frame.h); }, [8, 5]);
+            }
+
+            stroke(function () {
+                g.moveTo(m.line[0], m.line[1]);
+                g.lineTo(m.badge.x, m.badge.y);
+            }, []);
+        });
+        marks.forEach(function (m) {
+            if (m.dot) {
+                [['rgba(0, 0, 0, 0.6)', 6], ['#ffffff', 5], [ink, 3]].forEach(function (s) {
+                    g.beginPath();
+                    g.arc(m.dot.x, m.dot.y, s[1], 0, Math.PI * 2);
+                    g.fillStyle = s[0];
+                    g.fill();
+                });
+            }
+
+            [['rgba(0, 0, 0, 0.6)', 1], ['#ffffff', 0], [ink, -2]].forEach(function (s) {
+                g.fillStyle = s[0];
+                pill(m.badge, s[1]);
+            });
+            g.fillStyle = '#ffffff';
+            g.font = 'bold ' + Math.round(m.badge.h * 0.58) + 'px Arial, Helvetica, sans-serif';
+            g.textAlign = 'center';
+            g.textBaseline = 'middle';
+            g.fillText(String(m.n), m.badge.x, m.badge.y + 1);
+        });
+    }
+
     function numbers(list, count) {
         return Array.isArray(list) && (list.length === count) && list.every(function (v) { return (typeof v === 'number') && isFinite(v); });
     }
@@ -209,7 +346,7 @@
     }
 
     X.notes = { MOST: MOST, TEXT_MAX: TEXT_MAX, text: text, length: length, said: said, board: board, point: point, area: area, moved: moved, sized: sized, next: next,
-        refusal: refusal, boxPlace: boxPlace, kept: kept };
+        refusal: refusal, boxPlace: boxPlace, pictured: pictured, placed: placed, kept: kept };
 
     // ---- the words on the screen ----
 
@@ -245,6 +382,13 @@
     }
 
     // ---- a note and the document ----
+
+    // The upright box around the layers named, as they are now.
+    function layersBox(doc, ids) {
+        var r = M.bounds(doc.layers.filter(function (l) { return ids.indexOf(l.id) >= 0; }));
+
+        return [r.x, r.y, r.w, r.h];
+    }
 
     // What the document says of a note now: gone (its scene), index and
     // open (its scene), sceneName, layers (ids still there, the very ones
@@ -327,6 +471,43 @@
 
             return row;
         });
+    };
+
+    // The canvas's picture pic with the numbers of the notes told (rows of
+    // notesTold()) drawn on a copy: marks names those it shows, as a note of
+    // a closed scene has no place in it. pic itself when it shows none or
+    // the copy does not fit.
+    proto.notePicture = function (pic, rows) {
+        var self = this, flat = this.assistPicFlat, copy, marks, data, g, size;
+
+        if (!flat) {
+            return pic;
+        }
+
+        size = { w: flat.canvas.width, h: flat.canvas.height };
+        marks = placed(rows.filter(function (row) { return row.scene === Math.max(0, M.sceneIndex(self.doc)); }).map(function (row) {
+            var place = row.at || row.box || layersBox(self.doc, row.layers);
+
+            return { n: row.n, point: !!row.at, place: pictured(place, flat.box, size) };
+        }), size);
+
+        if (!marks.length) {
+            return pic;
+        }
+
+        try {
+            copy = document.createElement('canvas');
+            copy.width = size.w;
+            copy.height = size.h;
+            g = copy.getContext('2d');
+            g.drawImage(flat.canvas, 0, 0);
+            painted(g, marks);
+            data = M.assistPictureFit(function (quality) { return copy.toDataURL('image/jpeg', quality); });
+        } catch (e) {
+            data = '';
+        }
+
+        return data ? Object.assign({}, pic, { data: data, marks: marks.map(function (m) { return m.n; }) }) : pic;
     };
 
     // Why the line cannot go now, '' when it can: told before anything is
@@ -731,7 +912,7 @@
     // A chip pressed: its scene opened, its mark brought into the free part
     // of the stage and given the focus.
     proto.noteShow = function (note) {
-        var f = this.noteFacts(note), els, room, at;
+        var f = this.noteFacts(note), els;
 
         if (f.gone) {
             return;
@@ -747,15 +928,7 @@
             return;
         }
 
-        room = this.noteRoom();
-        at = els.at;
-
-        if ((at.x < 0) || (at.y < 0) || (at.x > room.w) || (at.y > room.h)) {
-            this.fitMode = false;
-            this.view = { k: this.view.k, x: this.view.x + room.w / 2 - at.x, y: this.view.y + room.h / 2 - at.y };
-            this.renderView();
-        }
-
+        this.noteInView(els.at);
         els.mark.classList.remove('pgie-notecall');
         void els.mark.offsetWidth;
         els.mark.classList.add('pgie-notecall');
@@ -765,6 +938,18 @@
         // which folds the talk, shows the mark at a size to see.
         if (window.matchMedia && window.matchMedia(PHONE).matches) {
             this.noteOpen(note);
+        }
+    };
+
+    // The view moved until at { x, y }, a place on the stage, stands in its
+    // free part.
+    proto.noteInView = function (at) {
+        var room = this.noteRoom();
+
+        if ((at.x < 0) || (at.y < 0) || (at.x > room.w) || (at.y > room.h)) {
+            this.fitMode = false;
+            this.view = { k: this.view.k, x: this.view.x + room.w / 2 - at.x, y: this.view.y + room.h / 2 - at.y };
+            this.renderView();
         }
     };
 
@@ -826,6 +1011,15 @@
                 self.noteClose('keep');
             }
         }, true);
+        // The faded mark of a sent note goes with the next press elsewhere,
+        // a key's press of a button too; its own chip takes its press itself.
+        ['pointerdown', 'click'].forEach(function (type) {
+            self.dialog.addEventListener(type, function (e) {
+                if (self.noteGhost && !(e.target.closest && e.target.closest('.pgie-notewent'))) {
+                    self.noteFade(null);
+                }
+            }, true);
+        });
 
         // The sheet of a phone grows with the talk, with no redraw.
         if ((typeof ResizeObserver !== 'undefined') && this.panel) {
@@ -864,13 +1058,15 @@
             this.noteArm = '';
             this.noteRubber(null);
             this.noteClose('keep');
+            this.noteFade(null);
         }
 
         this.stage.classList.toggle('pgie-noting', on && !!this.noteArm);
         this.root.classList.toggle('pgie-noteson', on);
         // On a phone the talk folds to its tab row meanwhile, so the canvas
-        // has the room to place, move and write a note on.
-        this.root.classList.toggle('pgie-noteplacing', on && !!(this.noteArm || this.noteBox));
+        // has the room to place, move and write a note on, and to show a
+        // sent one.
+        this.root.classList.toggle('pgie-noteplacing', on && !!(this.noteArm || this.noteBox || this.noteGhost));
         n = this.noteList().length;
         ui.pin.setAttribute('aria-pressed', (this.noteArm === 'at') ? 'true' : 'false');
         ui.box.setAttribute('aria-pressed', (this.noteArm === 'box') ? 'true' : 'false');
@@ -933,8 +1129,7 @@
             }
 
             if (note.layers) {
-                r = M.bounds(self.doc.layers.filter(function (l) { return f.layers.indexOf(l.id) >= 0; }));
-                b = [r.x, r.y, r.w, r.h];
+                b = layersBox(self.doc, f.layers);
             }
 
             seen[note.n] = true;
@@ -972,9 +1167,175 @@
             }
         });
 
+        this.noteFadeDraw();
+
         if (this.noteBox && at) {
             r = boxPlace(at, { w: this.noteBox.el.offsetWidth, h: this.noteBox.el.offsetHeight }, this.noteRoom());
             this.noteBox.el.style.transform = 'translate(' + r.x + 'px, ' + r.y + 'px)';
+        }
+    };
+
+    // ---- where a sent note's mark stood ----
+
+    // A sent line's note as the document knows it now, a note as pins hold
+    // them; null when it cannot be told that it stood on this canvas. A line
+    // sent since the canvas opened is known by the marks kept with it; an
+    // earlier one by its file, its scene's name and its layers' ids.
+    proto.noteWent = function (item, row) {
+        var kept = this.noteSent[Number(item.id) || 0], note = { n: row.n, text: row.text, at: row.at, box: row.box, layers: row.layers, name: row.name, marks: {} }, scenes, found;
+
+        if (kept && kept.notes[row.n] && (kept.history === this.history)) {
+            return Object.assign(note, kept.notes[row.n]);
+        }
+
+        if (!this.opts.fileId || (Number(item.notes_file) !== Number(this.opts.fileId))) {
+            return null;
+        }
+
+        scenes = this.assistMarks(this.doc);
+        found = M.sceneList(this.doc).map(function (s, i) { return i; }).filter(function (i) {
+            var name = (scenes.length > 1) ? text(M.sceneList(this.doc)[i].name).slice(0, 80) : '';
+
+            return (name === row.scene) || (!name && (scenes.length > 1) && (String(i + 1) === row.scene));
+        }, this);
+
+        // Scenes that share the name, or one that had none: not told apart.
+        if ((found.length > 1) || (!found.length && (!row.scene || (scenes.length === 1)))) {
+            return null;
+        }
+
+        note.scene = found.length ? scenes[found[0]].mark : -1;
+        (note.layers || []).forEach(function (id) { note.marks[id] = found.length ? scenes[found[0]].layers[id] : 0; });
+
+        return note;
+    };
+
+    // noteFacts() of a sent note, gone also when nothing of its place is
+    // left: its layers deleted, its point or area off the canvas's size now.
+    proto.noteWentFacts = function (note) {
+        var f = this.noteFacts(note), b = this.noteBoard(), a = note.box || (note.at ? note.at.concat(0, 0) : null);
+
+        f.gone = f.gone || !!(note.layers && !f.layers.length) || !!(a && ((a[0] > b.x + b.w) || (a[1] > b.y + b.h) || (a[0] + a[2] < b.x) || (a[1] + a[3] < b.y)));
+
+        return f;
+    };
+
+    // Shows the faded mark of a sent note { id (its line), n, note }; null
+    // takes it away. The same one pressed again takes it away too.
+    proto.noteFade = function (went) {
+        var was = this.noteGhost, f, chip;
+
+        if (was) {
+            this.noteGhost = null;
+            was.mark.remove();
+
+            if (was.frame) {
+                was.frame.remove();
+            }
+
+            this.noteSay('');
+            this.noteWentMark(was, false);
+            this.renderNotes();
+
+            // On a phone the talk is back: the focus goes on at its chip.
+            chip = was.away && !went && this.noteWentChip(was);
+
+            if (chip && (!document.activeElement || (document.activeElement === document.body) || (document.activeElement === this.stage))) {
+                chip.focus();
+            }
+        }
+
+        if (!went || !this.notesOn()) {
+            return;
+        }
+
+        this.noteClose('keep');
+        f = this.noteWentFacts(went.note);
+
+        if (f.gone) {
+            this.noteSay(put('notesName', { n: went.n }) + ': ' + t('notesGone'));
+            return;
+        }
+
+        if (!f.open) {
+            this.openScene(M.sceneList(this.doc)[f.index].id);
+        }
+
+        went.mark = el('span', { class: 'pgie-noten pgie-notemark pgie-notefade', text: String(went.n), 'aria-hidden': 'true' });
+        went.frame = went.note.at ? null : el('div', { class: 'pgie-noteframe pgie-notefade' });
+        [went.frame, went.mark].forEach(function (part) {
+            if (part) {
+                this.noteUi.marks.appendChild(part);
+            }
+        }, this);
+        this.noteGhost = went;
+        this.renderNotes();
+
+        if (this.noteGhost !== went) {
+            return;
+        }
+
+        this.noteInView(went.at);
+        went.mark.classList.add('pgie-notecall');
+        this.noteWentMark(went, true);
+        this.noteSay(put('notesStood', { n: went.n }));
+
+        // On a phone the talk with the chip folds meanwhile.
+        chip = this.noteWentChip(went);
+
+        if (chip && !chip.offsetParent) {
+            went.away = true;
+            this.stage.focus({ preventScroll: true });
+        }
+    };
+
+    // The faded mark in the view; it goes when its place does (an undo, a
+    // layer deleted, another scene).
+    proto.noteFadeDraw = function () {
+        var went = this.noteGhost, vr = this.viewRect(), v = this.view, f, b;
+
+        if (!went) {
+            return;
+        }
+
+        f = this.noteWentFacts(went.note);
+
+        if (f.gone || !f.open) {
+            this.noteFade(null);
+            return;
+        }
+
+        b = went.note.at || went.note.box || layersBox(this.doc, f.layers);
+        went.at = { x: (b[0] - vr.x) * v.k + v.x, y: (b[1] - vr.y) * v.k + v.y };
+        went.mark.style.transform = 'translate(' + went.at.x + 'px, ' + went.at.y + 'px)';
+
+        if (went.frame) {
+            went.frame.style.transform = went.mark.style.transform;
+            went.frame.style.width = (b[2] * v.k) + 'px';
+            went.frame.style.height = (b[3] * v.k) + 'px';
+        }
+    };
+
+    // The chip of a sent note as the talk draws it now.
+    proto.noteWentChip = function (went) {
+        return this.assistParts().holder.querySelector('.pgie-notewent[data-note="' + went.id + '-' + went.n + '"]');
+    };
+
+    proto.noteWentMark = function (went, on) {
+        var chip = this.noteWentChip(went);
+
+        if (chip) {
+            chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+        }
+    };
+
+    // A line drawn that is newer than those before: the talk moved on.
+    proto.noteTalkAt = function (item) {
+        var id = Number(item && item.id) || 0;
+
+        if (id > this.noteTalkLast) {
+            this.noteTalkLast = id;
+            this.noteFade(null);
         }
     };
 
@@ -982,7 +1343,7 @@
 
     // A line with notes is about the whole canvas; "Go on" carries none.
     var assistScope = proto.assistScope, assistParts = proto.assistParts, assistScopeRow = proto.assistScopeRow, assistLineSent = proto.assistLineSent,
-        assistShow = proto.assistShow;
+        assistShow = proto.assistShow, assistUnder = proto.assistUnder, assistExtra = proto.assistExtra;
 
     proto.assistScope = function (goOn) {
         return (!goOn && this.noteList().length) ? 'canvas' : assistScope.call(this);
@@ -1071,14 +1432,27 @@
         }
     };
 
+    // A line's fields asked for: which scene and layers its notes stand on
+    // is kept with what it goes with, for the sent line's chips.
+    proto.assistExtra = function () {
+        var out = assistExtra.apply(this, arguments), stood = { history: this.history, notes: {} };
+
+        this.pins.forEach(function (note) { stood.notes[note.n] = { scene: note.scene, marks: note.marks }; });
+        this.assistAsked.stood = stood;
+
+        return out;
+    };
+
     // The line went out: the notes that went with it leave the canvas. One
     // written or moved while it was under way stays for the next line.
     proto.assistLineSent = function (id, line) {
         var self = this, sent = (line && line.notes) || [];
 
         assistLineSent.call(this, id, line);
+        this.noteFade(null);
 
         if (sent.length) {
+            this.noteSent[id] = line.stood;
             this.pins = this.pins.filter(function (note) {
                 var row = sent.filter(function (one) { return one.n === note.n; })[0];
 
@@ -1088,13 +1462,55 @@
         }
     };
 
-    // Under a line sent with notes: its notes, as they were told.
+    // Under a line sent with notes: its notes, as they were told, each a
+    // press that shows where it stood; one of another canvas is only read.
     proto.assistOwn = function (item) {
-        var notes = Array.isArray(item && item.notes) ? item.notes : [];
+        var self = this, notes = Array.isArray(item && item.notes) ? item.notes : [];
 
-        return notes.length ? el('ul', { class: 'pgie-notesent' }, notes.map(function (note) {
-            return el('li', {}, lines(note.n, note.text, placeText({ count: (note.layers || []).length, area: !!note.box, name: note.name, scene: note.scene })));
+        this.noteTalkAt(item);
+
+        return notes.length ? el('ul', { class: 'pgie-notesent' }, notes.map(function (row) {
+            var place = placeText({ count: (row.layers || []).length, area: !!row.box, name: row.name, scene: row.scene }), chip, small, known = self.noteWent(item, row);
+
+            // The place, and whether it is still there.
+            function words() {
+                var note = self.noteWent(item, row), here = place + ((note && self.noteWentFacts(note).gone) ? ' · ' + t('notesGone') : '');
+
+                small.textContent = here;
+                chip.setAttribute('aria-label', put('notesName', { n: row.n }) + ': ' + row.text + '. ' + here + '. ' + t('notesShow'));
+
+                return note;
+            }
+
+            if (!known) {
+                return el('li', {}, lines(row.n, row.text, place));
+            }
+
+            chip = el('button', { type: 'button', class: 'pgie-notewent', 'data-note': item.id + '-' + row.n, onclick: function () {
+                var on = self.noteGhost, note = words();
+
+                self.noteFade((note && !(on && (on.id === item.id) && (on.n === row.n))) ? { id: item.id, n: row.n, note: note } : null);
+            } }, lines(row.n, row.text, place));
+            small = chip.querySelector('small');
+            // Before the line's own bar, which would take the first Escape.
+            chip.addEventListener('keydown', function (e) {
+                if ((e.key === 'Escape') && !e.isComposing && self.noteGhost) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    self.noteFade(null);
+                }
+            });
+            chip.setAttribute('aria-pressed', (self.noteGhost && (self.noteGhost.id === item.id) && (self.noteGhost.n === row.n)) ? 'true' : 'false');
+            words();
+
+            return el('li', {}, [chip]);
         })) : null;
+    };
+
+    proto.assistUnder = function (item) {
+        this.noteTalkAt(item);
+
+        return assistUnder.apply(this, arguments);
     };
 
     // ---- placing with the pointer ----
@@ -1229,7 +1645,8 @@
     // The first save gives the canvas the file its notes are kept under.
     Editor.keptHooks.push(proto.renderNotes);
 
-    // Escape lets go of what is being placed, then shuts the open box.
+    // Escape lets go of what is being placed, then shuts the open box, then
+    // takes a sent note's faded mark away.
     Editor.escapes.unshift(function () {
         if (this.noteArm) {
             this.noteRubber(null);
@@ -1239,6 +1656,11 @@
 
         if (this.noteBox) {
             this.noteClose('escape');
+            return true;
+        }
+
+        if (this.noteGhost) {
+            this.noteFade(null);
             return true;
         }
 
@@ -1256,6 +1678,11 @@
         this.noteDrag = null;
         this.notePlacedAt = 0;
         this.noteBox = null;
+        // The sent note shown faded, the scenes and layers the lines sent
+        // here stood on (by their id) and the newest line drawn.
+        this.noteGhost = null;
+        this.noteSent = {};
+        this.noteTalkLast = 0;
         // The parts on the stage, the marks by number, the height the bar
         // and what lies under it take, the chips drawn last.
         this.noteUi = null;

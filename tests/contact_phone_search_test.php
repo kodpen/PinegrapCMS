@@ -22,6 +22,7 @@ if (!defined('PG_PANEL_ACTIONS')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_paging.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_phone_search.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/panel/search.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/refs.php');
 

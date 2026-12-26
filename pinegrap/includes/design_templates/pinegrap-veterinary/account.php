@@ -395,8 +395,8 @@ $account_widgets = array(
     ),
 
     // My Account: the owner's card and menu beside the appointment and
-    // health plan cards and the orders (drawn only for an owner who
-    // has any).
+    // health plan cards, the times booked online and the orders (each drawn
+    // only for an owner who has any).
     'my_account' => array(
         'page'   => 'my_account',
         'slug'   => lang('my-account'),
@@ -424,6 +424,12 @@ $account_widgets = array(
                                 $link(lang('My Appointments'), '{{page:my_appointments}}', 'btn btn-primary px-4'),
                                 $link(lang('Book Online'), '{{page:book_online}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
+                        // The free times booked online: they are bookings, not
+                        // requests, so My Appointments does not list them.
+                        $heading('h2', lang('My Bookings'), 'h5 fw-semibold mb-3', $show_when('has_bookings')),
+                        $el('div', 'mb-4', lang('My Bookings'), array(
+                            $el('div', '', lang('Appointments'), array(), array('_bindings' => array('section' => 'bookings'))),
+                        ), $show_when('has_bookings')),
                         $request_card(lang('Health Plan Card'), 'bi-card-checklist', lang('Health plans'),
                             lang('Spread the cost of your pet\'s preventive care over the year, with ten per cent off other treatments.'), array(
                                 $link(lang('Join a Health Plan'), '{{page:plan_join}}', 'btn btn-primary px-4'),
@@ -549,6 +555,11 @@ $account_widgets = array(
             $mail_account_greeting(),
             $mail_para(lang('Your account is ready. Your appointment requests, your health plan requests and your orders, and our messages about them, are all in one place.')),
             $mail_button(lang('Go to my account'), '#', array('_bindings' => array('href' => '__my_account_url'))),
+            $el('div', '', lang('Confirm my address'), array(
+                $mail_button(lang('Confirm my address'), '#', array('_bindings' => array('href' => '__confirm_address_url'))),
+                $mail_para(lang('Opened in the browser where you signed up, the link confirms your address and nothing else changes.'), 'small text-body-secondary mb-3', 'font-size:13px;color:#4b5563;margin:0 0 16px'),
+                $mail_para(lang('Opened anywhere else, it asks you for a new password, signs out every device and removes the passkeys, two-step sign-in and connected sign-in providers of the account.'), 'small text-body-secondary mb-3', 'font-size:13px;color:#4b5563;margin:0 0 16px'),
+            ), $show_when('can_confirm_address')),
             $mail_para(lang('If you have any questions, we are here to help.'), 'small text-body-secondary mb-0', 'font-size:13px;color:#4b5563;margin:24px 0 0'),
         )),
     ),

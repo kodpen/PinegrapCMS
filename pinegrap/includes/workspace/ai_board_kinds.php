@@ -392,31 +392,9 @@ function ws_ai_bk_sees($viewer, $type, $row)
 }
 
 /**
- * Whether a decision may name a column or a field and list its values: the
- * people who read it read the board too. Else only that a change was made is
- * told (ws_change_decision_left_out()).
- *
- * @param array      $viewer  the person who applies the change
- * @param string     $type
- * @param array|null $record  the record, a new one's values
- * @param array|null $channel where the decision is posted
- * @return bool
- */
-function ws_ai_bk_named($viewer, $type, $record, $channel)
-{
-    $id = (int) ($record[((string) $type === 'board_statuses') ? 'id' : 'channel_id'] ?? 0);
-
-    if (($id > 0) && ($id === (int) ($channel['id'] ?? 0))) {
-        return true;
-    }
-
-    return ws_ai_pk_own_talk($channel, (int) $viewer['id']) || (($id > 0) && ((string) (ws_channel($id)['kind'] ?? '') === 'public'));
-}
-
-/**
  * The fields a decision of these kinds leaves out: an import's file, names
  * and people always, since the channel it makes may be private; a board's
- * all where its readers are not the board's (ws_ai_bk_named()). Pure but for
+ * all where its readers are not the board's (ws_change_readers_open()). Pure but for
  * lang().
  *
  * @param string $type
@@ -1037,7 +1015,7 @@ function ws_ai_bk_import_start($viewer, $plan)
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(120);
+        pg_time_limit(120);
     }
 
     ws_board_import_sweep();
@@ -1093,10 +1071,7 @@ function ws_ai_bk_import_step($viewer, $stage, $progress)
  */
 function ws_ai_bk_import_continue($limit = 1)
 {
-    $directory = ws_note_import_temp_dir();
-    $waiting = ($directory === '') ? array() : (array) glob($directory . '/ws_board_import_*/change.txt');
-
-    foreach ($waiting as $mark) {
+    foreach (ws_ai_bk_import_waiting() as $mark) {
         $dir = dirname($mark);
 
         if (($limit <= 0) || !is_file($dir . '/write.json') || !ws_ai_bk_import_lock_ready()) {

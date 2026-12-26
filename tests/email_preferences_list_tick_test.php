@@ -120,6 +120,52 @@ function test_subscribed_needs_the_general_opt_in()
 	pg_assert_false(pg_fs_subscribed(false, '1', false));
 }
 
+// A member's save that leaves the account's address alone, in whatever
+// spelling of the domain the browser posts it.
+function test_address_left_alone_is_kept()
+{
+	$idn = "ada@m\u{fc}nchen.de";
+
+	foreach (array(
+		array('ada at example', 'ada at example'),
+		array('Ada <ada@example.com>', ' Ada <ada@example.com> '),
+		array($idn, $idn),
+		array($idn, 'ada@xn--mnchen-3ya.de'),
+	) as $pair) {
+		pg_assert_true(pg_email_preferences_address_kept($pair[0], $pair[1]), json_encode($pair));
+	}
+
+	pg_assert_false(pg_email_preferences_address_kept('ada at example', 'ada@example.com'), 'a new address');
+	pg_assert_false(pg_email_preferences_address_kept('ada@example.com', 'Ada@example.com'), 'another letter case is written');
+	pg_assert_false(pg_email_preferences_address_kept('', ''), 'no address to keep');
+	pg_assert_false(pg_email_preferences_address_kept('ada@example.com', ''), 'emptied');
+	pg_assert_false(pg_email_preferences_address_kept(null, null));
+}
+
+function test_address_box_lets_a_stored_value_that_is_no_address_pass()
+{
+	pg_assert_same('text', pg_email_preferences_box_type('ada at example'));
+	pg_assert_same('email', pg_email_preferences_box_type('ada@example.com'));
+	pg_assert_same('email', pg_email_preferences_box_type(''));
+
+	foreach (array('get_email_preferences.php', 'includes/fn/widgets_account.php') as $file) {
+		pg_assert_contains('pg_email_preferences_box_type(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
+}
+
+// The checks of a new address and the writes of it stand behind the same
+// question.
+function test_save_checks_and_writes_a_new_address_alone()
+{
+	$save = (string) preg_replace('/\s+/', ' ', (string) file_get_contents(PG_FUNCTIONS_DIR . '/email_preferences.php'));
+
+	pg_assert_contains("if (!\$address_kept && (validate_email_address(", $save, 'is it an address');
+	pg_assert_contains('if (!$address_kept && (mysqli_num_rows($result) > 0)) {', $save, 'is it taken');
+	pg_assert_contains("if (!\$address_kept) { \$sql_address = pg_user_reset_link_clear_sql(", $save, 'the account');
+	pg_assert_contains("(\$write_address ? 'email_address = ?,' : '')", $save, 'the contacts');
+	pg_assert_true(strpos($save, '$address_kept = pg_email_preferences_address_kept(') < strpos($save, "validate_required_field('email_address'"), 'asked before the checks');
+}
+
 function test_every_door_takes_the_decision()
 {
 	$read = function ($file) {
@@ -128,7 +174,7 @@ function test_every_door_takes_the_decision()
 
 	pg_assert_contains('pg_email_preferences_answer(', $read('email_preferences.php'));
 	pg_assert_contains('pg_email_preferences_answer(', $read('includes/fn/form_subscription.php'));
-	pg_assert_contains('pg_fs_sign_up_opts_in(', $read('custom_form.php'));
+	pg_assert_contains('pg_fs_sign_up_opts_in(', $read('includes/fn/form_gives.php'));
 	pg_assert_contains('pg_fs_opt_in_write($contact_id', substr($read('includes/fn/form_subscription.php'), strpos($read('includes/fn/form_subscription.php'), 'function pg_fs_confirm(')), 'the confirmation');
 
 	foreach (array('get_email_preferences.php', 'includes/fn/widgets_account.php') as $file) {

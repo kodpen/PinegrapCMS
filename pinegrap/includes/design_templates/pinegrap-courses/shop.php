@@ -96,9 +96,9 @@ $course_groups['membership'] = array(
 // setting may hold (&#8378;).
 $gift_symbol = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8');
 $gift_email = array(
-    'subject' => sprintf(lang('Your %s gift card for our courses'), $gift_symbol . '^^amount^^'),
+    'subject' => sprintf(lang('Your %s gift card for our courses'), pg_money_placed('^^amount^^', $gift_symbol)),
     'body'    => implode("\n\n", array(
-        sprintf(lang('Someone gave you something to learn: a %s gift card for our online courses.'), $gift_symbol . '^^amount^^'),
+        sprintf(lang('Someone gave you something to learn: a %s gift card for our online courses.'), pg_money_placed('^^amount^^', $gift_symbol)),
         lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
         lang('Your code') . ': ^^code^^',
         lang('Choose a course and enter this code at the checkout.'),
@@ -133,7 +133,8 @@ $catalog = array(
     'folder'  => 'pinegrap_courses_catalog',
     // The Details tab of every product's page.
     'details' => array(
-        lang('A course opens in My Courses and a membership opens the library as soon as the order is paid; sign in with the address you bought it with.'),
+        lang('A course opens in My Courses as soon as the order is paid: sign in with the address you bought it with.'),
+        lang('A membership opens the library as soon as the order is paid: in the account you bought it with, or with the member number we send you by e-mail.'),
         lang('A course has no end date: every lesson, its project and the instructor\'s feedback stay yours.'),
     ),
     'groups'  => $course_groups,
@@ -556,7 +557,7 @@ $shop_widgets += array(
             ), $mail_style('margin:0 0 16px')),
             $mail_box(array(
                 $el('p', 'fw-semibold mb-1', lang('Title'), array(), array_merge(array('text' => lang('Your course is ready')), $mail_style('font-weight:600;margin:0 0 4px'))),
-                $mail_para(lang('Once the payment is confirmed, the course opens in My Courses. Sign in with the address you bought it with.'), 'mb-0', 'margin:0'),
+                $mail_para(lang('Once the payment is confirmed, a course opens in My Courses: sign in with the address you bought it with. A membership opens the library in the account you bought it with, or with the member number we send you by e-mail.'), 'mb-0', 'margin:0'),
             ), lang('Next Step')),
             $mail_button(lang('Go to My Courses'), '{{page:my_courses}}'),
             $mail_para(lang('Your order and its receipt are also on the order page:'), 'small mb-1', 'margin:0 0 4px;font-size:13px'),

@@ -55,6 +55,20 @@ function ws_talk_picture_load()
 }
 
 /**
+ * Loads the cards of what an answer in a channel, a run on a task and a
+ * request asked in a note made. No file of them comes with the module (bootstrap.php): whoever draws, attaches
+ * or reads a card calls this first, so a job and a call that touch none do
+ * not carry them (tests/assistant_cards_load_test.php).
+ */
+function ws_ai_cards_load()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_channel_cards.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_task_cards.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_note_cards.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_page_proposals.php');
+}
+
+/**
  * The arguments of a talk's draw_picture: the Studio tool's, without the
  * page and its element. Pure.
  *
@@ -72,12 +86,14 @@ function ws_talk_picture_properties($properties)
 }
 
 /**
- * Pinegrap AI's draw_picture in a talk, in the chat API's function format.
+ * Pinegrap AI's draw_picture in a talk, a channel or on a task, in the chat
+ * API's function format.
  *
- * @param callable $tool ws_ai_tools()'s maker
+ * @param callable $tool   ws_ai_tools()'s maker
+ * @param string   $window talk | channel | task: where the picture is saved
  * @return array|null null where pictures are not drawn
  */
-function ws_talk_picture_tool($tool)
+function ws_talk_picture_tool($tool, $window = 'talk')
 {
     if (!ws_talk_picture_load()) {
         return null;
@@ -85,7 +101,13 @@ function ws_talk_picture_tool($tool)
 
     $studio = pg_design_ai_picture_tool();
 
-    return $tool('draw_picture', 'Draw a picture in the Artifact Canvas: a file (attached or chosen) or a background colour, with text and shapes over it. It is saved in the person\'s own files of this talk and shown under your answer, where they open, send or draw it again. To give it to a record, name the file in the record\'s pictures (images) when you propose the change; it is copied to a public folder only when the change is applied.',
+    $places = array(
+        'channel' => 'in this channel\'s own folder, with the person\'s right to add files here,',
+        'task'    => 'as a file of this task, with the person\'s right to add files here,',
+    );
+    $where = $places[$window] ?? 'in the person\'s own files of this talk';
+
+    return $tool('draw_picture', 'Draw a picture in the Artifact Canvas: a file (attached or chosen) or a background colour, with text and shapes over it. It is saved ' . $where . ' and shown under your answer, where they open, send or draw it again. To give it to a record, name the file in the record\'s pictures (images) when you propose the change; it is copied to a public folder only when the change is applied.',
         ws_talk_picture_properties($studio['function']['parameters']['properties']), array());
 }
 
@@ -114,10 +136,12 @@ function ws_talk_picture_refusal($role, $may_edit)
  */
 function ws_talk_picture_draw($asker, $row, $args)
 {
+    ws_ai_cards_load();
     $channel = ((int) ($row['channel_id'] ?? 0) > 0) ? ws_channel((int) $row['channel_id']) : null;
+    $window = ws_ai_made_window($row, $channel);
 
-    if (!is_array($channel) || !ws_channel_is_assistant_talk($channel)) {
-        return array('error' => 'A picture is drawn here only in the person\'s talk with you. Nothing was drawn.');
+    if ($window === '') {
+        return array('error' => 'A picture is drawn here only in a channel, on a task or in the person\'s talk with you. Nothing was drawn.');
     }
 
     $user = function_exists('pg_load_user_row') ? pg_load_user_row((int) $asker['id']) : null;
@@ -126,7 +150,20 @@ function ws_talk_picture_draw($asker, $row, $args)
         return array('error' => 'Pictures cannot be drawn on this site. Nothing was drawn.');
     }
 
-    $refused = ws_talk_picture_refusal((int) $user['role'], ((int) $user['role'] !== 3) || no_acl_check((int) $user['id']));
+    // In a channel, whoever may post there may add a file there.
+    if (($window === 'channel') && !ws_can_post_channel($asker, $channel)) {
+        return array('error' => ws_ai_made_refused(lang('You cannot post in that channel.')));
+    }
+
+    if ($window === 'task') {
+        $refused = ws_ai_task_add_refusal($asker, $row, ws_ai_task_pieces_waiting((int) $asker['id'], (int) $row['task_id']));
+
+        if ($refused !== '') {
+            return array('error' => ws_ai_task_refused($refused));
+        }
+    }
+
+    $refused = ($window !== 'talk') ? '' : ws_talk_picture_refusal((int) $user['role'], ((int) $user['role'] !== 3) || no_acl_check((int) $user['id']));
 
     if ($refused !== '') {
         return array('error' => $refused . ' Tell the person so in your answer.');
@@ -172,6 +209,12 @@ function ws_talk_picture_draw($asker, $row, $args)
     }
 
     $name = pg_image_editor_canvas_file_name(mb_substr(trim((string) ($args['name'] ?? '')), 0, 80), 'png', lang('Picture'));
+
+    if ($window === 'task') {
+        return ws_ai_task_picture_keep($asker, $row, array('name' => $name, 'doc' => $doc, 'png' => $png, 'pending' => $pending,
+            'width' => $bw, 'height' => $bh, 'texts' => (int) $made['texts']));
+    }
+
     $checked = ws_upload_check($asker, $channel, $name, $png);
 
     if (!$checked['ok']) {
@@ -219,7 +262,7 @@ function ws_talk_picture_draw($asker, $row, $args)
         'width'   => $bw,
         'height'  => $bh,
         'pending' => $pending,
-        'note'    => 'Shown under your answer. For a record, give ' . $file . ' in its pictures (images).'
+        'note'    => 'Shown under your answer.' . (($window === 'channel') ? ws_ai_made_told($channel) : '') . ' For a record, give ' . $file . ' in its pictures (images).'
             . ($layers ? '' : ' Its layers could not be kept: it opens as one flat picture. Tell the person so.'),
     );
 }
@@ -280,7 +323,9 @@ function ws_talk_picture_card($picture, $name, $base, $site)
     return array(
         'file_id' => $file_id,
         'name'    => pg_row_own_name((string) $name, $file_id),
-        'url'     => $site . (function_exists('encode_url_path') ? encode_url_path((string) $name) : rawurlencode((string) $name)),
+        // A picture still to be drawn has an address of its own: the browser
+        // that kept its blank asks again once it is drawn.
+        'url'     => $site . (function_exists('encode_url_path') ? encode_url_path((string) $name) : rawurlencode((string) $name)) . (!empty($picture['pending']) ? '?v=p' : ''),
         'width'   => $width,
         'height'  => $height,
         'size'    => lang(array('string' => '{var:1} × {var:2}, saved to Files', 'vars' => array($width, $height))),

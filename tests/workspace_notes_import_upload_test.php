@@ -169,7 +169,7 @@ function test_workspace_notes_import_upload_session_let_go_before_staging()
 	$kept = strpos($upload, "\$_SESSION['software']['ws_notes_import'] = \$upload_token;");
 	$closed = strpos($upload, 'session_write_close();');
 	$limit = strpos($upload, "if (function_exists('set_time_limit')) {");
-	$staged = strpos($upload, 'ws_note_import_stage($viewer, ws_notes_import_files($_FILES[\'files\'] ?? null), $upload_token)');
+	$staged = strpos($upload, 'ws_note_import_stage($viewer, ws_notes_import_files($_FILES[\'files\'] ?? null), $upload_token, ');
 
 	pg_assert_true($kept !== false, 'the token is kept in the session');
 	pg_assert_true(($closed !== false) && ($kept < $closed), 'before the session is closed');
@@ -177,14 +177,11 @@ function test_workspace_notes_import_upload_session_let_go_before_staging()
 	pg_assert_true(($staged !== false) && ($limit < $staged), 'and the stage made with that token');
 
 	// set_time_limit is one of the functions hosts disable; PHP 8 throws then.
-	$calls = preg_match_all('/set_time_limit\(\d/', $source);
-	$guarded = preg_match_all("/if \\(function_exists\\('set_time_limit'\\)\\) \\{\\s*@set_time_limit\\(\\d/", $source);
-
-	pg_assert_true(($calls > 0) && ($calls === $guarded), 'never called unguarded');
+	pg_assert_same(4, preg_match_all('/\bpg_time_limit\(\d/', $source), 'asked through the helper');
 
 	$library = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/notes_import.php');
 
-	pg_assert_true(strpos($library, 'function ws_note_import_stage($viewer, $files, $token = \'\')') !== false, 'the stage takes the token');
+	pg_assert_true(strpos($library, 'function ws_note_import_stage($viewer, $files, $token = \'\', ') !== false, 'the stage takes the token');
 }
 
 // The screen: picked files listed before anything is sent, the server's

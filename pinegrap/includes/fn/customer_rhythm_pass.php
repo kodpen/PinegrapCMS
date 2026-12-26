@@ -324,19 +324,20 @@ function pg_customer_rhythm_pass_fold($own, $others, $orders)
 }
 
 /**
- * What a pass at the stored row's time would have stored with every order
- * now known up to then, in the shape pg_customer_rhythm_step() reads: two
- * rows that came together were each worked out from a part of the orders,
- * so neither one's interval nor stage is the customer's. Pure.
+ * What a pass at a moment would have stored with every order now known up to
+ * then, in the shape pg_customer_rhythm_step() reads: two rows that came
+ * together were each worked out from a part of the orders, so neither one's
+ * interval nor stage is the customer's; and after a closed period every
+ * customer is compared with its last moment. Pure.
  *
  * @param array $stored  the row of pg_customer_rhythm_pass_fold()
  * @param array $orders  pg_customer_rhythm_pass_orders()
  * @param array $store   pg_customer_rhythm_pass_store()
+ * @param int   $at
  * @return array  stage, interval, last
  */
-function pg_customer_rhythm_pass_whole($stored, $orders, $store)
+function pg_customer_rhythm_pass_whole($stored, $orders, $store, $at)
 {
-    $at = (int) $stored['updated_at'];
     $known = array();
 
     foreach ($orders as $order) {
@@ -345,7 +346,7 @@ function pg_customer_rhythm_pass_whole($stored, $orders, $store)
         }
     }
 
-    $customer = pg_customer_rhythm_customer($known, $store['median'], $at);
+    $customer = pg_customer_rhythm_customer($known, $store['median'], $at, isset($store['closed']) ? $store['closed'] : array());
 
     if ($customer['orders'] < 1) {
         return pg_customer_rhythm_pass_stored($stored);
@@ -398,20 +399,24 @@ function pg_customer_rhythm_pass_lines($key, $text)
 /**
  * The store-wide figures once the walk is done: the median days to a second
  * order, the chance curve and each product's rhythm, all at the pass start.
- * Customers are read one at a time. Pure.
+ * Customers are read one at a time. The walk's closed periods go on in the
+ * figures, so every batch counts with the same ones. Pure.
  *
  * @param array $state
  * @param array $groups         product_id => list of group ids
  * @param array $subscriptions  product ids sold as a subscription
- * @return array  median, curve, products
+ * @return array  median, curve, products, closed (pg_customer_rhythm_closed()),
+ *                anew (whether every stage is counted anew), year (the days
+ *                of the next 12 months that count)
  */
 function pg_customer_rhythm_pass_store($state, $groups, $subscriptions)
 {
     $now = (int) $state['started'];
+    $closed = isset($state['closed']) ? $state['closed'] : array();
     $gaps = array();
 
     foreach ($state['c'] as $text) {
-        $customer = pg_customer_rhythm_customer(pg_customer_rhythm_pass_orders($text), null, $now);
+        $customer = pg_customer_rhythm_customer(pg_customer_rhythm_pass_orders($text), null, $now, $closed);
 
         if ($customer['first_gap'] !== null) {
             $gaps[] = array('first_gap' => $customer['first_gap']);
@@ -425,7 +430,7 @@ function pg_customer_rhythm_pass_store($state, $groups, $subscriptions)
     $index = 0;
 
     foreach ($state['c'] as $key => $text) {
-        $customer = pg_customer_rhythm_customer(pg_customer_rhythm_pass_orders($text), $median, $now);
+        $customer = pg_customer_rhythm_customer(pg_customer_rhythm_pass_orders($text), $median, $now, $closed);
 
         if ($customer['orders'] > 0) {
             pg_customer_rhythm_curve_add($counts, $customer);
@@ -439,6 +444,9 @@ function pg_customer_rhythm_pass_store($state, $groups, $subscriptions)
         'median' => $median,
         'curve' => pg_customer_rhythm_curve_finish($counts),
         'products' => pg_customer_rhythm_products_from_pairs($pairs, $groups, $subscriptions),
+        'closed' => $closed,
+        'anew' => !empty($state['anew']),
+        'year' => $closed ? pg_customer_rhythm_counted($now, $now + (365 * 86400), $closed) / 86400 : 365,
     );
 }
 
@@ -470,8 +478,11 @@ function pg_customer_rhythm_pass_stored($row)
  * written without a move (H7). A move keeps the stage before and its time; a new row is not
  * a move. When rows of a contact and an address came together, what is
  * compared is the stage all their orders give (pg_customer_rhythm_pass_whole()),
- * so the joining itself is no move. Null for a customer with no order of
- * their own (a marketplace buyer). Pure.
+ * so the joining itself is no move. While the shop is closed, and once when
+ * its closed periods changed, the stage is counted anew from the orders and
+ * is no move; the first pass after a closed period compares with that
+ * period's last moment, whether or not a pass ran on its last day. Null for a
+ * customer with no order of their own (a marketplace buyer). Pure.
  *
  * @param string     $key
  * @param array      $orders   pg_customer_rhythm_pass_orders()
@@ -489,14 +500,26 @@ function pg_customer_rhythm_pass_stored($row)
 function pg_customer_rhythm_pass_row($key, $orders, $lines, $stored, $store, $available, $now)
 {
     $now = (int) $now;
-    $customer = pg_customer_rhythm_customer($orders, $store['median'], $now);
+    $closed = isset($store['closed']) ? $store['closed'] : array();
+    $customer = pg_customer_rhythm_customer($orders, $store['median'], $now, $closed);
 
     if ($customer['orders'] < 1) {
         return null;
     }
 
     $customer['interval'] = pg_customer_rhythm_pass_interval($customer['interval']);
-    $before = !empty($stored['joined']) ? pg_customer_rhythm_pass_whole($stored, $orders, $store) : pg_customer_rhythm_pass_stored($stored);
+    $before_at = $stored ? (int) $stored['updated_at'] : 0;
+    $opened = ($stored && $closed) ? pg_shop_closed_opened($closed, $now) : 0;
+
+    if (!empty($store['anew']) || ($closed && pg_shop_closed_until($closed, $now))) {
+        $before = null;
+    } elseif ($opened > $before_at) {
+        $before_at = $opened - 1;
+        $before = pg_customer_rhythm_pass_whole($stored, $orders, $store, $before_at);
+    } else {
+        $before = !empty($stored['joined']) ? pg_customer_rhythm_pass_whole($stored, $orders, $store, $before_at) : pg_customer_rhythm_pass_stored($stored);
+    }
+
     $step = pg_customer_rhythm_step($before, $customer, $store['curve']);
     $stage = $step['stage'];
     // From no stage (no interval yet) to one is the store's figures, not a move.
@@ -504,9 +527,9 @@ function pg_customer_rhythm_pass_row($key, $orders, $lines, $stored, $store, $av
 
     // Only with the same last order: when it was refunded or cancelled since,
     // the stored stage was that order's and the move is a real one.
-    if ($moved && ($customer['last'] === $before['last']) && ((int) $stored['updated_at'] > $customer['last'])) {
+    if ($moved && ($customer['last'] === $before['last']) && ($before_at > $customer['last'])) {
         $earlier = $customer;
-        $earlier['days'] = (int) floor(((int) $stored['updated_at'] - $customer['last']) / 86400);
+        $earlier['days'] = (int) floor(pg_customer_rhythm_counted($customer['last'], $before_at, $closed) / 86400);
         $then = pg_customer_rhythm_step($before, $earlier, $store['curve']);
 
         // The stored stage follows the curve the same night, untold: the
@@ -560,7 +583,7 @@ function pg_customer_rhythm_pass_row($key, $orders, $lines, $stored, $store, $av
         'stage_before' => $moved ? pg_customer_rhythm_stage_code($before['stage']) : ($stored ? (int) $stored['stage_before'] : 0),
         'stage_at' => ($moved || !$stored) ? $now : (int) $stored['stage_at'],
         'chance' => (int) max(0, min(100, round($chance * 100))),
-        'expected_value' => (int) min(4294967295, max(0, pg_customer_rhythm_expected($chance, $interval, $customer['average'], $customer['best_year']))),
+        'expected_value' => (int) min(4294967295, max(0, pg_customer_rhythm_expected($chance, $interval, $customer['average'], $customer['best_year'], isset($store['year']) ? $store['year'] : 365))),
         'next_due_at' => (int) max(0, $next),
         'updated_at' => $now,
     );
@@ -623,7 +646,8 @@ function pg_customer_rhythm_pass_write_query($rows)
  * @param array $counts  customers, moved, stages (code => customers),
  *                       optional reminders ('YYYY-MM' => told, held back)
  *                       and returns ('YYYY-MM' => came back and value, told
- *                       and held back)
+ *                       and held back), closed (the closed periods the pass
+ *                       counted with, pg_shop_closed_periods())
  * @return string  JSON
  */
 function pg_customer_rhythm_summary_encode($store, $at, $counts)
@@ -650,6 +674,10 @@ function pg_customer_rhythm_summary_encode($store, $at, $counts)
 
     if (isset($counts['returns'])) {
         $summary['returns'] = (object) $counts['returns'];
+    }
+
+    if (!empty($counts['closed'])) {
+        $summary['closed'] = $counts['closed'];
     }
 
     $json = json_encode($summary);
@@ -802,7 +830,7 @@ function pg_customer_rhythm_pass_available($ids)
     $backorder = pg_schema_has('products', 'backorder') ? 'backorder' : '0 AS backorder';
 
     foreach (array_chunk(array_map('intval', $ids), 1000) as $chunk) {
-        foreach (db_items("SELECT id, enabled, selection_type, inventory, inventory_quantity, " . $backorder . " FROM products WHERE id IN (" . implode(',', $chunk) . ")") as $row) {
+        foreach (db_items("SELECT id, enabled, selection_type, inventory, " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity, " . $backorder . " FROM products WHERE id IN (" . implode(',', $chunk) . ")") as $row) {
             $available[(int) $row['id']] = pg_customer_rhythm_product_available($row);
         }
 
@@ -1028,6 +1056,8 @@ function pg_customer_rhythm_job_run($budget = PG_CUSTOMER_RHYTHM_TICK_SECONDS, $
         return null;
     }
 
+    // The walk's state holds times worked out from the shop's closed periods.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shop_closed_periods.php');
     $path = pg_customer_rhythm_state_path();
     $state = null;
 
@@ -1038,6 +1068,10 @@ function pg_customer_rhythm_job_run($budget = PG_CUSTOMER_RHYTHM_TICK_SECONDS, $
     if ($state === null) {
         $state = pg_customer_rhythm_pass_state_new($now);
         $state['total'] = (int) db_value("SELECT COUNT(*) FROM orders WHERE (status IN ('complete', 'exported')) AND (order_date > 0) AND (order_date <= " . (int) $now . ")");
+        $state['periods'] = pg_shop_closed_periods();
+        $state['closed'] = pg_customer_rhythm_closed($now);
+        // Stored stages counted with other periods are counted anew, once.
+        $state['anew'] = ($summary !== null) && pg_shop_closed_differs(pg_shop_closed_periods_normalize(isset($summary['closed']) ? $summary['closed'] : array()), $state['periods'], $now);
     }
 
     $lease = json_encode(array('lease' => $now + $budget + 60, 'started' => (int) $state['started'], 'done' => (int) $state['done'], 'total' => (int) $state['total']));
@@ -1262,6 +1296,7 @@ function pg_customer_rhythm_job_run($budget = PG_CUSTOMER_RHYTHM_TICK_SECONDS, $
             db_q("DELETE FROM customer_rhythm WHERE updated_at < ?", array((int) $state['started']));
             $state['counts']['returns'] = pg_customer_rhythm_returns_merge(($summary !== null) && isset($summary['returns']) ? $summary['returns'] : array(), isset($state['counts']['back']) ? $state['counts']['back'] : array());
             $state['counts']['reminders'] = pg_customer_rhythm_reminders_merge(($summary !== null) && isset($summary['reminders']) ? $summary['reminders'] : array(), isset($state['counts']['months']) ? $state['counts']['months'] : array());
+            $state['counts']['closed'] = isset($state['periods']) ? $state['periods'] : array();
             $saved = pg_config_text_save('customer_rhythm', pg_customer_rhythm_summary_encode($state['store'], $state['started'], $state['counts']));
             @unlink($path);
             pg_config_text_claim('customer_rhythm_pass', $lease, json_encode(array('lease' => 0, 'started' => 0, 'done' => (int) $state['done'], 'total' => (int) $state['total'], 'saved' => $saved ? 1 : 0, 'ended' => time())));
@@ -1273,7 +1308,7 @@ function pg_customer_rhythm_job_run($budget = PG_CUSTOMER_RHYTHM_TICK_SECONDS, $
 
     // Written whole, then moved, so a run killed while writing leaves the
     // last good state and its place behind.
-    $temp = $path . '.' . getmypid();
+    $temp = $path . '.' . (function_exists('getmypid') ? getmypid() : uniqid());
 
     if (@file_put_contents($temp, serialize($state)) !== false) {
         @rename($temp, $path);

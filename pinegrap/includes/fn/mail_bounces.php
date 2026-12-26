@@ -78,21 +78,20 @@ function pg_mail_bounce_address($address)
 }
 
 /**
- * A text lower-cased as MySQL's utf8mb4_unicode_ci compares, non-ASCII
- * letters included. Pure.
+ * A text lower-cased, non-ASCII letters included, with the spellings of one
+ * letter folded to one: the record's address compares exactly, so every
+ * writer and reader folds here. Pure.
  *
  * @param string $text
  * @return string
  */
 function pg_mail_bounce_fold($text)
 {
-    // The gate looks the keys up in SQL and then matches the rows by key in
-    // PHP, so "Ş" and "ş" must give one key there too.
-    // Two full case mappings give what unicode_ci holds equal to another
-    // spelling, so they are folded to it: "İ" lowers to "i" + U+0307
-    // (combining dot above, ignored by the collation) and PHP 8.3+ lowers a
-    // word-final "Σ" to "ς" (a tertiary variant of "σ"). Without mbstring or
-    // for invalid UTF-8 the text is lowered byte by byte and left so.
+    // Two full case mappings give a second spelling of a letter, so they are
+    // folded to the first: "İ" lowers to "i" + U+0307 (combining dot above)
+    // and PHP 8.3+ lowers a word-final "Σ" to "ς" (a tertiary variant of
+    // "σ"). Without mbstring or for invalid UTF-8 the text is lowered byte by
+    // byte and left so.
     if (function_exists('mb_strtolower') && mb_check_encoding($text, 'UTF-8')) {
         return strtr(mb_strtolower($text, 'UTF-8'), array(
             "i\u{0307}" => 'i',
@@ -169,6 +168,25 @@ function pg_mail_bounce_in_list(array $addresses)
     }
 
     return implode(', ', $quoted);
+}
+
+/**
+ * The condition that the record's address is one of these spellings
+ * (pg_mail_bounce_spellings()). The column compares exactly and the key is
+ * stored lower-cased, so the plain comparison uses the index. An old row may
+ * hold a capital letter that is not Latin, so an address with such letters is
+ * looked up by the row's lower case too. Pure.
+ *
+ * @param string[] $spellings at least one
+ * @param string   $column    a trusted column name
+ * @return string
+ */
+function pg_mail_bounce_address_sql(array $spellings, $column = 'address')
+{
+    $sql = $column . ' IN (' . pg_mail_bounce_in_list($spellings) . ')';
+    $letters = array_values(preg_grep('/[\x80-\xFF]/', array_map('strval', $spellings)));
+
+    return $letters ? '(' . $sql . ' OR LOWER(' . $column . ') IN (' . pg_mail_bounce_in_list($letters) . '))' : '(' . $sql . ')';
 }
 
 /**
@@ -343,7 +361,7 @@ function pg_mail_bounce_row($address)
     $row = db_item(
         "SELECT id, address, kind, source, soft_count, first_at, last_at, message_id, campaign_id, suppressed, cleared_at
         FROM mail_bounces
-        WHERE address IN (" . pg_mail_bounce_in_list($spellings) . ")
+        WHERE " . pg_mail_bounce_address_sql($spellings) . "
         ORDER BY suppressed DESC, (address = '" . e($spellings[0]) . "') DESC, id
         LIMIT 1");
 
@@ -383,10 +401,10 @@ function pg_mail_bounce_blocked_among(array $keys)
 
     $blocked = array();
 
-    foreach (db_items("SELECT address FROM mail_bounces WHERE (suppressed = 1) AND (address IN (" . pg_mail_bounce_in_list($spellings) . "))") as $row) {
+    foreach (db_items("SELECT address FROM mail_bounces WHERE (suppressed = 1) AND " . pg_mail_bounce_address_sql($spellings)) as $row) {
         // Keyed again: a row stored before the key lower-cased non-ASCII
-        // letters, or with its domain in Unicode, still meets its key in SQL,
-        // and the split looks it up by key.
+        // letters, or with its domain in Unicode, is found by its other
+        // spelling, and the split looks it up by key.
         $blocked[pg_mail_bounce_address((string) $row['address'])] = true;
     }
 
@@ -558,20 +576,21 @@ function pg_mail_bounce_set_sql(array $columns)
 function pg_mail_bounce_withdraw_consent($key)
 {
     // The contact may hold the address with its domain in either spelling.
-    $in = pg_mail_bounce_in_list(pg_mail_bounce_spellings($key));
+    $spellings = pg_mail_bounce_spellings($key);
 
-    if ($in === '') {
+    if (!$spellings) {
         return;
     }
 
+    $of_address = pg_email_addresses_sql('email_address', $spellings);
     $contacts = db_items(
         "SELECT id
         FROM contacts
         WHERE
-            (email_address IN (" . $in . "))
+            (" . $of_address . ")
             AND (opt_in = '1')");
 
-    pg_contact_answered("email_address IN (" . $in . ")");
+    pg_contact_answered($of_address);
 
     if (!$contacts) {
         return;
@@ -581,7 +600,7 @@ function pg_mail_bounce_withdraw_consent($key)
         "UPDATE contacts
         SET opt_in = '0'" . pg_contact_answered_sql() . "
         WHERE
-            (email_address IN (" . $in . "))
+            (" . $of_address . ")
             AND (opt_in = '1')");
 
     if (!function_exists('pg_consent_log_ready') || !pg_consent_log_ready()) {
@@ -625,7 +644,7 @@ function pg_mail_bounce_clear($address)
 
     // Every blocking row of the address: an old row in the Unicode spelling
     // of its domain and a punycode one may both block.
-    db("UPDATE mail_bounces SET " . implode(', ', $set) . " WHERE (suppressed = 1) AND (address IN (" . pg_mail_bounce_in_list(pg_mail_bounce_spellings($address)) . "))");
+    db("UPDATE mail_bounces SET " . implode(', ', $set) . " WHERE (suppressed = 1) AND " . pg_mail_bounce_address_sql(pg_mail_bounce_spellings($address)));
 
     log_activity(pg_log_lang(array(
         'string' => 'E-mail to {var:1} is allowed again.',
