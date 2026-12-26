@@ -8974,6 +8974,20 @@ CREATE TABLE `ws_threads` (
   KEY `idx_message` (`message_id`),
   KEY `idx_purge` (`purge_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `ws_time_rates` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `erp_account_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `channel_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `rate` bigint(20) NOT NULL,
+  `currency` char(3) NOT NULL DEFAULT '',
+  `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `updated_by` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_rate` (`user_id`,`erp_account_id`,`channel_id`,`currency`),
+  KEY `idx_channel` (`channel_id`),
+  KEY `idx_account` (`erp_account_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `ws_voice` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `file_id` int(10) unsigned NOT NULL DEFAULT 0,

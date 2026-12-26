@@ -24,6 +24,6 @@ description: Update screen notes the schema batch of 2026.11.0 (#21213) left out
 ## Who brings them back?
 - One last step before the version is cut writes the notes of the features that are in. A job keeps no step for its note alone.
 - A feature that is not in by then: its line here goes, and its column goes (`columns-ahead-schema-batch.md`).
-- #20880 keeps its note with the step that fills the older orders. #20642, #20801, the attribute option's column and the parts of a returned set had none.
+- #20880 keeps its note with the step that fills the older orders. #20642, #20801, the attribute option's column the parts of a returned set and the hourly rates had none.
 
 Related: docs/memory/release/columns-ahead-schema-batch.md

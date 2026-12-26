@@ -231,6 +231,7 @@ function test_approved_columns_steps_have_a_label_of_their_own()
 	$steps[] = 'upgrade_2026_11_0_invoice_tax_parts';
 	$steps[] = 'upgrade_2026_11_0_refund_attempts';
 	$steps[] = 'upgrade_2026_11_0_return_item_parts';
+	$steps[] = 'upgrade_2026_11_0_ws_time_rates';
 
 	foreach ($steps as $step) {
 		pg_assert_same(1, preg_match('#\t' . $step . '\(\);\s+// (11\.0\.\d+)\n#', $entry[1], $label), $step . ' is called with its number');
@@ -583,6 +584,7 @@ function test_approved_columns_new_tables_are_the_baselines()
 		'invoice_tax_parts' => 'erp_invoice_tax_parts',
 		'refund_attempts' => 'order_refund_attempts',
 		'return_item_parts' => 'order_return_item_parts',
+		'ws_time_rates' => 'ws_time_rates',
 	);
 	$baseline = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/install/baseline.sql');
 	$installer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
@@ -603,4 +605,6 @@ function test_approved_columns_new_tables_are_the_baselines()
 		pg_assert_same($names[0], $names[1], $table . ': columns and keys in their order');
 		pg_assert_contains("'" . $table . "',", $installer, $table);
 	}
+
+	pg_assert_same('bigint(20) NOT NULL', approved_columns_test_baseline('ws_time_rates')['rate'] ?? '', 'a rate of 0 is written, never assumed');
 }

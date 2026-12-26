@@ -400,7 +400,8 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_attribute_option_meaning(); // 11.0.412
 	upgrade_2026_11_0_component_unit_price();   // 11.0.413
 	upgrade_2026_11_0_return_item_parts();      // 11.0.414
-	upgrade_2026_11_0_list_reader_indexes();    // 11.0.415
+	upgrade_2026_11_0_ws_time_rates();          // 11.0.415
+	upgrade_2026_11_0_list_reader_indexes();    // 11.0.416
 
 }
 
@@ -14363,7 +14364,30 @@ function upgrade_2026_11_0_return_item_parts() {
 
 }
 
-// 11.0.415 - Seven indexes for lists and counts that read a whole table.
+// 11.0.415 - What an hour of tracked time costs: ws_time_rates. user_id 0 is
+// everyone, erp_account_id 0 any customer, channel_id 0 any channel. rate is in
+// minor units of the currency for one hour; 0 is a rate, not charged, so the
+// column has no default and a row always names it. No row is written.
+function upgrade_2026_11_0_ws_time_rates() {
+
+	install_create_table('ws_time_rates', "CREATE TABLE ws_time_rates (
+		id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		user_id         INT UNSIGNED NOT NULL DEFAULT 0,
+		erp_account_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		channel_id      INT UNSIGNED NOT NULL DEFAULT 0,
+		rate            BIGINT NOT NULL,
+		currency        CHAR(3) NOT NULL DEFAULT '',
+		updated_at      INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_by      INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		UNIQUE KEY uniq_rate (user_id, erp_account_id, channel_id, currency),
+		KEY idx_channel (channel_id),
+		KEY idx_account (erp_account_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+}
+
+// 11.0.416 - Seven indexes for lists and counts that read a whole table.
 // visitor_content_hourly.idx_item_date_views answers the views of one kind of
 // content over some days from the index alone; idx_item is its first two
 // columns, so it goes, and only once the longer index is there: a run cut off

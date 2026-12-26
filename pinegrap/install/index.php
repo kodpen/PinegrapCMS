@@ -9429,6 +9429,7 @@ function get_tables() {
 		'ws_events_in',
 		'ws_templates',
 		'ws_task_time',
+		'ws_time_rates',
 		'ws_task_links',
 		'ws_labels',
 		'ws_task_labels',
