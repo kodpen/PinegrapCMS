@@ -57,8 +57,8 @@ $kinds = pg_feedback_kind_names();
 $report = pg_feedback_report_read($scope, $touchpoint, $grouping, $months);
 $fold = pg_feedback_report_fold($kind, $report['cells']);
 // Figures that would tell the score of a staff member with few answers are
-// held back: that member's row, a row of such answers alone, a further
-// one's, the totals.
+// held back: that member's row, a row of one such member's answers alone,
+// a further one's, the totals.
 $hold = $report['hold'];
 $held = $hold['total'];
 $held_total = $hold['table'];
@@ -96,7 +96,7 @@ foreach ($fold['rows'] as $key => $row) {
     $few = '';
 
     if ($why === 'few') {
-        $few = ($grouping === 'staff') ? lang('Fewer than 5 answers') : lang('Held back until its staff members have enough answers');
+        $few = lang('Fewer than 5 answers');
     } elseif ($why !== '') {
         $few = $held_text;
 

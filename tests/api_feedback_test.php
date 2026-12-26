@@ -187,7 +187,7 @@ function test_api_feedback_summary_total_held()
 		pg_assert_same(array(null, null, null, null), array($figures['score'], $figures['low'], $figures['rate'], $figures['detractors']), 'the figures do not');
 	}
 
-	pg_assert_same(array(true, true), array($out['rows'][0]['few'], $out['rows'][0]['held']), 'a row of staff members held back alone');
+	pg_assert_same(array(true, true), array($out['rows'][0]['few'], $out['rows'][0]['held']), 'a row of one staff member held back');
 }
 
 function test_api_feedback_summary_present_csat_has_average()

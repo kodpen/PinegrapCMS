@@ -289,6 +289,23 @@ function pg_feedback_report_few($grouping, array $row)
 }
 
 /**
+ * Whether a set of answers tells the score of a staff member held back:
+ * every answer is of such people, and they are one person or have fewer
+ * than PG_FEEDBACK_STAFF_MIN together. An answer of no staff member, or of
+ * one who is shown, is not theirs. The rule of every row and total. Pure.
+ *
+ * @param int   $answered the answers of the set
+ * @param array $theirs   staff member held back => answers in the set
+ * @return bool
+ */
+function pg_feedback_report_tells(int $answered, array $theirs)
+{
+    $sum = array_sum($theirs);
+
+    return ($sum > 0) && ($sum >= $answered) && ((count($theirs) < 2) || ($sum < PG_FEEDBACK_STAFF_MIN));
+}
+
+/**
  * What a report holds back so that no total tells the score of a staff
  * member with fewer than PG_FEEDBACK_STAFF_MIN answers: the total less the
  * figures shown is what the hidden people answered. So the next smallest
@@ -318,65 +335,61 @@ function pg_feedback_report_hold($kind, array $cells, $answered)
     usort($ids, function ($a, $b) use ($answers) {
         return ($answers[$a] - $answers[$b]) ?: ($a - $b);
     });
-    $staff = array();
-    $sum = 0;
+    $theirs = array();
 
     foreach ($ids as $id) {
         $few = ($answers[$id] < PG_FEEDBACK_STAFF_MIN);
 
         // The fewest answers come first: without one under the least
         // number nobody is hidden.
-        if (!$few && (!$staff || ((count($staff) > 1) && ($sum >= PG_FEEDBACK_STAFF_MIN)))) {
+        if (!$few && !pg_feedback_report_tells(array_sum($theirs), $theirs)) {
             break;
         }
 
-        $staff[] = $id;
-        $sum += $answers[$id];
+        $theirs[$id] = $answers[$id];
     }
 
-    $alone = $staff && ((count($staff) < 2) || ($sum < PG_FEEDBACK_STAFF_MIN));
-    $others = max(0, (int) $answered - array_sum($answers));
-
     return array(
-        'rows'  => array_map('strval', $staff),
-        'table' => $alone,
-        'total' => $alone && (($others === 0) || (($sum + $others) < PG_FEEDBACK_STAFF_MIN)),
+        'rows'  => array_map('strval', array_keys($theirs)),
+        'table' => pg_feedback_report_tells(array_sum($answers), $theirs),
+        'total' => pg_feedback_report_tells((int) $answered, $theirs),
     );
 }
 
 /**
- * The rows another grouping holds back: each one whose every answer belongs
- * to staff members held back (few), since its score is theirs. Where such
- * rows are not at least two people's with PG_FEEDBACK_STAFF_MIN answers
- * together, the Total less the rows shown would tell it: the next smallest
- * row goes with them, or the Total row where there is none. While the
- * report's totals are held back, a row with any answer of those people is
- * as well. An answer of no staff member is nobody's. Pure.
+ * The rows another grouping holds back: each one that tells the score of a
+ * staff member held back (pg_feedback_report_tells()). Where these rows
+ * together tell one as well, the Total less the rows shown would: the next
+ * smallest row goes with them, or the Total row where there is none. Pure.
  *
  * @param array $answers row key => answers
  * @param array $people  row key => (staff member => answers)
  * @param array $hold    pg_feedback_report_hold()
  * @return array rows (string[], every row held back), few (string[], those
- *               of staff members held back alone), table, total (bool)
+ *               that tell a score and have fewer than PG_FEEDBACK_STAFF_MIN
+ *               answers), table, total (bool)
  */
 function pg_feedback_report_hold_rows(array $answers, array $people, array $hold)
 {
     $held = array_flip($hold['rows']);
+    $rows = array();
     $few = array();
-    $further = array();
     $rest = array();
-    $whose = array();
-    $sum = 0;
+    $theirs = array();
 
     foreach ($answers as $key => $count) {
         $mine = array_intersect_key($people[$key] ?? array(), $held);
 
-        if (($count > 0) && $mine && (array_sum($mine) >= $count)) {
-            $few[] = (string) $key;
-            $whose += $mine;
-            $sum += $count;
-        } elseif ($mine && $hold['total']) {
-            $further[] = (string) $key;
+        if (pg_feedback_report_tells($count, $mine)) {
+            $rows[] = (string) $key;
+
+            if ($count < PG_FEEDBACK_STAFF_MIN) {
+                $few[] = (string) $key;
+            }
+
+            foreach ($mine as $id => $n) {
+                $theirs[$id] = ($theirs[$id] ?? 0) + $n;
+            }
         } elseif ($count > 0) {
             $rest[$key] = $count;
         }
@@ -384,21 +397,21 @@ function pg_feedback_report_hold_rows(array $answers, array $people, array $hold
 
     $table = $hold['total'];
 
-    if ($few && !$table && ((count($whose) < 2) || ($sum < PG_FEEDBACK_STAFF_MIN))) {
+    if (pg_feedback_report_tells(array_sum($theirs), $theirs)) {
         if ($rest) {
-            $further[] = (string) array_search(min($rest), $rest, true);
+            $rows[] = (string) array_search(min($rest), $rest, true);
         } else {
             $table = true;
         }
     }
 
-    return array('rows' => array_merge($few, $further), 'few' => $few, 'table' => $table, 'total' => $hold['total']);
+    return array('rows' => $rows, 'few' => $few, 'table' => $table, 'total' => $hold['total']);
 }
 
 /**
- * Why a row's figures are held back: few, a staff member with few answers
- * or a row of staff members held back alone; further, a row held back so
- * that no total tells such a score. Pure.
+ * Why a row's figures are held back: few, fewer than PG_FEEDBACK_STAFF_MIN
+ * answers of a staff member, or of staff members held back alone; further,
+ * any other row that would tell a score held back. Pure.
  *
  * @param array  $hold     the report's hold (pg_feedback_report_read())
  * @param string $grouping
@@ -683,8 +696,8 @@ function pg_feedback_report_where(array $scope, $touchpoint, array $bounds)
  * @param string[] $months
  * @return array cells (pg_feedback_report_fold()), whole (every send's
  *               cells, null when the grouping keeps every send), open, hold
- *               (rows: the keys held back, null for all; few: those of
- *               staff members held back alone; table: the Total
+ *               (rows: the keys held back, null for all; few: those
+ *               with few answers; table: the Total
  *               row; total: the report's totals; everything when a query
  *               failed), read (false when a query failed and the figures are not whole)
  */

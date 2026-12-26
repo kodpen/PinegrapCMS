@@ -17,7 +17,7 @@ description: GET /feedback/responses and GET /feedback/summary (FD7, customers:r
 
 ## Who sees what?
 - `customers:read`, as the Results screen opens for role <= 2 or role 3 with the contacts right.
-- `group=staff` below the manager role answers 403 `forbidden`; a staff row under 5 answers has `few` true, and so has a row of another group whose every answer belongs to staff members held back.
+- `group=staff` below the manager role answers 403 `forbidden`; a staff row under 5 answers has `few` true, and so has a row of another group with under 5 answers, all of one staff member held back.
 - A row with `held` true gives only sent and answered; with `total_held` the total does, and `open_followups` is null (`platform/feedback-report-totals.md`).
 - For role 3, `staff_user_id` and `owner_user_id` are null (the owner of a low booking or queue answer is the staff member, `pg_feedback_owner()`), and `contact_id` is null outside its contact groups (`pg_contact_owner_sql()` as `contact_ok`); the rows are not narrowed, as on the screen, but a `contact_id` filter lists only a contact in reach.
 
