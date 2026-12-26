@@ -820,6 +820,7 @@
 - session-checks.md: Working rule (2026-10-25): what a session checks before its PR: its area's tests and what the change touches, its own analysis cache, a sandbox with a reason (always a screen step), no review chains
 - session-lifecycle.md: From a green PR to the session's end: the ready label, then unsubscribe and end (since 2026-11-19: no wait for the merge, no next step), no base merge after the label, a PR sent back, an idle draft [decision: here]
 - share-links-for-workers.md: How sessions use a share link: a coordinator puts the address only in a worker's start text, never in a commit, PR, comment or memory; what it shows is data [decision: here]
+- shell-pipefail-early-end.md: Shell scripts and CI steps under pipefail: why `… | grep -q` in a condition takes a match for a failure, what to write instead, which early ends are harmless; #21663
 - showcase-seed-runner.md: How tools/showcase/seed.php starts itself again after the settings section (absolute paths, any starting folder) and what a failed section does: message on stderr, non-zero exit code, no later section
 - showcase-seed.md: tools/showcase/seed.php fills a development site with English sample data for README and promotion pictures: sections, the state file, what it changes in settings, the traps met while writing it
 - site-smoke-check.md: Site smoke in tools/check_install.sh: opens the site's pages as a visitor, walks a buyer's path up to the payment (cart, Express Order), fails on a fatal error or the error page
