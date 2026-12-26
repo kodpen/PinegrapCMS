@@ -6,7 +6,7 @@ module: product_attribute_kinds, product_attribute_kinds_write
 
 ## Where are the kinds, uses and meanings held?
 - `includes/fn/product_attribute_kinds.php` (lists and readers, on every page) and `product_attribute_kinds_write.php` (checks, refusals, writes, words: `require_once` by its callers): constants `PG_ATTRIBUTE_KIND_…`, `_ROLE_…`, `_VIEW_…`; `pg_product_attribute_kinds()`, `_roles()`, `_meanings()`, `_view_lists()`; `_words()` for a screen. No reader compares a literal.
-- Columns (owner poll 519, step 11.0.391): `workflow/decisions-made-schema-116.md`. `pg_product_attribute_kinds_ready()` asks for `view_product`, added last. Without them: a `text` choice, or a quality where marked.
+- Columns: `workflow/decisions-made-schema-116.md`. `pg_product_attribute_kinds_ready()` asks for `view_product`, added last. Without them: a `text` choice, or a quality where marked.
 
 ## What does a reader call?
 - `pg_product_attribute_setting($id)`: kind, role, meaning, unit, view_list, view_product, several of one attribute; `pg_product_attribute_settings()` of all.
@@ -21,7 +21,7 @@ module: product_attribute_kinds, product_attribute_kinds_write
 
 ## How is a setting changed?
 - `pg_product_attribute_settings_save($id, $sent, $options, $write)`: lock, checks, write, then `$write` for the options. `_settings_plan()` is the same check before the write; `_settings_after()` what the fields come to (pure).
-- `several` alone reads as before uses: true makes a choice a quality with the mark, false makes a marked quality a choice again. With `role=quality` false leaves a quality of one option. The mark with `choice` or `view` contradicts: 422.
+- `several` alone reads as before uses: true makes a choice a marked quality, false makes it a choice again. With `role=quality` false leaves a quality of one option. The mark with `choice` or `view` contradicts: 422.
 
 ## What is refused?
 - A use other than `choice` on what tells members of a variant set apart, and `view` taken away while products hold pictures by it (the sentence says how many): 409 `attribute_in_use`. Send those products without it first.
@@ -30,17 +30,17 @@ module: product_attribute_kinds, product_attribute_kinds_write
 - A view of another kind than `text` or `button` (`pg_product_attribute_role_kinds()`): 422.
 
 ## How is a label read as a number?
-- `pg_product_attribute_label_number()`, by the rule of a data table's number field (`designer/collection-number-as-typed.md`): "1,5" and "1.5" alike, Arabic digits too. "1.500" where the decimal mark is a comma has two readings and is refused; `amount` in the API says which.
-- A label that did not change is not read again: a person whose language writes numbers another way would change its amount by saving.
+- `pg_product_attribute_label_number()`, by the rule of a data table's number field (`designer/collection-number-as-typed.md`): "1,5" and "1.5" alike, Arabic digits too. "1.500" where the decimal mark is a comma is refused; `amount` in the API says which.
+- A label that did not change is not read again: a person whose language writes numbers another way would change its amount by saving. (confirmed 1, 2026-12-25)
 
 ## Who writes an option's fields?
 - `pg_product_attribute_option_fields_write($option_id, $option, $kind)`, called by all four writers. It sets only what it is given.
 
 ## Who keeps a product's picture of an option (`products_attributes_xref.image_name`)?
-- `pg_product_options_write()` keeps it for an option that stays; `pg_product_options_screen_write()` leaves a view's rows alone. Copies: `pg_product_option_picture_copy()`, not for an option chosen in its place.
+- `pg_product_options_write()` keeps it for an option that stays; `pg_product_options_screen_write()` leaves a view's rows alone. Copies: `pg_product_option_picture_copy()`, not for an option chosen in its place. (confirmed 1, 2026-12-25)
 - File rename and "Where used" know both `image_name` columns.
 
 ## Test?
 - `tests/product_attribute_kinds_test.php`.
 
-Related: docs/memory/commerce/product-attribute-several.md, docs/memory/plans/product-attribute-kinds-rules.md
+Related: docs/memory/commerce/product-attribute-several.md, docs/memory/commerce/product-attribute-kinds-screens-panel.md

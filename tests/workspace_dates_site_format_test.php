@@ -19,7 +19,9 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/clock_turn.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
 // Draws the lines in a fresh PHP (DATE_FORMAT and TIME_FORMAT are constants a
 // test run cannot define twice); null when PHP cannot be started again.
@@ -44,6 +46,7 @@ date_default_timezone_set($pg_zone);
 class db { public static $con = null; }
 require $pg_dir . '/functions.php';
 require $pg_dir . '/includes/workspace/bootstrap.php';
+require_once $pg_dir . '/includes/workspace/ai_kind_files.php';
 require_once $pg_dir . '/includes/workspace/assistants_fold.php';
 require_once $pg_dir . '/includes/fn/mail_sending_rows.php';
 require_once $pg_dir . '/includes/install/run.php';
@@ -141,9 +144,14 @@ PHP;
 		. "define('TIME_FORMAT', " . var_export($time_format, true) . ");\n"
 		. $script . "\n");
 
-	$lines = array();
-	$code = 1;
-	@exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr -d error_reporting=-1 ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	// Some lines say the time to the minute, beside what is expected of them.
+	list($lines, $code) = pg_test_in_one(PG_TEST_ONE_MINUTE, function () use ($file) {
+		$lines = array();
+		$code = 1;
+		@exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr -d error_reporting=-1 ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+
+		return array($lines, $code);
+	});
 	@unlink($file);
 
 	$result = json_decode(implode("\n", $lines), true);

@@ -1040,6 +1040,7 @@ function ws_assist_up_type_label($type, $fields, $status, $about)
 function ws_assist_up_change_label($row)
 {
     $type = (string) $row['record_type'];
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     $store = function_exists('ws_ai_store_card_type') ? ws_ai_store_card_type($type, (string) ($row['action'] ?? 'update')) : '';
 
     if ($store !== '') {
@@ -1095,6 +1096,8 @@ function ws_assist_up_record_label($type, $id)
     if ($type === 'redirect') {
         return '/' . (string) db_value("SELECT path FROM not_found_log WHERE id = '" . (int) $id . "'");
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
     if ($type === 'booking') {
         return ws_ai_agenda_booking_label((int) $id);

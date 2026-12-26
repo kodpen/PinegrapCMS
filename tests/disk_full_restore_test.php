@@ -57,12 +57,12 @@ function test_disk_full_restore_names_the_disk_not_the_database()
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 	$start = (int) strpos($source, '$install_restore_failed = function (');
 	$block = substr($source, $start, strpos($source, '};', $start) - $start);
-	$own = strpos($block, 'if ($message === pg_restore_state_error()) {');
+	$own = strpos($block, '} else if ($statement == \'\') {');
 	$disk = strpos($block, 'if (pg_restore_disk_error($message) == true) {');
 	$other = strpos($block, 'Please contact the software provider');
 
-	pg_assert_true($own !== false, 'the text has its own branch');
-	pg_assert_true(($own < $disk) && ($disk < $other), 'before the one of the database');
+	pg_assert_true($own !== false, 'a text of the restore itself has its own branch');
+	pg_assert_true(($disk < $own) && ($own < $other), 'before the one of the database');
 	pg_assert_contains('pg_restore_tables(pg_restore_prefix_new())', $block, 'what could not be removed is said');
 }
 

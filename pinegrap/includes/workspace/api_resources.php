@@ -7845,10 +7845,11 @@ function ws_api_change_fields_present($row, $action, $entry = array())
 
         $shown = ws_api_change_field_present($type, $name, $field, $action, $item, (int) $row['record_id']);
 
-        // A channel, a file, a note or contact groups by the name the card
-        // gives this reader.
+        // A channel, a file, a note, contact groups or calendars by the name
+        // the card gives this reader.
         if ((ws_change_points_to($type, $name) !== '') || ws_change_reader_field($type, $name)) {
             $shown['to_shown'] = array_column((array) ($entry['fields'] ?? array()), 'to', 'name')[$name] ?? $shown['to_shown'];
+            $item['to'] = array_column((array) ($entry['fields'] ?? array()), 'ids', 'name')[$name] ?? ($item['to'] ?? null);
         }
 
         // New records it names that are not made yet (change_new.php), beside

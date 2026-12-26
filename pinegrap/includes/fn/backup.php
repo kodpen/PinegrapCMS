@@ -1061,8 +1061,49 @@ function pg_backup_dump_note()
     $lines[] = '-- The daily visitor summary (visitor_stats_daily) and the hourly visitor';
     $lines[] = '-- chart (visitor_stats_hourly) are backed up with their rows.';
     $lines[] = '--';
+    $lines[] = '-- This file ends with a line that says how many tables it holds.';
+    $lines[] = '--';
 
     return implode(PHP_EOL, $lines) . PHP_EOL;
+}
+
+
+/**
+ * The last line of a backup's sql.sql, which the note at its start announces:
+ * a restore tells by it that the file is whole (pg_restore_dump_end()), and
+ * counts the tables against it. Written once everything before it is on disk.
+ *
+ * @param int $tables tables in the file
+ * @return string
+ */
+function pg_backup_dump_closing($tables)
+{
+    return '-- Pinegrap database backup ends: ' . (int) $tables . ' tables' . PHP_EOL;
+}
+
+
+/**
+ * The tables a dump of mysqldump.php holds, counted in the file by the heading
+ * each one has. The library's own hook leaves out the tables dumped without
+ * their rows. A text never starts a line: line breaks in it are escaped.
+ *
+ * @param string $path
+ * @return int
+ */
+function pg_backup_dump_tables($path)
+{
+    $tables = 0;
+    $handle = @fopen($path, 'rb');
+
+    while (($handle !== false) && (($line = fgets($handle)) !== false)) {
+        $tables += (strncmp($line, '-- Table structure for table `', 30) === 0) ? 1 : 0;
+    }
+
+    if ($handle !== false) {
+        fclose($handle);
+    }
+
+    return $tables;
 }
 
 
@@ -1094,6 +1135,7 @@ function pg_backup_dump_database($file)
     clearstatcache(true, $part);
 
     $note = pg_backup_dump_note();
+    $closing = pg_backup_dump_closing(pg_backup_dump_tables($part));
     $size = @filesize($part);
     $in = @fopen($part, 'rb');
     $out = ($in !== false) ? @fopen($file, 'wb') : false;
@@ -1102,7 +1144,8 @@ function pg_backup_dump_database($file)
     $written = ($size !== false)
         && ($out !== false)
         && (@fwrite($out, $note) === strlen($note))
-        && (@stream_copy_to_stream($in, $out) === $size);
+        && (@stream_copy_to_stream($in, $out) === $size)
+        && (@fwrite($out, $closing) === strlen($closing));
 
     if ($in !== false) {
         fclose($in);

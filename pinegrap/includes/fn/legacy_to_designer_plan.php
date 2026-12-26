@@ -318,6 +318,19 @@ function pg_ltd_widget_name($style_name, $kind)
 }
 
 /**
+ * Whether the widget made from a region starts with the editor's own layout
+ * in a moved design: the other kinds are drawn with the region's own markup
+ * (legacy_region_starters.php) and look as before.
+ *
+ * @param string $kind
+ * @return bool
+ */
+function pg_ltd_widget_new_look($kind)
+{
+    return in_array($kind, array('ad_region', 'comments'), true);
+}
+
+/**
  * The settings a widget made from a region node starts with: its kind and
  * the region's name, or for a login, cart or comments block region the
  * widget's defaults, the keys _swTypeDefaults() gives these kinds (the
@@ -1206,7 +1219,7 @@ function pg_ltd_type_file_code($page_id, $facts)
 function pg_ltd_plan_groups($p)
 {
     $out = array('editable' => array(), 'code' => array(), 'skipped' => array(), 'common' => false);
-    $editable = array('content' => array(), 'common' => array(), 'designer' => array(), 'widgets' => array(), 'types' => array());
+    $editable = array('content' => array(), 'common' => array(), 'designer' => array(), 'widgets' => array(), 'new_look' => array(), 'types' => array());
     $code = array();
     $layouts = 0;
     // Page name lists by the type setting that keeps a page a System region.
@@ -1233,7 +1246,7 @@ function pg_ltd_plan_groups($p)
         foreach ((array)($parts['common'] ?? array()) as $name) $editable['common'][] = (string)$name;
         foreach ((array)($parts['designer'] ?? array()) as $name) $editable['designer'][] = (string)$name;
         foreach (array_merge((array)$s['widgets'], (array)($parts['widgets'] ?? array())) as $w) {
-            $editable['widgets'][] = pg_ltd_widget_target_label($w);
+            $editable[pg_ltd_widget_new_look((string)$w['kind']) ? 'new_look' : 'widgets'][] = pg_ltd_widget_target_label($w);
         }
         foreach ((array)($s['stays'] ?? array()) as $r) $code[$r['type'] . "\n" . $r['name']] = $r;
         foreach ((array)($s['designer_php'] ?? array()) as $name) $code["designer_php\n" . $name] = array('type' => 'designer_php', 'name' => (string)$name);
@@ -1259,10 +1272,12 @@ function pg_ltd_plan_groups($p)
     }
 
     $labels = array('content' => lang('Page content'), 'common' => lang('Common regions'),
-                    'designer' => lang('Designer regions'), 'widgets' => lang('Menus and widgets'), 'types' => lang('Page types'));
+                    'designer' => lang('Designer regions'), 'widgets' => lang('Menus and widgets'),
+                    'new_look' => lang('New look'), 'types' => lang('Page types'));
     foreach ($editable as $key => $names) {
         $names = array_values(array_unique($names));
-        if ($names) $out['editable'][] = array('key' => $key, 'label' => $labels[$key], 'names' => $names);
+        if ($names) $out['editable'][] = array('key' => $key, 'label' => $labels[$key], 'names' => $names)
+            + ($key === 'new_look' ? array('reason' => lang('They look different after the move: check them.')) : array());
     }
     $out['common'] = !empty($editable['common']);
 
@@ -1320,7 +1335,7 @@ function pg_ltd_plan_groups_html($groups)
     $label = function ($text, $n) {
         return '<div class="pg-group-label">' . h($text) . ' <span class="pg-group-label-count">' . h(pg_format_number($n, 0)) . '</span></div>';
     };
-    $icons = array('content' => 'bi-file-earmark-richtext', 'common' => 'bi-layers', 'designer' => 'bi-bounding-box', 'widgets' => 'bi-grid-1x2', 'types' => 'bi-window-stack');
+    $icons = array('content' => 'bi-file-earmark-richtext', 'common' => 'bi-layers', 'designer' => 'bi-bounding-box', 'widgets' => 'bi-grid-1x2', 'new_look' => 'bi-palette', 'types' => 'bi-window-stack');
 
     $out = '';
     if ($groups['editable']) {
@@ -1328,7 +1343,8 @@ function pg_ltd_plan_groups_html($groups)
         $rows = '';
         foreach ($groups['editable'] as $r) {
             $total += count($r['names']);
-            $rows .= $row('pg-tone-teal', $icons[$r['key']], $r['label'], pg_format_number(count($r['names']), 0), $names($r['names']));
+            $rows .= $row(isset($r['reason']) ? 'pg-tone-amber' : 'pg-tone-teal', $icons[$r['key']], $r['label'], pg_format_number(count($r['names']), 0),
+                (isset($r['reason']) ? '<div class="pg-list-row-text">' . h($r['reason']) . '</div>' : '') . $names($r['names']));
         }
         $out .= $label(lang('Becomes editable'), $total) . '<div class="ltd-plan-rows">' . $rows . '</div>';
     }

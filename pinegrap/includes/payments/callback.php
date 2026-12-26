@@ -783,6 +783,38 @@ function pg_payment_notify_elsewhere($outcome, $answer, $order, $back = null)
 }
 
 /**
+ * The outcome of a refund the order does not record, when a refund of it got
+ * no clear answer: the message may be about that one, and cannot name its
+ * lines, so the line and the alert say where staff record it.
+ *
+ * @param array      $outcome pg_payment_notify_outcome()
+ * @param array|null $unclear pg_order_refund_unclear()
+ * @return array the outcome
+ */
+function pg_payment_notify_unclear_refund($outcome, $unclear)
+{
+    if (!is_array($unclear)) {
+        return $outcome;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_unclear.php');
+
+    $said = ' ' . pg_staff_lang(function () {
+        // Short: an alert is cut, and the button is what it is for.
+        return lang(array(
+            'string' => 'If this refund got no clear answer before: "{var:1}" > "{var:2}" on the order.',
+            'vars'   => array(lang('Refund'), pg_order_refund_record_label())));
+    });
+    $outcome['alert'] .= $said;
+
+    if (!empty($outcome['log'])) {
+        $outcome['log'][count($outcome['log']) - 1] .= $said;
+    }
+
+    return $outcome;
+}
+
+/**
  * Whether a cancelled order's payment was given back by the cancellation's
  * void: refund_status 'refunded' and a refund reference that is the
  * service's (pg_payment_cancel_outcome() writes the refund id, else the
@@ -1208,6 +1240,8 @@ function pg_payment_callback_receive()
     // money pays another invoice, the line and the alert say which. After the
     // till: a payment it wrote needs no recording by hand.
     if (($outcome['alert'] !== '') && ($answer['status'] === 'refunded') && is_array($order)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_unclear.php');
+        $outcome = pg_payment_notify_unclear_refund($outcome, pg_order_refund_unclear($order));
         $outcome = pg_payment_notify_elsewhere($outcome, $answer, $order, $back);
     }
 

@@ -819,6 +819,19 @@ function pg_volunteer_application_record($page_id, $form_id, $contact_id, $progr
 }
 
 /**
+ * The volunteer's name on a list row.
+ *
+ * @param array $row first_name, last_name, business_country, email_address
+ * @return string
+ */
+function _pg_volunteer_row_name(array $row)
+{
+    $name = pg_person_name($row['first_name'], $row['last_name'], $row['business_country']);
+
+    return ($name !== '') ? $name : (string) $row['email_address'];
+}
+
+/**
  * A programme's volunteers in some states, with the contact's name and
  * e-mail, their documents, approved minutes this year and show-up rate.
  *

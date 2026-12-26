@@ -80,8 +80,8 @@ function ws_parts()
                 'ws_ai_ready', 'ws_claude_ready', 'ws_claude_missing',
             ),
             'files' => array(
-                'agents', 'messages', 'claude', 'ai', 'model_agents', 'agent_activity',
-                'assistant_talk_think', 'ai_files', 'ai_images',
+                'access', 'agents', 'messages', 'claude', 'ai', 'model_agents',
+                'agent_activity', 'assistant_talk_think', 'ai_files', 'ai_images',
             ),
         ),
         // What Connections shows of the assistants and MCP servers.

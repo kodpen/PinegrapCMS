@@ -127,11 +127,13 @@ if (!$own) {
 }
 
 // A session whose secret begins with 0, as the columns that hold 0 do: the
-// check below compares whole secrets, not how they begin.
+// check below compares whole secrets, not how they begin. Opened again too
+// when the second turned meanwhile: the lifetimes are counted from $opened.
 do {
 	fresh();
+	$opened = time();
 	$one = api_storefront_session_open(S::$app, 2);
-} while (substr($one['refresh_token'], 25, 1) !== '0');
+} while ((substr($one['refresh_token'], 25, 1) !== '0') || (time() !== $opened));
 
 $row = api_row('SELECT * FROM auth_tokens');
 $out['row'] = array('kind' => $row['kind'], 'user_id' => (int) $row['user_id'], 'user_agent' => $row['user_agent']);
@@ -139,7 +141,7 @@ $secret = substr($one['refresh_token'], 25);
 $out['clear_in_row'] = array_keys(array_filter($row, function ($value) use ($one, $secret) {
 	return (strpos((string) $value, $one['access_token']) !== false) || (strpos((string) $value, $secret) !== false) || ((string) $value === hash('sha256', $secret));
 }));
-$out['lifetimes'] = array($one['access_expires'] - time(), $one['refresh_expires'] - time());
+$out['lifetimes'] = array($one['access_expires'] - $opened, $one['refresh_expires'] - $opened);
 $out['shopper'] = shopper($one['access_token']);
 S::$header = '';
 $out['guest'] = api_storefront_shopper();

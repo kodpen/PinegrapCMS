@@ -79,12 +79,19 @@ $_SESSION['software']['ecommerce']['view_verified_shipping_addresses']['state_id
 
 $output_state_options = '';
 
+// How many addresses each state has, counted once for every state.
+$state_counts = array();
+
+foreach ((array) db_items("SELECT state_id, COUNT(*) AS addresses FROM verified_shipping_addresses GROUP BY state_id") as $row) {
+    $state_counts[(int) $row['state_id']] = (int) $row['addresses'];
+}
+
 foreach (pg_geo_state_option_labels($states, $foreign_states) as $state) {
     $selected = ($state['id'] == ($_SESSION['software']['ecommerce']['view_verified_shipping_addresses']['state_id'] ?? '')) ? ' selected="selected"' : '';
 
     $output_state_label = h($state['label']);
 
-    $count = (int) db_value("SELECT COUNT(*) FROM verified_shipping_addresses WHERE state_id = '" . escape($state['id']) . "'");
+    $count = $state_counts[(int) $state['id']] ?? 0;
 
     $output_state_options .= '<option value="' . $state['id'] . '"' . $selected . '>' . $output_state_label . ' (' . pg_format_number($count, 0) . ')</option>';
 }

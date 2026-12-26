@@ -1696,6 +1696,7 @@ function _eo_apply_field_bindings(&$tree, $lf, $ship_rid = 0, &$renamed = null)
         if ($renamed) _eo_point_labels_at($tree, $renamed);
         _eo_name_unlabelled_controls($tree);
         pg_address_lengths_tree_stamp($tree);
+        pg_address_phone_errors_tree_mark($tree, $lf);
     }
 }
 
@@ -3372,15 +3373,17 @@ function _eo_render_billing_address($lf, $totals, $cfg)
     // A city row ($slot) takes the country's words, İlçe for Turkey
     // (pg_address_labels_html()).
     $country = ($get('billing_country') !== '') ? $get('billing_country') : _eo_default_country();
-    $row = function ($label, $name, $type = 'text', $value = '', $required = false, $extra = '', $slot = '', $star = null) use ($country) {
+    $row = function ($label, $name, $type = 'text', $value = '', $required = false, $extra = '', $slot = '', $star = null) use ($country, $lf) {
         $req = ($star !== null) ? $star : ($required ? ' <span class="text-danger">*</span>' : '');
         $req_attr = $required ? ' required' : '';
         $lab = ($slot !== '') ? pg_address_labels_html($label, $slot, 'billing_country', $country)
                               : array('text' => h($label), 'attrs' => '');
+        $marks = ($type === 'tel') ? pg_address_phone_box_marks($name, $lf) : array('', '', '');
         return '<div class="col-12 col-md-6 mb-3">'
              . '<label class="form-label small fw-semibold" for="' . h($name) . '"' . $lab['attrs'] . '>' . $lab['text'] . $req . '</label>'
-             . '<input type="' . h($type) . '" class="form-control" id="' . h($name) . '" name="' . h($name) . '"'
-             .   ' value="' . h($value) . '"' . $req_attr . ' ' . $extra . '>'
+             . '<input type="' . h($type) . '" class="form-control' . $marks[0] . '" id="' . h($name) . '" name="' . h($name) . '"'
+             .   ' value="' . h($value) . '"' . $req_attr . $marks[1] . ' ' . $extra . '>'
+             . $marks[2]
              . '</div>';
     };
 
@@ -3576,48 +3579,50 @@ function _eo_card_saved_html()
  */
 function _eo_hosted_card_html($amount_cents)
 {
-    $key = function_exists('pg_payment_hosted_card_driver') ? pg_payment_hosted_card_driver() : '';
+    return pg_db_not_keeping(function () use ($amount_cents) {
+        $key = function_exists('pg_payment_hosted_card_driver') ? pg_payment_hosted_card_driver() : '';
 
-    if ($key === '') {
-        return '';
-    }
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_saved.php');
-
-    $saves_card = pg_subscription_checkout_saves_card((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
-
-    if (((int) $amount_cents <= 0) && !$saves_card) {
-        return '';
-    }
-
-    $order = db_item("SELECT * FROM orders WHERE id = '" . (int) ($_SESSION['ecommerce']['order_id'] ?? 0) . "'");
-    $order = is_array($order) ? $order : array();
-    // A card kept for renewals is asked for before it is typed (Stripe's
-    // setup_future_usage), as the payment will ask for it.
-    $order['recurring'] = pg_payment_order_recurring((int) ($order['id'] ?? 0));
-    // The checkout shows a payment's waiting page (BLIK): submit_order.php
-    // echoes the page the driver answers.
-    $order['page_step'] = true;
-    $prepare = pg_payment_call($key, 'prepare', array($order, max(0, (int) $amount_cents)));
-    $client = (isset($prepare['client']) && is_array($prepare['client'])) ? $prepare['client'] : array();
-
-    // The total can fall to 0 or rise from it on the page itself (a shipping
-    // method, a tax): the service's other form goes along, and per_hundred,
-    // 100.00 in the service's units, from which the page's script works out
-    // the amount (assets/js/payment_hosted.js).
-    if ($saves_card && ($client !== array())) {
-        $other = pg_payment_call($key, 'prepare', array($order, ((int) $amount_cents > 0) ? 0 : 10000));
-
-        if ($other['success'] && ((int) $amount_cents > 0)) {
-            $prepare['client'] += array('other' => $other['client'], 'per_hundred' => ((int) ($client['amount'] ?? 0)) * 10000 / (int) $amount_cents);
-        } elseif ($other['success']) {
-            $prepare['client']['other'] = $other['client'] + array('per_hundred' => (int) ($other['client']['amount'] ?? 0));
+        if ($key === '') {
+            return '';
         }
-    }
 
-    return pg_payment_box($key, $prepare, null, !empty($client['blik'])
-        ? _eo_hosted_blik_choice_html(isset($client['payment_method_types']) ? (array) $client['payment_method_types'] : array())
-        : '');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_saved.php');
+
+        $saves_card = pg_subscription_checkout_saves_card((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+
+        if (((int) $amount_cents <= 0) && !$saves_card) {
+            return '';
+        }
+
+        $order = db_item("SELECT * FROM orders WHERE id = '" . (int) ($_SESSION['ecommerce']['order_id'] ?? 0) . "'");
+        $order = is_array($order) ? $order : array();
+        // A card kept for renewals is asked for before it is typed (Stripe's
+        // setup_future_usage), as the payment will ask for it.
+        $order['recurring'] = pg_payment_order_recurring((int) ($order['id'] ?? 0));
+        // The checkout shows a payment's waiting page (BLIK): submit_order.php
+        // echoes the page the driver answers.
+        $order['page_step'] = true;
+        $prepare = pg_payment_call($key, 'prepare', array($order, max(0, (int) $amount_cents)));
+        $client = (isset($prepare['client']) && is_array($prepare['client'])) ? $prepare['client'] : array();
+
+        // The total can fall to 0 or rise from it on the page itself (a shipping
+        // method, a tax): the service's other form goes along, and per_hundred,
+        // 100.00 in the service's units, from which the page's script works out
+        // the amount (assets/js/payment_hosted.js).
+        if ($saves_card && ($client !== array())) {
+            $other = pg_payment_call($key, 'prepare', array($order, ((int) $amount_cents > 0) ? 0 : 10000));
+
+            if ($other['success'] && ((int) $amount_cents > 0)) {
+                $prepare['client'] += array('other' => $other['client'], 'per_hundred' => ((int) ($client['amount'] ?? 0)) * 10000 / (int) $amount_cents);
+            } elseif ($other['success']) {
+                $prepare['client']['other'] = $other['client'] + array('per_hundred' => (int) ($other['client']['amount'] ?? 0));
+            }
+        }
+
+        return pg_payment_box($key, $prepare, null, !empty($client['blik'])
+            ? _eo_hosted_blik_choice_html(isset($client['payment_method_types']) ? (array) $client['payment_method_types'] : array())
+            : '');
+    });
 }
 
 /**
@@ -5087,15 +5092,17 @@ function _eo_render_shipping_section($recipients, $lf, $form_id, $widget_id, $in
         // The city row takes the country's words, İlçe for Turkey
         // (pg_address_labels_html()).
         $ship_country = ($get('country') !== '') ? $get('country') : _eo_default_country();
-        $row = function ($label, $field, $type = 'text', $required = false, $col = '6') use ($rid, $get, $ship_country) {
+        $row = function ($label, $field, $type = 'text', $required = false, $col = '6') use ($rid, $get, $ship_country, $lf) {
             $name = 'shipping_' . $rid . '_' . $field;
             $req = $required ? ' <span class="text-danger">*</span>' : '';
             $req_attr = $required ? ' required' : '';
             $lab = ($field === 'city') ? pg_address_labels_html($label, 'city', 'shipping_' . $rid . '_country', $ship_country)
                                        : array('text' => h($label), 'attrs' => '');
+            $marks = ($type === 'tel') ? pg_address_phone_box_marks($name, $lf) : array('', '', '');
             return '<div class="col-12 col-md-' . h($col) . ' mb-3">'
                  . '<label class="form-label small fw-semibold" for="' . h($name) . '"' . $lab['attrs'] . '>' . $lab['text'] . $req . '</label>'
-                 . '<input type="' . h($type) . '" class="form-control" id="' . h($name) . '" name="' . h($name) . '" value="' . h($get($field)) . '"' . $req_attr . '>'
+                 . '<input type="' . h($type) . '" class="form-control' . $marks[0] . '" id="' . h($name) . '" name="' . h($name) . '" value="' . h($get($field)) . '"' . $req_attr . $marks[1] . '>'
+                 . $marks[2]
                  . '</div>';
         };
 
@@ -5704,6 +5711,21 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         drawFigure('subtotal', visitorMoney(json.subtotal));
         drawFigure('discount', '-' + visitorMoney(json.discount));
         drawFigure('tax', json.tax_included || visitorMoney(json.tax));
+        // The tax by name, as pg_tax_lines_html() draws it.
+        (json.tax_lines || []).forEach(function (line, i, lines) {
+            document.querySelectorAll('.pg-eo-tax-formatted').forEach(function (el) {
+                var row = document.createElement('small');
+                row.className = 'pg-tax-line';
+                row.style.cssText = 'display: block; text-align: end; min-width: 9em; overflow-wrap: anywhere';
+                row.appendChild(document.createElement('bdi')).textContent = line.name;
+                if (lines.length > 1) {
+                    row.appendChild(document.createTextNode(' '));
+                    row.appendChild(document.createElement('bdi')).textContent = visitorMoney(line.amount);
+                    row.lastChild.style.whiteSpace = 'nowrap';
+                }
+                el.appendChild(row);
+            });
+        });
         if (json.tax_taken_out) {
             document.querySelectorAll('.pg-eo-tax-formatted').forEach(function (el) {
                 var note = document.createElement('small');

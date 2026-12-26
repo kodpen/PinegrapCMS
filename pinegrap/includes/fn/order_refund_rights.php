@@ -121,10 +121,12 @@ function pg_order_refund_cards_stopped_ids($order_id)
  * @param array  $units   order item id => units refunded
  * @param array  $kept    order item id => units the line keeps after it
  * @param string $today   Y-m-d
+ * @param bool   $gone    the money went out already: the unused cards stop,
+ *                        and a used one holds nothing back
  * @return array stop (the rows that go), used (the used card that keeps its
  *               line from being refunded, null for none)
  */
-function pg_order_refund_cards_pick(array $cards, array $units, array $kept, $today)
+function pg_order_refund_cards_pick(array $cards, array $units, array $kept, $today, $gone = false)
 {
     $picked = array('stop' => array(), 'used' => null);
 
@@ -137,7 +139,7 @@ function pg_order_refund_cards_pick(array $cards, array $units, array $kept, $to
         }));
         $needed = max(0, min((int) $count, count($own) - (int) ($kept[$item_id] ?? 0)));
 
-        if ($needed > count($unused)) {
+        if (!$gone && ($needed > count($unused))) {
             foreach ($own as $card) {
                 if ((int) $card['balance'] < (int) $card['amount']) {
                     return array('stop' => array(), 'used' => $card);
@@ -164,9 +166,10 @@ function pg_order_refund_cards_pick(array $cards, array $units, array $kept, $to
  *
  * @param int   $order_id
  * @param array $units order item id => units, not recorded as refunded yet
+ * @param bool  $gone  as for pg_order_refund_cards_pick()
  * @return array stop, used
  */
-function pg_order_refund_cards($order_id, array $units)
+function pg_order_refund_cards($order_id, array $units, $gone = false)
 {
     $none = array('stop' => array(), 'used' => null);
     $ids = implode(', ', array_filter(array_map('intval', array_keys($units))));
@@ -196,7 +199,7 @@ function pg_order_refund_cards($order_id, array $units)
 
     return pg_order_refund_cards_pick(array_filter($cards, function ($card) use ($stopped) {
         return !in_array((int) $card['id'], $stopped, true);
-    }), $units, $kept, date('Y-m-d'));
+    }), $units, $kept, date('Y-m-d'), $gone);
 }
 
 /**
@@ -402,6 +405,34 @@ function pg_order_refund_amount_text($order_id)
 }
 
 /**
+ * The used gift cards an order sold and what was spent from each: no refund
+ * or cancellation takes that back, so the box says it before the press.
+ *
+ * @param int        $order_id
+ * @param array|null $units    order item id => units, for these lines alone
+ * @return array a lang() argument a card, its values plain text
+ */
+function pg_order_refund_cards_spent_texts($order_id, $units = null)
+{
+    $lines = is_array($units) ? implode(', ', array_filter(array_map('intval', array_keys($units)))) : '';
+
+    if (is_array($units) && ($lines === '')) {
+        return array();
+    }
+
+    $cards = db_items(
+        "SELECT code, amount, balance FROM gift_cards
+        WHERE (order_id = '" . (int) $order_id . "') AND (balance < amount)" . (($lines !== '') ? " AND (order_item_id IN (" . $lines . "))" : '') . "
+        ORDER BY order_item_id, quantity_number, id");
+
+    return array_map(function ($card) {
+        return array(
+            'string' => 'The gift card {var:1} this order sold was used: {var:2} was spent from it, and that does not come back.',
+            'vars'   => array(pg_gift_card_log_code($card['code']), pg_order_log_money((int) $card['amount'] - (int) $card['balance'])));
+    }, is_array($cards) ? $cards : array());
+}
+
+/**
  * What refunding the chosen lines would take back, before the press: a
  * sentence for each folder and the membership that change and for each gift
  * card that stops. Writes nothing.
@@ -409,10 +440,13 @@ function pg_order_refund_amount_text($order_id)
  * @param int   $order_id
  * @param array $source     erp_order_refund_lines()
  * @param array $quantities refund line id => quantity (erp_order_refund_amount())
+ * @param bool  $recordable the box also offers to record a refund that went
+ *                          out: a used card then refuses the one that would
+ *                          be sent alone, and the texts are the recording's
  * @return array refusal (why the lines cannot be refunded, '' when they can),
  *               texts (plain text)
  */
-function pg_order_refund_back_texts($order_id, $source, array $quantities)
+function pg_order_refund_back_texts($order_id, $source, array $quantities, $recordable = false)
 {
     $order_id = (int) $order_id;
     $units = pg_credit_points_erp_quantities($order_id, $source, $quantities);
@@ -428,8 +462,17 @@ function pg_order_refund_back_texts($order_id, $source, array $quantities)
 
     $cards = pg_order_refund_cards($order_id, $units);
 
-    if ($cards['used'] !== null) {
-        return array('refusal' => pg_order_refund_card_used_text($cards['used']), 'texts' => array());
+    $refusal = ($cards['used'] !== null) ? pg_order_refund_card_used_text($cards['used']) : '';
+
+    if (($refusal !== '') && !$recordable) {
+        return array('refusal' => $refusal, 'texts' => array());
+    }
+
+    if ($refusal !== '') {
+        $refusal = lang(array(
+            'string' => 'Money was already taken from the gift card {var:1}, so these lines cannot be sent again. A refund of them that went out can be recorded.',
+            'vars'   => array(pg_gift_card_log_code($cards['used']['code']))));
+        $cards = pg_order_refund_cards($order_id, $units, true);
     }
 
     $order = db_item("SELECT id, user_id, contact_id, status, order_number" . (pg_schema_has('orders', 'type') ? ', type' : '') . " FROM orders WHERE id = '" . $order_id . "'");
@@ -473,7 +516,11 @@ function pg_order_refund_back_texts($order_id, $source, array $quantities)
             : lang(array('string' => 'The gift card {var:1} stops working.', 'vars' => array($code)));
     }
 
-    return array('refusal' => '', 'texts' => $texts);
+    foreach (($refusal !== '') ? pg_order_refund_cards_spent_texts($order_id, $units) : array() as $spent) {
+        $texts[] = lang($spent);
+    }
+
+    return array('refusal' => $refusal, 'texts' => $texts);
 }
 
 /**

@@ -21,7 +21,7 @@ description: Refund of a received return (PR #936): driver or recorded, suggeste
 ## What is written?
 - Money moved (amount > 0): `orders.refunded_amount += amount`, `order_refunds` row (`refund_type` `return` or `return_manual`, `transaction_id` = the driver's `refund_reference` (never the typed one) or a manual refund's typed reference, `notes` "Return request #N"). Order status and totals stay (only the order screen's full refund cancels).
 - The refund on the return itself (`refund_*`, 11.0.34): order-returns-refund-columns.md.
-- `pg_audit('update', 'order_return', …)` with the refund fields; a log line; the mail `pg_return_send_refund_mail()` (amount > 0; "the money goes back the way you paid" only for a driver).
+- `pg_audit('update', 'order_return', …)` with the refund fields; a log line; the refund mail: [[return-mail-tick]].
 - Affiliate commissions: `order-returns-full-commission.md`.
 - Tickets of the returned units: voided, places back (#10773, event-tickets-returns.md).
 

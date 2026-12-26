@@ -998,6 +998,53 @@ function pg_sheet_damaged_number($cell, $stored)
 }
 
 /**
+ * Whether a cell is a date as a spreadsheet shows it in a column that was
+ * given no format: a figure or a code it took for one. In Turkish 12.50 is
+ * shown and saved as Ara.50 and 5.10 as 05.Eki; in English 10-12 as 12-Oct. The month
+ * is in one of the languages a spreadsheet writes it in, the day and the year
+ * are digits; a whole date (10/05/2026) is one too. Pure.
+ *
+ * @param string $cell
+ * @return bool
+ */
+function pg_sheet_date_cell($cell)
+{
+    $cell = trim((string) $cell);
+
+    if (preg_match('/^(?:\d{1,2}([.\/-])\d{1,2}\1(?:\d{4}|\d{2})|\d{4}([.\/-])\d{1,2}\2\d{1,2})$/D', $cell) === 1) {
+        return true;
+    }
+
+    // Turkish; English, German, Dutch and the Nordic languages; French;
+    // Spanish, Portuguese and Italian; Russian.
+    $months = 'oca|şub|mar|nis|may|haz|tem|ağu|eyl|eki|kas|ara'
+        . '|jan|feb|mär|mrz|mrt|apr|mai|mei|maj|jun|jul|aug|sep|sept|oct|okt|nov|dec|dez|des'
+        . '|janv|févr|mars|avr|juin|juil|août|déc'
+        . '|ene|abr|ago|set|dic|fev|out|gen|mag|giu|lug|ott'
+        . '|янв|фев|мар|апр|май|июн|июл|авг|сен|окт|ноя|дек';
+
+    return preg_match('/^(?:\d{1,2}[.\s\/-]{1,2}(?:' . $months . ')\.?|(?:' . $months . ')[.\s\/-]{1,2}(?:\d{2}|\d{4}))$/iuD', $cell) === 1;
+}
+
+/**
+ * Whether a cell is the date a spreadsheet made of a stored code that reads
+ * as one: 10-12 comes back as 10.Ara or 12-Oct. An importer keeps the stored
+ * value then. Pure.
+ *
+ * @param string $cell   the cell of the imported file
+ * @param string $stored the value on file
+ * @return bool
+ */
+function pg_sheet_damaged_date($cell, $stored)
+{
+    $stored = trim((string) $stored);
+
+    return (trim((string) $cell) !== $stored)
+        && (preg_match('/^\d{1,4}[.\/-]\d{1,4}(?:[.\/-]\d{1,4})?$/D', $stored) === 1)
+        && pg_sheet_date_cell($cell);
+}
+
+/**
  * Why a code of the file that is not on file is not added: the spreadsheet
  * the export was opened in changed it. Added as read, 123 stood beside the
  * 00123 it was, and 1,23457E+15 was a code nobody holds.

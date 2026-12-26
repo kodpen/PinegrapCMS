@@ -483,10 +483,10 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
         }
 
         // Running low but not out yet -- the out of stock count above already
-        // covers zero. Only where the shop has set a threshold of its own; a
-        // made-up line would call a shop that keeps two of everything short of
-        // stock every single day.
-        $low_stock_where = pg_product_low_stock_where(pg_product_stock_threshold());
+        // covers zero. Only where the shop has set a threshold or a product has a
+        // minimum of its own; a made-up line would call a shop that keeps two of
+        // everything short of stock every single day.
+        $low_stock_where = pg_product_low_stock_site_where();
 
         if ($low_stock_where !== '') {
             $sig['low_stock'] = (int) db_value("SELECT COUNT(*) FROM products WHERE " . $low_stock_where . pg_catalog_bin_live_sql('products'));
@@ -1505,10 +1505,13 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
     }
 
     if (((int) $sig['low_stock']) > 0) {
-        $greeting_plain[] = array('topic' => 'stock', 'text' => lang(array(
-            'string' => '{var:1} product{suffix:1} {suffix:2} down to the last few, though not out yet.',
-            'vars'   => pg_format_number($sig['low_stock'], 0),
-            'suffix' => array(($sig['low_stock'] == 1) ? '' : 's', ($sig['low_stock'] == 1) ? 'is' : 'are'))));
+        $low_stock_vars = pg_format_number($sig['low_stock'], 0);
+        $low_stock_suffix = array(($sig['low_stock'] == 1) ? '' : 's', ($sig['low_stock'] == 1) ? 'is' : 'are');
+
+        // A product at its own minimum may have many left, or none.
+        $greeting_plain[] = array('topic' => 'stock', 'text' => pg_product_stock_minimums_used()
+            ? lang(array('string' => '{var:1} product{suffix:1} {suffix:2} running low in stock.', 'vars' => $low_stock_vars, 'suffix' => $low_stock_suffix))
+            : lang(array('string' => '{var:1} product{suffix:1} {suffix:2} down to the last few, though not out yet.', 'vars' => $low_stock_vars, 'suffix' => $low_stock_suffix)));
     }
 
     if (((int) $sig['forms_today']) > 0) {

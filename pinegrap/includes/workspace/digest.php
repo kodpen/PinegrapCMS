@@ -570,6 +570,7 @@ function ws_digest_settings_values()
 
     if ($digest['on'] && ($channel_name !== '') && isset($writers[$digest['writer']])) {
         $app = (($digest['writer'] === 'ai') && function_exists('ws_ai_app')) ? ws_ai_app() : null;
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_ai.php');
         $asker = (($digest['writer'] === 'ai') && function_exists('ws_digest_ai_asker_id'))
             ? ws_digest_ai_asker_id($digest, $app ? (int) $app['owner_user_id'] : 0) : 0;
         $problem = ws_digest_problem($digest, ws_channel((int) $digest['channel_id']), ($asker > 0) && (bool) ws_ai_viewer($asker));

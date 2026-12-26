@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_fill.php');
 
 // The gasket's shop asked in a process of its own; null without SQLite.
 function product_several_goes_out_test_shop($marked, $more = array())

@@ -63,6 +63,8 @@ $queries = 0;
 function e($value) { return str_replace("\'", "\'\'", (string) $value); }
 function db_items($sql) { global $db, $queries; $queries++; return $db->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_values($sql) { global $db, $queries; $queries++; return $db->query($sql)->fetchAll(PDO::FETCH_COLUMN); }
+function db_page_items($sql) { return db_items($sql); }
+function pg_page_read($text, $read) { return call_user_func($read); }
 function pg_recycle_bin_folder_ids() { return array(90); }
 function counted($call) { global $queries; $queries = 0; $value = $call(); return array($value, $queries); }
 require_once(PG_FUNCTIONS_DIR . "/includes/fn/shop_pictures.php");

@@ -6142,7 +6142,7 @@ const StyleDesigner = (function () {
     // walk finds the first matching id in the wrong tree and returns its parent
     // — corrupting drag/drop. Callers always hand us real node references, so
     // reference equality is the correct semantic. Same fix as `_nodeInTree`.
-    // ── Drag-time parent index ──────────────────────────────────────────
+    // ── Drag-time and draw-time parent index ────────────────────────────
     //
     // While a drag is in flight the tree does not change, so "who is this
     // node's parent" has one answer for the whole gesture. Without an index
@@ -6158,15 +6158,23 @@ const StyleDesigner = (function () {
     // so a new drag builds a new one and the end of a drag drops it;
     // saveState() drops it as well, since every mutation passes through
     // there and a mutated tree must not be answered from a stale index.
-    var _parentIndex = null;   // { owner: dragData, maps: Map<root, Map<node, parent>> }
+    //
+    // Drawing the canvas or the Layers tree asks the same question for every
+    // node, several times a node and once more for each ancestor, and changes
+    // no node's place while it runs: _parentIndexHeld() keeps one index for
+    // the length of that draw. Without it a page of 3,600 blocks spent
+    // seconds walking its tree on every render.
+    var _parentIndex = null;   // { owner: dragData, held: bool, maps: Map<root, Map<node, parent>> }
     var _lockedIndex = null;   // { owner: dragData, map:  Map<node, lockedAncestorOrNull> }
 
     function _dragIndexDrop() { _parentIndex = null; _lockedIndex = null; }
 
     function _parentIndexFor(root) {
-        if (!dragData) { _parentIndex = null; return null; }
-        if (!_parentIndex || _parentIndex.owner !== dragData) {
-            _parentIndex = { owner: dragData, maps: new Map() };
+        if (!_parentIndex || !_parentIndex.held) {
+            if (!dragData) { _parentIndex = null; return null; }
+            if (!_parentIndex || _parentIndex.owner !== dragData) {
+                _parentIndex = { owner: dragData, held: false, maps: new Map() };
+            }
         }
         var map = _parentIndex.maps.get(root);
         if (!map) {
@@ -6181,6 +6189,15 @@ const StyleDesigner = (function () {
             _parentIndex.maps.set(root, map);
         }
         return map;
+    }
+
+    // Runs `draw`, which reads the trees and moves, adds or removes no node,
+    // with one parent index for all of it, and drops the index at its end. A
+    // draw inside another or during a drag uses the index already there.
+    function _parentIndexHeld(draw) {
+        if (dragData || (_parentIndex && _parentIndex.held)) return draw();
+        _parentIndex = { owner: null, held: true, maps: new Map() };
+        try { return draw(); } finally { _parentIndex = null; }
     }
 
     function findParent(node, root) {
@@ -8196,7 +8213,10 @@ const StyleDesigner = (function () {
             // <img> is wrapped in <div class="ratio ratio-Xx Y"> so Bootstrap enforces
             // the aspect ratio (plain .ratio on <img> doesn't work — it needs the
             // wrapper div + direct-child absolute positioning).
-            defaultProps: { src: '', alt: 'Image', width: '', height: '', fluid: false, rounded: false, objectPosition: '', aspectRatio: '', cssClass: '' },
+            // No alt: it is the author's to write, in the site's language. A
+            // missing one is undecided, which the audit names; an alt of ''
+            // would say the picture is decorative (_sdAuditAltDecided()).
+            defaultProps: { src: '', width: '', height: '', fluid: false, rounded: false, objectPosition: '', aspectRatio: '', cssClass: '' },
             render: function (doc, p) {
                 var inner;
                 if (p.src && p.src.trim() !== '') {
@@ -8524,7 +8544,9 @@ const StyleDesigner = (function () {
             // labels + options auto-filled.
             //
             // Render styles (designer choice via Options panel):
-            //   • select        — native <select> dropdown (default)
+            //   • select        — by the attribute's kind: a native <select>
+            //                     for a text, dots, small pictures or
+            //                     buttons for the others (default)
             //   • radio         — vertical list of radio buttons + labels
             //   • button_group  — Bootstrap btn-group radio toggle row
             //   • button_list   — vertical stack of full-width buttons
@@ -8559,7 +8581,7 @@ const StyleDesigner = (function () {
                     // sd-editor-ph: a sample, left out of the canvas audit.
                     s.className = 'sd-editor-ph';
                     s.setAttribute('inert', '');
-                    s.innerHTML = _sdVariantAttrHtml(_sdVariantAttrCfg(p), SD_VARIANT_ATTR_SAMPLE, SD_VARIANT_ATTR_PICKED)
+                    s.innerHTML = _sdVariantAttrStyles() + _sdVariantAttrHtml(_sdVariantAttrCfg(p), SD_VARIANT_ATTR_SAMPLE, SD_VARIANT_ATTR_PICKED, _sdVariantAttrLooks())
                         + '<div class="small text-body-secondary fst-italic">' + esc(_sdT('The backend fills one copy for each attribute (Color, Size, …)')) + '</div>';
                     return s;
                 }
@@ -8568,7 +8590,7 @@ const StyleDesigner = (function () {
                 d.className = 'border border-primary border-dashed rounded p-2 sd-editor-ph ' + (p.cssClass || '');
                 d.style.opacity = '0.85';
                 var styleLabels = {
-                    select:       _sdT('Select dropdown'),
+                    select:       _sdT('By the kind of the attribute'),
                     radio:        _sdT('Radio list'),
                     checkbox:     _sdT('Checkbox row'),
                     button_group: _sdT('Button group (horizontal)'),
@@ -9599,6 +9621,9 @@ const StyleDesigner = (function () {
         _SD_BX + '.row > .sd-wrap > .sd-loop-area > .sd-wrap:not([data-sd-type="col"]):hover:not(.sd-selected) > ' + _SD_FX_EL + ' { outline:1px solid rgba(13,110,253,.35) !important; outline-offset:-1px !important; }',
         '.sd-ghost-note { font-weight:400; text-transform:none; letter-spacing:0; opacity:.85; }',
         '.sd-wrap.sd-loop-single > .sd-loop-area > .sd-loop-band { display:none; }',
+        // A classic theme hides its menu until its script has set it up once;
+        // a list drawn again after that would stay hidden here.
+        'ul.software_menu { visibility:visible !important; }',
         '.sd-loop-band .bi { font-size:.85rem; line-height:1; }',
         // One line whatever the width: a narrow loop area (a ticker, a sidebar
         // list) used to wrap the band into four lines over its content.
@@ -14241,10 +14266,28 @@ const StyleDesigner = (function () {
             if (unposWraps.indexOf(w) === -1) w.classList.remove('sd-fx-unpos');
         });
         unposWraps.forEach(function (w) { if (!w.classList.contains('sd-fx-unpos')) w.classList.add('sd-fx-unpos'); });
-        canvasDoc.querySelectorAll('.sd-loop-area').forEach(function (la) {
-            _sdFxLoopArea(la, win);
-            _sdFxGhostImageSizes(la);
+        _sdFxLoopAreas(canvasDoc.querySelectorAll('.sd-loop-area'), win);
+    }
+
+    // Lays out the loop areas (in document order) a depth at a time: every
+    // area of one depth is read, then all of them are written. A read after
+    // each write restyled the canvas once a list. An area inside another
+    // reads the layout the outer one's write gives its parent, so the outer
+    // depth is written before the inner one is read; areas of one depth never
+    // hold each other.
+    function _sdFxLoopAreas(areas, win) {
+        var levels = [], depths = new Map();
+        areas.forEach(function (la) {
+            var outer = la.parentElement ? la.parentElement.closest('.sd-loop-area') : null;
+            var d = outer ? (depths.get(outer) || 0) + 1 : 0;
+            depths.set(la, d);
+            (levels[d] || (levels[d] = [])).push(la);
         });
+        levels.forEach(function (level) {
+            var wants = level.map(function (la) { return _sdFxLoopArea(la, win); });
+            level.forEach(function (la, i) { _sdFxLoopWrite(la, wants[i]); });
+        });
+        areas.forEach(_sdFxGhostImageSizes);
     }
 
     // A loop area's records are rendered straight into its parent — usually a
@@ -14257,6 +14300,7 @@ const StyleDesigner = (function () {
     // at a full line it pushed Previous and Next out of the widget's frame.
     var _SD_FX_LOOP_PROPS = ['display', 'flex-direction', 'flex-wrap', 'justify-content', 'align-items', 'align-content',
         'row-gap', 'column-gap', 'flex', 'width', 'min-width', 'grid-column', 'grid-template-columns', 'justify-items'];
+    // The styles a loop area takes (read only; _sdFxLoopWrite() writes them).
     function _sdFxLoopArea(la, win) {
         var want = {};
         var lw = la.parentElement;
@@ -14280,8 +14324,12 @@ const StyleDesigner = (function () {
                 'align-items': cs.alignItems, 'justify-items': cs.justifyItems
             };
         }
-        // Written only where it differs: a pass that changes nothing leaves
-        // the records alone instead of making the browser restyle them all.
+        return want;
+    }
+
+    // Written only where it differs: a pass that changes nothing leaves the
+    // records alone instead of making the browser restyle them all.
+    function _sdFxLoopWrite(la, want) {
         _SD_FX_LOOP_PROPS.forEach(function (k) {
             var v = want[k] || '';
             if (la.style.getPropertyValue(k) === v) return;
@@ -15016,7 +15064,7 @@ const StyleDesigner = (function () {
         var open = _sdCanvasOpenCapture(old);
         injectGoogleFonts();
         _sdSharedOpen = {};
-        var el = buildNodeEl(node);
+        var el = _parentIndexHeld(function () { return buildNodeEl(node); });
         old.parentNode.replaceChild(el, old);
         _sdCanvasGapSync(el, node);
         _sdCanvasRedrawnEl = el;
@@ -15108,7 +15156,7 @@ const StyleDesigner = (function () {
         // A shared tree left marked open by an interrupted render would draw
         // as a loop from now on; every full render starts clean.
         _sdSharedOpen = {};
-        if (tree) canvasDoc.body.appendChild(buildNodeEl(tree));
+        if (tree) canvasDoc.body.appendChild(_parentIndexHeld(function () { return buildNodeEl(tree); }));
         canvasDoc._sdDrawn = true;
         canvasDoc.body._sdDrawnPage = _page;
         _sdCanvasOpenRestore(canvasDoc, _openToggleables, _sdFindNodeForEl);
@@ -20273,7 +20321,15 @@ const StyleDesigner = (function () {
             return '<div class="pg-sw-filters-offcanvas border rounded">'
                 + _sdCatalogSectionHtml('filters_offcanvas', { price_filter_enabled: true, stock_filter_enabled: true, show_attribute_filters: true }) + '</div>';
         },
+        // The picker in the widget's style, by the attributes' kinds without
+        // one (SD_VARIANT_ATTR_SAMPLE).
         '__variant_picker': function () {
+            var style = (_sysWidgetRenderCfg && _sysWidgetRenderCfg.variant_render_style) || '';
+            var looks = style ? null : _sdVariantAttrLooks();
+            if (looks || (style && style !== 'select')) {
+                return _sdVariantAttrStyles() + '<div class="pg-civ-variant-picker mb-3" inert>'
+                    + _sdVariantAttrHtml(_sdVariantAttrCfg({ renderStyle: style }), SD_VARIANT_ATTR_SAMPLE, SD_VARIANT_ATTR_PICKED, looks) + '</div>';
+            }
             return '<div class="pg-civ-variant-picker mb-3"><label class="form-label">' + esc(_sdT('Size')) + '</label>' +
                    '<select class="form-select" disabled><option>M</option></select></div>';
         },
@@ -20651,11 +20707,36 @@ const StyleDesigner = (function () {
                 entry.key  = key;
                 entry.rows = (res && res.status === 'success' && Array.isArray(res.rows)) ? res.rows : [];
                 entry.pending = null;
-                if (typeof renderCanvas === 'function') renderCanvas();
+                _sdGhostsDraw(true);
             }).catch(function () {
                 if (entry.pending === key) { entry.key = key; entry.rows = []; entry.pending = null; }
+                _sdGhostsDraw(false);
             });
         }, 600);
+    }
+
+    // Draws the records that arrived. A page asks for each of its lists at
+    // once and every answer needs the whole canvas drawn again, so answers
+    // are drawn together: when none is on its way any more, or
+    // _SD_GHOST_WAIT ms after the first one not drawn yet, so a slow list
+    // does not hold the others back. `got`: an answer to draw came (a failed
+    // request draws nothing, it only may be the last one waited for).
+    var _SD_GHOST_WAIT = 1000;
+    var _sdGhostDrawTimer = 0;
+    function _sdGhostsDraw(got) {
+        if (!got && !_sdGhostDrawTimer) return;
+        var waits = Object.keys(_sdGhostCache).some(function (sid) { return !!_sdGhostCache[sid].pending; });
+        if (waits) {
+            if (!_sdGhostDrawTimer) _sdGhostDrawTimer = setTimeout(_sdGhostsDrawNow, _SD_GHOST_WAIT);
+            return;
+        }
+        _sdGhostsDrawNow();
+    }
+
+    function _sdGhostsDrawNow() {
+        clearTimeout(_sdGhostDrawTimer);
+        _sdGhostDrawTimer = 0;
+        renderCanvas();
     }
 
     function _sdAppendGhosts(doc, inner, sid, cached, cfg) {
@@ -22349,10 +22430,14 @@ const StyleDesigner = (function () {
             __opt_in_label: _sdSiteWord('opt_in_label') || _sdT('Send me news and offers by e-mail'),
             __member_id_label: _sdSiteWord('member_id_label') || _sdT('Member ID'),
             // The member.
-            __username: 'alex', username: 'alex', account_id: '3',
+            __username: 'alex', username: 'alex', __user_username: 'alex', __user_badge_class: 'software_badge', account_id: '3',
             __email: email, __email_address: email, email_address: email, __user_email: email,
             __user_name: full, __user_first_name: bill[0], __user_initials: initials, __display_name: full,
             __store_credit_balance: '₺35,00',
+            // The sentences of the lists that hold only the newest rows.
+            __orders_note: _sdT('Showing the newest {var:1} of {var:2} orders. An older one opens from the link in its e-mail; if you no longer have it, please contact us.', ['50', '180']),
+            __subscriptions_note: _sdT('Showing the newest {var:1} of {var:2} subscriptions. For an older one, please contact us.', ['50', '180']),
+            __tickets_note: _sdT('Showing the newest {var:1} of {var:2} orders with tickets. Older tickets open from the link in their e-mail; if you no longer have it, please contact us.', ['50', '180']),
             // The referral programme: a smallest order set, one reward kept.
             __referral_reward: '₺50,00', __referral_smallest: '₺250,00', __referral_count: '1', __referral_earned: '₺50,00',
             __referral_whatsapp_url: '#', __referral_email_url: '#', __referral_x_url: '#', __referral_facebook_url: '#',
@@ -25008,7 +25093,7 @@ const StyleDesigner = (function () {
                                     ])
                                 ]),
                                 createNode('col', { xs: '12', sm: '', md: '', lg: '6', xl: '', xxl: '', offsetXs: '', offsetMd: '', order: '', cssClass: '' }, [
-                                    createNode('content', { contentType: 'image', src: 'https://picsum.photos/800/500', alt: _sdT('Hero image'), fluid: true, rounded: true, cssClass: 'shadow' })
+                                    createNode('content', { contentType: 'image', src: 'https://picsum.photos/800/500', fluid: true, rounded: true, cssClass: 'shadow' })
                                 ])
                             ])
                         ])
@@ -25423,7 +25508,7 @@ const StyleDesigner = (function () {
                 if (ctype === 'image-grid') {
                     var _igCell = function (n, seed) {
                         return createNode('col', { xs: '6', sm: '', md: '4', lg: '', xl: '', xxl: '', offsetXs: '', offsetMd: '', order: '', cssClass: '', customName: _sdT('Gallery Cell {var}', n) }, [
-                            createNode('content', { contentType: 'image', src: 'https://picsum.photos/seed/' + seed + '/600/600', alt: _sdT('Gallery image {var}', n), cssClass: 'img-fluid rounded shadow-sm w-100 object-fit-cover pg-ratio-1x1'
+                            createNode('content', { contentType: 'image', src: 'https://picsum.photos/seed/' + seed + '/600/600', cssClass: 'img-fluid rounded shadow-sm w-100 object-fit-cover pg-ratio-1x1'
  })
                         ]);
                     };
@@ -25446,7 +25531,7 @@ const StyleDesigner = (function () {
                     var _imCell = function (n, seed, ratio) {
                         return createNode('semantic', { tag: 'div', cssClass: 'col', customName: _sdT('Masonry Cell {var}', n) }, [
                             createNode('semantic', { tag: 'div', cssClass: 'ratio ratio-' + ratio + ' rounded overflow-hidden shadow-sm', customName: _sdT('Ratio Frame') }, [
-                                createNode('content', { contentType: 'image', src: 'https://picsum.photos/seed/' + seed + '/800/800', alt: _sdT('Masonry image {var}', n), cssClass: 'w-100 h-100 object-fit-cover'
+                                createNode('content', { contentType: 'image', src: 'https://picsum.photos/seed/' + seed + '/800/800', cssClass: 'w-100 h-100 object-fit-cover'
  })
                             ])
                         ]);
@@ -26267,7 +26352,7 @@ const StyleDesigner = (function () {
                             createNode('row', { gutter: '4', justify: '', align: '', cssClass: '', customName: _sdT('Blog Row') }, [
                                 createNode('col', { xs: '12', sm: '', md: '', lg: '7', xl: '', xxl: '', offsetXs: '', offsetMd: '', order: '', cssClass: '', customName: _sdT('Featured Col') }, [
                                     createNode('semantic', { tag: 'article', cssClass: 'card border-0 shadow-sm h-100 overflow-hidden', customName: _sdT('Featured Card') }, [
-                                        createNode('content', { contentType: 'image', src: 'https://picsum.photos/seed/blogFeat/900/500', alt: _sdT('Featured'), cssClass: 'card-img-top object-fit-cover pg-ratio-16x9'
+                                        createNode('content', { contentType: 'image', src: 'https://picsum.photos/seed/blogFeat/900/500', cssClass: 'card-img-top object-fit-cover pg-ratio-16x9'
  }),
                                         createNode('semantic', { tag: 'div', cssClass: 'card-body p-4', customName: _sdT('Featured Body') }, [
                                             createNode('content', { contentType: 'heading', tag: 'span', text: _sdT('Featured'), cssClass: 'badge text-bg-warning mb-2' }),
@@ -26826,7 +26911,7 @@ const StyleDesigner = (function () {
                                 createNode('semantic', { tag: 'div', cssClass: 'card shadow border-0 overflow-hidden', customName: _sdT('Newsletter Card') }, [
                                     createNode('semantic', { tag: 'div', cssClass: 'row g-0', customName: _sdT('Card Row') }, [
                                         createNode('semantic', { tag: 'div', cssClass: 'col-md-5 d-none d-md-block', customName: _sdT('Image Col') }, [
-                                            createNode('content', { contentType: 'image', src: 'https://picsum.photos/seed/newsletter/600/500', alt: _sdT('Newsletter'), cssClass: 'img-fluid h-100 w-100 object-fit-cover'
+                                            createNode('content', { contentType: 'image', src: 'https://picsum.photos/seed/newsletter/600/500', cssClass: 'img-fluid h-100 w-100 object-fit-cover'
  })
                                         ]),
                                         createNode('semantic', { tag: 'div', cssClass: 'col-md-7', customName: _sdT('Content Col') }, [
@@ -29216,7 +29301,7 @@ const StyleDesigner = (function () {
                         };
                         return _bkSection('py-4 border-bottom', _sdT('News (Markets Strip)'), [
                             _bkDiv('d-flex flex-wrap align-items-baseline justify-content-between gap-2 pt-2 mb-3 border-top border-2 border-primary', _sdT('Section Header'), [
-                                _bkH('h2', _sdT('Markets'), 'h5 fw-bold mb-0'),
+                                _bkH('h2', _sdT('Financial Markets'), 'h5 fw-bold mb-0'),
                                 _bkDiv('d-flex align-items-center gap-1 small text-body-secondary', _sdT('Update Line'), [
                                     _bkIcon('bi-clock'),
                                     _bkH('span', _sdT('Last updated')),
@@ -30649,7 +30734,7 @@ const StyleDesigner = (function () {
                 // ── Figure ──
                 if (ctype === 'figure') {
                     return createNode('semantic', { tag: 'figure', cssClass: 'figure', customName: _sdT('Figure') }, [
-                        createNode('content', { contentType: 'image', src: '', alt: _sdT('Figure image'), cssClass: 'figure-img img-fluid rounded' }),
+                        createNode('content', { contentType: 'image', src: '', cssClass: 'figure-img img-fluid rounded' }),
                         createNode('semantic', { tag: 'figcaption', cssClass: 'figure-caption', customName: _sdT('Caption') }, [
                             createNode('content', { contentType: 'text', text: _sdT('A caption for the figure.') })
                         ])
@@ -33045,9 +33130,32 @@ const StyleDesigner = (function () {
         if (!_sdOptSearchRefine()) _sdPropsSearchEmpty(shown.length ? '' : typed);
     }
 
+    // Marks a tab holder `sd-tabs-tight` while one of its words (`txt`, a
+    // selector) would be cut; the stylesheet then draws the tabs not open as
+    // icons. Measured with the words on, when the holder or a tab changes
+    // its size: a word's length is the language's, no fixed width fits all.
+    function _sdTabsFit(holder, txt) {
+        if (!holder || typeof ResizeObserver !== 'function') return;
+        var frame = 0;
+        var fit = function () {
+            frame = 0;
+            if (!holder.clientWidth) return;
+            holder.classList.remove('sd-tabs-tight');
+            var cut = Array.prototype.some.call(holder.querySelectorAll(txt), function (t) {
+                return t.clientWidth > 0 && t.scrollWidth > t.clientWidth;
+            });
+            holder.classList.toggle('sd-tabs-tight', cut);
+        };
+        // In a frame of its own: a class set inside the observer's call
+        // changes sizes it watches.
+        var seen = new ResizeObserver(function () { if (!frame) frame = requestAnimationFrame(fit); });
+        seen.observe(holder);
+        Array.prototype.forEach.call(holder.children, function (tab) { seen.observe(tab); });
+    }
+
     // One palette tab: its word, and the rail's icon for it, shown in place
-    // of the word when the column is under 230 px and the tab is not open
-    // (CSS); the word stays in the tip.
+    // of the word when the column is under 230 px or the words do not fit
+    // (_sdTabsFit()) and the tab is not open (CSS); the word stays in the tip.
     function _sdPalTabHTML(key, label, active) {
         return '<button type="button" class="sd-panel-tab' + (active ? ' active' : '') + '" data-tab="' + key + '" title="' + esc(label) + '">' +
             '<span class="bi ' + (_SD_RAIL_ICONS[key] || 'bi-grid') + ' sd-pal-tab-ic" aria-hidden="true"></span>' +
@@ -33411,6 +33519,7 @@ const StyleDesigner = (function () {
         // ── Panel tab switching: Components ↔ Shared ─────────────────────────
         var _panelTabs = document.getElementById('sd-panel-tabs');
         if (_panelTabs) {
+            _sdTabsFit(_panelTabs, '.sd-pal-tab-txt');
             _panelTabs.addEventListener('click', function(e) {
                 var btn = e.target.closest('.sd-panel-tab');
                 if (!btn) return;
@@ -39056,7 +39165,9 @@ const StyleDesigner = (function () {
 
         // Skip root node — its children render directly under the locked <body> row
         if (tree && tree.children) {
-            tree.children.forEach(function(child) { buildTreeItems(list, child, 1); });
+            _parentIndexHeld(function () {
+                tree.children.forEach(function(child) { buildTreeItems(list, child, 1); });
+            });
         }
         _sdCopyOneTree(list);
         // What the rows were drawn from (_sdTreeSelectInPlace()).
@@ -41504,8 +41615,12 @@ const StyleDesigner = (function () {
     function _sdTreeRowHint(node, max) {
         function own(n) {
             var p = (n && n.props) || {};
-            var t = String(p.text || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
-            if (t) return t;
+            var t = String(p.text || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ');
+            // A sentence keeps the places of its child elements as {var:N}.
+            if (p._sentence) t = t.replace(/\{var(:\d+)?\}/g, ' ');
+            t = t.replace(/\s+/g, ' ').trim();
+            // "#{var:1}" alone leaves a sign, no hint.
+            if (t && !(p._sentence && /^[\s#.,:;·()*\/-]*$/.test(t))) return t;
             if (p.src) {
                 var f = String(p.src).split(/[?#]/)[0].split('/').pop();
                 if (f) return f;
@@ -47844,12 +47959,14 @@ const StyleDesigner = (function () {
                         // Widget-level renderStyle for the auto-injected
                         // variant picker. When the designer hasn't placed
                         // a variant_attr content type explicitly, the
-                        // backend uses this style. (When variant_attr IS
+                        // backend uses this style, and without one draws
+                        // each attribute by its kind. (When variant_attr IS
                         // placed in the tree, its own renderStyle wins
                         // for THAT placement.)
                         (function () {
-                            var cur = (typeof _cfg.variant_render_style === 'string' && _cfg.variant_render_style) ? _cfg.variant_render_style : 'select';
+                            var cur = (typeof _cfg.variant_render_style === 'string' && _cfg.variant_render_style) ? _cfg.variant_render_style : '';
                             var opts = [
+                                ['',             _sdT('By the kind of the attribute')],
                                 ['select',       _sdT('Select dropdown')],
                                 ['radio',        _sdT('Radio list (vertical)')],
                                 ['button_group', _sdT('Button group (horizontal)')],
@@ -47861,7 +47978,7 @@ const StyleDesigner = (function () {
                                 }).join('') +
                             '</select>';
                         })() +
-                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + _sdT('The interface shape for the variant attributes (Color, Size, …). If you place a Variant Attribute element on the page, that element\'s own look applies.') + '</div>'
+                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + _sdT('The interface shape for the variant attributes (Color, Size, …). By the kind: a text is a list, a color a dot, a swatch a small picture, a button a button. If you place a Variant Attribute element on the page, that element\'s own look applies.') + '</div>'
                     )
                 );
             }
@@ -50705,9 +50822,9 @@ const StyleDesigner = (function () {
                 });
             });
         }
-        // Variant attribute render style — widget-level default. When set
-        // to anything other than 'select', the auto-injected variant
-        // picker uses that style (radio / button_group / button_list).
+        // Variant attribute render style — widget-level default. When set,
+        // the auto-injected variant picker uses that style (select / radio /
+        // button_group / button_list); '' draws each attribute by its kind.
         // Per-element variant_attr content types still control their own
         // style for fine-grained mixing.
         var civVarStyleEl = document.getElementById('sd-sw-civ-variant-style');
@@ -52914,9 +53031,11 @@ const StyleDesigner = (function () {
         var any = _sdCondJoin(node) === 'any';
         return rows.map(function (r, i) {
             var entry = _sdCondOp(r.op);
-            var fact = kind ? null : SD_PAGE_FACTS.concat(_sdAudienceOptions().concat(_sdPageRecordOptions()).map(function (o) { return [o.token, o.label]; }))
+            var fact = kind ? null : SD_PAGE_FACTS.concat(_sdAudienceOptions().concat(_sdPageRecordOptions()).map(function (o) { return [o.token, o.label, o.choices]; }))
                 .filter(function (f) { return f[0] === r.token; })[0];
-            var parts = [fact ? fact[1] : _swBindLabel(kind, r.token), entry ? entry[1] : String(r.op), (entry && entry[2]) ? r.value : ''];
+            // A value picked from the panel's list is named as the list does.
+            var choice = ((fact && fact[2]) || []).filter(function (c) { return c.value === r.value; })[0];
+            var parts = [fact ? fact[1] : _swBindLabel(kind, r.token), entry ? entry[1] : String(r.op), (entry && entry[2]) ? (choice ? choice.label : r.value) : ''];
             if (!i) return _sdT('Only when: {var:1} {var:2} {var:3}', parts);
             return any ? _sdT('or {var:1} {var:2} {var:3}', parts) : _sdT('and {var:1} {var:2} {var:3}', parts);
         }).join(' ').replace(/\s+/g, ' ').trim();
@@ -53457,6 +53576,9 @@ const StyleDesigner = (function () {
             ['full_name',                _sdT('Full name (first + last)')],
             ['__display_name',           _sdT('Name to greet by (full name, else the user name)')],
             ['__store_credit_balance',   _sdT('Store credit balance')],
+            ['__orders_note',            _sdT('How many of the orders are listed (a sentence; empty when all are)')],
+            ['__subscriptions_note',     _sdT('How many of the subscriptions are listed (a sentence; empty when all are)')],
+            ['__tickets_note',           _sdT('How many of the orders with tickets are listed (a sentence; empty when all are)')],
             ['__referral_reward',        _sdT('Referral reward in store credit')],
             ['__referral_smallest',      _sdT('Smallest order that earns the referral reward (empty when none is set)')],
             ['__referral_count',         _sdT('Number of referral rewards earned')],
@@ -53861,11 +53983,13 @@ const StyleDesigner = (function () {
     var SW_LOGIN_REGION_TOKEN_GROUPS = [
         { label: _sdT('Member (signed in)'), tokens: [
             ['__user_name',       _sdT('Name (full name, else the user name)')],
+            ['__user_username',   _sdT('User name')],
             ['__user_first_name', _sdT('First name (else the user name)')],
             ['__user_initials',   _sdT('Initials')],
             ['__user_email',      _sdT('Email')],
             ['__user_avatar_url', _sdT('Picture (their photo, else the picture of their initials)')],
-            ['__user_badge',      _sdT('Badge label')]
+            ['__user_badge',      _sdT('Badge label')],
+            ['__user_badge_class', _sdT('Badge classes (as the classic login region writes them)')]
         ]},
         { label: _sdT('More account details'), tokens: SW_MEMBER_ENTITY_TOKENS },
         { label: _sdT('Links (href)'), tokens: [
@@ -54327,7 +54451,8 @@ const StyleDesigner = (function () {
             ['__menu_item_rel',           _sdT('Menu item link relation (noopener or empty)')],
             ['__menu_item_has_children',  _sdT('Has sub-items (1 or empty)')],
             ['__menu_item_is_current',    _sdT('Links to the page shown (1 or empty)')],
-            ['__menu_item_holds_current', _sdT('Holds the item of the page shown (1 or empty)')]
+            ['__menu_item_holds_current', _sdT('Holds the item of the page shown (1 or empty)')],
+            ['__menu_item_class',         _sdT('Menu item classes (as the classic menu writes them)')]
         ]},
         { label: _sdT('Links (href)'), tokens: [
             ['__menu_item_url',           _sdT('Menu item address')]
@@ -55827,15 +55952,54 @@ const StyleDesigner = (function () {
     ];
     var SD_VARIANT_ATTR_PICKED = { 1: 11, 2: 21 };
 
+    // The sample drawn by the kinds the shop's choices have
+    // (pg_product_attribute_canvas_sample()): the colours as dots or small
+    // pictures, the sizes as buttons. null in a shop whose choices are lists.
+    function _sdVariantAttrLooks() {
+        var choice = (typeof sdDesign !== 'undefined' && sdDesign && sdDesign.siteWords && sdDesign.siteWords.attribute_choice) || {};
+        var kinds = choice.kinds || {}, looks = {};
+        var pic = kinds.color ? '' : _sdSamplePictureUri();
+        if (kinds.color || kinds.swatch) {
+            looks[1] = { kind: kinds.color ? 'color' : 'swatch', options: {
+                11: { color: 'dc3545', image: pic }, 12: { color: '0d6efd', image: pic }, 13: { color: '198754', image: pic }
+            } };
+        }
+        if (kinds.button) looks[2] = { kind: 'button', options: {} };
+        return (looks[1] || looks[2]) ? looks : null;
+    }
+
+    // The options' styles, which the site prints with the widget.
+    function _sdVariantAttrStyles() {
+        var choice = (typeof sdDesign !== 'undefined' && sdDesign && sdDesign.siteWords && sdDesign.siteWords.attribute_choice) || {};
+        return choice.styles || '';
+    }
+
+    // One option drawn by its kind (pg_product_attribute_option_label()): a
+    // dot, a small picture, or a button where it lacks the color or picture.
+    /* @pg-site-output */
+    function _sdVariantOptionLabel(kind, label, option, rid, itmCls) {
+        var hex = /^[0-9a-f]{6}$/i, mark = '';
+        if (kind === 'color' && hex.test(option.color || '')) {
+            mark = '<span class="pg-attr-mark" style="background:' + (hex.test(option.color2 || '')
+                ? 'linear-gradient(135deg,#' + option.color + ' 50%,#' + option.color2 + ' 50%)' : '#' + option.color) + '" aria-hidden="true"></span>';
+        } else if (kind === 'swatch' && option.image) {
+            mark = '<img class="pg-attr-mark" src="' + esc(option.image) + '" alt="" width="44" height="44" loading="lazy">';
+        }
+        return '<label class="pg-attr-option pg-attr-' + (mark ? kind : 'button') + (itmCls ? ' ' + esc(itmCls) : '') + '" for="' + esc(rid) + '"'
+            + (mark ? ' title="' + esc(label) + '"' : '') + '>' + mark + '<span class="pg-attr-name">' + esc(label) + '</span></label>';
+    }
+
     // What the site prints for a Variant Attribute node
     // (_civ_expand_variant_attr_markers()): one copy per attribute of
     // `vattrs` ([{ id, label, options: [[id, label], …] }]) in the style and
     // classes of `cfg`, `picked` (attribute id => option id) chosen. The
     // variant script finds the controls by these classes and data
     // attributes, so the site keeps building them: the node opens by its
-    // settings and this drawing, not as a tree.
+    // settings and this drawing, not as a tree. `looks` (attribute id =>
+    // { kind, options: { id: { color, color2, image } } }) are those the
+    // list style draws by their kind.
     /* @pg-site-output */
-    function _sdVariantAttrHtml(cfg, vattrs, picked) {
+    function _sdVariantAttrHtml(cfg, vattrs, picked, looks) {
         var style = cfg.renderStyle || 'select';
         if (style === 'checkbox') style = 'radio';
         if (['select', 'radio', 'button_group', 'button_list'].indexOf(style) === -1) style = 'select';
@@ -55859,8 +56023,24 @@ const StyleDesigner = (function () {
                 });
                 return s + '</select>';
             };
-            out += '<div class="pg-civ-variant-attr-wrap ' + esc(rootCls) + '" data-pg-civ-attr-wrap="' + aid + '">'
-                + '<label class="' + esc(lblCls) + '" ' + (style === 'select' ? 'for="' + name + '"' : 'id="' + name + '_label"') + '>' + esc(String(a.label)) + '</label>';
+            out += '<div class="pg-civ-variant-attr-wrap ' + esc(rootCls) + '" data-pg-civ-attr-wrap="' + aid + '">';
+            // _civ_variant_attr_by_kind()
+            if (style === 'select' && looks && looks[aid]) {
+                var look = looks[aid], chosen = '', items = '';
+                options.forEach(function (o) {
+                    var oid = parseInt(o[0], 10) || 0, rid = name + '_' + oid;
+                    if (oid === sel) chosen = String(o[1]);
+                    items += '<input class="pg-attr-input pg-civ-variant-attr-radio" type="radio" name="attribute_' + aid + '" id="' + esc(rid) + '"'
+                        + ' value="' + oid + '" data-pg-civ-attr-mirror="' + aid + '" autocomplete="off"' + (oid === sel ? ' checked' : '') + '>'
+                        + _sdVariantOptionLabel(look.kind, String(o[1]), (look.options && look.options[oid]) || {}, rid, itmCls);
+                });
+                out += '<label class="' + esc(lblCls) + '" id="' + name + '_label">' + esc(String(a.label)) + '</label>'
+                    + '<span class="pg-attr-chosen' + (/[:：]\s*$/.test(String(a.label)) ? '' : ' pg-attr-colon') + '" data-pg-civ-attr-chosen="' + aid + '" aria-live="polite">' + esc(chosen) + '</span>'
+                    + mirror('pg-civ-variant-attr d-none')
+                    + '<div class="' + esc(('pg-attr-options ' + ctlCls).trim()) + '"' + group + items + '</div></div>';
+                return;
+            }
+            out += '<label class="' + esc(lblCls) + '" ' + (style === 'select' ? 'for="' + name + '"' : 'id="' + name + '_label"') + '>' + esc(String(a.label)) + '</label>';
             if (style === 'radio') {
                 out += '<div class="' + esc(ctlCls) + '"' + group + mirror('pg-civ-variant-attr d-none');
                 options.forEach(function (o) {
@@ -57314,6 +57494,11 @@ const StyleDesigner = (function () {
             }
             return _sdPartEl(tag, cls, name, p);
         };
+        // Stands above the list while it holds only the newest rows.
+        var newest = function (kind) {
+            return _sdPartEl('div', 'small text-muted mb-2', _sdT('Newest rows only'),
+                { _bindings: { text: '__' + kind + '_note', eo_visible_if: 'has_more_' + kind } });
+        };
         if (section === 'order_history') {
             var inner = function () {
                 return [
@@ -57328,7 +57513,7 @@ const StyleDesigner = (function () {
             };
             var cls = 'list-group-item d-flex justify-content-between align-items-center';
             var linkWhen = _sdPartWhen('__order_url', 'neq', '#');
-            return [_sdPartEl('div', 'list-group pg-sw-order-history', _sdT('Orders of the member'), {}, [
+            return [newest('orders'), _sdPartEl('div', 'list-group pg-sw-order-history', _sdT('Orders of the member'), {}, [
                 list('account.orders', [
                     // A link while the site has a view order page, else a plain item.
                     _sdPartEl('a', cls + ' list-group-item-action', _sdT('Order'), { href: '#', _bindings: { href: '__order_url', show_if: '__order_url' },
@@ -57392,7 +57577,7 @@ const StyleDesigner = (function () {
                 bound('div', 'd-flex flex-wrap gap-2 mt-2', _sdT('Pause, resume, cancel and card update forms'), '__subscription_actions_html',
                     _sdPartWhen('__subscription_has_actions', 'not_empty'))
             ]);
-            return [_sdPartEl('div', 'list-group pg-sw-subscriptions', _sdT('Subscriptions of the member'),
+            return [newest('subscriptions'), _sdPartEl('div', 'list-group pg-sw-subscriptions', _sdT('Subscriptions of the member'),
                 { _bindings: { eo_visible_if: 'has_subscriptions' } }, [list('account.subscriptions', [sub])])];
         }
         if (section === 'store_credit') {
@@ -57452,7 +57637,7 @@ const StyleDesigner = (function () {
         // Between two parts of the small line, its own spaces in it.
         var sep = function () { return _sdPartEl('span', '', _sdT('Separator'), { text: ' · ' }); };
         if (section === 'tickets') {
-            return [_sdPartEl('div', 'list-group pg-sw-tickets', _sdT('Tickets of the member'), { _bindings: { eo_visible_if: 'has_tickets' } }, [
+            return [newest('tickets'), _sdPartEl('div', 'list-group pg-sw-tickets', _sdT('Tickets of the member'), { _bindings: { eo_visible_if: 'has_tickets' } }, [
                 list('account.tickets', [
                     row(_sdT('Order'), '__tickets_url', bound('span', 'fw-semibold', _sdT('Events and products'), '__tickets_events'), [
                         _sdPartSentence('span', '', _sdT('Order number'), '#{var:1}', '__tickets_order_no'),
@@ -59558,6 +59743,9 @@ const StyleDesigner = (function () {
             ['has_store_credit_cards', _sdT('The member has store credit cards')],
             ['has_subscriptions', _sdT('The member has subscriptions')],
             ['has_tickets', _sdT('The member has orders with event tickets')],
+            ['has_more_orders', _sdT('Only the newest orders are listed')],
+            ['has_more_subscriptions', _sdT('Only the newest subscriptions are listed')],
+            ['has_more_tickets', _sdT('Only the tickets of the newest orders are listed')],
             ['has_volunteering', _sdT('The member volunteers in a programme')],
             ['has_requests', _sdT('The member has support requests')],
             ['has_referral', _sdT('The referral programme is on for the member')],
@@ -61559,13 +61747,14 @@ const StyleDesigner = (function () {
         if (sid) _sharedDirty[sid] = true;
     }
 
-    // Wire the binding selects + custom inputs in the props panel.
-    // Called from updatePropPanel for any selectedNode (cheap no-op if not inside SW).
+    // Wire the binding selects + custom inputs in the props panel, and the
+    // condition, format and "Hide when empty" rows beside them. Called for any
+    // selectedNode: outside a widget the card holds "Show by the visit" alone,
+    // so every part is looked up by its own class and none waits for another.
     function _wireDataBindingProps() {
         if (!selectedNode) return;
         var sels    = document.querySelectorAll('.sd-sw-bind-sel');
         var customs = document.querySelectorAll('.sd-sw-bind-custom');
-        if (!sels.length) return;
 
         function _setBinding(propName, value) {
             if (!selectedNode) return;
@@ -65613,7 +65802,7 @@ const StyleDesigner = (function () {
         // The generic loop below skips all variant_attr keys via `continue`.
         if (ct === 'variant_attr') {
             var _vaStyleOpts = [
-                ['select',       _sdT('Select dropdown')],
+                ['select',       _sdT('By the kind of the attribute')],
                 ['radio',        _sdT('Radio list (vertical)')],
                 ['button_group', _sdT('Button group (horizontal)')],
                 ['button_list',  _sdT('Button list (vertical)')]
@@ -69078,7 +69267,6 @@ const StyleDesigner = (function () {
                         var imgNode = createNode('content', {
                             contentType: 'image',
                             src: '',
-                            alt: '',
                             cssClass: newCls,
                             customName: _sdT('Card Image')
                         });
@@ -79056,7 +79244,8 @@ const StyleDesigner = (function () {
                 ['__menu_item_rel',           _sdT('Menu item link relation (noopener or empty)')],
                 ['__menu_item_has_children',  _sdT('Has sub-items (1 or empty)')],
                 ['__menu_item_is_current',    _sdT('Links to the page shown (1 or empty)')],
-                ['__menu_item_holds_current', _sdT('Holds the item of the page shown (1 or empty)')]
+                ['__menu_item_holds_current', _sdT('Holds the item of the page shown (1 or empty)')],
+                ['__menu_item_class',         _sdT('Menu item classes (as the classic menu writes them)')]
             ]
         },
         'security.passkeys': {
@@ -79324,6 +79513,7 @@ const StyleDesigner = (function () {
         __menu_item_has_children: '',
         __menu_item_is_current: '',
         __menu_item_holds_current: '',
+        __menu_item_class: 'top_level',
         __folder_item_name:        _sdT('Example page'),
         __folder_item_key:         '',
         __folder_item_url:         '#',
@@ -79521,10 +79711,10 @@ const StyleDesigner = (function () {
         if (source === 'account.upcoming_bookings') return _sdAccountPart('bookings')[1];
         if (source === 'account.past_bookings') return _sdAccountPart('bookings')[3];
         // The subscriptions and the store credit cards likewise.
-        if (source === 'account.subscriptions') return _sdAccountPart('subscriptions')[0];
+        if (source === 'account.subscriptions') return _sdAccountPart('subscriptions')[1];
         if (source === 'account.store_credit') return _sdAccountPart('store_credit')[0].children[2];
         // The tickets and the support requests too.
-        if (source === 'account.tickets') return _sdAccountPart('tickets')[0];
+        if (source === 'account.tickets') return _sdAccountPart('tickets')[1];
         if (source === 'account.requests') return _sdAccountPart('requests')[0];
         // The volunteering card's lists as its part draws them.
         if (source === 'account.volunteer_programmes') return _sdAccountPart('volunteering')[0];
@@ -90478,6 +90668,7 @@ const StyleDesigner = (function () {
             t.setAttribute('role', 'tab');
             t.setAttribute('data-side', name);
             t.setAttribute('aria-controls', 'sd-proto-' + name);
+            t.title = text;
             t.innerHTML = '<span class="bi ' + icon + '" aria-hidden="true"></span>';
             t.appendChild(_sdProtoEl('span', 'sd-rcol-tab-txt', text));
             ui.sideTabs.appendChild(t);
@@ -90491,6 +90682,7 @@ const StyleDesigner = (function () {
         ui.tabComments.hidden = true;
         ui.tabFlows = sideTab('flows', 'bi-signpost-2', _sdT('Flows'));
         ui.tabFlows.hidden = !_pgTabLayoutReady();
+        _sdTabsFit(ui.sideTabs, '.sd-rcol-tab-txt');
         // A tab's click shows it; Left and Right move between the shown tabs.
         ui.sideTabs.addEventListener('click', function (event) {
             var t = event.target.closest ? event.target.closest('[data-side]') : null;
@@ -98531,7 +98723,18 @@ const StyleDesigner = (function () {
                         if (_activeKey !== pageKey) return;
                         var shared = _sdSnapshotShared(snap);
                         var nameEl = document.querySelector('[name="name"]');
-                        if (!window.confirm(_sdSnapshotQuestion(snap, shared, nameEl ? nameEl.value.trim() : ''))) return;
+                        var question = _sdSnapshotQuestion(snap, shared, nameEl ? nameEl.value.trim() : '');
+                        if (typeof window.pgConfirm !== 'function') {
+                            if (window.confirm(question)) load(shared);
+                            return;
+                        }
+                        window.pgConfirm({
+                            title: id === '__autosave__' ? _sdT('Load the autosave?') : _sdT('Load the snapshot?'),
+                            message: question,
+                            confirmText: _sdT('Load'), cancelText: _sdT('Cancel'), variant: 'warning'
+                        }).then(function (ok) { if (ok && _activeKey === pageKey) load(shared); });
+                    };
+                    var load = function (shared) {
                         // saveState() captures the current state (tree + assets
                         // + shared) so the user can Ctrl+Z back to where they
                         // were before the snapshot replaced everything.
@@ -98562,8 +98765,19 @@ const StyleDesigner = (function () {
                 b.addEventListener('click', function() {
                     var id = this.dataset.id;
                     if (id === '__autosave__') {
-                        if (!window.confirm(_sdT('Delete the autosave?'))) return;
-                        try { localStorage.removeItem(_autosaveKey()); } catch(e) {}
+                        // The key now: another tab may open while it asks.
+                        var key = _autosaveKey();
+                        var drop = function () {
+                            try { localStorage.removeItem(key); } catch(e) {}
+                            renderList();
+                        };
+                        if (typeof window.pgConfirm !== 'function') {
+                            if (window.confirm(_sdT('Delete the autosave?'))) drop();
+                            return;
+                        }
+                        window.pgConfirm({ title: _sdT('Delete the autosave?'), message: _sdT('This cannot be undone.'), confirmText: _sdT('Delete'), cancelText: _sdT('Cancel'), variant: 'danger' })
+                            .then(function (ok) { if (ok) drop(); });
+                        return;
                     } else {
                         _saveSnapshots(_loadSnapshots().filter(function(s) { return s.id !== id; }));
                     }
@@ -98589,6 +98803,8 @@ const StyleDesigner = (function () {
         function onOutside(ev) {
             // A compare dialog opened from the panel is its own layer.
             if (document.getElementById('sd-rev-overlay')) return;
+            // So is a question the panel asks.
+            if (ev.target.closest && ev.target.closest('dialog')) return;
             if (!panel.contains(ev.target) && ev.target !== btn) closePanel();
         }
         setTimeout(function() { document.addEventListener('mousedown', onOutside); }, 0);
@@ -99258,6 +99474,19 @@ const StyleDesigner = (function () {
         if (id) id.value = data.style_id;
     }
 
+    // Asks for the site search lines of the pages a save brought to the site
+    // (update_search_index.php). Nothing waits for it: the run goes on when
+    // the editor moves to the new design's address, and one that does not
+    // come is made up for by the next scheduled run.
+    function _sdSearchNewPages(form) {
+        var token = form.querySelector('input[name="token"]');
+        if (!token) return;
+        var fd = new FormData();
+        fd.append('token', token.value);
+        fd.append('new_pages', '1');
+        fetch('update_search_index.php', { method: 'POST', body: fd, credentials: 'same-origin', keepalive: true }).catch(function () {});
+    }
+
     // The options of a save asked for before its new pages got their ids
     // (`pages`, the answer's): the pages held back go by their new keys, and
     // the caller is told of every page by the key it knows.
@@ -99422,6 +99651,7 @@ const StyleDesigner = (function () {
         // What the save did, told on screen and to the caller. `take` is left
         // out when the answer was taken in before.
         var _tell = function (data, opts, take) {
+            if (data.search_new) _sdSearchNewPages(form);
             // successMessage may be worked out from what the server did.
             var _okMsg = (typeof opts.successMessage === 'function') ? opts.successMessage(data) : opts.successMessage;
             var _okDur = _okMsg ? 4500 : 2500;
@@ -104371,6 +104601,9 @@ const StyleDesigner = (function () {
                     '<div class="alert theme-success d-none" data-ps-made role="status"></div>' +
                     '<div data-ps-list><div class="fg-secondary py-3">' + esc(_sdT('Loading…')) + '</div></div>' +
                     '<hr class="my-5">' +
+                    // In place of the form while the design has no draft.
+                    '<div class="d-none" data-ps-none role="status"><p class="fw-semibold mb-1">' + esc(_sdT('This design has no draft pages.')) + '</p>' +
+                        '<p class="fg-secondary mb-0">' + esc(_sdT('Save a page as a draft first; the link is made here after that.')) + '</p></div>' +
                     // With links listed, "New link" opens the form; with
                     // none it stands open.
                     '<button type="button" class="btn btn-sm btn-outline theme-secondary d-none" data-ps-new aria-expanded="false" aria-controls="ps-new-form"><span class="bi bi-plus-lg me-1" aria-hidden="true"></span>' + esc(_sdT('New link')) + '</button>' +
@@ -104464,9 +104697,13 @@ const StyleDesigner = (function () {
         // was not opened; open once, it stays open.
         var formOpen = false;
         var showForm = function (links) {
+            // Nothing to share: said before the form is filled in, as the
+            // server refuses a link of a design without a draft.
+            var none = !state.pages.length;
+            el.querySelector('[data-ps-none]').classList.toggle('d-none', !none);
             var fold = links > 0 && !formOpen;
-            newBtn.classList.toggle('d-none', !fold);
-            newForm.classList.toggle('d-none', fold);
+            newBtn.classList.toggle('d-none', none || !fold);
+            newForm.classList.toggle('d-none', none || fold);
         };
         newBtn.addEventListener('click', function () {
             formOpen = true;
@@ -104586,7 +104823,7 @@ const StyleDesigner = (function () {
         var render = function (links) {
             showForm(links.length);
             if (!links.length) {
-                listEl.innerHTML = '<div class="fg-secondary py-3">' + esc(_sdT('No links yet. Make one below.')) + '</div>';
+                listEl.innerHTML = '<div class="fg-secondary py-3">' + esc(state.pages.length ? _sdT('No links yet. Make one below.') : _sdT('No links yet.')) + '</div>';
                 return;
             }
             listEl.innerHTML = '<ul class="list-group">' + links.map(row).join('') + '</ul>';
@@ -110781,9 +111018,9 @@ const StyleDesigner = (function () {
     // alt, role="presentation" / "none", and aria-hidden="true" on the image
     // or an ancestor (ctx._ariaHidden, kept by validateTree()). An image with
     // no alt prop at all, such as an imported <img> without the attribute,
-    // has none, and neither has one that still carries the palette image's
-    // placeholder alt (CONTENT.image.defaultProps.alt, 'Image') or its
-    // translation in the editor's language: nobody wrote it.
+    // or a picture just placed from the palette, has none, and neither has one
+    // that still carries the word earlier versions placed it with ('Image') or
+    // its translation in the editor's language: nobody wrote it.
     function _sdAuditAltDecided(node, ctx) {
         var p = node.props;
         if (p._bindings && p._bindings.alt) return true;

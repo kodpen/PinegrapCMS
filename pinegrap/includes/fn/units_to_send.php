@@ -354,32 +354,20 @@ function pg_orders_units_to_send(array $order_ids, $now = null)
 
 /**
  * The units of the orders' lines that money went back for: by the order
- * screen's refunds by lines, and by returns (pg_credit_points_lines_counted()
- * reads both). An order with neither is left out before it is asked.
+ * screen's refunds by lines, and by returns
+ * (pg_credit_points_orders_counted() reads both). An order with neither is
+ * not in the answer.
  *
  * @param int[] $order_ids whole numbers above 0
- * @return array order id => line id => refunded, returned
+ * @return array order id => line id => refunded, returned, recorded (those of
+ *               the returned without money)
  */
 function pg_orders_units_refunded(array $order_ids)
 {
-    $in = implode(',', array_map('intval', $order_ids));
-
-    if ($in === '') {
-        return array();
-    }
-
-    $asked = pg_schema_has('order_refunds', 'notes')
-        ? (array) db_values("SELECT DISTINCT order_id FROM order_refunds WHERE (order_id IN (" . $in . ")) AND (notes LIKE '%lines:%')")
-        : array();
-
-    if (pg_returns_ready()) {
-        $asked = array_merge($asked, (array) db_values("SELECT DISTINCT order_id FROM order_returns WHERE order_id IN (" . $in . ")"));
-    }
-
     $out = array();
 
-    foreach (array_unique(array_map('intval', $asked)) as $order_id) {
-        foreach (pg_credit_points_lines_counted($order_id) as $line_id => $kinds) {
+    foreach (pg_credit_points_orders_counted($order_ids) as $order_id => $lines) {
+        foreach ($lines as $line_id => $kinds) {
             $out[$order_id][(int) $line_id] = array(
                 'refunded' => (int) ($kinds['screen'] ?? 0),
                 'returned' => (int) ($kinds['paid'] ?? 0) + (int) ($kinds['recorded'] ?? 0),

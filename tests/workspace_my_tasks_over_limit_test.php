@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/clock_turn.php');
 
 // Runs $body in a PHP process of its own, over an in-memory SQLite copy of
 // the tables. Person 5 is on the tasks 1-900:
@@ -174,8 +175,13 @@ function board($filters, $rows = array())
 PHP;
 
 	file_put_contents($file, "<?php\n" . $script . $body . "\necho json_encode(\$out);\n");
-	$output = array();
-	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' ' . escapeshellarg(PG_FUNCTIONS_DIR) . ' 2>&1', $output);
+	// The due dates are laid out from today, and the views read it again.
+	$output = pg_test_in_one(PG_TEST_ONE_DAY, function () use ($file) {
+		$lines = array();
+		exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' ' . escapeshellarg(PG_FUNCTIONS_DIR) . ' 2>&1', $lines);
+
+		return $lines;
+	});
 	@unlink($file);
 
 	$result = json_decode(implode("\n", $output), true);

@@ -348,6 +348,34 @@ function pg_course_lessons($course_id)
 }
 
 /**
+ * The lessons of several courses, read in one query.
+ *
+ * @param array $course_ids
+ * @return array course id => its rows, as pg_course_lessons() gives them (a
+ *               course with no lesson is left out)
+ */
+function pg_course_lessons_of(array $course_ids)
+{
+    $course_ids = array_values(array_unique(array_filter(array_map('intval', $course_ids))));
+
+    if (!$course_ids || !pg_course_ready()) {
+        return array();
+    }
+
+    $out = array();
+
+    foreach ((array) db_items(
+        "SELECT id, course_id, page_id, sort_order, open_days, quiz_page_id, quiz_pass_score
+        FROM course_lesson
+        WHERE course_id IN (" . implode(',', $course_ids) . ")
+        ORDER BY sort_order ASC, id ASC") as $row) {
+        $out[(int) $row['course_id']][] = $row;
+    }
+
+    return $out;
+}
+
+/**
  * The lessons that count for a course: those whose page sits right in the
  * course's folder (pg_course_lesson_in_folder()). A lesson whose page left
  * the folder or was deleted gates nothing (Z17): it does not hold back the
@@ -448,10 +476,18 @@ function pg_course_lessons_marked(array $lessons, array $page_folders, array $dr
  */
 function pg_course_draft_homes(array $page_folders)
 {
+    // Asked once for all the pages: while a site has no drafts folder, each
+    // question is a query.
+    $draft_folder = ($page_folders && function_exists('pg_page_draft_folder_id')) ? (int) pg_page_draft_folder_id() : 0;
+
+    if ($draft_folder <= 0) {
+        return array();
+    }
+
     $drafts = array();
 
     foreach ($page_folders as $page_id => $folder_id) {
-        if (function_exists('pg_page_is_draft') && pg_page_is_draft($folder_id)) {
+        if ((int) $folder_id === $draft_folder) {
             $drafts[(int) $page_id] = 0;
         }
     }

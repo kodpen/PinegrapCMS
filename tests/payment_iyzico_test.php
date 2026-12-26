@@ -753,7 +753,7 @@ function test_payment_iyzico_protected_currency_without_a_rate_is_refused_before
 		pg_assert_same(lang('Payment could not be initiated. Please try again.'), $answer['error'], $label);
 		pg_assert_same(array(), $http->posts, $label . ': iyzico is not asked');
 		pg_assert_same(array(), $kept, $label . ': no 3-D Secure row');
-		pg_assert_same(array(lang(array('string' => 'Iyzipay payment for order #{var:1} was not started: the protected currency {var:2} has no exchange rate. Check it under Currencies.', 'vars' => array(438, 'USD')))), $answer['log'], $label);
+		pg_assert_same(array(lang(array('string' => 'iyzico payment for order #{var:1} was not started: the protected currency {var:2} has no exchange rate. Check it under Currencies.', 'vars' => array(438, 'USD')))), $answer['log'], $label);
 	}
 }
 
@@ -923,7 +923,7 @@ function test_payment_iyzico_threeds_start_failure_names_iyzicos_reason()
 	pg_assert_false($answer['success']);
 	pg_assert_same(lang('Payment could not be initiated. Please try again.') . ' (Kart numarası geçersizdir)', $answer['error']);
 	pg_assert_same(1, count($answer['log']));
-	pg_assert_contains('Iyzipay 3D Secure could not be started: status failure, code 12, message Kart numarası geçersizdir. Answer: {', $answer['log'][0]);
+	pg_assert_contains('iyzico 3D Secure could not be started: status failure, code 12, message Kart numarası geçersizdir. Answer: {', $answer['log'][0]);
 	pg_assert_same(1, count($kept), 'the row is written before iyzico is asked, as before');
 }
 
@@ -933,7 +933,7 @@ function test_payment_iyzico_payment_failure_and_fraud()
 	// words for a reason on the card's side, no bank to turn to for any other
 	// bank code, and the plain sentence for the rest. The log names the order
 	// and what the payment is found by at iyzico.
-	$refused_line = 'Iyzipay payment for order #{var:1} was not accepted: code {var:2}, group {var:3}, message {var:4} (payment {var:5}, conversation {var:6}).';
+	$refused_line = 'iyzico payment for order #{var:1} was not accepted: code {var:2}, group {var:3}, message {var:4} (payment {var:5}, conversation {var:6}).';
 	$bank_answer_line = lang('iyzico gave no card-side reason for this refusal. The bank\'s own answer is shown on the payment\'s detail in the iyzico panel; iyzico support can say what it means.');
 
 	$refusals = array(
@@ -976,14 +976,14 @@ function test_payment_iyzico_payment_failure_and_fraud()
 
 	pg_assert_false($rejected['success']);
 	pg_assert_same(lang('Payment was found to be risky and rejected.'), $rejected['error']);
-	pg_assert_same(array(lang(array('string' => 'Iyzipay rejected payment {var:1} as fraud.', 'vars' => array('77')))), $rejected['log']);
+	pg_assert_same(array(lang(array('string' => 'iyzico rejected payment {var:1} as fraud.', 'vars' => array('77')))), $rejected['log']);
 
 	payment_iyzico_test_http(array('/payment/auth' => payment_iyzico_test_success(array('paymentId' => '78', 'fraudStatus' => 0))));
 	$review = payment_iyzico_test_authorize(payment_iyzico_test_settings(), payment_iyzico_test_payment());
 
 	pg_assert_true($review['success'], 'a payment under review completes the order, as before');
 	pg_assert_same('paid', $review['status']);
-	pg_assert_same(array(lang(array('string' => 'Iyzipay holds payment {var:1} for a fraud review.', 'vars' => array('78')))), $review['log']);
+	pg_assert_same(array(lang(array('string' => 'iyzico holds payment {var:1} for a fraud review.', 'vars' => array('78')))), $review['log']);
 }
 
 /* ---------------------------------------------------------------------------
@@ -1012,7 +1012,7 @@ function test_payment_iyzico_pay_with_iyzico_start_sends_the_legacy_request()
 	pg_assert_same('redirect', $answer['status']);
 	pg_assert_same('https://sandbox-ode.iyzico.com/?token=tok-1&lang=tr', $answer['redirect_url']);
 	pg_assert_same(array('token' => 'tok-1', 'page_url' => $answer['redirect_url'], 'conversation_id' => $http->posts[0]['body']['conversationId'], 'order_id' => 438, 'base_total_cents' => 10714), $answer['state']);
-	pg_assert_same(array(lang(array('string' => 'Pay with Iyzico has been started by {var:1} {var:2} ({var:3}).', 'vars' => array('Ayşe', 'Yılmaz', 'ayse@example.com')))), $answer['log']);
+	pg_assert_same(array(lang(array('string' => 'Pay with iyzico has been started by {var:1} {var:2} ({var:3}).', 'vars' => array('Ayşe', 'Yılmaz', 'ayse@example.com')))), $answer['log']);
 }
 
 function test_payment_iyzico_pay_with_iyzico_start_failure()
@@ -1134,7 +1134,7 @@ function test_payment_iyzico_pay_with_iyzico_return_takes_the_payment()
 	pg_assert_same(
 		array('total' => 10714, 'installment_charge' => 0, 'total_without_installment_charge' => 0, 'payment_installment' => 1),
 		pg_payment_checkout_totals($answer, 10714));
-	pg_assert_same(array(lang(array('string' => 'Pay with Iyzico has been completed by {var:1} {var:2} ({var:3}).', 'vars' => array('Ayşe', 'Yılmaz', 'ayse@example.com')))), $answer['log']);
+	pg_assert_same(array(lang(array('string' => 'Pay with iyzico has been completed by {var:1} {var:2} ({var:3}).', 'vars' => array('Ayşe', 'Yılmaz', 'ayse@example.com')))), $answer['log']);
 }
 
 // iyzico answers the request with success and tells the payment's own result
@@ -1175,14 +1175,14 @@ function test_payment_iyzico_pay_with_iyzico_return_reads_the_fraud_status()
 
 	pg_assert_false($answer['success'], 'rejected as fraud');
 	pg_assert_same(lang('Payment was found to be risky and rejected.'), $answer['error']);
-	pg_assert_same(array(lang(array('string' => 'Iyzipay rejected payment {var:1} as fraud.', 'vars' => array('9007')))), $answer['log']);
+	pg_assert_same(array(lang(array('string' => 'iyzico rejected payment {var:1} as fraud.', 'vars' => array('9007')))), $answer['log']);
 
 	payment_iyzico_test_http(array('/payment/iyzipos/checkoutform/auth/ecom/detail' => payment_iyzico_test_success(array(
 		'paymentId' => '9008', 'installment' => 1, 'paidPrice' => 107.14, 'paymentStatus' => 'SUCCESS', 'fraudStatus' => 0))));
 	$answer = pg_payment_answer('complete', pg_payment_pay_with_iyzico_complete_with(payment_iyzico_test_order(), 10714, array('token' => 'tok-1'), payment_iyzico_test_pwi_state(), payment_iyzico_test_settings()));
 
 	pg_assert_true($answer['success'], 'held for review, paid');
-	pg_assert_same(lang(array('string' => 'Iyzipay holds payment {var:1} for a fraud review.', 'vars' => array('9008'))), $answer['log'][0]);
+	pg_assert_same(lang(array('string' => 'iyzico holds payment {var:1} for a fraud review.', 'vars' => array('9008'))), $answer['log'][0]);
 }
 
 function test_payment_iyzico_pay_with_iyzico_installment_charge()
@@ -1220,7 +1220,7 @@ function test_payment_iyzico_pay_with_iyzico_return_cancels_a_payment_for_anothe
 		pg_assert_same('/payment/cancel', $http->posts[1]['path'], $label);
 		pg_assert_same(legacy_iyzico_void_request('9003', 123456789, 'Order total changed during Pay with Iyzico checkout'), $http->posts[1]['body'], $label);
 		pg_assert_contains('Pay with iyzico payment 9003 does not match order #438:', $answer['log'][0], $label);
-		pg_assert_same(lang(array('string' => 'Iyzipay payment {var:1} was cancelled: {var:2}.', 'vars' => array('9003', 'Order total changed during Pay with Iyzico checkout'))), $answer['log'][1], $label);
+		pg_assert_same(lang(array('string' => 'iyzico payment {var:1} was cancelled: {var:2}.', 'vars' => array('9003', 'Order total changed during Pay with Iyzico checkout'))), $answer['log'][1], $label);
 	}
 }
 
@@ -1233,7 +1233,7 @@ function test_payment_iyzico_pay_with_iyzico_refused_cancel_asks_for_a_manual_re
 
 	$answer = pg_payment_answer('complete', pg_payment_pay_with_iyzico_complete_with(payment_iyzico_test_order(), 10714, array('token' => 'tok-1'), payment_iyzico_test_pwi_state(), payment_iyzico_test_settings()));
 
-	pg_assert_same(lang(array('string' => 'Iyzipay payment {var:1} could not be cancelled ({var:2}). MANUAL REFUND REQUIRED. Gateway message: {var:3}', 'vars' => array('9004', 'Order total changed during Pay with Iyzico checkout', 'İptal süresi geçti'))), $answer['log'][1]);
+	pg_assert_same(lang(array('string' => 'iyzico payment {var:1} could not be cancelled ({var:2}). MANUAL REFUND REQUIRED. Gateway message: {var:3}', 'vars' => array('9004', 'Order total changed during Pay with Iyzico checkout', 'İptal süresi geçti'))), $answer['log'][1]);
 }
 
 function test_payment_iyzico_pay_with_iyzico_unverified_payment()

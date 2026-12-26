@@ -7,7 +7,7 @@ module: drawing_3d_hand
 ## Where are the controls?
 - `assets/js/pg_image_editor_drawing3dhand.js` (editor part `drawing3dhand`, bundled after `drawing3d`) and `includes/fn/drawing_3d_hand.php`. They follow the part "3D drawing" in Select's panel of one chosen drawing, only while 3D is offered.
 - "Light" and "Day" are the theme's and the calendar's words in the language files, so the panel says "Lighting" and "Daylight".
-- "Thing" (more than one thing; a click on a thing in the drawing chooses it: `M.drawing3dThingAt()`), "Colors" (six places at most, the largest first), "Turn", "Tilt", "Lean", "Room for words" (a thing with `bars`), the fold "Scene" (Ground, Lighting, From above), Reset in the foot bar.
+- "Thing" (more than one thing; a click on a thing in the drawing chooses it: `M.drawing3dThingAt()`), "Colors" (six places at most, the largest first), "Turn", "Tilt", "Lean", "Room for words" (a thing with `bars`), the switch "Turning object" (`image-editor-drawing-3d-turning.md`), the fold "Scene" (Ground, Lighting, From above), Reset in the foot bar.
 - Names, places and bars of the things come from the kept catalogue: action `drawing3d_about`, asked once a thing for each open editor.
 
 ## What does a touch do?

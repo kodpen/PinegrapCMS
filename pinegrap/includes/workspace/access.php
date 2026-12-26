@@ -80,11 +80,47 @@ function ws_enabled()
 }
 
 /**
+ * The key an account's answer is kept under in a cache of this request: a
+ * new one once the account is asked again (ws_person_ask_again()), so the
+ * answer of before is not found. Pure but for the round.
+ *
+ * @param int $user_id
+ * @return string
+ */
+function ws_person_key($user_id)
+{
+    return (int) $user_id . '.' . (int) ($GLOBALS['ws_person_rounds'][(int) $user_id] ?? 0);
+}
+
+/**
+ * Lets the answers kept about one account go, so that each function that
+ * keeps one (its rights, its channels, the departments it leads) reads it
+ * anew when it is asked next. The rights of other people stay. A run that
+ * goes on for minutes calls it before each step (request_place.php); a
+ * screen never does.
+ *
+ * An answer kept about a record (a note's lock, a channel held for a screen,
+ * the shares of a flow, whether an assistant is on) is read anew as well:
+ * ws_person_asks counts the calls for the caches that hold one.
+ *
+ * @param int $user_id
+ */
+function ws_person_ask_again($user_id)
+{
+    $GLOBALS['ws_person_rounds'][(int) $user_id] = (int) ($GLOBALS['ws_person_rounds'][(int) $user_id] ?? 0) + 1;
+    $GLOBALS['ws_person_asks'] = (int) ($GLOBALS['ws_person_asks'] ?? 0) + 1;
+
+    $held = &ws_channel_rows_held();
+    $held = array();
+}
+
+/**
  * The rights of one account in the workspace.
  *
  * $user is the array validate_user() or pg_load_user_row() returns; any right
  * it does not carry is read from the table. The answer is cached per account
- * for the request.
+ * for the request, or until the account is asked again
+ * (ws_person_ask_again()).
  *
  * @param array $user
  * @return array id, role, member, assign, board, settings, replies
@@ -94,9 +130,10 @@ function ws_rights($user)
     static $cache = array();
 
     $id = (int) ($user['id'] ?? 0);
+    $key = ws_person_key($id);
 
-    if (isset($cache[$id])) {
-        return $cache[$id];
+    if (isset($cache[$key])) {
+        return $cache[$key];
     }
 
     $role = (int) ($user['role'] ?? 3);
@@ -112,7 +149,7 @@ function ws_rights($user)
     );
 
     if (($id <= 0) || !ws_ready()) {
-        return $cache[$id] = $rights;
+        return $cache[$key] = $rights;
     }
 
     if (!array_key_exists('manage_workspace', $user)) {
@@ -136,7 +173,7 @@ function ws_rights($user)
         $rights['settings'] = $member;
         $rights['replies'] = ws_rights_team_replies($role, $member, 0);
 
-        return $cache[$id] = $rights;
+        return $cache[$key] = $rights;
     }
 
     if (ws_rights_is_member($role, $user['manage_workspace'] ?? 0, $excluded)) {
@@ -155,7 +192,7 @@ function ws_rights($user)
         $rights['replies'] = ws_rights_team_replies($role, true, $user['manage_workspace_replies'] ?? 0);
     }
 
-    return $cache[$id] = $rights;
+    return $cache[$key] = $rights;
 }
 
 /**
@@ -267,14 +304,15 @@ function ws_lead_departments($user_id)
     static $cache = array();
 
     $user_id = (int) $user_id;
+    $key = ws_person_key($user_id);
 
-    if (!isset($cache[$user_id])) {
-        $cache[$user_id] = array_map('intval', (array) db_values("SELECT m.department_id FROM ws_department_members m
+    if (!isset($cache[$key])) {
+        $cache[$key] = array_map('intval', (array) db_values("SELECT m.department_id FROM ws_department_members m
             INNER JOIN ws_departments d ON d.id = m.department_id
             WHERE m.user_id = '" . $user_id . "' AND m.is_lead = 1 AND d.archived = 0"));
     }
 
-    return $cache[$user_id];
+    return $cache[$key];
 }
 
 /**
@@ -290,13 +328,14 @@ function ws_lead_task_departments($user_id)
     static $cache = array();
 
     $user_id = (int) $user_id;
+    $key = ws_person_key($user_id);
 
-    if (!isset($cache[$user_id])) {
-        $cache[$user_id] = array_map('intval', (array) db_values("SELECT department_id FROM ws_department_members
+    if (!isset($cache[$key])) {
+        $cache[$key] = array_map('intval', (array) db_values("SELECT department_id FROM ws_department_members
             WHERE user_id = '" . $user_id . "' AND is_lead = 1"));
     }
 
-    return $cache[$user_id];
+    return $cache[$key];
 }
 
 /**
@@ -333,6 +372,11 @@ function ws_channel($channel_id)
         return $held[(int) $channel_id];
     }
 
+    // Looked for with others, and not there.
+    if (ws_row_ahead('channel', $channel_id) === null) {
+        return null;
+    }
+
     $row = db_item("SELECT * FROM ws_channels WHERE id = '" . (int) $channel_id . "'");
 
     return is_array($row) ? $row : null;
@@ -349,6 +393,34 @@ function &ws_channel_rows_held()
     static $rows = array();
 
     return $rows;
+}
+
+/**
+ * The rows read ahead of a list of inbox lines (rows_ahead.php):
+ * kind => (id => row, null for one that is not there); empty otherwise.
+ *
+ * @return array by reference
+ */
+function &ws_rows_ahead_store()
+{
+    static $store = array();
+
+    return $store;
+}
+
+/**
+ * One row read ahead.
+ *
+ * @param string $kind
+ * @param int    $id
+ * @return mixed|false the row, null when it was asked for and is not there,
+ *                     false when it was not read ahead: the caller reads it
+ */
+function ws_row_ahead($kind, $id)
+{
+    $store = &ws_rows_ahead_store();
+
+    return (isset($store[$kind]) && array_key_exists((int) $id, $store[$kind])) ? $store[$kind][(int) $id] : false;
 }
 
 /**
@@ -408,19 +480,19 @@ function ws_channels_hold($channel_ids, $user_id)
 
     // A channel the account is not in has no row: held as none.
     foreach (array_keys($rows) as $channel_id) {
-        $members[$prefix . $channel_id . ':' . (int) $user_id] = null;
+        $members[$prefix . $channel_id . ':' . ws_person_key($user_id)] = null;
     }
 
     foreach ((array) db_items("SELECT * FROM ws_channel_members
         WHERE user_id = '" . (int) $user_id . "' AND channel_id IN (" . implode(',', array_keys($rows)) . ")") as $row) {
-        $members[$prefix . (int) $row['channel_id'] . ':' . (int) $user_id] = $row;
+        $members[$prefix . (int) $row['channel_id'] . ':' . ws_person_key($user_id)] = $row;
     }
 }
 
 /**
  * The membership rows read in this request.
  *
- * @return array "generation:channel:account" => row or null, by reference
+ * @return array "generation:channel:ws_person_key()" => row or null, by reference
  */
 function &ws_channel_membership_rows()
 {
@@ -442,7 +514,7 @@ function ws_channel_membership($channel_id, $user_id)
 
     // The generation moves whenever the request changes a membership, so a
     // row written a moment ago is never answered from before it existed.
-    $key = (int) ($GLOBALS['ws_membership_generation'] ?? 0) . ':' . (int) $channel_id . ':' . (int) $user_id;
+    $key = (int) ($GLOBALS['ws_membership_generation'] ?? 0) . ':' . (int) $channel_id . ':' . ws_person_key($user_id);
 
     if (!array_key_exists($key, $cache)) {
         $row = db_item("SELECT * FROM ws_channel_members
@@ -494,7 +566,7 @@ function ws_channel_has_staff($channel_id)
     static $cache = array();
 
     $channel_id = (int) $channel_id;
-    $generation = $GLOBALS['ws_membership_generation'] ?? 0;
+    $generation = (int) ($GLOBALS['ws_membership_generation'] ?? 0) . '.' . (int) ($GLOBALS['ws_person_asks'] ?? 0);
 
     if (!isset($cache[$channel_id]) || ($cache[$channel_id][0] !== $generation)) {
         $count = (int) db_value("SELECT COUNT(*) FROM ws_channel_members m
@@ -579,8 +651,9 @@ function ws_can_read_channel($rights, $channel)
 }
 
 /**
- * Reads the person's membership of the private channels among these rows in
- * one query, before ws_can_read_channel() asks it for each of them.
+ * Reads the person's membership of the channels among these rows that it
+ * opens (private ones, a guest's, a mailbox's room) in one query, before
+ * ws_can_read_channel() asks it for each of them.
  *
  * @param array   $rights
  * @param array[] $channels ws_channels rows
@@ -589,11 +662,11 @@ function ws_channels_can_read_ahead($rights, $channels)
 {
     $rows = &ws_channel_membership_rows();
     $prefix = (int) ($GLOBALS['ws_membership_generation'] ?? 0) . ':';
-    $suffix = ':' . (int) ($rights['id'] ?? 0);
+    $suffix = ':' . ws_person_key($rights['id'] ?? 0);
     $wanted = array();
 
     foreach (empty($rights['member']) ? array() : (array) $channels as $channel) {
-        if (is_array($channel) && ((string) $channel['kind'] === 'private') && !array_key_exists($prefix . (int) $channel['id'] . $suffix, $rows)) {
+        if (is_array($channel) && in_array((string) $channel['kind'], array('private', 'guest', 'mailbox'), true) && !array_key_exists($prefix . (int) $channel['id'] . $suffix, $rows)) {
             $wanted[(int) $channel['id']] = (int) $channel['id'];
         }
     }
@@ -732,6 +805,12 @@ function ws_can_manage_channel($rights, $channel)
  */
 function ws_task_assignee_ids($task_id)
 {
+    $ahead = ws_row_ahead('task_people', $task_id);
+
+    if ($ahead !== false) {
+        return $ahead;
+    }
+
     return array_map('intval', (array) db_values("SELECT user_id FROM ws_task_assignees
         WHERE task_id = '" . (int) $task_id . "' ORDER BY assigned_at, user_id"));
 }
@@ -1240,6 +1319,7 @@ function ws_channel_is_assistant_talk($channel)
 function ws_talk_assistant_on($assistant)
 {
     static $row = null;
+    static $read_at = 0;
 
     $column = array('ai' => 'ws_ai_enabled', 'claude' => 'ws_claude_enabled')[(string) $assistant] ?? '';
 
@@ -1247,7 +1327,10 @@ function ws_talk_assistant_on($assistant)
         return false;
     }
 
-    if ($row === null) {
+    $asks = (int) ($GLOBALS['ws_person_asks'] ?? 0);
+
+    if (($row === null) || ($read_at !== $asks)) {
+        $read_at = $asks;
         $names = array_values(array_filter(array('ws_ai_enabled', 'ws_claude_enabled'), function ($name) {
             return pg_schema_has('config', $name);
         }));
@@ -1282,27 +1365,29 @@ function ws_user_may_use_assistants($user)
         return false;
     }
 
+    $key = ws_person_key($user_id);
+
     // A row that carries the column says it without a query, and the
     // answer is kept: a later question by the id alone asks none either.
     if ($stored !== null) {
-        $cache[$user_id] = ws_assistants_right_verdict(true, $stored);
+        $cache[$key] = ws_assistants_right_verdict(true, $stored);
 
-        return $cache[$user_id];
+        return $cache[$key];
     }
 
-    if (array_key_exists($user_id, $cache)) {
-        return $cache[$user_id];
+    if (array_key_exists($key, $cache)) {
+        return $cache[$key];
     }
 
     if (!pg_schema_has('user', 'use_assistants')) {
         return ws_assistants_right_verdict(false, null);
     }
 
-    if (!array_key_exists($user_id, $cache)) {
-        $cache[$user_id] = ws_assistants_right_verdict(true, db_value("SELECT use_assistants FROM user WHERE user_id = '" . $user_id . "'"));
+    if (!array_key_exists($key, $cache)) {
+        $cache[$key] = ws_assistants_right_verdict(true, db_value("SELECT use_assistants FROM user WHERE user_id = '" . $user_id . "'"));
     }
 
-    return $cache[$user_id];
+    return $cache[$key];
 }
 
 /**

@@ -545,11 +545,17 @@
     }
 
     // The title as the canvas, the outline, the Connect to lists and a run
-    // name the box: each value as the value picker names it (the box giving
-    // it › the value), else, for a value no box of the flow gives, the
-    // box's kind name in place of the whole title.
+    // name the box: in a run the title of the task it opened; else each
+    // value as the value picker names it (the box giving it › the value),
+    // or, for a value no box of the flow gives, the box's kind name in place
+    // of the whole title.
     function titleOf(node) {
         var title = rawTitle(node);
+        var step = (title.indexOf('{{') === -1) ? null : stepOf(node.id);
+
+        if (step && step.title) {
+            return step.title;
+        }
 
         return (title.indexOf('{{') === -1) ? title : (namedTitle(title) || t(kindOf(node).name));
     }
@@ -629,6 +635,12 @@
 
     function personName(id) {
         return person(id) ? person(id).name : '#' + id;
+    }
+
+    // Who started a run: a person, or nobody (0) for one an event, a time,
+    // a web address or another flow began.
+    function startedBy(run) {
+        return run.started_by ? t('fl_run_by', personName(run.started_by)) : t('fl_run_alone');
     }
 
     // The graph as the editor keeps it: every part there, a box's settings
@@ -929,6 +941,12 @@
         return (info && info.untracked) ? (node.config.untracked ? info.untracked.on : info.untracked.off) : '';
     }
 
+    // "2027-01-05" in the site's date order: 05.01.2027 or 01/05/2027. Read at
+    // noon UTC and written in UTC, so no time zone moves the day.
+    function siteDay(day) {
+        return window.PGWsDates.text(Date.parse(day + 'T12:00:00Z') / 1000, 'date', 'UTC');
+    }
+
     function metaOf(node) {
         var config = node.config || {};
 
@@ -1057,7 +1075,7 @@
         }
 
         if (node.kind === 'schedule') {
-            return config.date ? config.date.split('-').reverse().join('.') + ' ' + window.PGWsDates.clock(config.time) + ' · ' + (stepLists().repeats[config.repeat] || '') : t('fl_when_none');
+            return config.date ? siteDay(config.date) + ' ' + window.PGWsDates.clock(config.time) + ' · ' + (stepLists().repeats[config.repeat] || '') : t('fl_when_none');
         }
 
         if (node.kind === 'event') {
@@ -1141,8 +1159,15 @@
         if (node.kind === 'change') {
             var kind = stepLists().changes[config.record];
             var what = kind ? kind.label : (config.record || t('fl_change_none'));
+            var step = state.run ? stepOf(node.id) : null;
+            // In a run, the number the box changed once it has.
+            var id = ((step && step.outputs) || {}).record_id || config.id;
 
-            return what + (config.id ? ' #' + config.id : '') + ((config.action === 'delete') ? ' · ' + t('fl_change_delete') : '');
+            if (id) {
+                what = /^\d+$/.test(String(id)) ? what + ' #' + id : t('fl_record_meta', what, valueLabel(node, String(id)));
+            }
+
+            return what + ((config.action === 'delete') ? ' · ' + t('fl_change_delete') : '');
         }
 
         if (node.kind === 'mcp') {
@@ -7485,11 +7510,23 @@
         return names;
     }
 
-    // What a box's chip of a value reads, else the value as written.
+    // A setting with each value in it named as its chip reads; a value no box
+    // gives (any more) is left as "…", never shown as its code.
     function valueLabel(node, text) {
-        var name = valueNames(node)[text];
+        var written = String(text || '');
 
-        return name ? name.label : text;
+        if (written.indexOf('{{') === -1) {
+            return written;
+        }
+
+        var names = valueNames(node);
+        var named = function (token) {
+            var name = names[tokenBare(token)];
+
+            return name ? name.label : '…';
+        };
+
+        return written.replace(VALUE_TOKEN, named).replace(VAR_TOKEN, named);
     }
 
     // The loops of the graph, as ws_flow_loops() finds them: for each For
@@ -12597,7 +12634,7 @@
     function rowWriteMeta(node) {
         var config = node.config;
         var table = rowTable(config);
-        var row = (config.row || '').trim();
+        var row = valueLabel(node, (config.row || '').trim());
 
         if (!config.table_id) {
             return t('fl_row_none');
@@ -12626,10 +12663,7 @@
             return name;
         }
 
-        var named = /^\d+$/.test(row) ? null : valueNames(node)[row];
-        var shown = named ? named.label : row;
-
-        return (by === 'id') ? t('fl_rows_meta_id', name, shown) : t('fl_rows_meta', name, shown);
+        return (by === 'id') ? t('fl_rows_meta_id', name, row) : t('fl_rows_meta', name, row);
     }
 
     // Money's decimals, as the table keeps its column (2 unless it says).
@@ -13204,8 +13238,7 @@
     function recordGetMeta(node) {
         var config = node.config;
         var read = recordRead(config);
-        var id = (config.id || '').trim();
-        var named = /^\d+$/.test(id) ? null : valueNames(node)[id];
+        var id = valueLabel(node, (config.id || '').trim());
 
         if (!config.record) {
             return t('fl_record_none');
@@ -13214,7 +13247,7 @@
         var form = recordForm(config);
         var name = form ? form.name : (read ? read.label : config.record);
 
-        return id ? t('fl_record_meta', name, named ? named.label : id) : name;
+        return id ? t('fl_record_meta', name, id) : name;
     }
 
     // A box that reads a record: a kind the person reads, as
@@ -15068,7 +15101,7 @@
         }
 
         if (rule.type === 'hours') {
-            return (rule.from || '?') + ' – ' + (rule.to || '?');
+            return (window.PGWsDates.clock(rule.from) || '?') + ' – ' + (window.PGWsDates.clock(rule.to) || '?');
         }
 
         if (rule.type === 'metric') {
@@ -18829,7 +18862,7 @@
                     item.appendChild(el('span', 'wsf-run-item-about text-truncate', run.about));
                 }
 
-                item.appendChild(el('span', 'wsf-run-item-line', t('fl_run_by', personName(run.started_by))));
+                item.appendChild(el('span', 'wsf-run-item-line', startedBy(run)));
                 item.appendChild(el('span', 'wsf-run-item-line', t('fl_run_at', when(run.started_at))));
                 item.appendChild(el('span', 'wsf-run-item-line', run.finished_at ? t('fl_run_ended', when(run.finished_at)) : t('fl_run_open')));
             }
@@ -19114,7 +19147,7 @@
         ui.side.appendChild(head);
         ui.side.appendChild(runBadge(RUN_STATES, run.status));
 
-        [t('fl_run_version', run.version), t('fl_run_by', personName(run.started_by)), t('fl_run_at', when(run.started_at)),
+        [t('fl_run_version', run.version), startedBy(run), t('fl_run_at', when(run.started_at)),
             run.finished_at ? t('fl_run_ended', when(run.finished_at)) : (lost ? t('fl_run_lost') : t('fl_run_open'))].forEach(function (text) {
             facts.appendChild(el('li', '', text));
         });
@@ -22171,8 +22204,9 @@
     }
 
     // What a box does in a few words, as the canvas writes it under its
-    // name (metaOf()); boot as boxForm()'s.
-    function boxMeta(node, boot) {
+    // name (metaOf()); graph the one the box is in, whose boxes name the
+    // values it reads, boot as boxForm()'s.
+    function boxMeta(node, graph, boot) {
         if (!node || !KINDS[node.kind] || !window.PGWsKit) {
             return '';
         }
@@ -22180,7 +22214,7 @@
         var scope = formBoot(boot);
 
         scope.ui = {};
-        scope.state = { graph: { nodes: [node], edges: [] }, edit: false, flow: null, flows: state.flows || [], form: null };
+        scope.state = { graph: graph || { nodes: [node], edges: [] }, edit: false, flow: null, flows: state.flows || [], form: null };
 
         return formScope(scope, function () {
             return String(metaOf({ id: node.id, kind: node.kind, label: node.label || '', config: node.config || {} }) || '');

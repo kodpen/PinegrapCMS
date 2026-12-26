@@ -50,6 +50,12 @@
  * (pg_restore_hold_site()), and its old tables and files go last. A database
  * without a site has nothing to keep: its files are copied straight in place.
  *
+ * The tables the backup lacks leave the site at the swap, so a
+ * dump that lost its end must not get there. One that surely did (a statement
+ * still open at the end of the file, or the software's own heading without
+ * its last line) stops the restore; one whose end cannot be known goes on
+ * only after the person saw what the backup lacks (pg_restore_report()).
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -516,6 +522,11 @@ function pg_restore_lost_files(array $state, array $targets)
         if (!$names[$folder] && (count($there) < (int) $state['staged'][$folder])) {
             $lost[] = $folder;
         }
+    }
+
+    // Tables that are gone do not come back by trying again either.
+    if (!empty(db::$con) && (pg_restore_count_error($state, pg_restore_tables('')) !== '')) {
+        $lost[] = 'sql.sql';
     }
 
     return $lost;
@@ -1121,7 +1132,11 @@ function pg_restore_state_clear()
 
 
 /**
- * A restore that was started and has not put its tables in place yet.
+ * A restore that was started and did not come to its end: its tables are not
+ * in place yet, or they are ('swapped') and the backup's files and layouts
+ * may not be. A 'swapped' record of a version that did not name those
+ * (without 'dump_announced') is left alone: that site has been in use since,
+ * and finishing the restore would put the backup's files over its own.
  *
  * @return array|null
  */
@@ -1133,8 +1148,7 @@ function pg_restore_unfinished()
         return null;
     }
 
-    // In place, and only waiting for its files while the site is closed.
-    if (($state['phase'] === 'swapped') && !pg_restore_holds_site()) {
+    if (($state['phase'] === 'swapped') && !isset($state['dump_announced']) && !pg_restore_holds_site()) {
         return null;
     }
 
@@ -1159,7 +1173,8 @@ function pg_restore_percent(array $state)
 
 
 /**
- * One line for the screen: "43 % · 412 MB / 950 MB".
+ * One line for the screen: "43 % · 412 MB / 950 MB", or that the files are
+ * what is left once the tables are in place.
  *
  * @param array $state
  * @return string
@@ -1167,7 +1182,10 @@ function pg_restore_percent(array $state)
 function pg_restore_progress_text(array $state)
 {
     if ($state['phase'] === 'swapped') {
-        return lang('the database is in place, the files are not');
+        $staged = isset($state['staged']) ? (array) $state['staged'] : array();
+        $placed = isset($state['placed']) ? (array) $state['placed'] : array();
+
+        return array_diff_key($staged, $placed) ? lang('the database is in place, the files are not') : lang('the database is in place');
     }
 
     return lang(array(
@@ -1416,6 +1434,15 @@ function pg_restore_begin($folder, $database, $host, $id = '', $fresh = false)
         'table' => '',
         'table_offset' => 0,
         'tables' => array(),
+        'dump_open' => false,
+        'dump_ended' => false,
+        'dump_parts' => 0,
+        'dump_part_tables' => 0,
+        'dump_note' => false,
+        'dump_whole' => false,
+        'dump_announced' => false,
+        'dump_count' => -1,
+        'accepted' => false,
         'running' => false,
         'steps' => 0,
         'recovered' => 0,
@@ -1539,12 +1566,13 @@ function pg_restore_run_statement(array &$state, $sql, $statement_offset)
     if (!@mysqli_query(db::$con, $run)) {
 
         $error = mysqli_error(db::$con);
+        $syntax = (mysqli_errno(db::$con) === 1064);
 
         // A table split into months, on a server that cannot partition it.
         $unsplit = ($classified['verb'] === 'create') ? pg_restore_without_partitions($run) : null;
 
         if (($unsplit === null) || !@mysqli_query(db::$con, $unsplit)) {
-            return array('statement' => $short, 'error' => $error);
+            return array('statement' => $short, 'error' => $error, 'syntax' => $syntax);
         }
 
         $run = $unsplit;
@@ -1554,6 +1582,8 @@ function pg_restore_run_statement(array &$state, $sql, $statement_offset)
         if (!in_array($classified['table'], $state['tables'], true)) {
             $state['tables'][] = $classified['table'];
         }
+
+        $state['dump_part_tables'] = (isset($state['dump_part_tables']) ? (int) $state['dump_part_tables'] : 0) + 1;
     } elseif ($classified['verb'] === 'drop') {
         $state['tables'] = array_values(array_diff($state['tables'], array($classified['table'])));
     }
@@ -2061,6 +2091,14 @@ function pg_restore_step(array &$state, $heartbeat = null)
         return $answer;
     }
 
+    // A backup of the software that lost its end is known before the first
+    // table is loaded.
+    if (((int) $state['offset'] === 0) && pg_restore_dump_cut($dump)) {
+        fclose($handle);
+        $answer['error'] = pg_restore_cut_error($dump);
+        return $answer;
+    }
+
     if (!empty($state['running'])) {
         $answer['recovered'] = pg_restore_recover($state);
     }
@@ -2110,6 +2148,7 @@ function pg_restore_step(array &$state, $heartbeat = null)
         if (($trimmed === '') || (substr($trimmed, 0, 2) === '--') || (substr($trimmed, 0, 1) === '#')) {
             if ($query === '') {
                 $statement_offset = ftell($handle);
+                $state = pg_restore_dump_line($state, $trimmed);
             }
             continue;
         }
@@ -2123,16 +2162,20 @@ function pg_restore_step(array &$state, $heartbeat = null)
         $result = pg_restore_run_statement($state, $query, $statement_offset);
 
         if ($result !== true) {
+            // Cut inside a text right behind a semicolon, the last line reads
+            // as a finished statement: the server is the one to refuse it.
+            $cut = !empty($result['syntax']) && (trim((string) stream_get_contents($handle, 4096)) === '');
             fclose($handle);
             @mysqli_query(db::$con, 'ROLLBACK');
             @mysqli_query(db::$con, 'UNLOCK TABLES');
             pg_restore_session_restore($session);
-            $answer['statement'] = $result['statement'];
-            $answer['error'] = $result['error'];
+            $answer['statement'] = $cut ? '' : $result['statement'];
+            $answer['error'] = $cut ? pg_restore_cut_error($dump) : $result['error'];
             return $answer;
         }
 
         $query = '';
+        $state = pg_restore_dump_line($state, '');
         $state['statements']++;
         $state['offset'] = ftell($handle);
         $statement_offset = $state['offset'];
@@ -2165,6 +2208,21 @@ function pg_restore_step(array &$state, $heartbeat = null)
     pg_restore_session_restore($session);
 
     if ($finished) {
+
+        $end = pg_restore_dump_end($state, $query);
+
+        if ($end === 'cut') {
+            $answer['error'] = pg_restore_cut_error($dump);
+            return $answer;
+        }
+
+        // The file has its two ends and lost something between them.
+        if (!empty($state['dump_announced']) && (count($state['tables']) < (int) $state['dump_count'])) {
+            $answer['error'] = lang(array('string' => 'The database file of the backup (sql.sql) says that it holds {var:1} tables, and only {var:2} were found in it. Copy the backup to this server again, or choose another one.', 'vars' => array((int) $state['dump_count'], count($state['tables']))));
+            return $answer;
+        }
+
+        $state['dump_whole'] = ($end === 'whole');
         $state['phase'] = 'loaded';
         $state['lock'] = '';
     }
@@ -2201,6 +2259,530 @@ function pg_restore_lock($database, $wait = 0)
 
 
 /**
+ * Whether the dump of a backup the software wrote has lost its end: its note
+ * announces the closing line (pg_backup_dump_closing()) and the line is not
+ * there. Older versions announce nothing, but every one of them writes with
+ * the same library, which opens a dump with its name and writes
+ * "-- Dump completed" after everything else: the first without the second is
+ * a file that was not written or copied to its end either. Reads the two ends
+ * of the file only, so it can be asked before anything is loaded.
+ *
+ * @param string $path sql.sql
+ * @return bool false also for another program's dump, whose end says nothing
+ */
+function pg_restore_dump_cut($path)
+{
+    $handle = @fopen($path, 'rb');
+
+    if ($handle === false) {
+        return false;
+    }
+
+    $head = (string) fread($handle, 4096);
+    $size = (int) @filesize($path);
+
+    fseek($handle, max(0, $size - 65536));
+
+    $tail = (string) stream_get_contents($handle);
+
+    fclose($handle);
+
+    if (preg_match('/^-- This file ends with a line that says how many tables/m', $head) === 1) {
+        return (preg_match('/^-- Pinegrap database backup ends: \d+ tables\s*\z/m', $tail) !== 1);
+    }
+
+    return (preg_match('/^-- mysqldump-php\s/m', $head) === 1) && (preg_match('/^-- Dump completed/m', $tail) !== 1);
+}
+
+
+/**
+ * Why the list of backups does not offer a folder.
+ *
+ * @param string $path the backup's folder
+ * @return string
+ */
+function pg_restore_folder_problem($path)
+{
+    if (!is_file($path . '/sql.sql')) {
+        return lang('no database file');
+    }
+
+    if (!pg_backup_folder_complete($path)) {
+        return lang('the backup was not finished');
+    }
+
+    return pg_restore_dump_cut($path . '/sql.sql') ? pg_restore_cut_error($path . '/sql.sql') : '';
+}
+
+
+/**
+ * What the screen says about a dump that was cut off: what is wrong, and
+ * what to do.
+ *
+ * @param string $path sql.sql
+ * @return string
+ */
+function pg_restore_cut_error($path)
+{
+    clearstatcache(true, $path);
+
+    return lang(array('string' => 'The database file of the backup (sql.sql) is cut off: its end is missing, so tables and rows are missing too. Copy the backup to this server again and compare the size of sql.sql with the original before you restore it. The file here has {var:1} bytes.', 'vars' => array(number_format((float) @filesize($path), 0, '.', ' '))));
+}
+
+
+/**
+ * Follows a dump's headings and last lines while it is loaded. The backup an
+ * update takes joins one dump a table, each with its own heading and last
+ * line, so the end of the file is judged by the last of them.
+ *
+ * No database access.
+ *
+ * @param array  $state
+ * @param string $line a comment line between two statements, trimmed; '' for
+ *                     a statement that has run
+ * @return array
+ */
+function pg_restore_dump_line(array $state, $line)
+{
+    if ($line === '') {
+        $state['dump_ended'] = false;
+        $state['dump_count'] = -1;
+    } elseif (preg_match('/^-- Pinegrap database backup ends: (\d+) tables$/', $line, $matches) === 1) {
+        $state['dump_count'] = (int) $matches[1];
+    } elseif (strpos($line, '-- This file ends with a line that says how many tables') === 0) {
+        $state['dump_announced'] = true;
+    } elseif (strpos($line, '-- mysqldump-php ') === 0) {
+        $state['dump_open'] = true;
+        $state['dump_ended'] = false;
+        $state['dump_parts'] = (isset($state['dump_parts']) ? (int) $state['dump_parts'] : 0) + 1;
+        $state['dump_part_tables'] = 0;
+    } elseif (strpos($line, '-- Pinegrap database backup') === 0) {
+        $state['dump_note'] = true;
+    } elseif (strpos($line, '-- Dump completed') === 0) {
+        $state['dump_open'] = false;
+        $state['dump_ended'] = true;
+    }
+
+    return $state;
+}
+
+
+/**
+ * What the end of a dump says once all of it has been read.
+ *
+ * No database access.
+ *
+ * @param array  $state pg_restore_dump_line()
+ * @param string $rest  what was read after the last complete statement
+ * @return string 'cut' (the last statement is not finished, or a last line
+ *                the start of the file promises is missing), 'whole' (it is
+ *                there) or 'unknown'
+ */
+function pg_restore_dump_end(array $state, $rest)
+{
+    if (trim($rest) !== '') {
+
+        $classified = pg_restore_classify($rest);
+
+        if ($classified['kind'] !== 'skip') {
+            return 'cut';
+        }
+    }
+
+    if (!empty($state['dump_announced'])) {
+        return (isset($state['dump_count']) && ((int) $state['dump_count'] >= 0)) ? 'whole' : 'cut';
+    }
+
+    if (!empty($state['dump_open'])) {
+        return 'cut';
+    }
+
+    // The joined dump of an update ends with a part of its own that has no
+    // table. Ending with a table's part, it may have lost the ones behind it.
+    if (!empty($state['dump_note']) && isset($state['dump_parts']) && ((int) $state['dump_parts'] > 1) && !empty($state['dump_part_tables'])) {
+        return 'unknown';
+    }
+
+    return !empty($state['dump_ended']) ? 'whole' : 'unknown';
+}
+
+
+/**
+ * The tables without which no page of the site and no screen of the panel
+ * opens: init.php, the menus, the page's style and its regions read them.
+ * Found by taking the tables away one at a time. Every version since 2017 has
+ * them, and no upgrade makes them.
+ *
+ * @return array
+ */
+function pg_restore_core_tables()
+{
+    return array('config', 'user', 'page', 'folder', 'style', 'files', 'pregion', 'cregion', 'auto_dialogs', 'countries', 'currencies');
+}
+
+
+/**
+ * Why the loaded tables are not a site's, or '' when they are: a restore
+ * never puts tables in place that the software cannot start from, whatever is
+ * known about the end of the dump.
+ *
+ * No database access.
+ *
+ * @param array $loaded the tables the backup brought
+ * @param bool  $settings whether the loaded config table has its row
+ * @return string names every table that is missing
+ */
+function pg_restore_core_error(array $loaded, $settings = true)
+{
+    $missing = array_values(array_diff(pg_restore_core_tables(), $loaded));
+
+    if (!$settings && !in_array('config', $missing, true)) {
+        array_unshift($missing, 'config');
+    }
+
+    return $missing
+        ? lang(array('string' => 'The backup does not bring what a site needs to start. Missing or empty: {var:1}. Copy the backup to this server again, or choose another one.', 'vars' => array(implode(', ', $missing))))
+        : '';
+}
+
+
+/**
+ * What is still missing once the loaded tables are in place, or '' when the
+ * database holds all of them: the restore is called complete only then. What
+ * the person agreed to lose is not missing (pg_restore_fill_missing()).
+ *
+ * No database access.
+ *
+ * @param array $state   phase 'swapped'
+ * @param array $present the tables of the database
+ * @return string
+ */
+function pg_restore_count_error(array $state, array $present)
+{
+    $expected = isset($state['swapped_tables']) ? (array) $state['swapped_tables'] : array();
+    $missing = array_values(array_diff($expected, $present));
+    $short = !empty($state['dump_announced']) && (count($expected) < (int) $state['dump_count']);
+
+    if (!$missing && !$short) {
+        return '';
+    }
+
+    return lang(array('string' => 'The restore is not complete: the backup holds {var:1} tables, and the database has {var:2} of them. Restore the backup again.', 'vars' => array(max(count($expected), $short ? (int) $state['dump_count'] : 0), count($expected) - count($missing))));
+}
+
+
+/**
+ * The tables the versions after $version create, read from their migration
+ * files. A backup of that version rightly lacks them, and the upgrade that
+ * follows the restore makes them.
+ *
+ * No database access.
+ *
+ * @param string $version the version the backup was taken with
+ * @return array table names
+ */
+function pg_restore_newer_tables($version)
+{
+    $texts = array();
+
+    foreach ((array) glob(PG_FUNCTIONS_DIR . '/includes/migrations/*.php') as $path) {
+
+        $name = basename((string) $path, '.php');
+
+        if (preg_match('/^\d/', $name) === 1) {
+            $texts[] = array($name, (string) @file_get_contents($path));
+        } elseif ($name === 'legacy') {
+            // One file for every version before 2024, a function each.
+            $parts = preg_split('/^function upgrade_to_(\w+)\(/m', (string) @file_get_contents($path), -1, PREG_SPLIT_DELIM_CAPTURE);
+
+            for ($i = 1; $i < count($parts); $i += 2) {
+                $texts[] = array(str_replace('_', '.', $parts[$i]), $parts[$i + 1]);
+            }
+        }
+    }
+
+    $tables = array();
+
+    foreach ($texts as $text) {
+
+        if (!pg_restore_version_newer($text[0], $version)) {
+            continue;
+        }
+
+        preg_match_all('/CREATE TABLE(?:\s+IF NOT EXISTS)?\s+`?(\w+)|install_create_table\(\s*\'(\w+)\'|install_rename_table\(\s*\'\w+\',\s*\'(\w+)\'/', $text[1], $matches);
+
+        $tables = array_merge($tables, $matches[1], $matches[2], $matches[3]);
+    }
+
+    return array_values(array_unique(array_filter($tables)));
+}
+
+
+/**
+ * The rows of a table, counted up to 100,001: the biggest tables of a site
+ * would take minutes to count, and the screen only says how much is at stake.
+ *
+ * @param string $table
+ * @return int 0 also when the table cannot be read
+ */
+function pg_restore_count_rows($table)
+{
+    $result = @mysqli_query(db::$con, 'SELECT COUNT(*) FROM (SELECT 1 FROM `' . str_replace('`', '``', $table) . '` LIMIT 100001) AS counted');
+
+    $row = $result ? mysqli_fetch_row($result) : null;
+
+    return $row ? (int) $row[0] : 0;
+}
+
+
+/**
+ * The files the site has and the backup names in its database, but does not
+ * bring in its folder: a folder that was only partly copied. The restore
+ * would delete them. A file that is there but was cut short cannot be told
+ * from a whole one, as nothing in a folder backup records its size.
+ *
+ * No database access.
+ *
+ * @param array  $names  the names the backup's database holds
+ * @param string $source the backup's folder
+ * @param string $target the site's folder
+ * @return array names; empty when the backup has no such folder, as the
+ *               site's files are kept then
+ */
+function pg_restore_files_missing(array $names, $source, $target)
+{
+    $missing = array();
+
+    if (!is_dir($source)) {
+        return $missing;
+    }
+
+    foreach ($names as $name) {
+        $name = (string) $name;
+
+        if (($name !== '') && (strpbrk($name, "/\\\0") === false) && is_file($target . '/' . $name) && !is_file($source . '/' . $name)) {
+            $missing[] = $name;
+        }
+    }
+
+    return $missing;
+}
+
+
+/**
+ * The first column of a query over the loaded tables; empty when an older
+ * backup does not have the table or the column.
+ *
+ * @param string $sql
+ * @return array
+ */
+function pg_restore_loaded_column($sql)
+{
+    $values = array();
+    $result = @mysqli_query(db::$con, $sql);
+
+    while ($result && ($row = mysqli_fetch_row($result))) {
+        $values[] = (string) $row[0];
+    }
+
+    return $values;
+}
+
+
+/**
+ * What the person has to see before the loaded tables replace the site's:
+ * null when nothing has to be asked, as for every whole backup of the
+ * software. Asked when the end of the dump could not be known, and when the
+ * backup's folder lacks files its own database names.
+ *
+ * @param array  $state         phase 'loaded'
+ * @param array  $system_tables every table the software creates
+ * @param mixed  $accepted      the id of the restore the person went on with
+ * @param string $files_path    the site's files
+ * @param string $layouts_path  the site's layouts
+ * @return array|null folder, bytes (of sql.sql), whole, version, lost and
+ *               newer (table => rows of the site's tables the backup lacks:
+ *               the ones it should have, and the ones a later version made),
+ *               last (table, rows in the backup and on the site) and files
+ */
+function pg_restore_report(array &$state, array $system_tables, $accepted, $files_path, $layouts_path)
+{
+    if (is_string($accepted) && ($accepted !== '') && ($accepted === $state['id'])) {
+        $state['accepted'] = true;
+    }
+
+    if (($state['phase'] !== 'loaded') || !empty($state['accepted']) || pg_restore_is_baseline($state['folder'])) {
+        return null;
+    }
+
+    $live = pg_restore_tables('');
+
+    // An empty database has nothing to lose.
+    if (!array_intersect(array('config', 'user', 'page'), $live)) {
+        return null;
+    }
+
+    $new = pg_restore_prefix_new();
+    $loaded = pg_restore_tables($new);
+
+    // The swap refuses these, or only has its last part left to do.
+    if (pg_restore_core_error($loaded, pg_restore_count_rows($new . 'config') > 0) !== '') {
+        return null;
+    }
+
+    $content = pg_restore_content_path($state);
+
+    $files = array_merge(
+        pg_restore_files_missing(pg_restore_loaded_column('SELECT name FROM `' . $new . 'files`'), $content . '/files', $files_path),
+        pg_restore_files_missing(pg_restore_loaded_column("SELECT CONCAT(page_id, '.php') FROM `" . $new . 'page` WHERE layout_modified = 1'), $content . '/layouts', $layouts_path)
+    );
+
+    if (!empty($state['dump_whole']) && !$files) {
+        return null;
+    }
+
+    $report = array(
+        'folder' => $state['folder'],
+        'bytes' => (float) @filesize($content . '/sql.sql'),
+        'whole' => !empty($state['dump_whole']),
+        'version' => (string) pg_restore_loaded_version(),
+        'lost' => array(),
+        'newer' => array(),
+        'last' => null,
+        'files' => $files,
+    );
+
+    if ($report['whole']) {
+        return $report;
+    }
+
+    $missing = pg_restore_missing_tables($live, $loaded, $system_tables, $report['version']);
+
+    foreach ($missing as $kind => $tables) {
+        foreach ($tables as $table) {
+            $report[$kind][$table] = pg_restore_count_rows($table);
+        }
+        arsort($report[$kind]);
+    }
+
+    if ($state['tables']) {
+        $table = end($state['tables']);
+        $report['last'] = array('table' => $table, 'rows' => pg_restore_count_rows($new . $table), 'site' => in_array($table, $live, true) ? pg_restore_count_rows($table) : 0);
+    }
+
+    return $report;
+}
+
+
+/**
+ * The software's tables the site has and the backup does not.
+ *
+ * No database access.
+ *
+ * @param array  $live          the site's tables
+ * @param array  $loaded        the backup's tables
+ * @param array  $system_tables every table the software creates
+ * @param string $version       the version the backup was taken with
+ * @return array lost (tables that version already had) and newer
+ */
+function pg_restore_missing_tables(array $live, array $loaded, array $system_tables, $version)
+{
+    $missing = array_values(array_diff(array_intersect($system_tables, $live), $loaded));
+    $newer = $missing ? pg_restore_newer_tables($version) : array();
+
+    return array(
+        'lost' => array_values(array_diff($missing, $newer)),
+        'newer' => array_values(array_intersect($missing, $newer)),
+    );
+}
+
+
+/**
+ * Makes the tables an accepted backup lacks, empty and in the site's own
+ * form, among the loaded ones. No upgrade creates a table of the backup's
+ * own version, and the site answers "Query failed" without it. The tables of
+ * later versions are left to the upgrade, which also fills them.
+ *
+ * @param array $state         'fill_error' says why a table could not be made;
+ *                             pg_restore_swap() then leaves the site as it is
+ * @param array $system_tables every table the software creates
+ * @return int tables made
+ */
+function pg_restore_fill_missing(array &$state, array $system_tables)
+{
+    $state['fill_error'] = '';
+
+    if (($state['phase'] !== 'loaded') || empty($state['accepted']) || !empty($state['dump_whole'])) {
+        return 0;
+    }
+
+    $made = 0;
+    $new = pg_restore_prefix_new();
+    $loaded = pg_restore_tables($new);
+
+    // Nothing loaded: the rename went through and was not recorded.
+    $missing = $loaded ? pg_restore_missing_tables(pg_restore_tables(''), $loaded, $system_tables, (string) pg_restore_loaded_version()) : array('lost' => array());
+
+    foreach ($missing['lost'] as $table) {
+        $quoted = str_replace('`', '``', $table);
+
+        if (@mysqli_query(db::$con, 'CREATE TABLE IF NOT EXISTS `' . $new . $quoted . '` LIKE `' . $quoted . '`')) {
+            $made++;
+        } else {
+            $state['fill_error'] = $table . ': ' . mysqli_error(db::$con);
+        }
+    }
+
+    return $made;
+}
+
+
+/**
+ * Whether the database lacks a table the installation screen reads before a
+ * backup can be chosen. Without the table of users nobody can sign in, and
+ * the screen asks for the database's own password instead.
+ *
+ * @param string $table
+ * @return bool false also when the database cannot answer
+ */
+function pg_restore_table_missing($table)
+{
+    if (empty(db::$con)) {
+        return false;
+    }
+
+    $result = db_q('SHOW TABLES LIKE ?', array((string) $table));
+
+    return $result && (mysqli_num_rows($result) === 0);
+}
+
+
+/**
+ * Whether what was typed is the database user and password data/config.php
+ * holds, which only the owner of the server can read. An empty password
+ * proves nothing and never opens the screen.
+ *
+ * No database access.
+ *
+ * @param mixed  $username
+ * @param mixed  $password
+ * @param string $config_username
+ * @param string $config_password
+ * @return bool
+ */
+function pg_restore_owner_proved($username, $password, $config_username, $config_password)
+{
+    if (!is_string($username) || !is_string($password) || ((string) $config_username === '') || ((string) $config_password === '')) {
+        return false;
+    }
+
+    $name = hash_equals((string) $config_username, $username);
+
+    return hash_equals((string) $config_password, $password) && $name;
+}
+
+
+/**
  * Puts the loaded tables in place of the site's in one RENAME TABLE. The
  * tables they replace, and the software's tables the backup does not have
  * (the upgrade that follows creates those again), move aside to pgr_old_ in
@@ -2232,10 +2814,17 @@ function pg_restore_swap(array &$state, array $system_tables)
             $loaded = (array) $state['swap_tables'];
         }
 
-        // Without its settings row the site would not start, so a dump
-        // without the config table is not taken for a site backup.
-        if (!in_array('config', $loaded, true)) {
-            $answer['error'] = lang('The backup has no config table, so it is not the backup of a site.');
+        // Without these tables neither the site nor the installation screen
+        // would start.
+        $answer['error'] = pg_restore_core_error($loaded, $renamed || (pg_restore_count_rows($new . 'config') > 0));
+
+        if ($answer['error'] !== '') {
+            return $answer;
+        }
+
+        if (!empty($state['fill_error'])) {
+            $answer['error'] = $state['fill_error'];
+            $answer['retry'] = true;
             return $answer;
         }
 

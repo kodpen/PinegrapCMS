@@ -233,7 +233,7 @@ function test_absolute_time_datetime_short_may_is_short()
 
 	pg_assert_same('Pzt 17 May 2021', $result['short'], 'short date');
 	pg_assert_same('Çar 22 Nis 2020', $result['short_april'], 'short date in April');
-	pg_assert_same('Pazartesi, 17 Mayıs, 2021', $result['long'], 'long date');
+	pg_assert_same('Pazartesi, 17 Mayıs 2021', $result['long'], 'long date');
 	pg_assert_same('17 May 2021', $result['relative'], 'relative date past a month');
 	pg_assert_same('May', $result['names']['May'], 'short name table');
 	pg_assert_same('Nis', $result['names']['Apr'], 'short name table, April');

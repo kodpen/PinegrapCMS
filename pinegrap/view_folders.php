@@ -1214,7 +1214,8 @@ echo
 #explorer_tree_pane .tree-label { overflow: hidden; text-overflow: ellipsis; }
 #explorer_tree_pane .tree-section-label { font-size: .62rem; letter-spacing: .08em; text-transform: uppercase; color: var(--pg-fg-3); padding: .55rem .45rem .2rem; user-select: none; }
 #explorer_tree_pane > .tree-row { margin-bottom: .06rem; }
-#explorer_content { flex: 1 1 auto; min-width: 0; overflow: auto; position: relative; padding: .75rem; }
+/* Rows added above the ones drawn move the scroll themselves (drawMore()). */
+#explorer_content { flex: 1 1 auto; min-width: 0; overflow: auto; overflow-anchor: none; position: relative; padding: .75rem; }
 #explorer_preview_pane { width: 330px; min-width: 330px; overflow: auto; border-left: 1px solid var(--pg-border-color-translucent); padding: 1rem; }
 #explorer_preview_pane iframe { width: 100%; height: 280px; border: 1px solid var(--pg-border-color-translucent); border-radius: .6rem; background: #fff; }
 #explorer_preview_pane img.preview-media { max-width: 100%; max-height: 280px; border-radius: .6rem; }
@@ -2667,6 +2668,11 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         // its message and the bar under it.
         items: { folders: [], pages: [], files: [] },
         ordered: [],
+        // The part of `ordered` that is in the page: from, up to but not
+        // including to (drawMore()).
+        drawnFrom: 0,
+        drawnTo: 0,
+        drawnKey: '',
         selection: {},
         lastIndex: -1,
         // Where the keyboard is standing. Separate from lastIndex, which is
@@ -4328,7 +4334,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
     function loadShortLinks(seq, done) {
 
-        var payload = { type: 'explorer_short_links_list' };
+        var payload = { type: 'explorer_short_links_list', rows_common: 1 };
 
         if (state.viewTypeExplicit) { payload.view_type = state.viewType; }
 
@@ -4353,7 +4359,12 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             if (response.capabilities) { state.caps = Object.assign({}, state.caps, response.capabilities); }
             if (response.recycle) { state.recycle = response.recycle; }
 
-            state.items = { folders: [], pages: [], files: response.files || [] };
+            // What every link has alike is sent once (pg_explorer_rows_common()).
+            state.items = {
+                folders: [],
+                pages: [],
+                files: (response.files || []).map(function (row) { return Object.assign({}, response.files_common, row); })
+            };
             state.selection = {};
             state.lastIndex = -1;
 
@@ -5612,11 +5623,14 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         }, { root: root || null, rootMargin: '320px 0px', threshold: 0.01 });
     }
 
-    // Run after every render: hand each fresh tile to the observer. Where
-    // IntersectionObserver is missing, every tile still goes through the same
-    // in-flight cap, so the burst is bounded even without the visibility part.
+    // Run after every render and every portion added to it: hand each fresh
+    // tile, once, to the observer. Where IntersectionObserver is missing, every
+    // tile still goes through the same in-flight cap, so the burst is bounded
+    // even without the visibility part.
     function armThumbLoader() {
-        var pending = document.querySelectorAll('#explorer_content img.pg-lazy[data-src]');
+        var pending = document.querySelectorAll('#explorer_content img.pg-lazy[data-src]:not([data-armed])');
+
+        Array.prototype.forEach.call(pending, function (img) { img.setAttribute('data-armed', ''); });
 
         if (typeof IntersectionObserver === 'undefined') {
             Array.prototype.forEach.call(pending, function (img) { thumbQueue.push(img); });
@@ -5854,6 +5868,178 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         return (item.type || '').toUpperCase();
     }
 
+    // ── A long listing is drawn in portions ─────────────────────────────
+    //
+    // state.ordered holds every item of the listing; the page holds the part
+    // of it from drawnFrom to drawnTo. Drawing twenty thousand rows took eight
+    // seconds. The rest is drawn as the pane is scrolled near either end of
+    // the part, and an item somebody jumps to (End, a typed letter, a name
+    // just given) brings the part around it. The selection, the search, the
+    // order and the counts are read from state, never from the page, so they
+    // cover the items not drawn yet; whatever needs an item's element asks
+    // drawnElement().
+    var DRAW_ITEMS = 200;     // items drawn at a time
+    var DRAW_AHEAD = 1200;    // px past the pane's edges that are kept drawn
+
+    function itemsHost() {
+        return document.querySelector('#explorer_list_table tbody') || document.getElementById('explorer_grid');
+    }
+
+    function itemsHtml(from, to) {
+
+        var html = '';
+        var columns = (state.viewType === 'grid') ? null : listColumns();
+
+        state.ordered.slice(from, to).forEach(function (item, offset) {
+
+            var index = from + offset;
+
+            if (!columns) {
+                var classes = itemClasses(item);
+                html += '<div class="explorer-item' + classes + (catalogSubName(item) !== '' ? ' has-subname' : '') + '" draggable="true" data-kind="' + item.kind + '" data-id="' + item.id + '" data-index="' + index + '"' + assistantRefAttrs(item) + '>' +
+                    '<div class="item-card hover-lift" title="' + esc(item.name + (catalogSubName(item) !== '' ? ' — ' + catalogSubName(item) : '')) + '">' +
+                    SEL_DOT_HTML +
+                    stockDotHtml(item) +
+                    seoChipHtml(item) +
+                    '<div class="item-thumb-area">' + itemIconHtml(item, true) + '</div>' +
+                    '<div class="item-name" data-role="name">' + esc(item.name) + '</div>' +
+                    (catalogSubName(item) !== '' ? ('<div class="item-subname">' + esc(catalogSubName(item)) + '</div>') : '') +
+                    '<div class="item-flags">' + itemFlagsHtml(item) + '</div>' +
+                    '</div></div>';
+                return;
+            }
+
+            html += '<tr class="explorer-item' + itemClasses(item) + '" draggable="true" data-kind="' + item.kind + '" data-id="' + item.id + '" data-index="' + index + '" aria-rowindex="' + (index + 2) + '"' + assistantRefAttrs(item) + '>';
+
+            columns.forEach(function (column) {
+
+                var cls = 'py-1 ' + (column.cls ? (column.cls + ' ') : '') + (column.at ? ('pg-at-' + column.at) : '');
+
+                html += '<td class="' + cls + '" data-col-id="' + column.id + '">' + column.cell(item) + '</td>';
+            });
+
+            html += '</tr>';
+        });
+
+        return html;
+    }
+
+    // The part a full draw starts with. A redraw of the same listing (a
+    // reload, a column switched) keeps the part that was drawn, so the pane
+    // stays where it was scrolled to; any other starts at its first item.
+    // Says whether the part was kept.
+    function drawnPartStart(container) {
+
+        var key = [lastListingKey, state.viewType, state.filter, activeFilters().join(','), state.sort.key, state.sort.dir].join('|');
+        var kept = (key === state.drawnKey) && (container.scrollTop > 0) && (state.drawnFrom < state.ordered.length);
+
+        if (!kept) { state.drawnFrom = 0; state.drawnTo = 0; }
+
+        state.drawnKey = key;
+        state.drawnTo = Math.min(state.ordered.length, Math.max(state.drawnTo, state.drawnFrom + DRAW_ITEMS));
+
+        return kept;
+    }
+
+    // One portion more, below the part drawn or above it. Whole rows of tiles
+    // are added above, so the tiles already there keep their places, and the
+    // pane is scrolled by the height added: what is on screen does not move.
+    function drawMore(above) {
+
+        var host = itemsHost();
+        var pane = document.getElementById('explorer_content');
+        var from = state.drawnTo;
+        var to = Math.min(state.ordered.length, from + DRAW_ITEMS);
+        var shift = 0;
+
+        if (above) {
+            to = state.drawnFrom;
+            from = Math.max(0, to - (Math.ceil(DRAW_ITEMS / gridColumns()) * gridColumns()));
+        }
+
+        if ((!host) || (to <= from)) { return false; }
+
+        if (above) {
+
+            var first = host.firstElementChild;
+            var top = first ? first.getBoundingClientRect().top : 0;
+
+            host.insertAdjacentHTML('afterbegin', itemsHtml(from, to));
+            state.drawnFrom = from;
+
+            shift = first ? (first.getBoundingClientRect().top - top) : 0;
+            pane.scrollTop += shift;
+
+        } else {
+            host.insertAdjacentHTML('beforeend', itemsHtml(from, to));
+            state.drawnTo = to;
+        }
+
+        armThumbLoader();
+        marqueeGrown(shift);
+
+        return true;
+    }
+
+    // Draws until the pane has DRAW_AHEAD pixels of items past both edges, or
+    // the listing ends. A pane that is not shown has no height and waits.
+    function drawAround() {
+
+        var pane = document.getElementById('explorer_content');
+
+        if ((!pane) || (pane.clientHeight === 0)) { return; }
+
+        while ((state.drawnTo < state.ordered.length) &&
+            ((pane.scrollHeight - pane.scrollTop - pane.clientHeight) < DRAW_AHEAD) && drawMore(false)) { }
+
+        while ((state.drawnFrom > 0) && (pane.scrollTop < DRAW_AHEAD) && drawMore(true)) { }
+    }
+
+    // Sees to it that the item at this place is drawn: the part grows to it
+    // when it is near, else the part around it takes the drawn one's place.
+    function drawItemAt(index) {
+
+        var host = itemsHost();
+
+        if ((!host) || (index < 0) || (index >= state.ordered.length)) { return; }
+
+        if ((index >= (state.drawnFrom - DRAW_ITEMS)) && (index < (state.drawnTo + DRAW_ITEMS))) {
+            while ((index < state.drawnFrom) && drawMore(true)) { }
+            while ((index >= state.drawnTo) && drawMore(false)) { }
+            return;
+        }
+
+        var start = Math.max(0, index - (DRAW_ITEMS / 2));
+
+        state.drawnFrom = start - (start % gridColumns());
+        state.drawnTo = Math.min(state.ordered.length, state.drawnFrom + DRAW_ITEMS);
+
+        hideRowTips(host);
+        host.innerHTML = itemsHtml(state.drawnFrom, state.drawnTo);
+        armThumbLoader();
+        document.getElementById('explorer_content').scrollTop = 0;
+        drawAround();
+    }
+
+    // The name an inline rename turns into a box, brought into view: an item
+    // just made can stand anywhere in the listing.
+    function drawnNameElement(item) {
+
+        var element = drawnElement(item);
+
+        revealVertically(element);
+
+        return element ? element.querySelector('[data-role="name"]') : null;
+    }
+
+    // An item's element, drawn first when it was not in the page yet.
+    function drawnElement(item) {
+
+        drawItemAt(state.ordered.indexOf(item));
+
+        return document.querySelector('#explorer_content .explorer-item[data-kind="' + item.kind + '"][data-id="' + item.id + '"]');
+    }
+
     function renderContent() {
         var container = document.getElementById('explorer_content');
         var cursorItem = state.ordered[state.cursor];
@@ -5877,6 +6063,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             });
         }
 
+        var keptPart = drawnPartStart(container);
         var html = '';
 
         if (state.ordered.length === 0) {
@@ -5917,21 +6104,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 esc((state.current && !insideCatalog() && !insideBin()) ? state.current.access_control_type : '') + '"></span>' +
                 esc(emptyText) + '</div>';
         } else if (state.viewType === 'grid') {
-            html = '<div id="explorer_grid">';
-            state.ordered.forEach(function (item, index) {
-                var classes = itemClasses(item);
-                html += '<div class="explorer-item' + classes + (catalogSubName(item) !== '' ? ' has-subname' : '') + '" draggable="true" data-kind="' + item.kind + '" data-id="' + item.id + '" data-index="' + index + '"' + assistantRefAttrs(item) + '>' +
-                    '<div class="item-card hover-lift" title="' + esc(item.name + (catalogSubName(item) !== '' ? ' — ' + catalogSubName(item) : '')) + '">' +
-                    SEL_DOT_HTML +
-                    stockDotHtml(item) +
-                    seoChipHtml(item) +
-                    '<div class="item-thumb-area">' + itemIconHtml(item, true) + '</div>' +
-                    '<div class="item-name" data-role="name">' + esc(item.name) + '</div>' +
-                    (catalogSubName(item) !== '' ? ('<div class="item-subname">' + esc(catalogSubName(item)) + '</div>') : '') +
-                    '<div class="item-flags">' + itemFlagsHtml(item) + '</div>' +
-                    '</div></div>';
-            });
-            html += '</div>';
+            html = '<div id="explorer_grid">' + itemsHtml(state.drawnFrom, state.drawnTo) + '</div>';
         } else {
             // Backups have no site columns to show, and the catalog has its own.
             var siteColumns = !insideBackups() && !insideCatalog();
@@ -5940,7 +6113,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             var columns = listColumns();
             var sortCaret = (state.sort.dir === 'desc') ? 'bi-caret-down-fill' : 'bi-caret-up-fill';
 
-            html = '<table id="explorer_list_table"><colgroup>';
+            html = '<table id="explorer_list_table" aria-rowcount="' + (state.ordered.length + 1) + '"><colgroup>';
 
             // Only the columns this viewport actually shows get a <col>. A
             // narrow screen hides the cells of the rest with d-none, which
@@ -5979,20 +6152,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
             html += '</tr></thead><tbody>';
 
-            state.ordered.forEach(function (item, index) {
-
-                html += '<tr class="explorer-item' + itemClasses(item) + '" draggable="true" data-kind="' + item.kind + '" data-id="' + item.id + '" data-index="' + index + '"' + assistantRefAttrs(item) + '>';
-
-                columns.forEach(function (column) {
-
-                    var cls = 'py-1 ' + (column.cls ? (column.cls + ' ') : '') + (column.at ? ('pg-at-' + column.at) : '');
-
-                    html += '<td class="' + cls + '" data-col-id="' + column.id + '">' + column.cell(item) + '</td>';
-                });
-
-                html += '</tr>';
-            });
-
+            html += itemsHtml(state.drawnFrom, state.drawnTo);
             html += '</tbody></table>';
         }
 
@@ -6007,6 +6167,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         html += '<div id="explorer_upload_overlay"><div class="text-center fw-bold fg-primary"><span class="bi bi-cloud-arrow-up fs-4xl d-block"></span>' + esc((state.mode === 'all') ? L.drop_to_pick_folder : L.drop_to_upload) + '</div></div>';
         hideRowTips(container);
         container.innerHTML = html;
+
+        // Another listing, or another order of it, opens at its top when only
+        // its first part is drawn.
+        if ((!keptPart) && (state.drawnTo < state.ordered.length)) { container.scrollTop = 0; }
 
         // The tiles just drawn carry their address in data-src; hand them to
         // the loader so they fetch a few at a time as they come into view.
@@ -6028,6 +6192,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 });
             });
         }
+
+        drawAround();
 
         // Last, because the chip strip says how many rows came through
         // the filters and that number is only known once they have run.
@@ -7192,7 +7358,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         if (!item) { return null; }
 
-        return document.querySelector('#explorer_content .explorer-item[data-kind="' + item.kind + '"][data-id="' + item.id + '"]');
+        return drawnElement(item);
     }
 
     // Brings an item into view up or down only. A list row is as wide as the
@@ -8569,7 +8735,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         if (item) {
             if (!state.selection[itemKey(item)]) { setSelection([item], item); }
 
-            element = document.querySelector('#explorer_content .explorer-item[data-kind="' + item.kind + '"][data-id="' + item.id + '"]');
+            element = drawnElement(item);
 
             revealVertically(element);
         }
@@ -11040,7 +11206,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         if (item.token) { toast(L.link_no_rename, false); return; }
 
-        var element = document.querySelector('#explorer_content .explorer-item[data-kind="' + item.kind + '"][data-id="' + item.id + '"] [data-role="name"]');
+        var element = drawnNameElement(item);
 
         if (!element) { return; }
 
@@ -11601,7 +11767,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     }
 
     function beginBackupRename(item) {
-        var element = document.querySelector('#explorer_content .explorer-item[data-kind="' + item.kind + '"][data-id="' + item.id + '"] [data-role="name"]');
+        var element = drawnNameElement(item);
 
         if (!element) { return; }
 
@@ -12147,7 +12313,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         if (!itemRenamable(item)) { return; }
 
-        var element = document.querySelector('#explorer_content .explorer-item[data-kind="' + item.kind + '"][data-id="' + item.id + '"] [data-role="name"]');
+        var element = drawnNameElement(item);
 
         if (!element) { return; }
 
@@ -17699,6 +17865,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
     var content = document.getElementById('explorer_content');
 
+    // The rest of a long listing is drawn as it is scrolled to.
+    content.addEventListener('scroll', drawAround, { passive: true });
+    window.addEventListener('resize', drawAround);
+
     // -- Rubber-band selection ------------------------------------------
     //
     // A drag that starts on empty content draws a band and selects whatever
@@ -17774,6 +17944,30 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         marqueeState.keys = keys;
         marqueeState.indexes = indexes;
         marqueeState.hit = new Uint8Array(count);
+    }
+
+    // A portion of rows was drawn while the band is out (drawMore()): they are
+    // measured with the rest, what the band holds stays held, and the band's
+    // start moves with the content by the height that was added above it.
+    function marqueeGrown(shift) {
+        if (!marqueeState || !marqueeState.hit) { return; }
+
+        var held = {};
+        var keys = marqueeState.keys;
+
+        for (var i = 0; i < keys.length; i++) {
+            if (marqueeState.hit[i]) { held[keys[i]] = true; }
+        }
+
+        marqueeMeasure();
+
+        for (var k = 0; k < marqueeState.keys.length; k++) {
+            if (held[marqueeState.keys[k]]) { marqueeState.hit[k] = 1; }
+        }
+
+        marqueeState.originY += shift;
+        marqueeState.lastTop = -1;
+        marqueeState.lastBottom = -1;
     }
 
     function marqueeFrame() {

@@ -84,6 +84,7 @@ function pg_config_text_claim($name, $expected, $value) { return true; }
 function db_items($sql) { global $pdo; return $pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_item($sql) { if (strpos($sql, 'RELEASE_LOCK(') !== false) { return null; } return db_items($sql)[0] ?? null; }
 function db_values($sql) { return array_map('current', db_items($sql)); }
+function pg_db_not_keeping($work) { return $work(); }
 function db_q($sql, $params = array()) { global $pdo; return $pdo->prepare($sql)->execute($params); }
 function db($sql) { return db_item($sql); }
 function pg_geo_country_label_site($code) { return (string) db_value("SELECT name FROM countries WHERE code = '" . $code . "'"); }
