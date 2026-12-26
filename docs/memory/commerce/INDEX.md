@@ -52,6 +52,7 @@
 - arrival-dates-hunt.md: Bug hunt of the arrival dates (2026-12-06, PR #13926): screens, list, quick edit, the checkout's offer and cut-offs; what was fixed, read clean, left
 - arrived-goods-waiting-orders.md: Goods that come in go to the orders that already wait for them (stock_taken below the quantity), oldest line first; the rest goes on sale and only that is announced [decision: here]
 - association-dues-hunt.md: Bug hunt along an association's year: dues sold at the counter that reached nobody, the ending e-mail to a disabled account, what read clean, what is left
+- attribute-option-meaning-value.md: Which of Google's gender and age group values an attribute's option is: the column meaning_value, its "Not sent", the label's fallback, the known words, who writes and reads it
 - auction-house-hunt.md: Bug hunt of an auction house (2026-12-25), a catalogue of lots, written bids by form, results typed in, buyer's and seller's papers: what was fixed, what read clean, what was left [decision: decisions-made-product-365.md]
 - back-in-stock-hunt.md: Bug hunt of back-in-stock notices (PR #17065, includes/fn/stock_notify.php, stock_notify.php): what was fixed, what read clean, what was left
 - back-in-stock-leftover-pass.md: Back-in-stock rows left waiting on a product that is back (past one announcement's limit, mail failed): the send plan per source, the general job's pass, the limit without the job (#15090) [decision: here]
@@ -386,6 +387,7 @@
 - ebay-order-pull-resume.md: eBay order pull keeps its unfinished window and offset in the credentials (order_pull_resume), resumes it next pass, steps back by orders that left; stale or refused state halves the window
 - ebay-orders.md: eBay orders read on the schedule (getOrders by last modification) into mp_import_order() in the order's own currency, and a parcel reported back with carrier and tracking number
 - ebay-stock-price.md: eBay stock and price through the queue: bulkUpdatePriceQuantity 25 SKUs a call, offer looked up first, price in the site currency to the cent, per-SKU verdicts
+- edit-product-attribute-kinds.md: Edit Product and an attribute's kind and use: an option's dot, the number box, a view's slots bound to the product's own pictures, who keeps the binding, a quality on Create Product, the API's image
 - edit-product-undrawn-columns-kept.md: Edit Product's save leaves out the shipping, customs, zone, gift card and unlabelled custom-field columns the screen does not draw.
 - escape-room-hunt.md: Bug hunt of an escape room's autumn (2026-12-25): rooms booked by the hour, a deposit, a voucher, a school's invoice, a broken room, a consent form; fixed, read clean, left
 - etsy-categories.md: Etsy categories and properties on the Listings view: the seller taxonomy under the provider's key (etsy), nested nodes flattened, a leaf's properties as attribute rows, scales named on values
@@ -403,6 +405,7 @@
 - event-changed-notice-sms.md: "Notify the people who reserved" by text message: whose order has no e-mail address is texted about a moved, cancelled or put-back date; its words, its length, the list of those staff have to call
 - event-changed-notice.md: "Notify the people who reserved": the e-mail to those holding places when an event is moved, deleted or one of its dates is removed; the switch, who gets it, when, what it says, how it is sent
 - event-check-in-awaiting-payment.md: Ticket check-in marks a ticket whose order awaits its payment (#20509): the list, the answer to a code, the file, the API's order_awaiting_payment; check-in is as before [decision: decisions-made-product-363.md]
+- event-check-in-dates-together.md: The date select of Ticket check-in reads its dates together: about ten queries however many dates hold tickets, what is read once, when a date says "Ended", the figures
 - event-check-in-day.md: Ticket check-in for the whole day (TT4): the choice "Today, all entries", the strip "Entries of the day", early and late, the day that changes while the page is open
 - event-check-in-list.md: Ticket check-in lists who reserved the picked date (#19623): the filters All, Not checked in and Checked in, Load more, the row's Check in and Undo, the file, the link on Edit Event
 - event-check-in-member.md: Ticket check-in finds a member by the whole member number: the card with the name, the membership's state and its end; several contacts of one number; what it never shows
@@ -610,13 +613,14 @@
 - my-account-hunt.md: Bug hunt of My Account and the address book as a member sees them (2026-12-15): the two faults fixed, what read clean, what was left
 - my-account-lists-newest.md: My Account's orders and tickets list the newest 50, subscriptions the newest 50 that are over, and say when there are more: sentences, values, flags, the note of a page saved before
 - my-account-phone-hunt.md: Bug hunt (2026-12-25) of the customer's own pages on a phone (My Account, View Order, receipt, returns, subscriptions, address book, bookings, tickets, quotes): what was fixed, what read clean
-- my-account-subscriptions-all-charging.md: My Account lists every subscription that can still charge the customer, first and uncut; the 50 counts the cancelled and ended ones alone; where the states come from, and the reads in one set [decision: here]
+- my-account-subscriptions-all-charging.md: My Account lists every subscription that can still charge, first and uncut; the 50 and a designed list's own limit count the cancelled and ended ones alone; the states, the reads in one set [decision: here]
 - n11-api-facts.md: n11 REST API facts for the connector: headers, connection test, async price/stock task flow, REJECT vs IN_QUEUE, order endpoints and page cap, GMT+3 dates, discount fields, stockCode.
 - n11-hunt.md: Bug hunt of the n11 connector: the empty country of imported addresses (now TR), what read clean, what was left unverified
 - n11-old-address-order.md: The 2026.11.0 data step 11.0.138 that swaps old n11-imported ship_tos rows (province in city, town in state) into the checkout's order (#3836) [decision: decisions-made-product-12.md]
 - n11-warehouse.md: Products n11 ships from its own warehouse (n11depom): read into the catalogue with sender=ALL and marked, their stock never pushed, their orders not pulled [decision: decisions-made-marketplace.md]
 - new-product-defaults.md: What a new product starts with when nobody said (tax, shipping, zones, commission): one function for the form, Import Products, the Site API, the Workspace and the other doors; where they still differ [decision: here]
 - new-shop-first-week-hunt.md: Bug hunt of a new shop's first week (2026-12-25, #20559) in Romania, Canada, the Emirates and Türkiye, from the installer to the first paid, shipped and invoiced order: start values at every door [decision: here]
+- new-site-shipping-mail-beta-step.md: A shop installed from a 2026.11.0 beta: the update step that turns its untouched "Order Shipped" profile into a flow, and how a person's profile is told apart [decision: here]
 - new-site-shipping-mail-flow.md: A new installation's "Order Shipped" e-mail becomes an automation flow at the general job's first tick: who marks the conversion due, what the mark covers, what data/ not writable does [decision: here]
 - new-site-shipping-mail.md: A new installation's enabled "Order Shipped" automatic e-mail: the starter's own row or a plain-text profile, when it is written (after a design template), how it is addressed, what an upgrade does
 - no-tax-outside-the-tax-area.md: The line "No tax: delivered to {country}, outside the shop's tax area." on an order: when it shows, where, and why an old order may stay silent (#19882) [decision: decisions-made-schema-122.md]
@@ -673,6 +677,7 @@
 - order-cancel-gift-card-email.md: A cancelled order pauses the unsent e-mail of each gift card it expires (gift_cards.email_campaign_id, status paused); restoring the order makes it ready again; old cards (0) untouched [decision: here]
 - order-cancel-gift-cards.md: Gift cards on cancel and restore, REFUND ACTION REQUIRED for cards that paid; what a cancelled order still owes (0 payment when paid_at = 0); log lines name the order number [decision: decisions-made-product-267.md, decisions-made-schema-69.md]
 - order-cancel-hunt.md: Bug hunt of an order's cancel and Restore (2026-12-20, PR #17079): what was fixed, what read clean, what was left
+- order-cancel-key-code.md: A cancelled order frees its one-use key code, a restore uses it again (#20753): orders.key_code, a code staff switched off stays off, the notice when another order has it [decision: here]
 - order-cancel-membership-days.md: Membership days an order sold, taken back on cancel and on a refunded return, given again on restore (#17812, PR #18312); a membership with no end is never touched; the cancel box's line [decision: decisions-made-product-281.md, decisions-made-product-298.md]
 - order-cancel-overview.md: Start file for the order-cancel-* files: the one cancel path, what each step of a cancel does to the order and what a restore gives again, and which file holds it
 - order-cancel-points.md: A cancellation takes the reward points of the units no refund or return counted yet, each unit once; Restore Order gives back what it took, from the record left on the order (#18435)
@@ -732,8 +737,10 @@
 - order-line-proofs-reminder.md: The reminder of a proof the buyer has not answered: when the general job sends it, how many a run, what it never sends for, and the card "Proofs" of Site Settings with its two numbers
 - order-line-proofs-storefront.md: Proofs of a buyer's own order over the storefront API: items[].proof of the order's answer, the file's bytes, approving or asking for changes, whose orders, the refusals, the cost
 - order-line-proofs-widget.md: The proofs card of the designed order page: the list order.proofs, its tokens and flag, who sees it, and how a shop with a saved design adds it from the palette
+- order-line-tax-reason.md: order_items.tax_reason, the short code that says why an order line was sold without tax: the codes, their order, who writes it, why an empty one says nothing [decision: here]
 - order-list-product-filter.md: All Orders' exact product filter (product_id=) beside the Product Name search; what Edit Product's Performance card links open (#13145)
 - order-long-words.md: A long product code, answer or address without a space breaks inside its cell on View Order, the receipt page, My Account's order and the receipt e-mail (PR #18537)
+- order-made-form-record-link.md: An order line and the form record it made name each other: forms.made_by_order_item_id, who sees the link on View Order, on Edit Submitted Form and in the API, what a deletion and a copy do
 - order-mail-button-account.md: The "View your order" button of an order's mails, drawn only when the order has an account; a visitor an order or a page refused signs in or signs up and comes back to it (pg_sign_in_refused())
 - order-mails-contact-address.md: Which address each e-mail of an order goes to when the order stores none (a counter sale) or the customer has another since; the mails that ask it, those that do not; a counter sale paid later
 - order-mails-follow-its-state.md: A cancelled order's waiting automatic e-mails stop and start again on Restore Order with their own times; a restore tells the customer the order stands; an order paid at the door is asked for a review
@@ -741,6 +748,7 @@
 - order-mark-shipped.md: "Mark as shipped" on View Order's shipment card (DW1, #12335): what it writes, where it is drawn, the line about the shipping e-mail, the bulk confirmation's text, pg_order_shipped_mail_status() [decision: here]
 - order-nothing-to-pay-hunt.md: Bug hunt of an order whose total is 0 (free product, whole discount, gift cards): paid_at stays 0, how it is told from an unpaid order, what was fixed, what read clean
 - order-oversold-warning.md: Oversold warning (#10682): a sale line short of stock with back orders off raises one oversold bell line per order; the order screen notes "Taken from stock: a of b" [decision: decisions-made-product-181.md]
+- order-own-tax-number.md: The tax number and tax office an order keeps itself (orders.tax_number, orders.tax_office): who writes them, the one reader, how the orders placed before were filled [decision: here]
 - order-page-names-offers.md: The designed order page names an order's offers as the receipt does (order.offers), the price before a product offer, and its Discount row only with an order discount
 - order-page-stored-figures.md: Order view (My Account) and receipt page/e-mail show a placed order's own orders.discount, tax and total (pg_order_page_figures), never the session cart's order_discount; what an unplaced order shows
 - order-pages-query-count.md: Queries of the express order and the cart (designed, classic) with 1 and 40 lines, drawing and saving; the reads kept while they draw (pg_db_keeping()), what stays
@@ -761,8 +769,8 @@
 - order-receipt-membership-and-renewal.md: What a completed order's receipt says of a membership it sells and of a subscription that will not renew because no card was saved; the shop's bell, log line and order note for the latter
 - order-receipt-unshipped-recipient.md: Items that are not shipped (ship to 0) have no recipient row; the HTML order receipt reads an empty one instead of writing 21 PHP warnings a copy (#17994)
 - order-reference-code-link.md: How the cart, quote and express order pages read the ?r= / ?reference_code= saved-cart link (one string, list = not given), and the order history screens' translated messages.
+- order-refund-attempts.md: The table order_refund_attempts: a refund is written down before the payment service is asked; its states, what an open attempt holds back, how an unclear one is settled
 - order-refund-by-lines-gives-back.md: What View Order's refund by lines takes back, as a return's refund does: folder access, membership days, gift cards of the lines; the refusal for a used card, the box's lines, what is noted [decision: here]
-- order-refund-record-only.md: "The money went out: record it only" in View Order's refund box: booking a refund that got no clear answer, when it is offered, what settles it; the used gift card the refund and cancel boxes name [decision: here]
 - order-refunded-amount-writes.md: How orders.refunded_amount is written: every writer adds to the column (pg_order_refunded_add_expr()) under the order's payment refund lock, a return's refund after its return lock
 - order-refunded-with-card-part.md: When an order reads "Refunded", "Partially refunded" or "Paid": the payment and the gift card part count together; pg_order_refund_state(), its SQL twin and its readers (#20425)
 - order-reorder-new-price.md: Reorder of the order history names a product whose price is not the old order's any more, dearer or cheaper; when the two prices are not compared [decision: decisions-made-product-351.md]
@@ -776,6 +784,7 @@
 - order-report-ready-strip.md: The order report's ready reports strip and entries (region, over time, payment method, source, offer), the &days= period, the Ecommerce summary card's See all (#8724)
 - order-report-screen.md: view_order_report.php: default filters (no carts, no cancelled orders), one group row per name, cart figures and shipping, form state after a save error, order date filter parsing.
 - order-restore.md: Restore Order of a cancelled order: the one path pg_order_restore_cancelled(), what it gives back, and its refusal of an order refunded in full (#17076) [decision: here]
+- order-return-exchange-wish.md: The buyer's wish on a return line, "Money back" or "Another size or colour" (order_return_items.exchange_product_id): which variants are offered, who may ask, where it is read
 - order-return-on-account.md: A return of an unpaid order put on the customer's account: no refund, enter 0, the return invoice is the credit; what staff and the customer read [decision: decisions-made-product-351.md]
 - order-returns-after-a-repair.md: A return of an old order: a repaired piece sent back and returned again (Goods went back to the customer), the return period after a later parcel, the address its e-mails use, an issued gift card [decision: here]
 - order-returns-api-timing.md: Returns over the API and the customer's timing rules (owner 2026-10-24): staff-like by default, customer_rules and its 409s, repeat before timing, OrderReturn.withdrawal, pg_return_timing() [decision: here]
@@ -796,7 +805,7 @@
 - order-returns-refund-columns.md: The refund kept on a return (order_returns.refund_*, step 11.0.34, owner 2026-10-24): columns, the one writer, the backfill from audit trail and order_refunds, OrderReturn.refund, panel [decision: here]
 - order-returns-refund.md: Refund of a received return (PR #936): driver or recorded, suggested amount, the lock, revert on refusal, what is written, the ERP return invoice hand-off, the refund mail
 - order-returns-reminders.md: Daily refund reminder of customer returns (return_reminder_job.php): the two stages, the once-only stamps on order_returns (step 11.0.25), how the job is scheduled
-- order-returns-scope.md: What customer returns cover and leave out (no exchanges; any quantity per line), the Turkish rules they follow, who decided what, and the PRs of the finished returns plan [decision: here]
+- order-returns-scope.md: What customer returns cover and leave out (an exchange is only a wish; any quantity per line), the Turkish rules they follow, who decided what, and the PRs of the finished returns plan [decision: here]
 - order-returns-send-address.md: Send it to: the address a buyer of an approved return without a return code reads, the approval form sentence, the note asked for when the site has no address [decision: here]
 - order-returns-staff-request.md: Staff record a return request on the panel (add_return.php, source panel, PR #1616): entry points, form, timing warnings, what follows (audit, log, opt-in mail, no bell), repeat, refusals
 - order-returns-stale-moves.md: A staff move posts the status its page showed (status_was) and is refused under the return lock if it moved (PR #1612): the refused-refund close, why the lock alone failed, who passes it
@@ -820,10 +829,11 @@
 - order-several-addresses-hunt.md: Bug hunt of one order sent to several recipients (2026-12-23, PR #18493), from the cart to the invoice, delivery note, labels, reports and Site API; the faults fixed, what read clean, what was left
 - order-ship-date-shipping-day.md: On which day an order with a Requested Arrival Date ships: the last day the shipping method ships on (its Shipping Days, no excluded date) that still arrives in time; one rule with arrival at once
 - order-ship-mark-hunt.md: Bug hunt of View Order's "Mark as shipped" for one address (#16440): label parcel and second address fixed, carrier select kept, numbers once; what read clean, what was left [decision: decisions-made-product-7.md]
-- order-shipped-from-facts.md: When an order reads Shipped, Partially shipped or Delivered, or is To ship: parcels, shipped quantities, refunds by lines, several addresses, never a date; who reads the rule [decision: decisions-made-product-325.md]
+- order-shipped-from-facts.md: When an order reads Shipped, Partially shipped or Delivered, or is To ship: parcels, shipped quantities, refunds by lines, several addresses, never a date; who reads the rule [decision: decisions-made-product-325.md, decisions-made-product-398.md]
 - order-status-moves.md: pg_order_status_move(), the one order status rule the API and the Workspace follow; cancel only through process_order_cancellation(), restore only through its helper; full refund cancels (PR #1500)
 - order-stock-taken.md: order_items.stock_taken and stock_returned (steps 11.0.268, 11.0.299): what a sale took, who writes it, the put-back that gives only that and records it, the take again on restore [decision: decisions-made-product-141.md, decisions-made-product-181.md, decisions-made-product-214.md, decisions-made-schema-62.md]
 - order-summary-sheet.md: The buyer's printed sheet and its button on the order page read Order summary, not Invoice; the sheet's payment state is the order page's; when the button reads Invoice and opens the ERP document [decision: here]
+- order-tax-number-correction.md: "Correct the tax number" on View Order: staff put a placed order's own tax number and office right until a document was issued; the checks, the trail, the held automatic invoice asked again once [decision: here]
 - order-template-installment-row.md: The built-in order receipt and order view layouts (includes/templates/order_receipt.php, view_order.php) print the instalment rows, so their rows add up to the Total
 - order-totals-overview.md: Order totals (a coupon's 1 kurus gap) across checkout, order pages and the ERP invoice: who works them out, who reads the header, rounding, where a kurus may differ and what is decided [decision: here]
 - order-under-payment.md: An order whose payment has started keeps its customer and billing details until the payment service says what became of it; which answer of each service counts as what [decision: here]
@@ -848,6 +858,7 @@
 - orders-list-hidden-by-filters.md: Orders list (view_orders.php): opens on every type; the line and links naming what the Type and Status filters hide; the empty screen with Add order (OL1) [decision: here]
 - orders-list-quick-filters.md: All Orders quick filters (Awaiting payment, To ship, Shipped, Delivered): SQL held equal to the pills by an SQLite test, counts over the other filters (#11208) [decision: decisions-made-panel-15.md]
 - orders-list-state-filter.md: The orders list's Billing and Shipping State filters join states by code inside the address's own country (pg_order_list_state_join()), since a state code is unique only per country
+- orders-over-years-late-counts.md: All Orders over a period of more than 50,000 orders opens first and its quick filters' counts are filled in by one later request; the threshold, the request, the waiting mark, how it was measured
 - orders-over-years-speed.md: Speed of All Orders (view_orders.php) over a period of years on a shop with a million orders: one query for the figures, how it is read, the traps, what stays slow
 - orders-paged-list.md: Commerce > Orders reads its rows in batches on the server (list table driver); its rights, search, sort, bulk choice over the whole range, and the range that ended in an error
 - orders-payment-list-file.md: Import Payments (Orders list): a carrier's or payment service's list of collected money read from a CSV or Excel file: columns, order or tracking number, decimal mark, what is left alone, totals
@@ -859,6 +870,7 @@
 - panel-commerce-speed-census.md: Speed census of the panel's commerce lists and editors (2026-12-25): queries, CPU, time with 1 row and 40 or more, what grows with the rows, in which function, the cut and its size [decision: decisions-made-product-357.md, decisions-made-product-359.md, decisions-made-schema-113.md]
 - panel-draws-no-deleted-picture.md: How a panel list draws a product's picture whose file was deleted: pg_product_rows_pictures_shown() asks the File Manager once for all rows and the list keeps its icon; which lists ask (#20378)
 - papers-a-year-later-hunt.md: Bug hunt (2026-12-25, #20732) of papers asked for 14 months after the sale, in a shop that changed since: how the clock was set back, what was fixed, what read clean, what was left [decision: decisions-made-product-357.md]
+- parcel-carries-what-is-here.md: A line of 60 with 36 in the shop: its label declares 36, and when the first parcel leaves 36 is written as shipped, so the 24 go on waiting; which doors do it, what is left alone [decision: here]
 - parcel-not-collected-hunt.md: Bug hunt (2026-12-25) of a parcel nobody collected: sent again, refunded or left; which parcel a date, an e-mail and a label speak of beside a returned one; what read clean, what was left
 - parse-amount-thousands-group.md: How pg_parse_amount() reads one mark with three digits after it: a thousands group only after 1–3 digits with no leading zero, so 0,025 and 1234.567 are decimals (#15144)
 - payment-asked-before-close.md: A payment that was started is always asked about before its order is closed: which doors ask (checkout, form fee, deposit, deletion), PayTR's status inquiry, what staff read when nobody knows
@@ -888,12 +900,13 @@
 - payment-iyzico-threeds-return.md: How the iyzico card driver's complete() finishes the 3-D Secure return (PR #1710): the iyzipay_3ds_state row and its claim, the instalment limit, the amount check, the totals the order keeps (#1422)
 - payment-local-methods-hunt.md: Bug hunt of the Stripe local payment methods (LP1 to LP3, 2026-11-29, PR #12364): two refusal sentences fixed, one issue opened, what was read clean
 - payment-lost-answers.md: A payment service's answer lost or given twice: the earlier payment asked about first, a charge repeated under its key, "do not pay again", the second payment alert
-- payment-method-lists.md: One list of checkout payment methods (pg_payment_checkout_methods(), PR #1743): screens that read it, what a redirect driver still needs by hand, the Pay With Iyzico gaps kept [decision: decisions-made-product.md]
+- payment-method-lists.md: One list of checkout payment methods (pg_payment_checkout_methods(), PR #1743): screens that read it, what a redirect driver still needs by hand, the Pay With Iyzico gaps kept [decision: decisions-made-product-397.md]
 - payment-method-pages.md: Whether the site's checkout pages draw a payment method that is switched on (pg_payment_method_pages()); a page's own layout must loop $payment_driver_methods; what Connections says of it (#21027)
 - payment-no-payment-unheard.md: A second payment of an order (Stripe, PayTR, PayPal, iyzico) is told to the store: which driver says what, how another store on the same account is told apart, one alert a payment [decision: here]
 - payment-pay-with-iyzico-return.md: What the Pay With Iyzico return checks before the order is paid: token and order, iyzico's paymentStatus and fraudStatus, the amount; the unpaid order it once completed (iyzico bug hunt)
 - payment-provider-changed-hunt.md: Bug hunt of a shop that changes its card provider (2026-12-24, #19394): refunds and voids of the old provider's payments, Disconnect and running subscriptions, what read clean, what was left
 - payment-provider-of-order.md: Which provider took an order's payment (orders.payment_driver, "Payment Provider" on View Order): what refund, cancel and a return ask, older orders, a provider without keys, no answer at a return
+- payment-refund-result.md: A refund's own name at the payment service (refund_key) and refund_result(), which asks a service what became of a refund whose answer was lost: what each driver sends and reads, what stays unclear
 - payment-refunds.md: Money back through payment drivers (PRs #873, #903): the order's driver for the order screen's refund and the cancellation's void, log_name, the outcome lines [decision: here]
 - payment-return-after-message.md: A payment return that comes after the service's message completed the order leads to its receipt (pg_payment_return_receipt()), not to a new empty order's checkout
 - payment-return-belongs-to-order.md: A return from a payment page belongs to a payment this visit started for this order: pg_payment_return_gate(), what counts as started, where any other request goes
@@ -905,7 +918,7 @@
 - payment-stripe-method-list.md: Stripe methods beside the card: list pg_payment_stripe_methods(), pure pg_payment_stripe_method_types() for page and intent, method_<type> switches in connect_apps
 - payment-stripe-method-named.md: The Stripe method that paid (iDEAL, Klarna, SEPA, BLIK, Link) kept in orders.card_type; View Order, the order mail and API payment.paid_with show it
 - payment-unclear-alert.md: The checkout's operations alert for a payment the service never answered: which answers raise it, its line, once per order a day, and how it meets the payment callback's alert (#18238)
-- payment-unclear-answers.md: The 'unclear' flag of a payment driver's answer, how the iyzico refund sets it, why a return's refund stays refunded on it and who honours it (#970, PR #1260)
+- payment-unclear-answers.md: The 'unclear' flag of a payment driver's answer, how the iyzico refund sets it, what a return's refund does with it and who honours it (#970, PR #1260)
 - paypal-driver-hunt.md: Bug hunt of the PayPal Checkout driver (2026-12-05): two faults fixed (refund answer read as unclear, ORDER_ALREADY_CAPTURED), one issue (#13660), what read clean
 - paypal-express-current-token.md: PayPal Express Checkout takes money only for the token its order holds now: where the token is written, what the return compares, two tabs, no late notice, Clean Up's 30 days (#20845)
 - paypal-express-return-query.md: The classic PayPal Express Checkout return in submit_order.php: the token the session kept for the order, an amount due today, how token and PayerID are read (#5270, #19518)
@@ -920,6 +933,7 @@
 - pick-pack-bundles.md: A bundle line picked and packed as its components: units multiplied, a product also sold alone summed, old orders unchanged (#15115) [decision: here]
 - pick-pack-hunt.md: Bug hunt of pick and pack (2026-12-11): stale pick list after a cancel, untick place, a tick reopening a closed wave; bundles now picked as their products (#15115); what read clean
 - pick-pack-label-gate.md: The site switch "Create a label only after the pack is checked" (PP4b): its config_text row, the one check every outbound label path reads, the not_packed refusal and API 409 pack_not_checked
+- pick-pack-line-state.md: What packers read about a line that is not in the shop (pre-order, back order) or not paid (a trial box): the one rule, each screen, what stays as it was [decision: here]
 - pick-pack-notes.md: The Pack screen shows the order's note and the form answers above the lines, a product form's in its line; no e-mail address for the packing right alone; a wave marks orders with a note [decision: here]
 - pick-pack-pack.md: Orders › Pack (pack.php): access, the order code and the address list, a scan's verdict and its words, the checked pack's label, marketplace accept, audit line and order.packed [decision: decisions-made-product-311.md]
 - pick-pack-recipient.md: How a pick wave's Addresses, the printed pick list and Pack name an address: the person and the firm on one line, their order by country, the "Ship to" name, right-to-left names
@@ -1069,6 +1083,7 @@
 - product-screen-save-checks.md: Product add/edit save checks (counts, weight, quantity range, variant set clash, unticked attributes, BCC), matrix esc(), long catalog names, duplicate options, binned duplicate
 - product-screen-typed-figures.md: What the Tax Rate, variant Unit Price and bundle discount boxes of Create / Edit Product read and refuse, and which quick edits of the Products list queue the marketplaces
 - product-screen-units-and-commission.md: Product screen weight and dimensions (lb/in stored, shown in the site's units), the commission rate limit (decimal(5,2), #2056), stored "no limit" zeros shown blank, boxes sized to their columns [decision: decisions-made-schema-60.md]
+- product-set-part-off-listed.md: A set's page lists every part its sale hands over: one switched off or in the Recycle Bin by name and quantity alone, its link drawn as text; which readers follow (#21335) [decision: here]
 - product-set-shown-whole.md: A product set (bundle) shown by what it holds: the design templates' product pages, a return's parts and those the buyer kept, minimum stock ordering the parts, never the set (#21217)
 - product-shipping-zones-default.md: Shipping zones of a new product or variant whose maker names none (every zone, pg_pb_new_product_zone_ids()); zone_ids in the API and a product change; finding products in no zone
 - product-shown-in.md: A product on sale in no product group: "Shown in" on Create Product, the sentence and its button after a save and on the product's screen, the view "On sale, in no group", the assistants' card [decision: here]
@@ -1106,6 +1121,7 @@
 - referral-settings-card.md: Referral programme settings card (RF2): Settings › Ecommerce › Referral programme, its six config_text rows, what the save refuses, the referrer's reward mail and its texts
 - referral-sources-hunt.md: Bug hunt of referral sources on the panel and at checkout (2026-12-18): the double-escaped code on the billing and express order pages, drawn and designed, what read clean, what was left
 - refund-amounts-base-currency.md: Refund and cancel amounts on the dashboard 'To refund' lane, the order screen and returns: never in orders.currency_code; a market order's rows in its charged currency, the lane's sum in base
+- refund-came-back.md: A refund the payment service accepted and that failed there later (refund.failed, PAYMENT.REFUND.FAILED): what is taken back, "Send It Again", and what the reports show in between
 - refund-money-off-other-invoice.md: "A confirmed refund takes its money off the other ERP invoice it paid: what is lowered, a closed period, the note on the invoice and the account, the order's step, the API field (#19909)" [decision: here]
 - refund-money-used-elsewhere.md: A refund of an order's money that already pays another ERP invoice asks once more: every door, API 409 refund_money_elsewhere and confirm_money_elsewhere, what counts as elsewhere (#19908) [decision: here]
 - removal-firm-hunt.md: Bug hunt of a removal firm (2026-12-25, #20537), from the price request to the signed quote, the hired boxes and an office move billed in three parts: what was fixed, clean, left [decision: decisions-made-product-361.md]
@@ -1259,6 +1275,7 @@
 - storefront-quantity-boxes-text.md: Every quantity box a buyer types into (cart, Express Order, order form, product page) is a text box, so "1,5" is refused and not sold as 15 (#19859); its limits are held on the server
 - storefront-whole-number-boxes.md: Number of Payments, the points to convert and the quantity of a return request are read as typed: "1,5" is refused with its box named and kept, "1.250" is 1250 where the site groups that way
 - stripe-driver-hunt.md: Bug hunt of the Stripe PaymentIntents driver (2026-12-12): UGX/ISK amounts, Checkout locale of the card update page, classic charge refunds by webhook; what read clean and what was left
+- struck-price-whole-units.md: In a currency without decimals (yen) every "was" price the shop's pages and mails print is a whole unit: a placed order's struck price, the reference price, a set's saving (#21282)
 - subscriber-card-expires-hunt.md: Bug hunt of a subscriber whose card expires (2026-12-23, #18846): charged on the day named, a new iyzico card beside the old one, the renewal line's schedule, a paused row's date
 - subscription-price-rise-hunt.md: Bug hunt of a shop that raises the price of its running subscriptions (2026-12-25): who pays what from when, who was told, a price typed wrong, 300 renewals on one day, the figures afterwards
 - subscriptions-account.md: The customer's subscriptions in My Account (slice 5a): the my_account "subscriptions" section, pause/resume/cancel at period end/update card, ownership, events, the job ending cancelled rows [decision: decisions-made-product-316.md, decisions-made-product-5.md]
@@ -1350,7 +1367,7 @@
 - tr-district-carriers.md: What sends and writes ship_tos.district (#3654): the four Turkish carrier drivers (district first, city fallback), the needs-district hook, the n11 and Trendyol imports [decision: decisions-made-product-12.md]
 - tr-district-plate-code.md: ship_tos.district and states.plate_code (step 11.0.134, decision #3569): the district as free text, the plate fill by province name, the readiness probe, what reads them so far [decision: here]
 - tr-place-list.md: The Turkish place list (includes/geo/places/TR.json, 81 provinces, 973 districts): lookup, the city box suggester, the spelling written at save, the order screen's note for an unlisted district [decision: decisions-made-product-17.md]
-- transfer-buyer-bank-account.md: The shop's bank and IBAN a transfer buyer reads (payment step, order page, order e-mail): which ERP account is taken, when the method reads "Bank transfer", when nothing changes [decision: here]
+- transfer-buyer-bank-account.md: The shop's bank and IBAN or account number a transfer buyer reads (payment step, order page, order e-mail): which ERP account is taken, when the method reads "Bank transfer", when nothing changes [decision: here]
 - travel-agency-tours-hunt.md: Bug hunt of a travel agency's group tours (2026-12-24, #20278), from the booking for four to the called-off departure and the guest list: how it goes today, fixed, read clean, left [decision: decisions-made-product-348.md, decisions-made-schema-110.md]
 - trendyol-api-facts.md: Trendyol seller API (V2) facts for the connector: hosts, Basic auth + mandatory User-Agent, stage IP whitelist (503), category tree, V2 attributes with separately paged values, limits, test call.
 - trendyol-common-label.md: Trendyol common label (#3123, PRs #3257, #3281, #3594): by cargo number, ZPL per box, card, order screen and bulk, kept as a label row, read again after the sweep; marketplace_carried [decision: decisions-made-product-3.md, decisions-made-product-8.md]
@@ -1373,7 +1390,7 @@
 - two-tabs-orders-export.md: Commerce > Orders in two browser tabs: Export, the summary, the links and the filters go on from the filters their own tab shows (list_tab); an export whose filters are no longer known is refused
 - typed-price-one-reading.md: Every box a shop price is typed in reads it through pg_amount_typed_figure() and refuses a third decimal (0.085, 1.085 on a point site): the doors, the refusal, files, /price, what is no price [decision: here]
 - typed-whole-amounts.md: Panel forms refuse a typed fraction in a currency without decimals (JPY, KRW, CLP, VND), naming it; an old stored one still saves; import, bulk price changes and variant rules round
-- units-to-send.md: The one reader of what has left the shop and what is still to send, per order line: pg_units_to_send(), pg_orders_units_to_send(); what counts as sent, refunded before sending, not known
+- units-to-send.md: The one reader of what has left the shop and what is still to send, per order line: pg_units_to_send(), pg_orders_units_to_send(); what counts as sent, refunded before sending, not known [decision: decisions-made-product-398.md]
 - user-delete-store-credit.md: Deleting a user account voids its open store credit (note "Account deleted", audit revoke) and releases the closed cards; a card that lost the void race stays bound (#9016) [decision: decisions-made-product-27.md, decisions-made-product-52.md]
 - variant-price-rules.md: How variant prices are computed from attribute price rules (base, multiplier, delta), the fixed order and rounding, the top a rule price may reach, the single compute function and its JS preview twin.
 - variant-set-api-rows.md: POST /product-groups/variant-sets holds its variant rows against each other (#12556): every row names each attribute, no two rows share options

@@ -403,6 +403,12 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_return_item_parts();      // 11.0.414
 	upgrade_2026_11_0_ws_time_rates();          // 11.0.415
 	upgrade_2026_11_0_list_reader_indexes();    // 11.0.416
+	upgrade_2026_11_0_opt_in_confirmation();    // 11.0.417
+	upgrade_2026_11_0_contact_binding_text();   // 11.0.418
+	upgrade_2026_11_0_conversation_parts();     // 11.0.419
+	upgrade_2026_11_0_fediverse_addresses_exact(); // 11.0.420
+	upgrade_2026_11_0_order_tax_number_fill();  // 11.0.421
+	upgrade_2026_11_0_beta_shipping_mail_flow(); // 11.0.422
 
 }
 
@@ -1893,10 +1899,12 @@ function upgrade_2026_11_0_page_cache_generation() {
 //     the palette files (their unquoted `[data-bs-theme=light]` is not the
 //     panel's block, and they set every colour again in their dark block).
 // A row that is not a JSON list, has no User Styles entry or holds no old
-// block is left as it is, so a second run changes nothing: the rows alone say
-// what is done. Every pass reads them from the first one, after a pause, a cut
-// or on a database restored from a backup, and no place is kept outside the
-// database.
+// block is left as it is, so a second run changes nothing. A pass reads the
+// rows from the first one, after a pause, a cut or on a database restored from
+// a backup, until a pass has read them all: the config_text row
+// theme_light_selector then keeps that they are done. The table is made by a
+// later step (11.0.48), so an update from a release reads them in its first
+// two passes. No place is kept outside the database.
 function upgrade_2026_11_0_theme_light_selector() {
 
 	if (!function_exists('pg_theme_vars_upgrade_assets_json')) {
@@ -1907,11 +1915,27 @@ function upgrade_2026_11_0_theme_light_selector() {
 
 	}
 
-	$designs = upgrade_2026_11_0_theme_light_selector_rows('style', 'style_id', 'style_custom_css', 'pg_theme_vars_upgrade_assets_json');
+	$designs = $pages = $templates = 0;
 
-	$pages = upgrade_2026_11_0_theme_light_selector_rows('page', 'page_id', 'page_custom_css', 'pg_theme_vars_upgrade_assets_json');
+	if (install_place('theme_light_selector') !== 'done') {
 
-	$templates = upgrade_2026_11_0_theme_light_selector_rows('design_template', 'id', 'template_json', 'pg_theme_vars_upgrade_template_json');
+		// The pass's second of its first rewritten row: on a site whose designs take
+		// the budget to read, a pass still goes on for a while from there.
+		$since = null;
+
+		$designs = upgrade_2026_11_0_theme_light_selector_rows($since, 'style', 'style_id', 'style_custom_css', 'pg_theme_vars_upgrade_assets_json');
+
+		$pages = upgrade_2026_11_0_theme_light_selector_rows($since, 'page', 'page_id', 'page_custom_css', 'pg_theme_vars_upgrade_assets_json');
+
+		$templates = upgrade_2026_11_0_theme_light_selector_rows($since, 'design_template', 'id', 'template_json', 'pg_theme_vars_upgrade_template_json');
+
+		if (install_table_exists('config_text')) {
+
+			install_place_keep('theme_light_selector', 'done');
+
+		}
+
+	}
 
 	$files = upgrade_2026_11_0_theme_light_selector_files();
 
@@ -1934,7 +1958,7 @@ function upgrade_2026_11_0_theme_light_selector() {
 // used its time budget the version pauses, but only after a row was
 // rewritten: such a row is never rewritten again, so the passes come to an
 // end, and rows that only had to be read never cause another pass.
-function upgrade_2026_11_0_theme_light_selector_rows($table, $id_column, $column, $rewrite) {
+function upgrade_2026_11_0_theme_light_selector_rows(&$since, $table, $id_column, $column, $rewrite) {
 
 	static $changed = array();
 
@@ -1984,7 +2008,13 @@ function upgrade_2026_11_0_theme_light_selector_rows($table, $id_column, $column
 
 		$changed[$key]++;
 
-		if (install_pass_seconds() >= install_pause_budget()) {
+		if ($since === null) {
+
+			$since = install_pass_seconds();
+
+		}
+
+		if (install_slice_spent($since)) {
 
 			install_pause('Visual designer: splitting the old Themes panel light colours, ' . $table . ' up to id ' . $last . '.');
 
@@ -5605,7 +5635,7 @@ function upgrade_2026_11_0_activitypub() {
 
 	install_create_table('ap_followers', "CREATE TABLE ap_followers (
 		id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
-		actor_id     VARCHAR(255) NOT NULL DEFAULT '',
+		actor_id     VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
 		inbox        VARCHAR(255) NOT NULL DEFAULT '',
 		shared_inbox VARCHAR(255) NOT NULL DEFAULT '',
 		name         VARCHAR(100) NOT NULL DEFAULT '',
@@ -5618,7 +5648,7 @@ function upgrade_2026_11_0_activitypub() {
 	install_create_table('ap_outbox', "CREATE TABLE ap_outbox (
 		id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		activity_id VARCHAR(255) NOT NULL DEFAULT '',
-		inbox       VARCHAR(255) NOT NULL DEFAULT '',
+		inbox       VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
 		body        MEDIUMTEXT NULL,
 		attempts    TINYINT UNSIGNED NOT NULL DEFAULT 0,
 		next_at     INT UNSIGNED NOT NULL DEFAULT 0,
@@ -5631,7 +5661,7 @@ function upgrade_2026_11_0_activitypub() {
 	install_create_table('ap_blocks', "CREATE TABLE ap_blocks (
 		id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		kind       ENUM('actor','domain') NOT NULL DEFAULT 'actor',
-		value      VARCHAR(255) NOT NULL DEFAULT '',
+		value      VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
 		created_at INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		UNIQUE KEY idx_block (kind, value(191))
@@ -5640,8 +5670,8 @@ function upgrade_2026_11_0_activitypub() {
 	// Instantly where the server can, so a site with many comments does not
 	// wait for a copy of the table; copied otherwise.
 	$remote = array(
-		'remote_actor' => "VARCHAR(255) NOT NULL DEFAULT ''",
-		'remote_id'    => "VARCHAR(255) NOT NULL DEFAULT ''",
+		'remote_actor' => "VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT ''",
+		'remote_id'    => "VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT ''",
 	);
 
 	if (!install_add_columns_instant('comments', $remote)) {
@@ -5792,7 +5822,7 @@ function upgrade_2026_11_0_ap_reactions() {
 	install_create_table('ap_reactions', "CREATE TABLE ap_reactions (
 		id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		kind         ENUM('like','announce') NOT NULL DEFAULT 'like',
-		actor_id     VARCHAR(255) NOT NULL DEFAULT '',
+		actor_id     VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
 		object_id    VARCHAR(255) NOT NULL DEFAULT '',
 		activity_id  VARCHAR(255) NOT NULL DEFAULT '',
 		reaction_key CHAR(40) NOT NULL DEFAULT '',
@@ -11530,13 +11560,15 @@ function upgrade_2026_11_0_bell_rows_reference_gone() {
 // (pg_lead_repair_contact()). Rows only, no schema change; a second run
 // finds every row in place.
 //
-// forms and orders have no index on their contact, so each is walked once
-// by its primary key in windows, keeping every wanted contact's first form
-// or order; bookings and invoices are read per batch of contacts by their
-// indexes. The walk keeps its place across pauses as the 11.0.32 step does.
+// forms and orders have no index on their contact, so each is read once a
+// pass by its primary key in windows, keeping every wanted contact's first
+// form or order; bookings and invoices are read per batch of contacts by
+// their indexes. The contacts are judged in id order, and the config_text row
+// lead_repair keeps the last one and the rows written, 'done' at the end: a
+// pass goes on after it, and a pass of a later step or a rerun reads nothing.
 function upgrade_2026_11_0_lead_repair() {
 
-	if (!install_table_exists('lead_visits') || !install_table_exists('contact_journey') || !function_exists('pg_lead_repair_contact')) {
+	if (!install_table_exists('lead_visits') || !install_table_exists('contact_journey') || !install_table_exists('config_text') || !function_exists('pg_lead_repair_contact')) {
 
 		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'lead_visits')));
 
@@ -11544,9 +11576,22 @@ function upgrade_2026_11_0_lead_repair() {
 
 	}
 
+	$kept = install_place('lead_repair');
+
+	if ($kept === 'done') {
+
+		install_skipped(lang('Lead sources: every contact with a tied visit before its first act already has its row'));
+
+		return;
+
+	}
+
+	$kept = json_decode($kept, true);
+	$place = array('after' => (int) ($kept['after'] ?? 0), 'lead' => (int) ($kept['lead'] ?? 0), 'customer' => (int) ($kept['customer'] ?? 0), 'again' => !empty($kept['again']));
+
 	// The contacts still lacking a row, read in batches of contact ids.
 	$wanted = array();
-	$after = 0;
+	$after = $place['after'];
 
 	do {
 
@@ -11556,27 +11601,84 @@ function upgrade_2026_11_0_lead_repair() {
 
 	} while ($after > 0);
 
-	$progress = &upgrade_2026_11_0_lead_repair_progress();
+	$found = $wanted ? upgrade_2026_11_0_lead_repair_found($wanted) : array();
 
-	if (!$wanted) {
+	// Each contact judged and written, in batches of contacts.
+	$ids = array_keys($wanted);
+	sort($ids);
 
-		@unlink(upgrade_2026_11_0_lead_repair_progress_file());
+	$since = install_pass_seconds();
+	$judged = false;
 
-		install_skipped(lang('Lead sources: no contact with a tied visit lacks its lead or customer row'));
+	foreach (array_chunk($ids, 200) as $chunk) {
 
-		return;
+		// A pass that has judged a batch and used its budget stops before
+		// the next one.
+		if ($judged && install_slice_spent($since)) {
+
+			install_place_keep('lead_repair', json_encode($place));
+
+			install_pause(lang(array('string' => 'Lead sources: writing the rows of the contacts passed over, up to contact {var:1}', 'vars' => $place['after'])));
+
+		}
+
+		$records = pg_lead_repair_rows($chunk);
+
+		foreach ($chunk as $contact_id) {
+
+			foreach (pg_lead_repair_contact($contact_id, $wanted[$contact_id], array_merge($records[$contact_id] ?? array(), array_values($found[$contact_id] ?? array()))) as $kind => $verdict) {
+
+				if ($verdict === 'mark') {
+
+					$place[($kind === PG_LEAD_JOURNEY_LEAD) ? 'lead' : 'customer']++;
+
+				}
+
+				$place['again'] = $place['again'] || in_array($verdict, array('busy', 'not_ready'), true);
+
+			}
+
+			$place['after'] = $contact_id;
+
+		}
+
+		$judged = true;
 
 	}
 
+	// A contact another request held is judged again by the next run.
+	install_place_keep('lead_repair', $place['again'] ? '' : 'done');
+
+	if (($place['lead'] + $place['customer']) > 0) {
+
+		install_ran(lang(array('string' => 'Lead sources: {var:1} lead rows and {var:2} customer rows of contacts passed over written', 'vars' => array($place['lead'], $place['customer']))));
+
+		install_note('Lead sources: contacts that a staff booking, a deposit booking, a counter sale or a marketplace order had kept out of the report now count from their first act.');
+
+	} elseif (!$wanted) {
+
+		install_skipped(lang('Lead sources: no contact with a tied visit lacks its lead or customer row'));
+
+	} else {
+
+		install_skipped(lang('Lead sources: every contact with a tied visit before its first act already has its row'));
+
+	}
+
+}
+
+// The first complete form and the first complete order of each wanted contact:
+// contact id => form, order => the record as pg_lead_repair_act() reads it.
+function upgrade_2026_11_0_lead_repair_found($wanted) {
+
 	$kinds = array('form' => PG_LEAD_JOURNEY_LEAD, 'order' => PG_LEAD_JOURNEY_CUSTOMER);
+	$found = array();
 
 	foreach (array('form' => 'forms', 'order' => 'orders') as $act => $table) {
 
 		$max = (int) db_value("SELECT MAX(id) FROM `$table`");
 
-		while ($progress['walk'][$act] < $max) {
-
-			$from = $progress['walk'][$act];
+		for ($from = 0; $from < $max; $from += 20000) {
 
 			foreach (pg_lead_repair_slice($act, $from, $from + 20000) as $row) {
 
@@ -11588,133 +11690,13 @@ function upgrade_2026_11_0_lead_repair() {
 
 				}
 
-				$kept = $progress['found'][$contact_id][$act] ?? null;
+				$kept = $found[$contact_id][$act] ?? null;
 
 				$first = pg_lead_repair_first($kinds[$act], $kept ? array($kept, $row) : array($row));
 
 				if ($first !== null) {
 
-					$progress['found'][$contact_id][$act] = array('act' => $act, 'id' => $first['id'], 'status' => 'complete', 'complete' => 1, 'at' => $first['at']);
-
-				}
-
-			}
-
-			$progress['walk'][$act] = $from + 20000;
-
-			if (install_pass_seconds() >= install_pause_budget()) {
-
-				upgrade_2026_11_0_lead_repair_progress_save();
-
-				install_pause(lang(array('string' => 'Lead sources: reading the contacts\' first acts, {var:1} up to id {var:2}', 'vars' => array($table, $progress['walk'][$act]))));
-
-			}
-
-		}
-
-	}
-
-	// Each contact judged and written, in batches of contacts.
-	$ids = array_keys($wanted);
-	sort($ids);
-
-	$written = false;
-
-	foreach (array_chunk(array_values(array_filter($ids, function ($id) use ($progress) { return $id > $progress['done']; })), 200) as $chunk) {
-
-		// A pass that has written a batch and used its budget stops before
-		// the next one.
-		if ($written && (install_pass_seconds() >= install_pause_budget())) {
-
-			upgrade_2026_11_0_lead_repair_progress_save();
-
-			install_pause(lang(array('string' => 'Lead sources: writing the rows of the contacts passed over, up to contact {var:1}', 'vars' => $progress['done'])));
-
-		}
-
-		$records = pg_lead_repair_rows($chunk);
-
-		foreach ($chunk as $contact_id) {
-
-			foreach (pg_lead_repair_contact($contact_id, $wanted[$contact_id], array_merge($records[$contact_id] ?? array(), array_values($progress['found'][$contact_id] ?? array()))) as $kind => $verdict) {
-
-				if ($verdict === 'mark') {
-
-					$progress['marked'][$kind]++;
-
-				}
-
-			}
-
-			$progress['done'] = $contact_id;
-
-		}
-
-		$written = true;
-
-	}
-
-	$leads = $progress['marked'][PG_LEAD_JOURNEY_LEAD];
-	$customers = $progress['marked'][PG_LEAD_JOURNEY_CUSTOMER];
-
-	@unlink(upgrade_2026_11_0_lead_repair_progress_file());
-
-	if (($leads + $customers) > 0) {
-
-		install_ran(lang(array('string' => 'Lead sources: {var:1} lead rows and {var:2} customer rows of contacts passed over written', 'vars' => array($leads, $customers))));
-
-		install_note('Lead sources: contacts that a staff booking, a deposit booking, a counter sale or a marketplace order had kept out of the report now count from their first act.');
-
-	} else {
-
-		install_skipped(lang('Lead sources: every contact with a tied visit before its first act already has its row'));
-
-	}
-
-}
-
-// Where the step got to: each table's walk, the first form and order found
-// per wanted contact, the last contact written and the rows written. Kept in
-// memory within a request and in a data/temp file named after the database
-// between requests, read only while under ten minutes old; without it the
-// step starts over and finds the rows it already wrote in place.
-function upgrade_2026_11_0_lead_repair_progress_file() {
-
-	return dirname(__FILE__) . '/../../data/temp/upgrade_lead_repair_' . substr(md5(defined('DB_DATABASE') ? (string) DB_DATABASE : ''), 0, 8) . '.json';
-
-}
-
-function &upgrade_2026_11_0_lead_repair_progress() {
-
-	static $progress = null;
-
-	if ($progress === null) {
-
-		$progress = array('walk' => array('form' => 0, 'order' => 0), 'found' => array(), 'done' => 0, 'marked' => array(PG_LEAD_JOURNEY_LEAD => 0, PG_LEAD_JOURNEY_CUSTOMER => 0));
-
-		$saved = @json_decode((string) @file_get_contents(upgrade_2026_11_0_lead_repair_progress_file()), true);
-
-		if (is_array($saved) && isset($saved['time'], $saved['walk']['form'], $saved['walk']['order'], $saved['done']) && is_array($saved['found'] ?? null) && ((time() - (int) $saved['time']) < 600)) {
-
-			$progress['walk'] = array('form' => (int) $saved['walk']['form'], 'order' => (int) $saved['walk']['order']);
-
-			$progress['done'] = (int) $saved['done'];
-
-			foreach (array(PG_LEAD_JOURNEY_LEAD, PG_LEAD_JOURNEY_CUSTOMER) as $kind) {
-
-				$progress['marked'][$kind] = (int) ($saved['marked'][$kind] ?? 0);
-
-			}
-
-			foreach ($saved['found'] as $contact_id => $acts) {
-
-				foreach (array('form', 'order') as $act) {
-
-					if (isset($acts[$act]['id'], $acts[$act]['at'])) {
-
-						$progress['found'][(int) $contact_id][$act] = array('act' => $act, 'id' => (int) $acts[$act]['id'], 'status' => 'complete', 'complete' => 1, 'at' => (int) $acts[$act]['at']);
-
-					}
+					$found[$contact_id][$act] = array('act' => $act, 'id' => $first['id'], 'status' => 'complete', 'complete' => 1, 'at' => $first['at']);
 
 				}
 
@@ -11724,21 +11706,7 @@ function &upgrade_2026_11_0_lead_repair_progress() {
 
 	}
 
-	return $progress;
-
-}
-
-function upgrade_2026_11_0_lead_repair_progress_save() {
-
-	$file = upgrade_2026_11_0_lead_repair_progress_file();
-
-	if (!is_dir(dirname($file))) {
-
-		@mkdir(dirname($file), 0755, true);
-
-	}
-
-	@file_put_contents($file, json_encode(array('time' => time()) + upgrade_2026_11_0_lead_repair_progress()), LOCK_EX);
+	return $found;
 
 }
 
@@ -14462,5 +14430,379 @@ function upgrade_2026_11_0_list_reader_indexes() {
 	}
 
 	install_note(lang('Seven lists and counts are read through indexes of their own, among them the page views of a product and the files of a folder. No record is changed.'));
+
+}
+
+// 11.0.417 - With double opt-in on, a contact's opt-in follows its
+// confirmation (includes/fn/opt_in_confirmation.php): the step brings the
+// stored contacts to that rule once, refused where the address had refused,
+// else not asked. Only a contact that the consent log and the audit trail both
+// show is changed, each with one line in the consent log. No schema change;
+// nothing is announced or mailed.
+//
+// The consent log is read by its primary key, 5,000 lines at a time. The
+// config_text row opt_in_confirmation keeps the last line read, so a pass or a
+// request cut short goes on from there, and 'done' at the end. A site that
+// never asked for a confirmation gets no row.
+function upgrade_2026_11_0_opt_in_confirmation() {
+
+	foreach (array('consent_log', 'audit_log', 'contacts', 'config_text') as $table) {
+
+		if (!install_table_exists($table)) {
+
+			install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $table)));
+
+			return;
+
+		}
+
+	}
+
+	$place = (string) db_value("SELECT value FROM config_text WHERE name = 'opt_in_confirmation'");
+	$first = 0;
+
+	if (($place !== 'done') && install_column_exists('contacts', 'opt_in_unasked') && (pg_privacy_person_token('a@example.com') !== '')) {
+
+		$first = (int) db_value("SELECT MIN(id) FROM consent_log WHERE (id > '" . (int) $place . "') AND (channel = 'email') AND (status = 'pending') AND (source = 'form')");
+
+	}
+
+	static $changed = 0;
+
+	if (($first <= 0) && (($place === '') || ($place === 'done'))) {
+
+		install_skipped(lang('Contacts: no opt-in waits for a confirmation'));
+
+		return;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/opt_in_confirmation.php');
+
+	$keep = function ($value) {
+
+		return db_q("INSERT INTO config_text (name, value) VALUES ('opt_in_confirmation', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)", array((string) $value)) !== false;
+
+	};
+
+	$after = $first - 1;
+	$last = ($first > 0) ? (int) db_value("SELECT MAX(id) FROM consent_log") : 0;
+	$read = false;
+
+	while (($first > 0) && ($after < $last)) {
+
+		if ($read && (install_pass_seconds() >= install_pause_budget())) {
+
+			install_pause(lang(array('string' => 'Contacts: the opt-ins are being matched with their confirmations, line {var:1} of {var:2}', 'vars' => array($after, $last))));
+
+		}
+
+		$to = min($last, $after + 5000);
+		$count = pg_opt_in_confirmation_apply($after, $to);
+
+		if (($count === false) || !$keep($to)) {
+
+			return;
+
+		}
+
+		$changed += $count;
+		$after = $to;
+		$read = true;
+
+	}
+
+	$keep('done');
+
+	if ($changed > 0) {
+
+		install_ran(lang(array('string' => 'Contacts: the opt-in of {var:1} contacts is off until they confirm it', 'vars' => $changed)));
+
+	} else {
+
+		install_skipped(lang('Contacts: no opt-in waits for a confirmation'));
+
+	}
+
+}
+
+// 11.0.418 - The contact binding of a form field is plain text:
+// form_fields.contact_field, VARCHAR(32) DEFAULT NULL. As a list of values it
+// did not hold opt_in_sms and stored it as ''. The bindings are the list of
+// pg_cf_contact_fields(), which every save checks. Stored values and the
+// collation stay. A designed form saved before has its binding in its layout:
+// the rows that lost it get it from there.
+function upgrade_2026_11_0_contact_binding_text() {
+
+	$column = install_table_exists('form_fields') ? db_item("SHOW FULL COLUMNS FROM `form_fields` WHERE Field = 'contact_field'") : null;
+
+	if (!is_array($column) || !$column) {
+
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'form_fields.contact_field')));
+
+		return;
+
+	}
+
+	if (stripos((string) $column['Type'], 'enum(') !== 0) {
+
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'form_fields.contact_field VARCHAR')));
+
+	} else {
+
+		if (install_pass_spent()) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'form_fields.contact_field')));
+
+		}
+
+		$collation = (string) ($column['Collation'] ?? '');
+
+		install_modify_column('form_fields', 'contact_field', "VARCHAR(32)"
+			. ((preg_match('/^\w+$/', $collation) === 1) ? ' COLLATE ' . $collation : '')
+			. " DEFAULT NULL");
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_binding_fill.php');
+
+	$filled = pg_form_binding_fill('opt_in_sms');
+
+	if ($filled > 0) {
+
+		install_ran(lang(array('string' => 'Forms: {var:1} question{suffix:1} connected to SMS Opt-In in the design took that connection again. Answers sent before are not recorded as consent.', 'vars' => array($filled), 'suffix' => array(($filled === 1) ? '' : 's'))));
+
+	}
+
+}
+
+// 11.0.419 - A person's conversations with their assistants
+// (includes/workspace/assistant_conversations.php): ws_channel_eras.
+// continues_id is the kept conversation this one goes on from, in any talk
+// of the same person, 0 for none, with an index for "is this one continued";
+// pinned_at is when its person pinned it, 0 for not pinned;
+// ws_channels.era_continues is what the conversation of now goes on from.
+// Every row there stands alone and unpinned, as before: nothing is filled.
+function upgrade_2026_11_0_conversation_parts() {
+
+	install_add_column('ws_channel_eras', 'continues_id', "INT UNSIGNED NOT NULL DEFAULT 0");
+	install_add_column('ws_channel_eras', 'pinned_at', "INT UNSIGNED NOT NULL DEFAULT 0");
+	install_add_index('ws_channel_eras', 'idx_continues', 'INDEX idx_continues (continues_id)');
+
+	install_add_column('ws_channels', 'era_continues', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+}
+
+// 11.0.420 - The addresses of Fediverse accounts and notes compare exactly
+// (includes/fn/activitypub_inbox.php, activitypub_outbox.php,
+// activitypub_moderation.php): ap_blocks.value, ap_followers.actor_id,
+// ap_reactions.actor_id, ap_outbox.inbox, comments.remote_actor and
+// comments.remote_id.
+//
+// The host of an address has no letter case and is written in lower case
+// (pg_ap_address()); the path is the account's own, so two that differ in a
+// letter's case or accent are two accounts. The steps that create the tables
+// and add the two columns of comments have the same shape; this one is for a
+// database that ran them before. 11.0.392 reads the same columns from
+// pg_exact_columns(), so most are exact when this step looks. The keys are
+// rebuilt by the MODIFY; rows that differed under the looser collation differ
+// under the exact one, so no key can refuse a row.
+//
+// Rows stored with capitals in the host are written over in lower case, or
+// the exact comparison would not find them. A reaction's key is made of its
+// actor's address, so it is made again. A row whose lower-case twin is there
+// (the same account, kind and object) goes. The second run finds none.
+function upgrade_2026_11_0_fediverse_addresses_exact() {
+
+	$columns = array(
+		array('ap_followers', 'actor_id'),
+		array('ap_reactions', 'actor_id'),
+		array('ap_blocks', 'value'),
+		array('ap_outbox', 'inbox'),
+		array('comments', 'remote_actor'),
+		array('comments', 'remote_id'),
+	);
+
+	foreach ($columns as $address) {
+
+		list($table, $name) = $address;
+
+		if (!install_table_exists($table)) {
+
+			continue;
+
+		}
+
+		$column = db_item("SHOW FULL COLUMNS FROM " . $table . " WHERE Field = '" . $name . "'");
+
+		if (is_array($column) && isset($column['Collation']) && ($column['Collation'] === 'utf8mb4_bin')) {
+
+			install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => $table . '.' . $name . ' (utf8mb4_bin)')));
+
+		} else {
+
+			if (install_pass_spent()) {
+
+				install_pause(lang(array('string' => 'Fediverse addresses: {var:1} follows in the next pass', 'vars' => $table . '.' . $name)));
+
+			}
+
+			install_modify_column($table, $name, "VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT ''");
+
+		}
+
+		// Scheme, host and port: all before the third slash.
+		$host = "SUBSTRING_INDEX(old." . $name . ", '/', 3)";
+		$lower = "CONCAT(LOWER(" . $host . "), SUBSTRING(old." . $name . ", CHAR_LENGTH(" . $host . ") + 1))";
+		$capitals = "(old." . $name . " LIKE '%://%') AND (" . $host . " NOT LIKE '%?%') AND (BINARY " . $host . " <> BINARY LOWER(" . $host . "))";
+		$twin = "new." . $name . " = " . $lower;
+		$key = '';
+
+		if ($table === 'ap_reactions') {
+
+			$twin = "new.reaction_key = SHA1(CONCAT(old.kind, '\n', " . $lower . ", '\n', old.object_id))";
+			$key = "old.reaction_key = SHA1(CONCAT(old.kind, '\n', " . $lower . ", '\n', old.object_id)), ";
+
+		} elseif ($table === 'ap_blocks') {
+
+			$twin .= " AND new.kind = old.kind";
+
+		}
+
+		db("UPDATE IGNORE " . $table . " AS old SET " . $key . "old." . $name . " = " . $lower . " WHERE " . $capitals);
+
+		// A delivery and a comment have no twin: no unique key holds them.
+		if (($table !== 'ap_outbox') && ($table !== 'comments')) {
+
+			db("DELETE old FROM " . $table . " AS old INNER JOIN " . $table . " AS new ON " . $twin . " AND new.id <> old.id WHERE " . $capitals);
+
+		}
+
+	}
+
+}
+
+// 11.0.421 - The orders placed before 11.0.407 get, once, the tax number and
+// the tax office their screen shows today, the contact card's
+// (pg_order_tax_fill_range(), includes/fn/order_tax_number.php), so a card
+// changed later leaves them as they are. A cart takes its number when it is
+// placed. No schema change.
+//
+// Orders are walked by their primary key, 5,000 ids at a time. The config_text
+// row order_tax_number_fill keeps the last id done, so a pass or a request cut
+// short goes on from there, and 'done' at the end, so a rerun never copies a
+// card that changed since. The end is said from that row as it is read back,
+// not from what this request counted: another one may have filled the orders.
+function upgrade_2026_11_0_order_tax_number_fill() {
+
+	foreach (array('orders.tax_number', 'orders.tax_office', 'config_text.value') as $name) {
+
+		list($table, $column) = explode('.', $name);
+
+		if (!install_table_exists($table) || !install_column_exists($table, $column)) {
+
+			install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $name)));
+
+			return;
+
+		}
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
+
+	$place = function () {
+
+		return (string) db_value("SELECT value FROM config_text WHERE name = 'order_tax_number_fill'");
+
+	};
+
+	$keep = function ($value) {
+
+		return db_q("INSERT INTO config_text (name, value) VALUES ('order_tax_number_fill', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)", array((string) $value)) !== false;
+
+	};
+
+	if ($place() === 'done') {
+
+		install_skipped(lang('Orders: every order already keeps its own tax number'));
+
+		return;
+
+	}
+
+	$after = (int) $place();
+	$last = (int) db_value("SELECT MAX(id) FROM orders");
+	$read = false;
+
+	while ($after < $last) {
+
+		if ($read && (install_pass_seconds() >= install_pause_budget())) {
+
+			install_pause(lang(array('string' => 'Orders: the tax numbers are being copied from the contact cards, order {var:1} of {var:2}', 'vars' => array($after, $last))));
+
+		}
+
+		$to = min($last, $after + 5000);
+
+		if ((pg_order_tax_fill_range($after, $to) === false) || !$keep($to)) {
+
+			return;
+
+		}
+
+		$after = $to;
+		$read = true;
+
+	}
+
+	if ($keep('done') && ($place() === 'done')) {
+
+		install_ran(lang('Orders: every order placed until now keeps the tax number of its contact card'));
+
+	}
+
+}
+
+// The "Order Shipped" e-mail of a shop installed from a beta of this
+// version becomes a flow, as a new shop's does. Its installer wrote the profile
+// after the step for upgraded sites had set its mark, so the profile
+// stood above the mark and stayed one. No schema: the step marks the
+// conversion due once more and the general job turns the profile
+// (includes/fn/campaign_profile_switch.php). Only the installer's own profile
+// counts, and only while no person made or changed one since. An upgraded
+// site has no new_installation row; with the flow there, or the profile under
+// the mark, a second run marks nothing.
+function upgrade_2026_11_0_beta_shipping_mail_flow() {
+
+	foreach (array('email_campaign_profiles', 'ws_flows', 'config_text') as $table) {
+
+		if (!install_table_exists($table)) {
+
+			install_skipped($table . ' does not exist, skipped');
+
+			return;
+
+		}
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+
+	$mark = pg_profile_flow_switch_mark_beta_site(time());
+
+	if ($mark['error'] !== '') {
+
+		install_note(lang('E-mail campaign profiles: they keep sending as profiles, because the data folder cannot be written; make it writable and run the upgrade steps again to turn them into flows.'));
+
+	} elseif ($mark['marked']) {
+
+		install_note(lang('The shipping e-mail written at the installation becomes an automation flow at the general job\'s next run.'));
+
+	} else {
+
+		install_skipped('no untouched shipping e-mail of a beta\'s installer left as a profile, skipped');
+
+	}
 
 }

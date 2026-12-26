@@ -133,14 +133,14 @@ CREATE TABLE `allow_new_comments_for_items` (
 CREATE TABLE `ap_blocks` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `kind` enum('actor','domain') NOT NULL DEFAULT 'actor',
-  `value` varchar(255) NOT NULL DEFAULT '',
+  `value` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `idx_block` (`kind`,`value`(191))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `ap_followers` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
-  `actor_id` varchar(255) NOT NULL DEFAULT '',
+  `actor_id` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
   `inbox` varchar(255) NOT NULL DEFAULT '',
   `shared_inbox` varchar(255) NOT NULL DEFAULT '',
   `name` varchar(100) NOT NULL DEFAULT '',
@@ -152,7 +152,7 @@ CREATE TABLE `ap_followers` (
 CREATE TABLE `ap_outbox` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `activity_id` varchar(255) NOT NULL DEFAULT '',
-  `inbox` varchar(255) NOT NULL DEFAULT '',
+  `inbox` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
   `body` mediumtext DEFAULT NULL,
   `attempts` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `next_at` int(10) unsigned NOT NULL DEFAULT 0,
@@ -164,7 +164,7 @@ CREATE TABLE `ap_outbox` (
 CREATE TABLE `ap_reactions` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `kind` enum('like','announce') NOT NULL DEFAULT 'like',
-  `actor_id` varchar(255) NOT NULL DEFAULT '',
+  `actor_id` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
   `object_id` varchar(255) NOT NULL DEFAULT '',
   `activity_id` varchar(255) NOT NULL DEFAULT '',
   `reaction_key` char(40) NOT NULL DEFAULT '',
@@ -851,8 +851,8 @@ CREATE TABLE `comments` (
   `parent_id` int(10) unsigned NOT NULL DEFAULT 0,
   `kind` enum('comment','question','answer') NOT NULL DEFAULT 'comment',
   `answer_of` int(10) unsigned NOT NULL DEFAULT 0,
-  `remote_actor` varchar(255) NOT NULL DEFAULT '',
-  `remote_id` varchar(255) NOT NULL DEFAULT '',
+  `remote_actor` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
+  `remote_id` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
   `like_count` int(10) unsigned NOT NULL DEFAULT 0,
   `announced_timestamp` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
@@ -3555,7 +3555,7 @@ CREATE TABLE `form_fields` (
   `multiple` tinyint(4) NOT NULL DEFAULT 0,
   `spacing_above` tinyint(4) NOT NULL DEFAULT 0,
   `spacing_below` tinyint(4) NOT NULL DEFAULT 0,
-  `contact_field` enum('','salutation','first_name','last_name','suffix','nickname','company','title','department','office_location','business_address_1','business_address_2','business_city','business_state','business_country','business_zip_code','business_phone','business_fax','home_address_1','home_address_2','home_city','home_state','home_country','home_zip_code','home_phone','home_fax','mobile_phone','email_address','website','lead_source','opt_in','description','affiliate_name','image') DEFAULT NULL,
+  `contact_field` varchar(32) DEFAULT NULL,
   `user` int(10) unsigned NOT NULL DEFAULT 0,
   `timestamp` int(10) unsigned NOT NULL DEFAULT 0,
   `upload_folder_id` int(10) unsigned NOT NULL DEFAULT 0,
@@ -7692,8 +7692,11 @@ CREATE TABLE `ws_channel_eras` (
   `started_at` int(10) unsigned NOT NULL DEFAULT 0,
   `ended_at` int(10) unsigned NOT NULL DEFAULT 0,
   `cleared_by` int(10) unsigned NOT NULL DEFAULT 0,
+  `continues_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `pinned_at` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
-  KEY `idx_channel` (`channel_id`,`number`)
+  KEY `idx_channel` (`channel_id`,`number`),
+  KEY `idx_continues` (`continues_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `ws_channel_group_access` (
   `group_id` int(10) unsigned NOT NULL,
@@ -7835,6 +7838,7 @@ CREATE TABLE `ws_channels` (
   `assistant` varchar(16) NOT NULL DEFAULT '',
   `assistant_compact_tokens` int(10) unsigned NOT NULL DEFAULT 0,
   `assistant_compact_after` int(10) unsigned NOT NULL DEFAULT 0,
+  `era_continues` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_kind` (`kind`,`archived_at`,`last_message_at`),
   KEY `idx_contact` (`contact_id`),

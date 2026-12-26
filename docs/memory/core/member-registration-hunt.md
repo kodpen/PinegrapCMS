@@ -19,4 +19,3 @@ module: auth
 - `confirm_email_address.php` (the e-mail preferences address change): as `email-preferences-address-proof.md` describes it.
 
 ## What was left?
-- `pg_member_register()` writes the posted marketing answer to `contacts.opt_in` of every contact with the address even when the widget had no `opt_in` control (0 then); the consent log rightly records nothing. Open with the other unasked-answer questions in `consent-log-writer-gaps.md`.

@@ -200,11 +200,30 @@ function test_tax_lines_in_the_export()
 
 function test_tax_lines_in_the_api()
 {
+	// null, not "Other tax": that is a word for a reader and changes with the language.
 	pg_assert_same(array(array('name' => 'GST', 'rate' => 5.0, 'amount' => 500), array('name' => null, 'rate' => null, 'amount' => 10)),
 		api_order_tax_lines_present(array(array('name' => 'GST', 'rate' => '5.000', 'amount' => 500), array('name' => '', 'rate' => '', 'amount' => 10))));
 	$schema = api_order_schema();
 	pg_assert_same(array(array('name' => 'string?', 'rate' => 'number?', 'amount' => 'integer')), $schema['tax_lines']);
 	pg_assert_same($schema['tax_lines'], $schema['items'][0]['tax_lines']);
+}
+
+// One function says "Other tax", in the language of whoever reads.
+function test_tax_lines_word_of_a_part_without_a_name()
+{
+	pg_assert_same(array('Other tax', 'QST'), array(pg_tax_part_name(''), pg_tax_part_name('QST')));
+
+	$written = array();
+
+	foreach (array('*.php', 'includes/*.php', 'includes/fn/*.php', 'includes/api/*.php', 'includes/api/*/*.php', 'includes/erp/*.php', 'includes/erp/*/*.php') as $files) {
+		foreach (glob(PG_FUNCTIONS_DIR . '/' . $files) as $file) {
+			if (strpos((string) file_get_contents($file), "'Other tax'") !== false) {
+				$written[] = basename($file);
+			}
+		}
+	}
+
+	pg_assert_same(array('tax_parts_lines.php'), $written);
 }
 
 // Every place that prints an order's tax asks for its names.

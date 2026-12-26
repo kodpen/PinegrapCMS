@@ -25,7 +25,7 @@ function test_progressbar_names_task_card_bar_is_named()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/tasks.php');
 
 	pg_assert_true(preg_match('/<div class="progress" role="progressbar" aria-label="\' \. h\(\$share_label\) \. \'"/', $source) === 1, 'the task card progress bar carries the "items done" sentence as its aria-label');
-	pg_assert_true(strpos($source, "\$share_label = lang(array('string' => '{var:1} of {var:2} items done'") !== false, 'the task card bar names itself with the existing "items done" sentence');
+	pg_assert_true(strpos($source, "\$share_label = lang(array('string' => '{var:1} of {var:2} item{suffix:2} done'") !== false, 'the task card bar names itself with the existing "items done" sentence');
 }
 
 function test_progressbar_names_board_card_bar_is_named()

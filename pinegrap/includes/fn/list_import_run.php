@@ -42,6 +42,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_erased_marks.php');
 
 // How long a run that was cut off is kept after its last row.
 define('PG_LIST_RUN_KEEP', 7 * 86400);
@@ -441,7 +442,8 @@ function pg_list_run_kept_rows($token)
 }
 
 /**
- * Writes a file's rows, only the cells of the columns that are read.
+ * Writes a file's rows, only the cells of the columns that are read. A row
+ * an erasure marked on the workbook it comes from keeps its place alone.
  *
  * @param resource $handle
  * @param iterable $rows line => cells
@@ -452,9 +454,10 @@ function pg_list_run_keep_rows($handle, $rows, array $keys)
 {
     $keys = array_flip($keys);
     $total = 0;
+    $marks = pg_import_marks_of_workbook();
 
     foreach ($rows as $line => $row) {
-        $text = pg_list_run_line(array($line, (object) array_intersect_key($row, $keys)));
+        $text = pg_list_run_line(array($line, pg_import_marked($marks, $row) ? null : (object) array_intersect_key($row, $keys)));
 
         if ($text === '') {
             // Bytes that are no UTF-8, which JSON does not take.
@@ -479,7 +482,9 @@ function pg_list_run_keep_rows($handle, $rows, array $keys)
  * the person's other tabs are answered and are told of the run.
  *
  * @param array         $run    'token' ('' to keep nothing), 'lock',
- *                              'answer': new, go or again, 'head'
+ *                              'answer': new, go or again, 'head',
+ *                              'erased': pg_list_run_erased_mark() as it was
+ *                              before the lock was taken
  * @param iterable|null $rows   line => cells, for a new run
  * @param array         $keys   the columns that are read
  * @param array         $totals the totals with nothing done
@@ -491,7 +496,7 @@ function pg_list_run_begin(array &$run, $rows, array $keys, array $totals)
     $full = pg_csv_open_message('write');
     $run += array('open' => 0, 'tries' => 0, 'was' => array(), 'left' => array(), 'done' => 0, 'working' => false, 'totals' => $totals, 'log' => null);
     $run['resumed'] = ($run['answer'] === 'go');
-    $run['erased'] = pg_list_run_erased_mark();
+    $run['erased'] = $run['erased'] ?? pg_list_run_erased_mark();
 
     if ($run['answer'] === 'new') {
         $run['rows'] = @fopen(($token === '') ? 'php://temp' : pg_list_run_path($token, 'rows'), 'w+b');
@@ -664,6 +669,7 @@ function pg_list_run_leave(array $run)
     $log = @fopen($path, 'r+b');
 
     if ($log && ftruncate($log, $read['size']) && (fseek($log, 0, SEEK_END) === 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_rows.php');
         $left = array('log' => $log, 'resumed' => true, 'left' => array(), 'totals' => $read['totals']) + $run;
         pg_list_run_pay($left);
         fclose($log);

@@ -284,7 +284,8 @@ function api_product_extras($ids) {
 			product_attributes.name AS attribute_name,
 			product_attributes.label AS attribute_label,
 			product_attribute_options.id AS option_id,
-			product_attribute_options.label AS option_label
+			product_attribute_options.label AS option_label" . (pg_product_attribute_kinds_ready() ? ",
+			products_attributes_xref.image_name" : "") . "
 		FROM products_attributes_xref
 		INNER JOIN product_attributes
 			ON product_attributes.id = products_attributes_xref.attribute_id
@@ -299,12 +300,17 @@ function api_product_extras($ids) {
 
 		if (!isset($extras['attributes'][$key])) { $extras['attributes'][$key] = array(); }
 
+		// The picture a view's option is bound to is one of the product's own,
+		// with the address images gives it.
+		$image = pg_product_picture_url(pg_product_picture_shown($row['image_name'] ?? '', $here), $base);
+
 		$extras['attributes'][$key][] = array(
 			'attribute_id' => (int)$row['attribute_id'],
 			'name'         => $row['attribute_name'],
 			'label'        => $row['attribute_label'],
 			'option_id'    => (int)$row['option_id'],
-			'option'       => $row['option_label']
+			'option'       => $row['option_label'],
+			'image'        => ($image !== '') ? $image : null
 		);
 
 	}
@@ -770,6 +776,18 @@ function api_products_create($params) {
 		// The first row of the product's price history (MCP tools included).
 		'price_source' => 'api'
 	);
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_on_behalf.php');
+
+	// Marked as paid on the customer's behalf, it is made without tax: said
+	// in warnings, in a rehearsal too.
+	$untaxed = pg_product_on_behalf_note(array_intersect_key($fields['columns'], array('on_behalf' => 0)), false);
+
+	if ($untaxed !== '') {
+
+		api_answer_warnings(array($untaxed));
+
+	}
 
 	// Everything above is a check on what arrived; the next line puts a product
 	// in the catalogue. A rehearsal says which zones it would ship to.
@@ -1800,7 +1818,14 @@ function api_products_update($params) {
 
 	}
 
-	api_answer_warnings(($off_sale !== '') ? array($off_sale) : array());
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_on_behalf.php');
+
+	// A product paid on the customer's behalf is set to no tax: said too.
+	$untaxed = pg_product_on_behalf_note(array_intersect_key($fields['columns'], array('on_behalf' => 0, 'tax_class' => 0))
+			+ array('taxable' => !empty($params['taxable']), 'tax_rate' => parse_tax_rate(isset($params['tax_rate']) ? $params['tax_rate'] : '')),
+		!empty($fields['stored']['on_behalf']));
+
+	api_answer_warnings(array_values(array_filter(array($off_sale, $untaxed))));
 
 	api_dry_run_stop('updated', 'product', array('id' => $id, 'fields' => count($set)));
 
@@ -1811,6 +1836,8 @@ function api_products_update($params) {
 			timestamp = UNIX_TIMESTAMP()
 		WHERE id = '" . $id . "'
 		LIMIT 1");
+
+	pg_products_on_behalf_untax(array($id));
 
 	// Stock locations: switching tracking off drops the product's rows,
 	// switching it on builds the default row from the total. A bundle's
@@ -3021,7 +3048,9 @@ function api_product_schema() {
 			'name'         => 'string',
 			'label'        => 'string',
 			'option_id'    => 'integer',
-			'option'       => 'string'
+			'option'       => 'string',
+			// The product's picture that shows an option of a view.
+			'image'        => 'string?'
 		)),
 		'group_ids'         => 'integer[]',
 		'zone_ids'          => 'integer[]',

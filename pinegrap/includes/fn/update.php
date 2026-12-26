@@ -142,6 +142,9 @@ function pg_curl_tls($ch)
  *   sink             an open file the body is written to instead of the
  *                    answer's 'body' (a package download); the caller opens,
  *                    closes and deletes it
+ *   accept           with cap or sink: asked once with the answer's status
+ *                    and header block, before the first piece of the body is
+ *                    taken; false ends the transfer with nothing taken
  *   upload           array('handle' => open file, 'size' => bytes): the
  *                    request body streamed from the file (PUT of an object
  *                    to a storage service) instead of 'body'; the caller
@@ -389,7 +392,9 @@ function pg_curl_run_handle($method, $url, $options, $env)
  * the answer also has 'received' (body bytes taken), 'capped' (the cap ended
  * the transfer) and 'write_failed' (the sink took less than it was given);
  * either stop is cURL error 23. A transfer the cap ended also has
- * 'capped_status', the HTTP status of the answer that was cut off.
+ * 'capped_status', the HTTP status of the answer that was cut off. With
+ * 'accept' it also has 'headers', 'declined' (accept said no: error 23 too)
+ * and 'answer_status', the HTTP status also when the transfer was ended.
  */
 function pg_curl_run($method, $url, $options = array())
 {
@@ -450,12 +455,27 @@ function pg_curl_run($method, $url, $options = array())
         'capped'       => false,
         'write_failed' => false,
     );
+    $accept = isset($options['accept']) ? $options['accept'] : null;
+    $declined = null;
+    $head = '';
+
+    if ($accept !== null) {
+        curl_setopt($ch, CURLOPT_HEADERFUNCTION, function ($handle, $line) use (&$head) {
+            // A proxy's answer or a 1xx comes first: the last block counts.
+            $head = (strncmp($line, 'HTTP/', 5) === 0) ? $line : $head . $line;
+            return strlen($line);
+        });
+    }
 
     // Set after CURLOPT_RETURNTRANSFER, the write callback takes the body
     // over: curl_exec() then answers true instead of the body.
     if ($take) {
-        curl_setopt($ch, CURLOPT_WRITEFUNCTION, function ($handle, $chunk) use (&$taken) {
-            return pg_curl_run_take($taken, $chunk);
+        curl_setopt($ch, CURLOPT_WRITEFUNCTION, function ($handle, $chunk) use (&$taken, &$declined, &$head, $accept) {
+            if (($accept !== null) && ($declined === null)) {
+                $declined = !$accept((int) curl_getinfo($handle, CURLINFO_HTTP_CODE), $head);
+            }
+
+            return $declined ? 0 : pg_curl_run_take($taken, $chunk);
         });
     }
 
@@ -467,6 +487,12 @@ function pg_curl_run($method, $url, $options = array())
         $result['received'] = $taken['received'];
         $result['capped'] = $taken['capped'];
         $result['write_failed'] = $taken['write_failed'];
+
+        if ($accept !== null) {
+            $result['headers'] = $head;
+            $result['declined'] = (bool) $declined;
+            $result['answer_status'] = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        }
 
         if ($body !== false) {
             $body = $taken['body'];
@@ -4421,174 +4447,6 @@ function pg_update_by_hand_text()
 }
 
 /**
- * The download step of a pinned release: manifest and signature, then the
- * package into data/temp/<package_file> (mode x, capped at the pinned
- * size), each fetched only once every check before it has passed.
- *
- * @param array $pin the check step's pin
- * @return array ok, reason (a refusal of pg_vendor_update_steps(), or
- *               download_failed: cURL failed, the body came short or the
- *               disk took less), message, log (the activity log line, ''
- *               for none) and security (the log line is a security event)
- */
-function pg_vendor_update_download($pin)
-{
-    $site = pg_vendor_update_site();
-    $keys = pg_vendor_release_keys();
-    $observed = array();
-    $path = pg_vendor_update_package_path(isset($pin['package_file']) ? $pin['package_file'] : null);
-
-    $failed = function ($message, $log) {
-        return array('ok' => false, 'reason' => 'download_failed', 'message' => $message, 'log' => $log, 'security' => false);
-    };
-
-    $refused = function ($result, $http_status = null) use ($pin) {
-        $security = pg_vendor_update_security_event($result['reason']);
-
-        return array(
-            'ok'       => false,
-            'reason'   => $result['reason'],
-            'message'  => pg_vendor_update_refusal_message($result['reason'], $http_status),
-            'log'      => 'software update ' . $pin['version'] . ($security ? ' refused as a security event' : ' refused') . ' at the ' . $result['stopped_at'] . ' check: ' . $result['reason']
-                . (($http_status !== null) ? ' (HTTP ' . (int) $http_status . ')' : '') . '.',
-            'security' => $security,
-        );
-    };
-
-    $fetch_failed = function ($answer) use ($failed) {
-        return $failed(
-            lang(array('string' => 'Error while get files from the update server.{var:1}', 'vars' => array(pg_curl_tls_hint($answer['errno'], true)))),
-            'software update download could not communicate with the update server. cURL Error Number: ' . $answer['errno'] . '. cURL Error Message: ' . $answer['error'] . '.'
-        );
-    };
-
-    // A body that ended early is a download cut short, not another package.
-    $cut_short = function ($received, $why) use ($failed, $pin) {
-        return $failed(
-            lang(array('string' => 'The download was cut short ({var:1} of {var:2} bytes). Please try again.', 'vars' => array($received, (int) $pin['size']))) . ' ' . pg_update_by_hand_text(),
-            'software update download was truncated: ' . $received . ' of ' . (int) $pin['size'] . ' bytes.' . $why
-        );
-    };
-
-    if ($path === '') {
-        return $failed(lang('Could not create the update file. Check write permission for the software directory.'), '');
-    }
-
-    $result = pg_vendor_update_steps($pin, $site, $keys, $observed);
-
-    if ($result['outcome'] === 'refuse') {
-        return $refused($result);
-    }
-
-    $manifest = pg_vendor_update_file_answer(pg_vendor_api_request('GET', $pin['manifest_url'], array('cap' => 65536)));
-
-    if ($manifest['status'] === 0) {
-        return $fetch_failed($manifest);
-    }
-
-    // Two signatures: the SLH-DSA one alone is 21,632 base64 characters.
-    $signature = pg_vendor_update_file_answer(pg_vendor_api_request('GET', $pin['signature_url'], array('json' => false, 'cap' => 32768)));
-
-    if ($signature['status'] === 0) {
-        return $fetch_failed($signature);
-    }
-
-    // A manifest or signature the server did not give (not 200, or empty)
-    // is refused as a download failure; no signature is verified.
-    $observed['manifest_fetch'] = array('http_status' => $manifest['status'], 'bytes' => strlen((string) $manifest['body']));
-    $observed['signature_fetch'] = array('http_status' => $signature['status'], 'bytes' => strlen((string) $signature['body']));
-    $verified = (($manifest['status'] === 200) && ($signature['status'] === 200))
-        ? pg_vendor_update_verify_pair($manifest['body'], $signature['body'], $keys[$pin['sig_key_id']], $site['openssl_verify_exists'])
-        : array('openssl_verify_result' => null, 'slh_dsa_verify_result' => false);
-    $observed['openssl_verify_result'] = $verified['openssl_verify_result'];
-    $observed['slh_dsa_verify_result'] = $verified['slh_dsa_verify_result'];
-    $observed['manifest_sha256'] = hash('sha256', $manifest['body']);
-    $observed['manifest'] = pg_vendor_manifest_read($manifest['body']);
-
-    $result = pg_vendor_update_steps($pin, $site, $keys, $observed);
-
-    if ($result['outcome'] === 'refuse') {
-        $unavailable = array('manifest_unavailable' => $manifest, 'signature_unavailable' => $signature);
-
-        return $refused($result, isset($unavailable[$result['reason']]) ? $unavailable[$result['reason']]['status'] : null);
-    }
-
-    if (is_file($path)) {
-        @unlink($path);
-    }
-
-    $sink = @fopen($path, 'xb');
-
-    if ($sink === false) {
-        return $failed(lang('Could not create the update file. Check write permission for the software directory.'), '');
-    }
-
-    // The cap stops a body longer than the pinned size, whatever
-    // Content-Length says.
-    $answer = pg_vendor_api_request('GET', $pin['package_url'], array('json' => false, 'timeout' => PG_UPDATE_DOWNLOAD_SECONDS, 'stall' => PG_UPDATE_DOWNLOAD_STALL_SECONDS, 'stall_bytes' => PG_UPDATE_DOWNLOAD_STALL_BYTES, 'sink' => $sink, 'cap' => (int) $pin['size']));
-    fclose($sink);
-
-    if ($answer['status'] === 0) {
-        if (!empty($answer['write_failed'])) {
-            return $failed(lang('The update file could not be written completely. The disk may be full.'), '');
-        }
-
-        if (empty($answer['capped'])) {
-            if (!empty($answer['received'])) {
-                return $cut_short((int) $answer['received'], ' cURL Error Number: ' . $answer['errno'] . '. cURL Error Message: ' . $answer['error'] . '.');
-            }
-
-            $answer = $fetch_failed($answer);
-            $answer['message'] .= ' ' . pg_update_by_hand_text();
-
-            return $answer;
-        }
-    }
-
-    $observed['download'] = array(
-        'url_host'    => strtolower((string) @parse_url($pin['package_url'], PHP_URL_HOST)),
-        'http_status' => empty($answer['capped']) ? $answer['status'] : 200,
-        // No redirect is followed: a 3xx is the answer itself.
-        'redirected'  => ($answer['status'] >= 300) && ($answer['status'] < 400),
-    );
-
-    $result = pg_vendor_update_steps($pin, $site, $keys, $observed);
-
-    if ($result['outcome'] === 'refuse') {
-        if (pg_vendor_update_package_not_given($result, $observed['download'], $site['api_base'])) {
-            return $refused(array('stopped_at' => 'download', 'reason' => 'package_unavailable'), $observed['download']['http_status']);
-        }
-
-        return $refused($result);
-    }
-
-    $received = isset($answer['received']) ? (int) $answer['received'] : 0;
-
-    if (empty($answer['capped']) && ($received < (int) $pin['size'])) {
-        return $cut_short($received, '');
-    }
-
-    $facts = pg_vendor_update_package_facts($path);
-
-    if ($facts === null) {
-        return $failed(lang('The update file could not be written completely. The disk may be full.'), '');
-    }
-
-    // The cap ended a body longer than the pinned size.
-    if (!empty($answer['capped'])) {
-        $facts['size'] = (int) $pin['size'] + 1;
-    }
-
-    $result = pg_vendor_update_steps($pin, $site, $keys, $observed + $facts);
-
-    if ($result['outcome'] !== 'extract') {
-        return $refused($result);
-    }
-
-    return array('ok' => true, 'reason' => '', 'message' => '', 'log' => '', 'security' => false, 'pin' => pg_vendor_update_pin_manifest($pin, $observed['manifest']));
-}
-
-/**
  * The replace step's check of the package on disk, right before extraction:
  * size, sha256 and in-ZIP version again, so a file changed after the
  * download step is not installed.
@@ -5213,10 +5071,10 @@ function pg_update_permissions_block($user)
  * The script that runs the four steps of the software_update action for
  * Software Update and Repair Software: window.pgUpdateRunSteps(options)
  * calls each step when the one before it answered success, calls a step
- * again with its run id while it answers done false (the backup and the
- * replacement, a part at a time: window.pgUpdateGoOn()), and on a request that
- * got no JSON answer shows why (window.pgUpdateFailureText()). A replace call
- * that was cut is tried again, then goes on when the button is pressed again.
+ * again with its run id while it answers done false (the download, the backup
+ * and the replacement, a part at a time: window.pgUpdateGoOn()), and on a request that
+ * got no JSON answer shows why (window.pgUpdateFailureText()). A download or
+ * replace call that was cut is tried again, then goes on when the button is pressed again.
  *
  * options: steps (array of {step, width}), repair (bool), button, progress,
  * log (jQuery objects), done_url, done_delay (ms), backup_failed (text).
@@ -5286,26 +5144,23 @@ function pg_update_steps_script()
             }, function(xhr) {
                 var message = window.pgUpdateFailureText(xhr, options.base);
 
-                if (options.by_hand) {
-                    message = message.replace(/([^.!?…])$/, "$1.") + " " + options.by_hand;
-                }
-
                 if (options.upgrade && run_id && xhr && (xhr.status == 503) && /install\/index\.php/.test(xhr.responseText || "")) {
                     options.upgrade();
                     return;
                 }
+                // The title of a proxy page ends without a full stop.
+                var by_hand = options.by_hand ? " " + options.by_hand : "";
                 if (!options.retry || !run_id) {
-                    options.fail(message, "");
+                    options.fail(by_hand ? message.replace(/([^.!?…])$/, "$1.") + by_hand : message, "");
                     return;
                 }
-                // The title of a proxy page ends without a full stop.
                 message = message.replace(/([^.!?…])$/, "$1.");
                 if (tries < waits.length) {
                     options.progress({ message: message + " " + "' . escape_javascript(lang('Trying again...')) . '" });
                     window.setTimeout(function(){ call(run_id, tries + 1); }, waits[tries] * 1000);
                     return;
                 }
-                options.fail(message + " " + "' . escape_javascript(lang('What was done is kept: press the button again and it goes on where it stopped.')) . '", run_id);
+                options.fail(message + by_hand + " " + "' . escape_javascript(lang('What was done is kept: press the button again and it goes on where it stopped.')) . '", run_id);
             });
         }
 
@@ -5348,18 +5203,13 @@ function pg_update_steps_script()
             var step = options.steps[index].step;
             var before = index ? options.steps[index - 1].width : 20;
             var slow = null;
-
-            // The download answers only at its end, and a slow line takes
-            // minutes: the text says so while nothing else is said.
-            if (step == "download") {
-                slow = window.setTimeout(function() {
-                    options.log.text("' . escape_javascript(lang('Still downloading. On a slow connection this takes several minutes; keep this page open.')) . '");
-                }, 20000);
-            }
+            // The update server gives no parts: the next call fetches the
+            // whole package.
+            var whole = false;
 
             window.pgUpdateGoOn({
                 run_id: run_id,
-                retry: step == "replace",
+                retry: (step == "replace") || (step == "download"),
                 base: (step == "backup") ? options.backup_failed : generic,
                 by_hand: (step == "download") ? "' . escape_javascript(pg_update_by_hand_text()) . '" : "",
                 send: function(run_id, success, error) {
@@ -5377,6 +5227,14 @@ function pg_update_steps_script()
                         request.run = run_id;
                     }
 
+                    // A download call without an answer for long: the text
+                    // says that a slow line takes minutes.
+                    if (step == "download") {
+                        slow = window.setTimeout(function() {
+                            options.log.text("' . escape_javascript(lang('Still downloading. On a slow connection this takes several minutes; keep this page open.')) . '");
+                        }, 20000);
+                    }
+
                     $.ajax({
                         contentType: "application/json",
                         url: "api.php",
@@ -5384,7 +5242,7 @@ function pg_update_steps_script()
                         data: JSON.stringify(request),
                         // Past the server\'s own ceiling no answer comes
                         // any more: the connection was lost unnoticed.
-                        timeout: (step == "download") ? ' . ((PG_UPDATE_DOWNLOAD_SECONDS + 60) * 1000) . ' : 0,
+                        timeout: (step == "download") ? (whole ? ' . ((PG_UPDATE_DOWNLOAD_SECONDS + 60) * 1000) . ' : 120000) : 0,
                         success: function(response) {
                             window.clearTimeout(slow);
                             success(response);
@@ -5396,6 +5254,7 @@ function pg_update_steps_script()
                     });
                 },
                 progress: function(response) {
+                    whole = !!response.whole;
                     say(response);
                     if (response.part) {
                         set_width(before + (options.steps[index].width - before) * response.part);
@@ -6232,6 +6091,8 @@ function pg_update_backup_dump_unit($file, $table, array $tables)
             }
         }
     } catch (\Exception $e) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+        pg_backup_full_disk_look(dirname($file));
         @unlink($file);
         throw $e;
     }
@@ -6336,10 +6197,11 @@ function pg_update_backup_create($package, $run = '', $seconds = 0)
         return $result;
     }
 
-    $fail = function ($error) use (&$result, $work) {
+    $fail = function ($error) use (&$result, $work, $state) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+        pg_backup_full_disk_look($work, pg_backup_directory());
         pg_backup_delete_tree($work);
-        $result['error'] = (string) $error;
-        return $result;
+        return pg_update_backup_failed($result, $state['sources'], (string) $error);
     };
 
     $root = dirname(PG_FUNCTIONS_DIR);
@@ -6419,9 +6281,10 @@ function pg_update_backup_create($package, $run = '', $seconds = 0)
     // backup, but never rolled back to; an update that cannot be undone is
     // not what the operator asked for.
     if (!pg_update_backup_records_write($records)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+        pg_backup_full_disk_look(PG_FUNCTIONS_DIR . '/data');
         @unlink($directory . '/' . $state['name']);
-        $result['error'] = lang(array('string' => '{var:1} could not be written to disk.', 'vars' => array('data/update_backups.json')));
-        return $result;
+        return pg_update_backup_failed($result, $state['sources'], lang(array('string' => '{var:1} could not be written to disk.', 'vars' => array('data/update_backups.json'))));
     }
 
     foreach (pg_update_backup_prune(3, $state['name']) as $old) {
@@ -6575,16 +6438,19 @@ function pg_update_backup_begin($package)
     $work = PG_FUNCTIONS_DIR . '/data/temp/update_backup_' . $run;
 
     if (!@mkdir($work . '/sql', 0755, true)) {
-        $result['error'] = lang(array('string' => 'The folder {var:1} could not be created.', 'vars' => array('data/temp/' . basename($work))));
-        return $result;
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+        pg_backup_full_disk_look(dirname($work));
+        pg_backup_delete_tree($work);
+        return pg_update_backup_failed($result, $sources, lang(array('string' => 'The folder {var:1} could not be created.', 'vars' => array('data/temp/' . basename($work)))));
     }
 
     $state = pg_update_backup_state_start((string) VERSION, $now, basename((string) $package), $package_hash, $tables, $sources, $added);
 
     if (@file_put_contents($work . '/state.json', json_encode($state), LOCK_EX) === false) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+        pg_backup_full_disk_look($work);
         pg_backup_delete_tree($work);
-        $result['error'] = lang(array('string' => '{var:1} could not be written to disk.', 'vars' => array('state.json')));
-        return $result;
+        return pg_update_backup_failed($result, $sources, lang(array('string' => '{var:1} could not be written to disk.', 'vars' => array('state.json'))));
     }
 
     $result['ok'] = true;

@@ -1165,6 +1165,7 @@ function api_openapi_objects()
         'KeyCode'      => 'api_key_code_schema',
         'ProductAttribute' => 'api_product_attribute_schema',
         'ProductAttributeOption' => 'api_product_attribute_option_schema',
+        'ProductAttributeOptionNotChosen' => 'api_product_attribute_option_not_chosen_schema',
         'File'         => 'api_file_schema',
         'Offer'        => 'api_offer_schema',
         'Webhook'      => 'api_webhook_schema',
@@ -1512,6 +1513,8 @@ function api_openapi_responses($route) {
 					'message'    => array('type' => 'string'),
 					'field'      => array('type' => 'string'),
 					'request_id' => array('type' => 'string'),
+					'limit'      => array('type' => 'integer', 'description' => 'On some quota_exceeded: the day\'s number.'),
+					'resets_at'  => array('type' => 'string', 'format' => 'date-time', 'description' => 'On some quota_exceeded: when the number starts again, in UTC.'),
 					'hint'       => array('type' => 'string', 'description' => 'On some codes: what to do next, one sentence in English.'),
 					'guide'      => array('type' => 'string', 'description' => 'With hint: the section of GET /guide that explains it, as topic#section.'),
 					'errors'     => array(

@@ -76,13 +76,15 @@ function ws_flow_template_categories()
  * box sends to, an e-mail's subject, a day of the week (1 Monday - 7
  * Sunday) a weekly start runs on, the form (its page's id) whose
  * submissions start the flow and are read, which answer of that form goes
- * into which column of the table (column id => field id).
+ * into which column of the table (column id => field id), which column of
+ * the table is which (roles: role => column id, or the key of a choice of a
+ * status column; ws_flow_template_roles_check()).
  *
  * @return string[]
  */
 function ws_flow_template_setting_types()
 {
-    return array('channel', 'person', 'time', 'url', 'address', 'table', 'text', 'page', 'group', 'subject', 'day', 'form', 'cells');
+    return array('channel', 'person', 'time', 'url', 'address', 'table', 'text', 'page', 'group', 'subject', 'day', 'form', 'cells', 'roles');
 }
 
 /**
@@ -100,6 +102,9 @@ function ws_flow_template_setting_types()
  *                    to a contact group: the digest of new posts),
  *                    form_rows (the person has a form and a table its
  *                    answers can go into: ws_flow_template_form_rows_ready()),
+ *                    tables (ws_flow_row_tables(): which of them have the
+ *                    columns a template asks), posts_why (why Pinegrap AI
+ *                    has no place to write a post in, '' while it has one),
  *                    assist (the templates with the assistant box:
  *                    ws_flow_templates_assist()); what the site has, read
  *                    by ws_flow_template_usable(): site_events,
@@ -635,6 +640,107 @@ function ws_flow_templates_specs($fill)
         'edges' => array(array('start', 'read', 'next'), array('read', 'sort', 'done'), array('sort', 'sales', 'class_1'),
             array('sort', 'support', 'class_2'), array('sort', 'spam', 'class_3'), array('sort', 'unsure', 'other')));
 
+    // Submitted forms sorted by Pinegrap AI, each on its own path, and none
+    // forgotten: every path opens a task that waits two days, and one still
+    // open then reminds its person and tells the manager. The manager is
+    // whoever uses the template; the setup asks who does the tasks. A
+    // complaint nobody decided on in time, or whose approval could not be
+    // asked, opens its task all the same, and a sale whose sender is no
+    // contact yet keeps its task without a channel. The sender reads the
+    // mail, so its words are in the site's language, never the panel's.
+    $follow = function ($title, $priority) use ($me) {
+        return array('kind' => 'task', 'config' => array('title' => $title, 'description' => '{{record}}' . "\n" . '{{record_link}}',
+            'assignees' => array($me), 'due_in' => 2, 'priority' => $priority, 'timeout' => 48), 'setting' => array('person', 'assignees'));
+    };
+    $out[] = array('key' => 'form_triage', 'category' => 'site', 'icon' => 'bi-signpost-split',
+        'title' => lang('Message triage with a follow-up'),
+        'help' => lang('Pinegrap AI sorts each submitted form into a sale, a request for help or a complaint. Each becomes a task, you approve the complaints first, and you are told what is still open after two days.'),
+        'boxes' => array(
+            'start'     => $on('form.submitted'),
+            'read'      => array('kind' => 'record_get', 'config' => array('record' => 'form', 'id' => '{{trigger.record_id}}')),
+            'sort'      => array('kind' => 'ai', 'config' => array('mode' => 'classify',
+                'prompt' => lang('Sort this submitted web form. Sale: a question about buying, prices or an offer. Help: a question about something already bought or in use. Complaint: somebody unhappy with a product, a service or a person.'),
+                'text' => '{{node.read.answers}}', 'classes' => array(lang('Sale'), lang('Help'), lang('Complaint')), 'closes_in' => 24)),
+            'lead'      => array('kind' => 'lead', 'config' => array('private' => false, 'user_ids' => array())),
+            'sale'      => $follow(lang('Answer the sales question {{record_title}}'), 'high'),
+            'mail'      => array('kind' => 'email', 'config' => array('to' => '', 'recipient' => 'record_person', 'purpose' => 'info', 'page_id' => 0,
+                'subject' => lang('We received your message'),
+                'body' => lang('Hello,') . "\n\n" . lang('Thank you for writing to us. We received your message and will answer soon.'))),
+            'help'      => $follow(lang('Answer the support request {{record_title}}'), 'normal'),
+            'ask'       => array('kind' => 'approval', 'config' => array('channel_id' => $channel, 'title' => lang('Take up the complaint {{record_title}}?'),
+                'text' => '{{record}}' . "\n" . lang('Approve it to open a task for it.'), 'approvers' => array($me), 'rule' => 'any', 'closes_in' => 48),
+                'setting' => array('channel', 'channel_id')),
+            'unsure'    => array('kind' => 'notify', 'config' => array('user_ids' => array($me),
+                'text' => lang('Pinegrap AI could not sort a submitted form: {{record}}')), 'setting' => array('person', 'user_ids')),
+            'complaint' => $follow(lang('Settle the complaint {{record_title}}'), 'high'),
+            'closed'    => array('kind' => 'end', 'config' => array()),
+            'remind'    => array('kind' => 'notify', 'config' => array('user_ids' => array($me),
+                'text' => lang('Your task for {{record}} is still open after two days.')), 'setting' => array('person', 'user_ids')),
+            'manager'   => array('kind' => 'notify', 'config' => array('user_ids' => array($me),
+                'text' => lang('Nobody has finished the task for {{record}} in two days.'))),
+        ),
+        'edges' => array(array('start', 'read', 'next'), array('read', 'sort', 'done'),
+            array('sort', 'lead', 'class_1'), array('sort', 'sale', 'class_1'),
+            array('sort', 'mail', 'class_2'), array('sort', 'help', 'class_2'),
+            array('sort', 'ask', 'class_3'), array('sort', 'unsure', 'other'), array('lead', 'closed', 'failed'),
+            array('ask', 'complaint', 'approved'), array('ask', 'complaint', 'expired'), array('ask', 'complaint', 'failed'),
+            array('ask', 'closed', 'rejected'),
+            array('sale', 'remind', 'timeout'), array('help', 'remind', 'timeout'), array('complaint', 'remind', 'timeout'),
+            array('sale', 'manager', 'timeout'), array('help', 'manager', 'timeout'), array('complaint', 'manager', 'timeout')));
+
+    // The rows of a Data table planned as posts, once a week: each is
+    // drafted by Pinegrap AI, marked and linked in its row, and asked about
+    // in the channel. An approved one is marked and its link told; any other
+    // end opens a task. A row waits for the one before it, its approval
+    // included: five rows of at most six hours to write and a day to answer
+    // each end before the next Monday reads the planned rows again. The post
+    // is read by visitors, so what the model is told stands in the site's
+    // language.
+    $brief = pg_site_lang(function () {
+        return lang('Write a post for the site about this topic of the content calendar:');
+    });
+    $out[] = array('key' => 'content_calendar', 'category' => 'site', 'icon' => 'bi-calendar2-week',
+        'title' => lang('Content calendar from a table'),
+        'help' => lang('Each Monday Pinegrap AI drafts a post for up to five planned rows of a Data table. The row keeps the link, you approve the draft in the channel, and a draft that is not approved becomes a task.'),
+        'roles' => array(
+            'topic'    => array('label' => lang('Topic'), 'types' => array('text')),
+            'link'     => array('label' => lang('Link of the draft'), 'types' => array('text')),
+            'status'   => array('label' => lang('Status'), 'types' => array('status')),
+            'planned'  => array('label' => lang('Planned'), 'of' => 'status'),
+            'drafted'  => array('label' => lang('Drafted'), 'of' => 'status'),
+            'approved' => array('label' => lang('Approved'), 'of' => 'status'),
+        ),
+        'boxes' => array(
+            'start'    => $start($monday, '08:00', 'weekly', 1, array(1)),
+            'read'     => array('kind' => 'rows_get', 'config' => array('table_id' => 0, 'where' => '', 'limit' => 5),
+                'settings' => array(array('table', 'table_id'), array('roles', 'where',
+                    '[{"column":{{role.status}},"op":"eq","value":"{{role.planned}}"},{"column":{{role.topic}},"op":"not_empty","value":""}]'))),
+            'each'     => array('kind' => 'for_each', 'config' => array('mode' => 'list', 'list' => '{{node.read.rows}}', 'path' => '', 'fields' => array('row_id')),
+                'setting' => array('roles', 'fields', array('row_id', 'cell_{{role.topic}}'))),
+            'write'    => array('kind' => 'write_post', 'config' => array('home' => 0, 'prompt' => $brief, 'publish' => false, 'closes_in' => 6),
+                'setting' => array('roles', 'prompt', $brief . "\n" . '{{node.each.cell_{{role.topic}}}}')),
+            'drafted'  => array('kind' => 'row_set', 'config' => array('table_id' => 0, 'by' => 'id', 'row' => '{{node.each.row_id}}', 'cells' => ''),
+                'settings' => array(array('table', 'table_id'), array('roles', 'cells', '{"{{role.status}}":"{{role.drafted}}","{{role.link}}":"{{node.write.link}}"}'))),
+            'ask'      => array('kind' => 'approval', 'config' => array('channel_id' => $channel, 'title' => lang('Approve the draft “{{node.write.title}}”'),
+                'text' => lang('Pinegrap AI drafted it from the content calendar. Read it here:') . ' {{node.write.link}}',
+                'approvers' => array($me), 'rule' => 'any', 'closes_in' => 24), 'settings' => array(array('channel', 'channel_id'), array('person', 'approvers'))),
+            'approved' => array('kind' => 'row_set', 'config' => array('table_id' => 0, 'by' => 'id', 'row' => '{{node.each.row_id}}', 'cells' => ''),
+                'settings' => array(array('table', 'table_id'), array('roles', 'cells', '{"{{role.status}}":"{{role.approved}}"}'))),
+            'rework'   => array('kind' => 'task_open', 'config' => array('title' => lang('Work on the draft “{{node.write.title}}”'),
+                'description' => lang('It was not approved. A reason, when one was given, stands with the request in the channel.') . "\n" . '{{node.write.link}}',
+                'assignees' => array($me), 'channel_id' => 0, 'due_in' => 2, 'priority' => 'normal'), 'setting' => array('person', 'assignees')),
+            'tell'     => array('kind' => 'post', 'config' => array('channel_id' => $channel, 'body' => lang('Approved for the content calendar: {{node.write.title}}') . "\n" . '{{node.write.link}}'),
+                'setting' => array('channel', 'channel_id')),
+            'done'     => array('kind' => 'for_each_end', 'config' => array('for_each' => 'each', 'collect' => '')),
+            'check'    => array('kind' => 'condition', 'config' => array('rule' => array('type' => 'value', 'ref' => '{{node.done.failed}}', 'op' => 'neq', 'value' => '0'))),
+            'missed'   => array('kind' => 'notify', 'config' => array('user_ids' => array($me),
+                'text' => lang('{{node.done.failed}} rows of the content calendar could not be finished. The run says why.')), 'setting' => array('person', 'user_ids')),
+        ),
+        'edges' => array(array('start', 'read', 'next'), array('read', 'each', 'done'), array('each', 'write', 'each'), array('write', 'drafted', 'done'),
+            array('drafted', 'ask', 'done'), array('ask', 'approved', 'approved'), array('approved', 'tell', 'done'),
+            array('ask', 'rework', 'rejected'), array('ask', 'rework', 'expired'), array('ask', 'rework', 'withdrawn'), array('ask', 'rework', 'failed'),
+            array('tell', 'done', 'done'), array('tell', 'done', 'failed'), array('rework', 'done', 'done'), array('done', 'check', 'done'), array('check', 'missed', 'yes')));
+
     // The templates a scheduled action has no form for: tasks that wait for
     // each other, a wait between them, approvals and their outcomes.
 
@@ -777,8 +883,8 @@ function ws_flow_templates_specs($fill)
  * a start on somebody joining a channel
  * (join), a Pinegrap AI box (ai), a box that reads a list page's records
  * or sends to a contact group (records), a box that adds a row to a table
- * still to be chosen (form_rows), a box that needs the Workspace
- * (workspace). Pure.
+ * still to be chosen (form_rows), a box that writes a post (ai and posts), a
+ * box that needs the Workspace (workspace). Pure.
  *
  * @param array $graph ws_flow_graph_normalize()
  * @return string[] in the graph's order, each once
@@ -801,6 +907,8 @@ function ws_flow_template_needs($graph)
             $out[] = 'join';
         } elseif ($kind === 'ai') {
             $out[] = 'ai';
+        } elseif ($kind === 'write_post') {
+            array_push($out, 'ai', 'posts');
         } elseif (($kind === 'list_records') || (($kind === 'email') && ((string) ($config['recipient'] ?? '') === 'group'))) {
             $out[] = 'records';
         } elseif (($kind === 'row_add') && ((int) ($config['table_id'] ?? 0) <= 0)) {
@@ -852,11 +960,13 @@ function ws_flow_template_need_module($need)
  * The one sentence a template that cannot be used on this site shows: what
  * must be turned on, set up or made to use it.
  *
- * @param string $code workspace | store | erp | ai | records | form_rows |
- *                     update, or one of ws_flow_starts_off()
+ * @param string $code   workspace | store | erp | ai | posts | records |
+ *                       form_rows | roles | update, or one of ws_flow_starts_off()
+ * @param string $detail for posts why there is no place (ws_step_post_box_empty()),
+ *                       for roles the columns asked (ws_flow_template_roles_names())
  * @return string
  */
-function ws_flow_template_unusable_reason($code)
+function ws_flow_template_unusable_reason($code, $detail = '')
 {
     // A start the site offers and never raises says what to set.
     if (ws_flow_start_off_text($code) !== '') {
@@ -872,6 +982,10 @@ function ws_flow_template_unusable_reason($code)
             return lang('Turn on the ERP module to use this template.');
         case 'ai':
             return lang('Set up Pinegrap AI to use this template.');
+        case 'posts':
+            return ((string) $detail !== '') ? (string) $detail : lang('Give Pinegrap AI a place to write posts in to use this template.');
+        case 'roles':
+            return lang(array('string' => 'Make a Data table with a column for each of these to use this template: {var:1}.', 'vars' => (string) $detail));
         case 'records':
             return lang('Make a list page open to everyone and a contact group to use this template.');
         case 'form_rows':
@@ -894,7 +1008,8 @@ function ws_flow_template_unusable_reason($code)
  * @param array $fill     events, metrics (the person's), site_events,
  *                        site_metrics (the site's, optional), starts_off
  *                        (ws_flow_starts_off(), none when not given), join,
- *                        recap_ai, records_mail, form_rows, modules (store, erp: bool
+ *                        recap_ai, posts_why (no place when not given),
+ *                        records_mail, form_rows, tables, modules (store, erp: bool
  *                        each, on when not given), workspace (on when not
  *                        given)
  * @return array state (ok | hidden | off), code, reason
@@ -918,6 +1033,8 @@ function ws_flow_template_usable($template, $fill)
             $code = !empty($fill['records_mail']) ? '' : 'records';
         } elseif ($need === 'form_rows') {
             $code = !empty($fill['form_rows']) ? '' : 'form_rows';
+        } elseif ($need === 'posts') {
+            $code = ((string) ($fill['posts_why'] ?? '-') === '') ? '' : 'posts';
         } else {
             $list = (strpos($need, 'event:') === 0) ? 'events' : 'metrics';
             $key = (string) substr($need, strpos($need, ':') + 1);
@@ -947,14 +1064,24 @@ function ws_flow_template_usable($template, $fill)
         }
     }
 
+    $roles = ws_flow_template_roles_of($template);
+
+    if (($off === '') && $roles && !ws_flow_template_roles_tables($template, $fill['tables'] ?? array())) {
+        $off = 'roles';
+    }
+
+    $detail = ($off === 'roles') ? ws_flow_template_roles_names($roles) : (($off === 'posts') ? (string) ($fill['posts_why'] ?? '') : '');
+
     return ($off === '') ? array('state' => 'ok', 'code' => '', 'reason' => '')
-        : array('state' => 'off', 'code' => $off, 'reason' => ws_flow_template_unusable_reason($off));
+        : array('state' => 'off', 'code' => $off, 'reason' => ws_flow_template_unusable_reason($off, $detail));
 }
 
 /**
  * The templates as the gallery and the API list them: those hidden from the
  * person left out (ws_flow_template_usable()), each other one with usable,
- * unusable_code and unusable_reason ('' while usable). Pure.
+ * unusable_code and unusable_reason ('' while usable); one that asks which
+ * column is which with the ids of the person's tables that have them
+ * (tables), the only ones its setup offers. Pure.
  *
  * @param array[] $templates ws_flow_template_build() entries
  * @param array   $fill      see ws_flow_template_usable()
@@ -975,7 +1102,7 @@ function ws_flow_templates_marked($templates, $fill)
             'usable'          => ($usable['state'] === 'ok'),
             'unusable_code'   => $usable['code'],
             'unusable_reason' => $usable['reason'],
-        ));
+        ), ws_flow_template_roles_of($template) ? array('tables' => ws_flow_template_roles_tables($template, $fill['tables'] ?? array())) : array());
     }
 
     return $out;
@@ -990,7 +1117,11 @@ function ws_flow_templates_marked($templates, $fill)
  *
  * @param array $spec key, category, icon, title, help, boxes (id => kind,
  *                    config, setting [type, key] or settings, a list of
- *                    them), edges ([from, to, on])
+ *                    them; a roles setting has a third part, the box's
+ *                    setting with {{role.<role>}} where the answer goes),
+ *                    roles (role => label, and types, the column types it
+ *                    takes, or of, the status role it is a choice of),
+ *                    edges ([from, to, on])
  * @return array
  */
 function ws_flow_template_build($spec)
@@ -1016,7 +1147,13 @@ function ws_flow_template_build($spec)
         foreach (!empty($box['setting']) ? array($box['setting']) : (array) ($box['settings'] ?? array()) as $setting) {
             list($type, $key) = $setting;
             $settings[$type] = $settings[$type] ?? array('type' => $type, 'targets' => array());
-            $settings[$type]['targets'][] = array($id, $key);
+            $settings[$type]['targets'][] = isset($setting[2]) ? array($id, $key, $setting[2]) : array($id, $key);
+        }
+    }
+
+    if (isset($settings['roles'])) {
+        foreach ($spec['roles'] as $role => $asked) {
+            $settings['roles']['roles'][] = array('key' => $role) + $asked;
         }
     }
 
@@ -1137,7 +1274,8 @@ function ws_flow_template_motion($graph)
  * list page id, a contact group id, a subject of at most 250 characters,
  * a day of the week as a list of one (1-7), a form's page id, the answers
  * chosen for the columns as the cells of the row box
- * (ws_flow_template_cells_text()). Answers to settings the
+ * (ws_flow_template_cells_text()), a column or a choice for each role
+ * (ws_flow_template_roles_check()). Answers to settings the
  * template does not have are dropped; an address whose domain has
  * non-ASCII letters is taken where a mail rule takes it
  * (ws_scheduled_address_ok()). Pure but for the address check.
@@ -1252,6 +1390,13 @@ function ws_flow_template_answers_check($template, $answers)
             case 'cells':
                 $value = ws_flow_template_cells_text($template, $given);
                 $error = ($value !== '') ? '' : lang('Choose an answer for at least one column.');
+                break;
+
+            // Whether the table has them: ws_flow_template_roles_refusal().
+            case 'roles':
+                $roles = ws_flow_template_roles_check((array) ($setting['roles'] ?? array()), $given);
+                $value = $roles['value'];
+                $error = $roles['error'];
                 break;
 
             default:
@@ -1385,6 +1530,210 @@ function ws_flow_template_form_refusal($viewer, $values)
 }
 
 /**
+ * What a template asks of its table's columns: each role with its label and
+ * the column types it takes, or the status role it is a choice of; none for
+ * a template that names no column. Pure.
+ *
+ * @param array $template ws_flow_template_build() entry
+ * @return array[] key, label, types or of, in the template's order
+ */
+function ws_flow_template_roles_of($template)
+{
+    return (array) (array_column((array) ($template['settings'] ?? array()), 'roles', 'type')['roles'] ?? array());
+}
+
+/**
+ * The roles as a sentence names them: the columns, and after a status column
+ * its choices in brackets. Pure.
+ *
+ * @param array[] $roles ws_flow_template_roles_of()
+ * @return string
+ */
+function ws_flow_template_roles_names($roles)
+{
+    $out = array();
+
+    foreach ((array) $roles as $role) {
+        if (isset($role['of'])) {
+            continue;
+        }
+
+        $choices = array();
+
+        foreach ($roles as $choice) {
+            if (($choice['of'] ?? '') === $role['key']) {
+                $choices[] = $choice['label'];
+            }
+        }
+
+        $out[] = $role['label'] . ($choices ? ' (' . implode(', ', $choices) . ')' : '');
+    }
+
+    return implode(', ', $out);
+}
+
+/**
+ * The column or choice chosen for each role: every role has one, and none
+ * is chosen twice. A choice is taken by its key, in the characters a status
+ * column gives its keys (ws_wtable_column_options_check()), so it may stand
+ * in a box's JSON. Pure but for lang().
+ *
+ * @param array[] $roles ws_flow_template_roles_of()
+ * @param mixed   $given role => column id or choice key
+ * @return array error, value (role => column id or choice key)
+ */
+function ws_flow_template_roles_check($roles, $given)
+{
+    $given = is_array($given) ? $given : array();
+    $value = array();
+    $taken = array();
+
+    foreach ($roles as $role) {
+        $answer = is_scalar($given[$role['key']] ?? null) ? (string) $given[$role['key']] : '';
+        $choice = isset($role['of']);
+
+        if (preg_match($choice ? '/^[a-z0-9_-]{1,32}\z/' : '/^[1-9]\d{0,9}\z/', $answer) !== 1) {
+            return array('value' => array(), 'error' => $choice
+                ? lang(array('string' => 'Choose the status that means “{var:1}”.', 'vars' => $role['label']))
+                : lang(array('string' => 'Choose the column for “{var:1}”.', 'vars' => $role['label'])));
+        }
+
+        $place = ($choice ? $role['of'] : '') . ':' . $answer;
+
+        if (isset($taken[$place])) {
+            return array('value' => array(), 'error' => $choice
+                ? lang(array('string' => '“{var:1}” and “{var:2}” cannot be the same status.', 'vars' => array($taken[$place], $role['label'])))
+                : lang(array('string' => '“{var:1}” and “{var:2}” cannot be the same column.', 'vars' => array($taken[$place], $role['label']))));
+        }
+
+        $taken[$place] = $role['label'];
+        $value[$role['key']] = $choice ? $answer : (int) $answer;
+    }
+
+    return array('value' => $value, 'error' => '');
+}
+
+/**
+ * Why the table chosen does not have the columns and choices given for the
+ * roles, '' when it does or the template asks none: no column of a type
+ * asked, a column of another table or type, a choice the status column does
+ * not have. Pure once $columns is given.
+ *
+ * @param array      $template ws_flow_templates() entry
+ * @param array      $values   ws_flow_template_answers_check() values
+ * @param array|null $columns  column id => column (ws_wtable_columns()), read
+ *                             when not given
+ * @return array error, status, field
+ */
+function ws_flow_template_roles_refusal($template, $values, $columns = null)
+{
+    $refused = function ($error, $field = 'roles') {
+        return array('error' => $error, 'status' => 422, 'field' => $field);
+    };
+
+    if (!isset($values['roles'], $values['table'])) {
+        return array('error' => '', 'status' => 200, 'field' => '');
+    }
+
+    $columns = ($columns === null) ? ws_wtable_columns((int) $values['table']) : $columns;
+    $roles = ws_flow_template_roles_of($template);
+    $types = ws_wtable_column_types();
+
+    foreach ($roles as $role) {
+        if (!isset($role['of']) && !array_intersect(array_column($columns, 'type'), $role['types'])) {
+            return $refused(lang(array('string' => 'The table has no column for “{var:1}”: add one of the type {var:2}, or choose another table.',
+                'vars' => array($role['label'], implode(', ', array_intersect_key($types, array_flip($role['types'])))))), 'table');
+        }
+    }
+
+    foreach ($roles as $role) {
+        $column = $columns[(string) $values['roles'][$role['of'] ?? $role['key']]] ?? null;
+
+        if (!$column) {
+            return $refused(lang(array('string' => 'The column chosen for “{var:1}” is not in this table.', 'vars' => $role['label'])));
+        }
+
+        if (!isset($role['of'])) {
+            if (!in_array((string) $column['type'], $role['types'], true)) {
+                return $refused(lang(array('string' => 'The column “{var:1}” is of another type than “{var:2}” needs.', 'vars' => array((string) $column['name'], $role['label']))));
+            }
+        } elseif (!in_array((string) $values['roles'][$role['key']], array_map('strval', array_column((array) ($column['options']['choices'] ?? array()), 'key')), true)) {
+            return $refused(lang(array('string' => 'The status chosen for “{var:1}” is not in the column “{var:2}”.', 'vars' => array($role['label'], (string) $column['name']))));
+        }
+    }
+
+    return array('error' => '', 'status' => 200, 'field' => '');
+}
+
+/**
+ * The person's tables that have a column for each role of a template, and
+ * in the status columns a choice for each: those its setup offers. A table
+ * its boxes change is one the person may change. Pure.
+ *
+ * @param array   $template ws_flow_template_build() entry
+ * @param array[] $tables   ws_flow_row_tables()
+ * @return int[] table ids
+ */
+function ws_flow_template_roles_tables($template, $tables)
+{
+    $roles = ws_flow_template_roles_of($template);
+    $edit = ws_flow_template_table_need($template) === 'edit';
+    $asked = array_count_values(array_column($roles, 'of'));
+    $out = array();
+
+    foreach ((array) $tables as $table) {
+        $free = ($edit && empty($table['edit'])) ? array() : (array) $table['columns'];
+        $fits = !empty($free);
+
+        foreach ($roles as $role) {
+            if (isset($role['of'])) {
+                continue;
+            }
+
+            $found = false;
+
+            foreach ($free as $n => $column) {
+                if (in_array((string) $column['type'], $role['types'], true)
+                    && (count((array) (((array) $column['options'])['choices'] ?? array())) >= ($asked[$role['key']] ?? 0))) {
+                    unset($free[$n]);
+                    $found = true;
+                    break;
+                }
+            }
+
+            $fits = $fits && $found;
+        }
+
+        if ($fits) {
+            $out[] = (int) $table['id'];
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * A box's setting with the columns and choices of the roles written in where
+ * its text has {{role.<role>}}. Pure.
+ *
+ * @param string|string[] $text   a target's third part
+ * @param array           $values role => column id or choice key
+ * @return string|string[]
+ */
+function ws_flow_template_roles_text($text, $values)
+{
+    $marks = array();
+
+    foreach ((array) $values as $role => $value) {
+        $marks['{{role.' . $role . '}}'] = (string) $value;
+    }
+
+    return is_array($text) ? array_map(function ($item) use ($marks) {
+        return strtr($item, $marks);
+    }, $text) : strtr($text, $marks);
+}
+
+/**
  * Has the person what the ready flow "Form answers into a Data table" asks:
  * a form that gives answers, and a table they may change that takes one and
  * can keep the submission's link? Pure.
@@ -1423,7 +1772,8 @@ function ws_flow_template_form_rows_ready($reads, $tables)
  * stays as it is. A row box given another table loses what named the old
  * table's columns and rows, as the canvas form clears them: the column a
  * row start waits on, the cells, a row change's row given by its number
- * (a row read from a box before stays). Pure.
+ * (a row read from a box before stays), and the roles, which the template
+ * asks after the table, name the new one's. Pure.
  *
  * @param array $template ws_flow_templates() entry
  * @param array $graph    the flow's draft (ws_flow_graph_normalize())
@@ -1449,7 +1799,7 @@ function ws_flow_template_apply($template, $graph, $values)
                     $graph['nodes'][$n]['config'] = ws_flow_template_table_cleared($node['kind'], $graph['nodes'][$n]['config']);
                 }
 
-                $graph['nodes'][$n]['config'][$target[1]] = $values[$setting['type']];
+                $graph['nodes'][$n]['config'][$target[1]] = isset($target[2]) ? ws_flow_template_roles_text($target[2], $values[$setting['type']]) : $values[$setting['type']];
             }
         }
     }
@@ -1549,8 +1899,10 @@ function ws_flow_template_table_refusal($template, $access)
  *
  * @param array      $viewer
  * @param array|null $scheduled ws_scheduled_js_config() of the person, when at hand
- * @param array      $lists     reads (ws_flow_record_get_kinds()) and tables
- *                              (ws_flow_row_tables()) of the person, when at hand
+ * @param array      $lists     reads (ws_flow_record_get_kinds()), tables
+ *                              (ws_flow_row_tables()) and posts_why (why
+ *                              there is no place for posts, '' for one) of
+ *                              the person, when at hand
  * @return array[]
  */
 function ws_flow_templates_for($viewer, $scheduled = null, $lists = array())
@@ -1562,6 +1914,8 @@ function ws_flow_templates_for($viewer, $scheduled = null, $lists = array())
     if (!is_array($scheduled)) {
         return array();
     }
+
+    $tables = $lists['tables'] ?? (function_exists('ws_flow_row_tables') ? ws_flow_row_tables($viewer) : array());
 
     $fill = array(
         'me'       => (int) $viewer['id'],
@@ -1577,8 +1931,10 @@ function ws_flow_templates_for($viewer, $scheduled = null, $lists = array())
         // (role below 3) and a list page open to everyone.
         'records_mail' => function_exists('ws_flow_mail_groups') && function_exists('ws_flow_records_pages')
             && !empty(ws_flow_mail_groups($viewer)) && !empty(ws_flow_records_pages()),
-        'form_rows' => function_exists('ws_flow_record_get_kinds') && function_exists('ws_flow_row_tables')
-            && ws_flow_template_form_rows_ready($lists['reads'] ?? ws_flow_record_get_kinds($viewer), $lists['tables'] ?? ws_flow_row_tables($viewer)),
+        'form_rows' => function_exists('ws_flow_record_get_kinds')
+            && ws_flow_template_form_rows_ready($lists['reads'] ?? ws_flow_record_get_kinds($viewer), $tables),
+        'tables'    => $tables,
+        'posts_why' => (string) ($lists['posts_why'] ?? (ws_step_post_box_why($viewer)['text'] ?? '')),
         'assist'   => ws_flow_templates_assist_fill($viewer),
         // What the site has, whoever asks: an event or count it lacks lists
         // a template as not usable, one the person may not read leaves it
@@ -1667,6 +2023,12 @@ function ws_flow_template_setup($viewer, $flow, $data)
     }
 
     $refused = ws_flow_template_form_refusal($viewer, $check['values']);
+
+    if ($refused['error'] !== '') {
+        return ws_flow_refusal($refused['error'], $refused['status'], $refused['field']) + $none;
+    }
+
+    $refused = ws_flow_template_roles_refusal($template, $check['values']);
 
     if ($refused['error'] !== '') {
         return ws_flow_refusal($refused['error'], $refused['status'], $refused['field']) + $none;

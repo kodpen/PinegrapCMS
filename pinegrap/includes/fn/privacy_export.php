@@ -93,6 +93,7 @@ function pg_privacy_export_sections()
         'whatsapp_received'  => lang('WhatsApp messages received'),
         'chats'              => lang('Site chat'),
         'support_requests'   => lang('Support requests'),
+        'conversations'      => lang('E-mail, SMS and WhatsApp conversations'),
         'erp_accounts'       => lang('Current accounts'),
         'erp_documents'      => lang('Accounting documents'),
         'document_mails'     => lang('E-mails sent with accounting documents'),
@@ -162,7 +163,8 @@ function pg_privacy_export_seed(array $input)
 
 /**
  * A Fediverse account address as comments.remote_actor holds it: an http or
- * https address without its fragment, at most 255 characters. Pure.
+ * https address without its fragment, at most 255 characters, its host
+ * lower-case as the stored rows have it. Pure.
  *
  * @param mixed $value
  * @return string '' when it is not one
@@ -180,7 +182,9 @@ function pg_privacy_normalize_actor($value)
         return '';
     }
 
-    return $value;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub.php');
+
+    return pg_ap_address($value);
 }
 
 /**
@@ -394,7 +398,10 @@ function pg_privacy_export_document(array $person, array $collected, array $meta
     }
 
     $time = isset($meta['time']) ? (int) $meta['time'] : time();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_notes.php');
     $own_notes = pg_privacy_own_notes_line(isset($sections['workspace']['rows']) ? $sections['workspace']['rows'] : array());
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_export_mail.php');
+    $closed = pg_privacy_export_conversations_line($sections);
 
     return array(
         'format'       => 'pinegrap-personal-data',
@@ -410,7 +417,8 @@ function pg_privacy_export_document(array $person, array $collected, array $meta
         ),
         'sections'     => $sections,
     ) + ($unsure ? array('unsure_forms' => $unsure) : array())
-        + (($own_notes !== '') ? array('own_notes' => $own_notes) : array());
+        + (($own_notes !== '') ? array('own_notes' => $own_notes) : array())
+        + (($closed !== '') ? array('closed_conversations' => $closed) : array());
 }
 
 /**
@@ -624,8 +632,10 @@ function pg_privacy_export_summary_html(array $document)
         $html .= '<p>' . h((string) $unsure['note']) . '</p>';
     }
 
-    if (!empty($document['own_notes'])) {
-        $html .= '<p class="muted">' . h((string) $document['own_notes']) . '</p>';
+    foreach (array('own_notes', 'closed_conversations') as $line) {
+        if (!empty($document[$line])) {
+            $html .= '<p class="muted">' . h((string) $document[$line]) . '</p>';
+        }
     }
 
     if (array_filter($sections, function ($section) {
@@ -914,8 +924,10 @@ function _pg_privacy_export_order_items_sql($where, $access)
  * @param array $found  see pg_privacy_export_find()
  * @return array  section key => rows, truncated
  */
-function pg_privacy_export_collect(array $found)
+function pg_privacy_export_collect(array $found, $operator_id = 0)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+
     $person = $found['person'];
     $users = array_values($found['users']);
     $contacts = array_values($found['contacts']);
@@ -1069,6 +1081,12 @@ function pg_privacy_export_collect(array $found)
 
     if (pg_schema_has('order_refunds', 'order_id')) {
         $sections['refunds'] = _pg_privacy_export_select("SELECT * FROM order_refunds WHERE " . _pg_privacy_export_in('order_id', $order_ids) . " ORDER BY id", $order_ids);
+    }
+
+    // The refunds asked of the payment services, without the staff and the
+    // refund's own name at the service.
+    if (pg_schema_has('order_refund_attempts', 'order_id')) {
+        $sections['refund_attempts'] = _pg_privacy_export_select("SELECT id, order_id, return_id, order_refund_id, created_at, settled_at, amount, payment_service, status, reference, message, source, details FROM order_refund_attempts WHERE " . _pg_privacy_export_in('order_id', $order_ids) . " ORDER BY id", $order_ids);
     }
 
     // The proofs of the orders' lines, without the staff who sent or approved
@@ -1558,7 +1576,7 @@ function pg_privacy_export_collect(array $found)
 
     if (pg_schema_has('whatsapp_inbox', 'from_number')) {
         $whatsapp_where = _pg_privacy_export_any(array(pg_privacy_address_where('whatsapp_inbox', 'from_number', $phones, $number_meant), _pg_privacy_export_in('contact_id', $contact_ids)));
-        $sections['whatsapp_received'] = _pg_privacy_export_select("SELECT id, received_at, from_number, profile_name, contact_id, type, body, media_mime FROM whatsapp_inbox WHERE " . $whatsapp_where . " ORDER BY id", ($whatsapp_where !== '') ? array(1) : array());
+        $sections['whatsapp_received'] = _pg_privacy_export_select("SELECT id, wamid, received_at, from_number, profile_name, contact_id, type, body, media_mime FROM whatsapp_inbox WHERE " . $whatsapp_where . " ORDER BY id", ($whatsapp_where !== '') ? array(1) : array());
     }
 
     // Conversations a visitor had through the site's chat, with their messages.
@@ -1584,12 +1602,17 @@ function pg_privacy_export_collect(array $found)
         }
     }
 
-    // Support requests: the person's conversations of a support box, with
-    // the mails in and out. The team's notes under a request are channel
-    // messages, not mails, and are never read here.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_export_mail.php');
+
+    // The person's conversations of every mailbox the Workspace reads, with
+    // the messages in and out: a support box's are support requests. The
+    // team's notes under one are channel messages and are never read here.
     if (pg_schema_has('ws_mail_conversations', 'customer_email') && pg_schema_has('ws_mail_boxes', 'settings')) {
-        $sections['support_requests'] = _pg_privacy_export_support_requests($user_ids, $contact_ids, $emails, $limit, $meant);
+        $sections = array_merge($sections, pg_privacy_export_conversations($user_ids, $contact_ids, $emails, $phones, $limit, $operator_id, $meant, $number_meant));
     }
+
+    // The messages of those mailboxes that other sections repeat.
+    $sections = pg_privacy_export_mailbox_sections($sections, $operator_id);
 
     // ERP: the person's current accounts, and their documents by reference.
     if (pg_schema_has('erp_accounts', 'contact_id')) {
@@ -1714,6 +1737,7 @@ function pg_privacy_export_collect(array $found)
     }
 
     // The notes that go with the person's account.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_notes.php');
     $workspace[] = pg_privacy_own_notes_export($user_ids, $limit);
 
     $sections['workspace'] = pg_privacy_export_join($workspace);
@@ -1722,7 +1746,7 @@ function pg_privacy_export_collect(array $found)
     // An unproven row (its address never confirmed) is not read: it may
     // have been sent by someone else in the person's name.
     if (pg_schema_has('privacy_requests', 'received_at')) {
-        $request_sql = pg_privacy_export_requests_sql($user_ids, $contact_ids, $emails, $meant);
+        $request_sql = pg_privacy_export_requests_sql($user_ids, $contact_ids, $emails, $meant, pg_privacy_erase_held_requests());
         $sections['privacy_requests'] = _pg_privacy_export_select($request_sql, ($request_sql !== '') ? array(1) : array());
     }
 
@@ -1964,9 +1988,10 @@ function pg_privacy_export_named_rows(array $cells)
  * @param int[]    $contact_ids
  * @param string[] $emails
  * @param array|null $meant  who is meant when the address is shared
+ * @param int[]    $held  requests left out: kept for their answer alone
  * @return string  a SELECT without LIMIT, '' when the person has nothing to find them by
  */
-function pg_privacy_export_requests_sql(array $user_ids, array $contact_ids, array $emails, $meant = null)
+function pg_privacy_export_requests_sql(array $user_ids, array $contact_ids, array $emails, $meant = null, array $held = array())
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
 
@@ -1982,7 +2007,7 @@ function pg_privacy_export_requests_sql(array $user_ids, array $contact_ids, arr
     }
 
     return "SELECT id, kind, source, status, result, name, email, contact_id, user_id, message, answer, received_at, due_at, closed_at"
-        . " FROM privacy_requests WHERE (status <> 'unproven') AND (received_at > 0) AND " . $where . " ORDER BY received_at, id";
+        . " FROM privacy_requests WHERE (status <> 'unproven') AND (received_at > 0) AND " . $where . ($held ? " AND NOT " . _pg_privacy_export_in('id', $held) : '') . " ORDER BY received_at, id";
 }
 
 /**
@@ -2006,110 +2031,6 @@ function pg_privacy_export_fediverse_sql(array $actors)
         'followers' => "SELECT id, 'follow' AS kind, actor_id, name, avatar, followed_at FROM ap_followers WHERE " . $where . " ORDER BY id",
         'reactions' => "SELECT id, kind, actor_id, object_id, activity_id, created_at FROM ap_reactions WHERE " . $where . " ORDER BY id",
     );
-}
-
-/**
- * The person's support requests: the conversations of support boxes tied to
- * their account, contact or address, each with its number and the box's
- * name, and its mails in and out (drafts left out) under mails.
- *
- * @param int[]    $user_ids
- * @param int[]    $contact_ids
- * @param string[] $emails
- * @param int      $limit rows the section holds
- * @return array rows, truncated
- */
-function _pg_privacy_export_support_requests(array $user_ids, array $contact_ids, array $emails, $limit, $meant = null)
-{
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_status.php');
-
-    $support = array();
-
-    foreach ((array) db_items("SELECT id, name, settings FROM ws_mail_boxes") as $box) {
-        if (ws_mail_box_is_support($box)) {
-            $support[(int) $box['id']] = (string) $box['name'];
-        }
-    }
-
-    $where = _pg_privacy_export_any(array(
-        pg_privacy_address_where('ws_mail_conversations', 'customer_email', $emails, $meant),
-        _pg_privacy_export_in('user_id', $user_ids),
-        _pg_privacy_export_in('contact_id', $contact_ids),
-    ));
-
-    if (!$support || ($where === '')) {
-        return array('rows' => array(), 'truncated' => false);
-    }
-
-    $read = _pg_privacy_export_select("SELECT id, box_id, subject, status, customer_email, customer_name, contact_id, user_id,
-        first_in_at, first_reply_at, last_in_at, last_out_at, closed_at FROM ws_mail_conversations
-        WHERE " . _pg_privacy_export_in('box_id', array_keys($support)) . " AND " . $where . " ORDER BY id", array(1));
-    $ids = _pg_privacy_export_column($read['rows'], 'id');
-    $mails = array();
-
-    if ($ids && pg_schema_has('ws_mail_items', 'conversation_id')) {
-        $drafts = pg_schema_has('ws_mail_items', 'send_state') ? " AND send_state <> 'draft'" : '';
-
-        $items = (array) db_items("SELECT id, conversation_id, direction, from_email, from_name, to_list, cc_list, subject, body_text, sent_at, created_at
-            FROM ws_mail_items WHERE " . _pg_privacy_export_in('conversation_id', $ids) . $drafts . " ORDER BY conversation_id, id LIMIT " . ((int) $limit * 20));
-        $files = array();
-
-        // A mail's attachments are messages of the conversation's card, one a
-        // file, written as sent by the mail.
-        foreach (array_chunk(_pg_privacy_export_column($items, 'id'), 1000) as $chunk) {
-            $files = array_merge($files, (array) db_items("SELECT sender_id, file_id, file_name FROM ws_messages
-                WHERE sender_kind = 'mail' AND file_id > 0 AND deleted_at = 0 AND " . _pg_privacy_export_in('sender_id', $chunk) . " ORDER BY id"));
-        }
-
-        foreach (pg_privacy_export_mail_files($items, $files) as $mail) {
-            $mails[(int) $mail['conversation_id']][] = pg_privacy_export_clean($mail);
-        }
-    }
-
-    foreach ($read['rows'] as $index => $row) {
-        $read['rows'][$index] = pg_privacy_export_request_row($row, $support[(int) $row['box_id']] ?? '', $mails[(int) $row['id']] ?? array());
-    }
-
-    return $read;
-}
-
-/**
- * The mails of a support request with the files sent in each, under the name
- * the sender gave them. Pure.
- *
- * @param array[] $mails ws_mail_items rows
- * @param array[] $files sender_id (the mail), file_id, file_name
- * @return array[] the mails, each with files
- */
-function pg_privacy_export_mail_files(array $mails, array $files)
-{
-    $of_mail = array();
-
-    foreach ($files as $file) {
-        $of_mail[(int) $file['sender_id']][] = array('file_id' => (int) $file['file_id'], 'file_name' => (string) $file['file_name']);
-    }
-
-    foreach ($mails as $index => $mail) {
-        $mails[$index]['files'] = $of_mail[(int) $mail['id']] ?? array();
-    }
-
-    return $mails;
-}
-
-/**
- * A support request as the pack gives it: its number as the customer sees it
- * in a subject ([#T<id>]), the box's name, the conversation's columns and
- * its mails. Pure.
- *
- * @param array  $row   ws_mail_conversations row
- * @param string $box   the box's name
- * @param array  $mails ws_mail_items rows of the conversation
- * @return array
- */
-function pg_privacy_export_request_row(array $row, $box, array $mails)
-{
-    return array('number' => '#T' . (int) ($row['id'] ?? 0), 'box' => (string) $box) + $row + array('mails' => array_values($mails));
 }
 
 /**
@@ -2257,7 +2178,7 @@ function pg_privacy_export_build(array $input, array $operator, array $meta)
     }
 
     $meta['time'] = time();
-    $document = pg_privacy_export_document($found['person'], pg_privacy_export_collect($found), $meta);
+    $document = pg_privacy_export_document($found['person'], pg_privacy_export_collect($found, (int) ($operator['id'] ?? 0)), $meta);
 
     return array(
         'status'   => array_sum(pg_privacy_export_counts($document)) ? 'ok' : 'not_found',

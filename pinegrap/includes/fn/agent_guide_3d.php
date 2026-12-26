@@ -51,7 +51,7 @@ function pg_agent_guide_3d_sections() {
 			'lines'   => array(
 				'A title goes into room, the empty space beside the things in the pixels of board; leave width and height out, so that the file is as large as board. What you say of free space comes from free and room.',
 				'An svg over a drawing paints no ground of its own.',
-				'Every draft counts in the day\'s number of the site\'s licence. 429 quota_exceeded: stop until Retry-After. 422: the message names the place of the recipe to mend.',
+				'Every draft counts in the day\'s number of the site\'s licence; left_today in its answer says how many are left. 429 quota_exceeded: stop until resets_at. 422: the message names the place of the recipe to mend.',
 				'A draft is kept for two days, for the application that made it alone.'
 			)
 		)

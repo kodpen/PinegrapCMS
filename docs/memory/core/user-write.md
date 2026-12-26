@@ -5,7 +5,7 @@ module: user_write
 ---
 
 ## Where is a panel account written?
-- `includes/fn/user_write.php` (loaded with `require_once`, not by `functions.php`): `pg_user_create($fields, $editor_id)`, `pg_user_update($user_id, $fields, $editor, $save_access = true)` (the API passes false: it writes no access records), `pg_user_delete($user_id)`, `pg_user_new_account_mail($user_id, $fields)`. `add_user.php`, `edit_user.php` (save and delete) and `delete_users.php` call them; none of the three holds an `INSERT`, `UPDATE` or `DELETE` of the `user` row any more (PR #6484); the API routes on it: `api/api-users-write.md`.
+- `includes/fn/user_write.php` (loaded with `require_once`, not by `functions.php`): `pg_user_create($fields, $editor_id)`, `pg_user_update($user_id, $fields, $editor, $save_access = true)` (the API passes false: it writes no access records), `pg_user_delete($user_id)`, `pg_user_new_account_mail($user_id, $fields)`. `add_user.php`, `edit_user.php` and `delete_users.php` call them and write no `user` row (#6484); the API routes on it: `api/api-users-write.md`.
 - `$fields` is shaped as the user form posts it (`username`, `email`, `role`, `manage_contacts = 'yes'`, `view_card_data = '1'`, `set_page_type_<type>`, `edit_<folder>`, `menu_<id>`...); the module never reads `$_POST`. `pg_user_permission_ws_sql()` and `pg_user_erp_readonly_sql()` take the fields as a second argument for that reason (`$_POST` when left out, for `import_users.php`).
 
 ## Which checks stay with the caller?
@@ -18,6 +18,6 @@ module: user_write
 ## What does each write carry with it?
 - Create: random password nobody is told, `user_created` stamp, notifications seeded as read, `user_password_changed_at`, access records, `create` audit line; the mail only when the caller asks (`pg_user_new_account_mail()`: the set password link, never a password).
 - Update: a module's rights only while the module is on (`pg_user_form_module_columns()`), the "Account enabled" switch only with `account_enabled_drawn` and `pg_user_form_may_disable()` (tokens revoked on switching off), access records replaced, `update` audit line.
-- Delete: tokens, second factor and passkeys, identities, keys, calendar address and push (`pg_user_doors_close_queries()`), favourites, stock requests, site push, watches, flows (`gone-person-flows.md`), row (`delete` audit line with the row before), access records, address book, messages, saved replies, shared component grants.
+- Delete: tokens, second factor and passkeys, identities, keys, calendar address, push and own Workspace rows (`pg_user_doors_close_queries()`), notes nobody else reads (`account-own-workspace-rows.md`), favourites, stock requests, site push, watches, flows (`gone-person-flows.md`), row (`delete` audit line with the row before), access records, address book, messages, saved replies, shared component grants.
 
 Related: docs/memory/core/permission-columns.md, docs/memory/core/audit-trail-writers.md, docs/memory/api/api-users-read.md

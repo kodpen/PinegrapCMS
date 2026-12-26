@@ -157,6 +157,7 @@
 - order-exchanges.md: Plan (owner 2026-12-25, polls 490 and 496): the buyer asks for another size or colour on a return, a linked order the return pays, an order sent again at no price; steps EX1-EX5
 - order-line-proofs-rules.md: Plan order-line-proofs, the rules every step keeps: versions and states, who answers and how, when a line and an order wait, shipping, reminders, the file, what is stored
 - order-line-proofs.md: Plan (owner 2026-12-25, polls 493 and 497): a proof per order line with versions, approval by a signed link, an order that waits, a reminder; steps PF1-PF5
+- paid-on-behalf.md: Plan (issue #20583): money a firm pays for its customer and passes on (a fee, a duty) is marked on the line, the product and the expense and leaves sales and costs; steps PO1-PO4
 - panel-fluent-drawing.md: Plan (2026-12-21): the panel stays fluent in a browser without graphics acceleration; steps FL1 a covered page stands still, FL2 the light drawing, FL3 the census and its test
 - photo-search-route-contract.md: Plan photo-search-route: the two calls of the Kodpen API's photos route as a site sends them, the fields of a photo, and every answer a site must handle
 - photo-search-route-rules-2.md: Plan photo-search-route, rules of 2026-12-23: a photo with a required credit goes to a canvas, never to a page; Pixabay on an open canvas; who downloads a copy in the Photos mode
@@ -192,7 +193,6 @@
 - settings-tidy-census-modules.md: Census of settings kept outside Site Settings (store lists, ERP, Workspace, bookings, Connections): what is scattered, what stays, the questions
 - settings-tidy-census-open-lines.md: Settings census, second round, the lines the first left open: the location database on two screens, two switches for deleting many at once; readers, ways to join
 - settings-tidy-census-order.md: Survey of the Site Settings categories, its second part: which categories still look old, their plans, and what is decided for every tidy
-- settings-tidy-census-seller.md: Settings census, second round: the seller identity in General › Organization and in Ecommerce › Product feeds, who reads each, when the two names differ, and the ways to join them
 - settings-tidy-census-since-november.md: Second survey of Site Settings: what was added since 2026-11-21 that stands in two places, outside its group, in an old look or beside a second Save, with the category that mends it
 - settings-tidy-census.md: Survey of the Site Settings categories (owner 2026-11-21: tidy every settings screen): the contradictions and scattered settings still open, with the plan that takes each
 - shop-prices-with-tax-rules.md: Plan shop-prices-with-tax, the rules every step keeps: which amounts hold tax, the tax worked out of a price, the buyer who pays no tax, what a placed order keeps, turning it on

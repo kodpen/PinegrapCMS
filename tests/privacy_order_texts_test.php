@@ -103,6 +103,25 @@ function test_privacy_order_vat_id()
 	pg_assert_same(array(array('orders' => array(), 'checks' => array(), 'notes' => array(), 'watchers' => array(), 'unshown' => array()), ''), array($out['found2'], $out['html2']), 'a second run finds nothing');
 }
 
+// The checks an earlier run found are read again though their subscription names nobody.
+function test_privacy_vat_checks_kept_for_a_later_run()
+{
+	$out = privacy_order_texts_test_run(array(
+		'scope'  => array('order_ids' => array(), 'user_ids' => array(9), 'account_ids' => array(7), 'vat_check_ids' => array(1)),
+		'tables' => array(
+			'subscriptions' => array(array('id' => 1, 'user_id' => 0, 'order_id' => 0)),
+			'subscription_events' => array(
+				array('id' => 1, 'subscription_id' => 1, 'kind' => 'vat_check', 'detail' => 'valid DE111111111 1762200000 1762200000 WAPI7'),
+				array('id' => 2, 'subscription_id' => 1, 'kind' => 'vat_check', 'detail' => 'valid DE222222222 1762200000 1762200000 WAPI8'),
+			),
+			'erp_invoices' => array(array('id' => 1, 'account_id' => 7, 'order_id' => 0, 'notes' => 'DE111111111, DE222222222')),
+		),
+	));
+
+	pg_assert_same(array('valid *erased* 1762200000 1762200000', 'valid DE222222222 1762200000 1762200000 WAPI8'), array_values($out['now']['checks']), 'the kept check alone');
+	pg_assert_same(array('(erased), DE222222222'), array_values($out['now']['notes']), 'and its number leaves the notes');
+}
+
 // A shop's retention setting takes no tax number: no rule runs the entries.
 function test_privacy_order_vat_id_and_retention()
 {

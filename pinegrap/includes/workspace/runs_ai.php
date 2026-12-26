@@ -112,6 +112,20 @@ function ws_runs_ai_waiting_offered($row, $asker)
 }
 
 /**
+ * read_flow, in the chat API's function format, run by ws_flow_ai_read().
+ *
+ * @param callable $tool ws_ai_tools()'s maker
+ * @return array
+ */
+function ws_runs_ai_flow_tool($tool)
+{
+    return $tool('read_flow', 'Read a flow the person who asked reaches, with its boxes and arrows (id), or find flows by a word of their name (query).', array(
+        'id'    => array('type' => 'integer'),
+        'query' => array('type' => 'string'),
+    ), array());
+}
+
+/**
  * The tools of this module offered to a request, in the chat API's format.
  *
  * @param callable $tool  ws_ai_tools()'s maker

@@ -31,8 +31,8 @@ module: event_check_in_day
 
 ## What does it cost?
 - 60 entries a day, 104,000 tickets (measured 2026-12-25): scan 20 ms, strip refresh 18 ms and 3 KB, list or search 31 to 34 ms and 10 KB, 24 to 34 queries in all. 14 entries, 24,000 tickets: 12 to 18 ms. The strip is one grouped read on `event_tickets.idx_event`.
-- Opening the page: 450 ms and 3,596 queries, 3 of them the day's. The rest is the old select, `pg_check_in_picks()`, which reads each sold date on its own; it was 3,593 before.
+- Opening the page: the date select reads its dates together, about ten queries however many there are, 3 or 4 of them the day's (`event-check-in-dates-together.md`).
 
 Tests: `tests/event_check_in_day_test.php`.
 
-Related: docs/memory/commerce/event-tickets-check-in.md, docs/memory/commerce/event-check-in-list.md, docs/memory/commerce/event-check-in-member.md
+Related: docs/memory/commerce/event-check-in-dates-together.md, docs/memory/commerce/event-tickets-check-in.md, docs/memory/commerce/event-check-in-list.md, docs/memory/commerce/event-check-in-member.md

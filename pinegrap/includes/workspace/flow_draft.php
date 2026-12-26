@@ -341,9 +341,9 @@ function ws_flow_draft_outline($viewer, $graph, $patch = null)
     // The rest of a patch are changes, still listed beside the card's
     // picture (workspace.js hides only box_ and more lines there).
     if (($more > 0) && ($patch !== null)) {
-        $lines[] = array('name' => 'patch_more', 'label' => '', 'text' => lang(array('string' => 'and {var:1} more changes', 'vars' => $more)));
+        $lines[] = array('name' => 'patch_more', 'label' => '', 'text' => lang(array('string' => 'and {var:1} more change{suffix:1}', 'vars' => $more, 'suffix' => ((int) $more === 1) ? '' : 's')));
     } elseif ($more > 0) {
-        $lines[] = array('name' => 'more', 'label' => '', 'text' => lang(array('string' => 'and {var:1} more boxes', 'vars' => $more)));
+        $lines[] = array('name' => 'more', 'label' => '', 'text' => (($more === 1) ? lang('and 1 more box') : lang(array('string' => 'and {var:1} more boxes', 'vars' => $more))));
     }
 
     $problems = array();
@@ -2835,7 +2835,7 @@ function ws_flow_ai_start($viewer, $events)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 
     $rights = ws_rights($viewer);
-    $there = ws_enabled() && ws_talk_ready() && !empty(pg_assistant_panel_assistants(array_intersect_key(ws_assistants(), array_flip(ws_talk_assistants_own()))));
+    $there = ws_enabled() && ws_talk_ready() && !empty(pg_assistant_panel_assistants(ws_assistants()));
 
     return ws_flow_ai_start_state(!empty($rights['member']) && ws_user_may_use_assistants((int) $viewer['id']), $there)
         + array('examples' => ws_flow_ai_start_examples($events));
@@ -2846,7 +2846,7 @@ function ws_flow_ai_start($viewer, $events)
  * own switch is named first: an assistant set up would not help them.
  *
  * @param bool $may   the person may use the assistants
- * @param bool $there an assistant is set up: Pinegrap AI or Claude
+ * @param bool $there an assistant a person can talk with is set up (ws_talk_assistants())
  * @return array ready, why
  */
 function ws_flow_ai_start_state($may, $there)

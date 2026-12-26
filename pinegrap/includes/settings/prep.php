@@ -401,6 +401,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     // The connection itself (application, grant, token) is set on Paraşüt's
     // page of Connections; the card shows whether one is kept, read from
     // the sealed token alone (nothing is asked of Paraşüt while it is drawn).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
     $parasut_connection = parasut_connection_status();
     $parasut_card_connection = pg_edoc_card_connection_html('parasut', 'Paraşüt', !empty($parasut_connection['connected']) || !empty($parasut_connection['renewable']));
 

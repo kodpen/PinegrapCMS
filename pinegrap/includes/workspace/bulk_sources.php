@@ -466,7 +466,7 @@ function ws_bulk_create_propose($viewer, $channel_id, $source)
     $set = pg_csv_read_text($read['set'] ?? null);
 
     return ws_bulk_create_card($viewer, (int) $channel_id, ws_bulk_table_rows($read['table']), function ($count) use ($file_name, $set) {
-        return lang(array('string' => 'Product drafts: {var:1} rows from “{var:2}”.', 'vars' => array($count, $file_name))) . (($set === '') ? '' : ' ' . $set . '.');
+        return lang(array('string' => 'Product drafts: {var:1} row{suffix:1} from “{var:2}”.', 'vars' => array($count, $file_name), 'suffix' => ((int) $count === 1) ? '' : 's')) . (($set === '') ? '' : ' ' . $set . '.');
     });
 }
 

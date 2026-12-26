@@ -2382,11 +2382,15 @@ function ws_refs_resolve($viewer, $tokens)
                 WHERE c.id IN (" . $in('receipt') . ") AND c.doc_type IN ('collection', 'payment')")
             : array();
 
+        $receipt_numbers = $rows ? array_column((array) db_items("SELECT c.id, " . ws_erp_receipt_number_sql() . " AS full_number
+            FROM erp_cash_transactions c WHERE c.id IN (" . $in('receipt') . ")"), 'full_number', 'id') : array();
+
         foreach ($rows as $row) {
-            $title = ($row['doc_type'] === 'collection') ? lang('Receipt') : lang('Payment');
+            $title = (($row['doc_type'] === 'collection') ? lang('Receipt') : lang('Payment')) . ' '
+                . (((string) ($receipt_numbers[$row['id']] ?? '') !== '') ? $receipt_numbers[$row['id']] : '#' . (int) $row['id']);
 
             if ($viewer['erp_cash']) {
-                $put('receipt', $row['id'], $title . ' #' . (int) $row['id'], $base . 'erp_receipt.php?id=' . (int) $row['id'],
+                $put('receipt', $row['id'], $title, $base . 'erp_receipt.php?id=' . (int) $row['id'],
                     trim((string) $row['account_title'] . ' · ' . ws_erp_money_out($row['amount'], $row['currency']) . ' · ' . $date_out($row['doc_date']), ' ·'),
                     '', true, 'bi-cash-coin');
                 $finish('receipt', $row['id'], ws_erp_money_out($row['amount'], $row['currency']), '');
@@ -2748,6 +2752,18 @@ function ws_ref_search_grouped($viewer, $query, $per)
 }
 
 /**
+ * The number of a receipt or a payment, erp_cash_transactions read as c: ''
+ * until the update adds the column. Read here and not from the ERP's own
+ * file, which is not loaded for a tag.
+ *
+ * @return string
+ */
+function ws_erp_receipt_number_sql()
+{
+    return waf_table_has_column('erp_cash_transactions', 'full_number') ? 'c.full_number' : "''";
+}
+
+/**
  * What the tag picker's search reads as a record's number: what is typed
  * when it is a whole number (1045 or #1045), as the cart quote's search
  * reads it; '' for anything else, so the digits in "Q4 report" or a company
@@ -3036,9 +3052,13 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
                 ? "c.id = '" . (int) $number . "'"
                 : ws_ref_search_like_sql($query, array_merge(pg_name_search_columns(ws_erp_account_copy_search_columns('erp_cash_transactions', 'c', 'a')), array('c.description')));
 
+            // The receipt's number, whole or in part; digits alone are the end
+            // of one, after the receipt with that id.
+            $where = "(" . $where . " OR " . ws_erp_receipt_number_sql() . " LIKE '%" . e(escape_like(($number !== '') ? $number : (string) $query)) . (($number !== '') ? '' : '%') . "')";
+
             $found = db_values("SELECT c.id FROM erp_cash_transactions c LEFT JOIN erp_accounts a ON a.id = c.account_id
                 WHERE c.doc_type IN ('collection', 'payment') AND " . $where . "
-                ORDER BY c.id DESC LIMIT " . $limit);
+                ORDER BY " . (($number !== '') ? "(c.id = '" . (int) $number . "') DESC, " : '') . "c.id DESC LIMIT " . $limit);
             break;
 
         case 'edoc':

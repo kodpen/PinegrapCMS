@@ -6,7 +6,8 @@
  * change is on (ws_change_readers_open()), which every text a channel reads
  * of a change asks before it names the record and gives its values
  * (change_names.php), and whether one reader could, which its card asks by
- * the same functions (ws_change_sees()).
+ * the same functions (ws_change_sees()); and what of a record every visitor
+ * reads on the site, told where the answer is no (ws_change_site_facts()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -741,4 +742,399 @@ function ws_change_readers_open($type, $record, $channel, $change = array())
     }
 
     return ($told === 'team') || ws_change_people_open(ws_change_channel_people($channel), $type, $ids);
+}
+
+/**
+ * The fields of a kind that a page of the site prints: the one that names the
+ * record first. A kind that is not here has no public side. Pure.
+ *
+ * @return array kind => field names (ws_change_types())
+ */
+function ws_change_site_fields()
+{
+    return array(
+        'product'        => array('short_description', 'price'),
+        'calendar_event' => array('name', 'location', 'start_time', 'end_time'),
+    );
+}
+
+/**
+ * What a visitor reads of these records on the site now, by the rules the
+ * site map lists them by (includes/fn/site_records.php). The number of
+ * queries does not grow with the records. A look that fails answers as if none
+ * were on the site: it never stops the change that asked.
+ *
+ * @param string $type
+ * @param int[]  $ids
+ * @return array id => field => value as it is stored, null for one the page
+ *               does not print; a record that is not on the site is left out
+ */
+function ws_change_site_records($type, $ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $ids))));
+
+    if (!$ids || !isset(ws_change_site_fields()[(string) $type])) {
+        return array();
+    }
+
+    try {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_records.php');
+
+        if ((string) $type === 'calendar_event') {
+            return pg_site_events_shown($ids);
+        }
+
+        return array_map(function ($product) {
+            return array('short_description' => $product['name'], 'price' => $product['price']);
+        }, pg_site_products_shown($ids));
+    } catch (\Throwable $error) {
+        return array();
+    }
+}
+
+/**
+ * What the site showed of a record before a change and shows after it: its
+ * name, and what of the rest the change made different; all of it for a new or
+ * a deleted record. Nothing for one that was not on the site at one of the
+ * two: what was not there is not told because it is now, nor the other way
+ * round. Pure.
+ *
+ * @param string     $type
+ * @param string     $action
+ * @param array|null $before one record of ws_change_site_records()
+ * @param array|null $after
+ * @return array[] name, and from, to or both
+ */
+function ws_change_site_facts($type, $action, $before, $after)
+{
+    $facts = array();
+    $needs_before = ((string) $action !== 'create');
+    $needs_after = ((string) $action !== 'delete');
+
+    if (($needs_before && !is_array($before)) || ($needs_after && !is_array($after))) {
+        return array();
+    }
+
+    foreach (ws_change_site_fields()[(string) $type] ?? array() as $place => $name) {
+        $sides = array();
+
+        if ($needs_before) {
+            $sides['from'] = $before[$name] ?? null;
+        }
+
+        if ($needs_after) {
+            $sides['to'] = $after[$name] ?? null;
+        }
+
+        if (in_array(null, $sides, true) || (implode('', $sides) === '')) {
+            continue;
+        }
+
+        if ((count($sides) === 2) && ((string) $sides['from'] === (string) $sides['to'])) {
+            if ($place > 0) {
+                continue;
+            }
+
+            unset($sides['from']);
+        }
+
+        $facts[] = array('name' => $name) + $sides;
+    }
+
+    return $facts;
+}
+
+/**
+ * The public side of a change as value lines, as a decision writes them.
+ *
+ * @param array   $kind  the kind (ws_change_types())
+ * @param string  $type
+ * @param array[] $facts ws_change_site_facts()
+ * @return string[]
+ */
+function ws_change_site_lines($kind, $type, $facts)
+{
+    $lines = array();
+
+    foreach ($facts as $fact) {
+        $shown = array();
+
+        foreach (array_intersect_key($fact, array('from' => 1, 'to' => 1)) as $value) {
+            // The day alone of an event whose hour the page does not print.
+            $shown[] = '“' . (preg_match('/^\d{4}-\d\d-\d\d$/', (string) $value) && ($fact['name'] !== 'name')
+                ? pg_short_time_text((int) strtotime((string) $value), 'date')
+                : ws_change_show($type, $fact['name'], $value, 120)) . '”';
+        }
+
+        $lines[] = (string) (ws_change_field($kind, $fact['name'])[2] ?? $fact['name']) . ': ' . implode(' → ', $shown);
+    }
+
+    return $lines;
+}
+
+/**
+ * What a decision says to readers who may not open the record: its public
+ * side, then the names of the other fields that changed.
+ *
+ * @param array   $kind
+ * @param string  $type
+ * @param string  $action
+ * @param array[] $fields the change's fields
+ * @param array[] $facts  ws_change_site_facts()
+ * @return string[]
+ */
+function ws_change_site_said($kind, $type, $action, $fields, $facts)
+{
+    $told = array_column($facts, 'name');
+    $others = ((string) $action === 'update') ? array_filter((array) $fields, function ($item) use ($told) {
+        return !in_array((string) ($item['name'] ?? ''), $told, true);
+    }) : array();
+
+    return array_merge(ws_change_site_lines($kind, $type, $facts), ws_change_decision_changed($kind, $type, $others));
+}
+
+/**
+ * A record's public side before its change, asked just before the write.
+ *
+ * @param string $type
+ * @param string $action
+ * @param int    $record_id
+ * @return array|null null for a kind without one, a new record and a record
+ *                    that is not on the site
+ */
+function ws_change_site_before($type, $action, $record_id)
+{
+    return ((string) $action === 'create') ? null : (ws_change_site_records($type, array($record_id))[(int) $record_id] ?? null);
+}
+
+/**
+ * The public side of a change just written.
+ *
+ * @param string     $type
+ * @param string     $action
+ * @param int        $record_id
+ * @param array|null $before ws_change_site_before()
+ * @return array[] ws_change_site_facts()
+ */
+function ws_change_site_after($type, $action, $record_id, $before)
+{
+    if (((string) $action === 'delete') || (((string) $action !== 'create') && ($before === null))) {
+        return ws_change_site_facts($type, $action, $before, null);
+    }
+
+    return ws_change_site_facts($type, $action, $before, ws_change_site_records($type, array($record_id))[(int) $record_id] ?? null);
+}
+
+/**
+ * Keeps a change's public side with it, for its card: a reader of the card is
+ * then told what the site showed at the time, without asking the site.
+ *
+ * @param int     $change_id ws_ai_changes
+ * @param array[] $facts     ws_change_site_facts()
+ */
+function ws_change_site_keep($change_id, $facts)
+{
+    if (!$facts) {
+        return;
+    }
+
+    // A deleted record is kept there whole.
+    $held = (string) db_value("SELECT snapshot FROM ws_ai_changes WHERE id = '" . (int) $change_id . "'");
+    $kept = ($held === '') ? array() : json_decode($held, true);
+
+    if (is_array($kept)) {
+        db_q("UPDATE ws_ai_changes SET snapshot = ? WHERE id = ?", array(json_encode(array('site' => $facts) + $kept, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), (int) $change_id));
+    }
+}
+
+/**
+ * How many records of a change of many are named by their public side.
+ */
+function ws_change_site_many()
+{
+    return 5;
+}
+
+/**
+ * The public side of the first records of a bulk change before it is made.
+ *
+ * @param array $spec
+ * @param int[] $ids every record it takes
+ * @return array id => ws_change_site_records(); empty where one of the
+ *               records is not on the site
+ */
+function ws_change_site_bulk_before($spec, $ids)
+{
+    if ((string) ($spec['action'] ?? '') === 'create') {
+        return array();
+    }
+
+    $shown = ws_change_site_records((string) ($spec['type'] ?? ''), $ids);
+
+    if (!$ids || (count($shown) !== count(array_unique($ids)))) {
+        return array();
+    }
+
+    ksort($shown);
+
+    return array_slice($shown, 0, ws_change_site_many(), true);
+}
+
+/**
+ * The public side of a bulk change that is done.
+ *
+ * @param array $spec
+ * @param int[] $ids    every record it took
+ * @param array $before ws_change_site_bulk_before()
+ * @return array[] the ws_change_site_facts() of the first records; empty
+ *                 where one of all the records is not on the site
+ */
+function ws_change_site_bulk_after($spec, $ids, $before)
+{
+    if (!$before) {
+        return array();
+    }
+
+    $action = (string) ($spec['action'] ?? 'update');
+    $after = ($action === 'delete') ? array() : ws_change_site_records((string) $spec['type'], $ids);
+
+    if (($action !== 'delete') && (count($after) !== count(array_unique($ids)))) {
+        return array();
+    }
+
+    $facts = array();
+
+    foreach ($before as $id => $shown) {
+        $facts[] = ws_change_site_facts((string) $spec['type'], $action, $shown, $after[$id] ?? null);
+    }
+
+    return array_values(array_filter($facts));
+}
+
+/**
+ * One record of a bulk change by its public side: its name with the rest in
+ * brackets.
+ *
+ * @param array   $kind
+ * @param string  $type
+ * @param array[] $facts ws_change_site_facts()
+ * @return string '' for a record without a name
+ */
+function ws_change_site_record_said($kind, $type, $facts)
+{
+    $name = ws_change_site_name($type, $facts);
+
+    if ($name === '') {
+        return '';
+    }
+
+    $rest = ws_change_site_lines($kind, $type, ws_change_site_beside($type, $facts));
+
+    return '“' . $name . '”' . ($rest ? ' (' . implode(' · ', $rest) . ')' : '');
+}
+
+/**
+ * The records of a bulk change by their public side, in one line.
+ *
+ * @param array   $kind
+ * @param string  $type
+ * @param array[] $records ws_change_site_bulk_after()
+ * @param int     $total   how many the change was made on
+ * @return string
+ */
+function ws_change_site_bulk_said($kind, $type, $records, $total)
+{
+    $said = array_filter(array_map(function ($facts) use ($kind, $type) {
+        return ws_change_site_record_said($kind, $type, (array) $facts);
+    }, (array) $records), 'strlen');
+
+    return $said ? implode(', ', $said) . (((int) $total > count($said)) ? ' …' : '') : '';
+}
+
+/**
+ * The name the site shows of a record, after its change. Pure.
+ *
+ * @param string  $type
+ * @param array[] $facts
+ * @return string
+ */
+function ws_change_site_name($type, $facts)
+{
+    $name = ws_change_site_fields()[(string) $type][0] ?? '';
+
+    foreach ($facts as $fact) {
+        if ((string) ($fact['name'] ?? '') === $name) {
+            return mb_substr((string) ($fact['to'] ?? ($fact['from'] ?? '')), 0, 120);
+        }
+    }
+
+    return '';
+}
+
+/**
+ * The facts said beside the name: the name itself only where it changed. Pure.
+ *
+ * @param string  $type
+ * @param array[] $facts
+ * @return array[]
+ */
+function ws_change_site_beside($type, $facts)
+{
+    $name = ws_change_site_fields()[(string) $type][0] ?? '';
+
+    return array_values(array_filter($facts, function ($fact) use ($name) {
+        return ((string) ($fact['name'] ?? '') !== $name) || (isset($fact['from'], $fact['to']));
+    }));
+}
+
+/**
+ * Heads the cards a reader may not read with the public side of their change,
+ * as it was kept when the change was made. One still to be made says its kind
+ * alone: what it proposes is not on the site. Pure.
+ *
+ * @param array[] $rows ws_ai_changes
+ * @param array   $out  ws_changes_map(): the cards by message or request
+ * @return array the cards
+ */
+function ws_change_site_cards($rows, $out)
+{
+    $types = ws_change_types();
+    $kept = array();
+
+    foreach ($rows as $row) {
+        if (isset(ws_change_site_fields()[(string) $row['record_type']]) && in_array((string) $row['status'], array('applied', 'undone'), true)) {
+            $held = json_decode((string) ($row['snapshot'] ?? ''), true);
+
+            if (!empty($held['site']) && is_array($held['site'])) {
+                $kept[(int) $row['id']] = array($row, $held['site']);
+            }
+        }
+    }
+
+    foreach ($out as $place => $cards) {
+        foreach ($cards as $at => $card) {
+            if (empty($card['hidden']) || !isset($kept[(int) ($card['id'] ?? 0)])) {
+                continue;
+            }
+
+            list($row, $facts) = $kept[(int) $card['id']];
+            $type = (string) $row['record_type'];
+
+            if ((string) $row['action'] === 'bulk') {
+                $out[$place][$at]['record_label'] = ws_change_site_bulk_said($types[$type], $type, $facts, (int) ($card['count'] ?? 0));
+                continue;
+            }
+
+            $name = ws_change_site_name($type, $facts);
+
+            if ($name !== '') {
+                $out[$place][$at]['record_label'] = implode(' · ', array_merge(
+                    array(ws_change_kind_said('“' . $name . '” (' . $types[$type]['label'] . ')', (string) $row['action'], (string) $row['status'], ws_change_binned($type))),
+                    ws_change_site_lines($types[$type], $type, ws_change_site_beside($type, $facts))
+                ));
+            }
+        }
+    }
+
+    return $out;
 }

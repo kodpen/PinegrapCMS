@@ -169,6 +169,12 @@ function pg_products_export_columns()
         $columns[] = array('heading' => 'maximum_quantity_days', 'column' => 'maximum_quantity_days', 'kind' => 'raw');
     }
 
+    // Whether it is money passed on for the customer, only where the table
+    // has the column.
+    if (pg_schema_has('products', 'on_behalf')) {
+        $columns[] = array('heading' => 'on_behalf', 'column' => 'on_behalf', 'kind' => 'raw');
+    }
+
     // Whether the access a product sells opens when the order is paid, after
     // the others for the same reason; only where the table has the column.
     if (pg_schema_has('products', 'access_when_paid')) {

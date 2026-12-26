@@ -71,7 +71,7 @@ $privacy_parts['analytics'] = array('html' => '
                                             <label for="tracking_code_duration" class="form-label">' . lang('Remember a tracking code for') . '<span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span></label>
                                             <label class="form-control form-adorn form-adorn-end">
                                                 <span class="form-adorn-text" aria-hidden="true">' . lang('day(s)') . '</span>
-                                                <input type="text" required name="tracking_code_duration" id="tracking_code_duration" class="form-ghost text-end" value="' . h($tracking_code_duration) . '" size="7" maxlength="3" inputmode="numeric" data-inputmask-alias="decimal" data-inputmask-placeholder="1" aria-describedby="tracking_code_duration_help" />
+                                                <input type="text" required name="tracking_code_duration" id="tracking_code_duration" class="form-ghost text-end" value="' . h($tracking_code_duration) . '" size="7" maxlength="3" inputmode="numeric" data-inputmask-alias="integer" data-inputmask-placeholder="1" aria-describedby="tracking_code_duration_help" />
                                             </label>
                                         </div>
                                         <div class="col-12">

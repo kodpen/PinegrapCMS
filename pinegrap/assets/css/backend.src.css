@@ -256,6 +256,13 @@ input.btn-check:disabled + .btn {
 :where(.drawer .drawer-header) {
   padding: 16px 12px 6px 20px;
 }
+/* Close stands beside the title's first line, however many lines follow:
+   where the head begins with the title, or with a block of the title and
+   the words under it. */
+:where(.drawer-header:has(> .drawer-title:first-child, > div > .drawer-title:first-child + *) > :is(.btn-close, .pg-icon-button[data-bs-dismiss="drawer"])) {
+  align-self: flex-start;
+  margin-block: 0;
+}
 /* One class of weight: the h5 most titles are drawn as sets its own size. */
 .drawer :where(.drawer-title) {
   font-size: var(--pg-text-section-title);
@@ -6910,6 +6917,32 @@ body.toolbar {
   margin: 4px 0 0;
   overflow-wrap: anywhere;
 }
+/* What a yes does, under the title. */
+.pg-assistant-card p.pg-assistant-card-does {
+  margin: 0 0 4px;
+}
+/* Decided: one quiet line without a frame; its arrow opens what was asked. */
+.pg-assistant-card.is-decided {
+  padding: 0;
+}
+/* A long name wraps inside its own part: the ways and the arrow stay beside
+   it, on the line. */
+.pg-assistant-card.is-decided > p.pg-assistant-card-done {
+  flex-wrap: nowrap;
+  margin: 0;
+}
+.pg-assistant-card.is-decided > p.pg-assistant-card-done > :not(span) {
+  flex: none;
+}
+.pg-assistant-card-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 12px;
+}
+.pg-assistant-card-body[hidden] {
+  display: none;
+}
 /* Filled first, quiet second, the ghost at the right; it wraps in a
    narrow column. */
 .pg-assistant-card-foot {
@@ -7015,8 +7048,7 @@ body.toolbar {
   align-items: center;
   gap: 6px;
 }
-/* A job's leave: its card asks above the first proposal; once given, one
-   quiet line with Take it back. */
+/* A job's leave: its card asks above the first proposal. */
 .pg-assistant-leave .pg-assistant-card-title .bi {
   color: var(--pg-accent);
 }
@@ -16455,6 +16487,54 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
 .ws-agset-section > .alert {
   margin-top: 12px;
 }
+/* The ability test's card (model_test_card.php). */
+.ws-agset-test {
+  display: grid;
+  gap: 12px;
+  padding: 13px 16px;
+}
+.ws-agset-test-head,
+.ws-agset-test-jobs > li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.ws-agset-test-jobs {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ws-agset-test-jobs > li {
+  align-items: flex-start;
+}
+.ws-agset-test-text {
+  flex: 1;
+  min-width: 0;
+}
+.ws-agset-test-jobs .pg-text-meta {
+  display: block;
+}
+.ws-agset-test-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 20px;
+  color: var(--pg-fg-3);
+}
+.ws-agset-test-mark .is-passed {
+  color: var(--pg-tone-teal);
+}
+.ws-agset-test-mark .is-failed {
+  color: var(--pg-tone-rose-text);
+}
+.ws-agset-test-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .ws-agset-advanced > summary {
   cursor: pointer;
 }
@@ -19239,6 +19319,11 @@ html[data-bs-theme="dark"] .ws-group-icon {
     height: var(--pg-icon-button-touch);
   }
   .ws-ctl.ws-ctl-rail {
+    padding-bottom: calc(var(--pg-icon-button-touch) + .75rem);
+  }
+  /* So does the conversation: scrolled to its end, the last card's buttons
+     stand above the switch. */
+  .ws-pane-row > .ws-pane {
     padding-bottom: calc(var(--pg-icon-button-touch) + .75rem);
   }
 }
@@ -25401,6 +25486,7 @@ button.ws-mt-done:focus-visible,
    margins would split the free space and leave the "⋯" group mid-head, so
    only the group pushes to the right and Close sits beside it. */
 .ws-tr .drawer-header .btn-close {
+  align-self: center;
   margin-inline-start: 0;
 }
 .ws-tr-head-end {
@@ -44298,6 +44384,16 @@ select.pg-input:is([multiple], [size]:not([size="1"])) {
   font-style: normal;
   font-size: var(--pg-text-meta);
   color: var(--pg-fg-3);
+}
+/* A count that comes after the screen, its waiting mark first: the place is
+   as wide as the widest count can be, so nothing moves when it arrives. It
+   holds the mark's hidden text, which would otherwise widen the page beside a
+   strip that scrolls. */
+.pg-seg-count-late {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--pg-seg-count-width, 4ch);
 }
 /* A control of icon segments (.pg-seg-icons): each segment has its icon
    and a .pg-seg-label; below 576 px only the chosen one shows its label,

@@ -42,6 +42,13 @@ $liveform = new liveform('view_orders');
 $user = validate_user();
 validate_ecommerce_access($user);
 
+// The counts of the quick filters asked for after a page of many orders:
+// answered before anything below runs, so none of the request is kept.
+if (($_GET['counts'] ?? '') === '1') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list_late_counts.php');
+    pg_order_list_late_reply($user, $_GET['list_tab'] ?? '');
+}
+
 // The column an operator can change on the list without opening the order:
 // the status, between complete and exported.
 $quick_edit = pg_order_quick_edit_columns();
@@ -373,7 +380,7 @@ if (pg_shipment_labels_ready() && (pg_shipment_label_drivers() || pg_shipment_la
     $output_shipment_label_buttons =
         '<button type="submit" formaction="view_orders.php" name="label_request" value="bulk_create" title="' . h(lang('Create Labels')) . '" class="btn btn-sm btn-solid theme-secondary" data-confirm-content="' . h($shipment_label_confirm) . '"><i class="bi bi-upc-scan me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Create Labels') . '</span></button>
         <button type="submit" formaction="view_orders.php" formtarget="_blank" name="label_request" value="bulk_print" title="' . h(lang('Print Labels')) . '" class="btn btn-sm btn-solid theme-secondary"><i class="bi bi-printer me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Print Labels') . '</span></button>
-        <button type="submit" formaction="view_orders.php" name="label_request" value="bulk_zpl" title="' . h(lang('Download ZPL Labels')) . '" class="btn btn-sm btn-solid theme-secondary"><i class="bi bi-download me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Download ZPL Labels') . '</span></button>';
+        <button type="submit" formaction="view_orders.php" name="label_request" value="bulk_zpl" data-pg-file title="' . h(lang('Download ZPL Labels')) . '" class="btn btn-sm btn-solid theme-secondary"><i class="bi bi-download me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Download ZPL Labels') . '</span></button>';
 }
 
 // A carrier pickup for the active labels of the selected orders: a dialog
@@ -445,7 +452,9 @@ $orders_filtered_sql = $orders_filtered_select . "
 // sellers by quantity, named as the catalog names them (order_items.product_name
 // is the SKU), and the orders by payment method. A counter sale keeps its
 // payment in the ERP's receipts, not on the order: it counts as a counter
-// sale, not as "None". Answered as markup for the strip's script.
+// sale, not as "None". Rows with the same figure go by the product and by the
+// method: the server answers ties in any order. Answered as markup for the
+// strip's script.
 if (($_GET['summary'] ?? '') === '1') {
     $top_products = array();
 
@@ -458,7 +467,7 @@ if (($_GET['summary'] ?? '') === '1') {
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE order_items.order_id IN (SELECT f.id FROM ($orders_filtered_sql) AS f)
         GROUP BY order_items.product_id
-        ORDER BY quantity DESC
+        ORDER BY quantity DESC, order_items.product_id
         LIMIT 5") as $top_row) {
 
         $top_products[] = array('label' => pg_product_title_text($top_row['name']), 'value' => (float) $top_row['quantity']);
@@ -470,7 +479,7 @@ if (($_GET['summary'] ?? '') === '1') {
         "SELECT IF(f.payment_method = '' AND f.type = 'local', '#local', f.payment_method) AS payment_method, COUNT(*) AS n
         FROM ($orders_filtered_sql) AS f
         GROUP BY 1
-        ORDER BY n DESC") as $payment_row) {
+        ORDER BY n DESC, 1") as $payment_row) {
 
         $payment_split[] = array(
             'label' => ((string) $payment_row['payment_method'] === '#local') ? lang('Counter sale') : (((string) $payment_row['payment_method'] === '') ? lang('None') : pg_payment_method_label($payment_row['payment_method'])),
@@ -606,10 +615,13 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     // The figures of the whole range, whatever part of it has been read: its
     // orders, their total and refunds in base units, the days, what the
     // filters hide and the counts of the quick filters, all of one reading
-    // (pg_order_list_figures_sql()).
+    // (pg_order_list_figures_sql()). A period of many orders leaves the counts
+    // to a request of the page (includes/fn/order_list_late_counts.php).
     $list_counted = time();
     $spark_bucket = pg_site_time_sql('orders.order_date', $spark_monthly ? '%Y-%m' : '%Y-%m-%d', $period_start, mktime(23, 59, 59, (int) date('n', $period_stop), (int) date('j', $period_stop), (int) date('Y', $period_stop)));
-    $list_figures = pg_order_list_figures_read($orders_filter, $quick_filter, $spark_bucket);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list_late_counts.php');
+    $counts_late = pg_order_list_counts_late($orders_filter, $quick_filter);
+    $list_figures = pg_order_list_figures_read($orders_filter, $quick_filter, $spark_bucket, false, !$counts_late);
 
     $number_of_results = $list_figures['n'];
     $filter_totals_minor = $list_figures['total'];
@@ -1142,7 +1154,9 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     $change_count = pg_order_list_change_html((int) $number_of_results, (int) ($previous_figures['n'] ?? 0));
 
     // The quick filters and their counts over the list without them.
-    $output_quick_filters = pg_order_list_quick_html($quick_filter, $list_figures['quick'], $list_tab);
+    $output_quick_filters = $counts_late
+        ? pg_order_list_quick_late_html($quick_filter, $list_figures['quick'], $list_tab, pg_order_list_proofs_used()) . pg_order_list_late_script()
+        : pg_order_list_quick_html($quick_filter, $list_figures['quick'], $list_tab);
 
     // Today's four figures as cells of one card; Summary at its end opens the
     // best sellers and the payment methods under it, read when it opens

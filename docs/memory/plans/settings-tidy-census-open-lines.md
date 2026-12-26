@@ -27,4 +27,4 @@ description: Settings census, second round, the lines the first left open: the l
 - C: both stay, each names the other with a link.
 - `ws_bulk_settings_post()` and the card's form outside the dialog have no caller left: the step removes them.
 
-Related: docs/memory/plans/settings-tidy-census.md, docs/memory/plans/settings-tidy-census-seller.md, docs/memory/ui/settings-accounts.md, docs/memory/waf/waf-geo-country-lookup.md
+Related: docs/memory/plans/settings-tidy-census.md, docs/memory/ui/settings-accounts.md, docs/memory/waf/waf-geo-country-lookup.md

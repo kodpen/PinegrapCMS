@@ -423,3 +423,13 @@ function test_ops_alerts_subject_alert_without_the_state_file()
 	pg_assert_true(pg_ops_alert_reads_bell(true, false), 'no subject: the bell row too');
 	pg_assert_true(pg_ops_alert_reads_bell(false, false));
 }
+
+// A count of one reads as one in what the alerts say.
+function test_ops_alerts_counts_of_one()
+{
+	pg_assert_same('The certificate of shop.test ends in 1 day (2 Jan)', pg_ops_certificate_ending_text('shop.test', 1, '2 Jan'));
+	pg_assert_same('The certificate of shop.test ends in 9 days (2 Jan)', pg_ops_certificate_ending_text('shop.test', 9, '2 Jan'));
+	pg_assert_same('PHP errors recorded in the last hour: 1. The most frequent (1 time): Undefined index', pg_ops_error_spike_text(array('count' => 1, 'top' => 'Undefined index', 'top_count' => 1)));
+	pg_assert_same('PHP errors recorded in the last hour: 12. The most frequent (7 times): Undefined index', pg_ops_error_spike_text(array('count' => 12, 'top' => 'Undefined index', 'top_count' => 7)));
+	pg_assert_same('PHP errors recorded in the last hour: 3.', pg_ops_error_spike_text(array('count' => 3, 'top' => '', 'top_count' => 0)));
+}

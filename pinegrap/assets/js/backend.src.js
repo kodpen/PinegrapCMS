@@ -1167,18 +1167,113 @@ $(function () {
         }
     };
 
+    // One figure as it is pasted into a rate or a whole-number box, with "."
+    // as its decimal point; null when the text is not one figure. A currency
+    // sign or code, a percent sign and the unit behind it are passed over;
+    // thousands may be grouped by ".", ",", a space or an apostrophe. A mark
+    // that stands once is the decimal point, but in a whole-number box
+    // "1.000" is a thousand. A whole-number box takes no fraction.
+    var figure = function (text, whole) {
+        var found = /^([-+]?) ?(?:[A-Z]{2,3}|[A-Za-z]{0,3}[$%\u00a2-\u00a5\u20a0-\u20cf])? ?([-+]?) ?([0-9][0-9.,' ]*|[.,][0-9]+)(?:[^\s0-9.,'()+\-:\/]{1,12})?$/
+            .exec(String(text).replace(/\s+/g, ' ').replace(/\u2212/g, '-').replace(/\u2019/g, "'").trim());
+
+        if (!found || (found[1] && found[2])) {
+            return null;
+        }
+
+        var body = found[3].replace(/[.,' ]+$/, '');
+        var at = Math.max(body.lastIndexOf('.'), body.lastIndexOf(','));
+        var fraction = '';
+
+        if ((at !== -1) && (body.indexOf(body.charAt(at)) === at) && !(whole && /^[1-9][0-9]{0,2}[.,][0-9]{3}$/.test(body))) {
+            fraction = body.slice(at + 1);
+            body = body.slice(0, at);
+        }
+
+        if (!/^[0-9]*$/.test(fraction)
+            || !/^(?:[0-9]*|[0-9]{1,3}([.,' ])(?:[0-9]{2,3}\1)*[0-9]{3})$/.test(body)
+            || (whole && /[1-9]/.test(fraction))) {
+            return null;
+        }
+
+        return (((found[1] || found[2]) === '-') ? '-' : '') + body.replace(/[^0-9]/g, '') + ((fraction && !whole) ? '.' + fraction : '');
+    };
+
+    // What a rate or a whole-number box holds after a paste, as a box without
+    // a mask does it: the figure takes the place of what is selected, or goes
+    // in where the cursor stands. An empty box and a lone zero are replaced.
+    // Answers { value, after }, after being how many characters stand behind
+    // the cursor; null leaves the box as it was, when the result is no figure
+    // or one the box cannot hold.
+    var placed = function (text, shown, begin, end, opts, length) {
+        var whole = (parseInt(opts.digits, 10) === 0);
+        var value = figure(text, whole);
+
+        if (value === null) {
+            return null;
+        }
+
+        if (/^-?0?$/.test(shown)) {
+            begin = 0;
+            end = shown.length;
+        }
+
+        var after = shown.slice(end).replace(opts.radixPoint, '.');
+
+        value = shown.slice(0, begin).replace(opts.radixPoint, '.') + value + after;
+
+        if (!/^-?[0-9]*(?:\.[0-9]*)?$/.test(value) || !/[0-9]/.test(value) || ((value.charAt(0) === '-') && !opts.allowMinus)) {
+            return null;
+        }
+
+        // Decimals past the box's length are cut, never whole digits.
+        if ((length > 0) && (value.length > length)) {
+            if ((value.indexOf('.') === -1) || (value.indexOf('.') > length)) {
+                return null;
+            }
+
+            value = value.slice(0, length).replace(/\.$/, '');
+            after = '';
+        }
+
+        if (((opts.min !== null) && (parseFloat(value) < parseFloat(opts.min))) || ((opts.max !== null) && (parseFloat(value) > parseFloat(opts.max)))) {
+            return null;
+        }
+
+        return { value: value.replace('.', opts.radixPoint), after: after.length };
+    };
+
+    window.pgNumberPaste = { figure: figure, placed: placed };
+
     // The mask types a pasted text into the figure that stands in the box,
-    // selected or not. The pasted figure takes its place.
+    // selected or not. In a money box the pasted figure takes its place; in a
+    // rate or a whole-number box it takes the place of what is selected.
     window.addEventListener('paste', function (event) {
         var box = event.target;
         var mask = box && box.inputmask;
         var data = event.clipboardData;
 
-        if (!mask || (mask.opts.alias !== 'currency') || !data || box.readOnly || box.disabled) {
+        if (!mask || !data || box.readOnly || box.disabled) {
             return;
         }
 
-        var value = pasted(data.getData('text/plain'), mask.opts);
+        var money = (mask.opts.alias === 'currency');
+
+        if (!money && (((mask.opts.alias !== 'decimal') && (mask.opts.alias !== 'integer')) || (mask.opts.groupSeparator !== ''))) {
+            return;
+        }
+
+        var text = data.getData('text/plain');
+        var value = '';
+        var put = null;
+
+        if (money) {
+            value = pasted(text, mask.opts);
+        } else {
+            // The box's own value is '' while it shows only its placeholder.
+            put = placed(text, (box.value === '') ? '' : mask._valueGet(true), box.selectionStart, box.selectionEnd, mask.opts, box.maxLength);
+            value = put ? put.value : '';
+        }
 
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -1186,6 +1281,12 @@ $(function () {
         if (value !== '') {
             box.value = value;
             mask.pgSeparator = null;
+
+            if (put) {
+                var caret = Math.max(0, mask._valueGet(true).length - put.after);
+                box.setSelectionRange(caret, caret);
+            }
+
             box.dispatchEvent(new Event('input', { bubbles: true }));
             box.dispatchEvent(new Event('change', { bubbles: true }));
         }
@@ -6694,6 +6795,19 @@ function init_product_attribute_options(properties) {
         form.on('change', 'input[name="kind"]', apply_kinds);
         form.on('change', '#view_in_lists', function () { $('#view_list_row').prop('hidden', !this.checked); });
         form.on('input change', update_sample);
+        form.on('change', '#meaning', function () { $('.option', form).each(function () { show_meaning($(this), false); }); update_meaning_open(); });
+        form.on('change', '.option_meaning', function () {
+            $(this).closest('.option').data('meaning_chosen', true);
+            update_meaning_open();
+        });
+        form.on('click', '#option_meaning_fill', function () {
+            var fields = open_meanings().filter(function () { return known_of(this) !== ''; });
+            fields.each(function () { $(this).val(known_of(this)); });
+            update_meaning_open();
+            fields.first().focus();
+        });
+        form.on('input', '.option_label', function () { fill_meaning($(this).closest('.option')); update_meaning_open(); });
+        form.on('change', '.option_no_value', function () { show_meaning($(this).closest('.option'), true); update_meaning_open(); });
         form.on('input', '.pg-color-box', function () {
             $(this).siblings('.pg-color-hex').val(this.value.toUpperCase()).removeAttr('aria-invalid').trigger('change');
         });
@@ -6712,6 +6826,7 @@ function init_product_attribute_options(properties) {
         $(function () {
             drawn = true;
             apply_kinds();
+            update_meaning_open();
         });
     }
 
@@ -6850,6 +6965,94 @@ function init_product_attribute_options(properties) {
         box.closest('.card').prop('hidden', !box.children().not('strong').length);
     }
 
+    // The fixed values of the chosen meaning, undefined where it takes any text.
+    function meaning_of() {
+        return kinds.meanings[$('#meaning').val()];
+    }
+
+    // The value a label is a word for, '' for none: the whole label, with "I"
+    // read the English and the Turkish way
+    // (pg_product_attribute_meaning_known()).
+    function known_value(words, label) {
+        var text = $.trim(label || '').replace(/\s+/g, ' ').replace(/\u2019/g, "'").replace(/\u0130/g, 'i');
+        var keys = [text.toLowerCase(), text.replace(/I/g, '\u0131').toLowerCase()];
+        var found = '';
+        $.each(keys, function (index, key) {
+            if (!found && Object.prototype.hasOwnProperty.call(words, key)) {
+                found = words[key];
+            }
+        });
+        return found;
+    }
+
+    // Shows a row's list with the values of the chosen meaning, or hides it.
+    // A value chosen under another meaning is kept by the row, so that it is
+    // there again when a person changes the meaning back; a meaning new to the
+    // row starts with what its label is a word for.
+    function show_meaning(row, same) {
+        var field = $('.option_meaning', row);
+        var meaning = $('#meaning').val();
+        var spec = meaning_of();
+        var kept = row.data('meaning_values') || {};
+        var before = row.data('meaning');
+
+        if (before && kinds.meanings[before]) {
+            kept[before] = field.val() || '';
+        }
+
+        row.data('meaning_values', kept);
+        row.data('meaning', meaning);
+
+        if (!spec || !field.length) {
+            field.prop('hidden', true);
+            return;
+        }
+
+        if (!same || !field.children().length) {
+            field.empty().append($('<option value="">').text(kinds.not_chosen));
+            $.each(spec.choices, function (index, choice) {
+                field.append($('<option>').val(choice.value).text(choice.text));
+            });
+            row.data('meaning_chosen', !!row.data('meaning_chosen') && (kept[meaning] !== undefined));
+            field.val((kept[meaning] !== undefined) ? kept[meaning] : known_value(spec.words, $('.option_label', row).val()));
+        }
+
+        field.prop('hidden', $('.option_no_value', row).is(':checked'));
+    }
+
+    // A new option follows its label until a person chooses.
+    function fill_meaning(row) {
+        var spec = meaning_of();
+
+        if (spec && !$('.option_id', row).val() && !row.data('meaning_chosen')) {
+            $('.option_meaning', row).val(known_value(spec.words, $('.option_label', row).val()));
+        }
+    }
+
+    // What the label beside a list is a known word for.
+    function known_of(field) {
+        return known_value(meaning_of().words, $('.option_label', field.closest('.option')).val());
+    }
+
+    // The lists of the options that have a label and no value.
+    function open_meanings() {
+        return $('.option_meaning', form).filter(function () {
+            return meaning_of() && !this.hidden && !this.value && $.trim($('.option_label', this.closest('.option')).val());
+        });
+    }
+
+    // Names the options tied to no value under the list, and offers to fill in
+    // those whose label is a known word.
+    function update_meaning_open() {
+        var spec = meaning_of();
+        var fields = open_meanings();
+        var open = fields.map(function () { return $.trim($('.option_label', this.closest('.option')).val()); }).get();
+
+        $('#option_meaning_fill').prop('hidden', !fields.filter(function () { return known_of(this) !== ''; }).length);
+        $('#option_meaning_help').prop('hidden', !spec);
+        $('#option_meaning_open').prop('hidden', !open.length).find('strong').text(open.join(', '));
+    }
+
     // What a row beside its label holds for the kinds and uses.
     function add_parts(row, option) {
         var number = current_id;
@@ -6870,6 +7073,26 @@ function init_product_attribute_options(properties) {
         });
 
         show_second(row, second);
+
+        // What is stored, else what the option goes out as today: its label,
+        // where that is one of the values itself. A row without an id is new.
+        var spec = meaning_of();
+
+        if (spec && ((option.meaning_value !== undefined) || option.id)) {
+            var own = known_value(spec.words, option.label);
+            var value = option.meaning_value || '';
+            var kept = {};
+
+            if (!value && (spec.own.indexOf($.trim(option.label || '').toLowerCase()) !== -1)) {
+                value = own;
+            }
+
+            kept[$('#meaning').val()] = value;
+            row.data('meaning_values', kept);
+            row.data('meaning_chosen', value !== own);
+        }
+
+        show_meaning(row, false);
         $('.option_pictured', row).text(counts[option.id] || counts['']);
     }
 
@@ -6886,6 +7109,10 @@ function init_product_attribute_options(properties) {
             option.color = $('.option_color', row).val();
             option.color2 = $('.option_color2', row).val();
             option.image_name = $('input[name="option_image"]', row).val();
+
+            if (meaning_of() && $('.option_meaning', row).length) {
+                option.meaning_value = $('.option_meaning', row).val() || '';
+            }
         }
 
         return option;
@@ -6913,6 +7140,7 @@ function init_product_attribute_options(properties) {
         if (drawn) {
             update_first();
             update_sample();
+            update_meaning_open();
         }
     }
 
@@ -14085,13 +14313,34 @@ var pgSettingsFill = (function () {
 
 
     /**
+     * Does this key only carry the focus on? A Tab on a button, a link or a
+     * box to tick (and the Shift that comes before it) writes nothing, and the field it leads to is where a
+     * password manager fills. It neither starts nor ends the time a press or
+     * another key on such a widget covers. An open widget may take its choice
+     * on Tab, and a Tab with Ctrl, Alt or Meta is somebody's shortcut.
+     */
+    function passes(event) {
+
+        if ((event.type !== 'keydown') || ((event.key !== 'Tab') && (event.key !== 'Shift')) || event.ctrlKey || event.altKey || event.metaKey
+            || !event.target || !event.target.closest) {
+            return false;
+        }
+
+        var widget = event.target.closest('button, a[href], input[type="checkbox"], input[type="radio"], input[type="button"], input[type="submit"]');
+
+        return !!widget && (widget.getAttribute('role') !== 'combobox') && (widget.getAttribute('aria-expanded') !== 'true');
+    }
+
+
+    /**
      * Whose is a change? The pure rule both guards ask, field by field.
      *
      * @param {Element} control the control whose value changed
      * @param {{age: number, landed: ?Element, writer: boolean, typed: boolean}} hand
-     *     age: ms since the last trusted gesture (Infinity for none);
-     *     landed: the control that gesture landed on while it keeps the focus;
-     *     writer: whether that gesture landed on a widget that writes fields;
+     *     age: ms since the last trusted gesture that did not only carry the
+     *     focus on, passes() (Infinity for none);
+     *     landed: the control the last gesture landed on while it keeps the focus;
+     *     writer: whether the gesture of age landed on a widget that writes fields;
      *     typed: a trusted beforeinput (typing, paste, drop, an input method)
      *     reached this control since its value was last held
      * @return {boolean} true: the operator's, adopt it; false: put it back
@@ -14179,6 +14428,7 @@ var pgSettingsFill = (function () {
         controlOf: controlOf,
         textField: textField,
         writes: writes,
+        passes: passes,
         owns: owns,
         latch: latch,
         unlatch: unlatch,
@@ -14239,6 +14489,7 @@ var pgSettingsModal = (function () {
     var gestureLeft = null;     // the control a press just moved on from, until it loses the focus
     var gestureKey = false;     // and whether it was a key rather than a press
     var gestureWriter = false;  // and whether it landed on a widget that writes fields
+    var gestureWrote = 0;       // when, a key that only carries the focus on left out
     var typed = new Set();      // controls a trusted beforeinput reached (typing, paste)
     var filled = [];            // the names of the fields put back on this pane
     var touched = false;        // and whether that ever changed anything
@@ -14315,6 +14566,26 @@ var pgSettingsModal = (function () {
         wire();
 
         return true;
+    }
+
+
+    /**
+     * The input masks of a pane's boxes. The library binds what a page or an
+     * answer of HTML brings; a pane arrives inside JSON, so its number and
+     * e-mail boxes are given theirs here, by the same call
+     * (bindings/inputmask.binding.js).
+     */
+    function maskBoxes($scope) {
+
+        if (!window.Inputmask) {
+            return;
+        }
+
+        $scope.find('[data-inputmask], [data-inputmask-mask], [data-inputmask-alias], [data-inputmask-regex]').each(function () {
+            if (this.inputmask === undefined) {
+                window.Inputmask().mask(this);
+            }
+        });
     }
 
 
@@ -14723,15 +14994,18 @@ var pgSettingsModal = (function () {
         // itself and stops the key, so no beforeinput tells of them, and a
         // box left sooner than review() runs lost its last ones. It also
         // keeps a fill from passing for the next key's or press's work.
-        var land = function (control, key) {
+        var land = function (control, event) {
             if (control !== gestureControl) {
                 patrol();
                 gestureLeft = gestureControl;
             }
             gesture = Date.now();
             gestureControl = control;
-            gestureKey = key;
-            gestureWriter = pgSettingsFill.writes(control);
+            gestureKey = (event.type === 'keydown');
+            if (!pgSettingsFill.passes(event)) {
+                gestureWrote = gesture;
+                gestureWriter = pgSettingsFill.writes(control);
+            }
         };
 
         document.addEventListener('pointerdown', function (event) {
@@ -14739,7 +15013,7 @@ var pgSettingsModal = (function () {
                 return;
             }
             unlatch(event.target);
-            land(controlOf(event.target), false);
+            land(controlOf(event.target), event);
             review();
         }, true);
 
@@ -14748,7 +15022,7 @@ var pgSettingsModal = (function () {
                 return;
             }
             unlatch(event.target);
-            land(controlOf(event.target), true);
+            land(controlOf(event.target), event);
 
             // Enter, Tab and the editor's own keys change a code field with
             // no beforeinput: the key itself marks the pane (review() still
@@ -15511,7 +15785,7 @@ var pgSettingsModal = (function () {
         }
 
         var hand = {
-            age: gesture ? (Date.now() - gesture) : Infinity,
+            age: gestureWrote ? (Date.now() - gestureWrote) : Infinity,
             landed: on || gestureControl,
             writer: gestureWriter,
             typed: false
@@ -16299,6 +16573,7 @@ window.pgCodeEditorReady = function (markup, done) {
             // once its scripts have run (includes/settings/drawer.php).
             $('#pg_settings_modal_extras').children('.pg-sm-drawer').appendTo('#pg_settings_modal_drawers');
 
+            maskBoxes($('#pg_settings_modal_drawers'));
             pgInitInjected($('#pg_settings_modal_drawers'));
         }
 
@@ -16309,6 +16584,7 @@ window.pgCodeEditorReady = function (markup, done) {
             $pane.append(response.scripts);
         }
 
+        maskBoxes($pane);
         pgInitInjected($pane);
 
         // The Tools row of Updates and maintenance carries "Notifications on
@@ -16337,6 +16613,7 @@ window.pgCodeEditorReady = function (markup, done) {
         gestureLeft = null;
         gestureKey = false;
         gestureWriter = false;
+        gestureWrote = 0;
         typed.clear();
         filled = [];
 
@@ -17866,6 +18143,7 @@ window.pgSettingsRestore = function (form, data) {
     var landed = null;          // the control it landed on, while it keeps the focus
     var left = null;            // the control a press just moved on from, until it loses the focus
     var writer = false;         // whether it landed on a widget that writes fields
+    var wrote = 0;              // when, a key that only carries the focus on left out
     var typed = new Set();      // controls a trusted beforeinput reached
     var filled = [];            // the names of the fields put back
     var reviewing = 0;
@@ -17923,7 +18201,7 @@ window.pgSettingsRestore = function (form, data) {
             return 0;
         }
 
-        var hand = { age: gesture ? (Date.now() - gesture) : Infinity, landed: on || landed, writer: writer, typed: false };
+        var hand = { age: wrote ? (Date.now() - wrote) : Infinity, landed: on || landed, writer: writer, typed: false };
         var putback = 0;
 
         for (var i = 0; i < held.length; i++) {
@@ -18031,7 +18309,10 @@ window.pgSettingsRestore = function (form, data) {
 
             gesture = Date.now();
             landed = control;
-            writer = pgSettingsFill.writes(landed);
+            if (!pgSettingsFill.passes(event)) {
+                wrote = gesture;
+                writer = pgSettingsFill.writes(landed);
+            }
             gestureKey = key;
             review();
         };

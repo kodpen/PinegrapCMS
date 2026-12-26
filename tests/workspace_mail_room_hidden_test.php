@@ -69,6 +69,7 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/fn/privacy_export.php::pg_privacy_export_collect'        => array('key:contact_id'),
 		// Whether the channel a note is shared with is still there.
 		'includes/fn/privacy_own_notes.php::pg_privacy_own_notes_where'    => array('id'),
+		'includes/fn/privacy_own_tables.php::pg_privacy_own_tables_where'  => array('id', 'id'),
 		'includes/fn/content_proposals.php::pg_content_proposals_channel_offered' => array('kinds'),
 		// The public channels a survey's low scores may be told in.
 		'includes/fn/feedback_surveys.php::pg_feedback_survey_choices'      => array('kinds'),
@@ -85,6 +86,8 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/api_resources.php::ws_api_message_threads'     => array('id'),
 		'includes/workspace/api_threads.php::ws_api_threads_list'          => array('kinds'),
 		// The channel of a call that may ring, by the call's channel.
+		// Where a guest room's history starts, of the rooms the lines name.
+		'includes/workspace/bell_words_ahead.php::ws_bell_words_guests'     => array('id'),
 		'includes/workspace/calls.php::ws_call_rings_for'                  => array('id'),
 		'includes/workspace/calendar.php::ws_calendar'                     => array('hidden'),
 		'includes/workspace/channel_memory.php::ws_memory_sweep'           => array('id'),
@@ -129,6 +132,8 @@ function workspace_mail_room_hidden_test_readers()
 		// The Workspace list's group "Assistants": the person's own talks,
 		// by the kind.
 		'includes/workspace/assistant_talk_side.php::ws_talk_side_talks'   => array('talk'),
+		// The person's conversations with their assistants, by the kind.
+		'includes/workspace/assistant_conversations.php::ws_conversation_talks' => array('talk'),
 		// The Assistant column's picker: when each of the person's own talks
 		// had its last line, by the kind.
 		'includes/fn/assistant_panel.php::pg_assistant_panel_lasts'        => array('talk'),

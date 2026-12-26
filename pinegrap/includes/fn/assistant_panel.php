@@ -339,7 +339,7 @@ function pg_assistant_panel_watch_menu()
  * with its application.
  *
  * @param array $assistants ws_assistants()
- * @return array[] key, name, avatar
+ * @return array[] key, name, pictures, avatar, think
  */
 function pg_assistant_panel_assistants($assistants)
 {
@@ -350,6 +350,8 @@ function pg_assistant_panel_assistants($assistants)
             $out[] = array(
                 'key'    => $key,
                 'name'   => ws_talk_assistant_name($key),
+                // Whether it is shown the pictures a line carries.
+                'pictures' => (ws_talk_model_id($key) === 0) || ws_model_test_passed($key, 'pictures'),
                 'avatar' => (string) ($assistants[$key]['avatar'] ?? ''),
                 // Whether the writing box's "Think deeply" is offered.
                 'think'  => ws_talk_think_offered($key),
@@ -382,6 +384,8 @@ function pg_assistant_panel_words()
         'earlier'    => lang('Show earlier'),
         'empty'      => lang('What shall we look at?'),
         'empty_line' => lang('Ask about this screen, a record or your site. Only you see the talk; it goes on in the panel, the Studio, the Artifact Canvas and the Workspace.'),
+        // The Artifact Canvas's tab, for an assistant without pictures.
+        'no_pictures' => lang('This assistant is shown no pictures: it knows the canvas by the list of its layers.'),
         'working'    => lang('Working…'),
         'late'       => lang('No answer yet. It will be here when it comes.'),
         'failed'     => lang('That could not be sent. Please try again.'),
@@ -412,6 +416,11 @@ function pg_assistant_panel_words()
         'apply_all'     => lang(array('string' => 'Apply all ({var:1})', 'vars' => '{n}')),
         'apply_ask'     => lang(array('string' => 'Apply {var:1} changes?', 'vars' => '{n}')),
         'dismiss_all'   => lang('Dismiss all'),
+        'bulk_title'    => lang(array('string' => '{var:1} changes are waiting', 'vars' => '{n}')),
+        'bulk_does'     => lang('Decides the cards above at once. A card that asks on its own stays.'),
+        'bulk_dismiss'  => lang('Dismisses the cards above at once.'),
+        // The arrow of a decided card (pg_assistant_ask.js).
+        'card_open'     => lang('Show the card'),
         'cancel'        => lang('Cancel'),
         'more_one'      => lang('1 more'),
         'more'          => lang(array('string' => '{var:1} more', 'vars' => '{n}')),
@@ -1157,7 +1166,7 @@ function pg_assistant_panel_lasts($viewer, $assistants)
 /**
  * assistant_talk_decide: Apply, Dismiss, Undo or Open as a flow on a proposal's card in
  * the column, for a change proposed in the person's own talk, through the
- * Workspace card's own actions (ws_talk_decide()); Take back on a design
+ * Workspace card's own actions (ws_talk_decide()); Undo on a design
  * proposal's card too (pg_design_ai_talk_decide()); "Open the task" or
  * Dismiss on a proposed task's card (ws_talk_task_decide()). With message_id and
  * all, "Apply all" or "Dismiss all" of that answer's waiting changes in the

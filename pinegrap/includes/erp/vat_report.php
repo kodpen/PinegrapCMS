@@ -28,11 +28,12 @@ if (!defined('PG_ERP_ENTRY')) {
  * An empty collection of tax figures for erp_vat_add_document() and
  * erp_vat_add_expense().
  *
- * @return array ['vat' => array, 'withholding' => array]
+ * @return array ['vat' => array, 'withholding' => array, 'on_behalf' => array], the last the
+ *               tax of purchase lines paid on the customer's behalf, which is not deductible
  */
 function erp_vat_bucket()
 {
-    return array('vat' => array(), 'withholding' => array());
+    return array('vat' => array(), 'withholding' => array(), 'on_behalf' => array());
 }
 
 /**
@@ -42,11 +43,15 @@ function erp_vat_bucket()
  * completes an invoice also adds the rounding rest it carries
  * ('return_rest', erp_vat_return_rest()).
  *
+ * The tax of a purchase line paid on the customer's behalf is the
+ * customer's: it is kept apart from the tax by rate. What was withheld from
+ * the supplier on it stays, as the store declares that itself.
+ *
  * @param array  $bucket    erp_vat_bucket(), changed in place
  * @param string $key       sales | sales_return | purchase | purchase_return
- * @param array  $document  erp_accountant_documents() row (id, currency, exchange_rate, return_rest)
+ * @param array  $document  erp_accountant_documents() row (id, direction, currency, exchange_rate, return_rest)
  * @param array  $lines     erp_accountant_lines() rows of the document
- * @return void
+ * @return array ['vat' => int, 'tax2' => int], the tax kept apart, in the base currency
  */
 function erp_vat_add_document(&$bucket, $key, $document, $lines)
 {
@@ -64,32 +69,40 @@ function erp_vat_add_document(&$bucket, $key, $document, $lines)
     $withheld = erp_vat_line_bases($document, $lines, function ($line) {
         return (int) $line['withholding_amount'];
     }, 'withholding');
+    $purchase = ((string) ($document['direction'] ?? '') === 'purchase');
+    $paid_on = array('vat' => 0, 'tax2' => 0);
 
     foreach ($lines as $index => $line) {
+        $part = ($purchase && !empty($line['on_behalf'])) ? 'on_behalf' : 'vat';
         $net = $nets[$index];
         $tax = $taxes[$index];
         $rate = number_format((float) $line['tax_rate'], 3, '.', '');
         $vat_key = $key . '|vat|' . $rate;
 
-        if (!isset($bucket['vat'][$vat_key])) {
-            $bucket['vat'][$vat_key] = array('key' => $key, 'tax' => 'vat', 'rate' => (float) $line['tax_rate'], 'net' => 0, 'tax_amount' => 0, 'documents' => array());
+        if ($part === 'on_behalf') {
+            $paid_on['vat'] += $tax;
+            $paid_on['tax2'] += $taxes2[$index];
         }
 
-        $bucket['vat'][$vat_key]['net'] += $net;
-        $bucket['vat'][$vat_key]['tax_amount'] += $tax;
-        $bucket['vat'][$vat_key]['documents'][$id] = true;
+        if (!isset($bucket[$part][$vat_key])) {
+            $bucket[$part][$vat_key] = array('key' => $key, 'tax' => 'vat', 'rate' => (float) $line['tax_rate'], 'net' => 0, 'tax_amount' => 0, 'documents' => array());
+        }
+
+        $bucket[$part][$vat_key]['net'] += $net;
+        $bucket[$part][$vat_key]['tax_amount'] += $tax;
+        $bucket[$part][$vat_key]['documents'][$id] = true;
 
         if ((float) $line['tax2_rate'] > 0) {
             $rate2 = number_format((float) $line['tax2_rate'], 3, '.', '');
             $tax2_key = $key . '|tax2|' . $rate2;
 
-            if (!isset($bucket['vat'][$tax2_key])) {
-                $bucket['vat'][$tax2_key] = array('key' => $key, 'tax' => 'tax2', 'rate' => (float) $line['tax2_rate'], 'net' => 0, 'tax_amount' => 0, 'documents' => array());
+            if (!isset($bucket[$part][$tax2_key])) {
+                $bucket[$part][$tax2_key] = array('key' => $key, 'tax' => 'tax2', 'rate' => (float) $line['tax2_rate'], 'net' => 0, 'tax_amount' => 0, 'documents' => array());
             }
 
-            $bucket['vat'][$tax2_key]['net'] += $net;
-            $bucket['vat'][$tax2_key]['tax_amount'] += $taxes2[$index];
-            $bucket['vat'][$tax2_key]['documents'][$id] = true;
+            $bucket[$part][$tax2_key]['net'] += $net;
+            $bucket[$part][$tax2_key]['tax_amount'] += $taxes2[$index];
+            $bucket[$part][$tax2_key]['documents'][$id] = true;
         }
 
         if ((trim((string) $line['withholding_code']) !== '') && ((int) $line['withholding_amount'] !== 0)) {
@@ -108,7 +121,7 @@ function erp_vat_add_document(&$bucket, $key, $document, $lines)
 
     // A rate an earlier return gave back whole has no line here, yet its rest
     // belongs to this document: the row is then opened by the rest.
-    foreach (array('vat', 'withholding') as $part) {
+    foreach (array('vat', 'withholding', 'on_behalf') as $part) {
         foreach ($document['return_rest'][$part] ?? array() as $rest_key => $rest) {
             $row_key = $key . '|' . $rest_key;
 
@@ -123,14 +136,20 @@ function erp_vat_add_document(&$bucket, $key, $document, $lines)
                 $bucket[$part][$row_key][$name] += $rest[$name];
             }
             $bucket[$part][$row_key]['documents'][$id] = true;
+
+            if ($part === 'on_behalf') {
+                $paid_on[($rest['tax'] === 'tax2') ? 'tax2' : 'vat'] += $rest['tax_amount'];
+            }
         }
     }
+
+    return $paid_on;
 }
 
 /**
  * The figures a row of erp_vat_bucket() adds up.
  *
- * @param string $part  vat | withholding
+ * @param string $part  vat | withholding | on_behalf
  * @return array
  */
 function erp_vat_figure_names($part)
@@ -146,7 +165,7 @@ function erp_vat_figure_names($part)
  * @param array $returns  The returns to take off
  * @param array $lines    document id => erp_accountant_lines() rows
  * @param bool  $in_base  In the base currency; otherwise as the documents say
- * @return array ['vat' => rows, 'withholding' => rows, 'figures' => net_base, vat_base, tax2_base, withholding_base]
+ * @return array ['vat' => rows, 'withholding' => rows, 'on_behalf' => rows, 'figures' => net_base, vat_base, tax2_base, withholding_base]
  */
 function erp_vat_left_of_invoice($invoice, $returns, $lines, $in_base)
 {
@@ -171,7 +190,7 @@ function erp_vat_left_of_invoice($invoice, $returns, $lines, $in_base)
             $left['figures'][$name] = $amount + $sign * (int) $figures[$name];
         }
 
-        foreach (array('vat', 'withholding') as $part) {
+        foreach (array('vat', 'withholding', 'on_behalf') as $part) {
             foreach ($bucket[$part] as $row_key => $row) {
                 $row_key = substr($row_key, 1);
                 $names = erp_vat_figure_names($part);
@@ -202,12 +221,12 @@ function erp_vat_left_of_invoice($invoice, $returns, $lines, $in_base)
  * base currency, or when a return has another rate than its invoice: that
  * difference is not rounding. Pure.
  *
- * @param array $invoice  erp_invoices row (id, currency, exchange_rate, withholding_total, grand_total)
+ * @param array $invoice  erp_invoices row (id, direction, currency, exchange_rate, withholding_total, grand_total)
  * @param array $returns  Its returns, cancelled ones left out, in the order of their ids
  * @param array $lines    document id => erp_accountant_lines() rows
  * @return array  Empty, or ['id' => the return, 'documents' => the ids the rest was worked out from
  *                (the invoice, then its returns up to this one), 'totals' => those documents'
- *                grand_total, grand_total_base and withholding_total by id, 'vat' => rows, 'withholding' => rows,
+ *                grand_total, grand_total_base and withholding_total by id, 'vat' => rows, 'withholding' => rows, 'on_behalf' => rows,
  *                'figures' => net_base, vat_base, tax2_base, withholding_base], the figures to add to its own
  */
 function erp_vat_return_rest($invoice, $returns, $lines)
@@ -231,7 +250,7 @@ function erp_vat_return_rest($invoice, $returns, $lines)
         $left = erp_vat_left_of_invoice($invoice, $taken, $lines, false);
         $whole = ($left['figures']['net_base'] === 0) && ($left['figures']['vat_base'] === 0) && ($left['figures']['tax2_base'] === 0);
 
-        foreach ($left['vat'] as $row) {
+        foreach (array_merge(array_values($left['vat']), array_values($left['on_behalf'])) as $row) {
             $whole = $whole && ($row['net'] === 0) && ($row['tax_amount'] === 0);
         }
 
@@ -248,7 +267,7 @@ function erp_vat_return_rest($invoice, $returns, $lines)
             $rest['figures']['withholding_base'] = 0;
         }
 
-        foreach (array('vat', 'withholding') as $part) {
+        foreach (array('vat', 'withholding', 'on_behalf') as $part) {
             foreach ($rest[$part] as $row_key => $row) {
                 $names = array_flip(erp_vat_figure_names($part));
 
@@ -292,7 +311,7 @@ function erp_vat_with_return_rests($documents)
     $rests = array();
 
     foreach (array_chunk(array_values($parents), 500) as $chunk) {
-        $columns = 'id, parent_invoice_id, currency, exchange_rate, withholding_total, grand_total, grand_total_base';
+        $columns = 'id, direction, parent_invoice_id, currency, exchange_rate, withholding_total, grand_total, grand_total_base';
         $invoices = (array) db_items("SELECT " . $columns . " FROM erp_invoices WHERE id IN (" . implode(',', $chunk) . ")");
         $returns = (array) db_items("SELECT " . $columns . " FROM erp_invoices
             WHERE parent_invoice_id IN (" . implode(',', $chunk) . ")
@@ -508,7 +527,9 @@ function erp_vat_month_parts($from, $to)
  * @param string $to    Y-m-d
  * @return array [
  *     'from', 'to',
- *     'kinds'       => kind => [count, net, vat, tax2, withholding, total],
+ *     'kinds'       => kind => [count, net, vat, tax2, on_behalf_tax, withholding, total],
+ *                       on_behalf_tax the tax of purchase lines paid on the customer's
+ *                       behalf, not deductible and so in neither vat nor tax2,
  *     'rates'       => erp_vat_sorted() rows (documents is a count),
  *     'withholding' => rows by kind, code and rate (net, tax_amount, amount, documents),
  *     'totals'      => [calculated, deductible_purchases, deductible_expenses,
@@ -526,7 +547,7 @@ function erp_vat_month_parts($from, $to)
 function erp_vat_report($from, $to)
 {
     $bucket = erp_vat_bucket();
-    $blank = array('count' => 0, 'net' => 0, 'vat' => 0, 'tax2' => 0, 'withholding' => 0, 'total' => 0);
+    $blank = array('count' => 0, 'net' => 0, 'vat' => 0, 'tax2' => 0, 'on_behalf_tax' => 0, 'withholding' => 0, 'total' => 0);
     $kinds = array('sales' => $blank, 'sales_return' => $blank, 'purchase' => $blank, 'purchase_return' => $blank, 'expense' => $blank);
     $month_blank = array('calculated' => 0, 'withheld_sales' => 0, 'deductible_purchases' => 0, 'deductible_expenses' => 0, 'difference' => 0);
     $months = array();
@@ -594,12 +615,13 @@ function erp_vat_report($from, $to)
 
             $kinds[$key]['count']++;
             $kinds[$key]['net'] += $figures['net_base'];
+            $paid_on = erp_vat_add_document($bucket, $key, $document, $document_lines);
+            $figures['vat_base'] -= $paid_on['vat'];
             $kinds[$key]['vat'] += $figures['vat_base'];
-            $kinds[$key]['tax2'] += $figures['tax2_base'];
+            $kinds[$key]['tax2'] += $figures['tax2_base'] - $paid_on['tax2'];
+            $kinds[$key]['on_behalf_tax'] += $paid_on['vat'] + $paid_on['tax2'];
             $kinds[$key]['withholding'] += $figures['withholding_base'];
             $kinds[$key]['total'] += $figures['total_base'];
-
-            erp_vat_add_document($bucket, $key, $document, $document_lines);
 
             if (isset($months[$month])) {
                 $sign = $is_return ? -1 : 1;

@@ -221,11 +221,13 @@ function ws_ai_store_kinds()
                 'view_product'    => array('bool', 0, lang('View on the product page'), 'view_product'),
                 'option_colors'   => array('lines', array(100, 290), lang('Colors of options'), '__option_colors'),
                 'option_pictures' => array('lines', array(100, 530), lang('Pictures of options'), '__option_pictures'),
+            ) : array()) + (pg_product_attribute_meaning_value_ready() ? array(
+                'option_meanings' => array('lines', array(100, 290), lang('Google values of options'), '__option_meanings'),
             ) : array()),
             // An option removed or renamed leaves or changes every product
             // that comes in it; a delete takes the attribute off all of them.
             'tier3'    => array('options', 'remove_options'),
-            'guide'    => 'What variants are told apart by (Size) and the options they come in (S, M, L). name is its unique code, label what the shop shows. A new one names name and options (one label a line). An update adds an option by its label, renames one as "id: new label", and removes one in remove_options (its label, or "id: label"); options not named stay. Removing an option takes it off every product that came in it; delete takes the attribute off every product and group. several is true for a quality a product can have several of (the models a part fits), which no shopper chooses by and no variant is told apart by. role says what it is for: choice (shoppers pick by it), quality or view (a way to look at the product, lit or unlit). kind is how options are drawn (number takes numbers alone and a unit, yesno one option), meaning what they are to search engines. option_colors has a line an option, "Red: D32F2F" or "Red: D32F2F / FFFFFF", option_pictures "Oak: oak.jpg" with a file of the file manager; nothing after the colon takes it off. Find the id with search_records (type product_attribute)',
+            'guide'    => 'What variants are told apart by (Size) and the options they come in (S, M, L). name is its unique code, label what the shop shows. A new one names name and options (one label a line). An update adds an option by its label, renames one as "id: new label", and removes one in remove_options (its label, or "id: label"); options not named stay. Removing an option takes it off every product that came in it; delete takes the attribute off every product and group. several is true for a quality a product can have several of (the models a part fits), which no shopper chooses by and no variant is told apart by. role says what it is for: choice (shoppers pick by it), quality or view (a way to look at the product, lit or unlit). kind is how options are drawn (number takes numbers alone and a unit, yesno one option), meaning what they are to search engines. option_colors has a line an option, "Red: D32F2F" or "Red: D32F2F / FFFFFF", option_pictures "Oak: oak.jpg" with a file of the file manager, option_meanings, for the meaning gender or age_group alone, "Kadın: female": male, female or unisex; newborn, infant, toddler, kids or adult; not_sent for none; search_records names the options tied to none yet in options_not_chosen, with the value their label suggests; nothing after the colon takes it off. Find the id with search_records (type product_attribute)',
         );
     }
 
@@ -259,7 +261,8 @@ function ws_ai_store_scope_refusal($type, $scopes)
         return '';
     }
 
-    $hint = function_exists('pg_agent_guide_hint') ? pg_agent_guide_hint('insufficient_scope') : null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide_hints.php');
+    $hint = pg_agent_guide_hint('insufficient_scope');
 
     return 'Pinegrap AI\'s application lacks the permission ' . implode(' and ', $lacking) . ' for a ' . $type . ' change. '
         . 'Tell the person who asked that an administrator grants it on the Pinegrap AI row of Site Settings > Assistants and agents, and propose nothing of this kind.'
@@ -971,7 +974,7 @@ function ws_change_write_cart_quote($viewer, $action, $record, $values)
 function ws_ai_store_record_of($type, $row)
 {
     if ($type === 'product_attribute') {
-        return array_merge($row, array('__options_sent' => array(), '__options_removed' => array(), '__option_colors' => array(), '__option_pictures' => array()));
+        return array_merge($row, array('__options_sent' => array(), '__options_removed' => array(), '__option_colors' => array(), '__option_pictures' => array(), '__option_meanings' => array()));
     }
 
     if ($type === 'return') {
@@ -1002,7 +1005,7 @@ function ws_ai_store_record_of($type, $row)
  */
 function ws_ai_store_show($type, $name, $value, $record_id = 0)
 {
-    if (($type === 'product_attribute') && in_array($name, array('options', 'remove_options', 'option_colors', 'option_pictures'), true) && ($value === array())) {
+    if (($type === 'product_attribute') && in_array($name, array('options', 'remove_options', 'option_colors', 'option_pictures', 'option_meanings'), true) && ($value === array())) {
         return '—';
     }
 
@@ -1262,8 +1265,8 @@ function ws_ai_store_attribute_removals($lines, $current)
 }
 
 /**
- * The colors and pictures of option_colors and option_pictures put to the
- * options they name, each by its label or as "id: label", among those the
+ * The colors, pictures and values of option_colors, option_pictures and
+ * option_meanings put to the options they name, each by its label or as "id: label", among those the
  * change adds or renames, else among the attribute's own. Pure.
  *
  * @param array $sent    the checked options of the change
@@ -1273,10 +1276,12 @@ function ws_ai_store_attribute_removals($lines, $current)
  */
 function ws_ai_store_attribute_looks($sent, $current, $values)
 {
-    foreach (array('option_colors', 'option_pictures') as $field) {
+    foreach (array('option_colors', 'option_pictures', 'option_meanings') as $field) {
         foreach ((array) ($values[$field] ?? array()) as $line) {
             if (!preg_match('/^(.+?)\s*:\s*([^:]*)$/u', (string) $line, $match)) {
-                return lang(array('string' => 'Write the option, a colon and its color or picture: {var:1}.', 'vars' => array((string) $line)));
+                return ($field === 'option_meanings')
+                    ? lang(array('string' => 'Write the option, a colon and its value: {var:1}.', 'vars' => array((string) $line)))
+                    : lang(array('string' => 'Write the option, a colon and its color or picture: {var:1}.', 'vars' => array((string) $line)));
             }
 
             $label = preg_match('/^#?(\d+)\s*:\s*(.+)$/u', $match[1], $named) ? $named[2] : $match[1];
@@ -1302,6 +1307,12 @@ function ws_ai_store_attribute_looks($sent, $current, $values)
 
             if ($field === 'option_pictures') {
                 $sent[$at]['image_name'] = $match[2];
+                continue;
+            }
+
+            // Held against the attribute's meaning with the settings.
+            if ($field === 'option_meanings') {
+                $sent[$at]['meaning_value'] = strtolower(trim($match[2]));
                 continue;
             }
 
@@ -1706,7 +1717,7 @@ function ws_ai_store_read_line($kind, $row)
 
     if ($kind === 'product_attribute') {
         $options = (array) ($row['__options'] ?? array());
-        // The colors and pictures as option_colors and option_pictures take them.
+        // The colors, pictures and values as their fields take them.
         $lines = function ($text) use ($options) {
             return array_values(array_filter(array_map(function ($option) use ($text) {
                 return ($text($option) === '') ? '' : (int) $option['id'] . ': ' . (string) $option['label'] . ': ' . $text($option);
@@ -1728,6 +1739,14 @@ function ws_ai_store_read_line($kind, $row)
             'option_pictures' => $lines(function ($option) {
                 return (string) ($option['image_name'] ?? '');
             }),
+            'option_meanings' => $lines(function ($option) {
+                return (string) ($option['meaning_value'] ?? '');
+            }),
+            // Those tied to no value yet, as option_meanings takes them: what
+            // the label suggests stands after it, nothing where it is no word.
+            'options_not_chosen' => array_map(function ($open) {
+                return $open['id'] . ': ' . $open['label'] . ': ' . $open['suggestion'];
+            }, pg_product_attribute_meaning_value_ready() ? pg_product_attribute_meaning_open(pg_product_attribute_setting((int) $row['id'])['meaning'], $options) : array()),
         );
     }
 

@@ -155,7 +155,7 @@ function test_ap_comments_delete_of_the_note_removes_its_comment()
 
 	// The removal selects by the note and its sender, never by the note alone.
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_comments.php');
-	pg_assert_contains('return pg_ap_remove_comments("remote_id = ? AND remote_actor = ?", array((string) $note_id, (string) $actor));', $source);
+	pg_assert_contains('return pg_ap_remove_comments("remote_id = ? AND remote_actor = ?", array(pg_ap_address($note_id), pg_ap_address($actor)));', $source);
 
 	$inbox = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_inbox.php');
 	pg_assert_contains('pg_ap_reply_deleted($action[\'object\'], $action[\'actor\'])', $inbox);

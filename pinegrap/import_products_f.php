@@ -134,7 +134,7 @@ function pg_products_import_row_has_text($row)
 function pg_products_import_flag_columns()
 {
     return array(
-        'enabled', 'taxable', 'maximum_quantity_scope', 'inventory', 'backorder', 'form', 'shippable',
+        'enabled', 'taxable', 'on_behalf', 'maximum_quantity_scope', 'inventory', 'backorder', 'form', 'shippable',
         'container_required', 'free_shipping', 'commissionable', 'recurring',
         'recurring_schedule_editable_by_customer',
         'recurring_profile_disabled_perform_actions',
@@ -300,6 +300,12 @@ function pg_products_import_picture_after($product_id, $picture, $user_id)
 {
     if (($picture['url'] === '') && ($picture['cell'] === '')) {
         return false;
+    }
+
+    // The main picture before it may be one a view's option was bound to.
+    if ($picture['cell'] !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_view_pictures.php');
+        pg_product_view_pictures_keep($product_id);
     }
 
     $slots = ($picture['url'] === '') ? array() : array_merge(

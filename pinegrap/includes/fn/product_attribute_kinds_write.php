@@ -20,6 +20,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_meaning_values.php');
+
 /**
  * The values of the lists in words. No value of two lists means two things.
  *
@@ -297,6 +299,38 @@ function pg_product_attribute_option_number($option, $comma = null)
 }
 
 /**
+ * The option a typed number names: the one with that very label, else the one
+ * with that amount. An option whose label is no number has the amount 0 and
+ * stands for no number. Pure when the decimal mark is given.
+ *
+ * @param string    $typed
+ * @param array     $options id, label, amount, in their order
+ * @param bool|null $comma   whether the decimal mark is a comma, null to read it
+ * @return int 0 when none does
+ */
+function pg_product_attribute_number_option($typed, $options, $comma = null)
+{
+    $typed = trim((string) $typed);
+
+    foreach ($options as $option) {
+        if (trim((string) $option['label']) === $typed) {
+            return (int) $option['id'];
+        }
+    }
+
+    $number = pg_product_attribute_label_number($typed, $comma)['number'];
+
+    foreach (($number === null) ? array() : $options as $option) {
+        if ((pg_product_attribute_amount_text((string) ($option['amount'] ?? '')) === $number)
+            && (($number !== '0') || (pg_product_attribute_label_number($option['label'], $comma)['number'] === '0'))) {
+            return (int) $option['id'];
+        }
+    }
+
+    return 0;
+}
+
+/**
  * Why an attribute of this kind cannot have these options, '' when it can. A
  * label stored before stops only a change of the kind.
  *
@@ -352,21 +386,21 @@ function pg_product_attribute_color($value)
 }
 
 /**
- * The columns an option's writer sets beside its label: the colors and the
- * picture it was given, and the amount its label says where the kind is a
+ * The columns an option's writer sets beside its label: the colors, the
+ * picture and the value of its meaning it was given, and the amount its label says where the kind is a
  * number. A screen that knows none of them leaves what is stored, and a label
  * that did not change is not read again: a person whose language writes
  * numbers another way would change its amount by saving.
  *
- * @param array     $option label; color, color2, image_name, amount where
- *                          given; touched, false for a label as it was
+ * @param array     $option label; color, color2, image_name, meaning_value,
+ *                          amount where given; touched, false for a label as it was
  * @param string    $kind   its attribute's
  * @param bool|null $comma
  * @return array column => value
  */
 function pg_product_attribute_option_fields($option, $kind, $comma = null)
 {
-    $fields = array_map('strval', array_intersect_key($option, array('color' => true, 'color2' => true, 'image_name' => true)));
+    $fields = array_map('strval', array_intersect_key($option, array('color' => true, 'color2' => true, 'image_name' => true, 'meaning_value' => true)));
     $read = ($kind === PG_ATTRIBUTE_KIND_NUMBER) && (($option['touched'] ?? true) || isset($option['amount']));
     $number = $read ? pg_product_attribute_option_number($option, $comma) : null;
 
@@ -385,6 +419,10 @@ function pg_product_attribute_option_fields($option, $kind, $comma = null)
 function pg_product_attribute_option_fields_write($option_id, $option, $kind)
 {
     $fields = pg_product_attribute_kinds_ready() ? pg_product_attribute_option_fields($option, $kind) : array();
+
+    if (!pg_product_attribute_meaning_value_ready()) {
+        unset($fields['meaning_value']);
+    }
 
     if ($fields) {
         db_q("UPDATE product_attribute_options SET " . implode(' = ?, ', array_keys($fields)) . " = ? WHERE id = ?",
@@ -443,7 +481,9 @@ function pg_product_attribute_settings_plan($attribute_id, $before, $sent, $opti
         return array_filter(array_intersect_key($option, array('color' => true, 'color2' => true, 'image_name' => true)), 'strlen');
     });
 
-    if (!pg_product_attribute_kinds_ready() && ($given || array_diff_key($changed, $known))) {
+    $valued = array_filter(array_column($options, 'meaning_value'), 'strlen');
+
+    if ((!pg_product_attribute_kinds_ready() && ($given || array_diff_key($changed, $known))) || ($valued && !pg_product_attribute_meaning_value_ready())) {
         return $problem('unready', '', lang('The database has not been upgraded yet. Run the software update first.'));
     }
 
@@ -451,6 +491,12 @@ function pg_product_attribute_settings_plan($attribute_id, $before, $sent, $opti
 
     if ($refusal !== '') {
         return $problem('in_use', isset($sent['role']) ? 'role' : 'several', $refusal);
+    }
+
+    $refusal = pg_product_attribute_meaning_values_refusal($after['meaning'], $options);
+
+    if ($refusal !== '') {
+        return $problem('invalid', 'options', $refusal);
     }
 
     $refusal = pg_product_attribute_options_refusal($after['kind'], $options, $after['kind'] !== $before['kind']);
@@ -497,6 +543,12 @@ function pg_product_attribute_settings_write($attribute_id, $sent, $options = nu
 
     if (($before['role'] === PG_ATTRIBUTE_ROLE_CHOICE) && ($plan['after']['role'] !== PG_ATTRIBUTE_ROLE_CHOICE)) {
         db("DELETE FROM product_groups_attributes_xref WHERE attribute_id = '" . $attribute_id . "'");
+    }
+
+    // The values were of the meaning it had; what the request gives an option
+    // of the new one is written after this.
+    if (isset($changed['meaning']) && pg_product_attribute_meaning_value_ready()) {
+        db_q("UPDATE product_attribute_options SET meaning_value = '' WHERE (product_attribute_id = ?) AND (meaning_value <> '')", array($attribute_id));
     }
 
     // The options that stay as they are take their amounts here; one the

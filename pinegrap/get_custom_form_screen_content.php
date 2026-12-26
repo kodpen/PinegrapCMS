@@ -496,7 +496,7 @@ function get_custom_form_screen_content($properties) {
                             // The SMS question has no contacts column: it
                             // starts from the person's last answer in the
                             // consent log.
-                            } else if (!$editable && $field['contact_field'] && !pg_cf_contact_column($field['contact_field'])
+                            } else if (!$editable && pg_cf_contact_sms($field['contact_field'])
                                 && (($sms_start_value = pg_cf_sms_start_value($contact)) !== '')) {
                                 $attributes['value'] = $sms_start_value;
                                 

@@ -369,7 +369,7 @@ function test_guest_page_language_the_address_wins()
 // The shells these pages print carry the direction with the language.
 function test_guest_page_language_shells_carry_the_direction()
 {
-	foreach (array('workspace_approval.php', 'workspace_guest.php', 'workspace_share.php', 'cart_quote.php', 'erp_quote.php', 'erp_accountant_download.php',
+	foreach (array('workspace_approval.php', 'workspace_guest.php', 'cart_quote.php', 'erp_quote.php', 'erp_accountant_download.php',
 		'includes/workspace/share_links.php', 'includes/workspace/share_links_board.php', 'includes/fn/prototype.php',
 		'includes/fn/prototype_links.php', 'includes/fn/prototype_phone_view.php') as $path) {
 		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);

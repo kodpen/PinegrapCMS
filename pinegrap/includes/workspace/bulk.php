@@ -1035,14 +1035,14 @@ function ws_bulk_summary_unnamed($spec, $count)
     $type = ws_change_types()[$spec['type']] ?? array('label' => $spec['type'], 'fields' => array());
 
     if ($spec['action'] === 'delete') {
-        return lang(array('string' => 'Delete {var:1} records ({var:2})', 'vars' => array($count, $type['label'])));
+        return lang(array('string' => 'Delete {var:1} record{suffix:1} ({var:2})', 'vars' => array($count, $type['label']), 'suffix' => ((int) $count === 1) ? '' : 's'));
     }
 
     $labels = array_map(function ($name) use ($type) {
         return (string) (ws_change_field($type, $name)[2] ?? $name);
     }, (array) (($spec['fields'] ?? array()) ?: array($spec['field'] ?? '')));
 
-    return lang(array('string' => '{var:1}: changed on {var:2} records ({var:3})', 'vars' => array(implode(', ', $labels), $count, $type['label'])));
+    return lang(array('string' => '{var:1}: changed on {var:2} record{suffix:2} ({var:3})', 'vars' => array(implode(', ', $labels), $count, $type['label']), 'suffix' => array('', ((int) $count === 1) ? '' : 's')));
 }
 
 /**
@@ -1096,38 +1096,38 @@ function ws_bulk_summary($spec, $count, $values = false, $named = false)
         }));
 
         return ($on_sale > 0)
-            ? lang(array('string' => 'Make {var:1} new records ({var:2}); {var:3} of them go on sale in the shop at once', 'vars' => array($count, $type['label'], $on_sale)))
-            : lang(array('string' => 'Make {var:1} new records ({var:2}), not on sale', 'vars' => array($count, $type['label'])));
+            ? lang(array('string' => 'Make {var:1} new record{suffix:1} ({var:2}); on sale in the shop at once: {var:3}', 'vars' => array($count, $type['label'], $on_sale), 'suffix' => ((int) $count === 1) ? '' : 's'))
+            : lang(array('string' => 'Make {var:1} new record{suffix:1} ({var:2}), not on sale', 'vars' => array($count, $type['label']), 'suffix' => ((int) $count === 1) ? '' : 's'));
     }
 
     if ($spec['action'] === 'delete') {
-        $text = lang(array('string' => 'Delete {var:1} records ({var:2})', 'vars' => array($count, $type['label'])));
+        $text = lang(array('string' => 'Delete {var:1} record{suffix:1} ({var:2})', 'vars' => array($count, $type['label']), 'suffix' => ((int) $count === 1) ? '' : 's'));
     } else {
         switch ($spec['operation']) {
             case 'percent':
-                $text = lang(array('string' => '{var:1}: {var:2} by {var:3}% on {var:4} records ({var:5})', 'vars' => array(
-                    $what, ($spec['value'] < 0) ? lang('lower') : lang('raise'), rtrim(rtrim(number_format(abs($spec['value']), 2, '.', ''), '0'), '.'), $count, $type['label'])));
+                $text = lang(array('string' => '{var:1}: {var:2} by {var:3}% on {var:4} record{suffix:4} ({var:5})', 'vars' => array(
+                    $what, ($spec['value'] < 0) ? lang('lower') : lang('raise'), rtrim(rtrim(number_format(abs($spec['value']), 2, '.', ''), '0'), '.'), $count, $type['label']), 'suffix' => array('', '', '', ((int) $count === 1) ? '' : 's')));
                 break;
 
             case 'add':
                 $field = ws_change_field($type, $spec['field']);
                 $amount = ($field && ($field[0] === 'money')) ? ws_money_out((int) round(abs($spec['value']))) : rtrim(rtrim(number_format(abs($spec['value']), 4, '.', ''), '0'), '.');
                 $amount = ($field && (ws_change_measure($field) !== '')) ? ws_change_show($spec['type'], $spec['field'], $amount) : $amount;
-                $text = lang(array('string' => '{var:1}: {var:2} {var:3} on {var:4} records ({var:5})', 'vars' => array(
-                    $what, ($spec['value'] < 0) ? lang('subtract') : lang('add'), $amount, $count, $type['label'])));
+                $text = lang(array('string' => '{var:1}: {var:2} {var:3} on {var:4} record{suffix:4} ({var:5})', 'vars' => array(
+                    $what, ($spec['value'] < 0) ? lang('subtract') : lang('add'), $amount, $count, $type['label']), 'suffix' => array('', '', '', ((int) $count === 1) ? '' : 's')));
                 break;
 
             case 'generate':
-                $text = lang(array('string' => '{var:1}: written by Pinegrap AI for each of {var:2} records ({var:3}) - {var:4}', 'vars' => array($what, $count, $type['label'], $spec['instruction'])));
+                $text = lang(array('string' => '{var:1}: written by Pinegrap AI for each of {var:2} record{suffix:2} ({var:3}) - {var:4}', 'vars' => array($what, $count, $type['label'], $spec['instruction']), 'suffix' => array('', ((int) $count === 1) ? '' : 's')));
                 break;
 
             case 'values':
-                $text = lang(array('string' => '{var:1}: a value of its own for each of {var:2} records ({var:3})', 'vars' => array($what, $count, $type['label'])));
+                $text = lang(array('string' => '{var:1}: a value of its own for each of {var:2} record{suffix:2} ({var:3})', 'vars' => array($what, $count, $type['label']), 'suffix' => array('', ((int) $count === 1) ? '' : 's')));
                 break;
 
             default:
-                $text = lang(array('string' => '{var:1}: set to “{var:2}” on {var:3} records ({var:4})', 'vars' => array(
-                    $what, ws_change_show($spec['type'], $spec['field'], $spec['value'], 80), $count, $type['label'])));
+                $text = lang(array('string' => '{var:1}: set to “{var:2}” on {var:3} record{suffix:3} ({var:4})', 'vars' => array(
+                    $what, ws_change_show($spec['type'], $spec['field'], $spec['value'], 80), $count, $type['label']), 'suffix' => array('', '', ((int) $count === 1) ? '' : 's')));
         }
     }
 
@@ -1243,6 +1243,9 @@ function ws_bulk_start($viewer, $change)
     $state['started_by'] = (int) $viewer['id'];
     // The products it takes off sale, for the sentence at its end.
     $state['on_sale'] = ws_off_sale_bulk_before($spec, $viewer, $match['ids']);
+    // What every visitor reads of them, for who may not open the records.
+    ws_change_open_load();
+    $state += array_filter(array('site_before' => ws_change_site_bulk_before($spec, $match['ids'])));
 
     db("UPDATE ws_ai_changes SET snapshot = '" . e(json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "',
             decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'
@@ -1682,10 +1685,10 @@ function ws_bulk_finish($viewer, $change, $spec, $state)
         ($proposer !== '') ? $proposer : ($by_ai ? 'Pinegrap AI' : 'Claude'), ws_bulk_summary($spec + array('fields' => array(), 'only_empty' => ''), (int) $state['total'], false, $named),
         (int) $state['done'], (int) $state['skipped'], (int) $state['failed']);
     $body = ((int) $change['request_id'] === 0)
-        ? lang(array('string' => 'Bulk change by {var:1}: {var:2}. {var:3} records made, {var:4} left out, {var:5} could not be made.', 'vars' => array_merge(array(ws_person_name($viewer['id'])), array_slice($vars, 1))))
+        ? lang(array('string' => 'Bulk change by {var:1}: {var:2}. {var:3} record{suffix:3} made, {var:4} left out, {var:5} could not be made.', 'vars' => array_merge(array(ws_person_name($viewer['id'])), array_slice($vars, 1)), 'suffix' => array('', '', ((int) $state['done'] === 1) ? '' : 's')))
         : ((($spec['action'] ?? '') === 'create')
-        ? lang(array('string' => 'Bulk change on {var:1}\'s proposal: {var:2}. {var:3} records made, {var:4} left out, {var:5} could not be made.', 'vars' => $vars))
-        : lang(array('string' => 'Bulk change on {var:1}\'s proposal: {var:2}. {var:3} records changed, {var:4} left as they were, {var:5} could not be changed.', 'vars' => $vars)));
+        ? lang(array('string' => 'Bulk change on {var:1}\'s proposal: {var:2}. {var:3} record{suffix:3} made, {var:4} left out, {var:5} could not be made.', 'vars' => $vars, 'suffix' => array('', '', ((int) $state['done'] === 1) ? '' : 's')))
+        : lang(array('string' => 'Bulk change on {var:1}\'s proposal: {var:2}. {var:3} record{suffix:3} changed, {var:4} left as they were, {var:5} could not be changed.', 'vars' => $vars, 'suffix' => array('', '', ((int) $state['done'] === 1) ? '' : 's'))));
 
     if (ws_bulk_work_is($spec)) {
         $body = lang(array('string' => 'On {var:1}\'s proposal: {var:2}. {var:3}', 'vars' => array($vars[0], $vars[1], ws_bulk_work_said($spec, $state))));
@@ -1701,6 +1704,16 @@ function ws_bulk_finish($viewer, $change, $spec, $state)
 
     if (!empty($state['said']) && $named) {
         $body .= "\n" . implode("\n", $state['said']);
+    }
+
+    // What every visitor reads of them, said and kept for its card.
+    $site = ws_change_site_bulk_after($spec, ws_bulk_record_ids($spec, $state), (array) ($state['site_before'] ?? array()));
+    unset($state['site_before']);
+
+    if ($site) {
+        $state = array('site' => $site) + $state;
+        ws_bulk_save_state((int) $change['id'], $state);
+        $body .= $named ? '' : "\n" . ws_change_site_bulk_said(ws_change_types()[$spec['type']], $spec['type'], $site, (int) $state['total']);
     }
 
     // Kept as well for its card, which says it once it is applied.
@@ -1735,7 +1748,7 @@ function ws_bulk_finish($viewer, $change, $spec, $state)
 
     ws_task_taken_tell($state['taken'] ?? array(), (int) $viewer['id']);
 
-    log_activity(lang(array('string' => 'a bulk change proposed in the Workspace was applied: {var:1} records changed', 'vars' => (int) $state['done'])), ws_person_name($viewer['id']));
+    log_activity(lang(array('string' => 'a bulk change proposed in the Workspace was applied: {var:1} record{suffix:1} changed', 'vars' => (int) $state['done'], 'suffix' => ((int) $state['done'] === 1) ? '' : 's')), ws_person_name($viewer['id']));
 }
 
 /**
@@ -1927,20 +1940,20 @@ function ws_bulk_js_strings()
 {
     return array(
         'bulk_label'    => lang('Bulk change'),
-        'bulk_records'  => ws_js_template('{var:1} records', 1),
+        'bulk_records'  => ws_js_template('{var:1} record{suffix:1}', 1),
         'bulk_sample'   => lang('For example'),
         'bulk_progress' => ws_js_template('{var:1} of {var:2} done', 2),
         'bulk_result'   => ws_js_template('{var:1} changed · {var:2} left as they were · {var:3} could not be changed', 3),
         'bulk_running'  => lang('Being applied…'),
-        'bulk_warning'  => ws_js_template('This changes {var:1} records at once. Go on?', 1),
-        'bulk_make_done'      => ws_js_template('A card of {var:1} product drafts is waiting for you to apply it.', 1),
+        'bulk_warning'  => ws_js_template('This changes {var:1} record{suffix:1} at once. Go on?', 1),
+        'bulk_make_done'      => ws_js_template('A card of {var:1} product draft{suffix:1} is waiting for you to apply it.', 1),
         'bulk_make_ignored'   => ws_js_template('Columns not read: {var:1}.', 1),
         'bulk_create_result'  => ws_js_template('{var:1} made · {var:2} left out · {var:3} could not be made', 3),
-        'bulk_create_warning' => ws_js_template('This makes {var:1} new records at once. Go on?', 1),
+        'bulk_create_warning' => ws_js_template('This makes {var:1} new record{suffix:1} at once. Go on?', 1),
         'bulk_rows_all'       => ws_js_template('Show all {var:1}', 1),
         'bulk_rows_fewer'     => lang('Show fewer'),
         'bulk_take_out'       => ws_js_template('Leave {var:1} out', 1),
         'bulk_apply_row'      => ws_js_template('Apply {var:1} alone', 1),
-        'bulk_delete_warning' => ws_js_template('This deletes {var:1} records at once. Records with a Recycle Bin go there; the others are deleted for good. Go on?', 1),
+        'bulk_delete_warning' => ws_js_template('This deletes {var:1} record{suffix:1} at once. Records with a Recycle Bin go there; the others are deleted for good. Go on?', 1),
     );
 }

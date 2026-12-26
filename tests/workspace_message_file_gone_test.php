@@ -49,7 +49,7 @@ $out = array();
 foreach (' . var_export($rows, true) . ' as $row) {
 	$row += array("id" => 7, "channel_id" => 1, "parent_id" => 0, "file_group" => 0, "kind" => "message", "sender_kind" => "user", "sender_id" => 1,
 		"body" => "", "deleted_at" => 0, "edited_at" => 0, "created_at" => 1, "task_id" => 0, "marked_by" => 0, "locked" => 0, "via_client_id" => 0, "file_id" => 0, "file_name" => "");
-	$payload = ws_message_payload(array("id" => 1, "role" => 0), $row, array(), array(1 => array("id" => 1, "name" => "A")), array(), array(), array("can_post" => array(1 => true)));
+	$payload = ws_message_payload(array("id" => 1, "role" => 0), $row, array(), array(1 => array("id" => 1, "name" => "A")), array(), array("can_post" => array(1 => true)));
 	$out[] = array($payload["file"] ? $payload["file"]["name"] : null, $payload["file_gone"] ?? null);
 }
 echo json_encode($out);');
