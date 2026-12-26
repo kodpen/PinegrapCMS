@@ -181,7 +181,7 @@ function pg_drawing_3d_told(array $read, array $context = array())
     if ($state === 'used') {
         $clock = $context['clock'] ?? 'pg_drawing_3d_clock';
 
-        $by = (($body->reason ?? '') === 'daily_site_drawings_used') ? 'site' : 'licence';
+        $by = array('daily_site_drawings_used' => 'site', 'applications_share_used' => 'applications')[$body->reason ?? ''] ?? 'licence';
 
         return array('message' => pg_drawing_3d_used_text($by, (string) call_user_func($clock, (int) ($context['now'] ?? time()) + $told['wait']))) + $told;
     }

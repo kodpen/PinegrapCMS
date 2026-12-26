@@ -2967,7 +2967,7 @@ function pg_subscription_price_amount($item, $product_price)
 function pg_subscription_price_effective_at($row, $item, $now)
 {
     $next = (int) ($row['next_charge_at'] ?? 0);
-    $from = (int) $now + pg_subscription_price_notice_days() * 86400;
+    $from = pg_calendar_days_later(pg_subscription_price_notice_days(), (int) $now);
 
     if ($next <= 0) {
         return 0;

@@ -49,7 +49,7 @@ function test_order_places_taken_places_to_open()
 		array(null, 3, 1, 2, 2, 'not recorded: the rest after a refund'),
 		array(null, 3, 0, 5, 3, 'never more than the line'),
 		array(null, 3, 3, 1, 0, 'all refunded'),
-		array(5, 3, 0, 3, 3, 'a figure above the line opens no more than the line'),
+		array(5, 3, 0, 3, 5, 'a line of a kind that took more places a piece opens what it took'),
 		array(3, 3, 0, 0, 0, 'nothing refunded'),
 		array(3, 3, -1, -2, 0, 'no negative units'),
 	);

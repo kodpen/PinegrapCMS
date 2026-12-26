@@ -428,18 +428,30 @@ function pg_explorer_page_mail_flows($user, $page_ids)
     }), 'name');
 }
 
+// How many flows there are, and the first five by name: a long list is cut
+// alike in every question and in the Site API's answer. Pure.
+function pg_explorer_page_mail_flows_first($names)
+{
+    return array('count' => count($names), 'names' => array_slice(array_values($names), 0, 5));
+}
+
 // What the question before a page is moved to the Recycle Bin or deleted
 // adds: the flows that send it. From the bin it is still sent, so their
 // e-mail ends with the page itself. $many: the question is about several
-// pages. Pure but for lang().
+// pages, 'bin' for all those in the Recycle Bin. Pure but for lang().
 function pg_explorer_page_mail_flows_text($names, $many)
 {
     if (!$names) {
         return '';
     }
 
-    $more = count($names) - 5;
-    $list = implode(', ', array_slice($names, 0, 5)) . (($more > 0) ? ' ' . lang(array('string' => 'and {var:1} more', 'vars' => array($more))) : '');
+    $first = pg_explorer_page_mail_flows_first($names);
+    $more = $first['count'] - count($first['names']);
+    $list = implode(', ', $first['names']) . (($more > 0) ? ' ' . lang(array('string' => 'and {var:1} more', 'vars' => array($more))) : '');
+
+    if ($many === 'bin') {
+        return lang(array('string' => 'Live flows send pages in the Recycle Bin as an e-mail: {var:1}. Once the bin is emptied, those e-mails are no longer sent.', 'vars' => array($list)));
+    }
 
     return $many
         ? lang(array('string' => 'Live flows send selected pages as an e-mail: {var:1}. Once such a page is deleted for good, that e-mail is no longer sent.', 'vars' => array($list)))

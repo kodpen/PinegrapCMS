@@ -600,11 +600,11 @@ function mp_order_tracking_method($ship_to_id, $carrier, $account) {
 // date each time would make every order look like it shipped this morning.
 //
 // A delivered package is recorded through pg_shipment_delivered(), address by
-// address, on every poll that reports it: the parcels carry the record, so
-// order.delivered is announced the first time and never again. No e-mail is
-// started (the marketplace tells its own buyer). An address without a parcel
-// number has no row to keep that record on, so it is announced only by the
-// poll whose update filled in its empty delivery date.
+// address, on every poll that reports it: the address keeps when it was
+// announced (pg_delivery_told()), so order.delivered goes out once. No e-mail
+// is started (the marketplace tells its own buyer). An address without a
+// parcel number has no row that arrives, so there the poll whose update
+// filled in its empty delivery date says that it did.
 function mp_order_mark_dates($order_id, $stage) {
 
 	db("UPDATE ship_tos SET ship_date = CURDATE()
@@ -893,6 +893,11 @@ function mp_order_apply_line_cancels($account, $package, $map) {
 		erp_order_profit_mark($order_id);
 
 	}
+
+	// An address whose last missing goods were dropped was delivered with its
+	// last arrival.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
+	pg_delivery_told_order($order_id);
 
 	return 'dropped';
 

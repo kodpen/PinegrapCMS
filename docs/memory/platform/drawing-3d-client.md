@@ -26,7 +26,7 @@ module: drawing_3d
 - Waits: `away_until` (no answer, a 404 of the address) holds every call; `draw_until` (503 `drawing_away`) holds orders and reads, not the catalogue; `used_until` holds only the number that is used up (draft, final or long); `busy_until` holds orders.
 
 ## What is kept?
-- `data/cache/drawing_3d/`: `state.json`, `catalogue.json` (a day, then its ETag), `things/`, `examples/` (30 days), `{id}.json`, `{id}.jpg`, `{id}-loop` and `{id}-still` (two days).
+- `data/cache/drawing_3d/`: `state.json` (under `state.lock`), `catalogue.json` (a day, then its ETag), `things/`, `examples/` (30 days), `{id}.json`, `{id}.jpg`, `{id}-loop` and `{id}-still` (two days).
 - The site mark: 32 random hex in the `config_text` row `drawing_3d` (JSON, field `site`; other settings of the feature go beside it). Made at the first call, sent with every one (`pg_drawing_3d_options()`); a site that cannot keep one calls nothing. The Privacy centre names it.
 
 ## How is it tried without the address?
