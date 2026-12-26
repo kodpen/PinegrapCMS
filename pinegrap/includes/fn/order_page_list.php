@@ -722,13 +722,13 @@ function pg_order_page_list_search(array $filter)
     $amount = 'FORMAT(' . pg_order_page_list_amount_sql() . ' / 100, 2)';
     $columns = array(
         'orders.order_number',
-        pg_order_page_list_customer_sql(),
-        'orders.billing_first_name',
-        'orders.billing_last_name',
+        pg_name_search_column(pg_order_page_list_customer_sql()),
+        pg_name_search_column('orders.billing_first_name'),
+        pg_name_search_column('orders.billing_last_name'),
         // The product the Products cell names: the first line's.
         "(SELECT COALESCE(NULLIF(line_product.short_description, ''), line.product_name) FROM order_items AS line LEFT JOIN products AS line_product ON line_product.id = line.product_id"
             . ' WHERE line.order_id = orders.id' . pg_order_item_active_sql('line') . ' ORDER BY line.id LIMIT 1)',
-        'user.user_username',
+        pg_name_search_column('user.user_username'),
         'orders.tracking_code',
         // The parcels' numbers, which a carrier's list and a customer's call
         // name; the Action cell opens them.

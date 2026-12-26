@@ -83,6 +83,9 @@ function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function pg_list_state($screen, $columns, $default) { return array('sorts' => $GLOBALS['case']['sort'] ? array($GLOBALS['case']['sort']) : array($default)); }
 function pg_date_input_iso($value) { return (string) $value; }
 function pg_list_order_by($levels, $sql) { return 'contacts.id'; }
+// The marks of a name are not SQLite's to compare: a name is a plain column here.
+function pg_name_search_column($expr, $in = '') { return ($in === '') ? $expr : array('expr' => $expr, 'in' => $in); }
+function pg_name_search_columns($exprs) { return array_map('pg_name_search_column', $exprs); }
 function pg_list_search_terms($search, $phones = false) { return ($search === '') ? array() : explode(' ', $search); }
 function pg_list_search_where($terms, $columns, $labels = array())
 {

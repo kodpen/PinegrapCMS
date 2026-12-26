@@ -154,11 +154,11 @@ function test_contact_list_filter_advanced_boxes()
 	pg_assert_true($list['advanced']);
 	pg_assert_contains('(((SELECT 1 FROM contacts_contact_groups_xref WHERE (contacts_contact_groups_xref.contact_id = contacts.id) AND (contacts_contact_groups_xref.contact_group_id IN (?)) LIMIT 1) = 1) OR (NOT EXISTS (', $list['where'], 'a typed box leaves few contacts to ask');
 	pg_assert_same('7', end($list['params']), 'the groups come after the boxes');
-	pg_assert_contains('(contacts.last_name LIKE ?)', $list['where']);
+	pg_assert_contains('CONVERT(contacts.last_name USING utf8mb4) COLLATE utf8mb4_unicode_520_ci LIKE ?', $list['where'], 'a name, found without its marks');
 	pg_assert_contains("(contacts.opt_in = '0')", $list['where']);
 	pg_assert_contains("(contacts.expiration_date IS NULL)))", $list['where'], 'the active member condition');
 	pg_assert_contains('(contacts.affiliate_code LIKE ?)', $list['where']);
-	pg_assert_true(in_array('%Kaya%', $list['params'], true));
+	pg_assert_true(in_array('%kaya%', $list['params'], true));
 	pg_assert_true(in_array('%A\\%%', $list['params'], true), 'a typed % is a plain character');
 	pg_assert_same(contact_list_test_placeholders($list), count($list['params']), 'one value per placeholder');
 	pg_assert_same(substr_count($list['where'], '('), substr_count($list['where'], ')'), 'balanced brackets');
@@ -368,7 +368,7 @@ function test_contact_list_filter_box_matches_like_the_search()
 {
 	contact_list_test_state(array('advanced_filters' => true, 'contact_groups' => array('3'), 'first_name' => 'AÇIKLAMA'));
 	$list = pg_contact_list_filter(array('role' => 0, 'id' => 1), 'default', array());
-	$expected = pg_list_search_where(array('AÇIKLAMA'), array('contacts.first_name'));
+	$expected = pg_list_search_where(array('AÇIKLAMA'), array(pg_name_search_column('contacts.first_name')));
 
 	pg_assert_contains($expected['sql'], $list['where'], 'the box condition is the search condition');
 	pg_assert_same(contact_list_test_placeholders($list), count($list['params']), 'one value per placeholder');

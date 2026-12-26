@@ -55,6 +55,10 @@ function pg_contact_heading_name($contact)
 	return '';
 }
 
+// The spellings of a name are tests/name_search_test.php's to compare.
+function pg_name_search_sql($expr, $word) { return '(' . $expr . " LIKE '%" . $word . "%')"; }
+function pg_name_search_first_sql($exprs, $word) { return ''; }
+
 // The contacts of the groups given to user 21: contact 7 alone.
 function pg_contact_owner_sql($user_id, $column) { return $column . ' IN (' . (((int) $user_id === 21) ? '7' : '0') . ')'; }
 

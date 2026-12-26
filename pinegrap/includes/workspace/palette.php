@@ -713,7 +713,7 @@ function ws_palette_people($viewer, $query, $channel_id, $limit)
     $people = array();
 
     foreach (ws_team_members() as $person) {
-        if (($query === '') || ws_text_contains($person['name'], $query) || ws_text_contains($person['username'], $query)) {
+        if (($query === '') || pg_name_search_matches($person['name'], $query) || pg_name_search_matches($person['username'], $query)) {
             $people[] = $person;
         }
     }
