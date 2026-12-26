@@ -601,6 +601,11 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
         $row['line'] .= (($row['line'] !== '') ? ' · ' : '') . (string) $entry['approvals'];
     }
 
+    // Pressed once and left waiting, as a picture of it could not be put.
+    if (($status === 'pending') && $sees && ((string) ($change['error'] ?? '') !== '')) {
+        $row['line'] = lang(array('string' => 'Not applied yet: {var:1}', 'vars' => (string) $change['error'])) . (($row['line'] !== '') ? ' · ' . $row['line'] : '');
+    }
+
     // A proposal still pending is decided on the card in every state but
     // working: also on a job its run left (cancelled while it waited).
     // "See the difference" opens its drawer (assist_diff.php).
@@ -832,7 +837,7 @@ function ws_assist_card_row_html($row, $pill)
     return '<div class="pg-card-inner-row ws-assist-row" role="listitem">'
         . '<span class="pg-icon-tile pg-tone-' . h($row['tile']['tone']) . '" aria-hidden="true"><i class="bi ' . h($row['tile']['icon']) . '"></i></span>'
         . '<div class="ws-assist-row-text"><strong class="ws-assist-row-title" title="' . h($row['title']) . '">' . h($row['title']) . '</strong>'
-        . (((string) $row['line'] !== '') ? '<span class="pg-text-meta ws-assist-row-line">' . h($row['line']) . '</span>' : '') . ($row['choices_html'] ?? '') . '</div>'
+        . (((string) $row['line'] !== '') ? '<span class="pg-text-meta ws-assist-row-line">' . h($row['line']) . '</span>' : '') . ($row['pictures_html'] ?? '') . ($row['choices_html'] ?? '') . '</div>'
         . (($side !== '') ? '<div class="ws-assist-row-side">' . $side . '</div>' : '')
         . '</div>';
 }
@@ -875,9 +880,10 @@ function ws_assist_cards_map($viewer, $ids, $changes)
         $items[(int) $item['job_id']][] = $item;
     }
 
-    // A translation's row names its languages, so only its fields are read.
-    foreach ((array) db_items("SELECT id, assist_job_id, record_type, record_id, status, error,
-        IF(record_type IN ('translation', 'record_translation'), fields, '') AS fields
+    // A translation's row names its languages and one with a picture shows
+    // it (assist_picture_card.php), so only their fields are read.
+    foreach ((array) db_items("SELECT id, assist_job_id, record_type, record_id, action, status, error,
+        IF(record_type IN ('translation', 'record_translation') OR fields REGEXP '\"[mp][1-9][0-9]{0,3}\"', fields, '') AS fields
         FROM ws_ai_changes WHERE assist_job_id IN (" . implode(',', $job_ids) . ") ORDER BY id") as $change) {
         $proposed[(int) $change['assist_job_id']][] = $change;
     }
@@ -903,6 +909,12 @@ function ws_assist_cards_map($viewer, $ids, $changes)
     }
 
     $made = $made ? ws_assist_made_rows($viewer, $made) : array();
+    $pictures = array();
+
+    if (preg_grep('/"[mp][1-9]/', array_column($proposed ? array_merge(...array_values($proposed)) : array(), 'fields'))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_card.php');
+        $pictures = array_map('ws_assist_picture_row_html', ws_assist_picture_sides($viewer, array_merge(...array_values($proposed))));
+    }
 
     foreach ($jobs as $job) {
         $message_id = (int) $job['message_id'];
@@ -933,6 +945,14 @@ function ws_assist_cards_map($viewer, $ids, $changes)
         // Each record's checks of the instruction (assist_record_new.php).
         $card = function_exists('ws_assist_checks_card') ? ws_assist_checks_card($card, $job, $items[(int) $job['id']] ?? array(), $proposed[(int) $job['id']] ?? array()) : $card;
         $card['rule'] = ws_assist_notes_card_rule($viewer, $job, $card['state']);
+
+        // The pictures a proposal puts, for a reader of its values.
+        foreach ($card['rows'] as $at => $row) {
+            if (isset($pictures[(int) $row['change']]) && empty($row['closed']) && empty($entries[(int) $row['change']]['hidden'])) {
+                $card['rows'][$at]['pictures_html'] = $pictures[(int) $row['change']];
+            }
+        }
+
         $config = json_decode((string) $job['config'], true);
 
         // A working card that shows no progress keeps to its line and Stop.

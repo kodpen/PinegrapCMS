@@ -2723,6 +2723,7 @@
     "{var:1} pictures, {var:2} vectors": "{var:1} resim, {var:2} vektör",
     "{var:1} pictures.": "{var:1} resim.",
     "{var:1} picture{suffix:1}": "{var:1} görsel",
+    "{var:1} picture{suffix:1} put: {var:2}": "{var:1} görsel konuldu: {var:2}",
     "{var:1} pieces give one, {var:2} give two": "{var:1} adette bir, {var:2} adette iki",
     "{var:1} piece{suffix:1}": "{var:1} adet",
     "{var:1} pinned a message to the top of the channel, asked by {var:2}.": "{var:1}, {var:2} istediği için bir mesajı kanalın üstüne sabitledi.",

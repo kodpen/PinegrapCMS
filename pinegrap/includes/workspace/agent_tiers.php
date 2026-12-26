@@ -99,7 +99,7 @@ function ws_change_tier($type, $action, $fields = array(), $types = null)
     }
 
     foreach ((array) $fields as $field) {
-        $spec = $kind['fields'][(string) $field] ?? null;
+        $spec = $kind['fields'][(string) $field] ?? ($kind['job'][(string) $field] ?? null);
 
         // A kind whose new record is as reversible as a change to it (a file
         // saved from a canvas goes to the bin like any file) counts its
@@ -312,7 +312,7 @@ function ws_agent_undo_reverse($row, $types = null)
     $out = array();
 
     foreach (is_array($fields) ? $fields : array() as $item) {
-        $spec = $kind['fields'][(string) ($item['name'] ?? '')] ?? null;
+        $spec = $kind['fields'][(string) ($item['name'] ?? '')] ?? ($kind['job'][(string) ($item['name'] ?? '')] ?? null);
 
         if (!$spec || ((string) ($spec[3] ?? '') === '')) {
             return null;

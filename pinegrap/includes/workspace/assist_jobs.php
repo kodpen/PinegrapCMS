@@ -1733,9 +1733,19 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 return $refused($action);
             }
 
+            // A picture it made or chose, by the job's own id (assist_picture.php).
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+            $args = ws_assist_picture_args($row, $state, $job, $args);
+
+            if (isset($args['error'])) {
+                return array('error' => $args['error']);
+            }
+
             // A trial keeps it as a trial proposal, never applied (assist_trial.php).
             if (!empty($job['trial'])) {
-                return function_exists('ws_assist_trial_propose') ? ws_assist_trial_propose($row, $state, $job, $args) : array('error' => 'Nothing is written in a trial.');
+                return function_exists('ws_assist_trial_propose') ? ws_assist_picture_within((int) $job['id'], function () use ($row, &$state, $job, $args) {
+                    return ws_assist_trial_propose($row, $state, $job, $args);
+                }) : array('error' => 'Nothing is written in a trial.');
             }
 
             $over = ws_assist_change_refusal((array) ($state['proposals']['changes'] ?? array()), $type . ':' . $action . ':' . $id, (int) ($state['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT));
@@ -1749,7 +1759,9 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 return array('error' => $over);
             }
 
-            $proposed = ws_ai_propose_change($row, $state, $args);
+            $proposed = ws_assist_picture_within((int) $job['id'], function () use ($row, &$state, $args) {
+                return ws_ai_propose_change($row, $state, $args);
+            });
             $rule = trim(mb_substr((string) ($args['rule'] ?? ''), 0, WS_ASSIST_RULE_MAX));
 
             // The rule it followed is shown in the proposal's drawer (assist_diff.php).
@@ -1876,9 +1888,13 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 function ws_assist_changes_input($changes, $row)
 {
     $rows = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
 
     foreach (array_chunk(array_values((array) $changes), WS_CHANGES_PER_ANSWER) as $batch) {
-        $checked = ws_changes_input($batch, (int) $row['requested_by'], (int) $row['channel_id']);
+        $checked = ws_assist_picture_within((int) ($row['assist_job_id'] ?? 0), function () use ($batch, $row) {
+            return ws_changes_input($batch, (int) $row['requested_by'], (int) $row['channel_id']);
+        });
 
         if (!$checked['ok']) {
             return $checked;

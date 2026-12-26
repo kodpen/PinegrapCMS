@@ -567,23 +567,51 @@ function ws_talk_picture_copy($file, $folder, $user)
         }
     }
 
+    $made = ws_talk_picture_copied($file, $folder, $user);
+
+    if (isset($made['error'])) {
+        return '';
+    }
+
+    if (!is_dir(dirname($memo))) {
+        @mkdir(dirname($memo), 0755, true);
+    }
+
+    @file_put_contents($memo, json_encode(array('id' => $made['id'])));
+    log_activity(lang(array('string' => 'file ({var:1}) was copied from the assistant\'s talk', 'vars' => array($made['name']))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
+
+    return $made['name'];
+}
+
+/**
+ * A new file of a folder with the bytes and the layers of a private picture:
+ * a talk's, or one a flow's assistant made (assist_picture.php).
+ *
+ * @param array $file   id, name
+ * @param int   $folder
+ * @param array $user
+ * @return array error, or id, name
+ */
+function ws_talk_picture_copied($file, $folder, $user)
+{
+    $refused = array('error' => lang('The picture could not be added.'));
+
     // Through the local copy: a file kept in object storage is fetched.
     $source = function_exists('pg_file_local_copy') ? pg_file_local_copy((int) $file['id']) : '';
     $bytes = (($source !== '') && is_file($source)) ? @file_get_contents($source) : false;
 
     if (($bytes === false) || !function_exists('pg_image_editor_canvas_file_add')) {
-        return '';
+        return $refused;
     }
 
     $extension = strtolower((string) pathinfo((string) $file['name'], PATHINFO_EXTENSION));
     $added = pg_image_editor_canvas_file_add($bytes, (string) $file['name'], (int) $folder, ($extension === 'jpg') ? 'jpeg' : $extension, (int) $user['id']);
 
     if (!$added['ok']) {
-        return '';
+        return $refused;
     }
 
     $id = (int) $added['id'];
-    $name = (string) $added['name'];
 
     // The layers go with it: the copy opens in the Artifact Canvas as the
     // original does.
@@ -593,12 +621,5 @@ function ws_talk_picture_copy($file, $folder, $user)
         pg_image_editor_canvas_keep($id, $doc, (int) $user['id'], 'agent', true);
     }
 
-    if (!is_dir(dirname($memo))) {
-        @mkdir(dirname($memo), 0755, true);
-    }
-
-    @file_put_contents($memo, json_encode(array('id' => $id)));
-    log_activity(lang(array('string' => 'file ({var:1}) was copied from the assistant\'s talk', 'vars' => array($name))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
-
-    return $name;
+    return array('id' => $id, 'name' => (string) $added['name']);
 }

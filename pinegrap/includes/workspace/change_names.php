@@ -113,6 +113,8 @@ function ws_change_decision_unsaid($type)
         'user'             => array('email'),
         'product'          => array('order_receipt_bcc_email_address', 'email_bcc'),
         'form'             => array('answers'),
+        // The bytes of a file's picture: a line of its own names what was put.
+        'file'             => array('picture'),
         // An event is open by one of its calendars, not by each of them.
         'calendar_event'   => array('calendar_ids'),
         'form_new'         => array('notify_email'),

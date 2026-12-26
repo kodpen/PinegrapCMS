@@ -78,6 +78,49 @@
     border-radius: var(--pg-radius-sm);
     object-fit: cover;
   }
+  /* The pictures a proposal puts on its record, the ones that go before
+     them: on the card's row and in "See the difference". */
+  .ws-assist-pics,
+  .ws-assist-pics-side {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .ws-assist-pics {
+    margin: 6px 0 4px;
+  }
+  .ws-assist-pic {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 40px;
+    border-radius: var(--pg-radius-sm);
+    box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent);
+    color: var(--pg-text-meta);
+    object-fit: cover;
+  }
+  .ws-diff-pics {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ws-diff-pic {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .ws-diff-pic-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
   .ws-assist-row-text {
     display: flex;
     flex: 1 1 8rem;

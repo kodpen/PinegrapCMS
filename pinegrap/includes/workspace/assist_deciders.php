@@ -71,6 +71,11 @@ function ws_assist_approvals_of($lines, $change_id)
         $values = (array) ($line['values'] ?? array());
         $by = (int) ($values['by'] ?? 0);
 
+        // A picture that could not be put: the approvals start again.
+        if (((string) ($line['kind'] ?? '') === 'not_applied') && !empty($values['waits']) && ((int) ($values['change'] ?? 0) === (int) $change_id)) {
+            $out = array();
+        }
+
         if (((string) ($line['kind'] ?? '') === 'approved') && ((int) ($values['change'] ?? 0) === (int) $change_id) && ($by > 0) && !in_array($by, $out, true)) {
             $out[] = $by;
         }

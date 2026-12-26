@@ -2692,7 +2692,7 @@ function pg_look_examples_assist_card_pattern($p)
                 'decided_by' => 'Ayşe', 'undone_by' => ($status === 'undone') ? 'Erdal' : '', 'undone' => ($status === 'undone') ? '09:41' : ''),
         );
     };
-    $card = function ($row, $statuses, $pairs, $made = array()) use ($items, $now) {
+    $card = function ($row, $statuses, $pairs, $made = array(), $pictures = array()) use ($items, $now) {
         $changes = array();
         $entries = array();
 
@@ -2703,7 +2703,14 @@ function pg_look_examples_assist_card_pattern($p)
 
         $reader = array('sees' => array('page' => true), 'may_stop' => true, 'run_url' => '#', 'actor' => 'Ayşe', 'stopped_by' => '');
 
-        return ws_assist_card_html(array('made' => $made, 'base' => '') + ws_assist_card_data($row, $items($statuses), $changes, $entries, $reader, $now));
+        $data = ws_assist_card_data($row, $items($statuses), $changes, $entries, $reader, $now);
+
+        // The first proposal of the waiting card puts pictures on its record.
+        if ($made && $pictures) {
+            $data['rows'][0]['pictures_html'] = ws_assist_picture_row_html($pictures);
+        }
+
+        return ws_assist_card_html(array('made' => $made, 'base' => '') + $data);
     };
     $question = json_encode(array('text' => lang('The campaign is over. Take the page out of search?'), 'choices' => array(lang('Take out'), lang('Add a note'))));
     $long = array_fill(0, 12, array('nothing'));
@@ -2720,12 +2727,22 @@ function pg_look_examples_assist_card_pattern($p)
 
     $made[] = ws_assist_made_row(array('kind' => 'design', 'file_id' => 3), null, 'folder');
 
+    // A proposal that puts one of them and a free photo in place of a picture.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_card.php');
+    $picture = function ($title, $alt, $credit, $new) use ($thumb) {
+        return array('id' => '', 'title' => $title, 'alt' => $alt, 'credit' => $credit, 'thumb' => $thumb, 'note' => '', 'new' => $new);
+    };
+    $pictures = array(array('from' => array($picture('winter.jpg', '', '', false)), 'to' => array(
+        $picture('winter-garden.png', lang('Snow on a garden fence'), '', true),
+        $picture('garden.jpg', lang('A garden in winter'), lang(array('string' => 'Photo by {var:1} via Openverse', 'vars' => 'Ada Example')) . ' · ' . lang('CC0 (no rights reserved)'), true),
+    )));
+
     return array(
         'id'      => 'pattern-assist-card',
         'title'   => lang('Assistant work card'),
-        'classes' => array('.pg-card-inner', '.ws-assist-card', '.ws-assist-head', '.ws-assist-mark', '.ws-assist-title', '.ws-assist-pill', '.ws-assist-progress', '.ws-assist-line', '.ws-assist-made-head', '.ws-assist-made-row', '.ws-assist-made-thumb', '.ws-assist-rows', '.ws-assist-row', '.ws-assist-row-text', '.ws-assist-row-title', '.ws-assist-row-side', '.ws-assist-question', '.ws-assist-question-head', '.ws-assist-question-text', '.ws-assist-choices', '.ws-assist-stats', '.ws-assist-foot', '.ws-assist-note', '.ws-assist-time', '.pg-pill', '.pg-icon-tile', '.pg-icon-button'),
+        'classes' => array('.pg-card-inner', '.ws-assist-card', '.ws-assist-head', '.ws-assist-mark', '.ws-assist-title', '.ws-assist-pill', '.ws-assist-progress', '.ws-assist-line', '.ws-assist-made-head', '.ws-assist-made-row', '.ws-assist-made-thumb', '.ws-assist-pics', '.ws-assist-pic', '.ws-assist-rows', '.ws-assist-row', '.ws-assist-row-text', '.ws-assist-row-title', '.ws-assist-row-side', '.ws-assist-question', '.ws-assist-question-head', '.ws-assist-question-text', '.ws-assist-choices', '.ws-assist-stats', '.ws-assist-foot', '.ws-assist-note', '.ws-assist-time', '.pg-pill', '.pg-icon-tile', '.pg-icon-button'),
         'html'    => '<div class="d-flex flex-column gap-3">' . $card($job(1, 'running', ''), array(array('applied'), array('proposed'), array('nothing'), array('running'), array('queued'), array('queued')), array($change(1, 'applied', true, 'Erdal'), $change(2, 'pending', true)))
-            . $card($job(2, 'waiting', '', array('decide_until' => $now + 23 * 3600)), array_merge(array(array('proposed'), array('proposed'), array('nothing'), array('question', $question), array('skipped')), $long), array($change(1, 'pending', true), $change(2, 'pending', true)), $made)
+            . $card($job(2, 'waiting', '', array('decide_until' => $now + 23 * 3600)), array_merge(array(array('proposed'), array('proposed'), array('nothing'), array('question', $question), array('skipped')), $long), array($change(1, 'pending', true), $change(2, 'pending', true)), $made, $pictures)
             . $card($job(3, 'done', 'changed', array('finished_at' => $now, 'tokens_in' => 18000, 'tokens_out' => 200)), array_merge(array(array('applied'), array('rejected'), array('applied'), array('applied')), $long),
                 array($change(1, 'applied', false, 'Erdal'), $change(2, 'dismissed', false), $applied(3, 'applied'), $applied(4, 'undone'))) . '</div>'
             . '<p class="pg-text-meta">' . h(lang('From a flow\'s report channel: the one message of an assistant\'s job, kept up to date while it works. Working shows the bar and the record in hand; Waiting a row a proposal with See the difference, Approve and Dismiss, the questions and Approve all; Done what was applied and the run\'s figures. A reader sees only the buttons of what they may decide.')) . '</p>'

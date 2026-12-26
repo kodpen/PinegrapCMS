@@ -18,6 +18,7 @@ description: Start file of the flow box "Complete with an assistant" (kind assis
 - Assistants: Claude `-claude.md`, `-claude-end.md`; app agents and MCP agents `-agents.md`, `-agents-mcp.md`; "If it does not answer" `-fallback.md`; "Second pair of eyes" `-second.md`.
 - The work card: `-card.md`; questions and replies: `-answers.md`; "See the difference": `-diff.md`; the job record in the run view: `-record.md`; working notes and "Add to memory": `-notes.md`.
 - Areas' own parts: translations `-translations.md`; page text and review dates `-page-text.md`; comments, SEO problems, redirects `-upkeep.md`; new forms `-form-new.md`; new pages and "May publish" `-page-new.md`; new records and products `-record-new.md`.
+- What it reads beside records: `-reading.md`; what it makes: `-made.md`; a picture on a record: `-picture.md`.
 - Instruction helpers: ready instructions and the nine ready flows `-ready.md`; the checklist `-checks.md`; outside sources `-outside.md`.
 - "Try": `-trial.md`, `-trial-guard.md`. Site Settings card "Assistant jobs in flows": `-site-card.md`; its keys: `-site.md`. The pictures: `-drawing.md`.
 

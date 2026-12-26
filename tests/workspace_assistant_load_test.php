@@ -63,6 +63,10 @@ function test_what_names_the_assistants_files_loads_them_first()
 		'ws_canvas_ai_photo_step'      => 'includes/workspace/canvas_photos.php',
 		'ws_canvas_ai_photo_pictures'  => 'includes/workspace/canvas_photos.php',
 		'ws_canvas_ai_photo_search'    => 'includes/workspace/canvas_photos.php',
+		'ws_assist_picture_choose'     => 'includes/workspace/canvas_photos.php',
+		'ws_assist_picture_credit'     => 'includes/workspace/canvas_photos.php',
+		'ws_assist_picture_photo'      => 'includes/workspace/canvas_photos.php',
+		'ws_assist_picture_bytes_of'   => 'includes/workspace/canvas_photos.php',
 	);
 	$groups = array(
 		'includes/workspace/ai_kind_files.php' => file_loads_reach('includes/workspace/ai_kind_files.php'),

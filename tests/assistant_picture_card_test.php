@@ -118,7 +118,8 @@ function test_assistant_picture_copy_memo()
 
 	pg_assert_contains('ws_talk_picture_copy_path(', $copy);
 	pg_assert_contains("AND folder = '\" . (int) \$folder", $copy, 'the copy made before is used while it is still in the folder');
-	pg_assert_contains('pg_image_editor_canvas_open_doc(', $copy, 'the layers go with the copy');
+	pg_assert_contains('ws_talk_picture_copied(', $copy);
+	pg_assert_contains('pg_image_editor_canvas_open_doc(', assistant_picture_card_test_source('includes/workspace/assistant_talk_picture.php', 'ws_talk_picture_copied'), 'the layers go with the copy');
 }
 
 // The public folder: the product upload folder, else "Products" under the

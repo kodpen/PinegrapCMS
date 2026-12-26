@@ -368,8 +368,11 @@ function ws_assist_making_tools($job)
         return $plain($name, $description, $properties, $required);
     };
     $picture = ws_talk_picture_tool($tool, 'job');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+    $photos = ws_canvas_ai_photo_tool($tool);
+    $photos['function']['description'] .= ws_assist_picture_words();
 
-    return array_merge(array(ws_canvas_ai_photo_tool($tool)), $picture ? array($picture) : array(), ws_canvas_ai_tools($tool));
+    return array_merge(array($photos), $picture ? array($picture) : array(), ws_canvas_ai_tools($tool));
 }
 
 /**
@@ -539,6 +542,9 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
     }
 
     $made = ($name === 'draw_canvas') ? ws_assist_making_design($job, $config, $actor, $args) : ws_assist_making_picture($job, $config, $actor, $args);
+    // What it shows, for whoever cannot see it where it is put.
+    $shows = array_filter(array_map('trim', array_filter(array($args['alt'] ?? '', $args['name'] ?? ''), 'is_string')), 'strlen');
+    $made += array('alt' => mb_substr((string) reset($shows), 0, 250));
     $kept = isset($made['error']) ? $made : ws_assist_making_keep($job, $token, $made);
 
     if (isset($kept['error'])) {
@@ -832,6 +838,7 @@ function ws_assist_making_keep($job, $token, $made)
         'name'   => (string) db_value("SELECT name FROM files WHERE id = '" . $file_id . "'"),
         'width'  => (int) $made['width'],
         'height' => (int) $made['height'],
+        'alt'    => (string) ($made['alt'] ?? ''),
         'time'   => time(),
     ));
 

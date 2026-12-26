@@ -479,6 +479,11 @@ function ws_pr_check($viewer, $action, $record, $values)
             $found = array_merge($found, array_keys(ws_talk_picture_named($names, (int) $viewer['id'])));
         }
 
+        // Those of the assistant's job whose change this is, by its own ids.
+        if (function_exists('ws_assist_picture_known') && preg_grep('/^[mp][1-9][0-9]*$/D', $names)) {
+            $found = array_merge($found, ws_assist_picture_known());
+        }
+
         foreach ($names as $name) {
             if (!in_array($name, $found, true)) {
                 return lang(array('string' => '{var:1} is not a picture of the file manager you may use.', 'vars' => $name));

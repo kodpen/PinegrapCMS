@@ -645,6 +645,10 @@ function ws_change_types()
                 'format' => array('enum', array('jpeg', 'png', 'webp', 'avif', 'pptx'), lang('Format'), ''),
             ),
             'create_reversible' => true,
+            // Another picture in the file's place (assist_picture.php).
+            'job'      => array(
+                'picture' => array('file_picture', 0, lang('Picture'), 'id'),
+            ),
         ),
         // An offer is switched on or off, described and dated here. A new
         // one takes its conditions and results as POST /offers does and is
@@ -1106,7 +1110,9 @@ function ws_change_card_only($type, $names)
 }
 
 /**
- * The field of a kind of record, whichever list it is in.
+ * The field of a kind of record, whichever list it is in. `job` lists the
+ * fields only a flow's assistant job sets (assist_picture.php): no other
+ * change may give them (ws_changes_input()).
  *
  * @param array  $type
  * @param string $name
@@ -1114,7 +1120,7 @@ function ws_change_card_only($type, $names)
  */
 function ws_change_field($type, $name)
 {
-    return $type['fields'][$name] ?? ($type['create'][$name] ?? ($type['members'][$name] ?? ($type['ship'][$name] ?? ($type['update'][$name] ?? null))));
+    return $type['fields'][$name] ?? ($type['create'][$name] ?? ($type['members'][$name] ?? ($type['ship'][$name] ?? ($type['update'][$name] ?? ($type['job'][$name] ?? null)))));
 }
 
 /**
@@ -1451,6 +1457,12 @@ function ws_change_value($field, $value)
         // (change_page.php).
         case 'page_address':
             return function_exists('ws_page_reach_address_value') ? ws_page_reach_address_value($value) : null;
+        // A picture an assistant's job made or chose (assist_picture.php).
+        case 'file_picture':
+        case 'page_pictures':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+
+            return ws_assist_picture_value($field, $value);
     }
 
     return null;
@@ -2423,6 +2435,12 @@ function ws_change_current_value($field, $row)
         case 'email':
             return trim(pg_privacy_shown_address($raw));
 
+        // A file's picture is compared by its bytes.
+        case 'file_picture':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+
+            return ws_assist_picture_sum((int) $raw);
+
         default:
             return trim((string) $raw);
     }
@@ -2554,7 +2572,8 @@ function ws_change_record($type, $id)
         $row['__tracking_numbers'] = ws_change_order_tracking($row['id']);
     }
 
-    if ($type === 'product') {
+    // A new product by its pictures and options too, so its Undo finds it as made.
+    if (($type === 'product') || ($type === 'product_new')) {
         $row = ws_pf_record(ws_pr_record($row));
     }
 
@@ -3416,6 +3435,12 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 }
             }
 
+            if (array_key_exists('picture', $values)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+
+                return (string) (ws_assist_picture_target($viewer, (int) $record['id'])['error'] ?? '');
+            }
+
             return '';
 
         case 'offer':
@@ -4039,6 +4064,11 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
         $allowed = ws_change_fields_for($types[$type], $action);
         $fields = is_array($change['fields'] ?? null) ? $change['fields'] : array();
 
+        // Those only an assistant's job sets, while its change is checked.
+        if (!empty($types[$type]['job']) && function_exists('ws_assist_picture_job') && (ws_assist_picture_job() > 0)) {
+            $allowed += $types[$type]['job'];
+        }
+
         // A task's parts by name or number, in the shape its fields keep
         // (task_whole.php).
         if (($type === 'task') && ($action !== 'delete') && !empty($fields)) {
@@ -4245,7 +4275,9 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
 
             if ($action === 'update') {
                 // A reason on its own changes nothing; a move does.
-                if (!ws_change_does_something($type, $types[$type]['fields'], $list)) {
+                $sets = $types[$type]['fields'] + ($types[$type]['job'] ?? array());
+
+                if (!ws_change_does_something($type, $sets, $list)) {
                     $asked = array_map(function ($name) {
                         return array('name' => $name);
                     }, array_keys($fields));
@@ -4253,7 +4285,7 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                     // same: what was asked for is what the record holds, not
                     // a change that could never do anything.
                     return $refuse(lang('Nothing in it differs from what the record holds now.'))
-                        + array('same' => ws_change_does_something($type, $types[$type]['fields'], $asked));
+                        + array('same' => ws_change_does_something($type, $sets, $asked));
                 }
             }
 
@@ -4810,6 +4842,14 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
         case 'market_prices':
         case 'zones':
             return ws_pr_show($field, $value, $limit);
+
+        case 'file_picture':
+            return ((string) $value === '') ? lang('(empty)') : lang('another picture');
+
+        case 'page_pictures':
+            $count = count((array) $value);
+
+            return lang(array('string' => '{var:1} picture{suffix:1}', 'vars' => $count, 'suffix' => ($count === 1) ? '' : 's'));
     }
 
     // Descriptions may carry markup: the card shows the words. A field that
@@ -4897,6 +4937,12 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
     // The new records they name (change_new.php).
     $new_cards = ws_change_new_cards($rows);
     $rows = $new_cards['rows'];
+
+    // The pictures a flow's assistant puts on a record, by their names.
+    if (preg_grep('/"[mp][1-9][0-9]{0,3}"/', array_column($rows, 'fields')) && array_filter(array_column($rows, 'assist_job_id'))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_card.php');
+        $rows = ws_assist_picture_worded($viewer, $rows);
+    }
 
     // Their records, a kind at a time, for a reader held to some of them.
     if (((int) $viewer['role'] >= 3) && array_intersect(array_column($rows, 'record_type'), ws_change_asked_together())) {
@@ -5722,7 +5768,17 @@ function ws_change_apply_record_check($viewer, $change)
         $values = $pressed['values'];
     }
 
-    $check = ws_change_check($viewer, $type, $action, $record, ($action === 'delete') ? array() : $values);
+    $ask = function () use ($viewer, $type, $action, $record, $values) {
+        return ws_change_check($viewer, $type, $action, $record, ($action === 'delete') ? array() : $values);
+    };
+
+    // A job's change may name the pictures of that job (assist_picture.php).
+    if ((int) ($change['assist_job_id'] ?? 0) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+        $check = ws_assist_picture_within((int) $change['assist_job_id'], $ask);
+    } else {
+        $check = $ask();
+    }
 
     if ($check !== '') {
         return $fail($check);
@@ -5846,6 +5902,23 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         return $fail($laid['error'], $laid['stale']);
     }
 
+    // The pictures of an assistant's job become files now. What cannot be put
+    // leaves the proposal waiting, with the reason on its card.
+    $pictures = ((int) ($change['assist_job_id'] ?? 0) > 0) ? ws_assist_pictures_lay($viewer, $change, $laid) : null;
+
+    if (isset($pictures['error'])) {
+        db_q("UPDATE ws_ai_changes SET status = 'pending', error = ?, decided_by = 0, decided_at = 0 WHERE id = ?", array(mb_substr($pictures['error'], 0, 250), (int) $change['id']));
+        ws_assist_pictures_wait($change, $pictures['error']);
+
+        return $fail($pictures['error']);
+    }
+
+    if ($pictures !== null) {
+        $laid = $pictures + $laid;
+        $change['fields'] = (string) json_encode($laid['fields'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        db_q("UPDATE ws_ai_changes SET fields = ? WHERE id = ?", array($change['fields'], (int) $change['id']));
+    }
+
     $record = $laid['record'];
     $fields = $laid['fields'];
     $values = $laid['values'];
@@ -5878,6 +5951,12 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     }
 
     $record_id = ($action === 'create') ? (int) $done['id'] : (int) $change['record_id'];
+
+    // The pictures put, by name and with a photo's credit.
+    if ($pictures !== null) {
+        $done['notice'] = trim((string) ($done['notice'] ?? '') . "\n" . $pictures['said']);
+        ws_change_log($pictures['said']);
+    }
 
     // What the writer has to say beside the change itself, such as where a
     // cancelled order's units went: in the decision, and to who applied it,
@@ -8446,6 +8525,25 @@ function ws_change_write_file($viewer, $action, $record, $values)
     }
 
     $parts = array();
+
+    // Another picture in its place (assist_picture.php); its own row is
+    // written with it.
+    if (array_key_exists('picture', $values)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+        $refused = ws_assist_picture_file_write($viewer, $record, (string) $values['picture']);
+
+        if ($refused !== '') {
+            return array('ok' => false, 'error' => $refused, 'id' => $id);
+        }
+
+        pg_cloudflare_note_files(array($id));
+
+        if (count($values) === 1) {
+            ws_change_log(lang(array('string' => 'File ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => (string) $record['name'])));
+
+            return array('ok' => true, 'error' => '', 'id' => $id);
+        }
+    }
 
     if (array_key_exists('description', $values)) {
         $parts[] = "description = '" . e((string) $values['description']) . "'";
