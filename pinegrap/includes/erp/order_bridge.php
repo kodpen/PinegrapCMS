@@ -476,13 +476,19 @@ function erp_order_line_without_tax($line, $tax)
 
 /**
  * A line whose quantity times its unit price is not its line total, for a
- * reader that multiplies the two and is told no line total: the unit price a
- * hundredth or so up and the difference as a discount, so that the reader
- * comes to the line's own amount and keeps its quantity. A line of 0 whose
- * rounded price would come to a hundredth goes at a price of 0. Any other
- * line, one below zero included, is given back as it is. Pure.
+ * reader that multiplies the two and is told no line total. Any other line,
+ * one below zero included, is given back as it is. Pure.
  *
- * @param array $line  quantity, unit_price, line_total, discount_amount
+ * - A price finer than a hundredth goes as one piece at the line's total, its
+ *   quantity and price kept in one_piece for the text (erp_line_sent_text()):
+ *   the reader takes hundredths, and 8,430 at 0.09 less 42.15 would show a
+ *   discount nobody gave. The line's own discount stays as it is.
+ * - Else the unit price goes a hundredth or so up and the difference as a
+ *   discount, so that the reader comes to the line's own amount and keeps its
+ *   quantity.
+ *
+ * @param array $line  quantity, unit_price, unit_price_fine, unit_code,
+ *                     line_total, discount_amount
  * @return array
  */
 function erp_line_at_its_price($line)
@@ -492,6 +498,16 @@ function erp_line_at_its_price($line)
 
     if (!isset($line['line_total']) || ($total < 0) || ($units <= 0)
         || ((int) erp_line_total((int) $line['unit_price'], $line['quantity']) === $total)) {
+        return $line;
+    }
+
+    if (erp_price_fine_of($line, 'unit_price') !== array()) {
+        $line['one_piece'] = array('quantity' => $line['quantity'], 'unit_code' => (string) ($line['unit_code'] ?? ''), 'price' => erp_price_exact($line, 'unit_price'));
+        $line['quantity'] = 1;
+        $line['unit_code'] = 'C62';
+        $line['unit_price'] = $total;
+        unset($line['unit_price_fine']);
+
         return $line;
     }
 
@@ -506,6 +522,41 @@ function erp_line_at_its_price($line)
     }
 
     return $line;
+}
+
+/**
+ * The figures of a line sent as one piece, as they stand behind its name:
+ * "(8,430 × 0.085)", the unit beside the quantity unless it is the piece.
+ *
+ * @param array $line  quantity, unit_code, price (an exact price)
+ * @return string  Plain text
+ */
+function erp_line_pieces_text($line)
+{
+    $unit = trim((string) ($line['unit_code'] ?? ''));
+
+    return '(' . erp_quantity_text($line['quantity']) . ((($unit !== '') && ($unit !== 'C62')) ? ' ' . erp_waybill_unit_label($unit) : '')
+        . ' × ' . erp_price_text($line['price'], '') . ')';
+}
+
+/**
+ * A line's description as a service is sent it: with the figures behind it
+ * when the line goes as one piece (erp_line_at_its_price()). The name is cut
+ * to make room, never the figures.
+ *
+ * @param array $line
+ * @param int   $limit  characters
+ * @return string  Plain text
+ */
+function erp_line_sent_text($line, $limit = 255)
+{
+    if (!isset($line['one_piece'])) {
+        return (string) $line['description'];
+    }
+
+    $figures = ' ' . erp_line_pieces_text($line['one_piece']);
+
+    return trim(mb_substr((string) $line['description'], 0, $limit - mb_strlen($figures)) . $figures);
 }
 
 /**

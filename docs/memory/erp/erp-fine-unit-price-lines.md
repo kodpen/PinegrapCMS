@@ -16,14 +16,12 @@ description: A document line priced finer than a hundredth (0.085) in the ERP: t
 - A line without a fine price gets no new key: a quote's signature and the digest of an open draft are over what is stored, and saving an unchanged quote must not change it.
 - `erp_manual_lines_build()` is the one place a typed line is totalled, `erp_return_build()` a returned one. A template in another currency empties both keys.
 
-## What are services sent? (tried 2026-12-26, functions on a sandbox, no live service)
-- `erp_line_at_its_price()`, for a service that multiplies: İşbaşı, Paraşüt and the ERP Export sheet get 8,430 x 0.09 with 42.15 off, so 716.55. The buyer's e-document then shows 0.09 and a discount nobody gave.
-- Xero and QuickBooks get one piece at 716.55, "8430 × Translation" in the description.
-- A line that comes to 0.00 whose rounded price would come to 0.01 goes at a price of 0.
+## What are services sent?
+- `erp-fine-unit-price-services.md`: the exact price at Xero, one piece at the line's total elsewhere, and what an incoming e-invoice keeps.
 
 ## What does the API say?
-- `unit_price` is the rounded one (9) beside the right `line_total`; the webhooks, the assistant's proposal card and the ERP's invoice CSV write it too. A change that leaves `lines` out keeps the fine price. One that sends back the lines it read, with 9, is stored at 0.09 and the document grows from 859.86 to 910.44: FP5 of the plan.
+- `unit_price` is the rounded one (9) beside the right `line_total`; the webhooks and the assistant's proposal card write it too. A change that leaves `lines` out keeps the fine price. One that sends back the lines it read, with 9, is stored at 0.09 and the document grows from 859.86 to 910.44: FP5 of the plan.
 
 Tests: `tests/erp_fine_price_lines_test.php`.
 
-Related: docs/memory/erp/erp-fine-unit-price-model.md, docs/memory/erp/erp-draft-invoice-stale-save.md, docs/memory/erp/prices-with-tax-books.md
+Related: docs/memory/erp/erp-fine-unit-price-model.md, docs/memory/erp/erp-fine-unit-price-services.md, docs/memory/erp/erp-draft-invoice-stale-save.md, docs/memory/erp/prices-with-tax-books.md
