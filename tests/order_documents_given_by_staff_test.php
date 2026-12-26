@@ -56,7 +56,7 @@ function order_documents_staff_stored(array $software, array $given = array())
 	$_SERVER['HTTP_USER_AGENT'] = 'Agent/1.0';
 
 	try {
-		$count = ('\\' . $space . '\\pg_legal_documents_store')(17, $given['types'] ?? array('preinfo', 'contract', 'kvkk'), $given['ip'] ?? null, $given['agent'] ?? null, $given['at'] ?? null);
+		$count = ('\\' . $space . '\\pg_legal_documents_store')(17, $given['types'] ?? array('preinfo', 'contract', 'kvkk'), $given['ip'] ?? null, $given['agent'] ?? null, $given['at'] ?? null, $given['source'] ?? 'checkout');
 	} finally {
 		if ($session === null) {
 			unset($_SESSION);
@@ -136,6 +136,91 @@ function test_order_documents_of_a_later_message_keep_what_it_hands_in()
 
 	pg_assert_contains("'1700000000', '198.51.100.4', 'Buyer/2.0', '', '", $run['sql'][0]);
 	pg_assert_same(array('checkout', '198.51.100.4', 1700000000), array($run['events'][0]['source'], $run['events'][0]['ip'], $run['events'][0]['created_at']));
+}
+
+// Staff sent the order to pay and the service's message completes it: no
+// session is there, the source comes with the acceptance.
+function test_order_documents_of_a_later_message_are_staffs()
+{
+	$run = order_documents_staff_stored(array(), array('ip' => '', 'agent' => '', 'at' => 1700000000, 'source' => 'panel'));
+
+	pg_assert_contains("'1700000000', '', '', 'panel', '", $run['sql'][0]);
+	pg_assert_same(array('panel', '', 1700000000), array($run['events'][0]['source'], $run['events'][0]['ip'], $run['events'][0]['created_at']));
+}
+
+// What the order keeps when it is sent to pay, read back by the message.
+function test_order_sent_to_pay_keeps_who_ticked()
+{
+	$types = array('preinfo', 'contract');
+	$staff = pg_order_legal_acceptance_json($types, '203.0.113.9', 'Staff/1', 1700000000, 'de', true, 'panel');
+	$buyer = pg_order_legal_acceptance_json($types, '198.51.100.4', 'Buyer/1', 1700000500, 'de');
+
+	$read = pg_order_legal_acceptance_read($staff, '203.0.113.9', 1, array('de'));
+	pg_assert_same(array('panel', '', '', 1700000000), array($read['source'], $read['ip'], $read['user_agent'], $read['at']), 'staff');
+
+	$read = pg_order_legal_acceptance_read($buyer, '', 1, array('de'));
+	pg_assert_same(array('checkout', '198.51.100.4', 'Buyer/1'), array($read['source'], $read['ip'], $read['user_agent']), 'the buyer');
+	pg_assert_false(array_key_exists('source', json_decode($buyer, true)), 'a buyer\'s row keeps its shape');
+
+	pg_assert_same('checkout', pg_order_legal_acceptance_read(null, '', 1)['source'], 'a row from before');
+	pg_assert_same('checkout', pg_order_legal_acceptance_read('{"types":["preinfo"],"source":["panel"]}', '', 1)['source'], 'no text');
+
+	$off = pg_order_legal_acceptance_json($types, '203.0.113.9', 'Staff/1', 1, '', false, 'panel');
+	pg_assert_same('checkout', pg_order_legal_acceptance_read($off, '', 1)['source'], 'nothing was shown, nobody ticked');
+}
+
+// Each way to pay writes the whole answer over the one before: staff send the
+// order to pay, then the buyer opens it and ticks; and the reverse.
+function test_order_sent_to_pay_twice_keeps_the_later_answer_whole()
+{
+	$staff = pg_order_legal_acceptance_json(array('preinfo', 'contract', 'kvkk'), '203.0.113.9', 'Staff/1', 100, '', true, 'panel');
+	$buyer = pg_order_legal_acceptance_json(array('preinfo', 'contract'), '198.51.100.4', 'Buyer/1', 200);
+
+	foreach (array(array($staff, $buyer), array($buyer, $staff)) as $pair) {
+		$query = pg_order_payment_started_query(17, array('transaction_id' => 'T2', 'total' => 1000), array('legal_acceptance' => $pair[1]), array('legal_acceptance'));
+		pg_assert_true(is_array($query), 'the query');
+		pg_assert_contains('legal_acceptance = ?', $query['sql']);
+		pg_assert_true(in_array($pair[1], $query['params'], true), 'the later answer as it is');
+	}
+
+	// The later answer completes the order in its own request.
+	$kept = json_decode(pg_order_legal_acceptance_in_language($staff, array('preinfo', 'contract'), 200, '', true, 'checkout'), true);
+	pg_assert_same(array(array('preinfo', 'contract'), 200, '', false), array($kept['types'], $kept['at'], $kept['ip'], isset($kept['source'])), 'the buyer after staff');
+
+	$kept = json_decode(pg_order_legal_acceptance_in_language($buyer, array('contract'), 300, '', true, 'panel'), true);
+	pg_assert_same(array(array('contract'), 300, '', '', 'panel'), array($kept['types'], $kept['at'], $kept['ip'], $kept['user_agent'], $kept['source']), 'staff after the buyer');
+
+	pg_assert_same(null, pg_order_legal_acceptance_in_language($staff, array('contract'), 300, '', true, 'panel'), 'the same hand: the row stays');
+}
+
+// Only staff leave the line that they sent the order to be paid.
+function test_order_sent_to_pay_log_line_is_staffs()
+{
+	pg_assert_same(1, preg_match('/^function pg_order_sent_to_pay_log\(.*?^\}$/ms', str_replace("\r\n", "\n", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/payments.php')), $match));
+	$space = 'PgSentToPay' . bin2hex(random_bytes(6));
+	eval('namespace ' . $space . '; class shop { public static $lines = array(); } function log_activity($line) { shop::$lines[] = $line; } ' . $match[0]);
+	$shop = '\\' . $space . '\\shop';
+	$before = $_SESSION ?? null;
+
+	try {
+		foreach (array(array(), array('logged_in_as_different_user' => false), array('logged_in_as_different_user' => true)) as $software) {
+			$_SESSION = array('software' => $software);
+			('\\' . $space . '\\pg_order_sent_to_pay_log')('REF123');
+		}
+	} finally {
+		if ($before === null) {
+			unset($_SESSION);
+		} else {
+			$_SESSION = $before;
+		}
+	}
+
+	pg_assert_same(1, count($shop::$lines));
+	pg_assert_contains('REF123', $shop::$lines[0]);
+
+	$submit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
+	pg_assert_same(1, substr_count($submit, 'pg_order_sent_to_pay_log($reference_code)'));
+	pg_assert_true(strpos($submit, 'pg_order_sent_to_pay_log(') < strpos($submit, "header('Location: ' . \$payment_answer['redirect_url'])"), 'before the browser leaves');
 }
 
 function test_order_documents_note_names_staff()

@@ -1459,6 +1459,17 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
 }
 
 /**
+ * Who ticks the documents' boxes in this request: 'panel' while staff act as
+ * the customer, else 'checkout', the buyer.
+ *
+ * @return string
+ */
+function pg_legal_acceptance_source()
+{
+    return pg_consent_answer_origin('checkout', $_SESSION['software'] ?? null)['source'];
+}
+
+/**
  * Keep the filled documents with a placed order.
  *
  * Runs once the order row has its number. Every type is stored, accepted or
@@ -1487,9 +1498,11 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
  * @param string|null $ip              the visitor's address (null: this request's)
  * @param string|null $agent           the visitor's browser (null: this request's)
  * @param int|null    $at              when the visitor accepted (null: now)
+ * @param string      $source          with $ip: 'panel' when staff acting as the
+ *                                     customer accepted (else this request says)
  * @return int  number of documents stored
  */
-function pg_legal_documents_store($order_id, array $accepted_types, $ip = null, $agent = null, $at = null)
+function pg_legal_documents_store($order_id, array $accepted_types, $ip = null, $agent = null, $at = null, $source = 'checkout')
 {
     $order_id = (int) $order_id;
 
@@ -1507,9 +1520,10 @@ function pg_legal_documents_store($order_id, array $accepted_types, $ip = null, 
     $accepted_at = ($at !== null) ? (int) $at : $now;
 
     // Who ticked the boxes: the buyer, or staff acting as the buyer. A payment
-    // service's message hands over an acceptance given in another request, so
-    // this request's session says nothing about it.
-    $origin = ($ip === null) ? pg_consent_answer_origin('checkout', $_SESSION['software'] ?? null) : array('source' => 'checkout');
+    // service's message hands over an acceptance given in another request with
+    // its source, as this request's session says nothing about it.
+    $origin = ($ip === null) ? pg_consent_answer_origin('checkout', $_SESSION['software'] ?? null)
+        : (($source === 'panel') ? array('source' => 'panel', 'ip' => '', 'user_agent' => '') : array('source' => 'checkout'));
     $ip = $origin['ip'] ?? $ip;
     $agent = $origin['user_agent'] ?? $agent;
 

@@ -135,7 +135,7 @@ function pg_tr_served_languages() { return array(); }
 function pg_order_payment_completion_transaction($order) { return $order; }
 function pg_order_lines_sql() { return 'lines'; }
 function pg_order_lines_charged() { return array('subtotal' => 1000, 'nonrecurring' => array(), 'recurring' => array()); }
-function pg_order_legal_acceptance_read() { return array('language' => '', 'types' => array(), 'ip' => '', 'user_agent' => '', 'at' => 0, 'shown' => false); }
+function pg_order_legal_acceptance_read() { return array('language' => '', 'types' => array(), 'ip' => '', 'user_agent' => '', 'at' => 0, 'shown' => false, 'source' => 'checkout'); }
 function pg_order_payment_page_settings() { return array('auto_registration' => $GLOBALS['input']['switch'], 'receipt' => array()); }
 function pg_order_checkout_page_row() { return array(); }
 function pg_order_auto_register_none() { return array('type' => '', 'user_id' => 0, 'username' => '', 'account' => array()); }

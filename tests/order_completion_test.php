@@ -986,12 +986,12 @@ function test_order_completion_legal_acceptance()
 	$json = pg_order_legal_acceptance_json(array('contract', 'preinfo', 'kvkk', 'other'), '2001:db8::1', 'Mozilla/5.0', 1760900000);
 
 	pg_assert_same(
-		array('types' => array('preinfo', 'contract', 'kvkk'), 'ip' => '2001:db8::1', 'user_agent' => 'Mozilla/5.0', 'at' => 1760900000, 'language' => '', 'shown' => true),
+		array('types' => array('preinfo', 'contract', 'kvkk'), 'ip' => '2001:db8::1', 'user_agent' => 'Mozilla/5.0', 'at' => 1760900000, 'language' => '', 'shown' => true, 'source' => 'checkout'),
 		pg_order_legal_acceptance_read($json, '10.0.0.1', 1760950000),
 		'what the visitor accepted, with their address (IPv6 too), browser and time');
 
 	pg_assert_same(
-		array('types' => array('preinfo', 'contract'), 'ip' => '10.0.0.1', 'user_agent' => '', 'at' => 1760950000, 'language' => '', 'shown' => true),
+		array('types' => array('preinfo', 'contract'), 'ip' => '10.0.0.1', 'user_agent' => '', 'at' => 1760950000, 'language' => '', 'shown' => true, 'source' => 'checkout'),
 		pg_order_legal_acceptance_read(null, '10.0.0.1', 1760950000),
 		'NULL: the two required documents, no KVKK consent, the order\'s IPv4, no browser, now');
 	pg_assert_same(array('preinfo', 'contract'), pg_order_legal_acceptance_read('not json', '', 1)['types'], 'unreadable: the same fallback');
@@ -999,13 +999,13 @@ function test_order_completion_legal_acceptance()
 
 	$completion = order_completion_test_function_text(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php', 'pg_order_complete_from_payment');
 	pg_assert_contains("\$legal['types'],", $completion, 'the accepted types are the documents passed');
-	pg_assert_contains("'legal_acceptance' => array('ip' => \$legal['ip'], 'user_agent' => \$legal['user_agent'], 'at' => \$legal['at'], 'language' => \$legal['language'], 'shown' => \$legal['shown']),", $completion);
+	pg_assert_contains("'legal_acceptance' => array('ip' => \$legal['ip'], 'user_agent' => \$legal['user_agent'], 'at' => \$legal['at'], 'language' => \$legal['language'], 'shown' => \$legal['shown'], 'source' => \$legal['source']),", $completion);
 
 	$complete = order_completion_test_function_text(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php', 'pg_order_complete');
 	pg_assert_contains("\$legal['ip'] ?? null,", $complete, 'the visitor\'s path leaves them to the store');
 
 	$store = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php');
-	pg_assert_contains('function pg_legal_documents_store($order_id, array $accepted_types, $ip = null, $agent = null, $at = null)', $store);
+	pg_assert_contains('function pg_legal_documents_store($order_id, array $accepted_types, $ip = null, $agent = null, $at = null, $source = \'checkout\')', $store);
 }
 
 // A payment's amount against the order's total: the total itself, the total

@@ -2836,6 +2836,7 @@
     "Order type": "Bestelltyp",
     "Order was already cancelled.": "Die Bestellung war bereits storniert.",
     "Order was completed": "Bestellung wurde abgeschlossen",
+    "Order was sent to the payment page (reference code: {var:1}).": "Bestellung wurde zur Zahlungsseite weitergeleitet (Referenzcode: {var:1}).",
     "Order your interval drinks before the show and they wait for you at the bar.": "Bestellen Sie Ihre Pausengetränke vor der Vorstellung, und sie warten an der Bar auf Sie.",
     "Order your shopping before you arrive and it waits on board when you step aboard.": "Bestellen Sie Ihren Einkauf vor der Ankunft, und er wartet an Bord, wenn Sie einsteigen.",
     "Order {var:1}": "Bestellung {var:1}",
