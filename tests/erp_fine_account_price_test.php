@@ -75,17 +75,13 @@ function test_erp_fine_account_price_reads_back_on_both_sites()
 	}
 }
 
-// The one rule of the shop, ERP_SHOP_FINE_PRICE.
+// The shop charges the nearest hundredth.
 function test_erp_fine_account_price_in_the_shop()
 {
-	pg_assert_same('nearest', ERP_SHOP_FINE_PRICE);
 	pg_assert_same(array('price' => 9, 'source' => 'account'), erp_storefront_price(50, erp_fine_account_price_terms('0.085')));
 
-	foreach (array('nearest' => array(9, 8), 'down' => array(8, 8), 'none' => array(null, null)) as $rule => $wanted) {
-		pg_assert_same($wanted[0], erp_storefront_own_price(erp_fine_account_price_terms('0.085'), $rule), $rule);
-		pg_assert_same($wanted[1], erp_storefront_own_price(erp_fine_account_price_terms('0.0849'), $rule), $rule);
-		pg_assert_same(1250, erp_storefront_own_price(erp_fine_account_price_terms('12.5'), $rule), 'whole hundredths, ' . $rule);
-		pg_assert_same(null, erp_storefront_own_price(erp_fine_account_price_terms('0'), $rule), 'no price, ' . $rule);
+	foreach (array('0.085' => 9, '0.0849' => 8, '0.0085' => 1, '12.5' => 1250, '0' => null) as $price => $wanted) {
+		pg_assert_same($wanted, erp_storefront_own_price(erp_fine_account_price_terms((string) $price)), (string) $price);
 	}
 }
 
@@ -94,8 +90,7 @@ function test_erp_fine_account_price_that_rounds_to_zero_is_a_price()
 	$terms = erp_fine_account_price_terms('0.004', 10.0);
 	pg_assert_same(0, $terms['price']);
 	pg_assert_same($terms, erp_account_price_terms_pick(array('entries' => array(7 => $terms), 'discount_rate' => 25.0), 7), 'not the discount on everything else');
-	pg_assert_same(1, erp_storefront_own_price($terms, 'nearest'), 'never free');
-	pg_assert_same(1, erp_storefront_own_price($terms, 'down'), 'never free');
+	pg_assert_same(1, erp_storefront_own_price($terms), 'never free');
 
 	$figures = erp_storefront_line_figures(erp_storefront_line_product(array('price' => 50, 'account_terms' => $terms, 'offer' => null)));
 	pg_assert_same(array(0, 4000, 0.0), array($figures['unit_price'], $figures['unit_price_fine'], $figures['discount_rate']));
