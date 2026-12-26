@@ -4347,8 +4347,18 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 // the count is of all of them. $comments, the page's comments
                 // switch above, holds the rows from here on as it always has,
                 // so a second blank <system> region of the page draws no
-                // comments.
-                $comments_read = pg_comments_rows($system_region_properties['page_id'], $comments_thread, $comments_viewer, array('featured' => 'filter', 'view' => $_GET['comments'] ?? null));
+                // comments. A thread of more than PG_COMMENTS_BLOCK_PAGE
+                // comments is read one page at a time (?comments_page=, else
+                // the page that holds ?comment=, else the newest); the search
+                // index reads it whole, as it does the comments widget.
+                $comments_part_asked = (defined('UPDATE_SEARCH_INDEX') && (UPDATE_SEARCH_INDEX === true)) ? array() : array(
+                    'size' => PG_COMMENTS_BLOCK_PAGE,
+                    'page' => pg_comments_widget_page_param($_GET['comments_page'] ?? null),
+                    'comment' => pg_comment_parent_posted_id($_GET['comment'] ?? null),
+                );
+                $comments_read = pg_comments_rows($system_region_properties['page_id'], $comments_thread, $comments_viewer, array('featured' => 'filter', 'view' => $_GET['comments'] ?? null, 'part' => $comments_part_asked));
+                $comments_part = $comments_read['part'] ?? null;
+                $comments_in_parts = !empty($comments_read['in_parts']);
                 $number_of_comments = $comments_read['count'];
                 $featured_comments_exist = $comments_read['has_featured'];
                 $featured = $comments_read['featured_view'];
@@ -4375,9 +4385,9 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         lang('Featured ') .
                         h(get_comment_label(array(
                             'label' => $system_region_properties['comments_label'],
-                            'number' => count($comments))));
+                            'number' => $comments_part ? $comments_part['total'] : count($comments))));
                         // Same address with comments=all; the rest of the query is kept.
-                        $output_switch_url = h(pg_comment_view_switch_url(get_request_uri(), 'all') . '#software_comments');
+                        $output_switch_url = h(pg_comment_view_switch_url(get_request_uri(), 'all', $comments_in_parts) . '#software_comments');
                         $output_switch = '<a href="' . $output_switch_url . '" class="show_all">' . lang('Show All') . ' (' . pg_format_number($number_of_comments, 0) . ')</a> &nbsp; &nbsp; ';
 						
 
@@ -4394,7 +4404,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         // If there are featured comments, then output switch for that.
                         if ($featured_comments_exist == true) {
                             // Same address without the comments parameter.
-                            $output_switch_url = h(pg_comment_view_switch_url(get_request_uri(), '') . '#software_comments');
+                            $output_switch_url = h(pg_comment_view_switch_url(get_request_uri(), '', $comments_in_parts) . '#software_comments');
                             $output_switch = '<a href="' . $output_switch_url . '" class="show_featured">' . lang('Show Featured') . '</a> &nbsp; &nbsp; ';
 							
                            
@@ -4429,7 +4439,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                             </div>';
                     }
                     
-                    $count = 0;
+                    // A comment keeps the number it has in the whole thread.
+                    $count = $comments_part ? $comments_part['before'] : 0;
                     
                     // loop through all comments in order to prepare to output them
                     foreach ($comments as $comment) {
@@ -4690,6 +4701,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                             </div>
                             ' . $output_edit_container_end;
 						}
+                    }
+
+                    // The way to the rest of a long thread, in the view shown.
+                    // An e-mail has no address of its own to lead to.
+                    if ($comments_part && !$email) {
+                        $output_comments .= pg_comments_part_links_html($comments_part, $cm_bs, pg_comment_view_switch_url(get_request_uri(), ($featured_comments_exist && !$featured) ? 'all' : '', true));
                     }
                 }
                 
@@ -5541,7 +5558,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 $_comments_html = '
                     <div class="software_comments' . ($cm_bs ? ' pg-comments' : '') . '">
                         ' . $output_comments . '
-                        <script>software.init_share_comment({comment_label: \'' . escape_javascript($comment_label) . '\'})</script>
+                        <script>software.init_share_comment({comment_label: \'' . escape_javascript($comment_label) . '\'' . ($comments_in_parts ? ', in_parts: true' : '') . '})</script>
                         ' . $output_allow_new_comments_form . '
                         ' . $output_disallow_new_comment_message . '
                         ' . $output_comment_form . '
