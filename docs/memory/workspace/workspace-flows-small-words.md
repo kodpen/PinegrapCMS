@@ -14,6 +14,7 @@ description: What the flow screens say about a far date, a redirect, a closed ap
 
 ## What does a closed approval say?
 - The reason, in the refusal of a late answer (`ws_approval_closed_error()`): decided, closed by hand, or the deadline passed. On the card a person who had not answered reads as not having answered, no longer as "Waiting".
+- The reason reads the channel and the answers, so a list never asks for it a line: the bell (`ws_bell_act()`) leaves a closed or overdue request out before the check.
 - A request with a question sent with no answer stays open and says that an answer is needed.
 
 ## Which records does "Change a record" list?
