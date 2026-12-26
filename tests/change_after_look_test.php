@@ -25,6 +25,7 @@ if (!defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/helpers/change_chain_scene.php');
 
@@ -160,24 +161,6 @@ function test_change_after_look_rounds()
 	pg_assert_same(array(), ws_after_look_more(1, array(), true), 'and one with nothing found');
 }
 
-function test_change_after_look_own_cards()
-{
-	$row = array('type' => 'product', 'action' => 'update', 'record_id' => 5, 'reason' => '', 'fields' => array(
-		array('name' => 'name', 'from' => 'Old', 'to' => 'New'),
-		array('name' => 'short_description', 'from' => 'Some', 'to' => ''),
-	));
-
-	pg_assert_same(array('update product 5', 'name: Old -> New', 'short_description: Some -> (empty)'), ws_own_card_lines($row), 'what the card says');
-	pg_assert_same(array('delete product 5'), ws_own_card_lines(array('action' => 'delete') + $row), 'a deletion in one line');
-
-	$row['fields'] = array_fill(0, WS_OWN_CARD_FIELDS + 2, array('name' => 'name', 'from' => '', 'to' => str_repeat('x', 900)));
-	$lines = ws_own_card_lines($row);
-
-	pg_assert_same(WS_OWN_CARD_FIELDS + 2, count($lines), 'a long card is cut');
-	pg_assert_same('2 more fields', end($lines), 'and says so');
-	pg_assert_true(strlen($lines[1]) < WS_OWN_CARD_VALUE + 20, 'a long value too');
-}
-
 function test_change_after_look_own_cards_read_once()
 {
 	$state = array();
@@ -275,10 +258,12 @@ return array($fix(), press(1, "leave", 3), $fix(), $found()[2]["fix"]);');
 function test_change_after_look_own_cards_of_a_chain()
 {
 	$row = array('type' => 'group_members', 'action' => 'update', 'record_id' => 0, 'reason' => '', 'fields' => array(array('name' => 'add', 'from' => null, 'to' => array(), 'new' => array('step1'))));
+	$told = ws_change_cards_fields_told(array($row + array('chain' => array('on' => 2)), $row));
 
-	pg_assert_same(array('update group_members step:2', 'add: new:step1'), ws_own_card_lines($row + array('chain' => array('on' => 2))), 'a step on a record still to be made');
-	pg_assert_same('update group_members', ws_own_card_lines($row)[0]);
+	pg_assert_same('step:2', $told[0]['on'] ?? null, 'a step on a record still to be made');
+	pg_assert_same('new:step1', $told[0]['fields'][0]['to'] ?? null);
+	pg_assert_false(isset($told[1]['on']), 'no other change names a step');
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain.php');
-	pg_assert_contains("'card' => array_map('ws_own_card_lines'", pg_test_function_source('ws_ai_propose_chain'), 'the steps are read before the answer');
+	pg_assert_contains("'card' => ws_change_cards_fields_told(", pg_test_function_source('ws_ai_propose_chain'), 'the steps are read before the answer');
 }

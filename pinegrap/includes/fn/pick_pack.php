@@ -1130,12 +1130,14 @@ function pg_pack_lines_build(array $items, $stored)
  * What order_packs.scan_lines keeps of a pack's lines: the product, the
  * units wanted and scanned; names and pictures are read again each time.
  * Refunded units still in the box ('over') stay counted, so the next reading
- * finds them.
+ * finds them. Units that left before the address's first pack was begun are
+ * kept as 'apart'.
  *
  * @param array $lines the pack's lines
+ * @param array $apart product id => units
  * @return array
  */
-function pg_pack_scan_lines_store(array $lines)
+function pg_pack_scan_lines_store(array $lines, array $apart = array())
 {
     $out = array();
 
@@ -1145,6 +1147,16 @@ function pg_pack_scan_lines_store(array $lines)
             'quantity' => (int) $line['quantity'],
             'scanned' => (int) (isset($line['scanned']) ? $line['scanned'] : 0) + (int) (isset($line['over']) ? $line['over'] : 0),
         );
+
+        if (!empty($apart[(int) $line['product_id']])) {
+            $out[count($out) - 1]['apart'] = (int) $apart[(int) $line['product_id']];
+            unset($apart[(int) $line['product_id']]);
+        }
+    }
+
+    // A product with nothing left to pack is on no line.
+    foreach ($apart as $id => $units) {
+        $out[] = array('product_id' => (int) $id, 'quantity' => 0, 'scanned' => 0, 'apart' => (int) $units);
     }
 
     return $out;

@@ -222,6 +222,21 @@
         });
     }
 
+    // "Close the pack" stands in for "Short…" while only units that are not in
+    // the shop are missing.
+    function offerClose(offered) {
+        var close = root.querySelector('[data-pg-pack-close]');
+        var short = root.querySelector('[data-pg-pack-short-open]');
+
+        if (close) {
+            close.classList.toggle('d-none', !offered);
+        }
+
+        if (short) {
+            short.classList.toggle('d-none', !!close && !!offered);
+        }
+    }
+
     // The codes still to send once an answer came: none when the screen
     // moves on (an order found, a pack closed, a reload), else those read
     // meanwhile, in the order they were read.
@@ -306,6 +321,8 @@
             if (waits) {
                 waits.textContent = data.waits;
             }
+
+            offerClose(data.close);
 
             if (data.done) {
                 drawDone(data.done);
@@ -522,7 +539,7 @@
                 // The drawer closes before the screen changes under it.
                 return Promise.resolve(window.pgUI.drawer.hide(shortDrawer)).then(function () {
                     if (answer && answer.ok) {
-                        drawDone(answer.done || [], true);
+                        drawDone(answer.done || [], !answer.packed);
                         return;
                     }
 
@@ -536,6 +553,39 @@
             }).catch(function () {
                 busy = false;
                 submit.disabled = false;
+                say(texts.failed, true);
+            });
+        });
+    }
+
+    var closePack = root.querySelector('[data-pg-pack-close]');
+
+    if (closePack) {
+        closePack.addEventListener('click', function () {
+            if (busy) {
+                return;
+            }
+
+            busy = true;
+            closePack.disabled = true;
+            post({ request: 'short', ship_to: shipTo }).then(function (answer) {
+                busy = false;
+                closePack.disabled = false;
+
+                if (answer && answer.ok) {
+                    drawDone(answer.done || [], !answer.packed);
+                    return;
+                }
+
+                if (answer && answer.reload) {
+                    window.location.reload();
+                    return;
+                }
+
+                say((answer && answer.message) || texts.failed, true);
+            }).catch(function () {
+                busy = false;
+                closePack.disabled = false;
                 say(texts.failed, true);
             });
         });

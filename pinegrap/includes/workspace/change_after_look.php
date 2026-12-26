@@ -34,10 +34,6 @@ if (!defined('WS_AFTER_LOOK_ROUNDS')) {
 /** The faults kept of a card; the rest are counted. */
 if (!defined('WS_AFTER_LOOK_KEPT')) {
     define('WS_AFTER_LOOK_KEPT', 12);
-
-// What an assistant reads of its own card: fields, and characters a value.
-define('WS_OWN_CARD_FIELDS', 12);
-define('WS_OWN_CARD_VALUE', 160);
 }
 
 /* ---------------------------------------------------------------------------
@@ -799,59 +795,6 @@ function ws_after_look_fix($viewer, $request_id)
     ws_message_touch((int) $row['reply_message_id']);
 
     return array('ok' => true, 'error' => '');
-}
-
-/**
- * A proposed change as its card will stand, for the assistant that made it to
- * read before it answers: what is asked for and what the card says part here
- * (a price read in another unit, a name that met another record).
- *
- * @param array $row a row of ws_changes_input()
- * @return string[] a line a field, the first one the record's
- */
-function ws_own_card_lines($row)
-{
-    $type = (string) $row['type'];
-    $record_id = (int) $row['record_id'];
-    $said = function ($text) {
-        return trim(mb_substr(preg_replace('/\s+/u', ' ', (string) $text), 0, WS_OWN_CARD_VALUE));
-    };
-    // A step made on the record an earlier step of its chain makes.
-    $on = (int) ($row['chain']['on'] ?? 0);
-    $lines = array(trim($row['action'] . ' ' . $type . ' ' . (($record_id > 0) ? $record_id : (($on > 0) ? 'step:' . $on : ''))));
-
-    // Many records: the rule and how many it reaches.
-    if ($row['action'] === 'bulk') {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk.php');
-        $lines[] = $said(ws_bulk_summary((array) $row['fields'] + array('fields' => array(), 'only_empty' => '', 'scope' => 'all'), (int) ($row['snapshot']['matched'] ?? 0), true));
-
-        return $lines;
-    }
-
-    // A deletion's fields say what goes, which its first line has said.
-    $fields = ($row['action'] === 'delete') ? array() : array_values(array_filter((array) $row['fields'], function ($item) {
-        return is_array($item) && isset($item['name']);
-    }));
-
-    foreach (array_slice($fields, 0, WS_OWN_CARD_FIELDS) as $item) {
-        $from = (($row['action'] === 'update') && isset($item['from'])) ? $said(ws_change_show($type, $item['name'], $item['from'], WS_OWN_CARD_VALUE, $record_id)) : '';
-        $to = $said(ws_change_item_show($type, $item, WS_OWN_CARD_VALUE, $record_id));
-
-        // Records that are still to be made, by the name they were given.
-        if (!empty($item['new'])) {
-            $to = implode(', ', array_merge(empty($item['to']) ? array() : array($to), array_map(function ($name) {
-                return 'new:' . $name;
-            }, (array) $item['new'])));
-        }
-
-        $lines[] = $item['name'] . ': ' . (($from !== '') ? $from . ' -> ' : '') . (($to !== '') ? $to : '(empty)');
-    }
-
-    if (count($fields) > WS_OWN_CARD_FIELDS) {
-        $lines[] = (count($fields) - WS_OWN_CARD_FIELDS) . ' more fields';
-    }
-
-    return $lines;
 }
 
 /**

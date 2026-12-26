@@ -593,7 +593,7 @@ function ws_change_new_decided($ref, $message_id)
  *
  * @param array $made     name => "draft:<id>"
  * @param array $request  the ws_ai_requests row
- * @param array $draft    the task as proposed: new, replaces
+ * @param array $draft    the task as proposed: new, replaces, again
  * @param int   $draft_id ws_ai_drafts id, 0 when it was not written
  * @return array $made
  */
@@ -605,6 +605,11 @@ function ws_change_new_draft_made($made, $request, $draft, $draft_id)
 
     if (isset($draft['replaces']) && ((int) $draft_id > 0)) {
         ws_change_new_replace($request, $draft['replaces']);
+    }
+
+    if (!empty($draft['again']) && ((int) $draft_id > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+        ws_change_twin_draft_again((int) $request['id'], (int) $draft_id);
     }
 
     return $made;

@@ -345,10 +345,12 @@ function pg_ap_remove_comments($where, $params)
         return 0;
     }
 
-    db_q("DELETE FROM comments WHERE id IN (" . implode(',', $ids) . ")");
-    pg_comment_likes_forget_ids($ids);
+    // The comments last: a request that ends on the way leaves nothing that
+    // only they lead to.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
     pg_notification_delete_for_record('comment_id', $ids);
+    pg_comment_likes_forget_ids($ids);
+    db_q("DELETE FROM comments WHERE id IN (" . implode(',', $ids) . ")");
 
     foreach ($threads as $row) {
         if (function_exists('pg_comment_refresh_record_info')) {

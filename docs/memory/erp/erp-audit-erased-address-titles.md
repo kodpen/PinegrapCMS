@@ -20,6 +20,10 @@ module: privacy
 - In the card "Where the name may still stand" (`core/privacy-copied-texts.md`), when an ERP account or a line of the trail is among them: notes written by hand and lines that may belong to another account with the same title are not cleaned (`pg_privacy_erase_left_notes()`).
 - Architect (2026-12): both are left on purpose; a person looks at them.
 
+## Which ERP files are loaded when this runs?
+- `audit.php` alone (`_pg_privacy_erase_erp_audit_load()`). What `erp_audit_erase_*()` calls from another file of the module is loaded where it is called, as `receipt_numbers.php` in `erp_audit_erase_mail_lines()`; without it the action ended in an error and nothing was changed.
+- `tests/helpers/erp_audit_erase_alone_run.php` runs them with that one file. The other tests of the trail share a process with every file of the module and do not see a missing load.
+
 ## What is left?
 - On a document that is gone, or whose number another account's document has too: an address that is not one of the person's own.
 

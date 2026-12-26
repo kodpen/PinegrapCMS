@@ -1,0 +1,482 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The fields of a proposed change as an assistant is told them: by the label
+ * the record's edit screen gives them, the one string of ws_change_types()
+ * the card and the decision write too. A field whose key reads as the name
+ * of another field has a name of its own here, a field the kind of record
+ * does not have is refused with the nearest ones, and a proposal is answered
+ * with what its card writes, so the words of an answer repeat the card.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+// Fields a proposal is answered with, and the characters of a value.
+define('WS_CHANGE_TOLD_FIELDS', 40);
+define('WS_CHANGE_TOLD_VALUE', 200);
+
+/**
+ * The fields an assistant knows by another name than their key, as the key
+ * reads as a field the record does not have: a product has no short
+ * description, its short_description is the Product Name. Pure.
+ *
+ * @return array kind => key => name
+ */
+function ws_change_fields_renamed()
+{
+    $product = array('short_description' => 'product_name');
+
+    return array('product' => $product, 'product_new' => $product);
+}
+
+/**
+ * What an assistant calls a field. Pure.
+ *
+ * @param string $type
+ * @param string $key
+ * @return string
+ */
+function ws_change_field_called($type, $key)
+{
+    return ws_change_fields_renamed()[(string) $type][(string) $key] ?? (string) $key;
+}
+
+/**
+ * The key of a field given by the name an assistant knows it by. Pure.
+ *
+ * @param string $type
+ * @param string $name
+ * @return string the name itself where it is no other name
+ */
+function ws_change_field_key($type, $name)
+{
+    $key = array_search((string) $name, ws_change_fields_renamed()[(string) $type] ?? array(), true);
+
+    return ($key === false) ? (string) $name : (string) $key;
+}
+
+/**
+ * A list of fields by their keys, from the names an assistant gave them.
+ * A field given both ways keeps the value under its own name. Pure.
+ *
+ * @param string $type
+ * @param mixed  $fields name => value
+ * @return mixed
+ */
+function ws_change_fields_keyed($type, $fields)
+{
+    if (!is_array($fields) || !isset(ws_change_fields_renamed()[(string) $type])) {
+        return $fields;
+    }
+
+    $out = array();
+
+    foreach ($fields as $name => $value) {
+        $key = ws_change_field_key($type, $name);
+
+        if (($key !== (string) $name) || !array_key_exists($key, $out)) {
+            $out[$key] = $value;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * A record's fields under the names an assistant knows them by, with the
+ * "_shown" beside them. Pure.
+ *
+ * @param string $type
+ * @param mixed  $fields key => value
+ * @return mixed
+ */
+function ws_change_fields_named($type, $fields)
+{
+    if (!is_array($fields) || !isset(ws_change_fields_renamed()[(string) $type])) {
+        return $fields;
+    }
+
+    $out = array();
+
+    foreach ($fields as $key => $value) {
+        $out[ws_change_field_called($type, $key)] = $value;
+    }
+
+    return $out;
+}
+
+/**
+ * A bulk change with its fields by their keys: the field, the one that must
+ * be empty, and those of its rows. Pure.
+ *
+ * @param mixed $bulk type, field, only_empty, fields, rows, …
+ * @return mixed
+ */
+function ws_change_bulk_keyed($bulk)
+{
+    $type = is_array($bulk) ? (string) ($bulk['type'] ?? '') : '';
+
+    if (!isset(ws_change_fields_renamed()[$type])) {
+        return $bulk;
+    }
+
+    foreach (array('field', 'only_empty') as $part) {
+        if (is_string($bulk[$part] ?? null) && ($bulk[$part] !== '')) {
+            $bulk[$part] = implode(',', array_map(function ($name) use ($type) {
+                return ws_change_field_key($type, trim($name));
+            }, explode(',', $bulk[$part])));
+        }
+    }
+
+    if (isset($bulk['fields'])) {
+        $bulk['fields'] = ws_change_fields_keyed($type, $bulk['fields']);
+    }
+
+    foreach (is_array($bulk['rows'] ?? null) ? $bulk['rows'] : array() as $index => $row) {
+        $bulk['rows'][$index] = ws_change_fields_keyed($type, $row);
+    }
+
+    return $bulk;
+}
+
+/**
+ * What a field is for, where its name alone is easily taken for another
+ * field of the record. Told to assistants only. Pure.
+ *
+ * @param string $type
+ * @return array key => half a sentence
+ */
+function ws_change_fields_meant($type)
+{
+    $product = array(
+        'name'              => 'the shop\'s own code, not what customers call it',
+        'short_description' => 'the name customers see, never a sentence',
+        'full_description'  => 'the main text of the product page',
+        'details'           => 'a second text of the product page, such as sizes or care',
+        'title'             => 'for the browser tab and search results, not the product\'s name',
+        'meta_description'  => 'the text search results show',
+        'compare_at_price'  => 'the "was" price beside the price',
+    );
+    $meant = array(
+        'product'        => $product,
+        'product_new'    => $product,
+        'product_group'  => array(
+            'name'              => 'the name of the group',
+            'short_description' => 'shown under the name in catalog lists',
+            'full_description'  => 'the text of the group\'s catalog page',
+            'title'             => 'for the browser tab and search results, not the group\'s name',
+        ),
+        'variant_set'    => array(
+            'name'              => 'the name of the group',
+            'short_description' => 'what the catalog shows for the set',
+            'title'             => 'for the browser tab and search results, not the set\'s name',
+        ),
+        'page'           => array(
+            'title'   => 'for the browser tab and search results, not the name of the page',
+            'address' => 'the page\'s address',
+        ),
+        'contact'        => array(
+            'title'   => 'the person\'s job, not a salutation',
+            'phone'   => 'the first number to call',
+            'address_1' => 'the address at work, the main one',
+        ),
+        'offer'          => array('description' => 'the words customers read in the cart and on the receipt'),
+        'order'          => array(
+            'notes'      => 'what the buyer wrote',
+            'staff_note' => 'read by the staff only',
+        ),
+        'calendar_event' => array('short_description' => 'a sentence under the event\'s name'),
+    );
+
+    return $meant[(string) $type] ?? array();
+}
+
+/**
+ * A field as the instructions of an assistant name it: its name, the label
+ * of the edit screen, and what it is for where that is easily mistaken.
+ *
+ * @param string $type
+ * @param string $key
+ * @param array  $field ws_change_field()
+ * @param string $shape what a value of it looks like, with a space before it
+ * @return string
+ */
+function ws_change_field_told($type, $key, $field, $shape = '')
+{
+    $meant = ws_change_fields_meant($type)[$key] ?? '';
+
+    return ws_change_field_called($type, $key) . $shape . ' = "' . (string) ($field[2] ?? '') . '"' . (($meant !== '') ? ' [' . $meant . ']' : '');
+}
+
+/**
+ * The letters and digits of a name as words, in small letters. Pure.
+ *
+ * @param string $text
+ * @return string[]
+ */
+function ws_change_field_words($text)
+{
+    return preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower(strtr((string) $text, array('İ' => 'i', 'I' => 'i', 'ı' => 'i'))), -1, PREG_SPLIT_NO_EMPTY);
+}
+
+/**
+ * The fields whose name or label is nearest to what was asked for, the
+ * nearest first. Pure.
+ *
+ * @param string $type
+ * @param array  $fields ws_change_fields_for()
+ * @param string $asked
+ * @param int    $most
+ * @return string[] keys
+ */
+function ws_change_fields_near($type, $fields, $asked, $most = 4)
+{
+    $words = ws_change_field_words($asked);
+    $text = implode(' ', $words);
+    $scores = array();
+    $shares = array();
+
+    foreach ($fields as $key => $field) {
+        $best = 0;
+
+        foreach (array($key, ws_change_field_called($type, $key), $field[2] ?? '') as $name) {
+            $of = ws_change_field_words($name);
+            similar_text($text, implode(' ', $of), $alike);
+            $same = count(array_intersect($words, $of));
+            $best = max($best, $alike + 40 * $same);
+
+            if ($same > 0) {
+                $shares[$key] = true;
+            }
+        }
+
+        $scores[$key] = $best;
+    }
+
+    // One that shares a word with what was asked leaves out those that only
+    // look like it.
+    $scores = $shares ? array_intersect_key($scores, $shares) : $scores;
+
+    // The order of the list decides between two as near.
+    $order = array_flip(array_keys($scores));
+    uksort($scores, function ($a, $b) use ($scores, $order) {
+        return ($scores[$b] <=> $scores[$a]) ?: ($order[$a] <=> $order[$b]);
+    });
+
+    return array_map('strval', array_slice(array_keys($scores), 0, $most));
+}
+
+/**
+ * Why a field is not taken, with the nearest ones and what to do.
+ *
+ * @param string $type
+ * @param string $action
+ * @param string $asked
+ * @return string
+ */
+function ws_change_field_unknown($type, $action, $asked)
+{
+    $kind = ws_change_types()[$type];
+    $fields = ws_change_fields_for($kind, $action);
+    $near = array();
+
+    foreach (ws_change_fields_near($type, $fields, $asked) as $key) {
+        $near[] = ws_change_field_told($type, $key, $fields[$key]);
+    }
+
+    return lang(array(
+        'string' => 'This kind of record ({var:1}) has no field {var:2}. The nearest are: {var:3}. Where none of them is what was asked for, ask the person which one they mean, and never write the value into another field.',
+        'vars'   => array((string) $kind['label'], (string) $asked, implode(', ', $near)),
+    ));
+}
+
+/**
+ * Why a change an assistant sends cannot name its fields so, '' when it can:
+ * a key that reads as a field the record does not have is refused, and the
+ * field it stands for named. An application's own key may still send it, as
+ * GET /products gives it.
+ *
+ * @param mixed $changes objects of {type, action, fields, bulk}
+ * @return string
+ */
+function ws_change_fields_misread($changes)
+{
+    foreach (is_array($changes) ? array_values($changes) : array() as $index => $change) {
+        $type = is_array($change) ? (string) ($change['type'] ?? '') : '';
+        $renamed = ws_change_fields_renamed()[$type] ?? array();
+
+        if (empty($renamed) || !isset(ws_change_types()[$type])) {
+            continue;
+        }
+
+        $bulk = is_array($change['bulk'] ?? null) ? $change['bulk'] : array();
+        $names = array();
+
+        foreach (array_merge(array($change['fields'] ?? null, $bulk['fields'] ?? null), is_array($bulk['rows'] ?? null) ? array_values($bulk['rows']) : array()) as $fields) {
+            $names = array_merge($names, is_array($fields) ? array_keys($fields) : array());
+        }
+
+        foreach (array('field', 'only_empty') as $part) {
+            $names = array_merge($names, is_string($bulk[$part] ?? null) ? array_map('trim', explode(',', $bulk[$part])) : array());
+        }
+
+        foreach ($names as $name) {
+            if (isset($renamed[$name])) {
+                return 'changes[' . $index . ']: ' . ws_change_field_unknown($type, (($change['action'] ?? '') === 'create') ? 'create' : 'update', (string) $name);
+            }
+        }
+    }
+
+    return '';
+}
+
+/**
+ * What the card of a change writes, field by field, for the assistant that
+ * proposed it.
+ *
+ * @param string $type
+ * @param string $action
+ * @param array  $list      name, from, to (ws_changes_input())
+ * @param int    $record_id
+ * @return array[] field, label, from (an update's), to
+ */
+function ws_change_card_told($type, $action, $list, $record_id = 0)
+{
+    $kind = ws_change_types()[$type] ?? null;
+    $out = array();
+
+    if (!$kind || ($action === 'bulk') || ($action === 'delete')) {
+        return $out;
+    }
+
+    foreach (array_slice(array_values((array) $list), 0, WS_CHANGE_TOLD_FIELDS) as $item) {
+        $name = (string) ($item['name'] ?? '');
+        $field = ws_change_field($kind, $name);
+
+        if ($field === null) {
+            continue;
+        }
+
+        $row = array('field' => ws_change_field_called($type, $name), 'label' => (string) $field[2]);
+
+        if (($action === 'update') && ($field[3] !== '')) {
+            $row['from'] = ws_change_show($type, $name, $item['from'] ?? '', WS_CHANGE_TOLD_VALUE, (int) $record_id);
+        }
+
+        $row['to'] = empty($item['new'])
+            ? ws_change_item_show($type, $item, WS_CHANGE_TOLD_VALUE, (int) $record_id)
+            : 'new:' . implode(', new:', (array) $item['new']);
+        $out[] = $row;
+    }
+
+    return $out;
+}
+
+/**
+ * The fields of a new record that is not whole yet as a card's list: the
+ * values that are of their field's kind. Pure but for the catalogue.
+ *
+ * @param string $type
+ * @param array  $fields key => value
+ * @return array[] name, from, to
+ */
+function ws_change_fields_typed($type, $fields)
+{
+    $out = array();
+
+    foreach ((array) $fields as $name => $value) {
+        $field = ws_change_field(ws_change_types()[$type], (string) $name);
+        $to = $field ? ws_change_value($field, $value) : null;
+
+        if ($to !== null) {
+            $out[] = array('name' => (string) $name, 'from' => null, 'to' => $to);
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * What the card of a change to many records writes: the labels of its
+ * fields and its first records.
+ *
+ * @param array $bulk   as proposed
+ * @param array $spec   ws_bulk_input()
+ * @param array $sample ws_bulk_input()
+ * @return array card, words; empty where the card names no field
+ */
+function ws_change_bulk_told($bulk, $spec, $sample)
+{
+    $type = (string) ($bulk['type'] ?? '');
+    $kind = ws_change_types()[$type] ?? array('fields' => array());
+    $spec = (array) $spec;
+    $names = (array) (($spec['fields'] ?? array()) ?: array($spec['field'] ?? ''));
+
+    foreach (array_slice((array) ($spec['rows'] ?? array()), 0, 3) as $row) {
+        $names = array_merge($names, is_array($row) ? array_keys($row) : array());
+    }
+
+    $fields = array();
+
+    foreach (array_unique(array_filter(array_map('strval', array_filter($names, 'is_scalar')), 'strlen')) as $name) {
+        $field = ws_change_field($kind, $name);
+
+        if ($field) {
+            $fields[] = array('field' => ws_change_field_called($type, $name), 'label' => (string) $field[2]);
+        }
+    }
+
+    if (empty($fields)) {
+        return array();
+    }
+
+    $rows = array();
+
+    foreach (array_slice(array_values((array) $sample), 0, 3) as $row) {
+        $rows[] = array('name' => (string) ($row['label'] ?? ''), 'from' => (string) ($row['from'] ?? ''), 'to' => (string) ($row['to'] ?? ''));
+    }
+
+    return array('card' => array('fields' => $fields, 'first' => $rows), 'words' => ws_change_card_told_note());
+}
+
+/**
+ * The same for the checked changes of an answer or a proposal, one entry a
+ * change.
+ *
+ * @param array[] $rows ws_changes_input() rows
+ * @return array[] type, action, id, fields; on, a chain's step on a record
+ *                 an earlier step makes
+ */
+function ws_change_cards_fields_told($rows)
+{
+    $out = array();
+
+    foreach ((array) $rows as $row) {
+        $out[] = array(
+            'type'   => (string) $row['type'],
+            'action' => (string) $row['action'],
+            'id'     => (int) $row['record_id'],
+            'fields' => ws_change_card_told((string) $row['type'], (string) $row['action'], $row['fields'], (int) $row['record_id']),
+        ) + ((((int) $row['record_id'] === 0) && !empty($row['chain']['on'])) ? array('on' => 'step:' . (int) $row['chain']['on']) : array());
+    }
+
+    return $out;
+}
+
+/**
+ * What an assistant is told beside the fields of a card.
+ *
+ * @return string
+ */
+function ws_change_card_told_note()
+{
+    return 'card is what the card writes: in your answer name each field by its label and give these values, no other name and no other field.';
+}

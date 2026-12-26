@@ -54,7 +54,7 @@ function api_webhook_core_events() {
 		// unit of the address scanned into the box. id is the order's; the
 		// address, its wave, the packer and the units follow, never the
 		// customer.
-		'order.packed'         => 'Every unit of an order\'s address was scanned into its box on the Pack screen, once per address (a pack closed short is not announced as packed)',
+		'order.packed'         => 'A parcel of an order\'s address was checked into its box on the Pack screen, once for each parcel; ships_later counts the units that were not in the shop yet and go in another one (a pack closed short is not announced as packed)',
 		// The same data when the packer closes the pack short: missing
 		// lists the units not scanned by product.
 		'order.pack_short'     => 'An order\'s address was closed on the Pack screen with units missing; it waits until the pack is finished',

@@ -28,7 +28,7 @@ description: After an assistant's card is applied its kind's check runs on what 
 - Only in a job that holds "For this job": it mends inside the job's own limit (`WS_TALK_JOB_MOST`) and at most two rounds a card (`WS_AFTER_LOOK_ROUNDS`).
 
 ## How does an assistant know its own cards?
-- Before it answers it reads the cards it proposed in the same request (`ws_own_cards_note()`), with the state of each. Claude gets the same as `cards` over the request's own routes.
+- A proposal is answered with `card`, what the card writes (`workspace/workspace-change-field-labels.md`). An answer written in the same turn as its proposals is held back once, until those are read (`ws_own_cards_note()`). Claude reads the same as `cards` in a dry run of its answer.
 
 ## What is not looked at?
 - Page details, the CSS of the whole page, shared components, bulk changes, deletes, changes made through MCP tools and a flow's job.

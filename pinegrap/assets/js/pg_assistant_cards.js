@@ -1804,6 +1804,34 @@
         });
     }
 
+    // The records of the cards decided between two states of a talk, told to
+    // the open screens (pg_record_follow.js): a card that was not known, or
+    // stood otherwise, and is applied or taken back now. before, after:
+    // the cards then and now.
+    function told(before, after) {
+        var stood = {};
+        var records = [];
+
+        (before || []).forEach(function (one) {
+            stood[one.id] = one.status;
+        });
+        (after || []).forEach(function (one) {
+            if (one.changed && (stood[one.id] !== one.status)) {
+                records = records.concat(one.changed);
+            }
+        });
+        if (records.length && window.pgRecordsChanged) {
+            window.pgRecordsChanged(records);
+        }
+    }
+
+    // The cards of a talk's lines, one list.
+    function cardsOf(lines) {
+        return (lines || []).reduce(function (list, line) {
+            return list.concat(line.cards || []);
+        }, []);
+    }
+
     // An answer of this person in an open channel, or a run of theirs on a
     // task, waits for a piece: the server is asked every four seconds until
     // nothing waits there, and pg_assistant_pieces.js draws what it offers.
@@ -1924,5 +1952,5 @@
         return box;
     }
 
-    window.pgAssistantCards = {steps: steps, card: card, leave: leave, goOn: goOn, marks: marks, links: links, pictures: pictures, results: results, made: made, under: under, picker: picker, post: post, watch: watch};
+    window.pgAssistantCards = {steps: steps, card: card, leave: leave, goOn: goOn, marks: marks, links: links, pictures: pictures, results: results, made: made, under: under, picker: picker, post: post, told: told, cardsOf: cardsOf, watch: watch};
 })();

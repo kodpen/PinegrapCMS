@@ -950,10 +950,14 @@ function erp_edoc_parasut_contact_taken($id, $card, $party, $tax_number, $contex
  * product whose card Paraşüt did not open is refused, not put on the
  * default (erp_edoc_parasut_line_product_pick()).
  *
+ * A product's line that goes as one piece (erp_line_at_its_price()) goes on
+ * a second card of the product (erp_edoc_parasut_one_piece_card()): on its
+ * own one it would take one out of the stock there instead of the quantity.
+ *
  * A card opened here takes the line's VAT rate, not the catalogue's: the
  * line is what the sale charged. A card already kept stays as it is.
  *
- * @param array $line       An erp_invoice_items row (product_id, tax_rate)
+ * @param array $line       An erp_invoice_items row (product_id, tax_rate), as it is sent ('one_piece')
  * @param int   $taken_out  Units of the line's product the invoice's sale already took out
  *                          of Pinegrap's count (parasut_invoice_stock_taken()): a card
  *                          opened now starts from the stock before the invoice
@@ -964,7 +968,9 @@ function erp_edoc_parasut_line_product($line, $taken_out = 0)
     $product_id = (int) ($line['product_id'] ?? 0);
     $sync = null;
 
-    if (($product_id > 0) && function_exists('parasut_sync_product')) {
+    if (($product_id > 0) && isset($line['one_piece'])) {
+        $sync = erp_edoc_parasut_one_piece_card($product_id, $line['tax_rate'] ?? null);
+    } elseif (($product_id > 0) && function_exists('parasut_sync_product')) {
         $token = parasut_get_token();
 
         if (empty($token['success'])) {
@@ -1018,6 +1024,15 @@ function erp_edoc_parasut_line_product_pick($line, $sync, $default)
             )));
         }
 
+        // Looked for by its code before one is opened, so the next send finds
+        // a card this one opened without hearing of it.
+        if (!empty($sync['found_by_code'])) {
+            return array('id' => '', 'error' => lang(array(
+                'string' => 'Paraşüt did not open a product card for line "{var:1}": {var:2}. The invoice was not written. Put right what Paraşüt names and send again.',
+                'vars' => $vars,
+            )));
+        }
+
         return array('id' => '', 'error' => lang(array(
             'string' => 'Paraşüt did not open a product card for line "{var:1}": {var:2}. The invoice was not written. Put right what Paraşüt names and send again; when no answer came, first delete the card from Paraşüt\'s product list if it is there, or the next send opens a second one.',
             'vars' => $vars,
@@ -1031,6 +1046,183 @@ function erp_edoc_parasut_line_product_pick($line, $sync, $default)
     }
 
     return array('id' => '', 'error' => erp_edoc_parasut_no_product_text($line));
+}
+
+/**
+ * The config_text names the second cards of these products are kept under
+ * (erp_edoc_parasut_one_piece_card()). They are not in
+ * products.parasut_product_id: E-Shipment and the opening stock read that
+ * column as the goods' own card.
+ *
+ * @param array $product_ids  products.id
+ * @return array [products.id => name]
+ */
+function erp_edoc_parasut_one_piece_names($product_ids)
+{
+    $names = array();
+
+    foreach ((array) $product_ids as $product_id) {
+        if ((int) $product_id > 0) {
+            $names[(int) $product_id] = 'parasut_one_piece_card_' . (int) $product_id;
+        }
+    }
+
+    return $names;
+}
+
+/**
+ * The second cards Pinegrap keeps for these products, read from the table:
+ * a card an earlier line of the same invoice opened is among them.
+ *
+ * @param array $product_ids  products.id
+ * @return array  Card ids
+ */
+function erp_edoc_parasut_one_piece_cards($product_ids)
+{
+    $names = erp_edoc_parasut_one_piece_names($product_ids);
+
+    if (($names === array()) || !pg_schema_has('config_text')) {
+        return array();
+    }
+
+    return array_values(array_filter(array_map('trim', (array) db_values(
+        "SELECT value FROM config_text WHERE name IN ('" . implode("', '", $names) . "') ORDER BY name"))));
+}
+
+/**
+ * Forgets a second card Paraşüt no longer holds, only where it is still kept.
+ *
+ * @param array  $product_ids  products.id
+ * @param string $id           The card's id
+ * @return void
+ */
+function erp_edoc_parasut_one_piece_forget($product_ids, $id)
+{
+    $names = erp_edoc_parasut_one_piece_names($product_ids);
+
+    if (($names !== array()) && pg_schema_has('config_text')) {
+        db_q("DELETE FROM config_text WHERE name IN ('" . implode("', '", $names) . "') AND value = ?", array((string) $id));
+    }
+}
+
+/**
+ * The body of a product's second card: the product's name, which the
+ * e-document may show, under a code of its own (as at İşbaşı,
+ * erp_edoc_isbasi_item_code()), with no stock kept and no sales price, since
+ * its piece is a whole line and not the product's unit. Pure.
+ *
+ * @param int                    $product_id
+ * @param array                  $product   products row: name, short_description, tax_rate
+ * @param float|string|null      $vat_rate  The line's VAT rate
+ * @return array
+ */
+function erp_edoc_parasut_one_piece_body($product_id, $product, $vat_rate)
+{
+    $attributes = parasut_product_attributes(array('price' => null, 'inventory' => 0) + $product, 0, null, $vat_rate);
+    $attributes['code'] = erp_edoc_product_code($product_id) . '-SUM';
+
+    return array('data' => array('type' => 'products', 'attributes' => $attributes));
+}
+
+/**
+ * The card with a code in the answer of a products search, '' for none. The
+ * filter is the server's, so the code is compared again. Of several, one
+ * that is not archived comes first; an archived one is taken rather than a
+ * second opened. Pure.
+ *
+ * @param array|null $body  The decoded answer of GET products
+ * @param string     $code
+ * @return string
+ */
+function erp_edoc_parasut_card_with_code($body, $code)
+{
+    $archived = '';
+
+    foreach ((array) ($body['data'] ?? array()) as $item) {
+        $id = is_array($item) ? trim((string) ($item['id'] ?? '')) : '';
+
+        if (($id === '') || (trim((string) ($item['attributes']['code'] ?? '')) !== (string) $code)) {
+            continue;
+        }
+
+        if (empty($item['attributes']['archived'])) {
+            return $id;
+        }
+
+        $archived = ($archived !== '') ? $archived : $id;
+    }
+
+    return $archived;
+}
+
+/**
+ * The card a product's lines of one piece go on: the one kept, else the one
+ * Paraşüt holds under its code (a create whose answer never came), else a
+ * new one. A kept card is used by its id, so a name or a code changed at
+ * Paraşüt does not matter; one deleted there is forgotten by the send whose
+ * create names it (parasut_send_once_more()).
+ *
+ * A search with no answer refuses: a card opened then could be the second.
+ * One Paraşüt refuses (400, 404, 422) finds nothing.
+ *
+ * @param int               $product_id
+ * @param float|string|null $vat_rate    The line's VAT rate
+ * @return array  As parasut_sync_product() answers, and 'found_by_code' => true
+ */
+function erp_edoc_parasut_one_piece_card($product_id, $vat_rate)
+{
+    $answer = function ($id, $error = '') {
+        return array('success' => ($id !== ''), 'parasut_product_id' => $id, 'track_stock' => false, 'error' => $error, 'found_by_code' => true);
+    };
+    $result = db_q("SELECT name, short_description, tax_rate FROM products WHERE id = ? LIMIT 1", array((int) $product_id));
+
+    if ($result === false) {
+        return array('read_failed' => true) + $answer('', lang(array(
+            'string' => 'Product {var:1} could not be read from the database: {var:2}',
+            'vars' => array($product_id, mysqli_error(db::$con)),
+        )));
+    }
+
+    $product = mysqli_fetch_assoc($result);
+
+    if (!$product) {
+        return array('missing' => true) + $answer('', lang(array('string' => 'Product not found: {var:1}', 'vars' => array($product_id))));
+    }
+
+    $kept = erp_edoc_parasut_one_piece_cards(array($product_id));
+
+    if ($kept !== array()) {
+        return $answer($kept[0]);
+    }
+
+    $body = erp_edoc_parasut_one_piece_body($product_id, $product, $vat_rate);
+    $code = $body['data']['attributes']['code'];
+    $found = erp_edoc_parasut_request('GET', '/products?filter[code]=' . rawurlencode($code) . '&page[number]=1&page[size]=' . ERP_EDOC_PARASUT_PAGE_SIZE);
+
+    if (!erp_edoc_parasut_ok($found) && (((string) $found['login_error'] !== '') || !in_array((int) $found['http_code'], array(400, 404, 422), true))) {
+        return $answer('', ((string) $found['login_error'] !== '') ? $found['login_error'] : erp_edoc_parasut_error_text($found));
+    }
+
+    $id = erp_edoc_parasut_ok($found) ? erp_edoc_parasut_card_with_code($found['body'], $code) : '';
+
+    if ($id === '') {
+        $created = erp_edoc_parasut_request('POST', '/products', $body);
+        $without_code = parasut_product_body_without_code($body, $created);
+
+        if ($without_code !== null) {
+            $created = erp_edoc_parasut_request('POST', '/products', $without_code);
+        }
+
+        $id = erp_edoc_parasut_ok($created) ? trim((string) ($created['body']['data']['id'] ?? '')) : '';
+
+        if ($id === '') {
+            return $answer('', ((string) $created['login_error'] !== '') ? $created['login_error'] : erp_edoc_parasut_error_text($created));
+        }
+    }
+
+    pg_config_text_save(erp_edoc_parasut_one_piece_names(array($product_id))[(int) $product_id], $id);
+
+    return $answer($id);
 }
 
 /**
@@ -1527,23 +1719,27 @@ function erp_edoc_parasut_line_text($text, $sku = '', $limit = 255)
 }
 
 /**
- * What the invoice takes out at Paraşüt where a line goes as one piece
- * (erp_line_at_its_price()): the pieces sent, not the quantity the sale
- * took, so a card opened for it starts from a stock that agrees. Pure.
+ * What the invoice takes out of the products' own cards at Paraşüt where a
+ * line goes as one piece: that line goes on another card
+ * (erp_edoc_parasut_one_piece_card()), so only the product's other lines
+ * count, and an own card opened for one of those starts from a stock that
+ * agrees after the invoice. Pure.
  *
  * @param array $lines  the lines as they are sent
  * @param array $taken  parasut_invoice_stock_taken()
  * @return array [product id => units]
  */
-function erp_edoc_parasut_pieces_taken($lines, $taken)
+function erp_edoc_parasut_own_cards_taken($lines, $taken)
 {
-    $sent = parasut_stock_taken_units($lines);
+    $own = parasut_stock_taken_units(array_filter($lines, function ($line) {
+        return !isset($line['one_piece']);
+    }));
 
     foreach ($lines as $line) {
         $product_id = (int) ($line['product_id'] ?? 0);
 
-        if (isset($line['one_piece'], $taken[$product_id], $sent[$product_id])) {
-            $taken[$product_id] = $sent[$product_id];
+        if (isset($line['one_piece'], $taken[$product_id])) {
+            $taken[$product_id] = min($taken[$product_id], $own[$product_id] ?? 0);
         }
     }
 
@@ -1589,7 +1785,7 @@ function erp_edoc_parasut_invoice_payload($invoice, $lines, $contact_id)
     // What the invoice's sale already took out of Pinegrap's count, per
     // product: a card a line opens starts from the stock before the invoice.
     $taken = parasut_invoice_stock_taken($invoice, $lines);
-    $taken = erp_edoc_parasut_pieces_taken($lines, $taken);
+    $taken = erp_edoc_parasut_own_cards_taken($lines, $taken);
     $skus = erp_line_product_codes($lines);
 
     foreach ($lines as $index => $line) {
@@ -2277,6 +2473,7 @@ function erp_edoc_parasut_send_invoice($invoice, $lines, $options = array())
     // for, noted before the body is built (a card the build opens is not a
     // kept one): its lines' product cards and the order's shipment document.
     $kept = erp_edoc_parasut_kept_ids($invoice, parasut_kept_product_cards(array_column($lines, 'product_id')));
+    $kept['Product'] = array_merge($kept['Product'], erp_edoc_parasut_one_piece_cards(array_column($lines, 'product_id')));
     $payload = erp_edoc_parasut_invoice_payload($invoice, $lines, $contact['id']);
 
     if (isset($payload['error'])) {
@@ -2379,6 +2576,10 @@ function erp_edoc_parasut_send_invoice($invoice, $lines, $options = array())
         // is a setting: it refuses in words that name it.
         $sent = parasut_send_once_more($create, defined('PARASUT_DEFAULT_PRODUCT_ID') ? (string) PARASUT_DEFAULT_PRODUCT_ID : '', function ($type, $id) use ($lines, $contact, &$invoice, &$payload) {
             _parasut_forget_kept_id($type, $id, (int) ($invoice['order_id'] ?? 0));
+
+            if ($type === 'Product') {
+                erp_edoc_parasut_one_piece_forget(array_column($lines, 'product_id'), $id);
+            }
 
             if ($type === 'ShipmentDocument') {
                 $invoice['order_shipment_id'] = '';
@@ -3201,7 +3402,7 @@ function erp_edoc_parasut_gone_witnesses_of($invoice)
     return erp_edoc_parasut_gone_witnesses(
         $invoice,
         is_array($card) ? trim((string) $card['code']) : '',
-        function_exists('parasut_kept_product_cards') ? parasut_kept_product_cards($product_ids) : array()
+        array_merge(parasut_kept_product_cards($product_ids), erp_edoc_parasut_one_piece_cards($product_ids))
     );
 }
 

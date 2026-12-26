@@ -322,7 +322,18 @@ function pg_design_ai_talk_row_card($row, $viewer, $page, $people)
     $decided = ((int) $row['decided_at'] > 0) ? ws_time_label((int) $row['decided_at']) : '';
     $url = ((string) $present['edit_url'] !== '') ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . (string) $present['edit_url'] : '';
 
-    return pg_design_ai_talk_card($present, pg_design_ai_revertible($row), $decided, $url, pg_design_ai_user_may($viewer), (string) ($people[(int) $row['decided_by']]['name'] ?? ''));
+    $card = pg_design_ai_talk_card($present, pg_design_ai_revertible($row), $decided, $url, pg_design_ai_user_may($viewer), (string) ($people[(int) $row['decided_by']]['name'] ?? ''));
+
+    // The page it wrote or put back a moment ago, for the screens that are
+    // open (change_open_records.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_open_records.php');
+
+    if (((int) $row['page_id'] > 0) && ((int) $row['decided_at'] >= time() - WS_CHANGE_OPEN_SECONDS)
+        && (((string) $row['status'] === 'reverted') || (((string) $row['status'] === 'applied') && ((string) $row['applied_to'] === 'page')))) {
+        $card['changed'] = array(array('kind' => 'page', 'id' => (int) $row['page_id']));
+    }
+
+    return $card;
 }
 
 /**

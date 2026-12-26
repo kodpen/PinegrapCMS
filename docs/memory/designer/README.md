@@ -74,6 +74,7 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `options-panel-*`: 7 files.
 - `page-revisions-*`: 7 files; start at `page-revisions.md`.
 - `prototype-approval-*`: 9 files; start at `prototype-approval.md`.
+- `record-edit-*`: 6 files.
 - `record-write-*`: 9 files.
 - `release-bundle-*`: 12 files; start at `release-bundle.md`.
 - `shared-component-*`: 7 files.

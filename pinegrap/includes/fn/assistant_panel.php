@@ -1195,7 +1195,8 @@ function pg_assistant_panel_lasts($viewer, $assistants)
  * @param array $request assistant, change_id, decision (apply, dismiss,
  *                       undo, open); or message_id, all, decision (apply, dismiss)
  * @return array a respond() answer: card and bulk (after open also flow_url,
- *               flow_id, notes and left), or cards, bulk and sentence
+ *               flow_id, notes and left), or cards, bulk and sentence; others
+ *               (the answers whose cards closed with it: id, cards, bulk)
  */
 function pg_assistant_talk_decide($user, $request)
 {
@@ -1218,7 +1219,7 @@ function pg_assistant_talk_decide($user, $request)
         $done = ws_talk_decide_all($viewer, $talk, (int) ($request['message_id'] ?? 0), $decision);
 
         return $done['ok']
-            ? array('status' => 'success', 'data' => array('cards' => $done['cards'], 'bulk' => $done['bulk'], 'sentence' => $done['sentence']) + $job())
+            ? array('status' => 'success', 'data' => array('cards' => $done['cards'], 'bulk' => $done['bulk'], 'sentence' => $done['sentence'], 'others' => $done['others']) + $job())
             : array('status' => 'error', 'message' => $done['error']);
     }
 
@@ -1230,7 +1231,7 @@ function pg_assistant_talk_decide($user, $request)
         $done = ws_talk_task_decide($viewer, $talk, $task, $decision);
 
         return $done['ok']
-            ? array('status' => 'success', 'data' => array_intersect_key($done, array_flip(array('card', 'cards', 'bulk'))) + $job())
+            ? array('status' => 'success', 'data' => array_intersect_key($done, array_flip(array('card', 'cards', 'bulk', 'others'))) + $job())
             : array('status' => 'error', 'message' => $done['error']);
     }
 
@@ -1257,7 +1258,7 @@ function pg_assistant_talk_decide($user, $request)
     return $done['ok']
         // A design proposal's decision answers no row: the row the
         // answer's changes keep stays as it is.
-        ? array('status' => 'success', 'data' => array_intersect_key($done, array_flip(array('card', 'cards', 'bulk', 'flow_url', 'left', 'flow_id', 'notes'))) + $job())
+        ? array('status' => 'success', 'data' => array_intersect_key($done, array_flip(array('card', 'cards', 'bulk', 'others', 'flow_url', 'left', 'flow_id', 'notes'))) + $job())
         : array('status' => 'error', 'message' => $done['error']);
 }
 
@@ -1521,6 +1522,26 @@ function pg_assistant_panel_subject_of($kind, $id)
 function pg_assistant_panel_subject($kind, $id)
 {
     pg_assistant_panel_subject_pair(pg_assistant_panel_subject_of($kind, $id), true);
+}
+
+/**
+ * The attributes of a form that shows one record: when an assistant changes
+ * the record while the screen is open, its fields take the new values, or a
+ * line says that it changed (assets/js/pg_record_follow.js). Pure.
+ *
+ * @param string $kind  the record's kind as its tag names it, e.g. 'product'
+ * @param int    $id
+ * @param bool   $typed the form is drawn with what a refused save posted, so
+ *                      nothing is written over it
+ * @return string attributes with a leading space, '' for no record
+ */
+function pg_record_form_attributes($kind, $id, $typed = false)
+{
+    if (!preg_match('/^[a-z][a-z_]{0,29}$/', (string) $kind) || ((int) $id <= 0)) {
+        return '';
+    }
+
+    return ' data-pg-records="' . $kind . ':' . (int) $id . '"' . ($typed ? ' data-pg-records-typed' : '');
 }
 
 /**

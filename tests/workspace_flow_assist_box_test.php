@@ -272,7 +272,7 @@ function test_workspace_flow_assist_box_problems()
 
 	pg_assert_contains('ws_step_assist_assistants($viewer)', $check, 'an assistant the person may use');
 	pg_assert_contains('ws_memory_can_read($viewer, $row)', $check, 'a memory entry that is there for them');
-	pg_assert_contains('ws_memory_general_can($viewer)', $check, 'the general memory they keep');
+	pg_assert_contains("ws_memory_can_read(\$viewer, array('channel_id' => 0))", $check, 'the general memory they read');
 	pg_assert_contains('ws_can_post_channel($viewer, $channel)', $check, 'a channel they write in');
 	pg_assert_contains("return ws_step_assist_check(\$viewer, \$config);", workspace_flow_assist_box_test_source('ws_step_check'));
 

@@ -147,7 +147,7 @@ function test_order_page_list_screen_reads_a_batch()
 
 function test_order_page_list_is_a_server_list()
 {
-	pg_assert_same('pg_order_page_list_source', pg_list_table_definitions()['view_orders']['source'] ?? '', 'the driver reads it by its name');
+	pg_assert_same('pg_order_list_paged_source', pg_list_table_definitions()['view_orders']['source'] ?? '', 'the driver reads it by its name');
 	pg_assert_same(false, in_array('view_orders', pg_list_table_printed_lists(), true), 'and no longer counts it among the printed ones');
 }
 
