@@ -5131,6 +5131,27 @@ var software = {
                     var image_name = default_image_name;
                 }
 
+                // The alt text of that product's picture, else what the page
+                // printed there. Set with the picture, once the old one is gone.
+                if (image.data('pg_drawn_alt') === undefined) {
+                    image.data('pg_drawn_alt', image.attr('alt') || '');
+                    image.data('pg_alt', (image.attr('data-pg-alt') !== undefined) ? image.attr('data-pg-alt') : image.data('pg_drawn_alt'));
+                }
+
+                var image_alt = ((matched_products.length == 1) && (matched_products[0].image_name != ''))
+                    ? (matched_products[0].image_alt || '')
+                    : image.data('pg_drawn_alt');
+                var set_image_alt = function() {
+                    if (image_alt || (image.attr('data-pg-alt') !== undefined)) {
+                        image.attr('data-pg-alt', image.data('pg_alt'));
+                        image.attr('alt', image_alt || image.data('pg_alt'));
+                    }
+                };
+
+                if (image_name == current_image_name) {
+                    set_image_alt();
+                }
+
                 // If the new image name is different from the current image name,
                 // then update the image.
                 if (image_name != current_image_name) {
@@ -5140,6 +5161,7 @@ var software = {
                     if (image_name != '') {
                         image.fadeOut(function() {
                             image.attr('src', software_path + encodeURI(image_name));
+                            set_image_alt();
                         }).fadeIn();
 
                     // Otherwise there is no image name, so hide the image.
@@ -5200,6 +5222,10 @@ var software = {
             // none while more than one product still matches.
             software_$('.software_catalog_detail .preorder_label:first').text(
                 (matched_products.length == 1) ? (matched_products[0].preorder_label || '') : ''
+            );
+            // The most one customer can buy of it, by the same rule.
+            software_$('.software_catalog_detail .customer_quantity_label:first').text(
+                (matched_products.length == 1) ? (matched_products[0].customer_quantity_label || '') : ''
             );
 
             // What only the chosen product is (its options of an attribute a product can have several of).
@@ -5615,9 +5641,45 @@ var software = {
 
     },
 
+    // The address of one comment of a thread drawn in pages: the page asked
+    // for by number gives way to the comment, whose page the server works out.
+    comment_part_url: function(address, id) {
+
+        var parts = address.split('#')[0].split('?');
+        var path = parts.shift();
+        var query = [];
+
+        software_$.each(parts.join('?').split('&'), function(index, pair) {
+            var name = pair.split('=')[0];
+
+            if ((pair !== '') && (name !== 'comment') && (name !== 'comments_page')) {
+                query.push(pair);
+            }
+        });
+
+        query.push('comment=' + id);
+
+        return path + '?' + query.join('&') + '#c-' + id;
+
+    },
+
     init_share_comment: function(properties) {
 
         var comment_label = properties.comment_label;
+
+        // A link that names a comment only by its anchor, from before the
+        // thread was drawn in pages: when the comment is not on this page,
+        // open the page that holds it.
+        var linked = properties.in_parts ? /^#c-([0-9]{1,10})$/.exec(window.location.hash) : null;
+
+        if (linked && !document.getElementById('c-' + linked[1])) {
+
+            var linked_url = software.comment_part_url(window.location.href, linked[1]);
+
+            if (linked_url !== window.location.href) {
+                window.location.replace(linked_url);
+            }
+        }
 
         software_$('.comment .share').click(function () {
 
@@ -5626,7 +5688,9 @@ var software = {
             var id = software_$(this).attr('data-id');
 
             // Prepare URL by removing current fragment and adding comment fragment.
-            var url = window.location.href.split('#')[0] + '#c-' + id;
+            var url = properties.in_parts
+                ? software.comment_part_url(window.location.href, id)
+                : window.location.href.split('#')[0] + '#c-' + id;
 
             // Create unique id from number of milliseconds since epoch
             // so that multiple dialogs can exist at once.

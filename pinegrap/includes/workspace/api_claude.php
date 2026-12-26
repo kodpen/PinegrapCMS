@@ -154,6 +154,24 @@ function ws_claude_api_routes()
         ),
 
         array(
+            'id'          => 'workspace.claude.requests.voice',
+            'method'      => 'POST',
+            'path'        => '/workspace/claude/requests/{id}/voice',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_claude_voice',
+            'mcp'         => false,
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceClaudeVoice',
+            'summary'     => 'Send a voice message into the person\'s talk',
+            'description' => 'For a request asked in the person\'s talk with Claude or in the Page Design Studio, as Pinegrap AI\'s send_voice_message there: only when the message that asks says in so many words that a voice message is wanted. The site speaks the text with its speech service, which is sent this text alone, and the sound stands with its player under the answer. Plain sentences, no tags, no Markdown; text past 1,500 characters is spoken up to the sentence that fits. Then answer as usual. An answer carries at most four. 409 voice_not_asked when the message does not ask for one, voice_unavailable when the site has no speech service; 503 voice_failed when the service refuses; 422 on text when there is nothing to say; 409 when the request is closed or not of a talk. In a channel use POST /workspace/messages/voice.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 4000, 'required' => true, 'description' => 'What is said, in the language of the request.'),
+                array('name' => 'voice', 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'A voice of the service in place of the site\'s, only when the request names one.'),
+            ),
+        ),
+
+        array(
             'id'          => 'workspace.claude.requests.feedback',
             'method'      => 'POST',
             'path'        => '/workspace/claude/requests/{id}/feedback',
@@ -257,8 +275,9 @@ function ws_claude_api_routes()
                 array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 3900, 'description' => 'The answer; required unless no_answer is true. ' . WS_WRITING_RULES_POINTER),
                 array('name' => 'no_answer', 'in' => 'body', 'type' => 'bool', 'description' => 'Close the request without writing anything: it needs no answer.'),
                 array('name' => 'more', 'in' => 'body', 'type' => 'bool', 'description' => 'Only for a request asked in the person\'s talk with the assistant: true when the work asked for is not finished with this answer and more steps follow. The answer then ends with a "Go on" button, whose press asks a new request that carries on; say in the text what the next steps are.'),
-                array('name' => 'tasks', 'in' => 'body', 'type' => 'list', 'of' => array('title' => 'string', 'description' => 'string', 'assignees' => 'integer[]', 'due_date' => 'string', 'priority' => 'string', 'new' => 'string', 'replaces' => 'string'), 'max_items' => 10, 'description' => 'Proposed tasks, as objects of {title, description, assignees (user ids), due_date (YYYY-MM-DD), priority (low, normal, high, urgent), new, replaces}. new names the task for a change of this answer that belongs to it (a task_note with task_id new:<name>); replaces as in changes. A task with steps, labels, a column or fields goes in changes (type task).'),
+                array('name' => 'tasks', 'in' => 'body', 'type' => 'list', 'of' => array('title' => 'string', 'description' => 'string', 'assignees' => 'integer[]', 'due_date' => 'string', 'priority' => 'string', 'new' => 'string', 'replaces' => 'string', 'again' => 'boolean'), 'max_items' => 10, 'description' => 'Proposed tasks, as objects of {title, description, assignees (user ids), due_date (YYYY-MM-DD), priority (low, normal, high, urgent), new, replaces, again}. new names the task for a change of this answer that belongs to it (a task_note with task_id new:<name>); replaces and again as in changes. A task with steps, labels, a column or fields goes in changes (type task).'),
                 ws_api_changes_param('the person who asked'),
+                ws_api_chain_param(false),
                 array('name' => 'fill', 'in' => 'body', 'type' => 'list', 'of' => array('key' => 'string', 'value' => 'string'), 'max_items' => WS_AI_FILL_MOST, 'description' => 'Values for the open screen\'s form, as objects of {key, value} with keys of the last look; a list as a JSON list, an empty value clears the field. Values by the field\'s type: ' . ws_claude_fill_types_text() . '.'),
             ),
         ),
@@ -308,12 +327,13 @@ function ws_claude_api_routes()
             'dry_run'     => true,
             'returns'     => 'WorkspaceClaudePicture',
             'summary'     => 'Draw a picture for a request',
-            'description' => 'Draws a picture in the Artifact Canvas for a request Claude answers: a file (attached or chosen) or a background colour, with text and shapes over it, saved as a canvas the person opens with its layers. Asked in the person\'s talk with Claude, it is saved in the talk\'s own folder, which only that person opens, and shown as a card under the answer; asked in a channel, a discussion or a direct message, it is saved in the channel\'s own folder, with the asker\'s right to add files there, for everybody who reads the channel: say in the answer where it lies; asked on a task, it is attached to the task as a file, with the same right; asked in a note, it is kept in the asker\'s own talk with Claude and shown there. To give it to a record, name the file in the record\'s pictures (images) when you propose the change: a public copy is made only when the change is applied. Asked in the Page Design Studio, it is drawn for an element of the request\'s page (page_id, node) and saved in the design\'s folder; put its url in that element with POST /design/pages/{id}/proposals. The person draws with their own rights: 422 with the sentence to tell them when they may not add files, when a side is out of range or the file is not a usable picture; 409 when the request is closed or of a note. pending true: this server could not draw every part, and a browser of the person finishes it; on a task file_id is 0 until then.',
+            'description' => 'Draws a picture in the Artifact Canvas for a request Claude answers: a file (attached or chosen) or a background colour, with text and shapes over it, saved as a canvas the person opens with its layers. Asked in the person\'s talk with Claude, it is saved in the talk\'s own folder, which only that person opens, and shown as a card under the answer; asked in a channel, a discussion or a direct message, it is saved in the channel\'s own folder, with the asker\'s right to add files there, for everybody who reads the channel: say in the answer where it lies; asked on a task, it is attached to the task as a file, with the same right; asked in a note, it is kept in the asker\'s own talk with Claude and shown there. To give it to a record, name the file in the record\'s pictures (images) when you propose the change: a public copy is made only when the change is applied. Asked in the Page Design Studio, it is drawn for an element of the request\'s page (page_id, node) and saved in the design\'s folder; put its url in that element with POST /design/pages/{id}/proposals; a 3D draft of the answer (drawing) can lie under its layers. The person draws with their own rights: 422 with the sentence to tell them when they may not add files, when a side is out of range or the file is not a usable picture; 409 when the request is closed or of a note. pending true: this server could not draw every part, and a browser of the person finishes it; on a task file_id is 0 until then.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'page_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'Studio only: the page, the request\'s own when left out.'),
                 array('name' => 'node', 'in' => 'body', 'type' => 'string', 'max_length' => 64, 'description' => 'Studio only: the data-pg id of the picture element.'),
                 array('name' => 'file', 'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'The picture under the layers: a file id or its address; empty for a background colour alone.'),
+                array('name' => 'drawing', 'in' => 'body', 'type' => 'string', 'max_length' => 80, 'description' => 'Studio only, instead of file: a 3D draft of this answer (d1) under the layers; width and height are then its board\'s when left out.'),
                 array('name' => 'background', 'in' => 'body', 'type' => 'string', 'max_length' => 7, 'description' => '#rrggbb, when there is no file.'),
                 array('name' => 'width', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'Pixels; in a talk 1200 when left out, in the Studio the element\'s own width.'),
                 array('name' => 'height', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'Pixels, as width.'),
@@ -504,6 +524,7 @@ function ws_api_claude_session_routes()
         'workspace.claude.requests.drawing_draft',
         'workspace.claude.requests.drawing_picture',
         'workspace.claude.requests.document',
+        'workspace.claude.requests.voice',
         'workspace.claude.requests.feedback',
         'workspace.claude.requests.work',
         'workspace.claude.change_types',
@@ -995,8 +1016,10 @@ function ws_api_claude_task_schema()
     );
 }
 
-function ws_api_claude_change_fields_present($list)
+function ws_api_claude_change_fields_present($type, $list)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    $meant = ws_change_fields_meant($type);
     $out = array();
 
     foreach ((array) $list as $name => $field) {
@@ -1034,9 +1057,10 @@ function ws_api_claude_change_fields_present($list)
         }
 
         $out[] = array(
-            'name'   => (string) $name,
+            'name'   => ws_change_field_called($type, $name),
             'kind'   => (string) $field[0],
             'label'  => (string) $field[2],
+            'about'  => (string) ($meant[$name] ?? ''),
             'limit'  => $limit,
             'values' => $values,
         );
@@ -1058,17 +1082,17 @@ function ws_api_claude_change_type_present($key, $type)
         'type'          => (string) $key,
         'label'         => (string) $type['label'],
         'actions'       => array_values((array) $type['actions']),
-        'fields'        => ws_api_claude_change_fields_present($type['fields']),
-        'create_fields' => ws_api_claude_change_fields_present($type['create'] ?? array()),
-        'update_fields' => ws_api_claude_change_fields_present($type['update'] ?? array()),
-        'member_fields' => ws_api_claude_change_fields_present($type['members'] ?? array()),
+        'fields'        => ws_api_claude_change_fields_present($key, $type['fields']),
+        'create_fields' => ws_api_claude_change_fields_present($key, $type['create'] ?? array()),
+        'update_fields' => ws_api_claude_change_fields_present($key, $type['update'] ?? array()),
+        'member_fields' => ws_api_claude_change_fields_present($key, $type['members'] ?? array()),
         'required'      => array_values((array) ($type['required'] ?? array())),
     );
 }
 
 function ws_api_claude_change_type_schema()
 {
-    $field = array(array('name' => 'string', 'kind' => 'string', 'label' => 'string', 'limit' => 'object?', 'values' => 'string[]'));
+    $field = array(array('name' => 'string', 'kind' => 'string', 'label' => 'string', 'about' => 'string', 'limit' => 'object?', 'values' => 'string[]'));
 
     return array(
         'type'          => 'string',
@@ -1097,11 +1121,13 @@ function ws_api_claude_record_present($read)
         'status' => (string) ($read['status'] ?? ''),
         'fields' => isset($read['fields']) ? (object) $read['fields'] : null,
         'lines'  => isset($read['lines']) ? array_values($read['lines']) : null,
+        'can_now' => isset($read['can_now']) ? (object) $read['can_now'] : null,
     );
 }
 
-// lines is null for every record but an order, the only one read with its
-// lines (ws_ai_record_present()).
+// lines and can_now are null for every record but an order, the only one read
+// with its lines (ws_ai_record_present()) and with what can be done to it now
+// (change_chain_order.php).
 function ws_api_claude_record_schema()
 {
     return array(
@@ -1111,6 +1137,7 @@ function ws_api_claude_record_schema()
         'status' => 'string',
         'fields' => 'object?',
         'lines'  => 'WorkspaceRecordLine[]?',
+        'can_now' => 'object?',
     );
 }
 
@@ -1188,6 +1215,16 @@ function ws_api_claude_record($params)
 
     if (isset($read['error'])) {
         api_fail_not_found(lang('Record'));
+    }
+
+    if ($type === 'order') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_order.php');
+        $read = ws_change_order_now_added($read, $asker, $type, $record_id, api_has_scope(api_current_scopes(), 'erp:read') ? array('erp:read') : array());
+    }
+
+    if (isset($read['fields'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+        $read['fields'] = ws_change_fields_named($type, $read['fields']);
     }
 
     api_ok(ws_api_claude_record_present($read));
@@ -1736,7 +1773,8 @@ function ws_api_claude_drafts_input($tasks)
             'due_date'    => $due,
             'priority'    => in_array($priority, array('low', 'normal', 'high', 'urgent'), true) ? $priority : 'normal',
         ) + (($new !== '') ? array('new' => $new) : array())
-            + (ws_change_new_replaces($task['replaces'] ?? '') ? array('replaces' => (string) $task['replaces']) : array());
+            + (ws_change_new_replaces($task['replaces'] ?? '') ? array('replaces' => (string) $task['replaces']) : array())
+            + (!empty($task['again']) ? array('again' => true) : array());
     }
 
     return $out;
@@ -1822,7 +1860,7 @@ function ws_api_claude_answer_input_refusal($origin, $params)
         return array('field' => 'no_answer', 'error' => lang('Only a request asked in a channel, a discussion or the daily summary can be closed without an answer.'));
     }
 
-    foreach (array('text' => ($text !== ''), 'tasks' => !empty($params['tasks']), 'changes' => !empty($params['changes'])) as $field => $sent) {
+    foreach (array('text' => ($text !== ''), 'tasks' => !empty($params['tasks']), 'changes' => !empty($params['changes']), 'chain' => !empty($params['chain'])) as $field => $sent) {
         if ($sent) {
             return array('field' => $field, 'error' => lang('A request closed without an answer takes no text, tasks or changes.'));
         }
@@ -1927,10 +1965,16 @@ function ws_api_claude_picture($params)
 
     $args = array();
 
-    foreach (array('page_id', 'node', 'file', 'background', 'width', 'height', 'layers', 'alt', 'name') as $key) {
+    foreach (array('page_id', 'node', 'file', 'drawing', 'background', 'width', 'height', 'layers', 'alt', 'name') as $key) {
         if (isset($params[$key]) && ($params[$key] !== '')) {
             $args[$key] = $params[$key];
         }
+    }
+
+    $drawing = isset($args['drawing']);
+
+    if ($drawing && !$studio) {
+        api_fail_validation(lang('A 3D draft goes under a picture in the Page Design Studio alone; elsewhere it is laid on a canvas.'), 'drawing');
     }
 
     api_dry_run_stop('drawn', 'workspace_claude_request', array('id' => (int) $row['id']));
@@ -1943,8 +1987,20 @@ function ws_api_claude_picture($params)
         }
 
         ws_talk_picture_load();
-        $drawn = pg_design_ai_picture_draw($asker, $page, pg_design_ai_base_tree($row, $page), $args);
+
+        if ($drawing) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing_3d.php');
+            $drawn = pg_picture_drawing_3d_draw($row, $asker, $page, pg_design_ai_base_tree($row, $page), $args);
+        } else {
+            $drawn = pg_design_ai_picture_draw($asker, $page, pg_design_ai_base_tree($row, $page), $args);
+        }
+
         pg_design_ai_work_tool($row, 'draw_picture', $args, $drawn);
+
+        if (isset($drawn['code'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude_drawing3d_answers.php');
+            ws_api_claude_drawing_fail($drawn, array('row' => $row, 'place' => 'studio'));
+        }
     } else {
         $drawn = ws_ai_note_made_run($row, $asker, 'draw_picture', $args, function ($asked) use ($asker, $args) {
             return ws_talk_picture_draw($asker, $asked, $args);
@@ -2481,6 +2537,22 @@ function ws_api_claude_talk_canvas_stop($channel_id)
 }
 
 /**
+ * Refuses an answer that names a field by a key which reads as a field the
+ * record does not have (ws_change_fields_misread()).
+ *
+ * @param mixed $changes as sent
+ */
+function ws_api_claude_fields_named($changes)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    $misread = ws_change_fields_misread($changes);
+
+    if ($misread !== '') {
+        api_fail_validation($misread, 'changes');
+    }
+}
+
+/**
  * Tells the assistant where the products its changes switch off go on being
  * sold, in warnings of the answer and of its rehearsal: the rehearsal comes
  * before the words are written, so they can say it.
@@ -2564,7 +2636,7 @@ function ws_api_claude_answer($params)
     if ($origin === 'editor') {
         $changes = ws_api_claude_place_changes($row, $params, 0);
 
-        api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'editor', 'changes' => count($changes['rows'])));
+        api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'editor', 'changes' => count($changes['rows']), 'cards' => ws_change_cards_fields_told($changes['rows'])));
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
         $text = ws_talk_screen_links_keep((int) $row['requested_by'], ws_answer_tags_said(ws_tokens_normalise(trim((string) $params['text'])), (int) $row['requested_by'], (int) $row['channel_id']));
@@ -2583,7 +2655,7 @@ function ws_api_claude_answer($params)
     if ((int) ($row['note_id'] ?? 0) > 0) {
         $changes = ws_api_claude_place_changes($row, $params, 0);
 
-        api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'note', 'changes' => count($changes['rows'])));
+        api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'note', 'changes' => count($changes['rows']), 'cards' => ws_change_cards_fields_told($changes['rows'])));
 
         // What it proposes stands in the asker's talk (assistant_task_note.php).
         $writer = ws_api_message_writer();
@@ -2623,7 +2695,7 @@ function ws_api_claude_answer($params)
 
         $changes = ws_api_claude_place_changes($row, $params, (int) $row['task_id']);
 
-        api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'task', 'changes' => count($changes['rows'])));
+        api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'task', 'changes' => count($changes['rows']), 'cards' => ws_change_cards_fields_told($changes['rows'])));
 
         ws_ai_cards_load();
         $writer = ws_api_message_writer();
@@ -2645,7 +2717,8 @@ function ws_api_claude_answer($params)
     // Checked before anything is written: a change that cannot be made
     // refuses the answer, so it comes back with the change fixed or left out.
     // A flow draft waits under the answer as an application's would.
-    $changes = ws_changes_input($params['changes'] ?? array(), (int) $row['requested_by'], (int) $row['channel_id'], 0, false, true, ws_ai_new_names(array('tasks' => $drafts)));
+    ws_api_claude_fields_named($params['changes'] ?? array());
+    $changes = ws_changes_input(ws_api_proposal_sent($params), (int) $row['requested_by'], (int) $row['channel_id'], 0, false, true, ws_ai_new_names(array('tasks' => $drafts)));
 
     if (!$changes['ok']) {
         api_fail_validation($changes['error'], 'changes');
@@ -2670,7 +2743,7 @@ function ws_api_claude_answer($params)
 
     $text = ws_api_claude_text_with_left_out($text, $drafts);
 
-    if ($summary && (!empty($params['tasks']) || !empty($params['changes']))) {
+    if ($summary && (!empty($params['tasks']) || !empty($params['changes']) || !empty($params['chain']))) {
         api_fail_validation(lang('The daily summary is answered with text only: no tasks, no changes.'), empty($params['tasks']) ? 'changes' : 'tasks');
     }
 
@@ -2699,6 +2772,7 @@ function ws_api_claude_answer($params)
         'channel_id' => (int) $channel['id'],
         'tasks'      => count($drafts),
         'changes'    => count($changes['rows']),
+        'cards'      => ws_change_cards_fields_told($changes['rows']),
     ) + ($fill ? array('fill' => $fill) : array()));
 
     $now = time();
@@ -2813,7 +2887,8 @@ function ws_api_claude_place_changes($row, $params, $task_id)
         api_fail_validation(preg_replace('/^changes\[/', 'tasks[', $tasks['error']), 'tasks');
     }
 
-    $changes = ws_changes_input($params['changes'] ?? array(), (int) $row['requested_by'], 0, (int) $task_id, false, true, ws_ai_new_names(array('tasks' => $drafts)));
+    ws_api_claude_fields_named($params['changes'] ?? array());
+    $changes = ws_changes_input(ws_api_proposal_sent($params), (int) $row['requested_by'], 0, (int) $task_id, false, true, ws_ai_new_names(array('tasks' => $drafts)));
 
     if (!$changes['ok']) {
         api_fail_validation($changes['error'], 'changes');

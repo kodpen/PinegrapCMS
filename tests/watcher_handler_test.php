@@ -80,5 +80,5 @@ function test_watcher_manager_add_counts_the_address_row()
 {
 	$source = pg_test_watcher_handler_source();
 	pg_assert_contains('"SELECT user_id, user_email', $source, 'the account address is read');
-	pg_assert_contains("(user_id = ?)\n                        OR ((\" . pg_email_address_sql('email_address', \$row['user_email']) . \") AND (email_address != ''))", $source, 'an address row of the account counts as already added');
+	pg_assert_contains("(user_id = ?)\n                        \" . (\$address_quiet ? '' : \"OR ((\" . pg_email_address_sql('email_address', \$row['user_email']) . \") AND (email_address != ''))\") . \"", $source, 'an address row of the account counts as already added, but on a site that does not say whether an address has an account');
 }

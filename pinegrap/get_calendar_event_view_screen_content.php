@@ -19,6 +19,7 @@
 function get_calendar_event_view_screen_content($properties)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_form.php');
 
     global $user;
 
@@ -180,6 +181,14 @@ function get_calendar_event_view_screen_content($properties)
             // or the inventory quantity is greater than 0
             // or the product is allowed to be backordered
             // then output reserve form
+            } elseif (($kinds_form = pg_event_ticket_form($calendar_event, $recurrence_number, (int) $current_page_id, get_request_uri(), true)) !== '') {
+                // Several kinds of ticket: the form lists them, also on a full date.
+                $output_reserve_form = $kinds_form;
+
+                if (pg_event_date_full($calendar_event)) {
+                    $output_no_remaining_spots_message = $calendar_event['no_remaining_spots_message'];
+                }
+
             } elseif (
                 !pg_event_date_full($calendar_event)
                 &&

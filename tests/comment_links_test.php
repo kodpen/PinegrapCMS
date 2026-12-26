@@ -6,8 +6,8 @@
  * the query a mail or panel link to a comment ends with
  * (pg_comment_view_query()) and the address add_comment.php sends the writer
  * back to after a post (pg_comment_return_url()). Both name the comment with
- * comment=<id>, so a comments widget opens the page that holds it; the
- * classic comments block ignores the parameter. Then the places that build
+ * comment=<id>, so a comments widget opens the page that holds it, and so does
+ * the classic comments block for a long thread. Then the places that build
  * those links: add_comment.php, the comment e-mails in mail.php and the
  * "Go To Comment" links of the panel.
  *
@@ -96,7 +96,7 @@ function test_comment_links_view_switch_url()
 	}
 
 	$source = comment_links_test_source('get_page_content.php');
-	pg_assert_same(2, substr_count($source, 'pg_comment_view_switch_url(get_request_uri(), '), 'get_page_content.php: both switch links use the helper');
+	pg_assert_same(3, substr_count($source, 'pg_comment_view_switch_url(get_request_uri(), '), 'get_page_content.php: both switch links and the page links use the helper');
 	pg_assert_true(strpos($source, "parse_str(\$url_parts['query']") === false, 'get_page_content.php: no unguarded query read');
 }
 

@@ -8955,9 +8955,7 @@ function pg_image_editor_action_folders($request, $user, $grants = null)
         $closed[] = (int) pg_recycle_bin_folder_id();
     }
 
-    if (function_exists('ws_library_workspace_folder')) {
-        $closed[] = (int) ws_library_workspace_folder();
-    }
+    $closed[] = (int) pg_workspace_folder_id();
 
     return array(array('status' => 'success', 'folders' => pg_image_editor_folder_choices($folders, function ($id) {
         return check_edit_access($id) && !pg_folder_binned($id);

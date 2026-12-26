@@ -266,6 +266,7 @@ function ws_ai_note_answer($row, $text, $rows, $options, $pages = array())
         }
 
         ws_ai_cards_load();
+        $text = ws_answer_tags_said($text, (int) $row['requested_by'], (int) $row['channel_id']);
         $line = 0;
         $kept = ws_ai_pages_unplaced($id);
 

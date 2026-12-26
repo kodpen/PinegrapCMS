@@ -252,7 +252,7 @@ function erp_api_account_present($row)
             'postcode' => (string) $row['postcode'],
             'country' => (string) $row['country_code'],
         ),
-        'currency' => (string) $row['currency'],
+        'currency' => erp_account_own_currency($row['currency']),
         'balance' => api_money($row['balance']),
         'balance_fc' => api_money(erp_api_account_balance_fc($row, erp_base_currency())),
         'held_deposits' => $row['held_deposits'] ?? (erp_api_accounts_deposits(array((int) $row['id']))[(int) $row['id']] ?? array()),
@@ -449,6 +449,7 @@ function erp_api_account_transaction_present($row)
         'doc_type' => (string) $row['doc_type'],
         'doc_id' => (int) $row['doc_id'],
         'held_deposit' => ((int) ($row['held_deposit'] ?? 0) === 1),
+        'closes_deposit' => ((int) ($row['held_deposit'] ?? 0) === 2),
         'description' => (string) $row['description'],
         'created_at' => api_time($row['created_at']),
     );
@@ -470,6 +471,7 @@ function erp_api_account_transaction_schema()
         'doc_type' => 'string',
         'doc_id' => 'integer',
         'held_deposit' => 'boolean',
+        'closes_deposit' => 'boolean',
         'description' => 'string',
         'created_at' => 'datetime?',
     );
@@ -955,13 +957,14 @@ function erp_api_accounts_reconciliation($params)
         'reply_days' => $params['reply_days'] ?? 7,
     ));
 
-    $pdf = erp_reconciliation_pdf($account_id, $options);
+    $html = erp_reconciliation_html($account_id, $options);
+    $pdf = ($html === false) ? false : erp_invoice_pdf($html);
 
     if ($pdf === false) {
         api_fail(503, 'service_unavailable', lang('The PDF library is not installed.'));
     }
 
-    erp_pdf_letters_api_warn('reconciliation', $account_id, lang('Reconciliation Letter'), $options);
+    erp_pdf_letters_api_warn('reconciliation', $account_id, lang('Reconciliation Letter'), $options, $html);
 
     api_ok(erp_api_document_present(erp_reconciliation_file_name($account_id, $options['as_of']) . '.pdf', 'application/pdf', $pdf));
 }
@@ -1041,6 +1044,7 @@ function erp_api_invoice_line_present($row)
         'quantity' => (float) $row['quantity'],
         'unit' => (string) $row['unit_code'],
         'unit_price' => api_money($row['unit_price']),
+        'unit_price_exact' => erp_price_exact($row, 'unit_price'),
         'discount_rate' => (float) $row['discount_rate'],
         'offer_id' => (int) ($row['offer_id'] ?? 0),
         'offer_discount_rate' => (float) ($row['offer_discount_rate'] ?? 0),
@@ -1251,6 +1255,7 @@ function erp_api_invoice_schema()
             'quantity' => 'number',
             'unit' => 'string',
             'unit_price' => 'integer',
+            'unit_price_exact' => 'string',
             'discount_rate' => 'number',
             'offer_id' => 'integer',
             'offer_discount_rate' => 'number',
@@ -2958,6 +2963,7 @@ function erp_api_quote_line_present($line, $position, $sku)
         'quantity' => (float) ($line['quantity'] ?? 0),
         'unit' => (string) ($line['unit_code'] ?? ''),
         'unit_price' => api_money($line['unit_price'] ?? 0),
+        'unit_price_exact' => erp_price_exact($line, 'unit_price'),
         'discount_rate' => (float) ($line['discount_rate'] ?? 0),
         'offer_id' => (int) ($line['offer_id'] ?? 0),
         'offer_discount_rate' => (float) ($line['offer_discount_rate'] ?? 0),
@@ -3157,6 +3163,7 @@ function erp_api_quote_schema()
             'quantity' => 'number',
             'unit' => 'string',
             'unit_price' => 'integer',
+            'unit_price_exact' => 'string',
             'discount_rate' => 'number',
             'offer_id' => 'integer',
             'offer_discount_rate' => 'number',
@@ -3567,6 +3574,7 @@ function erp_api_stock_move_present($row)
         'direction' => (string) $row['direction'],
         'quantity' => (float) $row['quantity'],
         'unit_cost' => api_money($row['unit_cost']),
+        'unit_cost_exact' => erp_price_exact($row, 'unit_cost'),
         'cost_total' => api_money(pg_round_to_step((int) $row['cost_total'], erp_home_unit())),
         'stock_effect' => $effect,
         'stock_after' => ($effect === 'applied') ? (int) $row['stock_after'] : null,
@@ -3592,6 +3600,7 @@ function erp_api_stock_move_schema()
         'direction' => 'string',
         'quantity' => 'number',
         'unit_cost' => 'integer',
+        'unit_cost_exact' => 'string',
         'cost_total' => 'integer',
         'stock_effect' => 'string',
         'stock_after' => 'integer?',

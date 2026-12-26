@@ -13,11 +13,12 @@ description: Where a model assistant is asked (its own ws_channel_agents row; a 
 
 ## Who asks that rule?
 - The loop, through `ws_ai_loop_channel_allowed($channel)`: the running assistant's rule while `ws_model_running()` is set, Pinegrap AI's otherwise. Its places: `ws_ai_briefing()` (the request's start), `ws_ai_deliver()`, `ws_ai_finish_fail()` (whether the failure line is written in the channel) and `ws_ai_request_channel()` (a run on a task, which no agent gets: `delegate` false).
+- Another channel's words in an answer: `model-assistant-reads-the-site.md`.
 - A new check inside the loop asks `ws_ai_loop_channel_allowed()`, never `ws_ai_channel_allowed()`, or a model assistant is judged by Pinegrap AI's switch again (`tests/workspace_model_agents_test.php`).
 
 ## What did it fix? (PR #8413)
-- An assistant added to a private channel nobody had opened to Pinegrap AI never answered: `ws_ai_briefing()` refused the request before the model was called ("Pinegrap AI may not be asked in this channel."), and `ws_ai_finish_fail()` wrote no line there, so only the request line under the message said so. Reproduced locally with a stand-in chat API (2026-11-10); after the change it answered there, and in a channel closed to Pinegrap AI its request failed under its own name, its API not called.
-- An assistant taken out of a channel while its request is open no longer answers there, in a public channel either.
+- An assistant added to a private channel not open to Pinegrap AI never answered: `ws_ai_briefing()` refused the request before the model was called ("Pinegrap AI may not be asked in this channel."), and `ws_ai_finish_fail()` wrote no line there, so only the request line under the message said so. With a stand-in chat API (2026-11-10) it answers there, and in a channel closed to Pinegrap AI its request fails under its own name, its API uncalled.
+- One taken out of a channel while its request is open no longer answers there, in a public one either.
 
 ## How do the loop's failures name the assistant?
 - `ws_ai_loop_sentence($which)` (`unreachable`, `no_model`, `undone`, `unfinished`, `channel`): Pinegrap AI's wording for its own requests, `ws_model_loop_sentence($agent, $which)` with the assistant's name while one runs. Used by `ws_ai_step()` (the attempts limit, no model, a `fail` call without a reason), `ws_ai_final()` and the channel refusals of `ws_ai_briefing()` and `ws_ai_deliver()`.

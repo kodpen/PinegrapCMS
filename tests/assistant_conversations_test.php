@@ -527,7 +527,7 @@ $seen = ws_conversation_files_seen($five, array(1, 2, 3, 3, 0));
 $file = function ($id) { return array('file_id' => $id, 'name' => 'file' . $id . '.png', 'url' => '/file' . $id . '.png', 'size' => '10 × 10', 'edit' => '/edit', 'send' => '/send'); };
 $card = array('id' => 'c1', 'action' => 'Change', 'kind' => 'Contact', 'record_html' => '<a href="#">Ayla &amp; Can</a>', 'status' => 'pending', 'can_apply' => true, 'rows' => array_fill(0, 9, array('label' => 'Name', 'from' => 'A', 'to' => 'B', 'html' => '')));
 $line = ws_conversation_line(array('id' => 1, 'mine' => false, 'quiet' => false, 'html' => 'x', 'raw' => 'x', 'go_on' => 5, 'leave' => array('state' => 'ask'), 'cards' => array($card, array('status' => 'applied', 'line' => 'Applied by five', 'name' => 'Two') + $card),
-	'pictures' => array($file(1), $file(2)), 'videos' => array($file(1)), 'documents' => array(array('title' => 'Plan', 'html' => '<p>P</p>', 'text' => 'P', 'post' => array(1)))), $seen);
+	'pictures' => array($file(1), $file(2)), 'videos' => array($file(1)), 'voices' => array(array('message_id' => 9, 'name' => 'say.mp3', 'url' => '/say.mp3', 'text' => "Hello\nthere")), 'documents' => array(array('title' => 'Plan', 'html' => '<p>P</p>', 'text' => 'P', 'post' => array(1)))), $seen);
 echo json_encode(array('seen' => array_keys($seen), 'line' => $line));
 PHP
 	);
@@ -540,6 +540,7 @@ PHP
 	$line = $run['line'];
 	pg_assert_same(array(array('name' => 'file1.png', 'url' => '/file1.png', 'meta' => '10 × 10', 'picture' => true), array('name' => 'File', 'url' => '', 'meta' => '', 'picture' => false)), array_slice($line['files'], 0, 2), 'one lost since has no name and no address');
 	pg_assert_same(false, $line['files'][2]['picture'], 'a video is an address, no picture');
+	pg_assert_same(array('name' => 'say.mp3', 'url' => '/say.mp3', 'meta' => 'Hello there', 'picture' => false), $line['files'][3], 'a voice message with what it says');
 	pg_assert_same(array('title' => 'Change · Contact: Ayla & Can', 'state' => 'Not applied'), array_slice($line['cards'][0], 0, 2));
 	pg_assert_same(6, count($line['cards'][0]['rows']));
 	pg_assert_same(array('Change · Contact: Two', 'Applied by five'), array($line['cards'][1]['title'], $line['cards'][1]['state']));
@@ -560,6 +561,9 @@ $out['clean'] = ws_talk_view_lines($five, $since(), false);
 $pdo->exec("INSERT INTO ws_messages (id, channel_id, sender_kind, sender_id, body) VALUES (71, 7, 'user', 5, 'First words'), (72, 7, 'system', 0, 'Refused.')");
 $out['after'] = array_column(ws_talk_view_lines($five, $since(), false), 'html');
 // What the assistant is told of a line that answers one of before.
+$out['away'] = array();
+foreach (array(array(60, 7, 'assistant'), array(71, 7, 'assistant'), array(60, 7, 'public')) as $one) { $out['away'][] = ws_talk_message_put_away(array('id' => $one[0], 'channel_id' => $one[1]), array('id' => $one[1], 'kind' => $one[2])); }
+$out['away'][] = ws_talk_message_put_away(null, null);
 $out['reply'] = array(ws_talk_reply_line($five, array('id' => 7), array('parent_id' => 60)), ws_talk_reply_line($five, array('id' => 7), array('parent_id' => 0)));
 echo json_encode($out);
 PHP
@@ -573,6 +577,13 @@ PHP
 	pg_assert_same(array(), $run['clean'], 'nothing is drawn after New conversation');
 	pg_assert_same(array('First words', 'Refused.'), $run['after'], 'a refusal of now stays');
 	pg_assert_same(array(null, null), $run['reply'], 'a line of the conversation before is told to nobody');
+
+	pg_assert_same(array(true, false, false, false), $run['away'], 'a line of before is put away in a talk alone: a channel\'s earlier version stays read');
+
+	foreach (array('ws_ai_file_tool_run' => 'ai_files', 'ws_ai_image_can_open' => 'ai_images') as $function => $file) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php');
+		pg_assert_contains('ws_talk_message_put_away(', pg_test_function_source($function), $function . ' opens no file of before by its id');
+	}
 
 	pg_assert_contains("ws_channel_floor((int) \$talk['id'])", pg_test_function_source('ws_talk_job_go_on_check'), 'a job of before is not carried on');
 

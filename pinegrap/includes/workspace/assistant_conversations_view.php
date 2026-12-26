@@ -242,6 +242,12 @@ function ws_conversation_line($line, $seen)
         }
     }
 
+    // A voice message is a line of the person's own talk: what it says beside
+    // its name (voice_talk.php).
+    foreach ((array) ($line['voices'] ?? array()) as $one) {
+        $files[] = array('name' => (string) $one['name'], 'url' => (string) $one['url'], 'meta' => ws_talk_cut((string) $one['text'], 400, true), 'picture' => false);
+    }
+
     return array_intersect_key($line, array_flip(array('id', 'mine', 'quiet', 'html', 'time', 'day', 'day_label', 'place', 'file', 'edited'))) + array(
         'cards'     => array_map('ws_conversation_card', array_values((array) ($line['cards'] ?? array()))),
         'files'     => $files,

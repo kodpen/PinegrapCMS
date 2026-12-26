@@ -92,7 +92,7 @@ if ($bw_post) {
 
         if ($bw_day !== '') {
             list($bw_from, $bw_until) = pg_booking_link_busy_window($bw_day, '+1 day', $bw_policy['zone']);
-            $bw_starts = pg_booking_link_times($bw_service, $bw_member, $bw_day, pg_booking_link_busy($bw_member, $bw_from, $bw_until, $bw_now), $bw_now, $bw_policy);
+            $bw_starts = pg_booking_link_times(pg_booking_service_at($bw_service, $bw_from, $bw_until, $bw_now), $bw_member, $bw_day, pg_booking_link_busy($bw_member, $bw_from, $bw_until, $bw_now), $bw_now, $bw_policy);
 
             if (in_array($bw_start, $bw_starts, true)) {
                 $bw_held = pg_booking_hold(array(
@@ -192,6 +192,7 @@ if (is_array($bw_made_row) && ((int) $bw_made_row['staff_id'] === (int) $bw_memb
     $bw_facts = array(
         lang('Service')      => pg_tr_data_text((string) $bw_made_row['service_name']),
         lang('Staff member') => (string) $bw_member['name'],
+        lang('Room or device') => pg_booking_resources_told($bw_made_row),
         lang('Date')         => $bw_times['date'],
         lang('Time')         => $bw_times['time'],
     );
@@ -200,7 +201,7 @@ if (is_array($bw_made_row) && ((int) $bw_made_row['staff_id'] === (int) $bw_memb
 
     foreach ($bw_facts as $bw_label => $bw_value) {
         if ($bw_value !== '') {
-            $bw_content .= '<dt class="small fg-secondary">' . h($bw_label) . '</dt><dd class="mb-5">' . h($bw_value) . '</dd>';
+            $bw_content .= '<dt class="small fg-secondary">' . h($bw_label) . '</dt><dd class="mb-5' . (($bw_label === lang('Room or device')) ? ' text-break' : '') . '">' . h($bw_value) . '</dd>';
         }
     }
 
@@ -302,7 +303,7 @@ $bw_month = in_array($bw_month, $bw_months, true) ? $bw_month : $bw_months[0];
 $bw_index = (int) array_search($bw_month, $bw_months, true);
 list($bw_from, $bw_until) = pg_booking_link_busy_window($bw_month . '-01', '+1 month', $bw_policy['zone']);
 $bw_busy = pg_booking_link_busy($bw_member, $bw_from, $bw_until, $bw_now);
-$bw_days = pg_booking_link_days($bw_service, $bw_member, $bw_month, $bw_busy, $bw_now, $bw_policy);
+$bw_days = pg_booking_link_days(pg_booking_service_at($bw_service, $bw_from, $bw_until, $bw_now), $bw_member, $bw_month, $bw_busy, $bw_now, $bw_policy);
 
 if ($bw_day === '') {
     $bw_day = (isset($_GET['d']) && is_string($_GET['d']) && in_array($_GET['d'], $bw_days, true)) ? $_GET['d'] : '';
@@ -335,7 +336,7 @@ if (!$bw_days) {
 
 if ($bw_day !== '') {
     list($bw_from, $bw_until) = pg_booking_link_busy_window($bw_day, '+1 day', $bw_policy['zone']);
-    $bw_starts = pg_booking_link_times($bw_service, $bw_member, $bw_day, pg_booking_link_busy($bw_member, $bw_from, $bw_until, $bw_now), $bw_now, $bw_policy);
+    $bw_starts = pg_booking_link_times(pg_booking_service_at($bw_service, $bw_from, $bw_until, $bw_now), $bw_member, $bw_day, pg_booking_link_busy($bw_member, $bw_from, $bw_until, $bw_now), $bw_now, $bw_policy);
 
     if (!$bw_starts) {
         $bw_content .= '<p class="fg-secondary mb-0">' . h(lang('No free times on this day.')) . '</p>';

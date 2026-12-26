@@ -514,6 +514,7 @@
     "Height is required.": "Yükseklik gereklidir.",
     "Height of row {1}, in points": "{1}. satırın yüksekliği, punto olarak",
     "Held": "Yapıldı",
+    "Held as a deposit, to be given back": "Geri verilmek üzere tutulan depozito",
     "Held back": "Geride tutulan",
     "Held back until the payment: the e-mail address was already used {var:1} times that day.": "Ödemeye kadar bekletildi: Bu e-posta adresi o gün zaten {var:1} kez kullanılmıştı.",
     "Held back: it would tell the score of a staff member with fewer than 5 answers.": "Gizlendi: 5'ten az yanıtı olan bir personelin puanını belli ederdi.",

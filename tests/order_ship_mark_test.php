@@ -314,7 +314,7 @@ function test_order_ship_mark_screens()
 	// address (or a label bought for it) leaves the others offered.
 	$fn = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
 
-	pg_assert_contains('pg_order_ship_mark_has_told($order_id, $ship_to_id)', $fn);
+	pg_assert_contains('pg_order_ship_mark_rows_told($read[\'parcels\'][$ship_to_id] ?? array())', $fn);
 
 	// The bulk action skips only an order whose customer was told.
 	$bulk = file_get_contents(PG_FUNCTIONS_DIR . '/edit_orders.php');
@@ -468,4 +468,32 @@ function test_order_ship_flows_only_is_not_announced()
 	$announce = strpos($source, "pg_announce('order.shipped'");
 
 	pg_assert_true(($start !== false) && ($start < $record) && ($record < $next) && ($next < $announce), 'recorded for the flows, then the next address');
+}
+
+// View Order reads the order once for all of its addresses: every address is
+// answered as when it is read alone, as the mark that is written reads it.
+function test_order_ship_marks_read_once_answer_as_read_alone()
+{
+	if (!in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		return;
+	}
+
+	$out = json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/order_ship_marks_run.php')), true);
+	pg_assert_true(is_array($out), 'the run answers');
+
+	pg_assert_same(array(), $out['differ'], 'orders whose answers differ');
+
+	foreach ($out['seen'] as $state => $times) {
+		pg_assert_true($times > 10, $state . ' came up');
+	}
+
+	pg_assert_true(min($out['told']) > 10 && (count($out['told']) === 4), 'nothing, on_road, returned and unsent came up');
+	pg_assert_same(array('own' => array(false), 'none' => array(true)), $out['other'], 'an address of another order has no mark');
+	pg_assert_same(null, $out['no order'], 'no such order');
+	pg_assert_true($out['statements']['once'] * 2 < $out['statements']['each'], 'less than half the statements');
+
+	$order = file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+
+	pg_assert_contains('pg_order_ship_mark_read($id, $ship_to_id, $ship_marks_read)', $order);
+	pg_assert_contains('pg_delivery_told_card($id, $ship_to_id, $status, $delivery_read)', $order);
 }

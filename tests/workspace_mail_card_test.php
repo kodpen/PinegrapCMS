@@ -403,3 +403,12 @@ function test_workspace_mail_ingest_message_names_where_the_mail_is()
 	pg_assert_true(ws_mail_ingest_message($result, $room)['notice'], 'and good news there too');
 	pg_assert_same(lang('The e-mail was brought into its channel.'), ws_mail_ingest_message($result, array('settings' => ''))['text'], 'kept in a channel');
 }
+
+// The card a retention rule left: one line, under no name.
+function test_workspace_mail_card_a_deleted_conversation_leaves_one_line()
+{
+	$html = ws_mail_card_html(array('sender_id' => 0, 'file_id' => 0, 'body' => 'x'), null);
+
+	pg_assert_contains(h(lang('The conversation with this customer was deleted by a retention rule.')), $html);
+	pg_assert_contains(h(lang('This e-mail is no longer available.')), ws_mail_card_html(array('sender_id' => 5, 'file_id' => 0, 'body' => 'x'), null), 'a mail that is gone otherwise');
+}

@@ -426,9 +426,10 @@ function ws_ai_image_candidates_of($message)
  *
  * @param array $asker
  * @param array $candidate
+ * @param int   $asked_in the request's channel (ws_ai_loop_channel_told())
  * @return bool
  */
-function ws_ai_image_can_open($asker, $candidate)
+function ws_ai_image_can_open($asker, $candidate, $asked_in = 0)
 {
     $message = ws_message((int) $candidate['message_id']);
 
@@ -436,7 +437,11 @@ function ws_ai_image_can_open($asker, $candidate)
         return false;
     }
 
-    return ws_ai_file_channel_reached($asker, ws_channel((int) $message['channel_id']));
+    if (ws_talk_message_put_away($message, ws_channel((int) $message['channel_id']))) {
+        return false;
+    }
+
+    return ws_ai_file_channel_reached($asker, ws_channel((int) $message['channel_id']), $asked_in);
 }
 
 /**
@@ -488,8 +493,10 @@ function ws_ai_images_for_request($asker, $message, $text, $room = WS_AI_IMAGE_M
         $candidates = array_merge($candidates, ws_ai_image_candidates_of(ws_message($id)));
     }
 
-    return ws_ai_images_pick($candidates, ws_ai_vision(), function ($candidate) use ($asker) {
-        return ws_ai_image_can_open($asker, $candidate);
+    $asked_in = (int) ($message['channel_id'] ?? 0);
+
+    return ws_ai_images_pick($candidates, ws_ai_vision(), function ($candidate) use ($asker, $asked_in) {
+        return ws_ai_image_can_open($asker, $candidate, $asked_in);
     }, 'ws_ai_image_read', $room);
 }
 
@@ -639,9 +646,10 @@ function ws_ai_view_image_tool($tool)
  * @param array $asker
  * @param array $state by reference: images_asked
  * @param array $args
+ * @param int   $asked_in the request's channel (ws_ai_loop_channel_told())
  * @return array what the model is told
  */
-function ws_ai_view_image_run($asker, &$state, $args)
+function ws_ai_view_image_run($asker, &$state, $args, $asked_in = 0)
 {
     if (!ws_ai_vision()) {
         return array('error' => 'The model answering here reads no pictures: say that you cannot see it.');
@@ -653,8 +661,8 @@ function ws_ai_view_image_run($asker, &$state, $args)
         return (int) $candidate['message_id'] === $id;
     }));
 
-    $picked = ws_ai_images_pick($candidates, true, function ($candidate) use ($asker) {
-        return ws_ai_image_can_open($asker, $candidate);
+    $picked = ws_ai_images_pick($candidates, true, function ($candidate) use ($asker, $asked_in) {
+        return ws_ai_image_can_open($asker, $candidate, $asked_in);
     }, 'ws_ai_image_read', WS_AI_IMAGE_MAX - ws_ai_images_count($state));
 
     if (empty($picked['shown'])) {
@@ -697,7 +705,10 @@ function ws_ai_images_messages($row, &$state)
         return $messages;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
+
     $asker = ws_ai_viewer((int) ($row['requested_by'] ?? 0));
+    $asked_in = (int) (ws_report_ai_request_channel($row)['id'] ?? 0);
     $drafts = array();
 
     foreach ((array) $state['images'] as $turn) {
@@ -730,7 +741,7 @@ function ws_ai_images_messages($row, &$state)
                 $urls[] = $url;
             } elseif (!empty($file['drawn']) && ((int) $file['drawn'] < (int) ($state['drawn_now'][(int) $file['file_id']] ?? 0))) {
                 $messages[$at]['content'] .= ' (Version ' . (int) $file['drawn'] . ' is no longer shown.)';
-            } elseif (ws_ai_image_can_open($asker, $file)) {
+            } elseif (ws_ai_image_can_open($asker, $file, $asked_in)) {
                 $urls[] = ws_ai_image_read($file);
             }
         }

@@ -32,7 +32,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `customer-rhythm-*`: 11 files; start at `customer-rhythm.md`.
 - `customer-value-*`: 6 files.
 - `delivery-tower-*`: 9 files; start at `delivery-tower.md`.
-- `event-tickets-*`: 15 files; start at `event-tickets.md`.
+- `event-tickets-*`: 17 files; start at `event-tickets.md`.
 - `express-order-*`: 21 files; start at `express-order-overview.md`.
 - `gift-card-*`: 18 files; start at `gift-card-overview.md`.
 - `marketplace-order-*`: 6 files.
@@ -40,20 +40,20 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `order-completion-*`: 13 files; start at `order-completion.md`.
 - `order-line-*`: 12 files; start at `order-line-overview.md`.
 - `order-report-*`: 9 files.
-- `order-returns-*`: 29 files; start at `order-returns.md`.
+- `order-returns-*`: 30 files; start at `order-returns.md`.
 - `order-screen-*`: 12 files; start at `order-screen-overview.md`.
 - `order-view-*`: 7 files.
 - `orders-list-*`: 9 files.
 - `payment-driver-*`: 11 files; start at `payment-drivers.md`.
 - `payment-iyzico-*`: 7 files.
-- `pick-pack-*`: 17 files; start at `pick-pack.md`.
+- `pick-pack-*`: 18 files; start at `pick-pack.md`.
 - `prices-with-*`: 6 files.
 - `product-attribute-*`: 11 files; start at `product-attribute-overview.md`.
 - `product-bundles-*`: 10 files; start at `product-bundles.md`.
 - `product-feed-*`: 7 files; start at `product-feeds.md`.
 - `product-form-*`: 8 files.
 - `product-group-*`: 8 files.
-- `product-picture-*`: 6 files.
+- `product-picture-*`: 7 files.
 - `product-price-*`: 7 files.
 - `product-review-*`: 9 files.
 - `sales-watch-*`: 6 files; start at `sales-watch.md`.

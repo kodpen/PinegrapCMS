@@ -5371,7 +5371,8 @@ function ws_command_row_columns($viewer, $table_id)
         } elseif ($column['type'] === 'money') {
             $hint = (string) ($options['currency'] ?? '');
         } elseif ($column['type'] === 'link') {
-            $hint = ws_wtable_link_hint($options);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_kinds.php');
+            $hint = ws_wtable_kinds_hint($options, ws_wtable_site_kinds());
         } elseif ($column['type'] === 'list') {
             $hint = lang('One item a line.');
         }
@@ -5876,7 +5877,7 @@ function ws_command_group($viewer, $channel, $text, $options)
 /**
  * /product (and /create product): a new product, shown back with every
  * value it will be created with, made on confirmation
- * (ws_command_create_card()). Off sale unless the card's "On sale" is
+ * (ws_command_create_card()). Off sale unless the card's "Enabled" is
  * ticked. Several lines make one bulk card of product drafts instead
  * (ws_command_product_bulk()), and so does nothing after the command in an
  * answer to a CSV or spreadsheet file (ws_command_product_file()).

@@ -2037,8 +2037,8 @@ function pg_calendar_occurrence_date($start_date, $type, $month_type, $days, $re
 }
 
 /**
- * Whether a repeating event has a repeat (the first date is not one) that
- * has not ended at $now: its date from pg_calendar_occurrence_date() and its
+ * The number of a repeating event's first repeat (the first date is not one)
+ * that has not ended at $now, 0 for none: its date from pg_calendar_occurrence_date() and its
  * end from pg_calendar_occurrence_window(), as the event page counts them,
  * the removed dates left out. The walk stops at the first such repeat, so a
  * huge stored repeat count costs only the dates already past. Pure.
@@ -2048,12 +2048,12 @@ function pg_calendar_occurrence_date($start_date, $type, $month_type, $days, $re
  *                          recurrence_month_type, recurrence_day_sun..sat
  * @param array $exceptions the event's removed occurrence numbers
  * @param int   $now        timestamp
- * @return bool
+ * @return int
  */
-function pg_calendar_event_repeat_left(array $event, array $exceptions, $now)
+function pg_calendar_event_next_repeat(array $event, array $exceptions, $now)
 {
     if ((string) ($event['recurrence'] ?? '') !== '1') {
-        return false;
+        return 0;
     }
 
     $type = (string) ($event['recurrence_type'] ?? '');
@@ -2074,7 +2074,7 @@ function pg_calendar_event_repeat_left(array $event, array $exceptions, $now)
 
         // A rule that names no further date (no day of the week chosen).
         if ($next === $date) {
-            return false;
+            return 0;
         }
 
         $date = $next;
@@ -2084,11 +2084,25 @@ function pg_calendar_event_repeat_left(array $event, array $exceptions, $now)
         }
 
         if (!pg_calendar_occurrence_ended($date, $event['start_time'], $event['end_time'], $now)) {
-            return true;
+            return $number;
         }
     }
 
-    return false;
+    return 0;
+}
+
+/**
+ * Whether a repeating event has a repeat that has not ended at $now
+ * (pg_calendar_event_next_repeat()). Pure.
+ *
+ * @param array $event
+ * @param array $exceptions
+ * @param int   $now
+ * @return bool
+ */
+function pg_calendar_event_repeat_left(array $event, array $exceptions, $now)
+{
+    return pg_calendar_event_next_repeat($event, $exceptions, $now) > 0;
 }
 
 /**
@@ -2514,9 +2528,8 @@ function get_calendar_event($event_id, $recurrence_number)
     if (mysqli_num_rows($result) == 0) {
         return false;
     }
-    // The product fields are those of the ticket kind the event's page offers.
-    $row = pg_event_ticket_offer_row(mysqli_fetch_assoc($result));
-    $kind = $row['kind'];
+    $row = mysqli_fetch_assoc($result);
+    $offered = $row;
     $close_minutes = (int) $row['reservations_close_minutes'];
     $id = $row['id'];
     $name = $row['name'];
@@ -2562,12 +2575,6 @@ function get_calendar_event($event_id, $recurrence_number)
     $no_remaining_spots_message = $row['no_remaining_spots_message'];
     $reserve_button_label = $row['reserve_button_label'];
     $next_page_id = $row['next_page_id'];
-    $product_id = $row['product_id'];
-    $product_enabled = $row['product_enabled'];
-    $inventory = $row['inventory'];
-    $inventory_quantity = $row['inventory_quantity'];
-    $backorder = $row['backorder'];
-    $out_of_stock_message = $row['out_of_stock_message'];
     $created_timestamp = $row['created_timestamp'];
     $last_modified_timestamp = $row['last_modified_timestamp'];
     $number_of_remaining_spots = 0;
@@ -2601,8 +2608,12 @@ function get_calendar_event($event_id, $recurrence_number)
             $number_of_remaining_spots = $number_of_initial_spots;
         }
     }
-    // The kind's own limit on the date the places are counted on.
-    $kind_left = $kind ? pg_event_kind_left($kind, $event_id, (($recurrence == 1) && ($separate_reservations == 1)) ? (int) $recurrence_number : 0) : null;
+    // The product fields are those of the ticket kind that can still be bought
+    // on the date the places are counted on.
+    $counted = (($recurrence == 1) && ($separate_reservations == 1)) ? (int) $recurrence_number : 0;
+    $offered = pg_event_ticket_offer_row($offered, (($reservations == 1) && ($limit_reservations == 1)) ? (int) $number_of_remaining_spots : null, $counted);
+    $kind = $offered['kind'];
+    $kind_left = $kind ? pg_event_kind_left($kind, $event_id, $counted) : null;
     // Get the locations that this event will use in alphabetical order.
     $query = "SELECT
 
@@ -2676,12 +2687,12 @@ function get_calendar_event($event_id, $recurrence_number)
         'no_remaining_spots_message' => $no_remaining_spots_message,
         'reserve_button_label' => $reserve_button_label,
         'next_page_id' => $next_page_id,
-        'product_id' => $product_id,
-        'product_enabled' => $product_enabled,
-        'inventory' => $inventory,
-        'inventory_quantity' => $inventory_quantity,
-        'backorder' => $backorder,
-        'out_of_stock_message' => $out_of_stock_message,
+        'product_id' => $offered['product_id'],
+        'product_enabled' => $offered['product_enabled'],
+        'inventory' => $offered['inventory'],
+        'inventory_quantity' => $offered['inventory_quantity'],
+        'backorder' => $offered['backorder'],
+        'out_of_stock_message' => $offered['out_of_stock_message'],
         'created_timestamp' => $created_timestamp,
         'last_modified_timestamp' => $last_modified_timestamp
     );

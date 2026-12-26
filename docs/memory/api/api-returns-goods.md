@@ -11,7 +11,9 @@ module: returns_stock
 - `fit_quantity` is a whole JSON number or text of digits alone: "1.000" and "1,5" sent as text are refused.
 
 ## What does it answer?
-- `OrderReturn.items` carry `fit_quantity` and `fit_location_id`, null while nobody has said, and `parts` of a set ({product_id, quantity, kept_quantity, fit_quantity}), empty while nothing is written (`commerce/order-returns-set-parts.md`). `stock_moves` lists what this call moved ({order_item_id, product_id, location_id, quantity signed, fit}); empty on a read and on a repeat. A rehearsal has it in `detail`.
+- `OrderReturn.items` carry `fit_quantity` and `fit_location_id`, null while nobody has said, and `parts` of a set ({product_id, quantity, kept_quantity, fit_quantity, kept_amount}), empty while nothing is written (`commerce/order-returns-set-parts.md`).
+- `refund_suggested` (one return that can be refunded, not a list; also in a refund's rehearsal) has the kept amounts off already (`commerce/order-returns-set-kept-amount.md`).
+- `stock_moves` lists what this call moved ({order_item_id, product_id, location_id, quantity signed, fit}); empty on a read and on a repeat. A rehearsal has it in `detail`.
 - 422 on `items` for a wrong figure or location; 409 `stock_refused` when the units are no longer there; 409 `return_not_movable` for `stock` before the goods arrived. `close` puts nothing right; `give_back` takes the units out again.
 
 ## What does the Workspace assistant propose?

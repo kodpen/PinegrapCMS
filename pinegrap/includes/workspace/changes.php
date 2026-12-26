@@ -119,10 +119,28 @@ function ws_changes_ready()
 }
 
 /**
+ * The label of a field a site names itself (Site Settings), else what the
+ * catalogue calls it. Pure.
+ *
+ * @param string $constant
+ * @param string $label
+ * @return string
+ */
+function ws_change_custom_label($constant, $label)
+{
+    $own = defined($constant) ? trim((string) constant($constant)) : '';
+
+    return ($own !== '') ? $own : $label;
+}
+
+/**
  * What can be proposed, and how. Per kind of record: the viewer right that
  * allows it, the tag it is shown with, the table it lives in, the actions it
  * takes and, per field, [how the value is read, its limit, its label, its
- * column]. "create" holds the fields only a new record takes (no column to
+ * column]. The label is the one string every place names the field by: the
+ * edit screen's own (tests/workspace_change_field_labels_test.php), in the
+ * card, the decision, what an assistant is told of the kind and what its
+ * proposal is answered with (change_fields.php). "create" holds the fields only a new record takes (no column to
  * compare against), "required" what a new record cannot do without (one of
  * them, for a contact), "label" the fields that name a record.
  *
@@ -177,22 +195,22 @@ function ws_change_types()
                 // Named as the product screen names them: the merchant's code, and
                 // the name customers see.
                 'name'                    => array('text', 100, lang('Product ID / SKU'), 'name'),
-                'title'                   => array('text', 255, lang('Title'), 'title'),
+                'title'                   => array('text', 255, lang('Web Browser Title'), 'title'),
                 'short_description'       => array('long', 100, lang('Product Name'), 'short_description'),
-                'full_description'        => array('long', 60000, lang('Full description'), 'full_description'),
+                'full_description'        => array('long', 60000, lang('Full Description'), 'full_description'),
                 'details'                 => array('long', 60000, lang('Details'), 'details'),
-                'meta_description'        => array('text', 255, lang('Meta description'), 'meta_description'),
-                'meta_keywords'           => array('text', 2000, lang('Meta keywords'), 'meta_keywords'),
-                'keywords'                => array('text', 255, lang('Search keywords'), 'keywords'),
+                'meta_description'        => array('text', 255, lang('Web Browser Description'), 'meta_description'),
+                'meta_keywords'           => array('text', 2000, lang('Web Browser Keywords'), 'meta_keywords'),
+                'keywords'                => array('text', 255, lang('Search Keywords'), 'keywords'),
                 'brand'                   => array('text', 100, lang('Brand'), 'brand'),
                 'gtin'                    => array('text', 50, lang('GTIN'), 'gtin'),
                 'mpn'                     => array('text', 50, lang('MPN'), 'mpn'),
                 'google_product_category' => array('text', 255, lang('Google Product Category'), 'google_product_category'),
-                'price'                   => array('money', 2147483647, pg_typed_price_label(lang('Price'), lang('Price (with tax)')), 'price'),
-                'enabled'                 => array('bool', 0, lang('On sale'), 'enabled'),
+                'price'                   => array('money', 2147483647, pg_typed_price_label(lang('Unit Price'), lang('Unit Price (with tax)')), 'price'),
+                'enabled'                 => array('bool', 0, lang('Enabled'), 'enabled'),
                 'taxable'                 => array('bool', 0, lang('Taxable'), 'taxable'),
                 // Empty follows the tax zone.
-                'tax_rate'                => array('decimal', array(0, 100, 3, true), lang('Tax rate'), 'tax_rate'),
+                'tax_rate'                => array('decimal', array(0, 100, 3, true), lang('Tax Rate (%)'), 'tax_rate'),
                 'vat_exemption_code'      => array('text', 10, lang('VAT exemption code'), 'vat_exemption_code', 'whole'),
                 'shippable'               => array('bool', 0, lang('Shippable'), 'shippable'),
                 'free_shipping'           => array('bool', 0, lang('Free Shipping'), 'free_shipping'),
@@ -201,17 +219,19 @@ function ws_change_types()
                 'length'                  => array('decimal', array(0, 99999999, 4, false), lang('Length'), 'length'),
                 'width'                   => array('decimal', array(0, 99999999, 4, false), lang('Width'), 'width'),
                 'height'                  => array('decimal', array(0, 99999999, 4, false), lang('Height'), 'height'),
-                'track_stock'             => array('bool', 0, lang('Track Inventory'), 'inventory'),
+                'track_stock'             => array('bool', 0, lang('Inventory Tracking'), 'inventory'),
                 'backorder'               => array('bool', 0, lang('Backorder'), 'backorder'),
-                'out_of_stock_message'    => array('long', 2000, lang('Out of stock message'), 'out_of_stock_message'),
-                'minimum_quantity'        => array('int', array(0, 1000000), lang('Minimum quantity'), 'minimum_quantity'),
-                'maximum_quantity'        => array('int', array(0, 1000000), lang('Maximum quantity'), 'maximum_quantity'),
-                'reward_points'           => array('int', array(0, 1000000), lang('Reward points'), 'reward_points'),
-                'order_receipt_message'   => array('long', 5000, lang('Order Receipt Message'), 'order_receipt_message'),
-                'custom_field_1'          => array('text', 255, lang('Custom field 1'), 'custom_field_1'),
-                'custom_field_2'          => array('text', 255, lang('Custom field 2'), 'custom_field_2'),
-                'custom_field_3'          => array('text', 255, lang('Custom field 3'), 'custom_field_3'),
-                'custom_field_4'          => array('text', 255, lang('Custom field 4'), 'custom_field_4'),
+                'out_of_stock_message'    => array('long', 2000, lang('Out of Stock Message'), 'out_of_stock_message'),
+                'minimum_quantity'        => array('int', array(0, 1000000), lang('Min. Quantity'), 'minimum_quantity'),
+                'maximum_quantity'        => array('int', array(0, 1000000), lang('Max. Quantity'), 'maximum_quantity'),
+                'maximum_quantity_scope'  => array('int', array(0, 1), lang('Count the customer\'s earlier orders too'), 'maximum_quantity_scope'),
+                'maximum_quantity_days'   => array('int', array(0, 65535), lang('Days counted'), 'maximum_quantity_days'),
+                'reward_points'           => array('int', array(0, 1000000), lang('Reward Points'), 'reward_points'),
+                'order_receipt_message'   => array('long', 5000, lang('Order Receipt Page Message'), 'order_receipt_message'),
+                'custom_field_1'          => array('text', 255, ws_change_custom_label('ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL', lang('Custom field 1')), 'custom_field_1'),
+                'custom_field_2'          => array('text', 255, ws_change_custom_label('ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL', lang('Custom field 2')), 'custom_field_2'),
+                'custom_field_3'          => array('text', 255, ws_change_custom_label('ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL', lang('Custom field 3')), 'custom_field_3'),
+                'custom_field_4'          => array('text', 255, ws_change_custom_label('ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL', lang('Custom field 4')), 'custom_field_4'),
                 'notes'                   => array('long', 2000, lang('Notes'), 'notes'),
                 // Written by product_reach.php, on a create too: the whole
                 // list of pictures (file names, the main one first), one
@@ -297,7 +317,7 @@ function ws_change_types()
                 'required_product_id', 'commissionable', 'commission_rate_limit', 'contact_group_id', 'order_receipt_bcc_email_address', 'email_bcc', 'on_behalf'),
             'guide'    => 'What a sale does beside its price: recurring needs payment_period (Monthly, Weekly, Every Two Weeks, Twice every Month, Every Four Weeks, Quarterly, Twice every Year or Yearly); start_days are the days before its first payment, a free trial; gift_card makes it a gift card worth the price paid: a new one starts without tax, and on a product already there give taxable false with it, since tax is taken when the card is spent; commission_rate_limit is a percentage; ids are 0 for none; submit_form_create_fields and submit_form_update_fields are the whole list of {form_field_id, value} for the custom form submit_form_custom_form_page_id, submit_form_update_where_field one of its field ids or reference_code. Private access, membership days and the image code are set on the product screen alone',
             'create'   => array(
-                'quantity'  => array('int', array(0, 1000000), lang('Quantity in stock'), ''),
+                'quantity'  => array('int', array(0, 1000000), lang('Inventory Quantity'), ''),
                 'group_ids' => array('ids', 'product_group', lang('Product Groups'), ''),
             ),
         ),
@@ -309,7 +329,7 @@ function ws_change_types()
             'actions' => array('update'),
             'names'   => array('short_description', 'name'),
             'fields'  => array(
-                'quantity' => array('int', array(0, 1000000), lang('Quantity in stock'), 'inventory_quantity'),
+                'quantity' => array('int', array(0, 1000000), lang('Inventory Quantity'), 'inventory_quantity'),
             ),
         ),
         'order' => array(
@@ -318,6 +338,10 @@ function ws_change_types()
             'tag'     => 'order',
             'table'   => 'orders',
             'actions' => array('update', 'ship'),
+            // What an update of these fields ends: the refusal of a later
+            // step of a chain, by its key (ws_change_refusal_key()).
+            'lifts'   => array('update' => array('order_cancelled' => array('status', array('complete', 'exported')))),
+            'hangs'   => array('contact' => 'contact_id'),
             'names'   => array('order_number'),
             'fields'  => array(
                 'status' => array('enum', array('incomplete', 'complete', 'exported', 'cancelled'), lang('Status'), 'status'),
@@ -327,7 +351,7 @@ function ws_change_types()
                 'staff_note' => array('long', 2000, lang('Staff note'), 'staff_note', 'order_note'),
                 // Goes with a cancellation; the order keeps it, nothing is
                 // compared against it.
-                'cancellation_reason' => array('long', 500, lang('Reason for cancelling'), ''),
+                'cancellation_reason' => array('long', 500, lang('Cancellation reason'), ''),
                 // Whether the booking whose deposit the order holds goes with
                 // a cancellation (change_order_booking.php).
                 'cancel_booking'      => array('bool', 0, lang('Also cancel the booking'), ''),
@@ -360,42 +384,42 @@ function ws_change_types()
             'names'    => array('first_name', 'last_name', 'company', 'email_address'),
             'fields'   => array(
                 'salutation'      => array('text', 50, lang('Salutation'), 'salutation'),
-                'first_name'      => array('text', 50, lang('First name'), 'first_name'),
-                'last_name'       => array('text', 50, lang('Last name'), 'last_name'),
+                'first_name'      => array('text', 50, lang('First Name'), 'first_name'),
+                'last_name'       => array('text', 50, lang('Last Name'), 'last_name'),
                 'suffix'          => array('text', 50, lang('Suffix'), 'suffix'),
                 'nickname'        => array('text', 50, lang('Nickname'), 'nickname'),
                 'company'         => array('text', 50, lang('Company'), 'company'),
-                'title'           => array('text', 50, lang('Title'), 'title'),
+                'title'           => array('text', 50, lang('Job Title'), 'title'),
                 'department'      => array('text', 50, lang('Department'), 'department'),
                 'office_location' => array('text', 50, lang('Office Location'), 'office_location'),
-                'email'           => array('email', 100, lang('E-mail'), 'email_address'),
-                'opt_in'          => array('bool', 0, lang('Opt-In'), 'opt_in'),
-                'phone'           => array('text', 50, lang('Mobile phone'), 'mobile_phone'),
-                'business_phone'  => array('text', 50, lang('Business Phone'), 'business_phone'),
-                'business_fax'    => array('text', 50, lang('Business Fax'), 'business_fax'),
+                'email'           => array('email', 100, lang('Email'), 'email_address'),
+                'opt_in'          => array('bool', 0, lang('Opt-In Status'), 'opt_in'),
+                'phone'           => array('text', 50, lang('Mobile Phone'), 'mobile_phone'),
+                'business_phone'  => array('text', 50, lang('Work') . ' › ' . lang('Phone'), 'business_phone'),
+                'business_fax'    => array('text', 50, lang('Work') . ' › ' . lang('Fax'), 'business_fax'),
                 'website'         => array('text', 255, lang('Website'), 'website'),
-                'address_1'       => array('text', 50, lang('Address'), 'business_address_1'),
-                'address_2'       => array('text', 50, lang('Address (line 2)'), 'business_address_2'),
-                'city'            => array('text', 50, lang('City'), 'business_city'),
-                'state'           => array('text', 50, lang('State'), 'business_state'),
-                'zip'             => array('text', 10, lang('Zip code'), 'business_zip_code'),
-                'country'         => array('text', 50, lang('Country'), 'business_country'),
-                'home_address_1'  => array('text', 50, lang('Home Address'), 'home_address_1'),
-                'home_address_2'  => array('text', 50, lang('Home address (line 2)'), 'home_address_2'),
-                'home_city'       => array('text', 50, lang('Home City'), 'home_city'),
-                'home_state'      => array('text', 50, lang('Home State'), 'home_state'),
-                'home_zip'        => array('text', 10, lang('Home Zip Code'), 'home_zip_code'),
-                'home_country'    => array('text', 50, lang('Home Country'), 'home_country'),
-                'home_phone'      => array('text', 50, lang('Home Phone'), 'home_phone'),
-                'home_fax'        => array('text', 50, lang('Home Fax'), 'home_fax'),
+                'address_1'       => array('text', 50, lang('Work') . ' › ' . lang('Address 1'), 'business_address_1'),
+                'address_2'       => array('text', 50, lang('Work') . ' › ' . lang('Address 2'), 'business_address_2'),
+                'city'            => array('text', 50, lang('Work') . ' › ' . lang('City'), 'business_city'),
+                'state'           => array('text', 50, lang('Work') . ' › ' . lang('State'), 'business_state'),
+                'zip'             => array('text', 10, lang('Work') . ' › ' . lang('Zip Code'), 'business_zip_code'),
+                'country'         => array('text', 50, lang('Work') . ' › ' . lang('Country'), 'business_country'),
+                'home_address_1'  => array('text', 50, lang('Home') . ' › ' . lang('Address 1'), 'home_address_1'),
+                'home_address_2'  => array('text', 50, lang('Home') . ' › ' . lang('Address 2'), 'home_address_2'),
+                'home_city'       => array('text', 50, lang('Home') . ' › ' . lang('City'), 'home_city'),
+                'home_state'      => array('text', 50, lang('Home') . ' › ' . lang('State'), 'home_state'),
+                'home_zip'        => array('text', 10, lang('Home') . ' › ' . lang('Zip Code'), 'home_zip_code'),
+                'home_country'    => array('text', 50, lang('Home') . ' › ' . lang('Country'), 'home_country'),
+                'home_phone'      => array('text', 50, lang('Home') . ' › ' . lang('Phone'), 'home_phone'),
+                'home_fax'        => array('text', 50, lang('Home') . ' › ' . lang('Fax'), 'home_fax'),
                 'lead_source'     => array('text', 50, lang('Lead Source'), 'lead_source'),
                 'tax_number'      => array('text', 20, lang('Tax number'), 'tax_number'),
-                'tax_office'      => array('text', 100, lang('Tax office'), 'tax_office'),
+                'tax_office'      => array('text', 100, lang('Tax Office'), 'tax_office'),
                 'description'     => array('long', 2000, lang('Description'), 'description'),
                 // The membership the contact holds (the "member ID" of the
                 // membership pages); emptied, the membership ends.
                 'member_id'       => array('text', 50, (defined('MEMBER_ID_LABEL') && (MEMBER_ID_LABEL !== '')) ? MEMBER_ID_LABEL : lang('Member ID'), 'member_id'),
-                'expiration_date' => array('date', 0, lang('Expiration Date'), 'expiration_date'),
+                'expiration_date' => array('date', 0, lang('Membership Expiration Date'), 'expiration_date'),
             ),
         ),
         'erp_account' => array(
@@ -408,34 +432,34 @@ function ws_change_types()
             'names'    => array('title'),
             'fields'   => array(
                 'title'        => array('text', 255, lang('Name'), 'title'),
-                'email'        => array('email', 255, lang('E-mail'), 'email'),
-                'phone'        => array('text', 50, lang('Phone'), 'phone'),
+                'email'        => array('email', 255, lang('E-mail Address'), 'email'),
+                'phone'        => array('text', 50, lang('Phone Number'), 'phone'),
                 'address'      => array('text', 255, lang('Address'), 'address'),
                 'district'     => array('text', 100, lang('District'), 'district'),
                 'city'         => array('text', 100, lang('City'), 'city'),
-                'state'        => array('text', 100, lang('State'), 'state'),
-                'postcode'     => array('text', 20, lang('Postcode'), 'postcode'),
+                'state'        => array('text', 100, lang('State / Province'), 'state'),
+                'postcode'     => array('text', 20, lang('Postal Code'), 'postcode'),
                 'tax_number'   => array('text', 32, lang('Tax number'), 'tax_number'),
-                'tax_office'   => array('text', 100, lang('Tax office'), 'tax_office'),
+                'tax_office'   => array('text', 100, lang('Tax Office'), 'tax_office'),
                 'payment_days' => array('int', array(0, 3650), lang('Payment term (days)'), 'payment_days'),
                 'status'       => array('enum', array('active', 'passive'), lang('Status'), 'status'),
                 'notes'        => array('long', 2000, lang('Notes'), 'notes'),
-                'country_code' => array('code', 2, lang('Country code'), 'country_code'),
+                'country_code' => array('code', 2, lang('Country'), 'country_code'),
                 'currency'     => array('code', 3, lang('Currency'), 'currency'),
                 'credit_limit' => array('money', 0, lang('Credit limit'), 'credit_limit'),
-                'invoice_email' => array('email', 255, lang('Invoice e-mail'), 'invoice_email'),
-                'invoice_mail' => array('bool', 0, lang('E-mails its invoices on their own'), 'invoice_mail'),
-                'overdue_notify_days'     => array('int', array(0, 3650), lang('Overdue reminder after (days)'), 'overdue_notify_days'),
-                'overdue_notify_customer' => array('bool', 0, lang('Reminds the customer of overdue invoices'), 'overdue_notify_customer'),
+                'invoice_email' => array('email', 255, lang('Invoice e-mail address'), 'invoice_email'),
+                'invoice_mail' => array('bool', 0, lang('Send this account its invoices on their own'), 'invoice_mail'),
+                'overdue_notify_days'     => array('int', array(0, 3650), lang('Reminder threshold (days)'), 'overdue_notify_days'),
+                'overdue_notify_customer' => array('bool', 0, lang('Write to this account when its invoices pass the threshold'), 'overdue_notify_customer'),
                 // Written by their own functions (change_erp_account.php).
                 'contact_id'       => array('ids', 'contact', lang('Contact'), 'contact_id', 'may_empty'),
-                'discount_rate'    => array('decimal', array(0, 100, 3), lang('Discount rate'), 'discount_rate'),
+                'discount_rate'    => array('decimal', array(0, 100, 3), lang('Discount on everything else (%)'), 'discount_rate'),
                 'price_account_id' => array('ids', 'erp_account', lang('Uses the prices of'), 'price_account_id', 'may_empty'),
             ),
             'card'     => array('contact_id', 'discount_rate', 'price_account_id'),
             'guide'    => 'contact_id is a list of the one contact the account stands for, discount_rate a percentage off everything it buys (0 to 100, such as 12.5), price_account_id a list of the one customer account whose prices and discount it uses instead of its own; [] unlinks the contact or gives the account its own prices back. With a contact_id a new one may leave out title and the address, tax and contact fields: they are filled from the contact\'s card. A contact has one account: update it when there is one',
             'create'   => array(
-                'kind'      => array('enum', array('customer', 'supplier', 'both'), lang('Kind'), ''),
+                'kind'      => array('enum', array('customer', 'supplier', 'both'), lang('Type'), ''),
                 'is_person' => array('bool', 0, lang('A person, not a company'), ''),
             ),
         ),
@@ -475,19 +499,19 @@ function ws_change_types()
             'names'    => array('short_description', 'name'),
             'asks'     => array('enabled'),
             'fields'   => array(
-                'name'              => array('text', 100, lang('Name'), 'name'),
-                'title'             => array('text', 255, lang('Title'), 'title'),
-                'short_description' => array('long', 100, lang('Short description'), 'short_description'),
-                'full_description'  => array('long', 20000, lang('Full description'), 'full_description'),
-                'meta_description'  => array('text', 255, lang('Meta description'), 'meta_description'),
-                'meta_keywords'     => array('text', 2000, lang('Meta keywords'), 'meta_keywords'),
-                'keywords'          => array('text', 255, lang('Search keywords'), 'keywords'),
+                'name'              => array('text', 100, lang('Product Group Name'), 'name'),
+                'title'             => array('text', 255, lang('Web Browser Title'), 'title'),
+                'short_description' => array('long', 100, lang('Short Description'), 'short_description'),
+                'full_description'  => array('long', 20000, lang('Full Description'), 'full_description'),
+                'meta_description'  => array('text', 255, lang('Web Browser Description'), 'meta_description'),
+                'meta_keywords'     => array('text', 2000, lang('Web Browser Keywords'), 'meta_keywords'),
+                'keywords'          => array('text', 255, lang('Search Keywords'), 'keywords'),
                 // The first is the cover (includes/fn/product_group_pictures.php).
                 'images'            => array('images', array(30, 100), lang('Pictures'), '__images'),
                 'enabled'           => array('bool', 0, lang('Enabled'), 'enabled'),
             ),
             'create'   => array(
-                'parent_id'   => array('ids', 'product_group', lang('Parent group'), ''),
+                'parent_id'   => array('ids', 'product_group', lang('Parent Product Group'), ''),
                 'product_ids' => array('ids', 'product', lang('Products'), ''),
             ),
             'members'  => array(
@@ -512,27 +536,27 @@ function ws_change_types()
             'names'    => array('short_description', 'name'),
             'asks'     => array('enabled'),
             'fields'   => array(
-                'name'              => array('text', 100, lang('Name'), 'name'),
-                'short_description' => array('long', 100, lang('Short description'), 'short_description'),
-                'full_description'  => array('long', 20000, lang('Full description'), 'full_description'),
-                'enabled'           => array('bool', 0, lang('On sale'), 'enabled'),
+                'name'              => array('text', 100, lang('Product Group Name'), 'name'),
+                'short_description' => array('long', 100, lang('Short Description'), 'short_description'),
+                'full_description'  => array('long', 20000, lang('Full Description'), 'full_description'),
+                'enabled'           => array('bool', 0, lang('Enabled'), 'enabled'),
             ),
             'create'   => array(
-                'parent_id'   => array('ids', 'product_group', lang('Parent group'), ''),
+                'parent_id'   => array('ids', 'product_group', lang('Parent Product Group'), ''),
                 // The category by its name, made when the shop has none.
-                'parent_name' => array('text', 100, lang('Parent group'), ''),
+                'parent_name' => array('text', 100, lang('Parent Product Group') . ' › ' . lang('Name'), ''),
                 // Shared by the group and every variant, as POST
                 // /product-groups/variant-sets takes them.
-                'title'                   => array('text', 255, lang('Title'), ''),
-                'meta_description'        => array('text', 255, lang('Meta description'), ''),
-                'keywords'                => array('text', 255, lang('Search keywords'), ''),
+                'title'                   => array('text', 255, lang('Web Browser Title'), ''),
+                'meta_description'        => array('text', 255, lang('Web Browser Description'), ''),
+                'keywords'                => array('text', 255, lang('Search Keywords'), ''),
                 'details'                 => array('long', 20000, lang('Details'), ''),
                 'images'                  => array('images', array(30, 100), lang('Pictures'), ''),
                 'brand'                   => array('text', 100, lang('Brand'), ''),
                 'mpn'                     => array('text', 50, lang('MPN'), ''),
                 'google_product_category' => array('text', 255, lang('Google Product Category'), ''),
                 'taxable'                 => array('bool', 0, lang('Taxable'), ''),
-                'tax_rate'                => array('decimal', array(0, 100, 3, true), lang('Tax rate'), ''),
+                'tax_rate'                => array('decimal', array(0, 100, 3, true), lang('Tax Rate (%)'), ''),
                 'shippable'               => array('bool', 0, lang('Shippable'), ''),
                 'free_shipping'           => array('bool', 0, lang('Free Shipping'), ''),
                 'weight'                  => array('decimal', array(0, 99999999, 4, false), lang('Weight'), ''),
@@ -588,7 +612,7 @@ function ws_change_types()
             'fields'  => array(
                 'role'  => array('role', array('manager', 'user'), lang('Role'), 'user_role'),
                 // The address the person signs in and is written to with.
-                'email' => array('email', 100, lang('E-mail'), 'user_email'),
+                'email' => array('email', 100, lang('User Email'), 'user_email'),
             ),
         ),
         // A page's details, as the page screen and the external API write
@@ -606,24 +630,24 @@ function ws_change_types()
             'actions' => array('update', 'delete'),
             'names'   => array('page_name'),
             'fields'  => array(
-                'title'            => array('text', 255, lang('Title'), 'page_title'),
-                'meta_description' => array('text', 255, lang('Meta description'), 'page_meta_description'),
-                'search'           => array('bool', 0, lang('In site search'), 'page_search'),
-                'search_keywords'  => array('keywords', 1000, lang('Search keywords'), 'page_search_keywords'),
-                'sitemap'          => array('bool', 0, lang('In the site map'), 'sitemap'),
+                'title'            => array('text', 255, lang('Web Browser Title'), 'page_title'),
+                'meta_description' => array('text', 255, lang('Web Browser Description'), 'page_meta_description'),
+                'search'           => array('bool', 0, lang('Include in Site Search'), 'page_search'),
+                'search_keywords'  => array('keywords', 1000, lang('Promote on Keyword'), 'page_search_keywords'),
+                'sitemap'          => array('bool', 0, lang('Include in Site Map'), 'sitemap'),
                 'noindex'          => array('bool', 0, lang('Search engines'), 'noindex'),
                 'meta_keywords'    => array('long', 2000, lang('Meta keywords'), 'page_meta_keywords'),
-                'comments'         => array('bool', 0, lang('Comments'), 'comments'),
+                'comments'         => array('bool', 0, lang('Enable Comments'), 'comments'),
                 'comments_open'    => array('bool', 0, lang('Allow New Comments'), 'comments_allow_new_comments'),
                 'comments_publish' => array('bool', 0, lang('Automatically Publish Comments'), 'comments_automatic_publish'),
                 'comments_login'   => array('bool', 0, lang('Require Login to Comment'), 'comments_require_login_to_comment'),
-                'address'          => array('page_address', 100, lang('Address'), 'page_name'),
+                'address'          => array('page_address', 100, lang('Page Name'), 'page_name'),
                 'folder_id'        => array('int', array(1, 2147483647), lang('Folder'), '__page_folder'),
                 'nofollow'         => array('bool', 0, lang('Do Not Follow Links on This Page (nofollow)'), 'nofollow'),
                 'canonical_url'    => array('text', 2000, lang('Canonical Address'), 'canonical_url'),
                 'noarchive'        => array('bool', 0, lang('Do Not Keep a Cached Copy (noarchive)'), 'noarchive'),
                 'max_snippet'      => array('decimal', array(-1, 10000, 0, true), lang('Snippet Length (max-snippet)'), 'max_snippet'),
-                'style'            => array('int', array(0, 2147483647), lang('Page Style'), 'page_style'),
+                'style'            => array('int', array(0, 2147483647), lang('Desktop Page Style'), 'page_style'),
                 'mobile_style'     => array('int', array(0, 2147483647), lang('Mobile Page Style'), 'mobile_style_id'),
             ),
             'tier3'   => array('address', 'folder_id'),
@@ -667,13 +691,13 @@ function ws_change_types()
             'asks'     => array('status'),
             'fields'   => array(
                 'status'      => array('enum', array('enabled', 'disabled'), lang('Status'), 'status'),
-                'description' => array('text', 255, lang('Description'), 'description'),
-                'start_date'  => array('date', 0, lang('Start date'), 'start_date'),
-                'end_date'    => array('date', 0, lang('End date'), 'end_date'),
+                'description' => array('text', 255, lang('Message'), 'description'),
+                'start_date'  => array('date', 0, lang('Start Date'), 'start_date'),
+                'end_date'    => array('date', 0, lang('End Date'), 'end_date'),
             ),
             'create'   => array(
                 'code'         => array('text', 50, lang('Offer Code'), ''),
-                'require_code' => array('bool', 0, lang('Require Code'), ''),
+                'require_code' => array('bool', 0, lang('The customer must enter this code'), ''),
                 'conditions'   => array('objects', array(20, 4000), lang('Conditions'), ''),
                 'actions'      => array('objects', array(20, 4000), lang('Results'), ''),
             ),
@@ -720,13 +744,13 @@ function ws_change_types()
             'required' => array('name'),
             'names'    => array('name'),
             'fields'   => array(
-                'name'              => array('text', 100, lang('Name'), 'name'),
-                'short_description' => array('long', 255, lang('Short description'), 'short_description'),
+                'name'              => array('text', 100, lang(array('string' => '{var:1} Name', 'vars' => lang('Event'))), 'name'),
+                'short_description' => array('long', 255, lang('Short Description'), 'short_description'),
                 'location'          => array('text', 100, lang('Location'), 'location'),
-                'start_time'        => array('datetime', 0, lang('Start'), 'start_time'),
-                'end_time'          => array('datetime', 0, lang('End'), 'end_time'),
-                'all_day'           => array('bool', 0, lang('All day'), 'all_day'),
-                'published'         => array('bool', 0, lang('Published'), 'published'),
+                'start_time'        => array('datetime', 0, lang('Start Date') . ' ' . lang('& Time'), 'start_time'),
+                'end_time'          => array('datetime', 0, lang('End Date') . ' ' . lang('& Time'), 'end_time'),
+                'all_day'           => array('bool', 0, lang('All Day Event'), 'all_day'),
+                'published'         => array('bool', 0, lang('Publish to Calendar Pages'), 'published'),
             ),
             'create'   => array(
                 'calendar_ids' => array('ids', 'calendar', lang('Calendars'), ''),
@@ -789,7 +813,7 @@ function ws_change_types()
                 'refs'             => array('task_refs', 20, lang('Tagged records'), '__refs'),
                 'blocked_by'       => array('ids', 'task', lang('Cannot start until these are done'), '__blocked_by'),
                 'department_id'    => array('int', array(0, 2147483647), lang('Department'), 'department_id'),
-                'remind_minutes'   => array('decimal', array(0, 86400, 0, true), lang('E-mail reminder'), 'remind_minutes'),
+                'remind_minutes'   => array('decimal', array(0, 86400, 0, true), lang('Reminder'), 'remind_minutes'),
                 // A picture the task tags, 0 its first picture, -1 none.
                 'cover'            => array('int', array(-1, 2147483647), lang('Cover'), 'cover_file_id'),
             ),
@@ -1599,7 +1623,21 @@ function ws_change_object_text($row)
  */
 function ws_change_erp_line_fields()
 {
-    return array('product_id', 'description', 'quantity', 'unit', 'unit_price', 'discount_rate', 'tax_rate', 'tax2_rate', 'withholding_code', 'withholding_rate', 'on_behalf');
+    return array('product_id', 'description', 'quantity', 'unit', 'unit_price', 'unit_price_exact', 'discount_rate', 'tax_rate', 'tax2_rate', 'withholding_code', 'withholding_rate', 'on_behalf');
+}
+
+/**
+ * The ERP's reading of a sent price, loaded alone: the lines of a change are
+ * read where the rest of the module is not needed.
+ */
+function ws_change_erp_price_load()
+{
+    // The gate every file under includes/erp/ checks.
+    if (!defined('PG_ERP_ENTRY')) {
+        define('PG_ERP_ENTRY', true);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/line_price_sent.php');
 }
 
 /**
@@ -1623,6 +1661,8 @@ function ws_change_erp_line_fields()
  */
 function ws_change_erp_lines($value, $limit, $label = 'lines')
 {
+    ws_change_erp_price_load();
+
     $is_list = function ($array) {
         return empty($array) || (array_keys($array) === range(0, count($array) - 1));
     };
@@ -1710,22 +1750,20 @@ function ws_change_erp_lines($value, $limit, $label = 'lines')
             $product_id = (int) $line['product_id'];
         }
 
-        // Minor units, never a decimal, as every money field of the API:
-        // 19.99 sent where 1999 was meant is a price a hundred times too
-        // small.
-        if (!$given('unit_price')) {
-            return lang(array('string' => '{var:1} is required.', 'vars' => $where . '.unit_price'));
+        // A quote is only added by a change, so there is no line whose exact
+        // price unit_price alone could keep.
+        $price = erp_line_price_sent($line, $where);
+
+        if ($price['error'] !== '') {
+            return $price['error'];
         }
 
-        $price = $line['unit_price'];
+        $rounded = erp_line_price_keys($price['price'])['unit_price'];
 
-        if (is_bool($price) || is_array($price) || !is_numeric($price) || (strpos((string) $price, '.') !== false) || (strpos((string) $price, ',') !== false)
-            || (stripos((string) $price, 'e') !== false)) {
-            return lang(array('string' => '{var:1} must be a whole number of minor units, with no decimal separator.', 'vars' => $where . '.unit_price'));
-        }
-
-        if (((float) $price < 0) || ((float) $price > 999999999999999)) {
-            return lang(array('string' => '{var:1} must be between {var:2} and {var:3}.', 'vars' => array($where . '.unit_price', 0, 999999999999999)));
+        if (($price['price'][0] === '-') || ((float) $rounded > 999999999999999)) {
+            return $given('unit_price')
+                ? lang(array('string' => '{var:1} must be between {var:2} and {var:3}.', 'vars' => array($where . '.unit_price', 0, 999999999999999)))
+                : lang(array('string' => '{var:1} must be between {var:2} and {var:3}.', 'vars' => array($where . '.unit_price_exact', 0, '9999999999999.99')));
         }
 
         $figures = array(
@@ -1783,7 +1821,8 @@ function ws_change_erp_lines($value, $limit, $label = 'lines')
             'description'      => $words['description'],
             'quantity'         => ($figures['quantity'] === null) ? 1.0 : $figures['quantity'],
             'unit'             => strtoupper($words['unit']),
-            'unit_price'       => (int) $price,
+            'unit_price'       => (int) $rounded,
+            'unit_price_exact' => $price['price'],
             'discount_rate'    => (float) $figures['discount_rate'],
             'tax_rate'         => $figures['tax_rate'],
             'tax2_rate'        => (float) $figures['tax2_rate'],
@@ -1804,6 +1843,8 @@ function ws_change_erp_lines($value, $limit, $label = 'lines')
  */
 function ws_change_erp_lines_from_built($built)
 {
+    ws_change_erp_price_load();
+
     $out = array();
 
     foreach (is_array($built) ? $built : array() as $line) {
@@ -1817,6 +1858,7 @@ function ws_change_erp_lines_from_built($built)
             'quantity'         => (float) ($line['quantity'] ?? 0),
             'unit'             => (string) ($line['unit_code'] ?? ''),
             'unit_price'       => (int) ($line['unit_price'] ?? 0),
+            'unit_price_exact' => erp_price_exact($line, 'unit_price'),
             'discount_rate'    => (float) ($line['discount_rate'] ?? 0),
             'tax_rate'         => (float) ($line['tax_rate'] ?? 0),
             'tax2_rate'        => (float) ($line['tax2_rate'] ?? 0),
@@ -1879,16 +1921,11 @@ function ws_change_erp_line_text($line, $currency = '', $tax_name = '')
         $quantity .= ' ' . $unit;
     }
 
-    // In its currency where the ERP writes one (its symbol is read from the
-    // currencies table), else the bare amount with the ERP's separators.
-    $price = (int) ($line['unit_price'] ?? 0);
-
-    if (($currency !== '') && function_exists('erp_money_out_currency')) {
-        $price = erp_money_out_currency($price, $currency);
-    } else {
-        $separators = function_exists('erp_number_separators') ? erp_number_separators() : array('decimal' => '.', 'thousands' => ',');
-        $price = number_format($price / 100, max(2, pg_money_decimals($price / 100, $currency)), $separators['decimal'], $separators['thousands']) . (($currency !== '') ? ' ' . $currency : '');
-    }
+    // The exact price, with its currency's sign or bare, as the ERP writes
+    // it; a line without unit_price_exact has unit_price alone.
+    ws_change_erp_price_load();
+    $price = (string) ($line['unit_price_exact'] ?? erp_price_from_units((int) ($line['unit_price'] ?? 0), 2));
+    $price = ($currency !== '') ? erp_price_out($price, $currency) : erp_price_text($price, '');
 
     $parts = array(
         $quantity . ' × ' . trim((string) ($line['description'] ?? '')),
@@ -3851,7 +3888,8 @@ function ws_change_delete_blocked($type, $record)
  *
  * A new record may carry a name (new), and a later change of the list may
  * name it as "new:<name>" where a field takes ids (change_new.php). Each new
- * record of the list is one of its own, named or not.
+ * record of the list is one of its own, named or not. An item {chain: [...]} is several
+ * changes checked and stored as the steps of one chain (change_chain_steps.php).
  *
  * On a task handed to an assistant (delegation.php) the changes wait on the
  * task: a note proposed for it goes on that task unless it names another,
@@ -3869,10 +3907,13 @@ function ws_change_delete_blocked($type, $record)
  *                            as a proposal may
  * @param array $named        name => kind of the new records proposed beside
  *                            these changes, which they may name
+ * @param string[]|null $lifted for the step of a chain, the refusals an
+ *                            earlier step lifts (ws_change_refusal_key())
  * @return array ok, error, rows (type, action, record_id, fields, reason,
- *               snapshot; new and replaces where given)
+ *               snapshot; new and replaces where given; waits, the refusal a
+ *               step waits to see lifted; chain, of a chain's step)
  */
-function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $for_proposal = false, $drafts = false, $named = array())
+function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $for_proposal = false, $drafts = false, $named = array(), $lifted = null)
 {
     $out = array('ok' => true, 'error' => '', 'rows' => array());
 
@@ -3899,6 +3940,28 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
 
         if (!is_array($change)) {
             return $refuse(lang('each change is an object of {type, action, id, fields, reason}.'));
+        }
+
+        // A chain in a chain is none.
+        if (isset($change['chain']) && ($lifted === null)) {
+            if (array_filter($out['rows'], 'ws_change_row_of_chain')) {
+                return $refuse(lang('Propose one chain at a time.'));
+            }
+
+            if (count($changes) - 1 + count((array) $change['chain']) > WS_CHANGES_PER_ANSWER) {
+                return $refuse(lang(array('string' => 'At most {var:1} changes at once, each step of a chain counted.', 'vars' => WS_CHANGES_PER_ANSWER)));
+            }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_steps.php');
+            $chain = ws_change_chain_input($change['chain'], $asker, $channel_id, $task_id, $for_proposal);
+
+            if (!$chain['ok']) {
+                return $chain;
+            }
+
+            $out['rows'] = array_merge($out['rows'], $chain['rows']);
+
+            continue;
         }
 
         $type = (string) ($change['type'] ?? '');
@@ -3983,6 +4046,15 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                 return $refuse($checked['error']);
             }
 
+            // One record an assistant can change on a card of its own; an
+            // application sends its list however long it is.
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+            $one = $for_proposal ? null : ws_change_twins_one($checked);
+
+            if ($one) {
+                return $refuse(lang(array('string' => 'This bulk change is for one record alone. Send it as a change of its own: type {var:1}, action {var:2}{var:3}.', 'vars' => array($one['type'], $one['action'], ($one['id'] > 0) ? ', id ' . $one['id'] : ''))));
+            }
+
             $out['rows'][] = array(
                 'type'      => $type,
                 'action'    => 'bulk',
@@ -4046,7 +4118,9 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
         }
 
         $allowed = ws_change_fields_for($types[$type], $action);
-        $fields = is_array($change['fields'] ?? null) ? $change['fields'] : array();
+        // By the names an assistant knows them by, or their keys.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+        $fields = ws_change_fields_keyed($type, is_array($change['fields'] ?? null) ? $change['fields'] : array());
 
         // A task's parts by name or number, in the shape its fields keep
         // (task_whole.php).
@@ -4106,7 +4180,9 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                 $name = (string) $name;
 
                 if (!isset($allowed[$name])) {
-                    return $refuse(lang(array('string' => '{var:1} cannot be changed. The fields are: {var:2}.', 'vars' => array($name, implode(', ', array_keys($allowed))))));
+                    return $refuse(ws_change_field_unknown($type, $action, $name) . ' ' . lang(array('string' => 'The fields are: {var:1}.', 'vars' => implode(', ', array_map(function ($key) use ($type) {
+                        return ws_change_field_called($type, $key);
+                    }, array_keys($allowed))))));
                 }
 
                 $field = $allowed[$name];
@@ -4325,6 +4401,14 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
         // The kind's own check reads the records it names, so a change that
         // names one not made yet meets it when it is applied.
         $check = $waits ? '' : ws_change_check($asker, $type, $action, $record, $proposed);
+        $lifts = '';
+
+        // Refused now only by what an earlier step of its chain lifts.
+        if (($check !== '') && $lifted) {
+            $key = ws_change_refusal_key($asker, $type, $action, $record, $proposed);
+            $lifts = in_array($key, $lifted, true) ? $key : '';
+            $check = ($lifts !== '') ? '' : $check;
+        }
 
         // Said as a refusal of the person's, not of how it was sent: a card of
         // many rows keeps the others (bulk_work.php).
@@ -4352,6 +4436,11 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             }
         }
 
+        // Asked for once more, so it is no twin of an equal one that waits
+        // (change_twins.php): kept with the proposal.
+        $again = !$for_proposal && ($action === 'create') && !empty($change['again']);
+        $snapshot = $again ? array('again' => true) + (array) $snapshot : $snapshot;
+
         $out['rows'][] = array(
             'type'      => $type,
             'action'    => $action,
@@ -4360,8 +4449,10 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             'reason'    => trim(mb_substr(preg_replace('/\s+/u', ' ', ws_answer_tags_said((string) ($change['reason'] ?? ''))), 0, 500)),
             'snapshot'  => $snapshot,
         ) + (($new !== '') ? array('new' => $new) : array())
+            + (($lifts !== '') ? array('waits' => $lifts) : array())
             // An application never sets a card aside (proposals.php).
-            + ((!$for_proposal && ws_change_new_replaces($change['replaces'] ?? '')) ? array('replaces' => (string) $change['replaces']) : array());
+            + ((!$for_proposal && ws_change_new_replaces($change['replaces'] ?? '')) ? array('replaces' => (string) $change['replaces']) : array())
+            + ($again ? array('again' => true) : array());
 
         if ($new !== '') {
             $named[$new] = $type;
@@ -4470,34 +4561,25 @@ function ws_change_create_check($type, $list)
  * @param array $rows from ws_changes_input()
  * @param array $made name => "draft:<id>" of the tasks proposed beside them,
  *                    which they may name (change_new.php)
+ * @return int[] the rows written, 0 for one that was not
  */
 function ws_changes_store($request, $message_id, $rows, $made = array())
 {
-    $now = time();
-    $task_id = (int) ($request['task_id'] ?? 0);
-    $on_task = function_exists('ws_delegation_ready') && ws_delegation_ready();
-    // A proposal of an assistant's job is marked with it (assist_jobs.php).
-    $job_id = (int) ($request['assist_job_id'] ?? 0);
+    $ids = array();
+    $chain = array_filter($rows, 'ws_change_row_of_chain');
 
-    foreach ($rows as $row) {
-        $snapshot = ($row['snapshot'] !== null) ? json_encode($row['snapshot'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR) : null;
+    foreach ($rows as $index => $row) {
+        // The steps of a chain are written together or not at all.
+        if (isset($chain[$index])) {
+            if ($index === key($chain)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_steps.php');
+                $ids = array_merge($ids, ws_change_chain_store($request, $message_id, array_values($chain), $made));
+            }
 
-        db("INSERT INTO ws_ai_changes (request_id, channel_id, message_id, " . ($on_task ? 'task_id, ' : '') . "requested_by, record_type, action, record_id, fields, reason, snapshot, created_at" . (($job_id > 0) ? ', assist_job_id' : '') . ")
-            VALUES (
-                '" . (int) $request['id'] . "',
-                '" . (int) $request['channel_id'] . "',
-                '" . (int) $message_id . "',
-                " . ($on_task ? "'" . $task_id . "'," : '') . "
-                '" . (int) $request['requested_by'] . "',
-                '" . e($row['type']) . "',
-                '" . e($row['action']) . "',
-                '" . (int) $row['record_id'] . "',
-                '" . e(json_encode(ws_change_new_bound($row['fields'], $made), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "',
-                '" . e($row['reason']) . "',
-                " . (($snapshot !== null) ? "'" . e($snapshot) . "'" : 'NULL') . ",
-                '" . $now . "'" . (($job_id > 0) ? ", '" . $job_id . "'" : '') . ")");
+            continue;
+        }
 
-        $change_id = (int) mysqli_insert_id(db::$con);
+        $change_id = ws_change_store_row($request, $message_id, $row, $made);
 
         if ((string) ($row['new'] ?? '') !== '') {
             $made[(string) $row['new']] = 'change:' . $change_id;
@@ -4506,7 +4588,60 @@ function ws_changes_store($request, $message_id, $rows, $made = array())
         if (isset($row['replaces']) && ($change_id > 0)) {
             ws_change_new_replace($request, $row['replaces']);
         }
+
+        $ids[] = $change_id;
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+    ws_change_twins_stored($request);
+
+    return $ids;
+}
+
+/**
+ * Writes one checked change as a proposal.
+ *
+ * @param array $request    ws_ai_requests row
+ * @param int   $message_id
+ * @param array $row        from ws_changes_input()
+ * @param array $made       as for ws_changes_store()
+ * @return int its id, 0 when it was not written
+ */
+function ws_change_store_row($request, $message_id, $row, $made)
+{
+    $task_id = (int) ($request['task_id'] ?? 0);
+    $on_task = function_exists('ws_delegation_ready') && ws_delegation_ready();
+    // A proposal of an assistant's job is marked with it (assist_jobs.php).
+    $job_id = (int) ($request['assist_job_id'] ?? 0);
+    $snapshot = ($row['snapshot'] !== null) ? json_encode($row['snapshot'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR) : null;
+
+    $written = db("INSERT INTO ws_ai_changes (request_id, channel_id, message_id, " . ($on_task ? 'task_id, ' : '') . "requested_by, record_type, action, record_id, fields, reason, snapshot, created_at" . (($job_id > 0) ? ', assist_job_id' : '') . ")
+        VALUES (
+            '" . (int) $request['id'] . "',
+            '" . (int) $request['channel_id'] . "',
+            '" . (int) $message_id . "',
+            " . ($on_task ? "'" . $task_id . "'," : '') . "
+            '" . (int) $request['requested_by'] . "',
+            '" . e($row['type']) . "',
+            '" . e($row['action']) . "',
+            '" . (int) $row['record_id'] . "',
+            '" . e(json_encode(ws_change_new_bound($row['fields'], $made), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "',
+            '" . e($row['reason']) . "',
+            " . (($snapshot !== null) ? "'" . e($snapshot) . "'" : 'NULL') . ",
+            '" . time() . "'" . (($job_id > 0) ? ", '" . $job_id . "'" : '') . ")");
+
+    return ($written === false) ? 0 : (int) mysqli_insert_id(db::$con);
+}
+
+/**
+ * Whether a checked row is a step of a chain that is not kept yet. Pure.
+ *
+ * @param array $row from ws_changes_input()
+ * @return bool
+ */
+function ws_change_row_of_chain($row)
+{
+    return is_array($row['chain'] ?? null);
 }
 
 /**
@@ -5015,6 +5150,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $pending = ($row['status'] === 'pending');
             $bulk = ws_bulk_present($row);
             $spec = json_decode((string) $row['fields'], true);
+            $held = (array) json_decode((string) $row['snapshot'], true);
 
             // E-mail conversations: only those of a channel the reader reads.
             if (ws_ai_mk_is($spec)) {
@@ -5076,7 +5212,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                     'undone'   => $bulk['undone'],
                 ) + ($work ? ws_bulk_work_entry($bulk, $pending && $may && !empty($can_post[$place]), (int) ($row['assist_job_id'] ?? 0) > 0) : array()),
                 'status'       => (string) $row['status'],
-                'error'        => ($sees || ((string) $row['error'] === '')) ? (string) $row['error'] : lang('It could not be applied.'),
+                'error'        => ($sees || ((string) $row['error'] === '') || ($row['status'] === 'dismissed')) ? (string) $row['error'] : lang('It could not be applied.'),
                 'asker'        => (string) ($people[(int) $row['requested_by']]['name'] ?? ''),
                 'decided_by'   => (string) ($people[(int) $row['decided_by']]['name'] ?? ''),
                 'decided'      => ((int) $row['decided_at'] > 0) ? ws_time_label($row['decided_at']) : '',
@@ -5089,6 +5225,13 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 'undone_by'    => (string) ($people[(int) ($row['undone_by'] ?? 0)]['name'] ?? ''),
                 'undone'       => ((int) ($row['undone_at'] ?? 0) > 0) ? ws_time_label($row['undone_at']) : '',
             );
+
+            // Rows another card holds or did are off it, and its line says so.
+            if ($sees && isset($held['twins'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+                $at = count($out[(int) $row[$by]]) - 1;
+                $out[(int) $row[$by]][$at]['note'] = trim($out[(int) $row[$by]][$at]['note'] . ' ' . ws_change_twins_line($held));
+            }
 
             continue;
         }
@@ -5433,7 +5576,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             'off_sale'     => $sees ? ws_off_sale_line_change($type, $action, (int) $row['record_id'], $values, (string) $row['status']) : null,
             'ways_in'      => $sees ? ws_ways_in_line_change($viewer, $row, $action, $fields) : null,
             'status'       => (string) $row['status'],
-            'error'        => ($sees || ((string) $row['error'] === '')) ? (string) $row['error'] : lang('It could not be applied.'),
+            'error'        => ($sees || ((string) $row['error'] === '') || ($row['status'] === 'dismissed')) ? (string) $row['error'] : lang('It could not be applied.'),
             'asker'        => (string) ($people[(int) $row['requested_by']]['name'] ?? ''),
             'decided_by'   => (string) ($people[(int) $row['decided_by']]['name'] ?? ''),
             'decided'      => ((int) $row['decided_at'] > 0) ? ws_time_label($row['decided_at']) : '',
@@ -5449,6 +5592,12 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         );
     }
 
+    // The steps of a chain: no card of one change decides about them.
+    if (array_filter(array_column($rows, 'chain_id'))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_card.php');
+        $out = ws_change_chain_entries($rows, $out);
+    }
+
     return ws_change_cards_told($rows, $out);
 }
 
@@ -5462,11 +5611,14 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
  * @param int      $change_id
  * @param string[] $choices   what the person set as they pressed
  *                            (change_choices.php)
+ * @param int      $chain     the chain whose next step this is, given by
+ *                            ws_change_chain_run() alone
  * @return array ok, error, stale, change (the row), mcp (a call of an MCP
  *               server's tool), channel (where the decision is written, null
- *               for a change proposed on a task), choices (those it offers)
+ *               for a change proposed on a task), choices (those it offers),
+ *               tick (refused only for a tick not set)
  */
-function ws_change_apply_check($viewer, $change_id, $choices = array())
+function ws_change_apply_check($viewer, $change_id, $choices = array(), $chain = 0)
 {
     $fail = function ($error) {
         return array('ok' => false, 'error' => $error, 'stale' => false, 'change' => null, 'mcp' => false, 'channel' => null);
@@ -5480,6 +5632,12 @@ function ws_change_apply_check($viewer, $change_id, $choices = array())
 
     if (!is_array($change)) {
         return $fail(lang('That proposal could not be found.'));
+    }
+
+    // A step of a chain is applied in its place by the chain alone
+    // (change_chain_apply.php), so every other path is refused here.
+    if ((int) ($change['chain_id'] ?? 0) !== (int) $chain) {
+        return $fail(lang('This is one step of several proposed together. They are applied in order, by the person who asked.'));
     }
 
     // A trial's proposal is never written, on any path (assist_trial.php).
@@ -5597,7 +5755,7 @@ function ws_change_apply_check($viewer, $change_id, $choices = array())
     $missing = $shown ? ws_change_choices_missing($shown, ws_change_choices_set($shown, $choices)) : '';
 
     if ($missing !== '') {
-        return $fail($missing);
+        return array('tick' => true) + $fail($missing);
     }
 
     return array('ok' => true, 'error' => '', 'stale' => false, 'change' => $change, 'mcp' => $mcp, 'channel' => $channel, 'choices' => $shown);
@@ -5767,13 +5925,19 @@ function ws_change_apply_record_check($viewer, $change)
  * @param string[]    $choices the keys of the choices the person set on the
  *                             card as they pressed (change_choices.php);
  *                             only a person's own press gives them
+ * @param int         $chain   the chain whose next step this is, given by
+ *                             ws_change_chain_run() alone: no decision is
+ *                             posted for the step, the chain posts one
  * @return array ok, error, stale, decision_id, warnings (once written: what
- *               the writer has to say beside the change, plain sentences)
+ *               the writer has to say beside the change, plain sentences);
+ *               done (the writer's answer, for a step of a chain)
  */
-function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array())
+function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(), $chain = 0)
 {
     $by_kind = ($by_app === 'assist') ? 'assist' : ($by_app ? 'app' : '');
     $choices = ($by_kind === '') ? $choices : array();
+    // Nothing that applies by itself applies a step of a chain.
+    $chain = ($by_kind === '') ? (int) $chain : 0;
 
     $fail = function ($error, $stale = false) {
         return array('ok' => false, 'error' => $error, 'stale' => $stale, 'decision_id' => 0);
@@ -5781,13 +5945,13 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
 
     // A person's approval of an assistant's job whose box names who decides
     // (assist_deciders.php): counted there, written once it is complete.
-    $assist = (($by_kind === '') && function_exists('ws_assist_decide')) ? ws_assist_decide($viewer, $change_id, 'apply') : null;
+    $assist = (($by_kind === '') && ($chain === 0) && function_exists('ws_assist_decide')) ? ws_assist_decide($viewer, $change_id, 'apply') : null;
 
     if (is_array($assist)) {
         return $assist;
     }
 
-    $check = ws_change_apply_check($viewer, $change_id, $choices);
+    $check = ws_change_apply_check($viewer, $change_id, $choices, $chain);
 
     if (!$check['ok']) {
         return $fail($check['error']);
@@ -5972,14 +6136,17 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         $warnings = array_merge($warnings, $set ? $chosen : array());
     }
 
-    if ($channel === null) {
+    if (($channel === null) || ($chain > 0)) {
         db("UPDATE ws_ai_changes SET status = 'applied', error = '', record_id = '" . $record_id . "',
                 decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'
             WHERE id = '" . (int) $change['id'] . "'");
         ws_change_told_job($change);
         ws_change_new_decided('change:' . (int) $change['id'], 0);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+        ws_change_twins_done($check['change'], $record_id);
 
-        return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => 0, 'warnings' => $warnings, 'bookings' => $bookings);
+        return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => 0, 'warnings' => $warnings, 'bookings' => $bookings)
+            + (($chain > 0) ? array('done' => $done) : array());
     }
 
     $label = (($types[$type]['tag'] === '') && function_exists('ws_assist_up_record_label')) ? ws_assist_up_record_label($type, $record_id) : '';
@@ -6052,6 +6219,8 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     ws_message_touch($change['message_id']);
     ws_change_told_job($change);
     ws_change_new_decided('change:' . (int) $change['id'], (int) $change['message_id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+    ws_change_twins_done($check['change'], $record_id);
 
     return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => $decision_id, 'warnings' => $warnings, 'bookings' => $bookings);
 }
@@ -6554,6 +6723,12 @@ function ws_change_dismiss_check($viewer, $change_id)
         return $fail(lang('That proposal could not be found.'));
     }
 
+    // A step of a chain is left aside with the rest of it
+    // (change_chain_apply.php).
+    if ((int) ($change['chain_id'] ?? 0) > 0) {
+        return $fail(lang('This is one step of several proposed together. They are applied in order, by the person who asked.'));
+    }
+
     if ($change['status'] !== 'pending') {
         return $fail(lang('Somebody has already decided about this proposal.'));
     }
@@ -6990,12 +7165,11 @@ function ws_change_write_product($viewer, $action, $record, $values)
         $refused = ws_pf_write_stock((int) $record['id'], $values);
     }
 
-    // Site search keeps its own index of the promoted keywords.
-    $indexed = db_item("SELECT name, keywords, enabled FROM products WHERE id = '" . (int) $record['id'] . "' LIMIT 1");
+    // The search pages' tag clouds follow the row as stored.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+    pg_tag_cloud_follow_products((int) $record['id']);
 
-    if (is_array($indexed) && function_exists('pg_pb_sync_tag_cloud_keywords')) {
-        pg_pb_sync_tag_cloud_keywords((int) $record['id'], $indexed['keywords'], ((int) $indexed['enabled'] === 1));
-    }
+    $indexed = db_item("SELECT name FROM products WHERE id = '" . (int) $record['id'] . "' LIMIT 1");
 
     ws_change_log(lang(array('string' => 'Product ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => $record['name'])));
 
@@ -7184,7 +7358,7 @@ function ws_change_write_order($viewer, $action, $record, $values)
             // ($restore_refusal 'refunded'); nothing was written then.
             $restore_refusal = '';
             if (!pg_order_restore_cancelled((int) $record['id'], $status, $restore_refusal)) {
-                $restore_answers = array('refunded' => pg_order_restore_refunded_message(), 'busy' => pg_order_cancel_busy_message(), 'refund_unclear' => pg_order_restore_unclear_message());
+                $restore_answers = array('refunded' => pg_order_restore_refused_text((int) $record['id']), 'busy' => pg_order_cancel_busy_message(), 'refund_unclear' => pg_order_restore_unclear_message());
 
                 return array('ok' => false, 'error' => $restore_answers[$restore_refusal] ?? lang('Only cancelled orders can be restored.'), 'id' => 0);
             }
@@ -7686,7 +7860,6 @@ function ws_change_erp_quote_data($values, $user_id)
             'description'         => (string) ($line['description'] ?? ''),
             'quantity'            => (float) ($line['quantity'] ?? 1),
             'unit_code'           => (string) ($line['unit'] ?? ''),
-            'unit_price'          => (int) ($line['unit_price'] ?? 0),
             'offer_id'            => 0,
             'offer_discount_rate' => 0.0,
             'discount_rate'       => (float) ($line['discount_rate'] ?? 0),
@@ -7695,7 +7868,8 @@ function ws_change_erp_quote_data($values, $user_id)
             'withholding_code'    => (string) ($line['withholding_code'] ?? ''),
             'withholding_rate'    => (float) ($line['withholding_rate'] ?? 0),
             'source_line'         => '',
-        ) + (isset($line['on_behalf']) ? array('on_behalf' => empty($line['on_behalf']) ? 0 : 1) : array());
+        ) + erp_line_price_keys((string) ($line['unit_price_exact'] ?? erp_price_from_units((int) ($line['unit_price'] ?? 0), 2)))
+            + (isset($line['on_behalf']) ? array('on_behalf' => empty($line['on_behalf']) ? 0 : 1) : array());
     }
 
     return array(
@@ -7789,6 +7963,10 @@ function ws_change_erp_quote_refusal($values)
 
         if (!empty($line['on_behalf']) && !erp_on_behalf_ready()) {
             return $where . '.on_behalf: ' . lang('The database has to be updated first.');
+        }
+
+        if (!erp_line_price_storable($data['lines'][$index] ?? array())) {
+            return $where . '.unit_price_exact: ' . lang('The database has to be updated first.');
         }
     }
 
@@ -8004,7 +8182,8 @@ function ws_change_write_product_group($viewer, $action, $record, $values)
             }
         }
 
-        ws_change_group_clouds($id);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+        pg_tag_cloud_follow_products((array) ($values['product_ids'] ?? array()));
         ws_change_log(lang(array('string' => 'Products of product group ({var:1}) were changed in the Workspace, on Claude\'s proposal.', 'vars' => $record['name'])));
         pg_announce('product_group.updated', array('id' => $id, 'name' => (string) $record['name']));
 
@@ -8304,6 +8483,7 @@ function ws_change_write_form($viewer, $action, $record, $values)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_finish.php');
 
     $id = (int) $record['id'];
     $notice = '';

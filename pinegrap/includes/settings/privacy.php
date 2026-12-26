@@ -104,6 +104,7 @@ $privacy_parts['analytics'] = array('html' => '
 // and Change leading to where it is set. A fixed period has no Change, nor
 // has a place the reader may not open.
 $recycle_days_field = $recycle_days_available && isset($user['role']) && ((int) $user['role'] === 0);
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_webhook.php');
 $retention_overview = pg_privacy_retention_overview(array(
     'audit_years'   => $audit_retention_ready ? $audit_retention_years : null,
     'consent_years' => pg_privacy_retention_limits()['consent_years'],
@@ -111,6 +112,7 @@ $retention_overview = pg_privacy_retention_overview(array(
     'waf_rows'      => $waf_log_max_rows,
     'api_days'      => $api_log_retention_days,
     'booking_days'  => pg_booking_ready() ? pg_booking_retention_limits()['days'] : null,
+    'whatsapp_years' => pg_schema_has('whatsapp_inbox') ? (int) round(PG_WHATSAPP_INBOX_KEEP / 31536000) : null,
     'rules'         => pg_privacy_rules(),
     'present'       => pg_privacy_rules_present(),
     'journey_months' => pg_privacy_overview_journey_months(($visitor_tracking_checked !== '') && $cookie_consent),
@@ -496,6 +498,7 @@ if ($legal_documents_ready) {
 // the conformance and the known limitations come from the nightly report.
 // One config_text row as JSON, so the card needs only that table.
 if (pg_schema_has('config_text')) {
+    pg_widget_load('accessibility');
     $a11y_statement = pg_a11y_statement_settings();
     $a11y_statement_limits = pg_a11y_statement_fields();
     $a11y_statement_field = function ($field, $label, $help, $rows) use ($a11y_statement, $a11y_statement_limits) {

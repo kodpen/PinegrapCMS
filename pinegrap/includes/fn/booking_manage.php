@@ -294,7 +294,7 @@ function pg_booking_manage_days($row, $engine, $month, $now)
     $from = $first->getTimestamp() - 86400;
     $until = $first->modify('+1 month')->getTimestamp() + 86400;
     $busy = array((int) $engine[1]['id'] => pg_booking_manage_busy($row, $engine[1], $from, $until, $now));
-    $days = pg_booking_month_days($engine[0], array($engine[1]), $month, $busy, $now, $policy);
+    $days = pg_booking_month_days(pg_booking_service_at($engine[0], $from, $until, $now, (int) $row['id']), array($engine[1]), $month, $busy, $now, $policy);
 
     // The booking's own day stays only with a time other than its own.
     $own = (new DateTime('@' . (int) $row['start_at']))->setTimezone(new DateTimeZone($policy['zone']))->format('Y-m-d');
@@ -325,7 +325,7 @@ function pg_booking_manage_times($row, $engine, $day, $now)
     $midnight = new DateTime($day . ' 00:00:00', new DateTimeZone($policy['zone']));
     $from = $midnight->getTimestamp() - 86400;
     $until = $midnight->modify('+1 day')->getTimestamp() + 86400;
-    $starts = pg_booking_slots($engine[0], $engine[1], $day, pg_booking_manage_busy($row, $engine[1], $from, $until, $now), $now, $policy);
+    $starts = pg_booking_slots(pg_booking_service_at($engine[0], $from, $until, $now, (int) $row['id']), $engine[1], $day, pg_booking_manage_busy($row, $engine[1], $from, $until, $now), $now, $policy);
 
     return pg_booking_manage_other_starts($starts, (int) $row['start_at']);
 }
@@ -386,7 +386,9 @@ function pg_booking_manage_cancel($row, $now)
  * Moves a booking to a new start under the staff member's lock: another
  * live booking overlapping the new time with the service's buffers refuses
  * it, then one UPDATE moves start, end and slot from the times read. The
- * booking's link stays as it is. 1062 on the unique key is "just taken".
+ * booking's link stays as it is. 1062 on the unique key is "just taken", and
+ * so is a time at which a need of the service has no room or device free; the
+ * booking keeps the one it has where that is free then.
  *
  * @param array $row
  * @param array $service booking_services row
@@ -413,16 +415,19 @@ function pg_booking_manage_move($row, $service, $start, $now)
         return 'taken';
     }
 
-    $result = db_q(
-        "UPDATE bookings SET start_at = ?, end_at = ?, slot_at = ?, updated_at = ?
-        WHERE id = ? AND status = ? AND start_at = ?",
-        array($start, $end, $start, (int) $now, $id, (string) $row['status'], (int) $row['start_at']));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
 
-    $answer = pg_booking_insert_answer($result, mysqli_errno(db::$con));
+    $answer = pg_booking_row_write($id, function ($and) use ($row, $id, $start, $end, $now) {
+        $result = db_q(
+            "UPDATE bookings SET start_at = ?, end_at = ?, slot_at = ?, updated_at = ?
+            WHERE id = ? AND status = ? AND start_at = ?" . $and,
+            array($start, $end, $start, (int) $now, $id, (string) $row['status'], (int) $row['start_at']));
+        $answer = pg_booking_insert_answer($result, mysqli_errno(db::$con));
 
-    if (($answer === 'ok') && (mysqli_affected_rows(db::$con) !== 1)) {
-        $answer = 'changed';
-    }
+        return (($answer === 'ok') && (mysqli_affected_rows(db::$con) !== 1)) ? 'changed' : $answer;
+    }, function ($write) use ($row, $service, $start, $id, $now) {
+        return pg_booking_resource_write(pg_booking_resource_claim($row['service_id'], $service, $start, $id, $now), $write);
+    });
 
     db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
 
@@ -465,7 +470,7 @@ function pg_booking_manage_cancelled_text($mailed)
 
 /**
  * A signed-in member's bookings with the service's and staff member's
- * names, the latest 50.
+ * names and those of the rooms and devices they took, the latest 50.
  *
  * @param int $user_id
  * @return array
@@ -476,13 +481,15 @@ function pg_booking_customer_rows($user_id)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
+
     $rows = (array) db_items(
         "SELECT
             bookings.*,
             booking_services.name AS service_name,
             user.user_username AS staff_username,
             contacts.first_name AS staff_first_name,
-            contacts.last_name AS staff_last_name
+            contacts.last_name AS staff_last_name" . pg_booking_row_took_sql() . "
         FROM bookings
         LEFT JOIN booking_services ON booking_services.id = bookings.service_id
         LEFT JOIN booking_staff ON booking_staff.id = bookings.staff_id
@@ -499,14 +506,14 @@ function pg_booking_customer_rows($user_id)
         $rows[$index]['staff_name'] = $name;
     }
 
-    return pg_booking_deposit_rows($rows);
+    return pg_booking_deposit_rows(pg_booking_rows_took($rows));
 }
 
 /**
  * The member's bookings as the my_account widget shows them, split into
  * upcoming and past: each with its service, status (its words and its
- * badge's tone: warning, success or secondary), when it is, its staff and
- * deposit in one line, and for an upcoming one with a manage token the
+ * badge's tone: warning, success or secondary), when it is, its staff, room
+ * and deposit in one line, and for an upcoming one with a manage token the
  * manage page's address, its button words and the .ics address. What the
  * bookings section (pg_booking_customer_section_html()) and the booking
  * lists (pg_sw_list_account_booking_rows()) both draw.
@@ -532,12 +539,14 @@ function pg_booking_customer_view_rows($rows, $now)
             $times = pg_booking_message_times((int) $row['start_at'], (int) $row['end_at'], $context['zone'], $context['date_code'], $context['time_code']);
             $status = (string) $row['status'];
             $deposit = pg_booking_deposit_words(pg_booking_deposit_view($row));
+            $resources = pg_booking_resources_told($row);
             $view = array(
                 'id' => (int) $row['id'], 'service' => (string) $row['service_name'], 'status' => $status,
                 'status_label' => pg_booking_customer_status_label($status),
                 'tone' => isset($tones[$status]) ? $tones[$status] : 'secondary',
                 'details' => $times['date'] . ' ' . $times['time']
                     . (((string) $row['staff_name'] !== '') ? ' · ' . (string) $row['staff_name'] : '')
+                    . (($resources !== '') ? ' · ' . $resources : '')
                     . (($deposit !== '') ? ' · ' . $deposit : ''),
                 'manage_url' => '', 'manage_label' => '', 'ics_url' => '', 'note' => '',
             );

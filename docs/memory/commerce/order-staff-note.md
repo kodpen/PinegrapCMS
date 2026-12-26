@@ -8,7 +8,7 @@ module: order_staff_note
 - Owner (2026-12-26, poll 576): an order gets a note of the staff.
 
 ## How is it written?
-- Only through `includes/fn/order_staff_note.php`. A person's edit: `pg_order_staff_note_save($id, $value, $was)`. Words the software adds (a reason): `pg_order_staff_note_add($id, $value)`, a new line under what stands there; it never replaces.
+- Only through `includes/fn/order_staff_note.php`. A person's edit: `pg_order_staff_note_save($id, $value, $was)`. Words the software adds (why goods were exchanged): `pg_order_staff_note_add($id, $value)`, a new line under what stands there; it never replaces.
 - Both write only when the stored text is still the one they read (compare in the `UPDATE`). A save from a screen opened earlier answers `conflict`: nothing is written, the other's words are shown and the typed ones stay in the box.
 - Every change is an audit entry of the order with the words. "Changed by" on the card is read from the newest one (`pg_order_staff_note_changed()`): no column holds it, so a trail that was cleaned names nobody.
 - The site log names the order number alone, never the words.

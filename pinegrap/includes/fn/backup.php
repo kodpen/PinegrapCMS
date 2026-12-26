@@ -255,6 +255,14 @@ const PG_BACKUP_WRITING_MARKER = '.pg_backup_writing';
 
 
 /**
+ * The list of names and sizes in a folder backup
+ * (includes/fn/backup_file_list.php). Not a dotfile: a program that copies the
+ * folder to another server may leave those out.
+ */
+const PG_BACKUP_FILE_LIST = 'file-list.txt';
+
+
+/**
  * Mark a folder backup as being written, or as finished.
  *
  * @param string $folder the backup folder
@@ -316,8 +324,9 @@ function pg_backup_folder_target($folder, $start = false)
 
 
 /**
- * Finish a folder backup: a copy written beside an earlier one takes its
- * place (pg_backup_folder_target()), and the marker goes.
+ * Finish a folder backup: the list of its files is written last, then a copy
+ * written beside an earlier one takes its place (pg_backup_folder_target()),
+ * and the marker goes.
  *
  * @param string $folder the backup folder
  * @return bool false when it could not; the earlier backup is there then
@@ -325,6 +334,16 @@ function pg_backup_folder_target($folder, $start = false)
 function pg_backup_folder_finish($folder)
 {
     $new = pg_backup_folder_target($folder);
+
+    // Only for a folder still being written: a list made later would name
+    // what a damaged backup has left.
+    if (file_exists($new . '/' . PG_BACKUP_WRITING_MARKER)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_file_list.php');
+
+        if (!pg_backup_file_list_write($new)) {
+            return false;
+        }
+    }
 
     if (!pg_backup_folder_writing($new, false)) {
         return false;
@@ -878,11 +897,13 @@ function pg_backup_delete_tree($path)
  *
  * @param string $source folder to read
  * @param string $target folder to write; it must already exist
+ * @param array  $keep   names that are not copied
  * @return array the names that could not be copied, in reading order
  */
-function pg_backup_copy_folder($source, $target)
+function pg_backup_copy_folder($source, $target, array $keep = array())
 {
     $failed = array();
+    $keep = array_flip($keep);
 
     $handle = is_dir($source) ? @opendir($source) : false;
 
@@ -894,7 +915,7 @@ function pg_backup_copy_folder($source, $target)
 
         $from = $source . '/' . $entry;
 
-        if (($entry === '.') || ($entry === '..') || !is_file($from)) {
+        if (($entry === '.') || ($entry === '..') || !is_file($from) || isset($keep[$entry])) {
             continue;
         }
 
@@ -1170,6 +1191,9 @@ function pg_backup_dump_tables($path)
 function pg_backup_dump_database($file)
 {
     include_once(PG_FUNCTIONS_DIR . '/mysqldump.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_key_check.php');
+
+    pg_site_key_check_renew();
 
     $part = $file . '.part';
 

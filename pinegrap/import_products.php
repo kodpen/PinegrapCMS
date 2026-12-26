@@ -455,6 +455,7 @@ if (!$_POST) {
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/new_product_defaults.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_on_behalf.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
     $products_taxed_by_default = 0;
     $products_given_zones = 0;
     $new_zone_ids = pg_pb_new_product_zone_ids();
@@ -462,6 +463,7 @@ if (!$_POST) {
     // Assume that columns do not exist until we find out otherwise.
     $address_name_column_exists = false;
     $enabled_column_exists = false;
+    $keywords_column_exists = false;
 
     // foreach column field name
     foreach ($column_names as $key => $value) {
@@ -477,6 +479,8 @@ if (!$_POST) {
                 $address_name_column_exists = TRUE;
             } else if ($value == 'enabled') {
                 $enabled_column_exists = true;
+            } else if ($value == 'keywords') {
+                $keywords_column_exists = true;
             }
         }
     }
@@ -1097,82 +1101,6 @@ if (!$_POST) {
                                 $enabled = $column_value;
                             }
                             
-                            // if this column is keywords, then update the product's keywords in the tag cloud
-                            if ($column_name == 'keywords') {
-                                // get the tag cloud keywords xref records for this product
-                                $query = "SELECT item_id FROM tag_cloud_keywords_xref WHERE item_id = ? AND item_type = 'product'";
-                                $result = db_q($query, array((string) $product_id)) or output_error('Query failed.');
-                                
-                                // if there is an xref record, then update the keywords in the tag cloud
-                                if (mysqli_num_rows($result) > 0) {
-                                    $new_keywords = array();
-                                    
-                                    // get the new keywords
-                                    $new_keywords = explode(',', $column_value);
-                                    
-                                    // loop through the keywords to remove any extra spaces before and after the keyword
-                                    foreach ($new_keywords as $key => $new_keyword) {
-                                        if ($new_keyword != '') {
-                                            $new_keywords[$key] = trim($new_keyword);
-                                        }
-                                    }
-                                    
-                                    // remove duplicate entries from the array
-                                    $new_keywords = array_unique($new_keywords);
-                                    
-                                    $original_keywords = array();
-                                    
-                                    // get the original meta keywords for this product
-                                    $query = "SELECT keyword FROM tag_cloud_keywords WHERE (item_id = ? AND item_type = 'product')";
-                                    $result = db_q($query, array((string) $product_id)) or output_error('Query failed.');
-                                    while($row_3 = mysqli_fetch_assoc($result)) {
-                                        $original_keywords[] = $row_3['keyword'];
-                                    }
-                                    
-                                    // if there are original keywords, then compare them to the new keywords and remove any keywords that are in both arrays from the new keywords array,
-                                    // and remove any original keywords that are not in the new keywords array from the database
-                                    if (count($original_keywords) > 0) {
-                                        // loop through the old and new keywords arrays to remove any keywords that are in both, and to remove old keywords from the database that are not in the new keywords array
-                                        foreach ($original_keywords as $original_keyword) {
-                                            $found_keyword = FALSE;
-                                            
-                                            foreach ($new_keywords as $key => $new_keyword) {
-                                                // if the original keyword matches the new keyword, then remove it from the new keywords array and indicate that a keyword was found
-                                                if ($original_keyword == $new_keyword) {
-                                                    unset($new_keywords[$key]);
-                                                    $found_keyword = TRUE;
-                                                }
-                                            }
-                                            
-                                            // if a keyword was not found, then remove it from the database
-                                            if ($found_keyword == FALSE) {
-                                                $query = "DELETE FROM tag_cloud_keywords WHERE ((keyword = ?) AND (item_id = ?) AND (item_type = 'product'))";
-                                                $result = db_q($query, array((string) $original_keyword, (string) $product_id)) or output_error('Query failed.');
-                                            }
-                                        }
-                                    }
-                                    
-                                    // loop through the new keywords and add them to the database
-                                    foreach ($new_keywords as $key => $new_keyword) {
-                                        // if the new keyword is not blank, then insert the keyword
-                                        if ($new_keyword != '') {
-                                            $query = 
-                                                "INSERT INTO tag_cloud_keywords 
-                                                (
-                                                    keyword, 
-                                                    item_id, 
-                                                    item_type
-                                                ) VALUES (
-                                                    ?,
-                                                    ?,
-                                                    'product'
-                                                )";
-                                            $result = db_q($query, array((string) $new_keyword, (string) $product_id)) or output_error('Query failed.');
-                                        }
-                                    }
-                                }
-                            }
-                            
                             if ($update_values != '') {
                                 $update_values .= ', ';
                             }
@@ -1303,18 +1231,10 @@ if (!$_POST) {
                         $marketplace_product_ids[] = $product_id;
                     }
 
-                    // If an enabled column exists and the product is disabled, then delete tag cloud keywords.
-                    if (
-                        ($enabled_column_exists == true)
-                        && pg_products_import_disables($enabled)
-                    ) {
-                        db("DELETE FROM tag_cloud_keywords WHERE (item_id = '" . escape($product_id) . "') AND (item_type = 'product')");
-                    }
-
-                    // A product the row put back on sale gets the keywords it has
-                    // after the row back in the tag cloud.
-                    if (pg_products_import_enables($enabled, $row_2['enabled'])) {
-                        pg_pb_sync_tag_cloud_keywords($product_id, db_value("SELECT keywords FROM products WHERE id = '" . (int) $product_id . "'"), true);
+                    // The search pages' tag clouds offer the keywords of what is on
+                    // sale, as the row left them.
+                    if ($row_changed && ($enabled_column_exists || $keywords_column_exists)) {
+                        pg_tag_cloud_follow_products($product_id);
                     }
 
                     pg_products_import_submit_form_write($product_id, $submit_form_fields, $row);

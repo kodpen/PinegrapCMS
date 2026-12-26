@@ -33,7 +33,7 @@ function erp_list_names_wrap_pins()
 			'data-pg-open>\' . h($account[\'title\']) . \'</a>\' . $output_edoc_flag, \'align-middle text-wrap text-break\'',
 		),
 		'erp_aging.php' => array(
-			'<th scope="row" class="text-wrap" data-sort="\' . h($account[\'title\']) . \'">',
+			'<th scope="row" class="text-wrap" data-sort="\' . h($account[\'label\']) . \'">',
 		),
 		'erp_cash.php' => array(
 			'\'iban\' => pg_list_cell(h($till[\'iban\']), \'align-middle text-wrap text-break\'),',
@@ -59,7 +59,7 @@ function erp_list_names_wrap_pins()
 		'erp_quotes.php' => array(
 			'<td style="min-width:14rem;max-width:280px" class="text-break">\' . h((string) $row[\'account_title\']) . \'</td>',
 		),
-		'erp_stock.php' => array(
+		'includes/fn/erp_stock_list.php' => array(
 			'#erp_stock_moves" data-pg-open>\' . h($name) . \'</a>\'',
 			'\'align-middle text-wrap text-break\', array(\'data-pg-sort-value\' => $name)',
 		),
@@ -108,7 +108,7 @@ function test_erp_list_names_wrap_no_cut_name_cells()
 		'erp_invoice_recurrences.php' => array('class="text-truncate">\' . h((string) $row[\'account_title\'])'),
 		'erp_purchase_orders.php' => array('class="text-truncate">\' . h((string) $row[\'account_title\'])'),
 		'erp_quotes.php' => array('class="text-truncate">\' . h((string) $row[\'account_title\'])'),
-		'erp_stock.php' => array('class="text-truncate align-middle">\' . h($name)'),
+		'includes/fn/erp_stock_list.php' => array('class="text-truncate align-middle">\' . h($name)'),
 		'erp_account_sync.php' => array('<div class="text-truncate">', 'align-middle text-truncate'),
 		'erp_expenses.php' => array('text-truncate" href="edit_erp_expense.php', '<span class="text-truncate">'),
 	);

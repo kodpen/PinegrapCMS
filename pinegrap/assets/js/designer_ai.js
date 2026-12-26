@@ -530,6 +530,10 @@
             '<div class="sd-ai-top"><button type="button" class="sd-ai-ctx" aria-expanded="false" aria-controls="sd-ai-ctxo"></button>' +
             '<button type="button" class="sd-ai-past" title="' + esc(t('conversations')) + '" aria-label="' + esc(t('conversations')) + '"><span class="bi bi-clock-history" aria-hidden="true"></span></button></div>' +
             '<div class="sd-ai-ctxo" id="sd-ai-ctxo" hidden></div>' +
+            // "Read my plans" and, while it is on, its sign
+            // (pg_assistant_plans.js).
+            '<div class="sd-ai-plans" hidden></div>' +
+            '<div class="sd-ai-reading" hidden></div>' +
             '<div class="sd-ai-scope" role="radiogroup" aria-label="' + esc(t('scope')) + '">' +
                 '<button type="button" role="radio" class="sd-ai-scope-opt" data-scope="selection"><span class="bi bi-cursor" aria-hidden="true"></span>' + esc(t('scope_selection')) + '</button>' +
                 '<button type="button" role="radio" class="sd-ai-scope-opt" data-scope="page"><span class="bi bi-file-earmark" aria-hidden="true"></span>' + esc(t('scope_page')) + '</button>' +
@@ -585,6 +589,8 @@
         el.send = panel.querySelector('.sd-ai-send');
         el.ctx = panel.querySelector('.sd-ai-ctx');
         el.ctxOpen = panel.querySelector('.sd-ai-ctxo');
+        el.plans = panel.querySelector('.sd-ai-plans');
+        el.reading = panel.querySelector('.sd-ai-reading');
         el.ring = panel.querySelector('.sd-ai-ring');
         el.usage = panel.querySelector('.sd-ai-usg');
         el.chips = panel.querySelector('.sd-ai-chips');
@@ -757,6 +763,9 @@
                 drawContext();
             }
         });
+
+        // The talk may have been read before the tab was built.
+        drawPlans();
 
         return true;
     }
@@ -1344,6 +1353,28 @@
         state.requests = resp.requests || [];
         state.more = !!resp.more;
         state.folds = {};
+        drawPlans();
+    }
+
+    // "Read my plans", the talk's own switch: under Context, and its sign in
+    // sight while it is on. Only Pinegrap AI's talk has it.
+    function drawPlans() {
+        var plans = window.pgAssistantPlans;
+        var words = state.talk && state.talk.plans;
+
+        if (!plans || !el.panel) {
+            return;
+        }
+
+        plans.detach(el.panel);
+        el.plans.textContent = '';
+        el.plans.hidden = true;
+        el.reading.hidden = true;
+
+        if (words) {
+            plans.attach({ holder: el.panel, plans: words, menu: el.plans, row: el.reading, field: el.input, post: window.pgAssistantCards.post });
+            el.plans.hidden = !state.ctxOpen;
+        }
     }
 
     function agentReady(agent) {
@@ -2332,6 +2363,7 @@
 
         el.ctxOpen.innerHTML = open;
         el.ctxOpen.hidden = !state.ctxOpen;
+        el.plans.hidden = !state.ctxOpen || !el.plans.firstChild;
 
         // The ring: with Pinegrap AI the highest of the three, red once an
         // allowance is used up; Context alone with any other, which has no
@@ -2970,10 +3002,11 @@
     }
 
     // The requests whose cards may have changed: one with a piece that
-    // waited, and one with a canvas, which a later request may have changed.
+    // waited, one with a canvas, which a later request may have changed, and
+    // one with a card that waits, whose place a later one may have taken.
     function readMade() {
         state.requests.filter(function (r) {
-            return r.records && (r.records.drawing || (r.records.designs || []).length);
+            return r.records && (r.records.drawing || (r.records.designs || []).length || (r.records.cards || []).some(function (one) { return one.status === 'pending'; }));
         }).forEach(function (r) {
             post('ai_status', { request_id: r.id }).then(function (resp) {
                 replace(resp.request);
@@ -2993,6 +3026,9 @@
             var item = req.records;
             var after = data.card;
 
+            // A list or form open in another tab shows it as well.
+            window.pgAssistantCards.told(item.cards, data.cards || (after ? [after] : []));
+
             if (data.cards) {
                 // A page's card is drawn by the request, not here.
                 item.cards = data.cards.filter(function (one) { return String(one.id).indexOf('design:') !== 0; });
@@ -3002,6 +3038,24 @@
 
             if ('bulk' in data) {
                 item.bulk = data.bulk || null;
+            }
+
+            // The cards of other requests that would have done the same.
+            var closed = (data.others || []).filter(function (one) {
+                return state.requests.some(function (r) {
+                    if (!r.records || (r.records.id !== one.id)) {
+                        return false;
+                    }
+
+                    r.records.cards = one.cards.filter(function (card) { return String(card.id).indexOf('design:') !== 0; });
+                    r.records.bulk = one.bulk || null;
+
+                    return true;
+                });
+            });
+
+            if (closed.length && !data.cards) {
+                window.setTimeout(drawList, 0);
             }
 
             if (press.all) {
@@ -3030,7 +3084,7 @@
     // closed request's end (stopped, not done) last.
     function drawWork(req) {
         var lines = req.work || [];
-        var icons = { done: 'bi-check2', proposed: 'bi-check2', refused: 'bi-x', left: 'bi-exclamation-triangle' };
+        var icons = { done: 'bi-check2', proposed: 'bi-check2', refused: 'bi-x', left: 'bi-exclamation-triangle', stopped: 'bi-pause-fill' };
         var html = '';
         var last = '';
 
@@ -3044,7 +3098,7 @@
 
         lines.forEach(function (line) {
             last = line.where || last;
-            html += '<div class="sd-ai-lr' + (line.state === 'refused' ? ' sd-ai-lr-bad' : (line.state === 'left' ? ' sd-ai-lr-wr' : '')) + '"><span class="bi ' + (icons[line.state] || 'bi-check2') + '" aria-hidden="true"></span>' +
+            html += '<div class="sd-ai-lr' + (line.state === 'refused' ? ' sd-ai-lr-bad' : ((line.state === 'left' || line.state === 'stopped') ? ' sd-ai-lr-wr' : '')) + '"><span class="bi ' + (icons[line.state] || 'bi-check2') + '" aria-hidden="true"></span>' +
                 '<span class="sd-ai-lr-what">' + esc(line.what) + '</span>' +
                 ((line.where || line.result) ? '<small>' + esc([line.where, line.result].filter(Boolean).join(' · ')) + '</small>' : '') + '</div>';
         });

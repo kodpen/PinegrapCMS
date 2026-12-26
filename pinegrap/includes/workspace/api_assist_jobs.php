@@ -396,7 +396,8 @@ function ws_assist_api_routes()
             'details'     => 'A flow box "Complete with an assistant" may hand its job to an outside assistant with a token made for the job and the application. Every call that carries the token is the job\'s: reads pass the job\'s permission for each record, and writes come here. Each change is checked as a proposal is (422 naming changes[i], nothing kept), then against the job\'s permission with the rights of the person the flow runs for: where the box applies a kind it is written at once in that person\'s name and may be undone for 7 days, where it proposes it waits on the job\'s card for a person, and anything beyond the permission answers 403 outside_permission with nothing kept. The job\'s limit of changes holds (422 limit_reached). The token ends with the job (403 job_ended). Beside the kinds below, a job writes the ones its areas name: ' . WS_ASSIST_API_JOB_TYPES . '. ' . ws_api_changes_details('a person deciding on the job\'s card'),
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-                ws_api_changes_param('a person deciding on the job\'s card', true, false, true),
+                ws_api_changes_param('a person deciding on the job\'s card', false, false, true),
+                ws_api_chain_param(),
             ),
         ),
     );
@@ -806,9 +807,17 @@ function ws_assist_api_changes_propose($params)
         api_fail(403, 'job_ended', lang('The job this token was given for has ended.'));
     }
 
-    ws_api_proposal_scopes($params['changes'] ?? array());
+    $sent = ws_api_proposal_sent($params);
+    ws_api_proposal_scopes($sent);
 
-    $checked = ws_changes_input($params['changes'] ?? array(), (int) $actor['id'], (int) $job['channel_id'], 0, true);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    $misread = ws_change_fields_misread($params['changes'] ?? array());
+
+    if ($misread !== '') {
+        api_fail_validation($misread, 'changes');
+    }
+
+    $checked = ws_changes_input($sent, (int) $actor['id'], (int) $job['channel_id'], 0, true);
 
     if (!$checked['ok']) {
         api_fail_validation($checked['error'], 'changes');
@@ -817,6 +826,13 @@ function ws_assist_api_changes_propose($params)
     if (empty($checked['rows'])) {
         api_fail_validation(lang('changes names at least one change.'), 'changes');
     }
+
+    // A trial keeps single changes; its record holds no chain.
+    if (!empty($job['trial']) && !empty(array_filter($checked['rows'], 'ws_change_row_of_chain'))) {
+        api_fail_validation(lang('A trial takes single changes only.'), 'chain');
+    }
+
+    $names_sent = array_keys(ws_proposal_changes_flat($sent));
 
     // The gate for every change before any is kept: one outside the
     // permission keeps none.
@@ -827,8 +843,8 @@ function ws_assist_api_changes_propose($params)
             $names[] = (string) ($field['name'] ?? '');
         }
 
-        if (ws_assist_api_write_answer(ws_assist_gate($job, (string) $row['type'], (string) $row['action'], (int) $row['record_id'], $names)) === 'refused') {
-            ws_assist_api_refuse($job, WS_ASSIST_API_PROPOSE_ROUTE, (string) $row['type'], (string) $row['action'], (int) $row['record_id'], 'changes[' . $i . ']');
+        if (ws_assist_api_write_answer(ws_assist_gate($job, (string) $row['type'], (string) $row['action'], (int) $row['record_id'], $names, null, !empty($row['chain']['on']))) === 'refused') {
+            ws_assist_api_refuse($job, WS_ASSIST_API_PROPOSE_ROUTE, (string) $row['type'], (string) $row['action'], (int) $row['record_id'], $names_sent[$i] ?? 'changes[' . $i . ']');
         }
     }
 

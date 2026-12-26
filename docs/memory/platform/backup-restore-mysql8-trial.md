@@ -24,7 +24,7 @@ module: backup_restore
 - `pg_restore_packet_error()` now measures each statement against the server's limit before it is sent: the message names the table, the row's size and the setting, and the tables go. With the limit raised the same backup restores.
 
 ## What does the restore not notice?
-- A file cut short in the backup's folder (1,000 bytes or empty) replaces the whole one on the site without a word; a file missing in the backup and on the site is not named. A missing one the site has is asked about.
+- A file cut short in the backup's folder, or missing from it, is named by the backup's own list and asked about: `backup-file-list.md`. Without a list (older backups) only a missing one the site has is asked about.
 - `files.size` cannot settle it: 49 of 307 rows of a healthy starter site differ from the disk.
 
 ## What of an update broken off in the middle?

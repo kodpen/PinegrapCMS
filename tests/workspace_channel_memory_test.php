@@ -520,7 +520,7 @@ function test_workspace_memory_general_routes()
 	// The brief reads the general records only for an agent channel's asker who keeps them.
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/channel_memory.php');
 	pg_assert_contains("\$general = ws_memory_brief_general(\$viewer, \$channel) ? ws_memory_rows(0, false) : array();", $source);
-	pg_assert_contains('return function_exists(\'ws_agent_channel_is\') && ws_agent_channel_is($channel) && ws_memory_general_can($viewer);', $source);
+	pg_assert_contains('return function_exists(\'ws_agent_channel_is\') && ws_agent_channel_is($channel) && ws_memory_general_can($viewer) && !ws_memory_guests_read($channel);', $source);
 }
 
 function test_workspace_memory_first_line()

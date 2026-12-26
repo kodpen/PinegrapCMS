@@ -684,6 +684,7 @@ function pg_panel_shared_component($request, $action)
         // Its setting is the widget's, written by administrators and
         // designers only, so the list is not among the read-only actions.
         case 'list_folders':
+            pg_widget_load('photo_gallery');
             $sc_fo_rows = db_items(
                 "SELECT folder_id AS id, folder_name AS name, folder_parent AS parent_id, folder_archived AS archived
                      FROM folder

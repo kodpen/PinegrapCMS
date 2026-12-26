@@ -910,7 +910,7 @@ function ws_flow_templates_specs($fill)
     // The ready flows with an assistant, in a group of their own.
     require_once(__DIR__ . '/flow_templates_ways.php');
 
-    return array_merge($out, ws_flow_templates_ways($fill, array('today' => $today, 'tomorrow' => $tomorrow)), ws_flow_templates_assist($fill, array('today' => $today, 'tomorrow' => $tomorrow, 'monday' => $monday, 'month' => $first_of_month)));
+    return array_merge($out, ws_flow_templates_ways($fill, array('today' => $today, 'tomorrow' => $tomorrow, 'monday' => $monday)), ws_flow_templates_assist($fill, array('today' => $today, 'tomorrow' => $tomorrow, 'monday' => $monday, 'month' => $first_of_month)));
 }
 
 /**

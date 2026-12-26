@@ -18,7 +18,7 @@ description: The list Conversations in every place that shows a person's talk wi
 - An empty conversation has no row: New conversation with nothing written makes none.
 
 ## How is one read?
-- `assistant_conversation` with its key: 30 lines over all its parts, "Show earlier", "Back to now" in the writing box's place. No reply, reaction, edit, Apply or "Draw again": `ws_conversation_line()` hands the script none of it. A proposal is title, rows and state ("Not applied" while undecided); a document folds open; a file is a link.
+- `assistant_conversation` with its key: 30 lines over all its parts, "Show earlier", "Back to now" in the writing box's place. No reply, reaction, edit, Apply or "Draw again": `ws_conversation_line()` hands the script none of it. A proposal is title, rows and state ("Not applied" while undecided); a document folds open; a file and a voice message (with what it says) are links. A new kind of thing under an answer is added to `ws_conversation_line()`.
 - As its person may see it today: records through the talk's own drawing, a file an answer made only from a talk folder of their own or where they may open it now (`ws_conversation_files_seen()`), else "File" with no address.
 - In the Studio every link opens a tab of its own: the page being edited stays.
 

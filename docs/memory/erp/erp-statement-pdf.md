@@ -7,6 +7,7 @@ description: An account's statement for a period as a PDF: function and file, th
 - `erp_account_statement_pdf($account_id, $from, $to)` in `includes/erp/statement_pdf.php`; template `includes/erp/templates/statement_default.html`. The ERP's bootstrap does not load the file: a door does, with `require_once`.
 - `false` means no such account or no PDF library. A caller that must tell the two apart calls `erp_statement_pdf_html()` and then `erp_invoice_pdf()`, as the door does.
 - The figures are the ledger's: `erp_account_statement()` and `erp_reconciliation_balance()`. The words are `erp_outsider_statement_rows()`: a reason staff typed is never on the sheet.
+- A deposit that is to be given back stands apart from what is owed: `erp-statement-papers-held-deposit.md`.
 - It is written in the account's language and kept nowhere: each opening draws it again.
 
 ## Where does a person open it?
@@ -23,7 +24,7 @@ description: An account's statement for a period as a PDF: function and file, th
 - Is there such money on the account, the closing sentence tells the whole in the store's currency first and the own-currency part after it, in the reconciliation letter's words.
 
 ## How many movements are listed?
-- 400 (`ERP_STATEMENT_PDF_MAX_ROWS`); earlier ones are folded into the opening balance and the sheet says how many. The renderer's cost grows faster than the rows: 400 rows took 1.9 s and 75 MB more memory, 1000 took 9.5 s and 285 MB (PHP 8.6, measured 2026-12-26).
+- 400 (`ERP_STATEMENT_PDF_MAX_ROWS`); earlier ones are folded into the opening balance and the sheet says how many (with deposits: `erp-statement-papers-held-deposit.md`). Drawing 400 rows takes 1.2 s and 44 MB more memory, 1000 take 3.2 s and 116 MB (PHP 8.6 with OPcache, 2026-12-26; `pdf-long-table-speed`).
 
 ## How does an assistant hand it over?
 - The account in `GET /erp/accounts` and `/erp/accounts/{id}` carries `statement_url`, the door's full address; `&from=` and `&to=` (YYYY-MM-DD) may be added. Pinegrap AI and Claude read the account through the same routes.

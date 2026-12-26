@@ -510,8 +510,9 @@ if (!$_POST) {
             // The payment asked about, which the press records or nothing: the
             // part the gift cards left unpaid comes before the order's own.
             $payment_row = (array) db_item("SELECT * FROM orders WHERE id = '" . (int) $payment_order['id'] . "'");
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
             $payment_question = (pg_order_gift_card_short_waits($payment_order)
-                ? lang(array('string' => 'Record that the {var:1} the gift cards did not cover has been paid?', 'vars' => array(pg_order_money($payment_row, $payment_order['gift_card_short']))))
+                ? pg_order_short_text($payment_row, 'question')
                 : lang('Record that the payment for this order has arrived?'))
                 . pg_order_paid_mail_line($payment_row);
             $output_payment_button = '<button type="submit" form="pg_record_offline_payment" name="record_offline_payment" value="1" class="pg-button pg-button-quiet pg-button-sm" data-confirm-content="' . h($payment_question) . '"><i class="bi bi-cash-coin" aria-hidden="true"></i>' . lang('Record an offline payment') . '</button>';

@@ -16,7 +16,6 @@ module: page_facts
 - Device, country, campaign source and name, member, group, experiment, returning, signed in, cart has products, cart count, alone and joined (All of two, Any of two, All of three), each on a heading, a paragraph and a section: set in the panel, saved, published.
 - 15 visitors, on the page and on its /en/ address: the served HTML held exactly the elements each one fits, and no marker or token of the others.
 - A page with device, country, member, group, signed-in and cart conditions alone, page cache on: the second view of each visitor was right too, `Cache-Control: private`.
-- Left: the canvas chip prints the stored code ("device is equal to phone"), not the name chosen in the list (#21007).
 
 ## Tests?
 - `tests/visit_conditions_panel_test.php` runs the function under Node on a card without a binding list.

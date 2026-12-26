@@ -35,10 +35,11 @@ function test_explorer_context_new_menu_offers_office_files()
 	pg_assert_contains("case 'new_spreadsheet_link': createOfficeFile('xlsx'); break;", $source);
 	pg_assert_contains("case 'new_document_link': createOfficeFile('docx'); break;", $source);
 
-	// In the toolbar's order: after Create File, before New Image.
+	// In the toolbar's order: after Create File, before New Image (first in the
+	// Artifacts view).
 	$file = strpos($source, "'create_file_link', !actions.file)");
 	$sheet = strpos($source, "'new_spreadsheet_link', !actions.file)");
-	$image = strpos($source, "'new_image_link', !actions.image)");
+	$image = strpos($source, "(insideArtifacts() ? '' : canvasMenu) +");
 	pg_assert_true(($file !== false) && ($sheet > $file) && ($image > $sheet), 'Create File, the office entries, New Image');
 }
 

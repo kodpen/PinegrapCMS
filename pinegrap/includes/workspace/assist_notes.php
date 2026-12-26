@@ -193,7 +193,7 @@ function ws_assist_notes_entry($job)
     }
 
     $key = ws_assist_notes_key((int) $job['flow_id'], (string) $job['node_id']);
-    $rows = (array) db_items("SELECT * FROM ws_channel_memory WHERE channel_id = '" . (int) $job['channel_id'] . "' AND FIND_IN_SET('" . e($key) . "', REPLACE(tags, ' ', ''))
+    $rows = (array) db_items("SELECT * FROM ws_channel_memory WHERE channel_id = '" . (int) $job['channel_id'] . "' AND " . ws_memory_shared_sql() . " AND FIND_IN_SET('" . e($key) . "', REPLACE(tags, ' ', ''))
         AND (expires_at = 0 OR expires_at > '" . time() . "') ORDER BY id LIMIT 5");
 
     foreach ($rows as $row) {

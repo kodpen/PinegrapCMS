@@ -9,7 +9,7 @@ module: booking_messages
 - Symptom before: a parent of two children got two reminders that differed by the time alone.
 
 ## Which texts, and how is it written?
-- After the service, in brackets: "Checkup (Ayşe Yılmaz)". No translation key of its own, so it is the same in every language.
+- After the service, in brackets: "Checkup (Ayşe Yılmaz)", in a text message with the room after it ([[booking-resources-told]]). No translation key of its own, so it is the same in every language.
 - The four built-in SMS texts (confirmed, reminder, moved or handed over, cancelled): `built_in` values of `pg_sms_message_text()`, read only while the event's own text is empty.
 - The subject of the confirmation mail Publish makes (`pg_booking_mail_subject()`), known by its wording in any shipped language. Its body greets the person already.
 - The title (SUMMARY) of the .ics, attached and downloaded; UID and SEQUENCE stay.

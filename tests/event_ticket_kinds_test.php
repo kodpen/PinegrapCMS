@@ -363,6 +363,20 @@ PHP
 	pg_assert_same(array(array(4, '6:0', '6:0'), array(4, '6:0', '6:1')), $run, 'the same questions for one event and for sixty');
 }
 
+// A product is an event's ticket as its own product and as any of its kinds.
+function test_event_ticket_kinds_product_of_an_event()
+{
+	$run = event_ticket_kinds_test_run('echo json_encode(pg_event_ticket_product_sql());');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_contains('calendar_events.product_id = products.id', $run);
+	pg_assert_contains(' OR EXISTS (SELECT 1 FROM calendar_event_products WHERE calendar_event_products.product_id = products.id)', $run, 'a second kind counts');
+	pg_assert_contains('pg_event_ticket_product_sql()', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_screens.php'), 'its page tells no figure without a date');
+}
+
 // One request may sell and cancel many orders: each reads the count anew.
 function test_event_ticket_kinds_places_given_back_are_counted_anew()
 {
@@ -474,7 +488,7 @@ function test_event_ticket_kinds_every_caller_loads_the_file()
 	$home = 'includes/fn/event_ticket_kinds.php';
 	preg_match_all('/^function &?(\w+)\(/m', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $home), $found);
 	$functions = $found[1];
-	$loads = '~/(fn/event_ticket_kinds|forms/calendar_event_kinds_form|forms/calendar_event_form)\.php~';
+	$loads = '~/(fn/event_ticket_kinds|fn/event_ticket_form|forms/calendar_event_kinds_form|forms/calendar_event_form)\.php~';
 	$load = "require_once(PG_FUNCTIONS_DIR . '/" . $home . "');";
 
 	pg_assert_same(array('pg_event_date_full:1'), event_ticket_kinds_test_unloaded('<?php function a($b) { if ($b) { ' . $load . ' } pg_event_date_full($b); }', $functions, $loads));
