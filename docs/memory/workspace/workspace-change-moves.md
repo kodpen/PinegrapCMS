@@ -9,7 +9,7 @@ description: Change card fields with no stored value (a note's group, a workbook
 - A new kind with such a field lists it there, or the field needs a column that reads empty (`product_attribute`).
 
 ## How does Pinegrap AI give two fields that go together?
-- It names one field a call. `ws_change_waits_for()` says what an update still needs (`share_channel_id` with `can_edit`; `version` with `cells`, `paragraphs` or `content`); `ws_ai_propose_change()` then keeps the first field, as it keeps an unfinished new record, and answers "Still missing for this change". The whole change is checked again when the answer is stored.
+- In one call, in `fields` (`assistant-change-fields-one-call.md`). A call may still give one of them alone: `ws_change_waits_for()` says what an update still needs (`share_channel_id` with `can_edit`; `version` with `cells`, `paragraphs` or `content`); `ws_ai_propose_change()` then keeps the first field, as it keeps an unfinished new record, and answers "Still missing for this change". The whole change is checked again when the answer is stored.
 - A new pair goes into `ws_change_waits_for()`, or its first field is refused alone by the kind's check.
 
 ## When is a tick or a column out of date?

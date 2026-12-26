@@ -37,6 +37,10 @@ function api_seo_issue_present($row, $names) {
 
 	$key = $type . ':' . $id;
 
+	// Found before the record's last change: the finding may be gone, so its
+	// count and its detail are not given.
+	$stale = !empty($names[$key]['stale']) && (strncmp((string)$row['code'], 'a11y_', 5) !== 0);
+
 	return array(
 		'entity_type' => $type,
 		'entity_id'   => $id,
@@ -47,13 +51,14 @@ function api_seo_issue_present($row, $names) {
 		// How many times the same thing was found on that record: eleven images
 		// with no alt text is one finding with eleven occurrences, not eleven
 		// findings.
-		'occurrences' => (int)$row['occurrences'],
+		'occurrences' => $stale ? null : (int)$row['occurrences'],
 		// Which pass wrote it - the document itself, its links, its structured
 		// data - so a caller can work through one kind at a time.
 		'source'      => (string)$row['source'],
 		// Whatever the check had to say beyond its code: a percentage, a word
 		// count, the offending address. Free text by design.
-		'detail'      => (string)$row['detail']
+		'detail'      => $stale ? lang('Not analysed since the last change.') : (string)$row['detail'],
+		'stale'       => $stale
 	);
 
 }
@@ -80,14 +85,22 @@ function api_seo_issue_names($rows) {
 
 	$names = array();
 
+	// As api_seo_stale() tells it, by each table's own change column.
+	$stale = function ($changed) {
+
+		return "((seo_struct_current = 0) OR (seo_struct_checked_at < " . $changed . ")) AS stale";
+
+	};
+
 	if (!empty($wanted['page'])) {
 
-		foreach (api_rows("SELECT page_id, page_name FROM page
+		foreach (api_rows("SELECT page_id, page_name, " . $stale('page_timestamp') . " FROM page
 			WHERE page_id IN (" . implode(',', array_keys($wanted['page'])) . ")") as $row) {
 
 			$names['page:' . (int)$row['page_id']] = array(
 				'name' => $row['page_name'],
-				'url'  => $base . encode_url_path($row['page_name'])
+				'url'  => $base . encode_url_path($row['page_name']),
+				'stale' => !empty($row['stale'])
 			);
 
 		}
@@ -96,10 +109,10 @@ function api_seo_issue_names($rows) {
 
 	if (!empty($wanted['product'])) {
 
-		foreach (api_rows("SELECT id, name FROM products
+		foreach (api_rows("SELECT id, name, " . $stale('timestamp') . " FROM products
 			WHERE id IN (" . implode(',', array_keys($wanted['product'])) . ")") as $row) {
 
-			$names['product:' . (int)$row['id']] = array('name' => $row['name'], 'url' => null);
+			$names['product:' . (int)$row['id']] = array('name' => $row['name'], 'url' => null, 'stale' => !empty($row['stale']));
 
 		}
 
@@ -107,10 +120,10 @@ function api_seo_issue_names($rows) {
 
 	if (!empty($wanted['product_group'])) {
 
-		foreach (api_rows("SELECT id, name FROM product_groups
+		foreach (api_rows("SELECT id, name, " . $stale('timestamp') . " FROM product_groups
 			WHERE id IN (" . implode(',', array_keys($wanted['product_group'])) . ")") as $row) {
 
-			$names['product_group:' . (int)$row['id']] = array('name' => $row['name'], 'url' => null);
+			$names['product_group:' . (int)$row['id']] = array('name' => $row['name'], 'url' => null, 'stale' => !empty($row['stale']));
 
 		}
 
@@ -406,9 +419,10 @@ function api_seo_issue_schema() {
 		'url'         => 'string?',
 		'code'        => 'string',
 		'severity'    => 'string',
-		'occurrences' => 'integer',
+		'occurrences' => 'integer?',
 		'source'      => 'string',
-		'detail'      => 'string'
+		'detail'      => 'string',
+		'stale'       => 'boolean'
 	);
 
 }

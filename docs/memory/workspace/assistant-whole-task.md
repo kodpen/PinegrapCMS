@@ -5,7 +5,7 @@ description: A task whole in one proposal (AA4): checklist, labels, column, due 
 
 ## What does one proposal of a task carry?
 - Everything the task window saves, in `includes/workspace/task_whole.php`. New: `checklist` (steps, a list of texts), `assignees`, dates, `due_time`, `estimate_minutes`, `labels`, `column`, `fields`, `refs`, `blocked_by` (also new:a), `department_id`, `remind_minutes`, `channel_id`. A task that is there: the same but `checklist` and `channel_id`, with `checklist_add`, `item_checked`, `item_cleared` (each a list) and `cover`.
-- Pinegrap AI: `propose_task` in one call, or `propose_change` with `fields` (a JSON object, type task only). Claude and applications: `workspace.changes.propose`. Route `workspace.tasks.create` takes `checklist` (100 items of 500 characters).
+- Pinegrap AI: `propose_task` in one call, or `propose_change` with `fields` (a JSON object, as for every kind). Claude and applications: `workspace.changes.propose`. Route `workspace.tasks.create` takes `checklist` (100 items of 500 characters).
 
 ## In which shape may it be sent?
 - `ws_task_whole_sent()` reads it before the fields are checked: a label, column, department and task field by id or name, a status choice by its label, an estimate as "1.5 h", records as tags or {type, id}. A name not found is refused with the names there are, only those the person reads.

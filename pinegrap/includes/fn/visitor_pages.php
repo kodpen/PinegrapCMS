@@ -201,6 +201,7 @@ function pg_visitor_pages_join(array $google, array $landing, array $views, arra
 
         $rows[$key]['page_id'] = (int) $page['page_id'];
         $rows[$key]['score'] = !empty($page['scored']) ? (int) $page['seo_score'] : null;
+        $rows[$key]['score_stale'] = !empty($page['stale']);
     }
 
     foreach ($rows as $key => $item) {
@@ -306,7 +307,7 @@ function pg_visitor_pages_views($first, $last)
  * their SEO scores.
  *
  * @param array $keys page keys
- * @return array list of array('page_id', 'page_name', 'page_home', 'seo_score', 'scored')
+ * @return array list of array('page_id', 'page_name', 'page_home', 'seo_score', 'scored', 'stale')
  */
 function pg_visitor_pages_records(array $keys)
 {
@@ -334,6 +335,9 @@ function pg_visitor_pages_records(array $keys)
         }
 
         $row['scored'] = pg_seo_row_scored($row);
+        // Changed since it was scored: the screen shows the last score, an
+        // application is given none (api_page_figures()).
+        $row['stale'] = ((int) $row['seo_analysis_current'] !== 1);
         $out[] = $row;
     }
 

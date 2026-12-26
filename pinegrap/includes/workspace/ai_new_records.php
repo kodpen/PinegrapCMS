@@ -5,8 +5,8 @@
  * Workspace - Pinegrap AI: the new records of one answer, and the words of
  * an answer against the proposals that are kept under it.
  *
- * propose_change sets one field a call, so a call has to say which new record
- * it goes on: `new`, a name the model gives it (change_new.php) or the number
+ * A new record may be put together in several calls, so a call has to say which
+ * one it goes on: `new`, a name the model gives it (change_new.php) or the number
  * the tool answered. propose_task proposes a whole task, under a name of the
  * same list. Before an answer is written every proposal is checked on its own
  * (ws_ai_new_settle()): one that cannot be kept is left out and never takes
@@ -107,7 +107,7 @@ function ws_ai_new_free($names)
 }
 
 /**
- * Which new record a call that sets one field goes on. The name decides; a
+ * Which new record a call goes on, by the field that leads it. The name decides; a
  * call without one goes on the only record it can mean, begins another one
  * when it gives a record's own name (its title) anew, and is sent back when
  * two records could be meant: a guess would write one record's value into

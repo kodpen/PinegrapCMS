@@ -497,6 +497,25 @@ function ws_ai_reads_answer($key, $body, $left_out = '')
 }
 
 /**
+ * The long texts a read of the kind does not carry, said so that a text that
+ * is not there is not told as an empty one. Pure.
+ *
+ * @param string $key a key of ws_ai_reads_catalogue()
+ * @param bool   $one one record, not the list
+ * @return string '' when none
+ */
+function ws_ai_reads_texts_left_out($key, $one)
+{
+    $texts = array(
+        'products'       => 'full_description, details, meta_description, meta_keywords and keywords',
+        'product_groups' => $one ? '' : 'description, meta_description, meta_keywords and keywords',
+    );
+    $left = (string) ($texts[$key] ?? '');
+
+    return ($left === '') ? '' : 'Not in this answer, which does not mean empty: ' . $left . '. Read them with ' . (($key === 'products') ? 'read_record (type product)' : 'this tool and the id') . '.';
+}
+
+/**
  * read_site: a list or one record for the person who asked.
  *
  * @param array $row   ws_ai_requests row
@@ -593,6 +612,8 @@ function ws_ai_reads_read($row, $asker, $args)
             $left_out = ws_ai_reads_left_out_note((array) $left['body']);
         }
     }
+
+    $left_out = trim($left_out . ' ' . ws_ai_reads_texts_left_out($key, $id > 0));
 
     return array('kind' => $key, 'read' => ws_ai_reads_answer($key, (array) $done['body'], $left_out))
         + (($drafts || empty($args['drafts'])) ? array() : array('drafts_note' => WS_AI_DRAFT_READS_ELSEWHERE));

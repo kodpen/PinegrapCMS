@@ -3913,14 +3913,15 @@ function ws_ai_changes_count($changes)
 }
 
 /**
- * Adds a proposed value for one field of a record to the answer being put
- * together. Calls for the same record make one change, a new record known by
- * its name (ai_new_records.php); each is checked as the answer will be, so a
- * mistake comes back at once.
+ * Adds the values a call proposes for a record to the answer being put
+ * together, one field or several (ai_change_fields.php). Calls for the same
+ * record make one change, a new record known by its name
+ * (ai_new_records.php); each is checked as the answer will be, so a mistake
+ * comes back at once, and with one field refused nothing of the call is kept.
  *
  * @param array $row
  * @param array $state the conversation, by reference: proposals, seen
- * @param array $args  type, action, id, field, value, reason; fields, a task's
+ * @param array $args  type, action, id, field, value, reason; fields, several
  *                     in one call; new, again, replaces; chain, several
  *                     changes in order (ai_chain.php)
  * @return array what the model is told
@@ -3933,33 +3934,19 @@ function ws_ai_propose_change($row, &$state, $args)
         return ws_ai_propose_chain($row, $state, $args);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_fields.php');
+
     $types = ws_change_types();
     $type = strtolower(trim((string) ($args['type'] ?? '')));
     $action = strtolower(trim((string) ($args['action'] ?? 'update')));
-    $field = strtolower(trim((string) ($args['field'] ?? '')));
     $id = (int) ($args['id'] ?? 0);
-    $value = $args['value'] ?? '';
+    $given = ws_ai_fields_sent($args);
 
-    // A task's fields in one call: the title, which tells new ones apart, or
-    // the first of them is the field, the rest go with it.
-    $rest = is_string($args['fields'] ?? null) ? json_decode($args['fields'], true) : ($args['fields'] ?? null);
-
-    if (is_array($rest) && !empty($rest)) {
-        if ($type !== 'task') {
-            return array('error' => 'fields is for type task: give this record one field and value a call.');
-        }
-
-        $field = isset($rest['title']) ? 'title' : (string) key($rest);
-        $value = $rest[$field];
-        unset($rest[$field]);
-    } else {
-        $rest = array();
+    if ($given === null) {
+        return array('error' => 'fields is a JSON object of field => value.');
     }
 
-    // "product.name" is the name field of a product.
-    if (strpos($field, '.') !== false) {
-        $field = substr($field, strrpos($field, '.') + 1);
-    }
+    $errors = array();
 
     if (!in_array($action, array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship'), true)) {
         $action = 'update';
@@ -3976,10 +3963,16 @@ function ws_ai_propose_change($row, &$state, $args)
     $action = (($named !== '') && ($action === 'update')) ? 'create' : $action;
 
     // A product's stock is a kind of change of its own.
-    if (($action === 'update') && (($type === 'product') || !isset($types[$type]))
-        && in_array($field, array('quantity', 'stock', 'inventory', 'inventory_quantity', 'quantity_in_stock'), true)) {
-        $type = 'stock';
-        $field = 'quantity';
+    $stock = array_intersect(array_map('strval', array_keys($given)), array('quantity', 'stock', 'inventory', 'inventory_quantity', 'quantity_in_stock'));
+
+    if (($action === 'update') && $stock && (($type === 'product') || !isset($types[$type]))) {
+        if (count($given) === 1) {
+            $type = 'stock';
+            $given = array('quantity' => reset($given));
+        } else {
+            $errors[reset($stock)] = 'A product\'s stock is a change of its own: type stock, this id, field quantity. Leave it out here.';
+            $given = array_diff_key($given, array_flip($stock));
+        }
     }
 
     if (!isset($types[$type])) {
@@ -3990,32 +3983,42 @@ function ws_ai_propose_change($row, &$state, $args)
         return array('error' => 'A ' . $type . ' takes these actions: ' . implode(', ', $types[$type]['actions']) . '.');
     }
 
-    // A field by the name it was told by (change_fields.php): one the record
-    // does not have is refused with the nearest, never read as another.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
-    $misread = ws_change_fields_misread(array(array('type' => $type, 'action' => $action, 'fields' => array($field => ''))));
+    $values = array();
+    $sent = count($given) + count($errors);
 
-    if ($misread !== '') {
-        return array('error' => preg_replace('/^changes\[0\]: /', '', $misread));
-    }
+    foreach ($given as $name => $value) {
+        // A field by the name it was told by (change_fields.php): one the
+        // record does not have is refused with the nearest, never read as
+        // another.
+        $refused = preg_replace('/^changes\[0\]: /', '', ws_change_fields_misread(array(array('type' => $type, 'action' => $action, 'fields' => array($name => '')))));
+        $field = ws_change_field_key($type, $name);
+        $refused = ($refused !== '') ? $refused : ws_ai_propose_refusal($row, $state, $type, $action, $id, $field, $value);
 
-    $field = ws_change_field_key($type, $field);
-
-    $refused = ws_ai_propose_refusal($row, $state, $type, $action, $id, $field, $value);
-
-    if ($refused !== '') {
-        return array('error' => $refused);
-    }
-
-    if (is_string($value)) {
-        $trimmed = trim($value);
-
-        // A JSON list, or an object (a table row's cells, a form's answers).
-        if (($trimmed !== '') && (($trimmed[0] === '[') || ($trimmed[0] === '{'))) {
-            $decoded = json_decode($trimmed, true);
-            $value = is_array($decoded) ? $decoded : $value;
+        if ($refused !== '') {
+            $errors[$name] = $refused;
+            continue;
         }
+
+        if (is_string($value)) {
+            $trimmed = trim($value);
+
+            // A JSON list, or an object (a table row's cells, a form's answers).
+            if (($trimmed !== '') && (($trimmed[0] === '[') || ($trimmed[0] === '{'))) {
+                $decoded = json_decode($trimmed, true);
+                $value = is_array($decoded) ? $decoded : $value;
+            }
+        }
+
+        $values[$field] = $value;
     }
+
+    if (empty($values)) {
+        return ws_ai_fields_refused($errors, $sent);
+    }
+
+    $field = ws_ai_fields_lead($values, (array) ($types[$type]['required'] ?? array()));
+    $value = $values[$field];
 
     // Each new record of the answer has a key of its own. A job proposes one,
     // and a person has one status and one set of quiet hours.
@@ -4046,6 +4049,7 @@ function ws_ai_propose_change($row, &$state, $args)
     }
 
     if (($action === 'add') || ($action === 'remove')) {
+        $value = $values['product_ids'] ?? $value;
         $ids = is_array($value) ? $value : preg_split('/[\s,;]+/', (string) $value, -1, PREG_SPLIT_NO_EMPTY);
 
         foreach ($ids as $product_id) {
@@ -4062,28 +4066,45 @@ function ws_ai_propose_change($row, &$state, $args)
             return array('error' => 'Give the product ids in value, separated by commas.');
         }
     } elseif (($action !== 'delete') && ($action !== 'invoice') && !(($action === 'ship') && ($field === ''))) {
-        if (($field === '') || !ws_change_field($types[$type], $field)) {
-            $all = 'A ' . $type . ' has these fields: ' . implode(', ', array_map(function ($key) use ($type) {
-                return ws_change_field_called($type, $key);
-            }, array_keys(ws_change_fields_for($types[$type], $action)))) . '.';
+        $known = ' A ' . $type . ' has these fields: ' . implode(', ', array_map(function ($key) use ($type) {
+            return ws_change_field_called($type, $key);
+        }, array_keys(ws_change_fields_for($types[$type], $action)))) . '.';
+        $unknown = false;
 
-            return array('error' => (($field === '') ? 'Name the field to set.' : ws_change_field_unknown($type, $action, $field)) . ' ' . $all);
+        foreach ($values as $name => $value) {
+            $kind = ($name === '') ? null : ws_change_field($types[$type], $name);
+
+            if (!$kind) {
+                $errors[$name] = ($name === '') ? 'Name the field to set.' : ws_change_field_unknown($type, $action, $name);
+                $unknown = true;
+                continue;
+            }
+
+            // "quantity = 50" for a count: the number in it.
+            if (($kind[0] === 'int') && ($type !== 'task') && is_string($value) && !is_numeric(trim($value)) && preg_match('/-?[0-9]+/', $value, $number)) {
+                $value = $number[0];
+            }
+
+            $refused = ws_change_measures_unsaid($types[$type], array($name => $value));
+
+            // One value alone is refused by the check of the whole below.
+            if (($refused === '') && ($sent > 1)) {
+                $refused = ws_ai_field_value_refusal($kind, $name, $value);
+            }
+
+            if ($refused !== '') {
+                $errors[$name] = $refused;
+            }
+
+            $change['fields'][$name] = $value;
         }
 
-        // "quantity = 50" for a count: the number in it.
-        $kind = ws_change_field($types[$type], $field);
+        if ($errors) {
+            $refused = ws_ai_fields_refused($errors, $sent);
+            $refused['error'] .= $unknown ? $known : '';
 
-        if (($kind[0] === 'int') && ($type !== 'task') && is_string($value) && !is_numeric(trim($value)) && preg_match('/-?[0-9]+/', $value, $number)) {
-            $value = $number[0];
+            return $refused;
         }
-
-        $unsaid = ws_change_measures_unsaid($types[$type], array($field => $value));
-
-        if ($unsaid !== '') {
-            return array('error' => $unsaid);
-        }
-
-        $change['fields'][$field] = $value;
 
         // A conversation's holder by the person's id, as its card names them
         // (ai_mail_kinds.php).
@@ -4097,8 +4118,8 @@ function ws_ai_propose_change($row, &$state, $args)
         }
     }
 
-    if (!empty($rest) && ($action !== 'delete')) {
-        $change['fields'] = $rest + $change['fields'];
+    if ($errors) {
+        return ws_ai_fields_refused($errors, $sent);
     }
 
     if (trim((string) ($args['reason'] ?? '')) !== '') {
@@ -4132,8 +4153,12 @@ function ws_ai_propose_change($row, &$state, $args)
         $waits[] = $half;
     }
 
-    // A task given whole is held to it at once.
-    if (!$checked['ok'] && (($action !== 'create') || !empty($args['whole'])) && empty($waits)) {
+    // All a new record still needs, not the first of it alone.
+    $missing = (!$checked['ok'] && ($action === 'create')) ? ws_ai_fields_missing($type, (array) ($types[$type]['required'] ?? array()), $change['fields']) : array();
+
+    // A task given whole is held to it at once, and so is a new record given
+    // in one call that lacks nothing.
+    if (!$checked['ok'] && (($action !== 'create') || !empty($args['whole']) || (($sent > 1) && !$missing)) && empty($waits)) {
         return array('error' => preg_replace('/^changes\[0\]: /', '', $checked['error']));
     }
 
@@ -4159,8 +4184,8 @@ function ws_ai_propose_change($row, &$state, $args)
             . 'Then call answer, saying that you propose it.'
             . ws_change_twins_told($row, $checked['ok'] ? $checked['rows'] : array())
             . (($new !== '') ? ws_ai_new_told_name($new) : '')
-            . ((!$checked['ok'] && ($action === 'create')) ? ' Still missing for the new record: ' . preg_replace('/^changes\[0\]: /', '', $checked['error']) : '')
-            . (!empty($waits) ? ' Still missing for this change, call propose_change for it now: ' . implode(', ', $waits) . '.' : ''),
+            . ((!$checked['ok'] && ($action === 'create')) ? ' Still missing for the new record' . ($missing ? ', give them in one call in fields: ' . implode(', ', $missing) . '.' : ': ' . preg_replace('/^changes\[0\]: /', '', $checked['error'])) : '')
+            . (!empty($waits) ? ' Still missing for this change, call propose_change once for all of it now: ' . implode(', ', $waits) . '.' : ''),
     ) + ws_off_sale_told($checked['ok'] ? $checked['rows'] : array(), ws_ai_viewer((int) $row['requested_by']));
 }
 
@@ -5121,7 +5146,7 @@ function ws_ai_system_prompt($row, $asker, $readable)
     } elseif ($task) {
         $lines[] = '- The people on the task stay responsible for it. You do the part of the work that reading and writing can do: look things up, work figures out, draft texts, plans and replies.';
         $lines[] = '- You cannot create, change or delete anything yourself. Never write that something was created, changed or deleted: write that you propose it.';
-        $lines[] = '- What should change - this task\'s status, priority, dates or description, a note on it, a note of the workspace, or another record - propose with propose_change, once for each field; another task with propose_task. It waits on the task until ' . $name . ' applies it with one click or sets it aside. A note on this task is type task_note with field text (the task is this one when task_id is left out); a note of the workspace is type note with title and body. Find any other record first with search_records or read_record; never guess an id. When propose_change answers with an error, fix the call and call it again.';
+        $lines[] = '- What should change - this task\'s status, priority, dates or description, a note on it, a note of the workspace, or another record - propose with propose_change, once for each record; another task with propose_task. It waits on the task until ' . $name . ' applies it with one click or sets it aside. A note on this task is type task_note with field text (the task is this one when task_id is left out); a note of the workspace is type note with title and body. Find any other record first with search_records or read_record; never guess an id. When propose_change answers with an error, fix the call and call it again.';
         $lines[] = '- Finish with answer: what you did and found, what you propose, and what you need from ' . $name . ' to go on. Your answer is shown on the task, to ' . $name . '; write to them.';
         ws_ai_cards_load();
         $lines[] = ws_ai_task_made_rule($name);
@@ -6224,13 +6249,13 @@ function ws_ai_tools($row)
 
     // On a task and in a note as well (assistant_task_note.php).
     if ($proposes) {
-        $tools[] = $tool('propose_change', 'Propose a new value for one field of a record, only when the request asks to change, add or delete records. Call it once per field; calls for the same record make one change, and each new record of the answer has a name in new. The person who asked applies it with one click.', array(
+        $tools[] = $tool('propose_change', 'Propose what a record is to hold, only when the request asks to change, add or delete records. One call a record: give everything you set together in fields. A later call for the same record adds to its change, and each new record of the answer has a name in new. The person who asked applies it with one click.', array(
             'type'   => array('type' => 'string', 'description' => 'The kind of record, from the list in the instructions.'),
             'action' => array('type' => 'string', 'enum' => array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', 'chain')),
             'id'     => array('type' => 'integer', 'description' => 'The record id, as read; 0 for create.'),
-            'field'  => array('type' => 'string', 'description' => 'The field to set; empty for delete and invoice, and for ship with nothing to name; product_ids for add and remove.'),
-            'value'  => array('type' => 'string', 'description' => 'The new value as text; a list as comma-separated items; a sales quote\'s lines, or a variant set\'s variants, axes and price_rules, as a JSON list of objects.'),
-            'fields' => array('type' => 'string', 'description' => 'type task only, in place of field and value: everything the task changes in one call, a JSON object of field => value.'),
+            'field'  => array('type' => 'string', 'description' => 'In place of fields, when you set a single field; empty for delete and invoice, and for ship with nothing to name; product_ids for add and remove.'),
+            'value'  => array('type' => 'string', 'description' => 'With field: its new value as text; a list as comma-separated items; a sales quote\'s lines, or a variant set\'s variants, axes and price_rules, as a JSON list of objects.'),
+            'fields' => array('type' => 'string', 'description' => 'Everything the call sets on the record: a JSON object of field => value, each value as value takes it. One refused refuses the call and names every field to put right.'),
             'chain'  => array('type' => 'string', 'description' => 'action chain only: 2 to 8 changes of one record and what hangs on it, in order, when one asks for them together: a JSON list of {type, action, id, fields, reason}. A record an earlier step makes is step:1, in an id field or as id.'),
             'reason' => array('type' => 'string', 'description' => 'One line on why.'),
         ) + ws_ai_new_params($talk), array('type', 'action'));
@@ -6380,8 +6405,9 @@ function ws_ai_change_tool_guide($asker, $channel_id, $task)
     $lines = array();
 
     if (!$task) {
-        $lines[] = 'Find the record first with search_records or read_record (for a new one, check that it is not there already), then call this once for each field to set, with the id you found. Never guess an id. Calls for the same record make one change. The person who asked applies it with one click, with their own rights. When it answers with an error, fix the call and call it again.';
-        $lines[] = 'For example, asked to set the stock of the red mug to 50: call search_records with type product and query "mug", then this with type stock, the id from the results, field quantity and value 50, then answer that you propose it.';
+        $lines[] = 'Find the record first with search_records or read_record (for a new one, check that it is not there already), then call this once for the record, with the id you found and all it is to hold in fields. Never guess an id. The person who asked applies it with one click, with their own rights. When it answers with an error, fix the call and call it again.';
+        $lines[] = 'For example, asked to set the stock of the red mug to 50: call search_records with type product and query "mug", then this with type stock, the id from the results, field quantity and value 50, then answer that you propose it. Asked for a new product: one call with type product, action create and fields {"name": "MUG-RED", "product_name": "Red mug", "price": 1250}.';
+        $lines[] = 'Minor units are for the values you give here. To a person write an amount as the card or read_record shows it, such as 12.50 with its currency, and never speak of minor units.';
     }
 
     $lines[] = ws_ai_changes_guide($asker, (int) $channel_id);
@@ -7059,8 +7085,10 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
                     foreach (ws_change_fields_named($tag[1], $present['fields']) as $field => $value) {
                         // Long words, and a document's lines (a list of
-                        // objects), are read with read_record.
+                        // objects), are read with read_record. They are named,
+                        // or a filled one would read as an empty one.
                         if ((is_string($value) && (mb_strlen($value) > 160)) || (is_array($value) && is_array(reset($value)))) {
+                            $found[$index]['left_out'][] = (string) $field;
                             continue;
                         }
 
@@ -7072,7 +7100,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
             }
 
             return array('results' => $found, 'count' => count($found), 'matched' => $matched,
-                'note' => empty($found) ? 'Nothing matched. Try one shorter word.' : 'Read a record with read_record before you state its details.');
+                'note' => empty($found) ? 'Nothing matched. Try one shorter word.' : 'Read a record with read_record before you state its details. A field in left_out is filled and too long for this list, not empty.');
 
         case 'read_record':
             $type = strtolower(trim((string) ($args['type'] ?? '')));
@@ -7338,6 +7366,7 @@ function ws_ai_record_present($asker, $type, $id)
         $record = ws_change_record($change_type, $id);
 
         if ($record) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
             $fields = array();
 
             foreach ($types[$change_type]['fields'] as $field_name => $field) {
@@ -7348,6 +7377,7 @@ function ws_ai_record_present($asker, $type, $id)
                 $value = ws_change_current_value($field, $record);
 
                 if (is_string($value) && (mb_strlen($value) > 2000)) {
+                    $out['shortened'][ws_change_field_called($change_type, $field_name)] = 'the first 2000 of ' . mb_strlen($value) . ' characters';
                     $value = mb_substr($value, 0, 2000) . '…';
                 }
 

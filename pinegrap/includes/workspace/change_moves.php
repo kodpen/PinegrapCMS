@@ -76,7 +76,7 @@ function ws_change_does_something($type, $fields, $list)
 
 /**
  * What an update still needs beside the fields it holds, for the kinds
- * whose moves take two fields. Pinegrap AI names one field a call, so the
+ * whose moves take two fields. A call may give one field alone, so the
  * first of a pair is kept until the second comes. Pure.
  *
  * @param string   $type

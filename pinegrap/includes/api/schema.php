@@ -135,7 +135,7 @@ function api_schema() {
 			'details' => 'Offer inventory.web_order_quantity, not inventory.quantity: it is what one order of the web shop can take. With several stock locations an order takes its units from one of them, so it is the most one holds of those the public\'s shipping methods sell from, and inventory.quantity is their total. Without locations the two are the same.',
 			'returns' => array('list' => 'Product'),
 			'summary' => 'List products',
-			'description' => 'Cursor paged. prices_include_tax says the shop\'s setting: true, price is what a buyer pays and holds its tax; false, the checkout adds the tax to it. Pass updated_since to fetch only what changed, which is how a marketplace keeps itself in step without reading the whole catalogue every time. A product moved to the Recycle Bin leaves this list, and GET /changes/deleted does not name it, as it can come back: the webhook product.deleted tells you, with recycled true. weight is in weight_unit, length, width and height are in dimension_unit, null for none.',
+			'description' => 'Cursor paged. The long texts (full_description, details, meta_description, keywords) are not in the answer, which does not mean they are empty. prices_include_tax says the shop\'s setting: true, price is what a buyer pays and holds its tax; false, the checkout adds the tax to it. Pass updated_since to fetch only what changed, which is how a marketplace keeps itself in step without reading the whole catalogue every time. A product moved to the Recycle Bin leaves this list, and GET /changes/deleted does not name it, as it can come back: the webhook product.deleted tells you, with recycled true. weight is in weight_unit, length, width and height are in dimension_unit, null for none.',
 			'params'  => array(
 				array('name' => 'updated_since', 'in' => 'query', 'type' => 'datetime', 'description' => 'Only products changed at or after this moment.'),
 				array('name' => 'sku',           'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'The product\'s id: in this API sku is the numeric id. The shop\'s own article code is name, found with search.'),
@@ -161,7 +161,7 @@ function api_schema() {
 			'details' => 'Offer inventory.web_order_quantity, not inventory.quantity: it is what one order of the web shop can take. With several stock locations an order takes its units from one of them, so it is the most one holds of those the public\'s shipping methods sell from, and inventory.quantity is their total. Without locations the two are the same.',
 			'returns' => 'Product',
 			'summary' => 'One product',
-			'description' => 'prices_include_tax says the shop\'s setting: true, price is what a buyer pays and holds its tax; false, the checkout adds the tax to it. weight is in weight_unit, length, width and height are in dimension_unit, null for none.',
+			'description' => 'The long texts (full_description, details, meta_description, keywords) are not in the answer, which does not mean they are empty; seo.note says when the analysis is older than the product. prices_include_tax says the shop\'s setting: true, price is what a buyer pays and holds its tax; false, the checkout adds the tax to it. weight is in weight_unit, length, width and height are in dimension_unit, null for none.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'units', 'in' => 'query', 'type' => 'enum', 'values' => array('stored', 'site'), 'default' => 'stored', 'description' => 'stored: pounds and inches; site: the units the site\'s screens show (Units of measure). weight_unit and dimension_unit name those answered.')
@@ -5266,7 +5266,7 @@ function api_schema() {
 			'handler' => 'api_seo_issues_list',
 			'returns' => array('list' => 'SeoIssue'),
 			'summary' => 'What the SEO analysis found',
-			'description' => 'Every finding on the site in one cursor-paged list, with the record each one is about. The same findings ride on the record itself through /pages, /products and /product-groups; this is the other direction - "show me everything that is wrong" - which is how the work is actually done on a site with four hundred pages. occurrences counts repeats of one finding on one record: eleven images with no alt text is one finding of eleven, not eleven findings. Nothing is written here: a finding is cleared by fixing what it is about and letting the next analysis run notice.',
+			'description' => 'Every finding on the site in one cursor-paged list, with the record each one is about. The same findings ride on the record itself through /pages, /products and /product-groups; this is the other direction - "show me everything that is wrong" - which is how the work is actually done on a site with four hundred pages. occurrences counts repeats of one finding on one record: eleven images with no alt text is one finding of eleven, not eleven findings. stale is true, and occurrences null, where the record changed after the analysis: the finding may be gone. Nothing is written here: a finding is cleared by fixing what it is about and letting the next analysis run notice.',
 			'params'  => array(
 				array('name' => 'entity_type', 'in' => 'query', 'type' => 'enum', 'values' => array('page', 'product', 'product_group'), 'description' => 'Limit to one kind of record.'),
 				array('name' => 'entity_id',   'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Limit to one record, with entity_type.'),
@@ -5701,7 +5701,7 @@ function api_schema() {
 			'handler' => 'api_pages_list',
 			'returns' => array('list' => 'Page'),
 			'summary' => 'List pages',
-			'description' => 'The search settings of every page and the scores already on file. Cursor paged, and max_score narrows the listing to the pages that are scoring worst, which is where work on a site starts. The page text is not returned: fetch the address in the url field. The findings are on the single page endpoint.',
+			'description' => 'The search settings of every page and the scores already on file; a page changed since it was scored has none (seo.note says so). Cursor paged, and max_score narrows the listing to the pages that are scoring worst, which is where work on a site starts. The page text is not returned: fetch the address in the url field. The findings are on the single page endpoint.',
 			'params'  => array(
 				array('name' => 'updated_since', 'in' => 'query', 'type' => 'datetime', 'description' => 'Only pages changed at or after this moment.'),
 				array('name' => 'folder_id',     'in' => 'query', 'type' => 'int', 'min' => 0, 'description' => 'Pages in one folder.'),
@@ -5726,7 +5726,7 @@ function api_schema() {
 			'handler' => 'api_pages_get',
 			'returns' => 'Page',
 			'summary' => 'One page, with its SEO findings',
-			'description' => 'Adds the list of what is wrong with the page: the meta checks from the score record and the structure and link findings from the nightly analysis, each with a stable code and a sentence. Nothing is rendered or recalculated to answer this - the seo block reports when each half was last examined and whether it is waiting for a recalculation.',
+			'description' => 'Adds the list of what is wrong with the page: the meta checks from the score record and the structure and link findings from the nightly analysis, each with a stable code and a sentence. Nothing is rendered or recalculated to answer this: a half of the analysis that is older than the last change is marked in stale, its scores are null and its findings left out, and note says so.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
