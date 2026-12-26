@@ -44,6 +44,11 @@ if (!function_exists('waf_table_has_column')) {
 }
 
 $waiting = array('ws_change_types');
+
+if (($argv[1] ?? '') === 'enums') {
+	$waiting[] = 'ws_change_show';
+}
+
 $code = '';
 $done = array();
 
@@ -89,6 +94,22 @@ while ($waiting) {
 eval('namespace PgTestEveryKind; ' . $code);
 
 $out = array();
+
+// With the argument "enums": each word an enum field may hold and the word it
+// is shown by.
+if (($argv[1] ?? '') === 'enums') {
+	foreach (PgTestEveryKind\ws_change_types() as $kind => $entry) {
+		foreach (array('fields', 'create', 'update', 'members', 'ship') as $group) {
+			foreach ((array) ($entry[$group] ?? array()) as $name => $field) {
+				foreach (((string) $field[0] === 'enum') ? (array) $field[1] : array() as $value) {
+					$out[$kind . '.' . $name][(string) $value] = PgTestEveryKind\ws_change_show($kind, $name, $value);
+				}
+			}
+		}
+	}
+
+	exit(json_encode($out));
+}
 
 foreach (PgTestEveryKind\ws_change_types() as $kind => $entry) {
 	$fields = array();

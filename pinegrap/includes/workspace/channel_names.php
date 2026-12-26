@@ -40,7 +40,7 @@ function ws_channel_told($viewer, $channel)
         return false;
     }
 
-    if (!empty($viewer['assistant_reads']) && !ws_ai_loop_channel_told($channel)) {
+    if (!empty($viewer['assistant_reads']) && !ws_ai_loop_channel_told($channel, $viewer)) {
         return false;
     }
 

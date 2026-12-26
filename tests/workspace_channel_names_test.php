@@ -42,7 +42,7 @@ namespace PgChannelNames {
 	function ws_channels_by_ids($ids) { return array_intersect_key(rows(), array_flip($ids)); }
 	function ws_channels_can_read_ahead($viewer, $rows) {}
 	function ws_can_read_channel($viewer, $channel) { return in_array((int) $viewer['id'], Site::$members[$channel['id']] ?? array(), true); }
-	function ws_ai_loop_channel_told($channel) { return in_array($channel['id'], Site::$reached, true); }
+	function ws_ai_loop_channel_told($channel, $asker) { return in_array($channel['id'], Site::$reached, true); }
 	function ws_claude_channel_allowed($channel) { return in_array($channel['id'], Site::$reached, true); }
 	function ws_claude_config() { return array('app_id' => 5); }
 

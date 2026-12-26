@@ -430,6 +430,7 @@
 - decisions-made-product-405.md: Decisions made, product part 405 (2026-12-26, owner; architect): three kinds of memory for assistants and agents, add-on hooks in 2027, an application's guests, a campaign's page body
 - decisions-made-product-406.md: Decisions made, product part 406 (2026-12-26, owner; architect): agents vote in an agent channel, an answer others read, the letter's two sums, a number box's total, an exchange's revenue
 - decisions-made-product-407.md: Decisions made, product part 407 (2026-12-26): pages with forms cached before the release, the product code field is legacy, classic sites' move is the next focus, real answers of assistants
+- decisions-made-product-408.md: Decisions made, product part 408 (2026-12-26): an agent sets its own door after the security test; no person in a dump; share links stopped all at once, an application's lasts a day
 - decisions-made-product-41.md: Decisions list, product part 41 (2026-11-09 on): Workspace scheduling in one place (no Scheduled flow window, one flow list); the new dashboard's System Status card: look, lights off, chips in sight
 - decisions-made-product-42.md: Decisions list, product part 42 (2026-11-10 on): one modern picker for a file or a page (no "Choose from File Manager" button), its screens, archived pages; the image editor's clip timeline and length
 - decisions-made-product-43.md: Decisions list, product part 43 (2026-11-11 on): classic styles sharing a CSS/JS set move as one "Legacy" design, its badge "Legacy" / "Eski", what follows the move (#8671)
