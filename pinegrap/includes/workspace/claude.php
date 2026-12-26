@@ -2257,7 +2257,8 @@ Work through the queue:
       and edit with message_id). When the brief carries a canvas block, the person
       has that canvas open: change it with
       POST /workspace/claude/requests/{id}/canvas-steps, whose steps they can
-      undo before they save; first read its picture with
+      undo before they save and whose answer says what the canvas refused and
+      what is to be mended; first read its picture with
       GET /workspace/claude/requests/{id}/canvas-picture and look at it, so
       text and shapes stay clear of a photo's subject, and say in your answer
       what you saw and where you put things. A free photo for either is found with
@@ -2281,6 +2282,8 @@ Work through the queue:
       "changes": [{"type": "...", "action": "update|create|delete|add|remove|invoice",
       "id": ID, "fields": {"field": "new value"}, "product_ids": [ids],
       "reason": "..."}], at most 10, with every field the request asks for.
+      Read your own cards first: the same answer sent with X-Dry-Run: true
+      writes nothing and gives them as "cards"; put right what is wrong there.
       action is update when left out; create takes no id, delete and invoice no
       fields, add and remove product_ids instead of fields. In your text name a
       field by its label, as change-types gives it and the card shows it, never
@@ -2361,7 +2364,7 @@ Work through the queue:
           name and is not on sale unless enabled is true. A deleted one goes to the
           Recycle Bin.
         stock (update): quantity (the new count)
-        order (update, ship): status (incomplete|complete|exported|cancelled), notes
+        order (update, ship, invoice, edocument, waybill, unbill, return_inv): status (incomplete|complete|exported|cancelled), notes
           (the buyer's), staff_note (the staff's own, never the buyer's),
           cancellation_reason (with cancelled only), cancel_booking (with
           cancelled only: whether the booking whose deposit the order is goes
@@ -2374,7 +2377,12 @@ Work through the queue:
           as aras or ups, a name, or left out), ship_date (YYYY-MM-DD, not
           after today; today when left out). Only an order not cancelled or
           incomplete with no tracking number yet; the customer gets the
-          shipping e-mail where the shop sends one.
+          shipping e-mail where the shop sends one. Its documents take no field
+          and the ERP's right: invoice, edocument (sends the invoice to the
+          provider), waybill (a paper delivery note; address_id where it ships
+          to several), unbill (cancels the invoice of a cancelled order),
+          return_inv (returns what is left of a cancelled or fully refunded
+          one's). No e-Delivery Note is sent: propose the paper one.
         contact (update, create, delete): salutation, first_name, last_name,
           suffix, nickname, company, title, department, office_location, email,
           opt_in, phone (mobile), business_phone, business_fax, website, address_1,
@@ -2431,9 +2439,12 @@ Work through the queue:
           comments_login (signed-in visitors only). A deleted page goes to the
           Recycle Bin; the home page and the pages the shop and the account area
           need are not deleted.
-        form (update): complete, answers - a submitted form (a #form tag); answers
-          is an object of field name => new answer for its text fields (text box,
-          text area, e-mail address), only the ones to change.
+        form (update, reply, contact): complete, answers - a submitted form (a
+          #form tag); answers is an object of field name => new answer for its
+          text fields (text box, text area, e-mail address), only the ones to
+          change. reply e-mails its sender message, plain text. contact ties it
+          to the contact it is from: contact, one contact id with its e-mail
+          address; where several have it, ask which, then add chosen true.
         file (update, delete): description, folder_id (moves it), content (the
           whole new text of a text file - Markdown, plain text, CSV and the like).
           Its name is its address and is not changed. A deleted file goes to the
@@ -2643,6 +2654,7 @@ function ws_claude_js_strings()
         'change_dismissed'      => ws_js_template('Set aside by {var:1}', 1),
         'change_applied_agent'  => ws_js_template('Applied at once by {var:1} · {var:2}', 2),
         'change_undo'           => lang('Undo'),
+        'change_found_fix'      => lang('Fix what is found'),
         'change_undo_ask'       => lang('Put the record back as it was before this change?'),
         'change_undone'         => ws_js_template('Undone by {var:1} · {var:2}', 2),
         'change_undo_done'      => lang('The change was undone.'),

@@ -97,6 +97,7 @@ function test_claude_canvas_picture_route()
 	pg_assert_contains("api_fail(409, 'not_canvas'", $handler);
 	pg_assert_contains("ws_talk_canvas_picture_file(\$talk['asker']", $handler);
 	pg_assert_contains("api_fail(404, 'not_found'", $handler);
+	pg_assert_contains("ws_talk_answering(\$talk['channel']", $handler, 'read in the talk\'s reach: outside it the application reads no talk and the picture was never found');
 	pg_assert_contains("api_send_file(\$path, 'image/jpeg'", $handler);
 
 	// Named in the routine beside the steps route.

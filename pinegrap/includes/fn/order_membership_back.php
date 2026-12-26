@@ -99,7 +99,7 @@ function pg_order_membership_back_plan($member_id, $end, $days, $bought, $today)
  * An order with the lines that sold membership days, each with the units its
  * refunded returns left, and the contact whose membership they renewed. An
  * order a marketplace sent gave no days (its import completes no lines), nor
- * did a line that waits for its payment.
+ * did goods sent again or a line that waits for its payment.
  *
  * @param int $order_id
  * @return array|null null for no order or no days sold; else id, status,
@@ -107,6 +107,7 @@ function pg_order_membership_back_plan($member_id, $end, $days, $bought, $today)
  */
 function pg_order_membership_sold($order_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
     $order_id = (int) $order_id;
 
     $lines = db_items(
@@ -130,7 +131,7 @@ function pg_order_membership_sold($order_id)
     $order = db_item(
         "SELECT id, status, user_id, contact_id, order_number, reference_code, " . ($typed ? "type" : "'' AS type") . "
         FROM orders
-        WHERE (id = '$order_id')" . ($typed ? " AND NOT (type <=> 'marketplace')" : ""));
+        WHERE (id = '$order_id')" . pg_order_gave_sql() . ($typed ? " AND NOT (type <=> 'marketplace')" : ""));
 
     if (!is_array($order)) {
         return null;
@@ -144,7 +145,7 @@ function pg_order_membership_sold($order_id)
 
 /**
  * The membership days sold to these contacts by orders that are not
- * cancelled or incomplete, by the day they were given (the sale, or the
+ * cancelled, incomplete or goods sent again, by the day they were given (the sale, or the
  * payment a line waited for), each line with the units its
  * refunded returns left, in the form pg_order_folder_access_bought_until()
  * adds up. An order belongs to the contact pg_order_rights_contact_id()
@@ -164,6 +165,7 @@ function pg_order_membership_bought_lines(array $contact_ids, $except_order_id =
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
     $typed = pg_schema_has('orders', 'type');
     $site = $typed ? "(NOT (orders.type <=> 'local'))" : "(1 = 1)";
     $account = "SELECT user.user_id FROM user INNER JOIN contacts ON contacts.id = user.user_contact";
@@ -185,7 +187,7 @@ function pg_order_membership_bought_lines(array $contact_ids, $except_order_id =
                 OR ((orders.contact_id IN ($ids)) AND NOT ($site AND (orders.user_id IN ($account))))
             )
             AND (orders.id <> '" . (int) $except_order_id . "')
-            AND (orders.status NOT IN ('incomplete', 'cancelled'))" . ($typed ? "
+            AND (orders.status NOT IN ('incomplete', 'cancelled'))" . pg_order_gave_sql() . ($typed ? "
             AND NOT (orders.type <=> 'marketplace')" : "") . "
             AND (products.membership_renewal > 0)
             AND NOT ((order_items.recurring_profile_id <> '')

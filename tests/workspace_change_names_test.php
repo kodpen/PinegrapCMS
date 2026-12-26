@@ -461,7 +461,7 @@ function test_workspace_change_names_form_answers_by_their_field()
 
 	foreach ($texts as $where => $text) {
 		pg_assert_contains(lang(array('string' => '{var:1}: changed', 'vars' => $named)), $text, $where . ' names the fields and counts the staff\'s own');
-		pg_assert_contains(lang('Complete') . ': “' . ws_change_show('form', 'complete', false, 120), $text, $where . ' keeps the value of Complete');
+		pg_assert_contains(lang('Status') . ': “' . ws_change_show('form', 'complete', false, 120), $text, $where . ' keeps the value of Complete');
 		pg_assert_false(strpos($text, 'Colour') !== false, $where . ' leaves out an answer that stayed');
 
 		foreach (array('0532', 'Street', 'Red', 'remark', 'Credit risk') as $value) {

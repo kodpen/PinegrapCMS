@@ -290,7 +290,8 @@ function ws_flow_mail_group_refusal($run)
 
 /**
  * What an e-mail box's action carries beside its texts when it runs: its
- * sender, the ^^fields^^ to fill, the record for a page's PHP. Each is given
+ * sender, the ^^fields^^ to fill, the record for a page's PHP, the address to
+ * withdraw from the order at (pg_withdrawal_flow_url()). Each is given
  * to ws_scheduled_do() in the action.
  *
  * @param array  $action  the filled action
@@ -304,12 +305,15 @@ function ws_flow_mail_group_refusal($run)
  */
 function ws_flow_mail_campaign_action($action, $config, $owner, $run, $values, $person)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
+
     $email = (string) ($person['email'] ?? '');
     $contact = ($email !== '') ? ws_flow_mail_contact((int) ($person['contact_id'] ?? 0), $email) : null;
 
     $action['sender'] = ws_flow_mail_sender_normalize($config);
     $action['fields'] = ws_flow_mail_fields(is_array($values[WS_STEP_TRIGGER] ?? null) ? $values[WS_STEP_TRIGGER] : array(), $contact);
     $action['data'] = ((int) ($action['page_id'] ?? 0) > 0) ? ws_flow_mail_record($owner, $run) : array();
+    $action['withdrawal_url'] = pg_withdrawal_flow_url((array) $run, $run ? ws_flow_run_context($run) : array(), $email, (string) ($action['sender']['bcc'] ?? '') !== '', time());
     $action += array_intersect_key((array) $person, array('language' => true));
 
     return $action;

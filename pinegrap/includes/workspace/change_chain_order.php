@@ -27,7 +27,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *                           the documents need erp:read
  * @return array status (now, may_become), ship (possible, why_not), and
  *               documents for whoever may use the ERP: step, state, can
- *               (what may be done now), why_not. No amount and no name of
+ *               (what may be done now), propose (the action it is proposed
+ *               as), why_not. No amount and no name of
  *               its own; empty for no such order or no right to orders
  */
 function ws_change_order_now($asker, $order_id, $scopes)
@@ -68,6 +69,7 @@ function ws_change_order_now($asker, $order_id, $scopes)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow_returns.php');
     $state = erp_order_flow_state((int) $order_id);
 
     // Whoever only reads the ERP is offered nothing to do.
@@ -75,9 +77,18 @@ function ws_change_order_now($asker, $order_id, $scopes)
 
     foreach ((array) ($state['steps'] ?? array()) as $key => $step) {
         $action = $readonly ? '' : (string) ($step['action'] ?? '');
+        $propose = $readonly ? '' : ws_order_document_action_of((string) $key, $action, erp_order_flow_return_offered($state) && (erp_order_flow_return_refusal($state) === ''));
+
+        // Paper is what the Workspace issues.
+        if ($key === 'ewaybill') {
+            $action = '';
+            $step['reason'] = lang('No e-Delivery Note is sent from here: propose the paper delivery note.');
+        }
+
         $words = erp_order_flow_actions()[(string) strtok($action, ':')] ?? array('');
         $out['documents'][] = array('step' => (string) $key, 'label' => (string) $step['label'], 'state' => (string) $step['state'])
             + (($action !== '') ? array('can' => (string) $words[0]) : array())
+            + (($propose !== '') ? array('propose' => $propose) : array())
             + ((trim((string) $step['reason']) !== '') ? array('why_not' => trim((string) $step['reason'])) : array());
     }
 

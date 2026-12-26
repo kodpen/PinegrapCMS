@@ -146,5 +146,6 @@ function test_workspace_ai_done_claim_a_refusal_says_nothing_was_seen()
 	pg_assert_same(1, substr_count($source, 'ws_ai_tool_message($call_id, null, $refused)'));
 	pg_assert_contains('\'That could not be written: \' . $refused', $source);
 	pg_assert_contains('ws_ai_claims_done($text, $state)', $source);
+	pg_assert_same(7, substr_count(pg_test_function_source('ws_ai_step'), ' . ws_ai_refused_told());'), 'and every answer the loop holds back');
 	pg_assert_contains('ws_ai_claims_done($text, $state)', pg_test_function_source('ws_ai_proposed_words'));
 }

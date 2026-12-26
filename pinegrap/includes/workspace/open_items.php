@@ -241,7 +241,7 @@ function ws_channel_open_items($viewer, $channel, $caller = null)
                 AND a.message_id > '" . (int) $floor . "'
             ORDER BY a.id DESC LIMIT 30");
 
-        foreach ($rows as $row) {
+        foreach (ws_titles_as_read($viewer, $rows) as $row) {
             $items[] = array(
                 'kind'       => 'approval',
                 'message_id' => (int) $row['message_id'],

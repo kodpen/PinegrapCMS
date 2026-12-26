@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for "Read my plans" in the Page Design Studio's Assistant tab: the
- * plans of the person who asked and nobody else's, a proposal that may hold
- * their words made in no application's name, the tool given only while the switch
+ * plans of the person who asked and nobody else's, a proposal made for them
+ * kept in no application's name, the tool given only while the switch
  * is on, a stopped request's knowledge carried by "Go on", and the switch
  * and its sign in the tab (assets/js/pg_assistant_plans.js).
  *
@@ -42,15 +42,25 @@ function assistant_studio_own_plans_load()
 	$loaded = true;
 	$answers = array(
 		'pg_design_ai_is_site_request' => 'return false;',
-		'pg_design_ai_in_steps'     => 'return false;',
-		'pg_design_ai_proposal_create' => '$GLOBALS["asop"]["made"][] = func_get_arg(0)["app_id"]; return array("ok" => true);',
+		'pg_design_ai_ready'        => 'return true;',
+		'pg_design_ai_page'         => 'return array("page_id" => 40, "page_name" => "home", "style_id" => 2);',
+		'pg_design_ai_base_tree'    => 'return array("type" => "root", "_id" => "sd_1", "props" => array(), "children" => array(array("type" => "content", "_id" => "sd_3", "props" => array("contentType" => "paragraph", "text" => "Plain words."), "children" => array())));',
+		'pg_design_ai_user_role'    => 'return 1;',
+		'pg_design_ai_check'        => 'return array();',
+		'pg_design_ai_work_proposed' => '',
+		'pg_design_ai_proposal'     => 'return array();',
+		'pg_design_ai_proposal_present' => 'return array();',
+		'mysqli_insert_id'          => 'return 1;',
+		'e'                         => 'return addslashes((string) func_get_arg(0));',
+		// The row as it is kept: its agent and its application.
+		'db'                        => 'if (preg_match("/INSERT INTO design_proposals.*?VALUES \\(\\s*\'\\d+\',\\s*\'([a-z:0-9]+)\',\\s*\'(\\d+)\'/s", func_get_arg(0), $m)) { $GLOBALS["asop"]["made"][] = array($m[1], (int) $m[2]); }',
 		'ws_talk_work_file'         => 'return $GLOBALS["asop"]["files"][(int) func_get_arg(0)] ?? array("lines" => array());',
 		'ws_talk_work_file_change'  => '$id = (int) func_get_arg(0); $change = func_get_arg(1); $GLOBALS["asop"]["files"][$id] = $change($GLOBALS["asop"]["files"][$id] ?? array("lines" => array()));',
 		'ws_ai_own_plans_since'     => 'return $GLOBALS["asop"]["since"];',
 		'ws_ai_own_plans_on'        => 'return $GLOBALS["asop"]["on"];',
 		'db_items'                  => 'return array(array("id" => 30, "channel_id" => 6, "status" => "queued"));',
 	);
-	$copied = array('pg_design_ai_store_proposals', 'ws_ai_own_plans_told', 'ws_ai_own_plans_mark_read', 'ws_ai_own_plans_keep');
+	$copied = array('pg_design_ai_store_proposals', 'pg_design_ai_proposal_create', 'pg_design_ai_proposal_app', 'ws_ai_own_plans_told', 'ws_ai_own_plans_mark_read', 'ws_ai_own_plans_keep');
 	$code = '';
 
 	foreach ($answers as $name => $body) {
@@ -71,16 +81,24 @@ function assistant_studio_own_plans_site()
 		'files' => array(21 => array('own_plans_read' => 1), 22 => array('own_plans' => 1)));
 }
 
-// Another person: neither by the key of the assistant's own application,
-// which reads what it made, nor in the tab.
+// Another person: neither by the key of the application the assistant writes
+// through, nor in the tab. What is made for a request is the asker's, one that
+// knows a plan like any other; what an application sent itself stays its own.
 function test_assistant_studio_own_plans_second_person()
 {
 	assistant_studio_own_plans_site();
-	$pages = array(array('page_id' => 40, 'ops' => array(), 'summary' => 'You see the dentist at ten.'));
+	$ops = array(array('op' => 'replace_text', 'find' => 'Plain', 'replace' => 'Clear'));
+	$pages = array(array('page_id' => 40, 'ops' => $ops, 'summary' => 'You see the dentist at ten.'));
 
-	asop_pg_design_ai_store_proposals(array('id' => 21, 'requested_by' => 3), $pages, 'ai', 7);
-	asop_pg_design_ai_store_proposals(array('id' => 22, 'requested_by' => 3), $pages, 'ai', 7);
-	pg_assert_same(array(0, 7), $GLOBALS['asop']['made'], 'one that knows a plan names no application, another its own');
+	foreach (array(21 => 'ai', 22 => 'ai', 23 => 'model:5') as $id => $agent) {
+		$kept = asop_pg_design_ai_store_proposals(array('id' => $id, 'requested_by' => 3, 'channel_id' => 0, 'node_id' => '', 'agent' => $agent), $pages, $agent, 7);
+		pg_assert_same('', $kept['error'], $agent);
+	}
+
+	$request = array('id' => 24, 'requested_by' => 3, 'channel_id' => 0, 'node_id' => '', 'agent' => 'claude');
+	asop_pg_design_ai_proposal_create(array('page_id' => 40, 'ops' => $ops, 'request' => $request, 'agent' => 'claude', 'app_id' => 8));
+	asop_pg_design_ai_proposal_create(array('page_id' => 40, 'ops' => $ops, 'request' => null, 'agent' => 'app', 'app_id' => 7, 'requested_by' => 5));
+	pg_assert_same(array(array('ai', 0), array('ai', 0), array('model:5', 0), array('claude', 8), array('app', 7)), $GLOBALS['asop']['made'], 'each with its application');
 
 	// The tab: neither the request nor its proposal (designer_ai_calls_test.php
 	// tries every call); the plans tool refuses another person's talk.

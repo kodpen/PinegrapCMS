@@ -1665,6 +1665,7 @@ function pg_order_view_orders_count_text($count)
 
 /**
  * The contact's orders that are not incomplete, this one counted: one query.
+ * One that follows another is no order more.
  *
  * @param mixed $contact_id orders.contact_id
  * @return int 0 for no contact
@@ -1677,7 +1678,9 @@ function pg_order_view_contact_orders_count($contact_id)
         return 0;
     }
 
-    return (int) db_value("SELECT COUNT(*) FROM orders WHERE contact_id = '" . $contact_id . "' AND status <> 'incomplete'");
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+
+    return (int) db_value("SELECT COUNT(*) FROM orders WHERE contact_id = '" . $contact_id . "' AND status <> 'incomplete'" . pg_order_own_sale_sql());
 }
 
 /**

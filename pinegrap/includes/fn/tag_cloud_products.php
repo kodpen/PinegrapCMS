@@ -6,8 +6,9 @@
  * also search the shop: in the cloud of each page whose product group covers
  * a group the product is in, and in no other. Every door that writes a
  * product's groups, its keywords or whether it is on sale calls
- * pg_tag_cloud_follow_products() after its write; a change of a product group
- * itself builds the page again (includes/fn/seo.php).
+ * pg_tag_cloud_follow_products() after its write, and the maker of a variant
+ * set pg_tag_cloud_follow_set(); a change of a product group itself builds
+ * the page again (includes/fn/seo.php).
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -23,18 +24,20 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * The search results pages whose product group covers what is listed in a
- * group, by the rule get_product_groups_in_product_group_tree() walks down
- * with: the page's own group, or a browse group reached from it through
- * browse groups. A page set to a group that is gone covers nothing; one set
+ * group, by the rule pg_product_group_covers() walks down with: the page's own
+ * group, or a browse group reached from it through browse groups; a variant
+ * set as an item is listed in the group above it. A page set to a group that is gone covers nothing; one set
  * to no group (0) covers the whole shop. Pure.
  *
  * @param int   $group_id
  * @param array $groups   group id => parent_id, display_type; the group and
  *                        those above it, and the pages' own groups
  * @param array $pages    page id => product group id
+ * @param bool  $is_item  the group is a variant set asked for itself, not for
+ *                        the products in it
  * @return int[] page ids
  */
-function pg_tag_cloud_group_pages($group_id, $groups, $pages)
+function pg_tag_cloud_group_pages($group_id, $groups, $pages, $is_item = false)
 {
     // Each group the walk up from here passes covers this one.
     $covering = array();
@@ -43,7 +46,7 @@ function pg_tag_cloud_group_pages($group_id, $groups, $pages)
         $covering[$group_id] = true;
         $at = $group_id;
 
-        while (isset($groups[$at]) && ($groups[$at]['display_type'] === 'browse')) {
+        while (isset($groups[$at]) && (($groups[$at]['display_type'] === 'browse') || ($is_item && ($at === $group_id)))) {
             $at = (int) $groups[$at]['parent_id'];
 
             if (isset($covering[$at])) {
@@ -109,11 +112,7 @@ function pg_tag_cloud_follow_products($product_ids)
         return;
     }
 
-    $pages = array();
-
-    foreach (db_items("SELECT page_id, product_group_id FROM search_results_pages WHERE search_catalog_items = '1'") as $page) {
-        $pages[(int) $page['page_id']] = (int) $page['product_group_id'];
-    }
+    $pages = _pg_tag_cloud_pages();
 
     if (!$pages) {
         return;
@@ -122,6 +121,70 @@ function pg_tag_cloud_follow_products($product_ids)
     foreach (array_chunk($product_ids, 500) as $chunk) {
         _pg_tag_cloud_follow_chunk($chunk, $pages);
     }
+}
+
+/**
+ * Brings the tag cloud rows of one variant set in line with the set as it is
+ * stored: its own keywords, in the cloud of each page that lists it. For a
+ * set just made, so that making many of them builds no page.
+ *
+ * @param int $group_id
+ */
+function pg_tag_cloud_follow_set($group_id)
+{
+    $group_id = (int) $group_id;
+    $pages = ($group_id > 0) ? _pg_tag_cloud_pages() : array();
+    $set = $pages ? db_item("SELECT id, keywords FROM product_groups WHERE (id = '" . $group_id . "') AND (display_type = 'select')") : null;
+
+    if (!is_array($set)) {
+        return;
+    }
+
+    $groups = _pg_tag_cloud_groups_above(array_merge(array($group_id), array_values($pages)));
+    $member_of = array_fill_keys(pg_tag_cloud_group_pages($group_id, $groups, $pages, true), true);
+
+    _pg_tag_cloud_write('product_group', array($group_id), array($group_id => $member_of), $member_of ? array($group_id => pg_tag_cloud_product_words($set['keywords'])) : array());
+}
+
+/**
+ * The search results pages that search the shop: page id => product group id.
+ *
+ * @return array
+ */
+function _pg_tag_cloud_pages()
+{
+    $pages = array();
+
+    foreach (db_items("SELECT page_id, product_group_id FROM search_results_pages WHERE search_catalog_items = '1'") as $page) {
+        $pages[(int) $page['page_id']] = (int) $page['product_group_id'];
+    }
+
+    return $pages;
+}
+
+/**
+ * These groups and all above them, read a level at a time.
+ *
+ * @param int[] $wanted
+ * @return array group id => id, parent_id, display_type
+ */
+function _pg_tag_cloud_groups_above($wanted)
+{
+    $groups = array();
+    $asked = array(0 => true);
+
+    while ($wanted = array_diff(array_unique($wanted), array_keys($asked))) {
+        $asked += array_fill_keys($wanted, true);
+        $rows = db_items("SELECT id, parent_id, display_type FROM product_groups WHERE id IN (" . implode(',', $wanted) . ")");
+        $wanted = array();
+
+        foreach ($rows as $row) {
+            $groups[(int) $row['id']] = $row;
+            $wanted[] = (int) $row['parent_id'];
+        }
+    }
+
+    return $groups;
 }
 
 /**
@@ -144,22 +207,7 @@ function _pg_tag_cloud_follow_chunk($product_ids, $pages)
         $listed_in[(int) $row['product_group']][(int) $row['product']] = true;
     }
 
-    // The groups the products are in, those above them and the pages' own,
-    // a level at a time.
-    $groups = array();
-    $asked = array(0 => true);
-    $wanted = array_merge(array_keys($listed_in), array_values($pages));
-
-    while ($wanted = array_diff(array_unique($wanted), array_keys($asked))) {
-        $asked += array_fill_keys($wanted, true);
-        $rows = db_items("SELECT id, parent_id, display_type FROM product_groups WHERE id IN (" . implode(',', $wanted) . ")");
-        $wanted = array();
-
-        foreach ($rows as $row) {
-            $groups[(int) $row['id']] = $row;
-            $wanted[] = (int) $row['parent_id'];
-        }
-    }
+    $groups = _pg_tag_cloud_groups_above(array_merge(array_keys($listed_in), array_values($pages)));
 
     // A page whose group is gone covers nothing, so what an earlier build
     // left there goes; one without rows is one read.
@@ -180,25 +228,6 @@ function _pg_tag_cloud_follow_chunk($product_ids, $pages)
         }
     }
 
-    $new_members = $member_of;
-    $left = array();
-
-    foreach (db_items("SELECT DISTINCT search_results_page_id, item_id FROM tag_cloud_keywords_xref WHERE (item_id IN (" . $sql_ids . ")) AND (item_type = 'product')") as $row) {
-        $page_id = (int) $row['search_results_page_id'];
-        $product_id = (int) $row['item_id'];
-
-        if (isset($member_of[$product_id][$page_id])) {
-            unset($new_members[$product_id][$page_id]);
-        } else {
-            $left[$page_id][] = $product_id;
-        }
-    }
-
-    foreach ($left as $page_id => $left_ids) {
-        db("DELETE FROM tag_cloud_keywords_xref
-            WHERE (item_id IN (" . implode(',', $left_ids) . ")) AND (item_type = 'product') AND (search_results_page_id = '" . (int) $page_id . "')");
-    }
-
     // product id => its words; a product off sale, or in no cloud, offers none
     $new_words = array();
 
@@ -208,18 +237,52 @@ function _pg_tag_cloud_follow_chunk($product_ids, $pages)
         }
     }
 
+    _pg_tag_cloud_write('product', $product_ids, $member_of, $new_words);
+}
+
+/**
+ * Writes the difference between the rows stored for these items and the rows
+ * they should have.
+ *
+ * @param string $type      'product' or 'product_group'
+ * @param int[]  $item_ids  not empty
+ * @param array  $member_of item id => page id => true
+ * @param array  $new_words item id => its words
+ */
+function _pg_tag_cloud_write($type, $item_ids, $member_of, $new_words)
+{
+    $sql_ids = implode(',', $item_ids);
+    $new_members = $member_of;
+    $left = array();
+
+    foreach (db_items("SELECT DISTINCT search_results_page_id, item_id FROM tag_cloud_keywords_xref WHERE (item_id IN (" . $sql_ids . ")) AND (item_type = '" . $type . "')") as $row) {
+        $page_id = (int) $row['search_results_page_id'];
+        $item_id = (int) $row['item_id'];
+
+        if (isset($member_of[$item_id][$page_id])) {
+            unset($new_members[$item_id][$page_id]);
+        } else {
+            $left[$page_id][] = $item_id;
+        }
+    }
+
+    foreach ($left as $page_id => $left_ids) {
+        db("DELETE FROM tag_cloud_keywords_xref
+            WHERE (item_id IN (" . implode(',', $left_ids) . ")) AND (item_type = '" . $type . "') AND (search_results_page_id = '" . (int) $page_id . "')");
+    }
+
     // The rows that stay are not written again: the storefront reads the
     // table meanwhile.
     $gone = array();
 
-    foreach (db_items("SELECT id, item_id, keyword FROM tag_cloud_keywords WHERE (item_id IN (" . $sql_ids . ")) AND (item_type = 'product')") as $row) {
-        $product_id = (int) $row['item_id'];
-        $at = array_search((string) $row['keyword'], $new_words[$product_id] ?? array(), true);
+    foreach (db_items("SELECT id, item_id, keyword FROM tag_cloud_keywords WHERE (item_id IN (" . $sql_ids . ")) AND (item_type = '" . $type . "')") as $row) {
+        $item_id = (int) $row['item_id'];
+        $at = array_search((string) $row['keyword'], $new_words[$item_id] ?? array(), true);
 
         if ($at === false) {
             $gone[] = (int) $row['id'];
         } else {
-            unset($new_words[$product_id][$at]);
+            unset($new_words[$item_id][$at]);
         }
     }
 
@@ -229,9 +292,9 @@ function _pg_tag_cloud_follow_chunk($product_ids, $pages)
 
     $rows = array();
 
-    foreach ($new_words as $product_id => $words) {
+    foreach ($new_words as $item_id => $words) {
         foreach ($words as $word) {
-            $rows[] = array($word, $product_id, 'product');
+            $rows[] = array($word, $item_id, $type);
         }
     }
 
@@ -239,9 +302,9 @@ function _pg_tag_cloud_follow_chunk($product_ids, $pages)
 
     $rows = array();
 
-    foreach ($new_members as $product_id => $page_ids) {
+    foreach ($new_members as $item_id => $page_ids) {
         foreach (array_keys($page_ids) as $page_id) {
-            $rows[] = array($page_id, $product_id, 'product');
+            $rows[] = array($page_id, $item_id, $type);
         }
     }
 

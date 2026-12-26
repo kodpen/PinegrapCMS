@@ -4,7 +4,8 @@
  *
  * Site Settings - the Bookings cards: the services that can be booked, the
  * staff who take them (their services, weekly hours and dated exceptions),
- * the booking rules, the booking messages and the booking widget's texts.
+ * the rooms and devices, the booking rules, the booking messages and the
+ * booking widget's texts.
  *
  * Each card is one folded row (includes/settings/fold.php) with its line of
  * state; the services are list rows, each edited in its drawer, whose boxes
@@ -18,6 +19,9 @@
  * member" opens a drawer with the picker and the weekly hours. Every staff
  * member's row posts booking_staff[<user id>][seen], so the save tells a
  * member who was drawn with every switch off from one who was not drawn.
+ *
+ * The rooms and devices, and what a service needs of them, are drawn by
+ * bookings_resources.php.
  *
  * The Messages row shows which booking mails and texts go and leads to the
  * campaign profiles and the SMS messages, where they are set; it posts
@@ -35,6 +39,8 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_home_lines.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resource_settings.php');
 
 // The tables come with the 2026.11.0 upgrade (11.0.157); before it every
 // row says so and draws no control the save would ignore.
@@ -63,6 +69,7 @@ $booking_card = function ($id, $title, $body, $button = '') {
 $booking_faces = array(
     array('services', 'pgset-booking-services', lang('Bookable services'), 'bi-card-checklist', 'pg-tone-shop'),
     array('staff', 'pgset-booking-staff', lang('Staff'), 'bi-people', 'pg-tone-team'),
+    array('resources', 'pgset-booking-resources', lang('Rooms and equipment'), 'bi-door-open', 'pg-tone-rose'),
     array('policy', 'pgset-booking-policy', lang('Booking rules'), 'bi-sliders', 'pg-tone-violet'),
     array('messages', 'pgset-booking-messages', lang('Messages'), 'bi-envelope', 'pg-tone-blue'),
     array('contact', 'pgset-booking-contact', lang('Contact for bookings'), 'bi-telephone', 'pg-tone-amber'),
@@ -125,6 +132,7 @@ if (!$booking_ready) {
     $pg_settings_cards[] = $booking_fold(array(
         'services' => array($booking_not_ready, $booking_note),
         'staff'    => array($booking_not_ready, $booking_note),
+        'resources' => array($booking_not_ready, $booking_note),
         'policy'   => array($booking_not_ready, $booking_note),
         'messages' => array($booking_not_ready, $booking_note),
         'contact'  => array($booking_not_ready, $booking_note),
@@ -188,13 +196,80 @@ $booking_deposit_fields = function ($name, $id, $service) use ($booking_separato
                                 </div>';
 };
 
+// A drawer's foot: Cancel, which only closes it, then the pane's Save,
+// joined to the form, both at the end as every settings drawer's foot. A Save
+// with a name is known from the pane's by the save module.
+$booking_drawer_foot_named = function ($name = '') use ($booking_in_dialog, $booking_joins) {
+    return '<span class="flex-grow-1"></span>'
+        . '<button type="button" class="pg-button pg-button-quiet"' . ($booking_in_dialog ? ' data-pgdrawer-close' : ' data-bs-dismiss="drawer"') . '>' . h(lang('Cancel')) . '</button>'
+        . '<button type="submit"' . (($name !== '') ? ' name="' . h($name) . '" value="1"' : '') . $booking_joins . ' class="pg-button pg-button-fill">' . h(lang('Save')) . '</button>';
+};
+$booking_drawer_foot = $booking_drawer_foot_named();
+
+// Days off or out of use: one row of boxes, posted under $name
+// (booking_staff[<user id>] or booking_resource[<id>]).
+$booking_exception_row = function ($name, $row) use ($booking_joins) {
+    return '
+                                        <tr>
+                                            <td data-label="' . h(lang('First day')) . '"><input type="date" data-pg-date name="' . $name . '[x_from][]"' . $booking_joins . ' class="form-control form-control-sm" value="' . h($row['from']) . '" aria-label="' . h(lang('First day')) . '"/></td>
+                                            <td data-label="' . h(lang('Last day')) . '"><input type="date" data-pg-date name="' . $name . '[x_to][]"' . $booking_joins . ' class="form-control form-control-sm" value="' . h($row['to']) . '" aria-label="' . h(lang('Last day')) . '"/></td>
+                                            <td data-label="' . h(lang('Opens')) . '"><input type="time" data-pg-time="hh:mm" name="' . $name . '[x_open][]"' . $booking_joins . ' class="form-control form-control-sm" value="' . h($row['open']) . '" aria-label="' . h(lang('Opens')) . '"/></td>
+                                            <td data-label="' . h(lang('Closes')) . '"><input type="time" data-pg-time="hh:mm" name="' . $name . '[x_close][]"' . $booking_joins . ' class="form-control form-control-sm" value="' . h($row['close']) . '" aria-label="' . h(lang('Closes')) . '"/></td>
+                                        </tr>';
+};
+
+// The table of such rows with "Add a row"; $rows as
+// pg_booking_settings_exception_rows(), drawn with an empty one at the end.
+$booking_exceptions_part = function ($name, $rows, $heading, $caption, $help) use ($booking_exception_row) {
+
+    $empty = array('from' => '', 'to' => '', 'open' => '', 'close' => '');
+    $html = '';
+
+    foreach (array_merge($rows, array($empty)) as $row) {
+        $html .= $booking_exception_row($name, $row);
+    }
+
+    return '
+                                <div class="col-12">
+                                    <h3 class="pg-group-label">' . $heading . '</h3>
+                                    <table class="table table-hover mt-0 mb-0 pg-embedded-table pg-booking-hours">
+                                        <caption class="visually-hidden">' . h($caption) . '</caption>
+                                        <thead><tr><th scope="col">' . lang('First day') . '</th><th scope="col">' . lang('Last day') . '</th><th scope="col">' . lang('Opens') . '</th><th scope="col">' . lang('Closes') . '</th></tr></thead>
+                                        <tbody data-pg-booking-exceptions>' . $html . '
+                                        </tbody>
+                                    </table>
+                                    <template data-pg-booking-exception>' . $booking_exception_row($name, $empty) . '</template>
+                                    <div class="pg-embedded-table-foot">
+                                        <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-booking-add-exception><i class="bi bi-plus-lg" aria-hidden="true"></i>' . lang('Add a row') . '</button>
+                                    </div>
+                                    <div class="form-text">' . $help . '</div>
+                                </div>';
+};
+
+// Edit, and a menu with Move up and Move down, of a service's or a resource's
+// list row. Both moves submit the form once the script has rewritten the
+// order: the pane's Save, as a drawer's Save is.
+$booking_row_actions = function ($drawer, $title, $first, $last) {
+    return '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="drawer" data-bs-target="#' . $drawer . '" aria-controls="' . $drawer . '" aria-label="' . h(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Edit'), $title)))) . '"><span class="pg-btn-label">' . h(lang('Edit')) . '</span></button>
+                                <span class="pg-menu-wrap">
+                                    <button type="button" class="pg-icon-button pg-icon-button-sm" data-bs-toggle="menu" aria-expanded="false" aria-label="' . h(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('More actions'), $title)))) . '"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+                                    <ul class="menu pg-menu-end">
+                                        <li><button type="submit" class="menu-item" data-pg-booking-move="up"' . ($first ? ' disabled="disabled"' : '') . '><i class="bi bi-arrow-up me-3" aria-hidden="true"></i>' . h(lang('Move up')) . '</button></li>
+                                        <li><button type="submit" class="menu-item" data-pg-booking-move="down"' . ($last ? ' disabled="disabled"' : '') . '><i class="bi bi-arrow-down me-3" aria-hidden="true"></i>' . h(lang('Move down')) . '</button></li>
+                                    </ul>
+                                </span>';
+};
+
+// ── Rooms and equipment ──
+require(PG_FUNCTIONS_DIR . '/includes/settings/bookings_resources.php');
+
 // ── Services ──
 // One list row per service, each edited in its drawer; "Add a service" opens
 // an empty drawer whose typed name adds a service on save. A service is never
 // deleted here: bookings point at it, so one that is no longer offered is
 // switched off. The order is the rows' order, rewritten by Move up and Move
 // down.
-$booking_service_fields = function ($key, $service) use ($booking_separators, $booking_currency, $booking_deposit_ready, $booking_deposit_fields, $booking_switch, $booking_joins, $booking_form) {
+$booking_service_fields = function ($key, $service) use ($booking_separators, $booking_currency, $booking_deposit_ready, $booking_deposit_fields, $booking_needs_part, $booking_switch, $booking_joins, $booking_form) {
 
     $name = 'booking_service[' . $key . ']';
     $id = 'booking_service_' . $key;
@@ -229,7 +304,7 @@ $booking_service_fields = function ($key, $service) use ($booking_separators, $b
                                 </div>
                                 <div class="col-12">
                                     <div class="form-text mt-0">' . lang('The breaks keep bookings apart: no other booking starts within them. They do not shorten the working hours. A service that is no longer offered is switched off rather than deleted, so its bookings keep their service.') . '</div>
-                                </div>
+                                </div>' . $booking_needs_part($key) . '
                                 <div class="pg-f-xs">
                                     <label for="' . $id . '_price" class="form-label">' . lang('Price') . '</label>
                                     <label class="form-control form-adorn form-adorn-end">
@@ -243,16 +318,6 @@ $booking_service_fields = function ($key, $service) use ($booking_separators, $b
                                 </div>' . $booking_switch($name . '[enabled]', $id . '_enabled', lang('Can be booked'), !empty($service['enabled']), '', $booking_form) . '
                             </div>';
 };
-
-// A drawer's foot: Cancel, which only closes it, then the pane's Save,
-// joined to the form, both at the end as every settings drawer's foot. A Save
-// with a name is known from the pane's by the save module.
-$booking_drawer_foot_named = function ($name = '') use ($booking_in_dialog, $booking_joins) {
-    return '<span class="flex-grow-1"></span>'
-        . '<button type="button" class="pg-button pg-button-quiet"' . ($booking_in_dialog ? ' data-pgdrawer-close' : ' data-bs-dismiss="drawer"') . '>' . h(lang('Cancel')) . '</button>'
-        . '<button type="submit"' . (($name !== '') ? ' name="' . h($name) . '" value="1"' : '') . $booking_joins . ' class="pg-button pg-button-fill">' . h(lang('Save')) . '</button>';
-};
-$booking_drawer_foot = $booking_drawer_foot_named();
 
 $output_booking_services = '';
 $booking_next_order = 0;
@@ -269,24 +334,21 @@ foreach ($booking_services as $service_id => $service) {
     $booking_position++;
     $booking_next_order = max($booking_next_order, (int) $service['sort_order'] + 1);
 
-    // Move up and Move down submit the form once the script has rewritten
-    // every row's order: the pane's Save, as a drawer's Save is.
+    // A service that is on but has a need no resource that is on can meet.
+    $unmet = !empty($service['enabled']) ? pg_booking_needs_unmet($booking_needs[$service_id] ?? array(), $booking_resources) : null;
+
     $output_booking_services .= '
                         <div class="pg-list-row" data-pg-booking-service>
                             <span class="pg-icon-tile pg-tone-shop" aria-hidden="true"><span class="bi bi-calendar2-check"></span></span>
                             <div class="pg-list-row-main">
                                 <div class="pg-list-row-head"><span class="pg-list-row-title">' . h($service['name']) . '</span></div>
-                                <div class="pg-list-row-text">' . h(pg_booking_settings_service_line($service, $booking_separators, $booking_currency)) . '</div>
+                                <div class="pg-list-row-text">' . h(pg_booking_settings_service_line($service, $booking_separators, $booking_currency)) . '</div>' . (($unmet !== null) ? '
+                                <div class="pg-list-row-text"><i class="bi bi-exclamation-triangle fg-warning me-1" aria-hidden="true"></i>' . h($unmet
+                                    ? lang(array('string' => 'Not offered while switched off: {var:1}', 'vars' => implode(', ', $unmet)))
+                                    : lang('Not offered: a need has no room or device left')) . '</div>' : '') . '
                             </div>
                             <div class="d-flex align-items-center gap-1 align-self-center">
-                                <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="drawer" data-bs-target="#' . $drawer . '" aria-controls="' . $drawer . '" aria-label="' . h(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Edit'), $service['name'])))) . '"><span class="pg-btn-label">' . h(lang('Edit')) . '</span></button>
-                                <span class="pg-menu-wrap">
-                                    <button type="button" class="pg-icon-button pg-icon-button-sm" data-bs-toggle="menu" aria-expanded="false" aria-label="' . h(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('More actions'), $service['name'])))) . '"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
-                                    <ul class="menu pg-menu-end">
-                                        <li><button type="submit" class="menu-item" data-pg-booking-move="up"' . ($first ? ' disabled="disabled"' : '') . '><i class="bi bi-arrow-up me-3" aria-hidden="true"></i>' . h(lang('Move up')) . '</button></li>
-                                        <li><button type="submit" class="menu-item" data-pg-booking-move="down"' . ($last ? ' disabled="disabled"' : '') . '><i class="bi bi-arrow-down me-3" aria-hidden="true"></i>' . h(lang('Move down')) . '</button></li>
-                                    </ul>
-                                </span>
+                                ' . $booking_row_actions($drawer, $service['name'], $first, $last) . '
                             </div>
                             <input type="hidden" name="' . $name . '[order]" value="' . (int) $service['sort_order'] . '" data-pg-booking-order/>
                         </div>';
@@ -371,7 +433,7 @@ $booking_hours_grid = function ($name, $fields, $caption) use ($booking_week, $b
     return '
                                 <div class="col-12">
                                     <h3 class="pg-group-label">' . lang('Weekly hours') . '</h3>
-                                    <table class="table table-hover mb-0 pg-embedded-table pg-booking-hours">
+                                    <table class="table table-hover mt-0 mb-0 pg-embedded-table pg-booking-hours">
                                         <caption class="visually-hidden">' . h($caption) . '</caption>
                                         <thead><tr><th scope="col">' . lang('Day') . '</th><th scope="col">' . $labels[0] . '</th><th scope="col">' . $labels[1] . '</th><th scope="col">' . $labels[2] . '</th><th scope="col">' . $labels[3] . '</th></tr></thead>
                                         <tbody>' . $grid . '
@@ -381,20 +443,6 @@ $booking_hours_grid = function ($name, $fields, $caption) use ($booking_week, $b
                                         <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-booking-copy><i class="bi bi-copy" aria-hidden="true"></i>' . lang('Copy the first day to every day') . '</button>
                                     </div>
                                 </div>';
-};
-
-// One exception row.
-$booking_exception_row = function ($user_id, $row) use ($booking_joins) {
-
-    $name = 'booking_staff[' . (int) $user_id . ']';
-
-    return '
-                                        <tr>
-                                            <td data-label="' . h(lang('First day')) . '"><input type="date" data-pg-date name="' . $name . '[x_from][]"' . $booking_joins . ' class="form-control form-control-sm" value="' . h($row['from']) . '" aria-label="' . h(lang('First day')) . '"/></td>
-                                            <td data-label="' . h(lang('Last day')) . '"><input type="date" data-pg-date name="' . $name . '[x_to][]"' . $booking_joins . ' class="form-control form-control-sm" value="' . h($row['to']) . '" aria-label="' . h(lang('Last day')) . '"/></td>
-                                            <td data-label="' . h(lang('Opens')) . '"><input type="time" data-pg-time="hh:mm" name="' . $name . '[x_open][]"' . $booking_joins . ' class="form-control form-control-sm" value="' . h($row['open']) . '" aria-label="' . h(lang('Opens')) . '"/></td>
-                                            <td data-label="' . h(lang('Closes')) . '"><input type="time" data-pg-time="hh:mm" name="' . $name . '[x_close][]"' . $booking_joins . ' class="form-control form-control-sm" value="' . h($row['close']) . '" aria-label="' . h(lang('Closes')) . '"/></td>
-                                        </tr>';
 };
 
 // The time zone the hours are read in, and where public holidays are kept.
@@ -431,14 +479,6 @@ foreach ($booking_staff as $user_id => $member) {
         $options .= '<option value="' . (int) $service_id . '"' . (in_array((int) $service_id, $chosen, true) ? ' selected="selected"' : '') . '>' . h($service['name']) . '</option>';
     }
 
-    $exceptions = '';
-
-    foreach (pg_booking_settings_exception_rows($member['exceptions'], $booking_today) as $row) {
-        $exceptions .= $booking_exception_row($user_id, $row);
-    }
-
-    $exceptions .= $booking_exception_row($user_id, array('from' => '', 'to' => '', 'open' => '', 'close' => ''));
-
     // A member whose panel account was deleted or switched off can be
     // removed: a submit button of the form, so the save posts it as its
     // pressed button and removes that one member.
@@ -474,21 +514,9 @@ foreach ($booking_staff as $user_id => $member) {
                                 <div class="col-12">
                                     <label for="' . $id . '_services" class="form-label">' . lang('Bookable services') . '</label>
                                     <select multiple data-pg-combobox name="' . $name . '[services][]"' . $booking_joins . ' id="' . $id . '_services" class="form-control" data-placeholder="' . h(lang('Choose the services')) . '">' . $options . '</select>
-                                </div>' . $booking_hours_grid($name, pg_booking_settings_hours_fields($member['hours']), lang(array('string' => 'Weekly hours of {var:1}', 'vars' => $member['person']))) . '
-                                <div class="col-12">
-                                    <h3 class="pg-group-label">' . lang('Days off and special hours') . '</h3>
-                                    <table class="table table-hover mb-0 pg-embedded-table pg-booking-hours">
-                                        <caption class="visually-hidden">' . h(lang(array('string' => 'Days off and special hours of {var:1}', 'vars' => $member['person']))) . '</caption>
-                                        <thead><tr><th scope="col">' . lang('First day') . '</th><th scope="col">' . lang('Last day') . '</th><th scope="col">' . lang('Opens') . '</th><th scope="col">' . lang('Closes') . '</th></tr></thead>
-                                        <tbody data-pg-booking-exceptions>' . $exceptions . '
-                                        </tbody>
-                                    </table>
-                                    <template data-pg-booking-exception>' . $booking_exception_row($user_id, array('from' => '', 'to' => '', 'open' => '', 'close' => '')) . '</template>
-                                    <div class="pg-embedded-table-foot">
-                                        <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-booking-add-exception><i class="bi bi-plus-lg" aria-hidden="true"></i>' . lang('Add a row') . '</button>
-                                    </div>
-                                    <div class="form-text">' . lang('Without hours the days are off; with hours they replace the weekly hours on those days. A public holiday is closed unless a row gives it hours. Past days drop off the list.') . '</div>
-                                </div>' . $booking_zone_line . $booking_holidays_link . '
+                                </div>' . $booking_hours_grid($name, pg_booking_settings_hours_fields($member['hours']), lang(array('string' => 'Weekly hours of {var:1}', 'vars' => $member['person'])))
+                                . $booking_exceptions_part($name, pg_booking_settings_exception_rows($member['exceptions'], $booking_today), lang('Days off and special hours'), lang(array('string' => 'Days off and special hours of {var:1}', 'vars' => $member['person'])),
+                                    lang('Without hours the days are off; with hours they replace the weekly hours on those days. A public holiday is closed unless a row gives it hours. Past days drop off the list.')) . $booking_zone_line . $booking_holidays_link . '
                             </div>', $booking_in_dialog, $booking_drawer_foot);
 }
 
@@ -537,7 +565,8 @@ $output_booking_staff = '
                     </div>';
 
 // Copy the first day of the grid to every day, add an exception row, fill
-// the add drawer's grid for the picked user, and move a service up or down.
+// the add drawer's grid for the picked user, and move a service or a resource
+// up or down.
 // Bound once on the document: the pane's markup is replaced on every visit.
 $pg_settings_scripts[] = '
     <script>
@@ -586,11 +615,11 @@ $pg_settings_scripts[] = '
                 var move = event.target.closest("[data-pg-booking-move]");
 
                 if (move) {
-                    var service = move.closest("[data-pg-booking-service]");
+                    var service = move.closest("[data-pg-booking-service], [data-pg-booking-resource]");
                     var up = move.getAttribute("data-pg-booking-move") === "up";
                     var other = service ? (up ? service.previousElementSibling : service.nextElementSibling) : null;
 
-                    if (!other || !other.hasAttribute("data-pg-booking-service")) {
+                    if (!other || !other.matches("[data-pg-booking-service], [data-pg-booking-resource]")) {
                         event.preventDefault();
                         return;
                     }
@@ -600,6 +629,13 @@ $pg_settings_scripts[] = '
                     service.parentNode.querySelectorAll("[data-pg-booking-order]").forEach(function (input, position) {
                         input.value = String(position);
                     });
+
+                    // The resources post their order as one list of ids.
+                    if (service.hasAttribute("data-pg-booking-resource")) {
+                        document.querySelector("[data-pg-booking-resource-order]").value = Array.prototype.map.call(service.parentNode.children, function (row) {
+                            return row.getAttribute("data-pg-booking-resource");
+                        }).join(",");
+                    }
                     return;
                 }
 
@@ -805,6 +841,7 @@ foreach (pg_booking_settings_text_fields() as $key => $field) {
 $pg_settings_cards[] = $booking_fold(array(
     'services' => array($booking_lines['services'], $output_booking_services, $booking_add_service),
     'staff'    => array($booking_lines['staff'], $output_booking_staff, $booking_add_staff),
+    'resources' => array($booking_resources_line, $booking_resources_body, $booking_add_resource),
     'policy'   => array($booking_lines['policy'], $output_booking_policy),
     'messages' => array($booking_messages['line'], $output_booking_messages),
     'contact'  => array(implode(' · ', array_filter(array($booking_contact_given['phone'], $booking_contact_given['email']), 'strlen')) ?: lang('Not set'), $output_booking_contact),

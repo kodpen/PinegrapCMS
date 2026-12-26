@@ -33,7 +33,8 @@ function ws_assist_fn_load()
 /**
  * The field types a job may give a new form: those the form editor offers
  * (pg_cf_field_types()) but the information block, which asks nothing, and
- * the file upload, whose folder is chosen on the field's own screen. Pure.
+ * the file upload, whose folder is chosen on the field's own screen; and the
+ * number box, a text box drawn for a number (pg_cf_rules_number_box()). Pure.
  *
  * @return string[]
  */
@@ -41,7 +42,10 @@ function ws_assist_fn_types()
 {
     ws_assist_fn_load();
 
-    return array_values(array_diff(pg_cf_field_types(), array('information', 'file upload')));
+    $types = array_values(array_diff(pg_cf_field_types(), array('information', 'file upload')));
+    array_splice($types, (int) array_search('text box', $types, true) + 1, 0, array('number box'));
+
+    return $types;
 }
 
 /**
@@ -195,7 +199,8 @@ function ws_assist_fn_tree($fields, $submit)
         }
 
         $rows[$n + 1] = array(
-            'id' => $n + 1, 'name' => (string) $field['name'], 'label' => (string) $field['label'], 'type' => (string) $field['type'],
+            'id' => $n + 1, 'name' => (string) $field['name'], 'label' => (string) $field['label'],
+            'type' => ((string) $field['type'] === 'number box') ? 'text box' : (string) $field['type'],
             'required' => !empty($field['required']), 'options' => $options, 'default_value' => '', 'multiple' => false, 'maxlength' => 0,
             'regex' => '', 'regex_message' => '', 'rows' => 0, 'information' => '', 'office_use_only' => false, 'rss_field' => '',
             'contact_field' => '', 'upload_folder' => 0, 'quiz_question' => false, 'quiz_answer' => '', 'wysiwyg' => false,
@@ -206,8 +211,11 @@ function ws_assist_fn_tree($fields, $submit)
 
     // The rows above are no rows of a form: the first save gives the ids.
     $rules = array_filter(array_column(array_values((array) $fields), 'not_before', 'name'));
+    $numbers = array_flip(array_column(array_filter((array) $fields, function ($field) {
+        return $field['type'] === 'number box';
+    }), 'name'));
     $count = 0;
-    $clean = function (&$node) use (&$clean, &$count, $rules) {
+    $clean = function (&$node) use (&$clean, &$count, $rules, $numbers) {
         $node['_id'] = 'sd_' . (++$count);
 
         if (isset($node['props']['_cf']['ids'])) {
@@ -217,6 +225,12 @@ function ws_assist_fn_tree($fields, $submit)
         foreach (isset($node['props']['_cf']) ? (array) ($node['props']['_attrs'] ?? array()) : array() as $attr) {
             if ((($attr['name'] ?? '') === 'name') && isset($rules[$attr['value'] ?? ''])) {
                 $node['props']['_cf']['rules'] = pg_cf_rules_clean(array('not_before' => $rules[$attr['value']]));
+            }
+
+            // Any number, a part or a negative one too.
+            if ((($attr['name'] ?? '') === 'name') && isset($numbers[$attr['value'] ?? ''])) {
+                _pg_lfc_set_attr($node, 'type', 'number');
+                _pg_lfc_set_attr($node, 'step', 'any');
             }
         }
 
@@ -262,7 +276,7 @@ function ws_assist_fn_read_fields($rows)
         $out[] = array(
             'label'    => (string) $row['label'],
             'name'     => (string) $row['name'],
-            'type'     => (string) $row['type'],
+            'type'     => (pg_cf_field_kind($row)['is'] === 'number') ? 'number box' : (string) $row['type'],
             'required' => !empty($row['required']),
             'choices'  => $choices,
         );
@@ -487,9 +501,21 @@ function ws_assist_fn_record_of($type, $row)
     ws_assist_fn_load();
     $form = db_item("SELECT form_name, confirmation_message, administrator_email_to_email_address FROM custom_form_pages WHERE page_id = '" . (int) $row['id'] . "' LIMIT 1");
 
+    $fields = is_array($form) ? pg_cf_load_page_fields((int) $row['id']) : array();
+
+    // Loaded with what they ask of a visitor alone: what a field is, a number
+    // box, is told by the stored rules.
+    if ($fields && pg_schema_has('form_fields', 'rules')) {
+        $rules = array_column((array) db_items("SELECT id, rules FROM form_fields WHERE page_id = '" . (int) $row['id'] . "'"), 'rules', 'id');
+
+        foreach ($fields as $i => $field) {
+            $fields[$i]['rules'] = (string) ($rules[$field['id']] ?? '');
+        }
+    }
+
     $row['__fn_page_form'] = is_array($form);
     $row['__fn_name'] = is_array($form) ? (string) $form['form_name'] : '';
-    $row['__fn_fields'] = is_array($form) ? ws_assist_fn_read_fields(pg_cf_load_page_fields((int) $row['id'])) : array();
+    $row['__fn_fields'] = ws_assist_fn_read_fields($fields);
     $row['__fn_message'] = is_array($form) ? trim(str_replace("\r\n", "\n", (string) $form['confirmation_message'])) : '';
     $row['__fn_notify'] = is_array($form) ? trim((string) $form['administrator_email_to_email_address']) : '';
     $row['__fn_records'] = (int) db_value("SELECT COUNT(*) FROM forms WHERE page_id = '" . (int) $row['id'] . "'");
@@ -692,7 +718,7 @@ function ws_assist_fn_tool($changes)
 
     return array('type' => 'function', 'function' => array(
         'name'        => 'propose_form',
-        'description' => 'Propose a new form: its name, its fields and what happens when a visitor sends it. A person approves it, and it is made as a draft page holding the form; or the job makes it at once where its permissions allow. Field types: ' . implode(', ', ws_assist_fn_types()) . '.',
+        'description' => 'Propose a new form: its name, its fields and what happens when a visitor sends it. A person approves it, and it is made as a draft page holding the form; or the job makes it at once where its permissions allow. Field types: ' . implode(', ', ws_assist_fn_types()) . '. A number box is for a number that is added up or compared (people, pieces); a phone or a postcode is a text box.',
         'parameters'  => array('type' => 'object', 'properties' => (object) array(
             'name'      => array('type' => 'string', 'description' => 'The form\'s name, no other form\'s.'),
             'fields'    => array('type' => 'array', 'description' => 'Up to ' . WS_ASSIST_FN_FIELDS_MAX . ' fields, in order.', 'items' => array('type' => 'object', 'properties' => (object) array(
@@ -774,6 +800,7 @@ function ws_assist_fn_type_label($type)
 {
     $labels = array(
         'text box'      => lang('Short text'),
+        'number box'    => lang('Number'),
         'text area'     => lang('Long text'),
         'email address' => lang('E-mail'),
         'radio button'  => lang('Single choice'),

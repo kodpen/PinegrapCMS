@@ -555,13 +555,14 @@ function free_work_log_subjects($git_dir, $ref)
 // the first call and brought up to date on the next ones: a shallow clone
 // (cloud sessions fetch a few days of history) does not reach the older
 // landed PRs, and the commits alone (no trees or files, --filter=tree:0) are
-// a few megabytes. Returns the branch's ref in it, or null when git fails.
-function free_work_history_mirror($url, $dir)
+// a few megabytes. $filter takes more of it ("blob:none": the trees too).
+// Returns the branch's ref in it, or null when git fails.
+function free_work_history_mirror($url, $dir, $filter = 'tree:0')
 {
 	$dir = (string) $dir;
 
 	if (!is_file($dir . '/HEAD')) {
-		$out = free_work_git(array('clone', '-q', '--bare', '--filter=tree:0', '--single-branch', '--branch', 'development', (string) $url, $dir));
+		$out = free_work_git(array('clone', '-q', '--bare', '--filter=' . $filter, '--single-branch', '--branch', 'development', (string) $url, $dir));
 	} else {
 		$out = free_work_git(array('-C', $dir, 'fetch', '-q', 'origin', '+refs/heads/development:refs/heads/development'));
 	}
@@ -570,7 +571,7 @@ function free_work_history_mirror($url, $dir)
 }
 
 // The test runner loads this file for the functions above.
-if (defined('PG_TEST_RUNNER')) {
+if (defined('PG_TEST_RUNNER') || (realpath($_SERVER['SCRIPT_FILENAME']) !== __FILE__)) {
 	return;
 }
 

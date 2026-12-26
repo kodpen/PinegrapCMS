@@ -51,6 +51,7 @@
 - backup-full-disk-doors.md: Taking a backup on a full disk: the Backup button, the automatic backup (log, bell, e-mail), the backups before an update and before the version's steps say so; how the cause outlives the clean-up
 - backup-manager-names-and-list.md: Backup Manager: the folder name (no basename, 100 characters), reserved names, starter-dump delete, overwrite question, step errors, list order, incomplete folders (no dump or writer marker) [decision: decisions-made-product-26.md]
 - backup-object-storage.md: The backup destination "S3-compatible storage" (remote type s3): its own card fields mapped onto the shared object storage client, multipart upload, the bucket's retention prune
+- backup-remote-copy-whole.md: Backups card, remote copy: when a copy on FTP, S3-compatible storage, Google Drive, OneDrive or Dropbox counts as sent - what proves that it arrived whole, and what a short copy does
 - backup-remote-stored-secret.md: Settings › Backups: an empty FTP password box keeps the stored password only for the same host, port and TLS; the S3 secret key is kept as is, since SigV4 never sends it
 - backup-restore-2-hunt.md: Second bug hunt of backup and restore (2026-12-01): the cloud destinations, the Backups card's save and test, the schedule, the restore's load and extract steps; two faults fixed, what read clean
 - backup-restore-4-hunt.md: Fourth bug hunt of backup and restore (2026-12-18): the installer's restore run and its backup upload; four faults fixed, what read clean, what was left
@@ -528,8 +529,11 @@
 - outage-catch-up-hunt.md: Bug hunt over the first runs after the scheduled task stood still for three to five days: what is made up for, sent once, dropped or skipped (#18009)
 - outside-service-down-hunt.md: Bug hunt of outside services that are slow, closed or answer something else (2026-12-22, #18279): address and map lookups, exchange rates, carriers, translation, AI, Kodpen API; fixed, clean, left
 - page-cache-background-writers.md: How the content import, the translation job and the bulk move to the visual designer mark the page cache dirty outside a signed-in request
+- page-cache-customer-posts.md: Which POST of a signed-in customer empties the page cache and which does not: the list of cart and checkout scripts, what a sale, a cancellation or a comment marks itself, the test a new script fails
 - page-cache-decisions.md: Why Pinegrap has its own anonymous page cache and the lasting decisions behind it (PRs #1382, #1402): no CDN dependence, off by default, what is never cached, how to measure
 - page-cache-feeds.md: Page cache and RSS feeds (?rss=true): a public feed is kept like a page and answers 200 and 304 without being built; which feed, for how long, what is never kept, why get_page.php reads it
+- page-cache-form-values-address.md: form_values.php, which hands a kept page's forms their token: whom it answers, which host names count, what it refuses, its limit of 240 a minute an address (PR #21718)
+- page-cache-form-values.md: How the page cache keeps a page with a marked form: setting page_cache_forms, mark data-pg-values, the script that fetches the token at the first touch, pg_kept, the way without scripts (PR #21718)
 - page-cache-gate.md: Anonymous page cache gate (PR #1382): PAGE_CACHE_TTL, which page answers a CDN or proxy may keep, the pg_nc marker, bypass reasons, the header callback slot
 - page-cache-hunt.md: Bug hunt of the anonymous page cache (2026-12-19, #16675): the writers that left stored pages old, the disk floor, what read clean and what was left open
 - page-cache-invalidation.md: Which writes make every page the file cache keeps old (PR #1402): the generation number, the request, panel, MCP and announce rules, what waits for the TTL
@@ -689,6 +693,7 @@
 - speculation-prefetch-left-out.md: What the Speculation Rules block leaves out: link paths, page types, and designer pages whose system widget signs in or out, runs cart or checkout or shows an account
 - speculation-prefetch.md: Speculation Rules prefetch of menu links (2026.11.0, 11.0.127, #3184): what the block lists, what is left out, who gets none, the Features switch, counting and the page cache [decision: decisions-made-product-249.md, decisions-made-product-4.md]
 - spreadsheet-round-trip.md: Lists with an export and an import taken through a spreadsheet and back (2026-12-22, #17991): what a spreadsheet does to a file, the shared helpers, what was fixed, clean and left
+- sql-dumps-invented-data.md: What a SQL dump in the repository may carry (starters, baseline, fixtures): empty site log, no public IP address, invented people, no card or key; what to empty in a new dump
 - starter-blog-players.md: Starter design's blog: a post's Vimeo, YouTube or SoundCloud player comes from the ID fields of Blog Form and the frame in the page's layout, not from an iframe in the Media field
 - starter-focus-and-link-names.md: Starter design and the keyboard — the :focus-visible ring of its themes, the aria-label of its icon-only links and boxes; what a running site gets
 - starter-header-menu.md: The starter design's own header menu by touch, mouse and keyboard (#18449): the classes toggle-sub and sub-closed, the menu button, Escape, Pop-up and Accordion menus in it, what a running site gets

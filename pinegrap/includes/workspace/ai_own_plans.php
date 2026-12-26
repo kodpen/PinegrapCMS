@@ -192,9 +192,6 @@ function ws_ai_own_plans_told($request_id)
         return false;
     }
 
-    // Asked by the Site API's design routes too, before the module is loaded.
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_cards.php');
-
     return !empty(ws_talk_work_file((int) $request_id)['own_plans_read']);
 }
 

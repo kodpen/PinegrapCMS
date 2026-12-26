@@ -451,6 +451,8 @@ function pg_assistant_panel_words()
         'leave_back'    => lang('Take it back'),
         'leave_taken'   => lang('Leave taken back for this job'),
         'go_on'         => lang('Go on'),
+        // Under an applied card (change_after_look.php).
+        'found_fix'     => lang('Fix what is found'),
         // Compare's window where the card is a list of records.
         'rows_title'    => lang('All rows'),
         // A picture's card (assistant_talk_picture.php).
@@ -711,7 +713,8 @@ function pg_assistant_talk_open($user, $request)
  * @param array $user    validate_user()
  * @param array $request assistant, body, place (dashboard, workspace or canvas, else the
  *                       panel), place_screen, place_kind, place_id, continues (the
- *                       answered request "Go on" takes up), canvas (the canvas's outline),
+ *                       answered request "Go on" takes up), canvas (the canvas's outline), canvas_live
+ *                       (1 from a canvas that takes operations while the assistant works),
  *                       think (1 while "Think deeply" is on)
  * @return array a respond() answer: message_id, ai, claude
  */
@@ -765,6 +768,13 @@ function pg_assistant_talk_send($user, $request)
         }
     }
 
+    // What was found on the answer's applied cards goes with the line.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
+
+    if (($claim !== 0) && ws_after_look_open(ws_talk_work_file($continues))) {
+        $request['body'] = lang('Fix what is found');
+    }
+
     $sent = ws_handle_action('ws_send', array(
         'channel_id'   => $opened['channel_id'],
         // Notes on the canvas and no message: how many it carries.
@@ -790,7 +800,7 @@ function pg_assistant_talk_send($user, $request)
     $made = $sent['data'] ?? array();
 
     if ($claim !== 0) {
-        ws_talk_job_continue($talk, $continues, $first, (int) ($made['message_id'] ?? 0), $claim);
+        ws_after_look_carry($continues, ws_talk_job_continue($talk, $continues, $first, (int) ($made['message_id'] ?? 0), $claim));
     }
 
     ws_talk_canvas_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], $canvas['outline']);
@@ -828,7 +838,15 @@ function pg_assistant_talk_canvas($request)
         return array('ok' => true, 'outline' => null, 'error' => '');
     }
 
-    return ws_talk_canvas_check($request['canvas'] ?? null);
+    $checked = ws_talk_canvas_check($request['canvas'] ?? null);
+
+    // This canvas takes operations while the assistant works
+    // (canvas_live.php); one opened before that existed does not say so.
+    if ($checked['ok'] && $checked['outline'] && !empty($request['canvas_live'])) {
+        $checked['outline']['live'] = true;
+    }
+
+    return $checked;
 }
 
 /**
@@ -882,7 +900,7 @@ function pg_assistant_panel_library($user)
  *
  * @param array $user    validate_user()
  * @param array $request assistant, body, place (workspace or canvas, else the panel),
- *                       place_screen, place_kind, place_id, canvas (the canvas's outline),
+ *                       place_screen, place_kind, place_id, canvas (the canvas's outline), canvas_live,
  *                       think (1 while "Think deeply" is on);
  *                       file_id, or the file as the form part "file"
  * @return array a respond() answer: message_id, ai, claude
@@ -1050,6 +1068,13 @@ function pg_assistant_talk_sync($user, $request)
         $data['look'] = true;
     }
 
+    // The operations an open canvas of this person may take now.
+    if ($open) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_live.php');
+        $asks = ws_canvas_live_asks($open);
+        $data += $asks ? array('canvas_asks' => $asks) : array();
+    }
+
     if (!$data['running']) {
         $about = pg_assistant_panel_about($user, $viewer, (string) ($request['kind'] ?? ''), (int) ($request['id'] ?? 0), (string) ($request['view'] ?? ''));
         $data['context'] = pg_assistant_panel_context($talk, $viewer, $key, pg_assistant_panel_screen_tokens($about, (string) ($request['view'] ?? '')) + ws_talk_screen_view_tokens($request));
@@ -1083,6 +1108,24 @@ function pg_assistant_talk_piece($user, $request)
 
     return $piece ? array('status' => 'success', 'data' => array('piece' => $piece))
         : array('status' => 'error', 'message' => lang('This piece is drawn elsewhere or no longer waits.'));
+}
+
+/**
+ * assistant_talk_canvas: the open canvas takes the operations an assistant
+ * left for it, says what it did with them, or that it was closed
+ * (canvas_live.php).
+ *
+ * @param array $user    validate_user()
+ * @param array $request ws_canvas_live_action()'s
+ * @return array a respond() answer
+ */
+function pg_assistant_talk_canvas_live($user, $request)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_live.php');
+    $told = ws_canvas_live_action(ws_viewer($user), $request);
+
+    return ($told !== null) ? array('status' => 'success', 'data' => $told)
+        : array('status' => 'error', 'message' => lang('These changes were taken by another canvas or no longer wait.'));
 }
 
 /**

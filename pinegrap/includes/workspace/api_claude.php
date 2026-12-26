@@ -289,7 +289,7 @@ function ws_claude_api_routes()
             'dry_run' => true,
             'returns'     => 'WorkspaceClaudeRequest',
             'summary'     => 'Answer a request',
-            'description' => 'Writes the answer under the request, as the application, with the person who asked mentioned (they are told), and swaps the eye for a tick. In a channel or a discussion the owner of the application is not in, it is posted as long as the person who asked may still write there. A request whose design block says from_editor came from the Visual Page Editor: it has no channel, its page change is proposed first with POST /design/pages/{id}/proposals and request_id, and its tasks and changes wait in the person\'s own talk with Claude, on cards apart from the page\'s; proposals made that way for a channel request are shown under this answer. A request whose task block has an id is a run on a task: the words are kept on the task, and its tasks and changes wait there until the person who asked applies or sets them aside. A request whose note block has an id was asked in a note: the words are written into the note, its tasks and changes wait in the person\'s own talk with Claude, and the site adds the line that links them, so write no link to them. tasks are proposals, not tasks: they wait under the answer until somebody in the channel opens or sets them aside. changes are proposals too, for changing, adding and deleting records: a record is never written here; the person who asked applies the change with one click, with their own rights, and it is kept among the channel\'s decisions. The whole answer is refused (422, the change named) when a change cannot be made: a field that does not exist, a value of the wrong kind, a record that is not there, nothing that differs from what the record holds, an action the kind of record does not take, or a person who asked who may not change that kind of record. Tags such as <@user:12> and <#order:1045> are kept. no_answer true closes a request asked in a channel or a discussion, or the daily summary, when it needs no answer (a message that only thanks, a line in a discussion that asks nothing): nothing is written in the channel, the eye is swapped for a tick and the request reads answered with reply_message_id null; it takes no text, tasks or changes (422 on the one sent), and a request from the Visual Page Editor, a note or a task run, where somebody waits for words, refuses it with 422. Without no_answer, text is required. 409 editing while the writer is editing the message that asked; 409 edited when it was edited after the claim: the request waits again, claim it and read the new words. fill writes values into the form the person has open, for a claimed request asked in the panel\'s Assistant column while they have "Watch my screen" on: only the keys of the last look (the brief\'s, or fields of GET /workspace/claude/requests/{id}/screen), and nothing is saved until the person saves the screen. The answer\'s fill says how many fields were taken (fields), which were not and why (not_written) and which hang on another field (unsure); a dry run says the same before anything is posted. A fill of a wrong shape, or with no field that may be written, refuses the whole answer with 422; 409 screen_off, screen_shut, screen_not_panel, screen_not_claimed when the screen is not this request\'s to fill, screen_changed when another look came between (send it again).',
+            'description' => 'Writes the answer under the request, as the application, with the person who asked mentioned (they are told), and swaps the eye for a tick. In a channel or a discussion the owner of the application is not in, it is posted as long as the person who asked may still write there. A request whose design block says from_editor came from the Visual Page Editor: it has no channel, its page change is proposed first with POST /design/pages/{id}/proposals and request_id, and its tasks and changes wait in the person\'s own talk with Claude, on cards apart from the page\'s; proposals made that way for a channel request are shown under this answer. A request whose task block has an id is a run on a task: the words are kept on the task, and its tasks and changes wait there until the person who asked applies or sets them aside. A request whose note block has an id was asked in a note: the words are written into the note, its tasks and changes wait in the person\'s own talk with Claude, and the site adds the line that links them, so write no link to them. tasks are proposals, not tasks: they wait under the answer until somebody in the channel opens or sets them aside. changes are proposals too, for changing, adding and deleting records: a record is never written here; the person who asked applies the change with one click, with their own rights, and it is kept among the channel\'s decisions. The whole answer is refused (422, the change named) when a change cannot be made: a field that does not exist, a value of the wrong kind, a record that is not there, nothing that differs from what the record holds, an action the kind of record does not take, or a person who asked who may not change that kind of record. Tags such as <@user:12> and <#order:1045> are kept. no_answer true closes a request asked in a channel or a discussion, or the daily summary, when it needs no answer (a message that only thanks, a line in a discussion that asks nothing): nothing is written in the channel, the eye is swapped for a tick and the request reads answered with reply_message_id null; it takes no text, tasks or changes (422 on the one sent), and a request from the Visual Page Editor, a note or a task run, where somebody waits for words, refuses it with 422. Without no_answer, text is required. 409 editing while the writer is editing the message that asked; 409 edited when it was edited after the claim: the request waits again, claim it and read the new words. A dry run answers with cards: each change as the person will read it, field by field; read them before the answer is sent. fill writes values into the form the person has open, for a claimed request asked in the panel\'s Assistant column while they have "Watch my screen" on: only the keys of the last look (the brief\'s, or fields of GET /workspace/claude/requests/{id}/screen), and nothing is saved until the person saves the screen. The answer\'s fill says how many fields were taken (fields), which were not and why (not_written) and which hang on another field (unsure); a dry run says the same before anything is posted. A fill of a wrong shape, or with no field that may be written, refuses the whole answer with 422; 409 screen_off, screen_shut, screen_not_panel, screen_not_claimed when the screen is not this request\'s to fill, screen_changed when another look came between (send it again).',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 3900, 'description' => 'The answer; required unless no_answer is true. ' . WS_WRITING_RULES_POINTER),
@@ -425,7 +425,7 @@ function ws_claude_api_routes()
             'dry_run'     => true,
             'returns'     => 'WorkspaceClaudeCanvasSteps',
             'summary'     => 'Change the canvas a talk line was asked from',
-            'description' => 'For a request asked from the Assistant tab of an open Artifact Canvas (its brief carries the canvas block): the steps are kept for the answer and applied to that open canvas when the answer arrives, each one step the person can undo; nothing is saved until they press Save. Checked before they are kept: a known op with its own fields, colours as #rrggbb, a style the layer\'s kind shows, an svg through the sanitizer, a picture the person may add from Files, a free photo read again from its source (at most six an answer), with the scope of chosen layers only those, at most 20 a call and 60 an answer; one fault, or a call past the answer\'s 60, refuses the whole call (422 on operations). 409 when the request is closed or not of a talk, not_canvas when it was not asked from an open canvas (draw or change a design of the talk with POST /workspace/claude/requests/{id}/canvas).',
+            'description' => 'For a request asked from the Assistant tab of an open Artifact Canvas (its brief carries the canvas block): that open canvas applies the steps while the call waits (a few seconds, at most about 40), each one step the person can undo; nothing is saved until they press Save. The answer gives operations (how many it applied), refused (the steps it did not take, with the reason), layers (those the steps named or added, as they are now), warnings (what the check of the drawing finds after them) and look (what to do next: two rounds of looking and mending a request); GET /workspace/claude/requests/{id}/canvas-picture then reads the canvas as it is now. Where the canvas does not answer in time the steps are kept and applied when the answer arrives, and note says so: do not send them again. One call at a time. Checked before they are sent: a known op with its own fields, colours as #rrggbb, a style the layer\'s kind shows, an svg through the sanitizer, a picture the person may add from Files, a free photo read again from its source (at most six an answer), with the scope of chosen layers only those, at most 20 a call and 60 an answer; one fault, or a call past the answer\'s 60, refuses the whole call (422 on operations). 409 when the request is closed or not of a talk, not_canvas when the person has closed the canvas, or when it was not asked from an open canvas (draw or change a design of the talk with POST /workspace/claude/requests/{id}/canvas).',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'operations', 'in' => 'body', 'type' => 'list', 'of' => array('op' => 'string', 'type' => 'string', 'layer' => 'string', 'text' => 'string', 'shape' => 'string', 'x' => 'number', 'y' => 'number', 'w' => 'number', 'h' => 'number', 'x2' => 'number', 'y2' => 'number', 'rot' => 'number', 'size' => 'number', 'font' => 'string', 'weight' => 'number', 'italic' => 'boolean', 'align' => 'string', 'color' => 'string', 'fill' => 'string', 'stroke' => 'number', 'radius' => 'number', 'opacity' => 'number', 'to' => 'string', 'name' => 'string', 'locked' => 'boolean', 'svg' => 'string', 'file_id' => 'integer', 'source' => 'string', 'id' => 'string', 'drawing' => 'string', 'cover' => 'boolean', 'on' => 'object'), 'more_fields' => true, 'max_items' => 20, 'required' => true, 'description' => 'In order: add (type text with text, x, y, w: a box width its lines wrap to and align works in, size, font, weight, color, align, name; type shape with shape rectangle, ellipse or line, x, y, w, h, color: filled, fill #rrggbb or none for an outline, stroke, radius: a rectangle\'s corners; a line with x, y, x2, y2; type svg with svg, a whole <svg> element cleaned as Import cleans it, x, y, w; type image with file_id, a picture of Files the person may add, x, y, w; type photo with source and id, a photo of GET /workspace/claude/requests/{id}/canvas-photos, x, y, w: its credit and alt text are kept, at most six an answer; type drawing3d with drawing, the name of a draft of POST /workspace/claude/requests/{id}/3d-drafts, and cover true for the whole board or x, y, w, at most three an answer; a text, an image or a photo takes on {drawing or layer, item, n} in place of x and y, to stand on a thing of a 3D drawing), remove (layer), text (layer, text, color), box (layer, x, y, w, h, rot), style (layer, font, size, weight, italic, align, color, fill, stroke, radius, opacity: what the layer\'s kind shows; an svg or image layer opacity alone), order (layer, to front, back, forward or backward), name (layer, name), lock (layer, locked), size (w, h: the board, 16 to 8000), background (color), scene (name: adds a scene). A layer by its id or name from the canvas block; numbers in the board\'s pixels.'),
@@ -851,6 +851,9 @@ function ws_api_claude_request_present($viewer, $row, $place = null, $read = nul
         'design'           => ws_change_kind_read('page', $viewer['record_scopes'] ?? null) ? $design : array_merge($design, array('page_name' => '')),
         'task'             => $task,
         'summary'          => $summary,
+        // The open poll the message asks, where the agent may vote in it
+        // (poll_agent_votes.php); id 0 for none.
+        'poll'             => ws_api_claude_request_poll($read['polls'][(string) $row['agent']][(int) $row['message_id']] ?? null),
         // A flow job (assist_claude.php): its brief hands it over; 0 for none.
         'job_id'           => (int) ($row['assist_job_id'] ?? 0),
         // An agent's scheduled wake (agent_wake.php): no message asked.
@@ -875,6 +878,20 @@ function ws_api_claude_request_present($viewer, $row, $place = null, $read = nul
             'at'   => ($progress && ($progress['at'] > 0)) ? api_time($progress['at']) : null,
         ),
     );
+}
+
+/**
+ * The poll block of a request: empty where its message asks none the agent
+ * may vote in.
+ *
+ * @param array|null $poll ws_poll_agent_open()'s entry
+ * @return array
+ */
+function ws_api_claude_request_poll($poll)
+{
+    $poll = $poll ? $poll : array('id' => 0, 'question' => '', 'multiple' => false, 'anonymous' => false, 'closes_at' => 0, 'options' => array());
+
+    return array_diff_key(array('closes_at' => ($poll['closes_at'] > 0) ? api_time($poll['closes_at']) : null) + $poll, array('message_id' => true));
 }
 
 /**
@@ -914,6 +931,8 @@ function ws_api_claude_request_schema()
         'design'           => array('page_id' => 'integer', 'page_name' => 'string', 'node_id' => 'string', 'scope' => 'string', 'from_editor' => 'boolean'),
         'task'             => ws_api_claude_task_schema(),
         'summary'          => 'boolean',
+        'poll'             => array('id' => 'integer', 'question' => 'string', 'multiple' => 'boolean', 'anonymous' => 'boolean', 'closes_at' => 'datetime?',
+            'options' => array(array('id' => 'integer', 'label' => 'string', 'description' => 'string', 'other' => 'boolean'))),
         'job_id'           => 'integer',
         'wake'             => array('kind' => 'string', 'note' => 'string', 'due_at' => 'datetime?'),
         'requested_by'     => array('user_id' => 'integer', 'name' => 'string', 'app_id' => 'integer', 'app_handle' => 'string', 'app_name' => 'string'),
@@ -2395,9 +2414,9 @@ function ws_api_claude_page_schema()
 
 /**
  * POST /workspace/claude/requests/{id}/canvas-steps: change_canvas for
- * Claude, on a request asked from an open Artifact Canvas. The steps are
- * kept in the request's work file and go with the answer's line; nothing is
- * written to a file (assistant_talk_canvas.php).
+ * Claude, on a request asked from an open Artifact Canvas. The canvas runs
+ * the steps while the call waits (canvas_live.php), or they go with the
+ * answer's line; nothing is written to a file (assistant_talk_canvas.php).
  */
 function ws_api_claude_canvas_steps($params)
 {
@@ -2413,9 +2432,13 @@ function ws_api_claude_canvas_steps($params)
 
     $state = array();
     $args = array('operations' => $params['operations'] ?? null);
-    $result = ws_talk_canvas_tool_run($row, $state, $args);
+    $result = ws_talk_canvas_tool_run($row, $state, $args, true);
 
     ws_talk_work_tool($row, 'change_canvas', $args, $result);
+
+    if (isset($result['error']) && ws_canvas_live_shut((int) $row['id'])) {
+        api_fail(409, 'not_canvas', lang('The person has closed the canvas: these steps were not applied, and no more of them reach it. Say so in the answer.'));
+    }
 
     if (isset($result['error'])) {
         // What it says of 3D drafts names the routes, not Pinegrap AI's tools.
@@ -2423,7 +2446,14 @@ function ws_api_claude_canvas_steps($params)
         api_fail_validation(ws_canvas_ai_drawing_routed($result['error'], (int) $row['id']), 'operations');
     }
 
-    api_ok(array('operations' => (int) $result['operations'], 'note' => (string) $result['note']));
+    api_ok(array(
+        'operations' => (int) $result['operations'],
+        'note'       => (string) $result['note'],
+        'refused'    => array_values((array) ($result['refused'] ?? array())),
+        'layers'     => array_values((array) ($result['layers'] ?? array())),
+        'look'       => str_replace('"faults"', 'warnings', (string) ($result['look'] ?? '')),
+        'warnings'   => array_values((array) ($result['faults'] ?? array())),
+    ));
 }
 
 /**
@@ -2442,7 +2472,11 @@ function ws_api_claude_canvas_picture($params)
         api_fail(409, 'not_canvas', lang(array('string' => 'This request was not asked from an open canvas: draw or change a design of the talk with POST /workspace/claude/requests/{var:1}/canvas.', 'vars' => (int) $row['id'])));
     }
 
-    $path = (ws_talk_canvas_picture_kept($row) !== null) ? ws_talk_canvas_picture_file($talk['asker'], (int) $row['message_id']) : '';
+    // Inside the talk's answer reach: an application reads no talk beside the
+    // request it works on, which was checked above.
+    $path = (ws_talk_canvas_picture_kept($row) === null) ? '' : ws_talk_answering($talk['channel'], function () use ($talk, $row) {
+        return ws_talk_canvas_picture_file($talk['asker'], (int) $row['message_id']);
+    });
 
     if ($path === '') {
         api_fail(404, 'not_found', lang('No picture of the canvas came with this line: work from the canvas block alone and say that you could not see the photo.'));
@@ -2507,7 +2541,7 @@ function ws_api_claude_canvas_photos_refusal($error)
  */
 function ws_api_claude_canvas_steps_schema()
 {
-    return array('operations' => 'integer', 'note' => 'string');
+    return array('operations' => 'integer', 'note' => 'string', 'refused' => 'string[]', 'layers' => 'string[]', 'look' => 'string', 'warnings' => 'string[]');
 }
 
 /**

@@ -89,9 +89,11 @@ foreach (array('all' => 0, 'top' => 1, 'shoes' => 2, 'set' => 4, 'gone' => 77, '
 
 	// The same rows from the products' own saves.
 	pg_tag_cloud_follow_products(range(1, 12));
-	$followed = tag_cloud_follow_rows();
-	$sets = array_values(preg_grep('/product_group/', $out['page_over'][$name]['members'], PREG_GREP_INVERT));
-	$out['followed_over'][$name] = ($followed['members'] === $sets);
+	foreach (array(4, 91) as $set_id) {
+		pg_tag_cloud_follow_set($set_id);
+	}
+
+	$out['followed_over'][$name] = (tag_cloud_follow_rows() === $out['page_over'][$name]);
 	$pg_shop->exec('DELETE FROM tag_cloud_keywords');
 	$pg_shop->exec('DELETE FROM tag_cloud_keywords_xref');
 }
@@ -198,6 +200,19 @@ for ($edit = 1; ($edit <= 250) && ($out['first_difference'] === null); $edit++) 
 		$out['first_difference'] = array('edit' => $edit, 'changed' => $changed, 'followed' => $followed, 'built' => $built);
 	}
 }
+
+// A variant set just made, and what is asked for it.
+$pg_shop->exec("INSERT INTO product_groups (id, name, parent_id, display_type, keywords) VALUES (95, 'New set', 5, 'select', 'new set, two,two'), (96, 'Browse', 5, 'browse', 'not read')");
+$pg_statements = 0;
+pg_tag_cloud_follow_set(95);
+pg_tag_cloud_follow_set(96);
+$out['new_set'] = array('statements' => $pg_statements,
+	'words' => array_column(db_items("SELECT keyword FROM tag_cloud_keywords WHERE item_type = 'product_group' AND item_id = 95 ORDER BY id"), 'keyword'),
+	'pages' => array_map('intval', array_column(db_items("SELECT search_results_page_id FROM tag_cloud_keywords_xref WHERE item_type = 'product_group' AND item_id = 95 ORDER BY 1"), 'search_results_page_id')),
+	'browse' => (int) db_value('SELECT COUNT(*) FROM tag_cloud_keywords_xref WHERE item_type = \'product_group\' AND item_id = 96'));
+$followed = tag_cloud_follow_rows();
+tag_cloud_follow_build_all();
+$out['new_set']['as_built'] = ($followed === tag_cloud_follow_rows());
 
 // 600 products of one group in one call, and what is asked for them.
 $pg_shop->beginTransaction();

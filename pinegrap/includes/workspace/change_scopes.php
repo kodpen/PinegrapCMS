@@ -24,8 +24,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_titles.php');
-
 /**
  * Every kind of record a change can name: the scope the API reads it with
  * and the word it goes by. A kind with a tag has the scope of its tag
@@ -798,7 +796,8 @@ function ws_change_beside_unnamed_text($types, $beside)
 /**
  * The message as an application is given it: a decision that names a record
  * or a value it holds no scope for says it by kind and number. The stored
- * text is never touched.
+ * text is never touched. The titles in it are read before
+ * (ws_rows_as_read()).
  *
  * @param array $viewer ws_viewer_scoped()
  * @param array $row    a ws_messages row, or a part of one with its id
@@ -807,11 +806,6 @@ function ws_change_beside_unnamed_text($types, $beside)
 function ws_change_scoped_row($viewer, $row)
 {
     $scopes = $viewer['record_scopes'] ?? null;
-    $body = ws_app_text_as_read($row['body'] ?? '', $scopes);
-
-    if ($body !== (string) ($row['body'] ?? '')) {
-        return array('body' => $body) + $row;
-    }
 
     if (isset($row['kind']) && ((string) $row['kind'] !== 'decision')) {
         return $row;
@@ -825,18 +819,16 @@ function ws_change_scoped_row($viewer, $row)
 
 /**
  * Whether a message found by its stored words is found by the ones the
- * reader is given too: a search tells an application nothing its answer
- * leaves out.
+ * reader is given too: a search tells nothing its answer leaves out.
  *
  * @param array  $viewer
  * @param array  $row    ws_messages
+ * @param array  $read   the same row of ws_rows_as_read()
  * @param string $query
  * @return bool
  */
-function ws_change_scoped_found($viewer, $row, $query)
+function ws_change_scoped_found($viewer, $row, $read, $query)
 {
-    $read = isset($viewer['record_scopes']) ? ws_change_scoped_row($viewer, $row) : $row;
-
     if (((string) $read['body'] === (string) $row['body']) || (trim((string) $query) === '')) {
         return true;
     }
@@ -845,7 +837,8 @@ function ws_change_scoped_found($viewer, $row, $query)
 }
 
 /**
- * The decision or the undo of a change as an application without all of its
+ * The line of a scheduled action's run as this reader is given it, and the
+ * decision or the undo of a change as an application without all of its
  * scopes reads it: the record by kind and number, the fields it changed
  * without their values. null where it reads the message as everybody does.
  *
@@ -857,21 +850,26 @@ function ws_change_scoped_found($viewer, $row, $query)
  */
 function ws_change_scoped_message($viewer, $message, $refs, $scopes)
 {
-    if (ws_change_kinds_all_read($scopes)) {
-        return null;
-    }
-
-    // What the steps of a scheduled action said; a list was read before.
+    // What the steps of a scheduled action said, by who reads it and with
+    // which scopes; a list was read before.
     if (((string) ($message['kind'] ?? '') === 'system') && empty($message['lines_read'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_lines.php');
-        $line = (string) ws_scheduled_lines_as_read(array($message), $scopes)[0]['body'];
+        $line = (string) ws_scheduled_lines_as_read($viewer, array($message), $scopes)[0]['body'];
 
         if ($line !== (string) $message['body']) {
             return array('text' => ws_plain_text($viewer, $line, ws_change_scoped_refs($refs, $scopes)), 'body' => $line);
         }
     }
 
-    $body = ws_app_text_as_read($message['body'] ?? '', $scopes);
+    if (ws_change_kinds_all_read($scopes)) {
+        return null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_titles.php');
+
+    // Whether the reader may see the record is asked once for the whole
+    // answer (api_send()), or was by ws_rows_as_read().
+    $body = ws_app_text_as_read($message['body'] ?? '', $scopes, false);
 
     if ($body !== (string) ($message['body'] ?? '')) {
         return array('text' => ws_plain_text($viewer, $body, ws_change_scoped_refs($refs + ws_refs_resolve($viewer, ws_tokens($body)), $scopes)), 'body' => $body);

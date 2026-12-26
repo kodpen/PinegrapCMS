@@ -2691,10 +2691,11 @@ function ws_refs_resolve($viewer, $tokens)
 }
 
 /**
- * Message rows as this reader is given their words. A person reads them as
- * they stand; for an application (ws_viewer_scoped()) the decision of a
- * change to a record goes by its scopes. Taken before the tags of the rows
- * are resolved.
+ * Message rows as this reader is given their words: the title of a request to
+ * approve a change by the record it names (app_titles.php), the line of a
+ * scheduled action's run by the records it names, and for an application
+ * (ws_viewer_scoped()) the decision of a change by its scopes.
+ * Taken before the tags of the rows are resolved, and for all rows at once.
  *
  * @param array   $viewer
  * @param array[] $rows   ws_messages rows, or parts of them with their id
@@ -2702,15 +2703,25 @@ function ws_refs_resolve($viewer, $tokens)
  */
 function ws_rows_as_read($viewer, $rows)
 {
-    if (!isset($viewer['record_scopes'])) {
-        return $rows;
+    $read = ws_titles_as_read($viewer, $rows, 'body');
+
+    // The line of a scheduled action's run stands in a system message.
+    foreach ($read as $row) {
+        if ((string) ($row['kind'] ?? 'system') === 'system') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_lines.php');
+            $read = ws_scheduled_lines_as_read($viewer, $read, $viewer['record_scopes'] ?? null);
+            break;
+        }
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_lines.php');
+    // A row whose title was held back says nothing more to be read.
+    foreach (isset($viewer['record_scopes']) ? $read : array() as $key => $row) {
+        if (($row['body'] ?? null) === ($rows[$key]['body'] ?? null)) {
+            $read[$key] = ws_change_scoped_row($viewer, $row);
+        }
+    }
 
-    return array_map(function ($row) use ($viewer) {
-        return ws_change_scoped_row($viewer, $row);
-    }, ws_scheduled_lines_as_read((array) $rows, $viewer['record_scopes']));
+    return $read;
 }
 
 /**

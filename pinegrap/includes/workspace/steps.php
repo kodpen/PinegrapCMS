@@ -4108,6 +4108,7 @@ function ws_step_change_ask($owner, $action, $flow_name, $starter_id)
         'approvers' => array((int) $owner['id']),
         'rule'      => 'any',
         'closes_at' => (int) ($action['closes_at'] ?? 0),
+        'change'    => ws_step_change_kept($action),
     ), 0, true, true);
 
     if (!$created['ok']) {
@@ -4125,6 +4126,22 @@ function ws_step_change_ask($owner, $action, $flow_name, $starter_id)
         // The record asked about, which is the one written.
         'call'        => array('id' => (int) $action['id']),
     );
+}
+
+/**
+ * The record a request keeps for a change of a kind no tag names: who may
+ * read its title is asked of it (title_readers.php). Pure, but for the
+ * labels.
+ *
+ * @param array $action the checked change
+ * @return array type, id; none where a tag names it, and for a new record
+ */
+function ws_step_change_kept($action)
+{
+    $kind = ws_change_types()[(string) $action['record']] ?? array('tag' => 'none');
+    $tagless = ((string) $kind['tag'] === '') && ((string) ($kind['done_tag'] ?? '') === '');
+
+    return ($tagless && ((int) $action['id'] > 0)) ? array((string) $action['record'], (int) $action['id']) : array();
 }
 
 /**

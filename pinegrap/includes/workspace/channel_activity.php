@@ -416,8 +416,8 @@ function ws_channel_activity_waiting_rows($viewer, $channel, $now)
             WHERE a.channel_id = '" . $channel_id . "' AND a.closed_at = 0
                 AND (a.closes_at = 0 OR a.closes_at > '" . (int) $now . "')
                 AND a.message_id > '" . $floor . "'";
-        $rows = (array) db_items("SELECT a.message_id, a.title, m.created_at AS message_at " . $from . "
-            ORDER BY a.id ASC LIMIT " . WS_CHANNEL_ACTIVITY_WAITING_READ);
+        $rows = ws_titles_as_read($viewer, (array) db_items("SELECT a.message_id, a.title, m.created_at AS message_at " . $from . "
+            ORDER BY a.id ASC LIMIT " . WS_CHANNEL_ACTIVITY_WAITING_READ));
         $total += (count($rows) < WS_CHANNEL_ACTIVITY_WAITING_READ) ? count($rows) : (int) db_value("SELECT COUNT(*) " . $from);
 
         foreach ($rows as $row) {

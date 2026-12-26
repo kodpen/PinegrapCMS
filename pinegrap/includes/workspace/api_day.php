@@ -973,7 +973,9 @@ function ws_api_my_day_get_for($viewer, $params, $passes = null)
         $ids = array();
 
         foreach (ws_tasks_list($viewer, ws_api_my_day_due_filters($today)) as $brief) {
-            if ($brief['due_date'] !== null) {
+            // A task of a channel the assistant is kept out of is not told.
+            if (($brief['due_date'] !== null) && (($passes === null) || ((int) $brief['channel_id'] <= 0)
+                || call_user_func($passes, ws_channel((int) $brief['channel_id'])))) {
                 $ids[] = (int) $brief['id'];
             }
         }
@@ -982,7 +984,7 @@ function ws_api_my_day_get_for($viewer, $params, $passes = null)
 
         $running = ws_task_time_ready() ? ws_task_time_running($me) : null;
 
-        if ($running) {
+        if ($running && !ws_viewer_answers_others($viewer)) {
             $day['timer'] = ws_api_task_time_present($running);
         }
 
@@ -1021,7 +1023,7 @@ function ws_api_my_day_get_for($viewer, $params, $passes = null)
 
     // What the assistants proposed at the owner's request and only the
     // owner may apply: in the channels they read and on the tasks they see.
-    if (function_exists('ws_changes_ready') && ws_changes_ready()) {
+    if (function_exists('ws_changes_ready') && ws_changes_ready() && !ws_viewer_answers_others($viewer)) {
         $day['proposed_changes'] = ws_api_changes_present($viewer, ws_api_changes_rows(array(
             ws_api_changes_reach_sql($viewer),
             "c.status = 'pending'",
@@ -1069,5 +1071,13 @@ function ws_api_my_day_get_for($viewer, $params, $passes = null)
         $day['questions_count'] = count($day['questions']);
     }
 
-    api_ok(ws_api_my_day_present($day));
+    $told = ws_api_my_day_present($day);
+
+    // Read by others as well: the day's lists as they may read them, and no
+    // figure that counts what was left out.
+    if (ws_viewer_answers_others($viewer)) {
+        $told = array_diff_key($told, array_flip(array('tasks_open', 'tasks_overdue', 'tasks_due_today', 'tasks_new', 'timer', 'proposed_changes', 'questions_count', 'inbox_unread')));
+    }
+
+    api_ok($told);
 }

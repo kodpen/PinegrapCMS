@@ -22,6 +22,8 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/guest_order_lookup.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_page.php');
 
 if (!defined('ECOMMERCE') || (ECOMMERCE !== true)) {
     output_error(lang('This page is not available.'), 404);
@@ -38,6 +40,7 @@ initialize_token();
 $number_typed = '';
 $email_typed = '';
 $answer = '';
+$withdraw_url = pg_withdrawal_online_on() ? pg_withdrawal_page_url() : '';
 
 if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) === 'POST') {
 
@@ -70,10 +73,22 @@ if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) === 'POST') {
         $answer = ($lookup['order_id'] > 0)
             ? pg_shipment_lookup_result_html(pg_shipment_lookup($lookup['order_id']))
             : '<p class="pg-track-note pg-track-error">' . h($lookup['error']) . '</p>';
+
+        // The order found opens there without typing the two again: that
+        // page asks the same lookup.
+        if (($lookup['order_id'] > 0) && ($withdraw_url !== '')) {
+            $withdraw_url = pg_withdrawal_order_url($lookup['order_id']);
+
+            if ($withdraw_url !== '') {
+                $_SESSION['software']['withdrawals'] = pg_withdrawal_session_with(
+                    pg_withdrawal_session($_SESSION['software']['withdrawals'] ?? null, time()), 'orders', $lookup['order_id'], time());
+            }
+        }
     }
 }
 
 session_write_close();
 
 echo pg_shipment_lookup_page_html($number_typed, $email_typed, $answer, lang(array('info' => true)),
-    pg_shipment_lookup_home(defined('TITLE') ? TITLE : '', HOSTNAME_SETTING, PATH, defined('LANGUAGE_PATH') ? LANGUAGE_PATH : ''));
+    pg_shipment_lookup_home(defined('TITLE') ? TITLE : '', HOSTNAME_SETTING, PATH, defined('LANGUAGE_PATH') ? LANGUAGE_PATH : ''),
+    ($withdraw_url !== '') ? '<p class="pg-track-withdraw"><a href="' . h($withdraw_url) . '">' . h(pg_withdrawal_online_label()) . '</a></p>' : '');

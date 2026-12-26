@@ -15,7 +15,7 @@ description: When Pinegrap AI's answer is refused as a claim of a change it neve
 - "Sipariş oluşturuldu" is true of a record and false of the assistant's work in the same words; only what was asked tells them apart. The request's own list may be short: a sentence that is neither a question nor a read stays `open`, which still refuses.
 
 ## What does a refused answer tell the model?
-- What to mend, and `ws_ai_refused_told()`: the person saw nothing of it, so the next answer never speaks of a previous one. Every refusal of `ws_ai_finish_answer()` ends with it.
+- What to mend, and `ws_ai_refused_told()`: the person saw nothing of it, so the next answer never speaks of a previous one. Every refusal of `ws_ai_finish_answer()` and every answer `ws_ai_step()` holds back ends with it.
 - A model is told once (`done_nudged`); the second answer goes out as it is.
 
 ## Tests?
