@@ -24,7 +24,7 @@ module: event_ticket_only
 - Placed orders keep their lines.
 
 ## What do the pages draw?
-- Order Form and the classic product page: no box, "Choose a date" where the out of stock message stands (`pg_event_ticket_only_rows()`). The designed product page: the link in place of the add button, with its classes.
+- Order Form and the classic product page: no box, "Choose a date" where the out of stock message stands (`pg_event_ticket_only_rows()`). The designed product page: the link in place of the add button, with its classes, and no quantity box.
 - A catalog card and a Favourites row lose the button, as for an open-amount donation: an event's address costs several queries each, so a list does not look them up; the product page has the link.
 - The quick add list still names the product; the press says where its date is.
 

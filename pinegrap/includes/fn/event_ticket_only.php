@@ -315,7 +315,8 @@ function pg_event_ticket_only_rows(array $rows)
 
 /**
  * A product page's add buttons turned into the link to the event's page, or
- * taken off when no page shows the event.
+ * taken off when no page shows the event. The quantity box goes with them,
+ * and its label.
  *
  * @param string $html
  * @param array  $event  one of pg_event_ticket_only()
@@ -329,8 +330,18 @@ function pg_event_ticket_only_buttons($html, array $event, $marker)
 
         return pg_event_ticket_only_link($event, $class);
     }, (string) $html);
+    $out = ($out === null) ? (string) $html : $out;
 
-    return ($out === null) ? (string) $html : $out;
+    if (preg_match('/<input\b[^>]*\sname="quantity"[^>]*>/i', $out, $box)) {
+        $out = str_replace($box[0], '', $out);
+
+        if (preg_match('/\sid="([^"]+)"/i', $box[0], $id)) {
+            $label = preg_replace('/<label\b[^>]*\sfor="' . preg_quote($id[1], '/') . '"[^>]*>.*?<\/label>/is', '', $out);
+            $out = ($label === null) ? $out : $label;
+        }
+    }
+
+    return $out;
 }
 
 /**

@@ -192,7 +192,7 @@ pg_event_ticket_only_cart_check($told, 7);
 $refusal = pg_event_ticket_only_refusal(1);
 $rows = pg_event_ticket_only_rows(array(array('id' => 1, 'inventory' => 0, 'inventory_quantity' => 0, 'backorder' => 1, 'out_of_stock_message' => ''), array('id' => 2, 'inventory' => 0, 'inventory_quantity' => 0, 'backorder' => 1, 'out_of_stock_message' => '')));
 $db->exec("INSERT INTO offer_actions VALUES ('add product', 1), ('add product', 2), ('discount product', 4)");
-$button = '<p><button class="btn a" data-pg-x="add">Add</button><button class="b">Other</button></p>';
+$button = '<label for="q">Quantity</label><input id="q" name="quantity" value="1"><p><button class="btn a" data-pg-x="add">Add</button><button class="b">Other</button></p>';
 echo json_encode(array('removed' => $removed, 'notices' => $told->notices, 'refusal' => $refusal, 'html' => pg_event_ticket_only_html($refusal), 'other' => pg_event_ticket_only_html('A <b>'),
 	'none' => pg_event_ticket_only_refusal(2) . pg_event_ticket_only_refusal(3) . pg_event_ticket_only_reason(2), 'reason' => pg_event_ticket_only_reason(1),
 	'no_page' => pg_event_ticket_only_html(pg_event_ticket_only_refusal(4)), 'rows' => $rows, 'gift' => pg_event_ticket_only_gift_sql('gifts'),
