@@ -147,7 +147,7 @@ foreach ($report['rates'] as $item) {
     $previous_kind = $item['key'];
 }
 if ($output_rates === '') {
-    $output_rates = '<tr><td colspan="6" class="text-center fg-secondary py-7">' . lang('No invoices, returns or expenses in this period.') . '</td></tr>';
+    $output_rates = pg_table_empty_row(6, lang('No invoices, returns or expenses in this period.'));
 }
 
 // Withholding by code.
@@ -275,7 +275,7 @@ foreach (array_slice($report['documents'], 0, $shown_limit) as $item) {
 }
 $columns = 8 + ($report['has_tax2'] ? 1 : 0) + ($has_withholding ? 1 : 0);
 if ($output_documents === '') {
-    $output_documents = '<tr data-pg-sort-fixed><td colspan="' . $columns . '" class="text-center fg-secondary py-7">' . lang('No invoices, returns or expenses in this period.') . '</td></tr>';
+    $output_documents = pg_table_empty_row($columns, lang('No invoices, returns or expenses in this period.'));
 }
 
 $kind_options = '<option value="">' . lang('All') . '</option>';

@@ -53,6 +53,8 @@ class state
 	public static $lines = array();
 	/** @var string what the request keeps as its answer */
 	public static $text = 'Hello Dora';
+	/** @var string the request's status */
+	public static $status = 'open';
 }
 
 function cut($point)
@@ -82,7 +84,7 @@ function key_of($table, array $find)
 
 function pg_privacy_erase_where(array $find, array $scope, $table = '') { return '[' . key_of($table, $find) . ']'; }
 function key_in($where) { return preg_match('/\[(\w+)\]/', $where, $m) ? $m[1] : ''; }
-function db_value($sql) { return state::$rows[key_in($sql)] ?? 0; }
+function db_value($sql) { return (strpos($sql, 'SELECT status FROM privacy_requests') === 0) ? state::$status : state::$rows[key_in($sql)] ?? 0; }
 function db($sql) { state::$sql[] = $sql; return true; }
 function db_items($sql) { return array_map(function ($name, $value) { return array('name' => $name, 'value' => $value); }, array_keys(state::$kept), state::$kept); }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
@@ -379,6 +381,18 @@ state::$fail = '';
 $next = pg_privacy_erase_work(array('done' => $left));
 $scope['work'] = $next;
 $out['rule'] = array('failed' => $work->failed, 'first' => array_keys($tables_done), 'second' => array_keys(pg_privacy_erase_run($scope, true, array('ship_tos', 'order_returns', 'shipment_labels', 'orders'))), 'whole' => $next->whole, 'kept' => count(state::$kept));
+
+// The process ended after its request was closed: nothing is left of it.
+fresh();
+press($answer);
+$out['closed'] = array('open' => count(pg_privacy_erase_left_works()));
+state::$status = 'answered';
+$out['closed'] += array('answered' => count(pg_privacy_erase_left_works()), 'kept' => count(state::$kept));
+fresh();
+state::$fail = 'orders';
+press($answer);
+$out['closed']['unfinished'] = count(pg_privacy_erase_left_works());
+state::$status = 'open';
 
 // The process ended at a point, the erasure finished by the next one.
 $out['cuts'] = array();

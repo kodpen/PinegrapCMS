@@ -313,6 +313,13 @@ function test_privacy_erase_finished_without_the_answer()
 	pg_assert_same(array('goes' => false, 'left' => true, 'mails' => 0, 'whole' => true, 'said' => 'not_sent', 'still' => false), _privacy_erase_unfinished_run()['unsent'] ?? array());
 }
 
+// What is kept of a whole erasure goes with its closed request; one that is
+// not whole stays to be finished, whatever its request says.
+function test_privacy_erase_nothing_is_kept_of_a_closed_request()
+{
+	pg_assert_same(array('open' => 1, 'answered' => 0, 'kept' => 0, 'unfinished' => 1), _privacy_erase_unfinished_run()['closed'] ?? array());
+}
+
 // A request kept for its answer alone is read by nobody else.
 function test_privacy_erase_held_request_is_read_by_nobody()
 {
@@ -371,7 +378,8 @@ function test_privacy_erase_request_is_answered_when_whole()
 	$before('pg_privacy_erase_turn()', 'pg_privacy_request_get(', 'one at a time, the request read again');
 	$before("UPDATE privacy_requests SET answer = ?", '$operator, true,', 'the text is kept first');
 	$before("if (\$done['status'] !== 'ok') {", "'closed_at' => time()", 'not closed before it is whole');
-	$before('_pg_privacy_request_write($sibling', 'pg_privacy_erase_forget(', 'forgotten once closed');
+	$before('$close($sibling', '$close($request', 'the request it is finished from closes last');
+	$before('$close($request', 'pg_privacy_erase_forget(', 'forgotten once closed');
 	pg_assert_contains("return 'begun';", $send, 'one under way is not refused');
 	pg_assert_contains('pg_privacy_erase_turn()', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/privacy_erase.php'), 'nor over another from the erase screen');
 }

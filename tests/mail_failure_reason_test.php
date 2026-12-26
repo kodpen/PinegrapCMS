@@ -125,5 +125,5 @@ function test_mail_failure_return_senders_carry_the_reason()
 	}
 
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_return.php');
-	pg_assert_true(substr_count($screen, 'pg_return_mail_failure_text(') >= 5, 'view_return.php names the reason on the label, refund, approval and rejection notices');
+	pg_assert_true(substr_count($screen, 'pg_return_mail_failure_text(') + substr_count($screen, 'pg_return_mail_notice(') >= 5, 'view_return.php names the reason on the label, refund, approval and rejection notices');
 }

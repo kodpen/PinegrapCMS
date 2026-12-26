@@ -443,7 +443,7 @@ define('PG_DB_KEPT_MAX', 500);
 
 function &pg_db_kept()
 {
-    static $kept = array('open' => 0, 'answers' => array());
+    static $kept = array('open' => 0, 'answers' => array(), 'page' => null, 'writes' => 0);
 
     return $kept;
 }
@@ -544,11 +544,29 @@ function pg_db_kept_drop($query)
 {
     $kept = &pg_db_kept();
 
-    if (!$kept['answers']) {
+    if (!$kept['answers'] && ($kept['page'] === null)) {
         return;
     }
 
     $words = pg_db_written_words($query);
+
+    if ($kept['page'] !== null) {
+        if ($words !== array()) {
+            $kept['writes']++;
+        }
+
+        if ($words === null) {
+            $kept['page'] = array();
+        }
+
+        foreach ((array) $words as $word) {
+            foreach (array_keys($kept['page']) as $text) {
+                if (stripos((string) $text, $word) !== false) {
+                    unset($kept['page'][$text]);
+                }
+            }
+        }
+    }
 
     if ($words === null) {
         // The request a lock waited for may have changed an order or a stock,
@@ -607,6 +625,81 @@ function pg_db_kept_answer($kind, $query)
     }
 
     return null;
+}
+
+/**
+ * Calls $draw, the drawing of the one page a visitor asked for, with the
+ * answers of the reads that name themselves kept until it returns
+ * (pg_page_read()). Every other read runs as often as it is asked, and a page
+ * a job, an e-mail or a score draws is not drawn inside it, so it keeps
+ * nothing.
+ *
+ * @param callable $draw
+ * @return mixed what $draw returns
+ */
+function pg_page_drawing($draw)
+{
+    $kept = &pg_db_kept();
+    $before = $kept['page'];
+    $kept['page'] = array();
+
+    try {
+        return call_user_func($draw);
+    } finally {
+        $kept['page'] = $before;
+    }
+}
+
+/**
+ * The answer of a read several parts of a page ask for, worked out once while
+ * the page is drawn (pg_page_drawing()), each time outside it. $text is the
+ * question: it holds the name of every table the answer comes from, since a
+ * write to a table drops each kept answer whose text names it, and whatever
+ * else the answer depends on (the visitor, the order).
+ *
+ * @param string   $text
+ * @param callable $read
+ * @return mixed
+ */
+function pg_page_read($text, $read)
+{
+    $kept = &pg_db_kept();
+
+    if ($kept['page'] === null) {
+        return call_user_func($read);
+    }
+
+    if (array_key_exists($text, $kept['page'])) {
+        return $kept['page'][$text];
+    }
+
+    $writes = $kept['writes'];
+    $answer = call_user_func($read);
+
+    // An answer worked out around a write may hold what was there before it.
+    if (($writes === $kept['writes']) && ($kept['page'] !== null)) {
+        $kept['page'][$text] = $answer;
+    }
+
+    return $answer;
+}
+
+/** db_value() through pg_page_read(). */
+function db_page_value($query)
+{
+    return pg_page_read('db_value ' . $query, function () use ($query) { return db_value($query); });
+}
+
+/** db_item() through pg_page_read(). */
+function db_page_item($query)
+{
+    return pg_page_read('db_item ' . $query, function () use ($query) { return db_item($query); });
+}
+
+/** db_items() through pg_page_read(). */
+function db_page_items($query)
+{
+    return pg_page_read('db_items ' . $query, function () use ($query) { return db_items($query); });
 }
 
 /**

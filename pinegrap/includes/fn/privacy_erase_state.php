@@ -39,7 +39,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *                   unsent (it is finished without the answer), told
  *                   (a partial audit line is written), whole, siblings (the
  *                   person's other erasure requests, answered together),
- *                   names_left (pg_privacy_names_left() of every run); and of
+ *                   names_left (pg_privacy_names_left() of every run), gifts
+ *                   (pg_privacy_gift_kept()); and of
  *                   this run alone cannot (entries the dry run saw fail),
  *                   tried (entries it has called),
  *                   steps (entry => callable, run before the person's
@@ -53,7 +54,7 @@ function pg_privacy_erase_work(array $kept = array())
 
     foreach (array('id' => '', 'request' => 0, 'at' => 0, 'by' => 0, 'tokens' => array(), 'contact_ids' => array(), 'user_ids' => array(), 'choice' => array(), 'language' => '',
         'ids' => array(), 'done' => array(), 'part' => array(), 'owed' => array(), 'failed' => array(), 'roots' => false, 'sending' => false, 'mailed' => false, 'unsent' => false, 'told' => false,
-        'whole' => false, 'siblings' => array(), 'names_left' => array()) as $key => $empty) {
+        'whole' => false, 'siblings' => array(), 'names_left' => array(), 'gifts' => array()) as $key => $empty) {
         $value = array_key_exists($key, $kept) ? $kept[$key] : $empty;
         $work->$key = (gettype($value) === gettype($empty)) ? $value : $empty;
     }
@@ -433,7 +434,7 @@ function pg_privacy_erase_keep($work)
 
     $kept = array();
 
-    foreach (array('request', 'at', 'by', 'tokens', 'contact_ids', 'user_ids', 'choice', 'language', 'done', 'part', 'owed', 'failed', 'roots', 'sending', 'mailed', 'unsent', 'told', 'whole', 'siblings', 'names_left', 'ids') as $key) {
+    foreach (array('request', 'at', 'by', 'tokens', 'contact_ids', 'user_ids', 'choice', 'language', 'done', 'part', 'owed', 'failed', 'roots', 'sending', 'mailed', 'unsent', 'told', 'whole', 'siblings', 'names_left', 'gifts', 'ids') as $key) {
         $kept[$key] = $work->$key;
     }
 
@@ -444,6 +445,9 @@ function pg_privacy_erase_keep($work)
             $kept['names_left'] = array_map(function ($found) use ($links) {
                 return array('ids' => array_slice((array) $found['ids'], 0, $links)) + $found;
             }, $kept['names_left']);
+            $kept['gifts'] = array_filter($kept['gifts'], function ($gift) {
+                return $gift['is'] !== 'left';
+            });
             $json = (string) json_encode($kept);
         }
     }
@@ -662,7 +666,8 @@ function pg_privacy_erase_needs_address($work, array $tokens)
  * @param array    $input     people, address_only, number_only; answer (a
  *                            callable that sends the answer), kept (a
  *                            callable run once it has gone), language,
- *                            siblings (request ids), unsent, names_left
+ *                            siblings (request ids), unsent, names_left,
+ *                            gifts
  * @param int      $by        the user who erases
  * @param int      $request
  */
@@ -682,6 +687,7 @@ function pg_privacy_erase_start($work, array $scope, array $input, $by, $request
     $work->unsent = $work->unsent || !empty($input['unsent']);
     $work->siblings = array_values(array_unique(array_merge($work->siblings, array_map('intval', (array) ($input['siblings'] ?? array())))));
     $work->names_left = (array) ($input['names_left'] ?? $work->names_left);
+    $work->gifts = (array) ($input['gifts'] ?? $work->gifts);
     $work->tokens = $scope['tokens'];
     $work->ids = pg_privacy_erase_scope_ids($scope);
     $work->contact_ids = $work->ids['contact_ids'] ?? array();

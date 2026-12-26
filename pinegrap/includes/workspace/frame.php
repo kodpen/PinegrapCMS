@@ -790,6 +790,12 @@ function ws_thread($channel_id)
         return null;
     }
 
+    $ahead = ws_row_ahead('thread', $channel_id);
+
+    if ($ahead !== false) {
+        return $ahead;
+    }
+
     // The generation moves whenever the request writes ws_threads
     // (ws_thread_forget()), so a discussion concluded, followed or purged a
     // moment ago is never answered as it was before.
