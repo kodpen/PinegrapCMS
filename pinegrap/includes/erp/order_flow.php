@@ -287,11 +287,12 @@ function erp_order_flow_state($order_id)
             }
         }
 
-        // A contact card whose tax number is not the account's holds the
+        // An order whose tax number is not the account's holds the
         // automatic invoice (erp_auto_invoice_decision()); the step says so
         // with both numbers and stays offered: issuing by hand is the
         // operator's call. The contact is offered for editing only when the
-        // account is the contact's own, not one the order was billed to.
+        // number is its card's and the account is its own: an order's own
+        // number does not follow the card.
         $difference = erp_order_tax_number_difference($order);
 
         if (!empty($difference)) {
@@ -311,7 +312,13 @@ function erp_order_flow_state($order_id)
                 $step['links'][] = array('label' => lang('Edit the account'), 'url' => $account_url);
             }
 
-            if (!empty($difference['own']) && pg_can_open_contact(null, (int) $difference['contact_id'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_edit.php');
+
+            if (pg_order_tax_edit_refusal((string) $order['status'], pg_order_tax_edit_document($order)) === '') {
+                $step['links'][] = array('label' => lang('Correct the tax number'), 'url' => pg_order_tax_edit_url((int) $order['id']));
+            }
+
+            if (!empty($difference['own']) && empty($difference['on_order']) && pg_can_open_contact(null, (int) $difference['contact_id'])) {
                 $step['links'][] = array('label' => lang('Edit Contact'), 'url' => 'edit_contact.php?id=' . (int) $difference['contact_id']);
             }
         }

@@ -1818,7 +1818,7 @@ function erp_order_invoice_take_waybill($order_id, $invoice_id)
  * @param string $buyer_tax_number  The number the invoice would carry
  *                                  (erp_auto_invoice_buyer_tax_number()); read only when
  *                                  tax_number_only is on
- * @param bool   $tax_number_differs  The contact card names a tax number the account does not
+ * @param bool   $tax_number_differs  The order goes by a tax number the account does not hold
  *                                    (erp_order_tax_number_difference())
  * @return string  '' to invoice it now; otherwise the reason it is left alone:
  *                 off | trigger | status | counter_sale | marketplace |
@@ -1937,11 +1937,10 @@ function erp_auto_invoice_filters()
 /**
  * The tax number an order's invoice would carry.
  *
- * The order keeps none of its own: the checkout writes the number to the
- * contact, and the invoice goes to the account the order names, or to the
- * contact's account (erp_invoice_from_order()), which a first invoice opens
- * from the contact with its number. So the account answers when there is
- * one, the contact when there is not yet.
+ * The invoice goes to the account the order names, or to the contact's
+ * account (erp_invoice_from_order()), which a first invoice opens
+ * from the contact with the order's number. So the account answers when there
+ * is one, the sale (erp_sale_tax_number()) when there is not yet.
  *
  * @param array $order  orders row: erp_account_id, contact_id
  * @return string  '' when neither has one
@@ -1955,11 +1954,7 @@ function erp_auto_invoice_buyer_tax_number($order)
         return trim((string) db_value("SELECT tax_number FROM erp_accounts WHERE id = '" . $account_id . "' LIMIT 1"));
     }
 
-    if ($contact_id > 0) {
-        return trim((string) db_value("SELECT tax_number FROM contacts WHERE id = '" . $contact_id . "' LIMIT 1"));
-    }
-
-    return '';
+    return erp_sale_tax_number($contact_id, $order);
 }
 
 /**
@@ -1984,13 +1979,13 @@ function erp_order_invoice_account_id($order)
 }
 
 /**
- * Whether a contact card's tax number is not the one on an account, as tax
+ * Whether the tax number of an order is not the one on an account, as tax
  * numbers are matched (erp_edoc_account_norm(): letters and digits only,
- * upper case, the final consumer's 11111111111 as none). Only a card that
- * names a number can differ: an empty card says nothing, while an account
- * without a number under a card with one differs.
+ * upper case, the final consumer's 11111111111 as none). Only an order that
+ * names a number can differ: one without says nothing, while an account
+ * without a number under an order with one differs.
  *
- * @param string $contact_number  contacts.tax_number
+ * @param string $contact_number  erp_sale_tax_number()
  * @param string $account_number  erp_accounts.tax_number
  * @return bool
  */
@@ -2002,16 +1997,16 @@ function erp_tax_numbers_differ($contact_number, $account_number)
 }
 
 /**
- * An order whose contact card names a tax number other than the account its
- * invoice would be written to (erp_order_invoice_account_id()). The checkout
- * writes a number typed later to the card ("Update my contact info"), and an
- * existing account is used as it is (erp_account_for_contact()), so the
+ * An order that goes by a tax number other than the account its invoice
+ * would be written to (erp_order_invoice_account_id()). The buyer may type
+ * another number at a later checkout, and an existing account is used as it is (erp_account_for_contact()), so the
  * invoice and its e-document would carry the account's. Nothing differs
- * before the account exists: the first invoice opens it from the card.
+ * before the account exists: the first invoice opens it with the order's.
  *
  * @param array $order  orders row: erp_account_id, contact_id
- * @return array  empty when they agree; otherwise contact_id, contact_tax_number,
- *                account_id, account_tax_number, account_title, and own (the
+ * @return array  empty when they agree; otherwise contact_id, contact_tax_number
+ *                (the number the order goes by), on_order (it is the order's
+ *                own, not the contact card's), account_id, account_tax_number, account_title, and own (the
  *                account is the contact's own, not one the order was billed to)
  */
 function erp_order_tax_number_difference($order)
@@ -2033,6 +2028,7 @@ function erp_order_tax_number_difference($order)
     return array(
         'contact_id' => $contact_id,
         'contact_tax_number' => $contact_number,
+        'on_order' => (pg_order_tax_own($order)['tax_number'] !== ''),
         'account_id' => $account_id,
         'account_tax_number' => trim((string) $account['tax_number']),
         'account_title' => trim((string) $account['title']),
@@ -2052,7 +2048,7 @@ function erp_order_tax_number_difference($order)
  * orders on its own, the text adds that it does not issue it on its own while
  * they differ; a later trigger runs the decision again.
  *
- * @param array $difference  contact_tax_number, account_tax_number, account_title, own
+ * @param array $difference  contact_tax_number, on_order, account_tax_number, account_title, own
  * @param bool  $automatic   The store issues invoices on its own (ERP_AUTO_INVOICE_ON)
  * @return string
  */
@@ -2061,17 +2057,18 @@ function erp_order_tax_number_difference_text($difference, $automatic = false)
     $contact_number = trim((string) ($difference['contact_tax_number'] ?? ''));
     $account_number = trim((string) ($difference['account_tax_number'] ?? ''));
     $title = trim((string) ($difference['account_title'] ?? ''));
+    $on_order = !empty($difference['on_order']);
 
     if (erp_edoc_account_norm('tax_number', $account_number) === '') {
-        $text = lang(array(
-            'string' => 'The contact card gives the tax number {var:1}, but the account the invoice is written to, {var:2}, holds none. Issued now, the invoice goes out without one.',
-            'vars' => array($contact_number, $title),
-        ));
+        $vars = array($contact_number, $title);
+        $text = $on_order
+            ? lang(array('string' => 'The order was placed with the tax number {var:1}, but the account the invoice is written to, {var:2}, holds none. Issued now, the invoice goes out without one.', 'vars' => $vars))
+            : lang(array('string' => 'The contact card gives the tax number {var:1}, but the account the invoice is written to, {var:2}, holds none. Issued now, the invoice goes out without one.', 'vars' => $vars));
     } else {
-        $text = lang(array(
-            'string' => 'The contact card gives the tax number {var:1}, but the account the invoice is written to, {var:2}, holds {var:3}. Issued now, the invoice carries {var:3}.',
-            'vars' => array($contact_number, $title, $account_number),
-        ));
+        $vars = array($contact_number, $title, $account_number);
+        $text = $on_order
+            ? lang(array('string' => 'The order was placed with the tax number {var:1}, but the account the invoice is written to, {var:2}, holds {var:3}. Issued now, the invoice carries {var:3}.', 'vars' => $vars))
+            : lang(array('string' => 'The contact card gives the tax number {var:1}, but the account the invoice is written to, {var:2}, holds {var:3}. Issued now, the invoice carries {var:3}.', 'vars' => $vars));
     }
 
     if (array_key_exists('own', (array) $difference) && empty($difference['own'])) {
@@ -2106,8 +2103,8 @@ function erp_auto_invoice_tax_number_reason()
  * its gates: an order the screen would not offer it for - a buyer whose
  * account card lacks what the e-document provider needs, nobody to bill -
  * waits there with its reason, and the panel bell says which order and why
- * (erp_alert_auto_invoice_refused()). An order whose contact card names a
- * tax number the account does not is held the same way, its answer skipped
+ * (erp_alert_auto_invoice_refused()). An order that goes by a tax number
+ * the account does not hold is held the same way, its answer skipped
  * 'tax_number_differs' with the reason set (erp_order_tax_number_difference()).
  * The e-document is not sent from here: making it official stays the order
  * screen's next step.

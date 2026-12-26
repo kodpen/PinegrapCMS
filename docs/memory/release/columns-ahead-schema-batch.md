@@ -13,7 +13,6 @@ description: Tables and columns 2026.11.0 adds in one PR (#21213) before the job
 | table `email_confirmations` | poll 527 | #20801 |
 | `order_returns.exchange_order_id`; `orders.follows_order_id` (indexed), `follows_kind` | poll 496 | the next steps of `plans/order-exchanges.md` |
 | `orders.key_code` | poll 530 | #20851 |
-| `orders.tax_number`, `tax_office` | poll 484 | #20880 |
 | table `erp_invoice_tax_parts` | poll 540 | #20906 |
 | `ws_agents.hourly_max` | architect, `decisions-made-schema-121.md` | #21106 |
 | `order_items.tax_reason` | poll 545 | #21157 |
@@ -23,7 +22,6 @@ description: Tables and columns 2026.11.0 adds in one PR (#21213) before the job
 ## What does a job do when it lands?
 - It drops its own step, its `baseline.sql` lines and its entry in `install/index.php`, all here already, and takes its row out of this table. Its note stays in `left-out-install-notes.md` for the last step before the version is cut.
 - A new table's place in the erasure, the export and the retention comes with the job that writes the first row.
-- `orders.tax_number`: the orders already there are filled by #20880's own step; until then the column is empty and the card is read.
 
 ## What happens to a column nothing reads when the version is cut?
 - It leaves the steps, the `CREATE TABLE` and `baseline.sql` before the release (`columns-ahead-of-their-readers.md`).

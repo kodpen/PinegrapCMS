@@ -133,14 +133,14 @@ CREATE TABLE `allow_new_comments_for_items` (
 CREATE TABLE `ap_blocks` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `kind` enum('actor','domain') NOT NULL DEFAULT 'actor',
-  `value` varchar(255) NOT NULL DEFAULT '',
+  `value` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `idx_block` (`kind`,`value`(191))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `ap_followers` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
-  `actor_id` varchar(255) NOT NULL DEFAULT '',
+  `actor_id` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
   `inbox` varchar(255) NOT NULL DEFAULT '',
   `shared_inbox` varchar(255) NOT NULL DEFAULT '',
   `name` varchar(100) NOT NULL DEFAULT '',
@@ -152,7 +152,7 @@ CREATE TABLE `ap_followers` (
 CREATE TABLE `ap_outbox` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `activity_id` varchar(255) NOT NULL DEFAULT '',
-  `inbox` varchar(255) NOT NULL DEFAULT '',
+  `inbox` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
   `body` mediumtext DEFAULT NULL,
   `attempts` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `next_at` int(10) unsigned NOT NULL DEFAULT 0,
@@ -164,7 +164,7 @@ CREATE TABLE `ap_outbox` (
 CREATE TABLE `ap_reactions` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `kind` enum('like','announce') NOT NULL DEFAULT 'like',
-  `actor_id` varchar(255) NOT NULL DEFAULT '',
+  `actor_id` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
   `object_id` varchar(255) NOT NULL DEFAULT '',
   `activity_id` varchar(255) NOT NULL DEFAULT '',
   `reaction_key` char(40) NOT NULL DEFAULT '',
@@ -851,8 +851,8 @@ CREATE TABLE `comments` (
   `parent_id` int(10) unsigned NOT NULL DEFAULT 0,
   `kind` enum('comment','question','answer') NOT NULL DEFAULT 'comment',
   `answer_of` int(10) unsigned NOT NULL DEFAULT 0,
-  `remote_actor` varchar(255) NOT NULL DEFAULT '',
-  `remote_id` varchar(255) NOT NULL DEFAULT '',
+  `remote_actor` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
+  `remote_id` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
   `like_count` int(10) unsigned NOT NULL DEFAULT 0,
   `announced_timestamp` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),

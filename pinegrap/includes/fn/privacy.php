@@ -1575,6 +1575,8 @@ function pg_privacy_erase_tables()
             'billing_phone_number'     => '',
             'billing_fax_number'       => '',
             'billing_email_address'    => '{token}',
+            'tax_number'               => '',
+            'tax_office'               => '',
             'cardholder'               => '',
             'card_number'              => '',
             'expiration_month'         => '',

@@ -148,6 +148,7 @@ function test_privacy_erase_tables_are_pinned()
 				'billing_company' => '', 'billing_address_1' => '', 'billing_address_2' => '',
 				'billing_city' => '', 'billing_state' => '', 'billing_zip_code' => '',
 				'billing_phone_number' => '', 'billing_fax_number' => '', 'billing_email_address' => '{token}',
+				'tax_number' => '', 'tax_office' => '',
 				'cardholder' => '', 'card_number' => '', 'expiration_month' => '', 'expiration_year' => '',
 				'cancellation_reason' => '', 'po_number' => '',
 				'card_verification_number' => '', 'custom_field_1' => '', 'custom_field_2' => '',

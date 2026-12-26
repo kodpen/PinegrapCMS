@@ -5837,6 +5837,7 @@ function output_menu($properties = false)
         case 'view_orders.php':
         case 'view_order.php':
         case 'edit_order_answers.php':
+        case 'edit_order_tax_number.php':
         case 'order_proof.php':
         case 'view_orders_for_contact.php':
         case 'add_order.php':
