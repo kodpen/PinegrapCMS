@@ -15,7 +15,7 @@ description: The Studio Assistant tab's Context row (five kinds, Compress, the f
 - The request card carries `context` (`pg_design_ai_context_view()`: percent, tone, kinds, summarised) and `compressible`.
 
 ## How does the fold work?
-- At 90 % of the window, or after Compress, `pg_design_ai_context_fold()` keeps the system prompt, the brief and the newest 2 rounds, and puts the work's list in one data block for the folded rounds. The card then shows "Older steps were summarised" over its list.
+- At 90 % of the window, or after Compress, `pg_design_ai_context_fold()` keeps the system prompt, the brief and the newest 2 rounds, and puts the work's list in one data block for the folded rounds. The card shows "Older steps were summarised".
 - Compress (`ai_compress`): the newest card's fold (Pinegrap AI, the asker: a running request at its next save, a stopped one keeps its last 6 transcript entries for "Go on") and the talk's mark (`ws_talk_compress()`).
 - `ai_compress` stands in the panel's list of assistant subs (`includes/panel/designer.php`) and the page cache's clean list (#14966).
 
