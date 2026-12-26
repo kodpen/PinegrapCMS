@@ -3341,7 +3341,7 @@
     "erp receipt (#{var:1}): {var:2} was taken in cash for {var:3} (cash rounding)": "encaissement erp (n° {var:1}) : {var:2} pris en espèces pour {var:3} (arrondi de caisse)",
     "erp receipt (#{var:1}): {var:2} was taken off invoice ({var:3}), as it went back with order #{var:4}": "encaissement erp (n° {var:1}) : {var:2} retirés de la facture ({var:3}), car rendus avec la commande n° {var:4}",
     "erp receipt was recorded": "encaissement erp enregistré",
-    "erp receipt {var:1} was e-mailed to {var:2}": "l'encaissement ERP {var:1} a été envoyé par e-mail à {var:2}",
+    "erp receipt {var:1} was e-mailed to {var:2}": "l’encaissement ERP {var:1} a été envoyé par e-mail à {var:2}",
     "erp reconciliation letter for account ({var:1}) was e-mailed to {var:2}": "lettre de rapprochement erp du compte ({var:1}) envoyée par e-mail à {var:2}",
     "erp reconciliation letter template was changed": "modèle de lettre de rapprochement erp modifié",
     "erp reconciliation letter template was reset": "modèle de lettre de rapprochement erp réinitialisé",
