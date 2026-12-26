@@ -33,7 +33,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_responses.php');
 // The calls made through the stand-in: sent (method, url, raw, body), the
 // answers as the loop reads them, the error sentences, whether the file was
 // loaded before and after. null where no process can be started.
-function workspace_model_responses_test_run($calls, $answers, $agent = array())
+function workspace_model_responses_test_run($calls, $answers, $agent = array(), $think = false)
 {
 	if (!function_exists('proc_open') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
 		return null;
@@ -42,7 +42,7 @@ function workspace_model_responses_test_run($calls, $answers, $agent = array())
 	$agent += array('provider' => 'openai', 'model' => 'm-1', 'name' => 'Helper', 'door_url' => '', 'key_plain' => 'stand-in-key-000');
 	$process = proc_open(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr -d error_reporting=-1 ' . escapeshellarg(__DIR__ . '/helpers/model_call_run.php'), array(array('pipe', 'r'), array('pipe', 'w'), array('pipe', 'w')), $pipes);
 	pg_assert_true(is_resource($process));
-	fwrite($pipes[0], (string) json_encode(array('agent' => $agent, 'calls' => $calls, 'answers' => $answers)));
+	fwrite($pipes[0], (string) json_encode(array('agent' => $agent, 'calls' => $calls, 'answers' => $answers, 'think' => $think)));
 	fclose($pipes[0]);
 	$said = (string) stream_get_contents($pipes[1]);
 	$errors = (string) stream_get_contents($pipes[2]);
@@ -348,6 +348,65 @@ function test_workspace_model_responses_refusals_in_either_order()
 	// The same refusal twice is not asked a third time.
 	$run = workspace_model_responses_test_run($calls, array($first, $sealed, $sealed, $last));
 	pg_assert_same(3, count($run['sent']));
+}
+
+/**
+ * "Think deeply": the reasoning's effort goes with the tools, the thought
+ * comes back with the next call, and a model that refuses the setting is
+ * asked without it, whichever fault it names first.
+ */
+function test_workspace_model_responses_think()
+{
+	$sampling = array('status' => 400, 'body' => array('error' => array('message' => "Unsupported parameter: 'temperature' is not supported with this model.", 'param' => 'temperature', 'code' => 'unsupported_parameter')));
+	$effort = array('status' => 400, 'body' => array('error' => array('message' => "Unsupported parameter: 'reasoning.effort' is not supported with this model.", 'param' => 'reasoning.effort', 'code' => 'unsupported_parameter')));
+	$sealed = array('status' => 400, 'body' => array('code' => 'invalid-argument', 'error' => 'Could not decrypt the provided encrypted_content.'));
+	$calls = array(
+		workspace_model_responses_test_payload(array(array('role' => 'user', 'content' => 'Go.'))),
+		workspace_model_responses_test_payload(array(array('role' => 'tool', 'tool_call_id' => 'c1', 'content' => 'Done'))),
+	);
+	$first = workspace_model_responses_test_answer(array(
+		workspace_model_responses_test_reasoning('rs_1', 'sealed-1'),
+		workspace_model_responses_test_call('c1', 'read_record', '{}'),
+	));
+	$last = workspace_model_responses_test_answer(array(workspace_model_responses_test_words('Fine.')));
+
+	foreach (array('openai', 'xai') as $provider) {
+		$agent = array('provider' => $provider);
+		$run = workspace_model_responses_test_run($calls, array($first, $last), $agent, true);
+
+		if ($run === null) {
+			return;
+		}
+
+		foreach ($run['sent'] as $sent) {
+			pg_assert_contains('/responses', $sent['url']);
+			pg_assert_same(array('effort' => 'high'), $sent['body']['reasoning'], $provider);
+			pg_assert_same(3000 + WS_MODEL_THINK_ROOM, $sent['body']['max_output_tokens'], $provider);
+			pg_assert_same(2, count($sent['body']['tools']), $provider);
+		}
+
+		pg_assert_contains('sealed-1', $run['sent'][1]['raw']);
+		pg_assert_same(array(true, 0), array($run['think'], $run['dropped']), $provider . ': thought through');
+
+		foreach (array(array($effort, $sampling), array($sampling, $effort)) as $refusals) {
+			$run = workspace_model_responses_test_run(array($calls[0]), array_merge($refusals, array($last)), $agent, true);
+			$body = $run['sent'][2]['body'];
+
+			pg_assert_same(3, count($run['sent']), $provider);
+			pg_assert_true(!isset($body['reasoning']) && !isset($body['temperature']), $provider);
+			pg_assert_same(3000, $body['max_output_tokens'], $provider);
+			pg_assert_same('Fine.', $run['answers'][0]['choices'][0]['message']['content'] ?? null, $provider);
+			pg_assert_same(array(false, 1), array($run['think'], $run['dropped']), $provider . ': not said to be thought through');
+		}
+
+		// Reasoning that can not be read costs the thought, not the setting.
+		$run = workspace_model_responses_test_run($calls, array($first, $sealed, $last), $agent, true);
+		pg_assert_same(array('effort' => 'high'), $run['sent'][2]['body']['reasoning'], $provider);
+		pg_assert_same(array(true, 0), array($run['think'], $run['dropped']), $provider);
+
+		$run = workspace_model_responses_test_run(array($calls[0]), array($last), $agent);
+		pg_assert_true(!isset($run['sent'][0]['body']['reasoning']), $provider . ': an ordinary question');
+	}
 }
 
 function test_workspace_model_responses_refused_model()

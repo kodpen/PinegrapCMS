@@ -571,7 +571,7 @@ function erp_accountant_collect($from, $to, $options = array())
                 (float) $expense['tax_rate'],
                 (int) $expense['tax_base'],
                 (int) $expense['total_base'],
-                $deductible ? lang('Yes') : lang('No'),
+                $deductible ? lang('Yes') : (erp_on_behalf_marked($expense) ? lang('No, paid on the customer\'s behalf') : lang('No')),
                 strtoupper((string) $expense['currency']),
                 (int) $expense['total_amount'],
                 $expense_statuses[(string) $expense['status']] ?? (string) $expense['status'],
@@ -600,6 +600,17 @@ function erp_accountant_collect($from, $to, $options = array())
             $item['net'],
             $item['tax_amount'],
         );
+    }
+
+    // What was paid on the customer's behalf stands under them: neither sales
+    // at 0 % nor tax the store may take back.
+    if (!empty($bucket['on_behalf'])) {
+        $vat_rows[] = array();
+        $vat_rows[] = array(array('v' => lang('Paid on the customer\'s behalf'), 't' => 'bold'));
+
+        foreach (erp_vat_sorted($bucket['on_behalf']) as $item) {
+            $vat_rows[] = array($kind_labels[$item['key']], erp_vat_tax_name($item), $item['rate'], count($item['documents']), $item['net'], $item['tax_amount']);
+        }
     }
 
     $output_vat = $summary['sales']['vat'] - $summary['sales_return']['vat'];

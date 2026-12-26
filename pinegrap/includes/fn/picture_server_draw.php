@@ -999,6 +999,8 @@ function pg_picture_tr_language_doc($doc, $texts, $code = null, $motion = false)
     $scenes = pg_picture_tr_language_scenes($doc);
     $repeats = array();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
     // A word met again was kept once, at its first node: its translation
     // is the one of its text (pg_picture_tr_anim_words()).
     foreach ($scenes as $scene) {
@@ -1056,6 +1058,8 @@ function pg_picture_tr_language_list($value)
  */
 function pg_picture_tr_language_scenes($doc)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
     $scenes = pg_picture_tr_anim_scenes($doc);
 
     if (!$scenes || ($scenes[0]['id'] === '') || !pg_picture_tr_language_list($doc['scenes'])) {
@@ -1127,6 +1131,8 @@ function pg_picture_tr_language_put(&$layers, $by, $code, $scene_id = null, $rep
     $source = array();
     $corrected = array();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
     foreach ($layers as $i => $layer) {
         $type = (is_array($layer) && isset($layer['type'])) ? $layer['type'] : '';
         $field = ($type === 'text') ? 'text' : (($type === 'sticker') ? 'label' : '');
@@ -1173,6 +1179,8 @@ function pg_picture_tr_language_put(&$layers, $by, $code, $scene_id = null, $rep
  */
 function pg_picture_tr_language_correction($layer, $code)
 {
+    pg_picture_load();
+
     if (!is_array($layer) || !isset($layer['type']) || ($layer['type'] !== 'text') || !isset($layer['corrections']) || !is_array($layer['corrections'])
         || !pg_image_edit_correction_code($code) || !array_key_exists($code, $layer['corrections'])) {
         return null;
@@ -1465,6 +1473,8 @@ function pg_picture_tr_server_plan($doc, $texts, $can, $until = 0.0, $code = nul
 {
     $none = array('error' => 'kind', 'plan' => null, 'fit' => 0);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
     // A photo is drawn on its base by the save's steps: a browser's work.
     if (pg_picture_tr_doc_kind($doc) !== 'canvas') {
         return $none;
@@ -1524,6 +1534,8 @@ function pg_picture_tr_server_draw_row($row, $can, $until, $fonts = 0.0)
     if (pg_folder_binned((int) $row['folder']) || pg_files_include_erp_document(array($file_id))) {
         return 'folder';
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
 
     $live = pg_picture_tr_live_doc($file_id, (string) $row['name']);
 
@@ -1614,6 +1626,9 @@ function pg_picture_tr_draw_due_with($languages, $budget, $query, $draw, $path =
         return microtime(true);
     };
     $summary = array('rows' => 0, 'drawn' => 0, 'left' => 0, 'stopped' => false);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
     $seen = pg_picture_tr_mark_token($path);
     $sql = pg_picture_tr_queue_sql($languages, 200, $animations);
     $rows = ($sql !== '') ? call_user_func($query, $sql) : array();
@@ -1668,6 +1683,8 @@ function pg_picture_tr_draw_due_with($languages, $budget, $query, $draw, $path =
 function pg_picture_tr_draw_due($budget = 20)
 {
     $none = array('rows' => 0, 'drawn' => 0, 'left' => 0, 'stopped' => false);
+
+    pg_picture_load();
 
     if (!pg_picture_tr_marked()) {
         return $none;

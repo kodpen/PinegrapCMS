@@ -937,6 +937,30 @@ function pg_pb_selected_images($posted = NULL)
 
 
 /**
+ * The alt texts changed on the Pictures card: each tile whose text was
+ * changed posts its picture's name with the text (pgPicsMenu.pure.altPosted()),
+ * so a save leaves the others as they are stored now.
+ *
+ * @param array $post
+ * @return array file name => text, '' for none
+ */
+function pg_pb_picture_alts_posted($post)
+{
+    $alts = array();
+
+    foreach (is_array($post['picture_alts'] ?? null) ? $post['picture_alts'] : array() as $row) {
+        $row = is_string($row) ? json_decode($row, true) : null;
+
+        if (is_string($row['name'] ?? null) && ($row['name'] !== '') && is_string($row['alt'] ?? null)) {
+            $alts[$row['name']] = $row['alt'];
+        }
+    }
+
+    return $alts;
+}
+
+
+/**
  * Insert a row from a column => value map.
  *
  * Column names never come from user input: callers pass literals from the
@@ -1058,8 +1082,9 @@ function pg_pb_managed_product_columns()
  * pg_request_unexpected_lists(): the ticked catalog groups and shipping
  * zones, the picked images, the bundle's items and quantities, each stock
  * location's count, the count it was drawn with and its shelf, the ticks
- * of an attribute a product can have several of, and the pictures of the
- * ways to look at the product with those the screen was opened with. Any
+ * of an attribute a product can have several of, the pictures of the ways to
+ * look at the product with those the screen was opened with, and the pictures'
+ * changed alt texts. Any
  * other field posted as a list makes the create and the edit screen refuse
  * the save, so a new list field is named here too.
  *
@@ -1071,6 +1096,7 @@ function pg_pb_list_fields()
         'allowed_zones' => 1,
         'catalog_group_ids' => 1,
         'selected_images' => 1,
+        'picture_alts' => 1,
         'bundle_item_product_id' => 1,
         'bundle_item_quantity' => 1,
         'stock_location' => 1,
@@ -1257,6 +1283,12 @@ function pg_pb_common_from_post($metric = null)
     // nothing and the stored class stays.
     if (pg_product_tax_class_drawn() && isset($_POST['tax_class'])) {
         $common['tax_class'] = pg_product_tax_class_parse($_POST['tax_class']);
+    }
+
+    // Paid on the customer's behalf (products.on_behalf): the write of a
+    // marked product sets its tax to none (pg_products_on_behalf_untax).
+    if (pg_schema_has('products', 'on_behalf')) {
+        $common['on_behalf'] = $switch('on_behalf');
     }
 
     // Pre-order (products.preorder, preorder_date): turning it on turns the
@@ -1890,7 +1922,7 @@ function pg_pb_create_group($group)
  * Create one product row plus its cross-reference rows.
  *
  * @param array $product   column => value, already prepared
- * @param array $relations keys: images, group_ids, zone_ids (every zone when
+ * @param array $relations keys: images, image_alts (file name => alt text), group_ids, zone_ids (every zone when
  *                         the key is absent or null, none for an empty list;
  *                         pg_pb_new_product_zone_ids()), attributes,
  *                         submit_form (the array the form fields are read from,
@@ -1976,11 +2008,9 @@ function pg_pb_create_product($product, $relations = array())
 
     pg_pb_save_submit_form_fields($product_id, $submit_form);
 
-    foreach (array_slice($images, 1) as $image) {
-        pg_pb_insert_row('products_images_xref', array(
-            'product'   => $product_id,
-            'file_name' => $image,
-        ));
+    if ($images) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures_write.php');
+        pg_product_images_write($product_id, $images, 'db', array(), $relations['image_alts'] ?? array());
     }
 
     foreach ($group_ids as $group_id) {
@@ -2174,6 +2204,7 @@ function pg_pb_save_new_product()
             'code'              => isset($_POST['code']) ? $_POST['code'] : '',
             'keywords'          => isset($_POST['keywords']) ? $_POST['keywords'] : '',
             'images'            => $images,
+            'image_alts'        => pg_pb_picture_alts_posted($_POST),
             'address_name'      => isset($_POST['address_name']) ? $_POST['address_name'] : '',
             'title'             => isset($_POST['title']) ? $_POST['title'] : '',
             'meta_description'  => isset($_POST['meta_description']) ? $_POST['meta_description'] : '',
@@ -2259,6 +2290,7 @@ function pg_pb_save_new_product()
 
     $product_id = pg_pb_create_product($product, array(
         'images'     => $single_images,
+        'image_alts' => pg_pb_picture_alts_posted($_POST),
         'group_ids'  => $catalog_group_ids,
         'zone_ids'   => $zone_ids,
         'attributes' => $single ? $single['attributes'] : array(),
@@ -3566,6 +3598,9 @@ function pg_pb_picture_upload_labels()
         'pic_menu_earlier'   => lang('Move earlier'),
         'pic_menu_later'     => lang('Move later'),
         'pic_menu_view'      => lang('View'),
+        'pic_menu_alt'       => lang('Alt text'),
+        'pic_menu_alt_help'  => lang('Says what the picture shows to people who cannot see it and to search engines.'),
+        'pic_menu_alt_done'  => lang('Done'),
         'pic_menu_replace'   => lang('Replace…'),
         'pic_menu_files'     => lang('Show in File Manager'),
         'pic_menu_remove'    => lang('Remove from product'),
@@ -3762,7 +3797,8 @@ function pg_pb_picture_rows($images)
  * printed as data-pg-* attributes for the tile's menu (pg_pics_menu.js); a
  * picture at an address is marked "Address", a deleted file "File is gone"
  * with an icon in place of a broken picture, one not every visitor can open
- * "Not public" (the fact 'closed').
+ * "Not public" (the fact 'closed'). The fact 'alt' is its alt text, on a
+ * product's pictures alone.
  *
  * @param string      $image    a stored file name, or a whole address
  * @param bool        $is_cover the first tile
@@ -3806,6 +3842,10 @@ function pg_pb_render_picture_tile($image, $is_cover = false, $base = null, $fac
 
     if (!empty($facts['closed'])) {
         $attributes .= ' data-pg-closed="1"';
+    }
+
+    if (isset($facts['alt'])) {
+        $attributes .= ' data-pg-alt="' . h($facts['alt']) . '"';
     }
 
     $marks = $is_cover ? '<span class="pg-pic-mark pg-pic-mark-cover"><i class="bi bi-star-fill" aria-hidden="true"></i>' . h(lang('Cover')) . '</span>' : '';
@@ -3871,7 +3911,9 @@ function pg_pb_render_pictures_closed_hint($shown, $feeds)
  *                       the options sheet opens, '' for none;
  *                       'user': the validate_user() row, for the Image
  *                       settings row;
- *                       'feeds': true where the product feeds send them
+ *                       'feeds': true where the product feeds send them;
+ *                       'alts': pg_product_picture_key() => alt text where
+ *                       the pictures have them, a product's
  * @return string
  */
 function pg_pb_render_image_picker($images = array(), $options = array())
@@ -3893,6 +3935,7 @@ function pg_pb_render_image_picker($images = array(), $options = array())
     foreach ($images as $index => $image) {
         $row = $rows[$image] ?? null;
         $facts = pg_pb_picture_facts($image, $row, $row ? pg_pb_picture_editable($row, $role, $folder_may) : false);
+        $facts['alt'] = is_array($options['alts'] ?? null) ? (string) ($options['alts'][mb_strtolower(trim($image), 'UTF-8')] ?? '') : null;
         $facts['closed'] = isset($closed[mb_strtolower(trim((string) $image), 'UTF-8')]);
         $output_tiles .= pg_pb_render_picture_tile($image, $index === 0, null, $facts);
     }
@@ -3933,7 +3976,7 @@ function pg_pb_render_image_picker($images = array(), $options = array())
     // than "folder" because the sheet sits inside the product form and would
     // otherwise be posted along with the product.
     return
-        '<section id="pg_pb_image_drop" class="card pg-pics' . (count($images) ? '' : ' is-empty') . '" aria-labelledby="pg_pb_pics_title" data-pg-ceiling="' . $ceiling . '">
+        '<section id="pg_pb_image_drop" class="card pg-pics' . (count($images) ? '' : ' is-empty') . '" aria-labelledby="pg_pb_pics_title" data-pg-ceiling="' . $ceiling . '"' . (is_array($options['alts'] ?? null) ? ' data-pg-alts' : '') . '>
             <div class="card-body">
                 <div class="pg-pics-head">
                     <h2 class="pg-title-section" id="pg_pb_pics_title">' . h(lang('Pictures')) . '</h2>
@@ -4389,6 +4432,60 @@ function pg_pb_render_switch($props)
         </div>
         ' . $output_help . '
         ' . $output_panel;
+}
+
+
+/**
+ * The switch of a product paid on the customer's behalf, beside its tax
+ * fields. While it is on "Taxable" is off and its rate and class are not
+ * posted; turned off again before the save, the screen shows what they held.
+ * The save of a marked product stores no tax
+ * (pg_products_on_behalf_untax), so a later unmark brings nothing back,
+ * which is what the sentence under the switch says.
+ *
+ * @return string
+ */
+function pg_pb_render_on_behalf_row()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_on_behalf.php');
+
+    $form_values = pg_pb_form_values();
+    $marked = !empty($form_values['on_behalf']);
+
+    return pg_pb_render_switch_row(
+        pg_pb_render_switch(array(
+            'id'    => 'on_behalf',
+            'name'  => 'on_behalf',
+            'label' => lang('Paid on the customer\'s behalf'),
+            'help'  => lang('Money you pay for the customer and pass on without earning on it, such as a court fee or a customs duty.')
+                . '<span id="on_behalf_note"' . ($marked ? '' : ' hidden') . '> ' . h(pg_product_on_behalf_note(array('on_behalf' => 1), false)) . '</span>',
+        )) . '
+        <script>
+        (function () {
+            var mark = document.getElementById("on_behalf");
+            var taxable = document.getElementById("taxable");
+            var note = document.getElementById("on_behalf_note");
+            var wasOn = false;
+            var apply = function () {
+                note.hidden = !mark.checked;
+                if (mark.checked === taxable.disabled) {
+                    return;
+                }
+                if (mark.checked) {
+                    wasOn = taxable.checked;
+                }
+                taxable.disabled = mark.checked;
+                taxable.checked = mark.checked ? false : wasOn;
+                document.querySelectorAll("#tax_rate, #tax_class").forEach(function (box) {
+                    box.disabled = mark.checked;
+                });
+                // Opens or shuts the panel of the rate.
+                taxable.dispatchEvent(new Event("change", { bubbles: true }));
+            };
+            mark.addEventListener("change", apply);
+            apply();
+        })();
+        </script>');
 }
 
 
@@ -6052,6 +6149,9 @@ function pg_pb_render_product_screen($values = array(), $context = array())
             </div>';
     }
 
+    // The mark of money paid on the customer's behalf (products.on_behalf).
+    $output_on_behalf_row = pg_schema_has('products', 'on_behalf') ? pg_pb_render_on_behalf_row() : '';
+
     // What the money boxes, the Enabled switch, the groups and the pictures
     // opened with, so the save leaves alone what nobody changed here
     // (pg_pb_drop_unchanged_columns(), pg_pb_keep_unmoved_links()).
@@ -6569,6 +6669,10 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     // Shipping switch off there is nothing to put in it, so no card.
     $output_shipping_card = '';
 
+    // The pictures' alt texts, once the update that stores them has run.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures_write.php');
+    $picture_alts = pg_product_pictures_ready() ? (array) $v('pg_pb_picture_alts', array()) : null;
+
     // The ways to look at the product, each option bound to one of the
     // pictures below; a new product has none yet.
     $output_view_fields = '';
@@ -6744,6 +6848,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                                         <div class="form-text" id="tax_rate_help">' . $output_tax_rate_help . '</div>
                                                     </div>' . $output_tax_class_field,
                                             )) .
+                                            $output_on_behalf_row .
                                             $output_compare_at_price .
                                             // Recurring lives here rather than in a card of its own:
                                             // it changes what the variant rows offer, so it has to be
@@ -6793,7 +6898,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                 // Stored images, cover first. On create this is
                                 // empty and the card draws its empty state.
                                 $v('selected_images', array()),
-                                array('tags_dialog' => 'image_code', 'user' => $user, 'feeds' => true)) . '
+                                array('tags_dialog' => 'image_code', 'user' => $user, 'feeds' => true, 'alts' => $picture_alts)) . '
 
                         <dialog class="dialog dialog-lg" id="image_code" aria-labelledby="image_code_title">
                                     <div class="dialog-header">
@@ -7811,13 +7916,14 @@ function pg_pb_load_product($product_id)
         $images[] = $row['image_name'];
     }
 
-    foreach (db_items("SELECT file_name FROM products_images_xref WHERE product = '" . e($product_id) . "'") as $image) {
-        if ($image['file_name'] != '') {
-            $images[] = $image['file_name'];
-        }
+    foreach (pg_product_more_images(array($product_id)) as $more) {
+        $images = array_merge($images, $more);
     }
 
     $row['selected_images'] = $images;
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures_write.php');
+    $row['pg_pb_picture_alts'] = pg_product_image_alts(array($product_id))[$product_id] ?? array();
 
     $row['catalog_group_ids'] = array();
 
@@ -8096,6 +8202,11 @@ function pg_pb_update_product($product_id)
         }
     }
 
+    // Rewritten, not appended: unticking has to mean something. Before the
+    // row, so the pictures it has are still read with their own cover.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures_write.php');
+    pg_product_images_write($product_id, $images, 'db', array(), pg_pb_picture_alts_posted($_POST));
+
     pg_pb_update_row('products', $row, 'id', $product_id);
 
     if ($stock_columns) {
@@ -8218,16 +8329,6 @@ function pg_pb_update_product($product_id)
         array_key_exists('enabled', $product)
             ? !empty($product['enabled'])
             : ((string) db_value("SELECT enabled FROM products WHERE id = '" . (int) $product_id . "'") === '1'));
-
-    // Rewritten, not appended: unticking has to mean something.
-    db("DELETE FROM products_images_xref WHERE product = '" . e($product_id) . "'");
-
-    foreach (array_slice($images, 1) as $image) {
-        pg_pb_insert_row('products_images_xref', array(
-            'product'   => $product_id,
-            'file_name' => $image,
-        ));
-    }
 
     // Only the groups added or taken off: a row the product stays in keeps
     // its sort order, featured mark and new date (pg_pb_group_links_change()).

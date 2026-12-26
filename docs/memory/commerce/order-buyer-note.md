@@ -20,7 +20,7 @@ module: order_note
 - View Order ("Buyer's note", above the shipments), the printed order, the packing slip of every recipient (nothing says which parcel a note is about), the Pack screen and a wave (`pick-pack-notes.md`), a public note in ShipWorks (`shipworks-order-feed.md`). No heading and no empty box without a note.
 - The order e-mail, of which the shop gets a copy: the generated receipt and the plain-text one print it. A designed page or a layout file that does not place it (`__order_notes`, `order_note`) gets it above the order, in the e-mail only: `pg_order_note_mail_html()`.
 - The buyer's own order, as "Your note": the printed summary (`order_invoice_print.php`), the classic My Account order page, the order view widget above the order when the design does not place it. All three open only to the order's own account (the summary to an administrator too; the widget also to the browser that has just ordered).
-- The orders export: `order_note`, the last column. There is no import of orders.
+- The orders export: `order_note`. There is no import of orders.
 - The API's order and the `order.created` webhook: `notes`.
 - The personal data export (every column of the order) and the erasure by hand, by request and by the retention rule (`pg_privacy_erase_tables()`), the audit trail's copy with it.
 

@@ -1247,7 +1247,11 @@ function pg_return_repeat_of($recent, $reason, $note, $requested, $now, $pieces 
    --------------------------------------------------------------------------- */
 
 /**
- * The quantities the returns of an order hold, per order line.
+ * The quantities the returns of an order hold, per order line, and those the
+ * buyer withdrew from online (includes/fn/withdrawals.php): a return opened
+ * from such a statement is about the same pieces, so the larger of the two
+ * counts. One query for an order without a statement, as its rows are asked
+ * for in the same one.
  *
  * @param int $order_id
  * @return array order item id => quantity
@@ -1255,6 +1259,7 @@ function pg_return_repeat_of($recent, $reason, $note, $requested, $now, $pieces 
 function pg_return_held($order_id)
 {
     $held = array();
+    $stated = pg_schema_has('order_withdrawals') && pg_schema_has('order_returns', 'withdrawal_id');
 
     $rows = db_items(
         "SELECT
@@ -1266,7 +1271,15 @@ function pg_return_held($order_id)
             order_return_items.quantity
         FROM order_returns
         JOIN order_return_items ON order_return_items.return_id = order_returns.id
-        WHERE order_returns.order_id = '" . (int) $order_id . "'");
+        WHERE order_returns.order_id = '" . (int) $order_id . "'" . ($stated ? "
+        UNION ALL
+        SELECT 'stated', 0, 0, 0, 0, 0 FROM order_withdrawals WHERE order_withdrawals.order_id = '" . (int) $order_id . "'" : ""));
+
+    if (in_array('stated', array_column((array) $rows, 'status'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
+
+        return pg_withdrawal_taken_of_order($order_id, false);
+    }
 
     foreach ($rows as $row) {
         if (pg_return_holds_goods($row)) {
