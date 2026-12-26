@@ -8489,6 +8489,11 @@ function pg_design_ai_store_proposals($row, $pages, $agent, $app_id, $channel_id
     $left_out = array();
     $kept = 0;
 
+    // An application reads what it made. One that knows what a plan of the
+    // person says is that person's alone, so it names none.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
+    $app_id = ws_ai_own_plans_told((int) ($row['id'] ?? 0)) ? 0 : (int) $app_id;
+
     // A request for the whole site makes one proposal a page, each with the
     // request's id: together they are its set.
     if ($site) {

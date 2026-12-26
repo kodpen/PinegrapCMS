@@ -1345,16 +1345,9 @@ function api_design_proposals_list($params) {
 
 	$out = array();
 
-	require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_calls.php');
-	$owner_id = (int)api_current_app()['owner']['id'];
-
 	foreach (api_rows("SELECT * FROM design_proposals WHERE " . $where . " ORDER BY id DESC LIMIT 50") as $row) {
 
-		if (!pg_design_ai_plans_kept($owner_id, $row)) {
-
-			$out[] = api_design_proposal_out($row);
-
-		}
+		$out[] = api_design_proposal_out($row);
 
 	}
 
@@ -1366,11 +1359,9 @@ function api_design_proposals_get($params) {
 
 	api_design_ready();
 
-	require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_calls.php');
 	$row = pg_design_ai_proposal($params['id']);
 
-	// One that may hold the words of a person's own plans is theirs alone.
-	if (!$row || pg_design_ai_plans_kept((int)api_current_app()['owner']['id'], $row)) {
+	if (!$row) {
 
 		api_fail_not_found(lang('Proposal'));
 

@@ -4,7 +4,7 @@
  *
  * Tests for "Read my plans" in the Page Design Studio's Assistant tab: the
  * plans of the person who asked and nobody else's, a proposal that may hold
- * their words read by its asker alone, the tool given only while the switch
+ * their words made in no application's name, the tool given only while the switch
  * is on, a stopped request's knowledge carried by "Go on", and the switch
  * and its sign in the tab (assets/js/pg_assistant_plans.js).
  *
@@ -27,12 +27,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_calls.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/design.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
-// The design routes' two readers of proposals and the marking of a request,
-// copied as asop_ over a page with three proposals: request 21 knows what
-// Ayşe's (3) plans say, request 22 does not, and one has no request.
+// The writer of a request's proposals and the marking of a request, copied as
+// asop_: request 21 knows what a plan of its asker says, request 22 does not.
 function assistant_studio_own_plans_load()
 {
 	static $loaded = false;
@@ -43,23 +41,16 @@ function assistant_studio_own_plans_load()
 
 	$loaded = true;
 	$answers = array(
-		'api_design_ready'          => '',
-		'api_design_page_or_fail'   => 'return array("page_id" => 40);',
-		'api_rows'                  => 'return array_values($GLOBALS["asop"]["proposals"]);',
-		'pg_design_ai_proposal'     => 'return $GLOBALS["asop"]["proposals"][(int) func_get_arg(0)] ?? null;',
-		'api_design_proposal_out'   => 'return func_get_arg(0)["summary"];',
-		'api_ok_list'               => '$GLOBALS["asop"]["out"] = func_get_arg(0);',
-		'api_ok'                    => '$GLOBALS["asop"]["out"] = func_get_arg(0);',
-		'api_fail_not_found'        => 'throw new Exception("not found");',
-		'api_current_app'           => 'return array("id" => 5, "owner" => array("id" => $GLOBALS["asop"]["reader"], "role" => 1));',
+		'pg_design_ai_is_site_request' => 'return false;',
+		'pg_design_ai_in_steps'     => 'return false;',
+		'pg_design_ai_proposal_create' => '$GLOBALS["asop"]["made"][] = func_get_arg(0)["app_id"]; return array("ok" => true);',
 		'ws_talk_work_file'         => 'return $GLOBALS["asop"]["files"][(int) func_get_arg(0)] ?? array("lines" => array());',
 		'ws_talk_work_file_change'  => '$id = (int) func_get_arg(0); $change = func_get_arg(1); $GLOBALS["asop"]["files"][$id] = $change($GLOBALS["asop"]["files"][$id] ?? array("lines" => array()));',
 		'ws_ai_own_plans_since'     => 'return $GLOBALS["asop"]["since"];',
 		'ws_ai_own_plans_on'        => 'return $GLOBALS["asop"]["on"];',
 		'db_items'                  => 'return array(array("id" => 30, "channel_id" => 6, "status" => "queued"));',
-		'lang'                      => 'return func_get_arg(0);',
 	);
-	$copied = array('api_design_proposals_list', 'api_design_proposals_get', 'pg_design_ai_plans_kept', 'ws_ai_own_plans_told', 'ws_ai_own_plans_mark_read', 'ws_ai_own_plans_keep');
+	$copied = array('pg_design_ai_store_proposals', 'ws_ai_own_plans_told', 'ws_ai_own_plans_mark_read', 'ws_ai_own_plans_keep');
 	$code = '';
 
 	foreach ($answers as $name => $body) {
@@ -73,38 +64,23 @@ function assistant_studio_own_plans_load()
 	eval(preg_replace('/(?<![A-Za-z0-9_])(' . implode('|', array_merge(array_keys($answers), $copied)) . ')\(/', 'asop_$1(', $code));
 }
 
-function assistant_studio_own_plans_site($reader)
+function assistant_studio_own_plans_site()
 {
 	assistant_studio_own_plans_load();
-	$GLOBALS['asop'] = array('reader' => $reader, 'out' => null, 'on' => false, 'since' => 0,
-		'files' => array(21 => array('own_plans_read' => 1), 22 => array('own_plans' => 1)),
-		'proposals' => array(
-			1 => array('id' => 1, 'request_id' => 21, 'requested_by' => 3, 'summary' => 'You see the dentist at ten.'),
-			2 => array('id' => 2, 'request_id' => 22, 'requested_by' => 3, 'summary' => 'The heading is larger.'),
-			3 => array('id' => 3, 'request_id' => 0, 'requested_by' => 3, 'summary' => 'An application\'s own.'),
-		));
+	$GLOBALS['asop'] = array('made' => array(), 'on' => false, 'since' => 0,
+		'files' => array(21 => array('own_plans_read' => 1), 22 => array('own_plans' => 1)));
 }
 
-// A second designer of the same page, through an application or a connection
-// of their own, is given no proposal that may hold the words of a plan.
+// Another person: neither by the key of the assistant's own application,
+// which reads what it made, nor in the tab.
 function test_assistant_studio_own_plans_second_person()
 {
-	foreach (array(3 => array('You see the dentist at ten.', 'The heading is larger.', 'An application\'s own.'), 4 => array('The heading is larger.', 'An application\'s own.')) as $reader => $seen) {
-		assistant_studio_own_plans_site($reader);
-		asop_api_design_proposals_list(array('id' => 40));
-		pg_assert_same($seen, $GLOBALS['asop']['out'], 'the page\'s proposals for ' . $reader);
+	assistant_studio_own_plans_site();
+	$pages = array(array('page_id' => 40, 'ops' => array(), 'summary' => 'You see the dentist at ten.'));
 
-		$answer = '';
-
-		try {
-			asop_api_design_proposals_get(array('id' => 1));
-			$answer = $GLOBALS['asop']['out'] === $seen ? '' : (string) $GLOBALS['asop']['out'];
-		} catch (Exception $refused) {
-			$answer = $refused->getMessage();
-		}
-
-		pg_assert_same(($reader === 3) ? 'You see the dentist at ten.' : 'not found', $answer, 'by its id for ' . $reader);
-	}
+	asop_pg_design_ai_store_proposals(array('id' => 21, 'requested_by' => 3), $pages, 'ai', 7);
+	asop_pg_design_ai_store_proposals(array('id' => 22, 'requested_by' => 3), $pages, 'ai', 7);
+	pg_assert_same(array(0, 7), $GLOBALS['asop']['made'], 'one that knows a plan names no application, another its own');
 
 	// The tab: neither the request nor its proposal (designer_ai_calls_test.php
 	// tries every call); the plans tool refuses another person's talk.
@@ -120,7 +96,7 @@ function test_assistant_studio_own_plans_second_person()
 // too: the new request is kept in as the one that read it.
 function test_assistant_studio_own_plans_go_on()
 {
-	assistant_studio_own_plans_site(3);
+	assistant_studio_own_plans_site();
 	asop_ws_ai_own_plans_keep(90, 3);
 	pg_assert_false(isset($GLOBALS['asop']['files'][30]), 'nothing read, the switch off');
 
