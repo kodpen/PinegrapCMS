@@ -488,7 +488,7 @@ function ws_ai_new_settle($row, $state)
 
             if (!$checked['ok']) {
                 $why = preg_replace('/^changes\[0\]: /', '', (string) $checked['error']);
-                $left[] = array('name' => ws_ai_new_called($change), 'why' => $why, 'said' => ws_ai_new_labelled($why, ws_change_types()[(string) $change['type']] ?? array()));
+                $left[] = array('name' => ws_ai_new_called($change), 'why' => $why, 'said' => ws_ai_new_labelled($why, ws_change_types()[(string) $change['type']] ?? array(), (string) $change['type']));
                 continue;
             }
 
@@ -558,10 +558,18 @@ function ws_ai_new_called($change)
  *
  * @param string $why
  * @param array  $kind a kind of ws_change_types()
+ * @param string $type its name
  * @return string
  */
-function ws_ai_new_labelled($why, $kind)
+function ws_ai_new_labelled($why, $kind, $type = '')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+
+    // A field an assistant knows by another name, first.
+    foreach (ws_change_fields_renamed()[$type] ?? array() as $key => $name) {
+        $why = preg_replace('/(?<![\w.])' . preg_quote($name, '/') . '(?![\w.:])/u', $key, $why);
+    }
+
     foreach ((array) ($kind['fields'] ?? array()) + (array) ($kind['create'] ?? array()) as $name => $field) {
         if ((strpos((string) $name, '_') !== false) || in_array($name, (array) ($kind['required'] ?? array()), true)) {
             $why = preg_replace('/(?<![\w.])' . preg_quote((string) $name, '/') . '(?![\w.:])/u', str_replace(array('\\', '$'), array('\\\\', '\\$'), (string) $field[2]), $why);

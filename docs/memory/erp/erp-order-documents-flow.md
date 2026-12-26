@@ -4,7 +4,7 @@ description: The order screen's documents card (includes/erp/order_flow.php): th
 ---
 
 ## What does the card show?
-- `erp_order_flow_card()` on `view_order.php` (`#erp_order_documents`): the order's invoice, its e-document (e-Fatura or e-Arşiv, `erp_order_flow_edoc_kind()` from `erp_edoc_invoice_expected_kind()`), the delivery note and its e-Delivery Note. A cancelled or refunded order adds the reverse steps (erp-order-cancel-and-refund.md).
+- `erp_order_flow_card()` on `view_order.php` (`#erp_order_documents`): the order's invoice, its e-document (e-Fatura or e-Arşiv, `erp_order_flow_edoc_kind()` from `erp_edoc_invoice_expected_kind()`), the delivery note and e-Delivery Note. A cancelled or refunded order adds the reverse steps (erp-order-cancel-and-refund.md).
 - `erp_order_flow_state($order_id)` → steps with state `done | ready | waiting | blocked | unavailable | later`, a reason, links, and `next`. Without a provider the two e-document steps are not drawn (unless an earlier one took this order).
 
 ## How does a step run?

@@ -362,6 +362,7 @@ function erp_api_routes()
             'returns' => array('list' => 'ErpAccountTransaction'),
             'summary' => 'An account statement',
             'description' => 'The ledger rows of one account, oldest first: opening balance, invoices, returns, receipts, payments, adjustments and exchange differences. direction is debit when the account came to owe more and credit when it paid or was credited; amount is in the row currency and amount_base in the store currency. The running balance is the caller\'s sum, so a page can be resumed with the cursor.',
+            'details' => 'held_deposit marks a deposit that is to be given back, and closes_deposit the row that gives one back or cancels it: name them apart from what is owed, as the account\'s statement does. What is still held is held_deposits of GET /erp/accounts/{id}.',
             'params' => array_merge(array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'from', 'in' => 'query', 'type' => 'datetime', 'description' => 'Rows dated on or after this day.'),
@@ -1839,7 +1840,7 @@ function erp_api_routes()
             'handler' => 'erp_api_stock_plan_list',
             'returns' => array('list' => 'ErpStockPlanRow'),
             'summary' => 'Stock plan: when each product runs out and what to order',
-            'description' => 'The plan worked out every night for each product that tracks stock (not bundles): units_per_day, season, supplier and lead_days; days_left, runout_date and order_by_date from the night\'s stock; quantity to order to cover lead, safety and cover days less stock and open purchase orders. state: runs_out, order_now, soon (order within 14 days), fine or no_history. dead marks unsold stock, dead_value its average cost in kurus. Read only. Cursor paged by product id.',
+            'description' => 'The plan worked out every night for each product that tracks stock (not bundles): units_per_day, season, supplier and lead_days; days_left, runout_date and order_by_date from the night\'s stock; quantity to order to cover lead, safety and cover days less stock and open purchase orders. state: runs_out, order_now, soon (order within 14 days), fine or no_history. dead marks unsold stock, dead_value its worth at the exact average cost, in minor units. Read only. Cursor paged by product id.',
             'details' => 'units_per_day is what it sold a day over its last 56 days in stock; season last year\'s change for the coming weeks (1 when too little was sold); supplier the account of its latest purchase invoice or order; lead_days the days that supplier takes (lead_source: measured from its last orders, typed on its account card, or none). order_by_date is the run-out day less the lead time and the safety days. runs_out: it runs out before goods can come; no_history: too little sold to plan, the minimum stock applies. dead is true when it is in stock and has not sold for the dead-stock days; dead_value is null when no cost is known. closed_quantity is the units at stock locations closed to sale, which the plan leaves out. Nothing is ordered from here.',
             'params' => array_merge(array(
                 array('name' => 'state', 'in' => 'query', 'type' => 'enum', 'values' => array('runs_out', 'order_now', 'soon', 'fine', 'no_history')),
@@ -1874,7 +1875,8 @@ function erp_api_routes()
             'handler' => 'erp_api_stock_moves',
             'returns' => array('list' => 'ErpStockMove'),
             'summary' => 'Stock movements from documents',
-            'description' => 'What purchase invoices, typed sales invoices, their returns and their cancellations did to stock and cost: one row per document line. unit_cost and cost_total are in the store currency; 0 on a sale or a sales return means that no cost was known. A sales invoice written from an order carries a movement for its cost only - the order already took the goods out - and says so with stock_effect none. Stock counts are not movements and do not appear here; see /erp/stock-counts. Cursor paged by id, oldest first.',
+            'description' => 'What purchase invoices, typed sales invoices, their returns and their cancellations did to stock and cost: one row per document line. unit_cost, unit_cost_exact (the cost itself, as text) and cost_total are in the store currency; unit_cost_exact and cost_total both 0 on a sale or its return: no cost was known. A sales invoice written from an order carries a movement for its cost only, with stock_effect none: the order already took the goods out. Stock counts do not appear here; see /erp/stock-counts. Cursor paged by id, oldest first.',
+            'details' => 'unit_cost is rounded to whole minor units. A screw at 0.0085 has unit_cost 1 and unit_cost_exact 0.0085, one at 0.004 has unit_cost 0 and a cost that is known: work with unit_cost_exact. It has up to six decimals, since a cost can be a quotient. cost_total is an amount, in whole minor units.',
             'params' => array_merge(array(
                 array('name' => 'product_id', 'in' => 'query', 'type' => 'int', 'min' => 1),
                 array('name' => 'invoice_id', 'in' => 'query', 'type' => 'int', 'min' => 1),

@@ -22,7 +22,7 @@ module: product_parts
 - About 1,300 characters more in `propose_change`, which is offered only when a request's words call for changes (`workspace-ai-step-size.md`). The text depends on the site's fields alone, so it is the same from one request to the next.
 
 ## What are the fields called on screen?
-- The product kind's labels in `ws_change_types()` are "Product ID / SKU" (`name`) and "Product Name" (`short_description`), so change cards, the record drawer, decisions and flows say what Edit Product says (`commerce/product-name-label.md`). A product group and a variant set keep "Name" and "Short description".
+- The product kind's labels in `ws_change_types()` are "Product ID / SKU" (`name`) and "Product Name" (`short_description`), so change cards, the record drawer, decisions and flows say what Edit Product says (`commerce/product-name-label.md`). An assistant knows the second as `product_name` and is refused `short_description`; every field is told with its label (`workspace-change-field-labels.md`). A product group and a variant set have "Product Group Name" and "Short Description".
 
 ## Tests?
 - `tests/workspace_ai_product_guide_test.php`: a product, stock, product group or variant set field of a kind without words fails it, plain text aside.

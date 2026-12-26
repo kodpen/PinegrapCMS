@@ -307,6 +307,7 @@ take('changes', array('ws_changes_input', 'ws_changes_store', 'ws_change_store_r
 take('agent_tiers', array('ws_change_asks_fields', 'ws_change_asks_always', 'ws_change_row_names', 'ws_change_row_asks_always', 'ws_change_standing_kinds', 'ws_change_standing_permission', 'ws_agent_undo_asked'));
 take('assist_card', array('ws_assist_decide_all_takes'));
 take('change_order_documents');
+take('change_fields');
 take('change_chain');
 take('change_chain_steps');
 take('change_chain_card');

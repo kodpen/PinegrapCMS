@@ -3488,6 +3488,7 @@
     "Without tax only where the tax exemption certificate holds; the other items are taxed.": "Yalnızca vergi muafiyeti belgesinin geçerli olduğu yerde vergisizdir; diğer ürünlerden vergi alınır.",
     "Without tax, added at the total (sales-tax countries)": "Vergisiz, toplamda eklenir (satış vergisi uygulanan ülkeler)",
     "Without the deposit, {var:1} is owed in all.": "Depozito hariç toplam borç {var:1} tutarındadır.",
+    "Without the deposits:": "Depozitolar hariç:",
     "Without the goods": "Ürünler geri istenmeden",
     "Without the goods: nothing is sent back and you can refund at once, for goods that arrived broken, for example. It counts for every item of this return. To have only some of them back, record two returns.": "Ürünler istenmeden: hiçbir şey geri gönderilmez ve ücreti hemen iade edebilirsiniz; örneğin ürünler kırık geldiyse. Bu iadedeki her ürün için geçerlidir. Yalnız bir kısmını geri almak için iki ayrı iade kaydedin.",
     "Without the person": "Kişi bilgisi olmadan",

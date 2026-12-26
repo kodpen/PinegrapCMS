@@ -272,6 +272,47 @@ JS
 	pg_assert_same(true, $result['condition'], 'the whole condition, exceptions or not');
 }
 
+function test_list_table_js_rows_drawn_before_their_count()
+{
+	$result = list_table_js_test_node(<<<'JS'
+function list(uncounted) {
+	var d = Object.create(T.Driver.prototype), heard = null;
+	d.uncounted = uncounted; d.total = 0; d.painted = 0; d.whole = 0;
+	d.root = { addEventListener: function (name, run) { heard = (name === 'pg-list-table:counted') ? run : null; } };
+	d.paint = function () { d.painted++; };
+	d.replace = function () { d.whole++; };
+	d.countLater();
+	d.say = function (detail) { if (heard) { heard({ detail: detail }); } };
+	return d;
+}
+var out = {}, d = list(true);
+d.selectAll(); out.before = d.whole;
+d.say({}); out.nothing = d.uncounted;
+d.say({ total: 1187, now: 1700000000 });
+out.after = [d.total, d.counted, d.uncounted, d.painted];
+d.selectAll(); out.whole = d.whole;
+d = list(true);
+d.setTotal(12, 1700000005, 7);
+d.say({ total: 1187, now: 1700000000 });
+out.searched = [d.total, d.newest, d.painted];
+d = list(false);
+d.say({ total: 5, now: 1 }); out.known = d.total;
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(0, $result['before'], 'no Select all of rows nobody counted');
+	pg_assert_same(true, $result['nothing'], 'an answer without a number is no count');
+	pg_assert_same(array(1187, 1700000000, false, 1), $result['after'], 'the number and its moment');
+	pg_assert_same(1, $result['whole'], 'Select all from then on');
+	pg_assert_same(array(12, 7, 0), $result['searched'], 'a search that came first keeps its own count');
+	pg_assert_same(0, $result['known'], 'a counted list does not listen');
+}
+
 function test_list_table_js_lazy_columns()
 {
 	$result = list_table_js_test_node(<<<'JS'

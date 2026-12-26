@@ -24,7 +24,7 @@ description: A receipt or supplier payment marked "Deposit, to be given back": h
 - A cheque the bank has not paid is not given back here; it goes back on its own screen, or a bounce would return it twice.
 
 ## What does the API say?
-- `POST /erp/receipts` takes `held_deposit`. A receipt answers `held_deposit`, `deposit_left`, `gives_back_receipt_id`, and `unallocated` 0 for a deposit; an account `held_deposits`; aging and the dashboard's `top_overdue` `held_deposit`; the late fee `held_deposits`. No route gives back or sets against: that is a person's step in the panel.
+- `POST /erp/receipts` takes `held_deposit`. A receipt answers `held_deposit`, `deposit_left`, `gives_back_receipt_id`, and `unallocated` 0 for a deposit; an account `held_deposits`; a ledger row `held_deposit` and `closes_deposit`; aging and the dashboard's `top_overdue` `held_deposit`; the late fee `held_deposits`. No route gives back or sets against: that is a person's step in the panel.
 
 Tests: `tests/erp_held_deposit_test.php`.
 
