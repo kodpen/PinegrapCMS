@@ -550,9 +550,10 @@ function pg_notification_visible($notification, $rights)
 		return ((defined('ERP_ENABLED') && ERP_ENABLED) && $rights['manage_erp']);
 	}
 
-	// A repeating invoice that ended or was not written, and what a customer
-	// did with a sales quote through its link: for whoever may use the ERP.
-	if (in_array($action, array('erp_invoice_repeat', 'erp_quote_signed', 'erp_quote_declined', 'erp_quote_change'), true)) {
+	// A repeating invoice that ended or was not written, a repeating expense
+	// that was left out, and what a customer did with a sales quote through
+	// its link: for whoever may use the ERP.
+	if (in_array($action, array('erp_invoice_repeat', 'erp_expense_repeat', 'erp_quote_signed', 'erp_quote_declined', 'erp_quote_change'), true)) {
 		return ((defined('ERP_ENABLED') && ERP_ENABLED) && $rights['manage_erp']);
 	}
 
@@ -1577,6 +1578,35 @@ function pg_notification_display($notification, $reader_role = null)
 		}
 
 		$display['url']         = ((int) $repeat['source_invoice_id'] > 0) ? 'edit_erp_invoice.php?id=' . (int) $repeat['source_invoice_id'] . '#erp-recurring' : 'erp_invoice_recurrences.php';
+		$display['icon']        = 'assets/images/notification-general.png';
+		$display['badge']       = 'assets/images/notification-general-badge.png';
+		$display['glyph']       = 'bi-arrow-repeat';
+		$display['action']      = $action;
+
+	} elseif ($action == 'erp_expense_repeat') {
+
+		// form_id is the repeat and order_total the date left out
+		// (erp_alert_expense_repeat(), includes/erp/alerts.php). The link
+		// opens the repeat's card on the expense it started from. An expense
+		// may have no supplier and no description: it is then called by its
+		// category, as on the Expenses screen.
+		$repeat = db_item("SELECT r.source_expense_id, r.supplier, r.description, c.name AS category_name
+			FROM erp_expense_recurrences r
+			LEFT JOIN erp_expense_categories c ON c.id = r.category_id
+			WHERE r.id = '" . (int) ($notification['form_id'] ?? 0) . "' LIMIT 1");
+		$repeat = is_array($repeat) ? $repeat : array();
+		$name   = lang('Expense');
+
+		foreach (array('supplier', 'description', 'category_name') as $column) {
+			if (trim((string) ($repeat[$column] ?? '')) !== '') {
+				$name = trim((string) $repeat[$column]);
+				break;
+			}
+		}
+
+		$display['title']       = lang('A repeating expense was left out');
+		$display['description'] = lang(array('string' => '{var:1}: the expense of {var:2} was not written, as the books are locked for that day. The repeat goes on without it.', 'vars' => array(h($name), h(prepare_form_data_for_output((string) ($notification['order_total'] ?? ''), 'date', false)))));
+		$display['url']         = ((int) ($repeat['source_expense_id'] ?? 0) > 0) ? 'edit_erp_expense.php?id=' . (int) $repeat['source_expense_id'] . '#erp-recurring' : 'erp_expenses.php';
 		$display['icon']        = 'assets/images/notification-general.png';
 		$display['badge']       = 'assets/images/notification-general-badge.png';
 		$display['glyph']       = 'bi-arrow-repeat';
