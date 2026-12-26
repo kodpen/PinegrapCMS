@@ -5,7 +5,8 @@
  * With double opt-in on, a form writes the person's yes to marketing e-mail
  * only when they press the button on confirm_subscription.php: every door that
  * sends a form (pg_form_contact_part(), includes/fn/form_gives.php) and the
- * press itself (pg_fs_confirm(), includes/fn/form_subscription.php).
+ * press itself (pg_fs_confirm(), includes/fn/form_subscription.php). With
+ * single opt-in the yes is written before the join is announced.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -120,7 +121,25 @@ function test_double_opt_in_yes_is_written_at_the_press_at_every_door()
 		'single opt-in, refused before' => array(array('double' => 0, 'refused' => true),
 			array('sent' => '1 in 6', 'send_trace' => array('created', 'joined 6 at 1'), 'other' => '0 in ')),
 		'single opt-in with a fee' => array(array('double' => 0, 'door' => 'fee'),
-			array('sent' => '0 unasked in ', 'paid' => '1 in 6')),
+			array('sent' => '0 unasked in ', 'paid' => '1 in 6', 'send_trace' => array('created', 'granted marketing', 'joined 6 at 1'))),
+		'single opt-in with a fee, the payment recorded twice' => array(array('double' => 0, 'door' => 'fee', 'twice' => 1),
+			array('paid' => '1 in 6', 'send_trace' => array('created', 'granted marketing', 'joined 6 at 1'))),
+		'single opt-in with a fee, a member whose e-mail is off' => array(array('double' => 0, 'door' => 'fee', 'contact' => 71),
+			array('sent' => '0 in ', 'paid' => '1 in 6', 'send_trace' => array('granted marketing', 'joined 6 at 1'))),
+		'single opt-in with a fee, the question answered no' => array(array('double' => 0, 'door' => 'fee', 'contact' => 71, 'field' => array(true, 0, false)),
+			array('paid' => '0 in 6', 'send_trace' => array('refused marketing', 'joined 6 at 0'))),
+		'single opt-in with a fee, refused before, the question answered no' => array(array('double' => 0, 'door' => 'fee', 'refused' => true, 'field' => array(true, 0, false)),
+			array('paid' => '0 in 6', 'send_trace' => array('refused marketing', 'created', 'joined 6 at 0'), 'other' => '0 in ')),
+		'single opt-in with a fee, refused on another contact before the payment' => array(array('double' => 0, 'door' => 'fee', 'refused_unpaid' => true),
+			array('paid' => '0 unasked in 6', 'send_trace' => array('created', 'joined 6 at 0'))),
+		'single opt-in, a member whose e-mail is off, sent twice' => array(array('double' => 0, 'contact' => 71, 'again' => 1),
+			array('sent' => '1 in 6', 'send_trace' => array('granted marketing', 'joined 6 at 1'))),
+		'single opt-in, a member who left the list' => array(array('double' => 0, 'contact' => 71, 'left' => true),
+			array('sent' => '1 in 6', 'send_trace' => array('granted group:6', 'granted marketing', 'joined 6 at 1'))),
+		'single opt-in, a member who left the list, the question ticked' => array(array('double' => 0, 'contact' => 71, 'left' => true, 'field' => array(true, 1, false)),
+			array('sent' => '1 in 6', 'send_trace' => array('granted marketing', 'granted group:6', 'joined 6 at 1'))),
+		'single opt-in, a member who left the list, the question answered no' => array(array('double' => 0, 'contact' => 71, 'left' => true, 'field' => array(true, 0, false)),
+			array('sent' => '0 in 6', 'send_trace' => array('refused marketing', 'joined 6 at 0, left'))),
 	) as $door => $case) {
 		$seen = _double_opt_in_door($case[0]);
 
