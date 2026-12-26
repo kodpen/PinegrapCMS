@@ -1511,18 +1511,43 @@ function erp_edoc_parasut_legacy_invoice_check($value, $get, $invoice = array())
  *
  * @param string $text
  * @param string $sku  products.name, '' when there is none
- * @return string  At most 255 characters
+ * @param int    $limit
+ * @return string  At most $limit characters, 255 at Paraşüt
  */
-function erp_edoc_parasut_line_text($text, $sku = '')
+function erp_edoc_parasut_line_text($text, $sku = '', $limit = 255)
 {
     $text = trim((string) $text);
     $sku = erp_line_code_shown($sku, $text);
 
     if (($sku === '') || (mb_strlen($sku) > 200)) {
-        return mb_substr($text, 0, 255);
+        return mb_substr($text, 0, $limit);
     }
 
-    return trim(mb_substr($text, 0, 255 - mb_strlen($sku) - 3) . ' (' . $sku . ')');
+    return trim(mb_substr($text, 0, max(0, $limit - mb_strlen($sku) - 3)) . ' (' . $sku . ')');
+}
+
+/**
+ * What the invoice takes out at Paraşüt where a line goes as one piece
+ * (erp_line_at_its_price()): the pieces sent, not the quantity the sale
+ * took, so a card opened for it starts from a stock that agrees. Pure.
+ *
+ * @param array $lines  the lines as they are sent
+ * @param array $taken  parasut_invoice_stock_taken()
+ * @return array [product id => units]
+ */
+function erp_edoc_parasut_pieces_taken($lines, $taken)
+{
+    $sent = parasut_stock_taken_units($lines);
+
+    foreach ($lines as $line) {
+        $product_id = (int) ($line['product_id'] ?? 0);
+
+        if (isset($line['one_piece'], $taken[$product_id], $sent[$product_id])) {
+            $taken[$product_id] = $sent[$product_id];
+        }
+    }
+
+    return $taken;
 }
 
 /**
@@ -1530,7 +1555,8 @@ function erp_edoc_parasut_line_text($text, $sku = '')
  * documentation. Unit prices are VAT-exclusive; the discount travels as the
  * line's rate when that rate is its only discount, as its amount otherwise.
  * Paraşüt multiplies the quantity and the unit price, so a line whose own
- * total is not their product goes at a price and a discount that come to it
+ * total is not their product goes at a price and a discount that come to it,
+ * one priced finer than a hundredth as one piece at its total
  * (erp_line_at_its_price()).
  * Where Paraşüt's VAT on a rate's whole amount is not the ERP's line VAT, the
  * rate's amount moves by a kurus or so to keep the ERP's total
@@ -1563,6 +1589,7 @@ function erp_edoc_parasut_invoice_payload($invoice, $lines, $contact_id)
     // What the invoice's sale already took out of Pinegrap's count, per
     // product: a card a line opens starts from the stock before the invoice.
     $taken = parasut_invoice_stock_taken($invoice, $lines);
+    $taken = erp_edoc_parasut_pieces_taken($lines, $taken);
     $skus = erp_line_product_codes($lines);
 
     foreach ($lines as $index => $line) {
@@ -1578,11 +1605,12 @@ function erp_edoc_parasut_invoice_payload($invoice, $lines, $contact_id)
         // sum). The typed rate alone, with no campaign, goes as the rate.
         $discount_rate = (float) ($line['discount_rate'] ?? 0);
         $as_rate = ($discount_rate > 0) && ((float) ($line['offer_discount_rate'] ?? 0) <= 0);
+        $figures = isset($line['one_piece']) ? ' ' . erp_line_pieces_text($line['one_piece']) : '';
         $attributes = array(
             'quantity' => (float) $line['quantity'],
             'unit_price' => erp_edoc_parasut_money((int) $line['unit_price']),
             'vat_rate' => (float) $line['tax_rate'],
-            'description' => erp_edoc_parasut_line_text((string) $line['description'], $skus[(int) ($line['product_id'] ?? 0)] ?? ''),
+            'description' => erp_edoc_parasut_line_text((string) $line['description'], $skus[(int) ($line['product_id'] ?? 0)] ?? '', 255 - mb_strlen($figures)) . $figures,
             'discount_type' => $as_rate ? 'percentage' : 'amount',
             'discount_value' => $as_rate ? $discount_rate : erp_edoc_parasut_money((int) ($line['discount_amount'] ?? 0)),
         );
@@ -1810,7 +1838,8 @@ function erp_edoc_parasut_detail_ids($body)
  */
 function erp_edoc_parasut_detail_count($lines)
 {
-    $lines = array_values((array) $lines);
+    // As they are written: a line's shape decides where a kurus goes.
+    $lines = array_map('erp_line_at_its_price', array_values((array) $lines));
 
     return count($lines) + count(erp_edoc_parasut_vat_shift($lines)['extra']);
 }

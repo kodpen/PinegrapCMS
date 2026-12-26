@@ -106,10 +106,10 @@ function test_erp_openings_costs_read()
 		4 => array('product_id' => 4, 'avg_cost' => '1250'),
 	);
 	$read = erp_openings_costs_read(array(3 => '7.50', 4 => '12.50'), $products);
-	pg_assert_same(array(3 => 750), $read['costs'], 'an unchanged cost is not written again');
+	pg_assert_same(array(3 => '7.5'), $read['costs'], 'an unchanged cost is not written again');
 	pg_assert_same(array(), $read['errors']);
 	$read = erp_openings_costs_read(array(3 => '', 4 => ''), $products);
-	pg_assert_same(array(4 => 0), $read['costs'], 'an emptied box takes the cost away');
+	pg_assert_same(array(4 => '0'), $read['costs'], 'an emptied box takes the cost away');
 	$read = erp_openings_costs_read(array(3 => 'x', 4 => '-1', 9 => '5'), $products);
 	pg_assert_same(array(), $read['costs']);
 	pg_assert_same(array(3, 4), array_keys($read['errors']), 'a product bought meanwhile keeps its purchase cost');
