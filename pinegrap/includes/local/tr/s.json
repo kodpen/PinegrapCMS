@@ -7614,7 +7614,7 @@
     "Switched on, but no usable Hostname is saved: nothing is redirected.": "Açık, ancak kullanılabilir bir Sunucu Adı kayıtlı değil: hiçbir şey yönlendirilmiyor.",
     "Switched on, but the account cannot be used": "Açık, ama hesap kullanılamıyor",
     "Switched on, but the provider is not connected": "Açık, ancak sağlayıcı bağlı değil",
-    "Switching a rule or changing its period asks for a new dry run and your yes.": "Bir kuralı açıp kapatmak ya da süresini değiştirmek yeni bir deneme çalıştırması ve onayınızı gerektirir.",
+    "Switching a rule, changing its period or its ticks asks for a new dry run and your yes.": "Bir kuralı açıp kapatmak, süresini ya da işaretlerini değiştirmek yeni bir deneme çalıştırması ve onayınızı gerektirir.",
     "Switzerland": "İsviçre",
     "Switzerland VAT": "İsviçre KDV",
     "Syllabus Row": "Müfredat Satırı",

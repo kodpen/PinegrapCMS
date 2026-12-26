@@ -212,6 +212,7 @@
     "Kept {var:1} day{suffix:1} after their last change: a fixed period, the agenda keeps the rest": "Conservé {var:1} jour(s) après la dernière modification : une durée fixe, l’agenda conserve le reste",
     "Kept {var:1} day{suffix:1}, at most {var:2} rows": "Conservé {var:1} jour(s), {var:2} lignes au plus",
     "Kept {var:1} year{suffix:1}": "Conservé {var:1} an(s)",
+    "Kept {var:1} year{suffix:1} after they arrived: a fixed period": "Conservés {var:1} an(s) après leur réception : une durée fixe",
     "Kept {var:1} year{suffix:1}, the answer in force always: a fixed period, as proof of consent": "Conservé {var:1} an(s), la réponse en vigueur toujours : une durée fixe, comme preuve du consentement",
     "Kept {var:1} year{suffix:1}; the answer in force always": "Conservé {var:1} an(s) ; la réponse en vigueur toujours",
     "Kept: leave empty to keep it": "Conservé : laissez vide pour ne pas le changer",

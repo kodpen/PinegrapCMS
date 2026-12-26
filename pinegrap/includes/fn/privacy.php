@@ -1369,8 +1369,9 @@ function pg_privacy_erase_tables()
         // The person's rooms in the Workspace stay with what was said in
         // them; the names the software wrote there and the tie to the record
         // that goes do not (pg_privacy_ws_names_scope()). An e-mail, SMS or
-        // WhatsApp conversation stays whole, so ws_mail_conversations and
-        // ws_mail_items are no entries.
+        // WhatsApp conversation stays whole: only the retention rule names
+        // conversations to this entry, an erasure never does.
+        'ws_mail_conversations' => array('last' => 1, 'files' => 'pg_privacy_mail_conversations_erase', 'find' => array('id' => 'mail_conversation_ids'), 'action' => 'delete', 'fields' => array()),
         // The lines read the guest's name and the room, the channel's name the
         // guest's, the room is found by the channel's tie: hence the marks.
         'ws_own_lines' => array('table' => 'ws_messages', 'find' => array('id' => 'ws_line_ids'), 'action' => 'anonymise', 'fields' => array(
@@ -1809,6 +1810,7 @@ function pg_privacy_erase_labels()
         'consent_log'                  => lang('Consents'),
         'ws_approval_guests'           => lang('Workspace approvals'),
         'ws_events'                    => lang('Customer visits'),
+        'ws_mail_conversations'        => lang('Customer conversations'),
         'ws_own_lines'                 => lang('Lines the Workspace wrote with the name'),
         'ws_guest_sessions'            => lang('Browser sessions of Workspace guests'),
         'ws_channels'                  => lang('Workspace channels about the person'),

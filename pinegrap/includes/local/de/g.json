@@ -1148,6 +1148,7 @@
     "general job corrected the rating of {var:1} product(s) from their reviews": "der allgemeine Job hat die Bewertung von {var:1} Produkt(en) anhand ihrer Rezensionen korrigiert",
     "general job created {var:1} shipping label(s) for paid orders": "der allgemeine Job hat {var:1} Versandetikett(en) für bezahlte Bestellungen erstellt",
     "general job deleted the Data table rows a flow had added for form submissions past their period: {var:1}": "Der allgemeine Job hat von einem Ablauf für Formulareinsendungen hinzugefügte Zeilen der Datentabelle nach Ablauf ihrer Frist gelöscht: {var:1}",
+    "general job deleted the customer conversations past their period: {var:1}": "Der allgemeine Job hat Kundengespräche nach Ablauf ihrer Frist gelöscht: {var:1}",
     "general job deleted {var:1} object(s) of deleted or replaced files from the object store": "der allgemeine Job hat {var:1} Objekt(e) gelöschter oder ersetzter Dateien aus dem Objektspeicher gelöscht",
     "general job ended the pre-order of {var:1} product(s)": "der allgemeine Job hat die Vorbestellung von {var:1} Produkt(en) beendet",
     "general job ended the undo of {var:1} imported item(s) older than 30 days": "der allgemeine Job hat das Rückgängigmachen von {var:1} importierten Elementen beendet, die älter als 30 Tage sind",

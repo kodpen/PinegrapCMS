@@ -7425,7 +7425,7 @@
     "Switched on, but no usable Hostname is saved: nothing is redirected.": "Eingeschaltet, aber es ist kein verwendbarer Hostname gespeichert: Nichts wird weitergeleitet.",
     "Switched on, but the account cannot be used": "Eingeschaltet, aber das Konto kann nicht verwendet werden",
     "Switched on, but the provider is not connected": "Eingeschaltet, aber der Anbieter ist nicht verbunden",
-    "Switching a rule or changing its period asks for a new dry run and your yes.": "Das Umschalten einer Regel oder das Ändern ihres Zeitraums verlangt einen neuen Probelauf und Ihr Ja.",
+    "Switching a rule, changing its period or its ticks asks for a new dry run and your yes.": "Das Umschalten einer Regel oder das Ändern ihres Zeitraums oder ihrer Häkchen verlangt einen neuen Probelauf und Ihr Ja.",
     "Switzerland": "Schweiz",
     "Switzerland VAT": "MwSt. Schweiz",
     "Syllabus Row": "Lehrplanzeile",

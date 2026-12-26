@@ -207,7 +207,7 @@ function scope()
 {
 	$phones = array_merge(isset(state::$gone['orders']) ? array() : array('123', '456'), isset(state::$gone['contacts']) ? array() : array('789'));
 
-	return array('tokens' => array('t1'), 'contact_ids' => array(7), 'user_ids' => array(9), 'order_ids' => array(3, 4), 'phones' => $phones, 'meant' => null, 'public_addresses' => array());
+	return array('tokens' => array('t1'), 'contact_ids' => array(7), 'user_ids' => array(9), 'order_ids' => array(3, 4), 'mail_conversation_ids' => array(5), 'phones' => $phones, 'meant' => null, 'public_addresses' => array());
 }
 
 /** One press: what is kept is read back, as another request would. */
