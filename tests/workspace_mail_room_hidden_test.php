@@ -138,6 +138,10 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/assistant_talk_side.php::ws_talk_side_talks'   => array('talk'),
 		// The person's conversations with their assistants, by the kind.
 		'includes/workspace/assistant_conversations.php::ws_conversation_talks' => array('talk'),
+		// The files in a talk folder of the person's own, by the kind; the
+		// line New conversation wrote, by the talk's rows already read.
+		'includes/workspace/assistant_conversations_view.php::ws_conversation_files_seen' => array('talk'),
+		'includes/workspace/assistant_talk_view.php::ws_talk_marks'        => array('id'),
 		// The Assistant column's picker: when each of the person's own talks
 		// had its last line, by the kind.
 		'includes/fn/assistant_panel.php::pg_assistant_panel_lasts'        => array('talk'),
