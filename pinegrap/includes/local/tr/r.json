@@ -3132,6 +3132,7 @@
     "Run the store and the books": "Mağazayı ve muhasebeyi yürütme",
     "Run the test": "Testi çalıştır",
     "Run the tool {var:1} of @{var:2}": "@{var:2} sunucusunun {var:1} aracını çalıştır",
+    "Run the update again: in the control panel open Settings, Jobs, Repair Software and choose \"Run the database upgrade steps again\". The next update runs them too.": "Güncellemeyi yeniden çalıştırın: kontrol panelinde Ayarlar, İşler, Yazılımı Onar'ı açın ve \"Veritabanı yükseltme adımlarını yeniden çalıştır\" seçeneğini seçin. Sonraki güncelleme de bu adımları çalıştırır.",
     "Run the upgrade to use this setting.": "Bu ayarı kullanmak için yükseltmeyi çalıştırın.",
     "Run these in a terminal. The second opens the sign-in in your browser.": "Bunları bir terminalde çalıştırın. İkincisi oturum açma sayfasını tarayıcınızda açar.",
     "Run this flow now, without waiting for its time": "Bu akışı zamanını beklemeden şimdi çalıştır",
