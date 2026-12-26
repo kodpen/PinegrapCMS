@@ -102,6 +102,8 @@ function ws_task_assignees_map($ids)
 	return $out;
 }
 function ws_can_see_task($viewer, $task, $people = null) { return true; }
+function ws_tasks_ahead($viewer, $rows, $assignees = null, $drawn = true) { return array(); }
+function ws_tasks_ahead_end($before) { }
 function ws_task_is_open($status) { return in_array($status, array('todo', 'doing', 'waiting'), true); }
 function ws_task_number($id) { return 'T-' . $id; }
 function ws_user_department_ids($id) { return array(); }

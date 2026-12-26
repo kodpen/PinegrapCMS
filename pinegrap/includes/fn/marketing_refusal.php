@@ -60,6 +60,29 @@ function pg_marketing_answers_refuse(array $answers, $file_yes)
 }
 
 /**
+ * Whether an address refused marketing e-mail before: a contact on file opted
+ * out of it, or its last recorded answer is a refusal, also one whose contact
+ * is gone. Ask it before a new contact of the address is written.
+ *
+ * @param string $address
+ * @param int    $except  a contact whose own refusal at a checkout does not
+ *                        count: the guest who gave it is at the box again
+ * @return bool
+ */
+function pg_marketing_address_refused($address, $except = 0)
+{
+    if (trim((string) $address) === '') {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_unasked.php');
+
+    return ((int) db_value("SELECT COUNT(*) FROM contacts WHERE (" . pg_email_address_sql('email_address', $address) . ") AND " . pg_contact_refused_sql()
+            . (((int) $except > 0) ? (" AND (id != '" . (int) $except . "')") : '')) > 0)
+        || pg_marketing_refused_before($address, 'email', false, '', $except);
+}
+
+/**
  * Whether an import has to leave an address opted out for an answer given
  * before. The log is read by its index on the token.
  *
@@ -69,9 +92,10 @@ function pg_marketing_answers_refuse(array $answers, $file_yes)
  *                         switch of a file without the column
  * @param string $number   for sms the number of the row (pg_sms_number()): an
  *                         erasure keeps a refusal for a number too
+ * @param int    $except   pg_marketing_address_refused()
  * @return bool
  */
-function pg_marketing_refused_before($address, $channel, $file_yes, $number = '')
+function pg_marketing_refused_before($address, $channel, $file_yes, $number = '', $except = 0)
 {
     $tokens = array(pg_privacy_person_token((string) $address));
 
@@ -94,7 +118,8 @@ function pg_marketing_refused_before($address, $channel, $file_yes, $number = ''
             (consent_log.person_token IN ('" . implode("', '", array_map('e', $tokens)) . "'))
             AND (consent_log.channel = '" . e((string) $channel) . "')
             AND (consent_log.purpose = 'marketing')
-            AND (consent_log.status IN ('granted', 'refused'))");
+            AND (consent_log.status IN ('granted', 'refused'))"
+            . (((int) $except > 0) ? (" AND NOT ((consent_log.contact_id = '" . (int) $except . "') AND (consent_log.source = 'checkout'))") : ''));
 
     return pg_marketing_answers_refuse(array_map(function ($row) {
         return array(

@@ -2808,14 +2808,11 @@ function get_express_order_content($properties) {
                     $form->assign_field_value('referral_source', $contact['lead_source']);
                 }
 
-                if ($order['opt_in'] == 1) {
-                    $form->assign_field_value('opt_in', '1');
-                } else {
-                    $form->assign_field_value('opt_in', '');
-                }
-
-                // The SMS box starts ticked, as the e-mail box of a new order does.
-                $form->assign_field_value('opt_in_sms', '1');
+                // Both start ticked on a new order, empty over the buyer's refusal.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_opt_in.php');
+                $box_contact = array('id' => $contact_id, 'email_address' => $contact['email_address']);
+                $form->assign_field_value('opt_in', pg_marketing_box_value('email', $box_contact, $order['opt_in']));
+                $form->assign_field_value('opt_in_sms', pg_marketing_box_value('sms', $box_contact, '1'));
 
                 // If the visitor is logged in and not ghosting and the visitor has selected
                 // that he/she does not want his/her contact info updated with the billing info
@@ -5479,14 +5476,10 @@ function get_express_order_content($properties) {
                     $form->set('referral_source', $contact['lead_source']);
                 }
 
-                if ($order['opt_in'] == 1) {
-                    $form->set('opt_in', '1');
-                } else {
-                    $form->set('opt_in', '');
-                }
-
-                // The SMS box starts ticked, as the e-mail box of a new order does.
-                $form->set('opt_in_sms', '1');
+                // Both start ticked on a new order, empty over the buyer's refusal.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_opt_in.php');
+                $form->set('opt_in', pg_marketing_box_value('email', $contact, $order['opt_in']));
+                $form->set('opt_in_sms', pg_marketing_box_value('sms', $contact, '1'));
 
                 // If the visitor is logged in and the visitor has selected
                 // that he/she does not want his/her contact info updated with the billing info

@@ -824,6 +824,10 @@ function api_order_full($id) {
 
 	$items = array();
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_forms.php');
+
+	$made = pg_order_made_forms_api($id, (array)(api_current_app()['owner'] ?? null), api_current_scopes());
+
 	$answers = api_order_item_answers($id);
 
 	$correctable = api_order_answers_correctable($id, array_keys($answers));
@@ -845,6 +849,9 @@ function api_order_full($id) {
 			'product_title'  => pg_product_title_text($item['line_name']),
 			'catalogue_name' => ($item['catalogue_name'] === null) ? null : $item['catalogue_name'],
 			'ship_to_id'     => ((int)$item['ship_to_id'] > 0) ? (int)$item['ship_to_id'] : null,
+			// The form records the line made when the order completed
+			// (GET /forms/{form_id}/submissions/{id}).
+			'made_submissions' => isset($made[(int)$item['id']]) ? $made[(int)$item['id']] : array(),
 			'quantity'       => (int)$item['quantity'],
 			'price'          => api_money($item['price']),
 			// The tax on the whole line, not on one unit. price stays per unit,
@@ -2170,7 +2177,9 @@ function api_order_return_present($row, $reasons = null, $windows = array(), $pa
 			'fit_quantity'    => isset($item['fit_quantity']) ? (int)$item['fit_quantity'] : null,
 			'fit_location_id' => !empty($item['fit_location_id']) ? (int)$item['fit_location_id'] : null,
 			// Which pieces of the line, null while it was not said.
-			'pieces'          => !empty($item['pieces']) ? $item['pieces'] : null
+			'pieces'          => !empty($item['pieces']) ? $item['pieces'] : null,
+			// The variant the customer wants instead, null for money back.
+			'exchange_product_id' => !empty($item['exchange_product_id']) ? (int)$item['exchange_product_id'] : null
 		);
 
 	}
@@ -2392,18 +2401,24 @@ function api_orders_returns($params) {
 // pieces, when given, is a list of the line's unit numbers; which of them may
 // come back is the model's too (pg_return_pieces_check()).
 //
-// Returns ok, error, quantities and pieces (order item id => numbers).
+// exchange_product_id, when given, is the variant wanted instead; whether it
+// may be asked for is the model's (pg_return_exchange_check()).
+//
+// Returns ok, error, quantities, pieces (order item id => numbers) and exchange
+// (order item id => product id).
 function api_order_returns_lines($items) {
 
 	$refuse = function ($error) {
 
-		return array('ok' => false, 'error' => $error, 'quantities' => array(), 'pieces' => array());
+		return array('ok' => false, 'error' => $error, 'quantities' => array(), 'pieces' => array(), 'exchange' => array());
 
 	};
 
 	$quantities = array();
 
 	$pieces = array();
+
+	$exchange = array();
 
 	foreach ((array)$items as $item) {
 
@@ -2444,9 +2459,23 @@ function api_order_returns_lines($items) {
 
 		}
 
+		if (isset($item['exchange_product_id'])) {
+
+			$wish = $item['exchange_product_id'];
+
+			if (!(is_int($wish) || (is_string($wish) && ctype_digit($wish))) || ((int)$wish < 1)) {
+
+				return $refuse(lang('exchange_product_id is the id of the product wanted instead, or null for money back.'));
+
+			}
+
+			$exchange[(int)$line] = (int)$wish;
+
+		}
+
 	}
 
-	return array('ok' => true, 'error' => '', 'quantities' => $quantities, 'pieces' => $pieces);
+	return array('ok' => true, 'error' => '', 'quantities' => $quantities, 'pieces' => $pieces, 'exchange' => $exchange);
 
 }
 
@@ -2616,6 +2645,7 @@ function api_orders_returns_create($params) {
 		'source'         => 'api',
 		'user_id'        => (int)$app['owner']['id'],
 		'pieces'         => $lines['pieces'],
+		'exchange'       => $lines['exchange'],
 		'customer_rules' => (isset($params['customer_rules']) && $params['customer_rules']),
 		'no_delivery'    => $no_delivery
 	);
@@ -2651,7 +2681,7 @@ function api_orders_returns_create($params) {
 
 	foreach ($checked['lines'] as $item_id => $quantity) {
 
-		$detail['items'][] = array('order_item_id' => (int)$item_id, 'quantity' => (int)$quantity, 'pieces' => !empty($checked['pieces'][$item_id]) ? $checked['pieces'][$item_id] : null);
+		$detail['items'][] = array('order_item_id' => (int)$item_id, 'quantity' => (int)$quantity, 'pieces' => !empty($checked['pieces'][$item_id]) ? $checked['pieces'][$item_id] : null, 'exchange_product_id' => !empty($checked['exchange'][$item_id]) ? (int)$checked['exchange'][$item_id] : null);
 
 	}
 
@@ -2723,7 +2753,8 @@ function api_order_return_schema() {
 			'quantity'        => 'integer',
 			'fit_quantity'    => 'integer?',
 			'fit_location_id' => 'integer?',
-			'pieces'          => 'integer[]?'
+			'pieces'          => 'integer[]?',
+			'exchange_product_id' => 'integer?'
 		)),
 		'stock_moves'     => array(array(
 			'order_item_id' => 'integer',
@@ -2862,6 +2893,10 @@ function api_order_schema() {
 			'product_title'  => 'string',
 			'catalogue_name' => 'string?',
 			'ship_to_id'     => 'integer?',
+			'made_submissions' => array(array(
+				'id'      => 'integer',
+				'form_id' => 'integer'
+			)),
 			'quantity'       => 'integer',
 			'price'          => 'integer',
 			'tax'            => 'integer',

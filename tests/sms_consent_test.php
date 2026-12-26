@@ -188,7 +188,7 @@ function test_sms_consent_checkout_screens()
 		pg_assert_true($after($source, "' . \$output_opt_in . '", "' . \$output_opt_in_sms . '"), $file . ': table row after the e-mail box');
 		pg_assert_true(strpos($source, 'pg_consent_sms_checkout_row($form)') !== false, $file . ': table row with its mark');
 		pg_assert_true(strpos($source, "'opt_in_sms' => \$opt_in_sms,") !== false, $file . ': layout told');
-		pg_assert_true(strpos($source, "'opt_in_sms', '1')") !== false, $file . ': starts ticked');
+		pg_assert_true(strpos($source, "'opt_in_sms', pg_marketing_box_value('sms', ") !== false, $file . ': starts as the refusal says');
 	}
 
 	foreach (array('includes/templates/billing_information.php', 'includes/templates/express_order.php') as $file) {

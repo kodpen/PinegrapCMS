@@ -21,7 +21,7 @@ module: privacy_request_form, support_requests
 
 ## What else does My Account list, and by what?
 - By the account or its contact, never by the address: orders and event tickets (`pg_order_rights_orders_sql()`), bookings, subscriptions, store credit, volunteering, referral and affiliate code, courses, ERP documents, chats.
-- By the address, asking for the proof already: submitted forms ([[submitter-email-access]]; in My Account's own list those staff typed in for the address's contact, [[submission-for-the-customer]]), e-mail preferences (`pg_email_account_proven()`), linking a membership.
+- By the address, asking for the proof already: submitted forms ([[submitter-email-access]]; in My Account's own list those staff typed in for the address's contact, [[submission-for-the-customer]]), e-mail preferences, boxes and save ([[email-answers-own-contacts]]), linking a membership.
 
 ## Tests?
 - `tests/account_speaks_for_proven_address_test.php`.

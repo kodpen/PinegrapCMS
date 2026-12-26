@@ -44337,6 +44337,16 @@ select.pg-input:is([multiple], [size]:not([size="1"])) {
   font-size: var(--pg-text-meta);
   color: var(--pg-fg-3);
 }
+/* A count that comes after the screen, its waiting mark first: the place is
+   as wide as the widest count can be, so nothing moves when it arrives. It
+   holds the mark's hidden text, which would otherwise widen the page beside a
+   strip that scrolls. */
+.pg-seg-count-late {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--pg-seg-count-width, 4ch);
+}
 /* A control of icon segments (.pg-seg-icons): each segment has its icon
    and a .pg-seg-label; below 576 px only the chosen one shows its label,
    the others their icon, the label kept for screen readers. */

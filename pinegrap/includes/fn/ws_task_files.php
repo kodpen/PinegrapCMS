@@ -484,20 +484,39 @@ function ws_task_files_resolve($viewer, $file_ids)
  */
 function ws_task_files_detail($viewer, $task)
 {
-    $task_id = (int) $task['id'];
-    $read = ws_task_files_read($viewer, ws_task_file_refs_map(array($task_id)));
-    $read = $read[$task_id] ?? array('files' => array(), 'product_url' => '');
-    $stored = (int) ($task['cover_file_id'] ?? 0);
-    $cover = ws_task_cover_choice($stored, ws_task_files_thumbs($read['files']), $read['product_url']);
-    $shown = $cover ? (int) $cover['file_id'] : 0;
+    return ws_task_files_details($viewer, array($task))[(int) $task['id']];
+}
 
-    $files = array_map(function ($file) use ($shown) {
-        $file['cover'] = ($shown > 0) && ((int) $file['id'] === $shown);
+/**
+ * ws_task_files_detail() of several tasks, their files read together.
+ *
+ * @param array   $viewer
+ * @param array[] $tasks
+ * @return array task id => files, cover, cover_file_id
+ */
+function ws_task_files_details($viewer, $tasks)
+{
+    $read = ws_task_files_read($viewer, ws_task_file_refs_map(array_column($tasks, 'id')));
+    $out = array();
 
-        return $file;
-    }, $read['files']);
+    foreach ($tasks as $task) {
+        $of_task = $read[(int) $task['id']] ?? array('files' => array(), 'product_url' => '');
+        $stored = (int) ($task['cover_file_id'] ?? 0);
+        $cover = ws_task_cover_choice($stored, ws_task_files_thumbs($of_task['files']), $of_task['product_url']);
+        $shown = $cover ? (int) $cover['file_id'] : 0;
 
-    return array('files' => $files, 'cover' => $cover, 'cover_file_id' => $stored);
+        $out[(int) $task['id']] = array(
+            'files' => array_map(function ($file) use ($shown) {
+                $file['cover'] = ($shown > 0) && ((int) $file['id'] === $shown);
+
+                return $file;
+            }, $of_task['files']),
+            'cover'         => $cover,
+            'cover_file_id' => $stored,
+        );
+    }
+
+    return $out;
 }
 
 /**
@@ -705,15 +724,7 @@ function ws_task_files_messages($viewer, $file_ids)
 
     $rows = (array) db_items("SELECT id, channel_id, file_id FROM ws_messages
         WHERE file_id IN (" . implode(',', $file_ids) . ") AND deleted_at = 0 ORDER BY id");
-    $readable = array();
-
-    foreach ($rows as $row) {
-        $channel_id = (int) $row['channel_id'];
-
-        if (!isset($readable[$channel_id])) {
-            $readable[$channel_id] = ws_can_read_channel($viewer, ws_channel($channel_id));
-        }
-    }
+    $readable = ws_channels_readable($viewer, array_column($rows, 'channel_id'));
 
     // A message of an earlier version of a conversation is kept as it was.
     if (function_exists('ws_message_in_past')) {
