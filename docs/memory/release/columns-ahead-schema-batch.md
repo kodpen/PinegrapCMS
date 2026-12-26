@@ -21,7 +21,6 @@ description: Tables and columns 2026.11.0 adds in one PR (#21213) before the job
 | `ws_agents.hourly_max` | architect, `decisions-made-schema-121.md` | #21106 |
 | `order_items.tax_reason` | poll 545 | #21157 |
 | table `order_refund_attempts` | poll 501 | #21172 |
-| `product_attribute_options.meaning_value` | poll 548 | branch `feature/attribute-option-meaning-value` |
 | table `order_return_item_parts`; its `kept_amount`; `order_item_components.unit_price` | polls 552; 553 | the return of a set by its parts |
 | table `ws_time_rates` | poll 558 | the stored hourly rate of tracked time |
 
