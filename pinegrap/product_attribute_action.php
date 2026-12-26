@@ -316,6 +316,27 @@ switch ($action) {
             WHERE product_attribute_id = '" . $attribute_id . "'
                 AND label = '" . e($label) . "'");
 
+        // The kind may ask something of the options: numbers alone, or only
+        // one. Read and written under the lock of a change of the kind, which
+        // ends with the request.
+        if (pg_product_attribute_several_ready() && !pg_product_attribute_several_lock()) {
+            pg_paa_error(lang('Another change to the attributes of the shop is being saved. Please try again in a moment.'));
+        }
+
+        pg_product_attribute_settings(true);
+        $kind = pg_product_attribute_setting($attribute_id);
+
+        // A number typed is one of the attribute's or a new one: both screens
+        // tick what comes back.
+        if ($kind['kind'] === PG_ATTRIBUTE_KIND_NUMBER) {
+            $numbers = (array) db_items("SELECT id, label, amount FROM product_attribute_options WHERE product_attribute_id = '" . $attribute_id . "' ORDER BY sort_order, id");
+            $found_id = pg_product_attribute_number_option($label, $numbers);
+
+            if ($found_id > 0) {
+                pg_paa_respond(array('id' => $found_id, 'label' => (string) array_column($numbers, 'label', 'id')[$found_id], 'found' => true));
+            }
+        }
+
         // The collation tells I from ı, so "KIRMIZI" passed beside "Kırmızı";
         // the attribute screens' fold is applied as well.
         $existing_labels = array();
@@ -328,19 +349,12 @@ switch ($action) {
             pg_paa_error(lang('Sorry, the name that you entered is already in use, so please enter a different name.'));
         }
 
-        // The kind may ask something of the options: numbers alone, or only
-        // one. The message is shown with .text(). Read and written under the
-        // lock of a change of the kind, which ends with the request.
-        if (pg_product_attribute_several_ready() && !pg_product_attribute_several_lock()) {
-            pg_paa_error(lang('Another change to the attributes of the shop is being saved. Please try again in a moment.'));
-        }
-
-        pg_product_attribute_settings(true);
+        // The message is shown with .text().
         $kind_options = array_map(function ($existing_label) {
             return array('label' => $existing_label, 'touched' => false);
         }, $existing_labels);
         $kind_options[] = array('label' => $label, 'touched' => true);
-        $kind_refusal = pg_product_attribute_options_refusal(pg_product_attribute_setting($attribute_id)['kind'], $kind_options, false);
+        $kind_refusal = pg_product_attribute_options_refusal($kind['kind'], $kind_options, false);
 
         if ($kind_refusal !== '') {
             pg_paa_error($kind_refusal);
@@ -367,7 +381,7 @@ switch ($action) {
 
         // Rendered by the same function that drew the chips already on screen,
         // and ticked — the operator added this option in order to use it.
-        $option['html'] = pg_pb_render_option_chip($option, TRUE);
+        $option['html'] = pg_pb_render_option_chip($option, TRUE, $kind);
 
         pg_paa_respond($option);
 

@@ -1113,7 +1113,7 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
     } elseif (!empty($found['choose'])) {
         $out['status'] = 'choose';
     } else {
-        $document = pg_privacy_export_document($found['person'], pg_privacy_export_collect($found), array());
+        $document = pg_privacy_export_document($found['person'], pg_privacy_export_collect($found, (int) ($operator['id'] ?? 0)), array());
         $out['unsure_forms'] = $document['unsure_forms'] ?? array();
         $out['raw'] = array('counts' => pg_privacy_export_counts($document));
         $out['lists'] = pg_privacy_request_gather_lists($mode, $out['raw']);

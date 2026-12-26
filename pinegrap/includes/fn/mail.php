@@ -1654,6 +1654,7 @@ function pg_auto_campaign_unless_named($body, $format, array $fields, array $nam
 // due_profile_id: The one profile the campaign is made of, now: the caller has
 // already counted its schedule (pg_access_ending_mails_run()).
 // purpose: 'commercial' or 'transactional' for the profiles of that purpose alone.
+// profile_id: The one profile to make a campaign of, on its own schedule.
 // contact_id: The ID of the contact that generated the action.
 // email_address: You can pass an email address for recipient, instead of the contact above.
 // If you pass both, then the contact email address will be used.
@@ -1697,6 +1698,7 @@ function pg_auto_campaigns_write($properties)
         'order_id'                         => '',
         'due_profile_id'                   => 0,
         'purpose'                          => '',
+        'profile_id'                       => 0,
         'contact_id'                       => '',
         'email_address'                    => '',
         'fields'                           => array(),
@@ -1800,6 +1802,8 @@ function pg_auto_campaigns_write($properties)
             AND (email_campaign_profiles.action_item_id = '" . e($action_item_id) . "')
 
             " . (($due_profile_id > 0) ? "AND (email_campaign_profiles.id = '" . $due_profile_id . "')" : '') . "
+
+            " . (((int) $properties['profile_id'] > 0) ? "AND (email_campaign_profiles.id = '" . (int) $properties['profile_id'] . "')" : '') . "
 
             " . (($properties['purpose'] !== '') ? "AND (email_campaign_profiles.purpose = '" . e($properties['purpose']) . "')" : '') . "
 

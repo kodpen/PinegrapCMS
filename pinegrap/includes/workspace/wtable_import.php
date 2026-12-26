@@ -1968,6 +1968,6 @@ function ws_wtable_import_report_text($report)
     $updated = (int) ($report['updated'] ?? 0);
 
     return ($updated > 0)
-        ? lang(array('string' => '{var:1} rows were imported and {var:2} rows were changed by their key.', 'vars' => array((int) $report['added'], $updated)))
-        : lang(array('string' => '{var:1} rows were imported.', 'vars' => (int) $report['added']));
+        ? lang(array('string' => '{var:1} row{suffix:1} imported and {var:2} row{suffix:2} changed by key.', 'vars' => array((int) $report['added'], $updated), 'suffix' => array(((int) $report['added'] === 1) ? '' : 's', ((int) $updated === 1) ? '' : 's')))
+        : (((int) $report['added'] === 1) ? lang('1 row was imported.') : lang(array('string' => '{var:1} rows were imported.', 'vars' => (int) $report['added'])));
 }

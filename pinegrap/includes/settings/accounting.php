@@ -123,6 +123,7 @@ if (($accounting_walkin_name === '') && ($erp_walkin_account_id > 0)) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_rounding.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_home_lines.php');
 
 $accounting_parts['erp-sales'] = array('html' => '
     <div id="pgset-erp-sales" class="pg-set-card">
@@ -152,6 +153,7 @@ $accounting_parts['erp-sales'] = array('html' => '
 // ── Web orders ──
 // The invoice of a web order with its filters and the marketplaces, the
 // invoice e-mail, and how an order's shipping is written on its invoice.
+$accounting_cost_line = pg_settings_home_line('cost_rates', lang(array('string' => 'What an order costs the shop, for its profit, is set under {var:1}, on the Profitability screen.', 'vars' => array('{link}'))), lang('Cost rates and target margin'), $user);
 $accounting_parts['erp-orders'] = array('html' => '
     <div id="pgset-erp-orders" class="pg-set-card">
         <div class="card">
@@ -192,7 +194,8 @@ $accounting_parts['erp-orders'] = array('html' => '
                         array('value' => 'included', 'label' => lang('Included in the amount charged, at the rate of the goods'), 'line' => pg_accounting_help($accounting_guide, 'erp-orders', lang('Included in the amount charged, at the rate of the goods'), lang('The tax is taken out of the amount charged; the invoice total stays the same.'), lang('The tax is inside the amount (50.00 at 20% is 41.67 + 8.33) and the invoice total stays the same; goods at several rates share the charge.')), 'on' => $erp_shipping_tax === 'included'),
                         array('value' => 'none', 'label' => lang('Not taxed'), 'line' => lang('The charge is written on the invoice without tax.'), 'on' => $erp_shipping_tax === 'none'),
                     ), lang('How an order\'s shipping, surcharge and installment charge are written on its invoice; the customer paid them with no tax added.')
-                        . ' ' . lang('Where they hold tax, a buyer who pays none (tax-exempt, reverse charge, or delivered outside your tax area) pays them without it. Before version 2026.11.0 such a buyer paid the full amount.')) . '
+                        . ' ' . lang('Where they hold tax, a buyer who pays none (tax-exempt, reverse charge, or delivered outside your tax area) pays them without it. Before version 2026.11.0 such a buyer paid the full amount.'))
+                    . (($accounting_cost_line !== '') ? '<div class="col-12">' . $accounting_cost_line . '</div>' : '') . '
                 </div>
             </div>
         </div>
@@ -442,7 +445,8 @@ if (erp_fiscal_year_ready()) {
                 ' . lang('Fiscal year') . '
             </div>
             <div class="card-body">
-                        ' . erp_settings_fiscal_year_fields() . '
+                        ' . erp_settings_fiscal_year_fields()
+                        . pg_settings_home_line('period_lock', lang(array('string' => 'A closed period is locked against changes under {var:1}, on the Accountant screen.', 'vars' => array('{link}'))), lang('Period lock'), $user) . '
             </div>
         </div>
     </div>') + pg_accounting_fold_fiscal_year(erp_fiscal_year_start_text(erp_fiscal_year_start()));

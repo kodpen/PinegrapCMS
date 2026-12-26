@@ -37,7 +37,7 @@ module: product_attribute_kinds, product_attribute_kinds_write
 - `pg_product_attribute_option_fields_write($option_id, $option, $kind)`, called by all four writers. It sets only what it is given.
 
 ## Who keeps a product's picture of an option (`products_attributes_xref.image_name`)?
-- `pg_product_options_write()` keeps it for an option that stays; `pg_product_options_screen_write()` leaves a view's rows alone. Copies: `pg_product_option_picture_copy()`, not for an option chosen in its place. (confirmed 1, 2026-12-25)
+- `pg_product_options_write()` keeps it for an option that stays; slots: `edit-product-attribute-kinds.md`. Copies: `pg_product_option_picture_copy()`, not for an option chosen in its place. (confirmed 2, 2026-12-26)
 - File rename and "Where used" know both `image_name` columns.
 
 ## Test?

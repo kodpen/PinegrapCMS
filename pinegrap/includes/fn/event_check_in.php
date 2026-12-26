@@ -144,10 +144,11 @@ function pg_check_in_ticket_matches(array $ticket, array $pick)
  * whoever may manage that calendar, a product's for whoever manages
  * commerce. Pure; the calendar check is handed in.
  *
- * @param int      $event_id       0 for a product's ticket
- * @param array    $user           role, manage_ecommerce, manage_calendars
- * @param callable $event_access   function (int $event_id): bool, the
- *                                 calendar right on that event
+ * @param int           $event_id     0 for a product's ticket
+ * @param array         $user         role, manage_ecommerce, manage_calendars
+ * @param callable|null $event_access function (int $event_id): bool, the
+ *                                    calendar right on that event; not asked
+ *                                    for a product, so null will do there
  * @return bool
  */
 function pg_check_in_allowed($event_id, array $user, $event_access)
@@ -844,6 +845,9 @@ function pg_check_in_search_phone($text)
 // The dates the pick list holds at most.
 define('PG_CHECK_IN_PICKS_CAP', 500);
 
+// The events the pick list reads with one query.
+define('PG_CHECK_IN_EVENTS_PART', 200);
+
 /**
  * The query of the event dates that hold tickets, each with what its day and
  * hour are counted from. No cap here: which dates are over is known only once
@@ -1027,64 +1031,179 @@ function pg_check_in_picks_sorted(array $rows)
 }
 
 /**
- * The event dates and products a user may check tickets in for, from the
- * tickets sold: an event's date with its name, date and place, a product
- * with its name. An event that ended more than a day ago is left out, and so
- * is a date that is no longer on the calendar. First of all stands the whole
- * of today, when an entry begins today.
+ * What the pick list needs of its events, read together: three queries for
+ * each part of ids, however many dates the events have.
  *
- * @param array    $user
- * @param callable $event_access function (int $event_id): bool
- * @return array rows of value, label, detail
+ * @param int[]         $event_ids
+ * @param callable|null $read pg_check_in_rows() by default
+ * @return array event id => the event as get_calendar_event() names its
+ *               fields, with removed (its dates off the calendar, as
+ *               numbers). No show_end_time, as there: "Ended" then comes at
+ *               the same hour in the list and in the door's answers.
  */
-function pg_check_in_picks(array $user, $event_access)
+function pg_check_in_events_read(array $event_ids, $read = null)
 {
-    $today = pg_check_in_day_pick(date('Y-m-d'), $user);
-    $picks = ($today === null) ? array() : array($today);
-    $dated = array();
+    $read = ($read === null) ? 'pg_check_in_rows' : $read;
+    $events = array();
 
-    $groups = pg_check_in_picks_nearest(pg_check_in_rows(pg_check_in_picks_groups_sql(), array()), time() - 86400);
+    foreach (array_chunk(array_values($event_ids), PG_CHECK_IN_EVENTS_PART) as $ids) {
+        $marks = implode(',', array_fill(0, count($ids), '?'));
+        $rooms = array();
+
+        foreach (call_user_func($read, "SELECT places.calendar_event_id, calendar_event_locations.name
+            FROM calendar_events_calendar_event_locations_xref AS places
+            INNER JOIN calendar_event_locations ON calendar_event_locations.id = places.calendar_event_location_id
+            WHERE places.calendar_event_id IN (" . $marks . ")
+            ORDER BY calendar_event_locations.name", $ids) as $row) {
+            $rooms[(int) $row['calendar_event_id']][] = $row['name'];
+        }
+
+        foreach (call_user_func($read, "SELECT id, name, location, all_day, start_time, end_time, recurrence,
+                recurrence_number AS total_recurrence_number, separate_reservations, recurrence_type, recurrence_month_type,
+                recurrence_day_sun, recurrence_day_mon, recurrence_day_tue, recurrence_day_wed, recurrence_day_thu,
+                recurrence_day_fri, recurrence_day_sat
+            FROM calendar_events
+            WHERE id IN (" . $marks . ")", $ids) as $row) {
+            $event_id = (int) $row['id'];
+
+            // An unknown repeat type is no repeat, as get_calendar_event() has it.
+            if (!in_array((string) $row['recurrence_type'], array('day', 'week', 'month', 'year'), true)) {
+                $row['recurrence'] = 0;
+            }
+
+            $row['location'] = pg_calendar_event_place($rooms[$event_id] ?? array(), $row['location']);
+            $events[$event_id] = $row + array('removed' => array());
+        }
+
+        foreach (call_user_func($read, "SELECT calendar_event_id, recurrence_number
+            FROM calendar_event_exceptions
+            WHERE calendar_event_id IN (" . $marks . ")", $ids) as $row) {
+            if (isset($events[(int) $row['calendar_event_id']])) {
+                $events[(int) $row['calendar_event_id']]['removed'][] = (int) $row['recurrence_number'];
+            }
+        }
+    }
+
+    return $events;
+}
+
+/**
+ * The day an event's date falls on. A daily event's days are counted one by
+ * one, so each is kept and the next goes on from the last one counted. Pure.
+ *
+ * @param array $event  a row of pg_check_in_events_read()
+ * @param int   $number
+ * @param array $days   the days counted so far, for this event only
+ * @return string YYYY-MM-DD
+ */
+function pg_check_in_event_day(array $event, $number, array &$days)
+{
+    $first = substr((string) $event['start_time'], 0, 10);
+    $chosen = array();
+
+    foreach (array('sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat') as $day) {
+        $chosen[$day] = $event['recurrence_day_' . $day];
+    }
+
+    if ($event['recurrence_type'] !== 'day') {
+        return pg_calendar_occurrence_date($first, $event['recurrence_type'], $event['recurrence_month_type'], $chosen, $number);
+    }
+
+    if (!$days) {
+        $days[] = $first;
+    }
+
+    for ($i = count($days); $i <= $number; $i++) {
+        $days[] = pg_calendar_occurrence_date($days[$i - 1], 'day', $event['recurrence_month_type'], $chosen, 1);
+    }
+
+    return $days[$number];
+}
+
+/**
+ * One date of an event: the event with the date's own start and end, as
+ * get_calendar_event() gives them. Pure.
+ *
+ * @param array $event  a row of pg_check_in_events_read()
+ * @param int   $number
+ * @param array $days   pg_check_in_event_day()
+ * @return array the event with start_date_and_time, end_date_and_time
+ */
+function pg_check_in_event_on(array $event, $number, array &$days)
+{
+    $event['start_date_and_time'] = $event['start_time'];
+    $event['end_date_and_time'] = $event['end_time'];
+
+    if (((int) $event['recurrence'] === 1) && ((int) $number > 0)) {
+        $day = pg_check_in_event_day($event, (int) $number, $days);
+        list(, $end) = pg_calendar_occurrence_window($day, $event['start_time'], $event['end_time']);
+        $event['start_date_and_time'] = $day . substr((string) $event['start_time'], 10);
+        $event['end_date_and_time'] = date('Y-m-d H:i:s', $end);
+    }
+
+    return $event;
+}
+
+/**
+ * The dates of the pick list, from the dates that hold tickets: one that is
+ * no longer on the calendar left out, a series ticket's date 0 opened into
+ * the dates of its series until a day after each one's end.
+ *
+ * @param array $groups       pg_check_in_picks_nearest()
+ * @param array $events       pg_check_in_events_read(), only those the user
+ *                            may check in
+ * @param int   $now
+ * @param bool  $series_ready whether series entries can be kept
+ *                            (pg_event_ticket_checkins_ready())
+ * @return array rows of value, label, detail, start, ended
+ */
+function pg_check_in_picks_dated(array $groups, array $events, $now, $series_ready)
+{
+    $dated = array();
+    $days = array();
 
     foreach ($groups as $group) {
         $event_id = (int) $group['calendar_event_id'];
+        $group_number = (int) $group['recurrence_number'];
+        $event = $events[$event_id] ?? null;
 
-        if (!pg_check_in_allowed($event_id, $user, $event_access) || !function_exists('get_calendar_event')) {
+        if (($event === null) || pg_calendar_event_date_gone($event, $group_number, $event['removed'])) {
             continue;
         }
 
-        if (pg_calendar_event_date_gone_now($event_id, (int) $group['recurrence_number'])) {
-            continue;
-        }
+        $days[$event_id] = $days[$event_id] ?? array();
+        $numbers = array($group_number);
+        $open = 0;
 
         // A series ticket is good on each date of its series: every date is
         // a pick until a day after its own end.
-        $series = ((int) $group['recurrence_number'] === 0) ? pg_event_ticket_series($event_id) : null;
-        $numbers = array((int) $group['recurrence_number']);
-        $open = 0;
-
-        if ($series !== null) {
-            $first = pg_check_in_series_first_open($series['dates'], function ($number) use ($event_id) {
-                $date = get_calendar_event($event_id, $number);
-
-                return is_array($date) ? (int) strtotime((string) $date['end_date_and_time']) : 0;
-            }, time() - 86400);
-            $numbers = array_slice($series['dates'], $first);
+        if ($series_ready && ($group_number === 0) && pg_event_ticket_is_series($event)) {
+            $numbers = pg_event_ticket_series_numbers($event['total_recurrence_number'], $event['removed']);
+            $first = pg_check_in_series_first_open($numbers, function ($number) use ($event, $event_id, &$days) {
+                return (int) strtotime(pg_check_in_event_on($event, $number, $days[$event_id])['end_date_and_time']);
+            }, $now - 86400);
+            $numbers = array_slice($numbers, $first);
         }
 
         foreach ($numbers as $number) {
-            $event = get_calendar_event($event_id, $number);
             $value = pg_check_in_pick_value(array('kind' => 'event', 'event_id' => $event_id, 'recurrence_number' => $number));
 
-            if (isset($dated[$value]) || !is_array($event) || (strtotime((string) $event['end_date_and_time']) < time() - 86400)) {
+            if (isset($dated[$value])) {
+                continue;
+            }
+
+            $date = pg_check_in_event_on($event, $number, $days[$event_id]);
+
+            if (strtotime((string) $date['end_date_and_time']) < $now - 86400) {
                 continue;
             }
 
             $dated[$value] = array(
                 'value'  => $value,
-                'label'  => (string) $event['name'],
-                'detail' => trim(pg_check_in_event_date($event) . (((string) $event['location'] !== '') ? ' · ' . strip_tags((string) $event['location']) : '')),
-                'start'  => (string) $event['start_date_and_time'],
-                'ended'  => pg_check_in_date_ended($event, time()),
+                'label'  => (string) $date['name'],
+                'detail' => trim(pg_check_in_event_date($date) . (((string) $date['location'] !== '') ? ' · ' . strip_tags((string) $date['location']) : '')),
+                'start'  => (string) $date['start_date_and_time'],
+                'ended'  => pg_check_in_date_ended($date, $now),
             );
 
             if (++$open >= PG_CHECK_IN_SERIES_PICKS) {
@@ -1093,7 +1212,37 @@ function pg_check_in_picks(array $user, $event_access)
         }
     }
 
-    foreach (pg_check_in_picks_sorted(array_values($dated)) as $row) {
+    return array_values($dated);
+}
+
+/**
+ * The event dates and products a user may check tickets in for, from the
+ * tickets sold: an event's date with its name, date and place, a product
+ * with its name. An event that ended more than a day ago is left out, and so
+ * is a date that is no longer on the calendar. First of all stands the whole
+ * of today, when an entry begins today. The rights and the events are read
+ * together (pg_check_in_day_allowed(), pg_check_in_events_read()), so the
+ * number of queries does not grow with the dates.
+ *
+ * @param array $user id, role, manage_calendars, manage_ecommerce
+ * @return array rows of value, label, detail
+ */
+function pg_check_in_picks(array $user)
+{
+    $now = time();
+    $today = pg_check_in_day_pick(date('Y-m-d', $now), $user);
+    $picks = ($today === null) ? array() : array($today);
+    $groups = pg_check_in_picks_nearest(pg_check_in_rows(pg_check_in_picks_groups_sql(), array()), $now - 86400);
+    $event_ids = array_values(array_unique(array_map('intval', array_column($groups, 'calendar_event_id'))));
+    $allowed = array();
+
+    foreach (array_chunk($event_ids, PG_CHECK_IN_EVENTS_PART) as $ids) {
+        $allowed = array_merge($allowed, pg_check_in_day_allowed($user, $ids));
+    }
+
+    $dated = pg_check_in_picks_dated($groups, pg_check_in_events_read($allowed), $now, pg_event_ticket_checkins_ready());
+
+    foreach (pg_check_in_picks_sorted($dated) as $row) {
         if ($row['ended']) {
             $row['detail'] .= ' · ' . lang('Ended');
         }
@@ -1102,7 +1251,7 @@ function pg_check_in_picks(array $user, $event_access)
         $picks[] = $row;
     }
 
-    if (pg_check_in_allowed(0, $user, $event_access)) {
+    if (pg_check_in_allowed(0, $user, null)) {
         $products = pg_check_in_rows(
             "SELECT t.product_id, products.short_description, products.name
             FROM event_tickets AS t

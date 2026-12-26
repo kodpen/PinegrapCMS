@@ -256,13 +256,15 @@ function ws_notify($user, $kind, $data) { $GLOBALS['log'][] = $kind . ' to ' . $
 function ws_plain_text($viewer, $text) { return $text; }
 function ws_calc_plain($text) { return $text; }
 function ws_person_name($id) { return 'Person ' . $id; }
-function ws_api_voice_transcript($message) { return ''; }
-function ws_api_request_files($message) { return $message ? array('file of ' . $message['id']) : array(); }
-function ws_api_claude_request_asker($message) { return array('app_id' => 0); }
+function ws_tokens($text) { return array(); }
+function ws_people($ids) { return array(); }
+function ws_ai_viewers($ids) { $out = array(); foreach (array_unique($ids) as $id) { $out[(int) $id] = ws_ai_viewer($id); } return $out; }
+function ws_api_request_files($message, $group = null) { return $message ? array('file of ' . $message['id']) : array(); }
+function ws_api_claude_request_asker($message, $names) { return array('app_id' => 0); }
 function ws_api_reader($viewer) { return $viewer; }
 function ws_task_number($id) { return 'T' . $id; }
-function ws_change_viewer_for_id($id) { return ws_viewer_of($id); }
-function pg_user_id_is_disabled($id) { return (int) db_value("SELECT off FROM user WHERE id = " . (int) $id) > 0; }
+function ws_change_viewer_from_row($row) { return ws_viewer_of($row['user_id']); }
+function pg_user_is_disabled($row) { return (int) $row['off'] > 0; }
 function ws_task_delegation_context($asker, $row) { $task = ws_task($row['task_id']); return ($task && ws_can_see_task($asker, $task)) ? array('task' => $task, 'delegated' => true, 'earlier' => array()) : null; }
 function ws_task_run_may_read($is_agent, $problem, $in_channel, $allowed) { return true; }
 function ws_claude_channel_allowed($channel) { return true; }
@@ -270,11 +272,13 @@ function ws_assistant_is_agent($agent) { return false; }
 function ws_ai_task_present($asker, $task) { return $task + array('number' => '', 'description' => '', 'status' => '', 'priority' => '', 'start_date' => null, 'due_date' => null, 'assignees' => array(), 'notes' => array()); }
 $pdo->exec("CREATE TABLE user (id INT, role INT, member INT, off INT DEFAULT 0);
 INSERT INTO user VALUES (1, 3, 1, 0), (2, 3, 1, 0), (3, 0, 1, 0), (4, 1, 1, 0), (8, 3, 0, 0), (9, 3, 1, 1);
+ALTER TABLE user ADD COLUMN user_id INT;
+UPDATE user SET user_id = id;
 CREATE TABLE ws_channels (id INT, name TEXT, kind TEXT, created_by INT DEFAULT 0, assistant TEXT DEFAULT '');
 INSERT INTO ws_channels VALUES (10, 'plans', 'private', 2, ''), (11, 'hall', 'public', 2, ''), (12, 'talk', 'assistant', 1, 'claude'), (13, 'board', 'private', 2, '');
 CREATE TABLE ws_channel_members (channel_id INT, user_id INT);
 INSERT INTO ws_channel_members VALUES (10, 1), (10, 2), (10, 8), (10, 9), (12, 1), (13, 2);
-CREATE TABLE ws_messages (id INT, channel_id INT, body TEXT, parent_id INT DEFAULT 0, deleted_at INT DEFAULT 0);
+CREATE TABLE ws_messages (id INT, channel_id INT, body TEXT, parent_id INT DEFAULT 0, deleted_at INT DEFAULT 0, sender_kind TEXT DEFAULT 'user', sender_id INT DEFAULT 1, file_id INT DEFAULT 0, file_group INT DEFAULT 0);
 INSERT INTO ws_messages (id, channel_id, body, parent_id) VALUES (59, 10, 'The earlier words', 0), (60, 10, 'Ask in plans', 59), (61, 11, 'Ask in the hall', 0), (62, 12, 'Ask in the talk', 0), (63, 10, 'Ask and delete', 0), (64, 13, 'Ask on the board', 0);
 UPDATE ws_messages SET deleted_at = 5 WHERE id = 63;
 CREATE TABLE ws_notes (id INT, user_id INT, title TEXT, body TEXT, owner_channel_id INT DEFAULT 0, locked INT DEFAULT 0);
@@ -308,7 +312,8 @@ function stopped($row) { try { ws_api_request_place_stop(ws_ai_request_row($row[
 PHP;
 
 	$load = "\neval(" . var_export(str_replace('mysqli_affected_rows(db::$con)', 'affected()', $sources), true) . ");\n"
-		. "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');\n";
+		. "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');\n"
+		. "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/rows_ahead.php');\n";
 
 	$result = pg_test_php_run($world . $load . $scenario);
 
@@ -581,7 +586,7 @@ $cost = function ($each) {
 	for ($i = 0; $i < $each; $i++) {
 		$channel = 1000 + $i; $note = 2000 + $i; $task = 3000 + $i; $message = 4000 + $i;
 		db("INSERT INTO ws_channels VALUES ($channel, 'c', 'private', 2, '')"); db("INSERT INTO ws_channel_members VALUES ($channel, 1)");
-		db("INSERT INTO ws_messages VALUES ($message, $channel, 'Ask', 0, 0)");
+		db("INSERT INTO ws_messages (id, channel_id, body, parent_id, deleted_at) VALUES ($message, $channel, 'Ask', 0, 0)");
 		db("INSERT INTO ws_notes VALUES ($note, 2, 'n', 'b', 0, 0)"); db("INSERT INTO ws_note_shares (note_id, channel_id) VALUES ($note, $channel)");
 		db("INSERT INTO ws_tasks (id, title, creator_id, channel_id) VALUES ($task, 't', 2, $channel)");
 		$rows[] = asked(array('channel_id' => $channel, 'message_id' => $message)); $rows[] = asked(array('note_id' => $note)); $rows[] = asked(array('task_id' => $task));

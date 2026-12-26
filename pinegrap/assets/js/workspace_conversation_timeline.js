@@ -1118,7 +1118,7 @@
                 return;
             }
 
-            var words = h.t((mark.kind === 'replies') ? 'ctl_new_replies' : 'ctl_unread', mark.count);
+            var words = h.t((mark.kind !== 'replies') ? 'ctl_unread' : ((mark.count === 1) ? 'ctl_new_replies_one' : 'ctl_new_replies'), mark.count);
             var badge = h.el('span', 'ws-ctl-count is-' + ((mark.kind === 'replies') ? 'replies' : 'unread'), (mark.count > 99) ? '99+' : String(mark.count));
 
             badge.setAttribute('role', 'img');

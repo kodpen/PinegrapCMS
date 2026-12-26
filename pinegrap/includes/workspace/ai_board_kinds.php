@@ -323,8 +323,9 @@ function ws_ai_bk_pairs($pairs, $word)
  */
 function ws_ai_bk_brief_text($brief)
 {
-    $lines = array(lang(array('string' => '{var:1} tasks in {var:2} columns, {var:3} labels, {var:4} comments.',
-        'vars' => array((int) ($brief['tasks'] ?? 0), (int) ($brief['columns'] ?? 0), (int) ($brief['labels'] ?? 0), (int) ($brief['comments'] ?? 0)))));
+    $lines = array(lang(array('string' => '{var:1} task{suffix:1} in {var:2} column{suffix:2}, {var:3} label{suffix:3}, {var:4} comment{suffix:4}.',
+        'vars' => array((int) ($brief['tasks'] ?? 0), (int) ($brief['columns'] ?? 0), (int) ($brief['labels'] ?? 0), (int) ($brief['comments'] ?? 0)),
+        'suffix' => array((((int) ($brief['tasks'] ?? 0)) === 1) ? '' : 's', (((int) ($brief['columns'] ?? 0)) === 1) ? '' : 's', (((int) ($brief['labels'] ?? 0)) === 1) ? '' : 's', (((int) ($brief['comments'] ?? 0)) === 1) ? '' : 's'))));
 
     if ((int) ($brief['fields'] ?? 0) > 0) {
         $lines[] = lang(array('string' => 'Custom fields brought in as task fields: {var:1}.', 'vars' => (int) $brief['fields']));

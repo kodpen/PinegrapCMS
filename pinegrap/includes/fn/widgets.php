@@ -5173,7 +5173,7 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
     // the list lands in its section.
     $viewer    = pg_preview_as_viewer();
     $logged_in = $viewer['signed_in'];
-    $extras    = _pg_my_account_extras($logged_in, $cfg);
+    $extras    = _pg_my_account_extras($logged_in, $cfg, $tree_decoded);
     _pg_member_drop_empty_links($tree_decoded, $extras['links']);
     if ($extras['requests_note'] !== '') pg_support_request_account_unlink($tree_decoded, $extras['requests_note'], $extras['requests_confirm']);
     foreach (array('orders' => 'order_history', 'subscriptions' => 'subscriptions', 'tickets' => 'tickets') as $kind => $section) {

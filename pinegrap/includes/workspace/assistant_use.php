@@ -439,6 +439,7 @@ function ws_assistant_use_card_html()
             'switch'   => lang('May use assistants'),
             'total'    => lang('Total'),
             'people'   => lang(array('string' => '{var:1} people', 'vars' => '#')),
+            'person_one' => lang('1 person'),
             'cached'   => lang(array('string' => '{var:1} from the cache', 'vars' => '#')),
             'percent'  => lang(array('string' => '{var:1}%', 'vars' => '#')),
             'cached_hint' => lang('Input tokens the provider read from its prompt cache, counted in Tokens'),
@@ -637,7 +638,7 @@ function ws_assistant_use_script()
 
             var rows = el(\'tbody\');
             var total = el(\'tr\', \'ws-use-total\');
-            var name = el(\'td\', \'ws-use-name\', strings.total + \' · \' + strings.people.replace(\'#\', num(answer.total.people)));
+            var name = el(\'td\', \'ws-use-name\', strings.total + \' · \' + (answer.total.people === 1 ? strings.person_one : strings.people.replace(\'#\', num(answer.total.people))));
 
             name.title = strings.hint;
             total.appendChild(name);

@@ -34,7 +34,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
  *
  * $model is the script of the model: for each call the tools it asks for
  * ("read" reads channel 10 and note 20 as the tools do, "look" channel 13,
- * "shared" flow 40 and table 50), or words. $during
+ * "shared" flow 40 and table 50, "start" asks to run flow 40), or words. $during
  * holds SQL run while call n is under way, $after_tool the same for tool n.
  *
  * @param string $scenario
@@ -49,9 +49,10 @@ function workspace_request_steps_run($scenario)
 	$sources = '';
 
 	foreach (array(
-		'access.php'       => array('ws_person_key', 'ws_person_ask_again', 'ws_request_carry', 'ws_request_carried', 'ws_request_sharer_off', 'ws_audit_open', 'ws_channel_has_staff', 'ws_members_among', 'ws_rights', 'ws_rights_is_member', 'ws_rights_team_replies', 'ws_lead_task_departments', 'ws_can_read_channel', 'ws_channel', 'ws_rows_ahead_store', 'ws_row_ahead', 'ws_channel_rows_held', 'ws_channels_by_ids', 'ws_channels_hold', 'ws_channel_membership', 'ws_channel_membership_rows', 'ws_channel_membership_forget', 'ws_channels_can_read_ahead', 'ws_can_see_task', 'ws_task_assignee_ids', 'ws_channel_is_assistant_talk', 'ws_talk_assistant_on', 'ws_user_may_use_assistants', 'ws_assistants_right_verdict', 'ws_talk_read_verdict'),
-		'flow_shares.php'  => array('ws_flow_share_reach_holds', 'ws_flow_share_cache', 'ws_flow_share_rows_prime', 'ws_flow_share_rows', 'ws_flow_share_owner_kind', 'ws_flow_share_reach'),
-		'flow_member.php'  => array('ws_flow_builder_kind', 'ws_flow_owner_builder_kind'),
+		'access.php'       => array('ws_person_key', 'ws_person_ask_again', 'ws_request_carry', 'ws_request_carried', 'ws_audit_open', 'ws_channel_has_staff', 'ws_members_among', 'ws_rights', 'ws_rights_is_member', 'ws_rights_team_replies', 'ws_lead_task_departments', 'ws_can_read_channel', 'ws_channel', 'ws_rows_ahead_store', 'ws_row_ahead', 'ws_channel_rows_held', 'ws_channels_by_ids', 'ws_channels_hold', 'ws_channel_membership', 'ws_channel_membership_rows', 'ws_channel_membership_forget', 'ws_channels_can_read_ahead', 'ws_can_see_task', 'ws_task_assignee_ids', 'ws_channel_is_assistant_talk', 'ws_talk_assistant_on', 'ws_user_may_use_assistants', 'ws_assistants_right_verdict', 'ws_talk_read_verdict'),
+		'flow_shares.php'  => array('ws_flow_share_reach_holds', 'ws_flow_share_cache', 'ws_flow_share_rows_prime', 'ws_flow_share_rows', 'ws_flow_share_owner_kind', 'ws_flow_share_reach', 'ws_flow_channel_readable', 'ws_flow_share_channel_readable'),
+		'flow_member.php'  => array('ws_flow_builder_kind', 'ws_flow_owner_builder_kind', 'ws_flow_builder', 'ws_flow_owner_disabled'),
+		'flow_runs.php'    => array('ws_flow_run_start_check', 'ws_flow_advance', 'ws_flow_advance_boxes', 'ws_flow_steps_recheck'),
 		'wtables.php'      => array('ws_wtable_owner_present'),
 		'frame.php'        => array('ws_viewer', 'ws_viewer_rights'),
 		'notes.php'        => array('ws_note', 'ws_note_access', 'ws_note_access_of', 'ws_note_shares_map', 'ws_note_channel_of'),
@@ -171,6 +172,12 @@ function ws_ai_permission_tool_run($row, &$state, $name, $args)
 		outside($GLOBALS['after_tool'][$n] ?? '');
 		return array('shared' => $n);
 	}
+	if ($name === 'start') {
+		$check = ws_flow_run_start_check(ws_ai_viewer((int) $row['requested_by']), array('id' => 40, 'owner_id' => 4, 'status' => 'live', 'version_id' => 1));
+		$GLOBALS['log'][] = 'start ' . $n . ': ' . ($check['ok'] ? 'ok' : $check['error']);
+		outside($GLOBALS['after_tool'][$n] ?? '');
+		return array('start' => $n);
+	}
 	$asker = ws_ai_viewer((int) $row['requested_by']);
 	$note = ws_note(20);
 	$GLOBALS['log'][] = $name . ' ' . $n . ':' . ($asker ? 'person' : '') . (($asker && ws_can_read_channel($asker, ws_channel(10))) ? ' channel' : '')
@@ -178,6 +185,40 @@ function ws_ai_permission_tool_run($row, &$state, $name, $args)
 	outside($GLOBALS['after_tool'][$n] ?? '');
 	return array('read' => $n);
 }
+define('WS_FLOW_BUDGET_TICK', 5);
+define('WS_FLOW_BUDGET_JOB', 50);
+define('WS_FLOW_ADVANCE_MAX', 5);
+define('WS_FLOW_LOOKS_TICK', 5);
+define('WS_FLOW_BOXES_PER_RUN', 5);
+define('WS_FLOW_RECHECK', 3600);
+$boxes = array();
+$looks = array();
+function ws_flows_ready() { return true; }
+function ws_scheduled_ready() { return true; }
+function ws_flow_access($viewer, $flow) { return ws_flow_share_reach($viewer, $flow)['person']; }
+function ws_flow_refusal($error, $status = 409, $field = '') { return array('ok' => false, 'error' => $error); }
+function ws_flow_start_token_valid($token) { return false; }
+function ws_flow_run($id) { return null; }
+function ws_flow_version($id) { return array('id' => 1, 'n' => 1); }
+function ws_flow_graph_of($version) { return array(); }
+function ws_flow_trigger_node($graph) { return array('id' => 'a', 'kind' => 'manual'); }
+function ws_flow_member_starter_refusal($kind, $owner_id, $starter_id) { return ''; }
+function ws_flow_member_starts_check($owner) { return ''; }
+function ws_flow_start_refusal($open, $recent) { return ''; }
+function ws_flow_steps_stale($only) {}
+function ws_flow_runs_heal($id) {}
+function ws_flow_looks_due($only) { $looks = $GLOBALS['looks']; $GLOBALS['looks'] = array(); return array('own' => $looks, 'hourly' => array()); }
+function ws_flow_steps_ready($only, $full) { $boxes = $GLOBALS['boxes']; $GLOBALS['boxes'] = array(); return $boxes; }
+function ws_flow_step_claim($row) { return true; }
+function ws_flow_step_claimed($row, $now) { return $row; }
+// A box and a look at a waiting one, reading channel 13 as the flow's owner does.
+function ws_flow_step_reads($step, $as)
+{
+	$owner = ws_change_viewer_for_id($step['actor_id']);
+	$GLOBALS['log'][] = $as . ' of ' . $step['actor_id'] . ':' . (ws_can_read_channel($owner, ws_channel(13)) ? ' channel' : '') . (ws_flow_channel_readable($owner, 13) ? ' readable' : '');
+}
+function ws_flow_step_run($step) { ws_flow_step_reads($step, 'box'); }
+function ws_flow_step_recheck($step) { ws_flow_step_reads($step, 'look'); return true; }
 function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $id = '', $said = null)
 {
 	$GLOBALS['log'][] = 'answered';
@@ -216,6 +257,9 @@ $pdo->exec("CREATE TABLE user (user_id INT, user_role INT, manage_workspace INT,
 INSERT INTO user (user_id, user_role, manage_workspace, user_disabled_at, use_assistants) VALUES (1, 3, 1, 0, 1), (2, 3, 1, 0, 1), (3, 3, 1, 0, 1), (4, 1, 0, 0, 1), (5, 2, 0, 0, 1);
 CREATE TABLE ws_flow_shares (id INTEGER PRIMARY KEY, flow_id INT, target_type TEXT, target_id INT, level TEXT);
 INSERT INTO ws_flow_shares (flow_id, target_type, target_id, level) VALUES (40, 'user', 1, 'run');
+CREATE TABLE ws_flow_runs (id INTEGER PRIMARY KEY, flow_id INT, status TEXT, started_at INT DEFAULT 0);
+CREATE TABLE ws_flow_run_steps (id INTEGER PRIMARY KEY, run_id INT DEFAULT 1, actor_id INT, status TEXT, wake_at INT DEFAULT 0);
+INSERT INTO ws_flow_run_steps (id, actor_id, status) VALUES (1, 4, 'waiting');
 CREATE TABLE config (ws_ai_enabled INT, ws_claude_enabled INT, ws_ai_app_id INT);
 INSERT INTO config VALUES (1, 1, 5);
 CREATE TABLE ws_profiles (user_id INT, excluded INT);
@@ -483,20 +527,31 @@ PHP
 	pg_assert_same(array('model 1', 'look 1: channel', 'look 2: channel', 'model 2', 'answered'), $run['a member']['log'], 'a member of the channel reads it in a request');
 }
 
-// Whoever shared a flow or a table is asked anew with the person.
+// Whoever shared a flow or a table is asked anew with the person: their role,
+// as the asker's own screen does. A disabled account's shares stay open.
 function test_workspace_request_steps_ask_the_sharer_anew()
 {
 	$run = workspace_request_steps_run(<<<'PHP'
 $lowered = 'UPDATE user SET user_role = 3, manage_workspace = 1 WHERE user_id = 4';
 $disabled = 'UPDATE user SET user_disabled_at = 5 WHERE user_id = 4';
+$left = 'UPDATE user SET manage_workspace = 0, user_role = 3 WHERE user_id = 4';
 $script = array(array('shared', 'shared'), array('shared'), array('answer'));
+$page = function ($sql) {
+	global $pdo;
+	$pdo->beginTransaction();
+	outside($sql);
+	ws_person_ask_again(4);
+	$read = ws_flow_share_reach(ws_change_viewer_for_id(1), array('id' => 40, 'owner_id' => 4))['person'] . (ws_wtable_owner_present(4) ? ' table' : '');
+	$pdo->rollBack();
+	ws_person_ask_again(4);
+	return $read;
+};
 $out = array('open' => run('hall', $script));
-foreach (array('lowered' => $lowered, 'disabled' => $disabled) as $name => $sql) {
+foreach (array('lowered' => $lowered, 'disabled' => $disabled, 'left' => $left) as $name => $sql) {
 	$out[$name . ', the next call'] = run('hall', $script, array(), array(1 => $sql));
 	$out[$name . ', the next round'] = run('hall', $script, array(2 => $sql));
+	$out['page'][$name] = $page($sql);
 }
-outside($disabled);
-$out['page'] = array(ws_flow_share_reach(ws_change_viewer_for_id(1), array('id' => 40, 'owner_id' => 4))['person'], ws_wtable_owner_present(4));
 echo json_encode($out);
 PHP
 	);
@@ -509,12 +564,84 @@ PHP
 		return array_values(preg_grep('/^shared /', $done['log']));
 	};
 
-	pg_assert_same(array('shared 1:run table', 'shared 2:run table', 'shared 3:run table'), $shared($run['open']), 'open');
+	$open = array('shared 1:run table', 'shared 2:run table', 'shared 3:run table');
+
+	pg_assert_same($open, $shared($run['open']), 'open');
 	pg_assert_same(array('shared 1:run table', 'shared 2: table', 'shared 3: table'), $shared($run['lowered, the next call']), 'a flow of somebody no longer on the staff; a table is any member\'s to share');
 	pg_assert_same(array('shared 1:run table', 'shared 2:run table', 'shared 3: table'), $shared($run['lowered, the next round']));
-	pg_assert_same(array('shared 1:run table', 'shared 2:', 'shared 3:'), $shared($run['disabled, the next call']));
-	pg_assert_same(array('shared 1:run table', 'shared 2:run table', 'shared 3:'), $shared($run['disabled, the next round']));
-	pg_assert_same(array('run', true), $run['page'], 'a person\'s own page is answered by the share');
+	pg_assert_same($open, $shared($run['disabled, the next call']), 'a disabled account\'s shares are their receivers\'');
+	pg_assert_same($open, $shared($run['disabled, the next round']));
+	pg_assert_same(array('lowered' => ' table', 'disabled' => 'run table', 'left' => 'run'), $run['page'], 'the asker\'s own page');
+
+	foreach ($run['page'] as $name => $read) {
+		pg_assert_same('shared 3:' . $read, $shared($run[$name . ', the next call'])[2], $name . ': a request reads what the page does');
+	}
+}
+
+// What a disabled account shared is read; nothing runs in its name.
+function test_workspace_request_steps_run_nothing_for_a_disabled_owner()
+{
+	$run = workspace_request_steps_run(<<<'PHP'
+$script = array(array('shared', 'start'), array('start'), array('answer'));
+echo json_encode(array(
+	'on'  => run('hall', $script)['log'],
+	'off' => run('hall', $script, array(), array(1 => 'UPDATE user SET user_disabled_at = 5 WHERE user_id = 4'))['log'],
+));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	$refused = 'The owner of this flow is no longer on the staff, so it cannot run.';
+
+	pg_assert_same(array('model 1', 'shared 1:run table', 'start 2: ok', 'model 2', 'start 3: ok', 'model 3', 'answered'), $run['on']);
+	pg_assert_same(array('model 1', 'shared 1:run table', 'start 2: ' . $refused, 'model 2', 'start 3: ' . $refused, 'model 3', 'answered'), $run['off']);
+}
+
+// A flow's run is nobody's page: its boxes and the looks at its waiting
+// boxes read as their owner without the inspections of the session that
+// carries them, whatever the page read before or reads after.
+function test_workspace_request_steps_a_flow_run_has_no_inspection()
+{
+	$run = workspace_request_steps_run(<<<'PHP'
+$_SESSION = array('sessionuserid' => 4, 'software' => array('ws_audit' => array(13 => 1)));
+$page = function () { $viewer = ws_change_viewer_for_id(4); return array(ws_can_read_channel($viewer, ws_channel(13)), ws_flow_channel_readable($viewer, 13)); };
+$carry = function () { $GLOBALS['log'] = array(); $GLOBALS['boxes'] = array(array('id' => 2, 'run_id' => 1, 'actor_id' => 4), array('id' => 3, 'run_id' => 2, 'actor_id' => 5)); $GLOBALS['looks'] = array(array('id' => 1, 'wake_at' => 0)); outside('UPDATE ws_flow_run_steps SET wake_at = 0'); ws_flow_advance(); return $GLOBALS['log']; };
+$out = array('first' => $carry(), 'page' => $page(), 'second' => $carry(), 'after' => $page());
+outside('INSERT INTO ws_channel_members VALUES (13, 4)');
+$GLOBALS['ws_membership_generation'] = 1;
+$out['a member'] = $carry();
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	$closed = array('look of 4:', 'box of 4:', 'box of 5:');
+
+	pg_assert_same($closed, $run['first'], 'before the page read it');
+	pg_assert_same(array(true, true), $run['page'], 'the page of who opened it');
+	pg_assert_same($closed, $run['second'], 'after the page read it');
+	pg_assert_same(array(true, true), $run['after'], 'the page keeps it');
+	pg_assert_same(array('look of 4: channel readable', 'box of 4: channel readable', 'box of 5:'), $run['a member'], 'an owner in the channel reads it in a run');
+}
+
+// What starts a flow from a screen is carried as its run is.
+function test_workspace_request_steps_screens_carry_the_scheduled_run()
+{
+	foreach (array('actions.php', 'flow_anchors.php') as $file) {
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
+		$source = (string) preg_replace('~^\s*(\*|//|/\*).*$~m', '', $source);
+
+		$calls = preg_match_all('/\bws_scheduled_(run|execute)\(/', $source);
+
+		pg_assert_true($calls > 0, $file . ' starts them');
+		pg_assert_same($calls, preg_match_all('/ws_request_carry\(function \(\)( use \([^)]*\))? \{\s*(return )?ws_scheduled_(run|execute)\(/', $source), $file . ': each inside ws_request_carry()');
+	}
 }
 
 // A request that ended, or that was taken again on new words, runs no

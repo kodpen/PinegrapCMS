@@ -3199,7 +3199,8 @@ function ws_flow_steps_ready($only, $full)
  * WS_FLOW_ADVANCE_MAX boxes and WS_FLOW_LOOKS_TICK hourly looks. A box that
  * ends makes the next ones ready, which a later batch or round of the same
  * call takes. Every box and look is claimed by a conditional write, so two
- * calls that meet never carry one out twice.
+ * calls that meet never carry one out twice; each is made inside
+ * ws_request_carry(), as a run is nobody's own page.
  *
  * @param int $budget seconds: WS_FLOW_BUDGET_TICK on a screen, WS_FLOW_BUDGET_JOB in a job
  * @param int $run_id only this run (the one just started), 0 for all
@@ -3235,7 +3236,9 @@ function ws_flow_advance($budget = WS_FLOW_BUDGET_TICK, $run_id = 0)
                 return ws_flow_step_claim($row);
             },
             function ($row) {
-                ws_flow_step_run(ws_flow_step_claimed($row, time()));
+                ws_request_carry(function () use ($row) {
+                    ws_flow_step_run(ws_flow_step_claimed($row, time()));
+                });
             },
             $until,
             $most
@@ -3401,9 +3404,10 @@ function ws_flow_steps_recheck($looks, $deadline)
 
         $step = db_item("SELECT * FROM ws_flow_run_steps WHERE id = '" . (int) $look['id'] . "'");
 
-        if (is_array($step) && ((string) $step['status'] === 'waiting') && ws_flow_step_recheck($step)) {
-            $woke++;
-        }
+        $settled = is_array($step) && ((string) $step['status'] === 'waiting') && ws_request_carry(function () use ($step) {
+            return ws_flow_step_recheck($step);
+        });
+        $woke += $settled ? 1 : 0;
     }
 
     return $woke;

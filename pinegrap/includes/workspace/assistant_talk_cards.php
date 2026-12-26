@@ -752,9 +752,10 @@ function ws_talk_change_card($change, $icon)
     } elseif ($bulk) {
         $confirm = lang(array(
             'string' => !empty($bulk['delete'])
-                ? 'This deletes {var:1} records at once. Records with a Recycle Bin go there; the others are deleted for good. Go on?'
-                : (!empty($bulk['create']) ? 'This makes {var:1} new records at once. Go on?' : 'This changes {var:1} records at once. Go on?'),
+                ? 'This deletes {var:1} record{suffix:1} at once. Records with a Recycle Bin go there; the others are deleted for good. Go on?'
+                : (!empty($bulk['create']) ? 'This makes {var:1} new record{suffix:1} at once. Go on?' : 'This changes {var:1} record{suffix:1} at once. Go on?'),
             'vars'   => (int) ($bulk['total'] ?? 0),
+            'suffix' => ((int) ($bulk['total'] ?? 0) === 1) ? '' : 's',
         ));
     }
 

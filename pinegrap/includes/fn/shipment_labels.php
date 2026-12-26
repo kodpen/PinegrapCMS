@@ -1272,8 +1272,10 @@ function pg_shipment_label_create_locked($ship_to_id, $user_id, $return = false,
     // The parcel holds what is still to send; a return brings back what the
     // customer has.
     if (!$return) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
-        $items = pg_shipment_label_items_to_send($items, pg_pack_addresses_units(array((int) $ship_to['id']))[(int) $ship_to['id']]['lines'] ?? array());
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_left.php');
+        $items = pg_shipment_label_items_to_send($items, pg_units_parcel_label_lines(
+            pg_pack_addresses_units(array((int) $ship_to['id']))[(int) $ship_to['id']]['lines'] ?? array(),
+            pg_units_parcel_short($ship_to['id'])));
     }
 
     $ship_to['total'] = 0;

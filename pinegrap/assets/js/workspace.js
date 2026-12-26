@@ -115,6 +115,8 @@
 
         values.forEach(function (value, index) {
             text = text.split('{' + (index + 1) + '}').join(String(value));
+            // {s1}: the English plural's ending beside the count {1}.
+            text = text.split('{s' + (index + 1) + '}').join((String(value) === '1') ? '' : 's');
         });
 
         return text;
@@ -1647,6 +1649,52 @@
     }
 
     var toastRoot = null;
+    var toastWatch = null;
+
+    // How far the notices' corner is lifted off the window's bottom edge so
+    // that it covers no foot (the message box, a drawer's or a dialog's
+    // buttons). box: { left, right, height } of the corner; feet: { left,
+    // right, top, bottom } each; whole: the window's height. A foot beside
+    // the corner or clear of it lifts nothing; the corner never leaves the
+    // window. Pure.
+    function toastLift(box, feet, whole) {
+        var lift = 0;
+
+        feet.slice().sort(function (a, b) { return b.bottom - a.bottom; }).forEach(function (foot) {
+            if ((foot.left < box.right) && (foot.right > box.left)
+                && (foot.top < whole - lift) && (foot.bottom > whole - lift - box.height)) {
+                lift = whole - foot.top;
+            }
+        });
+
+        return Math.max(0, Math.round(Math.min(lift, whole - box.height)));
+    }
+
+    // Puts the corner over the feet of what it stands in: the open drawer or
+    // dialog, or the page. The feet are watched while a notice stands, as the
+    // box grows with its words and a drawer's foot goes with the drawer.
+    function toastStand() {
+        var host = toastRoot.parentNode;
+        var shown = !!toastRoot.querySelector('.toast');
+
+        toastWatch.disconnect();
+        toastWatch.observe(toastRoot);
+
+        if (!host || !shown) {
+            toastRoot.style.bottom = '';
+            return;
+        }
+
+        var feet = Array.prototype.filter.call(host.querySelectorAll('.ws-composer-wrap, .drawer-footer, .dialog-footer'), function (foot) {
+            toastWatch.observe(foot);
+
+            return foot.getClientRects().length > 0;
+        }).map(function (foot) { return foot.getBoundingClientRect(); });
+        var box = toastRoot.getBoundingClientRect();
+        var lift = toastLift(box, feet, document.documentElement.clientHeight);
+
+        toastRoot.style.bottom = lift ? lift + 'px' : '';
+    }
 
     // The corner the notices stand in. While a drawer or dialog is open it
     // lives inside it: a modal <dialog> and its backdrop are in the top
@@ -1658,6 +1706,10 @@
             toastRoot = el('div', 'toast-container position-fixed bottom-0 start-0 p-5');
             toastRoot.style.zIndex = 1090;
             document.body.appendChild(toastRoot);
+            // Told on the next frame: also when a notice is put in or leaves.
+            toastWatch = new ResizeObserver(toastStand);
+            toastWatch.observe(toastRoot);
+            window.addEventListener('resize', toastStand);
         }
 
         if (window.pgUI && pgUI.hostLayer) {
@@ -1878,7 +1930,9 @@
 
     // options.info: a notice with nothing to cancel (a link already made)
     // shows only its OK button; options.cancel names the other answer
-    // where it is a choice of its own, not a cancel.
+    // where it is a choice of its own, not a cancel. options.answers: the
+    // ways a yes may go, [{ value, label, help, fill }], each a button over
+    // its sentence in place of OK; the answer is the value of the one pressed.
     function ask(message, okLabel, danger, details, options) {
         var run = options && options.run;
 
@@ -1919,6 +1973,7 @@
 
             var ok = dialog.querySelector('[data-ws-ask-ok]');
             var cancel = dialog.querySelector('[data-ws-ask-cancel]');
+            var answers = (options && options.answers) || [];
 
             ok.textContent = okLabel || t('ok');
             ok.className = 'pg-button pg-button-sm ' + (danger ? 'pg-button-danger' : 'pg-button-fill');
@@ -1927,6 +1982,7 @@
 
             ok.disabled = false;
             ok.removeAttribute('aria-busy');
+            ok.hidden = answers.length > 0;
 
             var modal = pgUI.dialog.get(dialog);
             var answered = false;
@@ -1940,14 +1996,24 @@
                 detailBox.appendChild(notice);
             }
 
-            function finish() {
+            function finish(answer) {
                 answered = true;
                 // Not modal.hide(): Bootstrap drops a hide asked while the
                 // question is still opening, and a quick press would leave
                 // it over the screen.
                 pgUI.dialog.hide(dialog);
-                resolve(true);
+                resolve(answer || true);
             }
+
+            answers.forEach(function (answer) {
+                var part = detailBox.appendChild(el('div', 'mt-5'));
+                var press = part.appendChild(button('pg-button pg-button-sm ' + (answer.fill ? 'pg-button-fill' : 'pg-button-quiet'), answer.label));
+                var help = part.appendChild(el('p', 'pg-field-help mb-0', answer.help));
+
+                help.id = 'ws-ask-help-' + answer.value;
+                press.setAttribute('aria-describedby', help.id);
+                press.addEventListener('click', function () { finish(answer.value); });
+            });
 
             ok.onclick = function () {
                 var sent = run ? run() : null;
@@ -7409,7 +7475,7 @@
 
         top.appendChild(icon('bi-bar-chart-line'));
         top.appendChild(el('span', 'fw-semibold', t('poll_title')));
-        top.appendChild(el('span', 'pg-text-meta', t('poll_voters', voters)));
+        top.appendChild(el('span', 'pg-text-meta', (voters === 1) ? t('poll_voters_one') : t('poll_voters', voters)));
         box.appendChild(top);
 
         (poll.options || []).forEach(function (option) {
@@ -18926,7 +18992,7 @@
 
             if (channel.kind === 'public' && channel.can_change_kind) {
                 item(t('make_private'), 'bi-lock', function () {
-                    ask(t('make_private_confirm', (channel.members || []).length), t('make_private'), true).then(function (yes) {
+                    ask(((channel.members || []).length === 1) ? t('make_private_confirm_one') : t('make_private_confirm', (channel.members || []).length), t('make_private'), true).then(function (yes) {
                         if (yes) {
                             api('ws_channel_make_private', { channel_id: channel.id }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
                         }
@@ -25304,7 +25370,7 @@
                 return node;
             }
 
-            foot.appendChild(el('span', 'ws-card-count', poll.withdrawn ? t('poll_taken_back_note') : t('poll_voters', poll.voters)));
+            foot.appendChild(el('span', 'ws-card-count', poll.withdrawn ? t('poll_taken_back_note') : ((poll.voters === 1) ? t('poll_voters_one') : t('poll_voters', poll.voters))));
 
             if (poll.voted && poll.can_vote) {
                 var undo = footButton(t('poll_withdraw'), 'bi-arrow-counterclockwise');
@@ -38751,11 +38817,11 @@
             }
 
             if (totals.unassigned) {
-                monthBody.appendChild(el('div', 'small fg-emphasis-warning mt-1', t('unassigned_count', totals.unassigned)));
+                monthBody.appendChild(el('div', 'small fg-emphasis-warning mt-1', (totals.unassigned === 1) ? t('unassigned_count_one') : t('unassigned_count', totals.unassigned)));
             }
 
             if (totals.upcoming) {
-                monthBody.appendChild(el('div', 'small fg-secondary mt-1', t('upcoming_count', totals.upcoming)));
+                monthBody.appendChild(el('div', 'small fg-secondary mt-1', (totals.upcoming === 1) ? t('upcoming_count_one') : t('upcoming_count', totals.upcoming)));
             }
 
             month.appendChild(monthBody);

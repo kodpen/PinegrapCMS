@@ -636,6 +636,19 @@ function pg_auth_push_bound()
 // them with 'yes', or read the row through ws_viewer().
 function pg_load_user_row($user_id)
 {
+    return pg_load_user_rows(array($user_id))[(int) $user_id] ?? null;
+}
+
+// Several user rows as pg_load_user_row() gives one, keyed by user id; an
+// account that is not there has no entry.
+function pg_load_user_rows($user_ids)
+{
+    $user_ids = array_unique(array_map('intval', $user_ids));
+
+    if (empty($user_ids)) {
+        return array();
+    }
+
     // The ERP columns are named only when they exist. Between new files landing
     // and the upgrade running, this query is served by the previous version's
     // table, and naming a column that is not there takes the whole panel down -
@@ -655,7 +668,7 @@ function pg_load_user_row($user_id)
         ? "user.manage_workspace, user.manage_workspace_assign, user.manage_workspace_board, user.manage_workspace_settings,"
         : "0 AS manage_workspace, 0 AS manage_workspace_assign, 0 AS manage_workspace_board, 0 AS manage_workspace_settings,";
 
-    return db_item("SELECT
+    return array_column((array) db_items("SELECT
 
             " . $erp_columns . "
 
@@ -695,7 +708,7 @@ function pg_load_user_row($user_id)
 
         LEFT JOIN contacts ON user.user_contact = contacts.id
 
-        WHERE user.user_id = '" . (int) $user_id . "'");
+        WHERE user.user_id IN (" . implode(',', $user_ids) . ")"), null, 'id');
 }
 
 // What a session keeps when another account signs in to it: the visit itself,

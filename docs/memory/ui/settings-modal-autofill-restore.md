@@ -12,6 +12,7 @@ description: Settings defence against password-manager fills, dialog and page sc
 - The control a trusted `beforeinput` reached (typing, paste, drop, an input method) since it was last held: a fill raises none.
 - The control the last trusted key or press landed on, however long ago, while it keeps the focus (a native select browsed for seconds).
 - Any other control only within 1200 ms of a gesture that landed on a widget that writes fields: a button ("Generate"), a card, a picker, a select, a box to tick, no control at all. A press or a Tab into a TEXT field makes only that field the operator's.
+- A Tab or Shift+Tab on a button, a link or a box to tick only carries the focus on (`passes()`, #21322): it neither starts nor ends those 1200 ms. Before, a fill of the box it led to, and of its neighbours, was kept. Tab on an open widget, any other key, and a manager's own shortcut pressed there still count.
 - A focus alone claims nothing. #13020: a password manager filled Hostname and Username of "How should system e-mail leave?" when a field took the focus; the old rule adopted every change within 1200 ms of any gesture.
 - A card's script that writes with nobody's hand on the page calls `pgSettingsAdopt(list)` (dialog and page).
 - A date or time box (`pg_fields.js`, `drawParts()`) is typed into, not its hidden field: on a trusted change of the box it adopts the field. Before #13136 a typed date (Add a day off) was put back and posted empty; a date picked on the calendar was kept.
