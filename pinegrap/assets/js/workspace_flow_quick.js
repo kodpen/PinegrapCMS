@@ -701,6 +701,14 @@
         canvas.addEventListener('click', function () { finish(true); });
         save.addEventListener('click', function () { finish(false); });
 
+        // Opened on a ready setup that asks for a value: the value stands
+        // under the starts, out of sight on a low screen.
+        pgUI.dialog.on(modal, 'shown', function () {
+            if (ui.state && (ui.state.stage === 'start') && ui.state.chosen.only_when.some(asks)) {
+                focusIn('.wsf-quick-when-value');
+            }
+        });
+
         pgUI.dialog.on(modal, 'hidden', function () {
             var done = ui.state && ui.state.onClose;
 
@@ -1116,7 +1124,11 @@
         var label = el('p', 'pg-field-label wsf-quick-when-label', t('fl_quick_only_when'));
         var rows = el('div', 'wsf-quick-when-rows');
 
-        label.appendChild(el('span', 'pg-field-label-note', ' · ' + t('fl_quick_optional')));
+        // A ready setup's own condition is not left out by its name.
+        if (!state.chosen.only_when.some(function (row) { return row.asked; })) {
+            label.appendChild(el('span', 'pg-field-label-note', ' · ' + t('fl_quick_optional')));
+        }
+
         box.appendChild(label);
         box.appendChild(rows);
 

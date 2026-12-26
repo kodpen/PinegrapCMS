@@ -10,7 +10,8 @@ description: How a ready setup (recipe) of Flows quick setup is written: one fil
 ## How is one written?
 - `$make->recipe(key, title, icon, fits, steps, help, extra)`. `fits`: start keys (`event:order.created`, `schedule`, `no_order`), the first one the person has is taken; or `record`, any start about a record: the dialog then asks for the start.
 - Steps by the parts of `WsFlowRecipeParts` (`flow_recipes.php`): `mail()`, `sms()` (to the record's person), `task()`, `tell()`, `wait()`; any other box is `array('kind' => …, 'config' => …)`, a condition or loop with `steps` of its own.
-- `extra`: `config`, the start box's settings (`$make->daily('09:00')`, `weekly('09:00', 1)`, `monthly('09:00')` for a `schedule` start), and `only_when`, rows of field, op and value; a row with value '' is asked on the first stage, and Next waits for it.
+- `extra`: `config`, the start box's settings (`$make->daily('09:00')`, `weekly('09:00', 1)`, `monthly('09:00')` for a `schedule` start), and `only_when`, rows of field, op and value; a row with value '' is asked on the first stage, and Next waits for it ("Ask for approval on a big order" asks the total's amount this way, #21206).
+- A setting only the person can give is left empty ('' or channel 0): the Summary marks its step. A name promises nothing the steps do not do: "big" needs its condition.
 - Texts in `lang()` with a literal, Turkish by `tools/tr_add.php`.
 
 ## Which language do its texts take?
