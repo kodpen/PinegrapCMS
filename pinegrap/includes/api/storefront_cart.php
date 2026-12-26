@@ -190,6 +190,14 @@ function api_storefront_cart_of_customer($user_id) {
 
 }
 
+// Whether this call rehearses a change. A read rehearses nothing: X-Dry-Run is
+// left alone there, as on every read of the API.
+function api_storefront_cart_rehearsed() {
+
+	return !in_array(api_request_method(), array('GET', 'HEAD'), true) && api_dry_run_requested();
+
+}
+
 // The shopper of this call with their cart in order_id, 0 when a customer has
 // none ($required answers that 404).
 //
@@ -240,7 +248,7 @@ function api_storefront_cart_open($required = true) {
 	$order = api_storefront_cart_hold($order);
 	$joined = false;
 
-	if ($guest && ($shopper['kind'] === 'customer') && !api_dry_run_requested()) {
+	if ($guest && ($shopper['kind'] === 'customer') && !api_storefront_cart_rehearsed()) {
 
 		$order = api_storefront_cart_join($order, $shopper);
 		$joined = true;
@@ -415,7 +423,7 @@ function api_storefront_cart_limit($shopper) {
 
 	$subject = 'storefront:cart:' . (($shopper['order_id'] > 0) ? (int)$shopper['order_id'] : 'u' . (int)$shopper['user_id']);
 
-	if (api_dry_run_requested() ? (waf_rate_hits($subject, 'sfc', 600) >= api_storefront_cart_writes()) : waf_rate_exceeded($subject, 'sfc', api_storefront_cart_writes(), 600)) {
+	if (api_storefront_cart_rehearsed() ? (waf_rate_hits($subject, 'sfc', 600) >= api_storefront_cart_writes()) : waf_rate_exceeded($subject, 'sfc', api_storefront_cart_writes(), 600)) {
 
 		api_storefront_too_many(600, lang('Too many changes of this cart. Please wait a few minutes and try again.'));
 
@@ -447,6 +455,16 @@ function api_storefront_cart_refresh($order_id) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_ended_notices.php');
 	require_once(PG_FUNCTIONS_DIR . '/liveform.class.php');
+
+	// The prices written below are the buyer's own: never on a cart that is
+	// not theirs.
+	$order = api_storefront_cart_row($order_id);
+
+	if (($order === null) || ((int)$order['user_id'] !== pg_buyer()['id'])) {
+
+		api_fail_server();
+
+	}
 
 	$messages = array();
 

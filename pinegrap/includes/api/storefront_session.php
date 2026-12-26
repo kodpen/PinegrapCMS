@@ -391,6 +391,19 @@ function api_storefront_token_check($token, $app_id) {
 
 }
 
+// The answer to a customer token that does not hold.
+function api_storefront_token_refused($error) {
+
+	if ($error === 'customer_token_expired') {
+
+		api_fail(401, 'customer_token_expired', lang('The customer token has expired. Renew it with the refresh token.'));
+
+	}
+
+	api_fail(401, 'customer_token_invalid', lang('The customer token is not valid. Sign the customer in again.'));
+
+}
+
 // The shopper of this call:
 //
 //   array('kind' => 'guest'|'customer', 'user_id', 'contact_id', 'order_id')
@@ -411,15 +424,9 @@ function api_storefront_shopper() {
 	$app = api_current_app();
 	$check = api_storefront_token_check($token, (int)$app['id']);
 
-	if ($check['error'] === 'customer_token_expired') {
-
-		api_fail(401, 'customer_token_expired', lang('The customer token has expired. Renew it with the refresh token.'));
-
-	}
-
 	if ($check['error'] !== '') {
 
-		api_fail(401, 'customer_token_invalid', lang('The customer token is not valid. Sign the customer in again.'));
+		api_storefront_token_refused($check['error']);
 
 	}
 
@@ -465,14 +472,19 @@ function api_storefront_customer_required() {
 // Whose name an Idempotency-Key is kept under, so that two shoppers behind
 // one application who happen to use one key are never answered with each
 // other's answer (api_idempotency_scoped_key()): the customer's session, else
-// the guest's cart. The call that starts a cart has neither and goes by the
-// address the application states. '' where nothing valid was sent; the route
-// then refuses the call itself.
+// the guest's cart, else, for the call that starts a cart, the address the
+// application states.
+//
+// Asked before a recorded answer is given back, so a token that opens nothing
+// (any more) is refused here, by the routes that read it: a record is no way
+// round it. '' where the route reads no token, or none was sent; the handler
+// then asks for it.
 function api_storefront_key_shopper() {
 
 	$app = api_current_app();
+	$route = (array)api_current_route();
 
-	if (!is_array($app)) {
+	if (!is_array($app) || (empty($route['customer_token']) && empty($route['cart_token']))) {
 
 		return '';
 
@@ -482,23 +494,58 @@ function api_storefront_key_shopper() {
 
 	if ($token !== '') {
 
-		$check = api_storefront_token_check($token, (int)$app['id']);
+		// Signing out twice is answered alike, also once the token ran out.
+		if (!empty($route['ended_token'])) {
 
-		return ($check['error'] === '') ? (string)$check['row']['selector'] : '';
+			$read = api_storefront_access_read($token, (int)$app['id'], time(), pg_encryption_key_own());
+			$check = array('error' => ($read['state'] === 'invalid') ? 'customer_token_invalid' : '', 'row' => $read);
+
+		} else {
+
+			$check = api_storefront_token_check($token, (int)$app['id']);
+
+		}
+
+		if ($check['error'] !== '') {
+
+			api_storefront_token_refused($check['error']);
+
+		}
+
+		return (string)$check['row']['selector'];
 
 	}
 
-	$token = trim((string)api_header('Pinegrap-Cart-Token'));
+	if (empty($route['cart_token'])) {
 
-	if ($token !== '') {
-
-		// The token itself: only who holds it repeats its calls.
-		return 'cart:' . hash('sha256', $token);
+		return '';
 
 	}
 
-	$address = trim((string)api_header('Pinegrap-Shopper-Address'));
+	require_once(dirname(__FILE__) . '/storefront_cart.php');
 
-	return ((api_current_route()['id'] ?? '') === 'storefront.cart.create') && ($address !== '') ? 'address:' . $address : '';
+	$order = api_storefront_cart_of_token();
+
+	if ($order !== null) {
+
+		return 'cart:' . (int)$order['id'];
+
+	}
+
+	if ($route['id'] !== 'storefront.cart.create') {
+
+		return '';
+
+	}
+
+	$address = api_storefront_stated_address(api_header('Pinegrap-Shopper-Address'));
+
+	if ($address === '') {
+
+		api_fail_validation(lang('Send the shopper\'s own public IP address in the Pinegrap-Shopper-Address header with an Idempotency-Key.'), 'Pinegrap-Shopper-Address');
+
+	}
+
+	return 'address:' . $address;
 
 }

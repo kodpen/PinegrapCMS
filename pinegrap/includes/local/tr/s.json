@@ -2570,6 +2570,7 @@
     "Send the school group form with the workshop you would like and a few possible days; it opens an account where you follow the request.": "Okul grubu formunu istediğiniz atölye ve uygun birkaç günle gönderin; talebi takip edeceğiniz bir hesap açılır.",
     "Send the school visit form with the session you would like and a few possible days; it opens an account where you follow the request.": "İstediğiniz oturumu ve uygun birkaç günü yazarak okul ziyareti formunu gönderin; talebinizi izleyebileceğiniz bir hesap açılır.",
     "Send the selection": "Seçimi gönderin",
+    "Send the shopper's own public IP address in the Pinegrap-Shopper-Address header with an Idempotency-Key.": "Idempotency-Key ile birlikte alıcının kendi herkese açık IP adresini Pinegrap-Shopper-Address başlığında gönderin.",
     "Send the short form; a coach writes back within a few days with a training night to try.": "Kısa formu gönderin; bir antrenör birkaç gün içinde deneyebileceğiniz bir antrenman akşamıyla dönüş yapar.",
     "Send the sign-up request with your pet's name and age, or put a plan in the cart where it is on sale online.": "Evcil hayvanınızın adı ve yaşıyla katılım talebini gönderin ya da çevrimiçi satışta olan yerde bir planı sepete ekleyin.",
     "Send the site's news to the browsers that asked for it.": "Sitenin haberlerini isteyen tarayıcılara gönderin.",

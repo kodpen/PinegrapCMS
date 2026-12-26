@@ -329,7 +329,7 @@ function api_openapi_build() {
 					'name'        => 'Pinegrap-Shopper-Address',
 					'in'          => 'header',
 					'required'    => false,
-					'description' => 'The shopper\'s own IP address. A front end that serves many shoppers from one address sends it on every call; without it all of them share the limits of the address the call came from. One public address, anything else counts as none. It is used for these limits only.',
+					'description' => !empty($route['cart_token']) ? 'The shopper\'s own public IP address, one address. Needed with an Idempotency-Key when no customer token is sent: the key counts for this address, so two shoppers behind one address need a key each.' : 'The shopper\'s own IP address. A front end that serves many shoppers from one address sends it on every call; without it all of them share the limits of the address the call came from. One public address, anything else counts as none. It is used for these limits only.',
 					'schema'      => array('type' => 'string', 'maxLength' => 45)
 				);
 

@@ -29,7 +29,9 @@ class S
 	public static $headers = array();
 	public static $app = 7;
 	public static $dry = false;
+	public static $method = 'POST';
 	public static $payment = 'free';
+	public static $buyer = 0;
 	public static $locked = array();
 	public static $hits = array();
 	// What another request does while this one waits for the cart.
@@ -61,7 +63,12 @@ function api_current_app() { return array('id' => S::$app); }
 function api_extra_headers($name, $value) {}
 function api_fail($status, $code, $message, $field = null, $errors = null, $id = null, $more = array()) { throw new Refused($status . ' ' . $code . (isset($more['order_number']) ? ' ' . $more['order_number'] : '')); }
 function api_fail_not_found($what = '') { throw new Refused('404 not_found'); }
+function api_request_method() { return S::$method; }
 function api_dry_run_requested() { return S::$dry; }
+function api_fail_server($message = '') { throw new Refused('500 server_error'); }
+function pg_buyer($set = null) { return array('id' => S::$buyer); }
+// The first step that writes.
+function pg_stock_hold_release($order_id) { throw new Refused('refreshed'); }
 function api_storefront_too_many($seconds, $message) { throw new Refused('429 rate_limited'); }
 function pg_schema_has($table, $column = '') { return true; }
 function pg_encryption_key_own() { return 'test-key'; }
@@ -96,7 +103,7 @@ function pg_cart_saved_of_account($user_id)
 
 require_once __DIR__ . '/sqlite.php';
 require_once __DIR__ . '/file_alone.php';
-pg_test_file_alone(PG_FUNCTIONS_DIR . '/includes/api/storefront_cart.php');
+pg_test_file_alone(PG_FUNCTIONS_DIR . '/includes/api/storefront_cart.php', array('cart_ended_notices.php', 'liveform.class.php'));
 
 function fresh()
 {
@@ -163,6 +170,10 @@ $out['customer_empty'] = opens('', 'c3');
 fresh();
 S::$dry = true;
 $out['rehearsed'] = array(opens(token(1, 'AAA'), 'c2'), order(1));
+S::$method = 'GET';
+$out['read_with_dry_run'] = array(opens(token(1, 'AAA'), 'c2'), order(1));
+S::$method = 'POST';
+fresh();
 S::$dry = false;
 $out['joined'] = array(opens(token(1, 'AAA'), 'c2'), order(1), opens(token(1, 'AAA')), opens(token(1, 'AAA'), 'c3'), opens('', 'c2'));
 $out['empty_gives_way'] = array(opens(token(2, 'BBB'), 'c2'), order(2));
@@ -211,5 +222,16 @@ try {
 S::$dry = true;
 api_storefront_cart_limit(array('order_id' => 5, 'user_id' => 0));
 $out['rehearsal_counted'] = S::$hits['storefront:cart:5sfc'] ?? 0;
+
+// Prices of a buyer are written on a cart of theirs alone.
+foreach (array('guest_cart_guest' => array(1, 0), 'guest_cart_customer' => array(1, 2), 'own_cart' => array(4, 2), 'own_cart_guest' => array(4, 0), 'other_cart' => array(4, 3)) as $name => $case) {
+	S::$buyer = $case[1];
+
+	try {
+		api_storefront_cart_refresh($case[0]);
+	} catch (Refused $e) {
+		$out['refresh'][$name] = $e->getMessage();
+	}
+}
 
 echo json_encode($out);

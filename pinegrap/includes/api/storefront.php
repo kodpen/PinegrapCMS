@@ -15,6 +15,8 @@
  *                             Pinegrap-Cart-Token header, or the signed-in
  *                             customer's; its handler asks
  *                             api_storefront_cart_open().
+ *   'ended_token' => true     the route takes a customer token whose session
+ *                             has ended or whose hour is over.
  *   'shopper_address' => true the route counts tries by address, and reads
  *                             the shopper's from Pinegrap-Shopper-Address.
  *
@@ -114,6 +116,7 @@ function api_storefront_routes() {
 			'path'    => '/storefront/customer/sign-out',
 			'scope'   => 'storefront:customer',
 			'handler' => 'api_storefront_customer_sign_out',
+			'ended_token' => true,
 			'customer_token' => true,
 			'mcp'     => false,
 			'returns' => array('signed_out' => 'boolean'),
@@ -420,6 +423,7 @@ function api_storefront_routes() {
 			'path'    => '/storefront/cart',
 			'scope'   => 'storefront:cart',
 			'handler' => 'api_storefront_cart_create',
+			'shopper_address' => true,
 			'cart_token' => true,
 			'mcp'     => false,
 			'idempotency_redact'  => array('cart_token'),
@@ -428,7 +432,7 @@ function api_storefront_routes() {
 			'returns' => 'StorefrontCart',
 			'summary' => 'Start a cart',
 			'description' => 'Starts an empty cart and answers it with cart_token, which opens this cart and nothing else for thirty days. Send it as Pinegrap-Cart-Token beside the application\'s own credentials; it is told here once. With a customer token the customer\'s open cart is answered instead (200), the one the website shows them, or a new one of theirs; cart_token is null then, since the customer token opens it. With both headers a guest\'s cart becomes the customer\'s, its cart_token ends, and a cart without a product gives way to the customer\'s own; the other calls of the cart do the same.',
-			'details' => 'Give each shopper an Idempotency-Key of their own: the same key is the same cart. 409 cart_being_paid: the cart is being paid for. 409 cart_busy, with Retry-After: another change of it is under way. Every call of the cart may answer these two, and 410 cart_closed with order_number once the cart was ordered.',
+			'details' => 'With an Idempotency-Key, a start without a customer token needs the shopper\'s public address in Pinegrap-Shopper-Address, else 422 validation_failed naming that header: the same key from the same address is the same cart. Two shoppers behind one public address therefore need a key each. 409 cart_being_paid: the cart is being paid for. 409 cart_busy, with Retry-After: another change of it is under way. Every call of the cart may answer these two, and 410 cart_closed with order_number, and nothing else of the order, once the cart was ordered. A token that opens no cart any more gets these answers for a repeated Idempotency-Key too.',
 			'params'  => array(
 				array('name' => 'country', 'in' => 'body', 'type' => 'string', 'max_length' => 2, 'description' => 'Two letters, as DE: the country a new cart is priced for on a site that sells by market. Without it, or with a country in no market, the prices are the shop\'s own.')
 			)
@@ -480,7 +484,7 @@ function api_storefront_routes() {
 			'dry_run' => true,
 			'returns' => 'StorefrontCart',
 			'summary' => 'Change the quantity of a cart line',
-			'description' => 'Sets the line\'s quantity and answers the cart. A raise is refused as an add of the units it brings: 409 out_of_stock with available, 409 quantity_refused. 409 offer_gift: an offer put the line in the cart and sets its quantity. 422 unsupported_cart: a donation has an amount, not a quantity. To take a line out, use POST /storefront/cart/lines/{id}/delete.',
+			'description' => 'Sets the line\'s quantity and answers the cart. A raise is refused as an add of the units it brings: 409 out_of_stock with available, 409 quantity_refused. 409 offer_gift: an offer put the line in the cart and sets its quantity; the message says so. 422 unsupported_cart: a donation has an amount, not a quantity. To take a line out, use POST /storefront/cart/lines/{id}/delete.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'lines[].id of the cart.'),
 				array('name' => 'quantity', 'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 999999999, 'required' => true)
@@ -498,7 +502,7 @@ function api_storefront_routes() {
 			'dry_run' => true,
 			'returns' => 'StorefrontCart',
 			'summary' => 'Take a line out of the cart',
-			'description' => 'Removes the line, with its recipient when it was the last one there, and answers the cart. 409 offer_gift: an offer put it in the cart; it goes when the offer no longer applies.',
+			'description' => 'Removes the line, with its recipient when it was the last one there, and answers the cart. 409 offer_gift: an offer put it in the cart and would put it back at the next call, since only a visit to the website remembers that a gift was turned down; it goes when the offer no longer applies, and the message says so.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'lines[].id of the cart.')
 			)

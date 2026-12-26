@@ -111,7 +111,8 @@ function test_storefront_cart_of_a_guest_becomes_the_customers()
 	$got = _storefront_cart_run();
 
 	pg_assert_same(array(1, array(0, 0, 'AAA')), $got['rehearsed'], 'a rehearsal moves nothing');
-	pg_assert_same(array(2, 20, 'NEW1'), $got['joined'][1], 'the owner, and a new code');
+	pg_assert_same(array(1, array(2, 20, 'NEW1')), $got['read_with_dry_run'], 'a read rehearses nothing: it joins as without the header');
+	pg_assert_same(array(2, 20, 'NEW2'), $got['joined'][1], 'the owner, and a new code');
 	pg_assert_same('401 cart_token_invalid', $got['joined'][2], 'the guest\'s token ends');
 	pg_assert_same('401 cart_token_invalid', $got['joined'][3], 'for another customer too');
 	pg_assert_same(1, $got['joined'][4], 'the customer\'s token opens it');
@@ -252,14 +253,70 @@ function test_storefront_cart_answer_has_the_documented_keys()
 	pg_assert_same('The price of A&B has changed.', $message['message']);
 }
 
-// The key of one shopper is not another's: by session, by cart, and by the
-// stated address for the call that has neither yet.
-function test_storefront_cart_idempotency_key_is_the_shoppers()
+function test_storefront_cart_gets_the_prices_of_its_owner_alone()
 {
-	$one = api_idempotency_scoped_key(array('id' => 7), 'k', 'cart:aa');
-	pg_assert_true(($one !== 'k') && ($one !== api_idempotency_scoped_key(array('id' => 7), 'k', 'cart:bb')));
+	pg_assert_same(array('guest_cart_guest' => 'refreshed', 'guest_cart_customer' => '500 server_error', 'own_cart' => 'refreshed', 'own_cart_guest' => '500 server_error', 'other_cart' => '500 server_error'), _storefront_cart_run()['refresh']);
+}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/storefront_session.php');
-	pg_assert_contains("return 'cart:' . hash('sha256', \$token);", $source);
-	pg_assert_contains("=== 'storefront.cart.create') && (\$address !== '') ? 'address:' . \$address : '';", $source);
+function _storefront_key_run()
+{
+	static $answers = null;
+
+	if ($answers === null) {
+		$answers = json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/storefront_key_run.php')), true);
+	}
+
+	pg_assert_true(is_array($answers), 'the helper answered');
+
+	return $answers;
+}
+
+// An Idempotency-Key counts for one shopper: their session, their cart, or
+// the address stated for the call that starts one.
+function test_storefront_key_counts_for_one_shopper()
+{
+	$got = _storefront_key_run();
+
+	pg_assert_same(str_repeat('a', 24), $got['customer']);
+	pg_assert_same('cart:1', $got['guest']);
+	pg_assert_same('', $got['nobody'], 'the handler asks for a token');
+	pg_assert_same('', $got['other_route'], 'a route that reads no token: a refresh may still send the old one');
+	pg_assert_same(array(str_repeat('a', 24), '401 customer_token_invalid'), $got['sign_out']);
+	pg_assert_same('address:8.8.8.8', $got['stated']['one']);
+	pg_assert_same('address:8.8.4.4', $got['stated']['other']);
+
+	foreach (array('none', 'word', 'inner', 'two') as $address) {
+		pg_assert_same('422 validation_failed Pinegrap-Shopper-Address', $got['stated'][$address], $address . ' is no public address');
+	}
+}
+
+function test_storefront_key_is_asked_with_a_token_that_holds()
+{
+	$got = _storefront_key_run();
+
+	foreach (array('start', 'line', 'address') as $route) {
+		pg_assert_same('401 customer_token_invalid', $got['bad'][$route], $route);
+		pg_assert_same('401 customer_token_expired', $got['over'][$route], $route);
+		pg_assert_same('401 customer_token_invalid', $got['bad_beside_cart'][$route], $route . ', beside a cart token');
+		pg_assert_same('401 customer_token_invalid', $got['ended'][$route], $route . ', the session ended');
+	}
+
+	$dead = array('joined' => '401 cart_token_invalid', 'ordered' => '410 cart_closed {"order_number":8123}', 'cancelled' => '410 cart_closed');
+
+	foreach ($dead as $state => $answer) {
+		pg_assert_same(array($answer, $answer, str_repeat('a', 24)), $got['dead'][$state], $state . ': the cart token alone, and beside its customer\'s');
+	}
+}
+
+// Refused before the record is read.
+function test_storefront_key_is_asked_before_the_replay()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/bootstrap.php');
+	$asked = strpos($source, 'api_idempotency_scoped_key($app, api_idempotency_key())');
+
+	pg_assert_true(($asked !== false) && ($asked < strpos($source, 'api_idempotency_replay((int)$app[\'id\'], $key, $hash);')));
+	pg_assert_true(strpos($source, 'api_current_route($route);') < $asked, 'the route is known by then');
+
+	$one = api_idempotency_scoped_key(array('id' => 7), 'k', 'cart:1');
+	pg_assert_true(($one !== 'k') && ($one !== api_idempotency_scoped_key(array('id' => 7), 'k', 'cart:2')));
 }
