@@ -69,6 +69,7 @@ function workspace_note_lock_readers()
 		'includes/fn/privacy.php'                   => 'none: names the table for the erasure',
 		'includes/fn/privacy_inventory.php'         => 'none: names the table and counts its rows',
 		'includes/fn/privacy_own_notes.php'         => 'none: counts and deletes an erased account\'s notes; the export gives number, dates and file count, no title and no text',
+		'includes/fn/privacy_ws_records.php' => 'none: the erasure asks whether the site has a note that stays, and shows no title or text',
 		'includes/panel/actions.php'                => 'none: action names',
 	);
 }
