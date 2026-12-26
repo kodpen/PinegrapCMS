@@ -152,7 +152,8 @@ function test_no_stored_answer_holds_a_token()
 	$seen = 0;
 
 	foreach (_storefront_session_routes() as $key => $route) {
-		if ($route['returns'] !== 'StorefrontSession') {
+		// A file's bytes declare no shape.
+		if (($route['returns'] ?? '') !== 'StorefrontSession') {
 			continue;
 		}
 
