@@ -112,7 +112,7 @@ function test_workspace_ref_drag_parse()
 	pg_assert_same('', $answer[6]['icon'], 'an icon that is not one class is dropped');
 }
 
-// A plain box (the Workspace talk): the tag goes in at the caret, with a
+// A plain box (the Assistant column's): the tag goes in at the caret, with a
 // space between it and the words on either side, and the caret after it.
 function test_workspace_ref_drag_text_insert()
 {

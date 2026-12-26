@@ -118,7 +118,7 @@ function test_assistant_talk_think_kept_and_drawn()
 
 	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
 	pg_assert_true(strpos($talk, 'pg-icon-button pg-icon-button-sm pg-assistant-think') !== false, 'the look\'s icon toggle');
-	pg_assert_true(strpos($talk, '(here === "panel") || (opts.place === "workspace")') !== false, 'in the panel\'s column and the Workspace\'s talk');
+	pg_assert_true(strpos($talk, 'if (here === "panel") {') !== false, 'in the panel\'s column, on every screen');
 	pg_assert_true(strpos($talk, 'request.think = 1;') !== false, 'the line carries the mark');
 	pg_assert_true(strpos($talk, 'words.thought') !== false, 'the answer\'s foot');
 }
