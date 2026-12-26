@@ -1,12 +1,12 @@
 ---
 name: assistant-talk-ask
-description: Asking in a person's talk with an assistant: the talk's own assistant asked with no name, refusals, the answer as the next line through its person, one question at a time, the place tag and its words
+description: ws_messages.asked_place holds either the place a talk was asked from or the word unattended. Asking in a talk with an assistant: no name needed, refusals, the answer, one question at a time
 ---
 
 ## How does a line in a talk ask?
 - `ws_message_ask_assistants()` hands a talk's line to `ws_talk_ask()` (`includes/workspace/assistant_talk_ask.php`) first: it asks the talk's assistant (`ws_channels.assistant`) as a followed one (`ws_claude_after_send()` / `ws_ai_after_send()` with `$followed`); no name is needed.
 - A name of another assistant, an MCP alias or a registry agent written in the line asks nobody else (`ws_talk_ask_plan()` reads no words). An edit asks nobody (`ws_message_ask_added()`).
-- `ws_ai_channel_allowed()` and `ws_claude_channel_allowed()` say yes for a talk of their own assistant whatever `ai_access` / `claude_access` say, and no for the other's.
+- `ws_ai_channel_allowed()`, `ws_claude_channel_allowed()` and `ws_model_channel_allowed()` say yes for a talk of their own assistant whatever its channel switches say, and no for another's.
 - The request is an ordinary `ws_ai_requests` row with the talk's `channel_id` and the line's `message_id`; cards (`ws_ai_changes`) hang on it as in a channel.
 
 ## What refuses a line, and how is it said?
@@ -17,14 +17,14 @@ description: Asking in a person's talk with an assistant: the talk's own assista
 - As the talk's next line: not a reply (`parent_id` 0), with no `<@user:N>` mention, carrying its question's place (`ws_talk_answer_send()`), from `ws_ai_deliver()`, `ws_ai_finish_fail()`, Claude's `/answer` and `/fail`.
 - Written through the talk's person, never the application's owner (`ws_assistant_writer()` → `ws_talk_answer_writer()`). Claude's key passes the gate only for that write: `ws_talk_answering()` opens `ws_talk_answer_reach()` around the check and send (`access.php`); a key's reads stay refused.
 - No mention, so no inbox line; one bell line rings only while no Assistant is open (panel column, or Studio's Assistant tab in sight; `ui/assistant-panel-talk.md`).
-- Architect (2026-12-19, agent channel note 39): the Studio's tab counts as open, same stamp and time (#16917); before, it rang.
+- Architect (2026-12-19): the Studio's tab counts as open too, same stamp and time (#16917).
 
 ## Are two questions of a talk answered at once?
-- No. Pinegrap AI's queued pick (`ws_ai_kick()`) leaves out a talk's request while an earlier one of it is open (`ws_talk_queue_free_sql()`); a held one is passed by otherwise (`assistant-talk-ask-hunt.md`). Claude's list and dispatch leave out a talk's request while an earlier one of the same talk is queued, sent or running (`ws_talk_queue_free_sql()`), and its claim answers 409 held (`ws_talk_request_waits()`).
+- No. The queued pick (`ws_ai_kick()`) leaves out a talk's request while an earlier one of it is open (`ws_talk_queue_free_sql()`); a held one is passed by otherwise (`assistant-talk-ask-hunt.md`). Claude's list and dispatch leave out a talk's request while an earlier one of the same talk is queued, sent or running (`ws_talk_queue_free_sql()`), and its claim answers 409 held (`ws_talk_request_waits()`).
 - A talk's request is always the routine's, never the asker's own Claude session (`ws_talk_request_ids()` in `ws_claude_request_holders()`): a session writes as the asker.
 
 ## What place does a line carry?
-- `ws_messages.asked_place`, a tag the server builds (`ws_talk_place_for()` from `ws_send`'s `place`, `place_screen`, `place_kind`, `place_id`): `panel[:<screen file>][ <#kind:id>]`, `studio[:<page id>]`, `canvas[:<file id>]`, `workspace`, `dashboard`. At most 100 characters.
+- `ws_messages.asked_place` (`unattended`: `flow-message-brake.md`), a tag the server builds (`ws_talk_place_for()` from `ws_send`'s `place`, `place_screen`, `place_kind`, `place_id`): `panel[:<screen file>][ <#kind:id>]`, `studio[:<page id>]`, `canvas[:<file id>]`, `workspace`, `dashboard`. At most 100 characters.
 - A screen is kept only when the server knows it (`ws_talk_place_screens()`); a record only of a kind a panel screen names, and only when the asker may open it. A tag sent whole is no place; `ws_message_send()` keeps only a tag `ws_talk_place_parse()` reads.
 - A list's filter line stays in the words.
 

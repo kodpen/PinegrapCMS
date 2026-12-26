@@ -147,6 +147,22 @@ function test_comment_list_names_what_the_comment_is_under()
 	}
 }
 
+// MySQL reads the whole table for each run of a subquery on answer_of while
+// every answer_of is 0, so the answers are counted once and joined.
+function test_comment_list_counts_the_answers_once()
+{
+	$list = preg_replace('/\s+/', ' ', pg_comment_list_sql('', 0, true, true));
+	pg_assert_true(strpos($list, 'answers.answer_of = comments.id') === false, 'no count of its own for each comment');
+	pg_assert_contains("LEFT JOIN (SELECT answers.answer_of, COUNT(*) AS answers FROM comments AS answers WHERE (answers.answer_of > 0) AND (answers.kind = 'answer') GROUP BY answers.answer_of) AS answer_counts ON answer_counts.answer_of = comments.id", $list, 'one grouped read');
+	pg_assert_contains('COALESCE(answer_counts.answers, 0) AS answer_count', $list, 'a comment without an answer counts 0');
+
+	$one = pg_comment_list_sql('', 7, true, true);
+	pg_assert_contains("(answers.answer_of = '7')", $one, 'one comment counts its own answers alone');
+	pg_assert_true(strpos($one, 'answer_of > 0') === false, 'and no others');
+
+	pg_assert_true(strpos(pg_comment_list_sql('', 0, true, false), 'answer_of') === false, 'nothing of it before the columns');
+}
+
 function test_comment_quick_form_values()
 {
 	$published = pg_test_comment_quick_row();

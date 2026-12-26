@@ -38,6 +38,76 @@ function pg_tax_zone_quick_edit_columns()
 }
 
 /**
+ * The provincial taxes of the store's country that no zone holds yet, for the
+ * sentence above the list: '' in a country whose region file names none
+ * (includes/install/regions/, 'provincial_taxes': Canada's alone).
+ *
+ * @param array $zones  the list's rows: id, tax_rate, taxes (pg_zone_taxes())
+ * @return string plain text
+ */
+function pg_tax_zone_provincial_note($zones)
+{
+    $country = (string) pg_erp_store_country();
+
+    if ($country !== 'CA') {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_region.php');
+
+    $states = array();
+
+    foreach ((array) db_items("SELECT tax_zones_states_xref.tax_zone_id, states.code
+        FROM tax_zones_states_xref
+        INNER JOIN states ON states.id = tax_zones_states_xref.state_id
+        INNER JOIN countries ON countries.id = states.country_id
+        WHERE countries.code = '" . e($country) . "'") as $row) {
+        $states[(int) $row['tax_zone_id']][] = (string) $row['code'];
+    }
+
+    return pg_tax_zone_provincial_text($zones, $states, pg_install_region_data(strtolower($country)));
+}
+
+/**
+ * The sentence that tells a shop which provincial tax it may have to add, with
+ * each rate. A province is named while a zone that lists it charges no more
+ * than one tax, at no more than the rate the region file starts it with; a
+ * zone with the province's tax, by name or in one rate, is left out. Pure but
+ * for lang().
+ *
+ * @param array $zones   the list's rows: id, tax_rate, taxes
+ * @param array $states  zone id => the codes of the country's states it lists
+ * @param array $region  pg_install_region_data()
+ * @return string plain text, '' when there is nothing to add
+ */
+function pg_tax_zone_provincial_text($zones, $states, $region)
+{
+    $names = array_column($region['states'] ?? array(), 'name', 'code');
+    $starts = array();
+    $lines = array();
+
+    foreach ($region['tax_zones'] ?? array() as $zone) {
+        foreach ($zone['states'][$region['country']] ?? array() as $code) {
+            $starts[$code] = (float) $zone['tax_rate'];
+        }
+    }
+
+    foreach ($region['provincial_taxes']['taxes'] ?? array() as $tax) {
+        foreach ($zones as $zone) {
+            if (in_array($tax['state'], $states[(int) $zone['id']] ?? array(), true)
+                && (count($zone['taxes']) < 2) && ((float) $zone['tax_rate'] <= ($starts[$tax['state']] ?? 0))) {
+                $lines[] = ($names[$tax['state']] ?? $tax['state']) . ' ' . pg_zone_taxes_text(array($tax));
+                break;
+            }
+        }
+    }
+
+    return $lines
+        ? lang(array('string' => 'Registered for a provincial sales tax? Add it to that province\'s zone: {var:1}.', 'vars' => array(implode(', ', $lines))))
+        : '';
+}
+
+/**
  * The list's columns; the name and the rate are editable, Countries,
  * States and Last Modified are text (the countries and states are several
  * choices, changed on the screen).

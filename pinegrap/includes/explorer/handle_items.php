@@ -1008,8 +1008,9 @@ function pg_explorer_handle_move($type, $request, $user)
                 }
 
                 // Files of a deleted note or conversation are told by where
-                // their folder lies: it is moved only by who may open them.
-                if (((int) $folder['folder_parent'] != $target_id) && pg_folder_left_refused($item_id, $user)) {
+                // their folder lies: it is moved only by who may open them,
+                // but out of the Recycle Bin to where it came from.
+                if (((int) $folder['folder_parent'] != $target_id) && (($origins['folder'][$item_id] ?? 0) !== $target_id) && pg_folder_left_refused($item_id, $user)) {
                     $errors[] = pg_folder_left_message(pg_explorer_own_name($folder['folder_name'], $item_id));
                     break;
                 }

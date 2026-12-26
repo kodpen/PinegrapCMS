@@ -7,7 +7,7 @@
  * until 100), copies a kept template's criteria into a round and switches
  * the decision e-mails' tabs. Nothing is saved here: the form posts it all.
  * On the Reviewers tab it opens the Add reviewer drawer and switches it
- * between a panel user and an outside juror. On the Entries tab a row's
+ * between a panel user and an outside juror. On the Applications tab a row's
  * Override or Settle opens its note drawer for that entry. On the Decisions
  * tab it ticks every row from the head's box and opens the send drawer.
  *

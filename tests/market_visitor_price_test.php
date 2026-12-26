@@ -127,7 +127,7 @@ function test_market_visitor_jsonld_price()
 // market, and no offer at all for a donation with an open amount.
 function test_market_visitor_designed_product_jsonld()
 {
-	$call = str_replace('get_discounted_product_prices', 'test_offer_prices', pg_test_function_source('_pg_build_product_jsonld')) . '
+	$call = str_replace('pg_page_offer_prices', 'test_offer_prices', pg_test_function_source('_pg_build_product_jsonld')) . '
 function _pg_product_rss_title($product) { return "Chair"; }
 function pg_catalog_product_open_amount($product) { return $product["selection_type"] === "donation"; }
 function test_offer_prices($member, &$ends) { $ends = array(5 => "2099-12-31"); return array(5 => 8008); }
@@ -196,10 +196,11 @@ define("VISITOR_CURRENCY_EXCHANGE_RATE", 0.9);
 define("BASE_CURRENCY_CODE", "USD");
 function db_items($sql) { return (strpos($sql, "FROM market_prices") !== false) ? array(array("product_id" => 5, "price" => 12000)) : array(); }
 function db_value($sql) { return ""; }
+function db_page_items($sql) { return db_items($sql); }
 function pg_schema_has($table, $column = null) { return true; }
 ';
 
-	foreach (array('fn/order_currency.php', 'fn/markets.php', 'fn/ecommerce.php', 'fn/market_cart.php', 'fn/market_prices.php', 'fn/markets_site.php', 'fn/preorder.php', 'fn/seo.php', 'fn/tax_inside.php', 'fn/tax_note.php', 'erp/storefront.php') as $name) {
+	foreach (array('fn/order_currency.php', 'fn/markets.php', 'fn/ecommerce.php', 'fn/market_cart.php', 'fn/market_prices.php', 'fn/markets_site.php', 'fn/preorder.php', 'fn/seo.php', 'fn/shop_country.php', 'fn/tax_inside.php', 'fn/tax_note.php', 'erp/storefront.php') as $name) {
 		$script .= 'require_once ' . var_export($base . $name, true) . ";\n";
 	}
 

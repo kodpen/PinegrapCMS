@@ -26,7 +26,7 @@ module: assistant_panel
 - With "Also as a picture" on, the sync also carries `look_picture`; the frame is kept for the request that looked and shown to Pinegrap AI with the next turn (`assistant-screen-picture.md`). Claude's route answers text only.
 
 ## What is left out?
-- The Workspace talk and the Studio give no text (no `opts.look`): a look there ends "did not answer in time".
+- The column on the Workspace and the Studio give no text (no `opts.look`): a look there ends "did not answer in time".
 - No schema; files only.
 
 ## Tests?

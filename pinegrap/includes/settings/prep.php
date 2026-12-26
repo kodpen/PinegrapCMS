@@ -401,6 +401,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     // The connection itself (application, grant, token) is set on Paraşüt's
     // page of Connections; the card shows whether one is kept, read from
     // the sealed token alone (nothing is asked of Paraşüt while it is drawn).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
     $parasut_connection = parasut_connection_status();
     $parasut_card_connection = pg_edoc_card_connection_html('parasut', 'Paraşüt', !empty($parasut_connection['connected']) || !empty($parasut_connection['renewable']));
 
@@ -839,7 +840,8 @@ if (!defined('PG_SETTINGS_ENTRY')) {
                                             <div class="row gy-5">
                                                 <div class="col-12 md:col-6"><div>
                                                     <label for="merchant_country" class="form-label">' . lang('Merchant Country (2-letter code)') . '</label>
-                                                    <input type="text" name="merchant_country" id="merchant_country" maxlength="2" class="form-control text-uppercase" value="' . h($merchant_country) . '" placeholder="TR"/>
+                                                    <input type="text" name="merchant_country" id="merchant_country" maxlength="2" class="form-control text-uppercase" value="' . h($merchant_country) . '" placeholder="' . h(pg_shop_country_code($organization_country)) . '" aria-describedby="merchant_country_help"/>
+                                                    <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="merchant_country_help">' . pg_merchant_country_help($organization_country) . '</p>
                                                 </div></div>
                                                 <div class="col-12 md:col-6"><div>
                                                     <label for="merchant_shipping_rate" class="form-label">' . lang('Standard Shipping Rate') . '</label>
@@ -854,6 +856,9 @@ if (!defined('PG_SETTINGS_ENTRY')) {
                                                     <label for="merchant_transit_days_max" class="form-label">' . lang('Transit Time Max (days)') . '</label>
                                                     <input type="number" name="merchant_transit_days_max" id="merchant_transit_days_max" min="0" max="60" class="form-control" value="' . (int) $merchant_transit_days_max . '"/>
                                                 </div></div>
+                                                <div class="col-12">
+                                                    <p class="pg-field-help pg-text-meta fg-secondary mb-0">' . lang('Google is told this rate and time; the checkout charges by the shipping methods. Keep the two alike.') . ' <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_shipping_methods.php') . '">' . lang('All Shipping Methods') . '</a></p>
+                                                </div>
                                                 <div class="col-12">
                                                     <p class="pg-field-help pg-text-meta fg-secondary mb-0">' . lang('The return period and who pays the return shipping are set beside the return switches.') . ' <a href="' . h(pg_settings_link('commerce', 'pgset-store')) . '">' . lang('Returns and cancellation') . '</a></p>
                                                 </div>

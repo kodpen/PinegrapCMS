@@ -314,10 +314,8 @@ $output_bulk_buttons = '<button type="button" class="no-submit btn btn-sm btn-so
 if (($user['role'] < '3') || ($user['delete_pages'] == TRUE)) {
     // With the recycle bin installed the pages go there (edit_pages.php).
     require_once(dirname(__FILE__) . '/view_folder_and_files_f.php');
-    $delete_confirmation = pg_recycle_ready()
-        ? lang('The selected pages will be moved to the Recycle Bin. Those already in it will be deleted permanently.')
-        : lang(array('string'=>'WARNING: Selected {var:1} will be permanently deleted.','vars'=>array(lang('pages'))));
-    $output_bulk_buttons .= '<button type="button" value="Delete Selected" class="btn btn-sm btn-solid theme-danger" data-confirm-content="' . h($delete_confirmation) . '"><i class="bi bi-trash me-1" aria-hidden="true"></i>' . lang('Delete Selected') . '</button>';
+    $delete_confirmation = pg_page_bulk_delete_question();
+    $output_bulk_buttons .= '<button type="button" value="Delete Selected" class="btn btn-sm btn-solid theme-danger" data-confirm-ask="delete_question" data-confirm-content="' . h($delete_confirmation) . '"><i class="bi bi-trash me-1" aria-hidden="true"></i>' . lang('Delete Selected') . '</button>';
 }
 
 // The first rows are printed with the page; the driver loads the rest.

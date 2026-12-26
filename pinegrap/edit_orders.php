@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 $user = validate_user();
 validate_ecommerce_access($user);
 
@@ -165,7 +166,7 @@ if (!empty($_POST['orders'])) {
                 $contact_cells[$i_obj_2] = array(
                     'A' => (string) $customer_billing_name,     // FİRMA ADI MÜŞTERİ ÜNVANI*
                     'C' => 'M',                                 // MÜŞTERİ/TEDARİKÇİ*
-                    'D' => (string) $billing_email_address,     // E-POSTA
+                    'D' => pg_privacy_shown_address($billing_email_address), // E-POSTA
                     'E' => 'Pinegrap CMS',                      // KATEGORİ
                     'F' => (string) $billing_combined_address,  // ADRES
                     'G' => (string) $billing_city,              // İLÇE
@@ -200,6 +201,7 @@ if (!empty($_POST['orders'])) {
                     order_items.product_id as product_id,
                     order_items.price as price,
                     order_items.product_name as product_name,
+                    " . pg_order_line_name_sql() . " AS line_name,
                     order_items.quantity as quantity,
                     products.selection_type as selection_type
                 FROM order_items
@@ -226,17 +228,11 @@ if (!empty($_POST['orders'])) {
                     $line_discounts = pg_order_parasut_line_discounts((int) $row['discount'], $line_totals);
 
                     foreach ($order_items as $line_key => $order_item) {
-                        $order_item_product_id = $order_item['product_id'];
                         $price = (int) $order_item['price'];
-                        $product_name = $order_item['product_name'];
+                        $product_name = $order_item['line_name'];
                         $quantity = (int) $order_item['quantity'];
 
                         $product_discount = $line_discounts[$line_key] ?? 0;
-
-                        //if product name is not empty use it
-                        if(db("SELECT short_description FROM products WHERE id = '" . escape($order_item_product_id) . "'") != ''){
-                            $product_name = db("SELECT short_description FROM products WHERE id = '" . escape($order_item_product_id) . "'");
-                        }
 
                         //if tax_rate_included_for_parasut checked
                         if(($product_tax_rate_included == 1) || !empty($row['prices_include_tax'])){

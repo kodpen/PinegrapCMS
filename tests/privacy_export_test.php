@@ -27,7 +27,7 @@ function test_privacy_export_sections_are_pinned()
 		array(
 			'user', 'sessions', 'two_step', 'identities', 'passkeys', 'push_subscriptions', 'site_push',
 			'contact', 'contact_groups', 'tax_exemptions', 'address_book',
-			'orders', 'order_items', 'ship_tos', 'order_documents', 'returns', 'refunds', 'gift_cards', 'subscriptions', 'event_tickets', 'cart_quotes',
+			'orders', 'order_items', 'ship_tos', 'order_documents', 'returns', 'refunds', 'order_proofs', 'gift_cards', 'subscriptions', 'event_tickets', 'cart_quotes',
 			'form_submissions', 'signatures', 'applications', 'comments', 'comment_likes', 'fediverse', 'prototype_reviews', 'watchers', 'wishlist', 'stock_notify', 'customer_rhythm', 'bookings', 'feedback', 'volunteers', 'volunteer_documents', 'volunteer_hours', 'queue', 'courses', 'journey_visits', 'journey', 'interest_score', 'journey_browsers', 'campaigns', 'consents', 'ad_conversions',
 			'mail', 'mail_bounces', 'sms', 'whatsapp', 'whatsapp_received', 'chats', 'support_requests', 'erp_accounts', 'erp_documents', 'document_mails', 'workspace',
 			'privacy_requests',
@@ -685,7 +685,7 @@ function test_privacy_export_reads_document_mails_and_leads_as_the_erasure()
 
 	$collect = pg_test_function_source('pg_privacy_export_collect');
 
-	pg_assert_contains('$erase_scope = pg_privacy_erase_scope($found);', $collect, 'the erasure\'s scope');
+	pg_assert_contains('$erase_scope = pg_privacy_erase_scope($found, true);', $collect, 'the erasure\'s scope');
 	pg_assert_contains("_pg_privacy_export_in('id', \$erase_scope['ad_conversion_ids'])", $collect, 'Lead and sign-up rows');
 	pg_assert_contains("_pg_privacy_export_in('order_id', \$order_ids)", $collect, 'the orders\' rows stay');
 	pg_assert_contains('_pg_privacy_erase_document_mail_rows($erase_scope)', $collect, 'the document e-mails');

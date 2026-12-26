@@ -1131,6 +1131,41 @@ function ws_wtable_screen_action_button($data, $label, $icon, $confirm)
 }
 
 /**
+ * The one form the .ws-wt-action buttons of the tables screen post through,
+ * on the list of tables and on a table's page. The click handler sets every
+ * field by name, and a name the form does not hold stops it before anything
+ * is sent: a field the handler sets stands between the form's own tags.
+ *
+ * @param string $url      the screen's address
+ * @param int    $table_id 0 on the list of tables
+ * @param int    $after    the position the page starts after
+ * @param int    $after_id the id of that row
+ * @param string $page_qs  a table's page, filter and sort, kept over the action
+ * @param string $scope    the list's scope, not sent from a table's page
+ * @return string
+ */
+function ws_wtable_screen_action_form($url, $table_id, $after, $after_id, $page_qs, $scope)
+{
+    return '<form method="post" action="' . h($url) . '" id="ws_wt_action_form" class="disable_shortcut d-none">
+        ' . get_token_field() . '
+        <input type="hidden" name="wt_action" value="">
+        <input type="hidden" name="wt_table" value="' . (int) $table_id . '">
+        <input type="hidden" name="wt_column" value="">
+        <input type="hidden" name="wt_row" value="">
+        <input type="hidden" name="wt_share" value="">
+        <input type="hidden" name="wt_bin" value="">
+        <input type="hidden" name="wt_kept" value="">
+        <input type="hidden" name="revision" value="">
+        <input type="hidden" name="position" value="">
+        <input type="hidden" name="after" value="' . (int) $after . '">
+        <input type="hidden" name="after_id" value="' . (int) $after_id . '">
+        <input type="hidden" name="wt_back" value="' . h($table_id ? ltrim((string) $page_qs, '&') : '') . '">
+        <input type="hidden" name="target" value="' . h($table_id ? '' : (string) $scope) . '">
+        <span class="ws-wt-bulk-ids"></span>
+    </form>';
+}
+
+/**
  * A binned row in a line: the first cells that hold something, as
  * "Column: value", so the person knows which row it was. Pure.
  *

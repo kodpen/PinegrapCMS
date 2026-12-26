@@ -6,8 +6,9 @@
  * the developer's own machine: a small HTTPS server on 127.0.0.1 that
  * answers as the address does (tests/fixtures/drawing_3d/answers.json) and
  * draws with GD. Each thing of a recipe is a block in its colour with its
- * id, so the picture shows which recipe it was drawn from. A loop's MP4 is
- * its first bytes alone and does not play; GD writes no moving picture.
+ * id, so the picture shows which recipe it was drawn from. In a loop the
+ * blocks go up and down; it plays where this machine has ffmpeg, else an MP4
+ * is its first bytes alone and a WebP its first picture.
  *
  * It makes its own certificate in the system's temporary folder and prints
  * the two lines for data/config.php that make the site ask it and trust that
@@ -219,8 +220,20 @@ function drawing_3d_stand_in_answer(array &$server, $method, $path, array $heade
 		return $json(200, $drawing['ended']);
 	}
 
+	$told = array('id' => $id, 'kind' => $drawing['order']->kind, 'state' => 'drawing');
+
+	if (($drawing['order']->kind === 'loop') && ($now > $drawing['from'])) {
+		$of = (int) round(($drawing['order']->seconds ?? 4) * ($drawing['order']->fps ?? 24));
+		$told['step'] = array((int) floor($of * ($now - $drawing['from']) / max(1, $drawing['done'] - $drawing['from'])), $of);
+	}
+
+	if ($told['kind'] === 'turn') {
+		$views = (int) ($drawing['order']->frames ?? 36);
+		$told['step'] = array(min($views, 1 + (int) floor($views * ($now - $drawing['from']) / max(1, $drawing['done'] - $drawing['from']))), $views);
+	}
+
 	// The socket's loop asks again until the wait is over.
-	return $json(202, array('id' => $id, 'kind' => $drawing['order']->kind, 'state' => 'drawing')) + array('until' => min($drawing['done'], $now + max(0, min(10, (int) ($query['wait'] ?? 0)))));
+	return $json(202, $told) + array('until' => min($drawing['done'], $now + max(0, min(10, (int) ($query['wait'] ?? 0)))));
 }
 
 /**
@@ -271,11 +284,18 @@ function drawing_3d_stand_in_draw(array &$server, $id)
 
 	$size = (isset($scene->size) && is_array($scene->size) && (count($scene->size) === 2)) ? $scene->size : array(1600, 840);
 	$long = max(1, max($size));
-	$side = max(160, min(1024, (int) ($order->side ?? 512)));
+	$side = max(160, min(($order->kind === 'loop') ? 1920 : 1024, (int) ($order->side ?? 512)));
 	$scale = (($order->kind === 'draft') ? 960 : min(2400, $long)) / $long;
 	$wide = ($order->kind === 'draft') || ($order->kind === 'final');
 	$width = $wide ? max(16, (int) round($size[0] * $scale)) : $side;
 	$height = $wide ? max(16, (int) round($size[1] * $scale)) : $side;
+
+	// A loop has the recipe's shape, its sides even as a video's are.
+	if ($order->kind === 'loop') {
+		$width = 2 * (int) round($side * $size[0] / $long / 2);
+		$height = 2 * (int) round($side * $size[1] / $long / 2);
+	}
+
 	$picture = drawing_3d_stand_in_picture($server, $scene, $width, $height, 'webp');
 	$files = array();
 	$add = function ($name, $what, $type, $bytes) use (&$drawing, &$files) {
@@ -298,7 +318,11 @@ function drawing_3d_stand_in_draw(array &$server, $id)
 		$frames = max(8, min(72, (int) ($order->frames ?? 36)));
 		$columns = (int) ceil(sqrt($frames));
 		$rows = (int) ceil($frames / $columns);
-		$add('drawing-around.webp', 'turn', 'image/webp', drawing_3d_stand_in_picture($server, $scene, $side, $side, 'webp', array($frames, $columns, $rows))['bytes']);
+		$alone = clone $scene;
+		$alone->items = array_values(array_filter((array) ($scene->items ?? array()), function ($item) use ($order) {
+			return !isset($order->only) || (($item->id ?? null) === $order->only);
+		}));
+		$add('drawing-around.webp', 'turn', 'image/webp', drawing_3d_stand_in_picture($server, $alone, $side, $side, 'webp', array($frames, $columns, $rows))['bytes']);
 		// An empty scene in the binary form of glTF.
 		$chunk = str_pad('{"asset":{"version":"2.0"}}', 28);
 		$add('drawing.glb', 'model', 'model/gltf-binary', 'glTF' . pack('VVVV', 2, 20 + strlen($chunk), strlen($chunk), 0x4E4F534A) . $chunk);
@@ -307,17 +331,55 @@ function drawing_3d_stand_in_draw(array &$server, $id)
 		$clear = !empty($order->clear);
 		$lasts = (float) ($order->seconds ?? 4);
 
+		$count = (int) round($lasts * ($order->fps ?? 24));
+		$film = drawing_3d_stand_in_film($server, $scene, $width, $height, $count, $order->fps ?? 24, $clear);
+
 		if ($clear) {
-			$add('drawing-loop.webp', 'loop', 'image/webp', $picture['bytes']);
+			$add('drawing-loop.webp', 'loop', 'image/webp', ($film !== '') ? $film : $picture['bytes']);
 		} else {
-			$add('drawing-loop.mp4', 'loop', 'video/mp4', pack('N', 16) . 'ftypisom' . pack('N', 0));
+			$add('drawing-loop.mp4', 'loop', 'video/mp4', ($film !== '') ? $film : pack('N', 16) . 'ftypisom' . pack('N', 0));
 		}
 
 		$add('drawing-still.webp', 'still', 'image/webp', $picture['bytes']);
-		$result['loop'] = array('pictures' => (int) round($lasts * ($order->fps ?? 24)), 'seconds' => $lasts, 'width' => $side, 'height' => $side, 'clear' => $clear);
+		$result['loop'] = array('pictures' => (int) round($lasts * ($order->fps ?? 24)), 'seconds' => $lasts, 'width' => $width, 'height' => $height, 'clear' => $clear);
 	}
 
 	return $told + array('state' => 'done', 'result' => array('files' => $files) + $result, 'seconds' => $seconds);
+}
+
+/**
+ * A loop's film, made by this machine's ffmpeg out of the pictures.
+ *
+ * @param array    $server
+ * @param stdClass $scene
+ * @param int      $width
+ * @param int      $height
+ * @param int      $count  pictures
+ * @param int      $fps
+ * @param bool     $clear  a moving WebP, else an MP4
+ * @return string '' without ffmpeg, or unless the stand-in serves
+ */
+function drawing_3d_stand_in_film(array $server, $scene, $width, $height, $count, $fps, $clear)
+{
+	if (empty($server['options']['film'])) {
+		return '';
+	}
+
+	$folder = sys_get_temp_dir() . '/pg_drawing_3d_film_' . bin2hex(random_bytes(4));
+	mkdir($folder, 0700);
+
+	for ($n = 0; $n < $count; $n++) {
+		$lift = (int) round($height * 0.08 * sin(2 * M_PI * $n / $count));
+		file_put_contents(sprintf('%s/%03d.png', $folder, $n), drawing_3d_stand_in_picture($server, $scene, $width, $height, 'png', null, $lift)['bytes']);
+	}
+
+	$file = $folder . ($clear ? '/film.webp' : '/film.mp4');
+	exec('ffmpeg -v error -framerate ' . (int) $fps . ' -i ' . escapeshellarg($folder . '/%03d.png') . ($clear ? ' -c:v libwebp_anim -loop 0 ' : ' -c:v libx264 -pix_fmt yuv420p -movflags +faststart ') . escapeshellarg($file) . ' 2>&1');
+	$bytes = is_file($file) ? (string) file_get_contents($file) : '';
+	array_map('unlink', glob($folder . '/*'));
+	rmdir($folder);
+
+	return $bytes;
 }
 
 /**
@@ -329,9 +391,10 @@ function drawing_3d_stand_in_draw(array &$server, $id)
  * @param int        $height
  * @param string     $type   webp, jpeg or png
  * @param array|null $turn   frames, columns, rows of a turning object
+ * @param int        $lift   how many pixels the blocks are moved down
  * @return array bytes, ground, items (places in percent)
  */
-function drawing_3d_stand_in_picture(array $server, $scene, $width, $height, $type, $turn = null)
+function drawing_3d_stand_in_picture(array $server, $scene, $width, $height, $type, $turn = null, $lift = 0)
 {
 	list($frames, $columns, $rows) = $turn ?? array(1, 1, 1);
 	$image = imagecreatetruecolor($width * $columns, $height * $rows);
@@ -354,7 +417,7 @@ function drawing_3d_stand_in_picture(array $server, $scene, $width, $height, $ty
 
 	for ($frame = 0; $frame < $frames; $frame++) {
 		$x = ($frame % $columns) * $width;
-		$y = (int) floor($frame / $columns) * $height;
+		$y = (int) floor($frame / $columns) * $height + $lift;
 
 		foreach ($items as $n => $item) {
 			$thing = $server['kept']->catalogue->things->{$item->object ?? ''} ?? null;
@@ -471,9 +534,13 @@ function drawing_3d_stand_in_serve($port, array $options)
 		$path = (string) ($first[1] ?? '');
 		$path = (strncmp($path, '/v1/', 4) === 0) ? substr($path, 3) : '/none';
 
+		// The end of the wait is the first answer's: each later one counts anew.
+		$until = null;
+
 		do {
 			$answer = drawing_3d_stand_in_answer($server, (string) $first[0], $path, $headers, $body, time());
-			$again = (($answer['until'] ?? 0) > time());
+			$until = $until ?? ($answer['until'] ?? 0);
+			$again = isset($answer['until']) && ($until > time());
 
 			if ($again) {
 				usleep(200000);
@@ -501,5 +568,6 @@ if (isset($argv[0]) && (realpath($argv[0]) === __FILE__)) {
 		$options['slow'] = max(0, (int) $given['slow']);
 	}
 
+	$options['film'] = true;
 	drawing_3d_stand_in_serve(max(1, min(65535, (int) ($given['port'] ?? 8443))), $options);
 }

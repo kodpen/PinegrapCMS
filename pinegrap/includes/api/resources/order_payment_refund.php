@@ -29,6 +29,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_processed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund.php');
+require_once(dirname(__FILE__) . '/orders.php');
 
 // The whole orders row, or 404: the gates read columns an older schema lacks,
 // and what a missing one means is theirs to say.
@@ -1078,7 +1079,7 @@ function api_orders_refund_service($params) {
 		// the key back, and the same call would send the money again.
 		$message = trim($done['error'] . ' ' . lang(array(
 			'string' => 'The money may have been sent all the same. Nothing was recorded on the order: look for the refund on {var:1}\'s own screen before asking again.',
-			'vars'   => array($service))));
+			'vars'   => array($service))) . ' ' . pg_order_refund_unclear_hint());
 
 	} else {
 

@@ -31,6 +31,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvas.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai.php');
 
 function claude_canvas_test_route($id)
 {

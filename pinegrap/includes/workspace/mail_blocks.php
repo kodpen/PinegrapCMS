@@ -781,7 +781,7 @@ function ws_mail_blocked_box_ids($viewer)
 {
     static $cache = array();
 
-    $key = (int) ($viewer['id'] ?? 0);
+    $key = ws_person_key($viewer['id'] ?? 0);
 
     if (isset($cache[$key])) {
         return $cache[$key];

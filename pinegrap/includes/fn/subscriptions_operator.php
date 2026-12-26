@@ -28,6 +28,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once __DIR__ . '/order_line_title.php';
+
 // The most products the list's address names (renews=1,2,3).
 define('PG_SUBSCRIPTION_RENEWS_MAX', 100);
 
@@ -297,17 +299,18 @@ function pg_subscription_operator_action($user, $id, $action, $io = null)
 
 /**
  * The name a subscription's product is shown by, the one the orders list and
- * the receipt show: the product's short description, else the name kept on the
+ * the receipt show: the title the first order's line keeps, else the
+ * product's short description, else the name kept on the
  * first order's line (the product's code, which outlives a deleted product),
  * else the product's own code; '' when nothing is left. Every place that shows
  * a subscription's product reads it here. An SQL expression over the aliases
- * p (products) and oi (order_items), both LEFT JOINed. Pure.
+ * p (products) and oi (order_items), both LEFT JOINed.
  *
  * @return string
  */
 function pg_subscription_product_name_sql()
 {
-    return "COALESCE(NULLIF(p.short_description, ''), NULLIF(oi.product_name, ''), p.name, '')";
+    return "COALESCE(NULLIF(" . pg_order_line_title_sql('oi', 'p') . ", ''), NULLIF(oi.product_name, ''), p.name, '')";
 }
 
 /**
@@ -614,7 +617,8 @@ function pg_subscription_operator_event_detail($kind, $detail, $date = null)
 
     if ((preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $notice['date'], $match) === 1)
         && checkdate((int) $match[2], (int) $match[3], (int) $match[1])) {
-        $reasons = array('vat_ended' => lang('the VAT id is no longer confirmed'), 'vat_confirmed' => lang('the VAT id is confirmed again'));
+        $reasons = array('vat_ended' => lang('the VAT id is no longer confirmed'), 'vat_confirmed' => lang('the VAT id is confirmed again'),
+            'exemption_ended' => lang('no tax exemption certificate is valid on that day'), 'exemption_valid' => lang('the tax exemption is valid'));
 
         return (string) call_user_func($date, mktime(0, 0, 0, (int) $match[2], (int) $match[3], (int) $match[1]))
             . (($notice['reason'] !== '') ? ' (' . $reasons[$notice['reason']] . ')' : '');
@@ -624,8 +628,8 @@ function pg_subscription_operator_event_detail($kind, $detail, $date = null)
 
     if ($vat !== null) {
         return ($vat['status'] === 'ended')
-            ? lang(array('string' => 'VIES no longer confirms the VAT id {var:1} (asked on {var:2}).', 'vars' => array($vat['id'], call_user_func($date, $vat['checked_at']))))
-            : lang(array('string' => 'VIES confirmed the VAT id {var:1} on {var:2}.', 'vars' => array($vat['id'], call_user_func($date, $vat['confirmed_at']))))
+            ? lang(array('string' => 'VIES no longer confirms the VAT id {var:1} (asked on {var:2}).', 'vars' => array(pg_vat_id_shown($vat['id']), call_user_func($date, $vat['checked_at']))))
+            : lang(array('string' => 'VIES confirmed the VAT id {var:1} on {var:2}.', 'vars' => array(pg_vat_id_shown($vat['id']), call_user_func($date, $vat['confirmed_at']))))
                 . (($vat['request_id'] !== '') ? ' ' . lang(array('string' => 'VIES consultation number: {var:1}.', 'vars' => array($vat['request_id']))) : '');
     }
 

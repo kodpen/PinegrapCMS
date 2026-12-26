@@ -182,6 +182,8 @@ function api_customer_exemptions_sent($params) {
 // Pure.
 function api_customer_affiliate_present($row, $program_on, $default_rate = 0) {
 
+	require_once(dirname(__FILE__) . '/commissions.php');
+
 	$approved = (int)($row['affiliate_approved'] ?? 0) === 1;
 
 	$name = trim((string)($row['affiliate_name'] ?? ''));
@@ -560,14 +562,15 @@ function api_customers_list($params) {
 
 // The ?search= condition, '' for no word: as the contact list searches, every
 // word (pg_list_search_terms()) has to be in the name, the e-mail address or
-// the member number, so a full name finds its contact; with $turkish (the
+// the member number, so a full name finds its contact, whatever marks it is
+// typed with (pg_name_search_where()); with $turkish (the
 // connection charset, pg_list_search_turkish_charset()) I and ı match as one
 // letter. Pure.
 function api_customer_search_sql($search, $turkish) {
 
 	$condition = pg_list_search_where(
 		pg_list_search_terms($search),
-		array('contacts.first_name', 'contacts.last_name', 'contacts.email_address', 'contacts.member_id'),
+		array(pg_name_search_column('contacts.first_name'), pg_name_search_column('contacts.last_name'), 'contacts.email_address', 'contacts.member_id'),
 		array(),
 		(string)$turkish
 	);
@@ -935,7 +938,7 @@ function api_subscription_present($row, $order_data = false) {
 		// for an account that is no contact.
 		'customer_id'    => ((int)($row['customer_id'] ?? 0) > 0) ? (int)$row['customer_id'] : null,
 		'customer_name'  => ($order_data && ((string)($row['customer_name'] ?? '') !== '')) ? (string)$row['customer_name'] : null,
-		'customer_email' => ($order_data && ((string)($row['customer_email'] ?? '') !== '')) ? (string)$row['customer_email'] : null,
+		'customer_email' => ($order_data && ((string)($row['customer_email'] ?? '') !== '')) ? pg_privacy_shown_address($row['customer_email'], 'api') : null,
 		'status'         => (string)$row['status'],
 		'period'         => (string)$row['period'],
 		'amount'         => (int)$row['amount'],
@@ -1641,6 +1644,8 @@ function api_customers_create($params) {
 // that cannot be filed where its owner reaches it stops here, before a dry run
 // reports success.
 function api_customer_create_group_or_fail($owner, $sent) {
+
+	require_once(dirname(__FILE__) . '/contact_groups.php');
 
 	$own = array();
 

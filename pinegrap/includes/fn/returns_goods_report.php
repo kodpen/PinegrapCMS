@@ -60,7 +60,7 @@ function pg_return_goods_figures($from, $costs, $where = '', $to = 0)
 
     // What is asked: never a product whose stock is not tracked, one that is
     // gone, or a line whose cancel put its goods back.
-    $asked = "(" . $live . (pg_stock_returned_ready('order_items') ? " AND (COALESCE(order_items.stock_returned, 0) = 0)" : '') . ")";
+    $asked = "(" . $live . (pg_stock_returned_ready('order_items') ? " AND NOT " . pg_return_stock_cancelled_sql('order_items', 'order_return_items.quantity') : '') . ")";
     $unfit = "(order_return_items.quantity - LEAST(order_return_items.quantity, order_return_items.fit_quantity))";
     $plain = $came . "
         LEFT JOIN products ON products.id = order_items.product_id" . $cost_join . ($sets ? "
@@ -81,7 +81,7 @@ function pg_return_goods_figures($from, $costs, $where = '', $to = 0)
         INNER JOIN order_item_components ON order_item_components.order_item_id = order_items.id
         INNER JOIN products ON products.id = order_item_components.product_id" . $cost_join . "
         " . $open . " AND " . $live . (pg_stock_returned_ready('order_item_components')
-            ? " AND ((order_return_items.fit_quantity IS NOT NULL) OR (COALESCE(order_item_components.stock_returned, 0) = 0))" : '') . "
+            ? " AND ((order_return_items.fit_quantity IS NOT NULL) OR NOT " . pg_return_stock_cancelled_sql('order_item_components', 'order_return_items.quantity * GREATEST(1, order_item_components.quantity)') . ")" : '') . "
         GROUP BY order_returns.id, order_returns.order_id, order_returns.received_at, order_items.id, order_item_components.product_id, order_return_items.quantity, order_return_items.fit_quantity");
 
     // Where the unfit ones are, and which parts of a set were fit, stands in

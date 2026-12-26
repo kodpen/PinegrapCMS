@@ -1322,9 +1322,12 @@ function pg_event_tickets_returns_reapply($order_id)
  *
  * @param int    $order_id
  * @param string $key
+ * @param bool   $erased  the order is an erased person's
+ *                        (pg_privacy_order_erased()): the link made before
+ *                        opens it no more
  * @return string 64 hex characters, '' without an order or a key
  */
-function pg_event_tickets_link_token($order_id, $key)
+function pg_event_tickets_link_token($order_id, $key, $erased = false)
 {
     $order_id = (int) $order_id;
     $key = (string) $key;
@@ -1333,7 +1336,7 @@ function pg_event_tickets_link_token($order_id, $key)
         return '';
     }
 
-    return hash_hmac('sha256', 'event-tickets:' . $order_id, $key);
+    return hash_hmac('sha256', 'event-tickets:' . $order_id . ($erased ? ':erased' : ''), $key);
 }
 
 /**
@@ -1342,11 +1345,12 @@ function pg_event_tickets_link_token($order_id, $key)
  * @param int    $order_id
  * @param string $token
  * @param string $key
+ * @param bool   $erased  see pg_event_tickets_link_token()
  * @return bool
  */
-function pg_event_tickets_link_token_valid($order_id, $token, $key)
+function pg_event_tickets_link_token_valid($order_id, $token, $key, $erased = false)
 {
-    $expected = pg_event_tickets_link_token($order_id, $key);
+    $expected = pg_event_tickets_link_token($order_id, $key, $erased);
 
     return ($expected !== '') && is_string($token) && hash_equals($expected, $token);
 }
@@ -1359,7 +1363,8 @@ function pg_event_tickets_link_token_valid($order_id, $token, $key)
  */
 function pg_event_tickets_url($order_id)
 {
-    $token = pg_event_tickets_link_token($order_id, pg_event_tickets_key());
+    $order = db_item("SELECT billing_email_address, billing_first_name FROM orders WHERE id = '" . (int) $order_id . "'");
+    $token = pg_event_tickets_link_token($order_id, pg_event_tickets_key(), is_array($order) && pg_privacy_order_erased($order));
 
     if ($token === '') {
         return '';

@@ -76,7 +76,7 @@ function test_petition_who_said_no_to_news_is_not_asked_by_mail()
 	pg_assert_false(pg_fs_ask_by_mail(false, true, true), 'no group is held');
 
 	$source = _petition_test_source('includes/fn/form_gives.php');
-	$ask = strpos($source, 'if (pg_fs_ask_by_mail($form_contact_group_held, $contact_opt_in_asked,');
+	$ask = strpos($source, 'if (pg_fs_ask_by_mail($form_contact_group_asks, $contact_opt_in_asked,');
 	$send = strpos($source, 'pg_fs_hold_submission($form_id, $contact_id, $form_contact_group_id);');
 	pg_assert_true(($ask !== false) && ($send !== false) && ($ask < $send), 'asked before the mail is made');
 }

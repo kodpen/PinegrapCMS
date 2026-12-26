@@ -34,9 +34,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude_talk.php');
 // The 3D drawings of an open canvas.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude_drawing3d.php');
-// The open screen's fields, read and filled (`fields` of the screen route,
-// `fill` of the answer).
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_fill_claude.php');
 
 /**
  * The route rows of the queue and the context.
@@ -64,6 +61,7 @@ function ws_claude_api_routes()
             'returns'     => array('list' => 'WorkspaceClaudeRequest'),
             'summary'     => 'The requests waiting for Claude',
             'description' => 'For the application chosen for Claude under Site Settings › Assistants and agents, and for the asker\'s own session through an OAuth connection: a connection lists only what its owner asked, and a request asked in a message waits two minutes for the asker\'s session while one is online (it called within two minutes) before the routine lists it. status open (the default) is what is waiting to be claimed, oldest first; all is the latest 50 of every state. message.text is the request with every tag spelled out.',
+            'details'     => 'Names of records come with the scope that reads them: design.page_name with pages:read, empty without it. A request on a task gives the task itself in the task block, without tasks:read, while the request is open, the person who asked sees the task and its channel lets Claude be asked; else the block is empty.',
             'params'      => array(
                 array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('open', 'running', 'answered', 'failed', 'cancelled', 'all'), 'default' => 'open'),
                 array('name' => 'version', 'in' => 'query', 'type' => 'int', 'min' => 0, 'description' => 'The version of the prompt pasted into the routine, as the instructions say to send it. Left out, Site Settings › Assistants and agents says the routine still runs a prompt pasted before it read its instructions from the site.'),
@@ -95,7 +93,7 @@ function ws_claude_api_routes()
             'mcp'         => false,
             'returns'     => 'WorkspaceClaudeBrief',
             'summary'     => 'What a request is about, as the site briefs its own assistant',
-            'description' => 'text is the briefing Pinegrap AI is given for a request, written for Claude: who asked, now, the note, the task or the channel it came from (a discussion with the message it talks over, the message a reply answers), the people, the request and the language of the answer, then the rules. A request from the Visual Page Editor carries the page or the selected element, its CSS and the request; the daily digest\'s (summary true) carries the digest sheet, what the site found that needs somebody, and the rules of a line. What people wrote stands inside <<<name>>> and <<<end name>>> lines, a mark inside the text made harmless. Read as the person who asked reads it. 409 when the request can no longer be worked on there (the channel closed to Claude, the message that asked deleted).',
+            'description' => 'text is the briefing Pinegrap AI is given for a request, written for Claude: who asked, now, the note, the task or the channel it came from (a discussion with the message it talks over, the message a reply answers), the people, the request and the language of the answer, then the rules. A request from the Visual Page Editor carries the page or the selected element, its CSS and the request; the daily digest\'s (summary true) carries the digest sheet, what the site found that needs somebody, and the rules of a line. What people wrote stands inside <<<name>>> and <<<end name>>> lines, a mark inside the text made harmless. Read as the person who asked reads it. 409 when the request can no longer be worked on there (the channel closed to Claude, the message that asked deleted, a request on a task closed).',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -251,7 +249,7 @@ function ws_claude_api_routes()
             'dry_run' => true,
             'returns'     => 'WorkspaceClaudeRequest',
             'summary'     => 'Answer a request',
-            'description' => 'Writes the answer under the request, as the application, with the person who asked mentioned (they are told), and swaps the eye for a tick. In a channel or a discussion the owner of the application is not in, it is posted as long as the person who asked may still write there. A request whose design block says from_editor came from the Visual Page Editor: it has no channel, takes text only, and its page change is proposed first with POST /design/pages/{id}/proposals and request_id; proposals made that way for a channel request are shown under this answer. A request whose task block has an id is a run on a task: the words are kept on the task, and its tasks and changes wait there until the person who asked applies or sets them aside. A request whose note block has an id was asked in a note: the words are written into the note, its tasks and changes wait in the person\'s own talk with Claude, and the site adds the line that links them, so write no link to them. tasks are proposals, not tasks: they wait under the answer until somebody in the channel opens or sets them aside. changes are proposals too, for changing, adding and deleting records: a record is never written here; the person who asked applies the change with one click, with their own rights, and it is kept among the channel\'s decisions. The whole answer is refused (422, the change named) when a change cannot be made: a field that does not exist, a value of the wrong kind, a record that is not there, nothing that differs from what the record holds, an action the kind of record does not take, or a person who asked who may not change that kind of record. Tags such as <@user:12> and <#order:1045> are kept. no_answer true closes a request asked in a channel or a discussion, or the daily summary, when it needs no answer (a message that only thanks, a line in a discussion that asks nothing): nothing is written in the channel, the eye is swapped for a tick and the request reads answered with reply_message_id null; it takes no text, tasks or changes (422 on the one sent), and a request from the Visual Page Editor, a note or a task run, where somebody waits for words, refuses it with 422. Without no_answer, text is required. 409 editing while the writer is editing the message that asked; 409 edited when it was edited after the claim: the request waits again, claim it and read the new words. fill writes values into the form the person has open, for a claimed request asked in the panel\'s Assistant column while they have "Watch my screen" on: only the keys of the last look (the brief\'s, or fields of GET /workspace/claude/requests/{id}/screen), and nothing is saved until the person saves the screen. The answer\'s fill says how many fields were taken (fields), which were not and why (not_written) and which hang on another field (unsure); a dry run says the same before anything is posted. A fill of a wrong shape, or with no field that may be written, refuses the whole answer with 422; 409 screen_off, screen_shut, screen_not_panel, screen_not_claimed when the screen is not this request\'s to fill, screen_changed when another look came between (send it again).',
+            'description' => 'Writes the answer under the request, as the application, with the person who asked mentioned (they are told), and swaps the eye for a tick. In a channel or a discussion the owner of the application is not in, it is posted as long as the person who asked may still write there. A request whose design block says from_editor came from the Visual Page Editor: it has no channel, its page change is proposed first with POST /design/pages/{id}/proposals and request_id, and its tasks and changes wait in the person\'s own talk with Claude, on cards apart from the page\'s; proposals made that way for a channel request are shown under this answer. A request whose task block has an id is a run on a task: the words are kept on the task, and its tasks and changes wait there until the person who asked applies or sets them aside. A request whose note block has an id was asked in a note: the words are written into the note, its tasks and changes wait in the person\'s own talk with Claude, and the site adds the line that links them, so write no link to them. tasks are proposals, not tasks: they wait under the answer until somebody in the channel opens or sets them aside. changes are proposals too, for changing, adding and deleting records: a record is never written here; the person who asked applies the change with one click, with their own rights, and it is kept among the channel\'s decisions. The whole answer is refused (422, the change named) when a change cannot be made: a field that does not exist, a value of the wrong kind, a record that is not there, nothing that differs from what the record holds, an action the kind of record does not take, or a person who asked who may not change that kind of record. Tags such as <@user:12> and <#order:1045> are kept. no_answer true closes a request asked in a channel or a discussion, or the daily summary, when it needs no answer (a message that only thanks, a line in a discussion that asks nothing): nothing is written in the channel, the eye is swapped for a tick and the request reads answered with reply_message_id null; it takes no text, tasks or changes (422 on the one sent), and a request from the Visual Page Editor, a note or a task run, where somebody waits for words, refuses it with 422. Without no_answer, text is required. 409 editing while the writer is editing the message that asked; 409 edited when it was edited after the claim: the request waits again, claim it and read the new words. fill writes values into the form the person has open, for a claimed request asked in the panel\'s Assistant column while they have "Watch my screen" on: only the keys of the last look (the brief\'s, or fields of GET /workspace/claude/requests/{id}/screen), and nothing is saved until the person saves the screen. The answer\'s fill says how many fields were taken (fields), which were not and why (not_written) and which hang on another field (unsure); a dry run says the same before anything is posted. A fill of a wrong shape, or with no field that may be written, refuses the whole answer with 422; 409 screen_off, screen_shut, screen_not_panel, screen_not_claimed when the screen is not this request\'s to fill, screen_changed when another look came between (send it again).',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 3900, 'description' => 'The answer; required unless no_answer is true. ' . WS_WRITING_RULES_POINTER),
@@ -333,7 +331,7 @@ function ws_claude_api_routes()
             'dry_run'     => true,
             'returns'     => 'WorkspaceClaudeCanvas',
             'summary'     => 'Draw, read or edit a design in a talk, on a task or for a note',
-            'description' => 'For a request asked in the person\'s talk with Claude, on a task or in a note: draws a design on the Artifact Canvas (action draw: svg, or chart, as POST /workspace/channels/{id}/canvases takes them), reads one (action read, message_id) or changes it in place (action edit: message_id, version as read gave it, operations as POST /workspace/messages/{id}/canvas/edit takes them; an add of type photo with source and id places a free photo of GET /workspace/claude/requests/{id}/canvas-photos with its credit, at most six an answer). A drawing is kept in the talk\'s own folder, which only that person opens, and stands as a card under the answer: Open, Download (PNG, PDF, .pptx with two scenes or more) and Send to channel; an edit draws the same card again. On a task it is attached to the task as a file, with the asker\'s right to add files, for whoever may see the task. Asked in a note, it is kept in the asker\'s own talk and shown there under a line that names the note; the site ends the note\'s answer with the link. Read and edit reach only a canvas of this talk, on a task one of the task\'s channel, for a note one made from it. The same checks and limits as Pinegrap AI\'s draw_canvas, read_canvas and edit_canvas: a refusal is 422 with the sentence to act on; 409 conflict when the canvas changed since it was read; 409 when the request is closed or of neither (in a channel, draw with POST /workspace/channels/{id}/canvases under the request\'s message). To change the canvas the person has open, use POST /workspace/claude/requests/{id}/canvas-steps instead.',
+            'description' => 'For a request asked in the person\'s talk with Claude, on a task or in a note: draws a design on the Artifact Canvas (action draw: svg, or chart, as POST /workspace/channels/{id}/canvases takes them), reads one (action read, message_id) or changes it in place (action edit: message_id, version as read gave it, operations as POST /workspace/messages/{id}/canvas/edit takes them; an add of type photo with source and id places a free photo of GET /workspace/claude/requests/{id}/canvas-photos with its credit, at most six an answer). In a talk a 3D draft of POST /workspace/claude/requests/{id}/3d-drafts goes under a new design (drawing) or on one there (an add of type drawing3d, a text or picture with on, and redraw), at most three an answer. A drawing is kept in the talk\'s own folder, which only that person opens, and stands as a card under the answer: Open, Download (PNG, PDF, .pptx with two scenes or more) and Send to channel; an edit draws the same card again. On a task it is attached to the task as a file, with the asker\'s right to add files, for whoever may see the task. Asked in a note, it is kept in the asker\'s own talk and shown there under a line that names the note; the site ends the note\'s answer with the link. Read and edit reach only a canvas of this talk, on a task one of the task\'s channel, for a note one made from it. The same checks and limits as Pinegrap AI\'s draw_canvas, read_canvas and edit_canvas: a refusal is 422 with the sentence to act on; 409 conflict when the canvas changed since it was read; 409 when the request is closed or of neither (in a channel, draw with POST /workspace/channels/{id}/canvases under the request\'s message). To change the canvas the person has open, use POST /workspace/claude/requests/{id}/canvas-steps instead.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'action', 'in' => 'body', 'type' => 'enum', 'values' => array('draw', 'read', 'edit'), 'required' => true),
@@ -343,9 +341,10 @@ function ws_claude_api_routes()
                 array('name' => 'layers', 'in' => 'body', 'type' => 'enum', 'values' => array('words', 'split', 'one'), 'description' => 'draw: words for its texts and pictures apart from the art, what stayed in it named in texts_left and pictures_left; split for a layer per top-level element, so one part can be changed later; one (the default) for the drawing as one layer.'),
                 array('name' => 'name', 'in' => 'body', 'type' => 'string', 'max_length' => 120, 'description' => 'draw: the design\'s name.'),
                 array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 4000, 'description' => 'draw: words beside the canvas, optional.'),
+                array('name' => 'drawing', 'in' => 'body', 'type' => 'string', 'max_length' => 80, 'description' => 'draw: the name of a 3D draft of this answer (d1) as the ground; the canvas takes its shape (the draft\'s board). The svg then has no ground of its own and may be left out; layers is words when left out.'),
                 array('name' => 'message_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'read and edit: the message the canvas is in, as draw or the task\'s files gave it.'),
                 array('name' => 'version', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'edit: the newest version, as read gave it.'),
-                array('name' => 'operations', 'in' => 'body', 'type' => 'list', 'more_fields' => true, 'of' => array('op' => 'string', 'layer' => 'string', 'type' => 'string', 'svg' => 'string', 'text' => 'string', 'color' => 'string', 'x' => 'number', 'y' => 'number', 'w' => 'number', 'h' => 'number', 'rot' => 'number', 'name' => 'string', 'source' => 'string', 'id' => 'string'), 'max_items' => 20, 'description' => 'edit: objects of {op, ...} applied in order, all or none, as POST /workspace/messages/{id}/canvas/edit lists them; add also takes type photo with source and id, a photo of GET /workspace/claude/requests/{id}/canvas-photos.'),
+                array('name' => 'operations', 'in' => 'body', 'type' => 'list', 'more_fields' => true, 'of' => array('op' => 'string', 'layer' => 'string', 'type' => 'string', 'svg' => 'string', 'text' => 'string', 'color' => 'string', 'x' => 'number', 'y' => 'number', 'w' => 'number', 'h' => 'number', 'rot' => 'number', 'name' => 'string', 'source' => 'string', 'id' => 'string', 'drawing' => 'string', 'cover' => 'boolean', 'on' => 'object'), 'max_items' => 20, 'description' => 'draw with drawing: operations made on the new canvas at once, such as a price on a thing. edit: objects of {op, ...} applied in order, all or none, as POST /workspace/messages/{id}/canvas/edit lists them; add also takes type photo with source and id, a photo of GET /workspace/claude/requests/{id}/canvas-photos; type drawing3d with drawing, a 3D draft\'s name, and cover true or x, y, w; a text or a picture takes on {drawing or layer, item, n} in place of x and y, to stand on a thing of a 3D drawing; redraw (layer, drawing) puts a draft made with from that layer in its place.'),
             ),
         ),
 
@@ -554,7 +553,8 @@ function ws_api_claude_guard($route = '')
  * routine's, an OAuth connection on one its owner asked that waits for their
  * session or that this connection claimed (ws_claude_request_holder()).
  * Another person's request is a 404 to a connection; one held by the other
- * side a 409.
+ * side a 409, and so is an open one whose place closed to the person who
+ * asked (request_place.php), which ends with it.
  *
  * @param array $viewer ws_api_claude_guard()
  * @param int   $id
@@ -578,6 +578,9 @@ function ws_api_claude_request_for_caller($viewer, $id)
             ? lang('This request is no longer waiting for your own session: the site\'s Claude routine takes it.')
             : lang('This request is waiting for the asker\'s own Claude session.'));
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+    ws_api_request_place_stop($row);
 
     return $row;
 }
@@ -681,10 +684,23 @@ function ws_api_request_files($message)
     }, ws_file_group_files($message, ws_file_group_rows($message)));
 }
 
-function ws_api_claude_request_present($viewer, $row)
+/**
+ * A request as the agents' routes give it, its place read with the access
+ * the person who asked has now (request_place.php): a closed place gives
+ * neither its text nor the line that asked.
+ *
+ * @param array      $viewer
+ * @param array      $row   ws_ai_requests
+ * @param array|null $place its entry of ws_request_places(), read here when
+ *                          the caller has none
+ * @return array
+ */
+function ws_api_claude_request_present($viewer, $row, $place = null)
 {
-    $message = ws_message($row['message_id']);
-    $channel = ws_channel($row['channel_id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+    $place = $place ? $place : ws_request_place($row);
+    $message = $place['message'];
+    $channel = $place['channel'];
     $body = ($message && ((int) $message['deleted_at'] === 0)) ? (string) $message['body'] : '';
 
     // A request written as a reply (to one of Claude's answers, say): the
@@ -697,15 +713,9 @@ function ws_api_claude_request_present($viewer, $row)
     $note = null;
 
     if ((int) ($row['note_id'] ?? 0) > 0) {
-        $body = (string) $row['note_text'];
-        $note = function_exists('ws_note') ? ws_note($row['note_id']) : null;
-
-        // A note locked after it asked: Claude reads neither the note nor
-        // the line (note_lock.php).
-        if ($note && function_exists('ws_note_locked_by_owner') && ws_note_locked_by_owner($note)) {
-            $note = null;
-            $body = '';
-        }
+        // Closed or locked since it asked: neither the note nor the line.
+        $note = $place['note'];
+        $body = $note ? (string) $row['note_text'] : '';
     }
 
     // A request from the Visual Page Editor (5.70): the words that asked, and
@@ -715,16 +725,15 @@ function ws_api_claude_request_present($viewer, $row)
     $design = array('page_id' => 0, 'page_name' => '', 'node_id' => '', 'scope' => '', 'from_editor' => false);
 
     if (((int) ($row['page_id'] ?? 0) > 0) && function_exists('ws_design_ai') && ws_design_ai()) {
-        $page = db_item("SELECT page_name FROM page WHERE page_id = '" . (int) $row['page_id'] . "' LIMIT 1");
         $from_editor = pg_design_ai_is_design_request($row);
 
         if ($from_editor) {
-            $body = (string) $row['note_text'];
+            $body = $place['ok'] ? (string) $row['note_text'] : '';
         }
 
         $design = array(
             'page_id'     => (int) $row['page_id'],
-            'page_name'   => is_array($page) ? pg_row_own_name((string) $page['page_name'], (int) $row['page_id']) : '',
+            'page_name'   => $place['page_name'],
             'node_id'     => pg_design_ai_is_site_request($row) ? '' : (string) $row['node_id'],
             'scope'       => pg_design_ai_is_site_request($row) ? 'site' : (((string) $row['node_id'] !== '') ? 'node' : 'page'),
             'from_editor' => $from_editor,
@@ -735,7 +744,7 @@ function ws_api_claude_request_present($viewer, $row)
     // it, its latest notes, and what the assistants were asked and answered
     // on it before; message.text is the instruction, "" when the task itself
     // says what to do.
-    $task = ws_api_claude_task_present($row);
+    $task = ws_api_claude_task_present($place['ok'] ? $row : array());
 
     if ($task['id'] > 0) {
         $body = (string) $row['note_text'];
@@ -744,7 +753,7 @@ function ws_api_claude_request_present($viewer, $row)
     // The daily summary (claude.php): no message asked, the site does.
     $summary = function_exists('ws_claude_is_summary_request') && ws_claude_is_summary_request($row);
 
-    if ($summary) {
+    if ($summary && $place['ok']) {
         $body = ws_claude_summary_text($row['id']);
     }
 
@@ -787,7 +796,8 @@ function ws_api_claude_request_present($viewer, $row)
             'title' => $note ? (string) $note['title'] : '',
             'body'  => $note ? ws_calc_plain((string) $note['body']) : '',
         ),
-        'design'           => $design,
+        // The page's name with the scope that reads a page (change_scopes.php).
+        'design'           => ws_change_kind_read('page', $viewer['record_scopes'] ?? null) ? $design : array_merge($design, array('page_name' => '')),
         'task'             => $task,
         'summary'          => $summary,
         // A flow job (assist_claude.php): its brief hands it over; 0 for none.
@@ -840,6 +850,8 @@ function ws_api_claude_request_asker($message)
 // What ws_api_claude_request_present() returns.
 function ws_api_claude_request_schema()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_fill_claude.php');
+
     return array(
         'id'               => 'integer',
         'status'           => 'string',
@@ -875,7 +887,8 @@ function ws_api_claude_request_schema()
  * The task block of a request: filled for a run on a task, empty otherwise.
  * The task is read with the rights of the person who asked; channel_id is
  * set only where Claude may be asked in the task's channel and that person
- * reads it.
+ * reads it. The request is the caller's own, and gives it the task by
+ * ws_task_run_given(), as the brief does, whatever its scopes.
  *
  * @param array $row
  * @return array
@@ -898,13 +911,13 @@ function ws_api_claude_task_present($row)
         'earlier'     => array(),
     );
 
-    if (((int) ($row['task_id'] ?? 0) <= 0) || !function_exists('ws_task_delegation_context')) {
+    if ((int) ($row['task_id'] ?? 0) <= 0) {
         return $out;
     }
 
     // A disabled account stands for nobody: nothing of the task is read.
     $asker = pg_user_id_is_disabled((int) $row['requested_by']) ? null : ws_api_reader(ws_change_viewer_for_id((int) $row['requested_by']));
-    $context = $asker ? ws_task_delegation_context($asker, $row) : null;
+    $context = $asker ? ws_task_run_given($asker, $row)['context'] : null;
 
     if (!$context) {
         return $out;
@@ -912,16 +925,6 @@ function ws_api_claude_task_present($row)
 
     $task = $context['task'];
     $channel = ((int) $task['channel_id'] > 0) ? ws_channel($task['channel_id']) : null;
-    $agent = (string) ($row['agent'] ?? '');
-    $is_agent = function_exists('ws_assistant_is_agent') && ws_assistant_is_agent($agent);
-
-    // Nothing of the task once its channel no longer lets the assistant be
-    // asked: the hand-over checked it, but the channel may have changed
-    // since. Its answer is refused then too.
-    if (!ws_task_run_may_read($is_agent, $is_agent ? ws_agent_task_problem($agent, $task) : '', (bool) $channel, $channel && ws_api_claude_task_channel_allowed($row, $task, $channel))) {
-        return $out;
-    }
-
     $read = ws_ai_task_present($asker, $task);
     $earlier = array();
 
@@ -944,32 +947,12 @@ function ws_api_claude_task_present($row)
         'priority'    => (string) $read['priority'],
         'start_date'  => $read['start_date'],
         'due_date'    => $read['due_date'],
-        'channel_id'  => ($channel && ws_api_claude_task_channel_allowed($row, $task, $channel) && ws_can_read_channel($asker, $channel)) ? (int) $channel['id'] : 0,
+        'channel_id'  => ($channel && ws_can_read_channel($asker, $channel)) ? (int) $channel['id'] : 0,
         'handed_over' => (bool) $context['delegated'],
         'assignees'   => array_values($read['assignees']),
         'notes'       => array_values($read['notes']),
         'earlier'     => $earlier,
     );
-}
-
-/**
- * Is the run's assistant allowed in the task's channel: a registry agent by
- * its channel row, any other by Claude's channel switch.
- *
- * @param array $row     ws_ai_requests
- * @param array $task
- * @param array $channel
- * @return bool
- */
-function ws_api_claude_task_channel_allowed($row, $task, $channel)
-{
-    $agent = (string) ($row['agent'] ?? '');
-
-    if (function_exists('ws_assistant_is_agent') && ws_assistant_is_agent($agent)) {
-        return ws_agent_task_problem($agent, $task) === '';
-    }
-
-    return ws_claude_channel_allowed($channel);
 }
 
 // What ws_api_claude_task_present() returns.
@@ -1403,6 +1386,7 @@ function ws_api_claude_channel_act($params)
         api_fail(409, 'closed', lang('The person who asked is no longer a member of the workspace.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_channel_tools.php');
     $checked = ws_ai_channel_act($row, $asker, $action, $params, $who, true);
 
     if (!$checked['ok']) {
@@ -1477,12 +1461,14 @@ function ws_api_claude_requests_list($params)
 
     $out = array();
     $holders = ws_claude_request_holders($rows, time());
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+    $places = ws_request_places($rows, null, true);
 
     // Each side lists only what it may take or took: a request waiting for
     // the asker's session is not the routine's yet.
     foreach ($rows as $row) {
         if (ws_claude_caller_may($holders[(int) $row['id']], $row, $owner_id, $device_id)) {
-            $out[] = ws_api_claude_request_present($viewer, $row);
+            $out[] = ws_api_claude_request_present($viewer, $row, $places[(int) $row['id']]);
         }
     }
 
@@ -1531,6 +1517,7 @@ function ws_api_claude_claim($params)
     // A daily digest whose sheet was settled while the request waited: no
     // run works on it (digest_claude.php).
     if (ws_claude_is_summary_request($row)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_claude.php');
         $gathered = ws_digest_claude_gather(ws_ai_viewer((int) $row['requested_by']), time());
         $nothing = ws_digest_claude_nothing($gathered);
 
@@ -1872,7 +1859,7 @@ function ws_api_claude_page_design($params)
     $row = ws_api_claude_request_for_caller($viewer, $row['id']);
     $channel = ((int) ($row['channel_id'] ?? 0) > 0) ? ws_channel((int) $row['channel_id']) : null;
 
-    if (!function_exists('pg_design_ai_reach_start') || !ws_design_ai() || !ws_channel_is_assistant_talk($channel) || pg_design_ai_is_design_request($row)) {
+    if (!ws_design_ai() || !ws_channel_is_assistant_talk($channel) || pg_design_ai_is_design_request($row)) {
         api_fail(409, 'not_talk', lang('A page is changed this way only from a talk with an assistant.'));
     }
 
@@ -1996,7 +1983,7 @@ function ws_api_claude_note_guard($row, $asker)
  * @param array  $viewer ws_api_claude_guard()
  * @param int    $id
  * @param string $refusal what a request outside a talk is told
- * @param string[] $windows the windows served (ws_ai_made_window(), and note)
+ * @param string[] $windows the windows served (ws_ai_made_window(), studio and note)
  * @return array row, asker, channel (null for a task and a note)
  */
 function ws_api_claude_talk_request($viewer, $id, $refusal, $windows = array('talk'))
@@ -2020,9 +2007,10 @@ function ws_api_claude_talk_request($viewer, $id, $refusal, $windows = array('ta
     $channel = ((int) ($row['channel_id'] ?? 0) > 0) ? ws_channel((int) $row['channel_id']) : null;
 
     $note = ((int) ($row['note_id'] ?? 0) > 0);
-    $served = in_array($note ? 'note' : (ws_channel_is_assistant_talk($channel) ? 'talk' : ws_ai_made_window($row, $channel)), $windows, true);
+    $page = ((int) ($row['page_id'] ?? 0) > 0);
+    $served = in_array($page ? 'studio' : ($note ? 'note' : (ws_channel_is_assistant_talk($channel) ? 'talk' : ws_ai_made_window($row, $channel))), $windows, true);
 
-    if (!$asker || !$served || ((int) ($row['page_id'] ?? 0) > 0)) {
+    if (!$asker || !$served) {
         api_fail(409, 'not_talk', $refusal);
     }
 
@@ -2043,7 +2031,7 @@ function ws_api_claude_talk_request($viewer, $id, $refusal, $windows = array('ta
 function ws_api_claude_canvas_args($params)
 {
     $keys = array(
-        'draw' => array('draw_canvas', array('svg', 'chart', 'background', 'layers', 'name', 'text')),
+        'draw' => array('draw_canvas', array('svg', 'chart', 'background', 'layers', 'name', 'text', 'drawing', 'operations')),
         'read' => array('read_canvas', array('message_id')),
         'edit' => array('edit_canvas', array('message_id', 'version', 'operations')),
     );
@@ -2090,7 +2078,7 @@ function ws_api_claude_canvas($params)
     $talk = ws_api_claude_talk_request($viewer, $params['id'], lang('A design is drawn this way only for a request of a task, of a note or of a talk with an assistant; in a channel, use POST /workspace/channels/{id}/canvases.'), array('talk', 'task', 'note'));
     $row = $talk['row'];
     $call = ws_api_claude_canvas_args($params);
-    $field = array('draw_canvas' => isset($params['chart']) ? 'chart' : 'svg', 'read_canvas' => 'message_id', 'edit_canvas' => 'operations')[$call['name']];
+    $field = array('draw_canvas' => isset($params['chart']) ? 'chart' : (isset($params['drawing']) ? 'drawing' : 'svg'), 'read_canvas' => 'message_id', 'edit_canvas' => 'operations')[$call['name']];
 
     if ($call['name'] !== 'read_canvas') {
         api_dry_run_stop(($call['name'] === 'draw_canvas') ? 'drawn' : 'updated', 'workspace_claude_request', array('id' => (int) $row['id']));
@@ -2148,7 +2136,15 @@ function ws_api_claude_canvas($params)
  */
 function ws_api_claude_canvas_error_text($error, $request_id)
 {
-    return str_replace('Read it again with read_canvas.', 'Read it again with POST /workspace/claude/requests/' . (int) $request_id . '/canvas (action read, message_id) and send the edit with the version it gives.', (string) $error);
+    $error = str_replace('Read it again with read_canvas.', 'Read it again with POST /workspace/claude/requests/' . (int) $request_id . '/canvas (action read, message_id) and send the edit with the version it gives.', (string) $error);
+
+    if (strpos($error, 'draw_3d') === false) {
+        return $error;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_drawing3d.php');
+
+    return ws_canvas_ai_drawing_routed($error, $request_id);
 }
 
 /**
@@ -2203,6 +2199,8 @@ function ws_api_claude_page($params)
     $state = array();
     $asker = $asked['asker'];
     $result = ws_ai_note_made_run($row, $asker, $call['name'], $call['args'], function ($asked) use (&$state, $call, $asker) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_ai.php');
+
         return ws_page_ai_tool_run($asked, $state, $call['name'], $call['args'], $asker, ws_claude_app(), ws_api_claude_canvas_by());
     });
 
@@ -2441,6 +2439,8 @@ function ws_api_claude_answer($params)
         });
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_fill_claude.php');
+
     // Values for the person's open screen: refused before anything is
     // written (ai_screen_fill_claude.php).
     $fill = ws_api_claude_fill_input($row, $params);
@@ -2478,15 +2478,20 @@ function ws_api_claude_answer($params)
 
     // Asked from the Visual Page Editor: the words go on the request, where
     // the editor shows them beside the page proposals made with
-    // POST /design/pages/{id}/proposals and this request's id.
+    // POST /design/pages/{id}/proposals and this request's id. Its tasks and
+    // changes wait under the answer in the person's talk, on cards of their
+    // own (assistant_studio_records.php).
     if ($origin === 'editor') {
-        if (!empty($params['tasks']) || !empty($params['changes'])) {
-            api_fail_validation(lang('A request from the Page Design Studio is answered with text only; the page change is proposed with POST /design/pages/{id}/proposals.'), empty($params['tasks']) ? 'changes' : 'tasks');
+        $changes = ws_api_claude_place_changes($row, $params, 0);
+
+        api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'editor', 'changes' => count($changes['rows'])));
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
+        $text = ws_talk_screen_links_keep((int) $row['requested_by'], ws_answer_tags_said(ws_tokens_normalise(trim((string) $params['text'])), (int) $row['requested_by'], (int) $row['channel_id']));
+
+        if (!ws_ai_studio_answer($row, ws_api_claude_text_with_left_out($text, $changes['drafts']), $changes['rows'])) {
+            api_fail(409, 'closed', lang('This request is already closed.'));
         }
-
-        api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'editor'));
-
-        pg_design_ai_request_answer($row, ws_tokens_normalise(trim((string) $params['text'])));
 
         ws_api_log(lang('Claude answered a request from the Page Design Studio'));
 
@@ -2540,7 +2545,12 @@ function ws_api_claude_answer($params)
 
         api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'task', 'changes' => count($changes['rows'])));
 
-        if (ws_task_delegation_answer($row, ws_api_claude_text_with_left_out((string) $params['text'], $changes['drafts']))) {
+        ws_ai_cards_load();
+        $writer = ws_api_message_writer();
+
+        // Its page proposals stand in the asker's talk (assistant_page_proposals.php).
+        if (ws_ai_task_answer($row, ws_api_claude_text_with_left_out((string) $params['text'], $changes['drafts']), array(),
+            array('app_id' => $writer['app_id'], 'via_client_id' => $writer['via_client_id']))) {
             ws_changes_store($row, 0, $changes['rows']);
             ws_api_log(lang(array('string' => 'Claude answered on task {var:1}', 'vars' => ws_task_number($row['task_id']))));
         }

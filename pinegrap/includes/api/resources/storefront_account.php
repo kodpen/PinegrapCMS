@@ -21,7 +21,12 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+require_once(dirname(__FILE__) . '/storefront_customer.php');
+require_once(dirname(__FILE__) . '/storefront_addresses_returns.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/member_profile.php');
+require_once(dirname(__FILE__) . '/orders.php');
 
 // The profile's fields by the name of the API, each with its column on the
 // contact (timezone: on the account).
@@ -325,6 +330,7 @@ function api_storefront_customer_order($params) {
 	}
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
+	require_once(dirname(__FILE__) . '/storefront_proofs.php');
 
 	$id = (int)$row['id'];
 	$order['reference_code'] = (string)$row['reference_code'];
@@ -336,6 +342,7 @@ function api_storefront_customer_order($params) {
 
 	$titles = api_storefront_order_titles($id);
 	$order += api_storefront_order_returns($id, $titles);
+	$order['proofs'] = api_storefront_order_proofs($row, $params['number']);
 
 	api_ok(api_storefront_order_present($order, $titles, api_storefront_order_days($order)));
 
@@ -369,7 +376,7 @@ function api_storefront_order_titles($order_id) {
 
 	$titles = array();
 
-	foreach (api_rows("SELECT order_items.id, order_items.product_name, products.short_description
+	foreach (api_rows("SELECT order_items.id, order_items.product_name, " . pg_order_line_title_sql() . " AS short_description
 		FROM order_items
 		LEFT JOIN products ON products.id = order_items.product_id
 		WHERE order_items.order_id = '" . (int)$order_id . "'") as $row) {
@@ -451,6 +458,7 @@ function api_storefront_order_present($order, $titles, $days) {
 		),
 		'billing_address' => api_storefront_pick($order['billing_address'], array('line_1', 'line_2', 'city', 'state', 'zip', 'country')),
 		'totals'  => api_storefront_pick($order['totals'], api_order_money_fields()),
+		'tax_lines' => $order['tax_lines'],
 		'payment' => array(
 			'method'           => $payment['shown'],
 			'paid_with'        => $payment['paid_with'],
@@ -541,10 +549,12 @@ function api_storefront_order_present($order, $titles, $days) {
 			'quantity'    => $item['quantity'],
 			'price'       => $item['price'],
 			'tax'         => $item['tax'],
+			'tax_lines'   => $item['tax_lines'],
 			'shipment_id' => isset($shown[(int)$item['ship_to_id']]) ? $item['ship_to_id'] : null,
 			'access_from' => $item['access_from'],
 			'answers'     => $answers,
-			'components'  => $components
+			'components'  => $components,
+			'proof'       => isset($order['proofs'][$item['id']]) ? $order['proofs'][$item['id']] : null
 		);
 
 	}
@@ -633,6 +643,7 @@ function api_storefront_order_schema() {
 		),
 		'billing_address' => $full['billing_address'],
 		'totals'  => $full['totals'],
+		'tax_lines' => $full['tax_lines'],
 		'payment' => array(
 			'method'           => 'string',
 			'paid_with'        => 'string',
@@ -657,6 +668,7 @@ function api_storefront_order_schema() {
 			'quantity'    => 'integer',
 			'price'       => 'integer',
 			'tax'         => 'integer',
+			'tax_lines'   => $full['tax_lines'],
 			'shipment_id' => 'integer?',
 			'access_from' => 'date?',
 			'answers'     => array(array(
@@ -669,7 +681,8 @@ function api_storefront_order_schema() {
 				'product_id' => 'integer',
 				'name'       => 'string?',
 				'quantity'   => 'integer'
-			))
+			)),
+			'proof'       => 'StorefrontOrderProof?'
 		)),
 		'shipments' => array(array(
 			'id'        => 'integer',

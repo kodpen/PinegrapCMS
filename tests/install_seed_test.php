@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_seed.php');
 
 function test_install_seed_english_values_are_the_english_texts()
@@ -111,4 +112,37 @@ function test_install_seed_update_statements_name_rows_by_key()
 	pg_assert_contains("WHERE code = 'AT-ONCE'", implode("\n", $statements));
 	pg_assert_contains("UPDATE countries SET name = 'Turkey' WHERE code = 'TR'", implode("\n", $statements));
 	pg_assert_contains("UPDATE folder SET folder_name = 'All Pages and Files' WHERE folder_id = 1", implode("\n", $statements));
+}
+
+// The field the seed names a shelf is not printed for the buyer; the names of
+// the field in other languages change nothing, as the seed's own text is asked.
+function test_install_seed_shelf_field_is_not_printed_on_a_new_site()
+{
+	pg_assert_same(array(1), pg_install_seed_shelf_fields());
+	pg_assert_same('Envanter Konumu', pg_install_seed_values('tr')['config']['ecommerce_custom_product_field_1_label']);
+
+	$text = pg_install_seed_fields_printed_text();
+
+	pg_assert_same(array(1 => false, 2 => true, 3 => true, 4 => true), pg_product_fields_printed_read($text));
+}
+
+// The ticks are written by the last steps of a new site alone: after the
+// versions made config_text, never by a restored backup or an upgrade.
+function test_install_seed_fields_printed_are_written_for_a_new_site_only()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_owed.php');
+
+	$step = pg_test_function_source('pg_install_owed_step');
+	$from = strpos($step, "case 'new_site_mark':");
+	$call = strpos($step, 'pg_install_seed_fields_printed_write();');
+
+	pg_assert_true(($from !== false) && ($call > $from) && ($call < strpos($step, 'break;', $from)), 'written with the mark of a new site');
+	pg_assert_contains("pg_config_text_claim(PG_PRODUCT_FIELDS_PRINTED, '',", pg_test_function_source('pg_install_seed_fields_printed_write'), 'ticks already stored stay');
+
+	pg_assert_true(in_array('new_site_mark', pg_install_owed_pending(pg_install_owed_new('de', array(), 1, false, null)), true), 'a new site owes it');
+	pg_assert_false(in_array('new_site_mark', pg_install_owed_pending(pg_install_owed_new('', array(), 1, true, null)), true), 'a restored backup does not');
+
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/migrations/*.php') as $file) {
+		pg_assert_false(strpos((string) file_get_contents($file), 'fields_printed'), basename($file) . ' writes no ticks');
+	}
 }

@@ -162,7 +162,7 @@ function pg_agent_guide_panel_build($screens, $gate, $folder) {
 
 	}
 
-	$find_lines = array('Ctrl+K opens the panel search: type a screen\'s or a record\'s name (a page, a product, a contact) and open the result.');
+	$find_lines = array('Ctrl+K opens the panel search: type a screen\'s or a record\'s name and open the result.');
 
 	if (!empty($gate['manage'])) {
 

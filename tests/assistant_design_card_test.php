@@ -105,6 +105,7 @@ function test_assistant_design_moves()
 	pg_assert_true(ws_talk_design_moves(array('layers' => array(array('keys' => array(array('t' => 0))))) + $still));
 	pg_assert_true(!ws_talk_design_moves(array('layers' => array(array('anim' => array('in' => array('kind' => ''))))) + $still), 'an empty entrance');
 	pg_assert_true(ws_talk_design_moves(array('motion' => array('base' => 'zoomin')) + $still));
+	pg_assert_true(ws_talk_design_moves(array('layers' => array(array('type' => 'video', 'loop3d' => 'l0'))) + $still), 'the loop of a 3D drawing');
 	pg_assert_true(ws_talk_design_moves(array('scenes' => array(array('layers' => array()), array('layers' => array()))) + $still));
 	pg_assert_true(ws_talk_design_moves(array('scenes' => array(array('layers' => array(array('anim' => array('loop' => array('kind' => 'pulse'))))))) + $still), 'in a scene');
 }

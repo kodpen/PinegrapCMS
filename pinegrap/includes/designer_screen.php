@@ -300,6 +300,7 @@ function pg_designer_screen_render($ctx)
     $sd_proto_visitors = pg_proto_visitors_config($user, pg_visitor_rollup_ready(), OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY);
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_choice.php');
     $sd_proto_share = pg_page_draft_ready() && pg_proto_links_ready();
     // "Preview on a phone" (the part 'phone') goes to those who make share
     // links: administrators and designers.
@@ -486,6 +487,9 @@ function pg_designer_screen_render($ctx)
             // (_pg_civ_fill_payment_methods()).
             'payment_method_rows' => function_exists('pg_civ_payment_method_rows')
                 ? pg_civ_payment_method_rows(_pg_civ_payment_settings(false)) : array(),
+            // The kinds of the shop's choices and the styles of their
+            // options (pg_product_attribute_canvas_sample()).
+            'attribute_choice' => (object)pg_product_attribute_canvas_sample(),
             // The booking widget's words, closing words and sample times,
             // drawn on the canvas in the parts its script fills
             // (pg_booking_canvas_sample()).
@@ -1059,17 +1063,19 @@ function pg_designer_list_designs()
  *
  * @param array $style_ids
  * @param array $user
- * @return array style_id => list of array(id, name, home, draft, locked, stamp, publish_at, unpublish_at)
+ * @return array style_id => list of array(id, name, type, folder, home, draft, locked, stamp, publish_at, unpublish_at)
  */
 function pg_designer_list_pages($style_ids, $user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+
     $ids = array_values(array_unique(array_filter(array_map('intval', (array)$style_ids))));
     $out = array();
     foreach ($ids as $id) $out[$id] = array();
     if (!$ids) return $out;
 
     $rows = db_items(
-        "SELECT page_id, page_name, page_style, page_home, page_folder, page_timestamp
+        "SELECT page_id, page_name, page_type, page_style, page_home, page_folder, page_timestamp
          FROM page
          WHERE page_style IN (" . implode(',', $ids) . ") AND " . pg_page_visual_design_sql() . pg_designer_not_binned_sql() . "
          ORDER BY (page_home = 'yes') DESC, page_id ASC");
@@ -1080,6 +1086,8 @@ function pg_designer_list_pages($style_ids, $user)
         $out[(int)$r['page_style']][] = array(
             'id'     => (int)$r['page_id'],
             'name'   => (string)$r['page_name'],
+            'type'   => (string)$r['page_type'],
+            'folder' => (int)$r['page_folder'],
             'home'   => ((string)$r['page_home'] === 'yes'),
             'draft'  => pg_page_is_draft($r['page_folder']),
             'locked' => ($access !== 'edit'),
@@ -1474,12 +1482,12 @@ function pg_designer_home_design_card($d, $pages, $ctx)
     $count    = (int)$d['page_count'];
     $home     = ((int)$d['home_count'] > 0);
 
-    // The page the editor and "View on site" open: the home page when the
-    // design has it, otherwise the first page this operator may open.
-    $open = null;
-    foreach ($pages as $p) {
-        if (!$p['locked']) { $open = $p; break; }
-    }
+    // The page the editor and "View on site" open: the design's front page
+    // among the pages this operator may open.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_front_page.php');
+    $openable = array_filter($pages, function ($p) { return !$p['locked']; });
+    $front    = pg_design_front_page_key($openable);
+    $open     = ($front === null) ? null : $openable[$front];
     $edit_url = 'edit_system_style.php?id=' . $id . ($open ? '&page=' . (int)$open['id'] : '');
     $view_url = $open ? PATH . encode_url_path($open['name']) : '';
     $add_url  = 'edit_system_style.php?id=' . $id . '&new_page=1';
@@ -3028,6 +3036,8 @@ function pg_designer_template_theme_dots($catalog)
  */
 function pg_designer_settings_modal($ctx)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+
     $liveform = $ctx['liveform'];
     $user     = $ctx['user'];
     $full     = pg_designer_is_full($user);
@@ -4561,6 +4571,11 @@ function pg_designer_screen_post($ctx)
         }
     }
 
+    // Pages new to the site search: the editor asks for their index lines
+    // once it has this answer, so the save does not wait for them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_search_new_pages.php');
+    $search_new = pg_search_new_pages_note($written);
+
     $notice = lang('The style has been saved.');
     foreach ($warnings as $w) $liveform->add_notice($w);
     foreach ($notes as $note) $liveform->add_notice($note);
@@ -4612,6 +4627,9 @@ function pg_designer_screen_post($ctx)
             'form_collections' => (object)$coll_written,
             'warnings'   => $warnings,
             'notes'      => $notes,
+            // The run is open to managers and above; for a content editor's
+            // page the next scheduled run reads the note.
+            'search_new' => $search_new && (int)$user['role'] < 3,
         );
         // Add mode: the page must move to the edit URL so the next save is
         // an UPDATE and the toolbar gains Duplicate / Delete.
