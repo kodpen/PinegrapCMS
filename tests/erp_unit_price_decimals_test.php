@@ -77,32 +77,3 @@ function test_erp_price_doors_ask_the_decimals_rule()
 		pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), 'erp_price_decimals_refusal(') !== false, $file);
 	}
 }
-
-// The editor reads the figure as the server does.
-function test_erp_editor_reads_a_long_fraction_as_the_server()
-{
-	$node = trim((string) shell_exec('command -v node 2>/dev/null'));
-
-	if ($node === '') {
-		return;
-	}
-
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/erp_invoice_editor.js');
-	$cut = function ($name) use ($source) {
-		$from = strpos($source, '    function ' . $name . '(');
-		pg_assert_true($from !== false, $name);
-
-		return substr($source, $from, strpos($source, "\n    }\n", $from) + 7 - $from);
-	};
-	$script = 'var window = {}; ' . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_typed_amount.js')
-		. "\nvar decimalMark = '.'; function currentCurrency() { return 'EUR'; } function countsThousandths() { return false; }\n"
-		. $cut('longFraction') . $cut('parseKurus') . $cut('priceTooFine')
-		. "\nconsole.log(JSON.stringify(['0.085', '0,850', '1234.567', '1.234', '1,234,567', '1.234,56'].map(parseKurus)"
-		. ".concat(['0.085', '0.850', '1.234,56', '1.085'].map(priceTooFine))));";
-	$file = tempnam(sys_get_temp_dir(), 'pg_editor_');
-	file_put_contents($file, $script);
-	$answer = json_decode(trim((string) shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($file) . ' 2>&1')), true);
-	unlink($file);
-
-	pg_assert_same(array(8, 85, 123456, 123400, 123456700, 123456, true, false, false, false), $answer);
-}

@@ -8,6 +8,9 @@ description: What "Fill the lines" of a quote template does with a product delet
 - Before, the quote, and the invoice made from it, carried the gone product's id while the product box stood empty.
 - The stored template is not rewritten; only the lines filled into the quote change.
 
+## Why did "Fill the lines" leave the boxes as they were?
+- The form's lines come back from the session as `lines_packed` (`erp-document-lines-one-field.md`), which took the template's place when the quote was drawn: the notice said the lines were filled and the typed rows stood there. The fill empties that field now (`add_erp_quote.php`); a screen that writes `lines` itself does the same.
+
 ## What happens to prices kept in another currency than the quote's? (#13176, PR #13495)
 - `erp_quote_template_fill_prices()` (pure) compares the template's `currency` with the quote's (the main currency when FX is off or none is chosen).
 - Same currency: the lines fill as kept.

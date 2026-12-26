@@ -172,6 +172,9 @@ if (!$_POST) {
                 $display[] = $line;
             }
             $liveform->assign_field_value('lines', $display);
+            // The lines as they were posted (erp_invoice_form_take_packed())
+            // would take the template's place when the form is drawn.
+            $liveform->assign_field_value('lines_packed', '');
             $liveform->add_notice(h(lang(array('string' => 'Lines filled from the template {var:1}.', 'vars' => (string) $template['name']))));
             if ($priced['emptied'] > 0) {
                 $liveform->add_warning(h(lang(array('string' => 'The template\'s prices are in {var:1}, so {var:2} unit prices were left empty; type them in the quote\'s currency.', 'vars' => array($template_currency, pg_format_number($priced['emptied'], 0))))));
