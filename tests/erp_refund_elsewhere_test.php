@@ -58,6 +58,7 @@ function erp_tx_begin() { $GLOBALS['tx'][0]++; return true; }
 function erp_tx_commit() { $GLOBALS['tx'][1]++; return true; }
 function erp_tx_rollback() { $GLOBALS['tx'][2]++; return true; }
 function erp_lock_rows($table, array $ids) { $GLOBALS['locks'][$table] = array_values($ids); return $GLOBALS['case']['fail'] !== $table; }
+function erp_receipt_series_lock($doc_kind, $date) { $GLOBALS['locks']['series'] = array($doc_kind, $date); return true; }
 function erp_cheque_for_cash($id) { return array('id' => $id); }
 function erp_cheque_allocation_refusal($cheque) { return $GLOBALS['case']['bounced'] ? 'bounced' : ''; }
 function erp_settle($data) { $GLOBALS['row']['amount'] = $data['amount']; $GLOBALS['row']['doc_date'] = $data['doc_date']; $GLOBALS['base'] = $data['amount_base']; return true; }

@@ -44,6 +44,7 @@ function erp_webhook_event_payloads()
 
 	$receipt = array(
 		'id'              => array('integer', 'The receipt or payment (GET /erp/receipts/{id}).'),
+		'number'          => array('string', 'Its number, empty for one recorded before receipts were numbered.'),
 		'direction'       => array('string', 'collection (money in from a customer) or payment (money out to a supplier).'),
 		'date'            => array('string?', 'The date of the movement.'),
 		'amount'          => array('integer', 'The amount, in its currency.'),
@@ -56,7 +57,7 @@ function erp_webhook_event_payloads()
 		'description'     => array('string', 'The note written with it.')
 	);
 
-	$receipt_sample = array('id' => 902, 'direction' => 'collection', 'date' => '2026-11-17', 'amount' => 118000, 'currency' => 'TRY', 'amount_base' => 118000, 'account_id' => 41, 'cash_account_id' => 2, 'payment_method' => 'bank', 'invoice_id' => 318, 'description' => 'Transfer for invoice 318');
+	$receipt_sample = array('id' => 902, 'number' => 'PGFR2026000000012', 'direction' => 'collection', 'date' => '2026-11-17', 'amount' => 118000, 'currency' => 'TRY', 'amount_base' => 118000, 'account_id' => 41, 'cash_account_id' => 2, 'payment_method' => 'bank', 'invoice_id' => 318, 'description' => 'Transfer for invoice 318');
 
 	$waybill = array(
 		'id'            => array('integer', 'The delivery note (GET /erp/waybills/{id}).'),

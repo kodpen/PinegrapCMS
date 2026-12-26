@@ -24,6 +24,7 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/account_copy.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/receipt_numbers.php');
 
 /**
  * The members of erp_cash_transactions.payment_method, in the order the
@@ -640,7 +641,9 @@ function erp_receipt_account_row_refusal($account)
  *                     invoice_id to close that invoice with this money (never
  *                     more than it is short of); rounded_from is the amount
  *                     rounded cash stands for (erp_cash_rounding_exact(), found
- *                     by itself for the invoice named); allow_below_zero lets a
+ *                     by itself for the invoice named); undoes_receipt marks
+ *                     the row that sends a bounced cheque back, which pays
+ *                     nobody and takes no number; allow_below_zero lets a
  *                     payment take a cash till below zero, and
  *                     allow_inactive_till lets it use a till taken off, and
  *                     allow_future_date lets it carry a date after today, for
@@ -959,18 +962,24 @@ function erp_post_receipt($data)
     $money = erp_receipt_money($data, erp_receipt_money_invoice($data, ($invoice_id > 0) ? erp_receipt_invoice_row($invoice_id) : null));
     $currency = $money['currency'];
     $exchange_rate = $money['exchange_rate'];
+    $doc_kind = $is_collection ? 'collection' : 'payment';
+    $doc_date = (string) ($data['doc_date'] ?? date('Y-m-d'));
+
+    erp_receipt_number_prepare($doc_date);
 
     if (!erp_tx_begin()) {
         return $fail(erp_tx_error());
     }
 
-    // The till, then the invoice, before the account (erp_lock_rows()): a
-    // return or a cancel holds the invoice while it waits for the account.
-    // The account comes before the first plain read, which fixes what the
-    // later ones see: a refund given as store credit at the same moment
-    // counts this order's money under the account's lock.
+    // The till, then the invoice, then the number's series, before the
+    // account (erp_lock_rows()): a return or a cancel holds the invoice while
+    // it waits for the account. The account comes before the first plain
+    // read, which fixes what the later ones see: a refund given as store
+    // credit at the same moment counts this order's money under the
+    // account's lock.
     if (!erp_lock_rows('erp_cash_accounts', array($cash_account_id))
         || !erp_lock_rows('erp_invoices', array($invoice_id))
+        || (($numbered = empty($data['undoes_receipt']) ? erp_receipt_number_take($doc_kind, $doc_date) : array()) === false)
         || !erp_lock_rows('erp_accounts', array($account_id))) {
         $error = erp_db_error();
         erp_tx_rollback();
@@ -1020,6 +1029,10 @@ function erp_post_receipt($data)
     $order_id = (int) ($data['order_id'] ?? 0);
     $order_sql = (($order_id > 0) && erp_overdue_column_exists('erp_cash_transactions', 'order_id'))
         ? ", order_id = '" . $order_id . "'" : '';
+
+    foreach ($numbered as $column => $value) {
+        $order_sql .= ", " . $column . " = '" . escape($value) . "'";
+    }
 
     if (erp_query("UPDATE erp_cash_transactions SET doc_id = '" . $cash_id . "'" . $order_sql . " WHERE id = '" . $cash_id . "'") === false) {
         $error = erp_db_error();
@@ -1679,10 +1692,10 @@ function erp_receipt_cancel($cash_id, $reason, $created_by = 0)
     $created_by = (int) $created_by;
 
     // Stored with the row, so a payment has to say payment from the start.
-    $vars = array($cash_id, prepare_form_data_for_output((string) $receipt['doc_date'], 'date'), $reason);
+    $vars = array(erp_receipt_name($receipt), prepare_form_data_for_output((string) $receipt['doc_date'], 'date'), $reason);
     $description = mb_substr(((string) $receipt['direction'] === 'out')
-        ? lang(array('string' => 'Cancellation of payment #{var:1} dated {var:2}: {var:3}', 'vars' => $vars))
-        : lang(array('string' => 'Cancellation of receipt #{var:1} dated {var:2}: {var:3}', 'vars' => $vars)), 0, 255);
+        ? lang(array('string' => 'Cancellation of payment {var:1} dated {var:2}: {var:3}', 'vars' => $vars))
+        : lang(array('string' => 'Cancellation of receipt {var:1} dated {var:2}: {var:3}', 'vars' => $vars)), 0, 255);
 
     // Read before the transaction, so that what it reads under the locks
     // below is what the requests it waited for have committed.

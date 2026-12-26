@@ -1440,6 +1440,7 @@ function erp_api_receipt_present($row, $settlements)
 {
     return array(
         'id' => (int) $row['id'],
+        'number' => (string) ($row['full_number'] ?? ''),
         'direction' => (string) $row['doc_type'],
         'date' => erp_api_date($row['doc_date']),
         'amount' => api_money($row['amount']),
@@ -1466,6 +1467,7 @@ function erp_api_receipt_schema()
 {
     return array(
         'id' => 'integer',
+        'number' => 'string',
         'direction' => 'string',
         'date' => 'date?',
         'amount' => 'integer',
@@ -1501,6 +1503,10 @@ function erp_api_receipts_list($params)
 
     if (isset($params['cash_account_id'])) {
         $where[] = "c.cash_account_id = '" . (int) $params['cash_account_id'] . "'";
+    }
+
+    if (isset($params['number'])) {
+        $where[] = erp_receipt_number_select('c') . " = '" . escape($params['number']) . "'";
     }
 
     if (isset($params['direction'])) {

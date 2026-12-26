@@ -162,7 +162,7 @@ function erp_export_columns($profile)
         case 'csv_receipts':
             return array(lang('Date'), lang('Direction'), lang('Account'), erp_tax_id_label(), lang('Till or Bank Account'),
                 lang('Payment Method'), lang('Amount'), lang('Currency'), lang('Exchange Rate'), lang('Amount (base currency)'),
-                lang('Description'), lang('Receipt ID'), lang('Cancelled receipt ID'));
+                lang('Description'), lang('Receipt ID'), lang('Cancelled receipt ID'), lang('Document number'));
 
         case 'parasut_contacts':
         case 'parasut_invoices':
@@ -764,6 +764,7 @@ function erp_export_rows_csv_receipts($receipts, $profile)
             pg_csv_formula_guard($r['description']),
             (string) (int) $r['id'],
             $cancel ? (string) (int) ($r['doc_id'] ?? 0) : '',
+            pg_csv_formula_guard($r['full_number'] ?? ''),
         );
     }
 

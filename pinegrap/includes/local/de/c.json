@@ -618,8 +618,6 @@
     "Cancellation email failed for order #{var:1}: {var:2}": "Stornierungs-E-Mail für Bestellung #{var:1} fehlgeschlagen: {var:2}",
     "Cancellation form": "Stornoformular",
     "Cancellation of expense #{var:1}: {var:2}": "Stornierung der Ausgabe #{var:1}: {var:2}",
-    "Cancellation of payment #{var:1} dated {var:2}: {var:3}": "Stornierung der Zahlung #{var:1} vom {var:2}: {var:3}",
-    "Cancellation of receipt #{var:1} dated {var:2}: {var:3}": "Stornierung des Zahlungseingangs #{var:1} vom {var:2}: {var:3}",
     "Cancellation policy": "Stornobedingungen",
     "Cancellation reason": "Stornierungsgrund",
     "Cancellation reason (cancellation form)": "Stornierungsgrund (Stornoformular)",

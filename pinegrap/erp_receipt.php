@@ -233,12 +233,13 @@ $method_labels = array(
 );
 
 $title = $is_collection ? lang('Receipt') : lang('Payment');
+$receipt_name = $title . ' ' . erp_receipt_name($receipt);
 
 // The receipt itself.
 $output_header = '
             <div class="card my-7">
                 <div class="card-header bg-reset border-0 d-flex flex-wrap justify-content-between align-items-center gap-3">
-                    <h2 class="pg-title-status mb-0">' . h($title) . ' #' . $cash_id . '</h2>
+                    <h2 class="pg-title-status mb-0">' . h($receipt_name) . '</h2>
                     ' . ($is_cancelled
                         ? '<span class="badge theme-secondary"><i class="bi bi-x-circle me-1"></i>' . lang('Cancelled') . '</span>'
                         : '<span class="badge ' . ($is_collection ? 'theme-success' : 'theme-danger') . '">' . ($is_collection ? lang('Money in') : lang('Money out')) . '</span>') . '
@@ -502,7 +503,7 @@ $output_workspace_button = '';
 
 if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
-    $output_workspace_button = ws_record_button($user, 'receipt', (int) $cash_id, $title . ' #' . $cash_id);
+    $output_workspace_button = ws_record_button($user, 'receipt', (int) $cash_id, $receipt_name);
 }
 
 // The record this screen shows, named to the top bar's "Ask the assistant".
@@ -514,13 +515,13 @@ pg_page_shell([
     'title' => $title,
     'extra classes' => 'erp erp_cash pg-measure-edit',
     'icon' => 'erp',
-    'heading' => $title . ' #' . $cash_id,
+    'heading' => h($receipt_name),
     'heading_description' => lang('The movement, the invoices it closed, and the corrections it allows.'),
     'cancel' => array('enable' => 'true', 'url' => $till_url, 'title' => $receipt['cash_account_name']),
     'breadcrumb' => array(
         array('label' => lang('Cash and Bank'), 'url' => $list_url),
         array('label' => $receipt['cash_account_name'], 'url' => $till_url),
-        array('label' => $title . ' #' . $cash_id),
+        array('label' => $receipt_name),
     ),
 ]) . '
 <main id="content" class="container-fluid">

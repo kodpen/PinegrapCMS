@@ -728,6 +728,7 @@ function erp_accountant_collect($from, $to, $options = array())
             $cash_rows[] = array(
                 (string) $movement['doc_date'],
                 $words['cash_type'][$type] ?? $type,
+                (string) ($movement['full_number'] ?? ''),
                 (string) $movement['till_name'],
                 $words['method'][(string) $movement['payment_method']] ?? (string) $movement['payment_method'],
                 (string) $movement['account_title'],
@@ -743,6 +744,7 @@ function erp_accountant_collect($from, $to, $options = array())
         $sheets['cash'] = array('title' => lang('Receipts and payments'), 'columns' => array(
             array('label' => lang('Date'), 'type' => 'date', 'width' => 11),
             array('label' => lang('Type'), 'type' => 'text', 'width' => 20),
+            array('label' => lang('Document number'), 'type' => 'text', 'width' => 20),
             array('label' => lang('Till or Bank Account'), 'type' => 'text', 'width' => 22),
             array('label' => lang('Payment method'), 'type' => 'text', 'width' => 14),
             array('label' => lang('Account'), 'type' => 'text', 'width' => 30),

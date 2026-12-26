@@ -67,15 +67,18 @@ function erp_refund_elsewhere_rows(array $takes)
  *
  * @param array $takes
  * @param int[] $tills other tills written to in the same transaction
+ * @param string|null $payment_date the date of a payment recorded in the same
+ *                                  transaction: its number comes before the account
  * @return bool
  */
-function erp_refund_elsewhere_lock(array $takes, array $tills = array())
+function erp_refund_elsewhere_lock(array $takes, array $tills = array(), $payment_date = null)
 {
     $rows = erp_refund_elsewhere_rows($takes);
 
     return erp_lock_rows('erp_cash_accounts', array_merge($tills, array_column($rows, 'cash_account_id')))
         && erp_lock_rows('erp_cash_transactions', array_column($rows, 'cash_id'))
         && erp_lock_rows('erp_invoices', array_column($rows, 'invoice_id'))
+        && (($payment_date === null) || erp_receipt_series_lock('payment', $payment_date))
         && erp_lock_rows('erp_accounts', array_column($rows, 'account_id'))
         && erp_lock_rows('erp_account_transactions', array_column($rows, 'account_txn_id'));
 }
@@ -217,7 +220,7 @@ function erp_refund_elsewhere_pay(array $takes, $order_number, array $payment, $
         return $fail(erp_tx_error());
     }
 
-    if (!erp_refund_elsewhere_lock($takes, array((int) ($payment['cash_account_id'] ?? 0)))) {
+    if (!erp_refund_elsewhere_lock($takes, array((int) ($payment['cash_account_id'] ?? 0)), (string) ($payment['doc_date'] ?? date('Y-m-d')))) {
         $error = erp_db_error();
         erp_tx_rollback();
 
