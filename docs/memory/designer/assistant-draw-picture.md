@@ -15,7 +15,7 @@ module: designer_ai_picture
 ## Who draws it and where is it kept?
 - The call is checked with the proposal's earlier operations before anything is drawn (`pg_design_ai_picture_precheck()`, the place's src as a stand-in): a place an earlier call removed is refused with "Nothing was drawn." and no file is written (#16951). Should it fail after the draw, the file is removed (`pg_design_ai_picture_forget()`).
 - It is written by `pg_picture_drawing_write()` (`includes/fn/picture_drawing.php`), the writer of `POST /files/drawings` too (`api/api-file-drawings.md`). The server draws it where it draws every part, a missing font file fetched first (`platform/image-server-draw-font-fetch.md`).
-- Otherwise the file is a blank PNG and the document is marked `picture: pending`; a document its version refuses is refused before saving, and one whose version was not kept is deleted.
+- Otherwise the file is a blank PNG and the document is marked `picture: pending`; a document its version refuses is refused before saving.
 - A new PNG in the design's folder (`pg_design_ai_attach_folder()`), its document kept with `pg_image_editor_canvas_keep(..., 'agent', true)`: it opens in the Artifact Canvas with its layers, and its texts enter the site's translation (`core/picture-text-translation-draw.md`).
 - Every pending picture of a proposal is drawn by the person's browser when its card is drawn (`picturesSync()` in `designer_ai.js`, one per picture) and posted once to `ai_picture_take` (`pg_design_ai_picture_take()`): the person may edit the folder, the newest version is the agent's and pending and still the file's pixels; a conditional UPDATE claims it.
 
