@@ -1152,6 +1152,16 @@ function remoteMultiple(out) {
         out.remote_multiple.taken_back = chosen();
         (toggle.listeners['shown.bs.combobox'] || []).forEach(function (f) { f({}); });
         out.remote_multiple.reopened = items();
+        // A screen that hears the answer may leave some of it out.
+        el.addEventListener('pgfields:results', function (e) {
+            out.remote_multiple.heard = e.detail.results.length;
+            e.detail.results = e.detail.results.filter(function (r) { return r.id !== '6'; });
+        });
+        type('ay');
+        r.win.fetched[3].answer({ results: [{ id: '5', text: 'Ayşe' }, { id: '6', text: 'Ayhan' }] });
+        return tick();
+    }).then(function () {
+        out.remote_multiple.left_out = items();
         return out;
     });
 }
@@ -1644,6 +1654,7 @@ function test_pg_fields_combobox_server_search_multiple()
 	pg_assert_same(array('5:selected', '6'), $m['marked'], 'an answer marks the chosen');
 	pg_assert_same(array('7:Mehmet'), $m['taken_back'], 'a second pick takes one back, the other stays');
 	pg_assert_same(array('7:selected'), $m['reopened'], 'opening lists the chosen');
+	pg_assert_same(array(2, array('5')), array($m['heard'], $m['left_out']), 'a listener of pgfields:results reads the answer and may leave some out');
 }
 
 // Bootstrap 6.0.0-alpha.1's Combobox binds a second component to its own

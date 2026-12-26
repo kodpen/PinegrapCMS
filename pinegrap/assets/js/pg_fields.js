@@ -738,7 +738,10 @@
                 say(String(data.error));
                 return;
             }
-            results.forEach(function (r) {
+            // The screen may read what was found, or leave some of it out.
+            var heard = new CustomEvent('pgfields:results', { bubbles: true, detail: { results: results } });
+            el.dispatchEvent(heard);
+            heard.detail.results.forEach(function (r) {
                 var id = String(r.id);
                 if (seen[id]) {
                     return;

@@ -270,12 +270,23 @@ function _pg_offer_action_icon($type)
 //
 // Products in the Recycle Bin stay on the list, flagged: an offer that already
 // names one still has to say which product it is, and its editor keeps the
-// choice; offer_editor.js does not offer them for a new choice.
-function _pg_offer_products()
+// choice; the search of its product lists (_pg_offer_product_search()) does
+// not offer them for a new choice.
+//
+// $ids: only these products; the editor's page carries no more than the
+// offer names.
+function _pg_offer_products($ids = null)
 {
+    if (is_array($ids)) {
+        $ids = array_unique(array_filter(array_map('intval', $ids)));
+        if (!$ids) {
+            return array();
+        }
+    }
     $rows = db_items(
         "SELECT id, name, short_description, enabled, price, " . (pg_catalog_bin_ready() ? "recycled" : "'0' AS recycled") . "
-        FROM products
+        FROM products" . (is_array($ids) ? "
+        WHERE id IN (" . implode(',', $ids) . ")" : "") . "
         ORDER BY short_description, name");
     $products = array();
     if ($rows) {
@@ -290,6 +301,57 @@ function _pg_offer_products()
         }
     }
     return $products;
+}
+
+// The products an offer's state names, in its conditions and its results.
+function _pg_offer_named_product_ids($state)
+{
+    $ids = array();
+    foreach ((array) $state['conditions'] as $condition) {
+        if ($condition['type'] == 'products') {
+            $ids = array_merge($ids, $condition['product_ids']);
+        }
+    }
+    foreach ((array) $state['actions'] as $action) {
+        $ids[] = $action['product_id'];
+    }
+    return array_values(array_unique(array_filter(array_map('intval', $ids))));
+}
+
+// The first product of the list by name, which the "Buy X, get Y free"
+// template of a new offer starts with; 0 in an empty catalogue.
+function _pg_offer_first_product_id()
+{
+    return (int) db_value(
+        "SELECT id FROM products
+        WHERE 1" . pg_catalog_bin_live_sql('products') . "
+        ORDER BY short_description, name
+        LIMIT 1");
+}
+
+// What a product list of the editor finds for the typed text, at most 50: by
+// ID / SKU, name, code or barcode, the best match first, those in the Recycle
+// Bin left out. 'text' is the line the list shows; the rest is what the
+// editor keeps of a product it names (_pg_offer_products()).
+function _pg_offer_product_search($q)
+{
+    $q = is_string($q) ? mb_substr(trim($q), 0, 100) : '';
+    if ($q === '') {
+        return array();
+    }
+    $ids = array_map('intval', (array) db_values(
+        "SELECT id FROM products
+        WHERE " . pg_product_search_sql($q) . pg_catalog_bin_live_sql('products') . "
+        ORDER BY " . pg_product_search_order_sql($q) . "short_description, name
+        LIMIT 50"));
+    // Read back by name, put in the order found.
+    $found = array_fill_keys($ids, null);
+    foreach (_pg_offer_products($ids) as $product) {
+        $product['text'] = $product['label'] . (($product['code'] !== '') ? ' · ' . $product['code'] : '')
+            . ($product['enabled'] ? '' : ' [' . lang('DISABLED') . ']');
+        $found[$product['id']] = $product;
+    }
+    return array_values(array_filter($found));
 }
 
 // Product groups are the catalogue's own categories, and they nest. The label
