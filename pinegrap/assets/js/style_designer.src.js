@@ -2480,7 +2480,64 @@ const StyleDesigner = (function () {
             }
             if (Array.isArray(n.children)) n.children.forEach(function (c) { walk(c, legend, fieldset, table, ranking); });
         })(root, null, null, null, null);
+        // A legend names the first question of its fieldset. A lone box
+        // standing there as another field (`guest`) goes by its own label
+        // (_pg_cf_legend_names()).
+        var named = new Map();
+        var keyOf = function (c) { return c.name.toLowerCase() || '?' + c.itype; };
+        out.forEach(function (c) {
+            if (!c.legend || c.itype === 'hidden') return;
+            var q = named.get(c.legend);
+            if (!q) named.set(c.legend, q = { first: keyOf(c), count: {} });
+            q.count[keyOf(c)] = (q.count[keyOf(c)] || 0) + 1;
+        });
+        out.forEach(function (c) {
+            var q = (c.check && c.legend) ? named.get(c.legend) : null;
+            c.guest = !!q && q.first !== keyOf(c) && q.count[keyOf(c)] === 1;
+        });
         return out;
+    }
+
+    // Is this box one field already: a label with its control, or a
+    // question in a fieldset (a group of boxes, a rating, a table, a
+    // ranking)? A field group, a section holding several fields and a block
+    // still without its control are not. Fields an older form has nested in
+    // the box do not change the answer.
+    function _cfIsFieldBox(n) {
+        var tag = _cfTagOf(n), kids = (n && n.children) || [];
+        if (['div', 'fieldset', 'p', 'span', 'label'].indexOf(tag) === -1) return false;
+        var list = _cfControls(n).filter(function (c) { return c.itype !== 'hidden'; });
+        if (!list.length) return false;
+        var keyOf = function (c) { return c.name.toLowerCase(); };
+        var lead = list[0];
+        var single = list.every(function (c) { return keyOf(c) === keyOf(lead); });
+        if (tag === 'fieldset') {
+            if (lead.table) {
+                if (kids.indexOf(lead.table) !== -1 || kids.indexOf(lead.legend) !== -1) return true;
+            } else if (lead.fieldset === n && (lead.ranking || (lead.check &&
+                (single || list.filter(function (c) { return keyOf(c) === keyOf(lead); }).length > 1)))) {
+                return true;
+            }
+        }
+        var direct = list.filter(function (c) { return kids.indexOf(c.node) !== -1; });
+        if (direct.length > 1) return false;
+        if (direct.length && single) return true;
+        return list.filter(function (c) { return c.label && kids.indexOf(c.label.node) !== -1; }).length === 1;
+    }
+
+    // May a Form palette item added without a drag go into `node`? Not into
+    // a box that is one field, or anywhere in it; nor into a step break or
+    // the CAPTCHA's box, whose contents the site does not draw. A Label may:
+    // it belongs to a field.
+    function _cfTakesAdded(extra, node) {
+        if ((extra || {}).cfType === 'label') return true;
+        for (var n = node, guard = 0; n && guard < 500; guard++) {
+            var section = (n.props && n.props._bindings && n.props._bindings.section) || '';
+            if (section === 'form_step' || section === 'captcha' || _cfIsFieldBox(n)) return false;
+            var up = _sdAnyParent(n);
+            n = up ? up.parent : null;
+        }
+        return true;
     }
 
     // Where a control's label lives, and what it says:
@@ -2507,7 +2564,8 @@ const StyleDesigner = (function () {
             return { el: c.legend, kind: 'legend', text: _cfNodeText(c.legend) };
         }
         if (c.check) {
-            if (c.legend && _cfNodeText(c.legend) !== '') return { el: c.legend, kind: 'legend', text: _cfNodeText(c.legend) };
+            var own = c.guest && (cfLabel !== '' || (c.label && c.label.text !== ''));
+            if (!own && c.legend && _cfNodeText(c.legend) !== '') return { el: c.legend, kind: 'legend', text: _cfNodeText(c.legend) };
             if (cfLabel !== '')                           return { el: null,     kind: 'cf',     text: cfLabel };
             if (c.label && c.label.text !== '')           return { el: c.label.node, kind: 'label', text: c.label.text };
         } else {
@@ -63927,6 +63985,8 @@ const StyleDesigner = (function () {
     // widget's own tree, where a loop row would print it once per record: it
     // goes beside the widget's placement on the open page
     // (_sdPlacementOnPage()).
+    // A Form palette item goes beside a field, never into it
+    // (_cfTakesAdded()).
     // A place counts only when the operator may edit it, as handleDrop()
     // asks _sdMayEdit() of its target: an editable place on the way is taken
     // first, and when there is none, they are told why (outside their area,
@@ -63956,9 +64016,10 @@ const StyleDesigner = (function () {
             }
             return (sel !== tree && takes(tree)) ? { parent: tree, sid: 0 } : null;
         }
-        var spot = find(function (n) { return canDrop(payload, n) && _sdCanEditNode(n); });
+        function fits(n) { return canDrop(payload, n) && (payload.type !== 'cf_field' || _cfTakesAdded(payload.extra, n)); }
+        var spot = find(function (n) { return fits(n) && _sdCanEditNode(n); });
         if (spot) return spot;
-        var refused = find(function (n) { return canDrop(payload, n); });
+        var refused = find(fits);
         return (refused && _sdMayEdit(refused.parent)) ? refused : null;
     }
 
