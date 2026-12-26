@@ -3139,7 +3139,6 @@
     "Run it {var:1}.": "Çalışma sıklığı: {var:1}.",
     "Run now": "Şimdi çalıştır",
     "Run of {var:1}": "{var:1} çalıştırması",
-    "Run on schedule": "Zamanlamayla çalıştır",
     "Run record": "Çalıştırma kaydı",
     "Run the SEO check": "SEO denetimini çalıştır",
     "Run the database upgrade steps again": "Veritabanı yükseltme adımlarını yeniden çalıştır",

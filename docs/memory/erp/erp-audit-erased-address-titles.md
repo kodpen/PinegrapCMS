@@ -1,11 +1,11 @@
 ---
 name: erp-audit-erased-address-titles
-description: Personal data erasure and the ERP audit trail, second part: the e-mail address in the 7 "was e-mailed to" log lines, the account's earlier titles, what the erase screen says was not cleaned
+description: Personal data erasure and the ERP audit trail, second part: the e-mail address in the "was e-mailed to" log lines, the account's earlier titles, what the erase screen says was not cleaned
 module: privacy
 ---
 
 ## Which log lines carry an e-mail address?
-- Seven sentences, in `erp_audit_mail_sentence_keys()`: the reconciliation letter (it is also the account's statement), and invoice, quote and purchase order, each from the screen and through the API (an API send writes both). A test compares the list with the code: a new "… was e-mailed to {var:2}" line goes into it.
+- Ten sentences, in `erp_audit_mail_sentence_keys()`: the reconciliation letter (it is also the account's statement); invoice, quote and purchase order, each from the screen and through the API; receipt and payment from the screen, one line for both through the API (an API send writes both lines). A test compares the list with the code: a new "… was e-mailed to {var:2}" line goes into it.
 - Every address of such a line becomes the person token, the value the erasure writes to the account's e-mail and to `erp_document_mails`.
 - The letter is found by the account's title, a document by its number. Both must be no other account's; otherwise only the person's own address goes (`erp-audit-erased-own-address.md`).
 - "Accountant pack for … sent to …" names the accountant and no account: not touched.

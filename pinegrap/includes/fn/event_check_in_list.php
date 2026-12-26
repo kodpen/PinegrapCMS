@@ -64,6 +64,8 @@ function pg_check_in_list_show($value)
  */
 function pg_check_in_search_where($text, $turkish = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+
     $text = mb_substr((string) $text, 0, 100);
     $words = array_slice(preg_split('/\s+/u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: array($text), 0, 6);
     $order_number = pg_check_in_search_order_number($text);
@@ -73,7 +75,7 @@ function pg_check_in_search_where($text, $turkish = null)
                     LEFT JOIN form_fields ON form_fields.id = form_data.form_field_id
                     WHERE
                         (form_data.order_item_id = t.order_item_id)
-                        AND (form_data.quantity_number = t.unit)
+                        AND (form_data.quantity_number = t.unit)" . pg_form_data_part_sql(0) . "
                         AND ";
 
     $buyer = pg_list_search_where($words, array("CONCAT_WS(' ', orders.billing_first_name, orders.billing_last_name)"), array(), $turkish);

@@ -469,6 +469,7 @@ function ws_js_strings()
         'aq_asks'                => ws_js_template('asks {var:1}', 1),
         'aq_choose_first'        => lang('Tick an answer or write your own first.'),
         'aq_click_answers'       => lang('The option you choose is the answer.'),
+        'aq_earlier'             => lang('The earlier question'),
         'aq_only'                => ws_js_template('Only {var:1} can answer.', 1),
         'aq_taken_back_note'     => lang('The question was taken back.'),
         'aq_title'               => lang('Agent question'),
