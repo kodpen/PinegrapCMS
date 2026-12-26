@@ -10,7 +10,8 @@
   receipt    .title .name .full_number (empty for one from before the numbers)
              .date .payment_method .amount .currency .is_foreign .exchange_rate
              .amount_base .rounding .notes .is_payment .is_cancelled
-             .cancelled_text .returned_text .has_documents .unallocated .as_of
+             .cancelled_text .returned_text .has_documents .unallocated
+             .given_back (of a deposit) .gives_back .as_of
   documents  (list) .number .their_number .date .amount .amount_base .open
   language, paper (A4 or letter, by the store's country), generated_at
 -->
@@ -109,6 +110,8 @@
 {{#receipt.returned_text}}<div class="back">{{receipt.returned_text}}</div>{{/receipt.returned_text}}
 {{#receipt.notes}}<div class="notes"><b>{{label.description}}:</b> {{receipt.notes}}</div>{{/receipt.notes}}
 
+{{#receipt.gives_back}}<div class="notes">{{receipt.gives_back}}</div>{{/receipt.gives_back}}
+
 {{#receipt.has_documents}}
 <div class="against">{{label.documents}}</div>
 <table class="lines">
@@ -134,6 +137,7 @@
 {{/receipt.has_documents}}
 {{#receipt.unallocated}}
 <table class="rest">
+    {{#receipt.given_back}}<tr><td>{{label.given_back}}</td><td class="v">{{receipt.given_back}}</td></tr>{{/receipt.given_back}}
     <tr><td>{{label.unallocated}}</td><td class="v">{{receipt.unallocated}}</td></tr>
 </table>
 {{/receipt.unallocated}}

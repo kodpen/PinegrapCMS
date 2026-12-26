@@ -16,6 +16,7 @@ description: The words a customer or a supplier reads for a cancelled receipt or
 ## Which papers use it?
 - The reconciliation letter: preview, PDF, the mail's attachment, a template of the shop's own (`{{movements}}`), and the statement on My Invoices. All read `erp_reconciliation_data()`.
 - The Statement printed with Ctrl+P on Edit Account (`erp-statement-on-paper.md`): the screen shows the stored description, the sheet these words (`erp_statement_print_words()`, classes `erp-paper-off` and `erp-paper-words`).
+- The paper of a receipt or payment (`erp-receipt-paper.md`).
 
 ## Which places keep the stored description?
 - The staff's: Edit Account on the screen, the account drawer, the receipt's, cheque's and till's screens, the Cash Book on paper, the API and webhooks, the accountant's files.

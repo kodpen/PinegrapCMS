@@ -35,7 +35,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_rounding.php');
  *                     reads it; reversed_on: Y-m-d or ''; rounding: what cash
  *                     was rounded by; settled: erp_txn_settlements() rows with
  *                     open_amount, issue_date and supplier_invoice_no;
- *                     unallocated: minor units; as_of: Y-m-d
+ *                     unallocated: minor units; deposit:
+ *                     erp_held_deposit_state(), with the name of the movement
+ *                     it gives back as gives_back_name; as_of: Y-m-d
  */
 function erp_receipt_paper($cash_id)
 {
@@ -59,11 +61,17 @@ function erp_receipt_paper($cash_id)
         'rounding' => (int) ($rounding[(int) $receipt['id']]['amount'] ?? 0),
         'settled' => array(),
         'unallocated' => 0,
+        'deposit' => erp_held_deposit_state($receipt) + array('gives_back_name' => ''),
         'as_of' => date('Y-m-d'),
     );
 
     if ((int) $receipt['reversal_id'] > 0) {
         $paper['reversed_on'] = (string) db_value("SELECT doc_date FROM erp_cash_transactions WHERE id = '" . (int) $receipt['reversal_id'] . "' LIMIT 1");
+    }
+
+    if ($paper['deposit']['gives_back'] > 0) {
+        $deposit = erp_receipt($paper['deposit']['gives_back']);
+        $paper['deposit']['gives_back_name'] = is_array($deposit) ? erp_receipt_name($deposit) : '';
     }
 
     // Money that was taken back pays nothing and is left over for nothing.
@@ -271,7 +279,18 @@ function erp_receipt_paper_data(array $paper)
         ));
     }
 
+    // A deposit to be given back is held, not waiting for a document.
     $unallocated = $stands ? (int) $paper['unallocated'] : 0;
+    $is_deposit = $stands && ((int) $paper['deposit']['mark'] === 1);
+    $given_back = $is_deposit ? (int) array_sum(array_column($paper['deposit']['given'], 'amount')) : 0;
+    $as_of = '';
+
+    if (($documents !== array()) || ($unallocated > 0) || $is_deposit) {
+        $as_of = lang(array(
+            'string' => $is_deposit ? 'What is still held and what is left to pay are told as of {var:1}.' : 'What is left to pay and what is not set against a document are told as of {var:1}.',
+            'vars' => erp_document_date($paper['as_of']),
+        ));
+    }
 
     return array(
         'seller' => erp_document_seller(erp_document_seller_kept((int) $receipt['created_at'])),
@@ -298,13 +317,13 @@ function erp_receipt_paper_data(array $paper)
             'cancelled_text' => ((int) $receipt['reversal_id'] > 0) ? lang(array('string' => 'Cancelled on {var:1}', 'vars' => erp_document_date($paper['reversed_on']))) : '',
             'returned_text' => $returned_text,
             'has_documents' => ($documents !== array()),
-            'unallocated' => ($unallocated > 0) ? $money($unallocated) : '',
-            'as_of' => (($documents !== array()) || ($unallocated > 0))
-                ? lang(array('string' => 'What is left to pay and what is not set against a document are told as of {var:1}.', 'vars' => erp_document_date($paper['as_of'])))
-                : '',
+            'unallocated' => (($unallocated > 0) || $is_deposit) ? $money($unallocated) : '',
+            'given_back' => ($given_back > 0) ? $money($given_back) : '',
+            'gives_back' => ($paper['deposit']['gives_back_name'] !== '') ? lang(array('string' => 'Gives back the deposit of {var:1}', 'vars' => $paper['deposit']['gives_back_name'])) : '',
+            'as_of' => $as_of,
         ),
         'documents' => $documents,
-        'label' => erp_receipt_paper_labels($is_payment, $account['country']),
+        'label' => erp_receipt_paper_labels($is_payment, $account['country'], $is_deposit),
         'language' => (string) lang(array('info' => '')),
         'paper' => erp_paper_size(),
         'generated_at' => erp_document_date(date('Y-m-d H:i:s'), 'date and time'),
@@ -315,10 +334,11 @@ function erp_receipt_paper_data(array $paper)
  * The captions of the paper, in the language held.
  *
  * @param bool   $is_payment
- * @param string $country  The account's
+ * @param string $country     The account's
+ * @param bool   $is_deposit  it is held to be given back
  * @return array  name => caption
  */
-function erp_receipt_paper_labels($is_payment, $country)
+function erp_receipt_paper_labels($is_payment, $country, $is_deposit = false)
 {
     return array(
         'number' => $is_payment ? lang('Payment No') : lang('Receipt No'),
@@ -338,7 +358,8 @@ function erp_receipt_paper_labels($is_payment, $country)
         'document_date' => lang('Document date'),
         'settled' => lang('Amount set against it'),
         'open' => lang('Left to pay on it'),
-        'unallocated' => lang('Not set against any document'),
+        'unallocated' => $is_deposit ? lang('Held as a deposit, to be given back') : lang('Not set against any document'),
+        'given_back' => lang('Given back so far'),
         'cancelled' => lang('CANCELLED'),
         'generated_at' => lang('Generated at'),
     );

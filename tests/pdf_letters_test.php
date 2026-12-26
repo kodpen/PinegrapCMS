@@ -196,7 +196,7 @@ function test_pdf_letters_every_screen_and_answer_says_it()
 		pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $call) !== false, $file);
 	}
 
-	foreach (array('invoice', 'waybill', 'quote', 'purchase_order', 'reconciliation') as $document) {
+	foreach (array('invoice', 'waybill', 'quote', 'purchase_order', 'receipt', 'reconciliation') as $document) {
 		pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/get_erp_' . $document . '_pdf.php'), 'erp_document_print_page(') !== false, $document);
 	}
 
