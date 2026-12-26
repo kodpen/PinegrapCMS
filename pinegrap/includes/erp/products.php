@@ -717,7 +717,7 @@ function erp_product_line_cost($cost)
         $out[$key] = (int) $cost[$column];
         $out[$key . '_text'] = erp_stock_cost_text($cost, $column);
 
-        if (erp_price_pair($shown)['fine'] !== 0) {
+        if (erp_price_is_fine($shown)) {
             $out[$key . '_exact'] = $shown;
         }
     }

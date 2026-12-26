@@ -1264,9 +1264,8 @@ function erp_accountant_cell($reference, $value, $type)
 function erp_accountant_cost($row, $column)
 {
     $shown = erp_stock_cost_shown($row, $column);
-    $pair = erp_price_pair($shown);
 
-    return ($pair['fine'] === 0) ? (int) $pair['price'] : array('v' => $shown, 't' => 'number');
+    return erp_price_is_fine($shown) ? array('v' => $shown, 't' => 'number') : (int) erp_price_pair($shown)['price'];
 }
 
 /**

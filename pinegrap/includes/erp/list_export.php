@@ -211,9 +211,8 @@ function erp_list_export_stock(array $cells, array $row, $value, array $worth = 
 function erp_list_export_cost(array $row, $column)
 {
     $shown = erp_stock_cost_shown($row, $column);
-    $pair = erp_price_pair($shown);
 
-    return ($pair['fine'] === 0) ? array('money', (int) $pair['price']) : array('number', $shown);
+    return erp_price_is_fine($shown) ? array('number', $shown) : array('money', (int) erp_price_pair($shown)['price']);
 }
 
 /**
