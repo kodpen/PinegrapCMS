@@ -2957,6 +2957,7 @@
     "Rows and columns": "Satırlar ve sütunlar",
     "Rows and columns of data under a header row.": "Bir başlık satırının altında satır ve sütunlardan oluşan veri.",
     "Rows and gathered rows": "Satırlar ve toplanmış satırlar",
+    "Rows another record keeps": "Başka bir kaydın tuttuğu satırlar",
     "Rows are counted from 1: the first row of the table is 1.": "Satırlar 1'den sayılır: tablonun ilk satırı 1'dir.",
     "Rows by number: {var:1} ({var:2} in all).": "Numarasıyla satırlar: {var:1} (toplam {var:2}).",
     "Rows field": "Satırlar alanı",

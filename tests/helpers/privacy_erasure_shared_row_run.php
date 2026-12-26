@@ -6,8 +6,9 @@
  * may still stand against small SQLite tables, with the product's own
  * functions: two records that both list one row, each a row of its own, a
  * record whose rows no other record lists, and a row that lists rows itself.
- * Prints JSON: each case's submissions that go, the rows that stay, the list
- * and the queries the scope takes. A process of its own, because the test
+ * Prints JSON: each case's submissions that go, the rows that stay, all the
+ * records list, the list and the queries the scope takes; and what of a row
+ * that stays points to whom before and after its link is cut. A process of its own, because the test
  * runner has the real db_items().
  * Usage: php privacy_erasure_shared_row_run.php
  *
@@ -57,6 +58,7 @@ function db_values($sql)
 }
 
 function db_value($sql) { $rows = db_values($sql); return $rows ? $rows[0] : null; }
+function db($sql) { global $run_db; $run_db->exec($sql); }
 function e($value) { return str_replace("'", "''", (string) $value); }
 function h($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
@@ -74,7 +76,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/collection_rows.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_names_left.php');
 
 foreach (array(
-	'privacy.php'        => array('pg_privacy_erase_form_scope'),
+	'privacy.php'        => array('pg_privacy_erase_form_scope', 'pg_privacy_linked_row_ids', '_pg_privacy_erase_apply_shared_rows', '_pg_privacy_erase_write', 'pg_privacy_erase_set'),
 	'privacy_export.php' => array('_pg_privacy_export_in', '_pg_privacy_export_any', '_pg_privacy_export_ids'),
 ) as $run_file => $run_names) {
 	$run_source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $run_file));
@@ -116,11 +118,33 @@ foreach (array(
 	$run_scope = pg_privacy_erase_form_scope($run_ids, array());
 	$run_queries = $run_count;
 	$run_left = pg_privacy_names_left($run_scope + array_fill_keys($run_lists, array()));
-	$run_out[$run_case] = array('go' => $run_scope['gone_form_ids'], 'stay' => $run_scope['shared_row_ids'] ?? null, 'left' => $run_left, 'queries' => $run_queries);
+	$run_out[$run_case] = array('go' => $run_scope['gone_form_ids'], 'stay' => $run_scope['shared_row_ids'] ?? null, 'listed' => $run_scope['listed_form_ids'] ?? null, 'left' => $run_left, 'queries' => $run_queries);
 }
+
+// The retention rule takes a submission at a time: the second when the first
+// is gone.
+$run_db->exec('DELETE FROM form_data WHERE form_id = 11');
+$run_scope = pg_privacy_erase_form_scope(array(12), array());
+$run_out['second, first gone'] = array('go' => $run_scope['gone_form_ids'], 'stay' => $run_scope['shared_row_ids'] ?? null);
 
 // A read that fails ends the search: the submissions themselves are named.
 $run_fail = true;
 $run_out['failed read'] = pg_privacy_erase_form_scope(array(11), array())['gone_form_ids'];
+$run_fail = false;
+
+// Accounts 1 and contact 10 are the person's, 2 and 20 somebody else's.
+$run_db->exec('DROP TABLE forms');
+$run_db->exec('CREATE TABLE forms (id INT, user_id INT, contact_id INT, last_modified_user_id INT, ip_address INT, http_referer TEXT, address_name TEXT)');
+$run_db->exec("INSERT INTO forms VALUES (1, 1, 10, 1, 7, 'r', 'a'), (2, 2, 20, 2, 7, 'r', 'a'), (3, 2, 10, 2, 7, 'r', 'a'), (4, 1, 20, 2, 7, 'r', 'a'), (5, 0, 10, 0, 7, 'r', 'a'), (6, 2, 0, 1, 7, 'r', 'a'), (7, 0, 0, 0, 7, 'r', 'a'), (8, 1, 10, 1, 7, 'r', 'a')");
+$run_people = array('user_ids' => array(1), 'contact_ids' => array(10));
+$run_linked = function () use ($run_people) { return pg_privacy_linked_row_ids(array(1, 2, 3, 4, 5, 6, 7), $run_people['user_ids'], $run_people['contact_ids']); };
+$run_out['linked'] = array('before' => $run_linked());
+_pg_privacy_erase_apply_shared_rows(_pg_privacy_export_in('id', $run_out['linked']['before']), array('user_id' => 0, 'contact_id' => 0, 'last_modified_user_id' => 0, 'ip_address' => 0, 'http_referer' => ''), $run_people, '');
+$run_out['linked']['after'] = $run_linked();
+$run_out['linked']['nobody'] = pg_privacy_linked_row_ids(array(1), array(), array());
+
+foreach (db_items('SELECT * FROM forms ORDER BY id') as $run_row) {
+	$run_out['linked']['rows'][] = implode(' ', $run_row);
+}
 
 echo json_encode($run_out);

@@ -1159,9 +1159,9 @@ function pg_privacy_export_collect(array $found)
         }
     }
 
-    // Form submissions: the ones the erasure takes, read from its own scope as
-    // is all it finds by more than an id or an address.
-    $erase_scope = pg_privacy_erase_scope($found);
+    // Form submissions: the ones the erasure's scope finds, with every row
+    // they list, as is all it finds by more than an id or an address.
+    $erase_scope = pg_privacy_erase_scope($found, true);
     $form_ids = $erase_scope['form_ids'];
 
     $form_where = pg_privacy_export_forms_where($user_ids, $contact_ids, $form_ids, 'f.', $erase_scope['member_ids']);

@@ -1344,6 +1344,19 @@ function pg_privacy_erase_tables()
             // The address made from the title; its code still opens it.
             'address_name'   => '',
         )),
+        // A row another record keeps stays whole and no longer points to the
+        // person; each column only where it is theirs
+        // (_pg_privacy_erase_apply_shared_rows()).
+        'shared_rows' => array('table' => 'forms', 'find' => array('id' => 'linked_row_ids'), 'action' => 'anonymise', 'categories' => array('identity', 'ip_cookie'), 'fields' => array(
+            'user_id'               => 0,
+            'contact_id'            => 0,
+            'last_modified_user_id' => 0,
+            'ip_address'            => 0,
+            'tracking_code'         => '',
+            'affiliate_code'        => '',
+            'http_referer'          => '',
+            'gives_waiting'         => null,
+        )),
         'forms'                        => array('find' => array('id' => 'gone_form_ids'), 'action' => 'delete', 'fields' => array()),
         'watchers'                     => array('find' => array('user_id' => 'user_ids', 'email_address' => 'emails'), 'action' => 'delete', 'fields' => array()),
         'wishlist_items'               => array('find' => $user, 'action' => 'delete', 'fields' => array()),
@@ -1659,6 +1672,7 @@ function pg_privacy_erase_labels()
         'application_entries'          => lang('Applications'),
         'application_reviewers'        => lang('Application reviewers'),
         'kept_forms'                   => lang('Form submissions other people answered'),
+        'shared_rows'                  => lang('Rows another record keeps'),
         'forms'                        => lang('Form submissions'),
         'watchers'                     => lang('Watched items'),
         'wishlist_items'               => lang('Favourites'),
@@ -1866,13 +1880,16 @@ function pg_privacy_erase_order_ids(array $scope)
  * contact or address is the company's and stays.
  *
  * @param array $found  see pg_privacy_export_find()
+ * @param bool  $listed for the export: form_ids holds every row the person's
+ *                      records list, those another record keeps too
  * @return array  user_ids, of which member_ids cannot have entered a record in
  *                the panel (pg_privacy_member_accounts()),
  *                contact_ids, emails, tokens, phones, order_ids,
  *                form_ids, of which gone_form_ids are deleted and
  *                kept_form_ids stay with other people's answers (threads,
  *                pg_privacy_kept_threads()), shared_row_ids (rows another
- *                record keeps, pg_privacy_erase_form_scope()), account_ids,
+ *                record keeps, pg_privacy_erase_form_scope()), of which
+ *                linked_row_ids point to the person, account_ids,
  *                conversation_ids, file_ids,
  *                return_ids, audit_ids, cell_ids, revision_form_ids,
  *                wtable_row_ids, wtable_bin_ids, wtable_added_ids,
@@ -1882,7 +1899,7 @@ function pg_privacy_erase_order_ids(array $scope)
  *                customer_keys, bounce_keys, document_mail_ids,
  *                erp_audit_ids (filled by pg_privacy_erase())
  */
-function pg_privacy_erase_scope(array $found)
+function pg_privacy_erase_scope(array $found, $listed = false)
 {
     $person = $found['person'];
 
@@ -1949,6 +1966,12 @@ function pg_privacy_erase_scope(array $found)
     $scope['form_ids'] = _pg_privacy_export_ids(array_merge((array) $own, pg_privacy_address_only_forms($scope['emails'], $scope['user_ids'], $meant)));
 
     $scope = array_merge($scope, pg_privacy_erase_form_scope($scope['form_ids'], $scope['user_ids'], $scope['actors']));
+    $scope['linked_row_ids'] = pg_privacy_linked_row_ids($scope['shared_row_ids'], $scope['user_ids'], $scope['contact_ids']);
+
+    // What the person's records list, for the export: nothing goes there.
+    if ($listed) {
+        $scope['form_ids'] = $scope['listed_form_ids'];
+    }
 
     // The applications of the person's submissions (application review).
     if ($scope['form_ids'] && pg_schema_has('application_entries', 'form_id')) {
@@ -2142,7 +2165,9 @@ function pg_privacy_erase_scope(array $found)
  * @param int[]    $form_ids
  * @param int[]    $user_ids the person's accounts
  * @param string[] $actors   the person's Fediverse accounts
- * @return array  form_ids, gone_form_ids, kept_form_ids, shared_row_ids, threads
+ * @return array  form_ids, gone_form_ids, kept_form_ids, shared_row_ids,
+ *                listed_form_ids (form_ids with every row the submissions
+ *                list, the shared ones too), threads
  */
 function pg_privacy_erase_form_scope(array $form_ids, array $user_ids, array $actors = array())
 {
@@ -2150,6 +2175,7 @@ function pg_privacy_erase_form_scope(array $form_ids, array $user_ids, array $ac
 
     $own = $form_ids;
     $shared = array();
+    $listed = null;
 
     // A row that stays keeps the rows it lists itself, so the list is made
     // anew without it until no more of them stay.
@@ -2160,6 +2186,7 @@ function pg_privacy_erase_form_scope(array $form_ids, array $user_ids, array $ac
             $form_ids = array_merge($form_ids, $rows);
         }
 
+        $listed = ($listed === null) ? $form_ids : $listed;
         $stay = pg_coll_rows_shared_ids($form_ids);
 
         // Not known which rows stay: only the submissions themselves go.
@@ -2180,8 +2207,30 @@ function pg_privacy_erase_form_scope(array $form_ids, array $user_ids, array $ac
         'gone_form_ids' => array_values(array_diff($form_ids, array_keys($threads['kept']))),
         'kept_form_ids' => array_values(array_intersect($form_ids, array_keys($threads['kept']))),
         'shared_row_ids' => _pg_privacy_export_ids($shared),
+        'listed_form_ids' => _pg_privacy_export_ids($listed),
         'threads'       => $threads,
     );
+}
+
+/**
+ * Of the rows an erasure leaves with another record, those whose own record
+ * carries the person's account or contact.
+ *
+ * @param int[] $row_ids
+ * @param int[] $user_ids    the person's accounts
+ * @param int[] $contact_ids the person's contacts
+ * @return int[]
+ */
+function pg_privacy_linked_row_ids(array $row_ids, array $user_ids, array $contact_ids)
+{
+    $rows = _pg_privacy_export_in('id', $row_ids);
+    $theirs = _pg_privacy_export_any(array(
+        _pg_privacy_export_in('user_id', $user_ids),
+        _pg_privacy_export_in('contact_id', $contact_ids),
+        _pg_privacy_export_in('last_modified_user_id', $user_ids),
+    ));
+
+    return (($rows !== '') && ($theirs !== '')) ? _pg_privacy_export_ids(db_values("SELECT id FROM forms WHERE " . $rows . " AND " . $theirs)) : array();
 }
 
 /**
@@ -3575,6 +3624,37 @@ function _pg_privacy_erase_apply_kept_forms($where, array $fields, array $scope,
     // An e-mail still waiting quotes the texts replaced below.
     pg_submitted_form_mails_drop($form_ids);
     pg_privacy_kept_replace($form_ids, $fields, isset($scope['user_ids']) ? (array) $scope['user_ids'] : array(), isset($scope['gone_form_ids']) ? (array) $scope['gone_form_ids'] : array());
+}
+
+/**
+ * A row that stays with another record loses what points to the person: their
+ * account and contact, each only where it is theirs, so another sender stays
+ * its sender; and the visit it was sent on, when that was the person's. Its
+ * answers, files and address stay.
+ */
+function _pg_privacy_erase_apply_shared_rows($where, array $fields, array $scope, $name)
+{
+    $user = _pg_privacy_export_in('user_id', isset($scope['user_ids']) ? (array) $scope['user_ids'] : array());
+    $contact = _pg_privacy_export_in('contact_id', isset($scope['contact_ids']) ? (array) $scope['contact_ids'] : array());
+    $links = array(
+        'user_id'               => $user,
+        'contact_id'            => $contact,
+        'last_modified_user_id' => _pg_privacy_export_in('last_modified_user_id', isset($scope['user_ids']) ? (array) $scope['user_ids'] : array()),
+    );
+
+    // The visit first: whose it was is read from the links.
+    $sent = _pg_privacy_export_any(array($user, ($contact !== '') ? "(" . $contact . " AND (user_id = 0))" : ''));
+    $visit = array_diff_key($fields, $links);
+
+    if (($sent !== '') && $visit) {
+        _pg_privacy_erase_write('forms', "(" . $where . ") AND " . $sent, $visit, $name);
+    }
+
+    foreach (array_intersect_key($links, $fields) as $column => $theirs) {
+        if ($theirs !== '') {
+            _pg_privacy_erase_write('forms', "(" . $where . ") AND " . $theirs, array($column => $fields[$column]), $name);
+        }
+    }
 }
 
 /**
