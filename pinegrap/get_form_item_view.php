@@ -926,6 +926,8 @@ function get_form_item_view($properties) {
             $custom_fields_with_data = array();
 
             $fields = array();
+            // Field id => the stored answers of a field with options.
+            $choices = array();
 
             while ($row = mysqli_fetch_assoc($result)) {
                 $fields[] = $row;
@@ -974,6 +976,9 @@ function get_form_item_view($properties) {
                 }
                 
                 $submitted_form['field_' . $field['form_field_id']] = $data;
+                if (pg_cf_type_has_options($field['type'])) {
+                    $choices[(int) $field['form_field_id']] = $field['data'];
+                }
                
                 // if there is data for this field, remember that for conditionals later
                 if ($data != '') {
@@ -1139,8 +1144,18 @@ function get_form_item_view($properties) {
             // get all variables so they can be replaced with data
             preg_match_all('/\^\^(.*?)\^\^(%%(.*?)%%)?/i', $output, $variables, PREG_SET_ORDER);
 
+            // In an e-mail a chosen option prints its text where a reader
+            // reads it; the page prints what is stored.
+            $option_texts = array();
+            $option_places = array();
+            if ($choices && !empty(pg_sw_render_context()['email'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_mail_options.php');
+                $option_texts = pg_form_mail_option_texts($custom_form_page_id);
+                $option_places = $option_texts ? pg_form_mail_option_places($output, true) : array();
+            }
+
             // loop through the variables in order to replace them with data
-            foreach ($variables as $variable) {
+            foreach ($variables as $variable_index => $variable) {
                 $whole_string = $variable[0];
                 $field_name = $variable[1];
 
@@ -1233,6 +1248,9 @@ function get_form_item_view($properties) {
                     if ($checkbox_text !== null) {
                         $data = $checkbox_text;
                     } else {
+                        if (isset($option_texts[(int) $field_id], $choices[(int) $field_id]) && !empty($option_places[$variable_index])) {
+                            $data = pg_form_mail_option_text($option_texts[(int) $field_id], $choices[(int) $field_id]) ?? $data;
+                        }
                         $data = prepare_form_data_for_output($data, $field_type, $prepare_for_html, $date_format);
                     }
 

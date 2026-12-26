@@ -1,6 +1,7 @@
 ---
 name: form-mail-option-text
 description: The e-mails of a form made in the designer print a choice's text ("Istanbul"), not its stored value ("34"); a classic form prints the stored value as before, and what stays the value everywhere
+module: form_mail_options
 ---
 
 ## What does a form's e-mail print for a chosen option?

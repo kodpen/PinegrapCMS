@@ -459,7 +459,7 @@ function pg_sw_list_form_records($data_rows)
             'wysiwyg'   => (!empty($row['field_wysiwyg']) && $type === 'text area') ? 1 : 0,
             'translate' => (isset($row['field_translate']) && (string)$row['field_translate'] === '0') ? 0 : 1,
             '_at'       => $i,
-        );
+        ) + (isset($row['option_text']) ? array('shown' => (string)$row['option_text']) : array());
     }
     ksort($out);
     foreach ($out as $form_id => $rows) {
@@ -529,9 +529,13 @@ function pg_sw_list_value_rows($records, $arg, $options = array(), $split = fals
         }
         $text = (string)prepare_form_data_for_output($data, $row['type'], false, pg_sw_default_date_format($row['type']));
 
+        // In an e-mail the text of the chosen option, first: a list from A
+        // to Z is sorted by what it prints (form_mail_options.php).
+        $shown = isset($row['shown']) ? array('__value_shown' => $row['shown']) : array();
+
         if (!$split) {
             if (_pg_sw_list_trim($text) === '') continue;
-            $out[] = array(
+            $out[] = $shown + array(
                 '__value_text'  => $text,
                 '__value_param' => rawurlencode($stored),
             );
@@ -545,7 +549,7 @@ function pg_sw_list_value_rows($records, $arg, $options = array(), $split = fals
         $text_parts   = _pg_sw_list_split($text);
         if (count($text_parts) !== count($stored_parts)) $text_parts = $stored_parts;
         foreach ($stored_parts as $i => $part) {
-            $out[] = array(
+            $out[] = ((count($stored_parts) === 1) ? $shown : array()) + array(
                 '__value_text'  => $text_parts[$i],
                 '__value_param' => rawurlencode($part),
             );
@@ -909,6 +913,7 @@ function pg_sw_lists_expand($html, $nonce, $scope, $published, &$cut)
                 unset($row['attr_value_drawn']);
                 $template = ($drawn === '') ? $t['html'] : pg_sw_lists_draw_values($t['html'], '^^__attr_value^^', '^^attr_value_drawn^^');
                 if ($drawn !== '') $map['^^attr_value_drawn^^'] = $drawn;
+                if (isset($row['__value_shown'])) $template = pg_form_mail_option_tokens($template, array('__value_text' => '__value_shown'));
                 // A row whose record has no page open to the visitor names the
                 // address that is not to be a link.
                 if (isset($row['unlinked'])) $template = pg_sw_lists_unlink($template, '^^' . $row['unlinked'] . '^^');
