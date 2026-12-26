@@ -354,11 +354,16 @@ function pg_credit_points_convert($user_id, $points)
         return $answer;
     }
 
+    // On a page in the site's own language lang() speaks the panel's.
+    $reason = pg_site_lang(function () use ($points) {
+        return lang(array('string' => '{var:1} reward points converted', 'vars' => array(pg_format_number($points, 0))));
+    }, true);
+
     $card_id = pg_credit_issue(
         $user_id,
         $value,
         'points',
-        lang(array('string' => '{var:1} reward points converted', 'vars' => array(pg_format_number($points, 0)))),
+        $reason,
         0,
         0);
 

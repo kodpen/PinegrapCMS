@@ -6508,7 +6508,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         // gift cards or store credit paid. No card written puts the return
         // back to received.
         $issued = pg_credit_refund_issue($customer_id, $amount,
-            'Refund of return request #' . (int) $return['id'] . ' of order #' . $plan['order']['order_number'], (int) $user_id,
+            pg_credit_refund_reason($plan['order']['order_number'], (int) $return['id']), (int) $user_id,
             $split['payment'], $credit_rate, pg_order_money_step((int) $return['order_id']));
 
         if ($issued['card_id'] <= 0) {
