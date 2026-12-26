@@ -932,6 +932,7 @@
 - workspace-app-mention-unread-line.md: A person who mentions an application that may not read the channel gets a line only they see; the app learns nothing (PR #8494)
 - workspace-app-mentioned-webhook.md: workspace.app.mentioned (PR #809): an app mentioned with <@app:N> is told through its own subscriptions only, where it may read the channel; self, assistants, expired keys, privacy, payload
 - workspace-app-record-names.md: An application reads a record's name in any Workspace answer (tags, decisions, searches, choice lists, requests, jobs) by the scope that reads the record: ws_viewer_scoped(), ws_rows_as_read() [decision: here]
+- workspace-app-text-names.md: "What an application reads names a record only with the scope that reads it: ws_app_text_as_read() and ws_app_answer_as_read() for a text whose record cannot be looked up any more"
 - workspace-approval-decide-checks.md: What ws_approval_decide_check() refuses before a team member's answer to an approval request, shared by the panel, the external API and its dry run
 - workspace-assistant-discussions.md: An assistant asked in a discussion: what it reads about it (Claude's context thread, PR #1121; Pinegrap AI's first message), where it may be asked, following [decision: decisions-made-workspace-12.md]
 - workspace-assistant-keys.md: Create on the Claude and Pinegrap AI cards, Claude's "Reset secret": the row made, scopes, config link, who sees it, one-time window, a key never given a secret [decision: here]
@@ -1325,6 +1326,7 @@
 - workspace-flows-row-choice.md: How Read a row (row_get) and Change a row (row_set) find their row (PR #8384): by its number in the table, its id or the last row; what the row field takes; one check; where its values come from
 - workspace-flows-row-get-box.md: The Read a row box of flows (row_get): view reach with the owner's rights, pause, outputs row_id/found/cell_<id>, a missing row done with found 0, non-editors, canvas
 - workspace-flows-rows-get-box.md: The Read rows box of flows (rows_get, PR #8400) and Read a row by match: conditions as JSON, view reach, outputs count/rows/sum_ avg_ min_ max_<id>, the list For each walks, checks, canvas
+- workspace-flows-run-app-names.md: "What an application reads of a flow run's boxes (ws_flow_steps_as_read(), ws_flow_box_reads(): a new kind is named there or held) and of a scheduled action's line (ws_scheduled_lines_as_read())"
 - workspace-flows-run-chain-notice.md: One flow_finished inbox line per chain of runs (#3526 step 1, PR #3537, #3371): root from context chain_root or start_key, fold rule, update while unread, sent again, push, failure turn [decision: decisions-made-workspace-4.md]
 - workspace-flows-run-channel.md: The channel a flow run opens its tasks in: the flow's home as the run starts, or the channel_id named on POST /workspace/flows/{id}/runs (decision #2413); ws_flow_run_channel_check(), shared with C2
 - workspace-flows-run-events-start-left.md: GF5's flow run webhooks: workspace.flow.run.started and .left, where each is announced once and what it carries; waiting.for filled for an assistant's job, an agent and Pinegrap AI
