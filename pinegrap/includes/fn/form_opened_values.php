@@ -209,30 +209,51 @@ function pg_form_opened_moved($opened, array $posted, array $stored, array $kind
 }
 
 /**
- * Puts what pg_form_opened_moved() finds into a posted form, before its
- * checks run, so they see what the save will write.
+ * The posted fields with what pg_form_opened_moved() finds in them, before
+ * the checks run, so they see what the save will write. A field that was not
+ * posted counts as empty (a switch turned off). Pure.
+ *
+ * @param array $post
+ * @param array $stored field => value the form would be drawn with now
+ * @param array $kinds  field => kind: the fields that are compared
+ * @param array $groups
+ * @return array
+ */
+function pg_form_opened_keep(array $post, array $stored, array $kinds, array $groups = array())
+{
+    $stored = array_intersect_key($stored, $kinds);
+    list($moved, $opened) = pg_form_opened_moved($post['opened_values'] ?? null, array_intersect_key($post, $stored), $stored, $kinds, $groups);
+
+    foreach ($moved as $field) {
+        $post[$field] = $stored[$field];
+        $post['opened_values'] = $opened;
+    }
+
+    return $post;
+}
+
+/**
+ * pg_form_opened_keep() for a form held in a liveform.
  *
  * @param liveform $liveform the posted form
  * @param array    $stored   field => value the form would be drawn with now
- * @param array    $kinds
+ * @param array    $kinds    'text' for a field left out
  * @param array    $groups
  * @return void
  */
-function pg_form_opened_keep($liveform, array $stored, array $kinds = array(), array $groups = array())
+function pg_form_opened_keep_liveform($liveform, array $stored, array $kinds = array(), array $groups = array())
 {
-    $posted = array();
+    $post = array('opened_values' => $liveform->get_field_value('opened_values'));
 
     foreach (array_keys($stored) as $field) {
-        $posted[$field] = $liveform->get_field_value($field);
+        $post[$field] = $liveform->get_field_value($field);
     }
 
-    list($moved, $opened) = pg_form_opened_moved($liveform->get_field_value('opened_values'), $posted, $stored, $kinds, $groups);
-
-    foreach ($moved as $field) {
-        $liveform->assign_field_value($field, $stored[$field]);
+    foreach (pg_form_opened_keep($post, $stored, $kinds + array_fill_keys(array_keys($stored), 'text'), $groups) as $field => $value) {
+        if ($value !== $post[$field]) {
+            $liveform->assign_field_value($field, $value);
+        }
     }
-
-    $liveform->assign_field_value('opened_values', $opened);
 }
 
 /**

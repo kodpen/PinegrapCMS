@@ -140,7 +140,7 @@ if (!$_POST) {
         $liveform->add_fields_to_session();
 
         // A name nobody changed here stays as it is stored now.
-        pg_form_opened_keep($liveform, array('name' => (string) db_value("SELECT name FROM calendar_event_locations WHERE id = '" . $id . "'")));
+        pg_form_opened_keep_liveform($liveform, array('name' => (string) db_value("SELECT name FROM calendar_event_locations WHERE id = '" . $id . "'")));
 
         $liveform->validate_required_field('name', lang('Name is required.'));
         pg_calendar_form_check_lengths($liveform, array('name' => array(lang('Name'), 100)));

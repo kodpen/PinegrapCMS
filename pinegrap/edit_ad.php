@@ -168,7 +168,7 @@ if (!$_POST) {
         // What moved while the form stood open, and nobody changed on it, goes
         // in as it is stored now, before the checks: a region of that ad the
         // person may not write to is refused by them.
-        pg_form_opened_keep($liveform, pg_ad_form_stored((array) db_item("SELECT name, content, caption, ad_region_id, label, sort_order FROM ads WHERE id = '" . $id . "'")), pg_ad_form_opened_kinds());
+        pg_form_opened_keep_liveform($liveform, pg_ad_form_stored((array) db_item("SELECT name, content, caption, ad_region_id, label, sort_order FROM ads WHERE id = '" . $id . "'")), pg_ad_form_opened_kinds());
 
         pg_ad_form_validate($liveform, $user, (string) $id);
         

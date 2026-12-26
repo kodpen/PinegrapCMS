@@ -123,7 +123,7 @@ if (!$_POST) {
         // What moved while the form stood open, and nobody changed on it,
         // goes in as it is stored now, before the checks. When it opens, and
         // what it shows, are one choice each.
-        pg_form_opened_keep($liveform, pg_auto_dialog_form_stored($auto_dialog, pg_auto_dialog_form_content_asked()), array('enabled' => 'number'),
+        pg_form_opened_keep_liveform($liveform, pg_auto_dialog_form_stored($auto_dialog, pg_auto_dialog_form_content_asked()), array('enabled' => 'number'),
             array(array('open_on', 'open_scroll'), array('content', 'component_id')));
 
         pg_auto_dialog_form_validate($liveform, (string) $id, $auto_dialog);

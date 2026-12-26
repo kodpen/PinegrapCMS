@@ -173,7 +173,7 @@ function test_open_ad_moved_to_another_region_stays_there()
 
 	// The region decides who may edit the ad: the right is asked of the one it is written to.
 	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_ad.php');
-	$keep = strpos($screen, 'pg_form_opened_keep(');
+	$keep = strpos($screen, 'pg_form_opened_keep_liveform(');
 	pg_assert_true(($keep !== false) && ($keep < strpos($screen, 'pg_ad_form_validate($liveform, $user')));
 	pg_assert_contains("get_items_user_can_edit('ad_regions', \$user['id'])", pg_test_function_source('pg_ad_form_validate'));
 }
@@ -203,7 +203,7 @@ function test_open_bookings_ads_screens_joined()
 		pg_assert_contains("'records' => '" . $kind . "'", file_get_contents(PG_FUNCTIONS_DIR . '/' . $file . '.php'), $file);
 	}
 
-	pg_assert_contains("'records' => (\$filter === 'all_ad_regions') ? 'ad_region' : ''", file_get_contents(PG_FUNCTIONS_DIR . '/view_regions.php'));
+	pg_assert_contains("'ad' => 'ad_region')[\$kind] ?? ''", file_get_contents(PG_FUNCTIONS_DIR . '/view_regions.php'));
 	pg_assert_contains('data-pg-records="booking" data-pg-records-view="bookings"', file_get_contents(PG_FUNCTIONS_DIR . '/view_bookings.php'), 'the day and the week');
 	pg_assert_contains('data-pg-records="calendar_event calendar" data-pg-records-view="calendar_', file_get_contents(PG_FUNCTIONS_DIR . '/calendars.php'), 'the month');
 

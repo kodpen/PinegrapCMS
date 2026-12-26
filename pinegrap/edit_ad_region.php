@@ -213,7 +213,7 @@ if (!$_POST) {
 
         // What moved while the form stood open, and nobody changed on it,
         // goes in as it is stored now, before the checks.
-        pg_form_opened_keep($liveform, pg_ad_region_form_stored((array) db_item("SELECT * FROM ad_regions WHERE id = '" . $id . "'"), $user['role'] <= 1),
+        pg_form_opened_keep_liveform($liveform, pg_ad_region_form_stored((array) db_item("SELECT * FROM ad_regions WHERE id = '" . $id . "'"), $user['role'] <= 1),
             pg_ad_region_form_opened_kinds(), array(array('slideshow', 'slideshow_interval')));
 
         // if the user is a designer or above, then validate name field and prepare to update it
