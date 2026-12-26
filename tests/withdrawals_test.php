@@ -325,3 +325,10 @@ function test_withdrawals_whose_statement_it_is()
 
 	pg_assert_same(array('email' => 'email', 'user' => 'user_id', 'name' => array('name')), pg_privacy_address_owners()['order_withdrawals'] ?? null);
 }
+
+// Loaded by the functions that ask it, never by every request.
+function test_withdrawals_module_stands_at_its_callers()
+{
+	pg_assert_false(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/functions.php'), 'withdrawals.php') !== false);
+	pg_assert_same(0, preg_match('/^require_once.*withdrawals\.php/m', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php')), 'the last day of the order view loads it when it is read');
+}
