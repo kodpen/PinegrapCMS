@@ -40100,6 +40100,197 @@ const StyleDesigner = (function () {
         }));
     }
 
+    // Lets the scripts added to the drawn canvas document see it as a page
+    // that is still loading. Until release(), document.readyState answers
+    // "loading" and the DOMContentLoaded and load listeners they register
+    // (window.onload too) are kept under a name of their own; release()
+    // calls them once and takes everything off again. Without it a jQuery
+    // before version 3 runs a ready function at once, in the middle of the
+    // script that registers it, and a DOMContentLoaded listener is never
+    // called. Held are the scripts marked _sdOwn and what runs outside a
+    // script element (a timer, a module); any other script on the canvas
+    // sees the document as it is.
+    function _sdCanvasHold(doc) {
+        var win = doc.defaultView, name = 'sd-held:';
+        var native = Object.getOwnPropertyDescriptor(win.Document.prototype, 'readyState');
+        var state = 'loading', over = false, kept = [], undo = [];
+        var own = function () {
+            var s = doc.currentScript;
+            return !over && (!s || !!s._sdOwn);
+        };
+        [doc, win].forEach(function (t) {
+            var add = t.addEventListener, remove = t.removeEventListener;
+            var holds = function (type) {
+                return (type === 'DOMContentLoaded' && state !== 'loaded') || (type === 'load' && t === win);
+            };
+            var heldAdd = function (type, fn, opt) {
+                if (!holds(type) || !own()) return add.call(t, type, fn, opt);
+                kept.push([t, type, fn, opt]);
+                add.call(t, name + type, fn, opt);
+            };
+            var heldRemove = function (type, fn, opt) {
+                remove.call(t, type, fn, opt);
+                if (type === 'DOMContentLoaded' || type === 'load') remove.call(t, name + type, fn, opt);
+            };
+            t.addEventListener = heldAdd;
+            t.removeEventListener = heldRemove;
+            undo.push(function () {
+                // A script may have put its own function in place since.
+                if (t.addEventListener === heldAdd) delete t.addEventListener;
+                if (t.removeEventListener === heldRemove) delete t.removeEventListener;
+            });
+        });
+        Object.defineProperty(doc, 'readyState', {
+            configurable: true,
+            get: function () { return own() ? (state === 'loading' ? 'loading' : 'interactive') : native.get.call(doc); }
+        });
+        undo.push(function () { delete doc.readyState; });
+        var onload = Object.getOwnPropertyDescriptor(win, 'onload'), handler = null;
+        if (onload && onload.configurable && onload.set) {
+            var callHandler = function (e) { if (typeof handler === 'function') handler.call(win, e); };
+            Object.defineProperty(win, 'onload', {
+                configurable: true,
+                enumerable: onload.enumerable,
+                get: function () { return handler || onload.get.call(win); },
+                set: function (fn) {
+                    if (!own()) { onload.set.call(win, fn); return; }
+                    if (!handler) win.addEventListener('load', callHandler);
+                    handler = fn;
+                }
+            });
+            undo.push(function () {
+                var now = Object.getOwnPropertyDescriptor(win, 'onload');
+                if (now && now.set) Object.defineProperty(win, 'onload', onload);
+            });
+        }
+        // The event keeps the name its listeners know. What a listener
+        // throws is reported like any script error and stops no other.
+        var fire = function (t, type) {
+            var e = new win.Event(name + type, { bubbles: t === doc });
+            Object.defineProperty(e, 'type', { value: type });
+            t.dispatchEvent(e);
+        };
+        return {
+            // The classic scripts have run, the modules follow.
+            parsed: function () { state = 'interactive'; },
+            mark: function () { return kept.length; },
+            // Forgets the listeners registered since mark().
+            forget: function (from) {
+                kept.splice(from).forEach(function (k) { k[0].removeEventListener(k[1], k[2], k[3]); });
+            },
+            release: function () {
+                state = 'interactive';
+                fire(doc, 'DOMContentLoaded');
+                state = 'loaded';
+                var end = function () {
+                    fire(win, 'load');
+                    over = true;
+                    undo.forEach(function (f) { f(); });
+                };
+                // jQuery 3 runs its ready functions in a timer of its own;
+                // on the page they come before load.
+                win.setTimeout(function () {
+                    if (native.get.call(doc) === 'complete') end();
+                    else win.EventTarget.prototype.addEventListener.call(win, 'load', end, { once: true });
+                }, 0);
+            }
+        };
+    }
+
+    // Starts the design's scripts on the drawn canvas in the page's order
+    // (get_page_content.php): the linked files, the JSON blocks, the inline
+    // files, then the modules, which a page runs last. Each group waits for
+    // the one before it, and the document counts as loading until all have
+    // run (_sdCanvasHold()). A file that is missing or throws holds up
+    // nothing.
+    function _sdCanvasScriptsStart(doc, jsRows) {
+        var hold = _sdCanvasHold(doc);
+        var linked = [], json = [], inline = [], modules = [];
+        // The framework bundle already on the canvas (_sdInitCanvasDoc())
+        // is not loaded a second time: two copies of Bootstrap answer
+        // every delegated click twice (a collapse opens and shuts again).
+        var fwJs = doc._sdFwJs || '', fwUrl = _sdFrameworkInfo().js || '';
+        var jsIdx = 0;
+        jsRows.forEach(function (f) {
+            if (f.type !== 'external-js' || !f.content || !f.content.trim()) return;
+            var src = _sdAssetHref(f);
+            if (fwJs && src === fwJs) return;
+            var scr = doc.createElement('script');
+            scr.id = 'pg-ext-js-' + (jsIdx++);
+            if (f.module) scr.type = 'module';
+            // Dynamically inserted scripts are async by default; the
+            // page runs them in their order (jQuery before what uses it).
+            scr.async = false;
+            scr.src = src;
+            // The framework's bundle starts on the canvas as it always
+            // does; the editor works its components.
+            scr._sdOwn = f.meta !== 'bootstrap-js' && src !== fwUrl;
+            (f.module ? modules : linked).push(scr);
+        });
+        jsRows.forEach(function (f, idx) {
+            if (f.type === 'external-js' || !f.content) return;
+            var scr = doc.createElement('script');
+            scr.id = 'pg-inline-js-' + idx;
+            if (f.type === 'json') {
+                scr.type = 'application/json';
+                scr.id = f.name.replace(/"/g, '') || scr.id;
+            } else if (f.module) {
+                scr.type = 'module';
+                scr.async = false;
+            }
+            scr.textContent = _sdSitePath(f.content);
+            // Named, so the Console's rows read "slider.js:3".
+            if (f.type !== 'json') scr.textContent += '\n//# sourceURL=' + _sdConsoleSourceName(f.name, idx);
+            scr._sdOwn = true;
+            (f.type === 'json' ? json : (f.module ? modules : inline)).push(scr);
+        });
+        var put = function (scr) { doc.head.appendChild(scr); };
+
+        var startModules = function () {
+            hold.parsed();
+            if (!modules.length) { hold.release(); return; }
+            // A module that hands out components is a framework (Bootstrap
+            // 6): what it would start by itself stays with
+            // _sdBootModuleWidgets(). Its exports arrive right after it ran.
+            var from = hold.mark();
+            doc.addEventListener('sd:fw-module', function () {
+                var mods = doc.defaultView.__sdFwModules || [], m = mods[mods.length - 1];
+                var fw = !!m && Object.keys(m).some(function (k) {
+                    return !!m[k] && typeof m[k].getOrCreateInstance === 'function';
+                });
+                if (fw) hold.forget(from);
+                from = hold.mark();
+            });
+            doc.addEventListener('sd:scripts-run', function () { hold.release(); }, { once: true });
+            modules.forEach(function (scr) {
+                put(scr);
+                // A module's exports are out of the page's reach; they are
+                // handed over for _sdBootModuleWidgets().
+                if (scr.src) _sdShareModule(scr.src);
+            });
+            // Modules run in the order they were added, so this one is last.
+            var last = doc.createElement('script');
+            last.type = 'module';
+            last.async = false;
+            last.textContent = 'document.dispatchEvent(new Event("sd:scripts-run"));';
+            put(last);
+        };
+        var startInline = function () {
+            json.forEach(put);
+            inline.forEach(put);
+            startModules();
+        };
+
+        var left = linked.length;
+        if (!left) { startInline(); return; }
+        var arrived = function () { if (--left === 0) startInline(); };
+        linked.forEach(function (scr) {
+            scr.addEventListener('load', arrived);
+            scr.addEventListener('error', arrived);
+            put(scr);
+        });
+    }
+
     // Inject / update custom CSS and JS into the canvas iframe.
     // Called after every asset change so the preview stays in sync without a
     // save/reload. Only what changed is written: stylesheets are compared
@@ -40220,47 +40411,7 @@ const StyleDesigner = (function () {
         // has to stay.
         if (canvasDoc._sdJsSig === undefined && canvasDoc._sdDrawn) {
             canvasDoc._sdJsSig = jsSig;
-            // The framework bundle already on the canvas (_sdInitCanvasDoc())
-            // is not loaded a second time: two copies of Bootstrap answer
-            // every delegated click twice (a collapse opens and shuts again).
-            var _fwJs = canvasDoc._sdFwJs || '';
-            var jsIdx = 0;
-            jsRows.forEach(function(f) {
-                if (f.type === 'external-js' && f.content && f.content.trim()) {
-                    var src = _sdAssetHref(f);
-                    if (_fwJs && src === _fwJs) return;
-                    var scr = canvasDoc.createElement('script');
-                    scr.id = 'pg-ext-js-' + (jsIdx++);
-                    if (f.module) scr.type = 'module';
-                    // Dynamically inserted scripts are async by default; the
-                    // page runs them in their order (jQuery before what uses it).
-                    scr.async = false;
-                    scr.src = src;
-                    canvasDoc.head.appendChild(scr);
-                    // A module's exports are out of the page's reach. Those of
-                    // a framework (Bootstrap 6) start some components on
-                    // DOMContentLoaded, which the canvas is drawn after; they
-                    // are handed over to start them here (_sdBootModuleWidgets()).
-                    if (f.module) _sdShareModule(scr.src);
-                }
-            });
-
-            // ── JS: inline (one <script> block per file, keyed by id) ──
-            jsRows.forEach(function(f, idx) {
-                if (f.type === 'external-js' || !f.content) return;
-                var scr = canvasDoc.createElement('script');
-                scr.id = 'pg-inline-js-' + idx;
-                if (f.type === 'json') {
-                    scr.type = 'application/json';
-                    scr.id = f.name.replace(/"/g, '') || scr.id;
-                } else if (f.module) {
-                    scr.type = 'module';
-                }
-                scr.textContent = _sdSitePath(f.content);
-                // Named, so the Console's rows read "slider.js:3".
-                if (f.type !== 'json') scr.textContent += '\n//# sourceURL=' + _sdConsoleSourceName(f.name, idx);
-                canvasDoc.head.appendChild(scr);
-            });
+            _sdCanvasScriptsStart(canvasDoc, jsRows);
         }
 
         // Note: Google Font overlay CSS rules are shown informatively in the Overlays panel
