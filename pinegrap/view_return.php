@@ -116,6 +116,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $refuse('_error', lang('The return was changed in the meantime. Open it again.'));
     }
 
+    // The Exchange card: its sums, and the order made of them.
+    if (($action === 'exchange_sums') || ($action === 'exchange_make')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange_card.php');
+        $exchanged = pg_return_exchange_post($return_id, $action, $_POST, (int) $user['id']);
+
+        if ($exchanged['error'] !== '') {
+            $liveform->mark_error('_error', h($exchanged['error']));
+        } elseif ($exchanged['ok']) {
+            $liveform->add_notice(h($exchanged['notice']));
+        }
+
+        go($here . '#exchange');
+    }
+
     // Where the goods of a received return went, said later or put right.
     if ($action === 'stock') {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
@@ -784,6 +798,9 @@ if ($return_labels || $label_drivers) {
             </div>';
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange_card.php');
+$output_exchange = pg_return_exchange_card($return, $form_keys, $user);
+
 // The money back, once the goods are here or are not wanted: through the payment's driver when
 // it can give money back (pg_return_refund_plan()), otherwise recorded after
 // it went back another way.
@@ -1020,13 +1037,15 @@ if (((int) $return['refunded_at'] > 0) && array_key_exists('refund_method', $ret
         $all_kept = !array_diff_key(pg_return_refund_quantities($return), pg_return_kept_of_return((int) $return['order_id'], (int) $return['id'])['whole']);
         $output_refund = '
                         <div class="mt-5 small">
-                            <p class="mb-1">' . h(pg_return_without_money($return, $order ? $order : array())
+                            <p class="mb-1">' . h(((int) ($return['exchange_order_id'] ?? 0) > 0)
+                                ? lang('No money was given back: the return paid the exchange order.')
+                                : (pg_return_without_money($return, $order ? $order : array())
                                 ? (((int) ($order['erp_on_account'] ?? 0) === 1)
                                     ? lang('No money was given back: the order stands on the customer\'s account, and the return invoice takes the goods off it.')
                                     : lang('No money was given back: the payment of this order had not arrived.'))
                                 : ($all_kept
                                     ? lang('No money was given back: the buyer kept every part of the returned sets.')
-                                    : lang('Marked as refunded: the money went back from the order screen.'))) . '</p>
+                                    : lang('Marked as refunded: the money went back from the order screen.')))) . '</p>
                             ' . (($refund_reference !== '') ? '<div class="row">
                                 <span class="col fg-secondary">' . h(lang('Refund reference')) . ':</span>
                                 <span class="col text-end text-break">' . h($refund_reference) . '</span>
@@ -1285,6 +1304,7 @@ echo
             </div>
             ' . $output_subscriptions . '
             ' . $output_choose . '
+            ' . $output_exchange . '
             ' . $output_forms . '
         </div>
         <div class="col-12 lg:col-4 2xl:col-3 order-2">

@@ -53,6 +53,10 @@ $pdo->exec("CREATE TABLE ws_messages (id INTEGER PRIMARY KEY, locked INT DEFAULT
 $pdo->exec("CREATE TABLE records (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, title TEXT DEFAULT '', status TEXT DEFAULT 'complete', place TEXT DEFAULT '', order_id INT DEFAULT 0)");
 $pdo->exec("INSERT INTO records (id, kind, title, status) VALUES (7, 'order', 'A', 'complete'), (8, 'order', 'Other', 'complete'), (9, 'order', 'Gone', 'cancelled')");
 
+// A step of a chain is no twin of a card (change_twins.php): nothing to close.
+function ws_change_twins_stored($request) {}
+function ws_change_twins_done($row, $record_id = 0) {}
+
 function e($text) { return str_replace("'", "''", (string) $text); }
 
 function db_q($sql, $params = array())
@@ -297,6 +301,7 @@ take('change_new', array('ws_change_new_name', 'ws_change_new_ref', 'ws_change_n
 take('changes', array('ws_changes_input', 'ws_changes_store', 'ws_change_store_row', 'ws_change_row_of_chain', 'ws_change_apply_check', 'ws_change_apply_record_check', 'ws_change_apply', 'ws_change_dismiss_check'));
 take('agent_tiers', array('ws_change_asks_fields', 'ws_change_asks_always', 'ws_change_row_names', 'ws_change_row_asks_always', 'ws_change_standing_kinds', 'ws_change_standing_permission', 'ws_agent_undo_asked'));
 take('assist_card', array('ws_assist_decide_all_takes'));
+take('change_fields');
 take('change_chain');
 take('change_chain_steps');
 take('change_chain_card');

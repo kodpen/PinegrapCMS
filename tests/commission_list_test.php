@@ -323,3 +323,15 @@ function test_commission_status_is_said_on_the_order()
 	pg_assert_contains('(recurring_commission_profile_id = 0)', $body, 'the order\'s own commission, not a period\'s');
 	pg_assert_contains("pg_referral_row_sql('affiliate_code', false)", $body, 'an affiliate\'s, not a referral\'s reward');
 }
+
+/**
+ * A commission of an exchange order names the order it was exchanged for.
+ */
+function test_commission_list_exchange_order_names_the_first()
+{
+    pg_assert_same('', pg_commission_list_first_order(array('order_number' => '1002')), 'any other order');
+    pg_assert_same('', pg_commission_list_first_order(array('exchanged_order_number' => null)), 'the first order is gone');
+    pg_assert_contains('1001&lt;', pg_commission_list_first_order(array('exchanged_order_number' => '1001<')), 'the first order, escaped');
+    pg_assert_same('', pg_commission_order_follows_sql(false), 'before the columns are there');
+    pg_assert_contains('exchanged_order_number', pg_commission_order_follows_sql(true), 'the column the note reads');
+}

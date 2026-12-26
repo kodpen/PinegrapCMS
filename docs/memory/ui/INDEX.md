@@ -1017,6 +1017,8 @@
 - older-version-hunt.md: Bug hunt of going back to an older version (2026-12-23, #18482): snapshots, page revisions, collection items, canvas pictures, notes, flows; what was fixed, what read clean, what was left
 - one-notice-five-ways-hunt.md: Bug hunt of one piece of news on its five ways to a person (bell, e-mail, push, SMS, daily digest), 2026-12-23: the table of ten kinds, what was fixed, what read clean, what was left
 - one-person-two-tabs-hunt.md: Bug hunt of one person with the site or the panel open in two tabs (2026-12-22): one tab's filters reached the other's export, deletion and next rows; list_tab, the import form's file, what read clean
+- open-screen-follows-assistant.md: An open panel list or edit screen shows what an assistant just changed: the event of kind and id, rows drawn again in place, a form's fields filled or the line "This record has changed." with "Reload" [decision: here]
+- open-screen-join.md: How a panel list or edit screen joins "an open screen shows what the assistant changed" with one line (data-pg-records), the kinds a change card can write, the screens done and left
 - order-filter-names.md: Advanced Filters panel: printed after the toolbar on every list; on Orders, filter_ ids named by labels, Date Type name, no address autofill, phone and e-mail keyboards
 - order-report-rows-in-parts.md: Order Report with its orders listed: every group and sum at once, 100 orders first, the others by a button of their group (ids in the button), "List every order" for a print, times
 - order-report-totals.md: Order Report figures: gift card, card surcharge and installment charge columns so every row adds up to Total; carts read from their active lines in every summarize-by
@@ -1172,6 +1174,7 @@
 - private-label-hunt.md: Bug hunt of Private label branding (2026-12-22): where Pinegrap's own mark or name still showed, what read clean, what is left as an issue
 - private-label-panel-head.md: The panel's head with Private label branding on: how the Logo address picture is fitted into the top bar at each width, the tab title without a separator, the application name
 - product-attribute-shared-form.md: The product attribute create and edit screens share includes/forms/product_attribute_form.php: what it holds, what stays in the screens
+- product-choice-search.md: Product choice of the short link screens: up to 50 products printed whole, a longer catalogue searched on the server (product_choice_search.php); which screens still print every product
 - product-ease-round.md: Ease round ER1 of the Product screen (Create/Edit Product, product_builder.php): what stopped the T-shirt job, the card order now, the barcode pointers, the field-name pin, what is left
 - product-ease-second-round.md: Product screen, second ease round ES6 (#15211): Barcode panel title, Details folded, quantity choices apart, send_to_page kept, what was not verified [decision: decisions-made-product-217.md]
 - product-edit-vs-set-edit.md: Why product editing (edit_product.php) and variant set editing (edit_product_group.php) are separate screens, and why the product screen has no variant matrix.

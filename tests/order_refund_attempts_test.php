@@ -214,6 +214,7 @@ function test_refund_attempt_that_came_back()
 	pg_assert_same(array(null, 'refused', 'declined'), array($run['back_while_open']['told'], $run['back_while_open']['row']['status'], $run['back_while_open']['row']['message']), 'for an open one the message is its answer');
 	pg_assert_same(array('manual_required', 'refunded', 9000), array($run['back_cancelled']['refund_status'], $run['back_cancelled_again']['refund_status'], $run['back_cancelled_again']['refunded']), 'a cancelled order waits for its refund again');
 	pg_assert_same(array(1, null), array($run['back_waits'], $run['back_given_another_way']));
+	pg_assert_same(array(1, 0, 1), $run['back_exchanged'], 'what an exchange order holds of the money is not sent');
 }
 
 function test_refund_attempts_go_with_their_order_and_their_buyer()
@@ -285,6 +286,15 @@ function test_refund_attempt_of_a_return()
 	pg_assert_same(array('received', 0, 0, array(), array(), true), array($waits['not_paid']['status'], $waits['not_paid']['unclear'], $waits['not_paid']['refunded'], $waits['not_paid']['refunds'], $waits['not_paid']['events'], $waits['not_paid']['refundable']), 'back where it was');
 	pg_assert_same(array('approved', true), array($waits['not_paid_without_goods']['status'], $waits['not_paid_without_goods']['refundable']));
 	pg_assert_same(array(2259, array('receipt' => 5)), array($waits['paid_after_cancel']['refunded'], $waits['paid_after_cancel']['followed']), 'the cancellation gave the rest back already');
+
+	$freed = $run['freed'];
+	$stood = array('refunded', '1000', 'manual', 'By hand', '0', '77');
+	pg_assert_same(array('refunded', '3259', 'driver', '', '1', '77'), $freed['asked'], 'an exchange order was cancelled: the rest is asked for beside what went back before');
+	pg_assert_same(array(2259, array(array(2259, 'return')), array('refunded', '3259', 'driver')), array($freed['paid']['refunded'], $freed['paid']['refunds'], array_slice($freed['paid']['wrote'], 0, 3)), 'the rest alone is booked');
+	pg_assert_same('0', $freed['paid']['wrote'][5], 'the cancelled order is let go');
+	pg_assert_same(array(), array_diff_key($freed['paid']['followed'], array('referral' => 0, 'receipt' => 0)), 'the lines gave theirs back the first time');
+	pg_assert_same(array($stood, true, 0, array()), array($freed['not_paid']['wrote'], $freed['not_paid']['refundable'], $freed['not_paid']['refunded'], $freed['not_paid']['refunds']), 'it did not go out: as the first refund left it');
+	pg_assert_same(array($stood, true), array($freed['closed_not_paid']['wrote'], $freed['closed_not_paid']['refundable']), 'also when somebody closed it meanwhile');
 }
 
 function test_order_refund_used_cards_are_named()

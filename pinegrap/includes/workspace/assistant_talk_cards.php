@@ -758,7 +758,7 @@ function ws_talk_change_card($change, $icon)
     }
 
     if ($work) {
-        $note = (string) $bulk['said'];
+        $note = trim((string) ($change['note'] ?? '') . ' ' . (string) $bulk['said']);
 
         foreach ($rows as $index => $row) {
             $rows[$index] += array_intersect_key($fields[$index], array('row' => 1, 'state' => 1, 'mark' => 1, 'why' => 1));
@@ -1108,6 +1108,9 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
     // The screens the reader may open, read only when an answer links into
     // the panel (assistant_talk_screens.php).
     $full = ws_talk_screens_base();
+    // The records of what was decided a moment ago, for the open screens.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_open_records.php');
+    $written = ws_change_open_records_of($changes ? array_merge(...array_map('array_values', array_values($changes))) : array());
     $path = (string) (parse_url($full, PHP_URL_PATH) ?: '/');
     $mine = null;
 
@@ -1133,6 +1136,7 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
             $cards[] = ws_talk_change_card($change, (string) ($icons[(string) ($change['type'] ?? '')] ?? ''));
         }
 
+        $cards = ws_change_cards_open_records($cards, $written);
         $cards = ws_talk_cards_refused(ws_talk_cards_asks($cards, $asks), $leaves[$id]['refused'] ?? array());
 
         $cards = array_merge($cards, (array) ($design_cards[$id] ?? array()));
@@ -1282,14 +1286,42 @@ function ws_talk_decide($viewer, $talk, $change_id, $decision)
         }
     }
 
-    $out = array('ok' => true, 'error' => '', 'card' => $card, 'bulk' => ws_talk_bulk($cards))
-        + ($linked ? array('cards' => ws_talk_answer_all_cards($viewer, (int) $row['message_id'])) : array());
+    // The cards that would have done the same are closed with it.
+    $others = ws_talk_twin_lines($viewer, $talk, (int) $row['message_id']);
+    $out = array('ok' => true, 'error' => '', 'card' => $card, 'bulk' => ws_talk_bulk($cards), 'others' => $others['lines'])
+        + (($linked || $others['here']) ? array('cards' => ws_talk_answer_all_cards($viewer, (int) $row['message_id'])) : array());
 
     if ($decision === 'open') {
         $out['flow_id'] = (int) ($done['data']['flow_id'] ?? 0);
         $out['flow_url'] = ws_talk_flow_url((int) ($done['data']['flow_id'] ?? 0));
         $out['notes'] = ws_talk_flow_notes($row);
         $out['left'] = array_values(array_map('strval', (array) ($done['data']['left'] ?? array())));
+    }
+
+    return $out;
+}
+
+/**
+ * The answers of a talk whose cards a decision changed beside its own: those
+ * another card's end closed (change_twins.php), as they stand now.
+ *
+ * @param array $viewer     ws_viewer()
+ * @param array $talk
+ * @param int   $message_id the answer decided on
+ * @return array here (its own cards changed too), lines (id, cards, bulk)
+ */
+function ws_talk_twin_lines($viewer, $talk, $message_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+    $out = array('here' => false, 'lines' => array());
+
+    foreach (array_slice(ws_change_twins_touched(), 0, 20) as $id) {
+        if ($id === (int) $message_id) {
+            $out['here'] = true;
+        } elseif ((int) db_value("SELECT channel_id FROM ws_messages WHERE id = '" . (int) $id . "' AND deleted_at = 0") === (int) $talk['id']) {
+            $cards = ws_talk_answer_all_cards($viewer, $id);
+            $out['lines'][] = array('id' => $id, 'cards' => $cards, 'bulk' => ws_talk_bulk($cards));
+        }
     }
 
     return $out;
@@ -1330,6 +1362,9 @@ function ws_talk_answer_cards($viewer, $message_id)
     // the leave, as ws_talk_extras() draws them: the screen redraws the
     // cards a decision sends back.
     $entry = ws_talk_answer_leave($viewer, (int) $message_id);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_open_records.php');
+    $cards = ws_change_cards_open_records($cards, ws_change_open_records_of($changes));
 
     return ws_talk_cards_refused(ws_talk_cards_asks($cards, (array) ($entry['asks'] ?? array())), (array) ($entry['refused'] ?? array()));
 }
@@ -1638,6 +1673,12 @@ function ws_talk_decide_all($viewer, $talk, $message_id, $decision)
             continue;
         }
 
+        // Closed meanwhile by one applied just before (change_twins.php): no
+        // card was left to take, and none failed.
+        if ($answers && ((string) db_value("SELECT status FROM ws_ai_changes WHERE id = '" . (int) $card['id'] . "'") !== 'pending')) {
+            continue;
+        }
+
         $answers[(int) $card['id']] = ws_handle_action($actions[$decision], array('change_id' => (int) $card['id']));
     }
 
@@ -1662,7 +1703,7 @@ function ws_talk_decide_all($viewer, $talk, $message_id, $decision)
         }
     }
 
-    return array('ok' => true, 'error' => '', 'cards' => $cards, 'bulk' => ws_talk_bulk($cards), 'sentence' => ws_talk_bulk_sentence($decision, $outcome['done'], $outcome['failed'], count($answers)));
+    return array('ok' => true, 'error' => '', 'cards' => $cards, 'bulk' => ws_talk_bulk($cards), 'others' => ws_talk_twin_lines($viewer, $talk, (int) $message_id)['lines'], 'sentence' => ws_talk_bulk_sentence($decision, $outcome['done'], $outcome['failed'], count($answers)));
 }
 
 /**
@@ -1705,8 +1746,8 @@ function ws_talk_task_card($draft)
     } elseif ($card_status === 'applying') {
         $line = lang('Being applied…');
     } elseif ($card_status === 'dismissed') {
-        // By nobody: a later answer corrected it (change_new.php).
-        $line = ($by !== '') ? ws_talk_decided_line('Dismissed', $by, '') : lang('Replaced');
+        // By nobody: a later answer corrected it, or another card did it.
+        $line = ($by !== '') ? ws_talk_decided_line('Dismissed', $by, '') : (((string) ($draft['closed'] ?? '') !== '') ? (string) $draft['closed'] : lang('Replaced'));
     }
 
     $can = ($card_status === 'pending') && !empty($draft['can_decide']);
@@ -1820,9 +1861,10 @@ function ws_talk_task_decide($viewer, $talk, $draft_id, $decision)
         }
     }
 
-    $out = array('ok' => true, 'error' => '', 'card' => $card);
+    $others = ws_talk_twin_lines($viewer, $talk, (int) $row['message_id']);
+    $out = array('ok' => true, 'error' => '', 'card' => $card, 'others' => $others['lines']);
 
-    if (ws_change_new_named('draft:' . (int) $row['id'], (int) $row['message_id'])) {
+    if ($others['here'] || ws_change_new_named('draft:' . (int) $row['id'], (int) $row['message_id'])) {
         $out['cards'] = ws_talk_answer_all_cards($viewer, (int) $row['message_id']);
         $out['bulk'] = ws_talk_bulk($out['cards']);
     }

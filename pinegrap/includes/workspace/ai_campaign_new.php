@@ -30,7 +30,7 @@ function ws_ai_cn_campaign_kind()
         'create' => array(
             'contact_group_ids'          => array('ids', 'contact_group', lang('Contact Groups'), ''),
             'excluded_contact_group_ids' => array('ids', 'contact_group', lang('Excluded contact groups'), ''),
-            'email_address'              => array('email', 100, lang('One more address'), ''),
+            'email_address'              => array('email', 100, lang('Also send message to the following e-mail address'), ''),
         ),
         'guide'  => 'A new one is plain text, goes to the addresses of contact_group_ids less those of excluded_contact_group_ids, plus email_address, and needs subject, body, from_email, purpose (commercial skips contacts who opted out) and a recipient; it is kept paused, so leave status out: making it ready is a change of its own; the people of a group filled by rules are picked when it is sent, so their count now is an estimate',
     );

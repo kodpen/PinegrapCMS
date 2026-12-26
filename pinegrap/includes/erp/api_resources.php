@@ -449,6 +449,7 @@ function erp_api_account_transaction_present($row)
         'doc_type' => (string) $row['doc_type'],
         'doc_id' => (int) $row['doc_id'],
         'held_deposit' => ((int) ($row['held_deposit'] ?? 0) === 1),
+        'closes_deposit' => ((int) ($row['held_deposit'] ?? 0) === 2),
         'description' => (string) $row['description'],
         'created_at' => api_time($row['created_at']),
     );
@@ -470,6 +471,7 @@ function erp_api_account_transaction_schema()
         'doc_type' => 'string',
         'doc_id' => 'integer',
         'held_deposit' => 'boolean',
+        'closes_deposit' => 'boolean',
         'description' => 'string',
         'created_at' => 'datetime?',
     );
@@ -3572,6 +3574,7 @@ function erp_api_stock_move_present($row)
         'direction' => (string) $row['direction'],
         'quantity' => (float) $row['quantity'],
         'unit_cost' => api_money($row['unit_cost']),
+        'unit_cost_exact' => erp_price_exact($row, 'unit_cost'),
         'cost_total' => api_money(pg_round_to_step((int) $row['cost_total'], erp_home_unit())),
         'stock_effect' => $effect,
         'stock_after' => ($effect === 'applied') ? (int) $row['stock_after'] : null,
@@ -3597,6 +3600,7 @@ function erp_api_stock_move_schema()
         'direction' => 'string',
         'quantity' => 'number',
         'unit_cost' => 'integer',
+        'unit_cost_exact' => 'string',
         'cost_total' => 'integer',
         'stock_effect' => 'string',
         'stock_after' => 'integer?',

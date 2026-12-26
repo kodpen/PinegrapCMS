@@ -275,7 +275,7 @@ function ws_claude_api_routes()
                 array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 3900, 'description' => 'The answer; required unless no_answer is true. ' . WS_WRITING_RULES_POINTER),
                 array('name' => 'no_answer', 'in' => 'body', 'type' => 'bool', 'description' => 'Close the request without writing anything: it needs no answer.'),
                 array('name' => 'more', 'in' => 'body', 'type' => 'bool', 'description' => 'Only for a request asked in the person\'s talk with the assistant: true when the work asked for is not finished with this answer and more steps follow. The answer then ends with a "Go on" button, whose press asks a new request that carries on; say in the text what the next steps are.'),
-                array('name' => 'tasks', 'in' => 'body', 'type' => 'list', 'of' => array('title' => 'string', 'description' => 'string', 'assignees' => 'integer[]', 'due_date' => 'string', 'priority' => 'string', 'new' => 'string', 'replaces' => 'string'), 'max_items' => 10, 'description' => 'Proposed tasks, as objects of {title, description, assignees (user ids), due_date (YYYY-MM-DD), priority (low, normal, high, urgent), new, replaces}. new names the task for a change of this answer that belongs to it (a task_note with task_id new:<name>); replaces as in changes. A task with steps, labels, a column or fields goes in changes (type task).'),
+                array('name' => 'tasks', 'in' => 'body', 'type' => 'list', 'of' => array('title' => 'string', 'description' => 'string', 'assignees' => 'integer[]', 'due_date' => 'string', 'priority' => 'string', 'new' => 'string', 'replaces' => 'string', 'again' => 'boolean'), 'max_items' => 10, 'description' => 'Proposed tasks, as objects of {title, description, assignees (user ids), due_date (YYYY-MM-DD), priority (low, normal, high, urgent), new, replaces, again}. new names the task for a change of this answer that belongs to it (a task_note with task_id new:<name>); replaces and again as in changes. A task with steps, labels, a column or fields goes in changes (type task).'),
                 ws_api_changes_param('the person who asked'),
                 ws_api_chain_param(false),
                 array('name' => 'fill', 'in' => 'body', 'type' => 'list', 'of' => array('key' => 'string', 'value' => 'string'), 'max_items' => WS_AI_FILL_MOST, 'description' => 'Values for the open screen\'s form, as objects of {key, value} with keys of the last look; a list as a JSON list, an empty value clears the field. Values by the field\'s type: ' . ws_claude_fill_types_text() . '.'),
@@ -1035,8 +1035,10 @@ function ws_api_claude_task_schema()
     );
 }
 
-function ws_api_claude_change_fields_present($list)
+function ws_api_claude_change_fields_present($type, $list)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    $meant = ws_change_fields_meant($type);
     $out = array();
 
     foreach ((array) $list as $name => $field) {
@@ -1074,9 +1076,10 @@ function ws_api_claude_change_fields_present($list)
         }
 
         $out[] = array(
-            'name'   => (string) $name,
+            'name'   => ws_change_field_called($type, $name),
             'kind'   => (string) $field[0],
             'label'  => (string) $field[2],
+            'about'  => (string) ($meant[$name] ?? ''),
             'limit'  => $limit,
             'values' => $values,
         );
@@ -1098,17 +1101,17 @@ function ws_api_claude_change_type_present($key, $type)
         'type'          => (string) $key,
         'label'         => (string) $type['label'],
         'actions'       => array_values((array) $type['actions']),
-        'fields'        => ws_api_claude_change_fields_present($type['fields']),
-        'create_fields' => ws_api_claude_change_fields_present($type['create'] ?? array()),
-        'update_fields' => ws_api_claude_change_fields_present($type['update'] ?? array()),
-        'member_fields' => ws_api_claude_change_fields_present($type['members'] ?? array()),
+        'fields'        => ws_api_claude_change_fields_present($key, $type['fields']),
+        'create_fields' => ws_api_claude_change_fields_present($key, $type['create'] ?? array()),
+        'update_fields' => ws_api_claude_change_fields_present($key, $type['update'] ?? array()),
+        'member_fields' => ws_api_claude_change_fields_present($key, $type['members'] ?? array()),
         'required'      => array_values((array) ($type['required'] ?? array())),
     );
 }
 
 function ws_api_claude_change_type_schema()
 {
-    $field = array(array('name' => 'string', 'kind' => 'string', 'label' => 'string', 'limit' => 'object?', 'values' => 'string[]'));
+    $field = array(array('name' => 'string', 'kind' => 'string', 'label' => 'string', 'about' => 'string', 'limit' => 'object?', 'values' => 'string[]'));
 
     return array(
         'type'          => 'string',
@@ -1236,6 +1239,11 @@ function ws_api_claude_record($params)
     if ($type === 'order') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_order.php');
         $read = ws_change_order_now_added($read, $asker, $type, $record_id, api_has_scope(api_current_scopes(), 'erp:read') ? array('erp:read') : array());
+    }
+
+    if (isset($read['fields'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+        $read['fields'] = ws_change_fields_named($type, $read['fields']);
     }
 
     api_ok(ws_api_claude_record_present($read));
@@ -1784,7 +1792,8 @@ function ws_api_claude_drafts_input($tasks)
             'due_date'    => $due,
             'priority'    => in_array($priority, array('low', 'normal', 'high', 'urgent'), true) ? $priority : 'normal',
         ) + (($new !== '') ? array('new' => $new) : array())
-            + (ws_change_new_replaces($task['replaces'] ?? '') ? array('replaces' => (string) $task['replaces']) : array());
+            + (ws_change_new_replaces($task['replaces'] ?? '') ? array('replaces' => (string) $task['replaces']) : array())
+            + (!empty($task['again']) ? array('again' => true) : array());
     }
 
     return $out;
@@ -2547,6 +2556,22 @@ function ws_api_claude_talk_canvas_stop($channel_id)
 }
 
 /**
+ * Refuses an answer that names a field by a key which reads as a field the
+ * record does not have (ws_change_fields_misread()).
+ *
+ * @param mixed $changes as sent
+ */
+function ws_api_claude_fields_named($changes)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    $misread = ws_change_fields_misread($changes);
+
+    if ($misread !== '') {
+        api_fail_validation($misread, 'changes');
+    }
+}
+
+/**
  * Tells the assistant where the products its changes switch off go on being
  * sold, in warnings of the answer and of its rehearsal: the rehearsal comes
  * before the words are written, so they can say it.
@@ -2630,7 +2655,7 @@ function ws_api_claude_answer($params)
     if ($origin === 'editor') {
         $changes = ws_api_claude_place_changes($row, $params, 0);
 
-        api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'editor', 'changes' => count($changes['rows'])));
+        api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'editor', 'changes' => count($changes['rows']), 'cards' => ws_change_cards_fields_told($changes['rows'])));
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
         $text = ws_talk_screen_links_keep((int) $row['requested_by'], ws_answer_tags_said(ws_tokens_normalise(trim((string) $params['text'])), (int) $row['requested_by'], (int) $row['channel_id']));
@@ -2649,7 +2674,7 @@ function ws_api_claude_answer($params)
     if ((int) ($row['note_id'] ?? 0) > 0) {
         $changes = ws_api_claude_place_changes($row, $params, 0);
 
-        api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'note', 'changes' => count($changes['rows'])));
+        api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'note', 'changes' => count($changes['rows']), 'cards' => ws_change_cards_fields_told($changes['rows'])));
 
         // What it proposes stands in the asker's talk (assistant_task_note.php).
         $writer = ws_api_message_writer();
@@ -2689,7 +2714,7 @@ function ws_api_claude_answer($params)
 
         $changes = ws_api_claude_place_changes($row, $params, (int) $row['task_id']);
 
-        api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'task', 'changes' => count($changes['rows'])));
+        api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'task', 'changes' => count($changes['rows']), 'cards' => ws_change_cards_fields_told($changes['rows'])));
 
         ws_ai_cards_load();
         $writer = ws_api_message_writer();
@@ -2711,6 +2736,7 @@ function ws_api_claude_answer($params)
     // Checked before anything is written: a change that cannot be made
     // refuses the answer, so it comes back with the change fixed or left out.
     // A flow draft waits under the answer as an application's would.
+    ws_api_claude_fields_named($params['changes'] ?? array());
     $changes = ws_changes_input(ws_api_proposal_sent($params), (int) $row['requested_by'], (int) $row['channel_id'], 0, false, true, ws_ai_new_names(array('tasks' => $drafts)));
 
     if (!$changes['ok']) {
@@ -2765,6 +2791,7 @@ function ws_api_claude_answer($params)
         'channel_id' => (int) $channel['id'],
         'tasks'      => count($drafts),
         'changes'    => count($changes['rows']),
+        'cards'      => ws_change_cards_fields_told($changes['rows']),
     ) + ($fill ? array('fill' => $fill) : array()));
 
     $now = time();
@@ -2879,6 +2906,7 @@ function ws_api_claude_place_changes($row, $params, $task_id)
         api_fail_validation(preg_replace('/^changes\[/', 'tasks[', $tasks['error']), 'tasks');
     }
 
+    ws_api_claude_fields_named($params['changes'] ?? array());
     $changes = ws_changes_input(ws_api_proposal_sent($params), (int) $row['requested_by'], 0, (int) $task_id, false, true, ws_ai_new_names(array('tasks' => $drafts)));
 
     if (!$changes['ok']) {

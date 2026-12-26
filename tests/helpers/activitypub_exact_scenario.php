@@ -123,7 +123,8 @@ while ($row = (function_exists('test_fetch') ? test_fetch($found) : mysqli_fetch
 	$out['export'][] = $row['a'];
 }
 
-_pg_privacy_erase_apply_remote_comments('', array(), array('actors' => array($asked, 'https://a.test/u/bob')), 'comments');
+$ids = pg_privacy_fediverse_ids(array($asked, 'https://a.test/u/bob'))['remote_comment_ids'];
+_pg_privacy_erase_apply_remote_comments(_pg_privacy_export_in('id', $ids), array(), array('remote_comment_ids' => $ids), 'comments');
 $out['erasure'] = $left();
 $act('actor_gone', 'https://A.test/u/jose');
 $out['actor_gone'] = $left();

@@ -10795,6 +10795,8 @@ const StyleDesigner = (function () {
         var r = btn.getBoundingClientRect();
         var mw = menu.offsetWidth;
         menu.style.top = Math.round(r.bottom + 6) + 'px';
+        // In a window too low for every row the menu scrolls.
+        menu.style.maxHeight = Math.max(120, window.innerHeight - Math.round(r.bottom + 6) - 8) + 'px';
         menu.style.left = Math.round(Math.max(8, Math.min(r.left, window.innerWidth - mw - 8))) + 'px';
         var first = menu.querySelector('[role="menuitemcheckbox"]');
         if (first) first.focus();

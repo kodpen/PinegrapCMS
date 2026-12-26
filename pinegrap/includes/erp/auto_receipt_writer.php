@@ -152,7 +152,14 @@ function erp_auto_receipt_left_reason(array $order, $books_start = 0)
  */
 function erp_auto_receipt_amount(array $order, $redeemed, $returned = 0)
 {
-    $amount = (int) round((float) ($order['total'] ?? 0));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    $amount = pg_order_money_asked($order);
+
+    // A return paid the rest of an exchange order: only the difference came
+    // in, and only once it was paid.
+    if (pg_order_short_reason($order) === 'exchange') {
+        return max(0, $amount - (int) $returned);
+    }
 
     if ((string) ($order['payment_method'] ?? '') === 'Offline Payment') {
         $amount += max(0, (int) ($order['gift_card_discount'] ?? 0) - (int) $redeemed - (int) ($order['gift_card_short'] ?? 0)) - (int) $returned;

@@ -53,6 +53,8 @@ function pg_order_item_active_sql() { return ' AND (order_items.saved_for_later 
 function pg_product_store_name($title, $code) { return ($title !== '') ? $title : $code; }
 function pg_stock_notify_event_page_name($event_id) { return ($event_id === 3) ? '' : 'event'; }
 function pg_stock_notify_event_url($base, $page, $event_id, $occurrence) { return ($page === '') ? '' : $base . $page . '?id=' . $event_id . '&recurrence_number=' . $occurrence; }
+function pg_bundles_ready() { return true; }
+function pg_bundle_names_cut($names) { return implode(', ', $names); }
 function remove_order_item($id) { global $removed; $removed[] = (int) $id; }
 require $pg_dir . '/includes/fn/calendar.php';
 require $pg_dir . '/includes/fn/event_ticket_only.php';
@@ -63,6 +65,7 @@ $db->exec("CREATE TABLE calendar_events (id INTEGER, name TEXT, published INTEGE
 $db->exec("CREATE TABLE calendar_event_products (calendar_event_id INTEGER, product_id INTEGER)");
 $db->exec("CREATE TABLE calendar_event_exceptions (calendar_event_id INTEGER, recurrence_number INTEGER)");
 $db->exec("CREATE TABLE order_items (id INTEGER, order_id INTEGER, product_id INTEGER, calendar_event_id INTEGER, saved_for_later INTEGER)");
+$db->exec("CREATE TABLE product_bundle_items (id INTEGER, bundle_id INTEGER, product_id INTEGER, sort_order INTEGER)");
 $db->exec("CREATE TABLE offer_actions (type TEXT, add_product_product_id INTEGER)");
 
 function product($id, array $is = array()) {
@@ -70,6 +73,11 @@ function product($id, array $is = array()) {
 	$row = $is + array('name' => 'P' . $id, 'short_description' => 'Product ' . $id, 'shippable' => 0, 'inventory' => 0, 'gift_card' => 0, 'selection_type' => 'checkbox',
 		'recurring' => null, 'membership_renewal' => null, 'grant_private_access' => null, 'bundle' => 0, 'gives_tickets' => 0) + array('id' => $id);
 	$db->prepare('INSERT INTO products (' . implode(',', array_keys($row)) . ') VALUES (' . implode(',', array_fill(0, count($row), '?')) . ')')->execute(array_values($row));
+}
+function set($id, array $parts, array $is = array()) {
+	global $db;
+	product($id, $is + array('bundle' => 1, 'short_description' => 'Set ' . $id));
+	foreach ($parts as $at => $part) { $db->exec('INSERT INTO product_bundle_items VALUES (' . ($id * 10 + $at) . ', ' . $id . ', ' . $part . ', ' . $at . ')'); }
 }
 function event($id, $product_id, $start, array $is = array()) {
 	global $db;
@@ -136,7 +144,7 @@ PHP
 	pg_assert_same(7, $only[1], 'the soonest of several events is named');
 	$over = 'The last date of the event Event 1 is over, so it is sold without a date again.';
 	pg_assert_same(array($over, $over, '', '', ''), $only[3], 'the product screen says so of any kind of an event that is over');
-	pg_assert_true($only[2] <= 5, 'one read for the whole list, asked ' . $only[2]);
+	pg_assert_true($only[2] <= 7, 'one read for the whole list, asked ' . $only[2]);
 }
 
 function test_event_ticket_only_repeating_events()
@@ -221,6 +229,92 @@ PHP
 	pg_assert_same('<p>Choose its date on the event&#039;s page.</p>', $found['words'], 'words alone in a drop-down');
 	pg_assert_same(' AND (gifts.id NOT IN (1))', $found['gift']);
 	pg_assert_same('<p><a href="/event?id=1&amp;recurrence_number=0" class="btn a">Choose a date</a><button class="b">Other</button></p>', $found['button']);
+}
+
+function test_event_ticket_only_a_set_with_a_ticket_in_it()
+{
+	$found = event_ticket_only_test_run(<<<'PHP'
+class Told { public $notices = array(); function add_notice($text) { $this->notices[] = $text; } }
+foreach (range(1, 5) as $id) { product($id); }
+product(6, array('shippable' => 1));
+event(1, 1, '2027-02-01 20:00:00', array('name' => 'Opera'));
+event(2, 2, '2026-01-10 20:00:00', array('name' => 'Old Fair'));
+event(3, 6, '2027-02-01 20:00:00');
+event(4, 3, '2027-02-01 20:00:00', array('name' => 'Gala'));
+set(11, array(6, 5, 1));
+set(12, array(2, 5));
+set(13, array(6, 5));
+set(14, array(1), array('shippable' => 1, 'inventory' => 1));
+set(15, array());
+set(16, array(5));
+event(5, 16, '2027-02-01 20:00:00');
+// Its parts stay with a product that is a set no more.
+set(17, array(1), array('bundle' => 0));
+$all = array_merge(range(1, 6), range(11, 17));
+$only = only($all);
+$asked = 0;
+only($all);
+$count = $asked;
+$db->exec("INSERT INTO order_items VALUES (1, 7, 11, 0, 0), (2, 7, 11, 5, 0), (3, 7, 12, 0, 0), (4, 7, 13, 0, 0), (5, 7, 11, 0, 1)");
+$told = new Told;
+pg_event_ticket_only_cart_check($told, 7);
+$db->exec("INSERT INTO offer_actions VALUES ('add product', 11), ('add product', 12)");
+$notes = array();
+foreach (array(1, 3, 11, 12, 13) as $id) { $notes[$id] = pg_event_ticket_product_note($id); }
+$rows = function ($linked) { return pg_event_ticket_only_rows(array(array('id' => 11)), $linked)[0]['out_of_stock_message']; };
+echo json_encode(array('only' => $only, 'part' => pg_event_ticket_only(array(11))[11]['part_id'], 'asked' => $count, 'removed' => $removed, 'notices' => $told->notices,
+	'refusal' => pg_event_ticket_only_refusal(11), 'notes' => $notes, 'gift' => pg_event_ticket_only_gift_sql('gifts'), 'rows' => array($rows(true), $rows(false)),
+	'part_note' => array(pg_event_ticket_part_note(1), pg_event_ticket_part_note(2), pg_event_ticket_part_note(6), pg_event_ticket_part_note(11)),
+	'button' => pg_event_ticket_only_buttons('<button data-pg-x="add">Add</button>', pg_event_ticket_only(array(11))[11], 'data-pg-x="add"')));
+PHP
+	);
+
+	if ($found === null) {
+		return;
+	}
+
+	$link = '<a href="/event?id=1&amp;recurrence_number=0">Choose a date</a>';
+	$reason = 'It holds Product 1, a ticket of the event Opera: choose the date of Product 1 on the event&#039;s page.';
+
+	// 12: its part's event is over. 13: its part ships. 16: an event sells
+	// the set itself, whose parts are no tickets.
+	pg_assert_same(array(1, 3, 11, 14), $found['only'], 'a set with a ticket among its parts, whatever the set itself is');
+	pg_assert_same(1, $found['part'], 'the part is named, wherever it stands');
+	pg_assert_true($found['asked'] <= 8, 'one read for all the sets, asked ' . $found['asked']);
+	pg_assert_same(array(1), $found['removed'], 'the set without a date alone');
+	pg_assert_same(array('We&#039;re sorry, Set 11 has been removed from your order: it holds Product 1, a ticket of the event Opera, so choose the date of Product 1 on the event&#039;s page. ' . $link), $found['notices']);
+	pg_assert_same("Set 11 holds Product 1, a ticket of the event Opera: choose the date of Product 1 on the event's page.", $found['refusal']);
+	pg_assert_same(' AND (gifts.id NOT IN (11))', $found['gift']);
+	pg_assert_same(array('<p>' . $reason . ' ' . $link . '</p>', '<p>It holds a ticket that needs its date.</p>'), $found['rows']);
+	pg_assert_same('<span>' . $reason . '</span> ' . str_replace('">', '" class="text-nowrap">', $link), $found['button']);
+	pg_assert_same(array(
+		1 => 'Sold only with a date of the event Opera: it cannot be put into a cart anywhere else. The bundles that hold it cannot be sold either: Set 11, Set 14.',
+		3 => 'Sold only with a date of the event Gala: it cannot be put into a cart anywhere else.',
+		11 => 'It cannot be put into a cart now: it holds Product 1, which is sold only with a date of the event Opera.',
+		12 => 'The last date of the event Old Fair is over, so it is sold again with Product 2 in it, without a date.',
+		13 => ''), $found['notes']);
+	pg_assert_same(array("This is a ticket of the event Opera: a bundle that holds it cannot be sold until the event's last date is over.", '', '', ''), $found['part_note']);
+}
+
+// A shop whose events take no reservations is asked once and no more.
+function test_event_ticket_only_a_shop_without_events_pays_one_question()
+{
+	$asked = event_ticket_only_test_run(<<<'PHP'
+product(1);
+set(11, array(1));
+event(1, 1, '2027-02-01 20:00:00', array('reservations' => 0));
+only(array(1, 11));
+$asked = 0;
+only(array(1, 11));
+pg_event_ticket_only_cart_check(null, 7);
+pg_event_ticket_product_note(11);
+echo json_encode($asked);
+PHP
+	);
+
+	if ($asked !== null) {
+		pg_assert_same(1, $asked);
+	}
 }
 
 // The line is refused where it is written, so a door nobody thought of is

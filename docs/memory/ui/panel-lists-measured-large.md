@@ -24,8 +24,8 @@ description: How fast each panel list opens on a very large site, measured 2026-
 
 ## Which open in under half a second?
 - Rows are those in the table; a list with a default period draws fewer. With 500,000 rows: Audit log, Firewall log, Stock history. With 30,000 to 100,000: Users, Gift Cards, Key Codes, Commissions, Bookings, Comments, Contacts, ERP Invoices, Cash and Expenses. With 5,000 to 15,000: Subscriptions, Returns, Delivery problems, Cart quotes, Quotes, Purchase orders, Cheques.
-- Under one second: ERP Accounts (20,000), ERP audit (300,000).
-- ERP stock, Automatic messages, Volunteers and Applications drew no row in this sandbox: not measured.
+- Under one second: ERP Accounts (20,000), ERP stock (20,000, `erp/erp-stock-list-paging.md`), ERP audit (300,000).
+- Automatic messages, Volunteers and Applications drew no row in this sandbox: not measured.
 
 ## Which trap did the sandbox hold?
 - Comments that all sit on pages have the record id 0. MariaDB and MySQL then guess the index on `item_id` as worthless. Submitted Forms walked the newest comments for every form drawn and took 5 s; its query names the index since #21509 (`submitted-forms-large-site.md`). Seed both kinds, comments on pages and on records, before calling another list slow.

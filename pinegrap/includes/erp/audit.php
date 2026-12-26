@@ -1336,6 +1336,9 @@ function erp_audit_erase_mail_lines(array $account_ids, array $titles, $token, a
         $searched[] = '(' . $title . ')';
     }
 
+    // The erasure loads this file alone.
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/receipt_numbers.php');
+
     // A purchase invoice carries the supplier's own number and is never
     // e-mailed. A receipt from before the numbers is named by its id.
     foreach (array(

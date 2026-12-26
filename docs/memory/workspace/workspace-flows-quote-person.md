@@ -23,4 +23,4 @@ description: A flow's e-mail, SMS and WhatsApp box writing to an ERP sales quote
 - Says what the run says, the consent refusal of a WhatsApp message included (`ws_step_whatsapp_refusal_said()`). Tests: `tests/workspace_flow_quote_person_test.php`.
 
 ## Which ready setups use it?
-- Quick setup: `quote_thanks` (`flow_recipes/carts.php`). The template "A quote asks for a change" follows.
+- Quick setup: `quote_thanks` (`flow_recipes/carts.php`). Template: `quote_two_ways` ("A quote asks for a change", `workspace-flows-template-quote-change.md`).

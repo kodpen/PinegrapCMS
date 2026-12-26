@@ -1487,6 +1487,12 @@
                 throw error;
             }
 
+            // The records a decision wrote: the lists and forms of the
+            // person's other tabs read them again (pg_record_follow.js).
+            if (json.data && json.data.changed && json.data.changed.length && window.pgRecordsChanged) {
+                window.pgRecordsChanged(json.data.changed);
+            }
+
             return json.data || {};
         });
     }
@@ -24329,7 +24335,7 @@
                 } else if (change.status === 'undone') {
                     card.appendChild(el('div', 'ws-draft-done', t('change_undone', change.undone_by, change.undone) + ((change.bulk && change.bulk.said) ? ' ' + change.bulk.said : '')));
                 } else if (change.status === 'dismissed') {
-                    card.appendChild(el('div', 'ws-draft-done', t('change_dismissed', change.decided_by)));
+                    card.appendChild(el('div', 'ws-draft-done', (change.error && !change.decided_by) ? change.error : t('change_dismissed', change.decided_by)));
                 } else if (change.status === 'stale') {
                     card.appendChild(el('div', 'ws-draft-done fg-emphasis-warning', change.proposer ? t('proposal_change_stale', change.proposer) : t((message.sender && message.sender.ai) ? 'ai_change_stale' : 'change_stale')));
                 } else if (change.status === 'failed') {
@@ -24541,7 +24547,7 @@
                     });
                     card.appendChild(opened);
                 } else if (draft.status === 'dismissed') {
-                    card.appendChild(el('div', 'ws-draft-done', t('claude_draft_dismissed', draft.decided_by)));
+                    card.appendChild(el('div', 'ws-draft-done', draft.closed || t('claude_draft_dismissed', draft.decided_by)));
                 }
 
                 box.appendChild(card);

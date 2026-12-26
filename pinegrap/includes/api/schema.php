@@ -1606,8 +1606,8 @@ function api_schema() {
 			'handler' => 'api_orders_packs',
 			'returns' => array('list' => 'OrderPack'),
 			'summary' => 'The pack checks of an order',
-			'description' => 'One pack per address of the order with goods to send, as the Pack screen counts it: status waiting (no scan yet), open, packed (every unit scanned) or short (closed with units missing), its wave, the packer, units and scanned, refused scans, each line\'s units and scanned, and missing (product and units). Read only: scanning is done on the Pack screen.',
-			'details' => 'refused counts the scans that were turned down: a wrong product or variant, one unit too many. A line whose product was deleted has product_id null and cannot be scanned. The order.packed webhook event carries the same counts when a pack is checked. A site not yet updated to the version that keeps packs has an empty list.',
+			'description' => 'One pack per parcel of each address of the order with goods to send, as the Pack screen counts it: status waiting (no scan yet), open, packed or short (closed with units missing), its wave, the packer, units and scanned, refused scans, each line\'s units and scanned, and missing (product and units). ships_later counts the units that are not in the shop and go in another parcel. Read only: scanning is done on the Pack screen.',
+			'details' => 'parcel_no is a name, not the order the parcels leave in, and may leave gaps. location is the stock location the parcel was packed at, 0 for the order\'s own. While a pack is open or short its missing holds the units of ships_later too. An address whose first parcel is packed gets the next pack, status waiting, once its other units are in the shop. refused counts the scans that were turned down: a wrong product or variant, one unit too many. A line whose product was deleted has product_id null and cannot be scanned. The order.packed webhook event carries the same counts when a pack is checked. A site not yet updated to the version that keeps packs has an empty list.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -6377,11 +6377,13 @@ function api_schema() {
 			'handler' => 'api_files_list',
 			'returns' => array('list' => 'File'),
 			'summary' => 'List files',
-			'description' => 'The files the site serves to anyone. A folder that is guest, private, registration or membership is not listed: the panel decides those per user through the access control list, and an application is not a user.',
+			'description' => 'The files the site serves to anyone. A folder that is guest, private, registration or membership is not listed: the panel decides those per user through the access control list, and an application is not a user. A poster, video or presentation a person made in the Artifact Canvas is found with artifact and sort newest: give its name with canvas_url, the link that opens it there.',
 			'params'  => array(
 				array('name' => 'updated_since', 'in' => 'query', 'type' => 'datetime', 'description' => 'Only files uploaded at or after this moment.'),
 				array('name' => 'folder_id',     'in' => 'query', 'type' => 'int', 'min' => 0, 'description' => 'Files in one folder.'),
 				array('name' => 'type',          'in' => 'query', 'type' => 'string', 'max_length' => 10, 'description' => 'Extension without the dot, for example jpg.'),
+				array('name' => 'artifact',      'in' => 'query', 'type' => 'bool', 'description' => 'true: only what was made in the Artifact Canvas; false: only the other files.'),
+				array('name' => 'artifact_kind', 'in' => 'query', 'type' => 'enum', 'values' => array('picture', 'animation', 'video', 'presentation'), 'description' => 'Only artifacts of this kind.'),
 				array('name' => 'q',             'in' => 'query', 'type' => 'string', 'max_length' => 190, 'description' => 'Matches the name or the description.'),
 				array('name' => 'limit',         'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
 				array('name' => 'cursor',        'in' => 'query', 'type' => 'string', 'max_length' => 200),

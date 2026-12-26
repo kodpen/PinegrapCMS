@@ -158,19 +158,21 @@ function test_returns_refund_columns_written_after_the_outcome_before_the_lock_i
 	$move = strpos($refund, "pg_return_move(\$return['id'], 'refunded'");
 	$provisional = strpos($refund, "refund_method = 'driver',");
 	$call = strpos($refund, 'pg_payment_call(');
-	$revert = strpos($refund, "status = 'received', refunded_at = 0");
-	$booked = strpos($refund, 'INSERT INTO order_refunds');
-	$write = strrpos($refund, 'SET refund_amount = ');
-	$release = strrpos($refund, '$release();');
+	$revert = strpos($refund, "refunded_at = 0\"\n");
+	$handed = strrpos($refund, 'pg_return_refund_book(');
+	$book = returns_refund_columns_test_body(returns_refund_columns_test_source('includes/fn/returns.php'), 'pg_return_refund_book');
+	$booked = strpos($book, 'INSERT INTO order_refunds');
+	$write = strrpos($book, 'SET refund_amount = ');
+	$release = strrpos($book, '$release();');
 
 	pg_assert_true(($provisional !== false) && ($provisional > $move) && ($provisional < $call), 'a driver refund is marked as asked before the service is called');
 	pg_assert_contains("refund_reference = '',\n                    refund_unclear = 1", substr($refund, (int) $provisional, 300), 'unconfirmed until the service answers');
 	pg_assert_contains("refund_amount = 0, refund_method = '', refund_reference = '', refund_unclear = 0", $refund, 'a refusal clears it');
-	pg_assert_true(($write !== false) && ($write > $revert), 'the outcome is written after the refusal went back');
-	pg_assert_true(($write !== false) && ($write > $booked), 'after the money is booked');
+	pg_assert_true(($revert !== false) && ($handed !== false) && ($handed > $revert), 'the outcome is written after the refusal went back');
+	pg_assert_true(($write !== false) && ($booked !== false) && ($write > $booked), 'after the money is booked');
 	pg_assert_true(($write !== false) && ($write < $release), 'before the lock is let go');
-	pg_assert_contains('(refunded_at > 0)', substr($refund, (int) $write, 600), 'on a return that was refunded, closed afterwards too');
-	pg_assert_false(strpos(substr($refund, (int) $write, 600), "(status = 'refunded')") !== false, 'not only while it is refunded');
+	pg_assert_contains('(refunded_at > 0)', substr($book, (int) $write, 600), 'on a return that was refunded, closed afterwards too');
+	pg_assert_false(strpos(substr($book, (int) $write, 600), "(status = 'refunded')") !== false, 'not only while it is refunded');
 	pg_assert_contains("pg_schema_has('order_returns', 'refund_method')", $refund, 'probed: the code lands before the step runs');
 }
 

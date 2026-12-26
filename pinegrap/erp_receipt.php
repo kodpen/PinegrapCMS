@@ -542,8 +542,8 @@ if (!$readonly && !$no_allocation && $is_deposit && ($deposit['left'] > 0)) {
 }
 
 if (!$readonly && !$no_allocation && ($unallocated > 0)) {
-    $suggestion = $is_deposit ? array() : erp_settlement_suggest($ledger_id);
     $open_invoices = erp_open_invoices((int) $receipt['account_id'], 200, $is_collection ? 'sales' : 'purchase');
+    $suggestion = $is_deposit ? array() : erp_settlement_suggest($ledger_id, $open_invoices);
 
     $output_open_rows = '';
     foreach ($open_invoices as $invoice) {

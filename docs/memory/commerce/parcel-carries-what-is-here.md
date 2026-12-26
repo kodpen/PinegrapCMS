@@ -8,7 +8,7 @@ module: units_left, shipping_import, order_ship_mark
 - A tracking number that left counts the whole line of an address with no shipped quantity typed (`units-to-send.md`). Of a line with 36 of 60 taken from stock all 60 read as sent, the 24 left the waiting lines and went on sale when they came in.
 
 ## What happens now?
-- `pg_units_parcel_short()` (`includes/fn/units_left.php`) names an address's lines the shop holds a part of, with the units the next parcel carries: `stock_taken` less what was sent, a bundle as far as its scarcest component. Where the pack is closed, its count of such a line.
+- `pg_units_parcel_short()` (`includes/fn/units_left.php`) names an address's lines the shop holds a part of, with the units the next parcel carries: `stock_taken` less what was sent, a bundle as far as its scarcest component. A closed pack's count goes first (`pick-pack-parcels.md`).
 - The label declares those units, and its value and weight follow. An address with nothing here at all keeps its lines: the label is made ahead of the goods.
 - A line that holds nothing: sold on pre-order and not out yet (`pg_preorder_line_waits_sql()`), 0 is declared and written, it has not left. Any other (back orders on, stock at 0, a pre-order whose day came) goes whole and gets nothing written, unless its pack counted it: the stock figure says nothing about the parcel (architect, 2026-12-26, #21454).
 - `pg_units_left_record()` writes them as `shipped_quantity` with `show_shipped_quantity` 1 (0 too), with an audit line of its own and a Site Log line that say the software wrote it and why.
