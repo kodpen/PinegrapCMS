@@ -709,12 +709,16 @@ function ws_booking_calendar_place($days, $events)
                 continue;
             }
 
+            $zones = ws_booking_calendar_zones($event, $day_start, $day_end);
+
             $days[$date]['events'][] = array(
                 'id'          => (int) $event['id'],
                 'kind'        => 'booking',
                 'title'       => (string) $event['title'],
                 'time'        => date('H:i', max((int) $event['starts_at'], $day_start)),
                 'until'       => ws_calendar_until($event, $day_end),
+                'time_zone'   => $zones[0],
+                'until_zone'  => $zones[1],
                 'scope'       => 'people',
                 'people'      => array(),
                 'meeting_url' => '',
@@ -726,4 +730,27 @@ function ws_booking_calendar_place($days, $events)
     }
 
     return $days;
+}
+
+/**
+ * The zone's name for a booking's two times on a day, each '' unless it lies
+ * in the hour the clocks repeat (pg_booking_repeated_zone()); a time that is
+ * only the day's edge names none. The times beside them stay "H:i", which
+ * the week's grid and the sorting read.
+ *
+ * @param array $event     starts_at, ends_at
+ * @param int   $day_start the day's midnight
+ * @param int   $day_end   the next day's midnight
+ * @return string[] time_zone, until_zone
+ */
+function ws_booking_calendar_zones($event, $day_start, $day_end)
+{
+    $starts = (int) $event['starts_at'];
+    $ends = max((int) $event['ends_at'], $starts);
+    $zone = date_default_timezone_get();
+
+    return array(
+        ($starts >= (int) $day_start) ? pg_booking_repeated_zone($starts, $zone) : '',
+        ($ends < (int) $day_end) ? pg_booking_repeated_zone($ends, $zone) : '',
+    );
 }

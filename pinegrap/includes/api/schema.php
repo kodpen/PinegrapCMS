@@ -7938,7 +7938,7 @@ function api_schema() {
 			'params'  => array(
 				array('name' => 'service_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'staff_id',   'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'start_at',   'in' => 'body', 'type' => 'datetime', 'required' => true, 'description' => 'The start, ISO-8601 with its zone.'),
+				array('name' => 'start_at',   'in' => 'body', 'type' => 'datetime', 'required' => true, 'real_clock' => true, 'description' => 'The start, ISO-8601 with its zone. Without an offset it is read in the site\'s zone: a time the clocks skip in spring is refused, and of the hour that comes twice in autumn the second one is taken.'),
 				array('name' => 'name',       'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true),
 				array('name' => 'email',      'in' => 'body', 'type' => 'string', 'max_length' => 191),
 				array('name' => 'phone',      'in' => 'body', 'type' => 'string', 'max_length' => 40),
@@ -7978,7 +7978,7 @@ function api_schema() {
 			'params'  => array(
 				array('name' => 'id',       'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'staff_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The staff member it is handed to; the present one by default.'),
-				array('name' => 'start',    'in' => 'body', 'type' => 'datetime', 'description' => 'The new start, ISO-8601 with its zone; without one it is read in the site\'s zone. The present start by default.'),
+				array('name' => 'start',    'in' => 'body', 'type' => 'datetime', 'real_clock' => true, 'description' => 'The new start, ISO-8601 with its zone. Without an offset it is read in the site\'s zone: a time the clocks skip in spring is refused, and of the hour that comes twice in autumn the second one is taken. The present start by default.'),
 				array('name' => 'notify',   'in' => 'body', 'type' => 'bool', 'default' => true, 'description' => 'false sends the customer no e-mail or text.')
 			)
 		),

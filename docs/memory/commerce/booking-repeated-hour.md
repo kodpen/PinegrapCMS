@@ -11,10 +11,10 @@ module: bookings
 - Before (#21232), the zone was named only where two equal labels stood in one list: the closing card, the mail and the manage page of the first hour read `2:00 AM – 2:00 AM`, and once one of the two hours was taken the other was offered as plain `2:00 AM`.
 
 ## What does the Workspace calendar show?
-- `time` and `until` stay `H:i`: the week view and the sorting read them. A booking's day carries `time_zone` and `until_zone` beside them ('' outside the repeated hour), and `PGWsDates.clock(value, zone)` writes the name after the time.
+- `time` and `until` stay `H:i`: the week view and the sorting read them. A booking's day carries `time_zone` and `until_zone` beside them ('' outside the repeated hour), and `PGWsDates.clock(value, zone)` writes the name after the time. Each names its own time, as the chips write the start alone.
 
 ## What does the API do with a time without an offset?
-- `start_at` of `POST /bookings` and `start` of `POST /bookings/{id}/move` carry `'real_clock' => true` in the schema: a clock time the site's zone skips in spring is 422 `validation_failed` on that field (`api_time_skipped()`), not an hour later in silence. In the repeated hour the second one is taken, as the parameter's description says; an offset names the other.
+- `start_at` of `POST /bookings` and `start` of `POST /bookings/{id}/move` carry `'real_clock' => true` in the schema: a clock time the site's zone skips in spring is 422 `validation_failed` on that field, code `time_skipped` (`api_time_skipped()`), not an hour later in silence. In the repeated hour the second one is taken, as the parameter's description says; an offset names the other.
 - `GET /bookings/slots` answers in UTC, so a caller who sends its starts back meets neither.
 
 ## Where do staff read the site's zone?

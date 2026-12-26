@@ -335,11 +335,11 @@ function test_times_on_the_site_clock_no_new_fixed_pattern()
 function test_times_on_the_site_clock_scripts_draw_through_it()
 {
 	$places = array(
-		'workspace.js' => array('item.day_label + \' \' + window.PGWsDates.clock(item.time)', 'window.PGWsDates.clock(item.time) + \'–\' + window.PGWsDates.clock(item.until)',
-			'window.PGWsDates.clock(card.clock.time)', 'window.PGWsDates.clock(event.time) + \' \'', 'return event.continues ? \'\' : window.PGWsDates.clock(event.time);',
+		'workspace.js' => array('item.day_label + \' \' + window.PGWsDates.clock(item.time)', 'window.PGWsDates.clock(item.time, item.time_zone) + \'–\' + window.PGWsDates.clock(item.until, item.until_zone)',
+			'window.PGWsDates.clock(card.clock.time)', 'window.PGWsDates.clock(event.time, event.time_zone) + \' \'', 'return event.continues ? \'\' : window.PGWsDates.clock(event.time, event.time_zone);',
 			'\'ws-tl-time\', window.PGWsDates.clock(item.time)'),
-		'workspace_my_calendar.js' => array('window.PGWsDates.clock(task.time) + \' \'', 'window.PGWsDates.clock(event.time) + \' \'', 'window.PGWsDates.clock(task.time), function'),
-		'workspace_my_calendar_week.js' => array('window.PGWsDates.clock(clock(hour * 60))', 'window.PGWsDates.clock(event.until || clock(place.end))'),
+		'workspace_my_calendar.js' => array('window.PGWsDates.clock(task.time) + \' \'', 'window.PGWsDates.clock(event.time, event.time_zone) + \' \'', 'window.PGWsDates.clock(task.time), function'),
+		'workspace_my_calendar_week.js' => array('window.PGWsDates.clock(clock(hour * 60))', 'window.PGWsDates.clock(event.until || clock(place.end), event.until_zone)'),
 		'workspace_flow.js' => array('window.PGWsDates.clock(config.time)'),
 	);
 
