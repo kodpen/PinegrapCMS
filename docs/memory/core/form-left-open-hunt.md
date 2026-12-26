@@ -9,7 +9,7 @@ module: form_opened_values
 - `includes/fn/form_opened_values.php` (loaded by the screens that use it): the form carries `opened_values`, a short digest of each stored column as it was drawn. The save compares what it would write with the digest, as the column stores it, so a money mask, a date format or a line ending is no change. NULL and 0 differ (`products.tax_rate`: NULL is the default rate, 0 is exempt).
 - Columns that mean something together are given as a group: one changed, all are written.
 - A form without the field is written as posted. A refused save carries the first digests on.
-- A text the rich text editor rewrites by itself counts as changed. A value set back to the opening one counts as untouched.
+- A text the rich text editor rewrites counts as changed, a value set back as untouched.
 
 ## Which saves undid a change, before #20716?
 - Edit Commission: an order cancelled meanwhile made its commission ineligible; a save made it payable again. Now an unchosen status is not written, and one chosen over a moved status is refused once ("This record changed meanwhile").
@@ -25,11 +25,11 @@ module: form_opened_values
 ## What read clean?
 - Already guarded: View Order, returns, product stock, prices, measures, groups and pictures, Edit Product Group, Edit Page, a menu item, a contact's opt-in and groups, a user's rights, reward points, a submitted form, an offer's Enabled, a gift card, a key code, a draft invoice, a purchase order, Next Order Number, a booking, an SMS campaign, Workspace notes.
 - A Workspace task: the page of an existing task saves each row at once.
-- Seven of the eight records (the product was not tried) deleted while the form was open: not made again, and the save says so.
+- A record deleted while the form was open (product not tried): not made again, and the save says so.
 
 ## What was left?
 - A bundle's Backorder box and the Bundle card are written as the screen shows them.
-- A plain text where the last save wins is no fault: a short link's address, for one.
+- A plain text where the last save wins is no fault.
 - Guarded since: offers, shipping methods and zones, tax zones, countries, states, arrival dates, ship date adjustments, verified addresses, referral sources, product attributes (`ui/open-screen-shop-records.md`).
 - Not followed: the site settings panes, My Account in two tabs, the cart in two tabs, the designer beside a page's settings, a folder's rights, ERP till and waybill, supplier feeds.
 
