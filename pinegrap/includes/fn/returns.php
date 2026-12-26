@@ -1272,13 +1272,13 @@ function pg_return_repeat_of($recent, $reason, $note, $requested, $now, $pieces 
  * for in the same one.
  *
  * @param int   $order_id
- * @param array $withdrawn set to the lines (order item id => true) a statement
- *                         holds pieces of and no return does
  * @param int   $withdrawal_id the statement a return is being opened from,
- *                         whose own pieces hold nothing against it
+ *                             whose own pieces hold nothing against it
+ * @param array $withdrawn     set to the lines (order item id => true) a
+ *                             statement holds pieces of and no return does
  * @return array order item id => quantity
  */
-function pg_return_held($order_id, &$withdrawn = array(), $withdrawal_id = 0)
+function pg_return_held($order_id, $withdrawal_id = 0, &$withdrawn = array())
 {
     $held = array();
     $withdrawn = array();
@@ -1462,7 +1462,7 @@ function pg_return_order_lines($order_id, $ship_to_id = 0, $staff = false, $with
             " . (($ship_to_id > 0) ? "AND (order_items.ship_to_id = '" . $ship_to_id . "')" : "") . "
         ORDER BY order_items.id");
 
-    $held = pg_return_held($order_id, $withdrawn, $withdrawal_id);
+    $held = pg_return_held($order_id, $withdrawal_id, $withdrawn);
     $lines = array();
 
     $shipping_on = defined('ECOMMERCE_SHIPPING') && (ECOMMERCE_SHIPPING == true);
