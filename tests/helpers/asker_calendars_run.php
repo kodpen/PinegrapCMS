@@ -51,7 +51,7 @@ function api_ok_list($rows, $limit, $cursor)
 require_once(PG_FUNCTIONS_DIR . '/includes/api/route_files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
 
-$route = ws_report_ai_route_for(array('id' => 'calendars.list', 'handler' => 'api_calendars_list'), array('id' => 5, 'role' => (int) $argv[1]));
+$route = ws_report_ai_route_for(array('id' => 'calendars.list', 'handler' => 'api_calendars_list'), array('id' => 5, 'role' => (int) $argv[1]), array('id' => 5));
 
 api_route_load($route);
 call_user_func($route['handler'], array());

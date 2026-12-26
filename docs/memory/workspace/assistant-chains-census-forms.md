@@ -11,7 +11,7 @@ Read in code on 2026-12-26, not tried: findings, not rules. Paths are under `pin
 
 ## A submission taken in: its contact?
 - Only Add a submission ("For the customer") ties one: `pg_submission_customer_check()` reads the form object, `pg_submission_customer_tie()` (`includes/fn/submission_customer.php`) writes and makes the contact when none was picked, with no membership or mailing list.
-- An existing submission has no button for it. Kind: `contact_id` on `form` create alone; a `contact` create ties no submission. Missing: a contact tied to a stored submission.
+- An existing submission has no button for it. Kind: `contact_id` on `form` create, and action `contact` for a stored one (`workspace-change-form-reply.md`); a `contact` create ties no submission.
 
 ## The contact's group?
 - Kind `group_members`: there, through `pg_contact_group_members_check()` and `pg_contact_group_members_write()` (`includes/fn/contacts.php`), right `contacts`. Refuses a group filled by rules. Joining may start campaigns and flows, which leaving does not call back.
@@ -19,15 +19,15 @@ Read in code on 2026-12-26, not tried: findings, not rules. Paths are under `pin
 
 ## The reply?
 - "Send reply": `pg_form_reply_send()` (`includes/fn/form_reply.php`), answers '' or the reason. Mails at once, no way back.
-- Only the screen asks whether a colleague answered meanwhile: `pg_form_reply_newer()`, `pg_form_reply_request_newer()`. A chain asks both before it sends.
-- No kind: `mail_reply` needs a conversation of the mailbox.
+- Whether a colleague answered meanwhile (`pg_form_reply_newer()`, `pg_form_reply_request_newer()`) is asked by the screen and by the kind.
+- Kind: `form` action `reply` (`workspace-change-form-reply.md`). `mail_reply` is for a conversation of the mailbox.
 
 ## A task for a colleague?
 - Kind `task`: there; its `refs` can tag the submission. Way back: the bin.
 
 ## Complete?
 - The screen and the list: `pg_submitted_form_complete()` (`includes/fn/submitted_form_list_edit.php`) checks the required fields, then runs `pg_submitted_form_completed_actions()`, the form's own e-mails and announcements.
-- Kind: there (`complete`), but `ws_change_write_form()` writes the column itself: no required field is checked and nothing is sent. A chain step that completes calls the function.
+- Kind: there (`complete`), through the same function (`workspace-change-form-complete.md`).
 
 ## Delete?
 - `pg_submitted_form_delete()` (`includes/fn/submitted_form_writes.php`), for good. Kind: there; it never sends the e-mail the screen offers by tick.

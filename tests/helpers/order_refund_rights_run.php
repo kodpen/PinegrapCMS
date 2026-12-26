@@ -28,6 +28,12 @@ error_reporting(E_ALL);
 ini_set('display_errors', '1');
 date_default_timezone_set('Europe/Istanbul');
 
+// The clock of the shop and of the product's functions run in this namespace:
+// noon of one day, so a row made some minutes older stays on its day.
+function time() { static $now = null; return ($now === null) ? ($now = \strtotime('2026-06-10 12:00:00')) : $now; }
+function date($format, $at = null) { return \date($format, ($at === null) ? time() : (int) $at); }
+function strtotime($text, $from = null) { return \strtotime($text, ($from === null) ? time() : (int) $from); }
+
 define('PG_FUNCTIONS_DIR', dirname(__DIR__, 2) . '/pinegrap');
 define('BASE_CURRENCY_CODE', 'USD');
 define('ERP_ENABLED', true);
