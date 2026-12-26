@@ -845,7 +845,8 @@ function pg_import_product_option($axis, $value, $user_id)
 
         // A label the attribute's kind does not read is kept as the source
         // has it: the option is drawn by its label.
-        pg_product_attribute_option_fields_write($option_id, array('label' => $value), pg_product_attribute_setting($attribute_id)['kind']);
+        $setting = pg_product_attribute_setting($attribute_id);
+        pg_product_attribute_option_fields_write($option_id, pg_product_attribute_option_new(array('label' => $value), $setting['meaning']), $setting['kind']);
     }
 
     return array('attribute_id' => $attribute_id, 'option_id' => $option_id);

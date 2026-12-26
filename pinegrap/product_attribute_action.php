@@ -162,7 +162,8 @@ function pg_paa_insert_option($attribute_id, $label, $no_value, $sort_order)
             '" . (int) $sort_order . "')");
 
     $option_id = (int) mysqli_insert_id(db::$con);
-    pg_product_attribute_option_fields_write($option_id, array('label' => $label), pg_product_attribute_setting($attribute_id)['kind']);
+    $setting = pg_product_attribute_setting($attribute_id);
+    pg_product_attribute_option_fields_write($option_id, pg_product_attribute_option_new(array('label' => $label, 'no_value' => $no_value), $setting['meaning']), $setting['kind']);
 
     return array(
         'id'    => $option_id,

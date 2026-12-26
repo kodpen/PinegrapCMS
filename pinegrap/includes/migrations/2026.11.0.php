@@ -379,6 +379,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_form_gives_waiting();     // 11.0.390
 	upgrade_2026_11_0_attribute_kinds();        // 11.0.391
 	upgrade_2026_11_0_exact_columns_put_back(); // 11.0.392
+	upgrade_2026_11_0_option_meaning_value();   // 11.0.NNN
 
 }
 
@@ -13779,5 +13780,18 @@ function upgrade_2026_11_0_text_columns_as_new() {
 		install_modify_column($table, $name, strtoupper($type) . " CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL");
 
 	}
+
+}
+
+// 11.0.NNN - Which fixed value an option of a gender or an age group stands
+// for (includes/fn/product_attribute_meaning_values.php):
+// product_attribute_options.meaning_value, a word of Google's product data
+// specification or 'not_sent'. '' says nothing was chosen, and the option goes
+// out as before: by its label, where that is such a word. No row is written.
+function upgrade_2026_11_0_option_meaning_value() {
+
+	install_add_column('product_attribute_options', 'meaning_value', "VARCHAR(24) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT ''");
+
+	install_note(lang('Each option of a gender or an age group can say which of Google\'s values it is. The options already there go out as before.'));
 
 }

@@ -57,7 +57,8 @@ function api_product_attribute_option_present($row, $kind = PG_ATTRIBUTE_KIND_TE
 		'color'    => $text('color'),
 		'color2'   => $text('color2'),
 		'image'    => ($text('image_name') !== null) ? pg_product_picture_url($row['image_name'], URL_SCHEME . HOSTNAME_SETTING . PATH) : null,
-		'amount'   => (($kind === PG_ATTRIBUTE_KIND_NUMBER) && isset($row['amount'])) ? (float)$row['amount'] : null
+		'amount'   => (($kind === PG_ATTRIBUTE_KIND_NUMBER) && isset($row['amount'])) ? (float)$row['amount'] : null,
+		'meaning_value' => $text('meaning_value')
 	);
 
 }
@@ -71,7 +72,8 @@ function api_product_attribute_option_schema() {
 		'color'    => 'string?',
 		'color2'   => 'string?',
 		'image'    => 'string?',
-		'amount'   => 'number?'
+		'amount'   => 'number?',
+		'meaning_value' => 'string?'
 	);
 
 }

@@ -828,6 +828,8 @@
     "Google sign-in is on": "Google ile giriş açık",
     "Google tag": "Google etiketi",
     "Google tags you add yourself (Tag Manager, Google Ads) are told the answer through Google Consent Mode v2: they set no cookies until the visitor allows statistics or marketing. Such a tag can stay as it is; for the notice to ask about its category, add an empty held tag such as {var:1}.": "Kendi eklediğiniz Google etiketleri (Etiket Yöneticisi, Google Ads) yanıtı Google İzin Modu v2 ile öğrenir: ziyaretçi istatistiğe ya da pazarlamaya izin verene kadar çerez yazmazlar. Böyle bir etiket olduğu gibi kalabilir; bildirimin onun kategorisini sorması için {var:1} gibi boş bir bekletilen etiket ekleyin.",
+    "Google takes only fixed values here. Choose which of them each option is; what it is called in your shop stays as it is.": "Google burada yalnızca belirli değerleri kabul eder. Her seçeneğin bunlardan hangisi olduğunu seçiniz; seçeneğin mağazanızdaki adı değişmez.",
+    "Google values of options": "Seçeneklerin Google değerleri",
     "Google verified that the site is yours.": "Google sitenin size ait olduğunu doğruladı.",
     "Google · {var:1}": "Google · {var:1}",
     "Google's verification warning": "Google'ın doğrulama uyarısı",

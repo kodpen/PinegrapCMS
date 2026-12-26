@@ -5035,6 +5035,7 @@ CREATE TABLE `product_attribute_options` (
   `color2` char(6) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT '',
   `image_name` varchar(255) NOT NULL DEFAULT '',
   `amount` decimal(15,4) NOT NULL DEFAULT 0.0000,
+  `meaning_value` varchar(24) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT '',
   PRIMARY KEY (`id`),
   KEY `product_attribute_id` (`product_attribute_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -83,6 +83,13 @@ function test_product_meanings_google_takes()
 		array('size', array('n/a'), null),
 		array('size', array('multisize'), null),
 		array('size', array('small, medium'), null),
+		array('size', array('42,5'), '42.5'),
+		array('size', array('7,5 UK', '8'), '7.5 UK/8'),
+		array('size', array('42,5, 43'), null),
+		array('size', array('1,5,2'), null),
+		array('size', array('42, 5'), null),
+		array('size', array('S,5'), null),
+		array('gender', array('not_sent'), null),
 		array('size', array(str_repeat('9', 101)), null),
 		array('material', array('Cotton', 'Polyester'), 'Cotton/Polyester'),
 		array('material', array('A', 'B', 'C', 'D'), null),
@@ -135,7 +142,9 @@ function test_product_meanings_feed_rows()
 		pg_assert_same($before, pg_product_feed_render($format, array($plain), $options)['body'], $format . ': no meaning, the same bytes');
 
 		if (strpos($format, 'openai_') === 0) {
-			pg_assert_same($before, pg_product_feed_render($format, array($meant), $options)['body'], $format . ' names no meaning');
+			$body = pg_product_feed_render($format, array(array('meanings' => $meant['meanings'] + array('pattern' => 'Striped')) + $item), $options)['body'];
+			pg_assert_contains(($format === 'openai_jsonl') ? '"color":"Red & \\"x\\"","gender":"male"' : ',"Red & ""x""",male,', $body, $format);
+			pg_assert_same(false, strpos($body, 'Striped'), $format . ' has no field for a pattern');
 		}
 	}
 
@@ -189,6 +198,7 @@ function test_product_meanings_import()
 		return;
 	}
 
-	pg_assert_same(array('Renk' => 'color', 'Size' => '', 'Ayak' => ''), $out['meanings'], 'made by the import: its meaning; there before or unnamed: as it was');
-	pg_assert_same(4, $out['options'], 'every option written');
+	pg_assert_same(array('Renk' => 'color', 'Size' => '', 'Ayak' => '', 'Cinsiyet' => 'gender'), $out['meanings'], 'made by the import: its meaning; there before or unnamed: as it was');
+	pg_assert_same(6, $out['options'], 'every option written');
+	pg_assert_same(array('Kadın' => 'female', 'Başka' => ''), $out['values'], 'a known word brings its value');
 }

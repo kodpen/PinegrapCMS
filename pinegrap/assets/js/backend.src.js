@@ -6675,6 +6675,13 @@ function init_product_attribute_options(properties) {
         form.on('change', 'input[name="kind"]', apply_kinds);
         form.on('change', '#view_in_lists', function () { $('#view_list_row').prop('hidden', !this.checked); });
         form.on('input change', update_sample);
+        form.on('change', '#meaning', function () { $('.option', form).each(function () { show_meaning($(this), false); }); update_meaning_open(); });
+        form.on('change', '.option_meaning', function () {
+            $(this).closest('.option').data('meaning_chosen', true);
+            update_meaning_open();
+        });
+        form.on('input', '.option_label', function () { fill_meaning($(this).closest('.option')); update_meaning_open(); });
+        form.on('change', '.option_no_value', function () { show_meaning($(this).closest('.option'), true); update_meaning_open(); });
         form.on('input', '.pg-color-box', function () {
             $(this).siblings('.pg-color-hex').val(this.value.toUpperCase()).removeAttr('aria-invalid').trigger('change');
         });
@@ -6693,6 +6700,7 @@ function init_product_attribute_options(properties) {
         $(function () {
             drawn = true;
             apply_kinds();
+            update_meaning_open();
         });
     }
 
@@ -6831,6 +6839,88 @@ function init_product_attribute_options(properties) {
         box.closest('.card').prop('hidden', !box.children().not('strong').length);
     }
 
+    // The fixed values of the chosen meaning, undefined where it takes any text.
+    function meaning_of() {
+        return kinds.meanings[$('#meaning').val()];
+    }
+
+    // The value a label is a word for, '' for none: the whole label, with "I"
+    // read the English and the Turkish way
+    // (pg_product_attribute_meaning_known()).
+    function known_value(words, label) {
+        var text = $.trim(label || '').replace(/\s+/g, ' ').replace(/\u2019/g, "'").replace(/\u0130/g, 'i');
+        var keys = [text.toLowerCase(), text.replace(/I/g, '\u0131').toLowerCase()];
+        var found = '';
+        $.each(keys, function (index, key) {
+            if (!found && Object.prototype.hasOwnProperty.call(words, key)) {
+                found = words[key];
+            }
+        });
+        return found;
+    }
+
+    // Shows a row's list with the values of the chosen meaning, or hides it.
+    // A value chosen under another meaning is kept by the row, so that it is
+    // there again when a person changes the meaning back; a meaning new to the
+    // row starts with what its label is a word for.
+    function show_meaning(row, same) {
+        var field = $('.option_meaning', row);
+        var meaning = $('#meaning').val();
+        var spec = meaning_of();
+        var kept = row.data('meaning_values') || {};
+        var before = row.data('meaning');
+
+        if (before && kinds.meanings[before]) {
+            kept[before] = field.val() || '';
+        }
+
+        row.data('meaning_values', kept);
+        row.data('meaning', meaning);
+
+        if (!spec || !field.length) {
+            field.prop('hidden', true);
+            return;
+        }
+
+        if (!same || !field.children().length) {
+            field.empty().append($('<option value="">').text(kinds.not_chosen));
+            $.each(spec.choices, function (index, choice) {
+                field.append($('<option>').val(choice.value).text(choice.text));
+            });
+            row.data('meaning_chosen', !!row.data('meaning_chosen') && (kept[meaning] !== undefined));
+            field.val((kept[meaning] !== undefined) ? kept[meaning] : known_value(spec.words, $('.option_label', row).val()));
+        }
+
+        field.prop('hidden', $('.option_no_value', row).is(':checked'));
+    }
+
+    // A new option follows its label until a person chooses.
+    function fill_meaning(row) {
+        var spec = meaning_of();
+
+        if (spec && !$('.option_id', row).val() && !row.data('meaning_chosen')) {
+            $('.option_meaning', row).val(known_value(spec.words, $('.option_label', row).val()));
+        }
+    }
+
+    // Names the options tied to no value under the list.
+    function update_meaning_open() {
+        var spec = meaning_of();
+        var open = [];
+
+        $('.option', form).each(function () {
+            var field = $('.option_meaning', this);
+            var text = $.trim($('.option_label', this).val());
+
+            if (spec && text && !field.prop('hidden') && !field.val()) {
+                open.push(text);
+            }
+        });
+
+        $('#option_meaning_help').prop('hidden', !spec);
+        $('#option_meaning_open').prop('hidden', !open.length).find('strong').text(open.join(', '));
+    }
+
     // What a row beside its label holds for the kinds and uses.
     function add_parts(row, option) {
         var number = current_id;
@@ -6851,6 +6941,26 @@ function init_product_attribute_options(properties) {
         });
 
         show_second(row, second);
+
+        // What is stored, else what the option goes out as today: its label,
+        // where that is one of the values itself. A row without an id is new.
+        var spec = meaning_of();
+
+        if (spec && ((option.meaning_value !== undefined) || option.id)) {
+            var own = known_value(spec.words, option.label);
+            var value = option.meaning_value || '';
+            var kept = {};
+
+            if (!value && (spec.own.indexOf($.trim(option.label || '').toLowerCase()) !== -1)) {
+                value = own;
+            }
+
+            kept[$('#meaning').val()] = value;
+            row.data('meaning_values', kept);
+            row.data('meaning_chosen', value !== own);
+        }
+
+        show_meaning(row, false);
         $('.option_pictured', row).text(counts[option.id] || counts['']);
     }
 
@@ -6867,6 +6977,10 @@ function init_product_attribute_options(properties) {
             option.color = $('.option_color', row).val();
             option.color2 = $('.option_color2', row).val();
             option.image_name = $('input[name="option_image"]', row).val();
+
+            if (meaning_of() && $('.option_meaning', row).length) {
+                option.meaning_value = $('.option_meaning', row).val() || '';
+            }
         }
 
         return option;
@@ -6894,6 +7008,7 @@ function init_product_attribute_options(properties) {
         if (drawn) {
             update_first();
             update_sample();
+            update_meaning_open();
         }
     }
 

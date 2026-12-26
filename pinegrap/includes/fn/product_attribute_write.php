@@ -53,8 +53,8 @@ function pg_product_attribute_label_seen($label, &$seen)
 
 /**
  * The options a request sent, checked and tidied. Each is {label, no_value,
- * color, color2, image, amount}, all but the label left out where they stay,
- * and, when $with_ids, may carry the id of an option it changes. The image
+ * color, color2, image, amount, meaning_value}, all but the label left out
+ * where they stay, and, when $with_ids, may carry the id of an option it changes. The image
  * is taken as it was sent, as image_name: the caller looks for the file. Pure.
  *
  * @param mixed $raw
@@ -69,7 +69,7 @@ function pg_product_attribute_options_from($raw, $with_ids)
 
     foreach (array_values(is_array($raw) ? $raw : array()) as $index => $entry) {
         if (!is_array($entry) || (!$with_ids && array_key_exists('id', $entry))
-            || array_diff(array_keys($entry), array('id', 'label', 'no_value', 'color', 'color2', 'image', 'amount'))) {
+            || array_diff(array_keys($entry), array('id', 'label', 'no_value', 'color', 'color2', 'image', 'amount', 'meaning_value'))) {
             return array('options' => array(), 'problem' => array('kind' => 'shape', 'index' => $index, 'label' => ''));
         }
 
@@ -115,7 +115,8 @@ function pg_product_attribute_options_from($raw, $with_ids)
             }
         }
 
-        if ((isset($entry['image']) && !is_string($entry['image'])) || (isset($entry['amount']) && !is_numeric($entry['amount']))) {
+        if ((isset($entry['image']) && !is_string($entry['image'])) || (isset($entry['amount']) && !is_numeric($entry['amount']))
+            || (isset($entry['meaning_value']) && !is_string($entry['meaning_value']))) {
             return array('options' => array(), 'problem' => array('kind' => 'shape', 'index' => $index, 'label' => ''));
         }
 
@@ -125,6 +126,12 @@ function pg_product_attribute_options_from($raw, $with_ids)
 
         if (isset($entry['amount'])) {
             $option['amount'] = $entry['amount'];
+        }
+
+        // Which values there are is the meaning's to say: held against it with
+        // the settings (pg_product_attribute_settings_plan()).
+        if (array_key_exists('meaning_value', $entry)) {
+            $option['meaning_value'] = strtolower(trim((string) $entry['meaning_value']));
         }
 
         $options[] = $option;
@@ -159,8 +166,8 @@ function pg_product_attribute_options_problem_text($problem, $with_ids)
     }
 
     return $with_ids
-        ? lang('Each option must be an object of {id, label, no_value, color, color2, image, amount}; id only for an option the attribute already has.')
-        : lang('Each option must be an object of {label, no_value, color, color2, image, amount}.');
+        ? lang('Each option must be an object of {id, label, no_value, color, color2, image, amount, meaning_value}; id only for an option the attribute already has.')
+        : lang('Each option must be an object of {label, no_value, color, color2, image, amount, meaning_value}.');
 }
 
 /**
@@ -177,7 +184,7 @@ function pg_product_attribute_options_problem_text($problem, $with_ids)
 function pg_product_attribute_option_plan($current, $sent, $remove)
 {
     // What is not sent is not named, so its column stays.
-    $extras = array('color' => true, 'color2' => true, 'image_name' => true, 'amount' => true);
+    $extras = array('color' => true, 'color2' => true, 'image_name' => true, 'amount' => true, 'meaning_value' => true);
     $plan = array('update' => array(), 'insert' => array(), 'remove' => array(), 'problem' => null);
     $by_id = array();
 
@@ -418,7 +425,8 @@ function pg_product_attribute_create($name, $label, $options, $user_id, $setting
 }
 
 /**
- * One option added to an attribute.
+ * One option added to an attribute, with the value its label is a known word
+ * for where $option says none (pg_product_attribute_option_new()).
  *
  * @param int   $attribute_id
  * @param array $option label, no_value, and the fields of
@@ -430,7 +438,8 @@ function pg_product_attribute_insert_option($attribute_id, $option, $sort_order)
     db("INSERT INTO product_attribute_options (product_attribute_id, label, no_value, sort_order)
         VALUES ('" . (int) $attribute_id . "', '" . e((string) $option['label']) . "', '" . (!empty($option['no_value']) ? '1' : '0') . "', '" . (int) $sort_order . "')");
 
-    pg_product_attribute_option_fields_write(mysqli_insert_id(db::$con), $option, pg_product_attribute_setting($attribute_id)['kind']);
+    $setting = pg_product_attribute_setting($attribute_id);
+    pg_product_attribute_option_fields_write(mysqli_insert_id(db::$con), pg_product_attribute_option_new($option, $setting['meaning']), $setting['kind']);
 }
 
 /**
