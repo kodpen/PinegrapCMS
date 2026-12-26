@@ -280,6 +280,7 @@ function api_openapi_example_said()
         'inventory.bulk'                => array('items' => array(array('id' => 1, 'op' => 'adjust', 'quantity' => 1))),
         'products.prices'               => array('items' => array(array('id' => 1, 'price' => 1999))),
         'products.shelf'                => array('location' => null),
+        'products.image_details'        => array('image_details' => array(array('url' => 'desk-lamp.jpg', 'alt' => 'A brass desk lamp, switched on'))),
         // A color to choose by: the use, the mark and what goes with a view
         // are left out, since not every one of them goes with every other.
         'product_attributes.create'     => array('role' => null, 'several' => null, 'kind' => 'color', 'unit' => null, 'meaning' => 'color', 'view_list' => null, 'view_product' => null, 'options' => array(array('label' => 'Red', 'color' => 'D32F2F'))),

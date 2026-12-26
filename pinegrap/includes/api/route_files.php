@@ -95,6 +95,7 @@ function api_route_files() {
 		'products.sale_settings'             => 'product_sale_settings',
 		'products.sale_settings_update'      => 'product_sale_settings',
 		'products.shelf'                     => 'pick_waves',
+		'products.image_details'             => 'product_image_details',
 		'push.'                              => 'account',
 		'queue.'                             => 'queue',
 		'reports.'                           => 'reports',

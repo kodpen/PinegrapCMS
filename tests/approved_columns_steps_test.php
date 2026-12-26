@@ -232,6 +232,7 @@ function test_approved_columns_steps_have_a_label_of_their_own()
 	$steps[] = 'upgrade_2026_11_0_refund_attempts';
 	$steps[] = 'upgrade_2026_11_0_return_item_parts';
 	$steps[] = 'upgrade_2026_11_0_ws_time_rates';
+	$steps[] = 'upgrade_2026_11_0_product_pictures';
 
 	foreach ($steps as $step) {
 		pg_assert_same(1, preg_match('#\t' . $step . '\(\);\s+// (11\.0\.\d+)\n#', $entry[1], $label), $step . ' is called with its number');
@@ -607,4 +608,36 @@ function test_approved_columns_new_tables_are_the_baselines()
 	}
 
 	pg_assert_same('bigint(20) NOT NULL', approved_columns_test_baseline('ws_time_rates')['rate'] ?? '', 'a rate of 0 is written, never assumed');
+}
+
+// The pictures of a product: the ids follow the order the rows are read in,
+// which a copy keeps and a rebuild by several threads does not, and
+// sort_order, by which the readers know the step has run, comes after the
+// other columns. A run cut off anywhere goes on where it stopped.
+function test_approved_columns_step_of_the_product_pictures()
+{
+	$step = 'upgrade_2026_11_0_product_pictures';
+	$start = array('products_images_xref' => array('product', 'file_name'), 'products' => array('id'));
+	$all = array(
+		'ALTER TABLE `products_images_xref` ADD `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY FIRST, ALGORITHM=COPY',
+		"ALTER TABLE `products_images_xref` ADD `alt` VARCHAR(255) NOT NULL DEFAULT ''",
+		"ALTER TABLE `products` ADD `image_alt` VARCHAR(255) NOT NULL DEFAULT ''",
+		'ALTER TABLE `products_images_xref` ADD `sort_order` SMALLINT UNSIGNED NOT NULL DEFAULT 0 AFTER file_name',
+		'ALTER TABLE `products_images_xref` ADD INDEX idx_product_sort (product, sort_order)',
+	);
+
+	pg_assert_same(array($all, array()), approved_columns_test_run($step, $start)['writes'], 'its five statements, then none');
+
+	$half = array('products_images_xref' => array('id', 'product', 'file_name', 'alt'), 'products' => array('id'));
+	pg_assert_same(array(array_slice($all, 2), array()), approved_columns_test_run($step, $half)['writes'], 'cut off after the second');
+
+	$spent = approved_columns_test_run($step, $start, true);
+	pg_assert_same(true, $spent['paused'][0], 'a pass with its time used leaves the products table to the next');
+	pg_assert_false(in_array('sort_order', $spent['tables']['products_images_xref'], true) && !in_array('image_alt', $spent['tables']['products'], true), 'the readers are not told before all is there');
+
+	$columns = approved_columns_test_baseline('products_images_xref');
+	pg_assert_same(array('id', 'product', 'file_name', 'sort_order', 'alt'), array_keys($columns), 'a new installation has them in the same places');
+	pg_assert_same('smallint(5) unsigned NOT NULL DEFAULT 0', $columns['sort_order']);
+	pg_assert_same("varchar(255) NOT NULL DEFAULT ''", $columns['alt']);
+	pg_assert_same("varchar(255) NOT NULL DEFAULT ''", approved_columns_test_baseline('products')['image_alt'] ?? null);
 }
