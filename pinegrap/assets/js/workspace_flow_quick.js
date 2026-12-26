@@ -701,6 +701,14 @@
         canvas.addEventListener('click', function () { finish(true); });
         save.addEventListener('click', function () { finish(false); });
 
+        // Opened on a ready setup that asks for a value: the value stands
+        // under the starts, out of sight, and Next waits for it.
+        pgUI.dialog.on(modal, 'shown', function () {
+            if (ui.state && (ui.state.stage === 'start') && ui.state.chosen.only_when.some(asks)) {
+                focusIn('.wsf-quick-when-value');
+            }
+        });
+
         pgUI.dialog.on(modal, 'hidden', function () {
             var done = ui.state && ui.state.onClose;
 
@@ -1102,8 +1110,15 @@
             return;
         }
 
+        var timed = !!start && (start.kind === 'schedule');
+
+        closeForm();
         box.textContent = '';
-        box.classList.toggle('d-none', !fields.length);
+        box.classList.toggle('d-none', !fields.length && !timed);
+
+        if (timed) {
+            startTime(box);
+        }
 
         if (!fields.length) {
             return;
@@ -1142,6 +1157,33 @@
             });
             box.appendChild(add);
         }
+    }
+
+    // When a start at a time runs: the start box's own fields on the canvas,
+    // with the settings of a new box while a ready setup brings none.
+    function startTime(box) {
+        var state = ui.state;
+        var host = el('div', 'wsf-quick-form');
+        var flow = window.PGWsFlow;
+
+        box.appendChild(host);
+
+        if (!flow || !flow.boxForm) {
+            return;
+        }
+
+        if (!state.chosen.config || !state.chosen.config.date) {
+            state.chosen.config = flow.boxConfig('schedule', graphOf(state.quick, state.chosen, firstOut));
+        }
+
+        ui.form = flow.boxForm(host, {
+            graph: graphOf(state.quick, state.chosen, firstOut),
+            node: 'start',
+            untitled: true,
+            onChange: function (node) {
+                state.chosen.config = node.config;
+            }
+        });
     }
 
     // The one form a form's start is narrowed to, any form while none is
@@ -1511,7 +1553,7 @@
 
         startTile.appendChild(K.icon(area ? area.icon : 'bi-lightning'));
 
-        var startItem = summaryLine(startTile, start.label, whenLines(start), 0, [
+        var startItem = summaryLine(startTile, start.label, startLines(start), 0, [
             tool('bi-pencil', t('fl_quick_change_start'), 'start', function () {
                 state.stage = 'start';
                 draw();
@@ -1718,6 +1760,14 @@
         if (target) {
             target.focus();
         }
+    }
+
+    // What stands under the start: when it runs, for a start at a time, and
+    // the "Only when" conditions.
+    function startLines(start) {
+        var step = { id: 'start', kind: start.kind, label: '', config: ui.state.chosen.config || {} };
+
+        return ((start.kind === 'schedule') ? [boxMeta(step, graphOf(ui.state.quick, ui.state.chosen, firstOut))].filter(Boolean) : []).concat(whenLines(start));
     }
 
     // The "Only when" conditions in words.

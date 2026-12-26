@@ -440,7 +440,7 @@ function ws_flow_event_outputs()
         $value('days_in_transit', 'number', lang('Days in transit')), $value('usual_days', 'text', lang('Usual days')));
     // Customer rhythm (pg_customer_rhythm_event_payload()); the amounts in
     // minor units are not offered.
-    $rhythm = array($value('stage', 'text', lang('Rhythm stage')) + array('values' => ws_events_rhythm_stages()), $value('previous_stage', 'text', lang('Stage before')),
+    $rhythm = array($value('stage', 'text', lang('Rhythm stage')) + array('values' => pg_customer_rhythm_stage_labels()), $value('previous_stage', 'text', lang('Stage before')),
         $value('interval_days', 'number', lang('Days between orders')), $value('days_since_last_order', 'number', lang('Days since the last order')),
         $value('chance', 'number', lang('Chance of ordering again (%)')), $value('last_order_number', 'text', lang('Last order number')));
     // A hot or returning contact (pg_lead_event_payload()): the scores and

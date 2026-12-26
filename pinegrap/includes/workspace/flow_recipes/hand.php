@@ -25,6 +25,6 @@ function ws_flow_recipes_hand($make)
         $make->recipe('hand_task', lang('Hand over a job, hear when it is done'), 'bi-send-check', array('manual'), array(
             array('kind' => 'task', 'config' => array('title' => '', 'description' => '', 'assignees' => array($make->me), 'due_in' => 2, 'priority' => 'normal')),
             $make->tell(lang('The job you handed over is done:') . ' <#task:{{node.step1.task_id}}>'),
-        ), lang('You press Start when you need it. It waits until the task is done, then tells you.')),
+        ), lang('You press Run when you need it. It waits until the task is done, then tells you.')),
     );
 }

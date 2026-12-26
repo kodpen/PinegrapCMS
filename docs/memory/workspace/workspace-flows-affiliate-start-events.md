@@ -15,7 +15,7 @@ description: Can a flow or scheduled action start when an affiliate applies or i
 - No line is written (`ws_events_watched()` unchanged), as for every contact event but "A contact is changed".
 
 ## Is there a ready-made quick flow?
-- None of its own: "Open a task, let me know" fits every start about a record, these two included.
+- "Look at a partner application": a task and a notice. No e-mail: `affiliate_sign_up_form.php` writes to the applicant itself.
 
 ## What must a new event about a contact not forget?
 - `pg_contact_event_names_contact()` (`includes/fn/contacts.php`): the event's own `id` is a contact's, so a waiting run follows a merge and an erasure finds it (`core/contact-holders-flow-runs.md`).

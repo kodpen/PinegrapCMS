@@ -10048,7 +10048,7 @@
 
     // A box's settings; the outline adds its connections, Try and Remove
     // under them, the right panel has tabs and a menu for those (settingsOnly).
-    function nodeForm(node, settingsOnly) {
+    function nodeForm(node, settingsOnly, untitled) {
         var box = el('div', 'wsf-form');
         var config = node.config;
 
@@ -10063,7 +10063,10 @@
         });
 
         title.setAttribute('data-refocus', 'title-' + node.id);
-        box.appendChild(field(t('fl_title'), title));
+
+        if (!untitled) {
+            box.appendChild(field(t('fl_title'), title));
+        }
 
         if (node.kind === 'manual') {
             var subject = K.select([['', t('fl_subject_none')]].concat((FL.subjects || []).map(function (item) { return [item.key, item.label]; })), config.subject || '');
@@ -22146,6 +22149,7 @@
     //   flows     the flows a box may start (state.flows' shape), else the
     //             editor's list
     //   boot      people, channels, departments, config, else the editor's
+    //   untitled  true to leave the box's own title out
     //   onChange  called with the box after each change of its settings
     // Returns { node, redraw(), destroy() }, null without the kit or the box.
     function boxForm(host, options) {
@@ -22193,7 +22197,7 @@
 
             formScope(scope, function () {
                 K.clear(host);
-                host.appendChild(nodeForm(node, true));
+                host.appendChild(nodeForm(node, true, options.untitled));
 
                 if (state.refocus) {
                     refocus();
