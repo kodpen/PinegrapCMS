@@ -80,6 +80,17 @@ function test_order_list_strip_is_one_card_with_summary_closed()
 	pg_assert_false(strpos($source, 'pg_orders_top') !== false || strpos($source, 'pg_orders_payments') !== false, 'no canvas chart is left');
 }
 
+function test_order_list_summary_rows_with_the_same_figure_keep_their_place()
+{
+	$source = order_list_summary_source('view_orders.php');
+	$start = (int) strpos($source, "// Summary under the figure strip");
+	$summary = substr($source, $start, (int) strpos($source, 'print pg_order_list_summary_html(', $start) - $start);
+
+	pg_assert_same(1, preg_match('/GROUP BY order_items\.product_id\s+ORDER BY quantity DESC, order_items\.product_id\s+LIMIT 5"/', $summary), 'the best sellers go by quantity, then by product');
+	pg_assert_same(1, preg_match('/GROUP BY 1\s+ORDER BY n DESC, 1"/', $summary), 'the payment methods go by orders, then by the grouped method');
+	pg_assert_same(2, substr_count($summary, 'ORDER BY'), 'no other list in Summary');
+}
+
 function test_order_list_one_bar_holds_the_period()
 {
 	$source = order_list_summary_source('view_orders.php');

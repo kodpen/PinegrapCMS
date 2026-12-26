@@ -29,6 +29,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_picker.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_home_lines.php');
 
 $user = validate_user();
 validate_area_access($user, 'manager');
@@ -284,7 +285,8 @@ $qp_hours_html = '<p class="pg-field-help mb-3">' . h(lang(array('string' => 'In
     . '<div class="pg-card-inner mb-3" data-pg-queue-list="exception">' . $qp_exception_rows . '</div>'
     . '<template data-pg-queue-template="exception">' . $qp_exception_row(array()) . '</template>'
     . '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-queue-add="exception"><span class="bi bi-plus-lg" aria-hidden="true"></span>' . h(lang('Add days')) . '</button>'
-    . '<div class="pg-field-help mt-3">' . h(lang('A row is the first day, the last day (empty for one day) and the hours. Without hours the days are closed; with hours they replace the week\'s hours.')) . '</div>';
+    . '<div class="pg-field-help mt-3">' . h(lang('A row is the first day, the last day (empty for one day) and the hours. Without hours the days are closed; with hours they replace the week\'s hours.')) . '</div>'
+    . pg_settings_calendar_line($user);
 $qp_open_days = count($qp_values['hours']);
 $qp_hours_line = $qp_open_days
     ? lang(array('string' => 'Open {var:1} days a week.', 'vars' => array($qp_open_days)))

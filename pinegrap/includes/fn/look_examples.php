@@ -845,7 +845,7 @@ function pg_look_examples_talk_samples($now)
         return nl2br(h($text));
     };
     $context = function ($conversation) {
-        return ws_talk_context_view(array('conversation' => $conversation, 'screen' => 1800, 'tools' => 9200), 100000, 0) + array('usage' => null, 'cache' => null);
+        return ws_talk_context_view(array('conversation' => $conversation, 'screen' => 1800, 'tools' => 9200, 'rules' => 1700), ws_talk_window('ai'), 0, ws_talk_limit_view(0, 'ai')['limit']) + array('usage' => null, 'cache' => null);
     };
     $talk = array(
         'words'      => pg_assistant_panel_words() + pg_assistant_panel_context_words(),

@@ -223,7 +223,7 @@ function test_event_ticket_series_first_open_date()
 	pg_assert_same(0, pg_check_in_series_first_open(array(), $end_of, 0), 'no dates');
 
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in.php');
-	pg_assert_contains('pg_check_in_series_first_open($series[\'dates\']', $source, 'the pick list uses it');
+	pg_assert_contains('pg_check_in_series_first_open($numbers, function', $source, 'the pick list uses it');
 	pg_assert_contains('PG_CHECK_IN_SERIES_PICKS', $source, 'and lists a bounded number of dates');
 }
 

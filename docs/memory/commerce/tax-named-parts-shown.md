@@ -17,14 +17,14 @@ module: tax_parts_lines
 ## What do they say in special cases?
 - Prices that hold their tax: each row says "included" as the total does; small lines leave the word to the total above them.
 - An order without tax: the one line with 0. A partly exempt order: the names of its taxed lines.
-- Goods of a zone without names beside named ones: a last line "Other tax" with its rate.
+- Goods of a zone without names beside named ones: a last line "Other tax" with its rate. `pg_tax_part_name()` alone writes that name, in the language of the text being printed.
 - A product with a rate of its own has lines of its own ("CGST 6%" beside "CGST 9%").
 - The tax inside a shipping charge or surcharge is in no line: it is in that charge's figure and not in `orders.tax`.
 - A refund changes no line: they say what was charged.
 
 ## The export and the API?
 - Orders export: a last column `tax_lines` ("GST 5%: 5.00; QST 9.975%: 9.98") on orders and lines, only when an order of the file has names. A line's cell is its tax after the discount, as its `tax` column is.
-- `tax_lines` (`name`, `rate`, `amount`) on the order of `/orders`, `/orders/{id}` and the buyer's own order, and on its lines. The order's come to `totals.tax`, a line's to the line's `tax`, which is before the discount. `name` is null for "Other tax".
+- `tax_lines` (`name`, `rate`, `amount`) on the order of `/orders`, `/orders/{id}` and the buyer's own order, and on its lines. The order's come to `totals.tax`, a line's to the line's `tax`, which is before the discount. `name` stays null for "Other tax" on purpose: a program must not read a translated word as a tax's name.
 
 ## Which places keep one figure?
 - The recurring charges by period (a renewal's own order names its taxes), the counter sale's screen (its printed order names them), `^^tax^^` of the legal documents (an amount inside the shop's own sentence), order reports and lists, the assistant's flow field, analytics and Mailchimp (one number by their own format), Xero, QuickBooks and Paraşüt, and the designer's sample order.

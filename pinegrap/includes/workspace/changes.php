@@ -1476,6 +1476,11 @@ function ws_change_value_refusal($field, $value, $label)
             : lang(array('string' => '{var:1} is a figure with its unit, such as 30 cm or 12 in.', 'vars' => (string) $label));
     }
 
+    // One of the few, and none was chosen.
+    if (($field[0] === 'enum') && !is_array($value) && (trim((string) $value) === '')) {
+        return lang(array('string' => '{var:1}: choose a value.', 'vars' => (string) $label));
+    }
+
     return lang(array('string' => '{var:1} does not have a value of the right kind.', 'vars' => (string) $label));
 }
 
@@ -4659,7 +4664,7 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
         case 'texts':
             $count = count(array_filter((array) $value, 'strlen'));
 
-            return lang(array('string' => '{var:1} texts', 'vars' => $count));
+            return lang(array('string' => '{var:1} text{suffix:1}', 'vars' => $count, 'suffix' => ((int) $count === 1) ? '' : 's'));
 
         case 'answers':
             $pairs = array();
@@ -4694,7 +4699,7 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
             return ($text === '') ? lang('(empty)') : ((mb_strlen($text) > $limit) ? rtrim(mb_substr($text, 0, $limit - 1)) . '…' : $text);
 
         case 'price_rules':
-            return empty($value) ? lang('(empty)') : lang(array('string' => '{var:1} attributes set the prices', 'vars' => count((array) $value)));
+            return empty($value) ? lang('(empty)') : ((count((array) $value) === 1) ? lang('1 attribute sets the prices') : lang(array('string' => '{var:1} attributes set the prices', 'vars' => count((array) $value))));
 
         // An offer's conditions or results, each as its keys and values.
         case 'objects':
@@ -7839,7 +7844,7 @@ function ws_change_write_variant_set($viewer, $action, $record, $values)
     pg_catalog_seo_rescore('product_group', $group_id);
     pg_announce('product_group.created', array('id' => $group_id, 'name' => $created['name']));
 
-    ws_change_log(lang(array('string' => 'Variant set ({var:1}) with {var:2} products was added in the Workspace, on Claude\'s proposal.', 'vars' => array($created['name'], count($created['product_ids'])))));
+    ws_change_log(lang(array('string' => 'Variant set ({var:1}) with {var:2} product{suffix:2} was added in the Workspace, on Claude\'s proposal.', 'vars' => array($created['name'], count($created['product_ids'])), 'suffix' => array('', (count($created['product_ids']) === 1) ? '' : 's'))));
 
     return array('ok' => true, 'error' => '', 'id' => $group_id);
 }

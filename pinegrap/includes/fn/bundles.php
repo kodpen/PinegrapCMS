@@ -1545,8 +1545,10 @@ function pg_bundle_saving($components, $price, $visitor_prices = array())
 /**
  * The contents of several bundles in one query, for a catalog page: what a
  * storefront shows of each component and the price its saving is read from,
- * in each bundle's order. A component switched off is left out of what is
- * shown but still counts in the saving (it is still taken from stock).
+ * in each bundle's order: the components a sale takes (pg_bundle_items_of()).
+ * One switched off, in the Recycle Bin too, comes without its address and
+ * its image: its page is not open to the visitor. Its price is for the
+ * saving alone.
  *
  * @param array $bundle_ids
  * @return array bundle id => list of rows with product_id, quantity, name,
@@ -1585,6 +1587,11 @@ function pg_bundle_contents_of($bundle_ids)
     $contents = array();
 
     foreach (is_array($rows) ? $rows : array() as $row) {
+        if ((string) $row['enabled'] !== '1') {
+            $row['address_name'] = '';
+            $row['image_name'] = '';
+        }
+
         $contents[(int) $row['bundle_id']][] = $row;
     }
 

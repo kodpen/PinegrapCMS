@@ -335,7 +335,7 @@ function test_product_attribute_kinds_edit_product_draws_and_prints_the_uses()
 	});
 
 	$builder = (string) file_get_contents(PG_FUNCTIONS_DIR . '/product_builder.php');
-	pg_assert_contains('$single_choice ? array_diff_key(pg_pb_attributes(), array_flip(pg_product_attribute_hold_ids())) : pg_product_attribute_without_several(pg_pb_attributes())', $builder,
+	pg_assert_contains('$single_choice ? array_diff_key(pg_pb_attributes_drawn(), array_flip(pg_product_attribute_hold_ids())) : pg_product_attribute_without_several(pg_pb_attributes_drawn())', $builder,
 		'Edit Product keeps the card of a quality of one option, Create makes no variant of it');
 }
 
@@ -431,7 +431,7 @@ function test_product_attribute_kinds_option_rows_keep_a_picture()
 	pg_assert_false(strpos($sql[2], 'image_name'), 'a row without one is written as before');
 
 	$writer = pg_test_function_source('pg_product_options_screen_write');
-	pg_assert_contains('array_merge($pairs, $kept)', $writer, 'a save of the product screen leaves the views it does not draw');
+	pg_assert_contains('array_merge($pairs, $kept_after)', $writer, 'a save of the product screen writes the views back beside the rest');
 }
 
 // "Red: D32F2F / FFFFFF" and "12: Oak: oak.jpg", for an option of the change

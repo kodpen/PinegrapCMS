@@ -255,12 +255,8 @@ function pg_cf_drop_sms_question($fields, $contact, $query = array())
  */
 function pg_cf_sms_start_value($contact)
 {
-    if (!is_array($contact) || empty($contact['id'])) return '';
-    $person = array(
-        'email'      => isset($contact['email_address']) ? (string)$contact['email_address'] : '',
-        'contact_id' => (int)$contact['id'],
-    );
-    return pg_consent_sms_start_for($person) ? '1' : '0';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_opt_in.php');
+    return pg_marketing_box_start('sms', $contact);
 }
 
 /**

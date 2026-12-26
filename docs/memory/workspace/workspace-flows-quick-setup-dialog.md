@@ -4,7 +4,7 @@ description: Quick setup dialog (workspace_flow_quick.js, QS2 #9244, QS3 #9278):
 ---
 
 ## Where is it?
-- `assets/js/workspace_flow_quick.js`, served in `workspace_flow.min.js` after `workspace_flow.js` (`pg_js_bundles()`). CSS: the `.wsf-quick*` block before the Share dialog's in `backend.src.css`. Texts: `fl_quick_*` in `ws_flow_js_strings()`.
+- `assets/js/workspace_flow_quick.js`, served in `workspace_flow.min.js` after `workspace_flow.js` (`pg_js_bundles()`). CSS: the `.wsf-quick*` block before the Share dialog's in `backend.src.css`.
 - Server and choices: `workspace-flows-quick-setup.md`.
 
 ## How is it opened?
@@ -18,6 +18,7 @@ description: Quick setup dialog (workspace_flow_quick.js, QS2 #9244, QS3 #9278):
 - Rail: the catalogue's areas in order, a line where `part` changes, a count for the site's own areas; a given start opens its own area (never Often used).
 - Cards: the area's starts as native radios in a `radiogroup`, the sentence (`label`) and the short name under it, none when it repeats the sentence (`workspace-flows-words.md`); the tile shows the area's icon. Search: every word in the sentence, name or area name, Turkish letters folded as `foldText()`, each start once; the rail goes quiet meanwhile.
 - "Only when": shown when the start has values; a row is a value, a comparison of its type (as the canvas's `VALUE_OPS`), and what it is compared with (none for empty / not empty), up to `limits.only_when`. Another start clears the rows.
+- A start at a time shows its day, hour and repeat in the same card (`startTime()`).
 
 ## What does the second stage do? (QS3 #9278)
 - Drawn in this script. `state.chosen.steps` [{id, kind, label, config, steps}], `state.at` the id of the step whose setting is shown, '' while a kind is chosen; the row and the stage label number steps in order, held ones after their box.

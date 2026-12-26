@@ -123,7 +123,7 @@ function ws_flow_quick_groups()
  * The kinds of box that are never a step of their own here: the End for
  * each box, placed after a loop's steps; End, since a chain ends where its
  * steps end; the value boxes, which no arrow reaches; an assistant's job,
- * whose Job tab (records, memory, report channel) is set on the canvas;
+ * which only a ready setup brings, with its preset (flow_quick_assist.php);
  * Set a variable, whose variables are declared on the canvas. Pure.
  *
  * @return string[]
@@ -276,9 +276,11 @@ function ws_flow_quick_line_repeats($title, $line)
  *
  * @param array $fill me (the person's id: the recipes' tasks and notices
  *                    are theirs until changed), today (YYYY-MM-DD),
- *                    site_language ('' for pg_tr_source_language())
+ *                    site_language ('' for pg_tr_source_language()),
+ *                    assist (ws_flow_quick_assist_fill())
  * @return array[] key, title, help (when it writes, '' for none), icon,
- *                 fits, steps, config, only_when, area
+ *                 fits, steps, lacks (why its assistant's job cannot be
+ *                 done), config, only_when, area
  */
 function ws_flow_quick_recipes($fill)
 {
@@ -343,6 +345,8 @@ function ws_flow_quick_recipe_usable($recipe, $starts, $fill)
         $offered = array_merge($offered, array_diff($group['kinds'], ws_flow_kinds_not_offered()));
     }
 
+    // Not a step of its own, but a setup may bring it with its preset.
+    $offered[] = 'assist';
     $offered = is_array($theirs) ? array_intersect($offered, $theirs) : $offered;
     $lay = function ($steps) use (&$lay, &$nodes) {
         foreach ($steps as $step) {
@@ -354,7 +358,9 @@ function ws_flow_quick_recipe_usable($recipe, $starts, $fill)
 
     $kinds = array_column($nodes, 'kind');
 
-    if (array_diff($kinds, $offered)) {
+    $lacks = (string) ($recipe['lacks'] ?? '');
+
+    if (array_diff($kinds, $offered) || ($lacks === 'hidden')) {
         return $hidden;
     }
 
@@ -362,8 +368,10 @@ function ws_flow_quick_recipe_usable($recipe, $starts, $fill)
     $site = (array) ($fill['site'] ?? array()) + array('events' => $events, 'join' => true, 'recap_ai' => true, 'mail' => true, 'sms' => true, 'whatsapp' => true)
         // Which list, group, form or table such a box takes is asked in the
         // step's own setting.
-        + array('records_mail' => true, 'form_rows' => true);
-    $extra = '';
+        + array('records_mail' => true, 'form_rows' => true, 'posts' => true);
+    // The templates' reader asks why there is no place for a post.
+    $site += array('posts_why' => !empty($site['posts']) ? '' : ws_flow_quick_unusable_reason('posts'));
+    $extra = $lacks;
 
     foreach (array('email' => 'mail', 'sms' => 'sms', 'whatsapp' => 'whatsapp', 'write_post' => 'recap_ai') as $kind => $need) {
         if (($extra === '') && in_array($kind, $kinds, true) && empty($site[$need])) {
@@ -410,7 +418,8 @@ function ws_flow_quick_recipe_usable($recipe, $starts, $fill)
  * for the ways a message leaves, else the templates'
  * (ws_flow_template_unusable_reason()).
  *
- * @param string $code mail | sms | whatsapp | a code of the templates' reader
+ * @param string $code mail | sms | whatsapp | posts | assist |
+ *                     assist_level | a code of the templates' reader
  * @return string
  */
 function ws_flow_quick_unusable_reason($code)
@@ -422,9 +431,14 @@ function ws_flow_quick_unusable_reason($code)
             return lang('Set up SMS to use this template.');
         case 'whatsapp':
             return lang('Set up WhatsApp to use this template.');
+        case 'posts':
+            return lang('Make a place for posts, such as a blog, to use this template.');
     }
 
-    return ws_flow_template_unusable_reason($code);
+    require_once(__DIR__ . '/flow_quick_assist.php');
+    $reason = ws_flow_quick_assist_reason($code);
+
+    return ($reason !== '') ? $reason : ws_flow_template_unusable_reason($code);
 }
 
 /**
@@ -540,7 +554,7 @@ function ws_flow_quick_overlaps($recipes, $flows, $graphs)
         }
 
         if (($days > 0) && ($notes['ask_review'] === '')) {
-            $notes['ask_review'] = lang(array('string' => 'Your flow “{var:1}” already writes to the customer again {var:2} days after the order. If that e-mail asks for a review, pause the flow first, or the customer is asked twice.', 'vars' => array($flow['name'], $days)));
+            $notes['ask_review'] = lang(array('string' => 'Your flow “{var:1}” already writes to the customer again {var:2} day{suffix:2} after the order. If that e-mail asks for a review, pause the flow first, or the customer is asked twice.', 'vars' => array($flow['name'], $days), 'suffix' => array('', ((int) $days === 1) ? '' : 's')));
         }
 
         foreach (ws_flow_quick_person_mails($graph, 'order.delivered') as $mail) {
@@ -785,7 +799,8 @@ function ws_flow_quick_operators($type)
  * The arrow a box leaves on to the step after it in a chain: its first
  * outcome (a task done, an approval approved, a wait over), or any
  * outcome for a Pinegrap AI box that sorts or a Split box, none of whose
- * classes or arms is the one to go on from. Pure.
+ * classes or arms is the one to go on from, and for an assistant's job,
+ * whose end is told however it ended. Pure.
  *
  * @param array $kinds ws_flow_kinds()
  * @param array $node  id, kind, config
@@ -796,7 +811,7 @@ function ws_flow_quick_on($kinds, $node)
     $outcomes = ws_flow_node_arrow_outcomes($kinds[$node['kind']], array('kind' => $node['kind'], 'config' => ws_flow_config_normalize($node['kind'], $node['config'])));
     $first = (string) ($outcomes[0] ?? 'always');
 
-    return ((strpos($first, 'class_') === 0) || (strpos($first, 'arm_') === 0)) ? 'always' : $first;
+    return (($node['kind'] === 'assist') || (strpos($first, 'class_') === 0) || (strpos($first, 'arm_') === 0)) ? 'always' : $first;
 }
 
 /**
@@ -895,6 +910,17 @@ function ws_flow_quick_graph($catalogue, $choices)
     foreach ($catalogue['groups'] as $group) {
         $offered = array_merge($offered, $group['kinds']);
     }
+
+    // An assistant's job only as a ready setup brought it.
+    require_once(__DIR__ . '/flow_quick_assist.php');
+    $assist = ws_flow_quick_assist_steps($choices['steps'] ?? null, $catalogue['recipes'] ?? array());
+
+    if (!$assist['ok']) {
+        return $fail(lang('That step is not offered to you.'), 'steps');
+    }
+
+    $choices['steps'] = $assist['steps'];
+    $offered = $assist['used'] ? array_merge($offered, array('assist')) : $offered;
 
     $seen = array('start' => true, 'read' => true);
     $count = 1;
@@ -1017,7 +1043,7 @@ function ws_flow_quick_graph($catalogue, $choices)
  *
  * @param array      $viewer
  * @param array|null $scheduled ws_scheduled_js_config($viewer, true), read when null
- * @param array|null $lists     tables (a row start has a table to start on), no_order (the start is open to them); read when null
+ * @param array|null $lists     tables (a row start has a table to start on), no_order (the start is open to them); read when null. Beside them assist (ws_step_assist_form()) and posts (there is a place for a post), when at hand
  * @return array|null
  */
 function ws_flow_quick_fill($viewer, $scheduled = null, $lists = null)
@@ -1073,6 +1099,8 @@ function ws_flow_quick_fill($viewer, $scheduled = null, $lists = null)
         $kinds = array_values(array_diff(($kinds === null) ? array_keys(ws_flow_kinds()) : $kinds, ws_flow_kinds_workspace()));
     }
 
+    require_once(__DIR__ . '/flow_quick_assist.php');
+
     // The SMS box only where the site can send SMS (ws_step_sms_check()).
     $sms = function_exists('pg_sms_ready') && pg_sms_ready();
     $whatsapp = ws_step_whatsapp_ready();
@@ -1092,7 +1120,8 @@ function ws_flow_quick_fill($viewer, $scheduled = null, $lists = null)
         'starts' => $starts,
         'kinds'  => $kinds,
         'person_kinds' => $person_kinds,
-        'site'   => ws_flow_quick_site_fill($scheduled, array_keys($catalog)) + array('sms' => $sms, 'whatsapp' => $whatsapp),
+        'assist' => ws_flow_quick_assist_fill($viewer, $lists['assist'] ?? null),
+        'site'   => array('posts' => $lists['posts'] ?? true) + ws_flow_quick_site_fill($scheduled, array_keys($catalog)) + array('sms' => $sms, 'whatsapp' => $whatsapp),
     );
 }
 
@@ -1181,18 +1210,19 @@ function ws_flow_quick_setup($viewer, $data)
 }
 
 /**
- * What the choices would leave unfinished, before anything is saved: the
- * graph ws_flow_quick_setup() would make (ws_flow_quick_graph()) and the
- * draft problems its save reports (ws_flow_problems(), with the Workspace
- * off also ws_flow_workspace_problems()), each with the id of its box.
- * The Summary marks the steps by them. Pure.
+ * What keeps the choices from starting, before anything is saved: the graph
+ * ws_flow_quick_setup() would make (ws_flow_quick_graph()), asked of the
+ * publish check itself (ws_flow_publish_check()) as a flow of the person's
+ * with no id yet. The Summary marks the steps by the answer, so it says
+ * ready only where publishing says yes. A refusal of the whole flow, such as
+ * its home channel's, is a problem of no box.
  *
- * @param array $catalogue    ws_flow_quick_catalogue()
- * @param array $choices      see the file's docblock
- * @param bool  $workspace_on ws_enabled()
+ * @param array $viewer
+ * @param array $catalogue ws_flow_quick_catalogue()
+ * @param array $choices   see the file's docblock, and channel_id (home)
  * @return array ok, error, status, field, problems (node, code, text)
  */
-function ws_flow_quick_problems($catalogue, $choices, $workspace_on = true)
+function ws_flow_quick_problems($viewer, $catalogue, $choices)
 {
     $built = ws_flow_quick_graph($catalogue, $choices);
 
@@ -1200,9 +1230,17 @@ function ws_flow_quick_problems($catalogue, $choices, $workspace_on = true)
         return ws_flow_refusal($built['error'], 422, $built['field']) + array('problems' => array());
     }
 
+    $check = ws_flow_publish_check($viewer, array('id' => 0, 'owner_id' => (int) $viewer['id'], 'channel_id' => max(0, (int) ($choices['channel_id'] ?? 0)),
+        'name' => $built['name'], 'status' => 'draft', 'draft' => json_encode($built['graph'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'draft_rev' => 1, 'version_id' => 0));
+    $found = (array) ($check['problems'] ?? array());
+
+    if (!$check['ok'] && empty($found)) {
+        $found[] = ws_flow_problem('refused', null, null, (string) $check['error']);
+    }
+
     $problems = array();
 
-    foreach (array_merge(ws_flow_problems($built['graph']), ws_flow_workspace_problems($workspace_on, $built['graph'])) as $problem) {
+    foreach ($found as $problem) {
         $problems[] = array('node' => (string) ($problem['node'] ?? ''), 'code' => (string) ($problem['code'] ?? ''), 'text' => (string) ($problem['text'] ?? ''));
     }
 
@@ -1210,11 +1248,11 @@ function ws_flow_quick_problems($catalogue, $choices, $workspace_on = true)
 }
 
 /**
- * The quick setup's dry check for a person: what ws_flow_quick_setup()
- * would save as draft problems for the same choices, nothing saved.
+ * The quick setup's dry check for a person: what publishing would refuse of
+ * the same choices, nothing saved.
  *
  * @param array $viewer
- * @param array $data   the choices
+ * @param array $data   the choices and channel_id (home)
  * @return array ok, error, status, field, problems
  */
 function ws_flow_quick_check($viewer, $data)
@@ -1225,7 +1263,7 @@ function ws_flow_quick_check($viewer, $data)
         return ws_flow_refusal(lang('Only people in the team can build flows.'), 403) + array('problems' => array());
     }
 
-    return ws_flow_quick_problems(ws_flow_quick_catalogue($fill), $data, ws_enabled());
+    return ws_flow_quick_problems($viewer, ws_flow_quick_catalogue($fill), $data);
 }
 
 /**

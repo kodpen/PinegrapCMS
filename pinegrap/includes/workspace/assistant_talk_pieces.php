@@ -212,7 +212,7 @@ function ws_talk_piece_rows($pieces, $channel_id, $now, $drawing = '')
         }
 
         $video = ((string) $piece['kind'] === 'video');
-        $frames = $video ? ' · ' . lang(array('string' => '{var:1} / {var:2} frames', 'vars' => array((int) ($piece['done'] ?? 0), (int) ($piece['count'] ?? 0)))) : '';
+        $frames = $video ? ' · ' . lang(array('string' => '{var:1} / {var:2} frame{suffix:2}', 'vars' => array((int) ($piece['done'] ?? 0), (int) ($piece['count'] ?? 0)), 'suffix' => array('', ((int) ($piece['count'] ?? 0) === 1) ? '' : 's'))) : '';
         $mine = ((string) $drawing !== '') && ((string) $piece['id'] === (string) $drawing);
 
         if ((string) $piece['way'] === 'server') {

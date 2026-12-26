@@ -151,6 +151,6 @@ function test_workspace_wtable_keys_wiring()
 	pg_assert_same('The box names no key.', ws_step_row_refusal('key', ' '));
 	pg_assert_same(array(), ws_step_row_problem('row_get', array('by' => 'key', 'row' => 'a b c'), 'Read'));
 	pg_assert_same('The table “Orders” has no row with the key “ORD-12”.', ws_step_row_missing_text('key', 'ORD-12', 'Orders'));
-	pg_assert_same('2 rows were imported and 3 rows were changed by their key.', ws_wtable_import_report_text(array('added' => 2, 'updated' => 3)));
+	pg_assert_same('2 rows imported and 3 rows changed by key.', ws_wtable_import_report_text(array('added' => 2, 'updated' => 3)));
 	pg_assert_same('2 rows were imported.', ws_wtable_import_report_text(array('added' => 2)));
 }

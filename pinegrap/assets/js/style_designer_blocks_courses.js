@@ -41,7 +41,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     };
 
     var _SD_BLOCK_CSS_NEEDS = {
-        'courses-hero':     ['pg-courses-play', 'pg-courses-time'],
+        'courses-hero':     ['pg-courses-play', 'pg-courses-time', 'pg-progress-12'],
         'courses-syllabus': ['pg-courses-module', 'pg-courses-time', 'pg-courses-enrol']
     };
 
@@ -92,7 +92,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             kit.div('card-body p-4', _sdT('Card Body'), [
                 kit.p(_sdT('Lesson 3 of 12'), 'small text-body-secondary mb-1'),
                 kit.h('h2', _sdT('A layout that fits every screen'), 'h5 fw-bold mb-3'),
-                kit.div('progress mb-2', _sdT('Bar'), [
+                kit.div('progress pg-progress-12 mb-2', _sdT('Bar'), [
                     kit.div('progress-bar w-50', _sdT('Fill'))
                 ], [
                     { name: 'role', value: 'progressbar' }, { name: 'aria-label', value: _sdT('Lesson watched') },

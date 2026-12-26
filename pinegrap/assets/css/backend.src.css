@@ -256,6 +256,13 @@ input.btn-check:disabled + .btn {
 :where(.drawer .drawer-header) {
   padding: 16px 12px 6px 20px;
 }
+/* Close stands beside the title's first line, however many lines follow:
+   where the head begins with the title, or with a block of the title and
+   the words under it. */
+:where(.drawer-header:has(> .drawer-title:first-child, > div > .drawer-title:first-child + *) > :is(.btn-close, .pg-icon-button[data-bs-dismiss="drawer"])) {
+  align-self: flex-start;
+  margin-block: 0;
+}
 /* One class of weight: the h5 most titles are drawn as sets its own size. */
 .drawer :where(.drawer-title) {
   font-size: var(--pg-text-section-title);
@@ -19266,6 +19273,11 @@ html[data-bs-theme="dark"] .ws-group-icon {
   .ws-ctl.ws-ctl-rail {
     padding-bottom: calc(var(--pg-icon-button-touch) + .75rem);
   }
+  /* So does the conversation: scrolled to its end, the last card's buttons
+     stand above the switch. */
+  .ws-pane-row > .ws-pane {
+    padding-bottom: calc(var(--pg-icon-button-touch) + .75rem);
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .ws-ctl-rail .ws-ctl-here {
@@ -25426,6 +25438,7 @@ button.ws-mt-done:focus-visible,
    margins would split the free space and leave the "⋯" group mid-head, so
    only the group pushes to the right and Close sits beside it. */
 .ws-tr .drawer-header .btn-close {
+  align-self: center;
   margin-inline-start: 0;
 }
 .ws-tr-head-end {

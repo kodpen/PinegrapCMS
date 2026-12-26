@@ -57,6 +57,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 // The files the customer sent, all at once.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_files.php');
 
+// The form records a line made.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_forms.php');
+
 // "Edit the answers" of a line's product form.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_answers.php');
 
@@ -1539,6 +1542,11 @@ if (!$_POST) {
                 $head_addresses[(int) $ship_tos[$key]['ship_to_id']]['lines'] = $order_items;
             }
             
+            // What whoever packs is told of the address's lines: units not in
+            // the shop yet, a trial box nothing was paid for.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
+            $line_states = pg_pack_order_view_states(array((int) $ship_tos[$key]['ship_to_id']));
+
             // loop through order items in order to output them
             foreach ($order_items as $order_item) {
                 $order_item_id = $order_item['id'];
@@ -1768,12 +1776,13 @@ if (!$_POST) {
                 // A cancelled order's put-back lowered stock_taken, so its
                 // "Taken from stock" note would read as oversold: none there.
                 $output_line_row = pg_order_view_line(array(
-                    'name_html' => $output_product_name,
+                    'name_html' => $output_product_name . ($line_states[(int) $order_item_id] ?? ''),
                     'image_html' => $output_image,
                     'meta' => array_merge($output_line_meta, array(
                         pg_order_view_contents($order_item_id, $quantity, $status != 'cancelled'),
                         ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked']),
                         pg_order_view_line_places($id, $order_item_id),
+                        pg_order_made_forms_line($id, $order_item_id, $user),
                         isset($access_waiting[(int) $order_item_id]) ? pg_order_view_line_meta_part(h(lang('Access')), h(lang('When the payment arrives'))) : '',
                         $output_recurring_payment_period,
                         $output_recurring_number_of_payments,
@@ -2073,6 +2082,7 @@ if (!$_POST) {
                     pg_order_view_contents($order_item_id, $quantity, $status != 'cancelled'),
                     ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked']),
                     pg_order_view_line_places($id, $order_item_id),
+                    pg_order_made_forms_line($id, $order_item_id, $user),
                     isset($access_waiting[(int) $order_item_id]) ? pg_order_view_line_meta_part(h(lang('Access')), h(lang('When the payment arrives'))) : '',
                     $output_recurring_payment_period,
                     $output_recurring_number_of_payments,

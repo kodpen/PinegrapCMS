@@ -115,8 +115,16 @@
         return button.disabled || button.getAttribute('aria-disabled') === 'true';
     }
 
+    // The bar's filled part. Some themes set the bar's height to auto; the
+    // fill's least height keeps such a bar open, and a bar with a height of
+    // its own cuts what is taller.
+    function drawFill(fill, course) {
+        fill.style.width = percent(course) + '%';
+        if (!fill.style.minHeight) fill.style.minHeight = '.75rem';
+    }
+
     if (typeof module === 'object' && module.exports) {
-        module.exports = { lock: lock, locked: locked, text: text, day: day, stateText: stateText, countText: countText, percent: percent,
+        module.exports = { lock: lock, locked: locked, text: text, day: day, stateText: stateText, countText: countText, percent: percent, drawFill: drawFill,
             refusal: refusal, retryWithNewToken: retryWithNewToken };
         return;
     }
@@ -222,7 +230,7 @@
                 bar.setAttribute('aria-valuenow', String(percent(course)));
                 bar.setAttribute('aria-valuetext', countText(labels, course));
             }
-            if (fill) fill.style.width = percent(course) + '%';
+            if (fill) drawFill(fill, course);
             if (count) count.textContent = countText(labels, course);
             showCertificate(block, count || bar, course.certificate);
         });

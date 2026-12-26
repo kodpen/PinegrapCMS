@@ -1,7 +1,7 @@
 ---
 name: vendor-api-update-file-unavailable
 description: Update download: a manifest, signature or package the server did not give (not 200, empty) is told as not downloaded with its HTTP status, apart from signature_invalid and download_refused (#13076)
-module: update
+module: update, update_download
 ---
 
 ## What happens when the manifest or signature is not downloaded?
@@ -12,6 +12,7 @@ module: update
 
 ## And a package the server did not give?
 - The steps keep a package answered 404 or 500 `download_refused` (the vendor's vector `package_http_404`). `pg_vendor_update_download()` then asks `pg_vendor_update_package_not_given()` (the API's host, no redirect, status not 200) and refuses it as `package_unavailable`: the same "could not be downloaded (HTTP …)" text, no security event. Before, it said the package "was not served from the update server's own address" and logged a security event.
+- In a part's answer 429 and 500 to 504 are tried three times first (`update-download-in-parts.md`).
 
 ## When is it still `signature_invalid`?
 - Both files arrived and a required signature does not verify: openssl_verify answered 0, -1, false or null (no strict base64, not two lines), or the SLH-DSA line did not verify (`vendor-api-update-two-signatures.md`). A security event, today's text.

@@ -226,7 +226,6 @@ function lang($text) { return is_array($text) ? (string) $text['string'] : (stri
 function e($value) { return addslashes((string) $value); }
 function pg_schema_has($table) { return true; }
 function ws_members_among($user_ids) { return array_fill_keys($user_ids, true); }
-function ws_request_sharer_off($user_id) { return false; }
 
 $GLOBALS['statements'] = array();
 $GLOBALS['stored'] = array(
