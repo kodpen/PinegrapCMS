@@ -162,6 +162,17 @@ function test_workspace_flow_box_loop_over_records()
 	pg_assert_same($steps, ws_flow_steps_as_read($steps, $graph, null));
 }
 
+// The box a contact's run starts at names the contact in its sentence.
+function test_workspace_flow_box_start_that_names_its_contact()
+{
+	$graph = ws_flow_box_records_graph(array('n' => array('no_order', array('days' => 30))));
+	$step = array(ws_flow_box_records_step('n', 'Started on its own for Zelda.'));
+	$run = ws_flow_box_records_run(array('trigger' => 'no_order'), 'contact');
+
+	pg_assert_same(lang('When a customer stops ordering'), ws_flow_result_text(ws_flow_steps_as_read($step, $graph, array('workspace:read'), $run)[0]['result']));
+	pg_assert_same('Started on its own for Zelda.', ws_flow_result_text(ws_flow_steps_as_read($step, $graph, array('workspace:read', 'customers:read', 'orders:read'), $run)[0]['result']));
+}
+
 // The record a run started for is named by its kind; a run's own context
 // tells it, else the graph's start box.
 function test_workspace_flow_box_names_the_runs_record()

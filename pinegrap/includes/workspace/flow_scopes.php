@@ -494,7 +494,7 @@ function ws_flow_change_unread($types, $config, $scopes)
  */
 function ws_flow_box_says_counts($kind)
 {
-    return in_array((string) $kind, array('for_each', 'for_each_end', 'event', 'no_order', 'mention'), true);
+    return in_array((string) $kind, array('for_each', 'for_each_end', 'event', 'mention'), true);
 }
 
 /**
