@@ -36,7 +36,7 @@ module: menu_counts
 - Nothing drops the kept number after an order is shipped or a product restocked: no one place runs after every such write, and in a large shop each drop would make the next page wait for a whole count.
 
 ## What still counts per session?
-- The older orders' line of the dashboard (`dashboard-older-waiting.md`): `menu_counts.older_to_ship`, a read over the whole history once a minute for each person, only when an order from before the window waits.
+- Not the older orders' line of the dashboard (`dashboard-older-waiting.md`): its number is counted once for the whole site, with the To ship count. Forms still counts per session.
 
 Test: `tests/menu_counts_test.php`.
 
