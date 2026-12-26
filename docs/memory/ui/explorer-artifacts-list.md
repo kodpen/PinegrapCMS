@@ -6,7 +6,7 @@ module: explorer_artifacts, explorer_side
 
 ## Who says which file is an artifact, and of what kind?
 - `includes/fn/explorer_artifacts.php`, loaded with `require_once` by whoever asks; never on the general load. The screen and the API read the same one.
-- `pg_artifacts_where_sql($column)` is the list's condition, `pg_artifacts_map()` every artifact with its kind and count of versions in one query, `pg_artifact_kind($format, $source)` the pure kind, `pg_artifact_counts($kinds)` the chips' counts.
+- `pg_artifacts_where_sql($column, $kind)` is the list's condition (the kind is optional), `pg_artifact_kinds_of($ids)` the kinds of one page, `pg_artifacts_map()` every artifact with its kind and count of versions in one query, `pg_artifact_kind($format, $source)` the pure kind, `pg_artifact_counts($kinds)` the chips' counts.
 - A file is an artifact while its newest version carries `artifact = 1`, never `<> 0` ([[image-editor-artifact-mark]]). An older marked version under a newer unmarked one does not count.
 - `pg_artifacts_ready()` is false without the column (the upgrade was not run): the row is not drawn, the address opens Files.
 
@@ -25,4 +25,4 @@ module: explorer_artifacts, explorer_side
 
 Tests: `tests/explorer_artifacts_test.php`, `explorer_long_listing_test.php`.
 
-Related: docs/memory/ui/image-editor-artifact-mark.md, docs/memory/ui/explorer-grid-tiles.md
+Related: docs/memory/ui/image-editor-artifact-mark.md, docs/memory/ui/explorer-grid-tiles.md, docs/memory/api/api-file-artifacts.md
