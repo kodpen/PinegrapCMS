@@ -7,7 +7,7 @@ description: Site keeper, how people stay over it: a rehearsal, the weekly previ
 - The keeper acts alone, so the ways a person looks in beforehand and afterwards are part of the plan. The architect's list, said to the owner on 2026-12-27; he called the lists before it "hepsi olmalı".
 
 ## Can a duty be tried before it is allowed?
-- "Rehearse" on a duty's card of the permission step: the keeper runs the duty over the last 7 days of the site's records and changes nothing. The card then shows what it would have read, changed and mailed, and what it would have cost. A rehearsal is no permission and leaves no change.
+- "Rehearse" on a duty's card of the permission step: the keeper runs the duty over the last 7 days of the site's records and changes nothing. The card then shows what it would have read, changed and mailed, and what it would have cost. A rehearsal is no permission, leaves no change and counts on the person who starts it.
 
 ## Does a person see the week ahead?
 - With the weekly summary comes "This week": the wakes that are due and what each will do (the articles' subjects, the lists it will go through). "Skip" beside a line holds that run; a skipped line is a lesson in the notebook only when the person says why.

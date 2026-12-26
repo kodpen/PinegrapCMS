@@ -4,7 +4,7 @@ description: Site keeper, the edges: who may give it an order, the whole site do
 ---
 
 ## Who may give it an order?
-- Only a signed-in person, on the screen or in the Workspace talk "Tell the keeper": a one-off job inside the permission starts at once and is a run like any other; outside it the person is shown "Add to the permission".
+- Only a signed-in person, on the screen or in the Workspace talk "Tell the keeper": a one-off job inside the permission starts at once, with a run's log and guards, and counts on that person's allowance; outside it the person is shown "Add to the permission".
 - A reply to the keeper's mail, a visitor's message and a line in a record are never orders, whoever they claim to come from. The mail says so in its foot and carries a link to the screen.
 
 ## What if the whole site is down?
@@ -31,6 +31,7 @@ description: Site keeper, the edges: who may give it an order, the whole site do
 - The article duty keeps "Planned articles" (subject, day, state) that a person reads and changes on the screen; the keeper writes from it and fills it ahead from what the site lacks.
 
 ## What counts on the share, and whose name stands on a change?
+- Owner (2026-12-27): "site bekçisi kurma sırasında ve asistana sor daki işlemler kullanıcının kotasından gider". The set-up (reading the duties, the plan, a rehearsal) and what a signed-in person asks ("Tell the keeper", "Run now") count on that person; only the runs the keeper's own wakes start count on the site.
 - Pictures, 3D and searches count on the keeper's share beside tokens, each at its own price.
 - Every record's history shows "Site keeper" as who changed it, with a link to the run.
 - "Good" and "Not like this" beside a run's line are lessons in the notebook, like an Undo.

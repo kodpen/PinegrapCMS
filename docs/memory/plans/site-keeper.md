@@ -7,8 +7,7 @@ priority: 8
 ## What is asked?
 - Owner (2026-12-27, `workflow/decisions-made-product-409.md`): "bugün birçok pinegrap sitesi çalışıyor ancak gündelik işlerini üstlenecek bir personel yok… adını Site bekçisi kurulursa verilen talimatlara göre kendisini set edip görevleri için uyanıp siteyi yönetebilsin". It follows the site's state, publishes blog posts, follows orders, and tells the owner by e-mail when something unusual happens.
 - The panel calls it "Site keeper" (Turkish "Site bekçisi"). It is Pinegrap AI or any connected assistant.
-- Files: permission `site-keeper-permission.md`; wakes, allowance, report `site-keeper-runs.md`; tools, articles, notebook `site-keeper-abilities.md`.
-- More files: a lean context `site-keeper-context.md`; habits `site-keeper-care.md`; oversight `site-keeper-oversight.md`; edges `site-keeper-edges.md`; page mending `site-keeper-page-mending.md`; research `site-keeper-research.md`; before the start `site-keeper-before-start.md`; second reading `site-keeper-review.md`; next year `site-keeper-ahead.md`; screens `site-keeper-screen.md`; steps `site-keeper-steps.md`.
+- Files: every `site-keeper-*.md` beside this one. Start with `site-keeper-steps.md` for the order, `site-keeper-before-start.md` for what comes first and `site-keeper-ready-duties.md` for what it does.
 
 ## What did the owner fix?
 - One keeper a site, never two.

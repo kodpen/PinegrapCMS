@@ -11,7 +11,7 @@ description: Site keeper, its wakes (repeating by permission, single ones by its
 - `job.php` makes the wakes as it makes an agent's (`workspace/agent-wakes.md`): one run at a time, no pile-up; a missed wake runs once, not once for each tick it missed.
 
 ## Whose allowance does it spend?
-- Owner (2026-12-27): the site's, never that of the person who set it up. A keeper's run counts on nobody in "Use by person" (`workspace/assistant-use-what-counts.md`).
+- Owner (2026-12-27): the site's, never that of the person who set it up. A run its own wake started counts on nobody in "Use by person" (`workspace/assistant-use-what-counts.md`).
 - Pinegrap AI: the licence's daily counter (`workspace/workspace-ai-token-counter.md`). A connected assistant: its own key, counted in tokens the same way. Owner (2026-12-27): a site may run a keeper on a connected key alone.
 - Owner (2026-12-27): the keeper has a share of the day, 30 % by default and a setting, so people's own work is not starved, and each duty a ceiling a run. When the share ends it stops until the day turns and mails once.
 - A duty that would not fit the day is said in the plan before it is allowed, with the keeper's own estimate.

@@ -22,7 +22,7 @@ description: Steps SK0-SK18 of plans/site-keeper.md: what each builds, what it w
 - SK10 The notebook, its upkeep duty, the lesson from an Undo.
 - SK11 `read_site_content`, the stored summaries, the link rules, "Voice and limits".
 - SK12 Hand-over as a task, the restore point, emergency steps, least customer data.
-- SK13 A duty's worth in the summary and "Close this duty?"; the security watch duty.
+- SK13 A duty's worth in the summary and "Close this duty?"; the security watch duty and the daily digest duty (`site-keeper-digest.md`).
 - SK14 The screen: the set-up steps and the seven parts.
 - SK16 Oversight (`site-keeper-oversight.md`): the rehearsal, "This week" and "Skip", the second check, one mail a matter, the ageing permission, cost, "Copy the duties", the stop for a faulty model version.
 - SK17 Edges (`site-keeper-edges.md`): "Tell the keeper", "Seen" and escalation, "Do not touch" by default, an act done once, updates, connected accounts, "Planned articles".
