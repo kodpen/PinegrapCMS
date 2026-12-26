@@ -175,15 +175,48 @@ function pg_contact_list_groups($user)
  * The join starts at the memberships: read from the contacts, 300,000
  * memberships took over twice as long.
  *
+ * With $whole_site the memberships are counted from their index and those
+ * whose contact is gone are taken off, looked for in the whole table once: a
+ * third to a half faster than the join when the groups hold most of the
+ * site's memberships, slower when they hold few of them. The derived table's
+ * LIMIT keeps the server from grouping while it looks, which costs the gain.
+ *
  * @param array $group_ids
+ * @param bool  $whole_site whether these are all the groups of the site
  * @return array group id => int, 0 for a group without contacts
  */
-function pg_contact_group_counts(array $group_ids)
+function pg_contact_group_counts(array $group_ids, $whole_site = false)
 {
     $counts = array_fill_keys(array_map('intval', $group_ids), 0);
 
     if (!$counts) {
         return array();
+    }
+
+    if ($whole_site) {
+        $rows = db_items("SELECT contact_group_id, COUNT(*) AS contacts FROM contacts_contact_groups_xref GROUP BY contact_group_id");
+        $gone = db_items("SELECT contact_group_id, COUNT(*) AS contacts
+            FROM (
+                SELECT contact_group_id
+                FROM contacts_contact_groups_xref
+                WHERE contact_id NOT IN (SELECT id FROM contacts)
+                LIMIT 1000000000
+            ) AS gone
+            GROUP BY contact_group_id");
+
+        foreach (array(1 => $rows, -1 => $gone) as $sign => $group_rows) {
+            foreach ($group_rows as $row) {
+                $group_id = (int) $row['contact_group_id'];
+
+                if (isset($counts[$group_id])) {
+                    // A contact deleted between the two reads is taken off
+                    // once more than it was counted.
+                    $counts[$group_id] = max(0, $counts[$group_id] + $sign * (int) $row['contacts']);
+                }
+            }
+        }
+
+        return $counts;
     }
 
     $rows = db_items("SELECT contacts_contact_groups_xref.contact_group_id, COUNT(contacts.id) AS contacts

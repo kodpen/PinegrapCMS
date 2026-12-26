@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_list.php');
 
 // The rule editor's pickers (pg_audience_editor.js) search here and answer
 // in JSON, a refusal too. Rules are a Manager's or above.
@@ -75,12 +76,24 @@ if ($audience_ready) {
     $group_rules = db_item("SELECT id, kind, rules, computed_at, compute_cursor FROM contact_groups WHERE id = '" . $id . "'") ?: $group_rules;
 }
 
-// get number of contacts in this contact group; the members a group filled by
-// rules got from its rules do not hold its delete back, they are derived
-$query = "SELECT COUNT(contact_id) FROM contacts_contact_groups_xref WHERE contact_group_id = ?" . (($group_rules['kind'] === 'dynamic') ? " AND source <> 'rule'" : '');
-$result = db_q($query, array((string) $id)) or output_error('Query failed.');
-$row = mysqli_fetch_row($result);
-$number_of_contacts = $row[0];
+// Every member, the rule-added ones included, for the Summary. A membership
+// whose contact is gone is no member: nobody could remove it on Contacts, and
+// it would hold the group's delete back for ever.
+$member_count = pg_contact_group_counts(array($id))[$id];
+
+// The contacts that hold the group's delete back: all of them, but in a group
+// filled by rules not those its rules gave it, they are derived.
+$number_of_contacts = $member_count;
+
+if ($group_rules['kind'] === 'dynamic') {
+    $query = "SELECT COUNT(contacts.id)
+        FROM contacts_contact_groups_xref
+        LEFT JOIN contacts ON contacts.id = contacts_contact_groups_xref.contact_id
+        WHERE contacts_contact_groups_xref.contact_group_id = ? AND contacts_contact_groups_xref.source <> 'rule'";
+    $result = db_q($query, array((string) $id)) or output_error('Query failed.');
+    $row = mysqli_fetch_row($result);
+    $number_of_contacts = (int) $row[0];
+}
 
 if (!$_POST) {
     // if edit contact group screen has not been submitted already, pre-populate fields with data
@@ -107,9 +120,6 @@ if (!$_POST) {
         $liveform->assign_field_value('minimum_order', ($minimum_order_stored > 0) ? pg_money_box($minimum_order_stored, pg_shop_currency_code()) : '');
     }
     
-    // Every member, the rule-added ones included, for the Summary.
-    $member_count = (int) db_value("SELECT COUNT(*) FROM contacts_contact_groups_xref WHERE contact_group_id = '" . (int) $id . "'");
-
     // A static group's hand, form and product rows, reviewed when it is
     // switched to rules.
     $switch_review = ($may_edit_rules && ($group_rules['kind'] !== 'dynamic')) ? pg_audience_switch_counts($id) : null;

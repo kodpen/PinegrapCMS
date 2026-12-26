@@ -115,6 +115,7 @@ function test_contact_group_counts_only_the_groups_asked()
 	}
 
 	pg_assert_same(array(2 => 3, 3 => 5), $answer['contacts']);
+	pg_assert_same(array(2 => 3, 3 => 5), $answer['whole_site'], 'other groups are left out');
 	pg_assert_same(array(3 => 5), $answer['dialog']);
 	pg_assert_same(2, count($answer['campaign']));
 	pg_assert_same(array(array(), array()), $answer['nothing'], 'no group, no count');
@@ -139,6 +140,9 @@ function test_contact_group_counts_one_read_for_any_number_of_groups()
 	pg_assert_same(68, count($answer['contacts']));
 	pg_assert_same(2, $answer['contacts_queries'], 'the counts, and the groups of the dialog');
 	pg_assert_same(1, $answer['campaign_queries']);
+	ksort($answer['whole_site']);
+	pg_assert_same($answer['contacts'], $answer['whole_site'], 'the count of the whole site gives the same numbers');
+	pg_assert_same(2, $answer['whole_site_queries'], 'the memberships, and those whose contact is gone');
 }
 
 function test_contact_group_counts_screens_use_them()
@@ -150,4 +154,16 @@ function test_contact_group_counts_screens_use_them()
 
 	$campaign = file_get_contents(PG_FUNCTIONS_DIR . '/add_email_campaign.php');
 	pg_assert_same(1, substr_count($campaign, 'pg_email_campaign_group_counts('));
+}
+
+// Contact Groups, Edit Contact Group and Refresh now count the contacts, not
+// the membership rows: a row whose contact is gone showed as a member and kept
+// the group's Delete button off.
+function test_contact_group_screens_count_the_contacts()
+{
+	foreach (array('view_contact_groups.php', 'edit_contact_group.php', 'includes/panel/audiences.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_contains('pg_contact_group_counts(', $source, $file . ' reads the shared count');
+		pg_assert_same(0, preg_match('/COUNT\((\*|contact_id)\)[^"]*FROM contacts_contact_groups_xref/', $source), $file . ' counts no bare rows');
+	}
 }
