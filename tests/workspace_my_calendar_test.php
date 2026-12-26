@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/my_calendar.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calendar.php');
 
 function test_workspace_my_calendar_month_is_whole_weeks_monday_first()
 {
@@ -146,7 +148,7 @@ function test_workspace_my_calendar_screen_is_for_team_members_and_reads_only_th
 	pg_assert_contains('$viewer = ws_screen_gate($user);', $screen, 'a guest is no member and is refused');
 
 	$actions = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
-	$case = substr($actions, strpos($actions, "case 'ws_my_calendar':"), 300);
+	$case = substr($actions, strpos($actions, "case 'ws_my_calendar':"), 400);
 	pg_assert_contains("ws_my_calendar(\$viewer, \$request['view'] ?? '', \$request['date'] ?? '')", $case);
 	pg_assert_false(strpos($case, 'person_id') !== false, 'no person is taken from the request');
 

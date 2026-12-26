@@ -20,6 +20,9 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_choices.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
+
 foreach (array('commands', 'calc', 'wtables', 'wtable_rows', 'wtable_where', 'wtable_query', 'wtable_screen', 'wtable_keys', 'wtable_links', 'wtable_lookup', 'wtable_rollup', 'wtable_import', 'wtable_retype', 'wtable_retype_flows', 'wtable_retype_widgets', 'wtable_choices') as $ws_wtable_year_file) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/' . $ws_wtable_year_file . '.php');
 }
@@ -51,7 +54,7 @@ function lang($text) { return is_array($text) ? (string) $text['string'] : (stri
 function e($value) { return addslashes((string) $value); }
 function pg_schema_has($table) { return true; }
 function pg_transliterate_to_ascii($text) { return $text; }
-function ws_fold($text) { return mb_strtolower((string) $text); }
+function pg_list_search_fold($text) { return mb_strtolower((string) $text); }
 function ws_members_among($user_ids) { return array_fill_keys($user_ids, true); }
 
 $GLOBALS['cells_read'] = 0;

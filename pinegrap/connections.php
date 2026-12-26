@@ -68,6 +68,7 @@ $providers = array_filter(pg_connect_providers(), function ($provider) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_page.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/github_links.php');
 
 $provider_categories = pg_connections_provider_categories($user);
 
@@ -292,8 +293,6 @@ function connections_maintenance_may_manage($user) {
 // answer; $ws_viewer the Workspace viewer, read for GitHub's page only.
 function connections_page_can($page_id, $user, $is_manager, $app_provider, $ws_viewer) {
 
-	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/github_links.php');
-
 	return array(
 		'manager'      => $is_manager,
 		'repositories' => is_array($ws_viewer) && ws_github_links_ready() && ws_github_links_can_manage($ws_viewer),
@@ -461,8 +460,6 @@ if ($_POST) {
 	if (in_array($ws_action, array('github_link_save', 'github_link_remove'), true)) {
 
 		$ws_viewer = connections_workspace_viewer($user);
-
-		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/github_links.php');
 
 		if (is_array($ws_viewer) && ws_github_links_ready() && ws_github_links_can_manage($ws_viewer)) {
 			ws_github_links_settings_post($ws_viewer, $ws_action, $liveform);
@@ -6270,8 +6267,6 @@ if ($provider_page !== '') {
 	}
 
 	if (in_array('repositories', $page['cards'], true)) {
-		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/github_links.php');
-
 		$page['own'] = ws_github_links_page_card(pg_connections_screen_page_url($page_id), $ws_viewer);
 	}
 

@@ -38,6 +38,7 @@ date_default_timezone_set("Europe/Istanbul");
 require $pg_dir . "/functions.php";
 class db { public static $con = null; }
 require $pg_dir . "/includes/workspace/bootstrap.php";
+require_once $pg_dir . "/includes/workspace/calendar.php";
 require_once $pg_dir . "/includes/fn/volunteer_board.php";
 require_once $pg_dir . "/includes/fn/messages_calendar.php";
 foreach (array("a11y", "widgets_accessibility", "general_settings_fold", "commerce_settings_fold", "accounting_settings_fold") as $file) {
