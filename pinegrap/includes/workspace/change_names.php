@@ -676,8 +676,7 @@ function ws_change_channel_read()
 /**
  * Whether a reader reads a change's values for having asked for it: while
  * its record is not made yet there is none to ask about; after that the
- * record's right decides, at each read. A manager who asked reads them
- * always. Pure.
+ * record's right decides, at each read, whatever the reader's role. Pure.
  *
  * @param array $viewer
  * @param array $row    ws_ai_changes
@@ -685,13 +684,13 @@ function ws_change_channel_read()
  */
 function ws_change_asker_reads($viewer, $row)
 {
-    return ((int) ($row['requested_by'] ?? 0) === (int) $viewer['id'])
-        && (((int) ($viewer['role'] ?? 9) < 3) || ((int) ($row['record_id'] ?? 0) <= 0));
+    return ((int) ($row['requested_by'] ?? 0) === (int) $viewer['id']) && ((int) ($row['record_id'] ?? 0) <= 0);
 }
 
 /**
  * Whether what a deleted record held stays on its change's card for this
- * reader: not where the card asks the record, which is gone then. Pure.
+ * reader: where a right alone opens it, a narrowed one and the redirects to
+ * the managers; not where the card asks the record, which is gone then. Pure.
  *
  * @param array  $viewer
  * @param string $type
@@ -700,7 +699,11 @@ function ws_change_asker_reads($viewer, $row)
  */
 function ws_change_deleted_kept($viewer, $type, $right)
 {
-    return ((int) ($viewer['role'] ?? 9) < 3) || (((string) $right !== '') && !in_array((string) $type, ws_change_right_narrowed(), true));
+    if (in_array((string) $type, array_merge(array('redirect'), ws_change_right_narrowed()), true)) {
+        return (int) ($viewer['role'] ?? 9) < 3;
+    }
+
+    return ((string) $right !== '') || ((string) $type === 'plan_item');
 }
 
 /**
@@ -768,9 +771,11 @@ function ws_change_sees($viewer, $type, $right, $row)
         return false;
     }
 
-    // A person's own plan: the person it was drafted for, nobody else.
+    // A person's own plan: the person it was drafted for, nobody else, and
+    // once made while they may see it.
     if ((string) $type === 'own_plan') {
-        return ((int) ($viewer['id'] ?? 0) > 0) && ((int) ($row['requested_by'] ?? 0) === (int) $viewer['id']);
+        return ((int) ($viewer['id'] ?? 0) > 0) && ((int) ($row['requested_by'] ?? 0) === (int) $viewer['id'])
+            && (ws_change_asker_reads($viewer, $row) || (ws_change_reader_record($viewer, $type, (int) $row['record_id']) !== null));
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
@@ -834,7 +839,7 @@ function ws_change_sees($viewer, $type, $right, $row)
  * the kinds of ws_change_right_narrowed(), open every record it is on. E-mail
  * conversations, tasks and plan items are kept to the rows a reader sees
  * instead (ws_changes_map()). The person who asked reads new records and a
- * closed kind as well, and a manager who asked every change.
+ * closed kind as well.
  *
  * @param array  $viewer
  * @param string $type
@@ -850,7 +855,7 @@ function ws_change_sees_many($viewer, $type, $right, $row)
 
     $asker = ((int) $row['requested_by'] === (int) $viewer['id']);
 
-    if ($asker && (((int) ($viewer['role'] ?? 9) < 3) || ((string) (json_decode((string) $row['fields'], true)['action'] ?? '') === 'create'))) {
+    if ($asker && ((string) (json_decode((string) $row['fields'], true)['action'] ?? '') === 'create')) {
         return true;
     }
 

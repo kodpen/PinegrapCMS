@@ -4,7 +4,7 @@ description: Who reads a change card's values, also of a bulk change and of a jo
 ---
 
 ## Who reads the values on a change's card?
-- `ws_change_sees()` (`includes/workspace/change_names.php`). A kind with a right: whoever holds it; one of `ws_change_right_narrowed()` also asks its record, below. A kind without one: whoever may open the record the change is on. The managers read all.
+- `ws_change_sees()` (`includes/workspace/change_names.php`). A kind with a right: whoever holds it; one of `ws_change_right_narrowed()` also asks its record, below. A kind without one: whoever may open the record the change is on. Managers read what their role opens.
 - Who asked reads by this rule once there is a record (`workspace-change-asker.md`).
 - The others see its kind in words (`ws_change_kind_said()`) and state: no name, tag, value, reason or refusal, but for what the site shows (`workspace-change-public-side.md`). A guest is given no change cards.
 - The rule is `channel-readers-open-record.md`'s: the card and the decision ask one function, `ws_change_people_open()`.
@@ -16,7 +16,7 @@ description: Who reads a change card's values, also of a bulk change and of a jo
 - A calendar event: one of the reader's calendars, a new one the calendars it names. Its card names the reader's own calendars alone (`ws_change_reader_field()`).
 
 ## Who reads the card of a bulk change?
-- `ws_change_sees_many()`: the kind's right; for a kind that asks its record, and for pages and files, every record it reaches (`ws_bulk_reached()`: applied, those it was on; waiting, those it would reach now; and those its rows name), as many queries for 1,000 as for 1. A page of single cards asks a kind once (`ws_change_rows_reached()`).
+- `ws_change_sees_many()`: the kind's right; for a kind that asks its record, and for pages and files, every record it reaches (`ws_bulk_reached()`: applied, those it was on; waiting, those it would reach now; and those its rows name), as many queries for 1,000 as 1. Single cards of a page ask a kind once (`ws_change_rows_reached()`).
 - E-mail conversations, tasks and plan items: the rows the reader sees (`ws_ai_mk_sample_for()`, `ws_bulk_work_rows_for()`).
 
 ## Who reads the rows of a job's card?
@@ -31,6 +31,6 @@ description: Who reads a change card's values, also of a bulk change and of a jo
 - The kinds of `ws_change_channel_read()` (a copy of a channel's note, a site setting, the person's own status and quiet hours): whoever reads the card's channel.
 
 ## What does a new kind need?
-- A right in `ws_change_types()`, or a line in one of these functions; a right that is narrowed for the user role a line in `ws_change_right_narrowed()` too. A kind with neither is closed: only who asked reads it. Tests: `tests/workspace_change_readers_test.php`, `tests/workspace_change_open_test.php`.
+- A right in `ws_change_types()`, or a line in one of these functions; a right that is narrowed for the user role a line in `ws_change_right_narrowed()` too. A kind with neither is closed but to who asked. Tests: `tests/workspace_change_readers_test.php`, `tests/workspace_change_open_test.php`.
 
 Related: channel-readers-open-record.md, workspace-change-names.md, workspace-record-kinds.md, workspace-change-proposal-display.md

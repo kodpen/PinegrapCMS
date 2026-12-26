@@ -123,7 +123,8 @@ function test_workspace_change_readers_the_asker_follows_the_record()
 
 	pg_assert_false($asks(array()), 'a record that is there');
 	pg_assert_true($asks(array('record_id' => 0)), 'one not made yet');
-	pg_assert_true($asks(array(), array('role' => 2)), 'a manager');
+	pg_assert_false($asks(array(), array('role' => 2)), 'nor for a manager');
+	pg_assert_true($asks(array('record_id' => 0), array('role' => 0)), 'a new one, whoever asks');
 	pg_assert_false($asks(array('record_id' => 0), array('id' => 6)), 'somebody else');
 	pg_assert_false($asks(array('requested_by' => 6), array('role' => 2)), 'a manager who did not ask');
 	pg_assert_true(ws_change_sees(array('id' => 5, 'role' => 3), 'kind_added_later', '', $row), 'a kind that is closed');
@@ -229,7 +230,6 @@ function test_workspace_change_readers_bulk_kinds()
 		} else {
 			pg_assert_same(!$narrowed, ws_change_sees_many($viewer, $type, $right, array('requested_by' => 5) + $row), $type . ' for the person who asked: a closed kind');
 			pg_assert_true(ws_change_sees_many($viewer, $type, $right, array('requested_by' => 5, 'fields' => '{"action":"create"}') + $row), $type . ' for the person who asked: new ones');
-			pg_assert_true(ws_change_sees_many(array('role' => 2) + $viewer, $type, $right, array('requested_by' => 5) + $row), $type . ' for a manager who asked');
 			pg_assert_true($narrowed || in_array($type, array('mail_state', 'task', 'plan_item', 'kind_added_later'), true), $type . ' has a gate of its own');
 		}
 	}

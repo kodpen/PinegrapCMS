@@ -758,10 +758,6 @@ function ws_bulk_work_rows_for($viewer, $row, $spec, $bulk, $asker)
         }
     }
 
-    if ($asker && ((int) ($viewer['role'] ?? 9) < 3)) {
-        return $bulk['rows'];
-    }
-
     $right = (string) (ws_change_types()[(string) $spec['type']]['right'] ?? '');
 
     return array_values(array_filter($asker ? $bulk['rows'] : array_slice($bulk['rows'], 0, WS_BULK_SAMPLE), function ($shown) use ($viewer, $row, $spec, $right) {

@@ -784,6 +784,93 @@ PHP
 	pg_assert_contains("ws_request_carry(function () {\n                    ws_task_overdue_run();", (string) $tick[0]);
 }
 
+// Who asked for a change to a note that was shared with them reads its values
+// while they may open the note, a manager like anybody else: on the card, in
+// the API's answer and in what an assistant reads back of its talk's cards.
+function test_workspace_request_steps_a_proposal_follows_its_note()
+{
+	$own = workspace_request_steps_functions('changes.php', array('ws_changes_map', 'ws_change_field'));
+	$own .= workspace_request_steps_functions('change_names.php', array('ws_change_sees', 'ws_change_asker_reads', 'ws_change_values_read', 'ws_change_deleted_kept', 'ws_change_reader_record', 'ws_change_reader_name',
+		'ws_change_right_narrowed', 'ws_change_channel_read', 'ws_change_place_gated', 'ws_change_record_gated', 'ws_change_asked_together', 'ws_change_kind_said', 'ws_change_reader_field'));
+	$own .= workspace_request_steps_functions('api_resources.php', array('ws_api_change_present', 'ws_api_change_record_present', 'ws_api_change_task_id'));
+	$own .= workspace_request_steps_functions('ai_cards.php', array('ws_ai_card_read', 'ws_ai_card_change_whole'));
+	$own .= workspace_request_steps_functions('assistant_talk_told.php', array('ws_talk_card', 'ws_talk_cut'));
+	$own .= workspace_request_steps_functions('notes.php', array('ws_note_for'));
+	preg_match_all('/(?<!function )\b((?:ws|pg|api)_[a-z0-9_]+)\(/', $own, $called);
+	$run = workspace_request_steps_run('$own = ' . var_export($own, true) . "; \$called = " . var_export(array_values(array_unique($called[1])), true) . ";\n" . <<<'PHP'
+define('OUTPUT_PATH', '/');
+define('OUTPUT_SOFTWARE_DIRECTORY', 'pinegrap');
+define('WS_TIER_IRREVERSIBLE', 3);
+function h($text) { return (string) $text; }
+function api_time($at) { return null; }
+function ws_changes_ready() { return true; }
+function ws_change_types() { return array('note' => array('label' => 'Note', 'right' => '', 'tag' => '', 'names' => array('title'), 'fields' => array('title' => array('text', 255, 'Title', 'title')), 'actions' => array('update'))); }
+function ws_change_new_cards($rows) { return array('rows' => $rows, 'named' => array()); }
+function ws_ai_mk_is($spec) { return false; }
+function ws_ai_bk_scopes() { return array(); }
+function ws_ai_dk_card($row) { return array('rows' => array(), 'action' => '', 'note' => ''); }
+function ws_ai_bk_card($row) { return array('rows' => array(), 'warning' => ''); }
+function ws_ai_pk_is_roadmap() { return false; }
+function ws_task_whole_rows() { return null; }
+function ws_change_show($type, $name, $value) { return (string) $value; }
+function ws_change_item_show($type, $item) { return (string) $item['to']; }
+function ws_plain_text($viewer, $text) { return $text; }
+function ws_change_moves() { return array(); }
+function ws_agent_undo_kinds() { return array(); }
+function ws_ai_cn_card_rows() { return array(); }
+function ws_change_form_sender_rows() { return array(); }
+function ws_people($ids) { return array(); }
+function ws_refs_resolve() { return array(); }
+function ws_tokens() { return array(); }
+function ws_change_points_to() { return ''; }
+function ws_ai_tw_warning() { return ''; }
+function ws_ai_setting_renamed() { return ''; }
+function ws_change_decision_numbered() { return true; }
+function ws_change_cards_told($rows, $out) { return $out; }
+function ws_api_change_fields_present($row, $action, $entry) { return $entry['fields']; }
+function ws_note_lock_name($viewer, $note) { return $note['title']; }
+function ws_ai_card_handle_parse($handle) { return array('letter' => 'c', 'id' => (int) substr($handle, 1), 'n' => 0); }
+function ws_ai_card_handle($letter, $id) { return $letter . $id; }
+function ws_ai_card_in_talk() { return true; }
+function ws_ai_card_view($handle, $kind, $title, $state, $text, $rows) { return array('title' => $title, 'state' => $state, 'text' => $text, 'rows' => $rows); }
+foreach ($called as $name) { if (!function_exists($name) && !preg_match('/^function ' . $name . '\(/m', $own)) { eval('function ' . $name . '() { return null; }'); } }
+eval($own);
+outside('INSERT INTO ws_note_shares (note_id, user_id) VALUES (20, 5)');
+outside("CREATE TABLE ws_ai_changes (id INT, request_id INT DEFAULT 0, channel_id INT DEFAULT 11, message_id INT DEFAULT 61, requested_by INT, record_type TEXT DEFAULT 'note', action TEXT DEFAULT 'update', record_id INT, fields TEXT, reason TEXT DEFAULT 'Reasonwords', snapshot TEXT DEFAULT '', status TEXT DEFAULT 'failed', error TEXT DEFAULT 'Refusalwords', decided_by INT DEFAULT 0, decided_at INT DEFAULT 0, decision_message_id INT DEFAULT 0, created_at INT DEFAULT 0, task_id INT DEFAULT 0, assist_job_id INT DEFAULT 0)");
+outside('INSERT INTO ws_ai_changes (id, requested_by, record_id, fields) VALUES (1, 5, 20, \'[{"name":"title","from":"Oldwords","to":"Newwords"}]\'), (2, 5, 0, \'[{"name":"title","from":null,"to":"Madewords"}]\')');
+$read = function () {
+	$out = array();
+	$me = ws_change_viewer_for_id(5);
+	foreach (ws_changes_map($me, array(61))[61] as $entry) {
+		$row = db_item('SELECT * FROM ws_ai_changes WHERE id = ' . $entry['id']);
+		$out[$entry['id']] = array('card' => json_encode($entry), 'api' => json_encode(ws_api_change_present($row, $entry, array())), 'read_card' => json_encode(ws_ai_card_read($me, array('id' => 11), 'c' . $entry['id'])),
+			'told' => json_encode(ws_talk_card(ws_change_values_read($me, $row) ? $row : array('fields' => '') + $row)), 'label' => $entry['record_label'], 'hidden' => $entry['hidden']);
+	}
+	return $out;
+};
+$out = array('shared' => $read());
+outside('DELETE FROM ws_note_shares WHERE user_id = 5');
+ws_person_ask_again(5);
+$out['taken back'] = $read();
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	foreach (array('card', 'api', 'read_card', 'told') as $door) {
+		pg_assert_contains('Newwords', $run['shared'][1][$door], $door . ': while it is shared');
+		pg_assert_same(0, preg_match('/Oldwords|Newwords|Reasonwords|Refusalwords|Costs/', $run['taken back'][1][$door]), $door . ': taken back, was ' . $run['taken back'][1][$door]);
+		pg_assert_contains('Madewords', $run['taken back'][2][$door], $door . ': a new one stays with who asked');
+	}
+
+	pg_assert_true($run['taken back'][1]['hidden']);
+	pg_assert_same('{var:1} to be changed', $run['taken back'][1]['label'], 'the line stays');
+	pg_assert_contains('#20', $run['taken back'][1]['read_card'], 'by kind and number');
+}
+
 // What starts a flow from a screen is carried as its run is.
 function test_workspace_request_steps_screens_carry_the_scheduled_run()
 {

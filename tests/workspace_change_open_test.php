@@ -532,7 +532,7 @@ namespace {
 
 	/**
 	 * Whoever asked for a change reads its card by the record's right, a new
-	 * one always; a manager as ever.
+	 * one always; a manager reads what their role opens.
 	 */
 	function _workspace_change_open_asked($type, $right, $row, $sees, $name)
 	{
@@ -732,7 +732,7 @@ namespace {
 			pg_assert_same(array(false, 1), $sees($viewers['other'], range(100, 1099)), $type . ', none of them theirs');
 			pg_assert_same(array(true, 0), $sees($viewers['manager'], range(100, 1099)), $type . ', a manager is asked nothing');
 			pg_assert_same(array(false, 1), $sees(array('id' => 1) + $viewers['other'], array(100, 2)), $type . ', the person who asked');
-			pg_assert_same(array(true, 0), $sees(array('id' => 1) + $viewers['manager'], array(2)), $type . ', a manager who asked');
+			pg_assert_same(array(true, 0), $sees(array('id' => 1) + $viewers['manager'], array(2)), $type . ', a manager opens each');
 		}
 	}
 
