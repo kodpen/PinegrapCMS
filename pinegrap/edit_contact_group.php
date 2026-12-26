@@ -62,6 +62,8 @@ if (validate_contact_group_access($user, $id) == false) {
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_group_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/minimum_order.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 $liveform = new liveform('edit_contact_group', $id);
 
 // The group's minimum order value: set by whoever has the shop's rights.
@@ -95,29 +97,33 @@ if ($group_rules['kind'] === 'dynamic') {
     $number_of_contacts = (int) $row[0];
 }
 
+// The form's fields as they are stored now: what the form is drawn from, and
+// what a save compares it with. A field this user does not see is not in it.
+$stored_fields = db_item("SELECT name, email_subscription, email_subscription_type, description FROM contact_groups WHERE id = '" . $id . "'");
+
+if (!$stored_fields) {
+    output_error('Query failed.');
+}
+
+if ($may_edit_rules) {
+    $stored_fields += array('kind' => (string) $group_rules['kind'], 'rules' => (string) $group_rules['rules']);
+}
+
+if ($may_set_minimum_order) {
+    $minimum_order_stored = pg_minimum_order_of_group($id);
+    $stored_fields['minimum_order'] = ($minimum_order_stored > 0) ? pg_money_box($minimum_order_stored, pg_shop_currency_code()) : '';
+}
+
 if (!$_POST) {
     // if edit contact group screen has not been submitted already, pre-populate fields with data
-    if (isset($_SESSION['software']['liveforms']['edit_contact_group'][$id]) == false) {
-        // get contact group data
-        $query =
-            "SELECT
-                name,
-                email_subscription,
-                email_subscription_type,
-                description
-            FROM contact_groups
-            WHERE id = ?";
-        $result = db_q($query, array((string) $id)) or output_error('Query failed.');
-        $row = mysqli_fetch_assoc($result);
-        
-        $liveform->assign_field_value('name', $row['name']);
-        $liveform->assign_field_value('email_subscription', $row['email_subscription']);
-        $liveform->assign_field_value('email_subscription_type', $row['email_subscription_type']);
-        $liveform->assign_field_value('description', $row['description']);
-        $liveform->assign_field_value('kind', $group_rules['kind']);
-        $liveform->assign_field_value('rules', (string) $group_rules['rules']);
-        $minimum_order_stored = pg_minimum_order_of_group($id);
-        $liveform->assign_field_value('minimum_order', ($minimum_order_stored > 0) ? pg_money_box($minimum_order_stored, pg_shop_currency_code()) : '');
+    $typed = isset($_SESSION['software']['liveforms']['edit_contact_group'][$id]);
+
+    if (!$typed) {
+        foreach ($stored_fields + array('kind' => $group_rules['kind'], 'rules' => (string) $group_rules['rules']) as $field => $value) {
+            $liveform->assign_field_value($field, $value);
+        }
+
+        $liveform->assign_field_value('opened_values', pg_form_opened_text(pg_contact_group_form_compared($stored_fields), pg_contact_group_form_opened_kinds()));
     }
     
     // A static group's hand, form and product rows, reviewed when it is
@@ -155,8 +161,9 @@ if (!$_POST) {
                 ' . $liveform->output_notices() . '
 
                 
-                <form name="form" action="edit_contact_group.php" method="post" >
+                <form name="form" action="edit_contact_group.php" method="post"' . pg_record_form_attributes('contact_group', $id, $typed) . '>
                     ' . get_token_field() . '
+                    ' . pg_form_opened_field($liveform->get_field_value('opened_values')) . '
                     ' . pg_contact_group_form_layout(
                         pg_contact_group_form_cards($liveform, array(
                             'required' => true,
@@ -254,6 +261,18 @@ if (!$_POST) {
     // else contact group was not selected for delete
     } else {
         $liveform->add_fields_to_session();
+
+        // A field nobody changed here stands for what is stored now, in the
+        // checks and in the save.
+        $posted_fields = $_POST;
+        $_POST = pg_contact_group_form_keep($_POST, $stored_fields);
+
+        foreach ($_POST as $field => $value) {
+            if ($value !== ($posted_fields[$field] ?? null)) {
+                $liveform->assign_field_value($field, $value);
+            }
+        }
+
         pg_contact_group_form_validate_name($liveform, (string) $id);
         pg_contact_group_form_validate_description($liveform);
         $posted_rules = $may_edit_rules ? pg_audience_editor_posted($_POST) : null;

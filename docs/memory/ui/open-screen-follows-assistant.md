@@ -24,7 +24,7 @@ module: assistant_panel, list_table
 - A screen that cannot follow in place writes nothing at all and shows the line: a field more or less, other data for its inline scripts, another window, a hidden value a script may keep. Edit Product with "Submit Form" fields is such a one: its script draws rows the server's page does not have.
 - View Order exchanges its head and its cards whole (`data-pg-records-part`); a refund window that would say another amount brings the line.
 
-- A deleted or binned record: the line says so and every submit button of the form goes. The server refuses a save of a binned product and of a deleted contact; a page in the Recycle Bin may still be saved there.
+- A deleted or binned record: the line says so and the submit buttons and an empty save bar go. The server refuses a save of a binned product and of a deleted contact; a page in the Recycle Bin may still be saved there.
 
 ## What was met on the way?
 - The question on leaving missed a field that names a form standing empty elsewhere (`form="staff_note_form"`, the order's staff note); `shown()` in `pg_form_keeper.js` counts such fields now.

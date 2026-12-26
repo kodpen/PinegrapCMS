@@ -154,3 +154,35 @@ function pg_form_opened_untouched($opened, array $values, array $kinds, array $g
 
     return array_values($untouched);
 }
+
+/**
+ * The posted fields with each one nobody changed on the form holding what is
+ * stored now, so the checks and the save read it as if the form had been
+ * opened a moment ago. The hidden field follows with it, for a form drawn
+ * again after a refused save. Without the hidden field nothing changes. Pure.
+ *
+ * @param array $post   the posted fields; one that is missing is empty
+ * @param array $stored field => what a form drawn now would hold
+ * @param array $kinds  field => pg_form_opened_kind()
+ * @param array $groups pg_form_opened_untouched()
+ * @return array
+ */
+function pg_form_opened_keep(array $post, array $stored, array $kinds, array $groups = array())
+{
+    $values = array();
+
+    foreach (array_keys($kinds) as $field) {
+        $values[$field] = is_scalar($post[$field] ?? '') ? (string) ($post[$field] ?? '') : '';
+    }
+
+    foreach (pg_form_opened_untouched($post['opened_values'] ?? null, $values, $kinds, $groups) as $field) {
+        $now = pg_form_opened_digest($stored[$field] ?? '', $kinds[$field]);
+
+        if (array_key_exists($field, $stored) && ($now !== pg_form_opened_digest($values[$field], $kinds[$field]))) {
+            $post[$field] = (string) $stored[$field];
+            $post['opened_values'] = preg_replace('/(^|,)' . preg_quote($field, '/') . ':[^,]*/', '${1}' . $field . ':' . $now, $post['opened_values']);
+        }
+    }
+
+    return $post;
+}

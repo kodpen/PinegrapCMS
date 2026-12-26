@@ -264,7 +264,7 @@ pg_page_shell( array(
             ' . $liveform->output_errors() . '
             ' . $liveform->get_warnings() . '
             ' . $liveform->output_notices() . '
-            <div id="menu_items_table_card" class="card my-7">
+            <div id="menu_items_table_card" class="card my-7" data-pg-records="' . h(implode(' ', preg_replace('/^/', 'menu_item:', array_column($menu_items, 'id')))) . '">
                 <input type="hidden" name="menu_id" value="' . h($_GET['id']) . '" />
                 <div class="card-body p-0 position-relative table-responsive">
                     <table class="table table-hover mb-0">

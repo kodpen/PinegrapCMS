@@ -497,3 +497,71 @@ function pg_email_campaign_refusals_alert($errors)
 
     return '<div class="alert theme-danger" role="alert"><ul class="mb-0">' . $items . '</ul></div>';
 }
+
+/**
+ * The fields of Edit Campaign compared with what the form was drawn with; the
+ * status has a field of its own (status_was).
+ *
+ * @return array field => kind (includes/fn/form_opened_values.php)
+ */
+function pg_email_campaign_form_opened_kinds()
+{
+    return array('subject' => 'text', 'from_name' => 'text', 'from_email_address' => 'text', 'reply_email_address' => 'text', 'bcc_email_address' => 'text',
+        'purpose' => 'text', 'start_time' => 'date', 'body' => 'text', 'html_body' => 'text');
+}
+
+/**
+ * What the form of a stored campaign holds, only the fields it draws.
+ *
+ * @param array $campaign  email_campaigns row
+ * @param bool  $scheduled the form has a send time (email_campaign_job_enabled())
+ * @return array field => value, the send time as it is stored, '' for none
+ */
+function pg_email_campaign_form_drawn($campaign, $scheduled)
+{
+    $drawn = array_intersect_key($campaign, array_flip(array('subject', 'from_name', 'from_email_address', 'reply_email_address')));
+    $drawn['purpose'] = ($campaign['purpose'] == 'commercial') ? 'commercial' : 'transactional';
+    $kind = pg_campaign_content_kind($campaign['format'], $campaign['page_id']);
+
+    if ($campaign['type'] == 'automatic') {
+        $drawn['bcc_email_address'] = $campaign['bcc_email_address'];
+    }
+
+    if ($scheduled) {
+        $drawn['start_time'] = (pg_messages_campaign_start_time($campaign['start_time']) > 0) ? $campaign['start_time'] : '';
+    }
+
+    if ($kind === 'text') {
+        $drawn['body'] = $campaign['body'];
+    } elseif ($kind === 'html') {
+        $drawn['html_body'] = pg_campaign_content_without_footer($campaign['body']);
+    }
+
+    return $drawn;
+}
+
+/**
+ * The posted campaign with each field nobody changed on the form holding
+ * what is stored now.
+ *
+ * @param array $post
+ * @param array $drawn pg_email_campaign_form_drawn() of the campaign as it is now
+ * @return array
+ */
+function pg_email_campaign_form_keep($post, $drawn)
+{
+    $compared = $post;
+    $time = pg_email_campaign_start_time($post['start_time'] ?? '');
+
+    // A text that is no date and time counts as changed, and is refused.
+    $compared['start_time'] = ($time['error'] === '') ? $time['value'] : $post['start_time'];
+    $kept = pg_form_opened_keep($compared, $drawn, pg_email_campaign_form_opened_kinds());
+
+    foreach ($kept as $field => $value) {
+        if ($value !== ($compared[$field] ?? null)) {
+            $post[$field] = (($field === 'start_time') && ($value !== '')) ? prepare_form_data_for_output($value, 'date and time') : $value;
+        }
+    }
+
+    return $post;
+}

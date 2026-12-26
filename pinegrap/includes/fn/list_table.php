@@ -338,7 +338,8 @@ function pg_list_table_sort_columns(array $columns)
  *                    'records' (the kinds of record the rows are, as their
  *                    tags name them, e.g. 'product'; several by a space:
  *                    the row of one an assistant has just changed is drawn
- *                    again in place, assets/js/pg_record_follow.js)
+ *                    again in place, assets/js/pg_record_follow.js; 'page*2'
+ *                    where a row's id is twice the record's)
  * @return array
  */
 function pg_list_table_source(array $spec)

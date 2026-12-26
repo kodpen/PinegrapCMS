@@ -390,7 +390,7 @@ function pg_contact_group_rules_card($liveform, array $group, $may_edit, $review
                                     <div class="collapse" id="pg_audience_rules_row">
                                         ' . $output_review . $output_idle . '
                                         <input type="hidden" name="rules" id="rules" value="' . h(json_encode($rules, JSON_UNESCAPED_UNICODE)) . '">
-                                        <div id="pg_audience_editor" class="my-5" data-pg-audience="' . h(json_encode($config, JSON_UNESCAPED_UNICODE)) . '"></div>
+                                        <div id="pg_audience_editor" class="my-5" data-pg-records-own data-pg-audience="' . h(json_encode($config, JSON_UNESCAPED_UNICODE)) . '"></div>
                                         <p class="fw-bold my-3" id="pg_audience_count" role="status" aria-live="polite"></p>
                                         <div class="d-flex flex-wrap align-items-center gap-3 my-3">
                                             <span id="pg_audience_last_run">' . $last_run . '</span>' . $output_refresh . '
@@ -412,4 +412,63 @@ function pg_contact_group_rules_scripts()
     return pg_fields_script()
         . '<script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_typed_amount.js?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_typed_amount.js') . '" defer></script>'
         . '<script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_audience_editor.js?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_audience_editor.js') . '" defer></script>';
+}
+
+/**
+ * The fields of Edit Contact Group compared with what the form was drawn
+ * with.
+ *
+ * @return array field => kind (includes/fn/form_opened_values.php)
+ */
+function pg_contact_group_form_opened_kinds()
+{
+    return array('name' => 'text', 'description' => 'text', 'email_subscription' => 'number', 'email_subscription_type' => 'text',
+        'kind' => 'text', 'rules' => 'text', 'minimum_order' => 'text');
+}
+
+/**
+ * The fields as they are compared: the rules as a save cleans them, the
+ * minimum order as its amount in minor units. An amount the setting cannot
+ * hold stays as it was typed, so it counts as changed and is refused.
+ *
+ * @param array $fields field => value, posted or stored
+ * @return array
+ */
+function pg_contact_group_form_compared($fields)
+{
+    if (isset($fields['rules'])) {
+        $rules = pg_audience_editor_posted($fields);
+        $fields['kind'] = $rules['kind'];
+        $fields['rules'] = $rules['rules'];
+    }
+
+    if (isset($fields['minimum_order'])) {
+        $amount = pg_minimum_order_posted($fields['minimum_order']);
+        $fields['minimum_order'] = ($amount === null) ? 'typed ' . $fields['minimum_order'] : (string) $amount;
+    }
+
+    return $fields;
+}
+
+/**
+ * The posted group with each field nobody changed on the form holding what
+ * is stored now. Who is in the group is one choice: its kind and its rules.
+ *
+ * @param array $post
+ * @param array $stored field => what a form drawn now holds, without the
+ *                      fields this user does not see
+ * @return array
+ */
+function pg_contact_group_form_keep($post, $stored)
+{
+    $compared = pg_contact_group_form_compared($post);
+    $kept = pg_form_opened_keep($compared, pg_contact_group_form_compared($stored), pg_contact_group_form_opened_kinds(), array(array('kind', 'rules')));
+
+    foreach ($kept as $field => $value) {
+        if ($value !== ($compared[$field] ?? null)) {
+            $post[$field] = $stored[$field] ?? $value;
+        }
+    }
+
+    return $post;
 }

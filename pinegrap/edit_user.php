@@ -1277,7 +1277,7 @@ if (!$_POST) {
 <main id="content" class="container-fluid">
             <div class="row">
             <div class="col-12">
-                <div class="card pg-card mb-5">
+                <div class="card pg-card mb-5" data-pg-records-part="head">
                     <div class="card-body py-5">
                         <div class="pg-identity">
                             ' . $output_identity_picture . '
@@ -1299,7 +1299,7 @@ if (!$_POST) {
                 ' . $output_reset_password_form . '
                 ' . $liveform->output_errors() . '
                 ' . $liveform->output_notices() . '
-                <form name="form" action="edit_user.php" method="post">
+                <form name="form" action="edit_user.php" method="post"' . pg_record_form_attributes('user_account', $id, $liveform->field_in_session('opened_values')) . '>
                     ' . get_token_field() . '
                     <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true"></button>
                     <input type="hidden" name="id" value="' . h($_GET['id']) . '">
