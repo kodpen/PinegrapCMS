@@ -237,6 +237,7 @@ function pg_ltd_widget_tree($kind)
 
         case 'comments':
             // The widget's own default layout, node for node the editor's.
+            pg_widget_load('comments');
             $tree = pg_comments_default_tree();
             break;
 

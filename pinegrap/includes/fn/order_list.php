@@ -1014,13 +1014,19 @@ function pg_order_line_refunded_sql($line = 'l')
  * service refused clears, and a return closed after its refund keeps).
  *
  * @param string $line  the order_items row's alias in the query
- * @param string $which '' for all, 'paid' for the returns refunded with money,
+ * @param string $which '' for all, 'paid' for the returns refunded with money or
+ *                      exchanged for another order,
  *                      'recorded' for those recorded as refunded with 0
  * @return string
  */
 function pg_order_line_returned_sql($line = 'l', $which = '')
 {
-    $amount = array('paid' => ' AND rt.refund_amount > 0', 'recorded' => ' AND rt.refund_amount = 0');
+    $amount = array();
+
+    if ($which !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+        $amount = array('paid' => ' AND NOT ' . pg_return_only_recorded_sql('rt'), 'recorded' => ' AND ' . pg_return_only_recorded_sql('rt'));
+    }
 
     return "(SELECT COALESCE(SUM(ri.quantity), 0) FROM order_return_items AS ri INNER JOIN order_returns AS rt ON rt.id = ri.return_id WHERE ri.order_item_id = " . $line . ".id AND rt.refunded_at > 0" . ($amount[$which] ?? '') . ")";
 }
@@ -1613,7 +1619,7 @@ function pg_order_line_stayed_units_sql($status_ready = null, $refunds_known = n
     $returns = $asks ? pg_returns_ready() : true;
     $returned = $returns ? pg_order_line_returned_sql('order_items') : '0';
     $recorded = ($returns && (!$asks || pg_schema_has('order_returns', 'refund_amount')))
-        ? str_replace('rt.refunded_at > 0', 'rt.refunded_at > 0 AND rt.refund_amount = 0', $returned)
+        ? pg_order_line_returned_sql('order_items', 'recorded')
         : '0';
 
     return "(CASE WHEN " . $before . " <= " . $recorded . " OR order_items.quantity <= " . $returned . " THEN 0"

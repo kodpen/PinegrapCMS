@@ -8,7 +8,7 @@ description: An account an order's auto-registration opens has no password and g
 - The account is created without a password (algo 3, empty hash), like the form's, so the signed-in customer's change password screen asks for no current password. `pg_set_password_link_issue()` issues the link (mechanism: `core/auto-registration-set-password-link.md`); the session keeps `email_address`, `user_id` and `ghost`.
 
 ## How is the receipt e-mail split?
-- `pg_order_receipt_copies($customer, $bcc, $new_account)`: without a new account, one e-mail to the customer with the BCC, as before. With one, the customer's copy alone, then one copy per BCC address as `to` (no shared recipient list).
+- `pg_order_receipt_copies($customer, $bcc, $new_account)`: without a new account, one e-mail to the customer with the BCC, as before. With one, or while the online withdrawal is on ([[withdrawal-links]]), the customer's copy alone, then one copy per BCC address as `to` (no shared recipient list).
 - Each copy is drawn with `pg_order_receipt_audience('customer'|'store')` set; it goes back to `'screen'` after the draw.
 - The customer's copy of an order that opened an account is sent with `'secret' => true`, so a failed delivery keeps the link out of the activity log and the failure notice.
 

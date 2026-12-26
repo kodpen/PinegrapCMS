@@ -129,7 +129,7 @@ function test_catalog_search_large_shop_reachable_items_in_order()
 		array($group(4, 3, 'select'), $group(2, 1, 'select'), $group(3, 1, 'browse'), $group(8, 7, 'browse'), $group(5, 3, 'browse'), $group(6, 2, 'browse')),
 		array($link(10, 1), $link(11, 3), $link(12, 5), $link(11, 5), $link(13, 2), $link(14, 8), $link(15, 6), $link(12, 1)));
 
-	pg_assert_same(array('2', '4'), array_values($listed['product_groups']), 'select groups');
+	pg_assert_same(array(2, 4), array_map('intval', $listed['product_groups']), 'select groups');
 	pg_assert_same(array('12', '11', '10'), array_values($listed['products']), 'products of browse groups');
 }
 

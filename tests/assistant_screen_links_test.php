@@ -226,6 +226,56 @@ function test_assistant_screen_links_buttons()
 	pg_assert_same(array('Open visitors', 'My Notes', 'Orders'), array_column($links, 'text'), 'reports first, then the screens, each target once');
 }
 
+// A screen named in bold or in quotes and not linked is linked where it is
+// named first, so its button follows as a report's does.
+function test_assistant_screen_links_a_named_screen_is_linked()
+{
+	$mine = array(
+		'workspace_notes.php' => array('label' => 'My Notes (Notes)', 'name' => 'My Notes', 'english' => 'notes', 'icon' => ''),
+		'view_orders.php'     => array('label' => 'Siparişler', 'name' => 'Siparişler', 'english' => 'Orders', 'icon' => ''),
+		'view_speed.php'      => array('label' => 'Sayfa Hızı', 'name' => 'Sayfa Hızı', 'english' => 'Page Speed', 'icon' => ''),
+	);
+	$name = function ($text) use ($mine) {
+		return ws_talk_screens_named($text, $mine, 'https://example.com/pg/');
+	};
+
+	pg_assert_same('Open **[My Notes](https://example.com/pg/workspace_notes.php)**.', $name('Open **My Notes**.'));
+	pg_assert_same('Bkz. “[Sayfa Hızı](https://example.com/pg/view_speed.php)”.', $name('Bkz. “Sayfa Hızı”.'));
+	pg_assert_same('See "[page speed](https://example.com/pg/view_speed.php)" for it.', $name('See "page speed" for it.'), 'the English name too, in any case');
+	pg_assert_same('**[Siparişler](https://example.com/pg/view_orders.php)** ekranında görürsün.', $name('**Siparişler** ekranında görürsün.'));
+	pg_assert_same('It is on the **[Orders](https://example.com/pg/view_orders.php)** screen.', $name('It is on the **Orders** screen.'));
+	pg_assert_same("**[My Notes](https://example.com/pg/workspace_notes.php)**, then **My Notes**.", $name('**My Notes**, then **My Notes**.'), 'once');
+
+	$buttons = ws_talk_screen_link_buttons($name('**Siparişler** ekranını aç.'), $mine, 'https://example.com/pg/', '/pg/');
+	pg_assert_same(array('/pg/view_orders.php'), array_column($buttons, 'url'), 'its button follows');
+}
+
+// One plain word in bold is a word, not a screen; code, a link and a screen
+// that is linked already stay as they are, and so does a screen the person
+// may not open.
+function test_assistant_screen_links_a_word_is_no_screen()
+{
+	$mine = array(
+		'view_orders.php' => array('label' => 'Orders', 'name' => 'Orders', 'english' => 'Orders', 'icon' => ''),
+		'view_speed.php'  => array('label' => 'Page Speed', 'name' => 'Page Speed', 'english' => 'Page Speed', 'icon' => ''),
+	);
+
+	foreach (array(
+		'**Orders**: 12, **Visitors**: 40',
+		"**Orders**: 12\nThe home screen is slow.",
+		'Type `**Page Speed**` here.',
+		"```\n**Page Speed**\n```",
+		'[**Page Speed**](https://example.com/a)',
+		'[Speed](https://example.com/pg/view_speed.php) is “Page Speed”.',
+		'You may not open the **Users and Roles** screen.',
+		'**Page Speed is slow**',
+		'Page Speed',
+		'',
+	) as $text) {
+		pg_assert_same($text, ws_talk_screens_named($text, $mine, 'https://example.com/pg/'));
+	}
+}
+
 // The brief, the rule, the tool and both answer roads.
 function test_assistant_screen_links_wiring()
 {
@@ -238,6 +288,7 @@ function test_assistant_screen_links_wiring()
 	pg_assert_contains('ws_talk_screen_links_keep(', pg_test_function_source('ws_ai_deliver'), 'Pinegrap AI\'s answers are checked');
 	pg_assert_contains('ws_talk_screen_links_keep(', pg_test_function_source('ws_api_claude_answer'), 'and Claude\'s');
 	pg_assert_contains('ws_talk_screen_link_buttons(', pg_test_function_source('ws_talk_extras'));
+	pg_assert_contains('ws_talk_screens_named(', pg_test_function_source('ws_talk_screen_links_keep'), 'a screen named without a link gets one');
 	pg_assert_same(lang('Searched'), ws_talk_work_label('find_screen'));
 
 	$parts = implode("\n", array_slice(ws_talk_screens_parts(array('id' => 0), false), 0, 1));

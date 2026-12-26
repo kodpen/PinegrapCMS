@@ -1959,11 +1959,14 @@ function ws_message_item_tags_writer($viewer, $channel, $in_canvas = false)
  * @param bool   $by_app     ws_message_by_app()
  * @param bool   $assistants false: the registry's agents alone (a task note,
  *                           whose Claude, AI and MCP go through delegation.php)
+ * @param bool   $as_message the text is a message's own, whose tags ask
+ *                           whoever wrote it (a poll's question,
+ *                           ws_poll_ask_tags())
  * @return array ws_message_ask_assistants()'s shape
  */
-function ws_message_ask_item($viewer, $channel, $message_id, $old, $new, $by_app = false, $assistants = true)
+function ws_message_ask_item($viewer, $channel, $message_id, $old, $new, $by_app = false, $assistants = true, $as_message = false)
 {
-    if (((int) $message_id <= 0) || !ws_message_item_tags_writer($viewer, $channel)) {
+    if (((int) $message_id <= 0) || (!$as_message && !ws_message_item_tags_writer($viewer, $channel))) {
         return ws_message_asked_none();
     }
 
@@ -4082,7 +4085,10 @@ function ws_message_readable_rows($viewer, $where, $limit, $query = '')
             ORDER BY id DESC
             LIMIT 200");
 
-        foreach ($rows as $row) {
+        // A message is found by the words its reader is given of it.
+        $read = ws_rows_as_read($viewer, $rows);
+
+        foreach ($rows as $index => $row) {
             $id = (int) $row['channel_id'];
             $before = (int) $row['id'];
 
@@ -4095,8 +4101,7 @@ function ws_message_readable_rows($viewer, $where, $limit, $query = '')
                 }
             }
 
-            // An application finds a message by the words it is given of it.
-            if (($channels[$id] !== null) && (!isset($viewer['record_scopes']) || ws_change_scoped_found($viewer, $row, $query))) {
+            if (($channels[$id] !== null) && (($read[$index]['body'] === $row['body']) || ws_change_scoped_found($viewer, $row, $read[$index], $query))) {
                 $row['_channel'] = $channels[$id];
                 $visible[] = $row;
             }

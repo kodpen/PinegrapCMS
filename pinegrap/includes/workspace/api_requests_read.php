@@ -68,10 +68,11 @@ function ws_api_requests_present($viewer, $rows, $places, $waited = false)
  *               (file id => transcript), apps (id => name), askers (user id
  *               => viewer of a task's asker, null for a disabled or missing
  *               one), task_refs (ws_api_requests_tasks_ahead()), refs and asked
- *               (ws_api_requests_refs())
+ *               (ws_api_requests_refs()), polls (ws_poll_agent_requests())
  */
 function ws_api_requests_read($viewer, $rows, $places, $waited = false)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/poll_agent_votes.php');
     $messages = array();
     $parent_ids = array();
     $more_ids = array();
@@ -146,6 +147,9 @@ function ws_api_requests_read($viewer, $rows, $places, $waited = false)
         'askers'  => ws_api_requests_askers($asker_ids),
         'refs'    => array(),
         'asked'   => array(),
+        'polls'   => ws_poll_agent_requests(array_filter($rows, function ($row) use ($places) {
+            return $places[(int) $row['id']]['ok'];
+        })),
     );
 
     $read['task_refs'] = ws_api_requests_tasks_ahead(array_filter($rows, function ($row) use ($places) {

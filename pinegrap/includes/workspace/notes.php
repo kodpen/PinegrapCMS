@@ -2224,7 +2224,7 @@ function ws_note_from_message($viewer, $message)
         return array('ok' => true, 'error' => '', 'note_id' => $existing, 'existing' => true);
     }
 
-    $body = trim((string) $message['body']);
+    $body = trim((string) ws_rows_as_read($viewer, array($message))[0]['body']);
 
     // The file goes with it: the words of a text file, a link to anything
     // else.

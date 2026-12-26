@@ -29,4 +29,4 @@ description: The assistant names a screen as a link (Notes, Tasks, Planning Boar
 ## Tests?
 - `tests/assistant_screen_links_test.php`: the block, the panel gates, find_screen, the link check, the buttons, the wiring.
 
-Related: assistant-screen-rights.md, assistant-screen-block.md, assistant-talk-rules.md, ui/assistant-panel-cards.md, api/agent-guide-panel.md
+Related: assistant-screen-named.md, assistant-screen-rights.md, assistant-screen-block.md, assistant-talk-rules.md, ui/assistant-panel-cards.md, api/agent-guide-panel.md

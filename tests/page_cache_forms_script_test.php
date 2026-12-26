@@ -1,0 +1,230 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The script of a kept page's forms (assets/js/pg_form_values.js, run by Node
+ * with a window and a clock of its own): when it asks for the values, how it
+ * holds a press until they came, and when they are old.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+// Runs $scenario, which fills r, beside the script; null without Node.
+function page_cache_forms_script_run($scenario)
+{
+	$out = array();
+	$code = 1;
+
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgformvalues');
+	file_put_contents($file, "
+		var clock = 1000000, timers = [], calls = [], says = [], sent = [], r = {};
+		Date.now = function () { return clock; };
+		function setTimeout(f, ms) { timers.push({ f: f, at: clock + (ms || 0) }); return timers.length; }
+		function clearTimeout(n) { if (timers[n - 1]) { timers[n - 1].f = null; } }
+		function pass(ms) {
+			var end = clock + ms;
+			for (;;) {
+				var next = null;
+				timers.forEach(function (t) { if (t.f && t.at <= end && (!next || t.at < next.at)) { next = t; } });
+				if (!next) { break; }
+				clock = Math.max(clock, next.at); var f = next.f; next.f = null; f();
+			}
+			clock = end;
+		}
+		function CustomEvent(type, options) { this.type = type; this.detail = options.detail; }
+		function HTMLFormElement() {}
+		HTMLFormElement.prototype.submit = function () { sent.push([this.id, 'bare', this.token.value]); };
+		var winOn = {}, docOn = {};
+		var window = {
+			addEventListener: function (t, f) { winOn[t] = f; },
+			dispatchEvent: function (e) { says.push(e.detail.on); },
+			fetch: function (url, options) {
+				var call = { url: url, options: options };
+				calls.push(call);
+				return { then: function (read) { return { then: function (ok, no) {
+					call.answer = function (status, body) { var got = read({ ok: status === 200, json: function () { return body; } }); ok(got); };
+					call.fail = no;
+				} }; } };
+			}
+		};
+		function form(id, kind, action, kept) {
+			var f = new HTMLFormElement();
+			f.id = id; f.nodeName = 'FORM'; f.token = { value: '' };
+			f.getAttribute = function (k) { return { 'data-pg-values': kind, action: action }[k] || null; };
+			f.querySelector = function (s) { return s.indexOf('token') > 0 ? f.token : (kept === false ? null : {}); };
+			f.closest = function (s) { return s === 'form' ? f : null; };
+			f.requestSubmit = function (b) { press(f, b || null); };
+			return f;
+		}
+		function part(f, type) { return { type: type || 'submit', form: f, closest: function (s) { return s === 'form' ? null : this; }, click: function () { press(f, this); } }; }
+		// A press the script lets through is what the server gets.
+		function press(f, b, nameless) {
+			var gone = true;
+			winOn.submit({ target: f, submitter: nameless ? undefined : b, preventDefault: function () { gone = false; }, stopImmediatePropagation: function () {} });
+			if (gone) { sent.push([f.id, b ? b.type : null, f.token.value]); }
+		}
+		function touch(target, type) { docOn[type || 'focusin']({ target: target }); }
+		var cart = form('cart', 'cart', '/pinegrap/catalog_detail.php'), other = form('other', 'cart', '/pinegrap/catalog_detail.php'), all = [cart, other];
+		var document = {
+			visibilityState: 'visible',
+			currentScript: { getAttribute: function (k) { return k === 'data-url' ? '/pinegrap/form_values.php' : null; } },
+			addEventListener: function (t, f) { docOn[t] = f; },
+			querySelectorAll: function () { return all; }
+		};
+		function last() { return calls[calls.length - 1]; }
+		" . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_form_values.js') . "
+		" . $scenario . "
+		console.log(JSON.stringify(r));");
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+	pg_assert_same(0, $code, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
+
+	return json_decode(implode("\n", $out), true);
+}
+
+// Nothing at load; the first touch asks once, for every form of the page.
+function test_page_cache_forms_script_asks_at_the_first_touch()
+{
+	$r = page_cache_forms_script_run("
+		pass(60000); r.reading = calls.length;
+		touch(form('plain', '', '/x')); r.plain = calls.length;
+		touch(part(cart), 'pointerdown'); r.button = calls.length;
+		touch(part(other, 'text'), 'input'); r.second = calls.length;
+		r.how = [last().url, last().options.method, last().options.credentials, last().options.cache, last().options.body];
+		last().answer(200, { token: 'T', forms: {} }); r.filled = [cart.token.value, other.token.value];
+		touch(part(cart)); r.known = calls.length;
+		press(cart, part(cart)); r.sent = sent; r.says = says;");
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('reading' => 0, 'plain' => 0, 'button' => 1, 'second' => 1,
+		'how' => array('/pinegrap/form_values.php', 'POST', 'same-origin', 'no-store', 'forms=cart'),
+		'filled' => array('T', 'T'), 'known' => 1, 'sent' => array(array('cart', 'submit', 'T')), 'says' => array()), $r);
+}
+
+// A press before the values came waits and goes once, with its own button.
+function test_page_cache_forms_script_holds_a_press()
+{
+	$r = page_cache_forms_script_run("
+		var b = part(cart, 'image');
+		press(cart, b); r.held = sent.length; r.calls = calls.length;
+		press(cart, part(cart)); press(other, part(other)); r.again = [sent.length, calls.length];
+		pass(300); r.quiet = says.slice(); pass(200); r.slow = says.slice();
+		last().answer(200, { token: 'T' }); pass(0);
+		r.sent = sent.slice(); r.over = says.slice();
+		press(other, part(other)); r.next = sent.length;
+		// A browser whose submit event names no button.
+		docOn.visibilitychange(); docOn.click({ target: b }); press(cart, b, true); last().answer(200, { token: 'U' }); pass(0); r.nameless = sent[2];
+		// One without requestSubmit().
+		docOn.visibilitychange(); cart.requestSubmit = null; press(cart, b); last().answer(200, { token: 'V' }); pass(0); r.old = sent[3];
+		docOn.visibilitychange(); docOn.click({ target: cart }); press(cart, null); last().answer(200, { token: 'W' }); pass(0); r.bare = sent[4];");
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('held' => 0, 'calls' => 1, 'again' => array(0, 1), 'quiet' => array(), 'slow' => array(true),
+		'sent' => array(array('cart', 'image', 'T')), 'over' => array(true, false), 'next' => 2,
+		'nameless' => array('cart', 'image', 'U'), 'old' => array('cart', 'image', 'V'), 'bare' => array('cart', 'bare', 'W')), $r);
+}
+
+// A call that fails lets the form go empty: the server asks once more.
+function test_page_cache_forms_script_a_failed_call()
+{
+	$r = page_cache_forms_script_run("
+		press(cart, part(cart)); last().answer(429, null); pass(0); r.refused = sent[0];
+		press(cart, part(cart)); last().fail(); pass(0); r.lost = sent[1];
+		press(cart, part(cart)); last().answer(200, { token: '' }); pass(0); r.empty = sent[2];
+		press(cart, part(cart)); var late = last(); pass(9999); r.waiting = sent.length; pass(1); pass(0); r.gaveUp = sent[3];
+		late.answer(200, { token: 'late' }); r.late = cart.token.value;
+		press(cart, part(cart)); last().answer(200, { token: 'T' }); pass(0); r.after = sent[4];
+		window.fetch = null; docOn.visibilitychange(); press(cart, part(cart)); pass(0); r.noFetch = sent[5];");
+
+	if ($r === null) {
+		return;
+	}
+
+	$empty = array('cart', 'submit', '');
+	pg_assert_same(array('refused' => $empty, 'lost' => $empty, 'empty' => $empty, 'waiting' => 3, 'gaveUp' => $empty, 'late' => '',
+		'after' => array('cart', 'submit', 'T'), 'noFetch' => $empty), $r);
+}
+
+// Ten minutes, Back from the browser's history, a tab shown again.
+function test_page_cache_forms_script_values_grow_old()
+{
+	$r = page_cache_forms_script_run("
+		function get(t) { last().answer(200, { token: t }); pass(0); }
+		touch(cart); get('A'); pass(599999); press(cart, part(cart)); r.inTime = sent[0];
+		pass(1); press(cart, part(cart)); r.old = [sent.length, calls.length]; get('B'); r.renewed = sent[1];
+		winOn.pageshow({ persisted: false }); press(cart, part(cart)); r.firstShow = sent[2];
+		winOn.pageshow({ persisted: true }); press(cart, part(cart)); r.back = calls.length; get('C'); r.backSent = sent[3];
+		document.visibilityState = 'hidden'; docOn.visibilitychange(); press(cart, part(cart)); r.hidden = calls.length;
+		document.visibilityState = 'visible'; docOn.visibilitychange(); touch(cart); r.tab = calls.length;");
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('inTime' => array('cart', 'submit', 'A'), 'old' => array(1, 2), 'renewed' => array('cart', 'submit', 'B'),
+		'firstShow' => array('cart', 'submit', 'B'), 'back' => 3, 'backSent' => array('cart', 'submit', 'C'), 'hidden' => 3, 'tab' => 4), $r);
+}
+
+// A site form waits three seconds from its values, a cart form does not.
+function test_page_cache_forms_script_a_site_form_is_not_too_fast()
+{
+	$r = page_cache_forms_script_run("
+		var site = form('site', 'form:12', '/pinegrap/custom_form.php'); all.push(site);
+		press(site, part(site)); r.asked = last().options.body; last().answer(200, { token: 'T' });
+		pass(2999); r.early = sent.length; pass(1); r.sent = sent[0];
+		press(site, part(site)); r.later = sent.length;
+		winOn.pageshow({ persisted: true }); touch(site); last().answer(200, { token: 'U' }); pass(1000);
+		press(site, part(site)); r.fast = sent.length; pass(2000); r.waited = sent[2];
+		winOn.pageshow({ persisted: true }); press(site, part(site)); last().answer(429, null); pass(0); r.failed = sent[3];");
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('asked' => 'forms=' . rawurlencode('cart,form:12'), 'early' => 0, 'sent' => array('site', 'submit', 'T'), 'later' => 2,
+		'fast' => 2, 'waited' => array('site', 'submit', 'U'), 'failed' => array('site', 'submit', '')), $r);
+}
+
+// The token goes to no form but a kept page's own that posts to this site.
+function test_page_cache_forms_script_fills_only_its_own_forms()
+{
+	$r = page_cache_forms_script_run("
+		var away = form('away', 'cart', 'https://evil.test/pinegrap/catalog_detail.php'), rel = form('rel', 'cart', '//evil.test/pinegrap/x.php'),
+			deep = form('deep', 'cart', '/pinegrap/../x/y.php'), drawn = form('drawn', 'cart', '/pinegrap/catalog_detail.php', false);
+		drawn.token.value = 'own'; all = [cart, away, rel, deep, drawn];
+		[away, rel, deep, drawn].forEach(function (f) { touch(f); press(f, null); }); r.calls = calls.length; r.sent = sent.length;
+		touch(cart); last().answer(200, { token: 'T' });
+		r.values = all.map(function (f) { return f.token.value; });");
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('calls' => 0, 'sent' => 4, 'values' => array('T', '', '', '', 'own')), $r);
+}

@@ -32,7 +32,7 @@ function designer_ai_calls_load()
 	}
 
 	$loaded = true;
-	$copied = array('pg_design_ai_panel', 'pg_design_ai_call_ids', 'pg_design_ai_call_open', 'pg_design_ai_request_open', 'pg_design_ai_proposal_open', 'pg_design_ai_made_by',
+	$copied = array('pg_design_ai_panel', 'pg_design_ai_call_ids', 'pg_design_ai_call_open', 'pg_design_ai_request_open', 'pg_design_ai_proposal_open', 'pg_design_ai_made_by', 'pg_design_ai_proposal_app',
 		'pg_design_ai_left_in_channel', 'pg_design_ai_words_open', 'pg_design_ai_change_for', 'pg_design_ai_changes_for', 'pg_design_ai_card_change_only',
 		'pg_design_ai_picture_open', 'pg_design_ai_linked_request');
 	$ran = '$GLOBALS["calls"]["ran"][] = __FUNCTION__; ';
@@ -102,10 +102,10 @@ function designer_ai_calls_site()
 
 	foreach (array(1 => array(70, 90, 0, 0), 2 => array(5, 91, 0, 0), 3 => array(70, 92, 8, 0), 4 => array(70, 93, 0, 8), 5 => array(0, 0, 0, 0), 7 => array(6, 94, 0, 0)) as $id => $at) {
 		$requests[$id] = array('id' => $id, 'requested_by' => 3, 'channel_id' => $at[0], 'task_id' => $at[2], 'note_id' => $at[3], 'page_id' => 4, 'node_id' => '');
-		$proposals[10 + $id] = array('id' => 10 + $id, 'request_id' => $id, 'requested_by' => 3, 'channel_id' => $at[0], 'message_id' => $at[1], 'page_id' => 4, 'app_id' => 40 + $id, 'ops' => '[]');
+		$proposals[10 + $id] = array('id' => 10 + $id, 'request_id' => $id, 'requested_by' => 3, 'channel_id' => $at[0], 'message_id' => $at[1], 'page_id' => 4, 'agent' => 'claude', 'app_id' => 40 + $id, 'ops' => '[]');
 	}
 
-	$proposals[16] = array('id' => 16, 'request_id' => 0, 'requested_by' => 3, 'channel_id' => 0, 'message_id' => 0, 'page_id' => 4, 'ops' => '[]');
+	$proposals[16] = array('id' => 16, 'request_id' => 0, 'requested_by' => 3, 'channel_id' => 0, 'message_id' => 0, 'page_id' => 4, 'agent' => 'app', 'app_id' => 46, 'ops' => '[]');
 	$base = defined('PATH') ? (string) PATH : '/';
 
 	foreach (array(31 => 11, 32 => 12) as $file => $proposal) {

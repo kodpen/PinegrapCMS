@@ -17,6 +17,7 @@ module: form_record_account
 
 ## What about a form with a fee?
 - What it gives (folder, membership) goes at the payment to the account the form opened: `forms.gives_waiting` holds it as `account`, and the record still names nobody.
+- A guest's order joins the account of its address, its records do not: staff give them on Edit Submitted Form (`record-given-to-an-account.md`).
 - An address with an account keeps the paid link (`form_paid_link.php`), a writer of its own: it asks for the sign-in and gives the record with the gift.
 
 ## Does a rule that counts at the send tell the two apart?
