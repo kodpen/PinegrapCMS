@@ -57,6 +57,7 @@ function db_values($sql)
 	return is_array($rows) ? array_map(function ($row) { return reset($row); }, $rows) : $rows;
 }
 
+function get_absolute_time($properties) { return date('Y-m-d', $properties['timestamp']); }
 function db_value($sql) { $rows = db_values($sql); return $rows ? $rows[0] : null; }
 function db($sql) { global $run_db; $run_db->exec($sql); }
 function e($value) { return str_replace("'", "''", (string) $value); }

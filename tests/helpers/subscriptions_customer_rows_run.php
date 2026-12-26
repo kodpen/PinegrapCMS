@@ -33,7 +33,7 @@ $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $address = 'ship_to_name TEXT, salutation TEXT, first_name TEXT, last_name TEXT, company TEXT, address_1 TEXT, address_2 TEXT, city TEXT, state TEXT, zip_code TEXT, country TEXT, phone_number TEXT';
 $pdo->exec("CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, short_description TEXT, selection_type TEXT)");
-$pdo->exec("CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INTEGER, ship_to_id INTEGER, product_name TEXT, recurring_start_date TEXT, recurring_number_of_payments INTEGER)");
+$pdo->exec("CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INTEGER, ship_to_id INTEGER, product_name TEXT, recurring_start_date TEXT, recurring_number_of_payments INTEGER, product_title TEXT NOT NULL DEFAULT '')");
 $pdo->exec("CREATE TABLE ship_tos (id INTEGER PRIMARY KEY, shipping_method_id INTEGER, district TEXT, " . $address . ")");
 $pdo->exec("CREATE TABLE address_book (id INTEGER PRIMARY KEY, user INTEGER, " . $address . ")");
 $pdo->exec("CREATE TABLE subscriptions (id INTEGER PRIMARY KEY, user_id INTEGER, product_id INTEGER, order_id INTEGER, order_item_id INTEGER, driver TEXT, status TEXT, period TEXT,
@@ -71,7 +71,7 @@ foreach (json_decode((string) $argv[1], true) as $part) {
 		// Every third one goes to the chosen entry, every third to an entry
 		// that is another customer's, the rest where the first order went.
 		$pdo->exec("INSERT INTO ship_tos (id, shipping_method_id, district, first_name, address_1, city) VALUES (" . $id . ", 2, 'Alsancak', 'Ada', 'First Street " . $id . "', 'Izmir')");
-		$pdo->exec("INSERT INTO order_items VALUES (" . $id . ", " . $id . ", " . $id . ", 'BOX', '', 0)");
+		$pdo->exec("INSERT INTO order_items (id, order_id, ship_to_id, product_name, recurring_start_date, recurring_number_of_payments) VALUES (" . $id . ", " . $id . ", " . $id . ", 'BOX', '', 0)");
 		$pdo->exec("INSERT INTO subscriptions VALUES (" . $id . ", 3, 44, " . $id . ", " . $id . ", 'stripe', '" . $part[0] . "', 'monthly', 1000, 'USD', "
 			. (($part[0] === 'held') ? 0 : strtotime('+10 days')) . ", 0, '4242', " . strtotime('-20 days') . ", 0, 0, " . array(0, 5, 6)[$id % 3] . ")");
 
