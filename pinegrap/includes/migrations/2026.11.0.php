@@ -414,7 +414,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_booking_resources();      // 11.0.425
 	upgrade_2026_11_0_file_version_artifact();  // 11.0.426
 	upgrade_2026_11_0_ai_change_chains();       // 11.0.427
-	upgrade_2026_11_0_order_staff_note();       // 11.0.428
+	upgrade_2026_11_0_order_staff_note();       // 11.0.430
 
 }
 
@@ -15314,7 +15314,7 @@ function upgrade_2026_11_0_ai_change_chains() {
 
 }
 
-// 11.0.428 - orders.staff_note, what the staff write on an order for each
+// 11.0.430 - orders.staff_note, what the staff write on an order for each
 // other; no buyer reads it. orders.return_paid, what a return paid on the order
 // it is exchanged for, in minor units. Both in one ALTER: where the server
 // cannot add them in place, the orders are copied once.
