@@ -76,9 +76,11 @@ function pg_units_parcel_carries($to_send, $sent, array $parts, $packed = null)
  * @param int  $ship_to_id
  * @param bool $left the parcel left already: a line with a shipped quantity
  *                   is not asked, any other is read as it stood before
+ * @param array|null $units the order's lines (pg_orders_units_to_send()), for
+ *                   a screen that read them; null reads them now
  * @return array order_items.id => units, only the lines that are short
  */
-function pg_units_parcel_short($ship_to_id, $left = false)
+function pg_units_parcel_short($ship_to_id, $left = false, $units = null)
 {
     $ship_to_id = (int) $ship_to_id;
 
@@ -126,7 +128,7 @@ function pg_units_parcel_short($ship_to_id, $left = false)
         }
     }
 
-    $units = pg_orders_units_to_send(array($order_id))[$order_id] ?? array();
+    $units = is_array($units) ? $units : (pg_orders_units_to_send(array($order_id))[$order_id] ?? array());
     $asked = array();
     $short = array();
     $whole = array();
@@ -511,13 +513,14 @@ function pg_units_left_saved_text($units)
  * door that calls the address shipped counts no line above it
  * (pg_shipping_full_items(), pg_shipping_sent_items()).
  *
- * @param array $items      order_items rows: id, shipped_quantity
- * @param int   $ship_to_id
+ * @param array      $items      order_items rows: id, shipped_quantity
+ * @param int        $ship_to_id
+ * @param array|null $units      as pg_units_parcel_short() takes them
  * @return array
  */
-function pg_units_held_lines(array $items, $ship_to_id)
+function pg_units_held_lines(array $items, $ship_to_id, $units = null)
 {
-    $short = pg_units_parcel_short($ship_to_id);
+    $short = pg_units_parcel_short($ship_to_id, false, $units);
 
     foreach ($items as $i => $item) {
         if (isset($short[(int) $item['id']])) {

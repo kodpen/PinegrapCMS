@@ -1020,6 +1020,18 @@ if (!$_POST) {
         // is gone falls back to the code itself.
         $arrival_date_names = pg_order_view_arrival_names(pg_order_view_arrival_codes($ship_tos));
 
+        // What every address below asks of the whole order, read once.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
+        $order_units = $ship_to_exists ? (pg_orders_units_to_send(array($id))[(int) $id] ?? array()) : array();
+        $ship_marks_read = $ship_to_exists ? pg_order_ship_marks_read($id, 0, $order_units) : null;
+        $delivery_read = $ship_to_exists ? pg_delivery_told_order_read($id, $order_units) : null;
+
+        // What whoever packs is told of the addresses' lines: units not in
+        // the shop yet, a trial box nothing was paid for.
+        $line_states = pg_pack_order_view_states(array_column($ship_tos, 'ship_to_id'));
+
         // loop through all ship tos
         foreach ($ship_tos as $key => $recipient) {
             // if ship to is a real ship to, prepare header with ship to information
@@ -1340,7 +1352,7 @@ if (!$_POST) {
                 // typed here. Drawn while the address has a line to ship and
                 // no number its customer was told of (pg_order_ship_mark_offered()),
                 // with the line saying whether the customer is e-mailed.
-                $ship_mark = pg_order_ship_mark_read($id, $ship_to_id);
+                $ship_mark = pg_order_ship_mark_read($id, $ship_to_id, $ship_marks_read);
 
                 $ship_mark_waits = (is_array($ship_mark) && ($ship_mark['waits'] > 0))
                     ? '<p class="form-text fg-secondary mb-0" data-pg-ship-waits><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>' . h(pg_units_waiting_text($ship_mark['waits'])) . '</p>'
@@ -1365,8 +1377,7 @@ if (!$_POST) {
 
                   // Goods arrived but the delivery was not announced, for a
                   // reason only staff can settle: why, and "Mark as delivered".
-                  require_once(dirname(__FILE__) . '/includes/fn/delivery_told.php');
-                  $output_ship_mark .= pg_delivery_told_card($id, $ship_to_id, $status);
+                  $output_ship_mark .= pg_delivery_told_card($id, $ship_to_id, $status, $delivery_read);
                 }
 
                 // If the shipping method still exists, then show name and code and link to it.
@@ -1577,11 +1588,6 @@ if (!$_POST) {
                 $head_addresses[(int) $ship_tos[$key]['ship_to_id']]['lines'] = $order_items;
             }
             
-            // What whoever packs is told of the address's lines: units not in
-            // the shop yet, a trial box nothing was paid for.
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
-            $line_states = pg_pack_order_view_states(array((int) $ship_tos[$key]['ship_to_id']));
-
             // loop through order items in order to output them
             foreach ($order_items as $order_item) {
                 $order_item_id = $order_item['id'];
