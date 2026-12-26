@@ -191,8 +191,6 @@ function ws_channel_briefing($viewer, $channel, $membership)
         WHERE channel_id = '" . $channel_id . "' AND user_id <> '" . $me . "' AND joined_at >= '" . ($now - 3 * 86400) . "'
         ORDER BY joined_at DESC LIMIT 1");
 
-    $members = (int) db_value("SELECT COUNT(*) FROM ws_channel_members WHERE channel_id = '" . $channel_id . "'");
-
     // What happened since the last visit beyond the bare count of messages:
     // decisions, tasks handed over or finished, a customer who wrote, an
     // approval waiting. When there is any of that, it is said in one line
@@ -208,6 +206,9 @@ function ws_channel_briefing($viewer, $channel, $membership)
     $readings = array();
 
     if ($first_visit) {
+        // Only the welcome says how many people talk here.
+        $members = (int) db_value("SELECT COUNT(*) FROM ws_channel_members WHERE channel_id = '" . $channel_id . "'");
+
         if ((string) $channel['topic'] !== '') {
             $readings[] = ($members === 1)
                 ? lang(array('string' => 'Welcome to {var:1}: {var:2}. One person talks here.', 'vars' => array($name, $channel['topic'])))

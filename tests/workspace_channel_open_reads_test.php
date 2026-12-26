@@ -311,6 +311,21 @@ PHP
 	pg_assert_contains('$last_read, $new[\'rows\'])', pg_test_function_source('ws_channel_briefing'));
 }
 
+// How many people talk in the channel is said in the welcome alone, and read
+// for it alone: every other opening asks one query less.
+function test_workspace_channel_open_reads_people_counted_for_the_welcome()
+{
+	$source = pg_test_function_source('ws_channel_briefing');
+	$count = 'SELECT COUNT(*) FROM ws_channel_members';
+
+	pg_assert_same(1, substr_count($source, $count), 'counted in one place');
+
+	$welcome = strpos($source, 'if ($first_visit) {');
+
+	pg_assert_true(($welcome !== false) && (strpos($source, $count) > $welcome), 'inside the welcome');
+	pg_assert_true(strpos($source, $count) < strpos($source, 'Welcome to {var:1}'), 'before the words that say it');
+}
+
 // The settings texts a channel needs, read together; one read stays read.
 function test_workspace_channel_open_reads_settings_texts_together()
 {
