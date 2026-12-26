@@ -179,6 +179,45 @@ function test_workspace_assist_site_card_html()
 	pg_assert_contains('Only an administrator can change this.', $html);
 }
 
+// The row says what the list does, then how many records are on it.
+function test_workspace_assist_site_card_says_what_do_not_touch_does()
+{
+	$line = 'An assistant job in a flow reads these records at most and never changes them';
+	$v = array(
+		'settings' => ws_assist_site_defaults(), 'today' => array(), 'never' => array(), 'areas' => array(),
+		'admin'    => true, 'form' => 'pg_settings_modal_form', 'in_dialog' => true,
+	);
+	$html = ws_assist_site_card_html($v);
+	pg_assert_contains('<span class="pg-value-row-line">' . $line . ' · None yet</span>', $html);
+
+	$v['never'] = array(array('key' => 'page:4', 'label' => 'Home'), array('key' => 'form:9', 'label' => 'Blog'));
+	$html = ws_assist_site_card_html($v);
+	pg_assert_contains('<span class="pg-value-row-line">' . $line . ' · On the list: 2</span>', $html);
+	pg_assert_contains('>Home</span>', $html, 'and names them');
+	pg_assert_false(strpos($html, 'None yet') !== false);
+
+	// What the sentence says is the gate's answer, whatever else allows it.
+	$facts = array('may_read' => true, 'may_change' => true, 'never' => true, 'kind_level' => 'apply', 'action_level' => 'apply', 'inside' => true,
+		'ceiling' => 'apply', 'action' => 'update', 'tier3_box' => true, 'tier3_site' => true, 'may_publish' => true);
+	pg_assert_same('read', ws_assist_gate_answer($facts));
+	pg_assert_same('apply', ws_assist_gate_answer(array('never' => false) + $facts));
+}
+
+// In Turkish an imperative reads as "the touch list": the name says that the
+// records are not to be touched, in the card, the box and the search words.
+function test_workspace_assist_site_card_do_not_touch_in_turkish()
+{
+	$words = array();
+
+	foreach (array('a', 'd', 'w') as $shard) {
+		$words += (array) json_decode((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/tr/' . $shard . '.json'), true);
+	}
+
+	pg_assert_same('Dokunulmayacak kayıtlar', $words['Do not touch']);
+	pg_assert_same('Dokunulmayacaklara ekle', $words['Add to "Do not touch"']);
+	pg_assert_contains('dokunulmayacak kayıtlar', $words['workspace, flows, assistant jobs, stop all, do not touch, token share, outside assistants']);
+}
+
 function test_workspace_assist_site_card_read_where_the_box_reads()
 {
 	$jobs = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assist_jobs.php');

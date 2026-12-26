@@ -136,6 +136,7 @@ function cart_link_reset_billing_calls($order_id, $order = null, $user_id = 0)
 		. <<<'PHP'
 $GLOBALS['calls'] = array();
 function pg_db_not_keeping($work) { return $work(); }
+function pg_schema_has($table, $column) { return true; }
 function db_q($sql, array $params = array()) { $GLOBALS['calls'][] = array(preg_replace('/\s+/', ' ', trim($sql)), $params); return true; }
 function db_item($sql) { return $GLOBALS['order']; }
 function db_items($sql) { return array(); }

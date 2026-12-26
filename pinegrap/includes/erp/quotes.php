@@ -28,6 +28,7 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_search.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf.php');
 
 if (!defined('ERP_QUOTE_VALID_DAYS')) {
     define('ERP_QUOTE_VALID_DAYS', 30);
@@ -371,7 +372,11 @@ function erp_quote_save($data, $quote_id, $user_id, $shown_hash = '')
     }
 
     $header = $built_header['header'];
-    $built = erp_manual_lines_build($data['lines'] ?? array(), pg_currency_minor_step($header['currency']));
+
+    // A caller that does not know the on-behalf mark leaves the stored one.
+    $stored_quote = ((int) $quote_id > 0) ? erp_quote((int) $quote_id) : null;
+    $data['lines'] = erp_on_behalf_fill_lines($data['lines'] ?? array(), is_array($stored_quote) ? erp_quote_lines($stored_quote) : array());
+    $built = erp_manual_lines_build($data['lines'], pg_currency_minor_step($header['currency']));
 
     if ($built['error'] !== '') {
         return $fail($built['error'], $built['field']);
@@ -673,7 +678,7 @@ function erp_quote_invoice_data($quote, $user_id)
     $data['due_date'] = '';
     $data['series'] = defined('ERP_DEFAULT_SERIES') ? ERP_DEFAULT_SERIES : 'PGF';
     $data['created_by'] = (int) $user_id;
-    $data['lines'] = erp_quote_lines_known(erp_quote_lines($quote))['lines'];
+    $data['lines'] = erp_on_behalf_as_stored(erp_quote_lines_known(erp_quote_lines($quote))['lines']);
     $data['quote_id'] = (int) $quote['id'];
 
     if (strtoupper((string) $quote['currency']) !== $base) {

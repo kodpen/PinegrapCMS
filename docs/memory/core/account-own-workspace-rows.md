@@ -18,7 +18,7 @@ module: user_write, privacy_own_tables, user_left_behind
 - Edit User's Delete and the users list's Delete Selected say it before the delete: "Notes nobody else can open are deleted for good: 3." The count asks the deletion's own condition. The `/users` API says it in its description.
 
 ## And to their Data tables?
-- Owner (2026-12-26): at an erasure the tables nobody else opens are deleted, like the notes; at an account's deletion they are not.
+- Owner (2026-12-26): at an erasure the tables nobody else opens are deleted, like the notes; at an account's deletion the one who deletes answers for each (`workspace/data-tables-of-deleted-account.md`).
 - `pg_privacy_own_tables_erase()` (`includes/fn/privacy_own_tables.php`), entry `ws_wtables` of `pg_privacy_erase_tables()`, "Own data tables" in the dry run; one in the bin goes too, with columns, rows and shares (`ws_wtable_delete_final()`).
 - A table stays when it belongs to a public or private channel that is there, is shared with a channel or a person who is there, or has any site access above Nobody: a page may show it.
 

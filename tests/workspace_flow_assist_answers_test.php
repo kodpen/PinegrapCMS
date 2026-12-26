@@ -120,6 +120,33 @@ function test_workspace_flow_assist_answers_replaced()
 	pg_assert_contains('ws_assist_replace_older(', workspace_flow_assist_answers_test_source('ws_assist_answered'));
 }
 
+// The steps of one chain may touch one record and never replace each other; a
+// chain that loses one waiting step loses them all.
+function test_workspace_flow_assist_answers_replaced_chain()
+{
+	$row = array('record_type' => 'page', 'record_id' => 4, 'status' => 'pending');
+	$chain = array(
+		array('id' => 3, 'chain_id' => 7) + $row,
+		array('id' => 4, 'chain_id' => 7, 'record_id' => 5) + $row,
+		array('id' => 5, 'chain_id' => 7) + $row,
+	);
+	$single = array('id' => 2, 'chain_id' => 0, 'record_id' => 6) + $row;
+
+	pg_assert_same(array(), ws_assist_replaced_ids($chain, $chain), 'its own steps');
+
+	$new = array('id' => 9, 'chain_id' => 0, 'record_id' => 5) + $row;
+	pg_assert_same(array(3, 4, 5), ws_assist_replaced_ids(array_merge(array($single), $chain, array($new)), array($new)), 'whole, and nothing beside it');
+
+	$chain[0]['status'] = 'applied';
+	pg_assert_same(array(4, 5), ws_assist_replaced_ids($chain, array($new)), 'what ran stays');
+
+	$other = array('id' => 9, 'chain_id' => 8) + $row;
+	pg_assert_same(array(4, 5), ws_assist_replaced_ids($chain, array($other)), 'by another chain');
+	pg_assert_same(array(2), ws_assist_replaced_ids(array($single), array(array('id' => 9, 'chain_id' => 8, 'record_id' => 6) + $row)), 'a single one by a chain');
+
+	pg_assert_contains("pg_schema_has('ws_ai_changes', 'chain_id')", workspace_flow_assist_answers_test_source('ws_assist_replace_older'));
+}
+
 // Open questions hold the job open until its decision time ends; then it
 // ends "Has a question" as before.
 function test_workspace_flow_assist_answers_job_holds()

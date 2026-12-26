@@ -163,7 +163,8 @@ function pg_privacy_export_seed(array $input)
 
 /**
  * A Fediverse account address as comments.remote_actor holds it: an http or
- * https address without its fragment, at most 255 characters. Pure.
+ * https address without its fragment, at most 255 characters, its host
+ * lower-case as the stored rows have it. Pure.
  *
  * @param mixed $value
  * @return string '' when it is not one
@@ -181,7 +182,9 @@ function pg_privacy_normalize_actor($value)
         return '';
     }
 
-    return $value;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub.php');
+
+    return pg_ap_address($value);
 }
 
 /**
@@ -1061,11 +1064,24 @@ function pg_privacy_export_collect(array $found, $operator_id = 0)
 
         if ($return_ids && pg_schema_has('order_return_items', 'return_id')) {
             $lines = array();
+            $parts = array();
+
+            // What came back of each set and what the person kept of it.
+            if (pg_schema_has('order_return_item_parts')) {
+                foreach ((array) db_items("SELECT order_return_item_parts.* FROM order_return_item_parts INNER JOIN order_return_items ON order_return_items.id = order_return_item_parts.return_item_id WHERE " . _pg_privacy_export_in('order_return_items.return_id', $return_ids) . " ORDER BY order_return_item_parts.id") as $row) {
+                    $parts[(int) $row['return_item_id']][] = $row;
+                }
+            }
 
             // Beside the numbers, what the person wrote on the pieces that
             // came back (includes/fn/return_pieces.php).
             foreach (pg_return_pieces_lines((array) db_items("SELECT * FROM order_return_items WHERE " . _pg_privacy_export_in('return_id', $return_ids) . " ORDER BY id")) as $row) {
                 $row['piece_answers'] = pg_return_pieces_told($row);
+
+                if (isset($parts[(int) $row['id']])) {
+                    $row['parts'] = $parts[(int) $row['id']];
+                }
+
                 unset($row['forms'], $row['texts'], $row['pieces_held']);
                 $lines[(int) $row['return_id']][] = $row;
             }
@@ -1078,6 +1094,12 @@ function pg_privacy_export_collect(array $found, $operator_id = 0)
 
     if (pg_schema_has('order_refunds', 'order_id')) {
         $sections['refunds'] = _pg_privacy_export_select("SELECT * FROM order_refunds WHERE " . _pg_privacy_export_in('order_id', $order_ids) . " ORDER BY id", $order_ids);
+    }
+
+    // The refunds asked of the payment services, without the staff and the
+    // refund's own name at the service.
+    if (pg_schema_has('order_refund_attempts', 'order_id')) {
+        $sections['refund_attempts'] = _pg_privacy_export_select("SELECT id, order_id, return_id, order_refund_id, created_at, settled_at, amount, payment_service, status, reference, message, source, details FROM order_refund_attempts WHERE " . _pg_privacy_export_in('order_id', $order_ids) . " ORDER BY id", $order_ids);
     }
 
     // The proofs of the orders' lines, without the staff who sent or approved

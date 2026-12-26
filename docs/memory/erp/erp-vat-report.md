@@ -5,11 +5,11 @@ description: ERP VAT report: the one place tax totals are added up (vat_report.p
 
 ## Where are tax totals added up?
 - Only in `includes/erp/vat_report.php`: `erp_vat_add_document()` and `erp_vat_add_expense()` fill an `erp_vat_bucket()`, `erp_vat_sorted()` orders it (sales, sales returns, purchases, returns to suppliers, expenses; lower rate first; tax paid at import: erp-expense-tax-only). The screen (`erp_vat_report.php`, `erp_vat_report()`), its workbook (`erp_vat_workbook()`) and the accountant pack's VAT sheet all use them, so the three agree.
-- Never add VAT up in another loop; a new tax source goes in here (and into the pack: erp-accountant-pack.md).
+- Never add VAT up in another loop; a new tax source goes in here (and the pack: erp-accountant-pack.md).
 
 ## What are the figures?
-- Calculated = sales − sales returns. Deductible = purchases − returns to suppliers + the VAT of expenses whose VAT is taken back (`tax_deductible = 1`); the VAT of the rest is a cost and stays out.
-- Difference: `erp_vat_difference($calculated, $deductible, $withheld_sales)` (`includes/erp/rules.php`); the VAT withheld on sales comes off only while `erp_vat_net_withholding()` is on (erp-accounting-rules.md). Caption: `erp_vat_difference_label()`. Never subtract it by hand elsewhere.
+- Calculated = sales − sales returns. Deductible = purchases − returns to suppliers + the VAT of expenses whose VAT is taken back (`tax_deductible = 1`); the VAT of the rest is a cost. Out too: a purchase line marked `on_behalf`.
+- Difference: `erp_vat_difference($calculated, $deductible, $withheld_sales)` (`includes/erp/rules.php`); the VAT withheld on sales comes off only while `erp_vat_net_withholding()` is on (erp-accounting-rules.md). Caption: `erp_vat_difference_label()`. Never subtract it by hand.
 - The second tax is reported apart and never enters the difference: a line's VAT is `tax_total − tax2_amount`.
 - Base currency throughout. Foreign lines convert via `erp_vat_line_bases()` (rounding gap on the last line), so By rate adds up to the Summary; returns: erp-vat-report-returns-rest.md. Drafts count for nothing; a cancelled document or expense is listed and marked, never in a total.
 - Expenses come from `erp_expenses_period($from, $to)` (`includes/erp/expenses.php`): every expense of the period, oldest first, no cap; the accountant pack reads the same. Never `erp_expenses_list()`: it serves the list screen, stops at 5000 rows newest first, and a period with more lost its oldest. Test: `tests/erp_vat_report_expense_cap_test.php`.

@@ -100,6 +100,9 @@ function test_company_tax_number_old_iban_is_looked_for()
 {
 	pg_assert_same(array('TR330006100519786457841326', 'TR33 0006 1005 1978 6457 8413 26'), pg_company_iban_written('tr33 0006 1005 1978 6457 8413 26'), 'in one piece and in fours');
 	pg_assert_same(array(), pg_company_iban_written(''), 'a drawer has none');
+	pg_assert_same(array('003012341234567', '003 01234 1234567'), pg_company_iban_written(' 003 01234 1234567 '), 'an account number in one piece and as entered');
+	pg_assert_same(array(), pg_company_iban_written('12-34'), 'too short to be looked for');
+	pg_assert_same(array(), pg_company_iban_changed_lines('003 01234 1234567', '00301234-1234567'), 'the same account number, written otherwise');
 	pg_assert_same(array(), pg_company_iban_changed_lines('TR33 0006 1005 1978 6457 8413 26', 'TR330006100519786457841326'), 'the same account, written otherwise');
 	pg_assert_same(array(), pg_company_iban_changed_lines('', 'TR330006100519786457841326'), 'an account that gets its first IBAN');
 

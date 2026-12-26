@@ -117,6 +117,7 @@ foreach (array(
 require_once(PG_FUNCTIONS_DIR . '/includes/authentication.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/unspaced_text.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_erased_marks.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/software_languages.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_unasked.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms.php');

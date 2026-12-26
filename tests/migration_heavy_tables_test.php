@@ -48,6 +48,7 @@ function test_migration_heavy_tables_2026_11_0_lists_the_rebuilt_growing_tables(
 		'shipping_tracking_numbers' => "install_add_index('shipping_tracking_numbers', 'uk_parcel'",
 		'user'                      => "install_add_column('user', 'user_disabled_at'",
 		'files'                     => "'storage_key' =>",
+		'comments'                  => "array('comments', 'remote_actor')",
 		'address_book'              => "'address_book' => array('address_1', 'address_2')",
 		'visitor_content_hourly'    => "'visitor_content_hourly', 'idx_item_date_views'",
 		'email_recipients'          => "'email_recipients', 'idx_campaign_complete'",

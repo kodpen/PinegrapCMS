@@ -8,7 +8,7 @@ description: The one order in which ERP writes lock their rows (tills, invoices,
 2. Tills (`erp_cash_accounts`), all of them at once.
 3. A bank statement line; the till movement (`erp_cash_transactions`) of a receipt being cancelled or allocated.
 4. Invoices, all of them at once; a return's own invoice together with the return.
-5. The number series (`erp_next_number()`).
+5. The number series (`erp_next_number()`), a receipt's too; a step that locks the account itself before `erp_post_receipt()` calls `erp_receipt_series_lock()` first.
 6. The account (`erp_accounts`), then its ledger rows, settlements, stock costs, the order.
 - `erp_lock_rows($table, $ids)` (`includes/erp/ledger.php`) locks rows by ascending id. `erp_account_post()` and `erp_cash_post()` call it for the account and the till before they insert.
 - A step that posts to an account and then changes an invoice locks that invoice first, before the post.

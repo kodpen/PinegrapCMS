@@ -440,9 +440,56 @@ function pg_product_attribute_form_row_parts()
         . '<button type="button" class="pg-icon-button pg-icon-button-sm option_second_remove" aria-label="' . h(lang('Remove the second color')) . '" title="' . h(lang('Remove the second color')) . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button>'
         . '</span></div>'
         . '<div class="option_picture" style="flex:1 1 16rem; min-width:0;"' . $kinds[PG_ATTRIBUTE_KIND_SWATCH] . '>' . pg_product_attribute_form_picture('__row__') . '</div>'
+        . (pg_product_attribute_meaning_value_ready() ? '<select class="option_meaning pg-input w-auto" style="flex:0 1 13rem; min-width:0;" aria-label="' . h(lang('Sent to Google as')) . '" hidden></select>' : '')
         . '<span class="option_pictured pg-text-meta" data-pg-attr-roles="' . h(PG_ATTRIBUTE_ROLE_VIEW) . '"></span>'
         . '<span class="option_first pg-pill pg-tone-teal" data-pg-attr-roles="' . h(PG_ATTRIBUTE_ROLE_VIEW) . '">' . h(lang('Shown first')) . '</span>'
         . '</template>';
+}
+
+/**
+ * The lines under the options of an attribute whose meaning takes fixed
+ * values alone: what the row's list is for, and the options tied to none,
+ * which the script names while they are typed.
+ *
+ * @return string
+ */
+function pg_product_attribute_form_meaning_lines()
+{
+    return !pg_product_attribute_meaning_value_ready() ? '' : '
+                                        <div id="option_meaning_help" class="pg-field-help" hidden>' . h(lang('Google takes only fixed values here. Choose which of them each option is; what it is called in your shop stays as it is.')) . '</div>
+                                        <div id="option_meaning_open" class="pg-field-help" hidden>' . h(lang('No value chosen yet, so these are not sent to Google:')) . ' <strong></strong></div>
+                                        <button type="button" id="option_meaning_fill" class="pg-button pg-button-quiet pg-button-sm mt-3" hidden>' . h(lang('Fill in the known words')) . '</button>';
+}
+
+/**
+ * The fixed values of each meaning for the script: the choices of a row's
+ * list in their order, and the words that fill in a new option's.
+ *
+ * @return array meaning => choices (each value, text), words (word => value)
+ */
+function pg_product_attribute_form_meanings()
+{
+    $texts = pg_product_attribute_meaning_value_words();
+    $meanings = array();
+
+    foreach (pg_product_attribute_meaning_value_ready() ? pg_product_attribute_meaning_values() : array() as $meaning => $values) {
+        $words = array_combine($values, $values);
+
+        foreach (pg_product_attribute_meaning_words()[$meaning] as $value => $list) {
+            $words += array_fill_keys($list, $value);
+        }
+
+        $meanings[$meaning] = array(
+            'choices' => array_map(function ($value) use ($texts) {
+                return array('value' => $value, 'text' => $texts[$value]);
+            }, pg_product_attribute_meaning_allowed($meaning)),
+            // Google's own words: what an option without a value goes out as.
+            'own'     => $values,
+            'words'   => $words,
+        );
+    }
+
+    return $meanings;
 }
 
 /**
@@ -544,5 +591,7 @@ function pg_product_attribute_form_script($options, $pictured)
         'no_value_roles'  => implode(' ', array_diff(pg_product_attribute_roles(), array(PG_ATTRIBUTE_ROLE_VIEW))),
         'pictures'        => (object) pg_product_attribute_form_pictures($options),
         'pictured'        => (object) $pictured,
+        'meanings'        => (object) pg_product_attribute_form_meanings(),
+        'not_chosen'      => lang('Not chosen'),
     );
 }

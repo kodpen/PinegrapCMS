@@ -29,6 +29,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
 // The most invoices one request puts a receipt on.
 if (!defined('ERP_API_ALLOCATIONS_MAX')) {
     define('ERP_API_ALLOCATIONS_MAX', 100);
@@ -172,6 +174,11 @@ function erp_api_allocations_check($row, $lines)
         return $refuse($refusal, 'id');
     }
 
+    // A deposit goes on an invoice only by the step a person makes in the panel.
+    if (($refusal = erp_held_deposit_allocation_refusal(array('held_deposit' => $row['held_deposit'] ?? 0))) !== '') {
+        return $refuse($refusal, 'id');
+    }
+
     $currency = erp_fx_money_currency($ledger);
     $left = erp_txn_unallocated((int) $ledger['id']);
 
@@ -188,8 +195,8 @@ function erp_api_allocations_check($row, $lines)
 
         // The amount comes on top of what the receipt already holds there; the
         // pair is one row, so the total is what gets written.
-        $lines[$key]['total'] = $line['amount'] + (int) db_value("SELECT COALESCE(SUM(amount), 0) FROM erp_settlements
-            WHERE account_txn_id = '" . (int) $ledger['id'] . "' AND invoice_id = '" . (int) $line['invoice_id'] . "'");
+        $lines[$key]['total'] = $line['amount'] + (int) db_value("SELECT "
+            . pg_erp_settled_sql("e.account_txn_id = '" . (int) $ledger['id'] . "' AND e.invoice_id = '" . (int) $line['invoice_id'] . "'"));
 
         if (($refusal = erp_settlement_amount_refusal($invoice, (int) $ledger['id'], $lines[$key]['total'], $is_payment)) !== '') {
             return $refuse($refusal, $line['field'] . '.amount');
@@ -397,10 +404,9 @@ function erp_api_receipts_unallocate($params)
     $ledger_id = (int) $row['ledger_id'];
     $invoice_id = (int) $params['invoice_id'];
 
-    $settlement = ($ledger_id > 0) ? db_item("SELECT s.id, s.amount, s.doc_date, i.status
-        FROM erp_settlements s
-        LEFT JOIN erp_invoices i ON i.id = s.invoice_id
-        WHERE s.account_txn_id = '" . $ledger_id . "' AND s.invoice_id = '" . $invoice_id . "' LIMIT 1") : null;
+    $settlement = ($ledger_id > 0) ? db_item("SELECT s.id, s.amount, i.status
+        FROM " . pg_erp_settlements_sql("e.account_txn_id = '" . $ledger_id . "' AND e.invoice_id = '" . $invoice_id . "'") . " s
+        LEFT JOIN erp_invoices i ON i.id = s.invoice_id LIMIT 1") : null;
 
     if (!is_array($settlement)) {
         api_fail_validation(lang('The allocation could not be found.'), 'invoice_id');
@@ -408,10 +414,6 @@ function erp_api_receipts_unallocate($params)
 
     if ((string) $settlement['status'] === 'cancelled') {
         api_fail_validation(lang('That invoice has been cancelled.'), 'invoice_id');
-    }
-
-    if (($refusal = erp_lock_refusal((string) $settlement['doc_date'])) !== '') {
-        api_fail(422, 'period_locked', $refusal, 'id');
     }
 
     // Read while the allocation still stands.
@@ -469,32 +471,22 @@ function erp_api_invoices_free_over_allocated($params)
         api_fail_validation(lang('No money is left to free on this invoice.'), ($txn_id > 0) ? 'receipt_id' : 'id');
     }
 
-    if ($over['free'] <= 0) {
-        api_fail(422, 'period_locked', $over['locked'], 'id');
-    }
-
-    // A part in the closed period stays, so what can be freed may be less than
-    // the over_allocated the caller read; the refusal names the figure.
-    if ($over['free'] !== (int) $params['amount']) {
+    if ($over['over'] !== (int) $params['amount']) {
         api_fail_validation(lang(array(
             'string' => 'What can be freed on this invoice is {var:1}.',
-            'vars' => erp_money_out_currency($over['free'], (string) $invoice['currency']),
+            'vars' => erp_money_out_currency($over['over'], (string) $invoice['currency']),
         )), 'amount');
     }
-
-    $rows = array_filter($over['rows'], function ($row) {
-        return ($row['locked'] === '');
-    });
 
     api_dry_run_stop('freed', 'erp_invoice', array(
         'id' => (int) $invoice['id'],
         'currency' => (string) $invoice['currency'],
-        'amount' => api_money($over['free']),
-        'receipt_ids' => array_values(array_map('intval', array_column($rows, 'cash_id'))),
+        'amount' => api_money($over['over']),
+        'receipt_ids' => array_values(array_map('intval', array_column($over['rows'], 'cash_id'))),
     ));
 
     // It logs itself, with the application's name in the audit trail.
-    $freed = erp_over_allocated_free((int) $invoice['id'], $over['free'], $owner['id'], $txn_id);
+    $freed = erp_over_allocated_free((int) $invoice['id'], $over['over'], $owner['id'], $txn_id);
 
     if (empty($freed['success'])) {
         api_fail_validation((string) $freed['error'], 'amount');
