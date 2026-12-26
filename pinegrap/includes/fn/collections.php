@@ -1055,7 +1055,8 @@ function pg_coll_field_kinds($page_id)
  * given another file, a reference to a record the form it points into does
  * not have, a product or a page the visitor may not pick
  * (pg_coll_kind_options()), a rows field naming what is not a record of its
- * child collection (pg_coll_rows_value_ok()). Run after the field's own checks; a field
+ * child collection, or a row another record lists
+ * (pg_coll_rows_outside_refusal()). Run after the field's own checks; a field
  * already marked is left alone. A newly typed number that can be read two
  * ways (pg_submitted_form_number_ways()) is refused: the value the screen
  * opened with ("<field id>_was") and the form's own default pass.
@@ -1067,8 +1068,9 @@ function pg_coll_field_kinds($page_id)
  * @param array     $kinds  pg_coll_field_kinds()
  * @param bool|null $comma  whether the page's decimal mark is a comma, null
  *                          to read it
+ * @param int|string $form_id  the record written, '' or 0 for a new one
  */
-function pg_coll_check_field($liveform, $field, $kinds, $comma = null)
+function pg_coll_check_field($liveform, $field, $kinds, $comma = null, $form_id = 0)
 {
     $id = (int)$field['id'];
     if (!isset($kinds[$id]) || $liveform->check_field_error($field['id'])) return;
@@ -1084,12 +1086,11 @@ function pg_coll_check_field($liveform, $field, $kinds, $comma = null)
     $value = $liveform->get_field_value($field['id']);
 
     // A rows field holds codes of its child collection's records, in order,
-    // at most pg_coll_rows_max(); its rows editor writes them through
-    // pg_coll_rows_write().
+    // each in one record's list only, by the API's rule and in its words;
+    // its rows editor writes them through pg_coll_rows_write().
     if ($kind === 'rows') {
-        if (!pg_coll_rows_value_ok($value, (int)$kinds[$id]['reference_page_id'])) {
-            $liveform->mark_error($field['id'], lang(array('string' => 'Please keep only rows of this record in {var:1}', 'vars' => $label)));
-        }
+        $refusal = pg_coll_rows_outside_refusal($value, (int)$kinds[$id]['reference_page_id'], (int)$form_id, $id, function_exists('pg_tr_label') ? pg_tr_label($field['label']) : $field['label']);
+        if ($refusal !== '') $liveform->mark_error($field['id'], h($refusal));
         return;
     }
 

@@ -93,6 +93,18 @@ function panel_count_text_pins()
 			'gone' => array(),
 			'used' => array("'{var:1} product was updated ({var:2}).'", "'{var:1} products were updated ({var:2}).'", "'{var:1} product was updated'", "'{var:1} products were updated'"),
 		),
+		'includes/fn/stock_moves.php' => array(
+			'gone' => array(),
+			'used' => array("'{var:1} unit of {var:2} was moved.'", "'{var:1} units of {var:2} were moved.'"),
+		),
+		'includes/fn/pack.php' => array(
+			'gone' => array(),
+			'used' => array("'{var:1} unit checked into the box'", "'{var:1} units checked into the box'", "'Order {var:1} was closed short: {var:2} unit missing.'", "'Order {var:1} was closed short: {var:2} units missing.'"),
+		),
+		'includes/fn/product_insights.php' => array(
+			'gone' => array("\$count('{var:1} carts'"),
+			'used' => array("'{var:1} unit'", "'{var:1} units'", "'{var:1} cart'", "'{var:1} carts'"),
+		),
 		'includes/explorer/handle_items.php' => array(
 			'gone' => array("lang('item(s)')", "'were moved to {var:1}'", "'{var:1} item(s) were moved.'"),
 			'used' => array("'{var:1} item was moved.'", "'{var:1} items were moved.'", "'{var:1} item was moved to the folder {var:2}'", "'{var:1} items were moved to the folder {var:2}'"),

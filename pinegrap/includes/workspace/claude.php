@@ -1218,6 +1218,8 @@ function ws_claude_summary_text($request_id)
  */
 function ws_claude_summary_instruction()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_ai.php');
+
     return implode("\n", array_merge(ws_digest_ai_ask_lines(), array(''), ws_digest_ai_rule_lines(ws_ai_language_name())));
 }
 
@@ -1237,8 +1239,11 @@ function ws_claude_summary_instruction()
  */
 function ws_claude_summary_brief_parts($context, $people, $memory_parts, $moment = '', $sheet = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_claude.php');
     $sheet = ($sheet === null) ? ws_digest_claude_rows() : (array) $sheet;
     $standing = array_merge(array('People in the workspace:', pg_ai_data_block('people', (string) $people), ''), (array) $memory_parts);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_sheet.php');
 
     return ws_ai_briefing_order(array(
         'standing' => $standing,
@@ -1275,6 +1280,8 @@ function ws_claude_summary_queue($now)
         return false;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_ai.php');
+
     return ws_digest_queue_once(function () use ($now) {
         return ws_claude_summary_queue_write($now);
     });
@@ -1294,6 +1301,8 @@ function ws_claude_summary_wanted($now)
     if (($summary['hour'] === WS_CLAUDE_SUMMARY_OFF) || ($summary['channel_id'] <= 0)) {
         return false;
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_sheet.php');
 
     // A quiet day: the sheet was gathered and had nothing.
     if (ws_digest_sheet_quiet(ws_digest_config(), $now)) {
@@ -1337,7 +1346,10 @@ function ws_claude_summary_queue_write($now)
         return false;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_claude.php');
     $gathered = ws_digest_claude_gather(ws_ai_viewer((int) $app['owner_user_id']), (int) $now);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_sheet.php');
 
     if (!ws_digest_sheet_asks($gathered['topics'], $gathered['rows'])) {
         ws_digest_sheet_mark_quiet((int) $now);

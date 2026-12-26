@@ -1083,7 +1083,7 @@ function ws_poll_edit_check($viewer, $poll, $data, $as_app = 0)
     }
 
     if ((int) ($poll['withdrawn_at'] ?? 0) > 0) {
-        return $fail(lang('The poll was taken back.'), 'withdrawn_at');
+        return $fail(ws_poll_withdrawn_text($poll), 'withdrawn_at');
     }
 
     if (((int) $poll['closed_at'] > 0) || (((int) $poll['closes_at'] > 0) && ((int) $poll['closes_at'] <= time()))) {
@@ -1461,7 +1461,7 @@ function ws_poll_vote_state($poll, $in_past, $now = null)
 
     // Taken back by its asker (poll_again.php): greyed, no vote, no result.
     if ((int) ($poll['withdrawn_at'] ?? 0) > 0) {
-        return array('ok' => false, 'error' => lang('The poll was taken back.'), 'field' => 'withdrawn_at', 'expired' => false);
+        return array('ok' => false, 'error' => ws_poll_withdrawn_text($poll), 'field' => 'withdrawn_at', 'expired' => false);
     }
 
     if ((int) $poll['closed_at'] > 0) {
@@ -1735,7 +1735,7 @@ function ws_poll_close($viewer, $poll)
         // A disabled account keeps its role and rights, so it is still a
         // member here; nothing is written in its name.
         if ($asker['member'] && !pg_user_id_is_disabled((int) $poll['created_by']) && ws_can_post_channel($asker, $channel)) {
-            $sent = ws_message_send($asker, $channel, $body, array('kind' => 'decision', 'parent_id' => (int) $poll['message_id'], 'app_id' => $app_id));
+            $sent = ws_message_send($asker, $channel, $body, array('kind' => 'decision', 'parent_id' => (int) $poll['message_id'], 'app_id' => $app_id, 'unattended' => true));
             $result_id = $sent['ok'] ? (int) $sent['message_id'] : 0;
         }
 

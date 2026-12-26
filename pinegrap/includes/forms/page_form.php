@@ -62,6 +62,58 @@ function pg_page_form_type_group($type, $name, $page_type)
 }
 
 /**
+ * The calendar check boxes of a calendar view and of a calendar event view,
+ * the calendars the signed-in user has access to.
+ *
+ * What the page shows now is read once for each of the two, not once a
+ * calendar.
+ *
+ * @param int   $page_id The page being edited, 0 for a new page
+ * @param array $posted  What a refused save stored (pg_page_form_redraw_post())
+ * @return array  'calendar view' and 'calendar event view' => their markup
+ */
+function pg_page_form_calendar_check_boxes($page_id, $posted)
+{
+    $tables = array(
+        'calendar view' => 'calendar_views_calendars_xref',
+        'calendar event view' => 'calendar_event_views_calendars_xref',
+    );
+    $output = array('calendar view' => '', 'calendar event view' => '');
+
+    $result = mysqli_query(db::$con, "SELECT id, name FROM calendars ORDER BY name") or output_error('Query failed.');
+    $calendars = array();
+
+    while ($row = mysqli_fetch_assoc($result)) {
+        // if user has access to calendar, then it is offered
+        if (validate_calendar_access($row['id']) == true) {
+            $calendars[] = $row;
+        }
+    }
+
+    if (!$calendars) {
+        return $output;
+    }
+
+    foreach ($tables as $page_type => $table) {
+        $result = db_q("SELECT calendar_id FROM $table WHERE page_id = ?", array((string) $page_id)) or output_error('Query failed.');
+        $shown = array();
+
+        while ($row = mysqli_fetch_assoc($result)) {
+            $shown[(int) $row['calendar_id']] = true;
+        }
+
+        foreach ($calendars as $calendar) {
+            $field = str_replace(' ', '_', $page_type) . '_calendar_' . $calendar['id'];
+            $checked = pg_page_form_redraw_box($posted, $field, isset($shown[(int) $calendar['id']])) ? ' checked="checked"' : '';
+
+            $output[$page_type] .= '<div class="form-field"><input type="checkbox" id="' . $field . '" name="' . $field . '" value="1"' . $checked . ' class="check multiselect-checkbox" /><label class="" for="' . $field . '">' . h($calendar['name']) . '</label></div>';
+        }
+    }
+
+    return $output;
+}
+
+/**
  * The page type picker and the per-type option rows.
  *
  * Only the rows of $page_type are shown; the others are printed hidden and the
@@ -2148,10 +2200,13 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                 . '</div>';
         }
 
+        // The three contact group lists below are drawn from one read.
+        $contact_group_choices = pg_contact_group_choices($user);
+
         $output_forms_page_type_properties .=
             '<div class="col-12 md:col-6 lg:col-4 my-3' . $custom_form_contact_group_id_row_style . '" id="custom_form_contact_group_id_row">
                 <label class="form-label" for="custom_form_contact_group_id">' . lang('Add to Contact Group') . '</label>
-                <select class="form-control" id="custom_form_contact_group_id" name="custom_form_contact_group_id"><option value="">-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Contact Group')) )) . '-</option>' . select_contact_group(($custom_form_properties['contact_group_id'] ?? ''), $user) . '</select>
+                <select class="form-control" id="custom_form_contact_group_id" name="custom_form_contact_group_id"><option value="">-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Contact Group')) )) . '-</option>' . select_contact_group(($custom_form_properties['contact_group_id'] ?? ''), $user, $contact_group_choices) . '</select>
                 ' . $custom_form_double_opt_in_switch . '
             </div>
             <div class="col-12 my-3' . $custom_form_submitter_email_row_style . '" id="custom_form_submitter_email_row">
@@ -2404,7 +2459,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                                         <div class="row p-1 border border-1 rounded-4 bg-1">
                                             <div class="col-12 lg:col-6 my-1">
                                                 <label class="form-label" for="custom_form_confirmation_alternative_page_contact_group_id">' . lang('If Contact Group') . '</label>
-                                                <select class="form-control" id="custom_form_confirmation_alternative_page_contact_group_id" name="custom_form_confirmation_alternative_page_contact_group_id"><option value="">-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Contact Group')) )) . '-</option>' . select_contact_group(($custom_form_properties['confirmation_alternative_page_contact_group_id'] ?? ''), $user) . '</select>
+                                                <select class="form-control" id="custom_form_confirmation_alternative_page_contact_group_id" name="custom_form_confirmation_alternative_page_contact_group_id"><option value="">-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Contact Group')) )) . '-</option>' . select_contact_group(($custom_form_properties['confirmation_alternative_page_contact_group_id'] ?? ''), $user, $contact_group_choices) . '</select>
                                             </div>
                                             <div class="col-12 lg:col-6 my-1">
                                                 <label class="form-label" for="custom_form_confirmation_alternative_page_id">' . lang('Then Go to Page') . '</label>
@@ -2464,7 +2519,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                                         <div class="row p-1 border border-1 rounded-4 bg-1">
                                             <div class="col-12 lg:col-6 my-1">
                                                 <label class="form-label" for="custom_form_return_alternative_page_contact_group_id">' . lang('If Contact Group') . '</label>
-                                                <select class="form-control" id="custom_form_return_alternative_page_contact_group_id" name="custom_form_return_alternative_page_contact_group_id"><option value="">-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Contact Group')) )) . '-</option>' . select_contact_group(($custom_form_properties['return_alternative_page_contact_group_id'] ?? ''), $user) . '</select>
+                                                <select class="form-control" id="custom_form_return_alternative_page_contact_group_id" name="custom_form_return_alternative_page_contact_group_id"><option value="">-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Contact Group')) )) . '-</option>' . select_contact_group(($custom_form_properties['return_alternative_page_contact_group_id'] ?? ''), $user, $contact_group_choices) . '</select>
                                             </div>
                                             <div class="col-12 lg:col-6 my-1">
                                                 <label class="form-label" for="custom_form_return_alternative_page_id">' . lang('Then Go to Page') . '</label>
@@ -2616,66 +2671,11 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
     }
     
     if (CALENDARS == true) {
-        // get calendars so user can select calendars for calendar view and calendar event view
-        $query =
-            "SELECT
-               id,
-               name
-            FROM calendars
-            ORDER BY name";
-        $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-        
-        $calendars = array();
-        
-        while ($row = mysqli_fetch_assoc($result)) {
-            $calendars[] = $row;
-        }
-        
-        $calendar_view_calendar_check_boxes = '';
-        $calendar_event_view_calendars_check_boxes = '';
-        
-        // loop through all calendars in order to check if user has access to calendar and if calendar should be checked
-        foreach ($calendars as $calendar) {
-            // if user has access to calendar, then continue
-            if (validate_calendar_access($calendar['id']) == true) {
-                // check if calendar should be checked for calendar view
-                $query =
-                    "SELECT calendar_id
-                    FROM calendar_views_calendars_xref
-                    WHERE
-                        (calendar_id = ?)
-                        AND (page_id = ?)";
-                $result = db_q($query, array((string) $calendar['id'], (string) $page_id)) or output_error('Query failed.');
-                
-                $checked = '';
-                
-                // if calendar should be checked, then prepare checkbox to be checked
-                if (pg_page_form_redraw_box($posted, 'calendar_view_calendar_' . $calendar['id'], mysqli_num_rows($result) > 0)) {
-                    $checked = ' checked="checked"';
-                }
-                
-                $calendar_view_calendar_check_boxes .= '<div class="form-field"><input type="checkbox" id="calendar_view_calendar_' . $calendar['id'] . '" name="calendar_view_calendar_' . $calendar['id'] . '" value="1"' . $checked . ' class="check multiselect-checkbox" /><label class="" for="calendar_view_calendar_' . $calendar['id'] . '">' . h($calendar['name']) . '</label></div>';
-                
-                // check if calendar should be checked for calendar event view
-                $query =
-                    "SELECT calendar_id
-                    FROM calendar_event_views_calendars_xref
-                    WHERE
-                        (calendar_id = ?)
-                        AND (page_id = ?)";
-                $result = db_q($query, array((string) $calendar['id'], (string) $page_id)) or output_error('Query failed.');
-                
-                $checked = '';
-                
-                // if calendar should be checked, then prepare checkbox to be checked
-                if (pg_page_form_redraw_box($posted, 'calendar_event_view_calendar_' . $calendar['id'], mysqli_num_rows($result) > 0)) {
-                    $checked = ' checked="checked"';
-                }
-                
-                $calendar_event_view_calendar_check_boxes .= '<div class="form-field"><input type="checkbox" id="calendar_event_view_calendar_' . $calendar['id'] . '" name="calendar_event_view_calendar_' . $calendar['id'] . '" value="1"' . $checked . ' class="check multiselect-checkbox" /><label class="" for="calendar_event_view_calendar_' . $calendar['id'] . '">' . h($calendar['name']) . '</label></div>';
-            }
-        }
-        
+        // get the check boxes of the calendars for calendar view and calendar event view
+        $calendar_check_boxes = pg_page_form_calendar_check_boxes($page_id, $posted);
+        $calendar_view_calendar_check_boxes = $calendar_check_boxes['calendar view'];
+        $calendar_event_view_calendar_check_boxes = $calendar_check_boxes['calendar event view'];
+
         // if notes is enabled for calendar event view prepare to check checkbox
         if (($calendar_event_view_properties['notes'] ?? '') == 1) {
             $calendar_event_view_notes_checked = ' checked="checked"';

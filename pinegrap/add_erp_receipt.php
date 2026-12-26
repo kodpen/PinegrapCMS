@@ -199,7 +199,7 @@ if ($preset_refusal !== '') {
         foreach (($preset_invoice !== null && $preset_currency !== erp_base_currency()) ? array($preset_currency) : erp_fx_currencies() as $code) {
             $known = erp_fx_rate_for($code, date('Y-m-d'));
             $rate_hints[] = $code . ': ' . (is_array($known)
-                ? (erp_fx_rate_out($known['rate']) . ' (' . prepare_form_data_for_output($known['rate_date'], 'date') . ')')
+                ? (erp_fx_rate_text($known['rate']) . ' (' . prepare_form_data_for_output($known['rate_date'], 'date') . ')')
                 : lang('no rate recorded'));
         }
         $output_rate_hints = h(implode(', ', $rate_hints));

@@ -69,6 +69,8 @@ $db->exec("INSERT INTO products_images_xref VALUES (1, \'c.jpg\'), (1, \'https:/
 function e($value) { return str_replace("\'", "\'\'", (string) $value); }
 function db_items($sql) { global $db; return $db->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_values($sql) { global $db; return $db->query($sql)->fetchAll(PDO::FETCH_COLUMN); }
+function db_page_items($sql) { return db_items($sql); }
+function pg_page_read($text, $read) { return call_user_func($read); }
 function encode_url_path($path) { return str_replace("%2F", "/", rawurlencode((string) $path)); }
 function pg_normalize_url_slashes($url) { return $url; }
 function pg_feed_structured_data_on() { return true; }

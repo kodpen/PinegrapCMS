@@ -101,7 +101,7 @@ function pg_payment_builtin_drivers()
     return array(
         'iyzico' => array(
             'label'    => 'iyzico',
-            'log_name' => 'Iyzipay',
+            'log_name' => 'iyzico',
             'kind'     => 'card',
             'gateway'  => 'Iyzipay',
             'file'     => 'iyzico.php',
@@ -109,7 +109,7 @@ function pg_payment_builtin_drivers()
         ),
         'pay_with_iyzico' => array(
             'label'    => 'Pay with iyzico',
-            'log_name' => 'Iyzipay',
+            'log_name' => 'iyzico',
             'kind'     => 'redirect',
             'method'   => 'Pay With Iyzico',
             'file'     => 'iyzico.php',
@@ -1239,6 +1239,11 @@ function pg_payment_method_values()
 function pg_payment_method_label($method)
 {
     $method = (string) $method;
+
+    // The stored value keeps its old capital; the service writes its name small.
+    if ($method === 'Pay With Iyzico') {
+        return lang('Pay with iyzico');
+    }
 
     if (in_array($method, pg_payment_builtin_methods(), true)) {
         return lang($method);

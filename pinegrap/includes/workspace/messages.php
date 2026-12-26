@@ -57,6 +57,12 @@ define('WS_DECISIONS_PAGE', 300);
  */
 function ws_message($message_id)
 {
+    $ahead = ws_row_ahead('message', $message_id);
+
+    if ($ahead !== false) {
+        return $ahead;
+    }
+
     $row = db_item("SELECT * FROM ws_messages WHERE id = '" . (int) $message_id . "'");
 
     return is_array($row) ? $row : null;
@@ -1044,19 +1050,53 @@ function ws_message_system($channel_id, $body, $task_id = 0)
     return $message_id;
 }
 
+/** The most messages a person writes by hand in a minute. */
+define('WS_MESSAGES_A_MINUTE', 20);
+
+/**
+ * The tag ws_messages.asked_place keeps for a message nobody typed: a flow, a
+ * scheduled action or a clock wrote it in the person's name. No place of a
+ * talk reads like it (ws_talk_place_parse()), so no screen shows it.
+ */
+define('WS_MESSAGE_UNATTENDED', 'unattended');
+
+/**
+ * Can a message say that nobody typed it? Not before the update that adds
+ * the column.
+ *
+ * @return bool
+ */
+function ws_message_unattended_ready()
+{
+    return pg_schema_has('ws_messages', 'asked_place');
+}
+
+/**
+ * How many messages this person wrote by hand in the last minute. Files sent
+ * together count once, by their group's head, so a large send is not cut off
+ * midway; what a flow or a scheduled action wrote in their name is left out.
+ *
+ * @param int $user_id
+ * @return int
+ */
+function ws_messages_typed_lately($user_id)
+{
+    return (int) db_value("SELECT COUNT(*) FROM ws_messages
+        WHERE sender_kind = 'user' AND sender_id = '" . (int) $user_id . "' AND created_at > '" . (time() - 60) . "'"
+        . (ws_message_unattended_ready() ? " AND asked_place <> '" . WS_MESSAGE_UNATTENDED . "'" : '')
+        . ws_file_group_counted_sql());
+}
+
 /**
  * Is this person writing too fast? Twenty messages a minute is more than
- * anyone types; beyond it is a stuck key or a script. Files sent together
- * count once, by their group's head, so a large send is not cut off midway.
+ * anyone types; beyond it is a stuck key or a script.
  *
  * @param int $user_id
  * @return bool
  */
 function ws_rate_limited($user_id)
 {
-    return (int) db_value("SELECT COUNT(*) FROM ws_messages
-        WHERE sender_kind = 'user' AND sender_id = '" . (int) $user_id . "' AND created_at > '" . (time() - 60) . "'"
-        . ws_file_group_counted_sql()) >= 20;
+    return ws_messages_typed_lately($user_id) >= WS_MESSAGES_A_MINUTE;
 }
 
 /**
@@ -1088,7 +1128,7 @@ function ws_message_send_check($viewer, $channel, $body, $options = array())
         return array('ok' => false, 'error' => lang(array('string' => 'A message can be at most {var:1} characters long.', 'vars' => WS_MESSAGE_MAX)));
     }
 
-    if (((int) ($options['app_id'] ?? 0) === 0) && ws_rate_limited($viewer['id'])) {
+    if (((int) ($options['app_id'] ?? 0) === 0) && empty($options['unattended']) && ws_rate_limited($viewer['id'])) {
         return array('ok' => false, 'error' => lang('You are sending messages too quickly. Please wait a moment.'));
     }
 
@@ -1153,7 +1193,11 @@ function ws_message_parent_check($channel, $parent_id)
  *                        ws_file_group_head(): written into the group, no
  *                        mention, ring or application notice of its own),
  *                        asked_place (in a talk with an assistant: where the
- *                        line was asked, ws_talk_place_for())
+ *                        line was asked, ws_talk_place_for()),
+ *                        unattended (nobody typed it: a flow, a scheduled
+ *                        action or a clock writes it in $viewer's name; the
+ *                        brake on typing neither stops nor counts it. Set by
+ *                        that code alone, never from a request)
  * @return array ok, error, message_id, apps_unread (the tags of the applications
  *               it mentions that may not read the channel, for the writer),
  *               apps_untold (the tags of those not told for another cause)
@@ -1203,6 +1247,10 @@ function ws_message_send($viewer, $channel, $body, $options = array())
     // Where a line of a talk with an assistant was asked: a tag the server
     // built (ws_talk_place_for(), assistant_talk_ask.php).
     $place = (ws_channel_is_assistant_talk($channel) && function_exists('ws_talk_place_clean')) ? ws_talk_place_clean($options['asked_place'] ?? '') : '';
+
+    if (($app_id === 0) && !empty($options['unattended']) && ws_message_unattended_ready()) {
+        $place = WS_MESSAGE_UNATTENDED;
+    }
 
     db("INSERT INTO ws_messages (channel_id, parent_id, sender_kind, sender_id, kind, body, task_id, file_id, file_name,
             marked_by, marked_at, created_at" . ($app_mark ? ', marked_by_kind' : '') . (($via > 0) ? ', via_client_id' : '') . (($group > 0) ? ', file_group' : '') . (($place !== '') ? ', asked_place' : '') . ")

@@ -29,6 +29,18 @@ if ((isset($_GET['install_action'])) && ($_GET['install_action'] === 'design_tem
 
 }
 
+// The request after it: the site search lines of the pages the template brought. See
+// includes/install_search_index.php.
+if ((isset($_GET['install_action'])) && ($_GET['install_action'] === 'search_index')) {
+
+	define('PG_INSTALL_SEARCH_INDEX', true);
+
+	require(dirname(__FILE__) . '/../includes/install_search_index.php');
+
+	exit();
+
+}
+
 // "Set up your site" on a new installation's last screen. It signs in as the site does
 // (init.php), so it is handed over the same way. See includes/install_first_sign_in.php.
 if ((isset($_GET['install_action'])) && ($_GET['install_action'] === 'first_sign_in')) {
@@ -312,6 +324,9 @@ require (dirname(__FILE__) . '/../functions.php');
 
 // The "Site name" field of the Administrator step.
 require_once(dirname(__FILE__) . '/../includes/fn/install_first_day.php');
+
+// The site log line of a request that may meet a database without a site.
+require_once(dirname(__FILE__) . '/../includes/fn/install_log.php');
 
 // The last steps a new installation owes until a door that finishes its versions runs them.
 require_once(dirname(__FILE__) . '/../includes/fn/install_owed.php');
@@ -3286,6 +3301,16 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				data: { key: holder.attr("data-key") }
 			}).done(function(answer) {
 				if ((answer) && (answer.ok)) {
+					// The new pages are written into the site search behind the finished screen;
+					// the request goes on when the screen is left (keepalive).
+					if ((answer.search) && (window.fetch)) {
+						window.fetch(window.location.pathname + "?install_action=search_index", {
+							method: "POST",
+							credentials: "same-origin",
+							keepalive: true,
+							body: new URLSearchParams({ key: answer.search })
+						}).catch(function() {});
+					}
 					pg_install_design_row("design_1", "' . escape_javascript(lang('Installed the design template')) . '",
 						answer.design + (answer.look ? " · " + answer.look : "") + (answer.palette ? " · " + answer.palette : "") + " · " + "' . escape_javascript(lang('{var:1} pages')) . '".replace("{var:1}", answer.pages) + (answer.home ? " · ' . escape_javascript(lang('Home Page')) . ': " + answer.home : ""), "ok");
 					// a site from the baseline had no starter pages to take away
@@ -4872,7 +4897,7 @@ else {
 
 			($_POST['token'] != $_SESSION['software']['token']) && ($_GET['token'] != $_SESSION['software']['token'])))) {
 
-				log_activity(lang('access denied to submit installation form because visitor\'s session expired or because request might have come from an unauthorized location'), get_install_log_username());
+				pg_install_log_activity(lang('access denied to submit installation form because visitor\'s session expired or because request might have come from an unauthorized location'), get_install_log_username());
 
 				exit(lang('Sorry, we could not accept your request because it appears that your session expired.'));
 
@@ -5451,11 +5476,12 @@ else {
 		};
 
 		// The log table belongs to the site that is still in place, so a failure is recorded there.
+		// A new installation has none yet, and the form has to come back with the reason anyway.
 		$install_restore_failed = function ($message, $statement, $extracting = false) use (&$install_restore, $liveform) {
 
 			pg_restore_discard();
 
-			log_activity(lang(array('string' => 'The backup {var:1} could not be restored: {var:2} The site was not changed.', 'vars' => array($install_restore['folder'], $message))), get_install_log_username());
+			pg_install_log_activity(lang(array('string' => 'The backup {var:1} could not be restored: {var:2} The site was not changed.', 'vars' => array($install_restore['folder'], $message))), get_install_log_username());
 
 			if ($extracting == true) {
 
@@ -5623,7 +5649,7 @@ else {
 
 				$install_restore_refusal = lang(array('string' => 'The backup {var:1} was taken with version {var:2}, newer than this software ({var:3}). Update the software to {var:2} or later first, then restore the backup.', 'vars' => array($install_restore['folder'], $install_restore_version, $software_version)));
 
-				log_activity(lang(array('string' => 'The backup {var:1} could not be restored: {var:2} The site was not changed.', 'vars' => array($install_restore['folder'], $install_restore_refusal))), get_install_log_username());
+				pg_install_log_activity(lang(array('string' => 'The backup {var:1} could not be restored: {var:2} The site was not changed.', 'vars' => array($install_restore['folder'], $install_restore_refusal))), get_install_log_username());
 
 				$liveform->mark_error('', h($install_restore_refusal) . '<br>' . lang('The site was not changed: the backup was loaded next to it, and the part that was loaded has been removed.'));
 
@@ -6983,7 +7009,7 @@ function output_install_restore_discard() {
 
 			pg_restore_discard();
 
-			log_activity(lang(array('string' => 'The unfinished restore of the backup {var:1} was discarded.', 'vars' => array($state['folder']))), get_install_log_username());
+			pg_install_log_activity(lang(array('string' => 'The unfinished restore of the backup {var:1} was discarded.', 'vars' => array($state['folder']))), get_install_log_username());
 
 		} else {
 

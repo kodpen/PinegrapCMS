@@ -96,6 +96,9 @@ namespace {
 	function db_values($sql) { return array_map('current', db_items($sql)); }
 	function db_value($sql) { $rows = db_values($sql); return $rows ? $rows[0] : null; }
 	function db($sql) { return db_value($sql); }
+	function db_page_items($sql) { return db_items($sql); }
+	function db_page_value($sql) { return db_value($sql); }
+	function db_page_item($sql) { return db_item($sql); }
 
 	function pg_schema_has($table, $column = '') { return true; }
 	function pg_page_cache_generation() { return (int) db_value('SELECT page_cache_generation FROM config'); }
@@ -165,7 +168,7 @@ namespace CatalogReachDoors {
 	function pg_catalog_open_group($group) { return $group; }
 
 	eval('namespace CatalogReachDoors;' . \catalog_reach_run_source($fn . 'content.php', array('pg_catalog_address_from_page_parameter', 'get_catalog_item_from_url'))
-		. \catalog_reach_run_source($fn . 'widgets_catalog.php', array('_pg_catalog_listing_resolve_active_group', '_pg_catalog_item_resolve_product'))
+		. \catalog_reach_run_source($fn . 'widgets_catalog.php', array('_pg_catalog_listing_resolve_active_group', '_pg_catalog_item_resolve_product', '_civ_select_group_id'))
 		. \catalog_reach_run_source($fn . 'classic_catalog_pages.php', array('pg_catalog_browse_sources'))
 		. \catalog_reach_run_source($fn . 'wishlist.php', array('pg_wishlist_product_live_sql', 'pg_wishlist_product_ok', 'pg_wishlist_ids')));
 

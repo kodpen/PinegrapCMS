@@ -100,7 +100,7 @@ $integrations_parts['api'] = array('html' => '
         </div>
     </div>') + pg_integrations_fold_api($api_settings_ready, ($api_enabled == 1), ($api_require_https == 1), $api_device_switch_on);
 
-// ── Uploads & Logs ──
+// ── Uploads and logs ──
 $output_api_storage = '
                     <div class="pg-f-lg">
                         <label for="api_upload_folder_id" class="form-label">' . lang('Upload Folder') . '</label>
@@ -122,7 +122,7 @@ $integrations_parts['api-storage'] = array('html' => '
     <div id="pgset-api-storage" class="pg-set-card">
         <div class="card">
             <div class="card-header bg-reset border-0 pg-title-section">
-                ' . lang('Uploads & Logs') . '
+                ' . lang('Uploads and logs') . '
             </div>
             <div class="card-body">
                 <div class="row gy-5">' . ($api_settings_ready ? $output_api_storage : $output_api_not_ready) . '
@@ -136,7 +136,7 @@ $integrations_parts['api-storage'] = array('html' => '
     pg_settings_folder_choice_ok((int) $api_upload_folder_id)
 );
 
-// ── Google Reviews ──
+// ── Google reviews ──
 // No key here: the Places API key and the Place ID are typed on Google
 // reviews' page of Connections; the card shows that connection.
 $integrations_reviews_connected = pg_grev_configured();
@@ -145,7 +145,7 @@ $integrations_parts['google-reviews'] = array('html' => '
     <div id="pgset-google-reviews" class="pg-set-card">
         <div class="card">
             <div class="card-header bg-reset border-0 pg-title-section">
-                ' . lang('Google Reviews') . '
+                ' . lang('Google reviews') . '
             </div>
             <div class="card-body">
                 <div class="row gy-5">' . pg_grev_settings_connection_html($integrations_reviews_connected) . '

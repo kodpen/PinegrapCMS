@@ -58,7 +58,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `sales-watch-*`: 6 files; start at `sales-watch.md`.
 - `shipment-label-*`: 10 files; start at `shipment-labels.md`.
 - `shop-off-*`: 8 files.
-- `stock-locations-*`: 11 files; start at `stock-locations-overview.md`.
+- `stock-locations-*`: 12 files; start at `stock-locations-overview.md`.
 - `store-credit-*`: 9 files.
 - `subscriptions-renewal-*`: 6 files; start at `subscriptions-renewal.md`.
 - `supplier-feed-*`: 14 files; start at `supplier-feed.md`.

@@ -303,15 +303,42 @@ function ws_canvas_photo_refusal($pictures, $photo, $max_bytes)
  * @param mixed  $doc      decoded as objects; its picture layers are changed
  * @param int    $user_id
  * @param mixed  $pictures the save's pictures
- * @return array ws_canvas_kept_answer()
+ * @param mixed  $turns    the save's sets of views (ws_canvas_turns_keep())
+ * @return array ws_canvas_kept_answer(), with turns when there were any
  */
-function ws_canvas_keep($file_id, $doc, $user_id, $pictures = null)
+function ws_canvas_keep($file_id, $doc, $user_id, $pictures = null, $turns = null)
 {
     $saved = ws_canvas_pictures_keep($file_id, $doc, $pictures, $user_id);
+    $views = ($turns !== null) ? array('turns' => (object) ws_canvas_turns_keep($file_id, $doc, $turns, $user_id)) : array();
     $why = '';
     pg_image_editor_canvas_keep($file_id, $doc, $user_id, 'new', false, 0, $why);
 
-    return ws_canvas_kept_answer($saved, $why);
+    return ws_canvas_kept_answer($saved, $why) + $views;
+}
+
+/**
+ * The turning objects of a canvas's 3D drawings, kept as files in the
+ * canvas's folder as its pictures are, each as it came.
+ *
+ * @param int   $file_id the canvas's file
+ * @param mixed $doc     decoded as objects; changed
+ * @param mixed $turns   the save's sets of views
+ * @param int   $user_id
+ * @return array drawing id => {id, url}
+ */
+function ws_canvas_turns_keep($file_id, $doc, $turns, $user_id)
+{
+    $folder = is_object($doc) ? (int) db_value("SELECT folder FROM files WHERE id = '" . (int) $file_id . "'") : 0;
+
+    if ($folder <= 0) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_turning.php');
+
+    return pg_drawing_3d_turns_keep($doc, $turns, function ($bytes, $name, $frames) use ($folder, $user_id) {
+        return pg_drawing_3d_turn_store($bytes, $name, $frames, $folder, array('id' => (int) $user_id), ws_upload_max_bytes());
+    });
 }
 
 /**
