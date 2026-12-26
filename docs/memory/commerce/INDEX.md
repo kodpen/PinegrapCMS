@@ -676,6 +676,7 @@
 - order-cancel-gift-card-email.md: A cancelled order pauses the unsent e-mail of each gift card it expires (gift_cards.email_campaign_id, status paused); restoring the order makes it ready again; old cards (0) untouched [decision: here]
 - order-cancel-gift-cards.md: Gift cards on cancel and restore, REFUND ACTION REQUIRED for cards that paid; what a cancelled order still owes (0 payment when paid_at = 0); log lines name the order number [decision: decisions-made-product-267.md, decisions-made-schema-69.md]
 - order-cancel-hunt.md: Bug hunt of an order's cancel and Restore (2026-12-20, PR #17079): what was fixed, what read clean, what was left
+- order-cancel-key-code.md: A cancelled order frees its one-use key code, a restore uses it again (#20753): orders.key_code, a code staff switched off stays off, the notice when another order has it [decision: here]
 - order-cancel-membership-days.md: Membership days an order sold, taken back on cancel and on a refunded return, given again on restore (#17812, PR #18312); a membership with no end is never touched; the cancel box's line [decision: decisions-made-product-281.md, decisions-made-product-298.md]
 - order-cancel-overview.md: Start file for the order-cancel-* files: the one cancel path, what each step of a cancel does to the order and what a restore gives again, and which file holds it
 - order-cancel-points.md: A cancellation takes the reward points of the units no refund or return counted yet, each unit once; Restore Order gives back what it took, from the record left on the order (#18435)
@@ -735,6 +736,7 @@
 - order-line-proofs-reminder.md: The reminder of a proof the buyer has not answered: when the general job sends it, how many a run, what it never sends for, and the card "Proofs" of Site Settings with its two numbers
 - order-line-proofs-storefront.md: Proofs of a buyer's own order over the storefront API: items[].proof of the order's answer, the file's bytes, approving or asking for changes, whose orders, the refusals, the cost
 - order-line-proofs-widget.md: The proofs card of the designed order page: the list order.proofs, its tokens and flag, who sees it, and how a shop with a saved design adds it from the palette
+- order-line-tax-reason.md: order_items.tax_reason, the short code that says why an order line was sold without tax: the codes, their order, who writes it, why an empty one says nothing [decision: here]
 - order-list-product-filter.md: All Orders' exact product filter (product_id=) beside the Product Name search; what Edit Product's Performance card links open (#13145)
 - order-long-words.md: A long product code, answer or address without a space breaks inside its cell on View Order, the receipt page, My Account's order and the receipt e-mail (PR #18537)
 - order-made-form-record-link.md: An order line and the form record it made name each other: forms.made_by_order_item_id, who sees the link on View Order, on Edit Submitted Form and in the API, what a deletion and a copy do

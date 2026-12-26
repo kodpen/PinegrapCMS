@@ -141,7 +141,7 @@
 - erp-goods-bought-in-parts-hunt.md: Goods bought from a supplier that arrive in parts, from the order to the profit report (bug hunt, 2026-12-24, PR #19447): how it is entered, what was fixed, read clean, left
 - erp-held-money-named.md: Money an ERP account holds that no invoice has taken, named to the customer on My Invoices, in the invoice's e-mail and in the reconciliation letter, and set against the late payment fee
 - erp-home-figures-whole-units.md: The home-currency figures of an ERP document in a foreign currency count in the home currency's smallest unit: total first, VAT per rate, net the rest; which step an older document keeps [decision: here]
-- erp-hours-list.md: "List of hours" of an ERP invoice made from Workspace time (includes/erp/hours_list.php): what it holds, how it agrees with the invoice, when it is drawn for good, where it goes, who may make it
+- erp-hours-list.md: "List of hours" of an ERP invoice made from Workspace time (hours_list.php): what it holds, how it agrees with the invoice, when it is drawn, where it goes, who makes and who opens it [decision: here]
 - erp-import-vat-report-hunt.md: The bug hunt of the ERP Import Accounts screen and the VAT report (2026-12-17): files read, what it fixed, what read clean, what was left
 - erp-input-keyboards.md: Phone keyboards of ERP boxes: liveform's opt-in autocapitalize, the till IBAN, the expense VKN/TCKN, the send-by-e-mail recipient list and the account card's e-mail, phone and postcode
 - erp-internal-waybill.md: Internal ERP waybill (irsaliye; no driver sends e-Irsaliye): files, series, waybills per address and part of an order, derived invoiced state, editor reuse, units and templates. [decision: decisions-made-schema-83.md]
@@ -190,6 +190,7 @@
 - erp-money-screens-hunt.md: The bug hunt of the ERP Expenses, Bank statements, Purchase orders and Quotes list screens (2026-12-10): three silent list limits fixed, what was read clean and what was left
 - erp-movement-words-for-outsiders.md: The words a customer or a supplier reads for a cancelled receipt or payment and a cheque's step come from the movement's document; the reason staff typed stays in the books
 - erp-my-invoices-count.md: My Invoices counts every document of the customer and says when it lists only the newest ones (#20757): token, flag, the note of a widget saved before, which sibling lists say it
+- erp-named-tax-parts.md: How an ERP invoice made from an order names its taxes (GST + QST, CGST + SGST): erp_invoice_tax_parts, its one module, returns, papers, export and API, and what happens to the rows [decision: here]
 - erp-negative-price-lines.md: An order line of a product priced below zero: how the checkout, the ERP invoice, ERP returns and Paraşüt treat it (Paraşüt refuses it, #1297), and where such a line can still come from
 - erp-next-number-typed.md: "The Next invoice number box in Site Settings › Accounting › Documents: a firm moving in mid-year keeps its own invoice numbers; when it locks, what it refuses, a first invoice at the same moment" [decision: here]
 - erp-no-till-hint.md: What the ERP till pickers say when no usable till is set up (erp_no_till_hint()): the screens that call it, the transfer and cheque variants, why the save's refusal texts stay.
