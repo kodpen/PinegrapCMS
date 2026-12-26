@@ -6,7 +6,7 @@ module: picture_drawing
 
 ## What does POST /files/drawings do?
 - One call draws a picture with words and files it: a document whose words are text layers, so the file opens in the Artifact Canvas with them and they enter the site's translation (`core/picture-text-overview.md`). Before it (#18882) an agent needed a channel's canvas and its save.
-- `svg` (its words apart, `workspace/agent-canvas-words-apart.md`) or `layers` (texts and shapes with the fields of draw_picture, at most 12), one of the two; `file` (id or address of a public picture of the site) under it, covering the board, or `drawing` in its place (the id of a 3D draft, `api-3d-drawings.md`); `name`, `description`, `width`, `height` (16 to 4000), `background` (#rrggbb or transparent).
+- `svg` (its words apart, `workspace/agent-canvas-words-apart.md`) or `layers` (texts and shapes with the fields of draw_picture, at most 12), one of the two; `file` (id or address of a public picture of the site) under it, covering the board, or `drawing` in its place (the id of a 3D draft, `api-3d-drawings.md`; `operations` lays words on its things, `api-file-drawings-on-a-thing.md`); `name`, `description`, `width`, `height` (16 to 4000), `background` (#rrggbb or transparent).
 - A size left out is the SVG's, else the file's (fitted into 4000) or the 3D drawing's board, else 1200 x 600; with one side the other follows the shape. An SVG asked for in another size gets it on its root, its view box fitted (`pg_picture_drawing_svg()`).
 - The answer: `file`, `texts`, `texts_left`, `pictures_left`, `drawing` (`full`, `draft` or empty), `pending`, `layers_kept` and `layers_why`. Handler: `includes/api/resources/file_drawings.php`.
 
