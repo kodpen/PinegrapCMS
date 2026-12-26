@@ -9,8 +9,8 @@
  * A dot shows its member's picture on the card while it is pointed at or has
  * the focus, and the card's own picture comes back when neither holds. The
  * picture is asked for at the size the card's own one was (the ?w= and ?f=
- * of a responsive copy), and is put in only once it has loaded, so a missing
- * file changes nothing.
+ * of a responsive copy), and is put in only once it has loaded: for a missing
+ * file the card shows its own.
  *
  * A group of options is one stop of the Tab key: the arrows move in it (Home
  * and End to its ends), Enter and Space open the option.
@@ -138,6 +138,7 @@
             put(dots, img, address);
             dots.pgPicture.shown = shown;
         };
+        next.onerror = function () { if (dots.pgWanted === address) restore(dots); };
         next.src = address;
     }
 
