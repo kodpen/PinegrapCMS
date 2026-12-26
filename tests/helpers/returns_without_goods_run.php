@@ -133,6 +133,7 @@ function pg_payment_call($driver, $call, $with) { return db::$answer; }
 function pg_order_refunded_add_expr($amount) { return 'refunded_amount + ' . (int) $amount; }
 function pg_order_touch_sql() { return 'id = id'; }
 function pg_credit_refund_possible($user_id) { return true; }
+function pg_credit_refund_reason($order_number, $return_id = 0) { return $return_id . '/' . $order_number; }
 function pg_credit_refund_issue() { return array('card_id' => 31, 'credit' => 2259); }
 function pg_credit_points_lines_refunded($order_id, $lines, $return) { db::$followed['points'] = $lines; }
 function pg_referral_order_refunded($order_id) { db::$followed['referral'] = (int) $order_id; }
