@@ -7403,7 +7403,7 @@
     "Sum": "Toplam",
     "Sum of the file": "Dosyanın toplamı",
     "Sum of the payments": "Ödemelerin toplamı",
-    "Sum of {var:1}": "{var:1} toplamı",
+    "Sum of {var:1}": "Toplam: {var:1}",
     "Sum per currency": "Para birimine göre toplam",
     "Sum to record": "Kaydedilecek toplam",
     "Sum up what I missed": "Kaçırdıklarımı özetle",
