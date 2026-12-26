@@ -54,6 +54,7 @@ function test_consent_log_trim_query_keeps_the_answer_in_force()
 	}
 
 	pg_assert_contains('((n.created_at > c.created_at) OR ((n.created_at = c.created_at) AND (n.id > c.id)))', $query, 'a newer line');
+	pg_assert_contains("((n.status <> 'pending') OR (c.status = 'pending'))", $query, 'a waiting request ends no answer');
 	pg_assert_contains('LIMIT 500', $query, 'batch');
 }
 

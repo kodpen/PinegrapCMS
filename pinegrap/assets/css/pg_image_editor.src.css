@@ -110,8 +110,9 @@
 }
 
 /* The Assistant tab's talk keeps the panel's own button colours
-   (pg_image_editor_assistant.js). */
-.pgie button:where(:not(.pgie-assist button)) {
+   (pg_image_editor_assistant.js), and so does the menu of its lines, which
+   stands here while the editor is full screen. */
+.pgie button:where(:not(.pgie-assist button, .pg-assistant-ctx button)) {
   font: inherit;
   color: inherit;
 }
@@ -3380,6 +3381,18 @@
 
 .pgie-confirm-box.pgie-newbox h2 {
   margin: 0;
+}
+
+/* Cancel and Create stay at the box's foot while its content scrolls: with
+   "Start from a design" open they stood below the first screen. */
+.pgie-newbox > .pgie-confirm-actions {
+  position: sticky;
+  z-index: 1;
+  bottom: -20px;
+  margin: 0 -20px -20px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--pgie-line);
+  background: var(--pgie-surface);
 }
 
 .pgie-presets {

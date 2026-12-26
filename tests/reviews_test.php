@@ -452,7 +452,7 @@ function test_reviews_request_paths()
 
 	$comments = (string) file_get_contents($root . '/view_comments.php');
 
-	pg_assert_contains('pg_review_verified_filter_sql(', $comments, 'Comment Moderation filters verified purchases');
+	pg_assert_contains('pg_review_verified_filter_sql(', (string) file_get_contents($root . '/includes/fn/comment_list.php'), 'Comment Moderation filters verified purchases');
 	pg_assert_contains("pg_filter_select('verified'", $comments, 'with the toolbar\'s filter select');
 }
 

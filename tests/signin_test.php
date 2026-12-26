@@ -574,7 +574,7 @@ function test_signin_new_account_tells_registration_address()
 {
 	$cb = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/signin.php');
 	$opened = strpos($cb, 'pg_signin_opened_mark($user_id);');
-	$sign_in = strpos($cb, 'pg_session_sign_in($user_id, $username);');
+	$sign_in = strpos($cb, 'pg_session_sign_in($user_id, $username, \'provider\'');
 	$notice = strpos($cb, 'pg_signin_opened_notice($user_id);');
 	pg_assert_true($opened !== false && $sign_in !== false && $notice !== false && $opened < $sign_in && $sign_in < $notice,
 		'the notice goes after the new account is signed in');
@@ -618,7 +618,7 @@ function test_signin_remembers_only_with_remember_me_on()
 	pg_assert_true(strpos($cb, '$remember = (REMEMBER_ME == TRUE);') !== false, 'the flag follows the setting');
 	pg_assert_true(strpos($cb, 'pg_login_set_device_cookie($user_id, true)') === false, 'no token is kept regardless');
 	pg_assert_true(strpos($cb, 'pg_login_set_device_cookie($user_id, $remember)') !== false, 'the token follows the flag');
-	pg_assert_true(strpos($cb, "pg_mfa_gate(\$user_id, \$username, \$send_to, \$remember, \$step_origin, \$step_return)") !== false, 'the second step carries the flag');
+	pg_assert_true(strpos($cb, "pg_mfa_gate(\$user_id, \$username, \$send_to, \$remember, \$step_origin, \$step_return, \$label)") !== false, 'the second step carries the flag');
 	pg_assert_true(strpos($cb, 'pg_device_limit_gate($user_id, $username, $send_to, $remember)') !== false, 'the device limit carries the flag');
 	pg_assert_true(preg_match('/if \(REMEMBER_ME == TRUE\) \{\s*setcookie\(\'software\[remember_me\]\', \'true\'/', $cb) === 1, 'the remember-me box cookie only while the setting is on');
 }

@@ -172,7 +172,8 @@ function pg_privacy_retention_due()
  * channel and purpose. Newer is the order pg_consent_log_current() reads
  * the answer in force by: time, then id, since a line may be written with
  * an earlier time than one already stored (an IYS pull stamps IYS's own
- * time). The newest line of each stays. Pure.
+ * time). The newest line of each stays, and a request that waits for its
+ * confirmation ends no answer. Pure.
  *
  * @param int $cutoff
  * @param int $batch
@@ -191,6 +192,7 @@ function pg_consent_log_trim_query($cutoff, $batch)
                 AND (n.contact_id = c.contact_id)
                 AND (n.channel = c.channel)
                 AND (n.purpose = c.purpose)
+                AND ((n.status <> 'pending') OR (c.status = 'pending'))
                 AND ((n.created_at > c.created_at) OR ((n.created_at = c.created_at) AND (n.id > c.id)))
             )
         )
@@ -394,7 +396,7 @@ function pg_privacy_rules_interval_limits()
 function pg_privacy_rules_never_entries()
 {
     return array('erp_audit_log', 'erp_accounts', 'erp_invoices', 'erp_quotes', 'erp_waybills', 'erp_cash_transactions', 'erp_cheques', 'erp_document_mails', 'order_documents',
-        'site_log', 'product_audit', 'import_reports', 'webhook_queue', 'public_addresses', 'erp_bank_ledger', 'erp_bank_cash');
+        'site_log', 'product_audit', 'import_reports', 'import_items', 'import_files', 'key_code_notes', 'erp_reconciliation_log', 'order_vat_ids', 'subscription_vat_checks', 'invoice_vat_notes', 'order_line_watchers', 'webhook_queue', 'public_addresses', 'erp_bank_ledger', 'erp_bank_cash');
 }
 
 /**
@@ -1203,7 +1205,16 @@ function _pg_privacy_rule_orders_pending()
         return pg_schema_has('orders', $column);
     }, ARRAY_FILTER_USE_KEY);
 
-    return pg_privacy_rule_pending_where($fields);
+    $where = pg_privacy_rule_pending_where(array_diff_key($fields, array('cancellation_reason' => '')));
+
+    if (!isset($fields['cancellation_reason'])) {
+        return $where;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_order_texts.php');
+
+    // A reason that stays is no sign, or its order would be taken every night.
+    return _pg_privacy_export_any(array($where, pg_privacy_reason_goes()));
 }
 
 /**

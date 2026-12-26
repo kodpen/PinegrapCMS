@@ -412,6 +412,7 @@ function pg_refund_attempt_settle($attempt_id, $paid, array $how)
 
     $details = pg_refund_attempt_details($attempt);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund.php');
     return $answer('', '', array('kind' => $kind, 'done' => $done, 'followed' => pg_order_refund_follow($done,
         array('send' => $details['tell'], 'message' => $details['message']), (int) $attempt['user_id'], $audit_before, (string) $how['log_user'], $details['cancel_booking'])));
 }

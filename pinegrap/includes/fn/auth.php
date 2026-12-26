@@ -747,7 +747,7 @@ function pg_member_register($form, $opts = array())
         setcookie('software[remember_me]', $remember ? 'true' : 'false', time() + 315360000, '/');
     }
 
-    pg_session_sign_in($new_user_id, $username);
+    pg_session_sign_in($new_user_id, $username, 'new_account');
 
     // The device token, remembered or a session one, is minted and bound to
     // this session in one place: a token minted beside it left the session
@@ -1046,7 +1046,7 @@ function pg_member_activate_write($form, array $opts, $contact_id, $email)
         setcookie('software[remember_me]', $remember ? 'true' : 'false', time() + 315360000, '/');
     }
 
-    pg_session_sign_in($new_user_id, $username);
+    pg_session_sign_in($new_user_id, $username, 'new_account');
 
     // Minted and bound in one place, as in pg_member_register().
     pg_login_set_device_cookie($new_user_id, $remember);
@@ -1978,7 +1978,7 @@ function pg_post_password_signin($user_id, $username)
         return false;
     }
 
-    pg_session_sign_in($user_id, $username);
+    pg_session_sign_in($user_id, $username, 'reset_link');
     return true;
 }
 
@@ -2141,7 +2141,7 @@ function pg_require_owed_install_run($row)
     $state = pg_restore_state_read();
 
     if (!is_array($state) || !isset($state['phase'], $state['owed']) || ($state['phase'] !== 'upgrade')
-        || !pg_install_owed_outstanding($state['owed'], is_file(pg_install_owed_design_note_path()), time())) {
+        || !pg_install_owed_outstanding($state['owed'], pg_install_design_waits(pg_install_owed_design_note_path()), time())) {
         return;
     }
 
@@ -5354,17 +5354,23 @@ function initialize_user()
     // password was wrong, and hand the endpoint's token exemption to a request
     // that never proved anything.
     //
+    // Nor on a request that opens no session (PG_NO_SESSION: webhooks, feeds,
+    // the page speed beacon every page sends). Nothing would keep the sign-in,
+    // so each such request made it anew, and a browser's cookie must not
+    // decide what those addresses answer.
+    //
     // And only once the auth_tokens table exists (upgrade bridge): before
     // that there is nothing to verify against, and the cookie is left alone
     // rather than cleared - after the upgrade it is checked for real.
     if ((REMEMBER_ME == true)
         && (isset($_SESSION['sessionuserid']) == false)
         && !defined('API_USERNAME')
+        && !defined('PG_NO_SESSION')
         && !pg_auth_anonymous_run()
         && pg_auth_tokens_table_exists()
         && (pg_sign_in_cookie() !== '')) {
 
-        $token_user_id = pg_auth_token_verify(pg_sign_in_cookie());
+        $token_user_id = pg_auth_token_verify(pg_sign_in_cookie(), $returned);
 
         // What refuses a remembered device, asked from the one function
         // get_file.php asks too (includes/authentication.php), so a file
@@ -5403,9 +5409,8 @@ function initialize_user()
             }
 
             if (is_array($user) && isset($user['id'])) {
-                pg_session_sign_in($user['id'], $user['username']);
+                pg_session_sign_in($user['id'], $user['username'], $returned ? 'remembered' : 'same_return');
                 pg_session_bind_token(pg_sign_in_cookie_selector(), $user['id']);
-                log_activity(pg_log_lang(array('string' => 'user logged in')), $user['username']);
             } else {
                 $user = null;
             }

@@ -12,8 +12,9 @@ description: Decisions made, product part 379 (2026-12-25, architect): typed qua
 - A shipping label marked as shipped counts as sent; a label only made ready does not (#20664).
 
 ## Who is mailed when a present is brought back? (architect, 2026-12-25, #20735)
-- Approve, reject and refund of a return carry a tick "Tell the customer by e-mail", on by default, asked at every press. Where the line went to a named recipient other than the buyer, a line beside the tick says that the order was a present and that the e-mail goes to the buyer.
-- The refund e-mail names no amount that did not go back to the buyer's own payment or credit: a refund recorded with a typed reference says that the return was settled.
+- Approve, reject and refund of a return carry a tick "Tell the customer by e-mail", on by default, asked at every press. Where the line went to a named recipient other than the buyer, a line beside the tick reads "The goods went to …; the e-mail goes to the buyer, who paid".
+- A refund recorded by hand names its sum, its way and the typed reference, unless staff tick "The money did not go to the buyer" beside the e-mail tick; then the e-mail says that the return was settled. The tick is offered on every refund by hand and stands ticked at first only when the goods went to a named recipient other than the buyer. A press's choice, no column. Reason: paying back by bank transfer is usual where the payment was a transfer or cash on delivery.
+- A refund through the payment service names its sum always.
 
 ## What does an ERP line in a weight or measure unit do to a stock counted in pieces? (architect, 2026-12-25, #20743)
 - The stock moves as before. After the document is issued one notice names each such line of a stock-tracked product: the product, the figure, the stock left, the way to a stock count. It never stops the issue. No column.

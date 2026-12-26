@@ -1118,10 +1118,13 @@ function pg_order_update_request_error(array $recipients, $order_id, array $ship
  * the subtotal and the total always have one.
  *
  * @param array $order orders row (minor units); a missing column counts as 0
+ * @param array $gift_cards the gift card discount by name
+ *                          (pg_credit_order_totals_lines()): a row for each
  * @return array list of ['key', 'amount' (minor units, not negative),
- *                       'negative' (taken off), 'grand' (the total)]
+ *                       'negative' (taken off), 'grand' (the total)], a named
+ *                       gift card row with its 'label'
  */
-function pg_order_print_totals(array $order)
+function pg_order_print_totals(array $order, array $gift_cards = array())
 {
     $figures = array(
         'subtotal' => false,
@@ -1139,6 +1142,14 @@ function pg_order_print_totals(array $order)
         $amount = (int) ($order[$column] ?? 0);
 
         if (($amount <= 0) && ($column !== 'subtotal')) {
+            continue;
+        }
+
+        if (($column === 'gift_card_discount') && $gift_cards) {
+            foreach ($gift_cards as $line) {
+                $rows[] = array('key' => 'gift_card', 'label' => $line['label'], 'amount' => (int) $line['amount'], 'negative' => true, 'grand' => false);
+            }
+
             continue;
         }
 
@@ -1656,6 +1667,50 @@ function pg_order_view_contact_orders_count($contact_id)
 }
 
 /**
+ * The account that holds a counter sale's rights, for a contact with more
+ * than one account: one query.
+ *
+ * @param mixed $contact_id orders.contact_id
+ * @param int   $user_id    pg_order_rights_user_id()
+ * @return array|null user_id, user_username, user_role and accounts (how many
+ *                    the contact has); null for one account or none
+ */
+function pg_order_view_sale_account($contact_id, $user_id)
+{
+    $contact_id = (int) $contact_id;
+
+    if (($contact_id < 1) || ((int) $user_id < 1)) {
+        return null;
+    }
+
+    $row = db_item("SELECT user_id, user_username, user_role,
+            (SELECT COUNT(*) FROM user AS contact_account WHERE contact_account.user_contact = '" . $contact_id . "') AS accounts
+        FROM user WHERE user_id = '" . (int) $user_id . "' LIMIT 1");
+
+    return (is_array($row) && ((int) $row['accounts'] > 1)) ? $row : null;
+}
+
+/**
+ * The Customer card's value for that account: its name, a link for a viewer
+ * who may open it, and how many accounts the contact has. Pure but for lang().
+ *
+ * @param array|null $account  pg_order_view_sale_account()
+ * @param bool       $may_open pg_can_open_user()
+ * @return string HTML, '' without an account to name
+ */
+function pg_order_view_sale_account_html($account, $may_open)
+{
+    if (!is_array($account)) {
+        return '';
+    }
+
+    $name = h((string) $account['user_username']);
+
+    return ($may_open ? '<a class="pg-link-secondary" href="edit_user.php?id=' . (int) $account['user_id'] . '">' . $name . '</a>' : $name)
+        . '<span class="pg-kv-note">' . h(lang(array('string' => 'This contact has {var:1} accounts. The sale belongs to this one.', 'vars' => array((int) $account['accounts'])))) . '</span>';
+}
+
+/**
  * One row of a `.pg-kv` list of the order screen: the label and its value
  * as a grouped pair, nothing when the value is empty.
  *
@@ -1960,43 +2015,65 @@ function pg_order_cancel_effects(array $facts)
 }
 
 /**
- * The cancel box's "Put the stock back" switch: drawn only when the cancel
- * would put units back (pg_order_stock_put_back_units()); on unless a
- * parcel of the order left, the default a cancel with no box takes
- * (pg_order_cancel_puts_stock_back()). A counter sale has none, so it is
- * on, and its line says the goods come back at the counter. Pure.
+ * The cancel box's stock switches, by the units the cancel may put back
+ * (pg_order_cancel_stock_offer()): the units that have not left the shop, on,
+ * as a cancel with no box does, and those that left, off, for goods that came
+ * back. One with no units is not drawn. A counter sale's line says the goods
+ * come back at the counter. Pure.
  *
- * @param int  $units   the units the put-back would give
- * @param bool $shipped a parcel of the order left (_order_has_shipped())
- * @param bool $local   a counter sale (orders.type = 'local')
- * @return array|null null for no switch, else 'on' bool, 'units' int,
- *                    'line' and 'counter' (null or) lang() arguments
+ * @param array $offer here, sent (units)
+ * @param bool  $local a counter sale (orders.type = 'local')
+ * @return array list of 'name' (the posted field), 'label' (lang() argument),
+ *               'on' bool, 'units' int, 'lines' (lang() arguments)
  */
-function pg_order_cancel_stock_switch($units, $shipped, $local)
+function pg_order_cancel_stock_switches(array $offer, $local)
 {
-    $units = max(0, (int) $units);
+    $here = max(0, (int) $offer['here']);
+    $sent = max(0, (int) $offer['sent']);
+    $switches = array();
 
-    if ($units === 0) {
-        return null;
+    if ($here > 0) {
+        if ($sent > 0) {
+            $line = ($here === 1)
+                ? array('string' => '1 unit has not left and goes back to the stock.')
+                : array('string' => '{var:1} units have not left and go back to the stock.', 'vars' => array($here));
+        } else {
+            $line = ($here === 1)
+                ? array('string' => '1 unit goes back to the stock.')
+                : array('string' => '{var:1} units go back to the stock.', 'vars' => array($here));
+        }
+
+        $switches[] = array(
+            'name'  => 'put_stock_back',
+            'label' => array('string' => 'Put the stock back'),
+            'on'    => true,
+            'units' => $here,
+            'lines' => $local ? array($line, array('string' => 'The goods are expected back at the counter.')) : array($line),
+        );
     }
 
-    return array(
-        'on'      => pg_order_cancel_puts_stock_back(null, (bool) $shipped),
-        'units'   => $units,
-        'line'    => ($units === 1)
-            ? array('string' => '1 unit goes back to the stock.')
-            : array('string' => '{var:1} units go back to the stock.', 'vars' => array($units)),
-        'counter' => $local ? array('string' => 'The goods are expected back at the counter.') : null,
-    );
+    if ($sent > 0) {
+        $switches[] = array(
+            'name'  => 'put_sent_stock_back',
+            'label' => array('string' => 'Put the sent units back'),
+            'on'    => false,
+            'units' => $sent,
+            'lines' => array(($sent === 1)
+                ? array('string' => '1 unit was sent. Turn this on only when the goods came back.')
+                : array('string' => '{var:1} units were sent. Turn this on only when the goods came back.', 'vars' => array($sent))),
+        );
+    }
+
+    return $switches;
 }
 
 /**
- * The $put_stock_back the posted cancel box hands
- * process_order_cancellation(): null (the default) when the box drew no
- * switch, else the switch; an unchecked box posts nothing, hence off. Pure.
+ * What a switch of the posted cancel box says: null (the default) when the
+ * box did not draw it, else the switch; an unchecked box posts nothing, hence
+ * off. Pure.
  *
- * @param mixed $shown  the box's put_stock_back_shown field ('1' when drawn)
- * @param mixed $switch the put_stock_back checkbox
+ * @param mixed $shown  the switch's <name>_shown field ('1' when drawn)
+ * @param mixed $switch the checkbox
  * @return bool|null
  */
 function pg_order_cancel_stock_asked($shown, $switch)

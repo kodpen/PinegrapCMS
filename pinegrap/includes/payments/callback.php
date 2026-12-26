@@ -1281,6 +1281,7 @@ function pg_payment_callback_receive()
     // money pays another invoice, the line and the alert say which. After the
     // till: a payment it wrote needs no recording by hand.
     if (($outcome['alert'] !== '') && ($answer['status'] === 'refunded') && is_array($order)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
         $outcome = pg_payment_notify_open_attempt($outcome, pg_refund_attempt_open((int) $order['id']));
         $outcome = pg_payment_notify_elsewhere($outcome, $answer, $order, $back);
     }

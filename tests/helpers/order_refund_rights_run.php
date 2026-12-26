@@ -247,7 +247,7 @@ real_functions('store_credit_points', array('pg_credit_points_order_lines', 'pg_
 real_functions('order_completion', array('pg_order_extended_until', 'pg_order_folder_access_closed', 'pg_order_folder_access_revoked', 'pg_order_folder_access_lines', 'pg_order_folder_access_held',
 	'pg_order_folder_access_bought_until', 'pg_order_folder_access_left', 'pg_order_folder_access_bought_lines', 'pg_order_folder_access_by_day', 'pg_order_folder_access_back',
 	'pg_order_folder_access_take_back', 'pg_order_folder_access_cancelled', 'pg_order_folder_access_return_lines', 'pg_order_folder_access_lines_refunded',
-	'pg_order_rights_user_id', 'pg_order_rights_contact_id', 'pg_order_rights_orders_sql', 'pg_order_membership_lifetime'));
+	'pg_order_rights_contact_account_sql', 'pg_order_rights_user_id', 'pg_order_rights_contact_id', 'pg_order_account_orders_sql', 'pg_order_given_orders_sql', 'pg_order_membership_lifetime'));
 
 // Nothing here is sold on pre-order or waits for its payment.
 function pg_preorder_access_open_sql() { return ''; }
@@ -414,6 +414,15 @@ db("INSERT INTO order_items (id, order_id, product_id, quantity) VALUES (21, 6, 
 db("UPDATE aclfolder SET expiration_date = '" . day(90) . "' WHERE aclfolder_folder = 20");
 db("UPDATE contacts SET expiration_date = '" . day(90) . "'");
 $out['two_orders'] = refund(array(12 => 2, 13 => 2, 14 => 1));
+
+// The other order is a counter sale of the account's contact, whose rights
+// another account of the contact holds: its days stay all the same.
+shop();
+db("INSERT INTO user VALUES (6, 3)");
+order(6, array('type' => 'local', 'user_id' => 1));
+db("INSERT INTO order_items (id, order_id, product_id, quantity) VALUES (21, 6, 2, 1)");
+db("UPDATE aclfolder SET expiration_date = '" . day(90) . "' WHERE aclfolder_folder = 20");
+$out['sale_of_the_contact'] = refund(array(12 => 2));
 
 // A cancel after the refund takes the rest alone.
 shop();

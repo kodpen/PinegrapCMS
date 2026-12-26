@@ -10,11 +10,13 @@ module: assistant_panel
 - An open dialog has no transform, so the column's `position: fixed` stays the screen's; inside the dialog it is above the backdrop and in the dialog's focus loop.
 - Below 1200 px a window that a card of the column opened (Compare, "Apply 2 changes?") does not take the column in: it stands over the column (`data-pg-assistant-own`, set by where the last press was). Before, the column covered it, so on a phone "Apply all" asked behind the column and seemed dead.
 - Left alone: drawers (the bell's lies over the column's own edge), a dialog opened from inside the column, non-modal dialogs.
+- The Workspace's flow layer (`.ws-flow-layer`) takes the column the same way: `flowLayer()` and `flowLayerEnd()` call `pgAssistantPanel.place()`. Docked, the layer keeps left of it; Escape in the column is the column's, never the layer's.
 
 ## How does it sit?
 - From 1200 px, with the column open, the window keeps to the screen left of it: `.dialog.pg-assistant-host:has(> .pg-assistant:not([hidden])):not(.dialog-fullscreen)` gets `right` and a `max-width` of the column's width. Narrower, the column lies over the window's right edge as over the page; below 768 px it covers the window.
 
 ## Keys and focus?
+- What the column opens over itself goes into the window too, and a press on the backdrop closes that part first: `assistant-column-floating-parts.md`.
 - Escape inside the window is the window's: the column's own Escape handler does nothing while it is hosted, and Bootstrap gives the focus back to the window's opener.
 - Close or the back arrow in a hosted column gives the focus to the last element it had in the window, else the window.
 - On a phone the covering column stays open after the window closes; the window's opener is inert behind it, so the focus goes to the column's field (`hidden.bs.dialog`).

@@ -22,6 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 /**
  * Whether the customer may cancel this placed order now, and if not, why.
  *
@@ -189,7 +191,7 @@ function pg_customer_order_cancel_lines($order_id)
     $lines = db_items(
         "SELECT order_items.id, order_items.product_id, order_items.product_name, order_items.ship_to_id, order_items.shipped_quantity,
             order_items.calendar_event_id, order_items.recurrence_number, " . $waits . " AS preorder_waits,
-            products.short_description, products.gift_card, products.membership_renewal, products.grant_private_access,
+            " . pg_order_line_title_sql() . " AS short_description, products.gift_card, products.membership_renewal, products.grant_private_access,
             products.private_folder, products.send_to_page, products.email_page, products.id AS product_row
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id

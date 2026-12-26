@@ -539,6 +539,87 @@ function pg_course_lesson_for_page($page_id)
 }
 
 /**
+ * What a page is to the courses, in one query: its lesson and the course
+ * whose classroom page it is (the first one made, as pg_course_for_page()).
+ *
+ * @param int $page_id
+ * @return array lesson (as pg_course_lesson_for_page(), or null) and
+ *               classroom (id and folder_id of the course, or null)
+ */
+function pg_course_page_roles($page_id)
+{
+    $page_id = (int) $page_id;
+    $row = db_item(
+        "SELECT course_lesson.id, course_lesson.course_id, course_lesson.page_id, course_lesson.sort_order, course_lesson.open_days,
+            course_lesson.quiz_page_id, course_lesson.quiz_pass_score,
+            course.id AS classroom_course_id, course.folder_id AS classroom_folder_id
+        FROM (SELECT 1 AS one) AS one_row
+        LEFT JOIN course_lesson ON course_lesson.page_id = '" . $page_id . "'
+        LEFT JOIN course ON course.id = (SELECT MIN(id) FROM course WHERE classroom_page_id = '" . $page_id . "')
+        LIMIT 1");
+
+    $roles = array('lesson' => null, 'classroom' => null);
+
+    if (!is_array($row) || !$row) {
+        return $roles;
+    }
+
+    if ((int) $row['classroom_course_id'] > 0) {
+        $roles['classroom'] = array('id' => (int) $row['classroom_course_id'], 'folder_id' => (int) $row['classroom_folder_id']);
+    }
+
+    $course = ((int) $row['id'] > 0) ? pg_course_get($row['course_id']) : null;
+
+    if ($course !== null) {
+        unset($row['classroom_course_id'], $row['classroom_folder_id']);
+        $row['course'] = $course;
+        $roles['lesson'] = $row;
+    }
+
+    return $roles;
+}
+
+/**
+ * The part a page plays for the member the gate lets in, or null for none:
+ * a lesson or a classroom page counts only in its course's folder. The
+ * script fills a page that is a lesson from the lesson's course, so such a
+ * page is the classroom of that course only. Pure.
+ *
+ * @param array|null $lesson    pg_course_page_roles()'s lesson
+ * @param array|null $classroom pg_course_page_roles()'s classroom
+ * @param int        $folder_id the page's folder
+ * @return array|null lesson (bool), classroom (bool)
+ */
+function pg_course_page_part_of($lesson, $classroom, $folder_id)
+{
+    $is_lesson = is_array($lesson) && pg_course_lesson_in_folder($folder_id, $lesson['course']['folder_id']);
+    $is_classroom = is_array($classroom) && pg_course_lesson_in_folder($folder_id, $classroom['folder_id'])
+        && (!is_array($lesson) || ((int) $lesson['course']['id'] === (int) $classroom['id']));
+
+    return ($is_lesson || $is_classroom) ? array('lesson' => $is_lesson, 'classroom' => $is_classroom) : null;
+}
+
+/**
+ * The part of the page being drawn, kept by the gate once it let the member
+ * in and read where the page leaves (get_page.php).
+ *
+ * @param int        $page_id
+ * @param array|null $part    pg_course_page_part_of() to keep it
+ * @return array|null null for a page that is no part of a course, and for
+ *                    anyone the gate did not let in
+ */
+function pg_course_page_part($page_id, $part = null)
+{
+    static $parts = array();
+
+    if ($part !== null) {
+        $parts[(int) $page_id] = $part;
+    }
+
+    return $parts[(int) $page_id] ?? null;
+}
+
+/**
  * A member's progress rows of a course.
  *
  * @param int $user_id
@@ -650,7 +731,7 @@ function pg_course_folder_ids($folder_id)
 }
 
 /**
- * The member's orders (pg_order_rights_orders_sql()) with a line that opens
+ * The orders the member was given (pg_order_given_orders_sql()) with a line that opens
  * a folder, directly or through a parent: their status and date, for
  * pg_course_enrolment_day().
  *
@@ -671,7 +752,7 @@ function pg_course_member_orders($user_id, $folder_id)
         INNER JOIN order_items ON order_items.order_id = orders.id
         INNER JOIN products ON products.id = order_items.product_id
         WHERE
-            " . pg_order_rights_orders_sql($user_id) . "
+            " . pg_order_given_orders_sql($user_id) . "
             AND (products.grant_private_access = '1')
             AND " . pg_course_grant_folder_sql(pg_course_folder_ids($folder_id)) . pg_order_item_active_sql() . pg_preorder_access_open_sql() . "
         ORDER BY order_date ASC");
@@ -1068,15 +1149,89 @@ function _pg_course_lesson_name($page_id)
 }
 
 /**
- * The notice a closed lesson gives, plain text, with the names and the
- * day read.
+ * Where a member sent back from a closed lesson goes on: the page of the
+ * lesson to finish first when it is open for them, else the page of their
+ * first open lesson not done. A lesson that waits for its day has neither.
+ * Pure.
  *
- * @param array $answer  pg_course_gate_answer() of a closed lesson
- * @param array $lesson  pg_course_lesson_for_page()
- * @param array $lessons the course's lessons
+ * @param array  $answer        pg_course_gate_answer() of a closed lesson
+ * @param array  $lessons       the course's lessons, in their order
+ * @param array  $done_ids      the lessons the member has done
+ * @param string $enrolment_day Y-m-d, '' for none yet
+ * @param bool   $in_order      the course's "Lessons in order"
+ * @param string $today         Y-m-d
+ * @return array before (page id, 0 for no link), next (page id, 0 for none)
+ */
+function pg_course_gate_way_on(array $answer, array $lessons, array $done_ids, $enrolment_day, $in_order, $today)
+{
+    $way = array('before' => 0, 'next' => 0);
+
+    if ($answer['reason'] !== 'order') {
+        return $way;
+    }
+
+    $done = array_map('intval', $done_ids);
+
+    foreach ($lessons as $row) {
+        if (in_array((int) $row['id'], $done, true)
+            || !pg_course_lesson_state($lessons, $row['id'], $done, $enrolment_day, $in_order, $today, false)['open']) {
+            continue;
+        }
+
+        if ((int) $row['id'] === (int) $answer['before_id']) {
+            return array('before' => (int) $row['page_id'], 'next' => 0);
+        }
+
+        if ($way['next'] === 0) {
+            $way['next'] = (int) $row['page_id'];
+        }
+    }
+
+    return $way;
+}
+
+/**
+ * The notice of pg_course_gate_notice_text() as HTML: the lesson to finish
+ * first is a link to its page; without one, "Continue" leads to the member's
+ * first open lesson. Pure but for lang().
+ *
+ * @param array  $answer      pg_course_gate_answer() of a closed lesson
+ * @param string $name        the closed lesson's name
+ * @param string $before_name the lesson to finish first, '' for unknown
+ * @param string $day         the day it opens, as the site writes a date
+ * @param string $before_url  the address of the lesson to finish first, '' for no link
+ * @param string $next_url    the address "Continue" leads to, '' for none
  * @return string
  */
-function pg_course_gate_notice(array $answer, array $lesson, array $lessons)
+function pg_course_gate_notice_html(array $answer, $name, $before_name, $day, $before_url, $next_url)
+{
+    $before_name = trim((string) $before_name);
+
+    if (((string) $before_url !== '') && ($before_name !== '')) {
+        // The sentence is escaped with a mark in the name's place, so a
+        // translation may put the name anywhere.
+        $mark = 'pg' . md5($name . "\n" . $before_name);
+        $html = h(pg_course_gate_notice_text($answer, $name, $mark, $day));
+
+        return str_replace($mark, '<a href="' . h($before_url) . '">' . h($before_name) . '</a>', $html);
+    }
+
+    $html = h(pg_course_gate_notice_text($answer, $name, $before_name, $day));
+
+    return ((string) $next_url !== '') ? $html . ' <a href="' . h($next_url) . '">' . h(lang('Continue')) . '</a>' : $html;
+}
+
+/**
+ * The notice a closed lesson gives, as HTML, with the names, the addresses
+ * and the day read.
+ *
+ * @param array $answer  pg_course_gate_answer() of a closed lesson
+ * @param array $lesson  pg_course_page_roles()'s lesson
+ * @param array $lessons the course's lessons
+ * @param array $way     pg_course_gate_way_on()
+ * @return string
+ */
+function pg_course_gate_notice(array $answer, array $lesson, array $lessons, array $way)
 {
     $day = '';
     $before_name = '';
@@ -1098,31 +1253,48 @@ function pg_course_gate_notice(array $answer, array $lesson, array $lessons)
         }
     }
 
-    return pg_course_gate_notice_text($answer, _pg_course_lesson_name($lesson['page_id']), $before_name, $day);
+    return pg_course_gate_notice_html(
+        $answer,
+        _pg_course_lesson_name($lesson['page_id']),
+        $before_name,
+        $day,
+        ($way['before'] > 0) ? _pg_course_page_path($way['before']) : '',
+        ($way['next'] > 0) ? _pg_course_page_path($way['next']) : ''
+    );
 }
 
 /**
- * The notice's markup on the classroom page, '' for no text. Its look is
- * its own, scoped by its class, so it reads on a theme without Bootstrap;
- * a site in dark mode (data-bs-theme on <html> or <body>) gets the dark
- * tones. Pure.
+ * pg_course_notice_box() of a plain text. Pure.
  *
  * @param string $text plain text
  * @return string
  */
 function pg_course_notice_html($text)
 {
-    $text = trim((string) $text);
+    return pg_course_notice_box(h(trim((string) $text)));
+}
 
-    if ($text === '') {
+/**
+ * The notice's markup on the classroom page, '' for nothing to say. Its look
+ * is its own, scoped by its class, so it reads on a theme without Bootstrap;
+ * a site in dark mode (data-bs-theme on <html> or <body>) gets the dark
+ * tones. Pure.
+ *
+ * @param string $html the sentence as escaped HTML
+ * @return string
+ */
+function pg_course_notice_box($html)
+{
+    if ((string) $html === '') {
         return '';
     }
 
     $css = '.pg-course-notice{box-sizing:border-box;margin:0;padding:.75rem 1rem;background:#e8f1fb;color:#0a3a63;border-bottom:1px solid #b9d3ee;font-family:inherit;font-size:1rem;line-height:1.5;text-align:center}'
+        . '.pg-course-notice a{color:inherit;font-weight:600;text-decoration:underline}'
         . '[data-bs-theme="dark"] .pg-course-notice,.pg-course-notice[data-bs-theme="dark"]{background:#132a40;color:#d6e8fa;border-bottom-color:#2b4c6d}';
 
     return '<style>' . pg_style_tag_css($css) . '</style>'
-        . '<div class="pg-course-notice" role="status">' . h($text) . '</div>';
+        . '<div class="pg-course-notice" role="status">' . $html . '</div>';
 }
 
 /**
@@ -1183,7 +1355,8 @@ function _pg_course_page_path($page_id)
  * course's classroom page with a notice that names the day it opens or the
  * lesson to finish first; without a classroom page it answers 403 with the
  * notice. The member's first-open row, the day their days count from, is
- * written here.
+ * written here, and the part of a page they may see is kept for
+ * pg_course_page_part().
  *
  * @param int    $page_id
  * @param int    $folder_id
@@ -1196,20 +1369,23 @@ function pg_course_gate($page_id, $folder_id, $access_type)
         return;
     }
 
-    $lesson = pg_course_lesson_for_page($page_id);
+    $roles = pg_course_page_roles($page_id);
+    $lesson = $roles['lesson'];
+    $part = pg_course_page_part_of($lesson, $roles['classroom'], $folder_id);
 
-    if ($lesson === null) {
+    // A page that is no part of a course; and a lesson whose page left the
+    // course's folder gates nothing, the Courses screen names it.
+    if ($part === null) {
+        return;
+    }
+
+    if (!$part['lesson']) {
+        pg_course_page_part($page_id, $part);
+
         return;
     }
 
     $course = $lesson['course'];
-
-    // A lesson whose page left the course's folder gates nothing; the
-    // Courses screen names it.
-    if (!pg_course_lesson_in_folder($folder_id, $course['folder_id'])) {
-        return;
-    }
-
     $user_id = (int) USER_ID;
     $can_edit = (bool) check_edit_access($folder_id);
     $progress = pg_course_member_progress($user_id, $course['id']);
@@ -1227,17 +1403,20 @@ function pg_course_gate($page_id, $folder_id, $access_type)
     $answer = pg_course_gate_answer(true, $access_type, $lesson, $lessons, $progress['done_ids'], $enrolment_day, date('Y-m-d'), $can_edit);
 
     if (!$answer['closed']) {
+        pg_course_page_part($page_id, $part);
+
         return;
     }
 
-    $notice = pg_course_gate_notice($answer, $lesson, $lessons);
+    $way = pg_course_gate_way_on($answer, $lessons, $progress['done_ids'], $enrolment_day, !empty($course['in_order']), date('Y-m-d'));
+    $notice = pg_course_gate_notice($answer, $lesson, $lessons, $way);
     $path = ($answer['classroom_page_id'] > 0) ? _pg_course_page_path($answer['classroom_page_id']) : '';
 
     if ($path === '') {
-        output_error(h($notice), 403);
+        output_error($notice, 403);
     }
 
-    $_SESSION['software']['course_notice'] = array('page_id' => (int) $answer['classroom_page_id'], 'text' => $notice);
+    $_SESSION['software']['course_notice'] = array('page_id' => (int) $answer['classroom_page_id'], 'html' => $notice);
 
     header('Location: ' . URL_SCHEME . HOSTNAME . $path);
     exit();
@@ -1273,5 +1452,5 @@ function pg_course_notice_inject($content, $page_id)
         pg_page_cache_personal('course_notice');
     }
 
-    return pg_course_notice_insert($content, pg_course_notice_html($notice['text'] ?? ''));
+    return pg_course_notice_insert($content, pg_course_notice_box($notice['html'] ?? ''));
 }

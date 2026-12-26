@@ -1925,10 +1925,65 @@ function pg_coll_rows_held_codes($data)
  */
 function pg_coll_rows_held_ids($form_ids, $going = false)
 {
+    $ids = _pg_coll_rows_record_ids($form_ids);
+    $lists = _pg_coll_rows_lists($ids);
+    if ($lists === false) return false;
+
+    $out = array();
+    foreach ($lists as $page_id => $codes) {
+        if ($going) $codes = array_diff($codes, pg_coll_rows_held_elsewhere($codes, $page_id, array_keys($ids)));
+        $found = _pg_coll_rows_code_ids($codes, $page_id);
+        if ($found === false) return false;
+        $out += array_diff_key($found, $ids);
+    }
+    return array_values($out);
+}
+
+/**
+ * The ids of the rows the records $form_ids list that a record outside them
+ * lists too, also where the row is itself one of $form_ids.
+ *
+ * @param array $form_ids
+ * @return array|false list of ids, false when a read failed
+ */
+function pg_coll_rows_shared_ids($form_ids)
+{
+    $ids = _pg_coll_rows_record_ids($form_ids);
+    $lists = _pg_coll_rows_lists($ids);
+    if ($lists === false) return false;
+
+    $out = array();
+    foreach ($lists as $page_id => $codes) {
+        $found = _pg_coll_rows_code_ids(pg_coll_rows_held_elsewhere($codes, $page_id, array_keys($ids)), $page_id);
+        if ($found === false) return false;
+        $out += $found;
+    }
+    return array_values($out);
+}
+
+/**
+ * Record ids as id => true (pure).
+ *
+ * @param array $form_ids
+ * @return array
+ */
+function _pg_coll_rows_record_ids($form_ids)
+{
     $ids = array();
     foreach ((array)$form_ids as $id) {
         if ((int)$id > 0) $ids[(int)$id] = true;
     }
+    return $ids;
+}
+
+/**
+ * The codes the rows fields of some records hold, by child collection.
+ *
+ * @param array $ids _pg_coll_rows_record_ids()
+ * @return array|false pg_coll_rows_held_codes(), false when the read failed
+ */
+function _pg_coll_rows_lists($ids)
+{
     if (!$ids || !pg_coll_ready()) return array();
 
     $data = array();
@@ -1941,22 +1996,29 @@ function pg_coll_rows_held_ids($form_ids, $going = false)
         if ($rows === false) return false;
         $data = array_merge($data, (array)$rows);
     }
+    return pg_coll_rows_held_codes($data);
+}
 
+/**
+ * The records of a child collection that some codes name.
+ *
+ * @param array $codes
+ * @param int   $page_id
+ * @return array|false id => id, false when a read failed
+ */
+function _pg_coll_rows_code_ids($codes, $page_id)
+{
     $out = array();
-    foreach (pg_coll_rows_held_codes($data) as $page_id => $codes) {
-        if ($going) $codes = array_diff($codes, pg_coll_rows_held_elsewhere($codes, $page_id, array_keys($ids)));
-        foreach (array_chunk($codes, 500) as $chunk) {
-            $quoted = array();
-            foreach ($chunk as $code) $quoted[] = "'" . e($code) . "'";
-            $found = db_values("SELECT id FROM forms WHERE page_id = '" . (int)$page_id . "' AND reference_code IN (" . implode(',', $quoted) . ")");
-            if ($found === false) return false;
-            foreach ((array)$found as $id) {
-                $id = (int)$id;
-                if ($id > 0 && !isset($ids[$id])) $out[$id] = $id;
-            }
+    foreach (array_chunk($codes, 500) as $chunk) {
+        $quoted = array();
+        foreach ($chunk as $code) $quoted[] = "'" . e($code) . "'";
+        $found = db_values("SELECT id FROM forms WHERE page_id = '" . (int)$page_id . "' AND reference_code IN (" . implode(',', $quoted) . ")");
+        if ($found === false) return false;
+        foreach ((array)$found as $id) {
+            if ((int)$id > 0) $out[(int)$id] = (int)$id;
         }
     }
-    return array_values($out);
+    return $out;
 }
 
 /**

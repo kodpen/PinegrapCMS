@@ -177,6 +177,24 @@ function pg_import_squarespace_open($file)
 }
 
 /**
+ * Where the site content XML breaks off, the WordPress reader's answer; null
+ * for a whole file and for a CSV.
+ *
+ * @param array $cursor
+ * @return array{last:string}|null
+ */
+function pg_import_squarespace_cut($cursor)
+{
+    if (($cursor['format'] ?? '') !== 'xml') {
+        return null;
+    }
+
+    require_once(__DIR__ . '/wordpress.php');
+
+    return pg_import_wordpress_cut((array) $cursor['wxr']);
+}
+
+/**
  * The next item: the WordPress reader's from the site content, else a
  * product with its variant rows, or a contact. Null at the end.
  *

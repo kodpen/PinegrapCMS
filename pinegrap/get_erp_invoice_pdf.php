@@ -73,6 +73,35 @@ if (!erp_archive_keeps_rendering((string) $invoice['direction'])) {
     $notice_page(lang('A purchase invoice has no document of the store\'s own; the supplier\'s document is the invoice.'));
 }
 
+// The list of hours that goes with the invoice (includes/erp/hours_list.php):
+// the one kept, or with ?preview=1 one drawn with the names and rates asked
+// for. It is read by the people of the hours' channel alone.
+if (!empty($_GET['hours']) && ($preview_template === null)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/hours_list.php');
+
+    if (!erp_hours_list_may_read($user, erp_hours_list_tasks($invoice_id, erp_hours_list_entries($invoice_id)))) {
+        $notice_page(lang('The hours are seen by the people of their channel alone.'));
+    }
+
+    if (empty($_GET['preview'])) {
+        $hours = erp_hours_list_file($invoice_id);
+
+        if ($hours['file'] === null) {
+            $notice_page(($hours['error'] !== '') ? $hours['error'] : lang('No list of hours goes with this invoice.'));
+        }
+
+        erp_archive_send($hours['file'], erp_hours_list_name((string) $invoice['full_number'], $invoice_id), !empty($_GET['download']));
+    }
+
+    $drawn = erp_hours_list_html($invoice_id, array('names' => !empty($_GET['names']), 'rates' => !empty($_GET['rates'])));
+
+    if ($drawn['error'] !== '') {
+        $notice_page(erp_hours_list_refusal($drawn['error']));
+    }
+
+    erp_template_preview_send($drawn['html']);
+}
+
 // The copy kept at issue is the document; a live rendering is only for a
 // template preview, ?html=1 and a cancelled invoice. A cancelled one is drawn
 // as it stands with the CANCELLED ribbon (label.cancelled), so the panel

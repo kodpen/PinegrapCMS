@@ -665,7 +665,7 @@ function get_billing_information($properties) {
                     </tr>
                     <tr>
                         <td>' . h(lang('Phone')) . '*</td>
-                        <td>' . $form->output_field(array('type'=>'tel', 'name'=>'billing_phone_number', 'maxlength'=>'50', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
+                        <td>' . $form->output_field(array('type'=>'tel', 'name'=>'billing_phone_number', 'autocomplete'=>'tel', 'maxlength'=>'50', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                     </tr>
                     <tr>
                         <td>' . h(lang('Email')) . '*</td>
@@ -754,6 +754,7 @@ function get_billing_information($properties) {
         $form->set('billing_country', 'options', $billing_country_options);
 
         $form->set('billing_phone_number', 'maxlength', 50);
+        $form->set('billing_phone_number', 'autocomplete', 'tel');
         $form->set('billing_phone_number', 'required', true);
 
         $form->set('billing_fax_number', 'maxlength', 50);

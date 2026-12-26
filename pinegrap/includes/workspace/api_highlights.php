@@ -106,7 +106,7 @@ function ws_api_message_highlights_map($viewer, $rows)
     // The panel's own payload: its body as drawn for this reader, and the
     // highlights it carries (ws_highlights_map()), so both match the panel.
     // A message hidden by the person is left out of it.
-    $payloads = ws_message_payloads($viewer, array_values($alive));
+    $payloads = ws_message_payloads($viewer, array_values($alive), array('words' => true));
     $personal = ws_api_highlights_personal();
     $posts = array();
     $out = array();

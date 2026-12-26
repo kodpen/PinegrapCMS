@@ -3369,6 +3369,19 @@ if (function_exists('pg_version_assets') && empty($pg_feed_kept)) {
 	$content = pg_version_assets($content);
 }
 
+// A lesson page without a "Mark as done" block and a classroom page without
+// any course block get the standard one, for the member the gate let in
+// (includes/fn/course_blocks.php). Here the whole page is drawn, so a block in
+// a shared region is seen. Not in an e-mail, nor where the page is edited.
+if ($rendered_html_page && empty($email_mode) && ($view_page_mode !== 'edit') && function_exists('pg_course_page_part')) {
+	$pg_course_part = pg_course_page_part($page_id);
+
+	if ($pg_course_part !== null) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/course_blocks.php');
+		$content = pg_course_standard_blocks($content, $page_id, $pg_course_part);
+	}
+}
+
 // The notice a closed lesson left for its classroom page, shown once
 // (includes/fn/courses.php); it marks the page as drawn for this member alone.
 if (function_exists('pg_course_notice_inject') && $rendered_html_page) {

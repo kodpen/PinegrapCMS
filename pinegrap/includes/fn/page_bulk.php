@@ -607,3 +607,16 @@ function pg_page_bulk_apply($page, $decision, $user_id, $preview_theme_id = 0)
 
     return true;
 }
+
+/**
+ * The question of the Pages list's Delete Selected. Needs
+ * view_folder_and_files_f.php (pg_recycle_ready()).
+ *
+ * @return string plain text
+ */
+function pg_page_bulk_delete_question()
+{
+    return pg_recycle_ready()
+        ? lang('The selected pages will be moved to the Recycle Bin. Those already in it will be deleted permanently.')
+        : lang(array('string' => 'WARNING: Selected {var:1} will be permanently deleted.', 'vars' => array(lang('pages'))));
+}

@@ -101,6 +101,11 @@
 (function () {
     "use strict";
 
+    // The panel's talk and the Studio's Assistant tab both bring it.
+    if (window.pgAssistantCards) {
+        return;
+    }
+
     var seq = 0;
 
     function el(tag, className, text) {
@@ -1617,9 +1622,20 @@
                 option.classList.toggle("is-active", at === active);
             });
             list.setAttribute("aria-activedescendant", options[active].id);
+            // A long list scrolls: the chosen row is in sight.
+            options[active].scrollIntoView({block: "nearest"});
+        }
+
+        // The canvas's stage keeps the focus where it is, so a press there
+        // brings the list no focusout.
+        function beside(event) {
+            if (!wrap.contains(event.target)) {
+                hide(false);
+            }
         }
 
         function show() {
+            window.addEventListener("pointerdown", beside, true);
             list.hidden = false;
             open.setAttribute("aria-expanded", "true");
             mark(active);
@@ -1627,6 +1643,7 @@
         }
 
         function hide(back) {
+            window.removeEventListener("pointerdown", beside, true);
             list.hidden = true;
             open.setAttribute("aria-expanded", "false");
             if (back) {
@@ -1828,5 +1845,5 @@
         return box;
     }
 
-    window.pgAssistantCards = {steps: steps, card: card, leave: leave, goOn: goOn, marks: marks, links: links, pictures: pictures, results: results, made: made, under: under, picker: picker};
+    window.pgAssistantCards = {steps: steps, card: card, leave: leave, goOn: goOn, marks: marks, links: links, pictures: pictures, results: results, made: made, under: under, picker: picker, post: post};
 })();

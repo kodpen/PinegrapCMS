@@ -22,6 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_pack.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
@@ -524,6 +526,8 @@ function pg_pick_wave_status_sync($wave_id, $sent = false)
  */
 function pg_pick_wave_list($status = null, $before_id = 0, $limit = 500)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
+
     pg_pick_waves_sync_leavers();
 
     $where = array();
@@ -938,7 +942,7 @@ function pg_pick_wave_lines($wave_id, &$refunded = null)
         "SELECT
             order_items.id AS item_id, order_items.product_id, order_items.ship_to_id, order_items.quantity,
             order_items.product_name, orders.stock_location_id,
-            products.id AS catalog_id, products.name AS code, products.short_description, products.image_name
+            products.id AS catalog_id, products.name AS code, " . pg_order_line_title_sql() . " AS short_description, products.image_name
         FROM pick_wave_orders AS wave_row
         INNER JOIN order_items ON order_items.ship_to_id = wave_row.ship_to_id" . pg_order_item_active_sql() . "
         INNER JOIN orders ON orders.id = order_items.order_id
@@ -1092,6 +1096,8 @@ function pg_pick_wave_close($wave_id)
  */
 function pg_pick_wave_deletable($wave_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
+
     return !db_value(
         "SELECT 1 FROM pick_wave_orders AS wave_row
         INNER JOIN order_packs ON order_packs.ship_to_id = wave_row.ship_to_id AND order_packs.status <> '" . PG_PACK_OPEN . "'

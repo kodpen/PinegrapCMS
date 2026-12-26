@@ -18,6 +18,7 @@
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_gone.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_choices_classic.php');
 
 function get_catalog_detail($properties) {
 
@@ -674,6 +675,7 @@ function get_catalog_detail($properties) {
                         }
 
                         sort($attributes);
+                        $attributes = pg_product_choices_drawn($attributes);
 
                         $output_attribute_rows = '';
 
@@ -728,8 +730,8 @@ function get_catalog_detail($properties) {
                         // because it is easier to deal with as an array in js.
                         $js_products = pg_market_js_products($products_for_js, (array) $discounted_product_prices);
                         $output_init_product_attributes =
-                            '<script>
-                                software.init_product_attributes({
+                            pg_product_choices_script($attributes) . '<script>
+                                software.init_product_attributes(' . pg_product_choices_call($attributes, '{
                                     attributes: ' . encode_json($attributes) . ',
                                     products: ' . encode_json(array_values($js_products['products'])) . ',
                                     default_image_name: \'' . escape_javascript(pg_file_script_name($item['image_name'])) . '\',
@@ -741,7 +743,7 @@ function get_catalog_detail($properties) {
                                     visitor_currency_symbol: \'' . escape_javascript(VISITOR_CURRENCY_SYMBOL) . '\',
                                     visitor_currency_exchange_rate: \'' . escape_javascript(pg_market_js_rate()) . '\',
                                     visitor_currency_code_for_output: \'' . escape_javascript(VISITOR_CURRENCY_CODE_FOR_OUTPUT) . '\'
-                                });
+                                }') . ');
                             </script>';
                     }
                 }
@@ -1243,6 +1245,7 @@ function get_catalog_detail($properties) {
                         }
 
                         sort($attributes);
+                        $attributes = pg_product_choices_drawn($attributes);
 
                         $output_attribute_rows = '';
 
@@ -1277,8 +1280,8 @@ function get_catalog_detail($properties) {
                         // because it is easier to deal with as an array in js.
                         $js_products = pg_market_js_products($products_for_js, (array) $discounted_product_prices);
                         $footer_system .=
-                            '<script>
-                                software.init_product_attributes({
+                            pg_product_choices_script($attributes) . '<script>
+                                software.init_product_attributes(' . pg_product_choices_call($attributes, '{
                                     attributes: ' . encode_json($attributes) . ',
                                     products: ' . encode_json(array_values($js_products['products'])) . ',
                                     default_image_name: \'' . escape_javascript(pg_file_script_name($item['image_name'])) . '\',
@@ -1290,7 +1293,7 @@ function get_catalog_detail($properties) {
                                     visitor_currency_symbol: \'' . escape_javascript(VISITOR_CURRENCY_SYMBOL) . '\',
                                     visitor_currency_exchange_rate: \'' . escape_javascript(pg_market_js_rate()) . '\',
                                     visitor_currency_code_for_output: \'' . escape_javascript(VISITOR_CURRENCY_CODE_FOR_OUTPUT) . '\'
-                                });
+                                }') . ');
                             </script>';
                     }
                 }
@@ -1418,7 +1421,8 @@ function get_catalog_detail($properties) {
             $product_groups = get_product_groups(array(
                 'id' => $catalog_page['product_group_id'],
                 'display_type' => 'browse',
-                'status' => 'enabled'));
+                'status' => 'enabled',
+                'address' => true));
 
             $catalog_url = PATH . encode_url_path($catalog_page['name']) . '/';
             $query_string = '?previous_url_id=' . urlencode(generate_url_id());
@@ -1431,7 +1435,8 @@ function get_catalog_detail($properties) {
                 // The layout templates always read this key, so it has to exist on every group.
                 $product_group['current'] = false;
 
-                $product_group['url'] = $catalog_url . encode_url_path(get_catalog_item_address_name_from_id($product_group['id'], 'product group')) . $query_string;
+                $product_group['url'] = $catalog_url . encode_url_path($product_group['address_name'] ?? '') . $query_string;
+                unset($product_group['address_name']);
 
                 // If the product group that should be marked as current
                 // has not been found yet, then check if this product group is current.

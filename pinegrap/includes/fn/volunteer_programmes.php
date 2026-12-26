@@ -819,6 +819,19 @@ function pg_volunteer_application_record($page_id, $form_id, $contact_id, $progr
 }
 
 /**
+ * The volunteer's name on a list row.
+ *
+ * @param array $row first_name, last_name, business_country, email_address
+ * @return string
+ */
+function _pg_volunteer_row_name(array $row)
+{
+    $name = pg_person_name($row['first_name'], $row['last_name'], $row['business_country']);
+
+    return ($name !== '') ? $name : (string) $row['email_address'];
+}
+
+/**
  * A programme's volunteers in some states, with the contact's name and
  * e-mail, their documents, approved minutes this year and show-up rate.
  *
@@ -871,7 +884,7 @@ function pg_volunteer_people(array $programme, array $states, $volunteer_id = 0)
 
         foreach ($person['signups'] as $signup) {
             $shift = ($signup['shift_start'] !== null) ? array('start' => $signup['shift_start'], 'end' => $signup['shift_end']) : null;
-            $rows[] = $signup + array('minutes_worked' => pg_volunteer_signup_minutes($signup, $shift), 'day' => substr((string) ($signup['shift_start'] ?? $signup['worked_on']), 0, 10));
+            $rows[] = $signup + array('minutes_worked' => pg_volunteer_signup_minutes_shown($signup, $shift), 'day' => substr((string) ($signup['shift_start'] ?? $signup['worked_on']), 0, 10));
         }
 
         $people[$id]['year_minutes'] = pg_volunteer_hours_total(array_map(function ($row) {

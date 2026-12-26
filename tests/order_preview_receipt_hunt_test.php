@@ -64,7 +64,7 @@ function test_order_preview_receipt_gift_card_labels_translated()
 	foreach (array('get_order_preview.php', 'get_order_receipt.php') as $file) {
 		$source = order_preview_receipt_hunt_source($file);
 		pg_assert_false(strpos($source, "h(lang('Applied Gift Cards')) . '</div>") !== false, $file . ': heading not always plural');
-		pg_assert_true(strpos($source, "h((count(\$applied_gift_cards) > 1) ? lang('Applied Gift Cards') : lang('Applied Gift Card'))") !== false, $file . ': heading counts the cards');
+		pg_assert_true(strpos($source, 'h(pg_credit_applied_heading(pg_credit_applied_cards(') !== false, $file . ': heading counts the cards');
 	}
 }
 

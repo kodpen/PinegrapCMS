@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 $user = validate_user();
 validate_ecommerce_access($user);
 
@@ -63,6 +64,15 @@ $row = mysqli_fetch_assoc($result);
 $status = $row['status'];
 $order_number = $row['order_number'] ?? '';
 $order_date = get_absolute_time(array('timestamp' => $row['order_date']));
+
+// A day without its time: the month as a word where the paper's language and
+// the site differ on the order of day and month.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/paper_date.php');
+$paper_day = function ($day) {
+    $worded = pg_paper_date($day);
+
+    return ($worded !== '') ? h($worded) : prepare_form_data_for_output($day, 'date');
+};
 $order_placed_at = (int) $row['order_date'];
 // The company the order was placed with, as it was on that day.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
@@ -372,6 +382,7 @@ if ($order_tax_exempt_shown) {
     $tax_exempt = lang('No');
 }
 $output_gift_card_discount_row = '';
+$gift_card_totals_lines = array();
 // if there is a gift card discount, then prepare to output row for it
 if ($gift_card_discount > 0) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_past.php');
@@ -379,6 +390,7 @@ if ($gift_card_discount > 0) {
     // get applied gift cards in order to output them
     $query =
         "SELECT
+            id,
             gift_card_id,
             code,
             amount,
@@ -397,17 +409,17 @@ if ($gift_card_discount > 0) {
         $applied_gift_cards[] = $row;
     }
     
-    $output_gift_card_label_plural_suffix = '';
-    
-    // if there is more than 1 applied gift card, then prepare to output gift card label plural suffix
-    if (count($applied_gift_cards) > 1) {
-        $output_gift_card_label_plural_suffix = 's';
+    // The customer's store credit and the plain cards, each by its name.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+    $gift_card_totals_lines = pg_credit_order_totals_lines($id, $gift_card_discount * 100);
+
+    foreach ($gift_card_totals_lines as $totals_line) {
+        $output_gift_card_discount_row .=
+            '<div class="row" >
+                <span class="translateable col fg-secondary">' . h($totals_line['label']) . ':</span>
+                <span class="col text-end">' . pg_rtl_isolate('-' . $order_amount($totals_line['amount'] / 100)) . '</span>
+            </div>';
     }
-    $output_gift_card_discount_row =
-    '<div class="row" >
-        <span class="translateable col fg-secondary">' . lang(array('string'=>'Gift Card{suffix:1}','vars'=>array(),'suffix'=>array($output_gift_card_label_plural_suffix))) . ':</span>
-        <span class="col text-end">' . pg_rtl_isolate('-' . $order_amount($gift_card_discount)) . '</span>
-    </div>';
 }
 $output_surcharge_row = '';
 // If there is a credit card surcharge, then output row for it.
@@ -760,11 +772,11 @@ if ($ship_to_exists == true) {
             // parcel with its carrier, as the order screen names them.
             if ($status != 'incomplete') {
                 if (($ship_tos[$key]['ship_date'] != '') && ($ship_tos[$key]['ship_date'] != '0000-00-00')) {
-                    $output_ship_date = prepare_form_data_for_output($ship_tos[$key]['ship_date'], 'date');
+                    $output_ship_date = $paper_day($ship_tos[$key]['ship_date']);
                 }
 
                 if (($ship_tos[$key]['delivery_date'] != '') && ($ship_tos[$key]['delivery_date'] != '0000-00-00')) {
-                    $output_delivery_date = prepare_form_data_for_output($ship_tos[$key]['delivery_date'], 'date');
+                    $output_delivery_date = $paper_day($ship_tos[$key]['delivery_date']);
                 }
 
                 $parcels = array();
@@ -886,7 +898,7 @@ if ($ship_to_exists == true) {
                     order_items.shipped_quantity,
                     products.id as product_id,
                     products.image_name as image_name,
-                    products.short_description,
+                    " . pg_order_line_title_sql() . " AS short_description,
                     products.form_quantity_type,
                     products.custom_field_1,
                     products.custom_field_2,
@@ -1278,7 +1290,7 @@ if ($ship_to_exists == true) {
                 order_items.recurrence_number,
                 products.id as product_id,
                 products.image_name as image_name,
-                products.short_description,
+                " . pg_order_line_title_sql() . " AS short_description,
                 products.form_quantity_type,
                 products.custom_field_1,
                 products.custom_field_2,
@@ -1589,6 +1601,9 @@ $output_applied_gift_card_rows = '';
 // this double check is not redundant, because there can be a situation where there is a discount with no gift cards if there was an error when the gift card transaction was submitted
 if (($gift_card_discount > 0)  && (count($applied_gift_cards) > 0)) {
     // loop through applied gift cards in order to prepare to output them
+    // A customer's store credit is told apart from the gift cards.
+    $store_credit_ids = pg_credit_applied_ids($id);
+
     foreach ($applied_gift_cards as $applied_gift_card) {
         if ($applied_gift_card['givex'] == 0) {
             $output_gift_card_code = '<a href="edit_gift_card.php?id=' . $applied_gift_card['gift_card_id'] . '">' . output_gift_card_code($applied_gift_card['code']) . '</a>';
@@ -1597,7 +1612,7 @@ if (($gift_card_discount > 0)  && (count($applied_gift_cards) > 0)) {
         }
         $output_applied_gift_card_rows .=
             '<div class="row" >
-                <span class="translateable col fg-secondary">' . lang('Code') . ':</span>
+                <span class="translateable col fg-secondary">' . (isset($store_credit_ids[(int) $applied_gift_card['id']]) ? lang('Store credit') : lang('Code')) . ':</span>
                 <span class="col text-end">' . $output_gift_card_code . '</span>
             </div>
             <div class="row" >
@@ -1618,7 +1633,7 @@ if (($gift_card_discount > 0)  && (count($applied_gift_cards) > 0)) {
     $output_applied_gift_cards =
         '<div class="card mt-5 bg-transparent border-0">
                 <div class="card-body">
-                    <div class="ord-section-title">' . lang('Applied Gift Cards') . '</div>
+                    <div class="ord-section-title">' . h(pg_credit_applied_heading(pg_credit_applied_cards($id))) . '</div>
                     ' . $output_applied_gift_card_rows . '
                 </div>
             </div>';
@@ -1853,7 +1868,9 @@ td, th { text-align: right; }
         ' . ($discount > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Discount') . '</td><td style="padding:.15em .5em;text-align:right">' . pg_rtl_isolate('-' . $order_amount($discount)) . '</td></tr>' : '') . '
         ' . $output_tax_rows . '
         ' . ($shipping > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Shipping') . '</td><td style="padding:.15em .5em;text-align:right">' . $order_amount($shipping) . '</td></tr>' : '') . '
-        ' . ($gift_card_discount > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Gift Card') . '</td><td style="padding:.15em .5em;text-align:right">' . pg_rtl_isolate('-' . $order_amount($gift_card_discount)) . '</td></tr>' : '') . '
+        ' . implode('', array_map(function ($totals_line) use ($order_amount) {
+            return '<tr><td style="padding:.15em .5em">' . h($totals_line['label']) . '</td><td style="padding:.15em .5em;text-align:right">' . pg_rtl_isolate('-' . $order_amount($totals_line['amount'] / 100)) . '</td></tr>';
+        }, $gift_card_totals_lines)) . '
         ' . ($surcharge > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Surcharge') . '</td><td style="padding:.15em .5em;text-align:right">' . $order_amount($surcharge) . '</td></tr>' : '') . '
         ' . ($installment_charges > 0 && $payment_installment >= 2 ? '<tr><td style="padding:.15em .5em">' . lang('Number of Installments') . '</td><td style="padding:.15em .5em;text-align:right">' . (int) $payment_installment . '</td></tr><tr><td style="padding:.15em .5em">' . lang('Installment Charge') . '</td><td style="padding:.15em .5em;text-align:right">' . $order_amount($installment_charges) . '</td></tr>' : '') . '
         <tr style="border-top:2px solid #333"><td style="padding:.2em .5em"><strong>' . lang('Total') . '</strong></td><td style="padding:.2em .5em;text-align:right"><strong>' . $order_amount($total) . '</strong></td></tr>

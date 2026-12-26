@@ -1639,7 +1639,15 @@ function log_activity($description, $user = '')
     $ip = pg_auth_request_address();
 
     $query = "INSERT INTO log (log_description, log_ip, log_user, log_timestamp) VALUES (?, ?, ?, UNIX_TIMESTAMP())";
-    $result = db_q($query, array((string) $description, (string) $ip, (string) $user)) or output_error(lang('Query failed.'));
+    $result = db_q($query, array((string) $description, (string) $ip, (string) $user));
+    if ($result === false) {
+        // A site that lost tables is mended on the installation screen, so a
+        // missing log must not close it (1146: no such table).
+        if (defined('INSTALL_OR_UPDATE') && (mysqli_errno(db::$con) === 1146)) {
+            return;
+        }
+        output_error(lang('Query failed.'));
+    }
     // The ERP keeps its own lines past the six months this log is kept for
     // (includes/erp/audit.php).
     if (function_exists('erp_audit_log_line')) {
@@ -1826,6 +1834,28 @@ function pg_date_input_iso($text)
 
     return sprintf('%04d-%02d-%02d', $year, $month, $day);
 }
+
+/**
+ * Whether the cell of a date column is a date of zeros only, which other
+ * systems write where they have no date: 0, 00000000, 0000-00-00,
+ * 00/00/0000, 00.00.0000, with or without a midnight after it, and 00:00:00,
+ * which is how the sheet reader gives a workbook's date cell that holds 0.
+ * An importer reads it as an empty cell. Only for a cell known to be a date:
+ * in any other column 0 is a number. An empty text is false. Pure.
+ *
+ * @param mixed $text
+ * @return bool
+ */
+function pg_date_input_zero($text)
+{
+    return is_scalar($text) && (preg_match(
+        '/^(?:0+'
+        . '|0{1,4}\s*([-\/.,])\s*0{1,2}\s*\1\s*0{1,4}(?:(?:\s+|T)0{1,2}:00(?::00(?:\.0+)?)?(?:Z|[-+]00:?00)?)?'
+        . '|0{1,2}:00(?::00)?)$/D',
+        trim((string) $text)
+    ) === 1);
+}
+
 function validate_date_and_time($date_and_time)
 {
     // An ISO date and time ('2026-10-26T17:00'), as an <input
@@ -3328,6 +3358,12 @@ function pg_currency_name_and_code($name, $code)
 
     return ($name === '') ? $code : pg_currency_label($name) . ' (' . $code . ')';
 }
+// The classes of a member's badge: a theme colours a badge by the class made
+// from its label. '' for no badge.
+function pg_user_badge_class($label)
+{
+    return ((string) $label === '') ? '' : 'software_badge ' . get_class_name((string) $label);
+}
 function get_login_region_content($login_region_id)
 {
     // if the user is not logged in then prepare header, possibly body with form, and footer
@@ -3471,7 +3507,7 @@ function get_login_region_content($login_region_id)
             if ($badge_label == '') {
                 $badge_label = BADGE_LABEL;
             }
-            $output_badge = ' <span class="software_badge ' . h(get_class_name($badge_label)) . '">' . h($badge_label) . '</span>';
+            $output_badge = ' <span class="' . h(pg_user_badge_class($badge_label)) . '">' . h($badge_label) . '</span>';
         }
         $login_region_body = h($_SESSION['sessionusername']) . $output_badge;
     }

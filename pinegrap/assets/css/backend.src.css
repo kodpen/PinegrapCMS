@@ -6027,6 +6027,11 @@ body.toolbar {
   body.pg-assistant-open .software-content {
     margin-right: clamp(18rem, 24vw, 22.5rem);
   }
+  /* The Workspace with a panel of its own open and no room for both: the
+     column lies over the page (bindColumn() in workspace.js). */
+  body.pg-assistant-open.pg-assistant-over .software-content {
+    margin-right: 0;
+  }
 }
 /* While a modal window is open the column lives in it (pg_assistant_panel.js
    place()), above its backdrop. Docked, the window keeps to the screen left
@@ -6041,6 +6046,16 @@ body.toolbar {
 @media (max-width: 1199.98px) {
   .pg-assistant {
     --pg-assistant-w: 22.5rem;
+  }
+}
+/* In the Workspace's flow layer, which fills the screen: docked, the layer's
+   bar and its canvas keep to the left of the column. */
+@media (min-width: 1200px) {
+  .ws-flow-layer.pg-assistant-host:has(> .pg-assistant:not([hidden])) {
+    padding-right: clamp(18rem, 24vw, 22.5rem);
+  }
+  .ws-flow-layer > .pg-assistant {
+    top: 0;
   }
 }
 @media (max-width: 767.98px) {
@@ -6060,7 +6075,7 @@ body.toolbar {
   padding: 0 8px 0 16px;
   box-shadow: inset 0 -1px 0 var(--pg-border-color);
 }
-/* The title takes the room, so Open in Workspace, More and Close stand at
+/* The title takes the room, so the switch, More and Close stand at
    the column's right edge; .pg-title-status's own margin: 0 comes later in
    this sheet, hence the head's selector. The icon buttons share one size
    and the head's centre line, More's menu wrapper included. */
@@ -6514,11 +6529,18 @@ body.toolbar {
 }
 /* The line's menu (a right click, a long press, the menu key, the bar's
    picker): the look's menu, placed where it was asked, the emoji row on
-   top; above the Assistant column, as the Workspace's own menu. */
+   top. It stands in the window the talk sits in (floatHost() in
+   pg_assistant_talk.js); the z-index only lifts it over that window's own
+   parts, as the Workspace's own menu. */
 .pg-assistant-ctx.menu {
   position: fixed;
   z-index: 1095;
   max-width: 19rem;
+}
+/* A longer language's words go on in a second line, inside the box. */
+.pg-assistant-ctx .menu-item {
+  white-space: normal;
+  text-align: start;
 }
 .pg-assistant-ctx-emoji {
   display: flex;
@@ -6747,6 +6769,16 @@ body.toolbar {
 .pg-assistant-send:focus-visible {
   outline: 2px solid var(--pg-accent);
   outline-offset: 2px;
+}
+/* In the box's place in an old talk nothing can be asked in any more: why,
+   and the picker of the other assistants. */
+.pg-assistant-closed {
+  padding: 10px 12px;
+  border: 1px solid var(--pg-border-color);
+  border-radius: 16px;
+}
+.pg-assistant-closed > p {
+  margin: 0 0 6px;
 }
 .pg-assistant-hint {
   display: flex;
@@ -7066,9 +7098,24 @@ body.toolbar {
 }
 .pg-assistant-who {
   position: relative;
+  min-width: 0;
+  max-width: 100%;
+}
+/* A long name ends in dots and never presses the round button. */
+.pg-assistant-who > span,
+.pg-assistant-pick > span {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-assistant-who .pg-assistant-face,
+.pg-assistant-who ~ .pg-assistant-send {
+  flex: none;
 }
 .pg-assistant-pick {
   display: inline-flex;
+  min-width: 0;
   align-items: center;
   gap: 7px;
   height: 28px;
@@ -7093,7 +7140,9 @@ body.toolbar {
   position: absolute;
   bottom: calc(100% + 6px);
   left: 0;
+  overflow-y: auto;
   min-width: 15rem;
+  max-height: min(24rem, 50vh);
   margin: 0;
   padding: 4px;
   list-style: none;
@@ -7560,6 +7609,36 @@ body.pg-code-field-open {
   .erp-list-table.erp-audit-table > tbody > tr { display: block; padding: 8px; border-bottom: 1px solid var(--pg-border-color-translucent); }
   .erp-list-table.erp-audit-table > tbody > tr:last-child { border-bottom: 0; }
   .erp-list-table.erp-audit-table > tbody > tr > td { display: block; height: auto; min-width: 0; padding: 2px 0; border-bottom: 0; }
+}
+/* The lines of a stock count on a phone: the product and the sentences about
+   it over the whole width, its four figures on one row under them. The
+   headings take the same grid, so they stand over their figures and sort. */
+@media (max-width: 575.98px) {
+  .erp-list-table.erp-count-table > :is(thead, tbody) > tr:not([data-pg-sort-fixed]) {
+    display: grid;
+    grid-template-columns: 8fr 8fr 7fr 10fr;
+    align-items: center;
+    column-gap: 4px;
+    padding: 8px;
+    border-bottom: 1px solid var(--pg-border-color-translucent);
+  }
+  .erp-list-table.erp-count-table > tbody > tr:last-child {
+    border-bottom: 0;
+  }
+  .erp-list-table.erp-count-table > :is(thead, tbody) > tr:not([data-pg-sort-fixed]) > * {
+    width: auto !important;
+    min-width: 0;
+    height: auto;
+    padding: 4px 0;
+    border-bottom: 0;
+    box-shadow: none;
+    /* A long heading or amount takes a second line, not its neighbour's room. */
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+  .erp-list-table.erp-count-table > :is(thead, tbody) > tr > :first-child {
+    grid-column: 1 / -1;
+  }
 }
 
 /* The sentence of an empty table (pg_table_empty_row()): as wide as the part
@@ -17703,40 +17782,6 @@ html[data-bs-theme="dark"] .ws-group-icon {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* A talk with an assistant in the conversation's place: the head's
-   picture and name over the lock and "Only you see this"; the talk the
-   panel's Assistant draws (.pg-assistant-*), as wide as a channel's
-   message box, its writing box at the foot. */
-.ws-assistant-heading {
-  display: flex;
-  align-items: center;
-  gap: .5rem;
-  min-width: 0;
-  margin: 0;
-}
-.ws-assistant-head-face {
-  flex: none;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-}
-.ws-assistant-private {
-  display: inline-flex;
-  align-items: center;
-  gap: .25rem;
-}
-.ws-assistant-talk {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  width: 100%;
-  max-width: 52rem;
-  min-height: 0;
-  margin: 0 auto;
-}
-.ws-assistant-talk .pg-assistant-foot {
-  padding-bottom: 14px;
-}
 .ws-menu-side .ws-assistant-face img {
   border-radius: 50%;
 }
@@ -20759,8 +20804,18 @@ button.pg-pill:disabled {
 }
 .ws-poll-other {
   display: flex;
+  flex-wrap: wrap;
   gap: .4rem;
   padding-left: 1.6rem;
+}
+.ws-poll-other > .ws-words {
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* The sentence of an anonymous poll takes the line under the field. */
+.ws-poll-other-shown {
+  flex: 1 0 100%;
+  margin-top: 0;
 }
 /* The words of "Other" (wordsField()): a box as high as the row's other
    fields that grows with its lines to four, then scrolls. Send stays at its
@@ -20782,6 +20837,14 @@ textarea.pg-input.ws-words {
 .ws-words + .pg-button {
   align-self: flex-end;
   margin-bottom: 2px;
+}
+/* An anonymous poll's words have no name to tell one from the next. */
+.ws-poll-word-alone {
+  padding-inline-start: .5rem;
+  border-inline-start: 2px solid var(--pg-border-color);
+}
+.ws-poll-word-alone + .ws-poll-word-alone {
+  margin-top: .2rem;
 }
 /* What was written on "Other" keeps its lines where it is read whole. */
 .ws-poll-word,
@@ -37226,6 +37289,10 @@ a.ws-tag-card-head:focus-visible span {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
+.ws-task-time-row .ws-task-time-rate {
+    flex: 0 0 6rem;
+    width: 6rem;
+}
 .ws-task-time-total {
     text-align: end;
     font-size: .8rem;
@@ -37998,6 +38065,10 @@ html.ws-flow-layer-on body {
 }
 .wsf-flow-name .wsf-list-level {
   display: block;
+}
+/* Take over, under what the row says of an owner who is gone. */
+.wsf-flow-name > .wsf-flow-take {
+  margin-top: var(--ws-space-1);
 }
 /* A flow whose finished run holds a notification: the unread dot after
    its name. */
@@ -39031,6 +39102,13 @@ html.ws-flow-layer-on body {
   align-items: center;
   margin-bottom: var(--ws-space-1);
 }
+/* A condition: the field's name has the line, the comparison goes under it. */
+.wsf-constant.wsf-where {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.wsf-where > :last-child {
+  grid-column: 1 / -1;
+}
 .wsf-readonly .pgc-node {
   cursor: pointer;
 }
@@ -39743,6 +39821,7 @@ html.ws-flow-layer-on body {
 .wsf-tpl-icons {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--ws-space-1);
   font-size: 1rem;
   color: var(--pg-fg-2);
@@ -39984,6 +40063,8 @@ html[data-bs-theme="dark"] .wsf-tone-text-2 { --wsf-tone: #f0c060; }
 .wsf-outline-reads {
   margin: var(--ws-space-1) 0 var(--ws-space-2);
   color: var(--pg-fg-2);
+  /* A list a box gave is one long word. */
+  overflow-wrap: anywhere;
 }
 .wsf-outline-read-icon {
   margin-right: var(--ws-space-1);
@@ -46905,6 +46986,102 @@ textarea.pg-campaign-text {
   color: var(--pg-fg-2);
   line-height: var(--pg-leading);
 }
+/* Three cards a row where the column is wide enough. With .pg-start-pairs,
+   short cards, two a row on a phone. */
+@media (min-width: 768px) {
+  .pg-start.pg-start-choice.pg-start-three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 575.98px) {
+  .pg-start.pg-start-choice.pg-start-pairs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Option samples: a product attribute's options drawn small
+   (pg_product_attribute_sample()): a dot of one color or two halves, a
+   swatch picture, a button with its label. The edge is the fields' line, so
+   white is seen on a card and black on a dark one. */
+.pg-option-samples {
+  display: inline-flex;
+  vertical-align: middle;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.pg-option-sample {
+  display: inline-block;
+  flex: none;
+  position: relative;
+  vertical-align: middle;
+}
+.pg-option-sample-color,
+.pg-option-sample-swatch {
+  width: 20px;
+  height: 20px;
+  overflow: hidden;
+  border-radius: 50%;
+  forced-color-adjust: none;
+  print-color-adjust: exact;
+}
+.pg-option-sample-color {
+  background: linear-gradient(90deg, var(--pg-option-1) 50%, var(--pg-option-2, var(--pg-option-1)) 50%);
+}
+.pg-option-sample-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+}
+.pg-option-sample-swatch > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pg-option-sample-color::after,
+.pg-option-sample-swatch::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--pg-field-line);
+}
+.pg-option-sample-button {
+  max-width: 14rem;
+  padding: 2px 8px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--pg-surface-inset);
+  box-shadow: inset 0 0 0 1px var(--pg-field-line);
+  font-size: var(--pg-text-meta);
+  font-weight: var(--pg-weight-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Color field: the browser's color box and the text box with the hex value,
+   which is the field. */
+.pg-color-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.pg-color-field > .pg-color-box {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--pg-field-line);
+  border-radius: var(--pg-radius-field);
+}
+.pg-color-field > .pg-color-hex {
+  width: 7.5rem;
+  font-family: var(--pg-font-mono);
+}
+
 /* A note at the card's end: how long the choice takes. */
 .pg-start-note {
   font-size: var(--pg-text-meta);
@@ -49822,6 +49999,14 @@ button.pg-var-chip:focus-visible {
     background: var(--pg-bg-body);
   }
 }
+#pg_install_mode_card {
+  max-width: 100%;
+  height: auto;
+  min-height: 28px;
+  padding-block: 6px;
+  line-height: 1.3;
+  white-space: normal;
+}
 .pg-install-checks summary {
   cursor: pointer;
 }
@@ -49930,6 +50115,8 @@ button.pg-var-chip:focus-visible {
 }
 .pg-install-result,
 .pg-install-fault {
+  /* a database names a table as one long word */
+  overflow-wrap: anywhere;
   display: grid;
   gap: 12px;
   margin-top: 8px;

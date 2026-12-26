@@ -29,6 +29,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 /**
  * The sections of a pack, in the order they are written, with their names.
  *
@@ -61,7 +63,7 @@ function pg_privacy_export_sections()
         'cart_quotes'        => lang('Cart quotes'),
         'form_submissions'   => lang('Form submissions'),
         'signatures'         => lang('Signatures'),
-        'applications'       => lang('Applications'),
+        'applications'       => (lang(array('string' => 'Applications (to a programme)', 'if_known' => true)) ?? lang('Applications')),
         'comments'           => lang('Comments and reviews'),
         'comment_likes'      => lang('Comment likes'),
         'fediverse'          => lang('Fediverse follow, likes and boosts'),
@@ -392,6 +394,7 @@ function pg_privacy_export_document(array $person, array $collected, array $meta
     }
 
     $time = isset($meta['time']) ? (int) $meta['time'] : time();
+    $own_notes = pg_privacy_own_notes_line(isset($sections['workspace']['rows']) ? $sections['workspace']['rows'] : array());
 
     return array(
         'format'       => 'pinegrap-personal-data',
@@ -406,7 +409,8 @@ function pg_privacy_export_document(array $person, array $collected, array $meta
             'actors'      => array_values(isset($person['actors']) ? (array) $person['actors'] : array()),
         ),
         'sections'     => $sections,
-    ) + ($unsure ? array('unsure_forms' => $unsure) : array());
+    ) + ($unsure ? array('unsure_forms' => $unsure) : array())
+        + (($own_notes !== '') ? array('own_notes' => $own_notes) : array());
 }
 
 /**
@@ -618,6 +622,10 @@ function pg_privacy_export_summary_html(array $document)
 
     foreach (isset($document['unsure_forms']) ? $document['unsure_forms'] : array() as $unsure) {
         $html .= '<p>' . h((string) $unsure['note']) . '</p>';
+    }
+
+    if (!empty($document['own_notes'])) {
+        $html .= '<p class="muted">' . h((string) $document['own_notes']) . '</p>';
     }
 
     if (array_filter($sections, function ($section) {
@@ -1108,9 +1116,10 @@ function pg_privacy_export_collect(array $found)
     if ($order_ids && function_exists('pg_event_tickets_ready') && pg_event_tickets_ready()) {
         $sections['event_tickets'] = _pg_privacy_export_select(
             "SELECT t.id, t.order_id, t.unit, t.calendar_event_id, t.recurrence_number, t.state, t.used_at,
-                o.order_number, COALESCE(NULLIF(TRIM(p.short_description), ''), p.name) AS product_name
+                o.order_number, COALESCE(NULLIF(TRIM(" . pg_order_line_title_sql('oi', 'p') . "), ''), p.name) AS product_name
             FROM event_tickets AS t
             LEFT JOIN orders AS o ON o.id = t.order_id
+            LEFT JOIN order_items AS oi ON oi.id = t.order_item_id
             LEFT JOIN products AS p ON p.id = t.product_id
             WHERE " . _pg_privacy_export_in('t.order_id', $order_ids) . "
             ORDER BY t.order_id, t.id",
@@ -1165,9 +1174,9 @@ function pg_privacy_export_collect(array $found)
         }
     }
 
-    // Form submissions: the ones the erasure takes, read from its own scope as
-    // is all it finds by more than an id or an address.
-    $erase_scope = pg_privacy_erase_scope($found);
+    // Form submissions: the ones the erasure's scope finds, with every row
+    // they list, as is all it finds by more than an id or an address.
+    $erase_scope = pg_privacy_erase_scope($found, true);
     $form_ids = $erase_scope['form_ids'];
 
     $form_where = pg_privacy_export_forms_where($user_ids, $contact_ids, $form_ids, 'f.', $erase_scope['member_ids']);
@@ -1710,6 +1719,9 @@ function pg_privacy_export_collect(array $found)
         $workspace[] = ws_personal_plans_export($contact_ids, $limit);
     }
 
+    // The notes that go with the person's account.
+    $workspace[] = pg_privacy_own_notes_export($user_ids, $limit);
+
     $sections['workspace'] = pg_privacy_export_join($workspace);
 
     // The person's own privacy requests, found as the erasure finds them.
@@ -1836,6 +1848,8 @@ function pg_privacy_export_document_mail(array $row, $own, array $emails)
  */
 function pg_privacy_export_orders_where(array $user_ids, array $contact_ids, array $emails, $has_type, $meant = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+
     $by_user = _pg_privacy_export_in('user_id', $user_ids);
 
     if (($by_user !== '') && $has_type) {
@@ -1960,6 +1974,8 @@ function pg_privacy_export_named_rows(array $cells)
  */
 function pg_privacy_export_requests_sql(array $user_ids, array $contact_ids, array $emails, $meant = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+
     $where = _pg_privacy_export_any(array(
         is_array($meant) ? pg_privacy_address_where('privacy_requests', 'email', $emails, $meant) : _pg_privacy_export_in('email', $emails),
         // A request is tied to a contact by its address alone.
@@ -2011,6 +2027,7 @@ function pg_privacy_export_fediverse_sql(array $actors)
  */
 function _pg_privacy_export_support_requests(array $user_ids, array $contact_ids, array $emails, $limit, $meant = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_status.php');
 
     $support = array();

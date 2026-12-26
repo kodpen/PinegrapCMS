@@ -22,6 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 /**
  * The orders columns a completion may write besides the status and the
  * order number, which are its own.
@@ -69,7 +71,7 @@ function pg_order_lines_sql()
             products.gives_tickets," : "") . (pg_schema_has('products', 'access_when_paid') ? "
             products.access_when_paid," : "") . "
             products.enabled,
-            products.short_description,
+            " . pg_order_line_title_sql() . " AS short_description,
             products.price AS product_price,
             products.recurring,
             products.sage_group_id,
@@ -1255,6 +1257,12 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
     // The placed order holds what was charged: lines saved for later come off
     // it before the receipt and the e-mails read it.
     pg_order_drop_saved_lines($order_id);
+
+    // Each line keeps the product's name as the buyer saw it, in the language
+    // of the checkout, before a paper or an e-mail reads the lines.
+    pg_tr_in_language(pg_order_complete_customer_language($context), function () use ($order_id) {
+        pg_order_line_titles_keep($order_id);
+    });
 
     // lock table, so no one can read table, so we can get the order number
     mysqli_query(db::$con, "LOCK TABLES next_order_number WRITE") or output_error('Query failed.');
@@ -3095,8 +3103,8 @@ function pg_order_folder_access_left(array $plan, $expiration_date, $bought, $to
 }
 
 /**
- * The lines of the user's orders, not cancelled or incomplete, that grant
- * this folder, by the day their access began, each with the units its
+ * The lines of the orders the user was given (pg_order_given_orders_sql()),
+ * not cancelled or incomplete, that grant this folder, by the day their access began, each with the units its
  * refunded returns left (pg_order_folder_access_bought_until()). A line whose
  * recurring profile ended and took its access back gives nothing any more,
  * and one sold on pre-order that is not out gives nothing yet.
@@ -3120,7 +3128,7 @@ function pg_order_folder_access_bought_lines($user_id, $folder, $except_order_id
         INNER JOIN orders ON orders.id = order_items.order_id
         INNER JOIN products ON products.id = order_items.product_id
         WHERE
-            " . pg_order_rights_orders_sql($user_id) . "
+            " . pg_order_given_orders_sql($user_id) . "
             AND (orders.id <> '" . (int) $except_order_id . "')
             AND (orders.status NOT IN ('incomplete', 'cancelled'))
             AND (products.grant_private_access = '1')
@@ -4886,39 +4894,9 @@ function pg_order_complete_line_comments(array $line, array $variable_fields, ar
                 AND (item_id = '$item_id')
                 AND (item_type = '$item_type')");
 
-        // The submitted form's comment count and newest comment, keeping its views.
+        // The submitted form's comment count and newest comment follow.
         if ($item_id) {
-            $number_of_views = db_value("SELECT number_of_views FROM submitted_form_info WHERE (submitted_form_id = '$item_id') AND (page_id = '$page_id')");
-
-            $query =
-                "SELECT COUNT(*)
-                FROM comments
-                WHERE
-                    (page_id = ?)
-                    AND (item_id = ?)
-                    AND (item_type = 'submitted_form')
-                    AND (published = '1')";
-            $result = db_q($query, array((string) $page_id, (string) $item_id)) or output_error('Query failed.');
-            $row = mysqli_fetch_row($result);
-            $published_comments = $row[0];
-
-            $query = "DELETE FROM submitted_form_info WHERE (submitted_form_id = ?) AND (page_id = ?)";
-            db_q($query, array((string) $item_id, (string) $page_id)) or output_error('Query failed.');
-
-            $query =
-                "INSERT INTO submitted_form_info (
-                    submitted_form_id,
-                    page_id,
-                    number_of_views,
-                    number_of_comments,
-                    newest_comment_id)
-                 VALUES (
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?)";
-            db_q($query, array((string) $item_id, (string) $page_id, (string) $number_of_views, (string) $published_comments, (string) $comment_id)) or output_error('Query failed.');
+            pg_comment_refresh_record_info($page_id, $item_type, $item_id);
         }
 
         send_comment_email_to_administrators($comment_id);
@@ -5066,13 +5044,27 @@ function pg_order_complete_line_campaigns(array $line, $contact_id, $order_id)
 }
 
 /**
+ * The one rule of whose a contact's counter sales are: the SQL expression of
+ * the account that holds their rights, the contact's account with the lowest
+ * user_id; NULL for a contact without an account. The single order
+ * (pg_order_rights_user_id()) and every list read it. Pure.
+ *
+ * @param string $contact_sql the contact's id in SQL: a quoted id or a column
+ * @return string
+ */
+function pg_order_rights_contact_account_sql($contact_sql)
+{
+    return "(SELECT MIN(rights_account.user_id) FROM user AS rights_account WHERE rights_account.user_contact = " . $contact_sql . ")";
+}
+
+/**
  * The account an order's rights belong to: what its lines grant (folder
  * access, the store's private folder, reward points) and what a
  * cancellation or a refunded return takes back. A site order's is its
  * user_id, the buyer who checked out. A counter sale's user_id is the
  * operator who rang it up, so its rights go to the buyer's account instead:
- * the account of the order's contact (user.user_contact), none for a
- * walk-in sale or a contact without an account.
+ * the account of the order's contact (pg_order_rights_contact_account_sql()),
+ * none for a walk-in sale or a contact without an account.
  *
  * @param array $order user_id, type and contact_id; type and contact_id are
  *                     read by id when the row given lacks them
@@ -5094,8 +5086,21 @@ function pg_order_rights_user_id(array $order)
     $contact_id = (int) $order['contact_id'];
 
     return ($contact_id > 0)
-        ? (int) db_value("SELECT user_id FROM user WHERE user_contact = '" . $contact_id . "' ORDER BY user_id ASC LIMIT 1")
+        ? (int) db_value("SELECT " . pg_order_rights_contact_account_sql("'" . $contact_id . "'"))
         : 0;
+}
+
+/**
+ * The contact whose counter sales are the account's
+ * (pg_order_rights_contact_account_sql()): the account's own contact, 0 when
+ * it has none or another account holds their rights.
+ *
+ * @param int $user_id
+ * @return int
+ */
+function pg_order_rights_sales_contact_id($user_id)
+{
+    return (int) db_value("SELECT user_contact FROM user WHERE user_id = '" . (int) $user_id . "' AND user_contact > 0 AND user_id = " . pg_order_rights_contact_account_sql('user.user_contact') . " LIMIT 1");
 }
 
 /**
@@ -5179,12 +5184,43 @@ function pg_order_membership_others_join($contact_id)
 /**
  * The SQL condition on orders matching every order whose rights belong to
  * the account (pg_order_rights_user_id()): its site orders, and the counter
- * sales made to its contact.
+ * sales whose rights it holds (pg_order_rights_sales_contact_id()). One
+ * query: a caller builds it once an account.
  *
  * @param int $user_id
  * @return string
  */
 function pg_order_rights_orders_sql($user_id)
+{
+    return pg_order_account_orders_sql($user_id, pg_schema_has('orders', 'type') ? pg_order_rights_sales_contact_id($user_id) : 0);
+}
+
+/**
+ * The SQL condition on orders matching what an account was given: its site
+ * orders and every counter sale of its contact, also one whose rights another
+ * account of the contact holds. It dates a course and holds up the end of a
+ * folder access the account has; it shows no order
+ * (pg_order_rights_orders_sql()).
+ *
+ * @param int $user_id
+ * @return string
+ */
+function pg_order_given_orders_sql($user_id)
+{
+    return pg_order_account_orders_sql($user_id, pg_schema_has('orders', 'type')
+        ? (int) db_value("SELECT user_contact FROM user WHERE user_id = '" . (int) $user_id . "' LIMIT 1")
+        : 0);
+}
+
+/**
+ * The SQL condition on orders matching an account's site orders and the
+ * counter sales of a contact.
+ *
+ * @param int $user_id
+ * @param int $contact_id 0 for no counter sale
+ * @return string
+ */
+function pg_order_account_orders_sql($user_id, $contact_id)
 {
     $user_id = (int) $user_id;
 
@@ -5192,11 +5228,10 @@ function pg_order_rights_orders_sql($user_id)
         return "(orders.user_id = '" . $user_id . "')";
     }
 
-    $contact_id = (int) db_value("SELECT user_contact FROM user WHERE user_id = '" . $user_id . "' LIMIT 1");
     $site = "((orders.user_id = '" . $user_id . "') AND NOT (orders.type <=> 'local'))";
 
-    return ($contact_id > 0)
-        ? "(" . $site . " OR ((orders.type = 'local') AND (orders.contact_id = '" . $contact_id . "')))"
+    return ((int) $contact_id > 0)
+        ? "(" . $site . " OR ((orders.type = 'local') AND (orders.contact_id = '" . (int) $contact_id . "')))"
         : $site;
 }
 

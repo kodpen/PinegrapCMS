@@ -149,7 +149,7 @@ function ws_request_places($rows, $reader = null, $hold = false)
 
         $out[(int) $row['id']] = array(
             'ok'        => ($why === ''),
-            'reason'    => ws_request_place_reason($why),
+            'reason'    => (($why === 'channel') && !$reader) ? ws_request_talk_closed($row, $read['channels'][(int) ($row['channel_id'] ?? 0)] ?? null) : ws_request_place_reason($why),
             'message'   => $open ? ($messages[(int) ($row['message_id'] ?? 0)] ?? null) : null,
             'note'      => $open ? ($notes[(int) ($row['note_id'] ?? 0)] ?? null) : null,
             'channel'   => $open ? ($read['channels'][(int) ($row['channel_id'] ?? 0)] ?? null) : null,
@@ -185,11 +185,19 @@ function ws_request_place($row, $reader = null)
  * A flow's job and the daily digest name a channel nobody asked in, so only
  * their person is asked here; their own gates ask the rest.
  *
+ * A request that ended meanwhile (cancelled by its person, or closed by
+ * another door), or that was taken again since, takes no further step
+ * either: its status is read first, and a tool under way is never cut.
+ *
  * @param array $row ws_ai_requests
  * @return bool the request ended: no further step
  */
 function ws_request_step_ends($row)
 {
+    if (!ws_request_still_runs($row)) {
+        return true;
+    }
+
     $app = ws_ai_app();
 
     if ($app) {
@@ -205,6 +213,10 @@ function ws_request_step_ends($row)
 
     if (($reason === '') && !ws_request_place_unasked($row)) {
         $reason = ws_request_assistant_refusal($row, $place);
+    } elseif (($reason === '') && ws_digest_ai_is_request($row)) {
+        // A model assistant writes the digest only while a person can talk
+        // with it.
+        $reason = ws_talk_closed_reason((string) $row['agent']);
     }
 
     if ($reason === '') {
@@ -214,6 +226,22 @@ function ws_request_step_ends($row)
     ws_ai_finish_fail($row, $reason);
 
     return true;
+}
+
+/**
+ * Whether the run that holds this row still answers it: the request is under
+ * way and was not started over since (a save of the asking message puts it
+ * back in the queue). Read from the table each time.
+ *
+ * @param array $row ws_ai_requests, as the run took it
+ * @return bool
+ */
+function ws_request_still_runs($row)
+{
+    $now = db_item("SELECT status, claimed_at FROM ws_ai_requests WHERE id = '" . (int) $row['id'] . "'");
+
+    return is_array($now) && in_array((string) $now['status'], array('sent', 'running'), true)
+        && ((int) $now['claimed_at'] === (int) ($row['claimed_at'] ?? 0));
 }
 
 /**
@@ -229,7 +257,12 @@ function ws_request_step_ends($row)
 function ws_request_assistant_refusal($row, $place)
 {
     if ((int) ($row['note_id'] ?? 0) > 0) {
-        return '';
+        // A model assistant is asked in a note only while a person can talk
+        // with it, and while this one may.
+        $agent = (string) ($row['agent'] ?? '');
+
+        return ((ws_talk_model_id($agent) > 0) && !ws_user_may_use_assistants((int) ($row['requested_by'] ?? 0)))
+            ? ws_assistants_off_note() : ws_talk_closed_reason($agent);
     }
 
     if ((int) ($row['task_id'] ?? 0) > 0) {
@@ -284,6 +317,22 @@ function ws_request_place_reason($why)
     }
 
     return lang('Invalid request.');
+}
+
+/**
+ * The sentence a request ends with when its channel closed: in the asker's
+ * own talk with a model assistant that can be asked no more, why it cannot.
+ *
+ * @param array      $row
+ * @param array|null $channel
+ * @return string
+ */
+function ws_request_talk_closed($row, $channel)
+{
+    $own = ws_channel_is_assistant_talk($channel) && ((int) ($channel['created_by'] ?? 0) === (int) ($row['requested_by'] ?? 0));
+    $closed = $own ? ws_talk_closed_reason((string) ($channel['assistant'] ?? '')) : '';
+
+    return ($closed !== '') ? $closed : ws_request_place_reason('channel');
 }
 
 /**

@@ -375,7 +375,7 @@ function test_event_ticket_series_every_order_line_asks_for_the_reserved_event()
 		'includes/fn/calendar_event_changed.php' => 2,
 		// The messages about a reservation: when they go and what they name.
 		'includes/fn/mail.php' => 1, 'includes/fn/campaign_hold.php' => 1, 'includes/fn/order_completion.php' => 1,
-		'email_campaign_job.php' => 1, 'send_email_campaign.php' => 1, 'view_email_campaign.php' => 1) as $file => $count) {
+		'includes/fn/campaign_merge_fields.php' => 1) as $file => $count) {
 		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_same($count, substr_count($source, 'pg_calendar_event_reserved('), $file);
 	}

@@ -262,15 +262,21 @@ function pg_cf_form_mails_send_for_record(array $record, array $own = array())
 /**
  * The contact group whose confirmation link the mail of a record paid later
  * carries: the form's group while the form asks for double opt-in and the
- * contact is not subscribed to it yet (pg_fs_hold_group()), else 0. Pure.
+ * contact is not subscribed to it yet (pg_fs_hold_group()), else 0. A quiz
+ * that was not passed gives no group. Pure.
  *
- * @param array $form_row  custom_form_pages: contact_group_id, double_opt_in
+ * @param array $form_row  custom_form_pages: contact_group_id, double_opt_in,
+ *                         quiz, quiz_pass_percentage; forms: quiz_score
  * @param bool  $is_member pg_fs_is_member() for the contact and the group
  * @return int
  */
 function pg_cf_paid_mail_confirm_group($form_row, $is_member)
 {
     $group_id = (int) ($form_row['contact_group_id'] ?? 0);
+
+    if (!pg_cf_quiz_passed($form_row['quiz_score'] ?? null, ((int) ($form_row['quiz'] ?? 0) === 1) ? (int) $form_row['quiz_pass_percentage'] : 0)) {
+        return 0;
+    }
 
     return pg_fs_hold_group($form_row['double_opt_in'] ?? 0, $group_id, (bool) $is_member) ? $group_id : 0;
 }
@@ -293,7 +299,12 @@ function pg_cf_form_mails_confirm_link($form_id, $page_id, $contact_id)
         return;
     }
 
-    $row = db_item("SELECT contact_group_id, double_opt_in FROM custom_form_pages WHERE page_id = '" . e((int) $page_id) . "' LIMIT 1");
+    $row = db_item(
+        "SELECT contact_group_id, double_opt_in, quiz, quiz_pass_percentage,
+            (SELECT quiz_score FROM forms WHERE id = '" . e((int) $form_id) . "') AS quiz_score
+        FROM custom_form_pages
+        WHERE page_id = '" . e((int) $page_id) . "'
+        LIMIT 1");
     $group_id = (is_array($row) && ((int) $row['contact_group_id'] > 0))
         ? pg_cf_paid_mail_confirm_group($row, pg_fs_is_member((int) $contact_id, (int) $row['contact_group_id'])) : 0;
 

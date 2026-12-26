@@ -101,6 +101,11 @@ function get_email_preferences($properties = array()) {
     $form->set('email_address', 'required', true);
     $form->set('email_address', 'maxlength', 100);
 
+    if (pg_email_preferences_box_type($email_address) === 'text') {
+        $form->set('email_address', 'type', 'text');
+        $form->set('email_address', 'inputmode', 'email');
+    }
+
     // If the form has not been submitted yet, then prefill values.
     if (!$form->field_in_session('token')) {
         $form->set('email_address', 'value', $email_address);

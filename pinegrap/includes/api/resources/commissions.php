@@ -577,6 +577,8 @@ function api_affiliate_schema() {
 // contacts right, which customers:write stands for.
 function api_affiliates_approve($params) {
 
+	require_once(dirname(__FILE__) . '/customers.php');
+
 	$id = (int)$params['id'];
 
 	$row = api_customer_reachable_or_fail($id, api_affiliate_columns());

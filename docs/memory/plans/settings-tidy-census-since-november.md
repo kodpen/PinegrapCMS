@@ -7,10 +7,6 @@ description: Second survey of Site Settings: what was added since 2026-11-21 tha
 - The settings added since development 1c77838b32 (2026-11-21), read against what stays decided (`plans/settings-tidy-census-order.md`); all 21 panes opened on a sandbox at 1440 and 390 px. Paths under `pinegrap/includes/`. The plan that takes a line deletes it.
 - No pane has a second Save. No new setting lacks a place to live: they are `config_text` rows or have their column.
 
-## What is open in General?
-- Group: "What is this site for?" and "Show the set-up card on the dashboard" stand in Organization (`settings/general.php:48`, `pgset-organization`); the dashboard's settings are Appearance › Dashboard (`pgset-dashboard`). The card "Set up your site" reads and writes the same row (`launch_journey`).
-- Group: two switches for a site under development in two panes: Software › "Verbose database errors" (`debug`, `pgset-software`, read by `output_error()`) and Updates and maintenance › "Development mode" (`settings/maintenance.php:944`, `pgset-development`, read by `pg_development_mode()`). Neither names the other.
-
 ## What is open in Visitors and privacy?
 - Group: Interest score › Advanced › "Keep the journey for" (`settings/privacy.php:298`, `pgset-interest-score`; read by `pg_lead_keep_months()`) is a keep period that "How long we keep data" (`pgset-retention`, `pg_privacy_retention_overview()`) does not show.
 - Look: Interest score's number boxes print the required star inside the field's line, after the unit; "Remember a tracking code for" has it on the label.
@@ -28,11 +24,5 @@ description: Second survey of Site Settings: what was added since 2026-11-21 tha
 
 ## What is open across the panes?
 - Look: a switch stands 8 px from its label with 13 px help (`form-text`) in General, Bookings and Visitors and privacy, 16 px with 12 px help (`pg-field-help`) in Ecommerce, Accounting and Updates and maintenance. One task for all.
-
-## Questions for the architect
-- Which one is the shop's country? Three places can differ:
-  - General › "Organization Country", else the next one: legal return period (`pg_return_shop_country()`).
-  - SEO › Structured data › "Merchant Country (2-letter code)" (`pgset-structured`): shipping and return markup (`fn/seo.php:2353`).
-  - The Countries list's default country (`countries.default_selected`, no Site Settings field): `pg_erp_store_country()`, so cash rounding and the ERP.
 
 Related: docs/memory/plans/settings-tidy-census.md, docs/memory/plans/settings-tidy-census-order.md

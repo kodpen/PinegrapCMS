@@ -31,7 +31,7 @@ function db_kept_raw_writes_places()
 		'get_express_order.php' => array('get_express_order_content'),
 		'get_shopping_cart.php' => array('get_shopping_cart_content'),
 		'includes/fn/market_cart.php' => array('_render_system_widget_shopping_cart', '_render_system_widget_express_order', '_render_system_widget_shipping_method'),
-		'includes/fn/ecommerce.php' => array('pg_product_shipping_zones_keep', 'pg_product_shipping_zone_ids'),
+		'includes/fn/ecommerce.php' => array('pg_product_shipping_zones_keep', 'pg_product_shipping_zone_ids', 'validate_product_for_destination'),
 		'includes/fn/shipping_forced_methods.php' => array('pg_shipping_refused_names'),
 	);
 }

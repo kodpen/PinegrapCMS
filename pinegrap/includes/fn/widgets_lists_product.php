@@ -159,7 +159,8 @@ function pg_sw_list_product_image_rows($main, $extra)
 // product's attributes were given (products_attributes_xref.sort_order, as
 // the product builder, the feeds and the API keep it), rows of the same
 // order as given. An option marked as no value, and an empty one, give no
-// row.
+// row. A quality with dots or small pictures beside its words (option_html)
+// gives them as attr_value_drawn (pg_sw_lists_draw_values()).
 function pg_sw_list_product_attr_rows($rows)
 {
     $rows = array_values(is_array($rows) ? $rows : array());
@@ -177,9 +178,36 @@ function pg_sw_list_product_attr_rows($rows)
         $value = isset($row['option_label']) ? trim((string)$row['option_label']) : '';
         if ($value === '') continue;
         $label = pg_product_attribute_title(isset($row['label']) ? $row['label'] : '', isset($row['name']) ? $row['name'] : '');
-        $out[] = array('__attr_name' => $label, '__attr_value' => $value);
+        $out[] = array('__attr_name' => $label, '__attr_value' => $value)
+            + (isset($row['option_html']) ? array('attr_value_drawn' => (string)$row['option_html']) : array());
     }
     return $out;
+}
+
+// The dots and small pictures of the qualities among some products' option
+// rows (pg_product_several_rows()), of the kinds color and swatch: option id
+// => HTML that stands before its word. No query without such a quality.
+function pg_sw_list_product_quality_marks($by_product)
+{
+    $qualities = array();
+    foreach (array_flip(pg_product_attribute_role_ids(PG_ATTRIBUTE_ROLE_QUALITY)) as $aid => $i) {
+        if (in_array(pg_product_attribute_setting($aid)['kind'], array(PG_ATTRIBUTE_KIND_COLOR, PG_ATTRIBUTE_KIND_SWATCH), true)) $qualities[$aid] = array('options' => array());
+    }
+    if (!$qualities) return array();
+    foreach ((array)$by_product as $rows) {
+        foreach ((array)$rows as $row) {
+            if (isset($qualities[(int)$row['attribute_id']])) $qualities[(int)$row['attribute_id']]['options'][(int)$row['option_id']] = true;
+        }
+    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_choice.php');
+    $marks = array();
+    foreach (pg_product_attribute_looks($qualities) as $look) {
+        foreach ($look['options'] as $oid => $option) {
+            $mark = pg_product_attribute_option_mark($look['kind'], $option, defined('OUTPUT_PATH') ? OUTPUT_PATH : '/', true);
+            if ($mark !== '') $marks[$oid] = $mark;
+        }
+    }
+    return $marks;
 }
 
 // The rows of a related products list from the cross-sell items
@@ -296,9 +324,10 @@ function pg_sw_list_product_read($products, $sources, $detail_page_id = 0, $bund
     }
     if (isset($sources['product.attributes'])) {
         // An attribute the product has several options of is one row.
-        $by = pg_product_several_rows(array_keys($main));
+        $by    = pg_product_several_rows(array_keys($main));
+        $marks = pg_sw_list_product_quality_marks($by);
         foreach (array_keys($main) as $pid) {
-            $out['product.attributes'][$pid] = array_slice(pg_sw_list_product_attr_rows(pg_product_several_fold_rows(isset($by[$pid]) ? $by[$pid] : array())), 0, 100);
+            $out['product.attributes'][$pid] = array_slice(pg_sw_list_product_attr_rows(pg_product_several_fold_rows(isset($by[$pid]) ? $by[$pid] : array(), $marks)), 0, 100);
         }
     }
     // The price before the discount of every related card is read once,
