@@ -579,6 +579,15 @@
                 node.appendChild(thought);
             }
 
+            // The model that wrote a model assistant's answer, beside the
+            // assistant's name.
+            if (item.model && !item.mine && !item.quiet) {
+                var wrote = el("p", "pg-text-meta pg-assistant-thought pg-assistant-model");
+                wrote.appendChild(icon("bi-cpu"));
+                wrote.appendChild(el("span", "", assistant.name + " · " + item.model));
+                node.appendChild(wrote);
+            }
+
             // What the person's line went with from the holder's own place
             // (the canvas: its notes).
             if (opts.own && item.mine && !item.quiet) {
@@ -1868,7 +1877,7 @@
             think.setAttribute("aria-label", words.think);
             think.appendChild(icon("bi-lightbulb"));
             if (assistant.think) {
-                think.title = words.think_tip;
+                think.title = assistant.think_tip || words.think_tip;
                 think.setAttribute("aria-pressed", thinkOn(assistant.key) ? "true" : "false");
                 think.addEventListener("click", function () {
                     var on = !thinkOn(assistant.key);
