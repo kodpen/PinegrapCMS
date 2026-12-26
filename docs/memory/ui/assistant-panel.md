@@ -19,7 +19,7 @@ module: assistant_panel
 - `window.pgAssistantPanel.open(from, fresh, key)` opens it from elsewhere, on `key`'s talk, as the dashboard's field does (`dashboard-v2-ai-card.md`).
 
 ## What are its parts?
-- Head: "Assistant", "Watch my screen" (not on the Workspace), More (New conversation, Compress, Context), Close. Under it the Context row (`assistant-panel-context.md`).
+- Head: "Assistant", "Watch my screen" (not on the Workspace), Conversations (`assistant-conversations-list.md`), More, Close. Under it the Context row (`assistant-panel-context.md`).
 - About line: tag "Asking about", the record's label or the list's line, a close button that leaves it off the lines sent after (`assistant-panel-about-strip.md`, `assistant-panel-screen.md`). The record goes as the line's place (`place_kind`, `place_id`); a list's line is added to the words in brackets.
 - Talk: day line ("Today", "Yesterday", a day; with its year when not this year), a place line when the place changes, the person's bubble at the right, the answer as text, a refusal quiet; newest 30 (`WS_TALK_LINES`), "Show earlier" above.
 - Lines asked in another place than the panel (each line's `origin`: studio, canvas, dashboard; the Workspace is the panel's) are one folded row a run, "Studio · Home page · 6 lines" with a chevron, opened in place (`pgAssistantTalk.rows()`, `opts.here`).
