@@ -52,7 +52,7 @@ function erp_fx_positions($account_id, $currency, $home = false)
         return array('own' => $all, 'held' => null);
     }
 
-    $held = erp_held_deposit_in_currency($account_id, erp_fx_square_rows($currency, $home));
+    $held = erp_held_deposit_in_currency($account_id, $currency, erp_fx_square_rows($currency, $home));
     $last = db_item("SELECT COALESCE(MAX(t.id), 0) AS last_id, COALESCE(MAX(t.doc_date), '') AS last_date
         FROM erp_account_transactions t
         WHERE t.account_id = '" . (int) $account_id . "' AND " . erp_fx_square_rows($currency, $home) . " AND t.held_deposit = 0");
