@@ -2236,6 +2236,11 @@ function ws_api_messages_list($params)
  */
 function ws_api_messages_present($viewer, $rows)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_lines.php');
+
+    $rows = array_map(function ($row) {
+        return $row + array('lines_read' => true);
+    }, ws_scheduled_lines_as_read($rows, ws_change_reader_scopes()));
     $tokens = array();
 
     foreach ($rows as $row) {

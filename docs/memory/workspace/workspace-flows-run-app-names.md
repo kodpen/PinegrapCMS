@@ -1,6 +1,6 @@
 ---
 name: workspace-flows-run-app-names
-description: "What an application reads of the boxes of a flow's run: ws_flow_steps_as_read(), ws_flow_tried_as_read(), ws_flow_box_reads(); a new kind of box is named there or held"
+description: "What an application reads of a flow run's boxes (ws_flow_steps_as_read(), ws_flow_box_reads(): a new kind is named there or held) and of a scheduled action's line (ws_scheduled_lines_as_read())"
 ---
 
 ## What is the rule?
@@ -19,10 +19,14 @@ description: "What an application reads of the boxes of a flow's run: ws_flow_st
 - The assistant's box names its records itself as it is read (`ws_assist_steps_as_read()`); its summary is passed on only where every record its result lists is read.
 - A change box asks the scope of its record and of every kind its fields point at.
 
+## What of the line “Scheduled action “…” was skipped: …” in a channel?
+- What the steps said is told with the scopes that read every record the action may name; else the line ends after how it went, its name kept (`ws_scheduled_lines_as_read()`, `scheduled_lines.php`: `ws_rows_as_read()`, `ws_change_scoped_message()`, the API's message lists). The stored line never changes, and the search follows what is read.
+- The line keeps no link to its action: it is found by channel and name. Renamed, changed since or gone: not sure, so without the words; two of that name: both have to be read. Its sentence is known in every shipped language: a changed translation of `ws_scheduled_report()`'s three sentences is added to `ws_scheduled_line_forms()`, or its test fails.
+
 ## What does it cost?
-- No query. A run of 61 boxes and 244 steps, each box passing on the one before: 1 ms (measured 2026-12-26).
+- The channel lines: two queries for a list, none without such a line. A run's boxes: no query; a run of 61 boxes and 244 steps, each box passing on the one before: 1 ms (measured 2026-12-26).
 
 ## Tests?
-- `tests/workspace_flow_run_box_records_test.php`, `tests/workspace_flow_run_record_names_test.php`.
+- `tests/workspace_flow_run_box_records_test.php`, `tests/workspace_flow_run_record_names_test.php`, `tests/workspace_scheduled_line_records_test.php`.
 
 Related: workspace-app-text-names.md, workspace-change-scopes.md

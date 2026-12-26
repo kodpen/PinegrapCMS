@@ -861,6 +861,16 @@ function ws_change_scoped_message($viewer, $message, $refs, $scopes)
         return null;
     }
 
+    // What the steps of a scheduled action said; a list was read before.
+    if (((string) ($message['kind'] ?? '') === 'system') && empty($message['lines_read'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_lines.php');
+        $line = (string) ws_scheduled_lines_as_read(array($message), $scopes)[0]['body'];
+
+        if ($line !== (string) $message['body']) {
+            return array('text' => ws_plain_text($viewer, $line, ws_change_scoped_refs($refs, $scopes)), 'body' => $line);
+        }
+    }
+
     $body = ws_app_text_as_read($message['body'] ?? '', $scopes);
 
     if ($body !== (string) ($message['body'] ?? '')) {
