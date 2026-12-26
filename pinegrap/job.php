@@ -1970,6 +1970,17 @@ pg_order_proof_reminders_run(time());
     pg_job_part_failed($pg_job_thrown);
 }
 
+pg_job_part('withdrawal_receipts');
+try {
+// Receipts of online withdrawals that did not leave
+// (includes/fn/withdrawal_receipt.php). Before the mail pass, which sends
+// what is put into the queue here.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_receipt.php');
+pg_withdrawal_receipts_run(time());
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
 pg_job_part('mail_queue');
 try {
 // Queued e-mail (includes/fn/mail_queue.php): password resets, order receipts,

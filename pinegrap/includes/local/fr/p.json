@@ -2308,6 +2308,7 @@
     "Please enter your first and last name.": "Saisissez votre prénom et votre nom.",
     "Please enter your name and email before sending a file.": "Saisissez votre nom et votre e-mail avant d’envoyer un fichier.",
     "Please enter your name.": "Saisissez votre nom.",
+    "Please enter your order number and e-mail address again.": "Veuillez saisir à nouveau votre numéro de commande et votre adresse e-mail.",
     "Please fill in the Product ID / SKU for all variants.": "Remplissez l’ID de produit / SKU de toutes les variantes.",
     "Please find our purchase order attached and confirm it by replying to this e-mail.": "Veuillez trouver ci-joint notre bon de commande et le confirmer en répondant à cet e-mail.",
     "Please find our quote attached. It is valid until {var:1}.": "Veuillez trouver ci-joint notre devis. Il est valable jusqu’au {var:1}.",
