@@ -493,6 +493,24 @@ function pg_event_ticket_products_read(array $product_ids)
 }
 
 /**
+ * The condition of a product that is sold for a date: an event takes its
+ * reservations with it, as its own product or as one of its kinds.
+ *
+ * @param string $column the product's id in the query, never input
+ * @return string '(…)'
+ */
+function pg_event_ticket_product_sql($column)
+{
+    $ways = array($column . ' IN (SELECT product_id FROM calendar_events WHERE reservations = 1)');
+
+    if (pg_event_ticket_kinds_ready()) {
+        $ways[] = $column . ' IN (SELECT product_id FROM calendar_event_products)';
+    }
+
+    return '(' . implode(' OR ', $ways) . ')';
+}
+
+/**
  * get_calendar_event()'s row with the kind its page offers in place of the
  * event's own product, for an event with rows; as it is without.
  *
