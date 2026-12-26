@@ -1388,6 +1388,8 @@
     "Changes on 1 page": "Modifications sur 1 page",
     "Changes on {n} pages": "Modifications sur {n} pages",
     "Changes proposed": "Modifications proposées",
+    "Changes proposed in the Workspace, emptied of values": "Modifications proposées dans l’espace de travail, vidées de leurs valeurs",
+    "Changes proposed to a contact in the Workspace": "Modifications proposées pour un contact dans l’espace de travail",
     "Changes reach the design at once; they are stored with the next Save or Publish.": "Les modifications atteignent le design aussitôt ; elles sont conservées au prochain Enregistrer ou Publier.",
     "Changes reach the feeds at the next daily build. A feed you switch on is built when you save.": "Les modifications atteignent les flux à la prochaine génération quotidienne. Un flux que vous activez est généré à l’enregistrement.",
     "Changes rejected": "Modifications refusées",

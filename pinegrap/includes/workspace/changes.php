@@ -4916,6 +4916,11 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             continue;
         }
 
+        if (ws_change_erased($row)) {
+            $out[(int) $row[$by]][] = ws_change_erased_entry($viewer, $row, $types[$type], $people, $proposer, $refs);
+            continue;
+        }
+
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
         // Many records at once (bulk.php): the rule in words, how many it

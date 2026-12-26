@@ -814,6 +814,7 @@
     "Records and tables": "Enregistrements et tableaux",
     "Records are kept in one partition per month. Once all of a month is older than the period, the general job drops it in a moment and its file goes back to the disk; the records of the month the period ends in are removed a chunk at a time.": "Les enregistrements sont conservés dans une partition par mois. Dès qu’un mois entier est plus ancien que la durée, la tâche générale la supprime en un instant et son fichier libère le disque ; les enregistrements du mois où la durée prend fin sont retirés par lots.",
     "Records are kept in one partition per month. Once all of a month is older than the period, the general job drops it in a moment and its file goes back to the disk; the records of the month the period ends in are removed a chunk at a time. Shrink now rebuilds the table at once.": "Les enregistrements sont conservés dans une partition par mois. Dès qu’un mois entier est plus ancien que la durée, la tâche générale la supprime en un instant et son fichier libère le disque ; les enregistrements du mois où la durée prend fin sont retirés par lots. Réduire maintenant reconstruit la table immédiatement.",
+    "Records assistants worked on in the Workspace": "Fiches traitées par des assistants dans l’espace de travail",
     "Records drawn after the text": "Enregistrements affichés après le texte",
     "Records each day's sales and stock for stock planning.": "Enregistre les ventes et le stock de chaque jour pour la planification du stock.",
     "Records found": "Enregistrements trouvés",

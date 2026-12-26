@@ -1416,6 +1416,8 @@
     "Changes on 1 page": "1 sayfada değişiklik",
     "Changes on {n} pages": "{n} sayfada değişiklik",
     "Changes proposed": "Önerilen değişiklikler",
+    "Changes proposed in the Workspace, emptied of values": "Çalışma Alanında önerilen değişiklikler, değerleri boşaltılarak",
+    "Changes proposed to a contact in the Workspace": "Çalışma Alanında bir kişi için önerilen değişiklikler",
     "Changes reach the design at once; they are stored with the next Save or Publish.": "Değişiklikler tasarıma hemen uygulanır; bir sonraki Kaydet ya da Yayınla ile saklanır.",
     "Changes reach the feeds at the next daily build. A feed you switch on is built when you save.": "Değişiklikler akışlara bir sonraki günlük oluşturmada yansır. Açtığınız akış kaydettiğinizde oluşturulur.",
     "Changes rejected": "Reddedilen değişiklikler",

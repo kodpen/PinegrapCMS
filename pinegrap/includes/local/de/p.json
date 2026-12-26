@@ -3707,6 +3707,7 @@
     "Proposal discarded": "Vorschlag verworfen",
     "Proposal sent": "Angebot gesendet",
     "Proposal {var:1} / {var:2}": "Vorschlag {var:1} / {var:2}",
+    "Proposals for a new contact still wait for a decision. Check whether one of them is about this person.": "Vorschläge für einen neuen Kontakt warten noch auf eine Entscheidung. Prüfen Sie, ob einer davon diese Person betrifft.",
     "Proposals under this answer: {var:1}": "Vorschläge unter dieser Antwort: {var:1}",
     "Proposals waiting for your approval · {var:1}": "Vorschläge, die auf Ihre Freigabe warten · {var:1}",
     "Propose a redirect for an address not found": "Weiterleitung für eine nicht gefundene Adresse vorschlagen",

@@ -1191,6 +1191,26 @@ function pg_privacy_erase_tables()
         'webhook_queue' => array('table' => 'api_webhook_queue', 'find' => array('id' => 'webhook_event_ids'), 'action' => 'anonymise', 'fields' => array(
             'payload' => '{name}',
         )),
+        // What flows hold of the person (includes/fn/privacy_flows.php): the
+        // events and starts no run has taken yet go, their runs still going
+        // are cancelled. Before the assistants' jobs, whose end moves an
+        // open run on; what the runs keep goes further down.
+        'ws_events_in'                 => array('find' => array('id' => 'flow_event_ids'), 'action' => 'delete', 'fields' => array()),
+        'ws_scheduled_queue'           => array('find' => array('id' => 'flow_start_ids'), 'action' => 'delete', 'fields' => array()),
+        'ws_flow_runs_open'            => array('table' => 'ws_flow_runs', 'find' => array('id' => 'flow_open_ids'), 'action' => 'anonymise', 'fields' => array('status' => 'cancelled')),
+        // The records an assistant's job worked on and the lines of its log,
+        // then the changes proposed to the contact or the person's current
+        // account in the Workspace, a card of many records included: who,
+        // when and which fields stay (includes/fn/privacy_ws_records.php).
+        'ws_assist_items' => array('find' => array('id' => 'ws_item_ids'), 'action' => 'anonymise', 'fields' => array(
+            'title' => '{name}', 'question' => '', 'answer' => '', 'note' => '',
+        )),
+        'ws_assist_jobs' => array('find' => array('id' => 'ws_job_ids'), 'action' => 'anonymise', 'fields' => array(
+            'log' => '{name}',
+        )),
+        'ws_ai_changes' => array('find' => array('id' => 'ws_change_ids'), 'action' => 'anonymise', 'fields' => array(
+            'fields' => '', 'snapshot' => '', 'reason' => '', 'error' => '',
+        )),
         // The ERP audit trail's lines of the person's current account, and
         // those with their e-mail address: the name goes, the row stays (_pg_privacy_erase_apply_erp_audit_log()).
         // Before the accounts, whose old title finds the log lines.
@@ -1361,13 +1381,9 @@ function pg_privacy_erase_tables()
         'audit_log' => array('last' => 1, 'find' => array('id' => 'audit_ids'), 'action' => 'anonymise', 'fields' => array(
             'label' => '',
         )),
-        // What flows hold of the person (includes/fn/privacy_flows.php): the
-        // events and starts no run has taken yet go, their runs still going
-        // are cancelled, and every run about them stays without its names
-        // and values. Before the records that find them.
-        'ws_events_in'                 => array('find' => array('id' => 'flow_event_ids'), 'action' => 'delete', 'fields' => array()),
-        'ws_scheduled_queue'           => array('find' => array('id' => 'flow_start_ids'), 'action' => 'delete', 'fields' => array()),
-        'ws_flow_runs_open'            => array('table' => 'ws_flow_runs', 'find' => array('id' => 'flow_open_ids'), 'action' => 'anonymise', 'fields' => array('status' => 'cancelled')),
+        // Every run of a flow about the person stays without its names and
+        // values (includes/fn/privacy_flows.php). Before the records that
+        // find them.
         'ws_flow_runs'                 => array('last' => 1, 'find' => array('id' => 'flow_run_ids'), 'action' => 'anonymise', 'fields' => array('subject_type' => '', 'subject_id' => 0, 'context' => '')),
         // The Data table rows a flow added for the person's submissions
         // carry a copy of the answers: they go with them, out of the table
@@ -1729,6 +1745,12 @@ function pg_privacy_erase_labels()
         'invoice_vat_notes'            => lang('VAT ids in the notes of invoices'),
         'order_line_watchers'          => lang('Watchers named on order lines'),
         'webhook_queue'                => lang('Events waiting to be sent to applications'),
+        'ws_events_in'                 => lang('Events waiting for flows'),
+        'ws_scheduled_queue'           => lang('Queued starts of flows'),
+        'ws_flow_runs_open'            => lang('Flow runs still open, cancelled'),
+        'ws_assist_items'              => lang('Records assistants worked on in the Workspace'),
+        'ws_assist_jobs'               => lang('Logs of the assistants\' jobs in the Workspace'),
+        'ws_ai_changes'                => lang('Changes proposed in the Workspace, emptied of values'),
         'erp_audit_log'                => lang('ERP audit trail'),
         'erp_bank_ledger'              => lang('Account movements described by a bank line'),
         'erp_bank_cash'                => lang('Receipts and payments described by a bank line'),
@@ -1754,9 +1776,6 @@ function pg_privacy_erase_labels()
         'cart_quotes'                  => lang('Cart quotes'),
         'privacy_requests'             => lang('Privacy requests'),
         'audit_log'                    => lang('Audit trail'),
-        'ws_events_in'                 => lang('Events waiting for flows'),
-        'ws_scheduled_queue'           => lang('Queued starts of flows'),
-        'ws_flow_runs_open'            => lang('Flow runs still open, cancelled'),
         'ws_flow_runs'                 => lang('Flow runs, emptied of names and values'),
         'ws_wtable_added'              => lang('Data table rows a flow added for the submissions'),
         'ws_wtable_bin_added'          => lang('Deleted Data table rows a flow had added for the submissions'),

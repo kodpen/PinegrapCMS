@@ -366,6 +366,12 @@ function pg_privacy_inventory()
             'purpose' => 'Customer visits on the Work Calendar', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $contact),
         'ws_personal_plans' => array('categories' => array('identity'), 'subjects' => array('customer'),
             'purpose' => 'Personal plans made for a customer', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $contact),
+        'ws_assist_items' => array('categories' => array('identity', 'messages'), 'subjects' => array('customer'),
+            'purpose' => 'Records assistants worked on in the Workspace', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
+        'ws_assist_jobs' => array('categories' => array('identity'), 'subjects' => array('customer'),
+            'purpose' => 'Records assistants worked on in the Workspace', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
+        'ws_ai_changes' => array('categories' => array('identity', 'contact'), 'subjects' => array('customer'),
+            'purpose' => 'Changes proposed to a contact in the Workspace', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
         // A run goes 30 days after it ended; one that waits stays as long.
         'ws_flow_runs' => array('categories' => array('identity', 'contact', 'messages'), 'subjects' => array('customer'),
             'purpose' => 'Runs of automation flows about a person', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
