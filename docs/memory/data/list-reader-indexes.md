@@ -31,6 +31,7 @@ description: Seven indexes of 2026.11.0 for lists and counts that read whole tab
 - The Content report on MySQL gains nothing: it reads by date (`idx_date_views`) before and after.
 - A write (8 alternating rounds of 10,000, table with and without the index): `email_recipients`, `ws_messages` and a new hour of `visitor_content_hourly` within the spread, 0.02 to 0.08 ms; one more view in an hour already counted 0.057 to 0.066 / 0.099 to 0.103 ms, since `views` is in the index.
 - Build: 15 to 19 s for 10 M rows, under 2 s each for the others. `ADD INDEX` runs in place without a lock on both servers: about 5,000 writes beside the 10 M build, the longest 27 ms.
+- Not tried: a table still on MyISAM, where an added index copies the table and holds its writes.
 
 ## Why does email_recipients keep its short index email_campaign_id?
 - `pg_email_campaign_pick_stored()` reads a campaign's recipients in the order of their id, 10,000 at a time. `idx_campaign_complete` has `complete` before the id, so MySQL sorts the whole campaign for each part: 500,000 recipients, 17 ms with the short index, 750 ms without it.
