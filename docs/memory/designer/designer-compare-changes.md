@@ -22,8 +22,8 @@ description: Compare's change reader (pg_compare_changes.js, PgCompareChanges): 
 - `rows(changes, texts)`: what the list draws (`designer-compare-what-changed.md`); look and other changes of more than one element are one row each ("Look changed (3 elements)", "Other changes (2)") with `nodes`, `changes` and the `place` they share; every other change is its own row.
 
 ## How are the sentences translated?
-- English fallbacks in `TEXT` (`texts()` lists them): codes `added`, `added_named` ("Section added: Prices", from `_label`), `removed`, `removed_named`, `moved_*`, `words`, `alt`, `picture`, `link`, `look`, `other`, `look_rows`, `other_rows`, `place_named` and the element words `kind_*` (Heading, Text, Picture, Section…). Placeholders `{what}`, `{name}`, `{where}`, `{count}`. The window hands `_sdT()` translations in as `texts`.
+- English fallbacks in `TEXT` (`texts()` lists them): codes `added`, `added_named` ("Section added: Prices", from `_label`), `removed`, `removed_named`, `moved_*`, `words`, `words_text` (a text: "Text changed"), `alt`, `picture`, `link`, `look`, `other`, `look_rows`, `other_rows`, `place_named` and the element words `kind_*` (Heading, Text, Picture, Section…). Placeholders: `{what}`, `{name}`, `{where}`, `{count}`. The window hands `_sdT()` translations in as `texts`.
 
 ## How fast, and where is it tested?
-- About 3 ms on the 1,539-node fixture (Node 22, median of 25, `designer-performance.md`), equal or reordered. It runs only when Compare's Look tab opens; the editor's open and edit do not load it.
+- About 3 ms on the 1,539-node fixture (Node 22, median of 25, `designer-performance.md`), equal or reordered. It is loaded only when Compare's Look tab opens.
 - `tests/designer_compare_changes_test.php` (Node): states, every kind, editor props, entities, rows, places, texts, ids, the big fixture.
