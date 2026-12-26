@@ -1566,7 +1566,7 @@ function get_affiliate_welcome_screen()
     if ($row !== null) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // get page content
-        $output = get_page_content($row['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true);
+        $output = get_page_content($row['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('email_sent' => true));
         // else there is not an affiliate welcome page, so use default screen
     } else {
         require_once(PG_FUNCTIONS_DIR . '/get_affiliate_welcome_screen_content.php');

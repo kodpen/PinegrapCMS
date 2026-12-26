@@ -537,7 +537,7 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
                 // A new account's set password link goes into the sender's copy only.
                 pg_cf_new_account_recipient($to_email_address == $submitter_email_address);
 
-                $body = get_page_content($submitter_email_page_id, $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('form_id' => $form_id));
+                $body = get_page_content($submitter_email_page_id, $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('email_sent' => true, 'form_id' => $form_id));
 
                 pg_cf_new_account_recipient(true);
 
@@ -645,7 +645,7 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
 
                 require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
-                $body = get_page_content($administrator_email_page_id, $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('form_id' => $form_id));
+                $body = get_page_content($administrator_email_page_id, $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('email_sent' => true, 'form_id' => $form_id));
 
                 // If this form grants an offer, then replace ^^key_code^^ mail-merge field,
                 // with the key code that was created, or a blank value if no key code was created.

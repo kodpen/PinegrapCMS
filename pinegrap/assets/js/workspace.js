@@ -24345,7 +24345,12 @@
             var self = this;
             var box = el('div', 'ws-drafts ws-changes ws-design');
 
-            box.appendChild(el('div', 'ws-drafts-title', t((message.sender && message.sender.ai) ? 'design_title_ai' : 'design_title_claude')));
+            var sender = message.sender || {};
+            var marks = messageAgentMarks(message, self.channel);
+            var name = marks ? marks.name : ((sender.agent && !sender.claude) ? sender.name : '');
+            var title = sender.ai ? t('design_title_ai') : (name ? t('design_title_agent', name) : t('design_title_claude'));
+
+            box.appendChild(el('div', 'ws-drafts-title', title));
 
             message.design.forEach(function (proposal) {
                 var card = el('div', 'ws-draft ws-change ws-change-' + proposal.status);
