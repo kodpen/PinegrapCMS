@@ -339,7 +339,7 @@ function pg_assistant_panel_watch_menu()
  * with its application.
  *
  * @param array $assistants ws_assistants()
- * @return array[] key, name, pictures, avatar, think
+ * @return array[] key, name, pictures, avatar, think, think_tip
  */
 function pg_assistant_panel_assistants($assistants)
 {
@@ -355,6 +355,8 @@ function pg_assistant_panel_assistants($assistants)
                 'avatar' => (string) ($assistants[$key]['avatar'] ?? ''),
                 // Whether the writing box's "Think deeply" is offered.
                 'think'  => ws_talk_think_offered($key),
+                // A model assistant spends its own provider's tokens.
+                'think_tip' => (ws_talk_model_id($key) > 0) ? lang('Think deeply: the answer takes longer and uses more tokens of its provider.') : '',
             );
         }
     }
@@ -399,7 +401,7 @@ function pg_assistant_panel_words()
         // The writing box's "Think deeply" toggle and an answer's foot.
         'think'      => lang('Think deeply'),
         'think_tip'  => lang('Think deeply: the answer takes longer and uses more of the day\'s allowance.'),
-        'think_none' => lang('This assistant cannot be asked to think deeply yet.'),
+        'think_none' => lang('This assistant\'s provider names no setting for deep thought, so it cannot be asked for here.'),
         'thought'    => lang('Thought deeply'),
         'from_device'  => lang('From this device'),
         'from_manager' => lang('From the file manager'),
@@ -1330,35 +1332,28 @@ function pg_assistant_talk_answers($user, $request)
 }
 
 /**
- * How long the top bar trusts what it learned of the site's registered
- * agents, in seconds: the question costs a query, asked once a session in
- * that time rather than on every screen.
- */
-if (!defined('PG_ASSISTANT_PANEL_AGENTS_TTL')) {
-    define('PG_ASSISTANT_PANEL_AGENTS_TTL', 600);
-}
-
-/**
  * Is the top bar's "Ask the assistant" button drawn? For a member of the
  * Workspace who may use the assistants (ws_user_may_use_assistants(), asked
  * for the person ws_rights() names) while the site has an assistant
  * switched on: Pinegrap AI or Claude with its application (the config row
- * init.php has already read), or a registered agent. The column itself asks
+ * init.php has already read), or a model assistant the column lists
+ * (pg_assistant_panel_models()). An application agent is not one of them:
+ * nobody talks with it here. The column itself asks
  * pg_assistant_panel_shown() on top of it.
  *
  * @param array|null $rights ws_rights() of the person, null without the Workspace
  * @param array|null $config the config row
- * @param bool       $agents the site has an active registered agent
+ * @param bool       $models pg_assistant_panel_models()
  * @return bool
  */
-function pg_assistant_panel_offered($rights, $config, $agents)
+function pg_assistant_panel_offered($rights, $config, $models)
 {
     if (empty($rights['member'])) {
         return false;
     }
 
     // "May use assistants" switched off: no button and no account menu row.
-    if (isset($rights['id']) && function_exists('ws_user_may_use_assistants') && !ws_user_may_use_assistants((int) $rights['id'])) {
+    if (isset($rights['id']) && (!function_exists('ws_user_may_use_assistants') || !ws_user_may_use_assistants((int) $rights['id']))) {
         return false;
     }
 
@@ -1370,35 +1365,20 @@ function pg_assistant_panel_offered($rights, $config, $agents)
         }
     }
 
-    return (bool) $agents;
+    return (bool) $models;
 }
 
 /**
- * Whether the site has an active registered agent, as the session last
- * learned it: asked again once PG_ASSISTANT_PANEL_AGENTS_TTL has gone by, so a
- * screen load normally runs no query for it. A missing table answers no.
+ * Is there a model assistant to talk with: the list the column draws
+ * (ws_talk_assistants()), so the button is never drawn over an empty column
+ * nor left out over a full one. No query while no model assistant passed
+ * its test, one after that (ws_talk_model_rows()).
  *
  * @return bool
  */
-function pg_assistant_panel_agents()
+function pg_assistant_panel_models()
 {
-    $now = time();
-    $kept = $_SESSION['pg_assistant_panel_agents'] ?? null;
-
-    if (is_array($kept) && isset($kept[0], $kept[1]) && ((int) $kept[0] > $now - PG_ASSISTANT_PANEL_AGENTS_TTL) && ((int) $kept[0] <= $now)) {
-        return (bool) $kept[1];
-    }
-
-    // Raw and silent: the db() helpers treat a failed query as fatal, and a
-    // site before the agent registry has no table.
-    $result = @mysqli_query(db::$con, "SELECT 1 FROM ws_agents WHERE kind IN ('app', 'model') AND status = 'active' LIMIT 1");
-    $agents = ($result && (mysqli_num_rows($result) > 0));
-
-    if (session_status() === PHP_SESSION_ACTIVE) {
-        $_SESSION['pg_assistant_panel_agents'] = array($now, $agents ? 1 : 0);
-    }
-
-    return $agents;
+    return (bool) ws_talk_model_rows();
 }
 
 /**

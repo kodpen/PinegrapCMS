@@ -156,7 +156,7 @@ function ws_ai_reads_tools($tool, $keys)
     }
 
     return array(
-        $tool('read_site', 'List the site\'s store and content records, or read one by id, as the Site API answers Claude, within Pinegrap AI\'s permissions and what the person who asked may open: ' . implode('; ', $about) . '. Money is in minor units. Nothing is changed.', array(
+        $tool('read_site', 'List the site\'s store and content records, or read one by id, as the Site API answers, within Pinegrap AI\'s permissions and what the person who asked may open: ' . implode('; ', $about) . '. Money is in minor units. Nothing is changed.', array(
             'kind'   => array('type' => 'string', 'enum' => array_values($keys)),
             'id'     => array('type' => 'integer', 'description' => 'Optional: one record\'s id; the list is read when left out.'),
             'search' => array('type' => 'string', 'description' => 'Optional, for a list: a word, a name or a code, where the kind says so.'),

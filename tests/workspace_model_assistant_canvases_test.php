@@ -39,8 +39,14 @@ function ws_claude_scopes_of($stored) { return array_filter(explode(',', (string
 function ws_claude_app($id = 0) { return db_item("SELECT * FROM api_apps WHERE id = " . ($id ? (int) $id : 13)); }
 function ws_ai_app() { return db_item("SELECT * FROM api_apps WHERE id = 14"); }
 function api_scope_groups() { return array('design' => array('label' => 'Page design', 'read' => 'design:read', 'write' => 'design:write')); }
+function ws_agents_ready() { return true; }
+function api_load_owner() {}
+function api_missing_label() {}
+function api_row() {}
 // The world has its own ws_model_agent_row().
-eval('?>' . str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_agents.php');", '', file_get_contents($pg_dir . '/includes/fn/designer_ai_permission.php')));
+foreach (array('assistant_permission', 'designer_ai_permission') as $file) {
+	eval('?>' . str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_agents.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_permission.php');"), '', file_get_contents($pg_dir . '/includes/fn/' . $file . '.php')));
+}
 PHP
 	. "\n" . $scenario);
 }
@@ -76,7 +82,8 @@ PHP
 	pg_assert_same(array('Zed', 'zed', true, ''), array($run['list']['model:3']['label'], $run['list']['model:3']['handle'], $run['list']['model:3']['ready'], $run['list']['model:3']['problem']));
 	pg_assert_false($run['list']['model:4']['ready'], 'an application that may only read pages');
 	pg_assert_same('Its application cannot change pages yet', $run['list']['model:4']['problem']);
-	pg_assert_false($run['list']['model:4']['may_give'], 'the permission is not given here');
+	pg_assert_false($run['list']['model:4']['may_give'], 'nobody named to give it');
+	pg_assert_same('Give Anna\'s application the permission to read and change page designs?', $run['list']['model:4']['question']);
 
 	pg_assert_same(array(0, 0), $run['cost'][0], 'none: no query');
 	pg_assert_same(1, $run['cost'][1][0]);
@@ -110,12 +117,39 @@ PHP
 	), $run);
 }
 
+// The same people as for Claude's and Pinegrap AI's application, and none
+// for one that is closed.
+function test_workspace_model_assistant_canvases_who_gives()
+{
+	$run = workspace_model_assistant_canvases_run(<<<'PHP'
+$row = array('handle' => 'anna', 'app_id' => 14);
+$out = array();
+foreach (array(0, 1, 2, 3) as $role) {
+	foreach (array('none' => null, 'admin' => '0', 'manager' => '2') as $owner => $owner_role) {
+		foreach (array('active', 'revoked') as $status) {
+			$entry = pg_design_ai_model_entry('model:4', $row, array('name' => 'A', 'status' => $status, 'scopes' => 'design:read', 'owner_role' => $owner_role), array('id' => 5, 'role' => $role));
+			$out[] = array($entry['may_give'], ($status === 'active') && pg_design_ai_may_give($role, $owner_role));
+		}
+	}
+}
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array_column($run, 1), array_column($run, 0));
+	pg_assert_same(5, count(array_filter(array_column($run, 0))), 'an administrator always, a designer but on an administrator\'s application');
+}
+
 // Its own application, never another assistant's.
 function test_workspace_model_assistant_canvases_application()
 {
 	$run = workspace_model_assistant_canvases_run(<<<'PHP'
 $out = array();
-foreach (array('claude', 'ai', 'model:4', 'model:6', 'model:99', 'model:0', 'agent:3', '') as $tag) { $out[$tag] = (int) (pg_design_ai_app($tag)['id'] ?? 0); }
+foreach (array('claude', 'ai', 'model:4', 'model:6', 'model:99', 'model:0', 'agent:3', '') as $tag) { $out[$tag] = (int) (pg_assistant_permission_app($tag)['id'] ?? 0); }
 echo json_encode($out);
 PHP
 	);

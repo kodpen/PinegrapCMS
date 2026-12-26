@@ -1561,6 +1561,7 @@
     "No application has connected yet.": "Henüz hiçbir uygulama bağlanmadı.",
     "No application is chosen for Claude.": "Claude için bir uygulama seçilmedi.",
     "No application is chosen for Pinegrap AI.": "Pinegrap AI için bir uygulama seçilmedi.",
+    "No application is chosen for {var:1}.": "{var:1} için bir uygulama seçilmedi.",
     "No application is connected": "Bağlı uygulama yok",
     "No application matches your search.": "Aramanızla eşleşen başvuru yok.",
     "No application needs a new reviewer now.": "Şu anda yeni değerlendiriciye ihtiyaç duyan başvuru yok.",

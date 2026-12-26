@@ -1436,7 +1436,7 @@ function ws_guest_agent_apps()
                 $claude_facts = $facts;
             } elseif (((int) $row['app_id'] > 0) && !isset($apps[(int) $row['app_id']])) {
                 $name = trim((string) $row['name']);
-                $apps[(int) $row['app_id']] = array('name' => ($name !== '') ? $name : '@' . $row['handle'], 'tag' => '@' . $row['handle'], 'badge' => lang('AI agent')) + $facts;
+                $apps[(int) $row['app_id']] = array('name' => ($name !== '') ? $name : '@' . $row['handle'], 'tag' => '@' . $row['handle'], 'badge' => lang('AI agent'), 'by_answer' => ($row['kind'] === 'model')) + $facts;
             }
         }
     }
@@ -1939,6 +1939,10 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
 
     // MCP agents' answers are kept in their askers' names (mcp_agent.php).
     $mcp = function_exists('ws_mcp_agent_answers_map') ? ws_mcp_agent_answers_map($all_ids) : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_answer_model.php');
+    $models = ws_answer_models_map(array_column(array_filter($rows, function ($row) {
+        return ($row['sender_kind'] === 'app');
+    }), 'id'));
     $staff_rows = array_filter($kept, function ($row) { return $row['sender_kind'] !== 'guest'; });
     $refs = ws_guest_refs(array_map(function ($row) { return (string) $row['body']; }, $staff_rows));
     $checks = function_exists('ws_checks_map') ? ws_checks_map($ids) : array();
@@ -2013,7 +2017,10 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
         } elseif ($agent) {
             $sender = array('name' => $agent_apps[(int) $row['sender_id']]['name']) + ws_app_sender((int) $row['sender_id']);
             $badge = $agent_apps[(int) $row['sender_id']]['badge'];
-            $facts = array('role' => (string) $agent_apps[(int) $row['sender_id']]['role'], 'model' => (string) $agent_apps[(int) $row['sender_id']]['model']);
+            // A model assistant's answer names the model that wrote it, not
+            // the one set today.
+            $facts = array('role' => (string) $agent_apps[(int) $row['sender_id']]['role'], 'model' => !empty($agent_apps[(int) $row['sender_id']]['by_answer'])
+                ? (string) ($models[$id] ?? '') : (string) $agent_apps[(int) $row['sender_id']]['model']);
         } else {
             $sender = $staff ? ($people[(int) $row['sender_id']] ?? null) : ws_guest_sender((int) $row['sender_id']);
         }

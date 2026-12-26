@@ -20462,6 +20462,14 @@
                 meta.appendChild(via);
             }
 
+            // The model that wrote a model assistant's answer, as it was then.
+            if (message.model) {
+                var wrote = el('span', 'ws-msg-model', message.model);
+
+                wrote.title = message.model;
+                meta.appendChild(wrote);
+            }
+
             // An MCP agent's answer, under the agent's own name: who asked and
             // through which tool are on its mark (mcp_agent.php).
             if (message.sender && message.sender.mcp) {
