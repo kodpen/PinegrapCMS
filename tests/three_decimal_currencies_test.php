@@ -90,6 +90,21 @@ function three_decimals_shops($code)
 	);
 }
 
+// A box of the accounting screens is filled as the site writes money, and the
+// figure it shows is read back.
+function test_accounting_box_follows_the_site_separators()
+{
+	foreach (array('1.234,56' => '1.048,92', '1,234.56' => '1,048.92', '1 234,56' => "1\u{00A0}048,92") as $sample => $shown) {
+		$got = three_decimals_shop('TRY', $sample, '$out = array(erp_money_input(104892, "TRY"), erp_kurus(erp_money_input(104892, "TRY"), "TRY"), erp_kurus("1048,92", "TRY"), erp_kurus("1048.92", "TRY"));');
+
+		if ($got === null) {
+			return;
+		}
+
+		pg_assert_same(array($shown, 104892, 104892, 104892), $got, $sample);
+	}
+}
+
 function test_three_decimals_typed_amounts()
 {
 	$code = '

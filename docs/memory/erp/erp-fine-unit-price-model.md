@@ -10,7 +10,7 @@ description: The ERP unit price and stock cost finer than a hundredth (0.085, 0.
 - Used by document lines (`erp-fine-unit-price-lines.md`), an account's own price (`erp-fine-account-price.md`) and the list of hours (`erp-hours-list.md`).
 
 ## What does the code pass around?
-- The exact price is a decimal text: "0.085", "1250", "-0.005", "0"; a point, no grouping, no zeros at the end. Not millionths: a line may cost up to ERP_MAX_LINE_AMOUNT, which is past an integer in millionths, and a text needs no float and no 64-bit integer.
+- The exact price is a decimal text: "0.085", "1250", "-0.005", "0"; a point, no grouping, no zeros at the end. Not millionths: ERP_MAX_LINE_AMOUNT in them is past an integer.
 
 ## Which function does what? (`includes/erp/money.php`)
 - `ERP_PRICE_DECIMALS`: the most decimals a person types (4). `ERP_MAX_FINE_PRICE`: a price with more than two stays below it, or the fine column overflows.
