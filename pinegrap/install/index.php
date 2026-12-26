@@ -1914,7 +1914,7 @@ if (
 
 (defined('DB_HOST') == true) and (DB_HOST != '') and (!(db::$con = @mysqli_connect(DB_HOST, DB_USERNAME, DB_PASSWORD, DB_DATABASE)))) {
 
-	exit(lang('It appears that a site may already be installed here.  If you want to reinstall please remove all content from the config.php file and then refresh this page.'));
+	output_install_database_fault(mysqli_connect_errno());
 
 }
 
@@ -2589,14 +2589,21 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 		}
 
+		// Its tables are in place and its files are not: it is finished, not discarded, as long as
+		// what it needs is still there.
+		$install_restore_closed = (($install_unfinished_restore['phase'] === 'swapped') && (pg_restore_holds_site() == true));
+
+		$install_restore_lost = ($install_restore_closed == true) ? pg_restore_lost_files($install_unfinished_restore, array('files' => FILE_DIRECTORY_PATH, 'layouts' => LAYOUT_DIRECTORY_PATH)) : array();
+
 		$output_restore_unfinished = '
 		<div class="alert theme-warning d-flex gap-3 align-items-start">
 			<i class="bi bi-hourglass-split"></i>
 			<div class="flex-grow-1">
 				<b>' . lang('An unfinished restore') . '</b>
 				<div class="small">' . h(lang(array('string' => '{var:1} · {var:2} · last step {var:3}', 'vars' => array(($install_unfinished_baseline == true) ? lang('A new site') : $install_unfinished_restore['folder'], pg_restore_progress_text($install_unfinished_restore), pg_install_short_time_text((int) $install_unfinished_restore['updated']))))) . '</div>
-				<div class="small mt-1">' . pg_install_unfinished_restore_hint($install_unfinished_baseline, $install_unfinished_restore['phase'] === 'swapped') . '</div>
-				<button type="submit" class="pg-button pg-button-quiet pg-button-sm mt-3" name="install_action" value="restore_discard" formnovalidate><i class="bi bi-trash" aria-hidden="true"></i>' . lang('Discard') . '</button>
+				<div class="small mt-1">' . ((count($install_restore_lost) > 0) ? lang('The database is the backup\'s already, but its files are not all in place.') : pg_install_unfinished_restore_hint($install_unfinished_baseline, $install_unfinished_restore['phase'] === 'swapped', $install_restore_closed)) . '</div>
+				' . (($install_restore_closed == false) ? '<button type="submit" class="pg-button pg-button-quiet pg-button-sm mt-3" name="install_action" value="restore_discard" formnovalidate><i class="bi bi-trash" aria-hidden="true"></i>' . lang('Discard') . '</button>'
+					: pg_install_ui_restore_closed($install_restore_lost, ((isset($_GET['restore_discard'])) && ($_GET['restore_discard'] === 'ask')))) . '
 			</div>
 		</div>';
 
@@ -4614,6 +4621,12 @@ else {
 
 	}
 
+	// "Try again" posts the form from the screen that shows what stopped it, so the messages
+	// are still in the session: this post is judged on its own.
+	$liveform->unmark_errors();
+
+	$liveform->clear_notices();
+
 	$liveform->add_fields_to_session();
 
 	// if software should be upgraded, then upgrade site
@@ -5408,7 +5421,7 @@ else {
 
 			add_install_step(lang('Set the character set'), $character_set . '_unicode_ci');
 
-			$install_restore = pg_restore_begin($install_directory_path, $liveform->get_field_value('db_database'), $liveform->get_field_value('db_host'), $install_restore_new_id);
+			$install_restore = pg_restore_begin($install_directory_path, $liveform->get_field_value('db_database'), $liveform->get_field_value('db_host'), $install_restore_new_id, ($software_installed == false));
 
 			if ($install_restore['dropped'] > 0) {
 
@@ -5441,24 +5454,56 @@ else {
 
 			pg_install_log_activity(lang(array('string' => 'The backup {var:1} could not be restored: {var:2} The site was not changed.', 'vars' => array($install_restore['folder'], $message))), get_install_log_username());
 
+			$output_reason = h($message) . (($statement != '') ? ' — <code class="text-break">' . h($statement) . '</code>' : '') . '<br>';
+
 			if ($extracting == true) {
 
-				$liveform->mark_error('', lang('The archive could not be extracted') . ': ' . h($message) . (($statement != '') ? ' — <code>' . h($statement) . '</code>' : '') . '<br>' . lang('The site was not changed: nothing was loaded from the archive, and what was extracted has been removed.'));
+				$liveform->mark_error('', lang('The archive could not be extracted') . ': ' . $output_reason . lang('The site was not changed: nothing was loaded from the archive, and what was extracted has been removed.'));
+
+				return_to_form();
+
+			}
+
+			if ($install_restore['phase'] == 'copy') {
+
+				$liveform->mark_error('', lang('The files of the backup could not be copied') . ': ' . $output_reason . lang('The site was not changed: nothing was loaded, and what was copied has been removed.'));
+
+				return_to_form();
+
+			}
+
+			// A full disk also keeps the database server from dropping what was loaded.
+			$install_restore_left = count(pg_restore_tables(pg_restore_prefix_new()));
+
+			$output_removed = ($install_restore_left > 0)
+				? lang(array('string' => 'The site was not changed, but {var:1} tables that were loaded next to it could not be removed and still take room. The next restore removes them first.', 'vars' => $install_restore_left))
+				: lang('The site was not changed: the backup was loaded next to it, and the part that was loaded has been removed.');
+
+			if (pg_restore_disk_error($message) == true) {
+
+				$liveform->mark_error('', lang('The database server could not write, most likely because its disk is full. Make room on it, then try again. MySQL error') . ': ' . $output_reason . $output_removed);
 
 			// The restore's own words; only the server's come with the statement they are about.
 			} else if ($statement == '') {
 
-				$liveform->mark_error('', h($message) . '<br>' . lang('The site was not changed: the backup was loaded next to it, and the part that was loaded has been removed.'));
+				$liveform->mark_error('', $output_reason . $output_removed);
 
 			} else {
 
-				$liveform->mark_error('', lang('There was an error while the database was being initialized. Please contact the software provider and include the error that appears next. MySQL error') . ': ' . h($message) . (($statement != '') ? ' — <code>' . h($statement) . '</code>' : '') . '<br>' . lang('The site was not changed: the backup was loaded next to it, and the part that was loaded has been removed.'));
+				$liveform->mark_error('', lang('There was an error while the database was being initialized. Please contact the software provider and include the error that appears next. MySQL error') . ': ' . $output_reason . $output_removed);
 
 			}
 
 			return_to_form();
 
 		};
+
+		// The tables of an earlier restore are still there, so the dump would only meet them.
+		if (($install_restore_continues == false) && ($install_restore['drop_error'] != '')) {
+
+			$install_restore_failed($install_restore['drop_error'], '');
+
+		}
 
 		// Ends this request and lets the screen post the next step of the restore.
 		$install_restore_continue = function () use (&$install_restore) {
@@ -5533,6 +5578,82 @@ else {
 			$install_restore_save();
 
 			$install_restore_continue();
+
+		}
+
+		// The files and the design templates of a backup, and where they go.
+		$install_restore_folders = array(
+			'files'   => array(FILE_DIRECTORY_PATH, lang('Copied the files of the site'), lang('The backup has no files folder, so the files of the site were kept')),
+			'layouts' => array(LAYOUT_DIRECTORY_PATH, lang('Copied the design templates'), lang('The backup has no layouts folder, so the design templates of the site were kept')),
+		);
+
+		// The baseline brings no files and no design templates: a template brings its own
+		// pictures, and a site chosen "later" starts empty.
+		if ($install_baseline == true) {
+
+			$install_restore_folders = array();
+
+		}
+
+		$install_restore_targets = array_map(function ($info) { return $info[0]; }, $install_restore_folders);
+
+		// The files of the backup are brought beside the site's before anything is loaded, so a
+		// full disk stops the restore while the site is still its own.
+		if ($install_restore['phase'] == 'copy') {
+
+			$install_restore_copy_started = microtime(true);
+
+			$install_restore_beat = function ($state) {
+
+				global $install_progress_running;
+
+				$install_progress_running = lang(array('string' => 'Copying the files of the backup: {var:1}', 'vars' => pg_restore_progress_text($state)));
+
+				write_install_progress_file(false);
+
+			};
+
+			$install_restore_result = pg_restore_copy_step($install_restore, $install_restore_targets, $install_restore_beat);
+
+			// The command line has no request to end, so it copies on here.
+			while (($install_cli == true) && ($install_restore_result['status'] == 'more')) {
+
+				$install_restore_result = pg_restore_copy_step($install_restore, $install_restore_targets, $install_restore_beat);
+
+			}
+
+			$install_progress_running = '';
+
+			if ($install_restore_result['status'] == 'error') {
+
+				$install_restore_failed($install_restore_result['error'], $install_restore_result['statement']);
+
+			}
+
+			$install_expected_steps++;
+
+			if ($install_restore_result['status'] == 'more') {
+
+				add_install_step(lang('Copying the files of the backup'), pg_restore_progress_text($install_restore));
+
+			} else {
+
+				if (empty($install_restore['fresh'])) {
+
+					add_install_step(lang('Copied the files of the backup next to the site'), lang(array('string' => '{var:1} files', 'vars' => array_sum($install_restore['staged']))));
+
+				}
+
+			}
+
+			$install_restore_save();
+
+			// The dump has a step's seconds of its own: a copy that took long ends its request.
+			if (($install_cli == false) && (($install_restore_result['status'] == 'more') || ((microtime(true) - $install_restore_copy_started) > 5))) {
+
+				$install_restore_continue();
+
+			}
 
 		}
 
@@ -5668,7 +5789,7 @@ else {
 
 				$install_restore_save();
 
-				$liveform->mark_error('', h($install_restore_swap['error']) . '<br>' . lang('The site was not changed. The loaded backup is kept, so trying again only puts it in place.'));
+				$liveform->mark_error('', ((pg_restore_disk_error($install_restore_swap['error']) == true) ? lang('The database server could not write, most likely because its disk is full. Make room on it, then try again. MySQL error') . ': ' : '') . h($install_restore_swap['error']) . '<br>' . lang('The site was not changed. The loaded backup is kept, so trying again only puts it in place.'));
 
 				return_to_form();
 
@@ -5678,19 +5799,57 @@ else {
 
 		}
 
-		// listed already when the request before this one recorded it
-		if (($install_swapped_before == false) || ($install_new_site_continues == false)) {
+		// The files follow the tables at once, before anything else is written: the site answers
+		// 503 from the swap until they are in place. A request that was cut after a folder was
+		// placed does not place it again.
+		$install_placed_steps = array();
 
-			add_install_step(lang('Put the loaded tables in place of the old ones'), lang(array('string' => '{var:1} tables', 'vars' => $install_restore_swap['tables'])) . ' · ' . lang(array('string' => '{var:1} old tables removed', 'vars' => $install_restore_swap['removed'])));
+		foreach (($install_restore['phase'] == 'swapped') ? $install_restore_folders : array() as $install_restore_folder => $install_restore_folder_info) {
+
+			if (!empty($install_restore['placed'][$install_restore_folder])) {
+
+				continue;
+
+			}
+
+			if (!isset($install_restore['staged'][$install_restore_folder])) {
+
+				$install_placed_steps[] = array($install_restore_folder_info[2], '', 'warning');
+
+			} else {
+
+				$install_placed = pg_restore_place_folder(pg_restore_content_path($install_restore) . '/' . $install_restore_folder, pg_restore_stage_path($install_restore['id'], $install_restore_folder, $install_restore_folder_info[0]), $install_restore_folder_info[0]);
+
+				// Counted against the backup: what is missing is never called complete.
+				if (($install_placed['error'] != '') || ($install_placed['failed']) || ($install_placed['copied'] < $install_restore['staged'][$install_restore_folder])) {
+
+					$install_restore_save();
+
+					$liveform->mark_error('', h(lang(array('string' => 'The restore is not finished: the tables of the backup are in place, but {var:1} of the {var:2} files of its {var:3} folder are not.', 'vars' => array(max(1, count($install_placed['failed']), $install_restore['staged'][$install_restore_folder] - $install_placed['copied']), $install_restore['staged'][$install_restore_folder], $install_restore_folder)))
+						. ' ' . (($install_placed['error'] != '') ? $install_placed['error'] : implode(', ', array_slice($install_placed['failed'], 0, 3)) . ((count($install_placed['failed']) > 3) ? ', ...' : '')))
+						. '<br>' . h(lang('Until they are, visitors are told that the site is temporarily unavailable. Check that the disk is not full and that the web server can write to the folder, then try again: the restore goes on from here.')));
+
+					return_to_form();
+
+				}
+
+				$install_placed_steps[] = array($install_restore_folder_info[1], lang(array('string' => '{var:1} files', 'vars' => $install_restore['staged'][$install_restore_folder])), 'ok');
+
+			}
+
+			$install_restore['placed'][$install_restore_folder] = true;
+
+			$install_restore_save();
 
 		}
 
-		$install_restore_save();
-
-		// Counted in the database itself: nothing below may call the restore complete before.
+		// The tables are counted in the database itself. Nothing below may call the restore
+		// complete, and the site does not open, before both counts are right.
 		$install_restore_short = pg_restore_count_error($install_restore, pg_restore_tables(''));
 
 		if ($install_restore_short !== '') {
+
+			$install_restore_save();
 
 			log_activity($install_restore_short, get_install_log_username());
 
@@ -5699,6 +5858,28 @@ else {
 			return_to_form();
 
 		}
+
+		// Both are in: the site opens, and the old side goes.
+		pg_restore_release_site();
+
+		pg_restore_drop_old_files($install_restore['id'], $install_restore_targets);
+
+		$install_old_removed = pg_restore_drop_prefixed(array(pg_restore_prefix_old()));
+
+		// listed already when the request before this one recorded it
+		if (($install_swapped_before == false) || ($install_new_site_continues == false)) {
+
+			add_install_step(lang('Put the loaded tables in place of the old ones'), lang(array('string' => '{var:1} tables', 'vars' => $install_restore_swap['tables'])) . ' · ' . lang(array('string' => '{var:1} old tables removed', 'vars' => $install_old_removed)));
+
+		}
+
+		foreach ($install_placed_steps as $install_placed_step) {
+
+			add_install_step($install_placed_step[0], $install_placed_step[1], $install_placed_step[2]);
+
+		}
+
+		$install_restore_save();
 
 		// The tables are now the backup's (or the starter site's). What
 		// pg_schema_has() remembered in data/temp was about the replaced ones,
@@ -6148,55 +6329,6 @@ else {
 
 		}
 
-		// The files and the design templates come from the backup folder, or from the folder an
-		// archive was extracted into.  A backup without one of the two folders leaves the site's
-		// own in place: deleting them first would leave the site with none.
-		$install_content_path = pg_restore_content_path($install_restore);
-
-		// Each folder is replaced only when the disk holds the backup's files
-		// (pg_restore_place_folder()); otherwise the site keeps its own, and a
-		// file that could not be written is named instead of passing as copied.
-		$install_restore_folders = array(
-			'files'   => array(FILE_DIRECTORY_PATH, lang('Copied the files of the site'), lang('The backup has no files folder, so the files of the site were kept')),
-			'layouts' => array(LAYOUT_DIRECTORY_PATH, lang('Copied the design templates'), lang('The backup has no layouts folder, so the design templates of the site were kept')),
-		);
-
-		// The baseline brings no files and no design templates: a template brings its own
-		// pictures, and a site chosen "later" starts empty.
-		if ($install_baseline == true) {
-
-			$install_restore_folders = array();
-
-		}
-
-		foreach ($install_restore_folders as $install_restore_folder => $install_restore_folder_info) {
-
-			if (!is_dir($install_content_path . '/' . $install_restore_folder)) {
-
-				add_install_step($install_restore_folder_info[2], '', 'warning');
-
-				continue;
-
-			}
-
-			$install_placed = pg_restore_place_folder($install_content_path . '/' . $install_restore_folder, $install_restore_folder_info[0]);
-
-			if ($install_placed['ok'] == false) {
-
-				add_install_step($install_placed['error'], '', 'warning');
-
-			} elseif ($install_placed['failed']) {
-
-				add_install_step($install_restore_folder_info[1], lang(array('string' => '{var:1} files could not be copied: {var:2}', 'vars' => array(count($install_placed['failed']), implode(', ', array_slice($install_placed['failed'], 0, 3)) . ((count($install_placed['failed']) > 3) ? ', ...' : '')))), 'warning');
-
-			} else {
-
-				add_install_step($install_restore_folder_info[1], lang(array('string' => '{var:1} files', 'vars' => $install_placed['copied'])));
-
-			}
-
-		}
-
 		require_once(dirname(__FILE__) . '/../includes/fn/install_campaign_job.php');
 
 		// The text of config.php. Every value of the form goes in through
@@ -6515,6 +6647,17 @@ else {
 		// The design template is written by the site itself, in a request of its own that the
 		// screen sends as soon as this one has finished (includes/install_design_template.php).
 		$install_design_key = $install_owed_result['design_key'];
+
+		// Old tables the server could not drop after the swap are tried once more.
+		pg_restore_drop_prefixed(array(pg_restore_prefix_old()));
+
+		$install_old_tables = count(pg_restore_tables(pg_restore_prefix_old()));
+
+		if ($install_old_tables > 0) {
+
+			add_install_step(lang('Some tables of the site before the restore could not be removed'), lang(array('string' => '{var:1} tables whose names begin with {var:2} still take room in the database. The next restore removes them.', 'vars' => array($install_old_tables, pg_restore_prefix_old()))), 'warning');
+
+		}
 
 		add_install_step(lang('The installation is complete'), $software_version);
 
@@ -7032,6 +7175,22 @@ function output_install_restore_discard() {
 
 	$state = pg_restore_state_read();
 
+	// Between the tables and the files, discarding deletes the site before the restore for good:
+	// refused while the restore can be finished, and asked first when it cannot.
+	if (($state !== null) && ($state['phase'] === 'swapped') && (pg_restore_holds_site() == true)) {
+
+		$lost = pg_restore_lost_files($state, array('files' => FILE_DIRECTORY_PATH, 'layouts' => LAYOUT_DIRECTORY_PATH));
+
+		if ((count($lost) == 0) || (!isset($_POST['restore_discard_confirm'])) || ($_POST['restore_discard_confirm'] !== $state['id'])) {
+
+			header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/install/' . ((count($lost) > 0) ? '?restore_discard=ask#pg_restore_discard_question' : ''));
+
+			exit();
+
+		}
+
+	}
+
 	if ($state !== null) {
 
 		if ((!db::$con) && (isset($_POST['db_host'], $_POST['db_username'], $_POST['db_password'], $_POST['db_database'])) && (is_string($_POST['db_host'])) && (is_string($_POST['db_username'])) && (is_string($_POST['db_password'])) && (is_string($_POST['db_database']))) {
@@ -7054,6 +7213,13 @@ function output_install_restore_discard() {
 		}
 
 		$liveform->add_notice(lang(array('string' => 'The unfinished restore of the backup {var:1} was discarded.', 'vars' => array(h($state['folder'])))));
+
+		// Its tables are the site's by now, without its files: the site stays closed.
+		if (pg_restore_holds_site() == true) {
+
+			$liveform->add_notice(lang('The tables of the backup are in place without its files, so the site stays closed to visitors. Restore a backup to open it.'));
+
+		}
 
 	}
 
@@ -7999,6 +8165,87 @@ function install_cut_run_continues() {
 function install_cut_run_without_administrator() {
 
 	return (install_cut_run_is_new_site() == true) && (pg_install_cut_without_administrator() == true);
+
+}
+
+// The database that data/config.php names cannot be reached. The site installed there is left
+// alone, and the answer says what happened in the form the request can read: 503, or a failing
+// exit status on the command line, so that nothing that watches reads it as done. $errno:
+// mysqli_connect_errno(). This function never returns.
+function output_install_database_fault($errno) {
+
+	global $install_cli;
+
+	require_once(dirname(__FILE__) . '/../includes/fn/install_database_fault.php');
+
+	$kind = pg_install_database_fault_kind($errno);
+
+	$answer = pg_install_database_fault_answer(PHP_SAPI, $_REQUEST, $_POST);
+
+	if ($answer == 'text') {
+
+		if ($install_cli == true) {
+
+			install_cli_finish('error', pg_install_database_fault_line($kind), 1);
+
+		}
+
+		print 'error: ' . pg_install_database_fault_line($kind) . "\n";
+
+		exit(1);
+
+	}
+
+	set_response_code(503);
+
+	header('Retry-After: 30');
+
+	header('Cache-Control: no-store');
+
+	if ($answer == 'cron') {
+
+		header('Content-Type: text/plain; charset=utf-8');
+
+		exit('error: ' . pg_install_database_fault_line($kind) . "\n");
+
+	}
+
+	$words = pg_install_database_fault_words($kind);
+
+	if ($answer == 'json') {
+
+		header('Content-Type: application/json; charset=utf-8');
+
+		$message = $words['happened'] . ' ' . $words['todo'];
+
+		print json_encode(array('ok' => false, 'state' => 'error', 'status' => 'error', 'error' => $message, 'message' => $message));
+
+		exit();
+
+	}
+
+	// The installation's own form, posted into the screen's hidden frame: the screen shows
+	// this result under its steps, and Try again posts the form again.
+	if ($answer == 'frame') {
+
+		start_install_stream();
+
+		print '
+		<div id="pg_stream_result">' . pg_install_ui_fault(
+			lang('The database of this site cannot be reached'),
+			'<div class="small mt-1">' . h($words['happened'] . ' ' . $words['todo']) . '</div><div class="small mt-3">' . h($words['keep']) . '</div>',
+			'<button type="button" class="pg-button pg-button-fill" onclick="pg_install_retry();"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>' . h(lang('Try again')) . '</button>'
+		) . '</div>
+		<script>pg_install_stream_complete();</script>' . get_footer();
+
+		exit();
+
+	}
+
+	// A language asked for in the address stays when the page is opened again.
+	print get_header() . pg_install_ui_page($GLOBALS['software_version'], pg_install_ui_database_fault($words, 'index.php' . (isset($_GET['local']) ? '?local=' . rawurlencode(SOFTWARE_LANGUAGE) : ''))) . get_footer();
+
+	exit();
 
 }
 
@@ -9081,6 +9328,7 @@ function get_tables() {
 		'billing_information_pages',
 		'calendar_event_exceptions',
 		'calendar_event_locations',
+		'calendar_event_products',
 		'calendar_event_view_pages',
 		'calendar_event_views_calendars_xref',
 		'calendar_events',
@@ -9127,6 +9375,7 @@ function get_tables() {
 		'email_a_friend_pages',
 		'email_campaign_profiles',
 		'email_campaigns',
+		'email_confirmations',
 		'email_recipients',
 		'erp_account_prices',
 		'erp_account_transactions',
@@ -9257,11 +9506,15 @@ function get_tables() {
 		'order_packs',
 		'order_preview_pages',
 		'order_receipt_pages',
+		'order_refund_attempts',
 		'order_report_filters',
 		'order_reports',
+		'order_return_item_parts',
 		'order_return_items',
 		'order_returns',
 		'order_tax_parts',
+		'order_withdrawal_items',
+		'order_withdrawals',
 		'orders',
 		'page',
 		'page_bundle',
@@ -9380,6 +9633,7 @@ function get_tables() {
 		'product_bundle_items',
 		'order_item_components',
 		'erp_invoice_item_components',
+		'erp_invoice_tax_parts',
 		'shared_components',
 		'perf_log',
 		'perf_stats',
@@ -9454,6 +9708,7 @@ function get_tables() {
 		'ws_events_in',
 		'ws_templates',
 		'ws_task_time',
+		'ws_time_rates',
 		'ws_task_links',
 		'ws_labels',
 		'ws_task_labels',

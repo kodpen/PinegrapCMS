@@ -4,9 +4,8 @@
  * The switch "Read my plans" of a person's own talk with Pinegrap AI
  * (window.pgAssistantPlans.attach(), called by pgAssistantTalk.mount()
  * where the talk's data carries `plans`): a checked item with its help line
- * in the head menu of the panel's Assistant column (.pg-assistant-more) and
- * of the talk in the Workspace (.ws-head-assistant), and, while it is on,
- * the pill "Reading my plans" with Stop in the Context row of every place
+ * in the head menu of the panel's Assistant column (.pg-assistant-more),
+ * and, while it is on, the pill "Reading my plans" with Stop in the Context row of every place
  * that draws the talk. mount() calls detach() before it draws a talk into a
  * holder again, so the talk before it leaves nothing there.
  *
@@ -68,15 +67,6 @@
         return node;
     }
 
-    // The head's menu: the column's inside the holder, the Workspace's
-    // before it; null where the talk has none (the canvas's tab).
-    function menuOf(opts) {
-        var head = (opts.place === "workspace") && opts.holder.parentNode
-            ? opts.holder.parentNode.querySelector(".ws-head-assistant") : null;
-
-        return head ? head.querySelector(".menu") : opts.holder.querySelector(".pg-assistant-more .menu");
-    }
-
     // The Context row, or one of the pill's own where the talk draws none.
     function rowOf(holder) {
         var row = holder.querySelector(".pg-assistant-context");
@@ -91,11 +81,12 @@
         return row;
     }
 
-    // opts: holder, place, plans (on, label, help, reading, stop), send.
+    // opts: holder, plans (on, label, help, reading, stop), send. The head's
+    // menu is the column's; the canvas's tab has none.
     function attach(opts) {
         var words = opts.plans;
         var on = !!words.on;
-        var menu = menuOf(opts);
+        var menu = opts.holder.querySelector(".pg-assistant-more .menu");
         var item = null;
         var pill = null;
 
@@ -107,40 +98,13 @@
             var content = el("span", "menu-item-content pg-assistant-plans-text");
             content.appendChild(el("span", "", words.label));
             content.appendChild(el("span", "menu-item-description", words.help));
-            // The Workspace's menu names each row with an icon, the column's
-            // with words alone.
-            if (menu.tagName === "UL") {
-                item.appendChild(icon("bi-calendar-check align-self-start me-1"));
-            }
             item.appendChild(content);
             item.appendChild(icon("bi-check-lg menu-item-check"));
             item.addEventListener("click", function () {
                 turn(!on);
             });
 
-            if (menu.tagName === "UL") {
-                var line = el("li");
-                line.setAttribute("role", "none");
-                line.appendChild(item);
-                menu.appendChild(line);
-            } else {
-                menu.appendChild(item);
-            }
-
-            // Before the first line the Workspace's menu held nothing to
-            // press: it opens for the switch, New conversation still not.
-            var toggle = menu.parentNode.querySelector("[data-bs-toggle=menu]");
-            if (toggle && toggle.disabled) {
-                Array.prototype.forEach.call(menu.querySelectorAll(".menu-item"), function (other) {
-                    other.disabled = (other !== item);
-                    if (other !== item) {
-                        // Its link colour would hide that it is disabled.
-                        other.classList.add("disabled");
-                        other.classList.remove("pg-link-body-emphasis");
-                    }
-                });
-                toggle.disabled = false;
-            }
+            menu.appendChild(item);
         }
 
         function draw() {

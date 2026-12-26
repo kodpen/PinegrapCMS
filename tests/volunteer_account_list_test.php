@@ -103,6 +103,7 @@ function test_volunteer_account_section_twin()
 	$views[0]['volunteer'] = array('id' => 1, 'state' => 'left');
 	$views[0]['mine'] = array($views[0]['mine'][1]);
 	$views[0]['documents'] = array();
+	$views[0]['call_channels'] = array();
 	$views[0]['programme']['state'] = 'paused';
 	$php = pg_volunteer_page_html(array($views[0]), array('action' => '#', 'hidden' => ''), pg_volunteer_page_site_classes());
 	$row = pg_sw_list_account_volunteering_rows(1, array($views[0]))['account.volunteering'][1][0];

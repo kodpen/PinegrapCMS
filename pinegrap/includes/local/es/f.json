@@ -2442,6 +2442,8 @@
     "From %s per hour": "Desde %s la hora",
     "From %s per traveller": "Desde %s por viajero",
     "From %s per visit": "Desde %s por visita",
+    "From (a place)": "Origen",
+    "From (a starting price)": "Desde",
     "From - to": "Desde - hasta",
     "From 0 to 100: how full the progress bars are.": "De 0 a 100: cuán llenas están las barras de progreso.",
     "From 0 to 30.": "De 0 a 30.",

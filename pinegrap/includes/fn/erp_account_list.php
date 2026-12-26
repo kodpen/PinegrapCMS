@@ -156,7 +156,7 @@ function pg_erp_account_list_search(array $context)
     $sides = array('1' => lang('owes you'), '-1' => lang('you owe'));
 
     $columns = array(
-        'erp_accounts.title',
+        pg_name_search_column('erp_accounts.title'),
         'erp_accounts.tax_number',
         erp_tax_number_search_column('erp_accounts.tax_number'),
         'erp_accounts.city',

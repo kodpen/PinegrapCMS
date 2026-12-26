@@ -54224,6 +54224,7 @@ const StyleDesigner = (function () {
         ]},
         { label: _sdT('Links (href)'), tokens: [
             ['__invoice_pdf_url',      _sdT('The document as a PDF (loop_area)')],
+            ['__invoice_hours_url',    _sdT('The list of hours that goes with the invoice (loop_area; empty without one)')],
             ['__statement_url',        _sdT('Download the statement (PDF)')]
         ]}
     ];
@@ -82906,6 +82907,23 @@ const StyleDesigner = (function () {
                         createNode('semantic', { tag: 'div', cssClass: 'text-body-secondary mb-4',
                             customName: _sdT('Description'),
                             _bindings: { text: '__description' } }),
+                        // What a bundle holds: drawn for a bundle alone, and
+                        // gone with its heading when no part can be listed.
+                        createNode('semantic', { tag: 'div', cssClass: 'pg-hide-if-empty mb-4', customName: _sdT('Contents of the bundle'),
+                            _bindings: { eo_visible_if: 'is_bundle' } }, [
+                            createNode('semantic', { tag: 'h2', cssClass: 'h6 mb-2', customName: _sdT('Heading'), text: _sdT('Contents of the bundle') }),
+                            createNode('semantic', { tag: 'ul', cssClass: 'pg-field-value list-unstyled mb-0', customName: _sdT('Contents of the bundle') }, [
+                                createNode('loop_area', { source: 'product.bundle_items' }, [
+                                    createNode('semantic', { tag: 'li', cssClass: 'd-flex gap-2 align-items-baseline mb-1', customName: _sdT('Bundle product') }, [
+                                        createNode('semantic', { tag: 'span', cssClass: 'badge text-bg-light border', customName: _sdT('Quantity in the bundle'),
+                                            text: '1', _bindings: { text: '__bundle_item_quantity' } }),
+                                        createNode('semantic', { tag: 'a', cssClass: 'link-body-emphasis text-break', customName: _sdT('Product name'),
+                                            href: '#', text: _sdT('Short Description'),
+                                            _bindings: { href: '__bundle_item_url', text: '__bundle_item_short_description' } })
+                                    ])
+                                ])
+                            ])
+                        ]),
                         // Out-of-stock notice — the operator's own wording from
                         // the product editor (products.out_of_stock_message).
                         // The server emits it ONLY while the product is out of

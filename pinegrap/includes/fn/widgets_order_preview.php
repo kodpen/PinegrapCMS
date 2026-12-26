@@ -1169,7 +1169,10 @@ function _render_system_widget_order_preview($tree_json, $widget_id, $cfg = arra
         // told that an account will be opened.
         $rendered = (string)$d['access_account_line'] . '<form id="pg-op-form-w' . $widget_id . '" action="' . h(_pg_acct_software_path() . '/order_preview.php')
             . '" method="post" novalidate class="needs-validation pg-cf-form pg-order-preview-form">'
-            . $rendered . (string)$d['system'] . $script . '</form>';
+            . $rendered . (string)$d['system'] . pg_payment_button_script(array_keys(array_filter(array(
+                'PayPal Express Checkout' => $op_flags['pays_by_paypal'],
+                'Pay With Iyzico'         => $op_flags['pays_by_iyzico'],
+            ))), 'pg-op-form-w' . $widget_id) . $script . '</form>';
         // Values, options and required marks the classic computation set on
         // the form: the totals posted back, the payment method chosen; the
         // checkbox and radio values the visitor posted before.
