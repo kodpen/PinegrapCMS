@@ -159,6 +159,14 @@
         return wrap;
     }
 
+    // Does this key press the dialog's button? Enter in a field, once: not
+    // while an input method composes, not held down, not with a modifier. Pure.
+    function pressesOk(event) {
+        return (event.key === 'Enter') && !event.isComposing && (event.keyCode !== 229) && !event.repeat
+            && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey
+            && !!event.target && (event.target.tagName === 'INPUT');
+    }
+
     // A dialog of fields (kit.ask()); send(values) answers a promise. A
     // refusal is told in the dialog, which stays open with what was typed.
     // Answers the action's data once the dialog has closed, so that another
@@ -190,6 +198,18 @@
 
         fields.forEach(function (field) {
             box.appendChild(field);
+        });
+
+        // The fields stand in no <form>, so the browser presses nothing.
+        box.addEventListener('keydown', function (event) {
+            var dialog = pressesOk(event) ? box.closest('dialog') : null;
+            var ok = dialog ? dialog.querySelector('[data-ws-ask-ok]') : null;
+
+            if (ok) {
+                event.preventDefault();
+                // A disabled button, while the answer is on its way, ignores it.
+                ok.click();
+            }
         });
 
         window.setTimeout(function () {
@@ -673,6 +693,7 @@
             waitMinutes: waitMinutes,
             asksPin: asksPin,
             openAfterNewPin: openAfterNewPin,
+            pressesOk: pressesOk,
             EVERY_TIME: EVERY_TIME,
             UNTIL_SIGN_OUT: UNTIL_SIGN_OUT
         }

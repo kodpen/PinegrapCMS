@@ -22,6 +22,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 return array(
 	'sources' => array(
+		'assets/js/pg_assistant_ask.js',
 		'assets/js/pg_assistant_permission.js',
 		'assets/js/pg_assistant_feedback.js',
 		'assets/js/pg_assistant_cards.js',

@@ -121,7 +121,7 @@ function test_designer_ai_talk_js_context()
 		return;
 	}
 
-	pg_assert_same(array('conversation' => 20, 'pages' => 10, 'recipes' => 1, 'tools' => 4), $res[0], 'the talk\'s Conversation, the card\'s others');
+	pg_assert_same(array('conversation' => 20, 'pages' => 10, 'recipes' => 1, 'tools' => 4, 'rules' => 0), $res[0], 'the talk\'s Conversation, the card\'s others');
 	pg_assert_same(35, $res[1]);
 	pg_assert_same(0, $res[2], 'a card from before the New conversation counts nothing');
 	pg_assert_same(20, $res[3]);

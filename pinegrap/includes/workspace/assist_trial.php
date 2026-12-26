@@ -57,6 +57,19 @@ function ws_assist_trial_tool_kinds()
         'search_records'      => 'read',
         'read_record'         => 'read',
         'read_outside_source' => 'read',
+        'load_tools'          => 'read',
+        'read_file'           => 'read',
+        'view_image'          => 'read',
+        'read_module'         => 'read',
+        'read_report'         => 'read',
+        'read_site'           => 'read',
+        'find_post_homes'     => 'read',
+        'read_posts'          => 'read',
+        'read_flow'           => 'read',
+        'read_flow_runs'      => 'read',
+        'list_mail'           => 'read',
+        'read_mail_conversation' => 'read',
+        'search_messages'     => 'read',
         'propose_change'      => 'propose',
         'write_translation'   => 'propose',
         'propose_page_text'   => 'propose',
@@ -279,9 +292,10 @@ function ws_assist_trial_refused($lines)
  * @param array[]  $changes   ws_ai_changes (id, record_type, record_id, fields)
  * @param array[]  $lines     the log's lines (kind, item, values)
  * @param callable $item_type a change's kind => its item's kind
+ * @param array|null $reader  sees, closed: whose words are told; null for all
  * @return array[] title, state, text, change
  */
-function ws_assist_trial_rows($items, $changes, $lines, $item_type)
+function ws_assist_trial_rows($items, $changes, $lines, $item_type, $reader = null)
 {
     $by_record = array();
     $asked = array();
@@ -303,7 +317,9 @@ function ws_assist_trial_rows($items, $changes, $lines, $item_type)
     foreach ((array) $items as $item) {
         $proposals = $by_record[(string) $item['record_type'] . ':' . (int) $item['record_id']] ?? array();
         $status = (string) $item['status'];
-        $note = trim((string) ($item['note'] ?? ''));
+        // What was asked and noted of a record, only where the reader opens it.
+        $told = ($reader === null) || ws_assist_record_open($reader, (string) $item['record_type'], (int) $item['record_id']);
+        $note = $told ? trim((string) ($item['note'] ?? '')) : '';
         $row = array('title' => (string) $item['title'], 'state' => 'skip', 'text' => '', 'change' => 0);
 
         if (!empty($proposals)) {
@@ -311,7 +327,7 @@ function ws_assist_trial_rows($items, $changes, $lines, $item_type)
             $row = array('state' => 'ok', 'change' => $proposals[0][0],
                 'text' => lang(array('string' => 'It would propose {var:1} change{suffix:1}.', 'vars' => $count, 'suffix' => ($count === 1) ? '' : 's'))) + $row;
         } elseif (isset($asked[(int) $item['id']])) {
-            $row = array('state' => 'question', 'text' => lang(array('string' => 'It would ask: "{var:1}"', 'vars' => $asked[(int) $item['id']]))) + $row;
+            $row = array('state' => 'question', 'text' => $told ? lang(array('string' => 'It would ask: "{var:1}"', 'vars' => $asked[(int) $item['id']])) : lang('Has a question')) + $row;
         } elseif ($status === 'failed') {
             $row = array('state' => 'failed', 'text' => trim(lang('It would fail.') . ' ' . $note)) + $row;
         } elseif ($status === 'left') {
@@ -638,7 +654,7 @@ function ws_assist_trial_look($viewer, $flow, $node_id)
         'taken'    => $taken,
         'tokens'   => ws_assist_trial_estimate($jobs, max(1, $taken)),
         'cost'     => ws_assist_trial_cost_line($list, $taken, ws_assist_trial_estimate($jobs, max(1, $taken))),
-        'found_line' => $list ? lang(array('string' => '{var:1} records match the filters.', 'vars' => ws_assist_card_number($found))) : '',
+        'found_line' => $list ? (((int) $found === 1) ? lang('1 record matches the filters.') : lang(array('string' => '{var:1} records match the filters.', 'vars' => ws_assist_card_number($found)))) : '',
     ));
 }
 
@@ -669,7 +685,7 @@ function ws_assist_trial_cost_line($list, $taken, $tokens)
         return lang(array('string' => 'The trial runs the job once and spends tokens (about {var:1}).', 'vars' => ws_assist_card_number($tokens)));
     }
 
-    return lang(array('string' => 'The trial runs with the first {var:1} records and spends tokens (about {var:2}).', 'vars' => array($taken, ws_assist_card_number($tokens))));
+    return lang(array('string' => 'The trial runs with the first {var:1} record{suffix:1} and spends tokens (about {var:2}).', 'vars' => array($taken, ws_assist_card_number($tokens)), 'suffix' => ((int) $taken === 1) ? '' : 's'));
 }
 
 /**
@@ -819,7 +835,11 @@ function ws_assist_trial_read($viewer, $flow, $job_id)
     $lines = ws_assist_log_lines((string) $job['log']);
     $open = in_array((string) $job['status'], array('queued', 'running'), true);
     $item_type = function_exists('ws_assist_item_type') ? 'ws_assist_item_type' : 'strval';
-    $rows = ws_assist_trial_rows($items, $changes, $lines, $item_type);
+    // The record names the kinds the reader may read, as the run view does.
+    $reader = ws_assist_record_reader($viewer, $job, true);
+    $reader['sees'] = ws_assist_record_kinds($viewer);
+    $reader['closed'] = ws_assist_card_closed($viewer, $job, array_merge($items, $changes));
+    $rows = ws_assist_trial_rows($items, $changes, $lines, $item_type, $reader);
     $questions = count(array_filter($rows, function ($row) {
         return $row['state'] === 'question';
     }));
@@ -833,11 +853,6 @@ function ws_assist_trial_read($viewer, $flow, $job_id)
         $kind = (string) ($kinds[$send['kind']]['label'] ?? $send['kind']);
         $sends[] = ($send['label'] !== '') ? $kind . ' “' . $send['label'] . '”' : $kind;
     }
-
-    // The record names the kinds the reader may read, as the run view does.
-    $reader = ws_assist_record_reader($viewer, $job, true);
-    $reader['sees'] = ws_assist_record_kinds($viewer);
-    $reader['closed'] = ws_assist_card_closed($viewer, $job, array_merge($items, $changes));
 
     $record = ws_assist_record_data($job, $items, $changes, $reader, time());
 
@@ -861,8 +876,8 @@ function ws_assist_trial_read($viewer, $flow, $job_id)
         'title'    => (string) ($config['box_title'] ?? ''),
         'list'     => ((string) $job['mode'] === 'list'),
         'found'    => ((string) $job['mode'] === 'list') ? (($taken > 0)
-            ? lang(array('string' => '{var:1} records match the filters; records {var:2}–{var:3} were tried.', 'vars' => array(ws_assist_card_number($found), $from, $from + $taken - 1)))
-            : lang(array('string' => '{var:1} records match the filters; none was tried.', 'vars' => ws_assist_card_number($found)))) : '',
+            ? (((int) $found === 1) ? lang('1 record matches the filters; it was tried.') : lang(array('string' => '{var:1} records match the filters; records {var:2}–{var:3} were tried.', 'vars' => array(ws_assist_card_number($found), $from, $from + $taken - 1))))
+            : (((int) $found === 1) ? lang('1 record matches the filters; it was not tried.') : lang(array('string' => '{var:1} records match the filters; none was tried.', 'vars' => ws_assist_card_number($found))))) : '',
         'rows'     => $rows,
         'leaves'   => $open ? '' : $leaves,
         'arrow'    => $open ? '' : lang(array('string' => 'Arrow: {var:1}', 'vars' => ws_assist_record_outcome_label($leaves))),

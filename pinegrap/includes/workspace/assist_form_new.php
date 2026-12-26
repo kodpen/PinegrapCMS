@@ -707,7 +707,7 @@ function ws_assist_fn_tool($changes)
                 'notify_email' => array('type' => 'string', 'description' => 'An address told of each record; none sends no e-mail.'),
             )),
             'reason'    => array('type' => 'string', 'description' => 'One line on why.'),
-            'rule'      => array('type' => 'string', 'description' => 'The title of the memory entry whose rule this follows, when one does.'),
+            'rule'      => array('type' => 'string', 'description' => 'Title of the memory entry whose rule this follows.'),
         ), 'required' => array('name', 'fields')),
     ));
 }

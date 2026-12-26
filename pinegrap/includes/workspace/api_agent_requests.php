@@ -658,15 +658,11 @@ function ws_api_agent_requests_list($params)
         $rows = (array) db_items("SELECT * FROM ws_ai_requests WHERE agent = '" . $value . "' AND " . $where . " ORDER BY id ASC LIMIT 50");
     }
 
-    $rows = array_map('ws_agent_waited_row', $rows);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
-    $places = ws_request_places($rows, null, true);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_requests_read.php');
+    $rows = ws_api_requests_waited_rows($rows);
 
-    api_ok_list(array_map(function ($row) use ($viewer, $places) {
-        $place = $places[(int) $row['id']];
-
-        return ws_agent_waited_present($viewer, $row, ws_api_claude_request_present($viewer, $row, $place), $place['ok']);
-    }, $rows), 50);
+    api_ok_list(ws_api_requests_present($viewer, $rows, ws_request_places($rows, null, true), true), 50);
 }
 
 function ws_api_agent_request_claim($params)

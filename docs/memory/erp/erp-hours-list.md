@@ -12,6 +12,7 @@ description: "List of hours" of an ERP invoice made from Workspace time (include
 - `erp_hours_list_rows()` never works an amount out anew: a line's stored `line_total` is shared among its entries with `erp_allocate()`, in the currency's own step. A row can be a cent off its hours times rate, as the line is (twenty minutes and four hours at 240.00 are 1,039.99).
 - Hours cut or added on the line stand as a row "Difference", a line's discount as "Discount"; then the other lines, the tax and the invoice's total.
 - Refused in words: no line names a task; hours whose tie was undone; rates asked for while a line's unit is no longer the hour. Time whose line was taken off is not listed.
+- The rate column is the line's exact price (`erp_price_exact()`, `erp-fine-unit-price-model.md`), so 1.0045 is printed as it is.
 
 ## When is it drawn for good?
 - On a draft the choice is kept with a first drawing: a `files` row, `erp_doc_type` `hours`, the choice in `files.description` ("names rates draft"). No column was added.

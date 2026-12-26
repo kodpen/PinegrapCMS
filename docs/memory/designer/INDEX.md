@@ -43,7 +43,7 @@
 - assistant-tab-elsewhere-links.md: The Studio's Assistant tab, under a line asked elsewhere: "Decide it in the Workspace." for a waiting card, the pieces it does not draw by kind, and "Open in Workspace"
 - assistant-tab-hunt.md: Bug hunt of the Studio's Assistant tab (2026-12-12): reader's place, every waiting request carried on, the saved assistant, page switch, Apply all; what read clean and was left
 - assistant-tab-show-earlier.md: "Show earlier" in the Studio's Assistant tab: the quiet row above the oldest line of the talk, ai_earlier reads the 20 lines before it with their cards, the row stays while more are left [decision: decisions-made-product-215.md]
-- assistant-talk-page-design.md: A page's content or design asked in the panel's or the Workspace's talk runs as the Studio's request; its card there with Apply, Open in the Studio, Dismiss, Take back
+- assistant-talk-page-design.md: A page's content or design asked in the panel's or the Workspace's talk runs as the Studio's request; its card there with Apply, Open in the Studio, Dismiss, Undo
 - attrs-panel-undo.md: Undo steps of the designer's Attributes panel text fields (id, prop-bound attributes, custom attribute name and value) and when its style row is written
 - audience-conditions-hunt.md: Bug hunt of the audience conditions on page elements (2026-12-19, #16959): what was fixed, what read clean (tokens, cache copies, editor list), what was left
 - audience-conditions.md: Audience conditions on page elements: the __audience_* tokens, the pg_ret cookie, personal or per country/device copies in the page cache, the editor list [decision: decisions-made-product-23.md]
@@ -107,6 +107,7 @@
 - catalog-filter-group-cards.md: Which group cards a Catalog List keeps while the price, stock or attribute filter is on: only a group with a matching product in its tree; the card's range and count, search and filter together
 - catalog-filter-into-groups.md: The filter a visitor chose in a Catalog List (price, stock, attributes, sort) goes along in its links to groups; what stays behind, the stock box, the chip of an attribute the group lacks
 - catalog-item-checkout-options-tab.md: The product page starter's Checkout Options tab (catalog_item_view) is bound to the store's switched-on payment methods, with real fees, or not drawn (#4556); saved trees untouched
+- catalog-list-choice-by-kind.md: The designed Catalog List draws a variant set's colour or swatch as dots on its card and in the filter, and a card follows the chosen colour: its member's picture, price and link (#21319)
 - catalog-listing-open-blocks.md: Catalog listing blocks opened (CB6b): the category tree and the filters offcanvas drawn on the canvas from twins of pure PHP builders, settings only
 - catalog-listing-subtree-sort.md: Catalog listing widget's catalog-order sort while a search or filter spans the group subtree: the product's lowest sort order, not an arbitrary group row.
 - catalog-listing-system-widget.md: catalog_listing system widget defaults (PHP and designer JS), a card's own flags, group cards (browse/select), group scope rules, the subtree helper (no recursive SQL) and group price range rules.
@@ -255,6 +256,7 @@
 - custom-form-fee-ended.md: A form fee that went back (refunded or cancelled order): what Edit Submitted Form, the Paid field of the form views and the submissions API (paid, fee_ended) say; part refund, restore
 - custom-form-fee-gives.md: What a form with a fee gives (membership, group, folder, key code, volunteer application), it gives when the payment is recorded: where it waits, to whom and how it is given once [decision: here]
 - custom-form-fee-record-deleted.md: Deleting a submitted form whose fee order is unpaid: the order goes with it, what stays, the question and its e-mail switch, what each door does, a payment that comes for a deleted record [decision: here]
+- custom-form-fee-taken-back.md: A form fee whose order had Take Back Payment Received reads Unpaid on every screen, filter and in the API; what a record reads once its fee order is deleted (form_fee_ended_<order id>)
 - custom-form-field-name-fold.md: The designer's Field name box refuses a name another field of the form has as the database compares it (no case, no diacritics), through _cfNameFold() (#11453)
 - custom-form-field-rules.md: Visitor rules of a designed form field (form_fields.rules, step 11.0.135, PR #3737): "Not before today" and "Required when", where they are written and checked, the staff exemption, Cafe and Clinic. [decision: decisions-made-product-9.md]
 - custom-form-finished-later.md: A site form saved for later and finished by its sender gives and charges what one sent in one go does, once; what "once" is read from, the fee, staff's finish, what is left out [decision: decisions-made-product-344.md]
@@ -710,7 +712,7 @@
 - designer-aspect-ratio-object-fit.md: Aspect Ratio as CSS aspect-ratio on any element (DO9): the prop, presets, per size, today's ratio box kept until changed; Object Fit and Focus on a video
 - designer-assistant-apply-answers.md: Assistant Apply's "Unexpected token '<'" (#8970): its cause, class names sent as lists (#9093), what an operation's fields accept, how the Assistant actions keep their answer JSON (#9093)
 - designer-assistant-apply-preview.md: A proposal's After tree without writing (#15369): pg_design_ai_apply_plan() behind Apply, ai_preview / ai_preview_page and the API dry run; answer, refusal codes
-- designer-assistant-context.md: The Studio Assistant tab's Context row (four kinds, Compress, the fold at 90 %) and the ring beside Send (Today, This month, Context), where each figure comes from (SA3) [decision: decisions-made-product-215.md]
+- designer-assistant-context.md: The Studio Assistant tab's Context row (five kinds, Compress, the fold at 90 %) and the ring beside Send (Today, This month, Context), where each figure comes from (SA3) [decision: decisions-made-product-215.md]
 - designer-assistant-overview.md: The Page Design Studio's Assistant as a whole (start file): the tab, the rules every part keeps, the owner's decisions, which file holds each part, what was left out [decision: decisions-made-product-204.md, decisions-made-product-225.md]
 - designer-assistant-site-api.md: A request for the whole site over the API and MCP (SW5): GET /design/search as find_text, set on the page proposal route, Claude's routine and design block, the guide's line, the limits
 - designer-assistant-site-component.md: A shared component as a place of its own in a site request to the designer Assistant (SW4): component_id, the proposal with node_id *component:ID, its card, apply and take back

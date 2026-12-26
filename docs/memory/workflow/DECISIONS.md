@@ -1023,6 +1023,23 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-395.md: Which rows of Survey Results hold their score back? (architect, 2026-12-26)
 - decisions-made-product-395.md: What does the Tax Report say of orders without named taxes? (architect, 2026-12-26)
 - decisions-made-product-395.md: Which other calls of the day stand elsewhere?
+- decisions-made-product-396.md: What becomes of an assistant's earlier conversations? (owner, 2026-12-26, to the architect; polls 560 to 564)
+- decisions-made-product-396.md: What does the assistant do with a command of several steps on one record? (owner, 2026-12-26; poll 566)
+- decisions-made-product-396.md: What happens to a line written while the assistant works? (owner, 2026-12-26)
+- decisions-made-product-396.md: Does an assistant look at what it made, read drafts, search the web? (owner, 2026-12-26; poll 569)
+- decisions-made-product-397.md: What becomes of the words typed into "Other" of an anonymous poll? (owner, 2026-12-26, agent channel poll 556)
+- decisions-made-product-397.md: Where is Pay With Iyzico offered? (owner, 2026-12-26, agent channel poll 557, answered in his own words)
+- decisions-made-product-397.md: When do the widget files leave the general load? (owner, 2026-12-26, agent channel poll 559)
+- decisions-made-product-398.md: What does a parcel mark as sent when part of a line is not in the shop? (architect, 2026-12-26)
+- decisions-made-product-398.md: When does an address read Partially shipped? (architect, 2026-12-26; corrects part 325)
+- decisions-made-product-398.md: How does the Orders list open on a very large shop? (architect, 2026-12-26)
+- decisions-made-product-398.md: What is said of a taken-over flow's addresses? (architect, 2026-12-26)
+- decisions-made-product-398.md: What does a bank statement's import ask? (architect, 2026-12-26)
+- decisions-made-product-399.md: What may an address nobody has proved change? (architect, 2026-12-26)
+- decisions-made-product-399.md: How does the checkout's marketing box start? (architect, 2026-12-26)
+- decisions-made-product-399.md: How long are customer conversations kept? (architect, 2026-12-26)
+- decisions-made-product-399.md: Which copies does an erasure empty? (architect, 2026-12-26)
+- decisions-made-product-399.md: What does a content role read in the Studio, and whose is a counter sale? (architect, 2026-12-26)
 - decisions-made-product-4.md: How does a carrier return label work on the returns screen? (#3178)
 - decisions-made-product-4.md: What is the W20b starter library? (#3179)
 - decisions-made-product-4.md: Do published pages prefetch same-site links with Speculation Rules? (#3184)
@@ -1322,6 +1339,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-125.md: Where is it kept? (architect, 2026-12-26)
 - decisions-made-schema-125.md: By what is a kept part's share measured? (owner, 2026-12-26, agent channel poll 553, message 9107)
 - decisions-made-schema-125.md: What does a set's product page list? (architect, 2026-12-26)
+- decisions-made-schema-126.md: Where is an hourly rate kept? (owner, 2026-12-26, agent channel poll 558)
+- decisions-made-schema-126.md: Which columns does a conversation that can be continued and pinned get? (owner, 2026-12-26, agent channel poll 565)
+- decisions-made-schema-126.md: Which columns does a chain of changes get? (owner, 2026-12-26, agent channel poll 567)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -1982,7 +2002,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/memberships-hunt.md: Memberships bug hunt (#15167): cron fatal, signed-out confirmation, Ended pill, staff notice subject, binned warning page; what read clean and what was left
 - commerce/merchant-center-push.md: Per-product push to Google Merchant Center on the outbound marketplace layer (#4389, #4423): managed provider, mapping from the feed, queue, supplemental source
 - commerce/month-figures-hunt.md: Bug hunt of one month closed by a shop owner (2026-12-23): which places give the month's orders, revenue, tax and refunds, which orders and which day each counts, and why two places may differ
-- commerce/my-account-subscriptions-all-charging.md: My Account lists every subscription that can still charge the customer, first and uncut; the 50 counts the cancelled and ended ones alone; where the states come from, and the reads in one set
+- commerce/my-account-subscriptions-all-charging.md: My Account lists every subscription that can still charge, first and uncut; the 50 and a designed list's own limit count the cancelled and ended ones alone; the states, the reads in one set
 - commerce/n11-warehouse.md: Products n11 ships from its own warehouse (n11depom): read into the catalogue with sender=ALL and marked, their stock never pushed, their orders not pulled
 - commerce/new-product-defaults.md: What a new product starts with when nobody said (tax, shipping, zones, commission): one function for the form, Import Products, the Site API, the Workspace and the other doors; where they still differ
 - commerce/new-shop-first-week-hunt.md: Bug hunt of a new shop's first week (2026-12-25, #20559) in Romania, Canada, the Emirates and Türkiye, from the installer to the first paid, shipped and invoiced order: start values at every door
@@ -2034,6 +2054,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/orders-bulk-payment-fee.md: Fee kept from the payment in the Orders list's Payment Received dialog: a carrier or payment service that pays out less than the orders cost, the expense it becomes, tax rate, supplier, refusals
 - commerce/orders-cart-screens-hunt.md: Bug hunt of the order and cart screens (visitor cart and checkout, panel order list and view): five faults fixed in #12685, what was read clean and left
 - commerce/orders-list-hidden-by-filters.md: Orders list (view_orders.php): opens on every type; the line and links naming what the Type and Status filters hide; the empty screen with Add order (OL1)
+- commerce/parcel-carries-what-is-here.md: A line of 60 with 36 in the shop: its label declares 36, and when the first parcel leaves 36 is written as shipped, so the 24 go on waiting; which doors do it, what is left alone
 - commerce/payment-callback-known-refund.md: A refund message for no more than orders.refunded_amount, or the total of an order the cancellation voided, raises no payment_notice alert (owner 2026-12-03, #13057, #13059)
 - commerce/payment-current-reference.md: Money is taken only by a return or a notice whose reference is the order's own current one; how an order lets go of a payment that ran out, what a return and a late message then do
 - commerce/payment-driver-paytr-attempts.md: PayTR payment made in an earlier attempt of the same order (two frames opened): found by the PG<id>T prefix, completes the incomplete order for its total, is told to the store otherwise
@@ -2046,6 +2067,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/payment-stripe-local-methods.md: Start file for Stripe local payment methods and pay-later (iDEAL, Klarna, SEPA Direct Debit, BLIK...): what binds them, which file holds what, how a method is added
 - commerce/phone-number-that-can-exist.md: Which phone number the checkout, the address book, My Account's profile and the storefront API take (4 to 15 digits, the usual marks, an extension), who checks it, and what an old bad number does
 - commerce/pick-pack-bundles.md: A bundle line picked and packed as its components: units multiplied, a product also sold alone summed, old orders unchanged (#15115)
+- commerce/pick-pack-line-state.md: What packers read about a line that is not in the shop (pre-order, back order) or not paid (a trial box): the one rule, each screen, what stays as it was
 - commerce/pick-pack-notes.md: The Pack screen shows the order's note and the form answers above the lines, a product form's in its line; no e-mail address for the packing right alone; a wave marks orders with a note
 - commerce/pick-pack-refunded.md: Units refunded before sending, in pick waves, Pack, the packing slip, labels and shipment marks: not picked, not packed, not counted as sent; an address packed already is marked
 - commerce/pick-pack-short-count.md: Short pick's count fix (#11346): drawer switch asks the shelf figure, the location gets max(0, shelf − units held by unsent orders), the count movement note, the held query
@@ -2070,6 +2092,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/product-review-locked.md: A verified buyer's review keeps its own stars and words (architect 2026-12-13, #15330): Edit Comment draws them as text, no panel save or API update writes them
 - commerce/product-review-request-left-out.md: Whom the review request e-mail leaves alone (#20548): items reviewed or refunded, an order with nothing left, a renewal whose subscription was asked; asked at the start and again at sending
 - commerce/product-reviews-hunt.md: Bug hunt of product reviews (2026-12-13): four faults fixed (moderation stars, the assistant's reply, #15330 locked words, #15331 API reviews), what read clean, what was left
+- commerce/product-set-part-off-listed.md: A set's page lists every part its sale hands over: one switched off or in the Recycle Bin by name and quantity alone, its link drawn as text; which readers follow (#21335)
 - commerce/product-shown-in.md: A product on sale in no product group: "Shown in" on Create Product, the sentence and its button after a save and on the product's screen, the view "On sale, in no group", the assistants' card
 - commerce/product-tax-rate.md: How product tax_rate and tax_zones combine, NULL vs 0.000 semantics, line-total tax in order_items.tax_total, deprecated order_items.tax, PayPal Express tax field.
 - commerce/products-file-round-trip.md: Products file round trip: fixed headings win over custom field labels (#13964); a workbook cell over 32,767 characters is cut with a mark the import refuses (#13965)
@@ -2217,6 +2240,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/passkey-sessions.md: Sessions opened with a passkey (PR #2250): auth_tokens.passkey_id (11.0.46), the sign-in mark, the session row on the account page, removing a passkey ends its sessions
 - core/passkey-without-totp.md: An account without TOTP (PR #2226): the e-mailed code (passkey.php email_code) and its purposes, recovery codes from the first passkey and new ones later, removing the last one
 - core/pdf-letters-not-drawn.md: Chinese, Japanese, Korean and Thai letters are empty boxes in an ERP PDF: the shop is told before it sends or downloads one, by part, with the browser's Print beside it; no font is shipped
+- core/personal-data-export-support-requests.md: The personal data export's conversations of every mailbox (support requests, e-mail, SMS, WhatsApp): whose they are, a row, and a mailbox the maker cannot open
 - core/personal-data-request-one-person.md: The rule that a personal data request answered for one person never hands out or erases another person's records, and the "Who is meant?" ticks that keep it
 - core/php-regions-eval-and-content.md: get_page_content.php evaluates the assembled page when PHP_REGIONS is on; who may write PHP, where content-level markup is defused with pg_defuse_php_tags(), and the site importer's fetch rules.
 - core/picture-text-animation-parts.md: A translated animation or video (owner 2026-12-09, #14677 to #14726): which file holds each part, the panel's and the server's, and which PR each step id PA1 to PA6 and PS1 to PS6 names
@@ -3019,6 +3043,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/settings-fold-rows.md: Folded rows of a Site Settings pane (Assistants and agents, AT1): pg_settings_fold(), each part's state line, what opens a row, the cards kept whole inside the rows
 - ui/settings-general.md: Site Settings › General as folded rows: Organization, Site address (Hostname, Other host names and HTTPS value rows, Outgoing proxy), Software, Date and time; what moved, what stayed
 - ui/settings-integrations.md: Site Settings › Integrations as three folded rows (Application API, Uploads and logs, Google reviews) and Related screens as quiet links under them: each row's line, the switches, what stays
+- ui/settings-lines-to-homes.md: The one-line links from a settings card to a setting's home: the Period lock, the cost rates, Allowed browser origins, and from five lists of days off to the Working calendar
 - ui/settings-mail-sending-rows.md: E-mail sending's folded rows (EM2): How e-mail leaves with a sentence a kind of mail, the ways sheet of system e-mail and what its choice saves, each row's line and pill, Send a test's result
 - ui/settings-mail-sending.md: Site Settings › E-mail › E-mail sending tab (#10404, CX3c #10434, EM1, EM2, EM3, EM6): its folded rows, the save writing config.php then the config row, the test e-mail, old anchors
 - ui/settings-mail.md: Site Settings › E-mail as a whole (plan mail-settings-one, EM1 to EM6): the two tabs, what each holds, the architect's eight answers, the approved drawing, which file holds each part
@@ -3332,6 +3357,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/flow-disabled-owner-hunt.md: Bug hunt of a disabled owner's flows on every start path and in open runs: ws_flow_owner_disabled(), where it is asked, what was fixed, what holds, what is left
 - workspace/flow-message-ceiling.md: A flow writes at most 1,200 channel messages in an hour (#21125): counted for the flow, the run stops whole, its other boxes are held and go on with Try again; how the hour is counted
 - workspace/flow-owner-takeover.md: Take over on the Flows list: who may take the flow of an owner who is gone, what is closed, whose runs stay hidden, why Resume is refused, owner_gone in the API
+- workspace/flow-web-address-after-takeover.md: A flow taken over asks once, before it goes live, whether the web address its owner before knew is renewed or kept; its outside address boxes carry a line: the mark, the window, the API
 - workspace/gone-person-flows.md: A deleted account's live flows are paused and its waiting scheduled messages and actions cancelled at the deletion; who is told, the sentence, the Flows list's "The owner's account was deleted"
 - workspace/leave-corrected-and-told.md: Who changes or removes a leave on the Workspace plan, which of the two people concerned hears of it in the inbox, and days in a row read as a range in the warnings
 - workspace/mail-api-priority.md: Changing and filtering a mail conversation's priority over the API: 1..4, 503 before the step, 422 on a plain (non-support) box's conversation
@@ -3376,6 +3402,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/message-reference.md: Message references (<#message:N>): what the owner asked for, the pieces (tag, chip and card, Copy as reference and the paste), what agents are told, where tools and the API name it
 - workspace/model-assistant-channel-rule.md: Where a model assistant is asked (its own ws_channel_agents row; a channel closed to Pinegrap AI on purpose keeps it out too) and how the shared loop's failure sentences name it (PR #8413)
 - workspace/model-assistants-anthropic.md: Anthropic (Claude) as a provider of model assistants: why it was added, how the Messages API is translated to and from Pinegrap AI's chat completions loop, what its reference said (2026-11-12)
+- workspace/new-messages-count-index.md: Why the whole count of a Workspace channel's new messages stays slow at 100,000 unread, the covering index on ws_messages that was measured and refused, and what to do if it is slow on a real site
 - workspace/person-card-facts.md: A person's card facts in a channel (person_card.php, PF6a): the ws_person_card action, who may read it, role, title, status, departments and leads, working day, away days, local time, last seen
 - workspace/person-in-call.md: Showing In a call to colleagues: in_call on the person brief read from live calls, the marks beside a name, the card, the direct message head and row, the API, the agents' People line
 - workspace/person-status.md: Start file of a person's own status (Busy, Out, Sleeping…; note, end): what binds it, who sets it, which person-status-* file holds each part
@@ -3397,7 +3424,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/reply-box-channel.md: A channel reply's answered message drawn as a small box hooked to the reply (quoteBox() in workspace.js, .ws-msg-replyto), on the Decisions tab, the discussion panel and the guest page too
 - workspace/request-place-by-access.md: What a request to an assistant shows of its place (channel, note, task, page, tagged item) is read by access at that moment; the one function, the readers, how a request ends, a new place column
 - workspace/request-rights-each-step.md: An assistant's request asks its rights anew before each step (a model call, a tool round, its answer): the runners, the person's round behind the caches, what ends and what waits, the cost
-- workspace/request-steps-status-sharer.md: Three rules of a running request of an assistant: no opened inspection counts in it, whoever shared a flow or a table is asked anew, a cancelled or restarted one runs no further tool
+- workspace/request-steps-status-sharer.md: "Rules of a running request of an assistant: no opened inspection in it nor in a flow's run; a shared flow or table reads as on the asker's screen; a cancelled one runs no further tool"
 - workspace/share-links-screens.md: Screens of Share by link: the mark on a shared item, Share by link… and its dialog, the head's Sharing mark and menu, Channel info's Sharing, the system line, the sandbox check
 - workspace/share-links-table-list.md: A table or checklist of an agent channel message shared by link (SL6): item_id as its number, the text as it is now, Share table by link…, the page, CSV, Markdown
 - workspace/share-links.md: Share by link (SL1-SL6, BD12): an agent channel's file, note, table or checklist, or a channel's board, by an unguessable address with an end; who makes one, when it closes
@@ -3533,6 +3560,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-flows-records-box.md: A list's new posts mailed by themselves to a contact group (records box, contact group, ready flow); features D1 to D13 checked against the code with their PRs
 - workspace/workspace-flows-records-edge.md: Where the window of "Only records new since the last run" opens: which earlier start counts, a run cleared 30 days after its end (monthly or yearly digest), a pause, a new version, Run now, Try
 - workspace/workspace-flows-records-window.md: The flow box Read the records of a list (list_records, #9978): the feed's pick, a page open to everyone, the window of only new records (ws_scheduled_runs.started_at), a record's date, left out, Try
+- workspace/workspace-flows-run-values.md: What GET /workspace/flow-runs/{id} gives per box beyond its status (A5, #2284): threads_in as the walk reads them, outputs from the result's data, what a reader without edit does not get
 - workspace/workspace-flows-runs-again.md: Flow runs names the contact and filters All, Open, Failed; "Try the failed ones again" for a box and a range of days: the question, portions, room for new starts, API and MCP (#19188)
 - workspace/workspace-flows-scheduled-merge.md: Scheduled actions moved into Flows (owner, 2026-10-24): what was decided, the two anchors, what stays a scheduled action, and the PRs of each slice
 - workspace/workspace-flows-set-variable-box.md: Flow variables on the editor (#15760): the Variables group under the flow's name, the "Set a variable" box (set_variable), {{var.<name>}} filled in every box and condition, a trial writes nothing

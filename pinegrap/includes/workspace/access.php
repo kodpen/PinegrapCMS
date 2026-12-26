@@ -81,15 +81,16 @@ function ws_enabled()
 
 /**
  * The key an account's answer is kept under in a cache of this request: a
- * new one once the account is asked again (ws_person_ask_again()), so the
- * answer of before is not found. Pure but for the round.
+ * new one once the account is asked again (ws_person_ask_again()), and one of
+ * its own while a step is carried (ws_request_carry()), so the answer of
+ * before is not found. Pure but for the two.
  *
  * @param int $user_id
  * @return string
  */
 function ws_person_key($user_id)
 {
-    return (int) $user_id . '.' . (int) ($GLOBALS['ws_person_rounds'][(int) $user_id] ?? 0);
+    return (int) $user_id . '.' . (int) ($GLOBALS['ws_person_rounds'][(int) $user_id] ?? 0) . (empty($GLOBALS['ws_request_carried']) ? '' : 'c');
 }
 
 /**
@@ -115,9 +116,9 @@ function ws_person_ask_again($user_id)
 }
 
 /**
- * Carries a step of an assistant's request. Meanwhile the browser that
- * carries it gives its session's inspections to nobody (ws_audit_open()),
- * and what a disabled account shared is closed (ws_request_sharer_off()).
+ * Carries a step of an assistant's request or of a flow's run. Meanwhile
+ * the session that carries it gives its inspections to nobody
+ * (ws_audit_open()).
  *
  * @param callable $step
  * @return mixed what $step returns
@@ -134,26 +135,13 @@ function ws_request_carry($step)
 }
 
 /**
- * Whether an assistant's request takes a step now (ws_request_carry()).
+ * Whether a request or a run takes a step now (ws_request_carry()).
  *
  * @return bool
  */
 function ws_request_carried()
 {
     return (int) ($GLOBALS['ws_request_carried'] ?? 0) > 0;
-}
-
-/**
- * Whether what this account shared (a flow, a table) is closed to the
- * request that takes a step now: its account is disabled. A person's own
- * screens are answered by the share alone.
- *
- * @param int $user_id
- * @return bool
- */
-function ws_request_sharer_off($user_id)
-{
-    return ws_request_carried() && pg_user_id_is_disabled((int) $user_id);
 }
 
 /**
@@ -531,18 +519,19 @@ function ws_channels_by_ids($channel_ids)
 }
 
 /**
- * Reads the channels a screen is about to ask one by one, and the account's
- * membership in each, in two queries: ws_channel() and
+ * Reads the channels a screen is about to ask one by one, and the
+ * membership of the account (or of several) in each, in two queries: ws_channel() and
  * ws_channel_membership() then answer from them. Only for a request that
  * changes no channel, since a held row is not read again.
  *
- * @param int[] $channel_ids
- * @param int   $user_id
+ * @param int[]     $channel_ids
+ * @param int|int[] $user_ids
  * @return void
  */
-function ws_channels_hold($channel_ids, $user_id)
+function ws_channels_hold($channel_ids, $user_ids)
 {
-    $rows = ws_channels_by_ids($channel_ids);
+    $user_ids = array_map('intval', (array) $user_ids);
+    $rows = $user_ids ? ws_channels_by_ids($channel_ids) : array();
 
     if (!$rows) {
         return;
@@ -555,13 +544,15 @@ function ws_channels_hold($channel_ids, $user_id)
     $prefix = (int) ($GLOBALS['ws_membership_generation'] ?? 0) . ':';
 
     // A channel the account is not in has no row: held as none.
-    foreach (array_keys($rows) as $channel_id) {
-        $members[$prefix . $channel_id . ':' . ws_person_key($user_id)] = null;
+    foreach ($user_ids as $user_id) {
+        foreach (array_keys($rows) as $channel_id) {
+            $members[$prefix . $channel_id . ':' . ws_person_key($user_id)] = null;
+        }
     }
 
     foreach ((array) db_items("SELECT * FROM ws_channel_members
-        WHERE user_id = '" . (int) $user_id . "' AND channel_id IN (" . implode(',', array_keys($rows)) . ")") as $row) {
-        $members[$prefix . (int) $row['channel_id'] . ':' . ws_person_key($user_id)] = $row;
+        WHERE user_id IN (" . implode(',', $user_ids) . ") AND channel_id IN (" . implode(',', array_keys($rows)) . ")") as $row) {
+        $members[$prefix . (int) $row['channel_id'] . ':' . ws_person_key($row['user_id'])] = $row;
     }
 }
 

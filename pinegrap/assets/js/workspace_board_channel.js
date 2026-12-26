@@ -200,6 +200,8 @@
 
                 Array.prototype.slice.call(arguments, 1).forEach(function (value, index) {
                     text = text.split('{' + (index + 1) + '}').join(String(value));
+                    // {s1}: the English plural's ending beside the count {1}.
+                    text = text.split('{s' + (index + 1) + '}').join((String(value) === '1') ? '' : 's');
                 });
 
                 return text;
@@ -3395,7 +3397,7 @@
     function stageDelete(self, column, button) {
         var k = kit();
         var stage = column.stage;
-        var line = k.el('p', 'mb-0 fg-secondary', t('cb_stage_delete_line', stage.tasks || 0, stage.heir));
+        var line = k.el('p', 'mb-0 fg-secondary', (stage.tasks === 1) ? t('cb_stage_delete_line_one', stage.heir) : t('cb_stage_delete_line', stage.tasks || 0, stage.heir));
 
         k.ask(t('cb_stage_delete_ask', column.title), t('cb_stage_delete_ok'), true, line).then(function (yes) {
             if (!yes) {
@@ -3642,7 +3644,7 @@
 
         self.rules = data;
         self.autoCount.textContent = String(data.on || 0);
-        self.autoNode.title = t('cb_auto_on', data.on || 0);
+        self.autoNode.title = (data.on === 1) ? t('cb_auto_on_one') : t('cb_auto_on', data.on || 0);
 
         if (JSON.stringify(data.lines || {}) !== before) {
             redrawBoard(self);

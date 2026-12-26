@@ -5,7 +5,7 @@ description: Pinegrap AI's post tools find_post_homes, read_posts and draft_post
 
 ## What do the tools do?
 - `find_post_homes`: where the site keeps posts, within the asker's rights. `read_posts` (home, 1-5): the newest live posts. `draft_post` (home, values): a new post there as a draft. All in `includes/workspace/ai_posts.php`. Flow box: `workspace-flows-write-post-box.md`.
-- Offered to a request a person asked, not to an MCP server's alias, a flow's assistant job or the Studio's page request; group `post` of `ws_ai_tool_groups()` (blog, makale, gönderi, haber, post, article, news, collection).
+- Offered to a request a person asked, not to an MCP server's alias or the Studio's page request; group `post` of `ws_ai_tool_groups()` (blog, makale, gönderi, haber, post, article, news, collection).
 
 ## What is a home?
 - The site's blog form (`pg_blog_form_page_id()`), even before a page shows it; else a form whose records a public page shows: a designed record view (`pg_ap_record_page()`, page `studio`) or a classic form item view page (`api_form_classic_record_page()`, page `classic`). Kind: blog, collection (`custom_form_pages.collection`) or form; a folder of article pages: page (`workspace-ai-post-pages.md`).

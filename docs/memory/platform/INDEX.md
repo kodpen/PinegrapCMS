@@ -532,7 +532,7 @@
 - page-cache-record-address.md: Page cache on a news site (#19354 A, B): a session with only an unsent form's CAPTCHA stays anonymous; a public record's own address (?r= alone, or its name) is kept, by our file cache only
 - page-cache-starter-figures.md: Page cache figures per shipped template (2026-12-25): pages kept of the sitemap's addresses and what keeps the others out (site form, cart button, event address or calendar), and how to measure again
 - page-cache-starter-sites.md: Page cache on the shipped starter sites (#19354): how many public pages each template keeps, the forms that keep the others out, proven by taking them away; a look at a calendar and the visit [decision: here]
-- page-delete-names-flows.md: The question before a page is binned or deleted names the live flows that send it as an e-mail (#21133): Edit Page, the Pages list's Delete Selected, which flows, what the File Manager does not ask
+- page-delete-names-flows.md: The question before a page is binned or deleted names the live flows that send it as an e-mail (#21133): Edit Page, the Pages list, the File Manager; which flows, which doors say nothing
 - page-file-cache.md: Pinegrap's own page cache on disk (PR #1402): router serving, the key, when a page is stored, stale copies, the sweep, what a hit skips
 - page-number-in-request.md: A script given a page's number names the page only to a visitor who may open it, else one "not found" (404): pg_page_for_visitor(), which root scripts ask it, which read a number otherwise [decision: here]
 - page-rename-follow.md: What takes a renamed page's new name (pg_page_rename_follow()): widget settings by page name, promoted search results, Cookie Policy Address, Canonical Address; what does not
@@ -715,6 +715,7 @@
 - update-channel-sends-line.md: The line under Update channel that says what license and update checks send Kodpen: its wording, the true list it is written from, why it says what is not sent
 - update-channel-stable-beta.md: Update channel (stable/beta): config key, pg_update_channel() for every caller, a beta site also follows stable, download_assistant stays stable, switching, version format. [decision: decisions-made-product-119.md]
 - update-check-errors.md: How the software update check reports a failed answer (HTTP status, cURL, invalid), the checks-off state, its single Site Log line, and the one "update available" bell row.
+- update-download-in-parts.md: Software Updater and Repair Software fetch the package in 10 s steps with HTTP Range: what a step does, when it falls back to one request, how it goes on after a reload, what ends the part file
 - update-download-slow-line.md: The updater's package download on a slow line: ends when it stands still 30 s, not after 120 s; one hour at most; the session is free meanwhile; the screen's sentences and the way by hand
 - update-member-post-kept.md: A signed-in member's cart, checkout or site form sent between an update's files and its database steps: kept in the session with a 503 notice, never stored; payment returns go on (PR #18391)
 - update-package-extraction.md: How update packages must be downloaded and extracted (pg_extract_archive, pg_looks_like_zip) so a partial install is never reported as success. [decision: decisions-made-product-385.md, decisions-made-product-386.md]

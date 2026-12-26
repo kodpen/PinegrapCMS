@@ -891,7 +891,7 @@
                 save.disabled = true;
 
                 h.api('ws_task_time_invoice', { channel_id: channel.id, from: from.value, to: to.value, rate: rate.value, rates: ownRates(), tax_rate: tax.value }).then(function (result) {
-                    h.toast(h.t('tt_invoiced', result.invoice_id, result.entries), 'success', { href: result.url, label: h.t('tt_open_draft') });
+                    h.toast((result.entries === 1) ? h.t('tt_invoiced_one', result.invoice_id) : h.t('tt_invoiced', result.invoice_id, result.entries), 'success', { href: result.url, label: h.t('tt_open_draft') });
                     draw(result.card);
                 }).catch(function (error) {
                     save.disabled = false;

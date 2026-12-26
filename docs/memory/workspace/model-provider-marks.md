@@ -6,7 +6,7 @@ description: The marks of a model provider's row (tools, pictures, typed address
 ## What does a provider's row say beside its address?
 - Its marks, read through `ws_model_marks($provider)` (`includes/workspace/model_agents.php`, pure); no code asks for a brand. A new provider is a row of `ws_model_providers()`, of `pg_ai_connection_services()` and of the Connections registry (with its country), its terms read on its own page.
 - `tools`: its models call tools. `pictures`: `url` (an address) and/or `data` (the picture itself, a data URL). `typed_address`: each assistant gives the address (`base` is ''; `base_example` shows one in the help and the refusal).
-- `api`: the API it is called by now, `chat` or `anthropic`. `tools_api`: the API its newest models call tools through; `responses` for OpenAI and xAI, else the same as `api`.
+- `api`: the API it is called by, `chat`, `anthropic` or `responses`. `tools_api`: written `responses` on a row whose newest models call tools only there (OpenAI, xAI); every call of that provider then goes there.
 - `forced`: `tool_choice: required` may be sent; where false `ws_model_payload()` sends `auto`. `parallel`: `parallel_tool_calls` may be sent; nothing sends it yet.
 - True for Gemini's `forced` means "sent as it always was": its page shows only `auto`. False for Gemini's and DeepSeek's `parallel`: their pages do not name it.
 
@@ -18,7 +18,7 @@ description: The marks of a model provider's row (tools, pictures, typed address
 - By name, letters compared without case, "Custom address" last; a test holds it. The Connections page lists the same order. A new assistant's form still starts on OpenAI; under Model and Address it shows the chosen provider's example alone.
 
 ## What about newest models that call tools only through a Responses API?
-- Nothing translates to it yet, so OpenAI and xAI are called by their chat API as before, and the model hint names one that calls tools there (`gpt-5.4-mini`, whose reasoning is off unless asked for). A newer OpenAI model answers Try, then refuses a request with tools; the card shows the provider's own sentence.
+- OpenAI and xAI are asked through it whatever the model: `model-assistants-responses.md`.
 
 ## What did the providers' pages say? (read 2026-12-26, no call with a key)
 - Perplexity: base `/orchestrator/v1`; any unknown body field is a 400; its models are named `google/…`, `openai/…`. xAI: `api.grok.com`; chat completions marked deprecated; `api.x.ai` still answers, so a custom address there is left alone.

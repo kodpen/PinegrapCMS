@@ -2119,7 +2119,7 @@ function ws_calsync_card($user_id)
         } elseif ($state['error'] !== '') {
             $status = '<span class="fg-danger">' . h($state['error']) . '</span>';
         } elseif ($state['synced_at'] > 0) {
-            $status = h(lang(array('string' => '{var:1} tasks · written {var:2}', 'vars' => array(count($state['written']), pg_short_time_text($state['synced_at'])))));
+            $status = h(lang(array('string' => '{var:1} task{suffix:1} · written {var:2}', 'vars' => array(count($state['written']), pg_short_time_text($state['synced_at'])), 'suffix' => (count($state['written']) === 1) ? '' : 's')));
         } else {
             $status = h(lang('Not written yet.'));
         }
@@ -2270,9 +2270,9 @@ function ws_calsync_plans_card($user_id)
         // Switched off, the plans calendar still in the account until the next run.
         $meta .= h(lang(array('string' => 'Your plans calendar in {var:1} is removed at the next run; your plans here stay.', 'vars' => $calendar)));
     } elseif ($on && ($state['synced_at'] > 0)) {
-        $meta .= h(lang(array('string' => '{var:1} · {var:2} plans · written {var:3}', 'vars' => array(
+        $meta .= h(lang(array('string' => '{var:1} · {var:2} plan{suffix:2} · written {var:3}', 'vars' => array(
             $calendar, count($state['plans_written']), pg_short_time_text($state['synced_at']),
-        ))));
+        ), 'suffix' => array('', (count($state['plans_written']) === 1) ? '' : 's'))));
     } elseif (!$account) {
         $meta .= h(lang('Connect your Google or Microsoft account under Calendar subscription first.')) . $link;
     } else {

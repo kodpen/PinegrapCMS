@@ -284,7 +284,8 @@ function api_product_extras($ids) {
 			product_attributes.name AS attribute_name,
 			product_attributes.label AS attribute_label,
 			product_attribute_options.id AS option_id,
-			product_attribute_options.label AS option_label
+			product_attribute_options.label AS option_label" . (pg_product_attribute_kinds_ready() ? ",
+			products_attributes_xref.image_name" : "") . "
 		FROM products_attributes_xref
 		INNER JOIN product_attributes
 			ON product_attributes.id = products_attributes_xref.attribute_id
@@ -299,12 +300,17 @@ function api_product_extras($ids) {
 
 		if (!isset($extras['attributes'][$key])) { $extras['attributes'][$key] = array(); }
 
+		// The picture a view's option is bound to is one of the product's own,
+		// with the address images gives it.
+		$image = pg_product_picture_url(pg_product_picture_shown($row['image_name'] ?? '', $here), $base);
+
 		$extras['attributes'][$key][] = array(
 			'attribute_id' => (int)$row['attribute_id'],
 			'name'         => $row['attribute_name'],
 			'label'        => $row['attribute_label'],
 			'option_id'    => (int)$row['option_id'],
-			'option'       => $row['option_label']
+			'option'       => $row['option_label'],
+			'image'        => ($image !== '') ? $image : null
 		);
 
 	}
@@ -3021,7 +3027,9 @@ function api_product_schema() {
 			'name'         => 'string',
 			'label'        => 'string',
 			'option_id'    => 'integer',
-			'option'       => 'string'
+			'option'       => 'string',
+			// The product's picture that shows an option of a view.
+			'image'        => 'string?'
 		)),
 		'group_ids'         => 'integer[]',
 		'zone_ids'          => 'integer[]',

@@ -18,9 +18,11 @@ priority: 7
 
 ## Which steps? (claim as `[plan:load-by-entry-point] LW1 — …`)
 
-- LW1 (M) after LE6: the list in the PR: each widget family with its files, functions and megabytes, and every caller outside the family (a page drawn, the designer's palette and canvas, the Site API and MCP routes that read or write a widget, design template import and export, the search index, e-mail bodies that draw one, the update's steps). The family loader and the test's rule. The first family moves, the one with the fewest outside callers, as the proof.
+- LW1 (M) after LE6: the helpers that other code calls are moved, never copied, into one always-loaded file under `includes/fn/`; the templates get their one load; the loader by widget kind and the test's rule; the eleven families nobody outside calls move as the proof. The list in the PR: each family with its files, functions and megabytes, and every caller outside it.
 
-- LW2 (M each, as many PRs as the list needs) after LW1: the other families, the largest first. A page loads the families of the widget kinds it holds where the page knows them before it draws; where it cannot, it loads all and the PR says so with its figure.
+- LW2 (M each, as many PRs as the list needs) after LW1, in this order: comments, cart and checkout; then account; catalog; the small ones. A page loads the families of the widget kinds it holds where it knows them before it draws; where it cannot, it loads all and the PR says so with its figure.
+
+- The core family goes last, and only if a measured drawn page says it pays: the architect decides on that figure.
 
 - LW3 (S) after the last LW2: the test gets a line of its own, "a visitor's page with every widget kind", with its ceiling; the ceilings of the visitor's page and the panel go down to the measured figure plus 2, on PHP 7.1 and the newest PHP.
 

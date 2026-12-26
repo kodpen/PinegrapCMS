@@ -148,13 +148,13 @@ function pg_product_options_screen_write($product_id, $plain, $post)
         return '';
     }
 
-    // A way to look at the product is not drawn on the screen: its options
-    // stay with their pictures, whatever a card drawn before it became one
-    // posts.
+    // A way to look at the product has slots of its own on the screen: its
+    // options stay with their pictures but for the slots changed, whatever a
+    // card drawn before it became one posts.
     $no_view = function ($pair) use ($views) {
         return !isset($views[(int) $pair['attribute_id']]);
     };
-    $kept = array_diff_key($stored, array_filter($stored, $no_view));
+    $kept = array_values(array_diff_key($stored, array_filter($stored, $no_view)));
     $stored = array_values(array_filter($stored, $no_view));
     $plain = ($plain === null) ? null : array_values(array_filter($plain, $no_view));
 
@@ -162,7 +162,15 @@ function pg_product_options_screen_write($product_id, $plain, $post)
     // kept in: the attribute's own.
     $places = array();
     $picked = array();
-    $ids = array_merge($posted['picked'], array_map('intval', array_column($stored, 'option_id')), array_map('intval', array_column((array) $plain, 'option_id')));
+    $slots = array();
+    $view_options = array();
+
+    if ($views) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_view_pictures.php');
+        $slots = pg_product_view_posted($post);
+    }
+
+    $ids = array_merge(array_keys($slots), $posted['picked'], array_map('intval', array_column($stored, 'option_id')), array_map('intval', array_column((array) $plain, 'option_id')));
 
     foreach ($ids ? (array) db_items("SELECT product_attribute_options.id, product_attribute_options.product_attribute_id
         FROM product_attribute_options
@@ -174,7 +182,13 @@ function pg_product_options_screen_write($product_id, $plain, $post)
         if (in_array((int) $row['id'], $posted['picked'], true)) {
             $picked[(int) $row['product_attribute_id']][] = (int) $row['id'];
         }
+
+        if (isset($views[(int) $row['product_attribute_id']])) {
+            $view_options[(int) $row['id']] = (int) $row['product_attribute_id'];
+        }
     }
+
+    $kept_after = ($slots || $kept) ? pg_product_view_rows_after($kept, $slots, $view_options, pg_product_view_own_pictures($product_id)) : array();
 
     $in_order = function ($pairs) use ($marked, $places) {
         $plain = array();
@@ -200,8 +214,8 @@ function pg_product_options_screen_write($product_id, $plain, $post)
     $after = pg_product_options_after($stored, $plain, array_diff_key($picked, $views), $posted['shown'], $posted['were'], $marked);
     $pairs = $in_order($after['pairs']);
 
-    if ($pairs !== $in_order($stored)) {
-        foreach (pg_product_options_statements($product_id, array_merge($pairs, $kept)) as $sql) {
+    if (($pairs !== $in_order($stored)) || ($kept_after !== $kept)) {
+        foreach (pg_product_options_statements($product_id, array_merge($pairs, $kept_after)) as $sql) {
             db($sql);
         }
     }

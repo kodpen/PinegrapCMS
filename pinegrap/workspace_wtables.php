@@ -108,6 +108,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $back = $self_url . '?id=' . (int) $result['table_id'] . ws_wtable_starter_view_query($starter);
                 } else {
                     $refused($result);
+                    $_SESSION['software']['ws_wtable_typed'] = ws_wtable_screen_typed($_POST, $result);
                     $back = $self_url;
                 }
 
@@ -121,6 +122,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $back = $self_url . '?id=' . (int) $result['table_id'] . '#ws-wt-columns';
             } else {
                 $refused($result);
+                $_SESSION['software']['ws_wtable_typed'] = ws_wtable_screen_typed($_POST, $result);
                 $back = $self_url;
             }
 
@@ -128,7 +130,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         case 'table_update':
             $result = ws_wtable_update($viewer, $table, array('name' => $field('name'), 'description' => $field('description')));
-            $result['ok'] ? $liveform->add_notice(h(lang('The table was saved.'))) : $refused($result);
+
+            if ($result['ok']) {
+                $liveform->add_notice(h(lang('The table was saved.')));
+            } else {
+                $refused($result);
+                $_SESSION['software']['ws_wtable_typed'] = ws_wtable_screen_typed($_POST, $result);
+                $back .= '#ws-wt-details';
+            }
+
             break;
 
         case 'table_delete':
@@ -213,6 +223,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!$result['ok'] && $table) {
                 $_SESSION['software']['ws_wtable_retype'] = ws_wtable_screen_column_refused($table, $column, $result)
                     + array('flows' => ws_wtable_retype_flows_state($result, $_POST));
+                $_SESSION['software']['ws_wtable_typed'] = ws_wtable_screen_typed($_POST, $result, true);
             }
 
             $back .= '#ws-wt-columns';
@@ -524,6 +535,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 if (!$checked || !$checked['ok']) {
                     $liveform->add_error(h($checked ? ws_wtable_screen_error_text($checked['error']) : lang('Choose at least one column to fill.')));
+                    $_SESSION['software']['ws_wtable_typed'] = ws_wtable_screen_typed($_POST, $checked ? $checked : array(), !$checked);
                     $back = $table_url . '&import=1#ws-wt-import';
                     break;
                 }
@@ -548,6 +560,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 if (!$checked || !$checked['ok']) {
                     $liveform->add_error(h($checked ? (isset($checked['column']) ? $checked['column'] . ': ' : '') . ws_wtable_screen_error_text($checked['error']) : lang('Choose at least one column to fill.')));
+                    $_SESSION['software']['ws_wtable_typed'] = ws_wtable_screen_typed($_POST, $checked ? $checked : array(), !$checked);
                     $back = $self_url . '?import=1#ws-wt-import';
                     break;
                 }
@@ -556,6 +569,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 if (!$result['ok']) {
                     $liveform->add_error(h((isset($result['column']) ? $result['column'] . ': ' : '') . ws_wtable_screen_error_text($result['error'])));
+                    $_SESSION['software']['ws_wtable_typed'] = ws_wtable_screen_typed($_POST, $result);
                     $back = $self_url . '?import=1#ws-wt-import';
                     break;
                 }
@@ -689,6 +703,10 @@ unset($_SESSION['software']['ws_wtable_row']);
 $retype_state = (isset($_SESSION['software']['ws_wtable_retype']) && is_array($_SESSION['software']['ws_wtable_retype'])) ? $_SESSION['software']['ws_wtable_retype'] : null;
 
 unset($_SESSION['software']['ws_wtable_retype']);
+
+$typed_state = (isset($_SESSION['software']['ws_wtable_typed']) && is_array($_SESSION['software']['ws_wtable_typed'])) ? $_SESSION['software']['ws_wtable_typed'] : null;
+
+unset($_SESSION['software']['ws_wtable_typed']);
 
 $table_id = (is_string($_GET['id'] ?? null) && ((int) $_GET['id'] > 0)) ? (int) $_GET['id'] : 0;
 $table = ($table_id > 0) ? ws_wtable_for($viewer, $table_id) : null;
@@ -935,8 +953,8 @@ if ($kept) {
     <div class="card mb-5 border-primary" id="ws-wt-import">
         <div class="card-header"><h2 class="h6 mb-0"><i class="bi bi-file-earmark-arrow-up me-1" aria-hidden="true"></i>'
             . h($kept['note']
-                ? lang(array('string' => '{var:1} rows from the note “{var:2}”', 'vars' => array(count($kept['rows']), $kept['file'])))
-                : lang(array('string' => '{var:1} rows from “{var:2}”', 'vars' => array(count($kept['rows']), $kept['file'])))) . '</h2></div>
+                ? lang(array('string' => '{var:1} row{suffix:1} from the note “{var:2}”', 'vars' => array(count($kept['rows']), $kept['file']), 'suffix' => (count($kept['rows']) === 1) ? '' : 's'))
+                : lang(array('string' => '{var:1} row{suffix:1} from “{var:2}”', 'vars' => array(count($kept['rows']), $kept['file']), 'suffix' => (count($kept['rows']) === 1) ? '' : 's'))) . '</h2></div>
         <div class="card-body">
             ' . ($kept['more'] ? '<div class="alert theme-warning small py-3">' . h(lang(array('string' => 'The file has more rows than a table holds: only the first {var:1} are read.', 'vars' => ws_wtable_limits()['rows']))) . '</div>' : '') . (($read_as = pg_csv_read_text($kept['set'])) !== '' ? '
             <p class="small mb-2" id="ws-wt-import-set"><i class="bi bi-fonts me-1" aria-hidden="true"></i>' . h($read_as) . '</p>' : '') . '
@@ -983,7 +1001,7 @@ if ($report) {
         <div class="card-header"><h2 class="h6 mb-0"><i class="bi bi-file-earmark-check me-1" aria-hidden="true"></i>'
             . h(ws_wtable_import_report_text($report)) . '</h2></div>
         <div class="card-body small">
-            ' . ((int) $report['refused_count'] > 0 ? '<p class="fg-danger mb-3">' . h(lang(array('string' => '{var:1} rows were refused (the header is row 1):', 'vars' => (int) $report['refused_count']))) . '</p><ul class="mb-0">' . $lines . '</ul>'
+            ' . ((int) $report['refused_count'] > 0 ? '<p class="fg-danger mb-3">' . h((((int) $report['refused_count'] === 1) ? lang('1 row was refused (the header is row 1):') : lang(array('string' => '{var:1} rows were refused (the header is row 1):', 'vars' => (int) $report['refused_count'])))) . '</p><ul class="mb-0">' . $lines . '</ul>'
                 . ((int) $report['refused_count'] > count((array) $report['refused']) ? '<p class="fg-secondary mt-3 mb-0">' . h(lang('Only the first 100 are listed.')) . '</p>' : '')
                 : '<p class="mb-0">' . h(lang('No row was refused.')) . '</p>') . '
             ' . (!empty($report['more']) ? '<p class="fg-warning mt-3 mb-0">' . h(lang(array('string' => 'The file has more rows than a table holds: only the first {var:1} are read.', 'vars' => ws_wtable_limits()['rows']))) . '</p>' : '') . '
@@ -1915,7 +1933,7 @@ if (!$table) {
 
             $more = (int) $retype_state['count'] - count((array) $retype_state['faults']);
             $faults = ((int) $retype_state['count'] === 0) ? '' : '<div class="alert theme-danger small mt-3" role="alert" id="ws-wt-retype-' . (int) $column_id . '">'
-                . '<p class="fw-semibold mb-2">' . h(lang(array('string' => '{var:1} cells do not fit the new type:', 'vars' => (int) $retype_state['count']))) . '</p>'
+                . '<p class="fw-semibold mb-2">' . h((((int) $retype_state['count'] === 1) ? lang('1 cell does not fit the new type:') : lang(array('string' => '{var:1} cells do not fit the new type:', 'vars' => (int) $retype_state['count'])))) . '</p>'
                 . '<ul class="mb-0">' . $items . '</ul>'
                 . (($more > 0) ? '<p class="mb-0 mt-2">' . h(lang(array('string' => 'And {var:1} more.', 'vars' => $more))) . '</p>' : '')
                 . '</div>';
@@ -2225,8 +2243,8 @@ if (!$table) {
     <div class="card mb-5" id="ws-wt-board">
         <div class="card-header d-flex flex-wrap align-items-center gap-3"><h2 class="h6 mb-0 flex-grow-1"><i class="bi bi-kanban me-1" aria-hidden="true"></i>'
             . h($query_on && !empty($query['where'])
-                ? lang(array('string' => '{var:1} of {var:2} rows', 'vars' => array(count((array) $query_rows), (int) $table['row_count'])))
-                : lang(array('string' => '{var:1} rows', 'vars' => (int) $table['row_count']))) . '</h2>' . $by . '</div>
+                ? lang(array('string' => '{var:1} of {var:2} row{suffix:2}', 'vars' => array(count((array) $query_rows), (int) $table['row_count']), 'suffix' => array('', ((int) $table['row_count'] === 1) ? '' : 's')))
+                : lang(array('string' => '{var:1} row{suffix:1}', 'vars' => (int) $table['row_count'], 'suffix' => ((int) $table['row_count'] === 1) ? '' : 's'))) . '</h2>' . $by . '</div>
         <div class="card-body ws-wt-board"><div class="small fg-secondary">' . h(lang('Loading…')) . '</div></div>
     </div>';
 
@@ -2338,8 +2356,8 @@ if (!$table) {
         <div class="card mb-5" id="ws-wt-gallery">
             <div class="card-header d-flex flex-wrap align-items-center gap-3"><h2 class="h6 mb-0 flex-grow-1"><i class="bi bi-grid-3x2-gap me-1" aria-hidden="true"></i>'
                 . h($query_on && !empty($query['where'])
-                    ? lang(array('string' => '{var:1} of {var:2} rows', 'vars' => array($gallery_count, (int) $table['row_count'])))
-                    : lang(array('string' => '{var:1} rows', 'vars' => (int) $table['row_count']))) . '</h2>' . $by . '</div>
+                    ? lang(array('string' => '{var:1} of {var:2} row{suffix:2}', 'vars' => array($gallery_count, (int) $table['row_count']), 'suffix' => array('', ((int) $table['row_count'] === 1) ? '' : 's')))
+                    : lang(array('string' => '{var:1} row{suffix:1}', 'vars' => (int) $table['row_count'], 'suffix' => ((int) $table['row_count'] === 1) ? '' : 's'))) . '</h2>' . $by . '</div>
             <div class="card-body">' . $gallery_body . '</div>
         </div>
         ' . $row_form;
@@ -2392,8 +2410,8 @@ if (!$table) {
         <div class="card mb-5" id="ws-wt-rows">
             <div class="card-header d-flex align-items-center gap-3"><h2 class="h6 mb-0 flex-grow-1"><i class="bi bi-table me-1" aria-hidden="true"></i>'
                 . h($query_on && !empty($query['where'])
-                    ? lang(array('string' => '{var:1} of {var:2} rows', 'vars' => array(count((array) $query_rows), (int) $table['row_count'])))
-                    : lang(array('string' => '{var:1} rows', 'vars' => (int) $table['row_count']))) . '</h2></div>
+                    ? lang(array('string' => '{var:1} of {var:2} row{suffix:2}', 'vars' => array(count((array) $query_rows), (int) $table['row_count']), 'suffix' => array('', ((int) $table['row_count'] === 1) ? '' : 's')))
+                    : lang(array('string' => '{var:1} row{suffix:1}', 'vars' => (int) $table['row_count'], 'suffix' => ((int) $table['row_count'] === 1) ? '' : 's'))) . '</h2></div>
             <div class="card-body' . (empty($rows_grid) ? '' : ' p-0') . '">' . $rows_body . '</div>
         </div>
         ' . $row_form;
@@ -2594,7 +2612,8 @@ $shell . '
 </div>
 </div>
 </main>
-' . get_date_picker_format() . pg_fields_script() . '
+' . get_date_picker_format() . pg_fields_script() . (($typed_state && ((int) $typed_state['table'] === ($table ? (int) $table['id'] : 0))) ? '
+<script type="application/json" id="ws-wt-typed">' . str_replace('</', '<\\/', (string) pg_json_encode_answer($typed_state)) . '</script>' : '') . '
 <script>
 (function () {
 
@@ -3063,6 +3082,59 @@ $shell . '
         });
     }
     if (type) { type.addEventListener("change", showOptions); showOptions(); }
+
+    // A form the server refused: what was typed goes back into it by field
+    // name, the field at fault is marked, and a window it stands in opens
+    // again (a drawer opens by the hash of the address).
+    function typedBack(typed) {
+        var has = Object.prototype.hasOwnProperty;
+        var form = Array.prototype.filter.call(document.forms, function (item) {
+            var column = item.elements.wt_column;
+            return item.elements.wt_action && item.elements.wt_action.value === typed.action
+                && Number(column ? column.value : 0) === typed.column
+                && Array.prototype.some.call(item.elements, function (field) { return field.type !== "hidden" && has.call(typed.values, field.name); });
+        })[0];
+        if (!form) { return; }
+        // The type first: the options of the others are disabled by it.
+        var fields = Array.prototype.slice.call(form.elements).filter(function (field) {
+            return field.name && ["hidden", "file", "submit", "button", "fieldset"].indexOf(field.type) === -1;
+        }).sort(function (a, b) { return Number(b.name === "type") - Number(a.name === "type"); });
+        fields.forEach(function (field) {
+            if (field.matches(":disabled")) { return; }
+            if (field.type === "checkbox") {
+                field.checked = typed.values[field.name] === field.value;
+            } else if (has.call(typed.values, field.name)) {
+                field.value = typed.values[field.name];
+            } else {
+                return;
+            }
+            field.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+        var fault = typed.field ? fields.filter(function (field) { return field.name === typed.field; })[0] : null;
+        if (fault) { fault.setAttribute("aria-invalid", "true"); }
+        if (typed.text) {
+            var line = document.createElement("div");
+            line.id = "ws-wt-typed-refused";
+            line.textContent = typed.text;
+            if (fault) {
+                line.className = "pg-field-help pg-field-error";
+                fault.setAttribute("aria-describedby", ((fault.getAttribute("aria-describedby") || "") + " " + line.id).trim());
+                fault.insertAdjacentElement("afterend", line);
+            } else {
+                line.className = "alert theme-danger small";
+                line.setAttribute("role", "alert");
+                (form.querySelector(".dialog-body") || form).insertAdjacentElement("afterbegin", line);
+            }
+        }
+        var host = form.closest("dialog.dialog");
+        if (host && window.pgUI) {
+            window.pgUI.ready(function () {
+                window.pgUI.dialog.show(host).then(function () { if (fault) { fault.focus(); } });
+            });
+        }
+    }
+    var typedNote = document.getElementById("ws-wt-typed");
+    if (typedNote) { typedBack(JSON.parse(typedNote.textContent)); }
 
 })();
 </script>' . $board_script . $grid_script . $list_script . output_footer();

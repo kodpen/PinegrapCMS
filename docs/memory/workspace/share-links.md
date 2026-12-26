@@ -19,7 +19,7 @@ description: Share by link (SL1-SL6, BD12): an agent channel's file, note, table
 - An application with an allowed agent row in the channel, by `POST /workspace/messages/{id}/share-links` or its MCP tool, at once and without a card: making a link changes no record (`agent-risk-tiers.md`).
 
 ## What does the address answer?
-- No sign-in, no cookie, nothing else listed. Every fault (bad shape, unknown, ended, taken back, closed) is one 404 line "This link is not valid."; a token no row has counts against the address in the firewall.
+- No sign-in, no cookie, nothing else listed. Every fault (bad shape, unknown, ended, taken back, closed) is one 404 answer on the site's notice page (`pg_secure_card()`, "This link is not valid." and one sentence, the same for all: it never tells whether a link was there; #21301); a token no row has counts against the address in the firewall.
 - A file: its bytes, a picture inline, anything a browser could run as a download. A note, a table, a checklist: a read-only page with tags as plain names; `&raw=1` gives a note's or a checklist's Markdown and a table's CSV.
 - Headers `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer`, `Cache-Control: private, no-store`. An open is counted once a minute a link at most.
 

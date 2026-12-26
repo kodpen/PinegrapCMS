@@ -1781,7 +1781,7 @@ function ws_poll_close($viewer, $poll)
         // their question, and it is theirs to change if it turns out wrong.
         // An agent's poll is answered in the agent's name, so the result never
         // reads as a decision of the person the agent acts for.
-        $body = lang(array('string' => 'Poll result: **{var:1}** ({var:2} of {var:3} voters) - {var:4}', 'vars' => array($winners[0], $top, $voters, $question)));
+        $body = lang(array('string' => 'Poll result: **{var:1}** ({var:2} of {var:3} voter{suffix:3}) - {var:4}', 'vars' => array($winners[0], $top, $voters, $question), 'suffix' => array('', '', ((int) $voters === 1) ? '' : 's')));
         $app_id = ws_message_app_id($poll['message_id']);
 
         // A disabled account keeps its role and rights, so it is still a
@@ -1795,7 +1795,7 @@ function ws_poll_close($viewer, $poll)
             $result_id = ws_message_system($channel['id'], $body);
         }
     } elseif (count($winners) > 1) {
-        $result_id = ws_message_system($channel['id'], lang(array('string' => 'The poll ended in a tie between {var:1} ({var:2} votes each) - {var:3}', 'vars' => array(implode(', ', $winners), $top, $question))));
+        $result_id = ws_message_system($channel['id'], lang(array('string' => 'The poll ended in a tie between {var:1} ({var:2} vote{suffix:2} each) - {var:3}', 'vars' => array(implode(', ', $winners), $top, $question), 'suffix' => array('', ((int) $top === 1) ? '' : 's'))));
     } else {
         $result_id = ws_message_system($channel['id'], lang(array('string' => 'The poll closed without a vote - {var:1}', 'vars' => $question)));
     }

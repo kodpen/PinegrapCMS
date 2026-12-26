@@ -999,8 +999,7 @@ function erp_alert_profit_loss($today = null)
 /**
  * The notice of a repeating invoice that needs somebody: its last invoice was
  * written, one could not be written, one was left out in a locked period, or
- * it stopped with the invoice it repeats. No switch of its own: it comes with
- * the repeat. A date that waits is tried again by every run and told once.
+ * it stopped with the invoice it repeats.
  *
  * @param int    $recurrence_id
  * @param string $kind  ended | failed | skipped | stopped
@@ -1009,41 +1008,46 @@ function erp_alert_profit_loss($today = null)
  */
 function erp_alert_invoice_repeat($recurrence_id, $kind, $date)
 {
-    if (((string) $kind === 'failed') && ((int) db_value("SELECT COUNT(*) FROM notifications
-        WHERE action = 'erp_invoice_repeat' AND title = 'failed' AND form_id = '" . (int) $recurrence_id . "' AND order_total = '" . escape((string) $date) . "'") > 0)) {
-        return 0;
-    }
-
-    // title is the kind, form_id the repeat and order_total the date; the
-    // account and the invoice are read when the bell is drawn
-    // (includes/notifications.php).
-    return erp_alert_create(array(
-        'action' => 'erp_invoice_repeat',
-        'type' => ((string) $kind === 'ended') ? 'info' : 'warning',
-        'title' => (string) $kind,
-        'form_id' => (int) $recurrence_id,
-        'order_total' => (string) $date,
-        'user' => 'system',
-    ), false);
+    return erp_alert_repeat('erp_invoice_repeat', $recurrence_id, $kind, $date);
 }
 
 /**
- * The notice of a repeating expense left out because the books are locked for
- * its day. The run moves the repeat past the date before it tells, so each
- * date is told once. No switch of its own: it comes with the repeat.
+ * The same notice of a repeating expense. It has no "stopped": the cancel of
+ * the expense it repeats stops it and says so on the screen.
  *
  * @param int    $recurrence_id
- * @param string $date  Y-m-d, the date left out
+ * @param string $kind  ended | failed | skipped
+ * @param string $date  Y-m-d, the date the run was at
  * @return int  The notification's id, 0 when none was written
  */
-function erp_alert_expense_repeat($recurrence_id, $date)
+function erp_alert_expense_repeat($recurrence_id, $kind, $date)
 {
-    // As erp_alert_invoice_repeat(): title is the kind, form_id the repeat
-    // and order_total the date; the expense is read when the bell is drawn.
+    return erp_alert_repeat('erp_expense_repeat', $recurrence_id, $kind, $date);
+}
+
+/**
+ * The bell row of a repeat. No switch of its own: it comes with the repeat. A
+ * date that waits is tried again by every run and told once.
+ *
+ * @param string $action  erp_invoice_repeat | erp_expense_repeat
+ * @param int    $recurrence_id
+ * @param string $kind
+ * @param string $date  Y-m-d
+ * @return int  The notification's id, 0 when none was written
+ */
+function erp_alert_repeat($action, $recurrence_id, $kind, $date)
+{
+    if (((string) $kind === 'failed') && ((int) db_value("SELECT COUNT(*) FROM notifications
+        WHERE action = '" . escape($action) . "' AND title = 'failed' AND form_id = '" . (int) $recurrence_id . "' AND order_total = '" . escape((string) $date) . "'") > 0)) {
+        return 0;
+    }
+
+    // title is the kind, form_id the repeat and order_total the date; what
+    // is repeated is read when the bell is drawn (includes/notifications.php).
     return erp_alert_create(array(
-        'action' => 'erp_expense_repeat',
-        'type' => 'warning',
-        'title' => 'skipped',
+        'action' => (string) $action,
+        'type' => ((string) $kind === 'ended') ? 'info' : 'warning',
+        'title' => (string) $kind,
         'form_id' => (int) $recurrence_id,
         'order_total' => (string) $date,
         'user' => 'system',

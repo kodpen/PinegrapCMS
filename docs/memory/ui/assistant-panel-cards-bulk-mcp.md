@@ -16,7 +16,7 @@ module: assistant_panel
 - Done, the quiet line is the channel's result sentence ("30 changed · 8 left as they were · 2 could not be changed").
 
 ## What does an MCP call's card show?
-- "@server · Tool call: the tool", its arguments as rows, the warning ("This runs create_issue on @linear with your own account."), the quiet line "Runs with your own account on @linear.", then Apply and Dismiss.
+- "@server · Tool call: the tool", its arguments as rows, "This cannot be undone." in its first sentence, the warning ("This runs create_issue on @linear with your own account."), the quiet line "Runs with your own account on @linear.", then Apply and Dismiss.
 - With no account connected: the sentence "Connect your own account to @linear to run it: the call runs with it." (`blocked`) and no Apply. The channel's "Connect my account" button is not on the talk's card.
 
 ## Tests?

@@ -2823,7 +2823,7 @@
     function templateCard(template, into) {
         var start = KINDS[template.start];
         var drawn = offerCard(template, template.graph.nodes.map(function (node) { return K.flowIcon(node.kind); }), start ? t(start.name) : '',
-            [t('fl_tpl_boxes', template.boxes)].concat(template.threads ? [t('fl_tpl_threads', template.threads)] : []), template.saved ? savedMark(template) : null);
+            [(template.boxes === 1) ? t('fl_tpl_boxes_one') : t('fl_tpl_boxes', template.boxes)].concat(template.threads ? [t('fl_tpl_threads', template.threads)] : []), template.saved ? savedMark(template) : null);
         var card = drawn.card;
         var use = drawn.use;
 
@@ -4615,7 +4615,7 @@
             // published: that flow is published anew.
             var resume = K.button('menu-item pg-link-body-emphasis', t('fl_resume'), 'bi-play-circle');
 
-            resume.addEventListener('click', function () { act('ws_flow_resume', resume, t('fl_resumed')); });
+            resume.addEventListener('click', function () { resumeFlow(resume); });
             menu.appendChild(el('li')).appendChild(resume);
         }
 
@@ -8646,7 +8646,7 @@
         };
 
         fact(t('fl_side_start'), start ? t(kindOf(start).name) : t('fl_side_start_none'));
-        fact(t('fl_side_size'), t('fl_side_counts', state.graph.nodes.length, state.graph.edges.length));
+        fact(t('fl_side_size'), t((state.graph.nodes.length === 1) ? 'fl_side_counts_one' : 'fl_side_counts', state.graph.nodes.length, state.graph.edges.length));
 
         if (last) {
             var flag = el('dd', '');
@@ -9053,7 +9053,7 @@
             on.appendChild(el('span', 'fg-secondary', t('fl_side_after')));
 
             if (links.after.length > 1) {
-                on.appendChild(el('span', '', t('fl_side_boxes', links.after.length)));
+                on.appendChild(el('span', '', (links.after.length === 1) ? t('fl_side_boxes_one') : t('fl_side_boxes', links.after.length)));
             } else {
                 on.appendChild(nameText(next));
             }
@@ -9433,7 +9433,7 @@
         });
         head.appendChild(fold);
         head.appendChild(name);
-        head.appendChild(el('span', 'pg-text-meta wsf-frame-count', t('fl_boxes_count', count)));
+        head.appendChild(el('span', 'pg-text-meta wsf-frame-count', (count === 1) ? t('fl_boxes_count_one') : t('fl_boxes_count', count)));
 
         if (addable()) {
             var remove = K.button('pg-icon-button pg-icon-button-sm wsf-frame-remove', '', 'bi-x-lg', t('fl_frame_remove'));
@@ -9831,7 +9831,7 @@
             ui.several.appendChild(button);
         };
 
-        ui.several.appendChild(el('span', 'pg-text-meta wsf-several-count', t('fl_boxes_count', nodes.length)));
+        ui.several.appendChild(el('span', 'pg-text-meta wsf-several-count', (nodes.length === 1) ? t('fl_boxes_count_one') : t('fl_boxes_count', nodes.length)));
 
         if (addable()) {
             tool('fl_duplicate', 'bi-copy', duplicateBoxes);
@@ -9889,7 +9889,7 @@
             ui.viewport.focus({ preventScroll: true });
         }
 
-        announce(t(done, made.nodes.length));
+        announce((made.nodes.length === 1) ? t(done[0]) : t(done[1], made.nodes.length));
     }
 
     // Duplicate (Ctrl+D): the boxes chosen with the arrows and threads
@@ -9909,7 +9909,7 @@
         var clip = clipOf(state.graph.nodes, state.graph.edges, ids);
         var xs = clip.nodes.map(function (node) { return node.x; });
 
-        addClip(clip, Math.max.apply(null, xs) + BOX_W + GRID * 2 - Math.min.apply(null, xs), true, 'fl_duplicated_boxes');
+        addClip(clip, Math.max.apply(null, xs) + BOX_W + GRID * 2 - Math.min.apply(null, xs), true, ['fl_duplicated_boxes_one', 'fl_duplicated_boxes']);
     }
 
     // Copy (Ctrl+C): the boxes chosen kept in the browser, with the flow
@@ -9932,8 +9932,10 @@
             return true;
         }
 
-        K.toast(t('fl_copied', ids.length), 'secondary');
-        announce(t('fl_copied', ids.length));
+        var copied = (ids.length === 1) ? t('fl_copied_one') : t('fl_copied', ids.length);
+
+        K.toast(copied, 'secondary');
+        announce(copied);
 
         return true;
     }
@@ -9953,7 +9955,7 @@
             return false;
         }
 
-        addClip(clip, 0, clip.flow === state.flow.id, 'fl_pasted');
+        addClip(clip, 0, clip.flow === state.flow.id, ['fl_pasted_one', 'fl_pasted']);
 
         return true;
     }
@@ -9974,7 +9976,7 @@
         state.selected = null;
         canvas.choose([]);
         changed(true);
-        announce(t('fl_removed_boxes', ids.length));
+        announce((ids.length === 1) ? t('fl_removed_boxes_one') : t('fl_removed_boxes', ids.length));
         ui.viewport.focus({ preventScroll: true });
     }
 
@@ -10187,7 +10189,11 @@
         });
 
         title.setAttribute('data-refocus', 'title-' + node.id);
-        box.appendChild(field(t('fl_title'), title));
+
+        // The quick setup makes a start box with no title of its own.
+        if (!settingsOnly || !KINDS[node.kind] || (KINDS[node.kind].group !== 'start')) {
+            box.appendChild(field(t('fl_title'), title));
+        }
 
         if (node.kind === 'manual') {
             var subject = K.select([['', t('fl_subject_none')]].concat((FL.subjects || []).map(function (item) { return [item.key, item.label]; })), config.subject || '');
@@ -11268,9 +11274,25 @@
         }, true));
     }
 
+    // Does the box call an outside address the owner before knew? From a
+    // take-over until the new owner publishes, while the address is the one
+    // of the published version.
+    function outsideKnown(node) {
+        var published = (state.flow && state.flow.graph && state.flow.graph.nodes) || [];
+
+        return !!(state.edit && state.flow && state.flow.outside_known) && (['webhook', 'web_check'].indexOf(node.kind) !== -1) && !!node.config.url
+            && published.some(function (item) { return (item.id === node.id) && (item.config.url === node.config.url); });
+    }
+
     // A webhook or a web check: the https address, then what each needs.
     function urlFields(box, node) {
         var config = node.config;
+        var known = el('p', 'pg-field-help mb-0');
+        // Follows the address and the text as they are typed.
+        var tellKnown = function () {
+            known.hidden = !outsideKnown(node);
+            known.textContent = ((node.kind === 'webhook') && config.text) ? t('fl_outside_known_sent') : t('fl_outside_known');
+        };
 
         if (node.kind === 'webhook') {
             // A number of a box before may go into the path or query; only
@@ -11278,6 +11300,7 @@
             // refuses one there).
             var address = valueField(node, t('fl_url'), config.url, 2000, function (value) {
                 config.url = value.trim();
+                tellKnown();
                 refreshNode(node);
             }, false, t('fl_hook_url_help'), function (item) {
                 return item.value.type === 'number';
@@ -11287,9 +11310,13 @@
         } else {
             box.appendChild(field(t('fl_url'), textInput(config.url, 2000, function (value) {
                 config.url = value.trim();
+                tellKnown();
                 refreshNode(node);
             }), t('fl_url_help')));
         }
+
+        box.lastChild.appendChild(known);
+        tellKnown();
 
         if (node.kind === 'webhook') {
             var format = K.select([['generic', t('fl_hook_generic')], ['text', t('fl_hook_text')], ['discord', t('fl_hook_discord')]], config.format || 'generic');
@@ -11301,6 +11328,7 @@
             box.appendChild(field(t('fl_hook_format'), format, t('fl_hook_help')));
             box.appendChild(valueField(node, t('fl_post_body'), config.text, 4000, function (value) {
                 config.text = value;
+                tellKnown();
                 refreshNode(node);
             }, true));
 
@@ -12698,16 +12726,20 @@
         var tools = el('div', 'd-flex flex-wrap gap-2 mt-2');
         var copy = K.lookButton('pg-button pg-button-quiet pg-button-sm', t('fl_copy'), 'bi-clipboard');
         var renew = K.lookButton('pg-button pg-button-quiet pg-button-sm', t('fl_web_address_make'), 'bi-arrow-repeat');
+        var known = el('p', 'small fg-warning mt-2 mb-0');
         var show = function (address) {
             url.value = address || '';
             url.placeholder = t('fl_web_address_none');
             copy.hidden = !address;
+            // The line stays until the address is renewed after a take-over.
+            known.hidden = !address || !flow.web_known;
             renew.lastChild.textContent = address ? t('fl_web_address_renew') : t('fl_web_address_make');
         };
         var make = function () {
             renew.disabled = true;
             K.api('ws_flow_web_address', { flow_id: flow.id, renew: 1 }).then(function (data) {
                 renew.disabled = false;
+                flow.web_known = '';
                 show(data.url);
             }).catch(function (error) {
                 renew.disabled = false;
@@ -12742,6 +12774,9 @@
         });
         var holder = field(t('fl_web_address'), url, t('fl_web_address_help'));
 
+        known.appendChild(K.icon('bi-exclamation-triangle'));
+        known.appendChild(document.createTextNode(' ' + t('fl_web_known_line')));
+        holder.appendChild(known);
         tools.appendChild(copy);
         tools.appendChild(renew);
         holder.appendChild(tools);
@@ -14777,6 +14812,28 @@
         assistChecksNote(box);
     }
 
+    // The job of a ready setup in the quick setup (flow_quick_assist.php):
+    // the preset sets the rest, so only the instruction and the channel the
+    // work card goes to are asked.
+    function assistBrief(node) {
+        var config = node.config;
+        var box = el('div', 'wsf-form');
+        var report = channelPick(config, t('fl_post_pick'));
+
+        report.setAttribute('data-refocus', 'assist-report-' + node.id);
+        report.addEventListener('change', function () {
+            config.channel_id = parseInt(report.value, 10) || 0;
+            refreshNode(node);
+        });
+        box.appendChild(valueField(node, t('fl_quick_assist_do'), config.instruction || '', 4000, function (value) {
+            config.instruction = value;
+            refreshNode(node);
+        }, true, t('fl_quick_assist_help')));
+        box.appendChild(channelChoice(t('fl_assist_report'), report, config));
+
+        return box;
+    }
+
     // The note under the instruction: its lines starting with "[ ]" are a
     // checklist the assistant marks for each record (assist_record_new.php).
     // The instruction's field is found by its caption, as it is drawn by
@@ -16186,9 +16243,18 @@
         var input;
 
         if (meta.kind === 'enum') {
-            input = K.select((meta.values || []).map(function (item) {
+            var offered = (meta.values || []).map(function (item) {
                 return [item, (meta.labels && meta.labels[item]) ? meta.labels[item] : item];
-            }), value);
+            });
+            var kept = (value === null || value === undefined) ? '' : String(value);
+
+            // A value that is none of the choices is said as it is, nothing
+            // chosen among them: the browser would show the first choice.
+            if ((meta.values || []).map(String).indexOf(kept) === -1) {
+                offered.unshift([kept, (kept === '') ? t('fl_cond_value_pick') : kept]);
+            }
+
+            input = K.select(offered, kept);
             input.addEventListener('change', function () { onChange(input.value); });
         } else if (meta.kind === 'bool') {
             input = K.select([['1', t('fl_change_yes')], ['0', t('fl_change_no')]], (value === true || value === 1 || value === '1') ? '1' : '0');
@@ -17991,12 +18057,60 @@
             }
 
             var n = (state.flow.version || 0) + 1;
+            var known = webAddressAsked(startNode(), state.graph.nodes);
 
-            K.ask(t('fl_publish_ask', n), t('fl_publish_do', n)).then(function (yes) {
+            K.ask(t('fl_publish_ask', n), t('fl_publish_do', n), false, known && known.words, known).then(function (yes) {
                 if (yes) {
-                    act('ws_flow_publish', ui.publish, t('fl_published', n));
+                    act('ws_flow_publish', ui.publish, t('fl_published', n), known ? yes : '');
                 }
             });
+        });
+    }
+
+    // What becomes of the web address after the flow was taken over, asked
+    // once, before the flow goes live: the owner before knew it. null where
+    // nothing is asked (start: the start box of what goes live, nodes: its
+    // boxes, of which those that call an outside address the owner before
+    // knew are counted).
+    function webAddressAsked(start, nodes) {
+        var outside = nodes.filter(outsideKnown).length;
+        var words = el('div');
+
+        if ((state.flow.web_known !== 'owed') || !start || (start.kind !== 'web')) {
+            return null;
+        }
+
+        words.appendChild(el('p', 'mb-0', t('fl_web_known_ask')));
+
+        if (outside) {
+            words.appendChild(el('p', 'pg-field-help mb-0', t('fl_outside_known_ask', outside)));
+        }
+
+        return {
+            words: words,
+            answers: [
+                { value: 'renew', label: t('fl_web_address_renew'), help: t('fl_web_known_renew'), fill: true },
+                { value: 'keep', label: t('fl_web_known_keep'), help: t('fl_web_known_keep_help') }
+            ]
+        };
+    }
+
+    // Resume asks nothing of its own; the web address of an owner before is
+    // asked about as Publish asks.
+    function resumeFlow(control) {
+        var nodes = (state.flow.graph && state.flow.graph.nodes) || [];
+        var known = webAddressAsked(nodes.filter(function (node) { return node.kind === 'web'; })[0], nodes);
+
+        if (!known) {
+            act('ws_flow_resume', control, t('fl_resumed'));
+
+            return;
+        }
+
+        K.ask(t('fl_resume_ask'), t('fl_resume'), false, known.words, known).then(function (yes) {
+            if (yes) {
+                act('ws_flow_resume', control, t('fl_resumed'), yes);
+            }
         });
     }
 
@@ -18005,7 +18119,9 @@
     // saved stop it. A change made while the request runs stays on the
     // screen and is saved as usual: the answer then brings only the flow's
     // new status and version, not its draft.
-    function act(action, control, done) {
+    // answer: what becomes of a web address the owner before knew
+    // (webAddressAsked()), '' where nothing was asked.
+    function act(action, control, done, answer) {
         var flow = state.flow;
 
         control.disabled = true;
@@ -18024,7 +18140,7 @@
 
             var mark = state.changes;
 
-            return K.api(action, { flow_id: flow.id, draft_rev: flow.draft_rev }).then(function (data) {
+            return K.api(action, { flow_id: flow.id, draft_rev: flow.draft_rev, web_address: answer || '' }).then(function (data) {
                 if (state.flow !== flow) {
                     listEntry(data.flow);
                 } else if ((state.changes !== mark) || state.dirty || state.saving) {
@@ -18034,6 +18150,8 @@
                     // How the live version starts decides Run or Run now.
                     flow.start = data.flow.start;
                     flow.run_now = data.flow.run_now;
+                    flow.web_known = data.flow.web_known;
+                    flow.outside_known = data.flow.outside_known;
                     // Its row's start words follow the live version.
                     flow.start_text = data.flow.start_text;
                     flow.changed = true;
@@ -18053,13 +18171,17 @@
                     });
                 }
 
-                K.toast(done, 'success');
+                K.toast(done + ((answer === 'renew') ? ' ' + t('fl_web_known_renewed') : ''), 'success');
             });
         }).catch(function (error) {
             control.disabled = false;
 
             if (error.field === 'changed_meanwhile') {
                 conflict(error.message);
+            } else if (error.field === 'web_address') {
+                // Taken over since the flow was opened here: the next press asks.
+                flow.web_known = 'owed';
+                K.fail(error);
             } else {
                 K.fail(error);
             }
@@ -22240,6 +22362,8 @@
 
             Array.prototype.slice.call(arguments, 1).forEach(function (value, index) {
                 text = text.split('{' + (index + 1) + '}').join(String(value));
+                // {s1}: the English plural's ending beside the count {1}.
+                text = text.split('{s' + (index + 1) + '}').join((String(value) === '1') ? '' : 's');
             });
 
             return text;
@@ -22414,6 +22538,8 @@
     //   graph     the graph the box is in ({ nodes, edges }), whose earlier
     //             boxes give the values it may write in; changed in place
     //   node      the box's id
+    //   brief     an assistant's job as a ready setup brings it: only what
+    //             it should do and where it reports (assistBrief())
     //   flows     the flows a box may start (state.flows' shape), else the
     //             editor's list
     //   boot      people, channels, departments, config, else the editor's
@@ -22464,7 +22590,7 @@
 
             formScope(scope, function () {
                 K.clear(host);
-                host.appendChild(nodeForm(node, true));
+                host.appendChild(options.brief ? assistBrief(node) : nodeForm(node, true));
 
                 if (state.refocus) {
                     refocus();

@@ -49,11 +49,28 @@ function test_erp_hours_list_is_day_by_day_and_sums_to_the_lines()
 	pg_assert_same('', $list['error']);
 	pg_assert_same(array(2, 3, 1), array_column($list['rows'], 'id'));
 	pg_assert_same(array(6000, 24000, 36000), array_column($list['rows'], 'amount'));
-	pg_assert_same(array(24000, 24000, 24000), array_column($list['rows'], 'rate'));
+	pg_assert_same(array('240', '240', '240'), array_column($list['rows'], 'rate'));
 	pg_assert_same(66000, $list['amount'], 'the court fee is not hours');
 	pg_assert_same(165, $list['minutes']);
 	pg_assert_same(0, $list['adjusted']);
 	pg_assert_true($list['hourly']);
+}
+
+// A price of the line finer than a hundredth is the rate the hours are worked
+// out and printed with, not its rounded column.
+function test_erp_hours_list_reads_the_exact_price()
+{
+	$line = pg_test_hours_line('task5', 1000, 100, 1, array('unit_price_fine' => '1004500', 'line_total' => 100450));
+	$list = erp_hours_list_rows(array(pg_test_hours_entry(1, 5, 7, 120000)), array($line));
+
+	pg_assert_same('', $list['error']);
+	pg_assert_same(array('1.0045'), array_column($list['rows'], 'rate'));
+	pg_assert_same(-100450, $list['adjusted'], '2,000 hours were worked, 1,000 stand on the line');
+	pg_assert_same(100450, pg_test_hours_sum($list));
+
+	$other = array('unit_price_fine' => '0') + $line;
+	pg_assert_false(erp_hours_list_rows(array(pg_test_hours_entry(1, 5, 7, 120000)), array($line, $other))['hourly'], 'two rates on one line are no hourly rate');
+	pg_assert_contains('erp_price_out($row[\'rate\']', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/hours_list.php'));
 }
 
 // Minutes, a currency without decimals and thousands of odd entries: the
@@ -113,7 +130,7 @@ function test_erp_hours_list_each_person_at_their_rate()
 		array(pg_test_hours_line(ws_task_time_line_key(5, 7), 1, 24000), pg_test_hours_line(ws_task_time_line_key(5, 8), 0.5, 9000))
 	);
 
-	pg_assert_same(array(24000, 9000), array_column($list['rows'], 'rate'));
+	pg_assert_same(array('240', '90'), array_column($list['rows'], 'rate'));
 	pg_assert_same(array(24000, 4500), array_column($list['rows'], 'amount'));
 }
 
@@ -130,7 +147,7 @@ function test_erp_hours_list_says_what_was_changed_on_the_line()
 	pg_assert_same(450, $list['minutes']);
 	pg_assert_same(135000, pg_test_hours_sum($list));
 
-	pg_assert_same(18000, erp_hours_list_rows(array(pg_test_hours_entry(1, 5, 7, 60)), array(pg_test_hours_line('task5', 1, 18000)))['rows'][0]['rate']);
+	pg_assert_same('180', erp_hours_list_rows(array(pg_test_hours_entry(1, 5, 7, 60)), array(pg_test_hours_line('task5', 1, 18000)))['rows'][0]['rate']);
 }
 
 function test_erp_hours_list_is_refused_where_it_could_not_agree()
