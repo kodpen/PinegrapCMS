@@ -343,12 +343,12 @@ function test_workspace_tasks_read_together_cards_and_api_cost_does_not_grow()
 	$run = workspace_tasks_read_together_drawn(<<<'PHP'
 function ws_tasks_rows_seen($me, $draw) { $GLOBALS['ws_membership_generation'] = ($GLOBALS['ws_membership_generation'] ?? 0) + 1; $GLOBALS['queries'] = 0; $draw($GLOBALS['viewers'][$me]); return $GLOBALS['queries']; }
 $ways = array(
+	'calendar' => function ($viewer) { $before = ws_tasks_ahead($viewer, $GLOBALS['rows'], null, false); foreach ($GLOBALS['rows'] as $row) { ws_can_see_task($viewer, $row, array()); } ws_tasks_ahead_end($before); },
+	'calendar alone' => function ($viewer) { foreach ($GLOBALS['rows'] as $row) { ws_can_see_task($viewer, $row, array()); } },
 	'cards' => function ($viewer) { ws_task_cards($viewer, $GLOBALS['rows']); },
 	'cards alone' => function ($viewer) { foreach ($GLOBALS['rows'] as $row) { ws_task_card_html($viewer, $row, ws_task_assignee_ids($row['id'])); } },
 	'api' => function ($viewer) { ws_api_tasks_present($viewer, array_column($GLOBALS['rows'], 'id')); },
 	'api alone' => function ($viewer) { foreach ($GLOBALS['rows'] as $row) { ws_api_task_present($viewer, $row); } },
-	'calendar' => function ($viewer) { $before = ws_tasks_ahead($viewer, $GLOBALS['rows'], null, false); foreach ($GLOBALS['rows'] as $row) { ws_can_see_task($viewer, $row, array()); } ws_tasks_ahead_end($before); },
-	'calendar alone' => function ($viewer) { foreach ($GLOBALS['rows'] as $row) { ws_can_see_task($viewer, $row, array()); } },
 );
 $out = array();
 foreach (array(1, 20) as $times) {
