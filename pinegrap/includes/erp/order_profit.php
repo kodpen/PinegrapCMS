@@ -182,6 +182,7 @@ function erp_order_profit_revenue($order, $charge_tax = 0)
  *
  * @param array $order  orders row, with has_donation and has_service
  *                      (erp_order_profit_with_costless()), has_gift_card
+ *                      and on_behalf_items
  *                      (erp_order_profit_with_gift_cards()) and has_charge_tax
  *                      (erp_order_profit_with_charge_tax()), unsent
  *                      (erp_order_profit_with_unsent()) and returns
@@ -207,6 +208,16 @@ function erp_order_profit_basis($order)
         // told its gift card from its goods.
         if ((int) ($order['refunded_amount'] ?? 0) > 0) {
             $parts[] = 'gift card refund';
+        }
+    }
+
+    // The lines paid on the customer's behalf: marking one more works the order
+    // out again.
+    if (!empty($order['on_behalf_items'])) {
+        $parts[] = 'on behalf ' . implode(',', array_map('intval', (array) $order['on_behalf_items']));
+
+        if ((int) ($order['refunded_amount'] ?? 0) > 0) {
+            $parts[] = 'on behalf refund';
         }
     }
 
@@ -904,7 +915,7 @@ function erp_order_profit_input($order, $rates)
 {
     $order_id = (int) $order['id'];
 
-    $items = (array) db_items("SELECT order_items.id, order_items.product_id, order_items.quantity, order_items.price" . pg_line_include_tax_select_sql() . ",
+    $items = (array) db_items("SELECT order_items.id, order_items.order_id, order_items.product_id, order_items.quantity, order_items.price" . pg_line_include_tax_select_sql() . ",
             order_items.tax_total, order_items.recurring_payment_period, order_items.recurring_start_date,
             products.start AS product_start
         FROM order_items
@@ -916,16 +927,18 @@ function erp_order_profit_input($order, $rates)
         $items = erp_order_charged_items($order, $items);
     }
 
-    // The part of the order's revenue its gift cards took, as the profit and
-    // loss report leaves it out.
-    $items = erp_profit_mark_gift_cards($items);
+    // The part of the order's revenue its gift cards and the lines paid on the
+    // customer's behalf took, as the profit and loss report leaves it out. Such
+    // a line is no sale either, so it goes the whole way of a gift card's.
+    $items = erp_profit_mark_on_behalf(erp_profit_mark_gift_cards($items), array($order_id => (int) $order['erp_invoice_id']), true);
     $gift_card_revenue = 0;
     $gift_card_charged = 0;
 
     if (in_array(true, array_column($items, 'gift_card'), true)) {
         foreach (erp_profit_order_lines('', '', array($order_id)) as $line) {
-            $gift_card_revenue += $line['gift_card'] ? $line['charged_net'] : 0;
-            $gift_card_charged += $line['gift_card'] ? $line['charged_net'] + $line['charged_refund'] : 0;
+            $aside = $line['gift_card'] || $line['on_behalf'];
+            $gift_card_revenue += $aside ? $line['charged_net'] : 0;
+            $gift_card_charged += $aside ? $line['charged_net'] + $line['charged_refund'] : 0;
         }
     }
 
@@ -1275,8 +1288,10 @@ function erp_order_profit_with_costless($orders)
 
 /**
  * A batch of orders with has_gift_card on each: whether one of its lines is a
- * gift card (erp_profit_gift_card_products()). One read of the lines for the
- * whole batch, for the basis as erp_order_profit_with_costless().
+ * gift card (erp_profit_gift_card_products()); and on_behalf_items, the ids of
+ * its lines paid on the customer's behalf (erp_profit_mark_on_behalf()). One
+ * read of the lines for the whole batch, for the basis as
+ * erp_order_profit_with_costless().
  *
  * @param array $orders  orders rows
  * @return array
@@ -1291,16 +1306,22 @@ function erp_order_profit_with_gift_cards($orders)
     }
 
     $with = array();
+    $marked = array();
 
-    foreach (erp_profit_mark_gift_cards(db_items("SELECT DISTINCT order_id, product_id FROM order_items
-        WHERE order_id IN (" . implode(',', $ids) . ") AND saved_for_later = 0")) as $item) {
+    foreach (erp_profit_mark_on_behalf(erp_profit_mark_gift_cards(db_items("SELECT id, order_id, product_id, tax_total FROM order_items
+        WHERE order_id IN (" . implode(',', $ids) . ") AND saved_for_later = 0 ORDER BY id ASC")), array_column($orders, 'erp_invoice_id', 'id')) as $item) {
         if ($item['gift_card']) {
             $with[(int) $item['order_id']] = true;
+        }
+
+        if ($item['on_behalf']) {
+            $marked[(int) $item['order_id']][] = (int) $item['id'];
         }
     }
 
     foreach ($orders as $key => $order) {
         $orders[$key]['has_gift_card'] = isset($with[(int) $order['id']]);
+        $orders[$key]['on_behalf_items'] = $marked[(int) $order['id']] ?? array();
     }
 
     return $orders;
