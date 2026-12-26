@@ -56,6 +56,7 @@ function pg_list_table_definitions()
         'view_orders' => array('file' => 'includes/fn/order_page_list.php', 'source' => 'pg_order_page_list_source'),
         'view_gift_cards' => array('file' => 'includes/fn/gift_card_list.php', 'source' => 'pg_gift_card_list_source'),
         'view_key_codes' => array('file' => 'includes/fn/key_code_list.php', 'source' => 'pg_key_code_list_source'),
+        'view_short_links' => array('file' => 'includes/fn/short_link_list.php', 'source' => 'pg_short_link_list_source'),
         'view_log' => array('file' => 'includes/fn/site_log_list.php', 'source' => 'pg_site_log_list_source'),
         'view_audit_log' => array('file' => 'includes/fn/audit_list.php', 'source' => 'pg_audit_list_source'),
         'view_waf_log' => array('file' => 'includes/fn/waf_log_list.php', 'source' => 'pg_waf_log_list_source'),
@@ -268,7 +269,15 @@ function pg_list_table_sort_columns(array $columns)
  * @param array $spec 'list' (the list's name in pg_list_table_definitions()
  *                    and its pg_list_state() key), 'columns' (specs, as
  *                    pg_list_table_columns() takes them), 'from' (the FROM
- *                    part with its joins), 'where' (the list's condition
+ *                    part with its joins), 'joins' (alias => LEFT JOIN of
+ *                    a table that only adds columns, left out of 'from': a
+ *                    batch is then picked with the ones its condition and
+ *                    order name, and its rows are read with all of them;
+ *                    neither they nor 'from' may hold a placeholder, and
+ *                    'from' alone repeats no record), 'index_sort' (with
+ *                    'joins': the sort code an index serves; sorted by
+ *                    another, a condition that names a set of ids is
+ *                    worked out before the sort), 'where' (the list's condition
  *                    with the user's rights in it, default '1 = 1'),
  *                    'params' (values bound to the placeholders in 'from'
  *                    and 'where', in order), 'id' (the record id's SQL),
@@ -287,6 +296,10 @@ function pg_list_table_sort_columns(array $columns)
  *                    shown, never when none is; not for a list with its
  *                    own 'page'), 'all' (true for a small list printed
  *                    whole: the browser sorts and searches it itself),
+ *                    'count_from' (the FROM the rows are counted in while
+ *                    nothing is searched, for a 'from' whose joins add and
+ *                    drop no row: it holds every table 'where', 'id' and
+ *                    'created' name),
  *                    'branches' (instead of 'from': a list of
  *                    array('sql' => one SELECT, 'params') with the same
  *                    columns, read as their UNION ALL; each batch puts the
@@ -311,6 +324,7 @@ function pg_list_table_sort_columns(array $columns)
  */
 function pg_list_table_source(array $spec)
 {
+    $joins = (isset($spec['joins']) && is_array($spec['joins'])) ? $spec['joins'] : array();
     $columns = pg_list_table_columns(isset($spec['columns']) && is_array($spec['columns']) ? $spec['columns'] : array());
     $branches = pg_list_table_branches($spec['branches'] ?? null);
     $from = (string) ($spec['from'] ?? '');
@@ -331,8 +345,12 @@ function pg_list_table_source(array $spec)
     return array(
         'list' => (string) ($spec['list'] ?? ''),
         'columns' => $columns,
-        'from' => $from,
+        'from' => pg_list_table_joined($from, $joins),
+        'tables' => $from,
+        'joins' => $joins,
+        'index_sort' => (string) ($spec['index_sort'] ?? ''),
         'from_params' => $from_params,
+        'count_from' => $branches ? '' : (string) ($spec['count_from'] ?? ''),
         'branches' => $branches,
         'branch_id' => (string) ($spec['branch_id'] ?? ''),
         'where' => (isset($spec['where']) && (trim((string) $spec['where']) !== '')) ? (string) $spec['where'] : '1 = 1',
@@ -580,6 +598,26 @@ function pg_list_table_keep_sort(array $source)
     }
 
     $_SESSION['software']['list_state'][$source['list']] = $kept;
+}
+
+/**
+ * The tables of a list with its joins that add columns but pick no row: all
+ * of them, or only the ones a piece of SQL names. Pure.
+ *
+ * @param string      $tables the tables every read needs
+ * @param array       $joins  alias => 'LEFT JOIN … AS alias ON …'
+ * @param string|null $sql    the SQL that reads them; null for every join
+ * @return string
+ */
+function pg_list_table_joined($tables, array $joins, $sql = null)
+{
+    foreach ($joins as $alias => $join) {
+        if (($sql === null) || preg_match('/\\b' . preg_quote((string) $alias, '/') . '\\./', $sql)) {
+            $tables .= ' ' . $join;
+        }
+    }
+
+    return $tables;
 }
 
 /**
@@ -837,6 +875,20 @@ function pg_list_table_search_where(array $source, array $terms)
 }
 
 /**
+ * The FROM a list's rows are counted in: the spec's 'count_from' while
+ * nothing is searched, else the FROM the rows are read from. Joined one row
+ * each, MySQL still looks every one up before it counts. Pure.
+ *
+ * @param array $source   pg_list_table_source()
+ * @param bool  $searched a search term is part of the condition
+ * @return string
+ */
+function pg_list_table_count_from(array $source, $searched)
+{
+    return (!$searched && (($source['count_from'] ?? '') !== '')) ? $source['count_from'] : $source['from'];
+}
+
+/**
  * One batch of a list's rows: the first when there is no cursor, with the
  * count of the condition; else the rows after the cursor, uncounted.
  *
@@ -877,21 +929,20 @@ function pg_list_table_page(array $source, array $terms, $cursor = null, $batch 
     $counted = null;
     $newest = null;
 
+    if ($source['joins'] && !$source['all']) {
+        return pg_list_table_joined_page($source, $where, $params, $after, $cursor, $batch);
+    }
+
     if ($after === null) {
         $counted = time();
 
-        // A list that cannot say when a row was made names the highest id it
-        // counted, so a whole-list selection leaves out the rows made later.
-        $result = db_q('SELECT COUNT(DISTINCT ' . $source['id'] . ')' . (($source['created'] === '') ? ', MAX(' . $source['id'] . ')' : '')
-            . ' FROM ' . $source['from'] . ' WHERE ' . $where, $params);
+        $count = pg_list_table_count($source, pg_list_table_count_from($source, $search['sql'] !== ''), $where, $params);
 
-        if (!$result) {
+        if ($count === false) {
             return false;
         }
 
-        $count = mysqli_fetch_row($result);
-        $total = (int) $count[0];
-        $newest = isset($count[1]) ? (int) $count[1] : null;
+        list($total, $newest) = $count;
     } else {
         $keyset = pg_list_table_keyset_where($source, $after);
         $where .= ' AND ' . $keyset['sql'];
@@ -919,6 +970,35 @@ function pg_list_table_page(array $source, array $terms, $cursor = null, $batch 
 }
 
 /**
+ * How many records a condition holds, and the highest id among them.
+ *
+ * @param array  $source pg_list_table_source()
+ * @param string $from   the tables the condition reads
+ * @param string $where
+ * @param array  $params its values
+ * @return array|false array(int, int or null), false when the query failed
+ */
+function pg_list_table_count(array $source, $from, $where, array $params)
+{
+    // Without its joins a source with 'joins' repeats no record, and
+    // DISTINCT has nothing to do.
+    $counts = ($source['joins'] && ($from === $source['tables'])) ? 'COUNT(*)' : 'COUNT(DISTINCT ' . $source['id'] . ')';
+
+    // A list that cannot say when a row was made names the highest id it
+    // counted, so a whole-list selection leaves out the rows made later.
+    $result = db_q('SELECT ' . $counts . (($source['created'] === '') ? ', MAX(' . $source['id'] . ')' : '')
+        . ' FROM ' . $from . ' WHERE ' . $where, $params);
+
+    if (!$result) {
+        return false;
+    }
+
+    $count = mysqli_fetch_row($result);
+
+    return array((int) $count[0], isset($count[1]) ? (int) $count[1] : null);
+}
+
+/**
  * A batch read back: its rows, the cursor after the last one, the count.
  *
  * @param array         $source    pg_list_table_source()
@@ -936,20 +1016,156 @@ function pg_list_table_page_answer(array $source, $result, $limit, $total, $rest
         $records[] = $record;
     }
 
-    $next = null;
+    list($records, $next) = pg_list_table_cut($source, $records, $limit);
 
-    if (($limit !== null) && (count($records) > $limit)) {
-        $records = array_slice($records, 0, $limit);
-        $last = end($records);
-        $values = array();
+    return pg_list_table_page_records($source, $records, $next, $total, $restarted);
+}
 
-        foreach (array_keys($source['levels']) as $number) {
-            $values[] = $last['pg_lt_k' . $number];
-        }
-
-        $next = pg_list_table_cursor_encode($source, $values, $last['pg_lt_id']);
+/**
+ * The records read cut to a batch, and the cursor after the last one; null
+ * when no record is left for a next batch. Pure.
+ *
+ * @param array    $source  pg_list_table_source()
+ * @param array    $records one more than $limit when there is a next batch
+ * @param int|null $limit   the batch size, null when printed whole
+ * @return array array(records, cursor or null)
+ */
+function pg_list_table_cut(array $source, array $records, $limit)
+{
+    if (($limit === null) || (count($records) <= $limit)) {
+        return array($records, null);
     }
 
+    $records = array_slice($records, 0, $limit);
+    $last = end($records);
+    $values = array();
+
+    foreach (array_keys($source['levels']) as $number) {
+        $values[] = $last['pg_lt_k' . $number];
+    }
+
+    return array($records, pg_list_table_cursor_encode($source, $values, $last['pg_lt_id']));
+}
+
+/**
+ * One batch of a source with 'joins', in two reads: the ids and sort values
+ * of the batch, with only the joins its condition and order name, then the
+ * whole rows of those ids. In one read the server joined, grouped and sorted
+ * every row of the list with all its columns to keep a hundred. The first
+ * batch is counted only when there is a next one: else it holds the list.
+ *
+ * @param array       $source pg_list_table_source() with joins
+ * @param string      $where  the condition with the search
+ * @param array       $params its values
+ * @param array|null  $after  the decoded cursor, null for the first batch
+ * @param string|null $cursor the cursor as sent
+ * @param int         $limit  the batch size
+ * @return array|false as pg_list_table_page() answers
+ */
+function pg_list_table_joined_page(array $source, $where, array $params, $after, $cursor, $limit)
+{
+    $counted = ($after === null) ? time() : null;
+    $total = null;
+    $newest = null;
+    $count_where = $where;
+    $count_params = $params;
+
+    if ($after !== null) {
+        $keyset = pg_list_table_keyset_where($source, $after);
+        $where .= ' AND ' . $keyset['sql'];
+        $params = array_merge($params, $keyset['params']);
+    }
+
+    $order = pg_list_table_order_sql($source);
+    $from = pg_list_table_joined($source['tables'], $source['joins'], $where . ' ' . $order);
+
+    // Sorted by a column no index serves, the servers sorted the whole table
+    // first and asked each row for its set after; grouping reads the set first.
+    $group = $source['group'] && (($from !== $source['tables'])
+        || ((strpos($source['where'], ' IN (SELECT ') !== false) && (($source['levels'][0]['sort'] ?? '') !== $source['index_sort'])));
+
+    $result = db_q(
+        'SELECT ' . pg_list_table_select_sql(array('select' => '') + $source)
+        . ' FROM ' . $from
+        . ' WHERE ' . $where
+        . ($group ? ' GROUP BY ' . $source['id'] : '')
+        . ' ORDER BY ' . $order
+        . ' LIMIT ' . ($limit + 1),
+        $params);
+
+    if (!$result) {
+        return false;
+    }
+
+    $places = array();
+
+    while ($place = mysqli_fetch_assoc($result)) {
+        $places[] = $place;
+    }
+
+    // The cursor comes from this read: a row deleted before the next one is
+    // left out, and the list still goes on after it.
+    list($places, $next) = pg_list_table_cut($source, $places, $limit);
+
+    if ($after === null) {
+        if ($next === null) {
+            $total = count($places);
+            $newest = ($places && ($source['created'] === '')) ? max(array_map('intval', array_column($places, 'pg_lt_id'))) : null;
+        } else {
+            $count = pg_list_table_count($source, pg_list_table_joined($source['tables'], $source['joins'], $count_where), $count_where, $count_params);
+
+            if ($count === false) {
+                return false;
+            }
+
+            list($total, $newest) = $count;
+        }
+    }
+
+    $records = array();
+
+    if ($places) {
+        $result = db_q(
+            'SELECT ' . pg_list_table_select_sql($source)
+            . ' FROM ' . $source['from']
+            . ' WHERE ' . $source['id'] . ' IN (' . implode(', ', array_fill(0, count($places), '?')) . ')'
+            . ($source['group'] ? ' GROUP BY ' . $source['id'] : ''),
+            array_column($places, 'pg_lt_id'));
+
+        if (!$result) {
+            return false;
+        }
+
+        $read = array();
+
+        while ($record = mysqli_fetch_assoc($result)) {
+            $read[$record['pg_lt_id']] = $record;
+        }
+
+        foreach ($places as $place) {
+            if (isset($read[$place['pg_lt_id']])) {
+                $records[] = $place + $read[$place['pg_lt_id']];
+            }
+        }
+    }
+
+    $page = pg_list_table_page_records($source, $records, $next, $total, ($cursor !== null) && ($after === null));
+
+    return ($page === false) ? false : $page + array('counted' => $counted, 'newest' => $newest);
+}
+
+/**
+ * The records of a batch as pg_list_table_page() answers them.
+ *
+ * @param array       $source    pg_list_table_source()
+ * @param array       $records   the batch
+ * @param string|null $next      the cursor of the next one
+ * @param int|null    $total     the count, null when not counted
+ * @param bool        $restarted a cursor was sent but could not be read
+ * @return array|false
+ */
+function pg_list_table_page_records(array $source, array $records, $next, $total, $restarted)
+{
     $rows = is_callable($source['rows']) ? array_values((array) call_user_func($source['rows'], $records)) : array();
     $lazy = pg_list_table_lazy_cells($source, array_column($rows, 'id'));
 
@@ -1619,7 +1835,7 @@ function pg_list_table_selected_ids(array $source, array $selection, $limit = PG
 function pg_list_table_printed_lists()
 {
     return array(
-        'view_menus', 'view_short_links',
+        'view_menus',
         'view_shipping_methods',
         'view_styles', 'view_themes', 'view_design_files', 'view_containers', 'view_comments',
         'view_regions_all_ad_regions', 'view_regions_all_login_regions', 'view_regions_all_dynamic_regions',

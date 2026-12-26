@@ -126,6 +126,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $vp_added = pg_volunteer_shift_add($vp_id, $vp_shift_input['shift'], $vp_shift_input['weeks'], (int) $user['id']);
             log_activity($vp_added . ' shifts of volunteer programme "' . $vp['name'] . '" were added');
             $liveform->add_notice(h(lang(array('string' => 'Shifts added: {var:1}.', 'vars' => array($vp_added)))));
+            $vp_past = pg_volunteer_shifts_past_text(pg_volunteer_shifts_past($vp_shift_input['shift']['start'], $vp_shift_input['weeks'], date('Y-m-d')), $vp_added);
+
+            if ($vp_past !== '') {
+                $liveform->add_warning(h($vp_past));
+            }
+
             go($vp_self . '?id=' . $vp_id . '&view=shifts&week=' . pg_volunteer_week_monday(substr($vp_shift_input['shift']['start'], 0, 10)));
         }
 

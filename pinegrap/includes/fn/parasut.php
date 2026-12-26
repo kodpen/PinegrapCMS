@@ -2658,7 +2658,7 @@ function parasut_product_body_without_code($body, $result)
  * after the document too. A cart (incomplete) took nothing.
  *
  * A cancel through process_order_cancellation() puts the stock back
- * (unless the order had a tracking number or the person said no) and
+ * (the units that have not left, unless the person said otherwise) and
  * records the units on the lines: a cancelled order whose lines carry
  * stock_returned (parasut_order_stock_returned_sql()) holds no stock. A
  * restore takes it again and clears the record.
