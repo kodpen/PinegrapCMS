@@ -11,7 +11,8 @@ module: page_list
 
 ## How are the visits read now?
 - As on Products (`product-list-large-shop.md`): the joins of the list are the `joins` of the list table driver (`pg_page_list_joins()`), and a row's visits are read for the batch (`pg_page_list_impacts()`, `pg_seo_traffic_views('page', $ids)`).
-- Only a list sorted by Impact sums every page. The join says `page_id + 0` in the select and in GROUP BY, so the table is read through once: 1.7 s where the bare column ran past 12 s on both servers. The File Manager's Pages and Content review share it.
+- Only a list sorted by Impact sums every page. It asks the join with `$whole`, which says `page_id + 0` in the select and in GROUP BY, so the table is read through once: 1.7 s where the bare column ran past 12 s on both servers.
+- Never `$whole` for a read that stops after a batch: MariaDB looks up the pages of the batch alone there, and Content review went from 1.7 to 3.3 s with it. It and the File Manager's Pages keep the bare column.
 - The RSS view's two joins are one entry, `form_fields`: they repeat a page, so only its condition may name it, and the list stays grouped (`group`).
 - A selection (`pg_list_table_selected_ids()`) and a row drawn again after a quick edit (`pg_list_table_record_row()`) read only the joins they name (`pg_list_table_from_for()`), on every list with `joins`.
 

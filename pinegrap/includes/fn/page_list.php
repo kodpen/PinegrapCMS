@@ -386,7 +386,7 @@ function pg_page_list_view($user, $filter)
  */
 function pg_page_list_joins($view)
 {
-    $traffic = pg_seo_traffic_join('page', 'page.page_id');
+    $traffic = pg_seo_traffic_join('page', 'page.page_id', true);
 
     return array(
         'folder' => 'LEFT JOIN folder ON page.page_folder = folder.folder_id',

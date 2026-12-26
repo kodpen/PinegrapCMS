@@ -127,3 +127,10 @@ function test_page_list_selection_and_quick_edit_do_not_sum_the_visits()
 	pg_assert_same(array(), page_list_traffic_test_sums($answer['edited_queries']), 'a row drawn again');
 	pg_assert_contains('(page_id IN (?)', end($answer['edited_queries']), 'its own visits');
 }
+
+function test_page_list_traffic_join_reads_through_only_where_asked()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/seo.php');
+	pg_assert_contains("function pg_seo_traffic_join(\$type, \$id_expression, \$whole = false)", $source, 'a short read keeps the index');
+	pg_assert_contains("\$whole ? 'page_id + 0' : 'page_id'", $source);
+}

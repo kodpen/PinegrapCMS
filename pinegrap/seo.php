@@ -1345,7 +1345,14 @@ function pg_seo_impact_window_days()
 //
 // Returns an empty string when there is no traffic to read, and the caller
 // then has no impact column rather than a broken query.
-function pg_seo_traffic_join($type, $id_expression)
+//
+// $whole is for a read that needs the visits of every page, as a list sorted
+// by them does: page_id + 0 there, and CONCAT() for the other records, keep
+// the servers from walking the index of the record. It hands over the visits
+// record by record, each row from another place of the table, which took from
+// 20 s to minutes where reading the table through takes one or two. Without
+// $whole MariaDB may look up the pages of a short read alone.
+function pg_seo_traffic_join($type, $id_expression, $whole = false)
 {
     if (!pg_seo_traffic_ready()) {
         return '';
@@ -1353,17 +1360,15 @@ function pg_seo_traffic_join($type, $id_expression)
 
     $since = pg_seo_impact_since(pg_seo_impact_window_days());
 
-    // page_id + 0 and CONCAT() keep the servers from walking the index of the
-    // record: it hands over the visits record by record, each row from another
-    // place of the table, which took from 20 s to minutes where reading the
-    // table through takes one or two.
     if ($type == 'page') {
+        $page_id = $whole ? 'page_id + 0' : 'page_id';
+
         return
             "LEFT JOIN (
-                SELECT page_id + 0 AS entity_id, SUM(views) AS views
+                SELECT " . $page_id . " AS entity_id, SUM(views) AS views
                 FROM visitor_content_hourly
                 WHERE (stat_date >= '" . e($since) . "') AND (page_id > 0)
-                GROUP BY page_id + 0
+                GROUP BY " . $page_id . "
             ) AS seo_traffic ON seo_traffic.entity_id = " . $id_expression;
     }
 
