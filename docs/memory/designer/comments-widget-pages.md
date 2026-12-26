@@ -24,7 +24,7 @@ module: comments, widgets_comments
 ## Which other links name the comment?
 - `pg_comment_view_query($query_string, $id)` (includes/fn/comments.php): `...?comments=all&comment=<id>`, the caller adds `#c-<id>`. Used by add_comment.php's administrator mail, mail.php's administrator (scheduled publish; a `submitted_form` item links as 'form item view', with `?r=`), submitter and watcher mails, and the panel's "Go To Comment" links (edit_comment.php, view_comments.php, now `h()`-escaped), where the bell notification leads.
 - `pg_comment_return_url($path, $id, $featured)`: add_comment.php's redirect after a post. It rebuilds send_to's query (parse_str, http_build_query: arrays get numbered keys) without `reply_to`, `comments_page`, `comment`, with `comments=all` while featured comments exist, then `comment=<id>`; every page, classic ones included.
-- The classic comments block ignores `comment=`.
+- The classic block follows `comment=` above 200 comments ([[comments-block-pages]]).
 
 ## May a designer read these parameters?
 - No: `comments`, `comment`, `comments_page` and `reply_to` are in `pg_sw_url_param_reserved()` and its editor twin `_SW_URL_PARAM_RESERVED`, so a list filter or a form control's `_cf.url_param` cannot take its value from them (the redirect adds `comment=` on every page). A test checks every `$_GET` name the module reads.

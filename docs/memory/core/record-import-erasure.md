@@ -7,6 +7,7 @@ module: record_import_erase
 ## What is the rule? (architect, 2026-12-24)
 - An erasure reaches the files an import keeps. It is the entry `record_imports` of `pg_privacy_erase_tables()`, which has `files` (a function) in place of a table; `pg_privacy_erase_run()` calls it with the ids of `revision_form_ids`. The retention rule of form submissions runs the same entry.
 - The count shown and written to the audit line is the number of runs that held one of the records.
+- A preview's plan goes before the records do (`pg_privacy_imports_hold()`), so the runs are counted first: the result and the audit line say as many files as the confirmation screen.
 
 ## What happens to a file?
 - The record's change leaves the plan and the skipped list. A restore file that held it is removed and made again from the plan at its next download.

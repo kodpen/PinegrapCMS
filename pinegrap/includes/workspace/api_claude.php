@@ -308,12 +308,13 @@ function ws_claude_api_routes()
             'dry_run'     => true,
             'returns'     => 'WorkspaceClaudePicture',
             'summary'     => 'Draw a picture for a request',
-            'description' => 'Draws a picture in the Artifact Canvas for a request Claude answers: a file (attached or chosen) or a background colour, with text and shapes over it, saved as a canvas the person opens with its layers. Asked in the person\'s talk with Claude, it is saved in the talk\'s own folder, which only that person opens, and shown as a card under the answer; asked in a channel, a discussion or a direct message, it is saved in the channel\'s own folder, with the asker\'s right to add files there, for everybody who reads the channel: say in the answer where it lies; asked on a task, it is attached to the task as a file, with the same right; asked in a note, it is kept in the asker\'s own talk with Claude and shown there. To give it to a record, name the file in the record\'s pictures (images) when you propose the change: a public copy is made only when the change is applied. Asked in the Page Design Studio, it is drawn for an element of the request\'s page (page_id, node) and saved in the design\'s folder; put its url in that element with POST /design/pages/{id}/proposals. The person draws with their own rights: 422 with the sentence to tell them when they may not add files, when a side is out of range or the file is not a usable picture; 409 when the request is closed or of a note. pending true: this server could not draw every part, and a browser of the person finishes it; on a task file_id is 0 until then.',
+            'description' => 'Draws a picture in the Artifact Canvas for a request Claude answers: a file (attached or chosen) or a background colour, with text and shapes over it, saved as a canvas the person opens with its layers. Asked in the person\'s talk with Claude, it is saved in the talk\'s own folder, which only that person opens, and shown as a card under the answer; asked in a channel, a discussion or a direct message, it is saved in the channel\'s own folder, with the asker\'s right to add files there, for everybody who reads the channel: say in the answer where it lies; asked on a task, it is attached to the task as a file, with the same right; asked in a note, it is kept in the asker\'s own talk with Claude and shown there. To give it to a record, name the file in the record\'s pictures (images) when you propose the change: a public copy is made only when the change is applied. Asked in the Page Design Studio, it is drawn for an element of the request\'s page (page_id, node) and saved in the design\'s folder; put its url in that element with POST /design/pages/{id}/proposals; a 3D draft of the answer (drawing) can lie under its layers. The person draws with their own rights: 422 with the sentence to tell them when they may not add files, when a side is out of range or the file is not a usable picture; 409 when the request is closed or of a note. pending true: this server could not draw every part, and a browser of the person finishes it; on a task file_id is 0 until then.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'page_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'Studio only: the page, the request\'s own when left out.'),
                 array('name' => 'node', 'in' => 'body', 'type' => 'string', 'max_length' => 64, 'description' => 'Studio only: the data-pg id of the picture element.'),
                 array('name' => 'file', 'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'The picture under the layers: a file id or its address; empty for a background colour alone.'),
+                array('name' => 'drawing', 'in' => 'body', 'type' => 'string', 'max_length' => 80, 'description' => 'Studio only, instead of file: a 3D draft of this answer (d1) under the layers; width and height are then its board\'s when left out.'),
                 array('name' => 'background', 'in' => 'body', 'type' => 'string', 'max_length' => 7, 'description' => '#rrggbb, when there is no file.'),
                 array('name' => 'width', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'Pixels; in a talk 1200 when left out, in the Studio the element\'s own width.'),
                 array('name' => 'height', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'Pixels, as width.'),
@@ -1927,10 +1928,16 @@ function ws_api_claude_picture($params)
 
     $args = array();
 
-    foreach (array('page_id', 'node', 'file', 'background', 'width', 'height', 'layers', 'alt', 'name') as $key) {
+    foreach (array('page_id', 'node', 'file', 'drawing', 'background', 'width', 'height', 'layers', 'alt', 'name') as $key) {
         if (isset($params[$key]) && ($params[$key] !== '')) {
             $args[$key] = $params[$key];
         }
+    }
+
+    $drawing = isset($args['drawing']);
+
+    if ($drawing && !$studio) {
+        api_fail_validation(lang('A 3D draft goes under a picture in the Page Design Studio alone; elsewhere it is laid on a canvas.'), 'drawing');
     }
 
     api_dry_run_stop('drawn', 'workspace_claude_request', array('id' => (int) $row['id']));
@@ -1943,8 +1950,20 @@ function ws_api_claude_picture($params)
         }
 
         ws_talk_picture_load();
-        $drawn = pg_design_ai_picture_draw($asker, $page, pg_design_ai_base_tree($row, $page), $args);
+
+        if ($drawing) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing_3d.php');
+            $drawn = pg_picture_drawing_3d_draw($row, $asker, $page, pg_design_ai_base_tree($row, $page), $args);
+        } else {
+            $drawn = pg_design_ai_picture_draw($asker, $page, pg_design_ai_base_tree($row, $page), $args);
+        }
+
         pg_design_ai_work_tool($row, 'draw_picture', $args, $drawn);
+
+        if (isset($drawn['code'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude_drawing3d_answers.php');
+            ws_api_claude_drawing_fail($drawn, array('row' => $row, 'place' => 'studio'));
+        }
     } else {
         $drawn = ws_ai_note_made_run($row, $asker, 'draw_picture', $args, function ($asked) use ($asker, $args) {
             return ws_talk_picture_draw($asker, $asked, $args);
