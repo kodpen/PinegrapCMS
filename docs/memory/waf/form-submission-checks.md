@@ -1,6 +1,6 @@
 ---
 name: form-submission-checks
-description: custom_form.php protections other than the limits - order of the checks, signed fill time and its retry rule, StopForumSpam over https, the staff-only exemption and the gaps still open.
+description: custom_form.php protections other than the limits - order of the checks, signed fill time and its retry rule, StopForumSpam over https, the staff-only exemption.
 ---
 
 ## Why do they exist?
@@ -24,9 +24,6 @@ description: custom_form.php protections other than the limits - order of the ch
 
 ## Who is staff?
 - `waf_panel_access_from_row()` in `waf.php`: role below 3, a `user_manage_*` flag, `manage_ecommerce_reports`/`manage_erp`/`manage_workspace`, or an `aclfolder` row with rights 2. `waf_user_is_staff()` caches per account only after a real answer (no connection or a failed query is "no" for now, not kept) and fails closed; `_pg_login_region_panel_access()` wraps it.
-- Staff skip the CAPTCHA, the form limits, the sensitive rate limit and the concurrency ceiling. Signed-in members do not: auto-registration signs in anyone who types an address.
-
-## What is still open?
-- The global limit and the signature scan still exempt any session (`waf_user_is_authenticated()`), so an auto-registered member skips the signature scan; the `api.php` limit exempts staff only (#2108). The global limit's exemption is seen only on directly requested scripts: a routed page or file is counted at the router stage, before the session (`waf-architecture-and-phases.md`). Moving the two to staff-only is not planned yet.
+- Staff skip the CAPTCHA, the form limits, the firewall's rate limits, the concurrency ceiling and the content scan (`waf/waf-scan-spares-staff.md`). Signed-in members do not: auto-registration signs in anyone who types an address.
 
 Related: docs/memory/waf/waf-login-captcha.md, docs/memory/designer/custom-form-options-and-rules.md
