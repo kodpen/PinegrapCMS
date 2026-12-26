@@ -125,7 +125,7 @@ if (!$_POST) {
     // The parts of returned sets the buyer kept come off the document: said
     // beside the line, by the quantities the form opens with.
     $kept = erp_return_kept_lines($invoice, $lines, $chosen, erp_return_hand_off_return($invoice_id, $refund_key));
-    $kept_names = $kept ? pg_return_kept_names(array_merge(...array_map('array_keys', array_column($kept, 'parts')))) : array();
+    $kept_names = $kept ? pg_return_kept_names(array_merge(...array_map('array_keys', array_column($kept, 'parts'))), $invoice['order_id']) : array();
     $output_lines = '';
 
     foreach ($lines as $line) {

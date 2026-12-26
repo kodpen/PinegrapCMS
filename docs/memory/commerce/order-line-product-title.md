@@ -10,7 +10,7 @@ module: order_line_title
 - Symptom before (#20468): a renamed product (a new vintage) changed what an old order said was sold.
 
 ## What does a query read?
-- `pg_order_line_title_sql($line, $product)` takes the place of `products.short_description`, for a reader that prints the code itself. `pg_order_line_name_sql()` falls back to the code too. Both answer as before on a site without the column. A file that calls them requires `includes/fn/order_line_title.php` itself; `functions.php` does not load it.
+- `pg_order_line_title_sql($line, $product)` takes the place of `products.short_description`, for a reader that prints the code itself. `pg_order_line_name_sql()` falls back to the code too. Both answer as before on a site without the column. A file that calls them requires `includes/fn/order_line_title.php` itself; `functions.php` does not load it. A page without `core.php` (`get_file.php`) says itself whether the column is there (`$ready`).
 - `tests/order_line_title_test.php` fails when a new query over `order_items` reads `short_description` itself. Its list names the places that may: a cart, and what is about a product, not a line (best sellers, View Shipping Report, Google Analytics, Mailchimp's product records).
 
 ## When is the title written?
@@ -27,6 +27,10 @@ module: order_line_title
 
 ## What stays today's name?
 - A product with no name leaves the title empty: the line shows its code until the product is named.
-- The parts of a bundle (`order_item_components` has no title).
+
+## Which name does a part of a sold bundle show?
+- `order_item_components.product_title`, written once by `pg_bundle_take_stock()` at the sale, in the order's language; a rename or a deletion leaves it. Empty (sold before the column): today's name, else the code, else "A removed product".
+- `pg_order_part_title_sql()` reads it, `pg_order_part_name()` makes the text for every screen, paper, mail and API answer. A test fails when a query over `order_item_components` reads `products.short_description` itself.
+- It is a product's name, never a buyer's text: an erasure leaves it.
 
 Related: docs/memory/commerce/product-name-label.md, docs/memory/commerce/subscriptions-product-name.md
