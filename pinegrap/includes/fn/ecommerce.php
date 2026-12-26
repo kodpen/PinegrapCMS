@@ -1554,6 +1554,22 @@ function pg_card_number_for_user($card_number, $user)
     return $card_number;
 }
 /**
+ * The card's security code as a panel user may see it: asterisks for a role-3
+ * user without the view_card_data right; '' for an order that has none.
+ *
+ * @param string|null $card_verification_number orders.card_verification_number
+ * @param array       $user                     Row with 'role' and 'view_card_data'
+ * @return string
+ */
+function pg_card_verification_number_for_user($card_verification_number, $user)
+{
+    $card_verification_number = (string) $card_verification_number;
+    if (((int) ($user['role'] ?? 0) == 3) && empty($user['view_card_data']) && (mb_substr($card_verification_number, 0, 1) != '*')) {
+        return protect_card_verification_number($card_verification_number);
+    }
+    return $card_verification_number;
+}
+/**
  * Classify a raw `orders.status` value into a lifecycle stage key.
  *
  * The status column is a free-ish enum that has picked up Turkish values over

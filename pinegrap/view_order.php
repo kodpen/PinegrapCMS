@@ -544,17 +544,7 @@ if (!$_POST) {
         
         $expiration_month = $row['expiration_month'];
         $expiration_year = $row['expiration_year'];
-        $card_verification_number = $row['card_verification_number'];
-        
-        // if the card verification number is not already protected,
-        // and the user does not have access to view card data,
-        // then protect it
-        if (
-            (mb_substr($card_verification_number, 0, 1) != '*')
-            && (($user['role'] == 3) && ($user['view_card_data'] == FALSE))
-        ) {
-            $card_verification_number = protect_card_verification_number($card_verification_number);
-        }
+        $card_verification_number = pg_card_verification_number_for_user($row['card_verification_number'], $user);
     }
 
     if ($row['opt_in']) {

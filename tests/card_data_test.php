@@ -144,6 +144,49 @@ function test_view_order_masks_plain_card_number()
 	pg_assert_same(2, substr_count($src, 'pg_card_number_for_user($card_number, $user)'), 'decrypted and plain branches');
 }
 
+// The security code as each kind of user reads it; an order without one (NULL or empty) reads '' and logs nothing.
+function test_card_verification_number_for_user()
+{
+	$no_right = array('role' => 3, 'view_card_data' => 0);
+	$readers = array('role 3 with the right' => array('role' => 3, 'view_card_data' => 1), 'manager' => array('role' => 2, 'view_card_data' => 0), 'administrator' => array('role' => 0, 'view_card_data' => 0));
+	$logged = array();
+	$reporting = error_reporting(E_ALL);
+	set_error_handler(function ($errno, $errstr) use (&$logged) {
+		$logged[] = $errstr;
+		return true;
+	});
+
+	try {
+		pg_assert_same('***', pg_card_verification_number_for_user('123', $no_right), 'role 3 without the right');
+		pg_assert_same('****', pg_card_verification_number_for_user('1234', $no_right), 'four digits');
+		pg_assert_same('***', pg_card_verification_number_for_user('***', $no_right), 'already masked stays');
+		pg_assert_same('', pg_card_verification_number_for_user('', $no_right), 'empty, without the right');
+		pg_assert_same('', pg_card_verification_number_for_user(null, $no_right), 'NULL, without the right');
+
+		foreach ($readers as $who => $user) {
+			pg_assert_same('123', pg_card_verification_number_for_user('123', $user), $who);
+			pg_assert_same('***', pg_card_verification_number_for_user('***', $user), $who . ', masked');
+			pg_assert_same('', pg_card_verification_number_for_user('', $user), $who . ', empty');
+			pg_assert_same('', pg_card_verification_number_for_user(null, $user), $who . ', NULL');
+		}
+	} finally {
+		restore_error_handler();
+		error_reporting($reporting);
+	}
+
+	pg_assert_same(array(), $logged, 'no warning');
+}
+
+// View Order and Print Order read the code through the helper, with no masking of their own.
+function test_order_screens_read_the_code_through_the_helper()
+{
+	foreach (array('view_order.php', 'print_order.php') as $file) {
+		$src = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_same(1, substr_count($src, "pg_card_verification_number_for_user(\$row['card_verification_number'], \$user)"), $file);
+		pg_assert_same(false, strpos($src, 'protect_card_verification_number('), $file . ': no masking of its own');
+	}
+}
+
 // Order Report's Card Number level masks both the decrypted and the plain stored number through the helper (#15150).
 function test_order_report_masks_plain_card_number()
 {
