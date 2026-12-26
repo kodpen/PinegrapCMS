@@ -276,6 +276,7 @@ function ws_assistant_claude_routes()
         'workspace.claude.requests.canvas_picture' => array('ability' => 'open_canvas', 'kinds' => array('canvas')),
         'workspace.claude.requests.canvas_photos' => array('ability' => 'photos', 'kinds' => array('talk', 'canvas', 'studio', 'task', 'note')),
         'workspace.claude.requests.work'          => array('ability' => '', 'kinds' => $talk),
+        'workspace.claude.requests.questions'     => array('ability' => 'ask', 'kinds' => $talk),
         'workspace.claude.requests.document'      => array('ability' => 'document', 'kinds' => array('talk', 'canvas', 'studio', 'channel', 'task', 'note')),
         'workspace.claude.requests.voice'         => array('ability' => 'voice', 'kinds' => array('talk', 'canvas', 'studio')),
         'workspace.claude.requests.feedback'      => array('ability' => 'feedback', 'kinds' => array('talk', 'canvas', 'studio')),
