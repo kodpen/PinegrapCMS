@@ -1148,7 +1148,9 @@ function erp_api_invoices_return($params)
         }
     }
 
-    $built = erp_return_build($returnable, $quantities);
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/return_kept.php');
+
+    $built = erp_return_build_kept($invoice, $returnable, $quantities);
 
     if ($built['error'] !== '') {
         api_fail_validation($built['error'], 'lines');

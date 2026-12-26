@@ -43,7 +43,7 @@ function test_returns_hunt_2_erp_return_reads_lines_under_the_parent_lock()
 	$begin = strpos($body, 'erp_tx_begin()');
 	$lock = strpos($body, "FROM erp_invoices WHERE id = '\" . \$parent_id . \"' LIMIT 1 FOR UPDATE");
 	$lines = strrpos($body, 'erp_returnable_lines($parent_id)');
-	$build = strrpos($body, 'erp_return_build(');
+	$build = strrpos($body, 'erp_return_build_kept(');
 	$insert = strpos($body, 'INSERT INTO erp_invoices SET');
 
 	pg_assert_true($begin !== false, 'the return is written in a transaction');
