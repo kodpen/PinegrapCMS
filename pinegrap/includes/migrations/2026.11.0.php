@@ -403,6 +403,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_return_item_parts();      // 11.0.414
 	upgrade_2026_11_0_ws_time_rates();          // 11.0.415
 	upgrade_2026_11_0_list_reader_indexes();    // 11.0.416
+	upgrade_2026_11_0_ai_change_chains();       // 11.0.430
 
 }
 
@@ -14462,5 +14463,27 @@ function upgrade_2026_11_0_list_reader_indexes() {
 	}
 
 	install_note(lang('Seven lists and counts are read through indexes of their own, among them the page views of a product and the files of a folder. No record is changed.'));
+
+}
+
+// 11.0.430 - The proposed changes that belong to one chain, applied one after
+// the other: chain_id is the same on all of them (0: no chain, a change of its
+// own as every row so far) and chain_position is the place of each, from 1.
+// No row is changed.
+function upgrade_2026_11_0_ai_change_chains() {
+
+	if (!install_table_exists('ws_ai_changes')) {
+
+		install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => 'ws_ai_changes')));
+
+		return;
+
+	}
+
+	install_add_column('ws_ai_changes', 'chain_id', "INT UNSIGNED NOT NULL DEFAULT 0");
+	install_add_column('ws_ai_changes', 'chain_position', "TINYINT UNSIGNED NOT NULL DEFAULT 0");
+	install_add_index('ws_ai_changes', 'idx_chain', "INDEX idx_chain (chain_id)");
+
+	install_note(lang('The changes an assistant proposes can belong together in one chain, in order. No record is changed.'));
 
 }
