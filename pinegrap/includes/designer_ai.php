@@ -4592,12 +4592,15 @@ function pg_design_ai_proposal_create($args)
         $node_id = pg_design_ai_component_node_id($component_id);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_calls.php');
+    $app_id = pg_design_ai_proposal_app(array('request_id' => $request ? (int) $request['id'] : 0, 'agent' => (string) ($args['agent'] ?? ''), 'app_id' => (int) ($args['app_id'] ?? 0)));
+
     db("INSERT INTO design_proposals (request_id, agent, app_id, page_id, style_id, node_id, ops, steps, summary, base_hash,
             status, requested_by, channel_id, message_id, created_at)
         VALUES (
             '" . ($request ? (int) $request['id'] : 0) . "',
             '" . e(mb_substr((string) ($args['agent'] ?? ''), 0, 16)) . "',
-            '" . (int) ($args['app_id'] ?? 0) . "',
+            '" . $app_id . "',
             '" . $page_id . "',
             '" . (int) $page['style_id'] . "',
             '" . e($node_id) . "',
@@ -8493,11 +8496,6 @@ function pg_design_ai_store_proposals($row, $pages, $agent, $app_id, $channel_id
     $site = pg_design_ai_is_site_request($row);
     $left_out = array();
     $kept = 0;
-
-    // An application reads what it made. One that knows what a plan of the
-    // person says is that person's alone, so it names none.
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
-    $app_id = ws_ai_own_plans_told((int) ($row['id'] ?? 0)) ? 0 : (int) $app_id;
 
     // A request for the whole site makes one proposal a page, each with the
     // request's id: together they are its set.
