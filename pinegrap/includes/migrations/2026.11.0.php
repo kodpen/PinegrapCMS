@@ -403,7 +403,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_return_item_parts();      // 11.0.414
 	upgrade_2026_11_0_ws_time_rates();          // 11.0.415
 	upgrade_2026_11_0_list_reader_indexes();    // 11.0.416
-	upgrade_2026_11_0_conversation_parts();     // 11.0.NNN
+	upgrade_2026_11_0_conversation_parts();     // 11.0.419
 
 }
 
@@ -14466,7 +14466,7 @@ function upgrade_2026_11_0_list_reader_indexes() {
 
 }
 
-// 11.0.NNN - A person's conversations with their assistants
+// 11.0.419 - A person's conversations with their assistants
 // (includes/workspace/assistant_conversations.php): ws_channel_eras.
 // continues_id is the kept conversation this one goes on from, in any talk
 // of the same person, 0 for none, with an index for "is this one continued";
