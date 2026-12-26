@@ -6232,6 +6232,8 @@ function pg_update_backup_dump_unit($file, $table, array $tables)
             }
         }
     } catch (\Exception $e) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+        pg_backup_full_disk_look(dirname($file));
         @unlink($file);
         throw $e;
     }
@@ -6336,10 +6338,11 @@ function pg_update_backup_create($package, $run = '', $seconds = 0)
         return $result;
     }
 
-    $fail = function ($error) use (&$result, $work) {
+    $fail = function ($error) use (&$result, $work, $state) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+        pg_backup_full_disk_look($work, pg_backup_directory());
         pg_backup_delete_tree($work);
-        $result['error'] = (string) $error;
-        return $result;
+        return pg_update_backup_failed($result, $state['sources'], (string) $error);
     };
 
     $root = dirname(PG_FUNCTIONS_DIR);
@@ -6419,9 +6422,10 @@ function pg_update_backup_create($package, $run = '', $seconds = 0)
     // backup, but never rolled back to; an update that cannot be undone is
     // not what the operator asked for.
     if (!pg_update_backup_records_write($records)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+        pg_backup_full_disk_look(PG_FUNCTIONS_DIR . '/data');
         @unlink($directory . '/' . $state['name']);
-        $result['error'] = lang(array('string' => '{var:1} could not be written to disk.', 'vars' => array('data/update_backups.json')));
-        return $result;
+        return pg_update_backup_failed($result, $state['sources'], lang(array('string' => '{var:1} could not be written to disk.', 'vars' => array('data/update_backups.json'))));
     }
 
     foreach (pg_update_backup_prune(3, $state['name']) as $old) {
@@ -6575,16 +6579,19 @@ function pg_update_backup_begin($package)
     $work = PG_FUNCTIONS_DIR . '/data/temp/update_backup_' . $run;
 
     if (!@mkdir($work . '/sql', 0755, true)) {
-        $result['error'] = lang(array('string' => 'The folder {var:1} could not be created.', 'vars' => array('data/temp/' . basename($work))));
-        return $result;
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+        pg_backup_full_disk_look(dirname($work));
+        pg_backup_delete_tree($work);
+        return pg_update_backup_failed($result, $sources, lang(array('string' => 'The folder {var:1} could not be created.', 'vars' => array('data/temp/' . basename($work)))));
     }
 
     $state = pg_update_backup_state_start((string) VERSION, $now, basename((string) $package), $package_hash, $tables, $sources, $added);
 
     if (@file_put_contents($work . '/state.json', json_encode($state), LOCK_EX) === false) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+        pg_backup_full_disk_look($work);
         pg_backup_delete_tree($work);
-        $result['error'] = lang(array('string' => '{var:1} could not be written to disk.', 'vars' => array('state.json')));
-        return $result;
+        return pg_update_backup_failed($result, $sources, lang(array('string' => '{var:1} could not be written to disk.', 'vars' => array('state.json'))));
     }
 
     $result['ok'] = true;
