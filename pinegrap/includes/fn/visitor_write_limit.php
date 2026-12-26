@@ -35,6 +35,8 @@ function pg_visitor_write_limits()
     return array(
         'comment' => array('scope' => 'cmt_new', 'limit' => 10, 'window' => 600),
         'account' => array('scope' => 'acc_new', 'limit' => 20, 'window' => 3600),
+        // Tries of a sign-up with one typed address, whoever sends them.
+        'account_address' => array('scope' => 'acc_adr', 'limit' => 10, 'window' => 3600),
         // Lists of codes read back (order_form.php), so that the box is no
         // way to walk through the shop's codes.
         'order_list' => array('scope' => 'ord_list', 'limit' => 40, 'window' => 600),
@@ -87,6 +89,36 @@ function pg_visitor_write_throttled($kind, $count = true)
     if (function_exists('waf_text_log')) {
         waf_text_log('DENY', $ip, array('status' => 429, 'rule' => 'rate-new-' . $kind));
     }
+
+    return true;
+}
+
+/**
+ * Counts a sign-up by the address typed into it, whoever sends it, and says
+ * whether the address has been tried too often. Asked only while the site
+ * does not say whether an address has an account
+ * (pg_email_confirmation_on()). A value that is no address and staff
+ * are not counted.
+ *
+ * @param mixed $email
+ * @return bool
+ */
+function pg_visitor_typed_address_throttled($email)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_confirmation.php');
+    $address = pg_email_confirmation_address($email);
+
+    if ((strpos($address, '@') === false) || pg_user_has_panel_access()) {
+        return false;
+    }
+
+    $limit = pg_visitor_write_limits()['account_address'];
+
+    if (!waf_rate_exceeded($address, $limit['scope'], $limit['limit'], $limit['window'])) {
+        return false;
+    }
+
+    waf_log_event('rate', 'rate-new-account-address', 'rate', 5, waf_script_name(), $limit['limit'] . '/60min');
 
     return true;
 }

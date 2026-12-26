@@ -82,7 +82,10 @@ function test_erp_statement_print_screens()
 
 		pg_assert_contains("'extra classes' => 'erp " . $class . " pg-measure-edit erp-paper-screen'", $source, $file);
 		pg_assert_true($paper !== false, $file . ': the printed part is marked');
-		pg_assert_true($paper > strrpos(substr($source, 0, (int) strpos($source, 'data-pg-sort>')), '</form>'), $file . ': the form is outside it');
+		// A form of the list itself (the period of the PDF) lies in the row
+		// and is marked as not printed; the record's own form is outside.
+		$inside = substr($source, (int) $paper, (int) strpos($source, 'data-pg-sort>') - (int) $paper);
+		pg_assert_same(substr_count($inside, '</form>'), preg_match_all('/<form [^>]*\berp-paper-off\b/', $inside), $file . ': the form is outside it');
 		pg_assert_true(strpos($source, '<div class="col-12">\' . $output_paper_head . \'', (int) $paper) !== false, $file . ': its head is inside it');
 	}
 }

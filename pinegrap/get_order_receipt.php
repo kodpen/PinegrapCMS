@@ -1409,6 +1409,8 @@ function get_order_receipt_content($properties) {
             pg_order_new_account_drawn_for_customer(),
             true,
             pg_order_new_account_link_mailed());
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_opening.php');
+        $output_auto_registration .= pg_account_opening_block(pg_account_opening_order_told(), true);
         
         $output =
             '<div class="product_messages">' . $output_order_receipt_messages . '</div>
@@ -1519,9 +1521,11 @@ function get_order_receipt_content($properties) {
         // over the items below adds one only for a product not yet set).
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_opening.php');
         $way_back = $email ? '' : pg_order_access_way_back_html(pg_order_access_way_back($order_id));
         $order_receipt_messages = (($way_back !== '') ? array('way_back' => '<p>' . $way_back . '</p>') : array())
             + pg_order_receipt_page_messages($receipt_notes, $page_id)
+            + pg_account_opening_messages(pg_account_opening_order_told())
             + pg_order_access_receipt_messages($order_id);
 
         // The order e-mail, whose copy the shop reads, always carries the note.

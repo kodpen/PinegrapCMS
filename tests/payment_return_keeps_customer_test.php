@@ -125,6 +125,7 @@ function prkc_insert_id() { global $pdo; return (int) $pdo->lastInsertId(); }
 function e($value) { return (string) $value; }
 function pg_contact_opt_in_sql() { return ''; }
 function pg_audit_site_record() {}
+function pg_config_text($name) { return ''; }
 function pg_audience_door_join() {}
 function pg_audience_orders_group_id() { return 0; }
 function pg_schema_has() { return true; }

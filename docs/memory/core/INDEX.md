@@ -8,6 +8,7 @@
 - account-email-proven-reset-link.md: The Forgot password link's first proof of a member account's address (user_email_verified_at 0) removes its passkeys, second step and provider links, and says so once on the Set Password screen [decision: decisions-made-product-345.md]
 - account-email-proven.md: user.user_email_verified_at (11.0.324, #15457): when an account's e-mail address was proven (0 not, 1 counted at the upgrade, a time) and what a provider sign-in tie does with it [decision: decisions-made-product-238.md, decisions-made-product-291.md]
 - account-existence-doors.md: The setting "Do not say whether an address has an account": the one function that answers it, when its switch is drawn, the doors it covers by step [decision: here]
+- account-opening-one-answer.md: With "Do not say whether an address has an account" on, what a form and the checkout that open an account say: one sentence for every address, nobody signed in, the link in an e-mail of its own
 - account-own-workspace-rows.md: What only one account had in the Workspace and goes with it when the account is deleted or its person erased - profile, inbox, reads, choices, shares, notes, Data tables [decision: here]
 - account-profile-default-screen.md: The default My Account Profile screen (no page of that type): page id read with a default, labels through lang(), countries named and ordered in the site language (PR #4832)
 - account-profile-hunt.md: Bug hunt of the My Account profile screen (2026-12-06, #13982): the three faults fixed, what read clean, what was left
@@ -406,6 +407,7 @@
 - pdf-right-to-left.md: Arabic, Persian, Urdu, Kurdish, Pashto and Hebrew in PDFs drawn by dompdf - letters joined, lines in reading order, figures that keep theirs, what the font lacks, which papers take it, copied text
 - pdf-template-fonts.md: A document template's own font (@font-face) in a PDF: pg_pdf_options() makes dompdf's options for every PDF, fonts are kept under data/cache/dompdf, never in includes/; what may be emptied
 - permission-columns.md: Adding a user right: column type and naming, the role-3 ladder files that must learn it, column probes, drawing it on the user screens, exact stored values, separate gates for a card and its links. [decision: decisions-made-product-211.md, decisions-made-product-74.md, decisions-made-schema-41.md]
+- person-marks-outlive-key-reset.md: A person's marketing answer and erasure outlive a reset of the encryption key: the kept keys (config_text person_mark_keys), the one reader pg_person_marks(), who must use it [decision: here]
 - person-records-merge-census-links.md: MC5 census (2026-12-22), part 2: which fields repeat across contact, user, ERP account and guest, how one finds the others (id, e-mail, phone, tax number, not at all), which copy wins
 - person-records-merge-census.md: MC5 census (2026-12-22), part 1: one person as contact, user, ERP account and Workspace guest: each side's screens, cards and drawers, what each shows of the others, who may see it [decision: decisions-made-product-280.md]
 - person-records-merge-proposal.md: MC5 proposal (2026-12-22): what contact, user, ERP account and guest screens build twice, one Connected records card, sizes, whose right each row asks, what the owner decides
@@ -536,6 +538,8 @@
 - sign-in-one-message.md: The sign-in screens give one message for an unknown name and a wrong password, and an unknown name costs the same password_verify() (pg_login_refused_message(), pg_password_dummy_verify()) [decision: decisions-made-product-13.md, decisions-made-product-39.md]
 - sign-in-page-recycle-bin.md: A single-page type's page (sign-in, account, order, error) in the Recycle Bin is not the site's page: pg_page_type_live_row(), its screens, social sign-up, the comments' sign-in link
 - sign-in-sessions-hunt.md: Bug hunt of sign-in sessions (2026-12-17): token binding, device limit, remembered sign-in, log in as, guest flag, social sign-in; what was fixed, what read clean, what is left
+- sign-up-by-link.md: While accounts are not disclosed a sign-up waits in email_confirmations until its e-mail's link: what is kept, the limits, the functions shared with a membership's activation
+- sign-up-link-page.md: The page behind a sign-up's e-mailed link (confirm_sign_up.php) - what it shows, what stands there at the button counts, which consent_log rows it writes (signup_link)
 - sign-up-text-lengths.md: The longest e-mail address, username and name the sign-up, membership, e-mail preferences and account-opening custom forms take, and who refuses a longer one
 - site-fetch-language.md: Site-side fetch()/XMLHttpRequest calls send the page language (pg_lang from <html data-pg-lang>) themselves: which scripts do it, how the server reads it, the scan test
 - site-log-client-address.md: Which address a site log row, an order, a form submission, a payment call and the ERP audit log record: pg_auth_request_address(), the visitor behind a trusted proxy (#2044, PR #14549)

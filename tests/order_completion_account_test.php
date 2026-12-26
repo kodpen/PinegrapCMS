@@ -146,7 +146,7 @@ function test_order_receipt_draws_the_handed_account()
 {
 	$path = PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php';
 	$body = order_completion_account_test_function_text($path, 'pg_order_complete_receipt');
-	$set = strpos($body, 'pg_order_receipt_new_account($has_account ? $new_account : array());');
+	$set = strpos($body, 'pg_order_receipt_new_account(($has_account || $one_answer) ? $new_account : array());');
 
 	pg_assert_true($set !== false, 'the account is set for the drawing');
 	pg_assert_true($set < strpos($body, 'get_order_receipt_in_plain_text($order_id)'), 'before the plain-text receipt');

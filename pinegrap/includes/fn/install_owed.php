@@ -291,6 +291,20 @@ function pg_install_progress_done($contents)
     return is_array($progress) && isset($progress['done']) && ($progress['done'] === true) && empty($progress['error']);
 }
 
+// The result of an installation that went on behind a screen whose answer was
+// cut: what the run wrote when steps of the update could not do their work,
+// else the plain one.
+function pg_install_progress_result($contents)
+{
+    $progress = json_decode((string) $contents, true);
+
+    if (is_array($progress) && isset($progress['undone']) && is_string($progress['undone']) && ($progress['undone'] !== '')) {
+        return $progress['undone'];
+    }
+
+    return pg_install_ui_cut_done();
+}
+
 // Runs one last step on the site's database. Returns array('line' =>
 // array(label, detail, state) or null when there is nothing to report,
 // 'key' => the design template note's key).

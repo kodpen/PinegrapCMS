@@ -233,6 +233,7 @@ function pg_consent_log_sources()
     return array(
         'banner',       // the cookie notice
         'signup',       // registration and membership forms
+        'signup_link',  // an answer changed on the page behind a sign-up's link (email_confirmation.php)
         'checkout',     // express order, order preview
         'account',      // My Account preferences
         'account_unproven', // the same by an account that has not confirmed its address
@@ -421,20 +422,19 @@ function pg_consent_log_person_where(array $person)
 {
     $conditions = array();
 
-    $token = (isset($person['person_token']) && pg_privacy_is_person_token($person['person_token']))
-        ? $person['person_token']
-        : pg_privacy_person_token(isset($person['email']) ? $person['email'] : '');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
 
-    if ($token !== '') {
-        $conditions[] = "person_token = '" . $token . "'";
+    // An address stands under the mark of each key the site has had.
+    $marks = array();
+
+    foreach (array('person_token' => 'email', 'previous_token' => 'previous_email') as $token => $email) {
+        $marks = array_merge($marks, (isset($person[$token]) && pg_privacy_is_person_token($person[$token]))
+            ? array($person[$token])
+            : pg_person_marks(isset($person[$email]) ? $person[$email] : ''));
     }
 
-    $previous = (isset($person['previous_token']) && pg_privacy_is_person_token($person['previous_token']))
-        ? $person['previous_token']
-        : pg_privacy_person_token(isset($person['previous_email']) ? $person['previous_email'] : '');
-
-    if (($previous !== '') && ($previous !== $token)) {
-        $conditions[] = "person_token = '" . $previous . "'";
+    foreach (array_unique($marks) as $mark) {
+        $conditions[] = "person_token = '" . $mark . "'";
     }
 
     foreach (array('user_id', 'contact_id') as $column) {
@@ -677,7 +677,8 @@ function pg_consent_log_answers(array $person, array $answers, $source)
 
 /**
  * The consent sources whose writes prove the address belongs to the person:
- * a signed-in person's own account, or staff in the panel. Only these (and
+ * a signed-in person's own account, the page behind the link mailed to it, or
+ * staff in the panel. Only these (and
  * the double opt-in confirmation, pg_fs_confirm()) lift a bounce or
  * complaint block. An account that has not confirmed its address, a public
  * form, a checkout, a sign-up, an import, the API,
@@ -687,7 +688,7 @@ function pg_consent_log_answers(array $person, array $answers, $source)
  */
 function pg_consent_log_proving_sources()
 {
-    return array('account', 'panel');
+    return array('account', 'signup_link', 'panel');
 }
 
 /**
@@ -1555,6 +1556,7 @@ function pg_privacy_erase_tables()
         // A member's course progress (lessons done, first open, completion)
         // goes whole; the course and its lessons stay.
         'course_progress'              => array('find' => $user, 'action' => 'delete', 'fields' => array()),
+        'email_confirmations'          => array('find' => array('user_id' => 'user_ids', 'email' => 'emails'), 'action' => 'delete', 'fields' => array()),
         // The visitor journey: the visits tied to the contact, its own rows,
         // the score and the browser the contact's key points at. A visit
         // no contact holds is nobody's and stays until the keep period.
@@ -1853,6 +1855,7 @@ function pg_privacy_erase_labels()
         'volunteers'                   => lang('Volunteer profiles'),
         'waiting_tickets'              => lang('Queue numbers'),
         'course_progress'              => lang('Course progress'),
+        'email_confirmations'          => lang('Sign-ups waiting for confirmation'),
         'lead_visits'                  => lang('Visits tied to the contact'),
         'contact_journey'              => lang('Journey'),
         'contact_scores'               => lang('Interest score'),
@@ -2074,6 +2077,7 @@ function pg_privacy_erase_scope(array $found, $listed = false)
     // stand for them alone where a record says nothing else.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_forms.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
     $meant = isset($found['meant']) ? $found['meant'] : null;
     $plain = (is_array($meant) && !$meant['address_only']) ? $meant['own'] : $person['emails'];
 
@@ -2083,8 +2087,9 @@ function pg_privacy_erase_scope(array $found, $listed = false)
         'member_ids'       => pg_privacy_member_accounts($person['user_ids']),
         'contact_ids'      => $person['contact_ids'],
         'emails'           => $person['emails'],
+        'kept_tokens'      => array_values(array_diff(pg_person_marks($person['emails']), array_map('pg_privacy_person_token', $person['emails']))),
         'actors'           => isset($person['actors']) ? $person['actors'] : array(),
-        'tokens'           => array_values(array_unique(array_filter(array_map('pg_privacy_person_token', $person['emails']), 'strlen'))),
+        'tokens'           => pg_person_marks($person['emails']),
         'phones'           => array(),
         'order_ids'        => array(),
         'form_ids'         => array(),
@@ -2118,7 +2123,7 @@ function pg_privacy_erase_scope(array $found, $listed = false)
     );
 
     if (is_array($meant)) {
-        $scope['own'] = array('emails' => $meant['own'], 'tokens' => array_values(array_filter(array_map('pg_privacy_person_token', $meant['own']), 'strlen')), 'phones' => array(), 'feedback_hashes' => array());
+        $scope['own'] = array('emails' => $meant['own'], 'tokens' => pg_person_marks($meant['own']), 'phones' => array(), 'feedback_hashes' => array());
     }
 
     $scope['order_ids'] = pg_privacy_erase_order_ids($scope);
@@ -3346,8 +3351,11 @@ function pg_privacy_erase_audit_entry(array $scope, array $tables, $left = 0, ar
         $entry[($done['action'] === 'delete') ? 'deleted' : 'anonymised'][$table] = (int) $done['rows'];
     }
 
-    if (count($scope['tokens']) > 1) {
-        $entry['others'] = array_values(array_slice($scope['tokens'], 1));
+    // The line is written under the site's own key alone.
+    $others = array_values(array_diff(array_slice($scope['tokens'], 1), $scope['kept_tokens'] ?? array()));
+
+    if ($others) {
+        $entry['others'] = $others;
     }
 
     if ($names_left) {

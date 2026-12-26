@@ -127,8 +127,9 @@ function erp_fine_price_editor($mark, $cases, $code)
 	pg_assert_same(1, preg_match('/^    var priceDecimals = \d+;$/m', $source, $limit));
 
 	$script = 'var window = {}; var document = { documentElement: { lang: "en" } };'
-		. pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_typed_amount.js') . "\n" . $limit[0]
-		. "\nvar decimalMark = " . json_encode($mark) . '; var currency = "EUR"; function currentCurrency() { return currency; }'
+		. 'window = globalThis; document.addEventListener = function () {};'
+		. pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_typed_amount.js') . "\n" . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_price_box.js') . "\n" . $limit[0]
+		. "\nvar decimalMark = " . json_encode($mark) . '; var priceMarks = { decimal: decimalMark, thousands: decimalMark === "." ? "," : ".", places: priceDecimals }; var currency = "EUR"; function currentCurrency() { return currency; }'
 		. 'var currencySteps = { JPY: 100 }; var currencyThousandths = ["KWD"];'
 		. 'function format(digits) { return new Intl.NumberFormat("en", { minimumFractionDigits: digits, maximumFractionDigits: digits }); }'
 		. "var numberFormat = format(2), wholeFormat = format(0), threeFormat = format(3);\n" . $functions
@@ -328,7 +329,8 @@ function test_erp_fine_price_written_on_both_sides()
 
 		foreach ($editors as $mark => $editor) {
 			if ($editor !== null) {
-				pg_assert_same(array($case[2] . ' ' . $case[1], str_replace('.', $mark, $case[3]), $case[0]), $editor[$key], 'editor ' . $mark . ', ' . $label);
+				$box = erp_decimal_text($case[0], array('decimal' => $mark, 'thousands' => ($mark === '.') ? ',' : '.'), 2);
+				pg_assert_same(array($case[2] . ' ' . $case[1], $box, $case[0]), $editor[$key], 'editor ' . $mark . ', ' . $label);
 			}
 		}
 	}
