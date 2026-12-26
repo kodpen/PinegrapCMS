@@ -32,7 +32,7 @@
 - assistant-draw-picture.md: The Assistant's draw_picture (SA10, #15240): a canvas picture for a picture place, drawn by the server or the browser, saved in the design's folder; its card (Place it, Edit, Draw again)
 - assistant-fix-found.md: The Assistant's "Fix what is found" (SA13): the Studio's findings and the site's own as one request, numbered F1…, each change naming its finding, the card's lines, a request for one screen size
 - assistant-move-to-variables.md: "Move values to variables" in the Studio's Assistant (#15764): the move_to_variables operation, which values it reads, the card's checkboxes, how the Studio writes variables and places at Apply
-- assistant-page-conversation.md: The Studio's Assistant tab shows the person's one talk with the chosen assistant: a request is its line, place lines, folded rows, one New conversation [decision: decisions-made-product-215.md, decisions-made-product-233.md]
+- assistant-page-conversation.md: The Studio's Assistant tab shows the person's one talk with the chosen assistant: a request is its line, place lines, folded rows, one New conversation, the list Conversations [decision: decisions-made-product-215.md, decisions-made-product-233.md]
 - assistant-page-photo-new-place.md: The Studio Assistant adds a picture where the page has none: where on place_photo and draw_illustration, new_pictures, a sample picture alone refused, an image not asked for (#18937)
 - assistant-page-photo.md: The Studio Assistant's pictures for a page (SC8b, #17420): find_photos and place_photo (free photos), draw_illustration (an SVG Pinegrap AI draws), kept in the Photos folder only at Apply
 - assistant-photo-shape.md: A photo or drawing the Studio Assistant puts into an image keeps its shape (#18985): no width and height are written, an unsized image gets img-fluid; what the author gave stays
@@ -1423,6 +1423,7 @@
 - options-panel-census.md: Start file of the Options panel census (DO1, 2026-11-24) and what was built from it (DO2 to DO26, done 2026-11-26): which file holds each row or component now [decision: decisions-made-product-105.md, decisions-made-product-110.md]
 - options-panel-states-hunt.md: Bug hunt of the Options panel states model and the census's other pure parts (2026-12-08): one fault fixed, one issue opened, what read clean
 - options-panel-style-labels.md: Labels of the options panel selects built from utility classes (selStyleGroup) and of the colour pickers: how options and placeholders are translated, the Text/Background Color row keys (#2046)
+- options-text-without-codes.md: Options "Text" of a content editor: shown without codes, typed words stored as text (_sdWordsOpen()); one icon per element (_sdIdIcon()); Compare's sentences (#21685)
 - order-form-schedule-open.md: Order Form's recurring_schedule opened into elements: heading, labels, hint and the three controls named by the server per product; what it does with a control taken away
 - order-form-widget.md: The Order Form widget (classic "order form" page type): handler and page row, list and drop-down layouts, row controls by name, flags, schedule section, what is left out.
 - order-preview-widget.md: The Order Preview widget (last classic checkout step): values from get_order_preview()'s custom-layout branch, page row, controls by name, sections, what is left out. [decision: here]

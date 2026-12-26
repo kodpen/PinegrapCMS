@@ -1185,6 +1185,7 @@
 - saved-lines-reorder-hunt.md: Bug hunt of lines saved for later, retrieved carts, Reorder and the cart at sign-in (#17589, 2026-12-22): what was fixed, what read clean, what was left
 - school-season-hunt.md: Bug hunt of a small bookshop's school season (2026-12-25, PR #20480): scans of a GTIN, search by publisher, a class list as an order form, a counter order on account; fixed, read clean, left
 - search-page-cloud-follows-group.md: A search page's tag cloud holds only what its product group covers, and a product saved into or out of a covered group enters or leaves it at once
+- search-page-group-one-rule.md: A search page set to a variant set or to a missing group: what its search finds, what Edit Page keeps of the stored group, and how a new variant set's keywords reach the tag cloud
 - search-page-keywords-on-save.md: Saving a product group when a search results page covers a large shop: what the tag cloud rebuild costs, why an unchanged save still rebuilds, one membership row a product, which callers run in a loop
 - seasonal-shop-hunt.md: Bug hunt of a shop that is closed all winter (2026-12-25, PR #20701): what rings while it sleeps, its figures, the last orders' mails, the reopening; fixed, read clean, left [decision: decisions-made-product-373.md, decisions-made-product-374.md]
 - second-hand-shop-hunt.md: Bug hunt (2026-12-24, #20276) of a second-hand shop whose products exist once: put on sale, bought in, two buyers, a quote, the counter, a return, the month's end; what was fixed, what read clean
