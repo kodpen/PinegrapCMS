@@ -8,7 +8,7 @@ module: event_ticket_only
 - `pg_event_ticket_only($product_ids)` (`includes/fn/event_ticket_only.php`) is the one answer, for a whole list at once: product id => event. Both must hold:
 - It is nothing but a ticket: it does not ship, keeps no stock, is no set, gift card, donation or subscription, and gives no membership days or folder access. "Gives tickets" does not save it: such a ticket has no place on a date.
 - An event sells it now, as any of its kinds: Calendars on, the event published, "Accept Reservations" on, a date that has not ended (removed dates do not count). A full date and one closed by "Bookings close" still count.
-- So an event that is over, unpublished or deleted makes nothing unsellable: its product is sold as any other. A shop that wants it off the shop then switches it off.
+- So an event that is over, unpublished or deleted makes nothing unsellable: its product is sold as any other, and its screen says that the last date is over. A shop that wants it off sale then switches it off.
 - A set that holds such a product is sold as before: the set is the shop's own thing.
 - Owner (2026-12-26): only a product that is nothing but a ticket is refused; one that ships or keeps its own stock is sold as before, and its screen says "Also sold without a date".
 

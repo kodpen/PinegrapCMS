@@ -123,7 +123,8 @@ $db->exec("INSERT INTO calendar_event_products VALUES (8, 6), (8, 7), (1, 8)");
 $found = only(range(1, 9));
 $asked = 0;
 only(range(1, 9));
-echo json_encode(array($found, pg_event_ticket_only(array(5))[5]['event_id'], $asked));
+$count = $asked;
+echo json_encode(array($found, pg_event_ticket_only(array(5))[5]['event_id'], $count, array_map('pg_event_ticket_product_note', array(1, 8, 2, 3, 9))));
 PHP
 	);
 
@@ -133,6 +134,8 @@ PHP
 
 	pg_assert_same(array(4, 5, 6, 7), $only[0], 'over, unpublished and without reservations sell nothing; one that runs now does');
 	pg_assert_same(7, $only[1], 'the soonest of several events is named');
+	$over = 'The last date of the event Event 1 is over, so it is sold without a date again.';
+	pg_assert_same(array($over, $over, '', '', ''), $only[3], 'the product screen says so of any kind of an event that is over');
 	pg_assert_true($only[2] <= 5, 'one read for the whole list, asked ' . $only[2]);
 }
 

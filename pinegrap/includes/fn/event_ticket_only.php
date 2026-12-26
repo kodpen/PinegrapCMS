@@ -404,8 +404,9 @@ function pg_event_ticket_only_gift_sql($alias)
 
 /**
  * What the product screen says of a product an event sells, '' for any other:
- * that it is sold only with a date, or also without one because it is a thing
- * of its own. Plain text.
+ * that it is sold only with a date, also without one because it is a thing of
+ * its own, or without one again because its event's last date is over. Plain
+ * text.
  *
  * @param int $product_id
  * @return string
@@ -415,7 +416,19 @@ function pg_event_ticket_product_note($product_id)
     $sold = pg_event_ticket_sold_by(array($product_id));
 
     if (!$sold) {
-        return '';
+        // An event that still takes reservations has no date left here, or it
+        // would sell the product. A thing of its own was never held back.
+        $over = (defined('CALENDARS') && (CALENDARS == true)) ? db_item(
+            "SELECT calendar_events.name
+            FROM calendar_events
+            INNER JOIN products ON products.id = '" . (int) $product_id . "'
+            WHERE (calendar_events.published = 1) AND (calendar_events.reservations = 1) AND " . pg_event_ticket_nothing_else_sql() . "
+                AND ((calendar_events.product_id = products.id)" . (pg_schema_has('calendar_event_products', 'product_id')
+                    ? " OR (calendar_events.id IN (SELECT calendar_event_id FROM calendar_event_products WHERE product_id = '" . (int) $product_id . "'))" : '') . ")
+            ORDER BY calendar_events.start_time DESC, calendar_events.id DESC
+            LIMIT 1") : false;
+
+        return $over ? lang(array('string' => 'The last date of the event {var:1} is over, so it is sold without a date again.', 'vars' => array($over['name']))) : '';
     }
 
     $event = $sold[(int) $product_id];
