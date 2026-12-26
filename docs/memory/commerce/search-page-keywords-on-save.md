@@ -1,8 +1,34 @@
 ---
 name: search-page-keywords-on-save
-description: How long the save of a product group takes when a search results page covers a large shop: the tag cloud's keyword rows, who rebuilds them and what the rebuild costs
+description: Saving a product group when a search results page covers a large shop: what the tag cloud rebuild costs, why an unchanged save still rebuilds, the repeated membership rows, which callers run in a loop
 module: seo
 ---
 
-## Why did every save of a product group take long in a large shop?
-- A search results page that also searches the shop keeps a keyword row and a membership row for each product and product group it covers, and a save of any group under it takes them all down and writes them again. The rebuild is to cost in step with the number of rows, not with its square.
+## Why did every save of a product group take long, or fail, in a large shop?
+- A search results page that also searches the shop keeps keyword rows (`tag_cloud_keywords`) and membership rows (`tag_cloud_keywords_xref`) for all it covers. A save of any group under it takes the page's rows down and builds them again, once for the group and once for its parent.
+- Before (#21525), each keyword was held against every stored keyword of the shop in PHP, and each row had a statement of its own. With 25,000 products PHP's 30 second limit ended the save with a 500: the group was written, its attributes and the switch of what is under it were not.
+
+## What does it cost now?
+- A save on the screen, one page, three keywords a product (sandbox, 2026-12-26): 5,000 products 16 s to 0.6 s on MariaDB 10.11 and 24 s to 0.7 s on MySQL 8.0; 25,000 products from a 500 to about 2 s and 3 s. One rebuild alone at 25,000 took 118 s and 159 s without the limit.
+- What is left is the database writing the rows, 500 to a statement (`pg_tag_cloud_insert_rows()`).
+- The rows, their order and their ids are those of the old code: compared after each of about 5,000 random edits in 95 shops on both servers.
+
+## Why does a save that changed nothing still rebuild?
+- Other screens lean on it. A new product, or one put in another group on its own screen, gets no rows there: `pg_pb_sync_tag_cloud_keywords()` writes only for a product that is already a member. The next save of any group under the page brings it into the cloud.
+- A skip would have to compare the rows the rebuild would leave with those stored, not ask whether the form changed.
+
+## Why is a product a member of one page several times?
+- Each build adds the membership rows again, and a save builds a page for the group and for its parent.
+- `get_product_groups_in_product_group_tree()` repeats what is under the last browse group for each variant set after it on the same level, and `pg_product_group_form_search_results_pages()` lists the page once for each repeat. A set in there with ten sets after its category: 11 builds, 306,504 rows for 25,538 members, 6 s on MariaDB and 8 s on MySQL.
+- No reader counts the repeats: the Tag Cloud widget reads them `DISTINCT`, the sync asks whether there is one, the classic region puts them in one OR list. They are kept as they were.
+
+## Which page covers more than its group?
+- A page whose product group is a variant set, or is gone, takes in every product of the shop: with no browse group the read has no condition. Kept as it was.
+
+## Which callers run in a loop?
+- Import, bulk edit, the API and publishing go product by product through `pg_pb_sync_tag_cloud_keywords()`, which reads one product's rows by index: 1,000 products take 0.6 s on MariaDB and 8 s on MySQL, in step with their number.
+- Paste, bulk group changes, copies and the Workspace rebuild each page once at the end. Emptying the Recycle Bin rebuilds once for each deleted group (`pg_pb_delete_variant_set()`), about a second each at 25,000 products.
+
+Tests: `tests/search_page_keywords_on_save_test.php`.
+
+Related: docs/memory/designer/tag-cloud-widget.md, docs/memory/commerce/recycled-product-pickers-tag-cloud.md, docs/memory/commerce/catalog-manager-hunt.md

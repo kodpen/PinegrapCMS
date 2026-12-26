@@ -6327,51 +6327,61 @@ function update_tag_cloud_keywords_for_search_results_page_type($page_id, $new_s
         delete_tag_cloud_keywords_for_search_results_page($page_id);
     }
 }
+// takes down a search results page's rows: its membership rows, and the keywords of the items no other search results page lists
 function delete_tag_cloud_keywords_for_search_results_page($page_id)
 {
-    $all_items = array();
-    // get items from xref table
-    $query = "SELECT 
-
-            search_results_page_id,
-
-            item_id,
-
-            item_type
-
-        FROM tag_cloud_keywords_xref";
-    $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
+    // the page's items, each once: type and id => row
+    $items = array();
+    $query = "SELECT DISTINCT item_id, item_type FROM tag_cloud_keywords_xref WHERE search_results_page_id = ?";
+    $result = db_q($query, array((string) $page_id)) or output_error(lang('Query failed.'));
     while ($row = mysqli_fetch_assoc($result)) {
-        $all_items[] = $row;
+        $items[$row['item_type'] . ' ' . $row['item_id']] = $row;
     }
-    $items_to_delete = array();
-    // loop through items to find the ones we want to delete
-    foreach ($all_items as $key => $item) {
-        // if the item's page id is equal to this page's id, then add it to the item to delete array and remove it from the items array
-        if ($item['search_results_page_id'] == $page_id) {
-            $items_to_delete[] = $item;
-            unset($all_items[$key]);
+    if (count($items) == 0) {
+        return;
+    }
+    // an item that another search results page lists keeps its keywords
+    $query = "SELECT DISTINCT item_id, item_type FROM tag_cloud_keywords_xref WHERE search_results_page_id != ?";
+    $result = db_q($query, array((string) $page_id)) or output_error(lang('Query failed.'));
+    while ($row = mysqli_fetch_assoc($result)) {
+        unset($items[$row['item_type'] . ' ' . $row['item_id']]);
+    }
+    $ids = array();
+    foreach ($items as $item) {
+        $ids[$item['item_type']][] = (int) $item['item_id'];
+    }
+    // The membership rows go last: a request that ends in between leaves them,
+    // so the next one still finds which keywords have to go.
+    foreach ($ids as $item_type => $type_ids) {
+        foreach (array_chunk($type_ids, 500) as $chunk) {
+            $query = "DELETE FROM tag_cloud_keywords WHERE (item_id IN (" . implode(',', $chunk) . ")) AND (item_type = ?)";
+            $result = db_q($query, array((string) $item_type)) or output_error(lang('Query failed.'));
         }
     }
-    // loop through the items to remove their xref records and keywords
-    foreach ($items_to_delete as $item_to_delete) {
-        $delete_keywords = true;
-        // loop through all the items to see if this item has an xref record for a different search result page
-        foreach ($all_items as $item) {
-            // if the item to delete's id and type is equal to the id and type of the current item, then this item is being used for a different search results page,
-            // so indicate that it's keywords shouldn't be deleted
-            if (($item_to_delete['item_id'] == $item['item_id']) && ($item_to_delete['item_type'] == $item['item_type'])) {
-                $delete_keywords = false;
+    $query = "DELETE FROM tag_cloud_keywords_xref WHERE search_results_page_id = ?";
+    $result = db_q($query, array((string) $page_id)) or output_error(lang('Query failed.'));
+}
+/**
+ * Writes rows in the order given, 500 to a statement: a search results page
+ * over a large shop writes tens of thousands, and one statement a row takes
+ * most of the save.
+ *
+ * @param string $table
+ * @param array  $columns column names
+ * @param array  $rows    lists of values, in the order of $columns
+ */
+function pg_tag_cloud_insert_rows($table, $columns, $rows)
+{
+    foreach (array_chunk($rows, 500) as $chunk) {
+        $values = array();
+        foreach ($chunk as $row) {
+            foreach ($row as $value) {
+                $values[] = (string) $value;
             }
         }
-        // if the keywords can be deleted, then delete them
-        if ($delete_keywords == true) {
-            $query = "DELETE FROM tag_cloud_keywords WHERE (item_id = ?) AND (item_type = ?)";
-            $result = db_q($query, array((string) $item_to_delete['item_id'], (string) $item_to_delete['item_type'])) or output_error(lang('Query failed.'));
-        }
-        // delete the xref record for this item
-        $query = "DELETE FROM tag_cloud_keywords_xref WHERE ((search_results_page_id = ?) AND (item_id = ?) AND (item_type = ?))";
-        $result = db_q($query, array((string) $page_id, (string) $item_to_delete['item_id'], (string) $item_to_delete['item_type'])) or output_error(lang('Query failed.'));
+        $one_row = '(' . implode(', ', array_fill(0, count($columns), '?')) . ')';
+        $query = "INSERT INTO $table (" . implode(', ', $columns) . ") VALUES " . implode(', ', array_fill(0, count($chunk), $one_row));
+        $result = db_q($query, $values) or output_error(lang('Query failed.'));
     }
 }
 function update_tag_cloud_keywords_for_search_results_page_product_group($page_id, $new_search_results_product_group_id)
@@ -6457,132 +6467,47 @@ function update_tag_cloud_keywords_for_search_results_page_product_group($page_i
             'enabled' => $row['enabled']
         );
     }
-    $tag_cloud_keywords = array();
-    // get data from tag cloud keywords table
-    $query = "SELECT 
-
-            keyword,
-
-            item_id,
-
-            item_type
-
-        FROM tag_cloud_keywords
-
-        WHERE (item_type = 'product') OR (item_type = 'product_group')";
+    // the keywords stored for each item: type and id => list of keywords.
+    // Listed per item, as every item is held against its own rows only.
+    $stored_keywords = array();
+    $query = "SELECT keyword, item_id, item_type FROM tag_cloud_keywords WHERE (item_type = 'product') OR (item_type = 'product_group')";
     $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
     while ($row = mysqli_fetch_assoc($result)) {
-        $tag_cloud_keywords[] = $row;
+        $stored_keywords[$row['item_type'] . ' ' . $row['item_id']][] = $row['keyword'];
     }
-    $inserted_items = array();
-    $inserted_keywords = array();
+    $listed_items = array();
+    $keyword_rows = array();
+    $xref_rows = array();
     // loop through each item to add it's keywords to the tag cloud
     foreach ($items as $item) {
-        $item_keywords = explode(',', $item['keywords']);
-        // trim the keywords and remove any blank entries
-        foreach ($item_keywords as $key => $item_keyword) {
-            // if the keyword is not blank, then trim it
-            if ($item_keyword != '') {
-                $item_keywords[$key] = trim($item_keyword);
-                // otherwise remove it from the array
-            } else {
-                unset($item_keywords[$key]);
-            }
-        }
-        // remove duplicates from the array
-        $item_keywords = array_unique($item_keywords);
+        $item_key = $item['type'] . ' ' . $item['id'];
+        // trim the keywords and remove duplicates
+        $item_keywords = array_unique(array_map('trim', explode(',', (string) $item['keywords'])));
         // A disabled product offers no keywords; its xref row below stays, so
         // turning it back on brings its keywords back (pg_pb_sync_tag_cloud_keywords()).
         if (($item['type'] == 'product') && ((string) $item['enabled'] !== '1')) {
             $item_keywords = array();
         }
-        // loop through the keywords and add them to the tag cloud if able
         foreach ($item_keywords as $item_keyword) {
-            $record_exits = false;
-            // loop through tag cloud keywords to see if there is already a record for this keyword
-            foreach ($tag_cloud_keywords as $tag_cloud_keyword) {
-                // if the item's keyword, id, and type matches the tag cloud keywords then a record for this keyword already exists
-                if (($item_keyword == $tag_cloud_keyword['keyword']) && ($item['id'] == $tag_cloud_keyword['item_id']) && ($item['type'] == $tag_cloud_keyword['item_type'])) {
-                    $record_exits = true;
-                }
+            if ($item_keyword == '') {
+                continue;
             }
-            // if a record doesn't exist in the database, then loop through the inserted keywords to see if this keyword has been added to the database
-            if ($record_exits == false) {
-                // loop through the inserted keywords to see if there is already a record for this keyword
-                foreach ($inserted_keywords as $inserted_keyword) {
-                    // if the item's keyword, id, and type matches the inseted keywords then a record for this keyword already exists
-                    if (($item_keyword == $inserted_keyword['keyword']) && ($item['id'] == $inserted_keyword['item_id']) && ($item['type'] == $inserted_keyword['item_type'])) {
-                        $record_exits = true;
-                    }
-                }
+            // A keyword the item already has is not written again. in_array()
+            // compares loosely on purpose: "10" and "10.0" count as one.
+            if (isset($stored_keywords[$item_key]) && in_array($item_keyword, $stored_keywords[$item_key])) {
+                continue;
             }
-            // if there is not a record for this item, then add one
-            if ($record_exits == false) {
-                // if the new keyword is not blank, then insert the keyword
-                if ($item_keyword != '') {
-                    $query = "INSERT INTO tag_cloud_keywords 
-
-                        (
-
-                            keyword, 
-
-                            item_id, 
-
-                            item_type
-
-                        ) VALUES (
-
-                            ?,
-
-                            ?,
-
-                            ?
-
-                        )";
-                    $result = db_q($query, array((string) $item_keyword, (string) $item['id'], (string) $item['type'])) or output_error(lang('Query failed.'));
-                    // add keyword to the inserted keywords array so that it wont be added again
-                    $inserted_keywords[] = array(
-                        'keyword' => $item_keyword,
-                        'item_id' => $item['id'],
-                        'item_type' => $item['type']
-                    );
-                }
-            }
+            $stored_keywords[$item_key][] = $item_keyword;
+            $keyword_rows[] = array($item_keyword, $item['id'], $item['type']);
         }
-        $record_exits = false;
-        // loop through inserted items to see if there is already a record for this item
-        foreach ($inserted_items as $inserted_item) {
-            // if the item's id and type matches the inserted items then a xref for this item already exists
-            if (($item['id'] == $inserted_item['id']) && ($item['type'] == $inserted_item['type'])) {
-                $record_exits = true;
-            }
-        }
-        // if there is not a record for this item, then add one
-        if ($record_exits == false) {
-            $query = "INSERT INTO tag_cloud_keywords_xref 
-
-                (
-
-                    search_results_page_id, 
-
-                    item_id, 
-
-                    item_type
-
-                ) VALUES (
-
-                    ?,
-
-                    ?,
-
-                    ?
-
-                )";
-            $result = db_q($query, array((string) $page_id, (string) $item['id'], (string) $item['type'])) or output_error(lang('Query failed.'));
-            // add item to array so that it is not inserted again
-            $inserted_items[] = $item;
+        // a product listed in several groups has one membership row
+        if (!isset($listed_items[$item_key])) {
+            $listed_items[$item_key] = true;
+            $xref_rows[] = array($page_id, $item['id'], $item['type']);
         }
     }
+    pg_tag_cloud_insert_rows('tag_cloud_keywords', array('keyword', 'item_id', 'item_type'), $keyword_rows);
+    pg_tag_cloud_insert_rows('tag_cloud_keywords_xref', array('search_results_page_id', 'item_id', 'item_type'), $xref_rows);
 }
 
 // sitemap.xml is drawn from every public page, product, record and event,
