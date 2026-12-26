@@ -333,6 +333,7 @@
         // kept until the next load.
         var notes = [];
         var context = null;
+        var setup = null;
         // A line's bar and menu: the emojis offered, the line a reply
         // answers ({id, name, text}), the menu open, what opened it, when,
         // and when the menu key was last pressed on a line.
@@ -1834,6 +1835,11 @@
             });
         }
 
+        // An assistant named with "@" that is not set up: its row and card.
+        if (window.pgAssistantSetup && !closed) {
+            setup = pgAssistantSetup.attach({id: opts.id, field: field, form: form});
+        }
+
         // "Read my plans" in the head menu and its pill (Pinegrap AI's talk).
         if (window.pgAssistantPlans && data.plans) {
             pgAssistantPlans.attach({holder: holder, plans: data.plans, send: send});
@@ -2446,8 +2452,8 @@
 
         // Enter sends; Shift+Enter starts a new line.
         field.addEventListener("keydown", function (event) {
-            // The command list's keys first.
-            if (context && context.key(event)) {
+            // The lists' keys first.
+            if ((context && context.key(event)) || (setup && setup.key(event))) {
                 return;
             }
             // Escape lets go of the line being replied to.

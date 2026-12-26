@@ -201,10 +201,11 @@ function ws_talk_ask_model($viewer, $channel, $message_id, $assistant)
         return ws_talk_closed_reason($assistant);
     }
 
-    $missing = ws_model_agent_missing($agent);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_setup.php');
+    $missing = ws_setup_sentence($agent);
 
     if ($missing !== '') {
-        return lang(array('string' => '{var:1} cannot answer yet: {var:2}', 'vars' => array((string) $agent['name'], $missing)));
+        return $missing;
     }
 
     $waiting = (int) db_value("SELECT COUNT(*) FROM ws_ai_requests

@@ -953,7 +953,15 @@ function pg_look_examples_talk_samples($now)
         'context' => $context(78000),
     );
 
-    return array('rest' => $rest, 'running' => $running, 'said' => lang('A sample: nothing is sent.'));
+    // The card of an assistant named with "@" that is not set up, above the
+    // writing box of the talk at rest.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_setup.php');
+    $setup = array(
+        'row'   => array('label' => 'ChatGPT', 'note' => '', 'item' => array('key' => 'provider-openai', 'icon' => 'bi-stars', 'provider' => 'OpenAI', 'does' => ws_setup_provider_does('openai'), 'missing' => ws_setup_missing_words(array('key', 'model', 'test')), 'href' => '#pattern-assistant-talk')),
+        'words' => ws_setup_words(),
+    );
+
+    return array('rest' => $rest, 'running' => $running, 'setup' => $setup, 'said' => lang('A sample: nothing is sent.'));
 }
 
 /**
