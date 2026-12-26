@@ -487,7 +487,9 @@ function ws_assist_picture_target($viewer, $file_id)
         return array('error' => lang('Sorry, the file could not be saved.'));
     }
 
-    return array('row' => $row, 'path' => $path, 'local' => FILE_DIRECTORY_PATH . '/' . $row['name']);
+    $local = FILE_DIRECTORY_PATH . '/' . $row['name'];
+
+    return array('row' => $row, 'path' => $path, 'local' => $local);
 }
 
 /* ---------------------------------------------------------------------------
@@ -1101,6 +1103,7 @@ function ws_assist_picture_file_write($viewer, $record, $sum)
  */
 function ws_assist_picture_places($tree)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
     $nodes = array();
     $out = array();
     _pg_dai_collect($tree, $nodes);
@@ -1127,6 +1130,7 @@ function ws_assist_picture_places($tree)
  */
 function ws_assist_picture_placed($tree, $pictures, $words = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
     $index = pg_design_ai_index($tree);
     $places = ws_assist_picture_places($tree);
 

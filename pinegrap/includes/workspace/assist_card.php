@@ -880,10 +880,9 @@ function ws_assist_cards_map($viewer, $ids, $changes)
         $items[(int) $item['job_id']][] = $item;
     }
 
-    // A translation's row names its languages and one with a picture shows
-    // it (assist_picture_card.php), so only their fields are read.
-    foreach ((array) db_items("SELECT id, assist_job_id, record_type, record_id, action, status, error,
-        IF(record_type IN ('translation', 'record_translation') OR fields REGEXP '\"[mp][1-9][0-9]{0,3}\"', fields, '') AS fields
+    // A translation's row names its languages, so only its fields are read.
+    foreach ((array) db_items("SELECT id, assist_job_id, record_type, record_id, status, error,
+        IF(record_type IN ('translation', 'record_translation'), fields, '') AS fields
         FROM ws_ai_changes WHERE assist_job_id IN (" . implode(',', $job_ids) . ") ORDER BY id") as $change) {
         $proposed[(int) $change['assist_job_id']][] = $change;
     }
@@ -910,10 +909,21 @@ function ws_assist_cards_map($viewer, $ids, $changes)
 
     $made = $made ? ws_assist_made_rows($viewer, $made) : array();
     $pictures = array();
+    $holders = array();
 
-    if (preg_grep('/"[mp][1-9]/', array_column($proposed ? array_merge(...array_values($proposed)) : array(), 'fields'))) {
+    // The proposals of a kind that takes a picture (assist_picture_card.php).
+    foreach ($proposed as $list) {
+        foreach ($list as $change) {
+            if (in_array((string) $change['record_type'], array('product', 'product_new', 'product_group', 'file', 'page_new'), true)) {
+                $holders[] = (int) $change['id'];
+            }
+        }
+    }
+
+    if ($holders) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_card.php');
-        $pictures = array_map('ws_assist_picture_row_html', ws_assist_picture_sides($viewer, array_merge(...array_values($proposed))));
+        $pictures = array_map('ws_assist_picture_row_html', ws_assist_picture_sides($viewer, (array) db_items("SELECT id, assist_job_id, record_type, record_id, action, status, fields
+            FROM ws_ai_changes WHERE id IN (" . implode(',', $holders) . ")")));
     }
 
     foreach ($jobs as $job) {
