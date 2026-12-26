@@ -71,6 +71,7 @@ function pg_list_table_definitions()
         'marketplace_repricing_log' => array('file' => 'includes/fn/marketplace_repricing.php', 'source' => 'mp_repricing_log_list_source'),
         'erp_accounts' => array('file' => 'includes/fn/erp_account_list.php', 'source' => 'pg_erp_account_list_source'),
         'erp_orders_to_invoice' => array('file' => 'includes/fn/erp_order_invoice_list.php', 'source' => 'pg_erp_order_invoice_list_source'),
+        'erp_stock' => array('file' => 'includes/fn/erp_stock_list.php', 'source' => 'pg_erp_stock_list_source'),
         'customer_rhythm' => array('file' => 'includes/fn/customer_rhythm_report.php', 'source' => 'pg_customer_rhythm_list_source'),
     );
 }

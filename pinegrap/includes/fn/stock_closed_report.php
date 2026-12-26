@@ -67,6 +67,22 @@ function pg_stock_closed_units($product_ids = null)
 }
 
 /**
+ * The closed units inside another query: of every product that has some, to
+ * be joined, or of the product a column names.
+ *
+ * @param string $from       pg_stock_closed_from_sql(), not ''
+ * @param string $product_id the product's id column in the query around it,
+ *                           '' for every product
+ * @return string a subquery in brackets: product_id and units, or the units
+ */
+function pg_stock_closed_units_sql($from, $product_id = '')
+{
+    return ($product_id === '')
+        ? '(SELECT product_stock.product_id, SUM(product_stock.quantity) AS units' . $from . ' GROUP BY product_stock.product_id)'
+        : '(SELECT COALESCE(SUM(product_stock.quantity), 0)' . $from . ' AND product_stock.product_id = ' . $product_id . ')';
+}
+
+/**
  * What all the locations closed to sale hold: the units, and their value at
  * the products' current price (a product whose count is a supplier's has none,
  * as on the stock screen). The Recycle Bin is left out.
