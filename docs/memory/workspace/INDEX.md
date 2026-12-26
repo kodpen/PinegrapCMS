@@ -226,6 +226,7 @@
 - assistant-screen-list-order.md: A list screen's Sort: and Rows shown: in a talk's screen block, read from the list when the line goes; the answer names the order it read when its tool cannot sort so [decision: here]
 - assistant-screen-look.md: Looking at the screen again while a request runs: look_at_screen and Claude's /screen route, the switch stamp, the ask answered by the column's next sync [decision: decisions-made-product-389.md]
 - assistant-screen-mcp.md: The open panel screen over MCP: workspace.screen.get and workspace.screen.fill for a person's own connection, the screen permission, the card "Claude has 12 fields for this screen", what is refused
+- assistant-screen-named.md: A screen an assistant's answer names in bold or quotes without a link is linked, so its button stands under the answer; which names count
 - assistant-screen-overview.md: Start file of the assistant-screen files: what an assistant knows of the panel screen, sees with "Watch my screen", links to and fills, and which file holds which part
 - assistant-screen-picture.md: "Also as a picture" beside "Watch my screen": the browser's own sharing of this tab, one frame a line and a look, secrets covered, kept as a file, shown to Pinegrap AI as an image part [decision: decisions-made-product-389.md]
 - assistant-screen-rights.md: Whose rights decide the panel screens an assistant's talk links and find_screen offer, and the shape the user row must come in; everybody was offered an administrator's (#17616)

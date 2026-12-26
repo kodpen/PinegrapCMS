@@ -529,6 +529,7 @@
 - outage-catch-up-hunt.md: Bug hunt over the first runs after the scheduled task stood still for three to five days: what is made up for, sent once, dropped or skipped (#18009)
 - outside-service-down-hunt.md: Bug hunt of outside services that are slow, closed or answer something else (2026-12-22, #18279): address and map lookups, exchange rates, carriers, translation, AI, Kodpen API; fixed, clean, left
 - page-cache-background-writers.md: How the content import, the translation job and the bulk move to the visual designer mark the page cache dirty outside a signed-in request
+- page-cache-customer-posts.md: Which POST of a signed-in customer empties the page cache and which does not: the list of cart and checkout scripts, what a sale, a cancellation or a comment marks itself, the test a new script fails
 - page-cache-decisions.md: Why Pinegrap has its own anonymous page cache and the lasting decisions behind it (PRs #1382, #1402): no CDN dependence, off by default, what is never cached, how to measure
 - page-cache-feeds.md: Page cache and RSS feeds (?rss=true): a public feed is kept like a page and answers 200 and 304 without being built; which feed, for how long, what is never kept, why get_page.php reads it
 - page-cache-gate.md: Anonymous page cache gate (PR #1382): PAGE_CACHE_TTL, which page answers a CDN or proxy may keep, the pg_nc marker, bypass reasons, the header callback slot
