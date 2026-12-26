@@ -854,6 +854,8 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_erase.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_public_addresses.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_waiting_imports.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_notes.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_tables.php');
 
             // Called with nothing to find too: an erasure ends the previews
             // that wait, whose new lines name no record.

@@ -436,6 +436,8 @@ function ws_ai_posts_card($post, $opens = true)
 
     return array(
         'id'          => 0,
+        // Nothing is asked: the draft is there.
+        'ask'         => '',
         'icon'        => 'bi-journal-text',
         'kind'        => lang('Post'),
         'action'      => lang('Draft'),

@@ -382,6 +382,8 @@ function pg_privacy_inventory()
             'purpose' => 'Workspace profiles of the team', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $user),
         'ws_notes' => array('categories' => array('messages', 'uploads'), 'subjects' => array('staff'),
             'purpose' => 'Notes in the Workspace', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $user),
+        'ws_wtables' => array('categories' => array('messages'), 'subjects' => array('staff'),
+            'purpose' => 'Data tables of the team', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $user),
 
         // Requests about personal data (includes/fn/privacy_requests.php).
         'privacy_requests' => array('categories' => array('identity', 'contact', 'messages'), 'subjects' => array('customer', 'visitor'),

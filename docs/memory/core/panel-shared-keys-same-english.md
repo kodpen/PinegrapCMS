@@ -17,6 +17,8 @@ module: ad_conversions_log
 - `Answer (button)` (Yanıtla, Antworten) sends an answer: a marketplace question, a channel's check-in; `Answer` is the text. `Link (button)` (Bağla, Verknüpfen) ties a repository to a channel; `Link` is the noun.
 - `Offer (to a customer)` (Angebot) is the task of the new customer channel template; `Offer` is the shop's promotion (Aktion).
 
+- `Started (a review)` (Başlandı, Begonnen) is a reviewer's state on My reviews, in a programme's Report and its Excel; `Started` heads a starting date (Başlangıç) and is a subscription's or a translation's word (#21309).
+
 ## Which words took a key that was there?
 - A period or hours: `Start` / `End`, never `From` / `To`, the sender and recipient of a message (Kimden, Kime). Money: `Profit margin`; `Margin` is the CSS space (Dış Boşluk). An experiment: `Conversion rate`; `Rate` is a tax or price rate (Satz).
 

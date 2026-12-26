@@ -6910,6 +6910,32 @@ body.toolbar {
   margin: 4px 0 0;
   overflow-wrap: anywhere;
 }
+/* What a yes does, under the title. */
+.pg-assistant-card p.pg-assistant-card-does {
+  margin: 0 0 4px;
+}
+/* Decided: one quiet line without a frame; its arrow opens what was asked. */
+.pg-assistant-card.is-decided {
+  padding: 0;
+}
+/* A long name wraps inside its own part: the ways and the arrow stay beside
+   it, on the line. */
+.pg-assistant-card.is-decided > p.pg-assistant-card-done {
+  flex-wrap: nowrap;
+  margin: 0;
+}
+.pg-assistant-card.is-decided > p.pg-assistant-card-done > :not(span) {
+  flex: none;
+}
+.pg-assistant-card-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 12px;
+}
+.pg-assistant-card-body[hidden] {
+  display: none;
+}
 /* Filled first, quiet second, the ghost at the right; it wraps in a
    narrow column. */
 .pg-assistant-card-foot {
@@ -7015,8 +7041,7 @@ body.toolbar {
   align-items: center;
   gap: 6px;
 }
-/* A job's leave: its card asks above the first proposal; once given, one
-   quiet line with Take it back. */
+/* A job's leave: its card asks above the first proposal. */
 .pg-assistant-leave .pg-assistant-card-title .bi {
   color: var(--pg-accent);
 }

@@ -88,6 +88,8 @@ function functions_manifest_load_test_known()
 		'includes/fn/encryption_key.php pg_encryption_key_link_kinds() -> application_jurors.php',
 		'includes/fn/privacy.php pg_privacy_erase_tables() -> list_import_run_erase.php',
 		'includes/fn/privacy.php pg_privacy_erase_tables() -> privacy_imports.php',
+		'includes/fn/privacy.php pg_privacy_erase_tables() -> privacy_own_notes.php',
+		'includes/fn/privacy.php pg_privacy_erase_tables() -> privacy_own_tables.php',
 		'includes/fn/privacy.php pg_privacy_erase_tables() -> privacy_public_addresses.php',
 		'includes/fn/privacy.php pg_privacy_erase_tables() -> privacy_waiting_imports.php',
 		'includes/fn/privacy.php pg_privacy_erase_tables() -> record_import_erase.php',

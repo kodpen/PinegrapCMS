@@ -31,40 +31,10 @@
         return;
     }
 
-    // The classes of the panel's and the Workspace's cards; the Studio, with
-    // a stylesheet of its own, brings its own.
-    var LOOK = {
-        card: "pg-card-inner pg-assistant-card",
-        title: "pg-assistant-card-title",
-        foot: "pg-assistant-card-foot",
-        button: "pg-button pg-button-sm pg-button-fill",
-        line: "pg-text-meta pg-assistant-card-done flex-nowrap",
-        error: "pg-text-meta fg-danger pg-assistant-card-error"
-    };
-
+    // The frame every card that asks for a yes is drawn in.
+    var ask = window.pgAssistantAsk;
     // By card id: the card's data, its node, a press under way, a refusal.
     var kept = {};
-
-    function el(tag, className, text) {
-        var node = document.createElement(tag);
-
-        if (className) {
-            node.className = className;
-        }
-        if (text) {
-            node.textContent = text;
-        }
-
-        return node;
-    }
-
-    function icon(name) {
-        var node = el("i", "bi " + name);
-
-        node.setAttribute("aria-hidden", "true");
-
-        return node;
-    }
 
     // A panel action where the window brings no road of its own: a Promise
     // of its data, refused with the server's sentence.
@@ -139,57 +109,44 @@
     function paint(state) {
         var data = state.data;
         var words = data.words;
-        var node = state.node;
-        var look = state.look;
-        var title = el(look.titleTag || "div", look.title);
-
-        node.textContent = "";
-        state.button = null;
-        title.appendChild(icon("bi-key"));
-        title.appendChild(el("span", "", data.title));
-        node.appendChild(title);
+        var asking = (data.state === "ask");
+        var button = {rank: "yes", text: words.give, disabled: state.busy, run: function () {
+            give(state);
+        }};
+        var facts = [words.permission + ": " + data.permission];
 
         if (data.app) {
-            node.appendChild(el("p", "", words.app + ": " + data.app));
-        }
-        node.appendChild(el("p", "", words.permission + ": " + data.permission));
-        node.appendChild(el("p", "", data.want));
-
-        if (state.error) {
-            var trouble = el("p", look.error, state.error);
-
-            trouble.setAttribute("role", "alert");
-            node.appendChild(trouble);
+            facts.unshift(words.app + ": " + data.app);
         }
 
-        if (data.state === "ask") {
-            var foot = el("div", look.foot);
-            var go = el("button", look.button, words.give);
+        // "admin": nothing was decided, and somebody else can.
+        ask.paint(state.node, {
+            kind: "permission",
+            id: data.id,
+            icon: "bi-key",
+            title: data.title,
+            does: data.want,
+            facts: facts.map(function (text) {
+                var row = document.createElement("div");
 
-            go.type = "button";
-            go.disabled = state.busy;
-            go.addEventListener("click", function () {
-                give(state);
-            });
-            state.button = go;
-            foot.appendChild(go);
-            node.appendChild(foot);
-            return;
-        }
+                row.className = state.look ? "" : "pg-assistant-card-row";
+                row.textContent = text;
 
-        var line = el(look.lineTag || "p", look.line);
-
-        line.appendChild(icon((data.state === "given") ? "bi-check2" : "bi-info-circle"));
-        line.appendChild(document.createTextNode(" "));
-        line.appendChild(el("span", "", data.line));
-        node.appendChild(line);
+                return row;
+            }),
+            trouble: ask.trouble(state.error, state.look),
+            why: (data.state === "admin") ? data.line : "",
+            buttons: asking ? [button] : [],
+            open: words.open,
+            decided: (asking || data.state === "admin") ? null : {icon: (data.state === "given") ? "bi-check2" : "bi-info-circle", name: data.title, text: data.line}
+        }, state.look);
+        state.button = button.node || null;
     }
 
     // The card of an answer. post(request): the window's own road to a panel
     // action, a Promise of its data; after(card): called once a press was
     // answered, for the window to read its list again. look: the window's own
-    // classes, LOOK's keys, and titleTag and lineTag where its stylesheet
-    // styles the elements themselves.
+    // classes, the keys of pgAssistantAsk's.
     function card(data, post, after, look) {
         var state = kept[data.id];
 
@@ -202,8 +159,8 @@
 
         state.post = post || send;
         state.after = after || null;
-        state.look = look || LOOK;
-        state.node = el("div", state.look.card);
+        state.look = look || null;
+        state.node = document.createElement("div");
         state.node.setAttribute("role", "group");
         state.node.setAttribute("aria-label", data.title);
         paint(state);
