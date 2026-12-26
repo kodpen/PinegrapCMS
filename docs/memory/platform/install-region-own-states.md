@@ -7,7 +7,7 @@ module: install_region
 ## What does a new site in these countries start with?
 - Australia and Switzerland: their currency, one tax zone holding the whole country, one shipping zone and one sample "Standard Shipping" (10 dollars, 7 francs), as `de.php` has it.
 - Canada and India: currency, time zone and states only. The tax hangs on the province or state (GST with a provincial tax; CGST and SGST, or IGST), so no rate is written, and no zone or method either: a rate nobody read is worse than none. The installer says "Taxes and shipping are set up after installation.", and "Set up your site" lists "Taxes and shipping" (`ui/launch-journey-taxes-shipping.md`).
-- Owner (2026-12-24): a tax zone will hold any number of named taxes (plan `named-tax-parts`); Canada's rates by province come as a step of that plan.
+- Owner (2026-12-24): a tax zone will hold any number of named taxes (plan `named-tax-parts`); Canada's rates by province come as a step of that plan. Owner (2026-12-26, poll 546): that step writes Canada's 13 zones with the federal tax alone, and the shop adds a provincial sales tax where it is registered (`workflow/decisions-made-product-391.md`); until it lands the line above holds for Canada too.
 - Before, Australia and Switzerland had no tax and could not sell a shipped product, and Australia, Canada and India offered no state at the checkout.
 - The time zone is the browser's; without one Sydney, Zurich, Toronto, Kolkata (`countries.php`).
 
