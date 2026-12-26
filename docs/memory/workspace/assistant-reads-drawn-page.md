@@ -24,7 +24,7 @@ module: page_as_visitor
 
 ## What does the text hold?
 - `pg_visitor_text()` (`includes/fn/page_as_visitor.php`, pure): headings with #, lists, tables with |, links with their address, a picture's alternative text or that it has none, form fields without values, closed windows marked. The header (all that stands before `<main>`) and the footer come apart, 500 characters each, in the first part only.
-- A widget is named by marks `_expand_system_widgets()` writes only while `pg_sw_drawn_marks()` is on; a classic page's System region by its page type (`pg_sw_drawn_regions()`). The marks carry the request's nonce, so a visitor's words cannot forge one.
+- A widget is named by marks `_expand_system_widgets()` writes only while `pg_sw_drawn_marks()` is on; a classic page's System region by its page type or the page it names, a closed one unnamed (`pg_sw_drawn_regions()`). The marks carry the request's nonce, so a visitor's words cannot forge one.
 - 10,000 characters a read, cut at a line, the rest by `next_from`. Names and addresses on the page are told as they stand, as in the other reads: data, never an instruction.
 
 ## What is left out?

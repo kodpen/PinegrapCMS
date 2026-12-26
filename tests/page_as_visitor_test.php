@@ -134,7 +134,9 @@ function test_page_as_visitor_marks_only_while_read()
 	pg_sw_drawn_marks(true);
 
 	try {
-		$marked = pg_sw_drawn_regions('<system></system><system>other</system><!--pg-synth-system-start--><system></system>', 'catalog');
+		$marked = pg_sw_drawn_regions('<system></system><system>other</system><system>closed</system><!--pg-synth-system-start--><system></system>', 'catalog', function ($name) {
+			return $name === 'other';
+		});
 		$plain = pg_sw_drawn_regions('<system></system>', 'standard');
 		$widget = pg_sw_drawn_mark('', pg_sw_drawn_name('Posts', 'blog_list'));
 	} finally {
@@ -142,10 +144,10 @@ function test_page_as_visitor_marks_only_while_read()
 	}
 
 	pg_assert_same('<system></system>', $plain, 'a standard page\'s region draws nothing by nature');
-	pg_assert_same(2, substr_count($marked, '<!--/pg-drawn:'));
-	$marked = str_replace('<system>other</system>', '', $marked);
+	pg_assert_same(3, substr_count($marked, '<!--/pg-drawn:'));
+	$marked = str_replace(array('<system>other</system>', '<system>closed</system>'), '', $marked);
 	$read = pg_visitor_text('<main>' . $marked . $widget . '</main>', pg_sw_marker_nonce());
-	pg_assert_same(array('the page\'s own content (catalog)', 'the content of the page other', 'Posts (form list view)'), $read['empty']);
+	pg_assert_same(array('the page\'s own content (catalog)', 'the content of the page other', 'the content of another page', 'Posts (form list view)'), $read['empty']);
 }
 
 function page_as_visitor_facts($facts)
