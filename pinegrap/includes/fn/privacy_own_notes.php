@@ -267,8 +267,9 @@ function _pg_privacy_own_notes_leftovers(array $user_ids)
 
 /**
  * The notes that would go with the accounts, for the personal data export:
- * which there are and when they were written. The title and the text are the
- * writer's own and are read by nobody else.
+ * which there are, when they were written and how many files they hold. The
+ * title and the text are the writer's own: whoever runs the export would read
+ * them, so they are not in it (pg_privacy_own_notes_line() says so).
  *
  * @param array $user_ids
  * @param int   $limit at most this many, 0 for all
@@ -282,14 +283,40 @@ function pg_privacy_own_notes_export(array $user_ids, $limit)
         return array('rows' => array(), 'truncated' => false);
     }
 
-    $notes = (array) db_items("SELECT id, created_at, updated_at FROM ws_notes WHERE " . $where . " ORDER BY id"
+    $notes = (array) db_items("SELECT id, folder_id, created_at, updated_at FROM ws_notes WHERE " . $where . " ORDER BY id"
         . (((int) $limit > 0) ? " LIMIT " . ((int) $limit + 1) : ''));
     $truncated = ((int) $limit > 0) && (count($notes) > (int) $limit);
     $rows = array();
 
     foreach ($truncated ? array_slice($notes, 0, (int) $limit) : $notes as $note) {
-        $rows[] = array('record' => 'note') + $note;
+        $folders = _pg_privacy_own_note_folders((int) $note['folder_id']);
+
+        $rows[] = array(
+            'record'     => 'note',
+            'id'         => $note['id'],
+            'created_at' => $note['created_at'],
+            'updated_at' => $note['updated_at'],
+            'files'      => $folders ? (int) db_value("SELECT COUNT(*) FROM files WHERE folder IN (" . implode(',', $folders) . ")") : 0,
+        );
     }
 
     return array('rows' => $rows, 'truncated' => $truncated);
+}
+
+/**
+ * The line an export holding own notes carries, on the screen, in the JSON
+ * file and in the PDF summary; '' when it holds none.
+ *
+ * @param array $rows the export's Workspace rows
+ * @return string
+ */
+function pg_privacy_own_notes_line(array $rows)
+{
+    foreach ($rows as $row) {
+        if (($row['record'] ?? '') === 'note') {
+            return lang('Own Workspace notes are listed by number, dates and file count only: with the title or the text, whoever runs the export would read a private note.');
+        }
+    }
+
+    return '';
 }

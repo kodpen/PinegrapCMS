@@ -69,3 +69,16 @@ function test_privacy_own_notes_one_condition()
 	pg_assert_true(strpos(pg_test_function_source('pg_privacy_own_notes_export'), 'title') === false, 'the title is not read');
 	pg_assert_true(strpos(pg_test_function_source('pg_privacy_own_notes_export'), 'body') === false, 'nor the text');
 }
+
+// An export holding own notes says why they come without title and text.
+function test_privacy_own_notes_line()
+{
+	pg_assert_same('', pg_privacy_own_notes_line(array(array('record' => 'channel', 'id' => 3))), 'no own note, no line');
+	pg_assert_true(pg_privacy_own_notes_line(array(array('record' => 'note', 'id' => 3))) !== '', 'a note brings the line');
+
+	$document = pg_privacy_export_document(array(), array('workspace' => array('rows' => array(array('record' => 'note', 'id' => 3, 'files' => 2)))), array('time' => 1));
+
+	pg_assert_true(!empty($document['own_notes']), 'the JSON file carries it');
+	pg_assert_contains(h($document['own_notes']), pg_privacy_export_summary_html($document), 'the PDF summary too');
+	pg_assert_true(!isset(pg_privacy_export_document(array(), array(), array('time' => 1))['own_notes']), 'and not without a note');
+}

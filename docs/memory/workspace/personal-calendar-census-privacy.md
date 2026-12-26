@@ -4,7 +4,7 @@ description: PC1 census (2026-11-14): export, erasure, account deletion and leav
 ---
 
 ## What do export and erasure read today?
-- Export (`pg_privacy_export_collect()`, section `workspace`): a contact's customer channels, approvals asked by e-mail and workflow-table rows naming them. A staff member's own notes are listed by number and dates (`core/erasure-own-notes-profile.md`); their tasks, messages and own iCal are not exported.
+- Export (`pg_privacy_export_collect()`, section `workspace`): a contact's customer channels, approvals asked by e-mail and workflow-table rows naming them. A staff member's own notes are listed by number, dates and file count (`core/erasure-own-notes-profile.md`); their tasks, messages and own iCal are not exported.
 - Erasure (`pg_privacy_erase_tables()`): a visit naming the contact keeps its row, `contact_id` set to 0. `pg_contact_holders()` lists `ws_events.contact_id` (merge move, erase find).
 - Nobody exports a higher or equal account, and nobody erases their own account (`core/personal-data-export.md`, `core/personal-data-erasure.md`).
 

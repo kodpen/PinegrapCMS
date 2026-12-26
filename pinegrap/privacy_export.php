@@ -186,7 +186,8 @@ if (is_array($privacy_export_result) && ($privacy_export_result['status'] === 'r
                         <tbody>' . $privacy_export_rows . '
                         </tbody>
                     </table>
-                </div>' : '') . $privacy_export_empty . '
+                </div>' : '') . (!empty($privacy_export_document['own_notes']) ? '
+                <div class="card-body small fg-secondary">' . h($privacy_export_document['own_notes']) . '</div>' : '') . $privacy_export_empty . '
             </div>';
 
     if (!empty($privacy_export_document['unsure_forms'])) {
