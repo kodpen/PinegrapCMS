@@ -30,4 +30,5 @@ description: How opening a Workspace channel, the unread counts, "has more", the
 - `ws_sync` 96 to 18 ms, `ws_bootstrap` 102 to 24 ms, older messages 31 to 15 ms, the Flows screen 171 to 85 ms.
 - Planning board 124 to 36 queries, Team settings 125 to 77.
 - Left: the one grouped read of all new messages (`ws_channel_new_since()`), about 110 ms of the 137: the greeting says the whole number. The time is the row fetched for each message through `idx_channel`; the part for hidden messages and for file groups costs under 5 ms, so no other wording of the query helps.
-- The same read makes the whole counts of Today (267 ms, 39 with nothing unread), the API's channel list and sync (137, 23) and the recap mail (284 a person, which counts its eight channels a second time).
+- The same read makes the whole counts of Today (267 ms, 39 with nothing unread), the API's channel list and sync (137, 23) and the recap mail (180 a person).
+- The recap mail (`ws_recap_person()`) takes the list with a cap of 1, only to know its channels, and counts them in one grouped read (`ws_recap_unread()`) that also says who wrote: 47 queries where the list's count and one read a channel took 54, 268 ms before.

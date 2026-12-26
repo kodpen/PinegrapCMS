@@ -311,6 +311,89 @@ PHP
 	pg_assert_contains('$last_read, $new[\'rows\'])', pg_test_function_source('ws_channel_briefing'));
 }
 
+// The recap mail counts a person's channels and who wrote in them in one read:
+// the numbers are those of the list and of each channel read on its own.
+function test_workspace_channel_open_reads_recap_mail_counts_once()
+{
+	$got = workspace_channel_open_reads_test_run(array(
+		'includes/workspace/channels.php' => array('ws_channels_for', 'ws_unread_capped_sql'),
+		'includes/workspace/briefing.php' => array('ws_recap_channel', 'ws_recap_most_from', 'ws_recap_unread', 'ws_recap_person'),
+	), <<<'PHP'
+define('WS_RECAP_LOOKBACK', 7);
+define('WS_RECAP_MAIL_CHANNELS', 4);
+define('WS_UNREAD_CAPPED_CHUNK', 50);
+function ws_channel_order_ready() { return false; }
+function ws_channel_brief($row, $unread, $mentions) { return array('id' => (int) $row['id'], 'joined' => !empty($row['my_member']), 'unread' => (int) $unread, 'notify' => $row['my_notify']); }
+function ws_channel($id) { return array('id' => (int) $id); }
+function ws_channel_membership($channel_id, $user_id) { return db_item("SELECT * FROM ws_channel_members WHERE channel_id = '" . (int) $channel_id . "' AND user_id = '" . (int) $user_id . "'"); }
+function ws_channel_floor($id) { return ($id === 2) ? 60 : 0; }
+function ws_file_group_counted_sql($alias = '') { $a = $alias ? $alias . '.' : ''; return ' AND (' . $a . 'file_group = 0 OR ' . $a . 'file_group = ' . $a . 'id)'; }
+function ws_unread_hidden_sql($id, $alias = '') { return ' AND ' . ($alias ? $alias . '.' : '') . 'id <> 7'; }
+function ws_guest_sender($id) { return array('name' => 'guest ' . $id); }
+function ws_person_name($id) { return 'person ' . $id; }
+function ws_marks_kind_ready() { return false; }
+function ws_task_live_sql($alias = '') { return '1 = 1'; }
+function ws_task_news_from_sql($me) { return 'FROM ws_inbox i INNER JOIN ws_tasks t ON t.id = i.task_id WHERE 1 = 0'; }
+$pdo->exec('CREATE TABLE ws_channels (id INTEGER, name TEXT, kind TEXT, archived_at INTEGER)');
+$pdo->exec('CREATE TABLE ws_channel_members (channel_id INTEGER, user_id INTEGER, last_read_id INTEGER, notify TEXT, role TEXT)');
+$pdo->exec('CREATE TABLE ws_inbox (user_id INTEGER, channel_id INTEGER, task_id INTEGER, kind TEXT, read_at INTEGER)');
+$pdo->exec('CREATE TABLE ws_messages (id INTEGER PRIMARY KEY, channel_id INTEGER, kind TEXT, sender_kind TEXT, sender_id INTEGER, deleted_at INTEGER, file_group INTEGER, created_at INTEGER, marked_at INTEGER, marked_by INTEGER)');
+$pdo->exec('CREATE TABLE ws_tasks (id INTEGER, channel_id INTEGER, status TEXT, completed_at INTEGER, completed_by INTEGER)');
+$pdo->exec('CREATE TABLE ws_task_assignees (task_id INTEGER, user_id INTEGER, assigned_at INTEGER, assigned_by INTEGER)');
+// 1 to 7: 5 notifies about nothing, 6 is not joined, 7 holds only a line of
+// the kind 'system' that a person sent, 8 is private and somebody else's.
+foreach (array(1, 2, 3, 4, 5, 6, 7, 8) as $id) {
+	add('ws_channels', array(array($id, 'c' . (9 - $id), ($id === 8) ? 'private' : 'public', 0)));
+	if (!in_array($id, array(6, 8), true)) { add('ws_channel_members', array(array($id, 1, ($id === 2) ? 5 : $id * 3, ($id === 5) ? 'none' : 'all', 'member'))); }
+	add('ws_channel_members', array(array($id, 4, 0, 'all', 'member')));
+}
+$senders = array(array('user', 4), array('user', 1), array('guest', 5), array('app', 4), array('system', 0), array('user', 4), array('mail', 0), array('user', 6), array('user', 4), array('guest', 8), array('user', 9));
+for ($n = 1; $n <= 400; $n++) {
+	$sender = $senders[$n % 11];
+	$channel = array(1, 2, 3, 4, 5, 6, 8)[$n % 7];
+	add('ws_messages', array(array($n, $channel, ($n % 17) ? 'text' : 'system', $sender[0], $sender[1], ($n % 13) ? 0 : 5, ($n % 19) ? 0 : $n - 1, 1000 + $n, 0, 0)));
+}
+add('ws_messages', array(array(401, 7, 'system', 'user', 4, 0, 0, 1401, 0, 0)));
+foreach (array(1, 4, 9) as $me) {
+	foreach (array(0, 2, 5, 8) as $only) {
+		$viewer = array('id' => $me, 'member' => true);
+		$expected = array();
+		$unread = array();
+		foreach (ws_channels_for($viewer) as $brief) {
+			if ($brief['joined'] && ($brief['unread'] > 0) && ($brief['notify'] !== 'none') && (!$only || ($brief['id'] === $only))) { $unread[$brief['id']] = $brief['unread']; }
+		}
+		arsort($unread);
+		foreach (array_slice($unread, 0, WS_RECAP_MAIL_CHANNELS, true) as $id => $count) {
+			$facts = ws_recap_channel($viewer, array('id' => $id), (int) ws_channel_membership($id, $me)['last_read_id']);
+			unset($facts['since']);
+			$expected[] = array($id, $count, $facts);
+		}
+		$found = array();
+		foreach (ws_recap_person($viewer, $only)['channels'] as $one) {
+			unset($one['facts']['since']);
+			$found[] = array($one['channel']['id'], $one['unread'], $one['facts']);
+		}
+		$out['person ' . $me . ', channel ' . $only] = array($expected, $found);
+	}
+}
+PHP
+	);
+
+	if ($got === null) {
+		return;
+	}
+
+	foreach ($got as $asked => $answer) {
+		pg_assert_same($answer[0], $answer[1], $asked);
+	}
+
+	pg_assert_same(4, count($got['person 1, channel 0'][1]), 'the busiest channels');
+	pg_assert_same(array(), $got['person 1, channel 5'][1], 'a channel that notifies about nothing');
+	pg_assert_same(array(), $got['person 1, channel 8'][1], 'a private channel of others');
+	pg_assert_same(array(), $got['person 9, channel 0'][1], 'somebody in no channel');
+	pg_assert_contains("\$counted[\$id]['rows'])", pg_test_function_source('ws_recap_person'));
+}
+
 // How many people talk in the channel is said in the welcome alone, and read
 // for it alone: every other opening asks one query less.
 function test_workspace_channel_open_reads_people_counted_for_the_welcome()
