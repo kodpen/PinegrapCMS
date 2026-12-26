@@ -23,5 +23,6 @@ description: Stop all takes back every open share link of an agent channel at on
 ## How does another open window learn of it?
 - `ws_channel_detail()` and `ws_sync` carry `share_links_stamp` (`ws_share_links_stamp()`: how many are open and the newest id). `ws_sync` sends it with a new or changed message and every half minute; a stamp that moved reads the channel's links again (`readSharing()`), so a link made, taken back or ended elsewhere shows without a reload.
 - `ws_sync` brings at most 50 changed messages a look: when the list becomes empty the screen takes the marks off the messages itself (`dropShareMarks()`).
+- An open Board tab whose own link came or went is read again (`PGWsChannelBoard.shareLook()`), so its "⋯" menu says the same.
 
 Tests: `tests/workspace_share_links_stop_all_test.php`.

@@ -9,9 +9,11 @@
  * The token is 43 characters from 32 random bytes (pg_short_link_new_token())
  * and is kept only as its SHA-256 (ws_share_links.token_hash), as an approval
  * link of ws_approval_guests is: the address is given once, when the link is
- * made, and a lost one is made again. A link ends after 1, 7 or 30 days, 7
- * unless chosen, never without an end; its maker and whoever manages the
- * channel take it back at any time.
+ * made, and a lost one is made again. A link ends after 1, 7 or 30 days,
+ * never without an end; with none chosen a person's lasts 7 and one made
+ * with an application's key 1 (ws_share_link_days_for()). Its maker and
+ * whoever manages the channel take it back at any time, and the latter every
+ * link of the channel at once (ws_share_links_stop_all()).
  *
  * A link is also closed while its channel is gone or archived, its message is
  * deleted or lies before the conversation's clear floor, or the item is gone
@@ -45,6 +47,9 @@ define('WS_SHARE_LINK_DAYS', '1,7,30');
 
 /** The days a link lasts when none is chosen. */
 define('WS_SHARE_LINK_DEFAULT_DAYS', 7);
+
+/** The same for a link made with an application's key. */
+define('WS_SHARE_LINK_APP_DEFAULT_DAYS', 1);
 
 /** The most open links one channel holds. */
 define('WS_SHARE_LINK_MAX_OPEN', 200);
@@ -116,6 +121,24 @@ function ws_share_link_days_clean($days)
     }
 
     return in_array((int) $days, ws_share_link_day_choices(), true) ? (int) $days : 0;
+}
+
+/**
+ * The days a link of this maker lasts: those asked for, cleaned
+ * (ws_share_link_days_clean()), or the maker's default when none are given.
+ * Pure.
+ *
+ * @param array $maker ws_share_link_maker()
+ * @param mixed $days  as given
+ * @return int 0 for a refused number
+ */
+function ws_share_link_days_for($maker, $days)
+{
+    if ((($days === null) || ($days === '')) && ((string) $maker['kind'] === 'app')) {
+        return WS_SHARE_LINK_APP_DEFAULT_DAYS;
+    }
+
+    return ws_share_link_days_clean($days);
 }
 
 /**
@@ -492,6 +515,12 @@ function ws_share_link_js_strings()
         'sl_not_outside'  => lang('Not shared outside'),
         'sl_by_link'      => lang('Shared by link'),
         'sl_nothing'      => lang('Nothing is shared outside this channel.'),
+        // Every link of the channel at once, and the lists cut short.
+        'sl_stop_all'       => lang('Stop all'),
+        'sl_stop_all_ask'   => ws_js_template('Stop sharing {var:1} link{suffix:1}?', 1),
+        'sl_stop_all_text'  => lang('The addresses stop working at once.'),
+        'sl_stop_all_board' => lang('The link of the channel’s board is among them.'),
+        'sl_show_all'       => ws_js_template('Show all {var:1}', 1),
         // The Board tab's menu "⋯" and its dialog (share_links_board.php).
         'cb_board_menu'        => lang('More board actions'),
         'cb_share_board'       => lang('Share the board…'),
@@ -850,7 +879,7 @@ function ws_share_link_make_check($viewer, $message, $kind, $item_id, $days, $ma
         return $fail(lang('The item is not in this message.'), 'item_id');
     }
 
-    $days = ws_share_link_days_clean($days);
+    $days = ws_share_link_days_for($maker, $days);
 
     if ($days <= 0) {
         return $fail(lang(array('string' => 'A link lasts {var:1} days.', 'vars' => str_replace(',', ', ', WS_SHARE_LINK_DAYS))), 'days');
@@ -985,6 +1014,84 @@ function ws_share_link_revoke($link, $now = null, $by = null)
     }
 
     return $done;
+}
+
+/**
+ * Takes back every link of an agent channel at once, for who manages the
+ * channel and nobody else: not a member, the maker of some of them or an
+ * application. Each link leaves what a single one leaves (its row, its Site
+ * Log line, its message drawn again), the conversation gets one line for
+ * all. A link the lists do not show because its item is gone just now is
+ * taken back too, as it could open again; the line does not count it.
+ *
+ * @param array      $viewer  the person
+ * @param array|null $channel ws_channels row
+ * @return array ok, error, stopped (how many of the links shown)
+ */
+function ws_share_links_stop_all($viewer, $channel)
+{
+    if (!is_array($channel) || !ws_can_read_channel($viewer, $channel) || !ws_can_manage_channel($viewer, $channel)) {
+        return array('ok' => false, 'error' => lang('Only who manages the channel can stop all of its links.'), 'stopped' => 0);
+    }
+
+    $shown = array();
+
+    foreach ((array) ws_channel_share_links($viewer, $channel) as $row) {
+        $shown[(int) $row['id']] = $row;
+    }
+
+    $now = time();
+    $stopped = array();
+    $message_ids = array();
+
+    foreach (ws_share_links_of_channel((int) $channel['id'], true) as $link) {
+        // Somebody else may have taken it back since the read.
+        if (!ws_share_link_revoke($link, $now)) {
+            continue;
+        }
+
+        if ((int) $link['message_id'] > 0) {
+            $message_ids[(int) $link['message_id']] = true;
+        }
+
+        if (isset($shown[(int) $link['id']])) {
+            $stopped[] = $shown[(int) $link['id']];
+        }
+    }
+
+    foreach (array_keys($message_ids) as $message_id) {
+        ws_message_touch($message_id);
+    }
+
+    if ($stopped) {
+        $who = ws_share_link_who(ws_share_link_maker((int) $viewer['id']), (int) $channel['id']);
+
+        ws_message_system((int) $channel['id'], (count($stopped) === 1)
+            ? ws_share_link_line(false, $who, (string) $stopped[0]['name'], (int) $stopped[0]['until_at'])
+            : lang(array('string' => '{var:1} stopped sharing {var:2} links', 'vars' => array($who, count($stopped)))));
+    }
+
+    return array('ok' => true, 'error' => '', 'stopped' => count($stopped));
+}
+
+/**
+ * A mark that moves when a link of an agent channel is made, taken back or
+ * ends: how many are open and the newest one's id. An open screen compares
+ * it with the one it holds and reads the links again when it moved.
+ *
+ * @param array|null $channel ws_channels row
+ * @return string '' where no list is shown (ws_channel_share_links() null)
+ */
+function ws_share_links_stamp($channel)
+{
+    if (!is_array($channel) || !ws_share_links_ready() || ((string) $channel['kind'] === 'thread') || !ws_agent_channel_is($channel)) {
+        return '';
+    }
+
+    $row = db_item("SELECT COUNT(*) AS open_links, MAX(id) AS newest FROM ws_share_links
+        WHERE channel_id = '" . (int) $channel['id'] . "' AND revoked_at = 0 AND expires_at > '" . time() . "'");
+
+    return is_array($row) ? (int) $row['open_links'] . ':' . (int) $row['newest'] : '';
 }
 
 /**

@@ -1856,6 +1856,7 @@
     "Only who made this task or manages its channel can delete it.": "Bu görevi yalnızca oluşturan kişi veya kanalını yöneten silebilir.",
     "Only who manages the Workspace settings makes and changes the team's labels.": "Ekibin etiketlerini yalnızca Çalışma Alanı ayarlarını yöneten kişi oluşturur ve değiştirir.",
     "Only who manages the channel can share its board.": "Panoyu yalnızca kanalı yöneten paylaşabilir.",
+    "Only who manages the channel can stop all of its links.": "Tüm bağlantıları yalnızca kanalı yöneten durdurabilir.",
     "Only who manages the channel makes and changes its labels.": "Kanalın etiketlerini yalnızca kanalı yöneten kişi oluşturur ve değiştirir.",
     "Only whoever manages the table may see or change its site access.": "Tablonun site erişimini yalnızca tabloyu yöneten kişi görebilir veya değiştirebilir.",
     "Only whoever may change this flow can run it now.": "Bu akışı şimdi yalnız onu değiştirebilen kişi çalıştırabilir.",

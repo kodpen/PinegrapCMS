@@ -4903,6 +4903,18 @@
     // kept.
     var DRAFT_KEEP = 50;
 
+    // The share links the head's menu and Channel info list before "Show all".
+    var SHARING_MENU = 5;
+    var SHARING_INFO = 10;
+
+    // The links a list draws, the newest first: the first `most`, or every one
+    // once all of them were asked for; more says that some are left out.
+    function sharingCut(links, most, all) {
+        var more = !all && (links.length > most);
+
+        return { shown: more ? links.slice(0, most) : links, more: more };
+    }
+
     // The pictures the Files tab's gallery draws at a time (drawFiles()).
     var FILE_PAGE = 60;
 
@@ -19163,6 +19175,8 @@
             var hadFocus = !!(self.infoPanel && self.infoPanel.contains(document.activeElement));
 
             self.infoOpen = false;
+            // Its Sharing lists the first links again the next time.
+            self.linksAll = 0;
             self.root.classList.remove('ws-info-open');
 
             // The agents block's open rows and "n more" go with the panel.
@@ -19413,22 +19427,31 @@
             // read only or read and write, who shared and when; their last
             // seen only for a manager, as a person's), then in an agent
             // channel the open links to its items (ws_channel_share_links());
-            // the same two parts as the head's share menu.
-            var guests = channel.guests || [];
-            var links = channel.share_links || [];
-            var sharingTitle = el('h3', 'ws-panel-kicker', t('sl_sharing'));
+            // the same two parts as the head's share menu. In a box of its
+            // own: it is drawn again in place when the links change
+            // (drawSharing()).
+            var sharingBox = el('div', 'ws-info-sharing');
 
-            sharingTitle.tabIndex = -1;
-            sharingTitle.setAttribute('data-info-key', 'sharing');
-            body.appendChild(sharingTitle);
+            body.appendChild(sharingBox);
+            self.infoSharing = function () {
+                var guests = channel.guests || [];
+                var links = channel.share_links || [];
+                var sharingTitle = el('h3', 'ws-panel-kicker', t('sl_sharing'));
 
-            if (!guests.length && !links.length) {
-                body.appendChild(el('p', 'ws-info-person-role ws-info-sharing-none', t('sl_nothing')));
-            } else {
-                body.appendChild(el('div', 'ws-info-person-name ws-info-sharing-part', guests.length ? t('sl_this_channel') + ' · ' + guests.length : t('sl_this_channel')));
+                clear(sharingBox);
+                sharingTitle.tabIndex = -1;
+                sharingTitle.setAttribute('data-info-key', 'sharing');
+                sharingBox.appendChild(sharingTitle);
+
+                if (!guests.length && !links.length) {
+                    sharingBox.appendChild(el('p', 'ws-info-person-role ws-info-sharing-none', t('sl_nothing')));
+                    return;
+                }
+
+                sharingBox.appendChild(el('div', 'ws-info-person-name ws-info-sharing-part', guests.length ? t('sl_this_channel') + ' · ' + guests.length : t('sl_this_channel')));
 
                 if (!guests.length) {
-                    body.appendChild(el('div', 'ws-info-person-role', t('sl_not_outside')));
+                    sharingBox.appendChild(el('div', 'ws-info-person-role', t('sl_not_outside')));
                 }
 
                 var guestList = el('div', 'ws-info-people ws-info-guests');
@@ -19447,35 +19470,71 @@
                     }
                 });
 
-                body.appendChild(guestList);
+                sharingBox.appendChild(guestList);
 
-                if (channel.share_links) {
-                    body.appendChild(el('div', 'ws-info-person-name ws-info-sharing-part', t('sl_by_link') + ' · ' + links.length));
+                if (!channel.share_links) {
+                    return;
+                }
 
-                    var linkList = el('div', 'ws-info-people ws-info-guests ws-info-links');
+                var linksHead = el('div', 'ws-info-sharing-part ws-info-links-head');
 
-                    links.forEach(function (link) {
-                        var tile = el('span', 'pg-icon-tile');
+                linksHead.appendChild(el('div', 'ws-info-person-name', t('sl_by_link') + ' · ' + links.length));
 
-                        tile.appendChild(icon(link.icon, ''));
+                if (channel.can_manage && links.length) {
+                    var stopAll = lookButton('pg-button pg-button-quiet pg-button-sm', t('sl_stop_all'), '');
 
-                        var row = personRow(tile, el('div', 'ws-info-person-name', link.name), link.line, linkList);
+                    stopAll.setAttribute('aria-label', t('sl_stop_all') + ': ' + t('sl_by_link'));
+                    stopAll.setAttribute('data-info-key', 'links-stop-all');
+                    stopAll.addEventListener('click', function () { self.shareStopAll(); });
+                    linksHead.appendChild(stopAll);
+                }
 
-                        row.setAttribute('data-link-id', link.id);
+                sharingBox.appendChild(linksHead);
 
-                        if (link.can_revoke) {
-                            var stop = lookButton('pg-button pg-button-quiet pg-button-sm', t('sl_stop'), '');
+                var linkList = el('div', 'ws-info-people ws-info-guests ws-info-links');
+                var cut = sharingCut(links, SHARING_INFO, self.linksAll === channel.id);
 
-                            stop.setAttribute('aria-label', t('sl_stop') + ': ' + link.name);
-                            stop.setAttribute('data-info-key', 'link-stop-' + link.id);
-                            stop.addEventListener('click', function () { self.shareStopLink(link.id); });
-                            row.appendChild(stop);
+                cut.shown.forEach(function (link) {
+                    var tile = el('span', 'pg-icon-tile');
+
+                    tile.appendChild(icon(link.icon, ''));
+
+                    var row = personRow(tile, el('div', 'ws-info-person-name', link.name), link.line, linkList);
+
+                    row.setAttribute('data-link-id', link.id);
+                    row.tabIndex = -1;
+
+                    if (link.can_revoke) {
+                        var stop = lookButton('pg-button pg-button-quiet pg-button-sm', t('sl_stop'), '');
+
+                        stop.setAttribute('aria-label', t('sl_stop') + ': ' + link.name);
+                        stop.setAttribute('data-info-key', 'link-stop-' + link.id);
+                        stop.addEventListener('click', function () { self.shareStopLink(link.id); });
+                        row.appendChild(stop);
+                    }
+                });
+
+                sharingBox.appendChild(linkList);
+
+                if (cut.more) {
+                    var showAll = lookButton('pg-button pg-button-quiet pg-button-sm ws-info-links-all', t('sl_show_all', links.length), '');
+
+                    showAll.setAttribute('data-info-key', 'links-all');
+                    showAll.addEventListener('click', function () {
+                        self.linksAll = channel.id;
+                        self.infoSharing();
+
+                        // The first link that was not shown.
+                        var next = sharingBox.querySelectorAll('[data-link-id]')[SHARING_INFO];
+
+                        if (next) {
+                            next.focus({ preventScroll: true });
                         }
                     });
-
-                    body.appendChild(linkList);
+                    sharingBox.appendChild(showAll);
                 }
-            }
+            };
+            self.infoSharing();
 
             // The reader's notifications from this channel, the menu's three
             // choices side by side.
@@ -19824,6 +19883,7 @@
                 }
 
                 var fresh = data.channel;
+                var hadLinks = (channel.share_links || []).length;
 
                 // An earlier version of the conversation stays read-only.
                 if (self.era) {
@@ -19839,6 +19899,7 @@
 
                 self.refreshHead();
                 self.drawInfo(false);
+                self.sharingChanged(hadLinks);
 
                 if (!self.infoPanel || !self.infoOpen) {
                     return;
@@ -19933,6 +19994,32 @@
             return title;
         },
 
+        // The head's share mark drawn again: it comes and goes with the
+        // guests and the links. The focus stays on it, or goes to Channel
+        // info's button when nothing is shared any more.
+        refreshSharingMark: function (actions) {
+            var self = app;
+            var old = actions.querySelector(':scope > .ws-head-sharing');
+            var fresh = self.sharingButton(self.channel);
+            var hadFocus = !!(old && old.contains(document.activeElement));
+
+            if (old && fresh) {
+                actions.replaceChild(fresh, old);
+            } else if (old) {
+                old.remove();
+            } else if (fresh) {
+                actions.insertBefore(fresh, actions.querySelector('.ws-head-faces') || actions.firstChild);
+            }
+
+            if (hadFocus) {
+                var next = fresh ? fresh.querySelector('button') : actions.querySelector('.ws-head-info');
+
+                if (next) {
+                    next.focus({ preventScroll: true });
+                }
+            }
+        },
+
         // The header read from the channel as it is now (refreshInfo()): its
         // colour, title, people and menu.
         refreshHead: function () {
@@ -19966,17 +20053,7 @@
                 memberFaces(clear(faces), channel);
             }
 
-            // The share mark comes and goes with the guests and the links.
-            var sharingOld = actions.querySelector(':scope > .ws-head-sharing');
-            var sharingNew = self.sharingButton(channel);
-
-            if (sharingOld && sharingNew) {
-                actions.replaceChild(sharingNew, sharingOld);
-            } else if (sharingOld) {
-                sharingOld.remove();
-            } else if (sharingNew) {
-                actions.insertBefore(sharingNew, faces || actions.firstChild);
-            }
+            self.refreshSharingMark(actions);
 
             var menu = actions.querySelector(':scope > .ws-head-more');
 
@@ -22503,10 +22580,136 @@
                     return;
                 }
 
+                // The question first gives the focus back to what asked it,
+                // which the redraw then keeps (refreshInfo()).
                 api('ws_share_link_revoke', { link_id: linkId }).then(function (data) {
-                    self.shareChanged(data.message, done);
+                    return askClosed().then(function () { self.shareChanged(data.message, done); });
                 }).catch(fail);
             });
+        },
+
+        // Every link of the channel taken back at once, for who manages it
+        // (the head's share menu, Channel info), asked once. The board's
+        // link, the one that shows the channel itself, is named apart.
+        shareStopAll: function () {
+            var links = app.channel.share_links || [];
+            var board = links.some(function (link) { return link.kind === 'board'; });
+            var words = [t('sl_stop_all_ask', links.length), t('sl_stop_all_text')].concat(board ? [t('sl_stop_all_board')] : []);
+            var channelId = app.channel.id;
+
+            ask(words.join(' '), t('sl_stop_all'), true).then(function (yes) {
+                if (!yes) {
+                    return;
+                }
+
+                api('ws_share_links_stop_all', { channel_id: channelId }).then(askClosed).then(function () {
+                    app.shareChanged(null);
+                }).catch(fail);
+            });
+        },
+
+        // The channel's links changed in another window or by an application
+        // (share_links_stamp of the look): they are read again, and only
+        // what shows them is drawn.
+        readSharing: function () {
+            var self = app;
+            var channel = self.channel;
+
+            api('ws_channel_get', { channel_id: channel.id }).then(function (data) {
+                if (!data || !data.channel || (self.channel !== channel)) {
+                    return;
+                }
+
+                var hadLinks = (channel.share_links || []).length;
+
+                ['guests', 'share_links', 'share_links_stamp', 'can_manage'].forEach(function (name) {
+                    channel[name] = data.channel[name];
+                });
+                self.drawSharing();
+                self.sharingChanged(hadLinks);
+            }).catch(function () {
+                // The next change is read again.
+            });
+        },
+
+        // The share mark, the phone's menu entry and Channel info's Sharing
+        // from the channel as the screen holds it; the focus stays.
+        drawSharing: function () {
+            var self = app;
+            var actions = self.center ? self.center.querySelector('.ws-head-channel .ws-head-actions') : null;
+
+            if (actions) {
+                var shown = !!actions.querySelector(':scope > .ws-head-sharing');
+                var menu = actions.querySelector(':scope > .ws-head-more');
+
+                self.refreshSharingMark(actions);
+
+                if (menu && (shown !== self.sharingShown(self.channel))) {
+                    actions.replaceChild(self.channelMenu(), menu);
+                }
+            }
+
+            if (self.infoOpen && self.infoPanel && self.infoSharing) {
+                var box = self.infoPanel.querySelector('.ws-info-sharing');
+                var active = (box && box.contains(document.activeElement)) ? document.activeElement : null;
+                var key = active ? active.getAttribute('data-info-key') : null;
+
+                self.infoSharing();
+
+                if (active) {
+                    var target = (key ? box.querySelector('[data-info-key="' + key + '"]') : null) || box.querySelector('[data-info-key="sharing"]');
+
+                    target.focus({ preventScroll: true });
+                }
+            }
+        },
+
+        // After the links were read again: an open board whose own link came
+        // or went, and, when the last link is gone, the marks still drawn.
+        sharingChanged: function (hadLinks) {
+            var self = app;
+            var links = self.channel.share_links;
+
+            if (!links) {
+                return;
+            }
+
+            if (window.PGWsChannelBoard && window.PGWsChannelBoard.shareLook) {
+                window.PGWsChannelBoard.shareLook(links.some(function (link) { return link.kind === 'board'; }));
+            }
+
+            if (hadLinks && !links.length) {
+                self.dropShareMarks();
+            }
+        },
+
+        // No link of the channel is open: a mark still on a message goes. A
+        // look brings only so many changed messages, the rest are here.
+        dropShareMarks: function () {
+            var self = app;
+
+            self.messages.slice().forEach(function (message) {
+                var shares = (message.text_shares || []).concat([message.file && message.file.share, message.note_card && message.note_card.share]);
+                var open = shares.filter(function (share) { return share && share.open; });
+
+                if (!open.length) {
+                    return;
+                }
+
+                open.forEach(function (share) {
+                    share.open = null;
+                    share.can_make = !!self.channel.can_post;
+                });
+
+                if (self.tab === 'messages') {
+                    self.replaceMessage(message, true);
+                }
+            });
+
+            if (self.tab === 'files') {
+                clear(self.pane);
+                self.drawFiles();
+            }
         },
 
         // The message comes back with its mark; the system line with the
@@ -22520,7 +22723,7 @@
 
             // The head's share mark and Channel info's Sharing read the
             // channel's links again.
-            app.refreshInfo();
+            app.refreshInfo('sharing');
 
             if (done) {
                 done();
@@ -22602,7 +22805,9 @@
                 menu.appendChild(divider);
                 header(t('sl_by_link') + ' · ' + links.length);
 
-                links.forEach(function (link) {
+                var cut = sharingCut(links, SHARING_MENU);
+
+                cut.shown.forEach(function (link) {
                     row(link.icon, link.name, link.line);
 
                     if (link.can_revoke) {
@@ -22610,11 +22815,43 @@
                         var stop = button('menu-item ws-sharing-stop', t('sl_stop'), 'bi-x-lg');
 
                         stop.setAttribute('aria-label', t('sl_stop') + ': ' + link.name);
-                        stop.addEventListener('click', function () { self.shareStopLink(link.id); });
+                        stop.addEventListener('click', function () {
+                            toggle.focus({ preventScroll: true });
+                            self.shareStopLink(link.id);
+                        });
                         li.appendChild(stop);
                         menu.appendChild(li);
                     }
                 });
+
+                // Every link in Channel info; then, for who manages the
+                // channel, all of them stopped at once.
+                if (cut.more) {
+                    var allRow = el('li');
+                    var showAll = button('menu-item', t('sl_show_all', links.length), 'bi-list-ul');
+
+                    showAll.addEventListener('click', function () { self.showSharing(); });
+                    allRow.appendChild(showAll);
+                    menu.appendChild(allRow);
+                }
+
+                if (channel.can_manage && links.length) {
+                    var lastLine = el('li');
+                    var allStop = el('li');
+                    var stopAll = button('menu-item ws-sharing-stop-all', t('sl_stop_all'), 'bi-x-circle');
+
+                    lastLine.appendChild(el('hr', 'menu-divider'));
+                    menu.appendChild(lastLine);
+                    stopAll.setAttribute('aria-label', t('sl_stop_all') + ': ' + t('sl_by_link'));
+                    // The menu closes: the question gives the focus back to
+                    // the mark, not to an entry that is hidden by then.
+                    stopAll.addEventListener('click', function () {
+                        toggle.focus({ preventScroll: true });
+                        self.shareStopAll();
+                    });
+                    allStop.appendChild(stopAll);
+                    menu.appendChild(allStop);
+                }
             }
 
             wrap.appendChild(menu);
@@ -22622,7 +22859,8 @@
             return wrap;
         },
 
-        // On a phone: Channel info opened at its Sharing.
+        // Channel info opened at its Sharing: the phone's entry, and "Show
+        // all" of the head's menu.
         showSharing: function () {
             if (!app.infoOpen) {
                 app.showMembers();
@@ -33099,6 +33337,12 @@
                 if (itemsMoved) {
                     self.openItems = data.open_items;
                     self.drawBar();
+                }
+
+                // A share link made, taken back or ended elsewhere.
+                if ((data.share_links_stamp !== undefined) && !self.isThread && self.channel && (data.share_links_stamp !== (self.channel.share_links_stamp || ''))) {
+                    self.channel.share_links_stamp = data.share_links_stamp;
+                    self.readSharing();
                 }
 
                 self.questionsLook(data.question_stack, data.messages);

@@ -29297,12 +29297,33 @@ button.ws-file-name {
 .ws-info-sharing-part {
   margin-top: .5rem;
 }
+/* Scrolled to (showSharing()), the title keeps clear of the tabs over it. */
+.ws-info-sharing > .ws-panel-kicker {
+  scroll-margin-top: .75rem;
+}
 .ws-info-sharing-none {
   margin: 0;
   white-space: normal;
 }
 .ws-info-links .pg-button {
   flex: none;
+}
+/* "Shared by link" with "Stop all" at its right, in line with the rows'
+   "Stop sharing". */
+.ws-info-links-head {
+  display: flex;
+  gap: .5rem;
+  align-items: center;
+  justify-content: space-between;
+}
+.ws-info-links-head .ws-info-person-name {
+  min-width: 0;
+}
+.ws-info-links-head .pg-button {
+  flex: none;
+}
+.ws-info-links-all {
+  margin-top: .5rem;
 }
 .ws-share-address {
   display: flex;

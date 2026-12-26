@@ -309,6 +309,8 @@ function ws_channel_detail($viewer, $channel)
     $brief['guests'] = function_exists('ws_channel_info_guests') ? ws_channel_info_guests($channel, $brief['can_manage']) : array();
     // The open links to its items, in an agent channel; null elsewhere
     // (share_links.php): the head's share mark and Channel info's Sharing.
+    // The stamp is read first: a link made in between moves the next look's.
+    $brief['share_links_stamp'] = function_exists('ws_share_links_stamp') ? ws_share_links_stamp($channel) : '';
     $brief['share_links'] = function_exists('ws_channel_share_links') ? ws_channel_share_links($viewer, $channel) : null;
     $brief['can_change_kind'] = ws_can_change_channel_kind($viewer, $channel);
     $brief['can_clear'] = ws_can_clear_channel($viewer, $channel);

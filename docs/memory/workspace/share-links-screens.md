@@ -13,7 +13,7 @@ description: Screens of Share by link: the mark on a shared item, Share by link�
 - Code and payload: `share-links-item-menu.md`.
 
 ## What is the head's Sharing mark?
-- A `bi-share` button in the channel head, tooltip "Sharing", only while the channel has an open link or a guest; under 40rem the ⋯ menu's entry "Sharing". Its menu: "This channel" (guests, or "Not shared outside") and "Shared by link" (a row per open link: kind icon, name, who, until, opens, Stop sharing for who may).
+- A `bi-share` button in the channel head, tooltip "Sharing", only while the channel has an open link or a guest; under 40rem the ⋯ menu's entry "Sharing". Its menu: "This channel" (guests, or "Not shared outside") and "Shared by link" (a row per open link, the newest five: kind icon, name, who, until, opens, Stop sharing for who may; `share-links-stop-all.md`).
 - Owner (2026-11-23): the channel's own sharing and its items' stand in this one place.
 - Channel info has the same two parts under "Sharing", with "Nothing is shared outside this channel." when empty (`share-links-channel-sharing.md`).
 

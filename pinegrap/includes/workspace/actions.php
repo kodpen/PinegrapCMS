@@ -2952,6 +2952,10 @@ function ws_handle_action($action, $request)
                     // new or changed message, and the look every so often.
                     if (!empty($rows) || !empty($news['changed']) || !empty($request['counts'])) {
                         $out['open_items'] = ws_channel_open_items($viewer, $channel);
+                        // Whether a link of the channel was made, taken back
+                        // or ended since: each made or taken back one writes
+                        // a line here or changes a message.
+                        $out['share_links_stamp'] = ws_share_links_stamp($channel);
                     }
 
                     // The stack of agent questions, given the mark of the one
@@ -3455,6 +3459,19 @@ function ws_handle_action($action, $request)
             $payload = $message ? ws_message_payloads($viewer, array($message)) : array();
 
             return ws_action_ok(array('message' => $payload ? $payload[0] : null));
+
+        // Stop all: every link of the channel at once, by who manages it
+        // (ws_share_links_stop_all() asks). A person's act, with no route.
+        case 'ws_share_links_stop_all':
+            $channel = ws_action_channel($viewer, $request);
+
+            if (!is_array($channel)) {
+                return ws_action_error($channel);
+            }
+
+            $answer = ws_share_links_stop_all($viewer, $channel);
+
+            return $answer['ok'] ? ws_action_ok(array('stopped' => $answer['stopped'])) : ws_action_error($answer['error']);
 
         // Share the board: a read-only link of the channel's board
         // (share_links_board.php). The address is answered this once; the

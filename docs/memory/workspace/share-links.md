@@ -10,7 +10,8 @@ description: Share by link (SL1-SL6, BD12): an agent channel's file, note, table
 - The address is `workspace_share.php?t=<token>`, shown once when the link is made; only the token's SHA-256 is kept (`share-links-api.md`).
 
 ## How long does it last?
-- 1, 7 or 30 days, 7 unless chosen; never without an end. Its maker and whoever manages the channel take it back.
+- 1, 7 or 30 days, never without an end. With none chosen a person's link lasts 7 days and one made with an application's key 1 (`ws_share_link_days_for()`): most of a channel's pile came from agents.
+- Its maker and whoever manages the channel take it back; the manager also all of them at once (`share-links-stop-all.md`).
 - Closed while the channel is gone or archived or no longer an agent channel (it opens again when the switch is turned back on; a channel back from the archive asks first, `channel-back-asks-links.md`), the message is deleted or lies before the conversation's clear floor, or the item is gone (`ws_share_link_state()`, one pure rule). An end that passes writes no line.
 - At most 200 open links a channel; a second link to an item with an open one is refused with that link's end.
 
@@ -25,5 +26,5 @@ description: Share by link (SL1-SL6, BD12): an agent channel's file, note, table
 
 ## Where is each part?
 - `includes/workspace/share_links.php` (links, state, make, take back, the map of marks, the channel's Sharing, the pages), `share_links_text.php` (tables and checklists), `api_share_links.php`, `workspace_share.php`; tests `tests/workspace_share_links_test.php`.
-- Details: `share-links-api.md` (table, routes, address), `share-links-item-menu.md` (item menu and dialog), `share-links-channel-sharing.md` (head's mark, Channel info), `share-links-table-list.md`, `share-links-screens.md`.
+- Details: `share-links-api.md` (table, routes, address), `share-links-item-menu.md` (item menu and dialog), `share-links-channel-sharing.md` (head's mark, Channel info), `share-links-stop-all.md` (Stop all, the lists' cut, an open window), `share-links-table-list.md`, `share-links-screens.md`.
 - How this project's sessions use it: `workflow/share-links-for-workers.md`.
