@@ -359,6 +359,12 @@ function waf_rules_corpus_test_near_attacks()
 		'a b c | cmd.exe',
 		'x & cmd.exe',
 		'../../images/a.png',
+		'My dear old friend cat /etc/hosts and thank you very much',
+		'My dear old friend CaT /etc/hosts and thank you very much',
+		'Please tail (/var/log/syslog) and send it to me',
+		'My dear old friend type C:\\Windows\\System32\\drivers\\etc\\hosts',
+		'My dear old friend cat ../../images/a.png now or later',
+		'Please curl ../../images/a.png for me today',
 		'../../config.php is not shown',
 		'../../../../etc/passwd is not shown',
 		'../../images/a.png%00 is not shown here',
@@ -459,6 +465,37 @@ function test_waf_rules_corpus_a_mention_beside_another_sign_counts()
 {
 	list($score) = waf_rules_corpus_test_scan('BODY:message', 'I edited /etc/hosts on my computer <script>');
 	pg_assert_same(20, $score);
+}
+
+// A path straight after a command's name is its argument; after a word of a
+// sentence that is a command elsewhere too, it is a path.
+function test_waf_rules_corpus_words_before_a_path()
+{
+	foreach (array('I cannot open /etc/hosts on my computer', 'The file /etc/hosts is empty here', 'I do not find /var/log/syslog on it', 'No more space, /var/log/syslog is full') as $value) {
+		list($score, $hits) = waf_rules_corpus_test_scan('BODY:message', $value);
+		pg_assert_same(0, $score, $value . ': ' . $hits);
+	}
+}
+
+// One request has a bounded number of mentions, over all its fields; past it
+// the rules read the text as it stands.
+function test_waf_rules_corpus_mentions_are_bounded()
+{
+	$line = "The log is in /var/log/syslog today\r\n";
+
+	list($score) = waf_rules_corpus_test_scan('BODY:message', str_repeat($line, 10));
+	pg_assert_same(0, $score, 'ten in a message');
+
+	list($score) = waf_rules_corpus_test_scan('BODY:message', str_repeat($line, 100));
+	pg_assert_same(10, $score, 'a hundred in a message');
+
+	$result = array('score' => 0, 'hits' => array());
+
+	for ($field = 0; $field < 60; $field++) {
+		waf_scan_value('BODY:' . $field, $line, $result);
+	}
+
+	pg_assert_true($result['score'] >= 10, 'spread over many fields');
 }
 
 // Long runs of the signs the patterns look for end without a PCRE failure,

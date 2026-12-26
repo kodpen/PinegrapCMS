@@ -48,6 +48,9 @@ define('WAF_MAX_VALUE_BYTES', 8192);
 define('WAF_MAX_VALUES', 250);
 define('WAF_MIN_VALUE_BYTES', 3);
 
+// Honest mentions one request may have read past (waf_read_past()).
+define('WAF_MAX_MENTIONS', 30);
+
 // Deliveries a single address may make to the ActivityPub inbox in a
 // minute; see waf_handle_rate_ap_inbox().
 if (!defined('WAF_AP_INBOX_RATE_LIMIT')) {
@@ -2703,6 +2706,8 @@ function waf_rules()
  * - check: a function given the match, or
  * - when: a function given the whole value, which must return true;
  * - alone: what the rest of the value must not hold;
+ * - path: true when a command's name straight before the mention makes it an
+ *   argument ("please cat /etc/hosts");
  * - encoded: true when the value may carry percent-encoding.
  *
  * waf_read_past() takes the mentions out and the rule reads what is left, so
@@ -2763,18 +2768,18 @@ function waf_honest_mentions()
         // nowhere; the account files are never read past.
         'lfi-unix' => array(
             array('sign' => '/' . $before . '(`?)\/(?:etc\/(?:hosts|my\.cnf)|var\/log(?:\/(?!\.)[\w.\-]+)*+\/?)\1' . $after . '/',
-                  'words' => 3),
+                  'words' => 3, 'path' => true),
         ),
         'lfi-windows' => array(
             array('sign' => '/' . $before . '[a-z]:\\\\windows\\\\system32(?![\w.\-\\\\]*\.(?:exe|com|bat|cmd|ps1|vbs|msc)\b)(?:\\\\(?!config\b)(?!\.)[\w.\-]+)*+\\\\?' . $after . '/i',
-                  'words' => 3),
+                  'words' => 3, 'path' => true),
             array('sign' => '/' . $before . '(?:(?:boot|win)\.ini|cmd\.exe)' . $after . '/i',
-                  'words' => 3),
+                  'words' => 3, 'path' => true),
         ),
         // A picture, style or script file of a page, and words after it.
         'lfi-traverse' => array(
             array('sign' => '/' . $before . '(?:\.\.\/){2,5}[\w\-]+(?:[\/.][\w\-]+)*\.(?:png|jpe?g|gif|webp|svg|ico|css|js|woff2?|ttf)' . $after . '/i',
-                  'words' => 3),
+                  'words' => 3, 'path' => true),
         ),
         // `id` or `python` as a name: no argument, in a sentence.
         'rce-shell' => array(
@@ -2869,22 +2874,44 @@ function waf_line_is_sentence($line, $words)
 }
 
 /**
+ * Whether a command that reads, writes or fetches a file stands straight
+ * before a mention. Command names that sentences put there as words ("the
+ * file /etc/hosts", "I cannot open /etc/hosts") are not among them.
+ *
+ * @param string $line the line, each mention replaced by "\x02"
+ * @return bool
+ */
+function waf_command_before_mention($line)
+{
+    return preg_match('/(?<![\w\x80-\xff])(?:cat|tac|more|less|head|tail|nl|sed|awk|gawk|[efz]?grep|zcat|bat|batcat|xxd|od|hexdump|strings|sort|uniq|cut|paste|rev|fold|pr|wc'
+        . '|vi|vim|view|nano|pico|emacs|ed|ex|notepad|type|copy|xcopy|robocopy|move|del|erase|cp|mv|rm|ln|ls|dir|dd|tee|touch|stat|chmod|chown|shred|truncate'
+        . '|curl|wget|fetch|nc|scp|rsync|ftp|certutil|findstr|diff|cmp|base32|base64|tar|zip|unzip|gzip|gunzip|xargs|echo|printf|source|exec|eval|sudo|doas|start|cmd|powershell'
+        . '|bash|sh|zsh|dash|ksh|php|perl|python|ruby|node|include|include_once|require|require_once|readfile|infile)[\d.]*[\s(`]*\x02/i', $line) !== 0;
+}
+
+/**
  * A form value without the honest mentions a rule reads past
  * (waf_honest_mentions()), or the value itself when it holds none. A pattern
- * that fails leaves the value as it is, so the rule's own answer stands.
+ * that fails leaves the value as it is, so the rule's own answer stands. So
+ * does a used-up allowance: the reading costs more than the rule itself, and
+ * no message holds that many mentions.
  *
  * @param string $rule_id
  * @param string $value
  * @param bool   $encoded whether the value carried percent-encoding
+ * @param int    $left    how many mentions the request may still have; each
+ *                        call and each mention met takes one
  * @return string
  */
-function waf_read_past($rule_id, $value, $encoded)
+function waf_read_past($rule_id, $value, $encoded, &$left = WAF_MAX_MENTIONS)
 {
     $mentions = waf_honest_mentions();
 
-    if (!isset($mentions[$rule_id])) {
+    if (!isset($mentions[$rule_id]) || (--$left < 0)) {
         return $value;
     }
+
+    $whole = $value;
 
     foreach ($mentions[$rule_id] as $mention) {
         if ($encoded && empty($mention['encoded'])) {
@@ -2903,23 +2930,32 @@ function waf_read_past($rule_id, $value, $encoded)
         }
 
         foreach ($parts as $index => $line) {
-            $rest = @preg_replace_callback($mention['sign'], function ($match) use ($mention) {
-                return (isset($mention['check']) && !$mention['check']($match)) ? $match[0] : ' ';
+            $rest = @preg_replace_callback($mention['sign'], function ($match) use ($mention, &$left) {
+                $left--;
+
+                return (isset($mention['check']) && !$mention['check']($match)) ? $match[0] : "\x02";
             }, $line);
 
-            if (!is_string($rest) || ($rest === $line)) {
+            if ($left < 0) {
+                return $whole;
+            }
+
+            if (!is_string($rest) || ($rest === $line)
+                || (!empty($mention['path']) && waf_command_before_mention($rest))) {
                 continue;
             }
+
+            $rest = str_replace("\x02", ' ', $rest);
 
             if (($mention['words'] === 0) || waf_line_is_sentence($rest, $mention['words'])) {
                 $parts[$index] = $rest;
             }
         }
 
-        $left = implode('', $parts);
+        $read = implode('', $parts);
 
-        if (!isset($mention['alone']) || (preg_match($mention['alone'], $left) === 0)) {
-            $value = $left;
+        if (!isset($mention['alone']) || (preg_match($mention['alone'], $read) === 0)) {
+            $value = $read;
         }
     }
 
@@ -3159,6 +3195,10 @@ function waf_scan_value($name, $value, array &$result)
     $hits = array();
     $honest = true;
 
+    if (!isset($result['mentions_left'])) {
+        $result['mentions_left'] = WAF_MAX_MENTIONS;
+    }
+
     foreach (waf_rules() as $rule) {
         if (isset($rule['targets'])
             && !in_array($prefix, $rule['targets'], true)
@@ -3184,7 +3224,7 @@ function waf_scan_value($name, $value, array &$result)
             // Every form of the value has to read as honest, not only the
             // one that matched first.
             foreach ($honest ? $variants : array() as $read) {
-                $left = $form_text ? waf_read_past($rule['id'], $read, $decoded !== $value) : $read;
+                $left = $form_text ? waf_read_past($rule['id'], $read, $decoded !== $value, $result['mentions_left']) : $read;
 
                 if (@preg_match($rule['re'], $left) !== 0) {
                     $honest = false;
