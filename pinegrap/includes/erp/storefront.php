@@ -64,42 +64,19 @@ function erp_storefront_document_state($doc_type, $open, $days, $paid, $returned
     return ((int) $paid > 0) ? 'partial' : 'open';
 }
 
-// What the shop does with an account's own price finer than a hundredth
-// (0.085), which it cannot charge: 'nearest' charges the nearest hundredth
-// (0.09), 'down' the one below (0.08), and 'none' leaves the price out, so the
-// list price or the campaign stands. The ERP's lines keep the exact price.
-if (!defined('ERP_SHOP_FINE_PRICE')) {
-    define('ERP_SHOP_FINE_PRICE', 'nearest');
-}
-
 /**
  * An account's own price for a product as the shop charges it: whole
- * hundredths, by ERP_SHOP_FINE_PRICE where the price is finer. Never 0 for a
- * price that is not: 0.004 is charged as 0.01, and is not "no price". Pure.
+ * hundredths, the nearest one where the price is finer (0.085 is 0.09), which
+ * is what the price column holds (erp_price_pair()). Never 0 for a price that
+ * is not: 0.004 is charged as 0.01, and is not "no price". The ERP's lines
+ * keep the exact price. Pure.
  *
- * @param array  $terms  price and, where the site has it, price_fine
- * @param string $rule   ERP_SHOP_FINE_PRICE
+ * @param array $terms  price and, where the site has it, price_fine
  * @return int|null  Kurus, or null for no own price
  */
-function erp_storefront_own_price($terms, $rule = ERP_SHOP_FINE_PRICE)
+function erp_storefront_own_price($terms)
 {
-    if (!erp_account_terms_own_price($terms)) {
-        return null;
-    }
-
-    $exact = erp_price_exact($terms, 'price');
-
-    if (!erp_price_is_fine($exact)) {
-        return (int) $terms['price'];
-    }
-
-    if ($rule === 'none') {
-        return null;
-    }
-
-    $parts = erp_price_parts($exact);
-
-    return max(1, ($rule === 'down') ? (int) ($parts['whole'] . substr($parts['fraction'], 0, 2)) : (int) $terms['price']);
+    return erp_account_terms_own_price($terms) ? max(1, (int) $terms['price']) : null;
 }
 
 /**

@@ -333,6 +333,41 @@ function test_privacy_rule_open_order_where()
 	pg_assert_true(strpos(pg_privacy_rule_open_order_where($now, false), 'refund_status') === false, 'no refund column yet');
 }
 
+// Customer conversations: one rule for e-mail, SMS and WhatsApp, each to
+// tick, none ticked at first; another tick loses the yes as another period
+// does.
+function test_privacy_rule_customer_conversations()
+{
+	$catalogue = pg_privacy_rules_catalogue();
+	pg_assert_same(array('unit' => 'years', 'default' => 2, 'min' => 1, 'max' => 20, 'table' => 'ws_mail_conversations', 'entries' => array('ws_mail_conversations')), $catalogue['conversations'], 'the rule');
+
+	$rules = pg_privacy_rules_normalise(array());
+	pg_assert_same(array(false, 2, array()), array($rules['conversations']['on'], $rules['conversations']['period'], $rules['conversations']['kinds']), 'off, two years suggested, nothing ticked');
+	pg_assert_same(array('mail', 'whatsapp'), pg_privacy_rules_normalise(array('conversations' => array('kinds' => array('whatsapp', 'fax', 'mail'))))['conversations']['kinds'], 'known kinds, in their order');
+
+	$post = function ($kinds, $period = '2') {
+		return array('conversations' => array('on' => '1', 'period' => $period, 'kinds' => array_fill_keys($kinds, '1')));
+	};
+	$out = pg_privacy_rules_from_input($post(array()), $rules);
+	pg_assert_same(array('conversations' => 'kinds'), $out['errors'], 'on with nothing ticked is refused');
+	pg_assert_true(isset(pg_privacy_rules_labels()['errors']['kinds']), 'the refusal has its words');
+
+	$rules = pg_privacy_rules_from_input($post(array('mail')), $rules)['rules'];
+	pg_assert_same(0, $rules['conversations']['approved_at'], 'a dry run and a yes come first');
+	$rules['conversations']['approved_at'] = 1700000000;
+	$rules['conversations']['approved_by'] = 1;
+	pg_assert_same(1700000000, pg_privacy_rules_from_input($post(array('mail')), $rules)['rules']['conversations']['approved_at'], 'the same save keeps the yes');
+	pg_assert_same(0, pg_privacy_rules_from_input($post(array('mail', 'sms')), $rules)['rules']['conversations']['approved_at'], 'another tick loses it');
+	pg_assert_same(0, pg_privacy_rules_from_input($post(array('mail'), '3'), $rules)['rules']['conversations']['approved_at'], 'another period loses it');
+
+	$now = mktime(12, 0, 0, 11, 20, 2026);
+	$has = array('transport' => true, 'phone' => true, 'states' => true);
+	$where = pg_privacy_rule_candidate_where('conversations', array('kinds' => array('mail')) + $rules['conversations'], $now, $has);
+	pg_assert_contains("< '" . mktime(12, 0, 0, 11, 20, 2024) . "'", $where, 'two years back');
+	pg_assert_contains("IN ('mail')", $where, 'the ticked kind');
+	pg_assert_contains("\$result['bases'] = pg_privacy_mail_conversation_counts(\$where, \$rule['kinds']);", pg_test_function_source('pg_privacy_rule_dry_run'), 'the dry run counts by kind');
+}
+
 // Site chats: a rule of their own, off by default with 60 days suggested,
 // reaching only site chats quiet for the period, through the chats' erase
 // entries and the attachments' files. The old Chat Retention Period field

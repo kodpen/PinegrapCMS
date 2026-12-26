@@ -263,21 +263,39 @@ function ws_step_agent_past_deadline($moment, $deadline)
 }
 
 /**
- * Leaves a waiting box on failed because its agent gave no answer within
- * its hours (done where an arrow leaves on failed).
+ * A waiting box whose agent gave no answer within its hours failed: it
+ * tries again while it is set to, else it leaves on failed.
  *
- * @param array $step   ws_flow_run_steps row, waiting
- * @param array $graph  the run's graph
- * @param array $config ws_step_agent_normalize()
- * @return bool whether the box settled
+ * @param array $step    ws_flow_run_steps row, waiting
+ * @param array $config  ws_step_agent_normalize()
+ * @param array $request ws_ai_requests
+ * @return bool whether the box settled or waits for its next try
  */
-function ws_step_agent_timeout($step, $graph, $config)
+function ws_step_agent_timeout($step, $config, $request)
 {
-    $end = ws_step_settlement(false, ws_flow_outcome_routed($graph, $step['node_id'], 'failed'));
-
-    return ws_flow_step_settle($step, 'waiting', $end['status'], $end['outcome'],
+    return ws_step_agent_failed($step, $request,
         lang(array('string' => 'The agent gave no answer within {var:1} hours.', 'vars' => $config['closes_in'])),
         array('answer' => null, 'message_id' => null));
+}
+
+/**
+ * The failure of a waiting box (ws_flow_step_fail()). The agent is asked
+ * again only where nothing it did can be done twice
+ * (ws_flow_again_request()).
+ *
+ * @param array  $step    ws_flow_run_steps row, waiting
+ * @param array  $request ws_ai_requests
+ * @param string $said
+ * @param array  $data
+ * @return bool whether the box settled or waits for its next try
+ */
+function ws_step_agent_failed($step, $request, $said, $data)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
+
+    return ws_flow_step_fail($step, 'waiting', $said, $data, function () use ($request) {
+        return ws_flow_again_sentence(ws_flow_again_request($request));
+    });
 }
 
 /**
@@ -401,20 +419,19 @@ function ws_step_agent_guest_started($context)
  * A box this request claimed asks its agent: the message goes in the
  * channel in the owner's name, and the box waits on the request it made.
  * A message that made no request (a brake held, the agent was taken out of
- * the channel) settles the box at once.
+ * the channel) fails the box at once (ws_flow_step_fail()).
  *
  * @param array $step    ws_flow_run_steps row, running
  * @param array $owner   the flow's owner
  * @param array $action  ws_step_agent_check(), its prompt filled
- * @param bool  $routed  an arrow leaves the box on failed
  */
-function ws_step_agent_ask($step, $owner, $action, $routed)
+function ws_step_agent_ask($step, $owner, $action)
 {
     $agent = ws_step_agent_row($action['agent_id']);
     $channel = ws_channel($action['channel_id']);
-    $fail = function ($said) use ($step, $routed) {
-        $end = ws_step_settlement(false, $routed);
-        ws_flow_step_settle($step, 'running', $end['status'], $end['outcome'], $said);
+    $fail = function ($said) use ($step) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
+        ws_flow_step_fail($step, 'running', $said);
     };
 
     if (!$agent || !$channel) {
@@ -457,7 +474,7 @@ function ws_step_agent_ask($step, $owner, $action, $routed)
 
     db("UPDATE ws_flow_run_steps SET effect = '" . e($key) . "', status = 'waiting',
             wait_event = '', wait_key = '" . e($key) . "', wake_at = '" . (int) $look . "',
-            result = '" . e(ws_flow_result_pack($said, array('message_id' => (int) $sent['message_id']))) . "'
+            result = '" . e(ws_flow_result_pack($said, array('message_id' => (int) $sent['message_id']) + ws_flow_earlier_kept($step))) . "'
         WHERE id = '" . (int) $step['id'] . "' AND status = 'running'");
 
     if ((int) mysqli_affected_rows(db::$con) !== 1) {
@@ -512,7 +529,9 @@ function ws_step_agent_settle($step)
     $request = db_item("SELECT * FROM ws_ai_requests WHERE id = '" . ws_step_agent_key_request($step['wait_key']) . "'");
 
     if (!is_array($request)) {
-        return ws_flow_step_settle($step, 'waiting', 'failed', 'failed', lang('The request to the agent is gone.'));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
+
+        return ws_flow_step_fail($step, 'waiting', lang('The request to the agent is gone.'), array(), ws_flow_again_sentence('unknown'));
     }
 
     $graph = ws_flow_run_graph($run);
@@ -520,7 +539,7 @@ function ws_step_agent_settle($step)
     $config = ws_step_agent_normalize($node['config'] ?? array());
 
     if (ws_step_agent_late($request, ws_step_agent_deadline($config, (int) $step['claimed_at']))) {
-        return ws_step_agent_timeout($step, $graph, $config);
+        return ws_step_agent_timeout($step, $config, $request);
     }
 
     $handle = ws_step_agent_handle((int) ($node['config']['agent_id'] ?? 0));
@@ -529,13 +548,17 @@ function ws_step_agent_settle($step)
     $answer = $reply ? ws_step_agent_answer_text((string) $reply['body'], (int) $request['requested_by']) : null;
     $end = ws_step_agent_settlement($request, $answer, $reply_id, ws_flow_outcome_routed($graph, $step['node_id'], 'failed'), $handle);
 
+    if ($end && ($end['outcome'] === 'failed')) {
+        return ws_step_agent_failed($step, $request, $end['said'], $end['data']);
+    }
+
     return $end ? ws_flow_step_settle($step, 'waiting', $end['status'], $end['outcome'], $end['said'], $end['data']) : false;
 }
 
 /**
  * The hourly look at a waiting box: a closed request settles it; past its
- * deadline it leaves on failed (done where an arrow leaves on failed);
- * else its next look, no later than the deadline.
+ * deadline it fails (ws_step_agent_timeout()); else its next look, no later
+ * than the deadline.
  *
  * @param array $step ws_flow_run_steps row, waiting
  * @return bool whether the box settled
@@ -559,12 +582,15 @@ function ws_step_agent_recheck($step)
     $now = time();
 
     if (ws_step_agent_past_deadline($now, $deadline)) {
-        return ws_step_agent_timeout($step, $graph, $config);
+        $request = db_item("SELECT * FROM ws_ai_requests WHERE id = '" . ws_step_agent_key_request($step['wait_key']) . "'");
+
+        // One gone since it was looked at is told at the next look.
+        return is_array($request) && ws_step_agent_timeout($step, $config, $request);
     }
 
     // The last look comes the second after the deadline, when it has passed.
     db("UPDATE ws_flow_run_steps SET wake_at = '" . min($now + WS_FLOW_RECHECK, $deadline + 1) . "'
-        WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting'");
+        WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting'" . ws_flow_step_same_wait($step, 'waiting'));
 
     return false;
 }

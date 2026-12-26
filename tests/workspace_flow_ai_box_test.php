@@ -239,8 +239,6 @@ function test_workspace_flow_ai_box_wait_key()
 	pg_assert_same(1000 + 7200, ws_step_ai_deadline($config, 1000));
 	pg_assert_same(2000, ws_step_ai_next_look(1000, 2000), 'never past the deadline');
 	pg_assert_same(1000 + WS_FLOW_RECHECK, ws_step_ai_next_look(1000, 999999));
-	pg_assert_same(array('status' => 'done', 'outcome' => 'failed'), ws_step_ai_timeout_settlement(true));
-	pg_assert_same(array('status' => 'failed', 'outcome' => 'failed'), ws_step_ai_timeout_settlement(false));
 }
 
 // The box a request just took carries the moment of that claim: a ready
@@ -293,7 +291,7 @@ function test_workspace_flow_ai_box_run_wiring()
 	pg_assert_contains('ws_step_ai_recheck(', workspace_flow_ai_box_test_source('ws_flow_step_recheck'), 'the hourly look reaches it');
 
 	$recheck = workspace_flow_ai_box_test_source('ws_step_ai_recheck');
-	pg_assert_contains('ws_step_ai_timeout_settlement(', $recheck);
+	pg_assert_contains("ws_flow_step_fail(\$step, 'waiting'", $recheck);
 	pg_assert_contains('ws_step_ai_queue(', $recheck);
 }
 
