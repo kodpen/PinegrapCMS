@@ -174,18 +174,19 @@ function pg_content_review_list_id_parts($id)
  * @param array  $condition pg_content_review_list_condition()
  * @param array  $parts     'bin' (folder ids of the Recycle Bin), 'records'
  *                          (collections are there), 'has_tree',
- *                          'checked_at' (the page's SEO columns' SQL),
- *                          'traffic' (pg_seo_traffic_join() for page.page_id)
- *                          and 'views' (its views' SQL, NULL without it)
- * @return array list of array('sql', 'params')
+ *                          'checked_at' (the page's SEO columns' SQL) and
+ *                          'views_sort' (the SQL of a page's views, named
+ *                          only by a branch's 'sorted' SELECT; '' for none)
+ * @return array list of array('sql', 'params', 'sorted'); the views column of
+ *               'sql' is NULL: pg_content_review_list_views() reads the views
+ *               of the rows drawn
  */
 function pg_content_review_list_branches($filter, array $condition, array $parts)
 {
     $bin = array_values(array_filter(array_map('intval', (array) ($parts['bin'] ?? array()))));
     $page_live = $bin ? 'page.page_folder NOT IN (' . implode(', ', $bin) . ')' : '1 = 1';
     $records = !empty($parts['records']);
-    $traffic = (string) ($parts['traffic'] ?? '');
-    $views = (string) ($parts['views'] ?? 'NULL');
+    $views_sort = (string) ($parts['views_sort'] ?? '');
     $no_date = "'" . PG_CONTENT_REVIEW_LIST_NO_DATE . "'";
 
     $review = function ($sort) {
@@ -193,7 +194,7 @@ function pg_content_review_list_branches($filter, array $condition, array $parts
             . ' cr.interval_months AS interval_months, cr.reviewed_at AS reviewed_at, cr.reviewed_by AS reviewed_by';
     };
 
-    $page_select = function ($sort) use ($review, $parts, $views) {
+    $page_select = function ($sort, $views = 'NULL') use ($review, $parts) {
         return 'SELECT page.page_id * 2 AS row_id, page.page_id AS item_id, \'page\' AS item_kind,'
             . ' page.page_name AS item_name, \'\' AS kind_name, page.page_folder AS folder_id,'
             . ' page.page_style AS page_style, ' . ($parts['has_tree'] ?? "'0'") . ' AS has_tree,'
@@ -222,11 +223,14 @@ function pg_content_review_list_branches($filter, array $condition, array $parts
     $branches = array();
 
     if ($filter !== 'notset') {
+        $sort = 'COALESCE(cr.review_on, ' . $no_date . ')';
+        $from = ' FROM content_review AS cr JOIN page ON page.page_id = cr.item_id'
+            . " WHERE (cr.item_kind = 'page') AND " . $condition['sql'] . ' AND (' . $page_live . ')';
+
         $branches[] = array(
-            'sql' => $page_select('COALESCE(cr.review_on, ' . $no_date . ')')
-                . ' FROM content_review AS cr JOIN page ON page.page_id = cr.item_id ' . $traffic
-                . " WHERE (cr.item_kind = 'page') AND " . $condition['sql'] . ' AND (' . $page_live . ')',
+            'sql' => $page_select($sort) . $from,
             'params' => $condition['params'],
+            'sorted' => ($views_sort !== '') ? array('views' => $page_select($sort, $views_sort) . $from) : array(),
         );
 
         if ($records) {
@@ -242,7 +246,7 @@ function pg_content_review_list_branches($filter, array $condition, array $parts
     if (pg_content_review_list_reads_items($filter)) {
         $branches[] = array(
             'sql' => $page_select($no_date)
-                . " FROM page LEFT JOIN content_review AS cr ON (cr.item_kind = 'page') AND (cr.item_id = page.page_id) " . $traffic
+                . " FROM page LEFT JOIN content_review AS cr ON (cr.item_kind = 'page') AND (cr.item_id = page.page_id)"
                 . ' WHERE (cr.review_on IS NULL) AND (' . $page_live . ')',
             'params' => array(),
         );
@@ -493,6 +497,55 @@ function pg_content_review_list_facts(array $records)
 }
 
 /**
+ * The rows with the views of their pages over the Impact window, read for
+ * the rows drawn alone: added up for every page they made the list wait for
+ * all visits of the site. A list sorted by views brings them along. NULL on
+ * a record, and on every row while there is no traffic to read.
+ *
+ * @param array $records the batch's records
+ * @return array
+ */
+function pg_content_review_list_views(array $records)
+{
+    if (!pg_seo_traffic_ready()) {
+        return $records;
+    }
+
+    $ids = array();
+
+    foreach ($records as $index => $record) {
+        if (($record['item_kind'] === 'page') && ($record['views'] === null)) {
+            $ids[$index] = (int) $record['item_id'];
+        }
+    }
+
+    $views = $ids ? pg_seo_traffic_views('page', $ids) : array();
+
+    foreach ($ids as $index => $id) {
+        $records[$index]['views'] = $views[$id] ?? 0;
+    }
+
+    return $records;
+}
+
+/**
+ * The SQL of a page's views, for a list sorted by them. Only a filter of
+ * content_review offers that sort, so it is asked once for each page someone
+ * set a person or a date for, through the index on the page.
+ *
+ * @return string '' while there is no traffic to read
+ */
+function pg_content_review_list_views_sort()
+{
+    if (!pg_seo_traffic_ready()) {
+        return '';
+    }
+
+    return "COALESCE((SELECT SUM(page_visits.views) FROM visitor_content_hourly AS page_visits
+        WHERE (page_visits.page_id = page.page_id) AND (page_visits.stat_date >= '" . e(pg_seo_impact_since(pg_seo_impact_window_days())) . "')), 0)";
+}
+
+/**
  * One row of the list.
  *
  * @param array $record   a branch row
@@ -684,15 +737,13 @@ function pg_content_review_list_source($user, $params)
     $today = pg_content_review_today();
     $columns = pg_content_review_list_columns($filter);
     $levels = pg_list_state('view_content_review', pg_list_table_sort_columns(pg_list_table_columns($columns)), array('sort' => 'review', 'order' => 'asc'))['sorts'];
-    $traffic = pg_seo_traffic_join('page', 'page.page_id');
 
     $branches = pg_content_review_list_branches($filter, pg_content_review_list_condition($filter, $today, (int) $user['id'], $role), array(
         'bin' => function_exists('pg_recycle_bin_folder_ids') ? pg_recycle_bin_folder_ids() : array(),
         'records' => function_exists('pg_coll_ready') && pg_coll_ready(),
         'has_tree' => pg_multi_page_design_ready() ? "(page.page_tree_json IS NOT NULL AND page.page_tree_json <> '')" : "'0'",
         'checked_at' => pg_seo_schema_ready() ? 'page.seo_checked_at' : "'0'",
-        'traffic' => $traffic,
-        'views' => ($traffic !== '') ? 'COALESCE(seo_traffic.views, 0)' : 'NULL',
+        'views_sort' => pg_content_review_list_views_sort(),
     ));
 
     $runs = function_exists('pg_cron_health_last_runs') ? pg_cron_health_last_runs() : array();
@@ -717,6 +768,7 @@ function pg_content_review_list_source($user, $params)
         'params_out' => array('filter' => $filter),
         'rows' => function ($records) use ($context) {
             $facts = pg_content_review_list_facts($records);
+            $records = pg_content_review_list_views($records);
 
             return array_map(function ($record) use ($facts, $context) {
                 return pg_content_review_list_row($record, $facts, $context);

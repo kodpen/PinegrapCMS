@@ -4951,6 +4951,26 @@ function pg_visitor_label_content_rows($rows)
 }
 
 /**
+ * What a sum of visitor_content_hourly groups by instead of the recorded
+ * page name: checksums of the name as its collation compares it, so names
+ * that differ in case, accents or a space at the end stay one group. A name
+ * in the grouping is up to 400 bytes a row of the temporary table, which then
+ * leaves memory; the name is read from a row of the group. Pure.
+ *
+ * @param bool $of_a_page true where the page and the item are grouped by
+ *                        too: one checksum then tells a page's few names
+ *                        apart, where two keep the names of a whole site
+ *                        apart
+ * @return string  SQL, one column or two
+ */
+function pg_visitor_name_group_sql($of_a_page = false)
+{
+    $name = 'WEIGHT_STRING(RTRIM(page_name))';
+
+    return 'CRC32(' . $name . ')' . ($of_a_page ? '' : ', CRC32(REVERSE(' . $name . '))');
+}
+
+/**
  * Most viewed content over a date range.
  *
  * Reads the hourly rollup, so the cost is set by how much distinct content the
@@ -4965,12 +4985,17 @@ function pg_visitor_top_content($start_date, $end_date, $limit = 5)
 
     $limit  = max(1, (int) $limit);
     $result = db_q(
-        "SELECT page_id, page_name, item_type, item_id, SUM(views) AS views
-         FROM visitor_content_hourly
-         WHERE stat_date >= ? AND stat_date <= ?
-         GROUP BY page_id, item_type, item_id, page_name
-         ORDER BY views DESC, page_id ASC, item_type ASC, item_id ASC, page_name ASC
-         LIMIT ?",
+        "SELECT first_row.page_id, first_row.page_name, first_row.item_type, first_row.item_id, ranked.total_views AS views
+         FROM (
+             SELECT MIN(id) AS first_id, SUM(views) AS total_views, page_id AS a_page, item_type AS a_type, item_id AS an_item
+             FROM visitor_content_hourly
+             WHERE stat_date >= ? AND stat_date <= ?
+             GROUP BY page_id, item_type, item_id, " . pg_visitor_name_group_sql(true) . "
+             ORDER BY total_views DESC, a_page ASC, a_type ASC, an_item ASC, first_id ASC
+             LIMIT ?
+         ) AS ranked
+         INNER JOIN visitor_content_hourly AS first_row ON first_row.id = ranked.first_id
+         ORDER BY ranked.total_views DESC, first_row.page_id ASC, first_row.item_type ASC, first_row.item_id ASC, first_row.page_name ASC",
         array((string) $start_date, (string) $end_date, (int) $limit)
     );
 
