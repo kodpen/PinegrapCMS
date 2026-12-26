@@ -2690,8 +2690,9 @@ function ws_refs_resolve($viewer, $tokens)
 
 /**
  * Message rows as this reader is given their words: the title of a request to
- * approve a change by the record it names (app_titles.php), and for an
- * application (ws_viewer_scoped()) the decision of a change by its scopes.
+ * approve a change by the record it names (app_titles.php), the line of a
+ * scheduled action's run by the records it names, and for an application
+ * (ws_viewer_scoped()) the decision of a change by its scopes.
  * Taken before the tags of the rows are resolved, and for all rows at once.
  *
  * @param array   $viewer
@@ -2702,9 +2703,13 @@ function ws_rows_as_read($viewer, $rows)
 {
     $read = ws_titles_as_read($viewer, $rows, 'body');
 
-    if (isset($viewer['record_scopes']) && $read) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_lines.php');
-        $read = ws_scheduled_lines_as_read($read, $viewer['record_scopes']);
+    // The line of a scheduled action's run stands in a system message.
+    foreach ($read as $row) {
+        if ((string) ($row['kind'] ?? 'system') === 'system') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_lines.php');
+            $read = ws_scheduled_lines_as_read($viewer, $read, $viewer['record_scopes'] ?? null);
+            break;
+        }
     }
 
     // A row whose title was held back says nothing more to be read.

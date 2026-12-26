@@ -837,7 +837,8 @@ function ws_change_scoped_found($viewer, $row, $read, $query)
 }
 
 /**
- * The decision or the undo of a change as an application without all of its
+ * The line of a scheduled action's run as this reader is given it, and the
+ * decision or the undo of a change as an application without all of its
  * scopes reads it: the record by kind and number, the fields it changed
  * without their values. null where it reads the message as everybody does.
  *
@@ -849,18 +850,19 @@ function ws_change_scoped_found($viewer, $row, $read, $query)
  */
 function ws_change_scoped_message($viewer, $message, $refs, $scopes)
 {
-    if (ws_change_kinds_all_read($scopes)) {
-        return null;
-    }
-
-    // What the steps of a scheduled action said; a list was read before.
+    // What the steps of a scheduled action said, by who reads it and with
+    // which scopes; a list was read before.
     if (((string) ($message['kind'] ?? '') === 'system') && empty($message['lines_read'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_lines.php');
-        $line = (string) ws_scheduled_lines_as_read(array($message), $scopes)[0]['body'];
+        $line = (string) ws_scheduled_lines_as_read($viewer, array($message), $scopes)[0]['body'];
 
         if ($line !== (string) $message['body']) {
             return array('text' => ws_plain_text($viewer, $line, ws_change_scoped_refs($refs, $scopes)), 'body' => $line);
         }
+    }
+
+    if (ws_change_kinds_all_read($scopes)) {
+        return null;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_titles.php');
