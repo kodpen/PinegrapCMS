@@ -33,6 +33,7 @@ function pg_config_text($name) { global $rows; return (string) ($rows[$name] ?? 
 function pg_config_text_save($name, $value) { global $rows; $rows[$name] = $value; }
 function pg_schema_has($table, $column = '') { return true; }
 function pg_address_country_code($country) { return $country; }
+function pg_shop_country_code($country) { return trim((string) $country); }
 function db($sql) { global $queries; $queries[] = $sql; }
 
 require PG_FUNCTIONS_DIR . '/includes/fn/returns.php';

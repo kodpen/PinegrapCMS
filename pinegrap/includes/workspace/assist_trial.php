@@ -813,7 +813,8 @@ function ws_assist_trial_read($viewer, $flow, $job_id)
         $job = ws_assist_job((int) $job['id']);
     }
 
-    $items = (array) db_items("SELECT * FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' ORDER BY position");
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
+    $items = ws_assist_api_items_as_read($viewer, (array) db_items("SELECT * FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' ORDER BY position"));
     $changes = (array) db_items("SELECT id, record_type, record_id, status, fields FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' ORDER BY id");
     $lines = ws_assist_log_lines((string) $job['log']);
     $open = in_array((string) $job['status'], array('queued', 'running'), true);

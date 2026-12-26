@@ -148,6 +148,7 @@
 - collection-rows-delete-history.md: Collection "Rows" field on delete and in History: a deleted record's rows go with it, the delete confirmations count them, a loaded revision keeps only rows that exist [decision: here]
 - collection-rows-editor.md: The rows editor of a collection's Record rows field on Add and Edit Submitted Form: the table, the one JSON field rows_<id>, check before save, write after, Open the row and the Row of link back
 - collection-rows-list.md: A record's rows listed on its record page: the dynamic value "Rows of the shown record" (shown record rows) and the record view's "Rows of this record" button
+- collection-rows-one-record.md: A row stands in one record's Record rows list: which saves refuse a row another record lists, what a record whose stored list shares a row does, rows without a parent [decision: here]
 - collection-rows-outside.md: Collection "Rows" field outside its editor: the API read (codes, rows, kind), the check of an API or Workspace write, the import leaving the column out
 - collection-rows-site-form.md: The rows editor on a designed site form: Bootstrap 5.3.8 look, the list checked before the record is written and written after it, the 256 KB bound
 - collection-rows-writer.md: Collection "Rows" field kind: rows as child collection records, codes in order on the parent, the spec, the writer and its order of writes, the 100-row limit
@@ -327,6 +328,7 @@
 - design-dark-text-without-palette.md: Coloured words and outline buttons of the site on a dark page without a palette: the inks of dark_text.css and bridge.css, when each is linked, why an owner's colour wins
 - design-delete-template-parts.md: What a deleted design takes to the Recycle Bin besides its pages (TF7): its template's components and folders left empty, how they are told apart, how a restore brings them back [decision: decisions-made-product-157.md]
 - design-framework.md: A design's framework (style.style_framework: bootstrap5, custom, legacy): the pg_design_frameworks() registry and flags, written once at creation, what custom does without, the new-design question. [decision: decisions-made-product-216.md]
+- design-front-page.md: Which page stands for a design on its Page Design Studio card and when the editor opens without a page: home page, else a public standard page, else one that shows itself; styles counted as moved
 - design-leftovers-hunt.md: Bug hunt of what a deleted design takes to the Recycle Bin besides its pages (2026-12-06): a pop-up's component, the designs home reading every tree per design; what read clean
 - design-live-pictures.md: Live pictures of templates and designs (the real page in a scaled, script-free frame): the box, the frame queue (two at a time), the template still's browser cache, the preview address [decision: decisions-made-product-198.md, decisions-made-product-35.md]
 - design-preview-address.md: design_preview.php, the panel's preview address: a template page, its tour, or a visual design page as a first-time visitor sees it; who may open it, what is left out, caching [decision: decisions-made-product-35.md]
@@ -905,6 +907,7 @@
 - designer-fonts-part.md: The Google Fonts browser of the designer as the part 'fonts' (D5 part 6): what moved, what the core keeps, the host it works through
 - designer-form-palette-and-fields.md: Designer form controls: label[for] protection, fieldset radio/checkbox groups, CF_PALETTE rules, overview-tree option folding.
 - designer-form-uploads-for-readers.md: Designed-form uploads open for visitors when a public designed record view or list shows the record and prints the field, and for the sender of the record (get_file.php, includes/record_files.php) [decision: decisions-made-product-281.md]
+- designer-frame-stacking-and-tabs.md: The Page Design Studio's frame at 1440 px: which layer the page strip's menus, the splitters and the size badge stand in, how a column's tabs keep their words, the code editor's find bar
 - designer-frame-tidy-drawing.md: Drawing of the Page Design Studio editor's frame (2026-11-26): the one bar, the left column's heads, the bottom panel, the status bar; which board is which step of designer-frame-tidy [decision: here]
 - designer-google-font-links.md: How a design's Google font is linked on the site, the canvas, Preview and code view: the regular face beside the weighted request, pg_google_font_hrefs() and its JS twin _sdGfHrefs() (#12243)
 - designer-grid-areas.md: Advanced › Layout's "Areas" on a grid box and "Area" on its child (DO6): the small grid, what each change writes, the lines, per screen size, the canvas tint, the part 'grid'
@@ -1292,6 +1295,7 @@
 - layout-type-converter-order-preview.md: Order preview layout files into the order preview widget (LE9d, #11667): its map, the new flags and tokens, the converter rules it added, differences, starting sites
 - layout-type-converter-photo-gallery.md: A photo gallery page's layout file into the Photo Gallery widget's design elements (LE8a): the two loops as one list by row flags, what each piece becomes, the new flags, the starting-site texts
 - layout-type-converter-search-results.md: A search results page's layout file into the Search Results widget (LE10d, #11764): the three lists as places of one list, row and layout flags, the search box, starting sites
+- layout-type-converter-shared-tags.md: An if/else of a layout file whose branches open a wrapper and share the closing tag after it (the shop pages' first column): how the converter draws both cases, and what it reports instead
 - layout-type-converter-view-order.md: View order layout files into the order view widget (LE9e, #11688): its map, the widget's new flags and tokens, what is reported, the known differences
 - layout-type-converter.md: A page type's layout file into its widget's design elements (LE6): pg_layout_convert(), the piece map, form list and item view pieces, the dropped list, the run; other types in their own files
 - layout-type-overview.md: Start file for a page type's layout file turned into its widget's design elements (LE6-LE10d): what the converter is, the rules kept, which file holds each type's map [decision: here]
@@ -1328,6 +1332,7 @@
 - legacy-layouts-output-pass.md: Where a Bootstrap 5.3.8 design's page prints its page type's 5.3.8 names (LL3, #9143): the gate, the part mapped, the code tab's line, the sandbox pictures
 - legacy-layouts-shapes.md: The names a page type's markup took from its tag or parent in Bootstrap 3 and the layout pass writes on a bootstrap5 design (LL4, #9170): rules, what stays by hand
 - legacy-materialize-trial.md: The LB1b hand trial: a Legacy design whose theme loads Materialize, Bootstrap 5.3.8 beside it as a trial design loads it; names both own, what each sheet does to the other [decision: decisions-made-product-48.md]
+- legacy-moved-look.md: A classic page keeps its look after the bulk move: menu, login and cart widgets draw the classic region's markup, photos stay bare, videos keep {path}; what a site moved earlier does
 - legacy-one-door.md: One door for a classic style (LE3): every open lands on the move screen ticked, dry run in three groups, Convert, "Open the design" [decision: decisions-made-product-174.md]
 - legacy-overview.md: Start file for moving classic styles to the visual designer: owner decisions, the Legacy design of a set, which file holds each step (LD, LG1-LG7, LE1-LE12), the rules kept, what is open [decision: decisions-made-product-21.md, decisions-made-product-23.md, decisions-made-product-43.md]
 - legacy-page-parts.md: The move run's page_parts step (LE2, #11159): region nodes in moved pages and in the components the run made become components and widgets; Login, Cart, Comments Block in frame and page_parts
@@ -1469,6 +1474,7 @@
 - podcast-season-hunt.md: Bug hunt that follows a podcast's first season (2026-12-24): show and episode pages, a planned episode, the feed in a podcast app, a 90 MB sound file, alerts, a members' bonus episode, the numbers
 - preview-as-bar.md: The "Preview as" bar in the Preview window (PW3): the part previewas, the core hooks, the choice kept per page, what each chooser sends, the lines under the bar, the narrow sheet
 - preview-as-check.md: "Check all cases" of the Preview as built (PW4): where it starts, which cases it draws, how each is measured in the Preview's own window, the list, a row opening its case, the core hooks
+- product-choice-by-kind.md: The designed product page draws a choice by its attribute's kind (colour dot, swatch picture, buttons) and strikes an option no variant has; the function both product pages share (#21111)
 - product-name-sku-and-canvas-placeholders.md: Which product token is the SKU and which the store name, their Bind Data labels and canvas samples; the placeholder of a value with no sample; a bound section's canvas name (#4200)
 - product-option-names.md: Product page options for a screen reader (#18300): names of the attribute controls and the recipient list, the variant picked said in a status region, the no-match notice
 - product-page-empty-tabs.md: Designed product page: tabs without content are not shown (pages saved earlier, a variant without details, a tab set with nothing left); the link to the shop when the product is gone

@@ -49,16 +49,16 @@ function api_return_actions() {
 function api_return_action_fields() {
 
 	return array(
-		'approve' => array('note', 'carrier', 'carrier_code'),
-		'reject'  => array('note'),
+		'approve' => array('note', 'carrier', 'carrier_code', 'notify'),
+		'reject'  => array('note', 'notify'),
 		'ship'    => array('tracking_number', 'carrier'),
 		'receive' => array('items'),
 		'stock'   => array('items'),
 		'close'   => array(),
 		'not_sent' => array(),
-		'without_goods' => array('note'),
+		'without_goods' => array('note', 'notify'),
 		'give_back' => array(),
-		'refund'  => array('amount', 'method', 'reference', 'confirm_money_elsewhere')
+		'refund'  => array('amount', 'method', 'reference', 'confirm_money_elsewhere', 'notify')
 	);
 
 }
@@ -397,7 +397,7 @@ function api_return_action_check($row, $params, $context = array()) {
 
 	$fields = api_return_action_fields();
 
-	foreach (array('note', 'carrier', 'carrier_code', 'tracking_number', 'amount', 'method', 'reference', 'confirm_money_elsewhere') as $field) {
+	foreach (array('note', 'carrier', 'carrier_code', 'tracking_number', 'amount', 'method', 'reference', 'confirm_money_elsewhere', 'notify') as $field) {
 
 		if (array_key_exists($field, $params) && !in_array($field, $fields[$action], true)) {
 
@@ -663,6 +663,13 @@ function api_return_action_check($row, $params, $context = array()) {
 			);
 
 			break;
+
+	}
+
+	// Left out, the write function mails the customer.
+	if (isset($params['notify'])) {
+
+		$options['notify'] = (bool)$params['notify'];
 
 	}
 

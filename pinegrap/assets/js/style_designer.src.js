@@ -8544,7 +8544,9 @@ const StyleDesigner = (function () {
             // labels + options auto-filled.
             //
             // Render styles (designer choice via Options panel):
-            //   • select        — native <select> dropdown (default)
+            //   • select        — by the attribute's kind: a native <select>
+            //                     for a text, dots, small pictures or
+            //                     buttons for the others (default)
             //   • radio         — vertical list of radio buttons + labels
             //   • button_group  — Bootstrap btn-group radio toggle row
             //   • button_list   — vertical stack of full-width buttons
@@ -8579,7 +8581,7 @@ const StyleDesigner = (function () {
                     // sd-editor-ph: a sample, left out of the canvas audit.
                     s.className = 'sd-editor-ph';
                     s.setAttribute('inert', '');
-                    s.innerHTML = _sdVariantAttrHtml(_sdVariantAttrCfg(p), SD_VARIANT_ATTR_SAMPLE, SD_VARIANT_ATTR_PICKED)
+                    s.innerHTML = _sdVariantAttrStyles() + _sdVariantAttrHtml(_sdVariantAttrCfg(p), SD_VARIANT_ATTR_SAMPLE, SD_VARIANT_ATTR_PICKED, _sdVariantAttrLooks())
                         + '<div class="small text-body-secondary fst-italic">' + esc(_sdT('The backend fills one copy for each attribute (Color, Size, …)')) + '</div>';
                     return s;
                 }
@@ -8588,7 +8590,7 @@ const StyleDesigner = (function () {
                 d.className = 'border border-primary border-dashed rounded p-2 sd-editor-ph ' + (p.cssClass || '');
                 d.style.opacity = '0.85';
                 var styleLabels = {
-                    select:       _sdT('Select dropdown'),
+                    select:       _sdT('By the kind of the attribute'),
                     radio:        _sdT('Radio list'),
                     checkbox:     _sdT('Checkbox row'),
                     button_group: _sdT('Button group (horizontal)'),
@@ -9619,6 +9621,9 @@ const StyleDesigner = (function () {
         _SD_BX + '.row > .sd-wrap > .sd-loop-area > .sd-wrap:not([data-sd-type="col"]):hover:not(.sd-selected) > ' + _SD_FX_EL + ' { outline:1px solid rgba(13,110,253,.35) !important; outline-offset:-1px !important; }',
         '.sd-ghost-note { font-weight:400; text-transform:none; letter-spacing:0; opacity:.85; }',
         '.sd-wrap.sd-loop-single > .sd-loop-area > .sd-loop-band { display:none; }',
+        // A classic theme hides its menu until its script has set it up once;
+        // a list drawn again after that would stay hidden here.
+        'ul.software_menu { visibility:visible !important; }',
         '.sd-loop-band .bi { font-size:.85rem; line-height:1; }',
         // One line whatever the width: a narrow loop area (a ticker, a sidebar
         // list) used to wrap the band into four lines over its content.
@@ -20316,7 +20321,15 @@ const StyleDesigner = (function () {
             return '<div class="pg-sw-filters-offcanvas border rounded">'
                 + _sdCatalogSectionHtml('filters_offcanvas', { price_filter_enabled: true, stock_filter_enabled: true, show_attribute_filters: true }) + '</div>';
         },
+        // The picker in the widget's style, by the attributes' kinds without
+        // one (SD_VARIANT_ATTR_SAMPLE).
         '__variant_picker': function () {
+            var style = (_sysWidgetRenderCfg && _sysWidgetRenderCfg.variant_render_style) || '';
+            var looks = style ? null : _sdVariantAttrLooks();
+            if (looks || (style && style !== 'select')) {
+                return _sdVariantAttrStyles() + '<div class="pg-civ-variant-picker mb-3" inert>'
+                    + _sdVariantAttrHtml(_sdVariantAttrCfg({ renderStyle: style }), SD_VARIANT_ATTR_SAMPLE, SD_VARIANT_ATTR_PICKED, looks) + '</div>';
+            }
             return '<div class="pg-civ-variant-picker mb-3"><label class="form-label">' + esc(_sdT('Size')) + '</label>' +
                    '<select class="form-select" disabled><option>M</option></select></div>';
         },
@@ -22417,7 +22430,7 @@ const StyleDesigner = (function () {
             __opt_in_label: _sdSiteWord('opt_in_label') || _sdT('Send me news and offers by e-mail'),
             __member_id_label: _sdSiteWord('member_id_label') || _sdT('Member ID'),
             // The member.
-            __username: 'alex', username: 'alex', account_id: '3',
+            __username: 'alex', username: 'alex', __user_username: 'alex', __user_badge_class: 'software_badge', account_id: '3',
             __email: email, __email_address: email, email_address: email, __user_email: email,
             __user_name: full, __user_first_name: bill[0], __user_initials: initials, __display_name: full,
             __store_credit_balance: '₺35,00',
@@ -33117,9 +33130,32 @@ const StyleDesigner = (function () {
         if (!_sdOptSearchRefine()) _sdPropsSearchEmpty(shown.length ? '' : typed);
     }
 
+    // Marks a tab holder `sd-tabs-tight` while one of its words (`txt`, a
+    // selector) would be cut; the stylesheet then draws the tabs not open as
+    // icons. Measured with the words on, when the holder or a tab changes
+    // its size: a word's length is the language's, no fixed width fits all.
+    function _sdTabsFit(holder, txt) {
+        if (!holder || typeof ResizeObserver !== 'function') return;
+        var frame = 0;
+        var fit = function () {
+            frame = 0;
+            if (!holder.clientWidth) return;
+            holder.classList.remove('sd-tabs-tight');
+            var cut = Array.prototype.some.call(holder.querySelectorAll(txt), function (t) {
+                return t.clientWidth > 0 && t.scrollWidth > t.clientWidth;
+            });
+            holder.classList.toggle('sd-tabs-tight', cut);
+        };
+        // In a frame of its own: a class set inside the observer's call
+        // changes sizes it watches.
+        var seen = new ResizeObserver(function () { if (!frame) frame = requestAnimationFrame(fit); });
+        seen.observe(holder);
+        Array.prototype.forEach.call(holder.children, function (tab) { seen.observe(tab); });
+    }
+
     // One palette tab: its word, and the rail's icon for it, shown in place
-    // of the word when the column is under 230 px and the tab is not open
-    // (CSS); the word stays in the tip.
+    // of the word when the column is under 230 px or the words do not fit
+    // (_sdTabsFit()) and the tab is not open (CSS); the word stays in the tip.
     function _sdPalTabHTML(key, label, active) {
         return '<button type="button" class="sd-panel-tab' + (active ? ' active' : '') + '" data-tab="' + key + '" title="' + esc(label) + '">' +
             '<span class="bi ' + (_SD_RAIL_ICONS[key] || 'bi-grid') + ' sd-pal-tab-ic" aria-hidden="true"></span>' +
@@ -33483,6 +33519,7 @@ const StyleDesigner = (function () {
         // ── Panel tab switching: Components ↔ Shared ─────────────────────────
         var _panelTabs = document.getElementById('sd-panel-tabs');
         if (_panelTabs) {
+            _sdTabsFit(_panelTabs, '.sd-pal-tab-txt');
             _panelTabs.addEventListener('click', function(e) {
                 var btn = e.target.closest('.sd-panel-tab');
                 if (!btn) return;
@@ -41578,8 +41615,12 @@ const StyleDesigner = (function () {
     function _sdTreeRowHint(node, max) {
         function own(n) {
             var p = (n && n.props) || {};
-            var t = String(p.text || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
-            if (t) return t;
+            var t = String(p.text || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ');
+            // A sentence keeps the places of its child elements as {var:N}.
+            if (p._sentence) t = t.replace(/\{var(:\d+)?\}/g, ' ');
+            t = t.replace(/\s+/g, ' ').trim();
+            // "#{var:1}" alone leaves a sign, no hint.
+            if (t && !(p._sentence && /^[\s#.,:;·()*\/-]*$/.test(t))) return t;
             if (p.src) {
                 var f = String(p.src).split(/[?#]/)[0].split('/').pop();
                 if (f) return f;
@@ -47918,12 +47959,14 @@ const StyleDesigner = (function () {
                         // Widget-level renderStyle for the auto-injected
                         // variant picker. When the designer hasn't placed
                         // a variant_attr content type explicitly, the
-                        // backend uses this style. (When variant_attr IS
+                        // backend uses this style, and without one draws
+                        // each attribute by its kind. (When variant_attr IS
                         // placed in the tree, its own renderStyle wins
                         // for THAT placement.)
                         (function () {
-                            var cur = (typeof _cfg.variant_render_style === 'string' && _cfg.variant_render_style) ? _cfg.variant_render_style : 'select';
+                            var cur = (typeof _cfg.variant_render_style === 'string' && _cfg.variant_render_style) ? _cfg.variant_render_style : '';
                             var opts = [
+                                ['',             _sdT('By the kind of the attribute')],
                                 ['select',       _sdT('Select dropdown')],
                                 ['radio',        _sdT('Radio list (vertical)')],
                                 ['button_group', _sdT('Button group (horizontal)')],
@@ -47935,7 +47978,7 @@ const StyleDesigner = (function () {
                                 }).join('') +
                             '</select>';
                         })() +
-                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + _sdT('The interface shape for the variant attributes (Color, Size, …). If you place a Variant Attribute element on the page, that element\'s own look applies.') + '</div>'
+                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + _sdT('The interface shape for the variant attributes (Color, Size, …). By the kind: a text is a list, a color a dot, a swatch a small picture, a button a button. If you place a Variant Attribute element on the page, that element\'s own look applies.') + '</div>'
                     )
                 );
             }
@@ -50779,9 +50822,9 @@ const StyleDesigner = (function () {
                 });
             });
         }
-        // Variant attribute render style — widget-level default. When set
-        // to anything other than 'select', the auto-injected variant
-        // picker uses that style (radio / button_group / button_list).
+        // Variant attribute render style — widget-level default. When set,
+        // the auto-injected variant picker uses that style (select / radio /
+        // button_group / button_list); '' draws each attribute by its kind.
         // Per-element variant_attr content types still control their own
         // style for fine-grained mixing.
         var civVarStyleEl = document.getElementById('sd-sw-civ-variant-style');
@@ -53940,11 +53983,13 @@ const StyleDesigner = (function () {
     var SW_LOGIN_REGION_TOKEN_GROUPS = [
         { label: _sdT('Member (signed in)'), tokens: [
             ['__user_name',       _sdT('Name (full name, else the user name)')],
+            ['__user_username',   _sdT('User name')],
             ['__user_first_name', _sdT('First name (else the user name)')],
             ['__user_initials',   _sdT('Initials')],
             ['__user_email',      _sdT('Email')],
             ['__user_avatar_url', _sdT('Picture (their photo, else the picture of their initials)')],
-            ['__user_badge',      _sdT('Badge label')]
+            ['__user_badge',      _sdT('Badge label')],
+            ['__user_badge_class', _sdT('Badge classes (as the classic login region writes them)')]
         ]},
         { label: _sdT('More account details'), tokens: SW_MEMBER_ENTITY_TOKENS },
         { label: _sdT('Links (href)'), tokens: [
@@ -54406,7 +54451,8 @@ const StyleDesigner = (function () {
             ['__menu_item_rel',           _sdT('Menu item link relation (noopener or empty)')],
             ['__menu_item_has_children',  _sdT('Has sub-items (1 or empty)')],
             ['__menu_item_is_current',    _sdT('Links to the page shown (1 or empty)')],
-            ['__menu_item_holds_current', _sdT('Holds the item of the page shown (1 or empty)')]
+            ['__menu_item_holds_current', _sdT('Holds the item of the page shown (1 or empty)')],
+            ['__menu_item_class',         _sdT('Menu item classes (as the classic menu writes them)')]
         ]},
         { label: _sdT('Links (href)'), tokens: [
             ['__menu_item_url',           _sdT('Menu item address')]
@@ -55906,15 +55952,54 @@ const StyleDesigner = (function () {
     ];
     var SD_VARIANT_ATTR_PICKED = { 1: 11, 2: 21 };
 
+    // The sample drawn by the kinds the shop's choices have
+    // (pg_product_attribute_canvas_sample()): the colours as dots or small
+    // pictures, the sizes as buttons. null in a shop whose choices are lists.
+    function _sdVariantAttrLooks() {
+        var choice = (typeof sdDesign !== 'undefined' && sdDesign && sdDesign.siteWords && sdDesign.siteWords.attribute_choice) || {};
+        var kinds = choice.kinds || {}, looks = {};
+        var pic = kinds.color ? '' : _sdSamplePictureUri();
+        if (kinds.color || kinds.swatch) {
+            looks[1] = { kind: kinds.color ? 'color' : 'swatch', options: {
+                11: { color: 'dc3545', image: pic }, 12: { color: '0d6efd', image: pic }, 13: { color: '198754', image: pic }
+            } };
+        }
+        if (kinds.button) looks[2] = { kind: 'button', options: {} };
+        return (looks[1] || looks[2]) ? looks : null;
+    }
+
+    // The options' styles, which the site prints with the widget.
+    function _sdVariantAttrStyles() {
+        var choice = (typeof sdDesign !== 'undefined' && sdDesign && sdDesign.siteWords && sdDesign.siteWords.attribute_choice) || {};
+        return choice.styles || '';
+    }
+
+    // One option drawn by its kind (pg_product_attribute_option_label()): a
+    // dot, a small picture, or a button where it lacks the color or picture.
+    /* @pg-site-output */
+    function _sdVariantOptionLabel(kind, label, option, rid, itmCls) {
+        var hex = /^[0-9a-f]{6}$/i, mark = '';
+        if (kind === 'color' && hex.test(option.color || '')) {
+            mark = '<span class="pg-attr-mark" style="background:' + (hex.test(option.color2 || '')
+                ? 'linear-gradient(135deg,#' + option.color + ' 50%,#' + option.color2 + ' 50%)' : '#' + option.color) + '" aria-hidden="true"></span>';
+        } else if (kind === 'swatch' && option.image) {
+            mark = '<img class="pg-attr-mark" src="' + esc(option.image) + '" alt="" width="44" height="44" loading="lazy">';
+        }
+        return '<label class="pg-attr-option pg-attr-' + (mark ? kind : 'button') + (itmCls ? ' ' + esc(itmCls) : '') + '" for="' + esc(rid) + '"'
+            + (mark ? ' title="' + esc(label) + '"' : '') + '>' + mark + '<span class="pg-attr-name">' + esc(label) + '</span></label>';
+    }
+
     // What the site prints for a Variant Attribute node
     // (_civ_expand_variant_attr_markers()): one copy per attribute of
     // `vattrs` ([{ id, label, options: [[id, label], …] }]) in the style and
     // classes of `cfg`, `picked` (attribute id => option id) chosen. The
     // variant script finds the controls by these classes and data
     // attributes, so the site keeps building them: the node opens by its
-    // settings and this drawing, not as a tree.
+    // settings and this drawing, not as a tree. `looks` (attribute id =>
+    // { kind, options: { id: { color, color2, image } } }) are those the
+    // list style draws by their kind.
     /* @pg-site-output */
-    function _sdVariantAttrHtml(cfg, vattrs, picked) {
+    function _sdVariantAttrHtml(cfg, vattrs, picked, looks) {
         var style = cfg.renderStyle || 'select';
         if (style === 'checkbox') style = 'radio';
         if (['select', 'radio', 'button_group', 'button_list'].indexOf(style) === -1) style = 'select';
@@ -55938,8 +56023,24 @@ const StyleDesigner = (function () {
                 });
                 return s + '</select>';
             };
-            out += '<div class="pg-civ-variant-attr-wrap ' + esc(rootCls) + '" data-pg-civ-attr-wrap="' + aid + '">'
-                + '<label class="' + esc(lblCls) + '" ' + (style === 'select' ? 'for="' + name + '"' : 'id="' + name + '_label"') + '>' + esc(String(a.label)) + '</label>';
+            out += '<div class="pg-civ-variant-attr-wrap ' + esc(rootCls) + '" data-pg-civ-attr-wrap="' + aid + '">';
+            // _civ_variant_attr_by_kind()
+            if (style === 'select' && looks && looks[aid]) {
+                var look = looks[aid], chosen = '', items = '';
+                options.forEach(function (o) {
+                    var oid = parseInt(o[0], 10) || 0, rid = name + '_' + oid;
+                    if (oid === sel) chosen = String(o[1]);
+                    items += '<input class="pg-attr-input pg-civ-variant-attr-radio" type="radio" name="attribute_' + aid + '" id="' + esc(rid) + '"'
+                        + ' value="' + oid + '" data-pg-civ-attr-mirror="' + aid + '" autocomplete="off"' + (oid === sel ? ' checked' : '') + '>'
+                        + _sdVariantOptionLabel(look.kind, String(o[1]), (look.options && look.options[oid]) || {}, rid, itmCls);
+                });
+                out += '<label class="' + esc(lblCls) + '" id="' + name + '_label">' + esc(String(a.label)) + '</label>'
+                    + '<span class="pg-attr-chosen' + (/[:：]\s*$/.test(String(a.label)) ? '' : ' pg-attr-colon') + '" data-pg-civ-attr-chosen="' + aid + '" aria-live="polite">' + esc(chosen) + '</span>'
+                    + mirror('pg-civ-variant-attr d-none')
+                    + '<div class="' + esc(('pg-attr-options ' + ctlCls).trim()) + '"' + group + items + '</div></div>';
+                return;
+            }
+            out += '<label class="' + esc(lblCls) + '" ' + (style === 'select' ? 'for="' + name + '"' : 'id="' + name + '_label"') + '>' + esc(String(a.label)) + '</label>';
             if (style === 'radio') {
                 out += '<div class="' + esc(ctlCls) + '"' + group + mirror('pg-civ-variant-attr d-none');
                 options.forEach(function (o) {
@@ -65701,7 +65802,7 @@ const StyleDesigner = (function () {
         // The generic loop below skips all variant_attr keys via `continue`.
         if (ct === 'variant_attr') {
             var _vaStyleOpts = [
-                ['select',       _sdT('Select dropdown')],
+                ['select',       _sdT('By the kind of the attribute')],
                 ['radio',        _sdT('Radio list (vertical)')],
                 ['button_group', _sdT('Button group (horizontal)')],
                 ['button_list',  _sdT('Button list (vertical)')]
@@ -79143,7 +79244,8 @@ const StyleDesigner = (function () {
                 ['__menu_item_rel',           _sdT('Menu item link relation (noopener or empty)')],
                 ['__menu_item_has_children',  _sdT('Has sub-items (1 or empty)')],
                 ['__menu_item_is_current',    _sdT('Links to the page shown (1 or empty)')],
-                ['__menu_item_holds_current', _sdT('Holds the item of the page shown (1 or empty)')]
+                ['__menu_item_holds_current', _sdT('Holds the item of the page shown (1 or empty)')],
+                ['__menu_item_class',         _sdT('Menu item classes (as the classic menu writes them)')]
             ]
         },
         'security.passkeys': {
@@ -79411,6 +79513,7 @@ const StyleDesigner = (function () {
         __menu_item_has_children: '',
         __menu_item_is_current: '',
         __menu_item_holds_current: '',
+        __menu_item_class: 'top_level',
         __folder_item_name:        _sdT('Example page'),
         __folder_item_key:         '',
         __folder_item_url:         '#',
@@ -90565,6 +90668,7 @@ const StyleDesigner = (function () {
             t.setAttribute('role', 'tab');
             t.setAttribute('data-side', name);
             t.setAttribute('aria-controls', 'sd-proto-' + name);
+            t.title = text;
             t.innerHTML = '<span class="bi ' + icon + '" aria-hidden="true"></span>';
             t.appendChild(_sdProtoEl('span', 'sd-rcol-tab-txt', text));
             ui.sideTabs.appendChild(t);
@@ -90578,6 +90682,7 @@ const StyleDesigner = (function () {
         ui.tabComments.hidden = true;
         ui.tabFlows = sideTab('flows', 'bi-signpost-2', _sdT('Flows'));
         ui.tabFlows.hidden = !_pgTabLayoutReady();
+        _sdTabsFit(ui.sideTabs, '.sd-rcol-tab-txt');
         // A tab's click shows it; Left and Right move between the shown tabs.
         ui.sideTabs.addEventListener('click', function (event) {
             var t = event.target.closest ? event.target.closest('[data-side]') : null;
@@ -98618,7 +98723,18 @@ const StyleDesigner = (function () {
                         if (_activeKey !== pageKey) return;
                         var shared = _sdSnapshotShared(snap);
                         var nameEl = document.querySelector('[name="name"]');
-                        if (!window.confirm(_sdSnapshotQuestion(snap, shared, nameEl ? nameEl.value.trim() : ''))) return;
+                        var question = _sdSnapshotQuestion(snap, shared, nameEl ? nameEl.value.trim() : '');
+                        if (typeof window.pgConfirm !== 'function') {
+                            if (window.confirm(question)) load(shared);
+                            return;
+                        }
+                        window.pgConfirm({
+                            title: id === '__autosave__' ? _sdT('Load the autosave?') : _sdT('Load the snapshot?'),
+                            message: question,
+                            confirmText: _sdT('Load'), cancelText: _sdT('Cancel'), variant: 'warning'
+                        }).then(function (ok) { if (ok && _activeKey === pageKey) load(shared); });
+                    };
+                    var load = function (shared) {
                         // saveState() captures the current state (tree + assets
                         // + shared) so the user can Ctrl+Z back to where they
                         // were before the snapshot replaced everything.
@@ -98649,8 +98765,19 @@ const StyleDesigner = (function () {
                 b.addEventListener('click', function() {
                     var id = this.dataset.id;
                     if (id === '__autosave__') {
-                        if (!window.confirm(_sdT('Delete the autosave?'))) return;
-                        try { localStorage.removeItem(_autosaveKey()); } catch(e) {}
+                        // The key now: another tab may open while it asks.
+                        var key = _autosaveKey();
+                        var drop = function () {
+                            try { localStorage.removeItem(key); } catch(e) {}
+                            renderList();
+                        };
+                        if (typeof window.pgConfirm !== 'function') {
+                            if (window.confirm(_sdT('Delete the autosave?'))) drop();
+                            return;
+                        }
+                        window.pgConfirm({ title: _sdT('Delete the autosave?'), message: _sdT('This cannot be undone.'), confirmText: _sdT('Delete'), cancelText: _sdT('Cancel'), variant: 'danger' })
+                            .then(function (ok) { if (ok) drop(); });
+                        return;
                     } else {
                         _saveSnapshots(_loadSnapshots().filter(function(s) { return s.id !== id; }));
                     }
@@ -98676,6 +98803,8 @@ const StyleDesigner = (function () {
         function onOutside(ev) {
             // A compare dialog opened from the panel is its own layer.
             if (document.getElementById('sd-rev-overlay')) return;
+            // So is a question the panel asks.
+            if (ev.target.closest && ev.target.closest('dialog')) return;
             if (!panel.contains(ev.target) && ev.target !== btn) closePanel();
         }
         setTimeout(function() { document.addEventListener('mousedown', onOutside); }, 0);
@@ -104472,6 +104601,9 @@ const StyleDesigner = (function () {
                     '<div class="alert theme-success d-none" data-ps-made role="status"></div>' +
                     '<div data-ps-list><div class="fg-secondary py-3">' + esc(_sdT('Loading…')) + '</div></div>' +
                     '<hr class="my-5">' +
+                    // In place of the form while the design has no draft.
+                    '<div class="d-none" data-ps-none role="status"><p class="fw-semibold mb-1">' + esc(_sdT('This design has no draft pages.')) + '</p>' +
+                        '<p class="fg-secondary mb-0">' + esc(_sdT('Save a page as a draft first; the link is made here after that.')) + '</p></div>' +
                     // With links listed, "New link" opens the form; with
                     // none it stands open.
                     '<button type="button" class="btn btn-sm btn-outline theme-secondary d-none" data-ps-new aria-expanded="false" aria-controls="ps-new-form"><span class="bi bi-plus-lg me-1" aria-hidden="true"></span>' + esc(_sdT('New link')) + '</button>' +
@@ -104565,9 +104697,13 @@ const StyleDesigner = (function () {
         // was not opened; open once, it stays open.
         var formOpen = false;
         var showForm = function (links) {
+            // Nothing to share: said before the form is filled in, as the
+            // server refuses a link of a design without a draft.
+            var none = !state.pages.length;
+            el.querySelector('[data-ps-none]').classList.toggle('d-none', !none);
             var fold = links > 0 && !formOpen;
-            newBtn.classList.toggle('d-none', !fold);
-            newForm.classList.toggle('d-none', fold);
+            newBtn.classList.toggle('d-none', none || !fold);
+            newForm.classList.toggle('d-none', none || fold);
         };
         newBtn.addEventListener('click', function () {
             formOpen = true;
@@ -104687,7 +104823,7 @@ const StyleDesigner = (function () {
         var render = function (links) {
             showForm(links.length);
             if (!links.length) {
-                listEl.innerHTML = '<div class="fg-secondary py-3">' + esc(_sdT('No links yet. Make one below.')) + '</div>';
+                listEl.innerHTML = '<div class="fg-secondary py-3">' + esc(state.pages.length ? _sdT('No links yet. Make one below.') : _sdT('No links yet.')) + '</div>';
                 return;
             }
             listEl.innerHTML = '<ul class="list-group">' + links.map(row).join('') + '</ul>';

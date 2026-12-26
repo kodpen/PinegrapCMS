@@ -112,10 +112,7 @@ if (($_GET['csv'] ?? '') === 'top') {
         output_error(lang('The figures are worked out from your orders by the scheduled jobs. They appear here after the next run.'));
     }
 
-    $names = pg_customer_value_order_names(array_merge(
-        array_column((array) $summary['top']['all'], 0),
-        array_column((array) $summary['top']['year'], 0)
-    ));
+    $names = pg_customer_value_top_names($summary);
 
     pg_list_excel_capture(array('rank' => 'number', 'last_order_number' => 'number', 'orders' => 'number', 'value' => 'money'), lang('Top customers'));
     pg_csv_download_start('top_customers.csv');
@@ -317,10 +314,7 @@ if ($part === 'rhythm') {
     $names = array();
 
     if ($may_see_names) {
-        $names = pg_customer_value_order_names(array_merge(
-            array_column((array) $summary['top']['all'], 0),
-            array_column((array) $summary['top']['year'], 0)
-        ));
+        $names = pg_customer_value_top_names($summary);
     }
 
     $can_open_orders = $may_see_names && defined('USER_MANAGE_ECOMMERCE') && USER_MANAGE_ECOMMERCE;

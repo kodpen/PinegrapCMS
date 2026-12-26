@@ -424,8 +424,34 @@ function ws_assist_never_normalize($never)
 }
 
 /**
- * Is a record in a "Do not touch" list? A stock change is its product's,
- * a translation its page's or record's. Pure.
+ * The kind of the record a change counts for in "Do not touch": the one its
+ * kind's tag names (ws_change_types()), as the change's id is that record's:
+ * a publication is its page's, a stock change its product's. A kind without
+ * a tag (a comment, a redirect) is a record of its own. Pure.
+ *
+ * @param string      $type
+ * @param string|null $tag  the kind's tag, read from ws_change_types() when not given
+ * @return string
+ */
+function ws_assist_never_type($type, $tag = null)
+{
+    $type = (string) $type;
+
+    // A translation is its page's or record's (assist_translation.php).
+    $item = function_exists('ws_assist_item_type') ? ws_assist_item_type($type) : $type;
+
+    if ($item !== $type) {
+        return $item;
+    }
+
+    $tag = ($tag === null) ? (string) (ws_change_types()[$type]['tag'] ?? '') : (string) $tag;
+
+    return ($tag !== '') ? $tag : $type;
+}
+
+/**
+ * Is the record a change is made to in a "Do not touch" list
+ * (ws_assist_never_type())? Pure.
  *
  * @param array  $never [{type, id}], the site's and the box's
  * @param string $type
@@ -434,8 +460,7 @@ function ws_assist_never_normalize($never)
  */
 function ws_assist_never_has($never, $type, $id)
 {
-    // A translation is its page's or record's (assist_translation.php).
-    $type = ($type === 'stock') ? 'product' : (function_exists('ws_assist_item_type') ? ws_assist_item_type((string) $type) : (string) $type);
+    $type = ws_assist_never_type($type);
 
     foreach ((array) $never as $entry) {
         if (is_array($entry) && ((string) ($entry['type'] ?? '') === $type) && ((int) ($entry['id'] ?? 0) === (int) $id) && ((int) $id > 0)) {

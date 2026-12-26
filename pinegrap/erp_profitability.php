@@ -165,7 +165,7 @@ foreach ($report['totals']['channels'] as $key => $figures) {
 }
 
 if ($output_channels === '') {
-    $output_channels = '<tr data-pg-sort-fixed><td colspan="10" class="text-center fg-secondary py-7">' . lang('No order of this period has its profit worked out yet.') . '</td></tr>';
+    $output_channels = pg_table_empty_row(10, lang('No order of this period has its profit worked out yet.'));
 } else {
     $output_channels .= '
         <tr class="pg-report-total" data-pg-sort-fixed>
@@ -226,7 +226,7 @@ foreach (array_slice($report['groups'], 0, $shown_groups) as $group) {
 }
 
 if ($output_products === '') {
-    $output_products = '<tr data-pg-sort-fixed><td colspan="13" class="text-center fg-secondary py-7">' . lang('No order of this period has its profit worked out yet.') . '</td></tr>';
+    $output_products = pg_table_empty_row(13, lang('No order of this period has its profit worked out yet.'));
 }
 
 // What the reader should know about the figures.

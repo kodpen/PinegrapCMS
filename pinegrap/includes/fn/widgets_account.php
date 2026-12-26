@@ -162,14 +162,27 @@ function _pg_sw_order_receipt_email_page_ids()
 // legacy screen's own address. $page_id is the page asked for: a site with
 // two designs has a sign-in page in each, and the one of that page's design
 // is the one that looks like it and links to its own sign-up and account
-// pages. On a page drawn in another language the sign-in page is that
+// pages. That one may be a classic page of $legacy_type (a design moved from
+// classic styles has one): it comes before another design's designed page.
+// The legacy screen draws one page of the type for the whole site, so it
+// answers only when that is the page; else the page's own address does.
+// On a page drawn in another language the sign-in page is that
 // language's (_pg_sw_page_base()).
 function pg_sw_sign_in_url($send_to, $fallback, $legacy_type = 'login', $designed_first = false, $page_id = 0)
 {
     if (function_exists('pg_multi_page_design_ready') && !pg_multi_page_design_ready()) return $fallback;
     if (!$designed_first && pg_page_type_live_row($legacy_type) !== null) return $fallback;
     $style_id = ((int)$page_id > 0) ? (int)db_value("SELECT page_style FROM page WHERE page_id = '" . (int)$page_id . "' LIMIT 1") : 0;
-    $name = _pg_sw_open_widget_page_name('login_form', $style_id);
+    $found_style = 0;
+    $name = _pg_sw_open_widget_page_name('login_form', $style_id, $found_style);
+    if ($style_id > 0 && $found_style !== $style_id) {
+        $own = _pg_sw_open_classic_page($legacy_type, $style_id);
+        if ($own !== null) {
+            $drawn = pg_page_type_live_row($legacy_type);
+            if ($drawn !== null && (int)$drawn['page_id'] === (int)$own['page_id']) return $fallback;
+            $name = (string)$own['page_name'];
+        }
+    }
     if ($name === '') return $fallback;
     $url = _pg_sw_page_base() . encode_url_path($name);
     return ((string)$send_to === '') ? $url : $url . '?send_to=' . urlencode((string)$send_to);
@@ -190,8 +203,9 @@ function _pg_sw_page_base()
 // visitor may open, or ''. A page in a folder that itself asks for a sign-in
 // does not count: sending a signed-out visitor there to sign in would send
 // them round in a circle. $style_ids (one id or a list) names the designs
-// whose pages come first, in that order.
-function _pg_sw_open_widget_page_name($type, $style_ids = 0)
+// whose pages come first, in that order; $found_style is the design of the
+// page named, 0 for none.
+function _pg_sw_open_widget_page_name($type, $style_ids = 0, &$found_style = 0)
 {
     $open = array();
     foreach (pg_sw_widget_pages($type) as $p) {
@@ -200,7 +214,25 @@ function _pg_sw_open_widget_page_name($type, $style_ids = 0)
         $open[] = array('page_name' => (string)$p['page_name'], 'page_folder' => (int)$row['page_folder'], 'page_style' => (int)$row['page_style']);
     }
     $page = pg_sw_first_viewable_page($open, function () { return true; }, (array)$style_ids);
+    $found_style = ($page === null) ? 0 : (int)$page['page_style'];
     return ($page === null) ? '' : (string)$page['page_name'];
+}
+
+// The first classic page of $page_type in the design $style_id that the
+// visitor may open (page_id, page_name, page_folder), or null: not one in the
+// Drafts folder or the Recycle Bin, nor, as above, one that itself asks for a
+// sign-in.
+function _pg_sw_open_classic_page($page_type, $style_id)
+{
+    $off = array_map('intval', pg_page_off_site_folder_ids());
+    $rows = db_items("SELECT page_id, page_name, page_folder FROM page
+                      WHERE page_type = '" . e($page_type) . "' AND page_style = '" . (int)$style_id . "'"
+                      . ($off ? " AND page_folder NOT IN (" . implode(',', $off) . ")" : '') . "
+                      ORDER BY page_id");
+    foreach ((is_array($rows) ? $rows : array()) as $row) {
+        if (pg_preview_as_view_access($row['page_folder'])) return $row;
+    }
+    return null;
 }
 
 // Where a screen of the software directory sends its visitor on a site that
@@ -2406,7 +2438,7 @@ function _pg_my_account_extras($logged_in, $cfg = array())
             $out['sections']['order_history'] = pg_acct_order_history_html(pg_sw_list_account_rows(0, $orders, $view, pg_sw_default_date_format('date'))['account.orders'][0],
                 $view !== '', array_map(function ($o) {
                     // An order kept in another currency than the base, in it.
-                    return (pg_order_currency_code($o['charged_currency'] ?? '') !== '') ? pg_sw_list_account_order_total($o) : $o['total'];
+                    return (pg_order_currency_code(pg_order_in_move($o)['charged_currency'] ?? '') !== '') ? pg_sw_list_account_order_total($o) : $o['total'];
                 }, $orders));
             $out['orders']         = $orders;
             $newest('orders', count($orders), pg_acct_newest_total(count($orders), 50, "SELECT COUNT(*) FROM orders WHERE " . $history_sql));
@@ -2904,8 +2936,9 @@ function pg_sw_lift_header_menus(&$tree)
 // open the configured staff page), has_panel_access (has work in the
 // control panel). Tokens: ^^__site_name^^, ^^__user_name^^,
 // ^^__user_first_name^^, ^^__user_initials^^, ^^__user_email^^,
-// ^^__user_avatar_url^^ (their picture, else the picture of their
-// initials), ^^__user_badge^^, and the links ^^__login_url^^,
+// ^^__user_username^^, ^^__user_avatar_url^^ (their picture, else the
+// picture of their initials), ^^__user_badge^^, ^^__user_badge_class^^
+// (the classic region's classes of the badge), and the links ^^__login_url^^,
 // ^^__register_url^^, ^^__my_account_url^^, ^^__profile_url^^,
 // ^^__logout_url^^, ^^__staff_url^^, ^^__panel_url^^. A link with nowhere
 // to go leaves with its node.
@@ -2942,11 +2975,13 @@ function _render_system_widget_login_region($tree_json, $widget_id, $cfg = array
     $values = array(
         '__site_name'       => h(_pg_member_site_name()),
         '__user_name'       => '',
+        '__user_username'   => '',
         '__user_first_name' => '',
         '__user_initials'   => '',
         '__user_email'      => '',
         '__user_avatar_url' => '',
         '__user_badge'      => '',
+        '__user_badge_class' => '',
     );
     $links = array(
         '__login_url'      => '',
@@ -3005,11 +3040,13 @@ function _render_system_widget_login_region($tree_json, $widget_id, $cfg = array
         }
 
         $values['__user_name']       = h($full !== '' ? $full : $username);
+        $values['__user_username']   = h($username);
         $values['__user_first_name'] = h($first !== '' ? $first : ($full !== '' ? $full : $username));
         $values['__user_initials']   = h(function_exists('pg_initials') ? pg_initials($first, $last, $username) : mb_strtoupper(mb_substr($username, 0, 2)));
         $values['__user_email']      = h(isset($row['user_email']) ? (string)$row['user_email'] : '');
         $values['__user_avatar_url'] = h($avatar);
         $values['__user_badge']      = h($badge);
+        $values['__user_badge_class'] = h(pg_user_badge_class($badge));
         $flags['has_badge']          = ($badge !== '');
 
         $links['__my_account_url'] = _pg_acct_page_url(isset($cfg['account_page_id']) ? $cfg['account_page_id'] : 0, 'my account');

@@ -357,6 +357,8 @@ function test_event_ticket_series_removed_date_moves_the_waiting_messages()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/update_calendar_event_exception.php');
 
+	$source .= (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_remove.php');
+
 	pg_assert_same(2, substr_count($source, 'pg_calendar_event_messages_waiting('), 'read before Remove and Unremove');
 	pg_assert_same(2, substr_count($source, 'pg_calendar_event_messages_follow('), 'followed after both');
 

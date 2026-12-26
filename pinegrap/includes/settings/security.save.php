@@ -19,6 +19,29 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     exit;
 }
 
+    // The rows of pg_security_admin_fields() are an administrator's. What
+    // anybody else posts for them is left out before anything is checked, so
+    // it refuses nothing either, their stored values stay, and the other rows
+    // are saved. The screen posts none of these fields for such a person: a
+    // post that holds one was made by hand, and the site log says so once.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/security_settings_fold.php');
+
+    $security_admin = pg_security_admin_may($user);
+
+    if (!$security_admin && ($security_left_out = pg_security_admin_rows_posted($_POST))) {
+        foreach (pg_security_admin_fields() as $security_fields) {
+            foreach ($security_fields as $security_field) {
+                unset($_POST[$security_field]);
+            }
+        }
+
+        log_activity(lang(array(
+            'string' => 'Accounts and sign-in: values posted for rows only an administrator can change were left out ({var:1})',
+            'vars'   => array(implode(', ', array_map(function ($row) {
+                return pg_security_fold_face($row)['name'];
+            }, $security_left_out))))));
+    }
+
     // The Audit Trail card: checked before anything is written, and written
     // on its own, only once the 2026.11.0 step has added the column and the
     // card's field was posted.
@@ -136,7 +159,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     // with an unknown-column error.
     $sql_login_throttle = '';
 
-    if (function_exists('waf_table_has_column')
+    if ($security_admin && function_exists('waf_table_has_column')
         && waf_table_has_column('config', 'login_throttle')
     ) {
         // Clamped to the same bounds pg_login_throttle_limits() enforces at
@@ -170,18 +193,28 @@ if (!defined('PG_SETTINGS_ENTRY')) {
              form_spam_blacklist = " . (post_value('form_spam_blacklist') ? 1 : 0) . ",";
     }
 
+    // The two switches of Deleting many at once: null leaves the stored value
+    // alone.
+    $deletion_mass = pg_security_deletion_posted($user, $_POST, 'mass_deletion_card', 'mass_deletion');
+    $deletion_bulk = pg_security_deletion_posted($user, $_POST, 'ws_bulk_card', 'ws_bulk_delete');
+    $sql_mass_deletion = ($deletion_mass === null) ? '' : "mass_deletion = '" . ($deletion_mass ? 1 : 0) . "',";
+
+    // The columns of an administrator's rows; a switch that is off is not
+    // posted, so for anybody else they are not in the write at all.
+    $sql_admin_rows = !$security_admin ? '' :
+        "strong_password = '" . escape(post_value('strong_password')) . "',
+            password_hint = '" . escape(post_value('password_hint')) . "',
+            remember_me = '" . escape(post_value('remember_me')) . "',
+            forgot_password_link = '" . escape(post_value('forgot_password_link')) . "',
+            oauth_google_enabled = '" . escape(post_value('oauth_google_enabled')) . "',
+            " . $sql_mass_deletion . $sql_login_throttle;
+
     // Only what the cards on this screen edit.
     db("UPDATE config
         SET
             captcha = '" . escape(post_value('captcha')) . "',
-            mass_deletion = '" . escape(post_value('mass_deletion')) . "',
-            strong_password = '" . escape(post_value('strong_password')) . "',
-            password_hint = '" . escape(post_value('password_hint')) . "',
-            remember_me = '" . escape(post_value('remember_me')) . "',
-            forgot_password_link = '" . escape(post_value('forgot_password_link')) . "',
-            " . $sql_login_throttle . "
+            " . $sql_admin_rows . "
             " . $sql_form_limits . "
-            oauth_google_enabled = '" . escape(post_value('oauth_google_enabled')) . "',
             registration_contact_group_id = '" . escape(post_value('registration_contact_group_id')) . "',
             registration_email_address = '" . escape(post_value('registration_email_address')) . "',
             member_id_label = '" . escape(post_value('member_id_label')) . "',
@@ -193,6 +226,11 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             membership_expiration_warning_email_days_before_expiration = '" . escape(post_value('membership_expiration_warning_email_days_before_expiration')) . "',
             last_modified_user_id = '" . USER_ID . "',
             last_modified_timestamp = UNIX_TIMESTAMP()");
+
+    // Written only when it differs, as each write leaves its Site Log line.
+    if (($deletion_bulk !== null) && pg_security_deletion_assistants_ready() && ($deletion_bulk !== ws_bulk_delete_allowed())) {
+        ws_bulk_settings_save($deletion_bulk);
+    }
 
     if (function_exists('pg_captcha_settings_save')) {
         pg_captcha_settings_save($captcha_settings_post, USER_ID, $liveform);
@@ -206,7 +244,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         pg_account_existence_save(post_value('account_existence_hidden') == 1);
     }
 
-    if ($audit_retention_post) {
+    if ($security_admin && $audit_retention_post) {
         db("UPDATE config SET audit_log_retention_years = '" . (int) $audit_retention_input . "'");
     }
 
@@ -286,7 +324,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     // Device limit lives in a column a not-yet-upgraded database may not have
     // yet (migration 4.14). Save it on its own, only when the column exists, so
     // the rest of Settings still saves either way.
-    if (function_exists('pg_schema_has') && pg_schema_has('config', 'remember_me_device_limit')) {
+    if ($security_admin && function_exists('pg_schema_has') && pg_schema_has('config', 'remember_me_device_limit')) {
         db("UPDATE config SET remember_me_device_limit_enabled = '" . ((post_value('remember_me_device_limit_enabled') == '1') ? 1 : 0) . "', remember_me_device_limit = '" . max(1, pg_parse_whole_number(post_value('remember_me_device_limit'), 1000)) . "'");
 
         // Strict mode arrives with migration 4.16, one release later than the
@@ -299,7 +337,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     // Two-step verification (8.40): own query, only when the column exists
     // and the field was posted. A disabled select is not posted; reading the
     // missing value as 0 would oblige administrators to have a second factor.
-    if (function_exists('waf_table_has_column')
+    if ($security_admin && function_exists('waf_table_has_column')
         && waf_table_has_column('config', 'mfa_required_role')
         && (post_value('mfa_required_role') !== NULL)
     ) {
@@ -351,14 +389,14 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 
     // Sign-in with a passkey alone (11.0.41). A switch that is off is not
     // posted, so the column is written whenever it exists.
-    if (function_exists('pg_schema_has') && pg_schema_has('config', 'passkey_signin')) {
+    if ($security_admin && function_exists('pg_schema_has') && pg_schema_has('config', 'passkey_signin')) {
         db("UPDATE config SET passkey_signin = " . ((post_value('passkey_signin') == '1') ? 1 : 0));
     }
 
     // Sign in with Microsoft and Apple (10.74): the switches; their
     // applications are saved on their pages of Connections. They wait for
     // the upgrade, like the columns above.
-    if (function_exists('pg_signin_schema_ready') && pg_signin_schema_ready() && pg_schema_has('config', 'signin_providers')) {
+    if ($security_admin && function_exists('pg_signin_schema_ready') && pg_signin_schema_ready() && pg_schema_has('config', 'signin_providers')) {
 
         $signin_list = array();
 
@@ -384,7 +422,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     // seal it with the ENCRYPTION_KEY constant, which holds the old key in
     // this request, and the re-seal then carries them to the new one with
     // the rest.
-    if (post_value('ecommerce_reset_encryption_key') == 1) {
+    if ($security_admin && (post_value('ecommerce_reset_encryption_key') == 1)) {
     
         // if OpenSSL is disabled, then output error
         if (extension_loaded('openssl') == FALSE) {

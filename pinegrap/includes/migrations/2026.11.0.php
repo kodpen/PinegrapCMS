@@ -378,6 +378,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_address_columns_exact();  // 11.0.389
 	upgrade_2026_11_0_form_gives_waiting();     // 11.0.390
 	upgrade_2026_11_0_attribute_kinds();        // 11.0.391
+	upgrade_2026_11_0_exact_columns_put_back(); // 11.0.392
 	upgrade_2026_11_0_opt_in_confirmation();    // 11.0.NNN
 
 }
@@ -1863,7 +1864,10 @@ function upgrade_2026_11_0_page_cache_generation() {
 //     the palette files (their unquoted `[data-bs-theme=light]` is not the
 //     panel's block, and they set every colour again in their dark block).
 // A row that is not a JSON list, has no User Styles entry or holds no old
-// block is left as it is, so a second run changes nothing.
+// block is left as it is, so a second run changes nothing: the rows alone say
+// what is done. Every pass reads them from the first one, after a pause, a cut
+// or on a database restored from a backup, and no place is kept outside the
+// database.
 function upgrade_2026_11_0_theme_light_selector() {
 
 	if (!function_exists('pg_theme_vars_upgrade_assets_json')) {
@@ -1882,8 +1886,6 @@ function upgrade_2026_11_0_theme_light_selector() {
 
 	$files = upgrade_2026_11_0_theme_light_selector_files();
 
-	@unlink(upgrade_2026_11_0_theme_light_selector_progress_file());
-
 	if (($designs + $pages + $templates + $files) === 0) {
 
 		install_skipped('Visual designer: no design keeps its Themes panel light colours in the old block that also applied to a dark page.');
@@ -1896,75 +1898,16 @@ function upgrade_2026_11_0_theme_light_selector() {
 
 }
 
-// How far the step got, per table and column: the last id read and how many
-// rows were rewritten. The next pass goes on from there: in the same request
-// from memory, in a new one (the upgrade screen runs a paused version again
-// in the next request) from a file in data/temp written before every pause.
-// The file only saves reading the rows done before again and keeps the
-// counts of the final note; without it the step starts from the first row
-// and finds nothing more to split in the rows it already rewrote. The file
-// is deleted when the step has gone through every row; a file older than
-// ten minutes belongs to a run that was given up on and is not read,
-// because the rows may have been restored from a backup since.
-function upgrade_2026_11_0_theme_light_selector_progress_file() {
-
-	return dirname(__FILE__) . '/../../data/temp/upgrade_theme_light_selector.json';
-
-}
-
-function &upgrade_2026_11_0_theme_light_selector_progress() {
-
-	static $progress = null;
-
-	if ($progress === null) {
-
-		$progress = array();
-
-		$saved = @json_decode((string) @file_get_contents(upgrade_2026_11_0_theme_light_selector_progress_file()), true);
-
-		if (is_array($saved) && isset($saved['time'], $saved['rows']) && is_array($saved['rows']) && ((time() - (int) $saved['time']) < 600)) {
-
-			foreach ($saved['rows'] as $key => $row) {
-
-				if (is_array($row) && isset($row['last'], $row['changed'])) {
-
-					$progress[(string) $key] = array('last' => (int) $row['last'], 'changed' => (int) $row['changed']);
-
-				}
-
-			}
-
-		}
-
-	}
-
-	return $progress;
-
-}
-
-function upgrade_2026_11_0_theme_light_selector_progress_save() {
-
-	$file = upgrade_2026_11_0_theme_light_selector_progress_file();
-
-	if (!is_dir(dirname($file))) {
-
-		@mkdir(dirname($file), 0755, true);
-
-	}
-
-	@file_put_contents($file, json_encode(array('time' => time(), 'rows' => upgrade_2026_11_0_theme_light_selector_progress())), LOCK_EX);
-
-}
-
 // The rows of one table whose column holds a User Styles entry, one at a
 // time in id order (a design's assets can be megabytes), each rewritten
 // with $rewrite when it gives a new text. Returns how many were rewritten,
-// in this pass and the ones before it. When the pass has used its time
-// budget the version pauses and the next pass goes on after the last id
-// it reached.
+// in this pass and the ones before it in the same request. Once the pass has
+// used its time budget the version pauses, but only after a row was
+// rewritten: such a row is never rewritten again, so the passes come to an
+// end, and rows that only had to be read never cause another pass.
 function upgrade_2026_11_0_theme_light_selector_rows($table, $id_column, $column, $rewrite) {
 
-	$progress = &upgrade_2026_11_0_theme_light_selector_progress();
+	static $changed = array();
 
 	if (!install_table_exists($table) || !install_column_exists($table, $column)) {
 
@@ -1974,17 +1917,19 @@ function upgrade_2026_11_0_theme_light_selector_rows($table, $id_column, $column
 
 	$key = $table . '.' . $column;
 
-	if (!isset($progress[$key])) {
+	if (!isset($changed[$key])) {
 
-		$progress[$key] = array('last' => 0, 'changed' => 0);
+		$changed[$key] = 0;
 
 	}
+
+	$last = 0;
 
 	while (true) {
 
 		$row = db_item(
 			"SELECT `$id_column` AS id, `$column` AS value FROM `$table`
-			WHERE (`$id_column` > '" . (int) $progress[$key]['last'] . "') AND (`$column` LIKE '%user-styles%')
+			WHERE (`$id_column` > '" . $last . "') AND (`$column` LIKE '%user-styles%')
 			ORDER BY `$id_column`
 			LIMIT 1");
 
@@ -1994,31 +1939,31 @@ function upgrade_2026_11_0_theme_light_selector_rows($table, $id_column, $column
 
 		}
 
-		$progress[$key]['last'] = (int) $row['id'];
+		$last = (int) $row['id'];
 
 		$value = (string) $row['value'];
 
 		$new = $rewrite($value);
 
-		if (is_string($new) && ($new !== $value)) {
+		if (!is_string($new) || ($new === $value)) {
 
-			db("UPDATE `$table` SET `$column` = '" . e($new) . "' WHERE `$id_column` = '" . (int) $row['id'] . "'");
-
-			$progress[$key]['changed']++;
+			continue;
 
 		}
 
+		db("UPDATE `$table` SET `$column` = '" . e($new) . "' WHERE `$id_column` = '" . $last . "'");
+
+		$changed[$key]++;
+
 		if (install_pass_seconds() >= install_pause_budget()) {
 
-			upgrade_2026_11_0_theme_light_selector_progress_save();
-
-			install_pause('Visual designer: splitting the old Themes panel light colours, ' . $table . ' up to id ' . (int) $row['id'] . '.');
+			install_pause('Visual designer: splitting the old Themes panel light colours, ' . $table . ' up to id ' . $last . '.');
 
 		}
 
 	}
 
-	return $progress[$key]['changed'];
+	return $changed[$key];
 
 }
 
@@ -13608,6 +13553,233 @@ function upgrade_2026_11_0_attribute_kinds() {
 	db("UPDATE product_attributes SET role = 'quality' WHERE several = 1 AND role = 'choice'");
 
 	install_note(lang('A product attribute has room for a kind, a use and a meaning, and its options for a color, a picture and a number. The attributes already there work as before.'));
+
+}
+
+// 11.0.392 - The columns with a character set or comparison of their own have
+// it on a site that was installed, restored or moved before the installer kept
+// it (pg_exact_columns(), includes/fn/exact_columns.php).
+//
+// A table that is right already is not altered; another gets one ALTER for all
+// its columns. A column to become ASCII is looked through first, and one that
+// holds another character stays as it is, with a line in the Site Log. The
+// statement runs in strict mode: a value written between the look and the
+// ALTER stops it (error 1366) instead of becoming "?". Changing a character
+// set copies the table, so a pass that has used its time ends before the next
+// table; the tables done by then are right and are passed over.
+function upgrade_2026_11_0_exact_columns_put_back() {
+
+	upgrade_2026_11_0_iyzipay_state_time();
+	upgrade_2026_11_0_text_columns_as_new();
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/exact_columns.php');
+
+	$now = pg_exact_columns_now();
+	$types = pg_exact_columns_text_types();
+	$left = array();
+	$changed = false;
+
+	foreach (pg_exact_columns() as $table => $wanted) {
+
+		if (!isset($now[$table])) {
+
+			continue;
+
+		}
+
+		$plan = pg_exact_columns_put_back_plan(
+			$wanted,
+			isset($types[$table]) ? $types[$table] : array(),
+			$now[$table],
+			function ($column) use ($table) { return pg_exact_columns_is_ascii($table, $column); },
+			function ($column, $bytes) use ($table) { return pg_exact_columns_fits($table, $column, $bytes); }
+		);
+
+		foreach ($plan['left'] as $column) {
+
+			$left[] = $table . '.' . $column;
+
+		}
+
+		if (!$plan['changes']) {
+
+			continue;
+
+		}
+
+		if (install_pass_spent()) {
+
+			install_pause(lang(array('string' => 'The upgrade goes on with {var:1} in the next pass', 'vars' => $table)));
+
+		}
+
+		$create = db_item("SHOW CREATE TABLE " . install_quote_name($table));
+		$statement = pg_exact_columns_put_back_statement($table, $plan['changes'], (is_array($create) && isset($create['Create Table'])) ? (string) $create['Create Table'] : '');
+
+		if ($statement === null) {
+
+			throw new InstallUpgradeException(lang(array('string' => 'The columns of the table {var:1} could not be read, so their character set was left as it is.', 'vars' => $table)));
+
+		}
+
+		$sql_mode = (string) db_value("SELECT @@SESSION.sql_mode");
+
+		db("SET SESSION sql_mode = '" . e(ltrim($sql_mode . ',STRICT_ALL_TABLES', ',')) . "'");
+
+		try {
+
+			db($statement);
+
+		} finally {
+
+			db("SET SESSION sql_mode = '" . e($sql_mode) . "'");
+
+		}
+
+		install_ran(lang(array('string' => '{var:1} changed', 'vars' => $table . ' (' . implode(', ', array_keys($plan['changes'])) . ')')));
+
+		$changed = true;
+
+	}
+
+	// Written once: a version that is run again finds its line.
+	foreach ($left as $column) {
+
+		$line = lang(array('string' => 'The update left the column {var:1} as it is, because it holds characters outside ASCII.', 'vars' => $column));
+
+		install_note($line);
+
+		if (!db_value("SELECT 1 FROM log WHERE log_description = '" . e($line) . "' LIMIT 1")) {
+
+			log_activity($line);
+
+		}
+
+	}
+
+	if (!$changed && !$left) {
+
+		install_skipped(lang('The character sets of the columns are already right'));
+
+	}
+
+}
+
+// iyzipay_3ds_state.created_at (part of 11.0.392). "TIMESTAMP DEFAULT
+// CURRENT_TIMESTAMP" takes NULL or not by the server's
+// explicit_defaults_for_timestamp, so sites had either shape. It is NOT NULL
+// everywhere, with the time of the insert and no ON UPDATE: the default is
+// named, so no server adds one.
+//
+// Rows without a time are deleted first. No reader and no clean-up finds them,
+// and the MODIFY would give them the time of the update, which reads as a
+// payment started this minute. They are asked for only while the column takes
+// NULL: on a NOT NULL column "IS NULL" can match a zero date.
+function upgrade_2026_11_0_iyzipay_state_time() {
+
+	$column = install_column_info('iyzipay_3ds_state', 'created_at');
+
+	if (!$column) {
+
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'iyzipay_3ds_state.created_at')));
+
+		return;
+
+	}
+
+	$takes_null = (strtoupper((string) $column['Null']) === 'YES');
+
+	if (!$takes_null
+		&& (stripos((string) $column['Type'], 'timestamp') === 0)
+		&& (stripos((string) $column['Default'], 'current_timestamp') === 0)
+		&& (stripos((string) $column['Extra'], 'on update') === false)) {
+
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'iyzipay_3ds_state.created_at (NOT NULL)')));
+
+		return;
+
+	}
+
+	if (install_pass_spent()) {
+
+		install_pause(lang(array('string' => 'The upgrade goes on with {var:1} in the next pass', 'vars' => 'iyzipay_3ds_state')));
+
+	}
+
+	if ($takes_null) {
+
+		db("DELETE FROM iyzipay_3ds_state WHERE created_at IS NULL");
+
+		$deleted = (int) mysqli_affected_rows(db::$con);
+
+		if ($deleted > 0) {
+
+			install_ran(lang(array('string' => 'iyzico: {var:1} payment records without a time were deleted', 'vars' => $deleted)));
+
+		}
+
+	}
+
+	install_modify_column('iyzipay_3ds_state', 'created_at', "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP");
+
+}
+
+// Two text columns that an older site has in another shape than a new one
+// (part of 11.0.392): key_codes.notes as MEDIUMTEXT, and
+// config.product_image_code_template as TEXT that takes NULL or, on MariaDB,
+// has a literal default. MySQL keeps no literal default on a TEXT column and
+// refuses one in strict mode, so NOT NULL without a default is the one shape
+// every server holds. The type is only ever widened.
+function upgrade_2026_11_0_text_columns_as_new() {
+
+	foreach (array('key_codes' => array('notes', 'longtext'), 'config' => array('product_image_code_template', 'text')) as $table => $shape) {
+
+		list($name, $type) = $shape;
+
+		$column = install_column_info($table, $name);
+
+		if (!$column) {
+
+			install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $table . '.' . $name)));
+
+			continue;
+
+		}
+
+		$type_now = strtolower((string) $column['Type']);
+
+		// a site's own larger type stays
+		if (in_array($type_now, array('mediumtext', 'longtext'), true)) {
+
+			$type = (($type_now === 'longtext') || ($type === 'longtext')) ? 'longtext' : 'mediumtext';
+
+		}
+
+		$takes_null = (strtoupper((string) $column['Null']) === 'YES');
+
+		if (!$takes_null && ($type_now === $type) && ($column['Default'] === null)) {
+
+			install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => $table . '.' . $name . ' (' . $type . ')')));
+
+			continue;
+
+		}
+
+		if (install_pass_spent()) {
+
+			install_pause(lang(array('string' => 'The upgrade goes on with {var:1} in the next pass', 'vars' => $table)));
+
+		}
+
+		if ($takes_null) {
+
+			db("UPDATE " . install_quote_name($table) . " SET " . install_quote_name($name) . " = '' WHERE " . install_quote_name($name) . " IS NULL");
+
+		}
+
+		install_modify_column($table, $name, strtoupper($type) . " CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL");
+
+	}
 
 }
 
