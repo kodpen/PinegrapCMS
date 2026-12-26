@@ -127,13 +127,15 @@
             if (one && one.said) {
                 self.assistLiveSay(key);
             } else if (self.assistLiveFree()) {
-                self.assistLiveTake(key, line);
+                self.assistLiveTake(key, line, Number(ask.message));
             }
         });
     };
 
-    proto.assistLiveTake = function (key, line) {
+    proto.assistLiveTake = function (key, line, message) {
         var self = this, live = this.assistLive, one = live.asks[key] = { busy: true, said: null };
+
+        live.waits[message] = true;
 
         api({ do: 'take', key: key, by: live.by }).done(function (answer) {
             var got = (answer && (answer.status === 'success') && answer.data) ? answer.data : null;
@@ -339,7 +341,12 @@
     proto.assistRun = function (ops, line) {
         var job = assistRun.apply(this, arguments);
 
-        return (line && line.live) ? this.assistJobsJoined(line.live, job) : job;
+        if (line && line.live) {
+            job = this.assistJobsJoined(line.live, job);
+            line.live = null;
+        }
+
+        return job;
     };
 
     proto.assistUnder = function (item) {
@@ -358,9 +365,14 @@
                 item = Object.assign({}, item, { canvas: ops });
             }
 
-            if (line.live && !this.assistJobs[id] && (id > this.assistSeen) && !(item.canvas || []).length) {
+            // At its first drawing: a line can have a second answer, whose
+            // request ran operations of its own.
+            if (line.live && !this.assistLive.drawn[id] && !this.assistJobs[id] && (id > this.assistSeen) && !(item.canvas || []).length) {
                 this.assistJobs[id] = line.live;
+                line.live = null;
             }
+
+            this.assistLive.drawn[id] = true;
         }
 
         return assistUnder.call(this, item);
@@ -389,8 +401,8 @@
 
         // by: this canvas's own mark; waits: its lines with no answer yet;
         // asks: by key, busy while one is under way, said what was told of
-        // it; ran: the keys run here.
-        this.assistLive = { on: false, by: mark(), waits: {}, asks: {}, ran: {}, hear: null };
+        // it; ran: the keys run here; drawn: the answers drawn once.
+        this.assistLive = { on: false, by: mark(), waits: {}, asks: {}, ran: {}, drawn: {}, hear: null };
 
         if (!$ || !$.fn || !window.pgAssistantTalk || !window.pgAssistantTalk.send) {
             return;

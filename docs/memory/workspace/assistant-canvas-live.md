@@ -13,6 +13,7 @@ module: image_editor
 - The checked operations are left as `canvas_ask` in the request's work file. `assistant_talk_sync` names it (`canvas_asks`: key `<request>:<n>`, message) to the person who asked, no one else.
 - The canvas asks nothing by itself: it listens to the talk's own reading (jQuery's `ajaxSuccess`) and answers only for lines it sent. An option of `pgAssistantTalk.mount()` would be the plainer way, once that script is free.
 - Action `assistant_talk_canvas`: `take` (the first canvas gets them; that one again when the answer was lost), `done` (rows, outline with picture, the document without pictures), `gone` (closed). Only the asker, an open request, a talk they may read.
+- Their rows stand under the answer of the request that ran them; a line can have two (a question first).
 - They run through `assistRun()`: one undo step each, together undone by the answer's Undo, nothing saved. Not while something is dragged, in the language view or while the export dialog is open: the next reading tries again.
 
 ## How does the wait end?

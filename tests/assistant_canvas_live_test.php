@@ -426,6 +426,40 @@ JS
 	pg_assert_same(array(2, false), $got['between']);
 }
 
+// The assistant asks the person something and goes on with a request of its
+// own on the same line: each answer shows what its own request ran.
+function test_assistant_canvas_live_canvas_two_answers_of_one_line()
+{
+	$got = assistant_canvas_live_node(<<<'JS'
+send(e, 7);
+gives([{ op: 'box', layer: 'l1', x: 20 }]);
+sync([{ key: '5:1', message: 7 }]); await wait();
+e.assistUnder({ id: 20, asked: 7, canvas: [] });
+e.assistUnder({ id: 21, asked: 7, canvas: [] });
+gives([{ op: 'box', layer: 'l2', x: 120 }, { op: 'name', layer: 'l2', name: 'C' }]);
+sync([{ key: '6:1', message: 7 }]); await wait();
+// The talk is drawn again before the second answer is there.
+e.assistUnder({ id: 20, asked: 7, canvas: [] });
+e.assistUnder({ id: 21, asked: 7, canvas: [] });
+e.assistUnder({ id: 22, asked: 7, canvas: [] });
+out.jobs = [20, 21, 22].map(function (id) { return e.assistJobs[id] ? e.assistJobs[id].n : 0; });
+gives([{ op: 'box', layer: 'l1', x: 30 }]);
+sync([{ key: '7:1', message: 7 }]); await wait();
+e.finish();
+out.gone = of('gone')[0].messages;
+JS
+	);
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(null, $got['error'] ?? null);
+	pg_assert_same(array(1, 0, 2), $got['jobs']);
+	pg_assert_same(array(7), $got['gone']);
+}
+
 // The line's own layers and scene, and a canvas that is closed.
 function test_assistant_canvas_live_canvas_scope_scene_and_close()
 {
