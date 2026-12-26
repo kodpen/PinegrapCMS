@@ -19,7 +19,7 @@ description: The "Back to top" and "Scroll progress" palette components (DO21, #
 - So both stay in view to be selected and edited: the button would be hidden on an unscrolled canvas.
 
 ## Which rules do they bring?
-- On drop, to User Styles (`_SD_BLOCK_CSS`): `pg-to-top` (3 rem square, `z-index: 1035`, opacity fade, none under reduced motion) and `pg-scroll-progress` (`--bs-progress-height: .25rem`, `z-index: 1035`, no width transition). 1035 is above a fixed navbar (1030), below offcanvas and dialogs.
+- On drop, to User Styles (`_SD_BLOCK_CSS`): `pg-to-top` (3 rem square, `z-index: 1035`, opacity fade, none under reduced motion) and `pg-scroll-progress` (`--bs-progress-height: .25rem`, `z-index: 1035`, no width transition, the height as the fill's least one: `block-bars-theme-height.md`). 1035 is above a fixed navbar (1030), below offcanvas and dialogs.
 
 ## How many bytes?
-- Page without them: 0. With both: 249 + 209 bytes of markup, 81 bytes of script tag, `pg_page_scroll.js` 7,045 bytes (2,495 gzipped) since a menu's scroll rows share it (`menu-scroll-rows.md`), 338 bytes of rules in the design's stylesheet.
+- Page without them: 0. With both: 249 + 209 bytes of markup, 81 bytes of script tag, `pg_page_scroll.js` 7,045 bytes (2,495 gzipped) since a menu's scroll rows share it (`menu-scroll-rows.md`), 349 bytes of rules in the design's stylesheet.

@@ -516,3 +516,23 @@ function test_designer_canvas_floating_label_not_lifted()
 	}
 	pg_assert_true($found, 'a selected child of .form-floating is still lifted');
 }
+
+// An img-fluid picture is on the text line, as on the page, so text-center
+// around it moves it; any other picture is a block, and so is one in a card,
+// a flex row or a grid, where the page's box is a block too.
+function test_designer_canvas_fluid_picture_follows_the_text_alignment()
+{
+	$text = _test_canvas_bs_boxed_rules();
+	if ($text === null) {
+		return;
+	}
+	$block = array();
+	foreach (explode("\n", $text) as $line) {
+		if ((strpos($line, '[data-content-type="image"] > img') !== false) && (strpos($line, 'display:block') !== false)) {
+			$block[] = $line;
+		}
+	}
+	pg_assert_same(1, count($block), 'one rule makes a picture a block');
+	pg_assert_contains(':not(.img-fluid)', (string) reset($block), 'and it leaves an img-fluid one on the line');
+	pg_assert_contains(':where(', (string) reset($block), 'without outweighing a display class');
+}

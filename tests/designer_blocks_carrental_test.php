@@ -115,7 +115,8 @@ function test_designer_blocks_carrental_blocks_draw_sound_trees()
 	pg_assert_same(array(array('name' => 'data-bs-theme', 'value' => 'dark')), $cover['attrs'], 'the covers sit in a dark band');
 	pg_assert_same(3, count(array_keys($cover['headings'], 'h3', true)), 'three covers');
 	pg_assert_same(3, count(array_keys($cover['classes'], 'progress', true)), 'each with an excess meter');
-	pg_assert_same(2, count(array_keys($cover['classes'], 'progress-bar', true)), 'the full cover\'s meter is empty');
+	pg_assert_same(3, count(array_keys($cover['classes'], 'progress-bar', true)), 'each meter has its bar, which keeps the track open');
+	pg_assert_same(2, count(preg_grep('/^w-(25|50|75|100)$/', $cover['classes'])), 'the full cover\'s bar has no width, so its meter is empty');
 	pg_assert_same(array(900, 9, 450, 15, 0), _test_carrental_amounts($cover['texts']), 'the excess falls as the price rises');
 	pg_assert_same(3, count(array_keys($cover['texts'], 'Excess', true)), 'each says its excess');
 	pg_assert_same(3, count(array_keys($cover['texts'], 'Not covered:', true)), 'what a cover leaves out is said, not only struck through');
@@ -172,7 +173,7 @@ function test_designer_blocks_carrental_rules_reach_the_stylesheet()
 		array_keys($part['rules']), 'the family\'s rules');
 	pg_assert_same(array('pg-carrental-slip', 'pg-carrental-photo', 'pg-carrental-trip', 'pg-carrental-figure'), $part['needs']['carrental-hero'], 'the hero\'s rules');
 	pg_assert_same(array('pg-carrental-lineup', 'pg-carrental-figure', 'pg-ratio-16x9'), $part['needs']['carrental-lineup'], 'the line-up\'s rules');
-	pg_assert_same(array('pg-carrental-figure'), $part['needs']['carrental-cover'], 'the cover levels\' rules');
+	pg_assert_same(array('pg-carrental-figure', 'pg-progress-fill'), $part['needs']['carrental-cover'], 'the cover levels\' rules and the bar\'s fill');
 	pg_assert_same(array('pg-carrental-receipt', 'pg-carrental-figure'), $part['needs']['carrental-quote'], 'the quote\'s rules');
 	$source = _pg_designer_block_css_source();
 	pg_assert_true(isset($source['rules']['pg-carrental-trip']), 'the block stylesheet holds the family\'s rules');
