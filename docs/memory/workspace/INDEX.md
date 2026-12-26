@@ -260,6 +260,7 @@
 - assistant-task-made-cards.md: What an assistant draws on a task (picture, canvas, free photos, video, document, live page): the file joins the task's Files, whose right it needs, the cards under the run, what ends without a file [decision: here]
 - assistant-task-note-proposals.md: What an assistant proposes when asked on a task or in a note: tasks, bulk changes, scheduled actions, flows; where the cards stand, who may press, the line in the note, the card "Permission needed"
 - assistant-task-rest-writes.md: Pinegrap AI proposes the rest of a task (PP5f): note changed or deleted, task restored or copied, checklist item made a task, repeat, hand-over, time and timer; who presses, late cards
+- assistant-that-answers.md: What follows the assistant that answers, a model assistant too: whose permission is asked again, "Think deeply", its duty text, the database after a long answer, the model beside its name
 - assistant-tool-answer-size.md: How long the answers of the reading tools of Pinegrap AI and model assistants are on a full site, and how one over 12,000 characters is cut by its shape, with rest for what was left out
 - assistant-use-by-person.md: "Use by person" in Site Settings › Assistants and agents: who sees it, the periods, the one query and its index, the table, the switch saved at once, figures only [decision: decisions-made-schema-73.md]
 - assistant-use-hunt.md: Bug hunt of "Use by person" in Site Settings › Assistants and agents (2026-12-19): what was read, the four faults fixed, what was found sound, what was left for others
@@ -643,7 +644,7 @@
 - model-assistants-hunt.md: Bug hunts of the Workspace model assistants (#16174, 2026-12-19): kept error, cancelled requests, running state put back after a throw, key kept out of the error; what read clean
 - model-assistants-responses.md: OpenAI and xAI model assistants are asked through the Responses API: which calls go there, the translation, reasoning handed back, a refused model, what the pages said (2026-12-26)
 - model-assistants.md: Model assistants (ws_agents kind 'model'): providers, the card, how ws_ai_step() answers a model:<id> request with the assistant's address, key, model and application [decision: decisions-made-product-127.md, decisions-made-product-393.md]
-- model-provider-marks.md: The marks of a model provider's row (tools, pictures, PDFs, typed address, API shape, forced and parallel calls), the names people type, the order of the rows
+- model-provider-marks.md: The marks of a model provider's row (tools, pictures, PDFs, typed address, API shape, forced and parallel calls, deep thought), the names people type, the order of the rows
 - model-provider-terms.md: What each model provider does with what is sent to it (training, how long it is kept, where), with the day its page was read
 - my-tasks-agent-switch.md: My Tasks' "Agent channels" switch, on at first and kept in ws-tasks-agents (mode include or out), and the toast with "Open it" for a task just made that the list leaves out (#17868)
 - my-tasks-bar-one-line.md: The widths of My Tasks' bar from 576 px: when its six views turn into a select, why the search has a 6rem basis, when the bar may take a second row (large text)
