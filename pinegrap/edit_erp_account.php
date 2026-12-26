@@ -88,13 +88,13 @@ if (!$_POST) {
 
     $readonly = defined('USER_ERP_READONLY') && USER_ERP_READONLY;
 
-    $account_currency = erp_account_own_currency($account['currency']);
+    $account_currency = strtoupper(trim((string) $account['currency']));
     $has_movements = ((int) db_value("SELECT COUNT(*) FROM erp_account_transactions WHERE account_id = '" . $account_id . "'") > 0);
 
     // The own-currency position beside the base one, for an account kept in
     // another currency.
     $output_balance_fc = '';
-    if (erp_fx_enabled() && ($account_currency !== erp_base_currency())) {
+    if (erp_fx_enabled() && (erp_account_own_currency($account_currency) !== erp_base_currency())) {
         $balance_fc = (int) $account['balance_fc'];
         $output_balance_fc = '<span class="fg-secondary">' . h(erp_balance_fc_text($balance_fc, $account['balance'], $account_currency)) . '</span>';
     }
