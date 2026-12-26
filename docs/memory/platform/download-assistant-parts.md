@@ -7,7 +7,7 @@ description: The download assistant fetches the package in parts of 10 s without
 - One request for the whole package met the web server's 60 s limit: a 504 on nginx and Apache at 9 Mbit/s and slower, with a package of 69 MB, while PHP went on unseen and the assistant's page did not open in that browser.
 
 ## How does a run go?
-- The form post, with its checks (token, confirmation, folder, signature), asks for one byte (`da_part_step()`), keeps the run in the session and answers a page with MB and per cent and a `Refresh` header to the assistant's own path. Apache answers `bytes=0-` with a 200, so the first request is `0-0`.
+- The form post, with its checks (token, confirmation, folder, signature), asks for one byte (`da_part_step()`), keeps the run in the session and answers a page with MB and per cent and a `Refresh` header to the assistant's own path. The one byte tells at once whether the server gives parts and how long the package is, so the post answers without a wait.
 - Each GET then fetches for 10 s (`DA_PART_SECONDS`) behind what is on disk. The visitor is checked on each one as the page does (administrator on an installed site). A GET without a run a post began downloads nothing.
 - No script: the page keeps its `default-src 'none'`. "Continue" is a plain link for a browser that does not follow the header.
 - After a broken connection the browser shows its own page; opening the address again goes on from the size on disk.
