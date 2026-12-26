@@ -7359,11 +7359,14 @@ CREATE TABLE `ws_ai_changes` (
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   `task_id` int(10) unsigned NOT NULL DEFAULT 0,
   `assist_job_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `chain_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `chain_position` tinyint(3) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_message` (`message_id`),
   KEY `idx_record` (`record_type`,`record_id`),
   KEY `idx_task` (`task_id`),
-  KEY `idx_assist_job` (`assist_job_id`)
+  KEY `idx_assist_job` (`assist_job_id`),
+  KEY `idx_chain` (`chain_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `ws_ai_drafts` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,

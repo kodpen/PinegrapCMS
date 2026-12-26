@@ -413,6 +413,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_detail_date_filter();     // 11.0.424
 	upgrade_2026_11_0_booking_resources();      // 11.0.425
 	upgrade_2026_11_0_file_version_artifact();  // 11.0.426
+	upgrade_2026_11_0_ai_change_chains();       // 11.0.427
 
 }
 
@@ -15287,5 +15288,27 @@ function upgrade_2026_11_0_file_version_artifact_fill() {
 	} while (count($ids) > 0);
 
 	db("UPDATE file_versions SET artifact = 0 WHERE artifact = 2");
+
+}
+
+// 11.0.427 - The proposed changes that belong to one chain, applied one after
+// the other: chain_id is the same on all of them (0: no chain, a change of its
+// own as every row so far) and chain_position is the place of each, from 1.
+// No row is changed.
+function upgrade_2026_11_0_ai_change_chains() {
+
+	if (!install_table_exists('ws_ai_changes')) {
+
+		install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => 'ws_ai_changes')));
+
+		return;
+
+	}
+
+	install_add_column('ws_ai_changes', 'chain_id', "INT UNSIGNED NOT NULL DEFAULT 0");
+	install_add_column('ws_ai_changes', 'chain_position', "TINYINT UNSIGNED NOT NULL DEFAULT 0");
+	install_add_index('ws_ai_changes', 'idx_chain', "INDEX idx_chain (chain_id)");
+
+	install_note(lang('The changes an assistant proposes can belong together in one chain, in order. No record is changed.'));
 
 }
