@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange_press.php');
 require_once(__DIR__ . '/helpers/php_run.php');
 
@@ -227,4 +228,31 @@ function test_return_exchange_affiliate_of_two_lines_earns_the_difference()
 		$out[] = $cheaper["taken_back"];'),
 		array(100, 0, false),
 		'20.00 and 1.00 are 21.00; for something cheaper the 20.00 stays, as after a refund in part');
+}
+
+/**
+ * An exchange order that is cancelled, or whose lines came back, gives up its
+ * own commission; the first order's stays as it was.
+ */
+function test_return_exchange_order_undone_gives_up_its_own_commission_alone()
+{
+	order_return_paid_test_check('
+		$pdo->exec("DROP TABLE commissions");
+		$pdo->exec("CREATE TABLE commissions (order_id INTEGER, amount INTEGER, status TEXT, status_before_cancel TEXT, last_modified_user_id INTEGER, last_modified_timestamp INTEGER)");
+		$pdo->exec("CREATE TABLE recurring_commission_profiles (order_id INTEGER, enabled INTEGER, disabled_by_cancel INTEGER, last_modified_user_id INTEGER, last_modified_timestamp INTEGER)");
+		$pdo->exec("INSERT INTO commissions (order_id, amount, status) VALUES (5, 2000, \'pending\'), (6, 100, \'payable\')");
+		' . str_replace(array('mysqli_affected_rows(db::$con)', 'UNIX_TIMESTAMP()'), array('1', '100'), pg_test_function_source('pg_order_cancel_commissions')) . '
+		pg_order_cancel_commissions(6, 7);
+		$out = db_items("SELECT order_id, amount, status FROM commissions ORDER BY order_id");',
+		array(
+			array('order_id' => '5', 'amount' => '2000', 'status' => 'pending'),
+			array('order_id' => '6', 'amount' => '100', 'status' => 'ineligible'),
+		),
+		'the cancellation and the return in full share this function');
+
+	// The return pays as much of the money as the buyer did: with both given
+	// back by hand the order counts as returned in full.
+	$plan = array('remaining' => 11908, 'gift_card_owed' => 0, 'payment_waiting' => false);
+	pg_assert_same(true, pg_return_refund_completes_order($plan, pg_return_refund_split('manual', 11908, 11908, 0)));
+	pg_assert_same(false, pg_return_refund_completes_order($plan, pg_return_refund_split('manual', 1083, 11908, 0)), 'the difference alone is not all of it');
 }
