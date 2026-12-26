@@ -12,6 +12,10 @@
  * (ws_talk_work_file(), key "asked"); that a job had its round, in the file
  * of the job's first request (key "asked_round").
  *
+ * Pinegrap AI asks with its tool ask_person, Claude with POST
+ * /workspace/claude/requests/{id}/questions (api_claude_talk.php); both go
+ * through the functions here.
+ *
  * Loaded where it is needed, never by bootstrap.php.
  *
  * @author      Erdal Güral (Kodpen)
@@ -34,6 +38,28 @@ define('WS_TALK_QUESTIONS_CHOICES', 4);
 
 // Characters of a question.
 define('WS_TALK_QUESTIONS_TEXT', 300);
+
+/**
+ * The assistant whose request may ask its person: the own talk with
+ * Pinegrap AI or with Claude, and a request that assistant works on. ''
+ * everywhere else: a channel, a note, a task, the Studio, a flow's job, an
+ * MCP server's request, another person's talk. Pure.
+ *
+ * @param array      $row     ws_ai_requests
+ * @param array|null $channel the request's channel
+ * @return string ai, claude or ''
+ */
+function ws_talk_questions_assistant($row, $channel)
+{
+    $key = is_array($channel) ? (string) ($channel['assistant'] ?? '') : '';
+
+    if (!in_array($key, array('ai', 'claude'), true) || ((string) ($row['agent'] ?? 'claude') !== $key)) {
+        return '';
+    }
+
+    // The rule of the own talk is one for both assistants.
+    return ws_ai_own_plans_talk($row, array('assistant' => 'ai') + $channel) ? $key : '';
+}
 
 /**
  * The tool as Pinegrap AI is offered it: array() while the talk draws no
@@ -159,6 +185,32 @@ function ws_talk_questions_begun($state)
 }
 
 /**
+ * ws_talk_questions_begun() for a request Claude works on, which keeps no
+ * ai_state: what its routes left in the work file, and the changes, tasks
+ * and page designs written for it.
+ *
+ * @param array $row  ws_ai_requests
+ * @param array $file its work file
+ * @return bool
+ */
+function ws_talk_questions_claude_begun($row, $file)
+{
+    foreach (array('documents', 'pictures', 'designs', 'drawings3d', 'videos', 'pages', 'posts', 'canvas', 'screen_fill', 'screen_filled', 'feedback') as $key) {
+        if (!empty($file[$key])) {
+            return true;
+        }
+    }
+
+    $id = (int) ($row['id'] ?? 0);
+
+    // A page design started from the talk is a request of its own on the
+    // same line.
+    return ((int) db_value("SELECT id FROM ws_ai_changes WHERE request_id = '" . $id . "' LIMIT 1") > 0)
+        || ((int) db_value("SELECT id FROM ws_ai_drafts WHERE request_id = '" . $id . "' LIMIT 1") > 0)
+        || ((int) db_value("SELECT id FROM ws_ai_requests WHERE message_id = '" . (int) $row['message_id'] . "' AND page_id > 0 AND id > '" . $id . "' LIMIT 1") > 0);
+}
+
+/**
  * Why a request may not ask its person, told to the model, or ''. Pure.
  *
  * @param bool       $on      ws_talk_questions_on()
@@ -169,7 +221,7 @@ function ws_talk_questions_begun($state)
  */
 function ws_talk_questions_refusal($on, $row, $channel, $state)
 {
-    if (!$on || !ws_ai_own_plans_talk($row, $channel)) {
+    if (!$on || (ws_talk_questions_assistant($row, $channel) === '')) {
         return 'ask_person is not one of the tools of this request. Go on with your best reading and say in the answer what you took for granted.';
     }
 
@@ -252,46 +304,114 @@ function ws_talk_questions_picture($talk_id, $message_id)
 }
 
 /**
- * Asks a round and ends the request that asked it; the answers come to a
- * request of their own (ws_talk_questions_wake()).
+ * A round before it is asked, read without a write: whether this request may
+ * ask, whether the questions are whole and whether the job still has its
+ * round. ws_talk_questions_ask() begins with it; a dry run ends with it.
  *
  * @param array $row   ws_ai_requests
  * @param mixed $state the request's ai_state
  * @param array $args  questions
- * @return string '' when it was asked, else why not, told to the model
+ * @return array code ('' when it may be asked: not_offered, begun, invalid,
+ *               asked, waiting), error (told to the model), questions,
+ *               channel, writer, app_id, assistant
  */
-function ws_talk_questions_ask($row, $state, $args)
+function ws_talk_questions_prepare($row, $state, $args)
 {
+    $fail = function ($code, $error) {
+        return array('code' => $code, 'error' => $error);
+    };
+
     $channel = ws_channel((int) ($row['channel_id'] ?? 0));
     $refused = ws_talk_questions_refusal(ws_talk_questions_on(), $row, $channel, $state);
 
     if ($refused !== '') {
-        return $refused;
+        return $fail(ws_talk_questions_begun($state) ? 'begun' : 'not_offered', $refused);
+    }
+
+    $assistant = ws_talk_questions_assistant($row, $channel);
+    $request_id = (int) $row['id'];
+    $talk_id = (int) $channel['id'];
+
+    if (($assistant === 'claude') && ws_talk_questions_claude_begun($row, ws_talk_work_file($request_id))) {
+        return $fail('begun', 'You have begun the job: a question comes before it. Go on with your best reading.');
     }
 
     $read = ws_talk_questions_input($args['questions'] ?? null);
 
     if ($read['error'] !== '') {
-        return $read['error'];
+        return $fail('invalid', $read['error']);
     }
 
-    $asker_id = (int) $row['requested_by'];
-    $request_id = (int) $row['id'];
-    $talk_id = (int) $channel['id'];
-    $app_id = (int) (ws_ai_config()['app_id'] ?? 0);
-    $writer = ws_talk_answer_writer(ws_ai_viewer($asker_id), $channel);
+    $config = ($assistant === 'claude') ? ws_claude_config() : ws_ai_config();
+    $app_id = (int) ($config['app_id'] ?? 0);
+    $writer = ws_talk_answer_writer(ws_ai_viewer((int) $row['requested_by']), $channel);
 
     if (!$writer || ($app_id <= 0) || !ws_interact_ready() || !ws_agent_question_ready() || !ws_poll_again_ready() || !ws_poll_parts_ready()) {
-        return 'Questions cannot be asked here. Go on with your best reading.';
+        return $fail('not_offered', 'Questions cannot be asked here. Go on with your best reading.');
     }
 
     foreach ($read['questions'] as $index => $question) {
         $read['questions'][$index]['picture'] = ws_talk_questions_picture($talk_id, $question['picture']);
 
         if (($question['picture'] > 0) && !$read['questions'][$index]['picture']) {
-            return 'Question ' . ($index + 1) . ': message ' . $question['picture'] . ' of this talk has no image.';
+            return $fail('invalid', 'Question ' . ($index + 1) . ': message ' . $question['picture'] . ' of this talk has no image.');
         }
     }
+
+    $first = ws_talk_job_first_of($row);
+    $turn = ws_talk_questions_turn($first, ws_talk_work_file($first), $request_id);
+
+    if (($turn === 'asked') || ($turn === 'full')) {
+        return $fail('asked', ws_talk_questions_turn_told($turn));
+    }
+
+    // Its own, begun and cut short, are taken back when it asks again.
+    if (($turn !== 'again') && ws_talk_questions_open($talk_id)) {
+        return $fail('waiting', 'Questions of an earlier job still wait for the person. Go on with your best reading.');
+    }
+
+    return array('code' => '', 'error' => '', 'questions' => $read['questions'], 'channel' => $channel, 'writer' => $writer,
+        'app_id' => $app_id, 'assistant' => $assistant);
+}
+
+/**
+ * What the model is told when its job has no round left. Pure.
+ *
+ * @param string $turn ws_talk_questions_turn()
+ * @return string
+ */
+function ws_talk_questions_turn_told($turn)
+{
+    return ($turn === 'asked') ? 'You already asked once in this job. Go on with your best reading.' : 'Questions cannot be asked now. Go on with your best reading.';
+}
+
+/**
+ * Asks a round and ends the request that asked it; the answers come to a
+ * request of their own (ws_talk_questions_wake()).
+ *
+ * @param array  $row   ws_ai_requests
+ * @param mixed  $state the request's ai_state
+ * @param array  $args  questions
+ * @param string $code  set to why it was not asked: a code of
+ *                      ws_talk_questions_prepare(), failed (not written) or
+ *                      closed (stopped meanwhile, told to no model)
+ * @return string '' when it was asked, else why not, told to the model
+ */
+function ws_talk_questions_ask($row, $state, $args, &$code = '')
+{
+    $ready = ws_talk_questions_prepare($row, $state, $args);
+    $code = $ready['code'];
+
+    if ($code !== '') {
+        return $ready['error'];
+    }
+
+    $asker_id = (int) $row['requested_by'];
+    $request_id = (int) $row['id'];
+    $channel = $ready['channel'];
+    $talk_id = (int) $channel['id'];
+    $app_id = $ready['app_id'];
+    $writer = $ready['writer'];
 
     // The job's one round is taken before anything is written.
     $first = ws_talk_job_first_of($row);
@@ -309,7 +429,9 @@ function ws_talk_questions_ask($row, $state, $args)
     });
 
     if (!$kept) {
-        return ($turn === 'asked') ? 'You already asked once in this job. Go on with your best reading.' : 'Questions cannot be asked now. Go on with your best reading.';
+        $code = ($turn === 'asked') ? 'asked' : 'failed';
+
+        return ws_talk_questions_turn_told($turn);
     }
 
     // Begun before and cut short: what it left is taken back.
@@ -329,6 +451,7 @@ function ws_talk_questions_ask($row, $state, $args)
 
     if (ws_talk_questions_open($talk_id)) {
         $give_back();
+        $code = 'waiting';
 
         return 'Questions of an earlier job still wait for the person. Go on with your best reading.';
     }
@@ -337,7 +460,7 @@ function ws_talk_questions_ask($row, $state, $args)
     $last = 0;
     $failed = '';
 
-    foreach ($read['questions'] as $question) {
+    foreach ($ready['questions'] as $question) {
         $made = ws_talk_answering($channel, function () use ($writer, $channel, $question, $app_id) {
             return ws_poll_create(array('role' => 3) + $writer, $channel, $question, $app_id);
         });
@@ -362,6 +485,7 @@ function ws_talk_questions_ask($row, $state, $args)
     if ($failed !== '') {
         ws_talk_questions_withdraw($talk_id, $asker_id);
         $give_back();
+        $code = 'failed';
 
         return 'The questions were not asked: ' . $failed;
     }
@@ -372,11 +496,16 @@ function ws_talk_questions_ask($row, $state, $args)
     // Stopped while the questions were written: they wait for nobody.
     if (mysqli_affected_rows(db::$con) < 1) {
         ws_talk_questions_withdraw($talk_id, $asker_id);
+        $code = 'closed';
 
         return '';
     }
 
-    ws_ai_react((int) $row['message_id'], '👀', false);
+    if ($ready['assistant'] === 'claude') {
+        ws_claude_react((int) $row['message_id'], '👀', false);
+    } else {
+        ws_ai_react((int) $row['message_id'], '👀', false);
+    }
 
     return '';
 }
@@ -455,7 +584,9 @@ function ws_talk_questions_send($viewer, $talk, $request_id, $answers, $skip = f
         return array('ok' => false, 'error' => $error, 'poll_id' => (int) $poll_id, 'request_id' => 0, 'messages' => array());
     };
 
-    $asked = (ws_talk_questions_on() && ws_channel_is_assistant_talk($talk) && ((string) ($talk['assistant'] ?? '') === 'ai')
+    $assistant = (string) ($talk['assistant'] ?? '');
+    $claude = ($assistant === 'claude');
+    $asked = (ws_talk_questions_on() && ws_channel_is_assistant_talk($talk) && in_array($assistant, array('ai', 'claude'), true)
         && ((int) ($talk['created_by'] ?? 0) === (int) $viewer['id'])) ? ws_talk_leave_request($viewer, $talk, $request_id) : null;
     $round = $asked ? (array) (ws_talk_work_file((int) $asked['id'])['asked'] ?? array()) : array();
 
@@ -500,11 +631,11 @@ function ws_talk_questions_send($viewer, $talk, $request_id, $answers, $skip = f
 
     // Asked before anything is written, so no answer is given that nobody
     // is told.
-    if (!ws_ai_ready() || !ws_ai_channel_allowed($talk)) {
+    if ($claude ? (!ws_claude_ready() || !ws_claude_channel_allowed($talk)) : (!ws_ai_ready() || !ws_ai_channel_allowed($talk))) {
         return $fail(lang('This assistant is not available.'));
     }
 
-    $refused = ws_talk_ask_refusal('ai', 0, ws_talk_ai_spent());
+    $refused = ws_talk_ask_refusal($assistant, 0, $claude ? array() : ws_talk_ai_spent());
 
     if ($refused !== '') {
         return $fail($refused);
@@ -528,7 +659,8 @@ function ws_talk_questions_send($viewer, $talk, $request_id, $answers, $skip = f
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/poll_vote_write.php');
 
-    $reader = ws_viewer_of_app($viewer, (array) db_item("SELECT scopes FROM api_apps WHERE id = '" . (int) (ws_ai_config()['app_id'] ?? 0) . "'"));
+    $config = $claude ? ws_claude_config() : ws_ai_config();
+    $reader = ws_viewer_of_app($viewer, (array) db_item("SELECT scopes FROM api_apps WHERE id = '" . (int) ($config['app_id'] ?? 0) . "'"));
     $told = array();
     $messages = array();
 
@@ -562,7 +694,7 @@ function ws_talk_questions_send($viewer, $talk, $request_id, $answers, $skip = f
     if ($woken <= 0) {
         ws_message_system((int) $talk['id'], lang(array(
             'string' => '{var:1} was not told the answer to its question: it is not set up or not allowed in this channel.',
-            'vars'   => 'Pinegrap AI',
+            'vars'   => $claude ? 'Claude' : 'Pinegrap AI',
         )));
     }
 
@@ -585,7 +717,8 @@ function ws_talk_questions_carried($file)
  * The one wake of a round: a request on the line the job was asked with,
  * its brief carrying every question and answer (ws_talk_questions_of()). It
  * is one more request of the same job, so what the person allowed for the
- * job holds.
+ * job holds. Claude's run is started here; Pinegrap AI is carried on by the
+ * screen that waits for it.
  *
  * @param array   $row  the request that asked
  * @param array[] $told question, answer ('' passed over)
@@ -596,10 +729,12 @@ function ws_talk_questions_wake($row, $told, $by)
 {
     $state = (string) json_encode(array('asked_round' => array('request' => (int) $row['id'], 'by' => (string) $by, 'answers' => $told)), JSON_UNESCAPED_UNICODE);
 
+    $agent = ((string) ($row['agent'] ?? '') === 'claude') ? 'claude' : 'ai';
+
     list($pv_column, $pv_value) = pg_ai_prompt_version_insert();
 
     $done = db("INSERT INTO ws_ai_requests (channel_id, message_id, requested_by, status, agent, created_at, ai_state" . $pv_column . ")
-        VALUES ('" . (int) $row['channel_id'] . "', '" . (int) $row['message_id'] . "', '" . (int) $row['requested_by'] . "', 'queued', 'ai', '" . time() . "', '" . e($state) . "'" . $pv_value . ")");
+        VALUES ('" . (int) $row['channel_id'] . "', '" . (int) $row['message_id'] . "', '" . (int) $row['requested_by'] . "', 'queued', '" . $agent . "', '" . time() . "', '" . e($state) . "'" . $pv_value . ")");
     $new = ($done === false) ? 0 : (int) mysqli_insert_id(db::$con);
 
     if ($new <= 0) {
@@ -632,6 +767,10 @@ function ws_talk_questions_wake($row, $told, $by)
     });
 
     ws_message_touch((int) $row['message_id']);
+
+    if ($agent === 'claude') {
+        ws_claude_dispatch();
+    }
 
     return $new;
 }
