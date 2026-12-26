@@ -126,6 +126,7 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
 	return array('ok' => true, 'error' => '');
 }
 
+function ws_step_change_kept($action) { return array(); }
 function ws_step_change_told($owner, $action) { return array('name' => 'Contact #5', 'text' => 'Change it'); }
 function ws_step_change_ask_text($change, $flow, $owner, $starter, $room) { return $change; }
 function ws_notify($id, $kind, $data) { }
@@ -134,7 +135,7 @@ function ws_approval_create($viewer, $channel, $data) { global $box_asked; $box_
 define('WS_CHANGES_PER_ANSWER', 5);
 define('WS_MESSAGE_MAX', 4000);
 
-foreach (array('change_moves' => array('ws_change_moves', 'ws_change_does_something'), 'changes' => array('ws_changes_input'), 'scheduled' => array('ws_scheduled_action_input', 'ws_scheduled_change_gone', 'ws_scheduled_change_held', 'ws_scheduled_change'), 'steps' => array('ws_step_change_ask', 'ws_step_change_kept')) as $box_file => $box_functions) {
+foreach (array('change_moves' => array('ws_change_moves', 'ws_change_does_something'), 'changes' => array('ws_changes_input'), 'scheduled' => array('ws_scheduled_action_input', 'ws_scheduled_change_gone', 'ws_scheduled_change_held', 'ws_scheduled_change'), 'steps' => array('ws_step_change_ask')) as $box_file => $box_functions) {
 	$box_source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $box_file . '.php'));
 
 	// The files of the other kinds stay out: this catalogue has none of them.
