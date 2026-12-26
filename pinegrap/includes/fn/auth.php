@@ -713,14 +713,8 @@ function pg_member_register($form, $opts = array())
 
     // The marketing answers, once per sign-up however many contacts share the
     // address, and only when they differ from the person's last recorded ones.
-    pg_consent_log_answers(
-        array('email' => $email, 'user_id' => $new_user_id, 'contact_id' => $contact_id),
-        pg_member_consent_answers($form, array('opt_in_asked' => !empty($opts['opt_in_asked']) && !$opt_in_written['kept']) + $opts, $opt_in, $contact_id),
-        'signup');
-
-    if ($opt_in_written['kept']) {
-        pg_email_answer_keep($new_user_id, $contact_id, $email, 'marketing', true);
-    }
+    pg_email_sign_up_answers($form, $opts, $opt_in, $opt_in_written['kept'],
+        array('email' => $email, 'user_id' => $new_user_id, 'contact_id' => $contact_id));
 
     // Explicit KVKK consent: only a ticked box is an answer (no refusal row),
     // and a person who gave it before adds nothing.
@@ -960,15 +954,11 @@ function pg_member_activate_write($form, array $opts, $contact_id, $email)
     $previous_email = (string) db_value("SELECT email_address FROM contacts WHERE id = '" . $contact_id . "'");
     $audit_before = pg_audit_fetch('contacts', $contact_id);
 
-    // Confirmed by the link mailed to it, or by the provider that vouched
-    // for it.
-    $address_proven = !empty($opts['email_proven'])
-        || (is_array($opts['provider'] ?? null) && pg_email_address_matches((string) ($opts['provider']['email'] ?? ''), $email));
-
     // The box's answer where the screen asked it; without the box the
     // member's contact and the others with this address keep theirs. A yes
     // for an address that refused waits until the address is confirmed.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_answers_unproven.php');
+    $address_proven = pg_email_sign_up_proven($opts, $email);
     $opt_in_kept = !$address_proven
         && pg_email_unproven_opt_in(!empty($opts['opt_in_asked']), false, $opt_in, $email)['kept'];
     $contact_opt_in = pg_contact_opt_in_sql(!empty($opts['opt_in_asked']) && !$opt_in_kept, false, $opt_in);
@@ -1036,14 +1026,8 @@ function pg_member_activate_write($form, array $opts, $contact_id, $email)
     // The marketing answers (see pg_member_register()). The contact id and
     // the address the contact had before find what the member answered
     // earlier; a one-click unsubscribe is recorded under the address alone.
-    pg_consent_log_answers(
-        array('email' => $email, 'user_id' => $new_user_id, 'contact_id' => $contact_id, 'previous_email' => $previous_email),
-        pg_member_consent_answers($form, array('opt_in_asked' => !empty($opts['opt_in_asked']) && !$opt_in_kept) + $opts, $opt_in, $contact_id),
-        'signup');
-
-    if ($opt_in_kept) {
-        pg_email_answer_keep($new_user_id, $contact_id, $email, 'marketing', true);
-    }
+    pg_email_sign_up_answers($form, $opts, $opt_in, $opt_in_kept,
+        array('email' => $email, 'user_id' => $new_user_id, 'contact_id' => $contact_id, 'previous_email' => $previous_email));
 
     // Explicit KVKK consent (see pg_member_register()).
     if (!empty($opts['kvkk_consent'])) {
@@ -2319,7 +2303,8 @@ function pg_user_email_verified_at_column()
 }
 
 // Records that the account's address was proven now; its support requests
-// and the marketing answers kept back until now follow it. Nothing before the upgrade added the column.
+// and the marketing answers kept back until now follow it. Nothing before
+// the upgrade added the column.
 function pg_user_email_verified_stamp($user_id)
 {
     if (((int) $user_id <= 0) || !pg_user_email_verified_at_column()) {

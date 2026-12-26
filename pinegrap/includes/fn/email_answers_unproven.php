@@ -191,6 +191,44 @@ function pg_email_answer_keep($user_id, $contact_id, $email, $purpose, $yes)
 }
 
 /**
+ * Whether the address of a membership activation is proven: by the link mailed
+ * to it, or by the provider that vouched for it.
+ *
+ * @param array  $opts  pg_member_activate()
+ * @param string $email
+ * @return bool
+ */
+function pg_email_sign_up_proven(array $opts, $email)
+{
+    return !empty($opts['email_proven'])
+        || (is_array($opts['provider'] ?? null) && pg_email_address_matches((string) ($opts['provider']['email'] ?? ''), $email));
+}
+
+/**
+ * Records the answers of a sign-up; a yes that was kept back waits for the
+ * proof instead.
+ *
+ * @param object $form
+ * @param array  $opts   pg_member_register()
+ * @param mixed  $opt_in the e-mail box's value
+ * @param bool   $kept   pg_email_unproven_opt_in()
+ * @param array  $person pg_consent_log_answers(): email, user_id, contact_id
+ * @return void
+ */
+function pg_email_sign_up_answers($form, array $opts, $opt_in, $kept, array $person)
+{
+    if ($kept) {
+        $opts['opt_in_asked'] = false;
+    }
+
+    pg_consent_log_answers($person, pg_member_consent_answers($form, $opts, $opt_in, $person['contact_id']), 'signup');
+
+    if ($kept) {
+        pg_email_answer_keep($person['user_id'], $person['contact_id'], $person['email'], 'marketing', true);
+    }
+}
+
+/**
  * Applies what an account answered before it proved its address, as the
  * newest word of the address's owner: called once the proof is stored. A
  * proof given again finds nothing, the answers written here are newer.
