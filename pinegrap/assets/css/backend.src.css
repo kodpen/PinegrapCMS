@@ -6733,7 +6733,10 @@ body.toolbar {
 .pg-assistant-think-wrap {
   display: inline-flex;
 }
-/* An answer's foot "Thought deeply". */
+/* An answer's foot "Thought deeply", and the one naming its model. */
+.pg-assistant-model {
+  overflow-wrap: anywhere;
+}
 .pg-assistant-thought {
   display: flex;
   align-items: center;
@@ -19651,7 +19654,9 @@ html[data-bs-theme="dark"] .ws-group-icon {
   min-width: 0;
 }
 /* A mark longer than the column (the client a message came through, an
-   MCP agent's mark) is cut with an ellipsis; its whole text is its title. */
+   MCP agent's mark, an answer's model) is cut with an ellipsis; its whole
+   text is its title. */
+.ws-msg-meta > .ws-msg-model,
 .ws-msg-meta > .badge {
   max-width: 100%;
   overflow: hidden;

@@ -9,7 +9,7 @@ module: assistant_permission
 - An application's rights grow only by a person's confirmed click on that card, never by a tool, a request's words, a page's content or an answer. A stop for the person's own right is a sentence, never this card.
 
 ## What raises it?
-- Pinegrap AI: `ws_ai_permission_stop($row, $result)` in `includes/workspace/ai.php`, the one place every tool's result passes. It reads the result's `permission` list, or the shared refusal "Pinegrap AI's application lacks the permission …"; `lacks: person` raises nothing. A tool with its own wording must return `permission`.
+- Pinegrap AI and a model assistant: `ws_ai_permission_stop($row, $result)` in `includes/workspace/ai.php`, the one place every tool's result passes. It reads the result's `permission` list, or the shared refusal "Pinegrap AI's application lacks the permission …"; `lacks: person` raises nothing. A tool with its own wording must return `permission`.
 - Claude: the API's missing-scope refusal (`includes/api/response.php`) calls `ws_ai_permission_claude_stop($scope)`.
 - Only a permission Application Access offers, the application really lacks and its owner may hold is kept.
 
@@ -33,8 +33,8 @@ module: assistant_permission
 
 ## Why did the panel answer blank when the giver ran?
 - `includes/api/db.php` and `auth.php` end the process without `PG_API_ENTRY`; `pg_assistant_permission_load()` defines it first.
-- A unit test does not call it: its `api_query()` family replaces the stand-ins of `tests/catalog_group_writer_test.php`.
+- No unit test calls it: it replaces the stand-ins of `tests/catalog_group_writer_test.php`.
 
 Tests: `tests/assistant_permission_card_test.php`, `tests/designer_ai_permission_test.php`.
 
-Related: assistant-talk-overview.md, ../designer/studio-assistant-permission.md, ../workflow/decisions-made-product-207.md
+Related: assistant-that-answers.md, assistant-talk-overview.md, ../designer/studio-assistant-permission.md, ../workflow/decisions-made-product-207.md

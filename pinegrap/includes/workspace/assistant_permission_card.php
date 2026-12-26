@@ -75,7 +75,7 @@ function ws_ai_permission_codes($result)
 /**
  * How a request can be asked again: 'message' (a line of a channel or a
  * talk), 'page' (asked in the Studio), 'task', 'note', '' for one that
- * cannot, which keeps no card. Another agent, an MCP server's tools and a
+ * cannot, which keeps no card. An application's agent, an MCP server's tools and a
  * job of the Assist screen are such: an outside server's words never raise a
  * card.
  * Pure.
@@ -85,7 +85,9 @@ function ws_ai_permission_codes($result)
  */
 function ws_ai_permission_origin($row)
 {
-    if (!in_array((string) ($row['agent'] ?? 'claude'), array('ai', 'claude'), true)) {
+    $agent = (string) ($row['agent'] ?? 'claude');
+
+    if (!in_array($agent, array('ai', 'claude'), true) && !preg_match('/^model:[1-9][0-9]{0,9}$/', $agent)) {
         return '';
     }
 
@@ -137,7 +139,7 @@ function ws_ai_permission_wanted($scopes, $app, $facts, $owner_scopes)
  * @param mixed    $kept   the file's permission so far
  * @param string[] $scopes ws_ai_permission_wanted()
  * @param int      $app_id
- * @param string   $agent  ai | claude
+ * @param string   $agent  ai | claude | model:<id>
  * @param int      $now
  * @return array
  */
@@ -163,7 +165,7 @@ function ws_ai_permission_merge($kept, $scopes, $app_id, $agent, $now)
  *
  * @param array    $row    ws_ai_requests
  * @param string[] $scopes the permissions the server found lacking
- * @param string   $by     whose application lacks them, ai or claude; '' the
+ * @param string   $by     whose application lacks them, a tag; '' the
  *                         assistant's that was asked
  * @return bool a card will ask for them
  */
@@ -207,20 +209,30 @@ function ws_ai_permission_note($note = false)
 }
 
 /**
- * The one place each tool call of Pinegrap AI passes
+ * The one place each tool call of Pinegrap AI and a model assistant passes
  * (ws_ai_permission_tool_run()): a stop for a permission of its application
  * is kept for the card, and the assistant is told of the card.
  *
- * @param array $row    ws_ai_requests
- * @param mixed $result the tool's result
+ * @param array  $row    ws_ai_requests
+ * @param mixed  $result the tool's result
+ * @param string $by     the assistant whose application lacks it, '' for the
+ *                       one that was asked
  * @return mixed the result
  */
-function ws_ai_permission_stop($row, $result)
+function ws_ai_permission_stop($row, $result, $by = '')
 {
     $scopes = ws_ai_permission_codes($result);
 
-    if ($scopes && ws_ai_permission_keep($row, $scopes)) {
+    if ($scopes && ws_ai_permission_keep($row, $scopes, $by)) {
         $result['card'] = ws_ai_permission_note(ws_ai_permission_origin($row) === 'note');
+    }
+
+    // Its own application lacks it: a model assistant is told of itself. The
+    // codes were read off the shared sentence above.
+    $running = ($by === '') ? ws_model_running() : null;
+
+    if ($running && is_array($result) && is_string($result['error'] ?? null)) {
+        $result['error'] = ws_model_own_words($result['error'], (string) $running['name']);
     }
 
     return $result;
@@ -352,6 +364,25 @@ function ws_ai_permission_want($scopes, $groups)
 }
 
 /**
+ * The question before the permission is given: whose application gets it.
+ * Pure but for lang().
+ *
+ * @param string $by        the assistant whose application lacks it
+ * @param string $assistant a model assistant's name
+ * @return string
+ */
+function ws_ai_permission_question($by, $assistant)
+{
+    if (strpos($by, 'model:') === 0) {
+        return ($assistant !== '')
+            ? lang(array('string' => 'Give {var:1}\'s application this permission?', 'vars' => $assistant))
+            : lang('Give this application the permission?');
+    }
+
+    return ($by === 'claude') ? lang('Give Claude\'s application this permission?') : lang('Give Pinegrap AI\'s application this permission?');
+}
+
+/**
  * A request's card as a person sees it. Pure but for lang().
  *
  * @param int        $request_id
@@ -359,10 +390,12 @@ function ws_ai_permission_want($scopes, $groups)
  * @param array|null $app      pg_assistant_permission_app()
  * @param array      $groups   api_scope_groups()
  * @param bool       $may_give pg_assistant_permission_can()
+ * @param string     $assistant the name of the model assistant that asked,
+ *                             '' for Pinegrap AI and Claude
  * @return array|null id, state (ask, admin, given, closed), title, app,
  *                    permission, want, line, words
  */
-function ws_ai_permission_card($request_id, $kept, $app, $groups, $may_give)
+function ws_ai_permission_card($request_id, $kept, $app, $groups, $may_give, $assistant = '')
 {
     if (!is_array($kept) || empty($kept['scopes'])) {
         return null;
@@ -387,7 +420,7 @@ function ws_ai_permission_card($request_id, $kept, $app, $groups, $may_give)
             'app'        => lang('Application'),
             'permission' => lang('Permission'),
             'give'       => lang('Give the permission'),
-            'question'   => ($kept['by'] ?? '') === 'claude' ? lang('Give Claude\'s application this permission?') : lang('Give Pinegrap AI\'s application this permission?'),
+            'question'   => ws_ai_permission_question((string) ($kept['by'] ?? ''), $assistant),
             'failed'     => lang('The permission could not be given.'),
         ),
     );
@@ -410,10 +443,11 @@ function ws_ai_permission_card_of($request_id, $file, $viewer)
     }
 
     $facts = pg_assistant_permission_facts();
-    $app = pg_assistant_permission_app((string) ($kept['by'] ?? ''));
+    $by = (string) ($kept['by'] ?? '');
+    $app = pg_assistant_permission_app($by);
     $may = (ws_ai_permission_state($kept, $app) === '') && pg_assistant_permission_can($viewer, $app, $kept['scopes']);
 
-    return ws_ai_permission_card($request_id, $kept, $app, $facts['groups'], $may);
+    return ws_ai_permission_card($request_id, $kept, $app, $facts['groups'], $may, (strpos($by, 'model:') === 0) ? pg_assistant_permission_name($by) : '');
 }
 
 /**
@@ -613,6 +647,64 @@ function ws_ai_permission_give($user, $card_id)
 }
 
 /**
+ * Whether the assistant that asked can be asked again now: that one alone,
+ * never another in its place.
+ *
+ * @param string $agent ai | claude | model:<id>
+ * @return bool
+ */
+function ws_ai_permission_agent_ready($agent)
+{
+    if (strpos($agent, 'model:') === 0) {
+        $model = pg_assistant_permission_model($agent);
+
+        return $model && (ws_model_agent_missing($model) === '');
+    }
+
+    return ($agent === 'claude') ? ws_claude_ready() : (($agent === 'ai') && ws_ai_ready());
+}
+
+/**
+ * Whether that assistant may be asked in the channel.
+ *
+ * @param string $agent   ai | claude | model:<id>
+ * @param array  $channel ws_channel()
+ * @return bool
+ */
+function ws_ai_permission_agent_allowed($agent, $channel)
+{
+    if (strpos($agent, 'model:') === 0) {
+        $model = pg_assistant_permission_model($agent);
+
+        return $model && ws_model_channel_allowed($model, $channel);
+    }
+
+    return ($agent === 'claude') ? ws_claude_channel_allowed($channel) : (($agent === 'ai') && ws_ai_channel_allowed($channel));
+}
+
+/**
+ * How a line was asked goes with the request asked again: the open canvas,
+ * the person's plans, "Think deeply" (ws_talk_questions_carried()).
+ *
+ * @param array $row ws_ai_requests, the first one
+ * @param int   $id  the one asked again
+ * @return void
+ */
+function ws_ai_permission_carry($row, $id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_cards.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_questions.php');
+
+    $with = ws_talk_questions_carried(ws_talk_work_file((int) $row['id']));
+
+    if ($with) {
+        ws_talk_work_file_change($id, function ($work) use ($with) {
+            return array_merge($work, $with);
+        });
+    }
+}
+
+/**
  * Asks a request again as it was asked, in the name of the person who asked
  * it, where that person may still ask it there.
  *
@@ -628,7 +720,7 @@ function ws_ai_permission_ask_again($row)
     $asker = ws_ai_viewer((int) $row['requested_by']);
     $channel = ((int) $row['channel_id'] > 0) ? ws_channel((int) $row['channel_id']) : null;
 
-    if (!$asker || !ws_user_may_use_assistants($asker) || !(($agent === 'claude') ? ws_claude_ready() : ws_ai_ready())) {
+    if (!$asker || !ws_user_may_use_assistants($asker) || !ws_ai_permission_agent_ready($agent)) {
         return 0;
     }
 
@@ -650,7 +742,7 @@ function ws_ai_permission_ask_again($row)
             return 0;
         }
     } elseif (!$channel || !ws_can_post_channel($asker, $channel)
-        || !(($agent === 'claude') ? ws_claude_channel_allowed($channel) : ws_ai_channel_allowed($channel))) {
+        || !ws_ai_permission_agent_allowed($agent, $channel)) {
         return 0;
     }
 
@@ -706,12 +798,14 @@ function ws_ai_permission_ask_again($row)
         }
     }
 
+    ws_ai_permission_carry($row, $id);
+
     if ((int) $row['message_id'] > 0) {
         ws_message_touch((int) $row['message_id']);
     }
 
-    // Claude's routine is started now; Pinegrap AI is carried on by the
-    // screen that waits for it.
+    // Claude's routine is started now; Pinegrap AI and a model assistant are
+    // carried on by the screen that waits for them.
     if ($agent === 'claude') {
         ws_claude_dispatch();
     }

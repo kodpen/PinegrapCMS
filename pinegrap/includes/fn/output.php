@@ -3307,9 +3307,9 @@ function output_header($properties = false)
     // the bar's controls stand in the main menu's drawer: that is the Page
     // Design Studio, which has an Assistant of its own. Read from the
     // rights, the config row and the user row the header already holds, the
-    // person's "May use assistants" once the talk's schema step has run; a
-    // registered agent is asked once a session in a while
-    // (pg_assistant_panel_agents()).
+    // person's "May use assistants" once the talk's schema step has run; the
+    // model assistants the column lists are asked only when neither of the
+    // product's own is on (pg_assistant_panel_models()).
     $output_ask_button = '';
     $output_ask_drawer = '';
     $output_ask_script = '';
@@ -3323,7 +3323,8 @@ function output_header($properties = false)
         // loaded: the button's own question then finds the answer kept
         // and asks no query.
         $output_ask_shown = pg_assistant_panel_shown(true, $user)
-            && (pg_assistant_panel_offered($output_workspace_rights, $output_ask_config, false) || pg_assistant_panel_agents());
+            && (pg_assistant_panel_offered($output_workspace_rights, $output_ask_config, false)
+                || pg_assistant_panel_offered($output_workspace_rights, $output_ask_config, pg_assistant_panel_models()));
     }
     if ($output_ask_shown) {
         $output_assistant_open = pg_assistant_panel_is_open();

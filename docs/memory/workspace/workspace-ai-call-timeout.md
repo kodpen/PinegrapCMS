@@ -11,7 +11,7 @@ description: How long one Pinegrap AI model call may take (500 s, PG_AI_CALL_TIM
 - 55 s came from the Ollama server Pinegrap AI first ran on (owner, 2026-11-03); the engine is another one now. On dev (2026-11-03) a ten-box flow with derived values was cut off three times and given up ("Pinegrap AI could not be reached or took too long"); the model server's own trace of a simple flow showed 284 s of reasoning before the answer.
 
 ## What can still cut a call off?
-- The web server: IIS FastCGI `activityTimeout` / `requestTimeout`, nginx `fastcgi_read_timeout`, PHP-FPM `request_terminate_timeout`. A browser or proxy that stops waiting (Cloudflare answers 524 after 100 s) does not: `ws_ai_kick()` sets `ignore_user_abort(true)`; the next kick reads `busy` until the call ends and the lock goes.
+- The web server: IIS FastCGI `activityTimeout` / `requestTimeout`, nginx `fastcgi_read_timeout`, PHP-FPM `request_terminate_timeout`. A browser or proxy that stops waiting (Cloudflare answers 524 after 100 s) does not: `ws_ai_kick()` sets `ignore_user_abort(true)`; the next kick reads `busy` until the call ends and the lock goes, also when the database dropped the connection meanwhile (a file lock, `assistant-that-answers.md`).
 - A request with no step for `WS_AI_STALE` (900 s) is given up by the watchdog.
 
 ## What does a model server error do?

@@ -296,7 +296,9 @@ function ws_ai_request_tools($row)
     $app = $asker ? ws_ai_app() : null;
 
     // An approval's request only decides.
-    if ($app && !(function_exists('ws_approval_agent_request_of') && ws_approval_agent_request_of($row))) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/approval_agents.php');
+
+    if ($app && !ws_approval_agent_request_of($row)) {
         $tools = ws_ai_permission_tools_with($tools, ws_ai_permission_reach($row, $asker), (array) $app['scopes']);
     }
 
@@ -330,7 +332,9 @@ function ws_ai_permission_tool_run($row, &$state, $name, $args)
     if ($name === 'propose_flow') {
         $stop = ws_flow_ai_offered($row, $asker) ? ws_ai_permission_flow_stop($asker, ws_flow_ai_sent_boxes((array) $args)) : null;
 
-        return ws_ai_permission_stop($row, ($stop !== null) ? $stop : ws_ai_tool_run($row, $state, $name, $args));
+        // A flow's Pinegrap AI boxes run through Pinegrap AI's application,
+        // whichever assistant proposes the flow.
+        return ($stop !== null) ? ws_ai_permission_stop($row, $stop, 'ai') : ws_ai_permission_stop($row, ws_ai_tool_run($row, $state, $name, $args));
     }
 
     $reach = null;
@@ -579,7 +583,8 @@ function ws_ai_permission_flow_stop($asker, $boxes, $asks = true)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_permission.php');
 
-    $app = ws_ai_app();
+    // Pinegrap AI's, which runs the boxes, whichever assistant drafts them.
+    $app = pg_assistant_permission_app('ai');
 
     // Not set up is no permission: the draft's note says it.
     if (!$app || !$boxes) {

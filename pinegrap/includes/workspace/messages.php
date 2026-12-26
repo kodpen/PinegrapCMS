@@ -325,6 +325,7 @@ function ws_message_payloads($viewer, $rows, $options = array())
     }
 
     ws_ai_cards_load();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_answer_model.php');
 
     $extra = array(
         'traces'     => $traces,
@@ -357,6 +358,11 @@ function ws_message_payloads($viewer, $rows, $options = array())
         // A permission an answer's application lacked
         // (assistant_permission_card.php).
         'permission' => function_exists('ws_ai_permission_map') ? ws_ai_permission_map($viewer, $ids) : array(),
+        // The model that wrote a model assistant's answer
+        // (assistant_answer_model.php).
+        'models'     => ws_answer_models_map(array_column(array_filter($rows, function ($row) {
+            return ($row['sender_kind'] === 'app');
+        }), 'id')),
         // The pictures, videos and documents an answer made
         // (assistant_channel_cards.php).
         'made'       => ws_ai_made_map($viewer, $ids),
@@ -716,6 +722,8 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
         // message only.
         'one_line'    => false,
         'mentions_me' => false,
+        // The model that wrote a model assistant's answer, '' for any other.
+        'model'       => $deleted ? '' : (string) ($extra['models'][$id] ?? ''),
     );
 
     if (!$deleted && ($row['sender_kind'] === 'app') && !$agent) {

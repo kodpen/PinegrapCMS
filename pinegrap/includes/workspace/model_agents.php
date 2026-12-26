@@ -47,6 +47,9 @@ define('WS_MODEL_ANTHROPIC_MAX_TOKENS', 4096);
  */
 define('WS_MODEL_ANTHROPIC_CACHE_MIN', 512);
 
+/** The tokens a call that thinks deeply gets beside its answer's: thinking counts toward the limit. */
+define('WS_MODEL_THINK_ROOM', 8000);
+
 /** Characters counted as one token when a start's length is guessed. */
 define('WS_MODEL_ANTHROPIC_CACHE_CHARS', 4);
 
@@ -72,7 +75,12 @@ define('WS_MODEL_ANTHROPIC_CACHE_CHARS', 4);
  * provider sends tool calls of its newest models to its Responses API;
  * absent: the API the row is called by), forced (false where
  * tool_choice "required" is refused), parallel (it takes
- * parallel_tool_calls; false also where its pages do not name it).
+ * parallel_tool_calls; false also where its pages do not name it), think
+ * (the body's fields that ask for deep thought, as the provider's page names
+ * them for a call with tools through the API used here; absent where it
+ * names none, and never guessed from a model's name), echo (what a thinking
+ * model's answer carries and wants back with its tool calls: a field of the
+ * message, or of each call).
  *
  * The names people type for it (names), a sentence for a name that is no
  * provider of its own (name_notes), and terms (what the provider does with
@@ -89,6 +97,7 @@ function ws_model_providers()
             'name' => 'Alibaba Cloud (Qwen)', 'base' => '', 'base_example' => 'https://your-workspace.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1', 'key' => true, 'header' => 'bearer', 'http' => false,
             'tokens' => 'max_tokens', 'model_hint' => 'qwen4-max',
             'tools' => true, 'pictures' => array('url', 'data'), 'forced' => false, 'parallel' => true,
+            'think' => array('enable_thinking' => true),
             'names' => array('Qwen', 'Alibaba', 'Alibaba Cloud', 'Model Studio'),
             'terms' => 'Alibaba Cloud does not train on what is sent, and stores what the model calls produce; it is processed in the region of the address you give.',
             'terms_url' => 'https://www.alibabacloud.com/help/en/model-studio/privacy-notice',
@@ -98,6 +107,7 @@ function ws_model_providers()
             'tokens' => 'max_tokens', 'model_hint' => 'a model name from Anthropic\'s model list', 'hint_lang' => true,
             // The newest models refuse a forced choice.
             'tools' => true, 'pictures' => array('url', 'data'), 'forced' => false, 'parallel' => true,
+            'think' => array('output_config' => array('effort' => 'high')),
             'names' => array('Anthropic'),
             'terms' => 'Anthropic does not train on what is sent through its API unless you allow it, and deletes it within 30 days, keeping it longer only to enforce its usage policy or where the law requires it.',
             'terms_url' => 'https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data',
@@ -117,6 +127,7 @@ function ws_model_providers()
             // Its models think unless told not to, and refuse a forced
             // choice while they do.
             'tools' => true, 'pictures' => array('url', 'data'), 'forced' => false, 'parallel' => false,
+            'think' => array('reasoning_effort' => 'high'), 'echo' => array('message' => 'reasoning_content'),
             'names' => array('DeepSeek'),
             'terms' => 'DeepSeek keeps and processes what is sent on servers in the People\'s Republic of China and may use it to improve its services.',
             'terms_url' => 'https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html',
@@ -125,6 +136,7 @@ function ws_model_providers()
             'name' => 'Google Gemini', 'base' => 'https://generativelanguage.googleapis.com/v1beta/openai', 'key' => true, 'header' => 'bearer', 'http' => false,
             'tokens' => 'max_tokens', 'model_hint' => 'gemini-3.8-flash',
             'tools' => true, 'pictures' => array('data'), 'forced' => true, 'parallel' => false,
+            'think' => array('reasoning_effort' => 'high'), 'echo' => array('call' => 'extra_content'),
             'names' => array('Gemini', 'Google Gemini', 'Google AI'),
             'terms' => 'On the free tier Google may use what is sent to improve its products and people may read it; with billing turned on it does not.',
             'terms_url' => 'https://aistudio.google.com/docs/terms',
@@ -133,6 +145,7 @@ function ws_model_providers()
             'name' => 'Mistral', 'base' => 'https://api.mistral.ai/v1', 'key' => true, 'header' => 'bearer', 'http' => false,
             'tokens' => 'max_tokens', 'model_hint' => 'mistral-medium-latest',
             'tools' => true, 'pictures' => array('url', 'data'), 'forced' => true, 'parallel' => true,
+            'think' => array('reasoning_effort' => 'high'),
             'names' => array('Mistral', 'Mistral AI', 'Le Chat', 'Mistral Vibe'),
             'terms' => 'In its free mode Mistral may use what is sent to train its models; you can opt out there and on pay-as-you-go.',
             'terms_url' => 'https://help.mistral.ai/en/articles/347617-do-you-use-my-user-data-to-train-your-artificial-intelligence-models',
@@ -151,6 +164,7 @@ function ws_model_providers()
             'name' => 'OpenRouter', 'base' => 'https://openrouter.ai/api/v1', 'key' => true, 'header' => 'bearer', 'http' => false,
             'tokens' => 'max_tokens', 'model_hint' => 'openai/gpt-5.4-mini',
             'tools' => true, 'pictures' => array('url', 'data'), 'forced' => true, 'parallel' => true,
+            'think' => array('reasoning' => array('effort' => 'high')), 'echo' => array('message' => 'reasoning_details'),
             'names' => array('OpenRouter'),
             'terms' => 'OpenRouter keeps no prompts unless you opt in, but passes them to the model\'s provider, whose own policy applies; its privacy settings can leave out providers that train on them.',
             'terms_url' => 'https://openrouter.ai/docs/features/privacy-and-logging',
@@ -159,6 +173,7 @@ function ws_model_providers()
             'name' => 'Perplexity', 'base' => 'https://api.perplexity.ai/orchestrator/v1', 'key' => true, 'header' => 'bearer', 'http' => false,
             'tokens' => 'max_completion_tokens', 'model_hint' => 'google/gemini-3.8-flash',
             'tools' => true, 'pictures' => array('url', 'data'), 'forced' => true, 'parallel' => true,
+            'think' => array('reasoning_effort' => 'high'),
             'names' => array('Perplexity', 'Sonar'),
             'terms' => 'Perplexity does not train on what is sent through its API, but passes it to the model\'s provider, whose own terms apply too; both may keep it for a while.',
             'terms_url' => 'https://docs.perplexity.ai/docs/resources/privacy-security',
@@ -195,7 +210,8 @@ function ws_model_providers()
  * called by now, chat or anthropic (ws_model_api()). tools_api: the API its
  * newest models call tools through, responses or the same as api. forced:
  * tool_choice "required" may be sent. parallel: parallel_tool_calls may be
- * sent.
+ * sent. think: the body's fields for "Think deeply", none when the provider
+ * names none. echo: the answer's fields sent back, by message and call.
  *
  * @param string $provider
  * @return array of the marks; an unknown provider can do nothing
@@ -214,6 +230,8 @@ function ws_model_marks($provider)
         'tools_api'     => $row['tools_api'] ?? $api,
         'forced'        => $row ? $row['forced'] : false,
         'parallel'      => $row ? $row['parallel'] : false,
+        'think'         => $row['think'] ?? array(),
+        'echo'          => ($row['echo'] ?? array()) + array('message' => '', 'call' => ''),
     );
 }
 
@@ -401,23 +419,32 @@ function ws_model_headers($provider, $key)
  * assistant's, reasoning_effort goes (a model that does not reason refuses
  * it), the token limit takes the name the API reads, and a forced tool
  * choice becomes auto where the API refuses it. For Anthropic the
- * whole body is written as a Messages API request. Pure.
+ * whole body is written as a Messages API request. With "Think deeply" the
+ * provider's own fields for it are added, and room to think. Pure.
  *
  * @param string $provider
  * @param string $model
  * @param array  $payload as ws_ai_step() writes it
+ * @param bool   $think   asked with "Think deeply"
  * @return array
  */
-function ws_model_payload($provider, $model, $payload)
+function ws_model_payload($provider, $model, $payload, $think = false)
 {
     $providers = ws_model_providers();
     $payload = (array) $payload;
     $payload['model'] = (string) $model;
     unset($payload['reasoning_effort']);
+    $fields = $think ? ws_model_marks($provider)['think'] : array();
+
+    if ($fields && isset($payload['max_tokens'])) {
+        $payload['max_tokens'] += WS_MODEL_THINK_ROOM;
+    }
 
     if (ws_model_api($provider) === 'anthropic') {
-        return ws_model_anthropic_request($payload);
+        return array_merge(ws_model_anthropic_request($payload), $fields);
     }
+
+    $payload = array_merge($payload, $fields);
 
     if (isset($payload['max_tokens']) && isset($providers[$provider]) && ($providers[$provider]['tokens'] === 'max_completion_tokens')) {
         $payload['max_completion_tokens'] = $payload['max_tokens'];
@@ -1017,17 +1044,79 @@ function ws_model_http($agent, $method, $path, $payload = null, $timeout = 60)
         'allow_http'       => ($provider === 'custom'),
     );
 
-    $out = ws_model_http_once($agent, $method, $path, $payload, $options);
+    $payload = ($method === 'POST') ? ws_model_own_payload((array) $payload, (string) ($agent['name'] ?? '')) : $payload;
+    $think = ($method === 'POST') && ws_ai_thinking() && ws_model_marks($provider)['think'];
+    $out = ws_model_http_once($agent, $method, $path, $payload, $options, $think);
 
     // A reasoning model (OpenAI's o-series and gpt-5) refuses the loop's
     // temperature with HTTP 400: asked once more without it.
     if (($method === 'POST') && (isset($payload['temperature']) || isset($payload['top_p'])) && ws_model_sampling_refused($out)) {
         $payload = (array) $payload;
         unset($payload['temperature'], $payload['top_p']);
-        $out = ws_model_http_once($agent, $method, $path, $payload, $options);
+        $out = ws_model_http_once($agent, $method, $path, $payload, $options, $think);
+    }
+
+    // The provider takes the setting, this model of it may not: the question
+    // is answered without it, and the answer does not say it was thought
+    // through deeply.
+    if ($think && ((int) $out['http'] === 400)) {
+        $plain = ws_model_http_once($agent, $method, $path, $payload, $options);
+
+        if ((int) $plain['http'] === 200) {
+            ws_talk_think_drop(ws_ai_usage_request());
+            ws_ai_thinking(false);
+        }
+
+        $out = $plain;
     }
 
     return $out;
+}
+
+/**
+ * An answer of a chat API as ws_ai_step() reads it: content is words. Some
+ * APIs answer with a list of pieces when the model thought first; the pieces
+ * of text are joined, the thinking is left out. Pure.
+ *
+ * @param mixed $json the decoded answer
+ * @return mixed
+ */
+function ws_model_chat_answer($json)
+{
+    $content = is_array($json) ? ($json['choices'][0]['message']['content'] ?? null) : null;
+
+    if (!is_array($content)) {
+        return $json;
+    }
+
+    $texts = array();
+
+    foreach ($content as $piece) {
+        if (is_array($piece) && (($piece['type'] ?? '') === 'text') && is_string($piece['text'] ?? null)) {
+            $texts[] = $piece['text'];
+        }
+    }
+
+    $json['choices'][0]['message']['content'] = implode('', $texts);
+
+    return $json;
+}
+
+/**
+ * What the running assistant's provider wants back of its model's message
+ * or of one of its calls, to be kept with it in the conversation; nothing
+ * for Pinegrap AI. Pure but for the running assistant.
+ *
+ * @param string $part message | call
+ * @param mixed  $from the message or the call as it came
+ * @return array the field and its value, or none
+ */
+function ws_model_echo($part, $from)
+{
+    $running = ws_model_running();
+    $field = $running ? ws_model_marks((string) ($running['provider'] ?? ''))['echo'][$part] : '';
+
+    return (($field !== '') && is_array($from) && !empty($from[$field])) ? array($field => $from[$field]) : array();
 }
 
 /**
@@ -1058,16 +1147,17 @@ function ws_model_sampling_refused($response)
  * @param string     $path    /chat/completions or /models
  * @param array|null $payload
  * @param array      $options pg_curl_run() options, the body left out
+ * @param bool       $think   asked with "Think deeply"
  * @return array http, json, body, headers, errno, error
  */
-function ws_model_http_once($agent, $method, $path, $payload, $options)
+function ws_model_http_once($agent, $method, $path, $payload, $options, $think = false)
 {
     $out = array('http' => 0, 'json' => null, 'body' => '', 'headers' => '', 'errno' => 0, 'error' => '');
     $provider = (string) $agent['provider'];
 
     if ($method === 'POST') {
         $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | (defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0); // phpcs:ignore PHPCompatibility.Constants.NewConstants.json_invalid_utf8_substituteFound -- guarded by defined()
-        $json = json_encode(ws_model_payload($provider, (string) $agent['model'], (array) $payload), $flags);
+        $json = json_encode(ws_model_payload($provider, (string) $agent['model'], (array) $payload, $think), $flags);
 
         if ($json === false) {
             $out['error'] = lang('The request to the model could not be written.');
@@ -1089,9 +1179,7 @@ function ws_model_http_once($agent, $method, $path, $payload, $options)
         $out['json'] = json_decode($out['body'], true);
 
         // Pinegrap AI's loop reads chat completions answers.
-        if (ws_model_api($provider) === 'anthropic') {
-            $out['json'] = ws_model_anthropic_answer($out['json']);
-        }
+        $out['json'] = (ws_model_api($provider) === 'anthropic') ? ws_model_anthropic_answer($out['json']) : ws_model_chat_answer($out['json']);
     }
 
     return $out;
@@ -1187,6 +1275,9 @@ function ws_model_loop_sentence($agent, $which)
 
         case 'channel':
             return lang(array('string' => '{var:1} may not be asked in this channel.', 'vars' => $name));
+
+        case 'task_channel':
+            return lang(array('string' => '{var:1} may not be asked in the channel of this task.', 'vars' => $name));
     }
 
     return '';
@@ -1204,6 +1295,65 @@ function ws_model_loop_sentence($agent, $which)
 function ws_model_log_answered($agent, $channel)
 {
     return lang(array('string' => '@{var:1} answered a request in #{var:2}', 'vars' => array((string) $agent['handle'], (string) $channel['name'])));
+}
+
+/**
+ * What the model is told, in the running assistant's own place. The loop's
+ * tools and refusals are written for Pinegrap AI and speak of its
+ * application, its row in Site Settings and its talk; for a model assistant
+ * each of them is its own. A sentence about what only Pinegrap AI does (a
+ * flow's boxes) is left as it is. Pure.
+ *
+ * @param mixed  $told a text, or an array whose texts are read
+ * @param string $name the assistant's name
+ * @return mixed
+ */
+function ws_model_own_words($told, $name)
+{
+    if (is_array($told)) {
+        foreach ($told as $key => $value) {
+            $told[$key] = ws_model_own_words($value, $name);
+        }
+
+        return $told;
+    }
+
+    if (!is_string($told) || (strpos($told, 'Pinegrap AI') === false)) {
+        return $told;
+    }
+
+    return strtr($told, array(
+        'Pinegrap AI\'s application lacks'  => 'Your application lacks',
+        'within Pinegrap AI\'s permissions' => 'within your permissions',
+        // Who writes them is the site's matter: they are not this assistant's.
+        'instruction: Pinegrap AI writes the text' => 'instruction: the site writes the text',
+        'on the Pinegrap AI row of Site Settings > Assistants and agents' => 'on the row of ' . $name . ' in Site Settings > Assistants and agents',
+        'Assistants and agents > Pinegrap AI' => 'Assistants and agents > ' . $name,
+    ));
+}
+
+/**
+ * A call's body with the tools and the standing instruction in the
+ * assistant's own words (ws_model_own_words()); the conversation is not
+ * touched: what people and the site wrote stays as written. Pure.
+ *
+ * @param array  $payload
+ * @param string $name
+ * @return array
+ */
+function ws_model_own_payload($payload, $name)
+{
+    if (isset($payload['tools'])) {
+        $payload['tools'] = ws_model_own_words($payload['tools'], $name);
+    }
+
+    foreach ((array) ($payload['messages'] ?? array()) as $index => $message) {
+        if (($message['role'] ?? '') === 'system') {
+            $payload['messages'][$index]['content'] = ws_model_own_words($message['content'] ?? '', $name);
+        }
+    }
+
+    return $payload;
 }
 
 /**
@@ -1523,9 +1673,10 @@ function ws_model_kick($budget = WS_AI_BUDGET)
  */
 function ws_model_agent_run($agent, $budget)
 {
-    $lock = 'pg_ws_model_run_' . (int) $agent['id'];
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/run_lock.php');
+    $lock = 'model:' . (int) $agent['id'];
 
-    if ((int) db_value("SELECT GET_LOCK('" . $lock . "', 0)") !== 1) {
+    if (!ws_run_lock_take($lock)) {
         return 'busy';
     }
 
@@ -1546,7 +1697,7 @@ function ws_model_agent_run($agent, $budget)
             return ws_model_agent_steps($agent, $budget);
         });
     } finally {
-        db_value("SELECT RELEASE_LOCK('" . $lock . "')");
+        ws_run_lock_leave($lock);
     }
 }
 
@@ -1560,6 +1711,9 @@ function ws_model_agent_run($agent, $budget)
  */
 function ws_model_agent_steps($agent, $budget)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_activity.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_answer_model.php');
+
     $value = 'model:' . (int) $agent['id'];
     $started = time();
     $status = 'working';
@@ -1587,7 +1741,7 @@ function ws_model_agent_steps($agent, $budget)
 
         // An assistant that used its month's tokens takes no further step:
         // the request fails with the sentence that names the limit.
-        $refusal = function_exists('ws_agent_token_refusal') ? ws_agent_token_refusal($agent) : '';
+        $refusal = ws_agent_token_refusal($agent);
 
         if ($refusal !== '') {
             ws_ai_finish_fail($row, $refusal);
@@ -1596,9 +1750,20 @@ function ws_model_agent_steps($agent, $budget)
 
         // The answers of this step add their tokens to the request.
         ws_ai_usage_request((int) $row['id']);
-        $step = ws_request_carry(function () use ($row) {
-            return ws_ai_step(ws_agent_waited_start($row));
-        });
+        // The answer names the model asked now, whatever is set later.
+        ws_answer_model_keep((int) $row['id'], $agent);
+        // Asked with "Think deeply": its calls carry the provider's own
+        // setting (ws_model_http()). Cleared also when the step throws.
+        ws_ai_thinking(ws_talk_think_of($row));
+
+        try {
+            $step = ws_request_carry(function () use ($row) {
+                return ws_ai_step(ws_agent_waited_start($row));
+            });
+        } finally {
+            ws_ai_thinking(false);
+        }
+
         ws_ai_usage_request(0);
 
         if ($step === 'held') {

@@ -114,11 +114,15 @@ function pg_design_ai_scopes_given($stored)
 /**
  * The confirm's question for an assistant.
  *
- * @param string $agent claude | ai
+ * @param string $agent claude | ai | model:<id>
  * @return string
  */
 function pg_design_ai_give_question($agent)
 {
+    if (strpos((string) $agent, 'model:') === 0) {
+        return lang(array('string' => 'Give {var:1}\'s application the permission to read and change page designs?', 'vars' => pg_assistant_permission_name((string) $agent)));
+    }
+
     return ($agent === 'claude')
         ? lang('Give Claude\'s application the permission to read and change page designs?')
         : lang('Give Pinegrap AI\'s application the permission to read and change page designs?');
@@ -128,7 +132,7 @@ function pg_design_ai_give_question($agent)
  * An assistant's application and what it lacks for page work, as the
  * picker and the settings rows draw it.
  *
- * @param string     $agent claude | ai
+ * @param string     $agent claude | ai | model:<id>
  * @param array|null $user  the viewer (role), for may_give
  * @return array|null null without an application; else app_id, app_name,
  *                    lacking (codes), labels (translated), may_give
@@ -145,7 +149,7 @@ function pg_design_ai_permission($agent, $user = null)
         return null;
     }
 
-    $app = ($agent === 'claude') ? ws_claude_app() : (function_exists('ws_ai_app') ? ws_ai_app() : null);
+    $app = pg_assistant_permission_app((string) $agent);
 
     if (!$app) {
         return null;

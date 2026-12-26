@@ -238,6 +238,13 @@ function ws_request_step_ends($row)
  */
 function ws_request_still_runs($row)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/run_lock.php');
+
+    // The run's lock went with a lost connection, and another run has it.
+    if (!ws_run_lock_kept($row)) {
+        return false;
+    }
+
     $now = db_item("SELECT status, claimed_at FROM ws_ai_requests WHERE id = '" . (int) $row['id'] . "'");
 
     return is_array($now) && in_array((string) $now['status'], array('sent', 'running'), true)
@@ -268,7 +275,7 @@ function ws_request_assistant_refusal($row, $place)
     if ((int) ($row['task_id'] ?? 0) > 0) {
         $channel = ($place['task_channel_id'] > 0) ? ws_channel($place['task_channel_id']) : null;
 
-        return ($channel && !ws_ai_loop_channel_allowed($channel)) ? lang('Pinegrap AI may not be asked in the channel of this task.') : '';
+        return ($channel && !ws_ai_loop_channel_allowed($channel)) ? ws_ai_loop_sentence('task_channel') : '';
     }
 
     if (!$place['channel'] || (((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row))) {

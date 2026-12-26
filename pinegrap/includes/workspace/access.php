@@ -1400,7 +1400,7 @@ function ws_talk_model_rows()
         return $rows;
     }
 
-    foreach ((array) db_items("SELECT id, handle, name, avatar, app_id FROM ws_agents
+    foreach ((array) db_items("SELECT id, handle, name, avatar, app_id, provider FROM ws_agents
         WHERE kind = 'model' AND status = 'active' AND app_id > 0 ORDER BY handle") as $row) {
         $key = 'model:' . (int) $row['id'];
 
