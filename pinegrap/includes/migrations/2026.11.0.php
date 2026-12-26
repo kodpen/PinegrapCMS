@@ -380,6 +380,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_attribute_kinds();        // 11.0.391
 	upgrade_2026_11_0_exact_columns_put_back(); // 11.0.392
 	upgrade_2026_11_0_order_line_title();       // 11.0.393
+	upgrade_2026_11_0_conversation_parts();     // 11.0.418
 
 }
 
@@ -13805,5 +13806,22 @@ function upgrade_2026_11_0_order_line_title() {
 	}
 
 	install_note(lang('Orders: an order placed from now on keeps the name each product had when it was sold. Earlier orders show the name of today, as before.'));
+
+}
+
+// 11.0.418 - A person's conversations with their assistants
+// (includes/workspace/assistant_conversations.php): ws_channel_eras.
+// continues_id is the kept conversation this one goes on from, in any talk
+// of the same person, 0 for none, with an index for "is this one continued";
+// pinned_at is when its person pinned it, 0 for not pinned;
+// ws_channels.era_continues is what the conversation of now goes on from.
+// Every row there stands alone and unpinned, as before: nothing is filled.
+function upgrade_2026_11_0_conversation_parts() {
+
+	install_add_column('ws_channel_eras', 'continues_id', "INT UNSIGNED NOT NULL DEFAULT 0");
+	install_add_column('ws_channel_eras', 'pinned_at', "INT UNSIGNED NOT NULL DEFAULT 0");
+	install_add_index('ws_channel_eras', 'idx_continues', 'INDEX idx_continues (continues_id)');
+
+	install_add_column('ws_channels', 'era_continues', "INT UNSIGNED NOT NULL DEFAULT 0");
 
 }
