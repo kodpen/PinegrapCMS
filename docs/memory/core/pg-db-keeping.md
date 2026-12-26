@@ -20,7 +20,7 @@ module: core
 
 ## Which places use pg_db_keeping()?
 - `get_express_order()`, `get_shopping_cart()`, `pg_market_cart_drawn()` (`designer.php`: cart, express order, shipping method widget).
-- Helpers: `get_valid_zones()`, `pg_shipping_refused_names()`; they also run in the checkout's saves.
+- Helpers: `get_valid_zones()`, `pg_shipping_refused_names()`, `pg_products_for_destination()` (the shipping method step); the first two also run in the checkout's saves.
 
 ## How was the limit chosen?
 - Past `PG_DB_KEPT_MAX` (500) questions nothing more is kept; same output, no error. Most held at once, sandbox 2026-12-25, every line another product, offers on (serialized size):

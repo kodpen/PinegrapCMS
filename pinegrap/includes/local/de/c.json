@@ -4967,6 +4967,7 @@
     "Counting…": "Wird gezählt…",
     "Countries": "Länder",
     "Countries clients work from": "Länder, aus denen Kunden arbeiten",
+    "Countries list": "Länderliste",
     "Countries we have built in": "Länder, in denen wir gebaut haben",
     "Country": "Land",
     "Country ({var:1}) was changed through the API by the application {var:2} (key {var:3}).": "Land ({var:1}) wurde über die API von der Anwendung {var:2} (Schlüssel {var:3}) geändert.",

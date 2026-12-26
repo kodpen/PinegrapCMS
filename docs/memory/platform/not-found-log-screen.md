@@ -6,7 +6,7 @@ module: not_found_log
 
 ## What does the screen do?
 - `view_not_found_log.php`, managers and up (redirects are short links), in the Pages menu after Create Short Link and as a view switcher beside the short link list.
-- Rows: most requested first, search, who asked, sort, first 1000. The search is read in the stored form (`pg_short_link_name_from_address()`: `/ığdır` as shown, a pasted full address) and matched by `pg_list_search_where()` with the Turkish I/ı rule (#5792).
+- Rows: most requested first, search, who asked, sort. A server list (`includes/fn/not_found_log_list.php`, `pg_not_found_log_list_source()`): 100 rows, the rest as it scrolls, a heading sorts the whole log, the gate asked on every batch (`ui/log-and-explorer-links-paging.md`). The search is read in the stored form (`pg_short_link_name_from_address()`: `/ığdır` as shown, a pasted full address) and matched by `pg_list_search_where()` with the Turkish I/ı rule (#5792).
 - The search box and `pg_not_found_log_search_input()` take up to 2048 characters, so a percent-encoded pasted address is read whole; the cut to 191 comes after (`pg_not_found_log_where()`).
 - The address, its note and the referrer wrap in a bounded `div` (`table.chart` cells are `nowrap`; a long address pushed the counts off screen, #5791).
 - State from `pg_not_found_log_answers()` (`pg_short_link_keys()`, every name of a key): a short link or a `*` pattern answers it (edit), one in the Recycle Bin holds the name (only while no page, file or pattern answers: the router passes a binned link over, `pg_not_found_log_answer_take()`), a live link whose page or file was deleted (gone, below), a page or file answers, the first part is a language directory (a note, no button), or Create redirect.
@@ -17,4 +17,4 @@ module: not_found_log
 - Export this view to Excel writes the address alone (no state note) and the whole referrer, which the cell cuts at 90 characters.
 - Delete a row: POST with the token, everyone who opens the screen. Clear Log: administrators, others while mass deletion is on (`ui/log-screens-one-clear.md`).
 
-Tests: `tests/not_found_log_test.php`. PRs: #1420; the record side: `not-found-log.md`.
+Tests: `tests/not_found_log_test.php`, `tests/not_found_log_list_test.php`. PRs: #1420; the record side: `not-found-log.md`.
