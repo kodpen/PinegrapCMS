@@ -28,7 +28,7 @@ function pg_test_change_erp_account_run($code)
 	$world = <<<'PHP'
 $dir = sys_get_temp_dir() . '/pgea' . getmypid();
 mkdir($dir . '/includes/erp', 0700, true);
-file_put_contents($dir . '/includes/erp/bootstrap.php', '<?php');
+file_put_contents($dir . '/includes/erp/bootstrap.php', "<?php\n");
 define('PG_FUNCTIONS_DIR', $dir);
 define('ERP_ENABLED', 1);
 define('ENCRYPTION_KEY', 'a key of the test');
