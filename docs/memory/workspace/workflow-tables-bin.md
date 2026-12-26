@@ -23,7 +23,7 @@ description: The bin of workflow tables (11.0.178, #8412): a deleted row goes to
 - Row delete still announces `workspace.wtable.row.deleted` (the catalogue says: into the bin). A restore announces `workspace.wtable.row.restored` to the webhooks of a table shared in a public channel, body as `created`. No flow box waits for it (not in `ws_events_own()` or the row anchors).
 
 ## When does the bin let go?
-- After the Recycle Bin's days (30 when unset; `ui/settings-recycle-bin-days.md`). `ws_wtable_bin_purge()` in `workspace_recurring_job.php`: 200 rows and 5 tables a run, oldest first; a table goes with `ws_wtable_delete_final()`.
+- After the Recycle Bin's days (30 unset; `ui/settings-recycle-bin-days.md`). `ws_wtable_bin_purge()` in `workspace_recurring_job.php`: 200 rows and 5 tables a run, oldest first; a table goes by `ws_wtable_delete_final()`.
 
 ## Do the privacy and contact paths read the bin?
 - Yes, the bin is data the site holds. `pg_privacy_wtable_rows(..., $store = 'bin')` reads `ws_wtable_row_bin` (its `id` the bin entry's, `row_id` the row's). Erasure entry `ws_wtable_bin_cells` (scope `wtable_bin_ids`) empties the same cells there. The export adds the bin's rows and gives each row `deleted_at`: the row's or its binned table's, 0 for neither.
