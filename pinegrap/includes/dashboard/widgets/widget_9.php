@@ -629,7 +629,7 @@ function pg_dashboard_stock_summary()
             COALESCE(SUM(CASE WHEN " . pg_product_out_of_stock_where() . " THEN 1 ELSE 0 END), 0) AS out_of_stock_count
         FROM products
         WHERE (1 = 1)" . pg_catalog_bin_live_sql('products')
-    ), pg_stock_closed_sum());
+    ), pg_stock_closed_sum(), pg_shop_money_step());
 }
 
 /**
@@ -642,8 +642,11 @@ function pg_dashboard_stock_summary()
  * @return array products, pieces (for sale), value (all of it), out,
  *               closed_pieces, closed_value (the part of value that is
  *               closed to sale)
+ * @param int              $step   the shop currency's smallest unit in
+ *                                 hundredths (pg_shop_money_step()): the values are
+ *                                 summed exact and rounded to it once
  */
-function pg_dashboard_stock_summary_from_row($row, array $closed = array())
+function pg_dashboard_stock_summary_from_row($row, array $closed = array(), $step = 1)
 {
     $row = is_array($row) ? $row : array();
     $closed_value = (int) ($closed['value'] ?? 0);
@@ -651,10 +654,10 @@ function pg_dashboard_stock_summary_from_row($row, array $closed = array())
     return array(
         'products' => (int) ($row['product_count'] ?? 0),
         'pieces'   => (int) ($row['quantity_total'] ?? 0),
-        'value'    => (int) round((float) ($row['stock_value'] ?? 0) - (float) ($row['supplier_value'] ?? 0)) + $closed_value,
+        'value'    => pg_round_to_step((int) round((float) ($row['stock_value'] ?? 0) - (float) ($row['supplier_value'] ?? 0)) + $closed_value, $step),
         'out'      => (int) ($row['out_of_stock_count'] ?? 0),
         'closed_pieces' => (int) ($closed['pieces'] ?? 0),
-        'closed_value'  => $closed_value,
+        'closed_value'  => pg_round_to_step($closed_value, $step),
     );
 }
 

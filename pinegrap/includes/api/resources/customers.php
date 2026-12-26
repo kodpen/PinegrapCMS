@@ -182,6 +182,8 @@ function api_customer_exemptions_sent($params) {
 // Pure.
 function api_customer_affiliate_present($row, $program_on, $default_rate = 0) {
 
+	require_once(dirname(__FILE__) . '/commissions.php');
+
 	$approved = (int)($row['affiliate_approved'] ?? 0) === 1;
 
 	$name = trim((string)($row['affiliate_name'] ?? ''));
@@ -1641,6 +1643,8 @@ function api_customers_create($params) {
 // that cannot be filed where its owner reaches it stops here, before a dry run
 // reports success.
 function api_customer_create_group_or_fail($owner, $sent) {
+
+	require_once(dirname(__FILE__) . '/contact_groups.php');
 
 	$own = array();
 

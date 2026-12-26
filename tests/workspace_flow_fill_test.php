@@ -23,6 +23,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_runs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/steps.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_values.php');
+require_once(__DIR__ . '/helpers/clock_turn.php');
 
 // Both fillers in the order a box runs them.
 function ws_flow_fill_test_both($text, $values, $context)
@@ -62,7 +63,10 @@ function test_workspace_flow_fill_normal_values_unchanged()
 	$values = array('say' => array('text' => 'written in #sales', 'message_id' => '42'));
 	$context = array('row' => array('name' => 'Daily', 'run_count' => 4), 'result' => 'ok');
 
-	pg_assert_same('written in #sales (42) Daily 5 ok ' . pg_short_time_text(time(), 'date') . ' ', ws_flow_fill_test_both('{{node.say.text}} ({{node.say.message_id}}) {{name}} {{run}} {{result}} {{date}} {{count:tasks_open}}', $values, $context));
+	list($day, $filled) = pg_test_in_one(PG_TEST_ONE_DAY, function () use ($values, $context) {
+		return array(pg_short_time_text(time(), 'date'), ws_flow_fill_test_both('{{node.say.text}} ({{node.say.message_id}}) {{name}} {{run}} {{result}} {{date}} {{count:tasks_open}}', $values, $context));
+	});
+	pg_assert_same('written in #sales (42) Daily 5 ok ' . $day . ' ', $filled);
 	pg_assert_same('a } b { c', ws_step_fill_nodes('{{node.say.x}}a } b { c', $values));
 }
 

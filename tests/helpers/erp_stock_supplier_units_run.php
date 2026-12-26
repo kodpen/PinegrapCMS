@@ -114,7 +114,8 @@ function pg_orders_units_to_send(array $order_ids)
     return array_intersect_key($shop['to_send'] ?? array(), array_flip($order_ids));
 }
 
-require PG_FUNCTIONS_DIR . '/includes/erp/stock.php';
+require __DIR__ . '/file_alone.php';
+pg_test_file_alone(PG_FUNCTIONS_DIR . '/includes/erp/stock.php', array('units_to_send.php'));
 
 $out = array();
 

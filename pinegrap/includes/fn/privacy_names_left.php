@@ -116,6 +116,9 @@ function pg_privacy_names_left_kinds(array $scope)
         'guest_comments' => array('label' => lang('Guest comments under this name; may be somebody else with this name'), 'table' => 'comments', 'texts' => array('name'), 'exact' => true,
             'tied' => '', 'where' => 'created_user_id = 0' . (pg_schema_has('comments', 'remote_actor') ? " AND remote_actor = ''" : ''),
             'ref' => 'id', 'url' => 'edit_comment.php?id=', 'area' => 'manager'),
+        // A row stays whole where a second record lists it.
+        'shared_rows' => array('label' => lang('Rows of the person\'s records that another record keeps'), 'table' => 'forms', 'texts' => array(), 'all' => true,
+            'tied' => _pg_privacy_export_in('id', $scope['shared_row_ids'] ?? array()), 'ref' => 'id', 'url' => 'edit_submitted_form.php?id=', 'area' => 'manager'),
         'contracts' => array('label' => lang('Contracts accepted with an order'), 'table' => 'order_documents', 'texts' => array(), 'all' => true,
             'tied' => _pg_privacy_export_in('order_id', $scope['order_ids']), 'ref' => 'order_id', 'url' => 'view_order.php?id=', 'area' => 'commerce'),
         'products' => array('label' => lang('Custom fields, notes and texts of products'), 'table' => 'products',

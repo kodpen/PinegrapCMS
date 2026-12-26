@@ -25,4 +25,6 @@ module: ecommerce, commerce_settings_fold
 
 Tests: `tests/low_stock_one_answer_test.php`.
 
+A flow's start on it that nothing can raise: `workspace/workspace-flows-start-off.md`.
+
 Related: docs/memory/ui/product-list-stock-views.md, docs/memory/api/api-webhook-stock-events.md, docs/memory/erp/erp-api-stock-levels.md, docs/memory/commerce/cart-widget-low-stock.md

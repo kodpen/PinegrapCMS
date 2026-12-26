@@ -130,7 +130,7 @@ function ws_ai_reads_offered_for($row, $asker, $studio)
  */
 function ws_ai_reads_offered($row, $asker)
 {
-    $studio = ((int) ($row['page_id'] ?? 0) > 0) && function_exists('pg_design_ai_is_design_request') && pg_design_ai_is_design_request($row);
+    $studio = ((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row);
 
     return ws_ai_reads_offered_for($row, $asker, $studio);
 }

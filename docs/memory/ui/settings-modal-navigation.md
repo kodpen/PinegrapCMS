@@ -24,8 +24,8 @@ description: Settings modal vs rest of panel: no settings breadcrumbs/back butto
 ## What does the address say while the dialog is open?
 - `#settings/<pane>`: `paint()` calls `locate()` with `history.replaceState` (no entry, no `hashchange`); a `#settings/<pane>/<card>` of the same pane stays. `open()` keeps the page's own fragment once (`address`); `fromHash()` marks a fragment that opened the dialog as its own (`address = ''`). The `hidden` handler's `unlocate()` gives the page its fragment back. Before #5027 a closed dialog came back on Back and reload. Test: `tests/settings_dialog_shell_test.php`.
 
-## What if a field moved to another category?
-- Its id gets a row in `pg_settings_legacy_anchors()`: `#settings/<old>/<field>` then opens the new category on that field (`open()` in `backend.src.js`, #21025). A card's own id (`pgset-`, `pgsub-`, `ws-`) is left to the category named: a row there may still lead on. A link to a field scrolls to its label, not the box.
+## What if a field or a card moved to another category?
+- Its id gets a row in `pg_settings_legacy_anchors()`: `#settings/<old>/<field>` then opens the new category on that field (`open()` in `backend.src.js`, #21025). A card's own id (`pgset-`, `pgsub-`, `ws-`) opens the card its row names. A link to a field scrolls to its label, not the box.
 
 ## Where is the search in the dialog?
 - In `settings-modal-search.md`.

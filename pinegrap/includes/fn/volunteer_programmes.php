@@ -884,7 +884,7 @@ function pg_volunteer_people(array $programme, array $states, $volunteer_id = 0)
 
         foreach ($person['signups'] as $signup) {
             $shift = ($signup['shift_start'] !== null) ? array('start' => $signup['shift_start'], 'end' => $signup['shift_end']) : null;
-            $rows[] = $signup + array('minutes_worked' => pg_volunteer_signup_minutes($signup, $shift), 'day' => substr((string) ($signup['shift_start'] ?? $signup['worked_on']), 0, 10));
+            $rows[] = $signup + array('minutes_worked' => pg_volunteer_signup_minutes_shown($signup, $shift), 'day' => substr((string) ($signup['shift_start'] ?? $signup['worked_on']), 0, 10));
         }
 
         $people[$id]['year_minutes'] = pg_volunteer_hours_total(array_map(function ($row) {

@@ -232,7 +232,7 @@ function test_application_repeats_are_read_once_for_each_tab()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/edit_application_program.php');
 
-	pg_assert_same(2, substr_count($source, 'pg_application_repeat_rows('), 'once on Entries, once on Decisions, outside their row loops');
+	pg_assert_same(2, substr_count($source, 'pg_application_repeat_rows('), 'once on Applications, once on Decisions, outside their row loops');
 	pg_assert_same(2, substr_count($source, 'pg_application_repeat_html('));
 	pg_assert_same(1, substr_count($source, 'pg_application_mail_conflict_html('));
 }

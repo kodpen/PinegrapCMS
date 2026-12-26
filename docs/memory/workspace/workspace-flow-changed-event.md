@@ -1,10 +1,10 @@
 ---
 name: workspace-flow-changed-event
-description: Webhook event workspace.flow.changed (GF5): a flow made, published, paused, resumed or deleted; where each move is announced once, the body, the name only for a public home, what is not announced
+description: Webhook event workspace.flow.changed: a flow made, published, paused, resumed, taken over or deleted; where each move is announced once, the body, when its name goes out, what is not announced
 ---
 
 ## Which moves, from where?
-- `includes/workspace/flow_change_events.php`: `ws_flow_announce_changed($flow_id, $change, $by)`, `change` one of `ws_flow_change_kinds()` (made, published, paused, resumed, deleted); another word announces nothing.
+- `includes/workspace/flow_change_events.php`: `ws_flow_announce_changed($flow_id, $change, $by)`, `change` one of `ws_flow_change_kinds()` (made, published, paused, resumed, taken_over, deleted); another word announces nothing.
 - Called by the model functions, so the screen, the API and Pinegrap AI share it: `ws_flow_save()` for a new flow only (after the INSERT), `ws_flow_publish()`, `ws_flow_pause()` and `ws_flow_resume()` (after their counted UPDATE), `ws_flow_bin()` only when its UPDATE took the row (`$binned`), so a second delete is not told.
 - Listed in `ws_webhook_events()` with scope `workspace:read`; picked by the flows module with the Workspace off (`automation-flows-api.md`). Never recorded for the workspace: no flow starts on it.
 

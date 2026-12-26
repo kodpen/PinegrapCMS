@@ -21,8 +21,7 @@ module: form_account_mails
 - The e-mail names nothing the visitor typed; its link is the sign-in page with the form's page as `send_to`.
 
 ## What about a form with a fee, sent signed out with a known address?
-- A payment proves no more than the typed address: nothing is given by itself. `pg_form_account_fee_waits()` reads from the paid record whether something waits.
-- When it is marked paid, `pg_form_account_tell_paid()` mails the payer "Your form is paid", in the order's language. The administrator's copy and the "Access" line on Edit Submitted Form ask staff to give it by hand; the line goes once the account has it.
+- A payment proves no more than the typed address: the account gets nothing by itself. When it is marked paid, `pg_form_account_tell_paid()` mails the payer "Your form is paid", in the order's language, with a signed link that gives it: docs/memory/core/form-paid-link.md.
 
 ## How often?
 - Once an hour for one account: `pg_form_account_known_turn()` holds by the account's id, so another spelling of the address, browser or IP shares it. `waf_rate_hold()` keeps the full hour, `waf_rate_record()` lets one of two simultaneous forms through. No table, no e-mail. A form that gives nothing does not use the turn up.

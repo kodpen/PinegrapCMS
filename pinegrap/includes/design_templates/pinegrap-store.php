@@ -2759,6 +2759,10 @@ $widgets = array(
                 )),
                 $heading('h2', lang('My Orders'), 'h5 mb-3', $show_when('has_orders')),
                 $el('div', 'mb-5', lang('Order History'), array(), array('_bindings' => array('section' => 'order_history'))),
+                // The balance, the reward points that can become credit, and the
+                // cards with the orders that spent them.
+                $heading('h2', lang('Store credit'), 'h5 mb-3', $show_when('has_store_credit')),
+                $el('div', 'mb-5', lang('Store credit'), array(), array('_bindings' => array('section' => 'store_credit', 'eo_visible_if' => 'has_store_credit'))),
                 $el('div', 'row g-3', lang('Link Cards'), $account_cards),
                 $loop(array()),
             ), 'py-5'),
@@ -3319,7 +3323,7 @@ $store_css = implode("\n", array(
 
 return array(
     'name'        => lang('Online Store'),
-    'version'     => '1.6.8',
+    'version'     => '1.6.9',
     // Switched on at the first Publish where they are off: the shop, and
     // the forms the newsletter, the contact page and the blog's staff form
     // are.

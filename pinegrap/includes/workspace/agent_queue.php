@@ -380,6 +380,80 @@ function ws_agent_reach_rows($channel)
 }
 
 /**
+ * ws_agent_reach_rows() of several discussions, in two queries however many
+ * are asked. The discussions of one channel that hold no row of their own
+ * share one list.
+ *
+ * @param int[] $parents discussion id => the id of the channel it is about, 0 when that is gone
+ * @param array $rooms   channel id => ws_channels row of the channels they are about
+ * @return array discussion id => ws_agent_reach_rows()
+ */
+function ws_agent_reach_rows_map($parents, $rooms)
+{
+    if (empty($parents)) {
+        return array();
+    }
+
+    if (!ws_agents_ready()) {
+        return array_fill_keys(array_keys($parents), array());
+    }
+
+    $ids = array_values(array_unique(array_filter(array_map('intval', array_merge(array_keys($parents), array_values($parents))))));
+    $own_ids = array();
+    $agent_ids = array();
+
+    foreach ((array) db_items("SELECT channel_id, agent_id, allowed, wake_rule, wake_prefix, tier, loop_guard FROM ws_channel_agents
+        WHERE channel_id IN (" . implode(',', $ids) . ")") as $row) {
+        $own_ids[(int) $row['channel_id']][(int) $row['agent_id']] = $row;
+        $agent_ids[(int) $row['agent_id']] = (int) $row['agent_id'];
+    }
+
+    $agents = $agent_ids ? (array) db_items("SELECT * FROM ws_agents
+        WHERE id IN (" . implode(',', $agent_ids) . ") AND status = 'active' AND kind IN ('app', 'model')
+        ORDER BY id") : array();
+
+    // As ws_agent_channel_rows() gives a channel's rows.
+    $allowed = function ($channel_id) use ($own_ids, $agents) {
+        $rows = array();
+
+        foreach (empty($own_ids[$channel_id]) ? array() : $agents as $agent) {
+            $set = $own_ids[$channel_id][(int) $agent['id']] ?? null;
+
+            if ($set && ((int) $set['allowed'] === 1)) {
+                $rows[] = $agent + array('wake_rule' => $set['wake_rule'], 'wake_prefix' => $set['wake_prefix'], 'tier' => $set['tier'], 'loop_guard' => $set['loop_guard']);
+            }
+        }
+
+        return $rows;
+    };
+
+    $room_rows = array();
+    $shared = array();
+    $out = array();
+
+    foreach ($parents as $channel_id => $parent_id) {
+        $parent = $rooms[(int) $parent_id] ?? null;
+
+        if (!isset($room_rows[(int) $parent_id])) {
+            $room_rows[(int) $parent_id] = $parent ? $allowed((int) $parent_id) : array();
+        }
+
+        if (!empty($own_ids[(int) $channel_id])) {
+            $out[$channel_id] = ws_agent_reach_merge($allowed((int) $channel_id), array_keys($own_ids[(int) $channel_id]), $parent, $room_rows[(int) $parent_id]);
+            continue;
+        }
+
+        if (!isset($shared[(int) $parent_id])) {
+            $shared[(int) $parent_id] = ws_agent_reach_merge(array(), array(), $parent, $room_rows[(int) $parent_id]);
+        }
+
+        $out[$channel_id] = $shared[(int) $parent_id];
+    }
+
+    return $out;
+}
+
+/**
  * The raw ws_channel_agents row that decides for an agent in a channel: its
  * own; in a discussion with none, the one of the channel it is about while
  * that channel is not archived (ws_agent_reach_merge()).

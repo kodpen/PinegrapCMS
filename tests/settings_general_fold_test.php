@@ -247,11 +247,11 @@ function test_settings_general_fold_registry_and_search()
 }
 
 // An old address of a field that moved opens its new category on the field;
-// a card's own id stays with the category the address names.
+// a moved card's address opens the card it went to.
 function test_settings_general_fold_moved_field_address()
 {
 	$script = settings_general_fold_test_source('assets/js/backend.src.js');
 
-	pg_assert_contains("!/^(?:pg(?:set|sub)|ws)-/.test(String(section)) && anchors[String(section)]", $script, 'only a field, only one that moved');
-	pg_assert_contains("if (went && known(went[0])) {", $script, 'and only to a category in the list');
+	pg_assert_contains("section = /^(?:pg(?:set|sub)|ws)-/.test(String(section)) ? (gone[1] || '') : section;", $script, 'a field keeps its id, a card takes the new one');
+	pg_assert_contains("if (gone && (gone[0] !== String(key || '')) && known(gone[0])) {", $script, 'and only to a category in the list');
 }

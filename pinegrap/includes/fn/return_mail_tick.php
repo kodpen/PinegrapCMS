@@ -5,7 +5,8 @@
  * The tick "Tell the customer by e-mail" on one return (view_return.php),
  * beside the buttons whose press writes to the buyer: what a press asked for,
  * the tick itself, and the line that says so when the goods had gone to
- * somebody else, for whom the order was a present. Loaded by its callers.
+ * somebody else. Beside it on a refund by hand, "The money did not go to the
+ * buyer": whether the e-mail names the amount. Loaded by its callers.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -31,13 +32,13 @@ function pg_return_mail_asked(array $post)
 }
 
 /**
- * Whom the goods of a return were a present for: the person they were sent
- * to, when that is not the buyer. The delivery's own name comes first; without
+ * Whom the goods of a return went to, when that is not the buyer. The delivery's own name comes first; without
  * one the name given in the cart stands for it, but for the shopper's own word
  * ("myself").
  *
  * @param array|null $state pg_return_delivery_state()
- * @param string     $buyer the billing name
+ * @param string     $buyer pg_return_customer_name(): the billing name, the
+ *                          company after it
  * @return string the name, '' for the buyer's own order
  */
 function pg_return_present_for($state, $buyer)
@@ -53,19 +54,105 @@ function pg_return_present_for($state, $buyer)
         }
     }
 
-    // Nobody to compare with: a name alone does not make a present.
+    // Nobody to compare with: a name alone does not make somebody else.
     if (trim((string) $buyer) === '') {
         return '';
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
 
-    return pg_person_name_same($sent_to, $buyer) ? '' : $sent_to;
+    foreach (explode(' · ', (string) $buyer) as $name) {
+        if (pg_person_name_same($sent_to, $name)) {
+            return '';
+        }
+    }
+
+    return $sent_to;
 }
 
 /**
- * The tick, on unless a refused post had it off, and under it the line for a
- * present; without anybody to write to, the sentence that says so.
+ * Whether the money of a refund went to the buyer, so that the e-mail names
+ * the amount. Through the payment service and as store credit it always did.
+ * Of one recorded by hand the caller says; left unsaid, it did unless the
+ * goods had gone to somebody else.
+ *
+ * @param string    $method driver, manual or credit
+ * @param bool|null $said   what the caller said, null when nothing
+ * @param array     $return pg_return_load()
+ * @return bool
+ */
+function pg_return_refund_to_buyer($method, $said, array $return)
+{
+    if ($method !== 'manual') {
+        return true;
+    }
+
+    if ($said !== null) {
+        return (bool) $said;
+    }
+
+    $order = db_item("SELECT billing_first_name, billing_last_name, billing_company, billing_country FROM orders WHERE id = '" . (int) $return['order_id'] . "'");
+
+    return pg_return_present_for(pg_return_delivery_state($return['order_id'], $return['ship_to_id']), pg_return_customer_name($order)) === '';
+}
+
+/**
+ * What the refund form said of whom the money went to. A form drawn without
+ * the tick says nothing. Pure.
+ *
+ * @param array $post
+ * @return bool|null for pg_return_refund_to_buyer()
+ */
+function pg_return_money_to_buyer_posted(array $post)
+{
+    return empty($post['not_to_buyer_asked']) ? null : empty($post['not_to_buyer']);
+}
+
+/**
+ * The tick "The money did not go to the buyer" of the refund form, shown for
+ * a refund recorded by hand whose e-mail is on.
+ *
+ * @param bool $can_mail pg_return_mail_context() found an address
+ * @param bool $on       whether it stands ticked
+ * @return string HTML
+ */
+function pg_return_not_to_buyer_html($can_mail, $on)
+{
+    if (!$can_mail) {
+        return '';
+    }
+
+    return '
+                        <div id="not_to_buyer_field" class="mt-5">
+                            <input type="hidden" name="not_to_buyer_asked" value="1">
+                            <div class="form-field">
+                                <input class="check" type="checkbox" name="not_to_buyer" id="not_to_buyer" value="1"' . ($on ? ' checked' : '') . ' aria-describedby="not_to_buyer_help" autocomplete="off">
+                                <label class="" for="not_to_buyer">' . h(lang('The money did not go to the buyer')) . '</label>
+                            </div>
+                            <div id="not_to_buyer_help" class="form-text">' . h(lang('When ticked, the e-mail only says that the return is settled. Otherwise it names the amount and the refund reference.')) . '</div>
+                        </div>
+                        <script>
+                            (function () {
+                                var field = document.getElementById("not_to_buyer_field");
+                                var form = field.closest("form");
+                                var tell = document.getElementById("notify");
+
+                                // Only the e-mail of a refund by hand asks it.
+                                var show = function () {
+                                    var way = form.querySelector("[name=refund_method]:checked, [name=refund_method][type=hidden]");
+                                    field.hidden = !tell.checked || !way || (way.value !== "manual");
+                                };
+
+                                form.addEventListener("change", show);
+                                show();
+                            })();
+                        </script>';
+}
+
+/**
+ * The tick, on unless a refused post had it off, and under it the line for
+ * goods that went to somebody else; without anybody to write to, the sentence
+ * that says so.
  *
  * @param bool   $can_mail    pg_return_mail_context() found an address
  * @param bool   $on          whether it stands ticked
@@ -81,7 +168,7 @@ function pg_return_mail_tick_html($can_mail, $on, $present_for)
 
     $present = ((string) $present_for !== '')
         ? '
-                        <div id="notify_help" class="form-text text-break">' . h(lang(array('string' => 'The order was a present for {var:1}. The e-mail goes to the buyer, who paid.', 'vars' => array((string) $present_for)))) . '</div>'
+                        <div id="notify_help" class="form-text text-break">' . h(lang(array('string' => 'The goods went to {var:1}; the e-mail goes to the buyer, who paid.', 'vars' => array((string) $present_for)))) . '</div>'
         : '';
 
     return '

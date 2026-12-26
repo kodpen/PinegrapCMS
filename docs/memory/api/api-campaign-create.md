@@ -13,6 +13,7 @@ module: email_campaign_create
 ## What does a call do?
 - POST /campaigns writes a manual, plain-text campaign kept `paused` (a draft). Nothing is sent. `api_dry_run_stop()` sits before the pick, because the pick may create a contact. A dry run counts instead (`pg_email_campaign_recipient_count()`, writes nothing): `detail.recipients` {total, estimate}, and the call's own 422 when no address is found.
 - POST /campaigns/{id}/schedule moves a paused campaign to `ready` with `send_at` (empty means as soon as the job runs). Any other status is 409 `campaign_not_paused`. The job or Send now does the sending, and `campaign.sent` follows when the campaign completes (`api-sms-campaigns.md`).
+- A field the campaign cannot fill (`^^key_code^^`) is refused by neither call: `unfilled_fields` in the answer and in a dry run's `detail` names it (`ui/campaign-fields-not-filled.md`).
 
 ## Why no HTML campaign over the API?
 - The screen checks the page with `check_view_access()` and renders it with `get_page_content()`, and both read the logged-in panel session (`USER_ROLE`, `USER_LOGGED_IN`), which an API caller does not have. HTML through the API waits until that is settled; until then such a campaign is made on the screen.
