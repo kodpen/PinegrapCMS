@@ -16,7 +16,8 @@ description: Which papers and files made from an ERP account's statement show a 
 - An account in another currency has the same lines in it (`erp_statement_pdf_own_rows()`). A deposit in a third currency is in brackets, adds nothing, and gets no "held before" line there.
 
 ## What happens past 400 movements?
-- `erp_statement_pdf_fold()` cuts each part by itself: the earliest payments go into the opening balance, the earliest deposits into the line "Deposits held before the movements below". The deposits take at most half of the room while the payments need it. The note under the table counts both.
+- The statement's PDF and the reconciliation letter fold by one rule, `erp_statement_fold()` (`includes/erp/statement_fold.php`): each part is cut by itself, the earliest payments go into the opening balance, the earliest deposits into the line "Deposits held before the movements below". The deposits take at most half of the room while the payments need it. The note under the table counts both.
+- Only the limit is each paper's own (`ERP_STATEMENT_PDF_MAX_ROWS`, `ERP_RECONCILIATION_MAX_ROWS`, both 400). A new paper of the same rows calls this function and `erp_statement_fold_sentence()`.
 
 ## What does an account without a deposit cost?
 - Nothing: whether it has one is read with the account (`has_deposit`, `erp_statement_pdf_account()`), no query more, and the PDF is the same bytes.

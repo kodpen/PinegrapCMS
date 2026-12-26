@@ -20,7 +20,7 @@ description: The ERP reconciliation letter asks for the debt and each held depos
 - Nothing records it: the reply comes by e-mail or on paper. `erp_reconciliation_log.balance_base` of a letter sent is the ledger's balance, as before; the kept PDF shows the sums. A letter already sent stays as it went.
 
 ## What happens past 400 movements?
-- `erp_reconciliation_fold()` cuts the payments and the deposits each by itself, as `erp_statement_pdf_fold()` does. Before, the earliest rows were cut whatever they were: with 420 deposits the line "Total owed, without the deposits" was gone and the opening balance held a part of the deposits.
+- The payments and the deposits are cut each by itself, by the statement PDF's rule (`erp-statement-papers-held-deposit.md`). Before, the earliest rows were cut whatever they were: with 420 deposits the line "Total owed, without the deposits" was gone and the opening balance held a part of the deposits.
 
 Tests: `tests/erp_reconciliation_two_sums_test.php`.
 
