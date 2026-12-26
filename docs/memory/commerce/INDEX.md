@@ -1080,7 +1080,8 @@
 - product-picture-fetched.md: What happens to a product picture given as an address on another site, by Import Products or the Site API? The general job fetches it into Files: waiting list, place, tries, failures [decision: here]
 - product-picture-other-site-places.md: What do the cart, orders, structured data, RSS feed, API and counter sale do with a product picture whose address is on another site? The gallery, the share picture, a GET sent back as a PATCH
 - product-picture-other-site.md: How is a product picture given as an address on another site (a CDN) drawn and sent? As it is, through pg_product_picture_url(): feeds, marketplaces, API, e-mails, pages
-- product-pictures-order-alt.md: A product's pictures: the one writer and the ordered reader of products_images_xref, the order and alt text columns, what copies, the API and the Workspace keep, what is left for the shop
+- product-picture-text-shop.md: Where the shop prints a product picture's alt text (#21605): the reader, the pass by the picture's address, scripts, product data, share card, translation; what is left out
+- product-pictures-order-alt.md: A product's pictures: the one writer and the ordered reader of products_images_xref, the order and alt text columns, what copies, the API and the Workspace keep
 - product-preorder-hunt.md: Bug hunt of product pre-order (2026-12-04): what was fixed, what read clean, what was left
 - product-preorder.md: Product pre-order (11.0.151, PR #5550): columns, the date an order line keeps (11.0.313, #13255), back order path, when it runs, tokens and notes, arrival date bound, hourly end, API field [decision: decisions-made-schema-63.md]
 - product-price-bound-and-export.md: Catalog Manager and Edit Selected refuse a price past PG_PRODUCT_PRICE_MAX instead of MySQL's silent cut; the Catalog Manager export leaves the Recycle Bin out (#4441, #4443, PR #4515)
