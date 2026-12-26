@@ -1871,7 +1871,8 @@ function pg_privacy_erase_order_ids(array $scope)
  *                contact_ids, emails, tokens, phones, order_ids,
  *                form_ids, of which gone_form_ids are deleted and
  *                kept_form_ids stay with other people's answers (threads,
- *                pg_privacy_kept_threads()), account_ids,
+ *                pg_privacy_kept_threads()), shared_row_ids (rows another
+ *                record keeps, pg_privacy_erase_form_scope()), account_ids,
  *                conversation_ids, file_ids,
  *                return_ids, audit_ids, cell_ids, revision_form_ids,
  *                wtable_row_ids, wtable_bin_ids, wtable_added_ids,
@@ -2134,20 +2135,42 @@ function pg_privacy_erase_scope(array $found)
 /**
  * The scope lists of a person's submissions: with them the records their
  * Record rows fields list, which go with a submission as when it is deleted,
- * and which of them stay with other people's answers.
+ * and which of them stay with other people's answers. A row that a record
+ * outside the scope lists too stays with that record, whole, whoever made it:
+ * it is no part of the scope and is named in shared_row_ids.
  *
  * @param int[]    $form_ids
  * @param int[]    $user_ids the person's accounts
  * @param string[] $actors   the person's Fediverse accounts
- * @return array  form_ids, gone_form_ids, kept_form_ids, threads
+ * @return array  form_ids, gone_form_ids, kept_form_ids, shared_row_ids, threads
  */
 function pg_privacy_erase_form_scope(array $form_ids, array $user_ids, array $actors = array())
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_kept_threads.php');
 
-    while ($form_ids && ($rows = pg_coll_rows_held_ids($form_ids))) {
-        $form_ids = array_merge($form_ids, $rows);
-    }
+    $own = $form_ids;
+    $shared = array();
+
+    // A row that stays keeps the rows it lists itself, so the list is made
+    // anew without it until no more of them stay.
+    do {
+        $form_ids = array_diff($own, $shared);
+
+        while ($form_ids && ($rows = array_diff(pg_coll_rows_held_ids($form_ids) ?: array(), $shared))) {
+            $form_ids = array_merge($form_ids, $rows);
+        }
+
+        $stay = pg_coll_rows_shared_ids($form_ids);
+
+        // Not known which rows stay: only the submissions themselves go.
+        if ($stay === false) {
+            $form_ids = array_diff($own, $shared);
+            break;
+        }
+
+        $stay = array_diff($stay, $shared);
+        $shared = array_merge($shared, $stay);
+    } while ($stay);
 
     $form_ids = _pg_privacy_export_ids($form_ids);
     $threads = pg_privacy_kept_threads($form_ids, $user_ids, $actors);
@@ -2156,6 +2179,7 @@ function pg_privacy_erase_form_scope(array $form_ids, array $user_ids, array $ac
         'form_ids'      => $form_ids,
         'gone_form_ids' => array_values(array_diff($form_ids, array_keys($threads['kept']))),
         'kept_form_ids' => array_values(array_intersect($form_ids, array_keys($threads['kept']))),
+        'shared_row_ids' => _pg_privacy_export_ids($shared),
         'threads'       => $threads,
     );
 }
