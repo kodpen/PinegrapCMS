@@ -165,7 +165,7 @@ function pg_return_exchange_difference_charged($difference, $include, $charged, 
  * @param int   $now
  * @return array|null null where the card has no place: a marketplace's order,
  *                    a counter sale, an order that is gone, a database not
- *                    updated yet. Else first (pg_order_follow_first()), plan,
+ *                    updated yet. Else return_id, first (pg_order_follow_first()), plan,
  *                    sale and earlier (pg_return_exchange_order_price()),
  *                    worth, charged (delivery), refusal (plain text, '' when
  *                    an order can be made) and lines: order item id => id,
@@ -207,7 +207,8 @@ function pg_return_exchange_order_read($return, $now)
     foreach ((array) $return['items'] as $item) {
         $id = (int) $item['order_item_id'];
 
-        if (!isset($first['lines'][$id])) {
+        // A set whose every part the buyer kept did not come back.
+        if (!isset($first['lines'][$id]) || isset($plan['kept']['whole'][$id])) {
             continue;
         }
 
@@ -262,6 +263,7 @@ function pg_return_exchange_order_read($return, $now)
     $held = pg_refund_attempt_open($order_id);
 
     return array(
+        'return_id' => (int) $return['id'],
         'first'   => $first,
         'plan'    => $plan,
         'lines'   => $lines,
@@ -309,6 +311,10 @@ function pg_return_exchange_order_refusal($return, array $plan, array $lines, $m
 
     if (((int) $plan['estimate'] > 0) && ((int) $plan['credit_remaining'] <= 0)) {
         return lang('The money of this order went back already, so the return cannot pay for another one.');
+    }
+
+    if (!$lines && !empty($plan['kept']['whole'])) {
+        return lang('The buyer kept every part of these products, so nothing came back to exchange.');
     }
 
     if (!array_filter(array_column($lines, 'exchanges'))) {

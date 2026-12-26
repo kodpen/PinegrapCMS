@@ -270,7 +270,10 @@ function pg_return_exchange_commission($order_id, array $first, array $read, arr
 
     if ($stands > 0) {
         $back = array_column($read['lines'], 'quantity', 'id');
-        $commission -= pg_order_commission(pg_return_exchange_commission_lines((int) $order['id'], $back), $rate,
+        // What the buyer kept of a returned set stays in the first order's.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept.php');
+        $kept = pg_return_kept_shares((int) $order['id'], (int) $read['return_id']);
+        $commission -= pg_order_commission(pg_return_exchange_commission_lines((int) $order['id'], $back, $kept), $rate,
             (int) $order['discount'], (int) $order['subtotal'], (int) $order['gift_card_discount'], (int) $order['total'] - (int) $order['surcharge'], $include);
     }
 
@@ -282,9 +285,10 @@ function pg_return_exchange_commission($order_id, array $first, array $read, arr
  *
  * @param int        $order_id
  * @param array|null $back order item id => how many of it count; null for all
+ * @param array      $kept order item id => the part of its worth left out, 0 to 1
  * @return array
  */
-function pg_return_exchange_commission_lines($order_id, $back = null)
+function pg_return_exchange_commission_lines($order_id, $back = null, array $kept = array())
 {
     $lines = array();
 
@@ -297,7 +301,12 @@ function pg_return_exchange_commission_lines($order_id, $back = null)
         $counted = ($back === null) ? $quantity : min($quantity, (int) ($back[(int) $line['id']] ?? 0));
 
         if ($counted > 0) {
-            $lines[] = array('quantity' => $counted, 'tax_total' => (int) round((int) $line['tax_total'] * $counted / $quantity)) + $line;
+            $share = 1 - (float) ($kept[(int) $line['id']] ?? 0);
+            $lines[] = array(
+                'quantity'  => $counted,
+                'price'     => (int) round((int) $line['price'] * $share),
+                'tax_total' => (int) round((int) $line['tax_total'] * $share * $counted / $quantity),
+            ) + $line;
         }
     }
 

@@ -183,7 +183,7 @@ function order_return_paid_test_commission($steps)
 		$sums = array("discount" => 0, "subtotal" => 11000, "total" => 11908);
 		$earned = function ($worth, $left, $code = "ADA") use ($first, $sums) {
 			$first["order"]["affiliate_code"] = $code;
-			$got = pg_return_exchange_commission(6, $first, array("worth" => $worth, "plan" => array("credit_remaining" => $left), "lines" => array(array("id" => 50, "quantity" => 1))), $sums);
+			$got = pg_return_exchange_commission(6, $first, array("return_id" => 0, "worth" => $worth, "plan" => array("credit_remaining" => $left), "lines" => array(array("id" => 50, "quantity" => 1))), $sums);
 			return array($got["affiliate_code"], $got["commission"], $got["taken_back"]);
 		};
 		' . $steps;
@@ -220,7 +220,7 @@ function test_return_exchange_affiliate_of_two_lines_earns_the_difference()
 		$two = $first;
 		$two["order"]["subtotal"] = 20000;
 		$two["order"]["total"] = 21650;
-		$read = array("worth" => 10825, "plan" => array("credit_remaining" => 21650), "lines" => array(array("id" => 50, "quantity" => 1)));
+		$read = array("return_id" => 0, "worth" => 10825, "plan" => array("credit_remaining" => 21650), "lines" => array(array("id" => 50, "quantity" => 1)));
 		$out = array(pg_return_exchange_commission(6, $two, $read, $sums)["commission"]);
 		db("UPDATE order_items SET price = 9000, tax_total = 743 WHERE order_id = 6");
 		$cheaper = pg_return_exchange_commission(6, $two, $read, array("discount" => 0, "subtotal" => 9000, "total" => 9743));

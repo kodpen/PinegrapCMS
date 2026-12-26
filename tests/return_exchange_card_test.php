@@ -128,6 +128,7 @@ function test_return_exchange_card_says_why_no_order_can_be_made()
 	pg_assert_contains('went back already', $say(array(), array('credit_remaining' => 0)));
 	pg_assert_same('', $say(array(), array('estimate' => 0, 'credit_remaining' => 0)));
 	pg_assert_contains('another size or colour', $say(array(), array(), false, array(12 => $lines[12])));
+	pg_assert_contains('kept every part', $say(array(), array('kept' => array('whole' => array(12 => 3190))), false, array()));
 }
 
 // The press keeps why the goods came back in the new order's staff note.
@@ -141,4 +142,36 @@ function test_return_exchange_press_says_why_the_goods_came_back()
 	pg_assert_same($size, pg_return_exchange_reason_words(array('reason' => 'size', 'customer_note' => null)));
 	pg_assert_same('Too small', pg_return_exchange_reason_words(array('reason' => '', 'customer_note' => 'Too small')));
 	pg_assert_same('', pg_return_exchange_reason_words(array('reason' => 'gone')));
+}
+
+// What the buyer kept of a returned set stays in the first order's commission:
+// 100.00 of which 30% was kept is 70.00 that came back.
+function test_return_exchange_commission_leaves_what_the_buyer_kept()
+{
+	require_once(__DIR__ . '/helpers/php_run.php');
+	$run = pg_test_php_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+function db_items($sql) { return array(
+    array('id' => '7', 'quantity' => '2', 'price' => '10000', 'tax_total' => '1650', 'commissionable' => '1', 'commission_rate_limit' => '0', 'donation' => '0'),
+    array('id' => '8', 'quantity' => '1', 'price' => '5000', 'tax_total' => '413', 'commissionable' => '1', 'commission_rate_limit' => '0', 'donation' => '0'),
+); }
+require $pg_dir . '/includes/fn/return_exchange_press.php';
+$read = function ($lines) { return array_map(function ($line) { return array($line['quantity'], $line['price'], $line['tax_total']); }, $lines); };
+echo json_encode(array(
+    $read(pg_return_exchange_commission_lines(1)),
+    $read(pg_return_exchange_commission_lines(1, array(7 => 1))),
+    $read(pg_return_exchange_commission_lines(1, array(7 => 1), array(7 => 0.3))),
+));
+PHP
+	);
+
+	if ($run === null) {
+		pg_assert_true(true, 'PHP cannot be started again here');
+
+		return;
+	}
+
+	pg_assert_same(array(array(2, 10000, 1650), array(1, 5000, 413)), $run[0], 'all of it');
+	pg_assert_same(array(array(1, 10000, 825)), $run[1], 'the units that came back');
+	pg_assert_same(array(array(1, 7000, 578)), $run[2], 'without the kept part');
 }
