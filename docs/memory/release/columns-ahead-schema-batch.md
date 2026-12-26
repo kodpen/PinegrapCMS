@@ -7,15 +7,12 @@ description: Tables and columns 2026.11.0 adds in one PR (#21213) before the job
 | Table and column | Approved | Reader |
 |---|---|---|
 | `erp_account_transactions.held_deposit` | poll 495 | #20387 |
-| `erp_invoice_items.unit_price_fine`, `erp_account_prices.price_fine`; `erp_product_costs.avg_cost_fine`, `last_cost_fine`, `erp_stock_moves.unit_cost_fine` | polls 512; 513 | #20596 |
-| `erp_cash_accounts.swift_code`, `routing_code` | poll 517 | #20607 |
 | `products.maximum_quantity_scope`, `maximum_quantity_days` | poll 521 | #20642 |
 | table `calendar_event_products`; `calendar_events.reservations_close_minutes` | polls 503, 508 | #20779 |
 | tables `order_withdrawals`, `order_withdrawal_items`; `order_returns.withdrawal_id`; `products.withdrawal_exempt` | poll 492 | #20780 |
 | table `email_confirmations` | poll 527 | #20801 |
 | `order_returns.exchange_order_id`; `orders.follows_order_id` (indexed), `follows_kind` | poll 496 | the next steps of `plans/order-exchanges.md` |
 | `orders.key_code` | poll 530 | #20851 |
-| `forms.made_by_order_item_id` (indexed) | poll 494 | #20878 |
 | `orders.tax_number`, `tax_office` | poll 484 | #20880 |
 | table `erp_invoice_tax_parts` | poll 540 | #20906 |
 | `ws_agents.hourly_max` | architect, `decisions-made-schema-121.md` | #21106 |
