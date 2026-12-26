@@ -154,6 +154,7 @@ if (S::$in['door'] === 'link') {
 	define('REMEMBER_ME', false);
 
 	require_once __DIR__ . '/sqlite.php';
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php';
 	S::$pdo = pg_test_sqlite(array('UNIX_TIMESTAMP' => function () { return 900; }));
 	$_SESSION['software'] += S::$in['session'] ?? array();
 	S::$pdo->exec("CREATE TABLE contacts (id INTEGER PRIMARY KEY, first_name TEXT, last_name TEXT, email_address TEXT, opt_in TEXT, mobile_phone TEXT DEFAULT '', company TEXT DEFAULT '', timestamp INT)");
