@@ -1374,13 +1374,16 @@ function pg_subscription_renewal_recipient_sql($district)
  * them. An uploaded file is shared: deleting one keeps a file another answer
  * holds. Placeholders: pg_subscription_renewal_answers_params(). Pure.
  *
+ * @param bool $parts form_data has the part_product_id column
  * @return string
  */
-function pg_subscription_renewal_answers_sql()
+function pg_subscription_renewal_answers_sql($parts)
 {
-    return "INSERT INTO form_data (order_id, order_item_id, ship_to_id, form_field_id, data, file_id, quantity_number, name, type)
+    $part = $parts ? ', part_product_id' : '';
+
+    return "INSERT INTO form_data (order_id, order_item_id, ship_to_id, form_field_id, data, file_id, quantity_number, name, type" . $part . ")
         SELECT ?, CASE WHEN order_item_id > 0 THEN ? ELSE 0 END, CASE WHEN ship_to_id > 0 THEN ? ELSE 0 END,
-            form_field_id, data, file_id, quantity_number, name, type
+            form_field_id, data, file_id, quantity_number, name, type" . $part . "
         FROM form_data
         WHERE (order_item_id = ?) OR ((order_item_id = 0) AND (ship_to_id > 0) AND (ship_to_id = ?))
         ORDER BY id";
@@ -1595,7 +1598,7 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
     pg_order_line_tax_parts_save($order_id, array($line_id => array('rate' => pg_subscription_renewal_line_rate($item, $figures), 'place' => $place)),
         array($line_id => $figures['tax']), pg_order_money_step($order_id));
 
-    db_q(pg_subscription_renewal_answers_sql(), pg_subscription_renewal_answers_params($answered, $order_id, $ship_to_id, $line_id)) or output_error('Query failed.');
+    db_q(pg_subscription_renewal_answers_sql(pg_schema_has('form_data', 'part_product_id')), pg_subscription_renewal_answers_params($answered, $order_id, $ship_to_id, $line_id)) or output_error('Query failed.');
 
     $result = db_q(pg_order_lines_sql(), array((string) $order_id)) or output_error('Query failed.');
     $lines = array();

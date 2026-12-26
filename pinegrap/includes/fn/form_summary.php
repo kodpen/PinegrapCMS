@@ -8,6 +8,9 @@
  * order, shaped by the field's kind (pg_cf_field_kind()):
  *
  *   number   a rating or a scale: answers, average, a count per value
+ *   total    a number box: the total, the average, the smallest, the largest,
+ *            how many left it empty or wrote no number
+ *            (includes/fn/form_number_box.php)
  *   choice   a list, a radio group, check boxes, a picture choice: a count
  *            per option, an "Other" option as one bar with its latest texts
  *   table    the rows of one table question together: a count per column
@@ -25,7 +28,7 @@
  * never by loading the submissions: one query for the fields, one for their
  * options, one for the submission total, one for the answer counts of the
  * fields that are not counted by their values (a text, a date, check boxes),
- * one for a number, a choice, a ranking or a text field, one for an "Other"
+ * one for a number, a total, a choice, a ranking or a text field, one for an "Other"
  * option's texts and one for a table's answers.
  *
  * Loaded where it is needed (require_once), not by functions.php.
@@ -41,6 +44,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_number_box.php');
 
 // How many latest answers a text field's entry carries, and how many
 // characters of each are read.
@@ -60,7 +64,7 @@ function pg_form_summary_latest_length()
  * control's type for a kind it does not know). Pure.
  *
  * @param array $kind pg_cf_field_kind()'s answer
- * @return string number|choice|table|ranking|text|count
+ * @return string number|total|choice|table|ranking|text|count
  */
 function pg_form_summary_shape($kind)
 {
@@ -68,6 +72,10 @@ function pg_form_summary_shape($kind)
 
     if (($is === 'rating') || ($is === 'scale')) {
         return 'number';
+    }
+
+    if ($is === 'number') {
+        return 'total';
     }
 
     if (in_array($is, array('pick list', 'radio button', 'check box', 'picture'), true)) {
@@ -188,7 +196,7 @@ function pg_form_summary_answered_sql()
  * @param array     $filter   pg_submitted_form_list_filter()'s answer
  * @param int|int[] $page_ids
  * @param int[]     $counted  the fields whose answers are counted apart
- * @return array keys total, answers (null without a field to count),
+ * @return array keys total, page_totals, answers (null without a field to count),
  *               values, latest, ranks, other, table
  */
 function pg_form_summary_queries($filter, $page_ids, array $counted = array())
@@ -200,6 +208,11 @@ function pg_form_summary_queries($filter, $page_ids, array $counted = array())
     return array(
         'total' => array(
             'sql' => 'SELECT COUNT(*) AS total ' . $plain['sql'],
+            'params' => $plain['params'],
+        ),
+        // Of a form name's pages, for a field that only some of them ask.
+        'page_totals' => array(
+            'sql' => 'SELECT forms.page_id AS page_id, COUNT(*) AS submissions ' . $plain['sql'] . ' GROUP BY forms.page_id',
             'params' => $plain['params'],
         ),
         'answers' => $counted ? array(
@@ -322,7 +335,7 @@ function pg_form_summary_other_query($query, $ids, $labels)
  * @param int[] $page_ids the pages, the first page's order first
  * @param array $fields   form_fields rows with page_id, in each page's order
  * @return array the first row of each name, with `ids` (its id first, then
- *               its namesakes' ids) and `earlier`, the values their options
+ *               its namesakes' ids), `pages` (the pages it stands on) and `earlier`, the values their options
  *               had (pg_cf_option_earlier())
  */
 function pg_form_summary_merge($page_ids, $fields)
@@ -349,6 +362,7 @@ function pg_form_summary_merge($page_ids, $fields)
 
             if (($key !== '') && isset($names[$key])) {
                 $out[$names[$key]]['ids'][] = (int) $field['id'];
+                $out[$names[$key]]['pages'][] = $page_id;
                 $out[$names[$key]]['earlier'] += pg_cf_option_earlier($field);
 
                 if (empty($field['retired'])) {
@@ -359,6 +373,7 @@ function pg_form_summary_merge($page_ids, $fields)
             }
 
             $field['ids'] = array((int) $field['id']);
+            $field['pages'] = array($page_id);
             $field['earlier'] = pg_cf_option_earlier($field);
             $out[] = $field;
 
@@ -772,13 +787,17 @@ function pg_form_summary_like_start($text)
  *   run    callable($sql, $params) => list of rows or false; db_q() by default
  *   filter pg_submitted_form_list_filter()'s answer; the viewer's by default
  *   rules  whether form_fields.rules exists; read by default
+ *   waits  callable($page_ids) => whether a design may hold a number box its
+ *          rows do not tell; pg_form_number_box_waits() beside the default run
  *
  * @param array            $user     the viewer (validate_user())
  * @param int|int[]|string $page_ids the form's page, or a form name's pages
  * @param array            $deps
- * @return array array('submissions' => int, 'fields' => list of entries:
+ * @return array array('submissions' => int, 'waits' => the totals of its number
+ *               boxes come with the next save of the design, 'fields' => list of entries:
  *               id, ids, name, label, title, kind, shape, answers, and by
- *               shape values + average + scale + from + look (number), options
+ *               shape values + average + scale + from + look (number), the
+ *               figures of pg_form_number_totals() + empty (total), options
  *               (choice, with other_latest beside an "Other" bar), columns
  *               + rows (table), ranks (ranking), latest (text), lengths +
  *               shortest + longest + average as stored values (duration))
@@ -789,7 +808,7 @@ function pg_form_summary($user, $page_ids, array $deps = array())
     $filter = isset($deps['filter']) ? $deps['filter'] : pg_submitted_form_list_filter($user);
     $rules = array_key_exists('rules', $deps) ? (bool) $deps['rules'] : pg_schema_has('form_fields', 'rules');
     $pages = pg_form_summary_page_ids($page_ids);
-    $out = array('submissions' => 0, 'fields' => array());
+    $out = array('submissions' => 0, 'waits' => false, 'fields' => array());
 
     if (!$pages) {
         return $out;
@@ -809,15 +828,24 @@ function pg_form_summary($user, $page_ids, array $deps = array())
 
     foreach ($fields as $i => $field) {
         $fields[$i]['_kind'] = pg_cf_field_kind($field);
+        $collection_kind = pg_coll_field_kind($field['collection_kind'] ?? '', (string) ($field['type'] ?? ''));
+        $unit = pg_duration_unit($collection_kind);
+
+        // A collection's Number field is one too; a code is none.
+        if ($collection_kind === 'number') {
+            $fields[$i]['_kind'] = array('is' => 'number');
+        } elseif (($collection_kind !== '') && ($fields[$i]['_kind']['is'] === 'number')) {
+            $fields[$i]['_kind'] = array('is' => (string) $field['type']);
+        }
+
         $fields[$i]['_shape'] = pg_form_summary_shape($fields[$i]['_kind']);
-        $unit = pg_duration_unit(pg_coll_field_kind($field['collection_kind'] ?? '', (string) ($field['type'] ?? '')));
 
         if ($unit !== '') {
             $fields[$i]['_kind'] = array('is' => 'duration', 'unit' => $unit);
             $fields[$i]['_shape'] = 'duration';
         }
 
-        $by_values = in_array($fields[$i]['_shape'], array('number', 'choice', 'table', 'ranking'), true);
+        $by_values = in_array($fields[$i]['_shape'], array('number', 'total', 'choice', 'table', 'ranking'), true);
 
         if (!$by_values || pg_form_summary_multiple($field)) {
             $counted = array_merge($counted, $field['ids']);
@@ -840,6 +868,20 @@ function pg_form_summary($user, $page_ids, array $deps = array())
     // With no submission every count is 0: no query over the answers.
     $live = ($out['submissions'] > 0);
     $answers = array();
+    $waits = $deps['waits'] ?? (isset($deps['run']) ? null : 'pg_form_number_box_waits');
+
+    if ($live && $waits && in_array('text', array_column($fields, '_shape'), true)) {
+        $out['waits'] = (bool) $waits($pages);
+    }
+
+    // How many submissions were asked a number box: the ones of the pages it
+    // stands on.
+    $asked = array();
+
+    if ($live && (count($pages) > 1) && in_array('total', array_column($fields, '_shape'), true)) {
+        $rows = $run($queries['page_totals']['sql'], $queries['page_totals']['params']);
+        $asked = is_array($rows) ? array_column($rows, 'submissions', 'page_id') : array();
+    }
 
     if ($live && $queries['answers']) {
         $rows = $run($queries['answers']['sql'], $queries['answers']['params']);
@@ -884,7 +926,7 @@ function pg_form_summary($user, $page_ids, array $deps = array())
         );
 
         $values = array();
-        $by_values = in_array($shape, array('number', 'choice', 'table'), true);
+        $by_values = in_array($shape, array('number', 'total', 'choice', 'table'), true);
 
         if ($live && $by_values) {
             $query = pg_form_summary_for_fields($queries['values'], $ids);
@@ -913,6 +955,10 @@ function pg_form_summary($user, $page_ids, array $deps = array())
             if (!in_array($id, $counted, true)) {
                 $entry['answers'] = (int) array_sum(array_column($entry['values'], 'count'));
             }
+        } elseif ($shape === 'total') {
+            $entry = array_merge($entry, pg_form_number_totals($values, $deps['comma'] ?? null));
+            $total = (count($pages) > 1) ? (int) array_sum(array_intersect_key($asked, array_flip($field['pages']))) : $out['submissions'];
+            $entry['empty'] = max(0, $total - $entry['answers']);
         } elseif (($shape === 'choice') || ($shape === 'table')) {
             $other = ($shape === 'choice') ? pg_cf_field_other($field) : null;
             $entry['options'] = pg_form_summary_choice($field_options, $values, $count, $other, $field['earlier']);
@@ -1145,6 +1191,33 @@ function pg_form_summary_card_body($entry, $list_url)
 
             return $html . '</ul>';
 
+        case 'total':
+            $places = (int) $entry['places'];
+            $html = '<p class="pg-figure-value">' . h(pg_form_number_shown($entry['total'], $places)) . ' <small class="pg-text-meta">' . h(lang('in total')) . '</small></p>'
+                . '<ul class="list-unstyled mb-0 pg-form-summary-bars">';
+
+            foreach (array(
+                array(lang('Average'), pg_form_number_shown($entry['average'], 2)),
+                array(lang('Smallest'), pg_form_number_shown($entry['smallest'], $places)),
+                array(lang('Largest'), pg_form_number_shown($entry['largest'], $places)),
+                array(lang('Left empty'), pg_format_number($entry['empty'], 0)),
+            ) as $line) {
+                $html .= '<li class="pg-form-summary-bar-line"><span class="pg-text-2">' . h($line[0]) . '</span><span class="pg-text-meta pg-tabular">' . h($line[1]) . '</span></li>';
+            }
+
+            $html .= '</ul>';
+
+            if ($entry['unread'] > 0) {
+                $html .= '<p class="pg-text-meta mt-3 mb-0">' . h(lang(array('string' => '{var:1} answer{suffix:1} left out: not written as a number.', 'vars' => (int) $entry['unread'], 'suffix' => 's'))) . '</p>';
+            }
+
+            // Whoever typed 1.000 for a thousand finds out why it counts as 1.
+            if ($entry['points'] > 0) {
+                $html .= '<p class="pg-text-meta mt-3 mb-0">' . h(lang(array('string' => 'A point is read as the decimal mark: {var:1} answer{suffix:1} written like {var:2}.', 'vars' => array((int) $entry['points'], $entry['point']), 'suffix' => array(((int) $entry['points'] === 1) ? '' : 's')))) . '</p>';
+            }
+
+            return $html;
+
         case 'choice':
             $html = '<ul class="list-unstyled mb-0 pg-form-summary-bars">';
 
@@ -1274,6 +1347,10 @@ function pg_form_summary_cards_html($summary, $period, $list_url = 'view_submitt
             . h($count ? lang('This form has no question to sum up.')
                 : ($incomplete ? lang('The summary counts sent submissions only, and the Status filter shows incomplete ones.') : lang('No submissions in this period.')))
             . '</div></div>';
+    }
+
+    if (!empty($summary['waits'])) {
+        $html .= '<p class="pg-text-meta mb-5">' . h(lang('If this form has number boxes, their totals come once its design is saved again.')) . '</p>';
     }
 
     $html .= '<div class="row row-cols-1 lg:row-cols-2 g-7">';

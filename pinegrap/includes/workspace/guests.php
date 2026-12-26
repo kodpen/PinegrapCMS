@@ -2240,7 +2240,7 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
  * @param array $poll  ws_polls_map() entry
  * @param bool  $agent the poll's message is an agent's
  * @param int   $now
- * @return array id, readonly, withdrawn, multiple, anonymous, closed, closes, voters, voted, options
+ * @return array id, readonly, withdrawn, question, multiple, anonymous, closed, closes, voters, voted, options
  */
 function ws_guest_poll_view($poll, $agent, $now)
 {
@@ -2270,6 +2270,8 @@ function ws_guest_poll_view($poll, $agent, $now)
         // An agent's question is the team's to answer (ws_guest_vote()).
         'readonly'  => (bool) $agent || $withdrawn,
         'withdrawn' => $withdrawn,
+        // An agent question is called a question (ws_poll_withdrawn_text()).
+        'question'  => !empty($poll['agent_question']),
         'multiple'  => !empty($poll['multiple']),
         'anonymous' => !empty($poll['anonymous']),
         'closed'    => $closed,
@@ -3091,6 +3093,7 @@ function ws_guest_page_strings()
         'poll_closes'  => ws_js_template('Closes {var:1}', 1),
         'poll_multiple' => lang('You can choose more than one.'),
         'poll_taken_back' => lang('The asker took this poll back.'),
+        'question_taken_back' => lang('The question was taken back.'),
         'poll_other'   => lang('Write your own answer'),
         'poll_other_shown' => lang('Your words are shown to everyone without your name.'),
         'approval'     => lang('Approval request'),
