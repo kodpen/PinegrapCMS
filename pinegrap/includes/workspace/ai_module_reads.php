@@ -643,8 +643,13 @@ function ws_ai_module_reads_read($row, $asker, $args)
     $route['path_values'] = $path['values'];
     // The amounts are written before the answer is measured and fitted.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
-    $run = function ($query) use ($route, $effective, $key) {
-        return ws_ai_money_run(ws_report_ai_route_run($route, $query, $effective), $key);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_numbers.php');
+    $readable = ws_ai_readable_types($asker);
+    $run = function ($query) use ($route, $effective, $key, $readable) {
+        $done = ws_ai_money_run(ws_report_ai_route_run($route, $query, $effective), $key);
+        $done['body'] = ws_ai_record_numbered($done['body'], $readable);
+
+        return $done;
     };
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_draft_reads.php');
     $drafts = ws_ai_draft_reads_asked($row, $args);

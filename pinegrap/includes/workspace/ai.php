@@ -6995,6 +6995,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
     $kinds = ws_record_ai_kinds($row, $asker);
     $readable += $kinds;
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_numbers.php');
+    // A note's and a table row's own words are no names of records.
+    $numbered = in_array($args['type'] ?? '', array('note', 'table_row'), true) ? array() : $readable;
 
     switch ($name) {
         case 'read_talk':
@@ -7073,7 +7076,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
             }
 
             if (isset($kinds[$type])) {
-                return ws_ai_money_rows(ws_record_ai_search($asker, $state, $type, array_values(array_unique($tries)), $row));
+                return ws_ai_record_numbered(ws_ai_money_rows(ws_record_ai_search($asker, $state, $type, array_values(array_unique($tries)), $row)), $numbered);
             }
 
             // Tasks, calendar events and plan items by their filters
@@ -7143,7 +7146,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_note.php');
 
             if (isset($kinds[$type])) {
-                $read = ws_ai_money_rows(ws_record_ai_read($asker, $state, $type, (int) ($args['id'] ?? 0), $row));
+                $read = ws_ai_record_numbered(ws_ai_money_rows(ws_record_ai_read($asker, $state, $type, (int) ($args['id'] ?? 0), $row)), $numbered);
 
                 return in_array($type, array('gift_card', 'commission', 'cart_quote'), true) ? ws_ai_record_noted($read, $type, (int) ($args['id'] ?? 0), ws_ai_record_reads($row, $asker)) : $read;
             }
