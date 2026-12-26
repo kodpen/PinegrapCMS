@@ -1000,7 +1000,7 @@ function erp_price_typed_figure($typed)
  * A typed unit price as an exact price; '0' for an empty box. Never rounded:
  * a figure with more than ERP_PRICE_DECIMALS decimals is null, and
  * erp_price_decimals_refusal() with that limit says why. The twin is
- * typedPrice() in assets/js/erp_invoice_editor.js.
+ * pgPriceBox.read() in assets/js/pg_price_box.js.
  *
  * @param mixed $typed  the text of the box; a number is taken as it is
  * @return string|null  null too for what is no figure (erp_typed_price_ok())
@@ -1250,8 +1250,8 @@ function erp_price_out($price, $currency)
 /**
  * An exact price as a box is filled with it: the site's decimal mark and no
  * grouping, so erp_price_typed() reads the same price back. The exact price
- * itself would not do: "1.085" is 1085 where a comma is written. The twin is
- * priceInput() in assets/js/erp_invoice_editor.js.
+ * itself would not do: "1.085" is 1085 where a comma is written. A box that
+ * assets/js/pg_price_box.js writes out is filled with erp_price_box_text().
  *
  * @param string $price
  * @param string $currency

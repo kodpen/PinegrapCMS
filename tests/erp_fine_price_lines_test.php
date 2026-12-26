@@ -124,11 +124,11 @@ function test_erp_fine_price_lines_form_takes_the_price()
 		return;
 	}
 
-	pg_assert_same(array(array(9, 85000, '0,085'), array(9, 85000, '0,085'), array(1, 8500, '0,0085'), array(109, 1085000, '1,085'), array(108500, null, '1085,00'),
-		array(850, null, '8,50'), array(125000, null, '1250,00'), array(0, null, '0,00')), $comma);
+	pg_assert_same(array(array(9, 85000, '0,085'), array(9, 85000, '0,085'), array(1, 8500, '0,0085'), array(109, 1085000, '1,085'), array(108500, null, '1.085,00'),
+		array(850, null, '8,50'), array(125000, null, '1.250,00'), array(0, null, '0,00')), $comma);
 
 	// What a box is filled with is read back as the same price.
-	pg_assert_same(array(array(109, 1085000, '1.085'), array(108500, null, '1085.00')), erp_fine_price_lines_form('1,234.56', array('1.085', '1,085')));
+	pg_assert_same(array(array(109, 1085000, '1.085'), array(108500, null, '1,085.00')), erp_fine_price_lines_form('1,234.56', array('1.085', '1,085')));
 	pg_assert_same(array(array(126, 1255000, '1.255'), array(125, null, '1.25')), erp_fine_price_lines_form('1,234.56', array('1.255', '1.250'), 'KWD'));
 
 	// Below one yen is normal trade.
@@ -247,7 +247,8 @@ function test_erp_fine_price_lines_editor()
 	}
 
 	$source = str_replace("\r", '', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/erp_invoice_editor.js'));
-	$js = 'var window = {};' . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_typed_amount.js') . "\nvar priceDecimals = 4, decimalMark = ',', decimalComma = true;"
+	$js = 'var window = globalThis, document = { addEventListener: function () {} };' . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_typed_amount.js') . "\n" . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_price_box.js')
+		. "\nvar decimalMark = ',', decimalComma = true, priceMarks = { decimal: ',', thousands: '.', places: 4 };"
 		. 'function currentCurrency() { return "EUR"; } function countsThousandths() { return false; } function currentStep() { return 1; } function withholdingShare() { return 0; }'
 		. 'function field(row, name) { return row[name] === undefined ? null : { value: row[name] }; }';
 
@@ -264,7 +265,7 @@ function test_erp_fine_price_lines_editor()
 	$answer = trim((string) shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($file) . ' 2>&1'));
 	unlink($file);
 
-	pg_assert_same('[[71655,false],[217,false],[217000,false],[0,true],[1700,false],[0,true],"1250,00","12,50",null,850,false]', $answer);
+	pg_assert_same('[[71655,false],[217,false],[217000,false],[0,true],[1700,false],[0,true],"1.250,00","12,50",null,850,false]', $answer);
 }
 
 // The posted rows, kept packed in the session, took the template's place.

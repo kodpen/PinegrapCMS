@@ -6,7 +6,7 @@ description: A document line priced finer than a hundredth (0.085) in the ERP: t
 ## What does the "Unit price" box take?
 - Up to four decimals: 0.085 a word for 8,430 words is 716.55. A fifth is refused by name, never rounded; the editor leaves such a line without a total.
 - 1.085 is read by the site's decimal mark: 1.085 where a point is written, 1,085.00 where a comma is. Before, a line took it for 1,085.00 everywhere.
-- The box is filled with the site's mark and no grouping (`erp_price_input()`, `formatPrice()` in `erp_invoice_editor.js`): 1250,00 where a comma is written; before, always a point.
+- When it is left the box is written out as it was read, and says so under 1.085: `erp-price-box.md`. It is filled the same way: 1.250,00 where a comma is written; before, always 1250.00.
 - A currency without decimals takes a fraction in this box alone, as before (0.085 or 0.50 yen a piece: `commerce/typed-whole-amounts.md`); the line's amount is whole.
 - Until the site's update has added the column, a third decimal is refused with the sentence of `erp-price-more-than-two-decimals.md`, 1.085 included.
 

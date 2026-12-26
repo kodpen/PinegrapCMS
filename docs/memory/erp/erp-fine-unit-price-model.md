@@ -23,14 +23,14 @@ description: The ERP unit price and stock cost finer than a hundredth (0.085, 0.
 - `erp_price_line_total($price, $quantity)`: hundredths, rounded once; the caller still takes it to the currency's step (`pg_round_to_step()`), as for `erp_line_total()`.
 - `erp_price_fits($price, $quantity)`: `erp_line_amount_fits()` for an exact price; ask it before the pair is stored.
 - `erp_price_text($price, $currency)`: the figure; `erp_price_out($price, $currency)`: with the currency's sign; `erp_price_input($price, $currency)`: for a box.
-- Script twins in `erp_invoice_editor.js`: `typedPrice()`, `priceLineTotal()`, `priceText()`, `priceInput()`; `pgTypedFigure()` in `pg_typed_amount.js` is `pg_amount_typed_figure()`.
+- Script twins: `typedPrice()`, `priceLineTotal()`, `priceText()` in `erp_invoice_editor.js`; `pg_price_box.js` (`erp-price-box.md`); `pgTypedFigure()` in `pg_typed_amount.js` is `pg_amount_typed_figure()`.
 
 ## What if the two columns do not agree?
 - The old one wins. Every writer fills it, and one that does not know the fine column changes it alone, so a fine price that does not round to it is out of date.
-- A writer that changes the old column must write both. A change that rounds to the same hundredth is not seen: the move to another base currency (`base_move_erp.php`, `base_move_catalogue.php`) has to convert the fine columns before anything fills them (FP3 and FP4).
+- A writer that changes the old column must write both. A change that rounds to the same hundredth is not seen: the move to another base currency has to convert the fine columns before anything fills them (FP3 and FP4).
 
 ## What does a screen have to know?
-- 1.085 in a box is read by the site's decimal mark (`pg_amount_typed_figure()`): 1.085 where a point is written, 1,085 where a comma is. `erp_kurus()` takes it for 1,085.00 everywhere. So a box is filled with `erp_price_input()` / `priceInput()`.
+- 1.085 in a box is read by the site's decimal mark (`pg_amount_typed_figure()`): 1.085 where a point is written, 1,085 where a comma is. `erp_kurus()` takes it for 1,085.00 everywhere. So a box is filled with `erp_price_box_text()`, a list's cell with `erp_price_input()`.
 - A currency without decimals refuses a fraction in an account's price (the caller asks `pg_money_fraction_refusal()`), not in a line's.
 - The columns are missing until a site's update has run: a writer asks `pg_schema_has()` first (a line: `erp_invoice_lines_have_fine_price()`).
 

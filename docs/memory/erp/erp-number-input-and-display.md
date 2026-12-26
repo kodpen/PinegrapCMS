@@ -20,7 +20,7 @@ description: How the ERP reads typed quantities, amounts and rates and writes fi
 - `erp_invoice_editor.js` writes a rate with `percentText()`: the `{var:1}%` template (`data-text-percent`) and the display decimal mark (`data-decimal-mark`, from `erp_number_separators()`) on `invoice_form.php`. `data-decimal-comma` is the input rule, not the display mark (#2874, pinned by `tests/erp_panel_language_test.php`).
 
 ## What stays in machine format?
-- A value put into a form field: an amount as two decimals, a point (`number_format($kurus / 100, 2, '.', '')`), a rate as `erp_fx_rate_out()` (point, at least four decimals). The readers take both back. A line's price: `erp-fine-unit-price-lines.md`.
+- A value put into a form field: an amount as two decimals, a point (`number_format($kurus / 100, 2, '.', '')`), a rate as `erp_fx_rate_out()` (point, at least four decimals). The readers take both back. A line's price: `erp-price-box.md`.
 - Files and the API keep their own fixed formats.
 
 ## What else follows the store's country?

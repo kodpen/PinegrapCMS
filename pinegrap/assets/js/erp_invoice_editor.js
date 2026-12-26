@@ -232,24 +232,13 @@
     // number has no 0.085. ERP_PRICE_DECIMALS.
     var priceDecimals = 4;
 
+    // The marks and the limit of a unit price box (pg_price_box.js).
+    var priceMarks = { decimal: decimalMark, thousands: root.getAttribute('data-thousands-mark') || '', places: priceDecimals };
+
     // erp_price_typed(): the unit price box as an exact price, '0' when it is
     // empty, null for what is no figure or has too many decimals.
     function typedPrice(raw) {
-        var text = String(raw === undefined || raw === null ? '' : raw).replace(/[\s\u00A0\u202F]+/g, '');
-        if (text === '') {
-            return '0';
-        }
-        text = text.replace(/^(?:\p{Sc}|[A-Z]{2,3})|(?:\p{Sc}|[A-Z]{2,3})$/gu, '');
-        if (!/^-?(?=.*[0-9])[0-9.,]+$/.test(text)) {
-            return null;
-        }
-        var parts = window.pgTypedFigure(text, { decimal: decimalMark }).split('.');
-        var fraction = (parts[1] || '').replace(/0+$/, '');
-        if (fraction.length > priceDecimals) {
-            return null;
-        }
-        var price = parts[0].replace(/^(-?)0+(?=[0-9])/, '$1') + (fraction ? '.' + fraction : '');
-        return price === '-0' ? '0' : price;
+        return window.pgPriceBox.read(raw, priceMarks);
     }
 
     // erp_price_line_total(): the exact price times the quantity at four
@@ -280,16 +269,11 @@
         return code ? (text + ' ' + code) : text;
     }
 
-    // erp_price_input(): what the box is filled with, so typedPrice() reads
-    // the same price back; "1.085" itself is 1085 where a comma is written.
+    // erp_price_box_text(): what the box is filled with, so typedPrice()
+    // reads the same price back; "1.085" itself is 1085 where a comma is
+    // written.
     function priceInput(price) {
-        var parts = price.split('.');
-        var fraction = parts[1] || '';
-        var least = countsThousandths(currentCurrency()) ? 3 : ((fraction === '' && currentStep() === 100) ? 0 : 2);
-        while (fraction.length < least) {
-            fraction += '0';
-        }
-        return parts[0] + (fraction ? decimalMark + fraction : '');
+        return window.pgPriceBox.text(price, priceMarks);
     }
 
     // erp_allocate(): the total split in proportion to the weights, each its
@@ -683,6 +667,10 @@
         var taxes = rateTaxes(figures, currentStep());
 
         lineRows.forEach(function (row, index) {
+            // A price a pick or an emptied row changed has no line under it.
+            if (field(row, 'unit_price')) {
+                window.pgPriceBox.settle(field(row, 'unit_price'));
+            }
             var line = figures[index];
             var lineTaxes = taxes[index];
             var cell = row.querySelector('[data-erp-line-total]');
