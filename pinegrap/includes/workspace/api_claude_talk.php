@@ -18,9 +18,13 @@
  * - POST /workspace/claude/requests/{id}/feedback: a message to Kodpen, as
  *   draft_feedback drafts it (ai_feedback.php); the person sends it.
  *
- * All but the voice message write only the request's work file; ws_talk_extras() draws the
- * cards, the work list and the link buttons from it with the same code for
- * either assistant.
+ * These write the request's work file, the voice message a line of the talk
+ * too; ws_talk_extras() draws the cards, the work list and the link buttons
+ * from it with the same code for either assistant.
+ *
+ * - POST /workspace/claude/requests/{id}/questions: a round of questions
+ *   before the job, as ask_person asks it (assistant_talk_questions.php);
+ *   the person answers it in the talk.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -156,6 +160,7 @@ function ws_claude_talk_tools_told($request_id, $studio = false)
 
     return 'A document the person asks for (a report, a letter, a list, a plan) goes under your answer as its own card with ' . $base . '/document (title, text in Markdown): say in one short sentence what you wrote and do not repeat its text. '
         . 'The steps you took for the answer go in its work list with ' . $base . '/work (steps of kind read, search, report or proposal); a report step with its key (and page_id, from and to for the page report) gives the answer a button that opens that report\'s screen. A screen you link and a record you tag get their buttons without a step.'
+        . ws_claude_talk_questions_told($request_id)
         . ' What is drafted, scheduled or waiting for approval and the person may open is read with GET /workspace/claude/requests/' . (int) $request_id . '/drafts?kind=<posts, form_submissions, invoices or content_changes>, only when they ask about it; never tell it as live.'
         . ws_claude_feedback_told($request_id, ws_ai_feedback_shown());
 }
@@ -373,4 +378,108 @@ function ws_api_claude_feedback($params)
 function ws_api_claude_feedback_schema()
 {
     return array('request_id' => 'integer', 'length' => 'integer');
+}
+
+/**
+ * What Claude's brief says of asking the person before the job. Pure.
+ *
+ * @param int $request_id
+ * @return string
+ */
+function ws_claude_talk_questions_told($request_id)
+{
+    return ' When only the person knows something that changes what you would do, and neither the site nor the talk tells it, ask before you make anything, once a job and all in one call: POST /workspace/claude/requests/' . (int) $request_id . '/questions (1 to 4 questions of 2 to 4 choices each). It ends this request, so do not answer it; their answers come in the brief of a new one. Never ask for a permission or whether to go on.';
+}
+
+/**
+ * POST /workspace/claude/requests/{id}/questions: ask_person for Claude in
+ * the person's own talk, by the functions Pinegrap AI's tool goes through
+ * (assistant_talk_questions.php). The request ends with its questions.
+ */
+function ws_api_claude_questions($params)
+{
+    $viewer = ws_api_claude_guard('workspace.claude.requests.questions');
+    $talk = ws_api_claude_talk_request($viewer, $params['id'], lang('Questions are asked this way only for a request of a person\'s own talk with Claude.'));
+    $row = $talk['row'];
+
+    // Only the run that claimed the request asks for it.
+    if ((string) $row['status'] !== 'running') {
+        api_fail(409, 'not_claimed', lang('Claim the request first: only the run that claimed it asks its questions.'));
+    }
+
+    // The words the questions are about may be changing (edit_hold.php).
+    if (function_exists('ws_edit_hold_answer_guard')) {
+        ws_edit_hold_answer_guard($row, function () use ($row) {
+            ws_claude_react((int) $row['message_id'], '👀', false);
+        });
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_questions.php');
+
+    $args = array('questions' => $params['questions'] ?? null);
+    $ready = ws_talk_questions_prepare($row, array(), $args);
+
+    if ($ready['code'] !== '') {
+        ws_api_claude_questions_fail($ready['code'], $ready['error']);
+    }
+
+    api_dry_run_stop('asked', 'workspace_claude_request', array('id' => (int) $row['id'], 'questions' => count($ready['questions'])));
+
+    $code = '';
+    $error = ws_talk_questions_ask($row, array(), $args, $code);
+
+    if ($code !== '') {
+        ws_api_claude_questions_fail($code, $error);
+    }
+
+    ws_api_log(lang('Claude asked a person before a job'));
+
+    api_ok(array('request_id' => (int) $row['id'], 'status' => 'answered', 'questions' => count($ready['questions'])));
+}
+
+/**
+ * The refusal of a round, by its code (ws_talk_questions_ask()).
+ *
+ * @param string $code
+ * @param string $error what is wrong with the questions
+ */
+function ws_api_claude_questions_fail($code, $error)
+{
+    switch ($code) {
+        case 'invalid':
+            api_fail_validation($error, 'questions');
+            break;
+
+        case 'begun':
+            api_fail(409, 'begun', lang('This request has already made or proposed something: a question comes before the job.'));
+            break;
+
+        case 'asked':
+            api_fail(409, 'already_asked', lang('This job has already asked its questions.'));
+            break;
+
+        case 'waiting':
+            api_fail(409, 'waiting', lang('Questions of an earlier job still wait for the person.'));
+            break;
+
+        case 'closed':
+            api_fail(409, 'closed', lang('This request is already closed.'));
+            break;
+
+        case 'not_offered':
+            api_fail(409, 'not_offered', lang('Questions are asked this way only for a request of a person\'s own talk with Claude.'));
+            break;
+    }
+
+    api_fail(500, 'server_error', lang('The questions could not be asked.'));
+}
+
+/**
+ * What POST /workspace/claude/requests/{id}/questions returns.
+ *
+ * @return array
+ */
+function ws_api_claude_questions_schema()
+{
+    return array('request_id' => 'integer', 'status' => 'string', 'questions' => 'integer');
 }

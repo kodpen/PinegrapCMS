@@ -68,11 +68,13 @@ function ws_page_card_state($rows, $may_undo)
  * @param bool       $may_undo   may the reader write in the channel
  * @param array|null $viewer     given: the tables the canvas uses, as the
  *                               reader sees them (ws_canvas_tables_card())
+ * @param array|null $read       what a page of messages read for its cards
+ *                               (ws_canvas_cards_read()); null reads it here
  * @return array|null
  */
-function ws_page_card($message_id, $file_id, $may_undo, $viewer = null)
+function ws_page_card($message_id, $file_id, $may_undo, $viewer = null, $read = null)
 {
-    $state = ws_page_card_state(ws_page_versions($file_id), $may_undo);
+    $state = ws_page_card_state(is_array($read) ? ($read['pages'][(int) $file_id] ?? array()) : ws_page_versions($file_id), $may_undo);
 
     if (!$state) {
         return null;
@@ -83,7 +85,7 @@ function ws_page_card($message_id, $file_id, $may_undo, $viewer = null)
     $state['sandbox'] = pg_guarded_frame_panel_sandbox('script');
 
     if (is_array($viewer) && function_exists('ws_canvas_tables_card')) {
-        $state += ws_canvas_tables_card($viewer, array('id' => (int) $message_id), $may_undo);
+        $state += ws_canvas_tables_card($viewer, array('id' => (int) $message_id), $may_undo, $read);
     }
 
     return $state;

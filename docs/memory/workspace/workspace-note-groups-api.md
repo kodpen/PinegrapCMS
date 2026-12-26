@@ -5,7 +5,7 @@ description: Note groups in the external API and MCP (includes/workspace/api_not
 
 ## Which routes are there?
 - `GET /workspace/note-groups` (own groups in order, then groups shared with the owner by name or in a channel the application reads, by name; `scope` all/mine/shared), `GET /workspace/note-groups/{id}` (with `note_ids` in the group's order, only notes the owner reads and `ws_api_note_reachable()` lets through), `POST /workspace/note-groups` (201), `POST /workspace/note-groups/order` (`group_ids`, merged as `ws_note_group_order_merge()`), `POST|PATCH /workspace/note-groups/{id}` (name, color), `DELETE` and `POST …/{id}/delete`, `POST /workspace/notes/{id}/group` (`group_id` 0 for none, `position` 0 first / -1 last). Object `WorkspaceNoteGroup` (`ws_api_note_group_schema()`).
-- MCP: every route but the two deletes is a tool, as for notes. Sharing a group has no route: it stays on the notes screen, as sharing a note does.
+- MCP: every route but the two deletes is a tool (a note's own delete is one, `api/api-assistant-tool-routes.md`; a group is deleted by the card of kind `note_group`). Sharing a group has no route: it stays on the notes screen, as sharing a note does.
 
 ## Who may do what?
 - Read: own groups and groups reached through `ws_note_group_reach_of()` with `ws_api_readable_channel_ids()` (so Claude's application sees a channel-shared group only where Claude may be asked). `access` is owner / edit / view.

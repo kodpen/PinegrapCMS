@@ -664,7 +664,8 @@ function pg_user_ws_load()
  * and its browsers' notifications; and those that take the Workspace rows
  * only it had: its profile, its inbox, what it read, hid, chose and is
  * reminded of, its place in departments, what was shared with it and the
- * holiday calendars it subscribed to. None of them outlives the account.
+ * holiday calendars it subscribed to, and what it allowed an assistant for
+ * good, for itself, a channel or the site. None of them outlives the account.
  * Keyed by the table each needs. Pure.
  *
  * @param int $user_id
@@ -681,6 +682,8 @@ function pg_user_doors_close_queries($user_id)
         'ws_assistant_memory_choices', 'ws_canvas_consents', 'ws_department_members', 'ws_holiday_feeds', 'ws_profiles', 'ws_time_rates') as $table) {
         $queries[$table] = "DELETE FROM " . $table . " WHERE user_id = '" . $id . "'";
     }
+
+    $queries['ws_standing_leaves'] = "DELETE FROM ws_standing_leaves WHERE user_id = '" . $id . "' OR given_by = '" . $id . "'";
 
     foreach (array('ws_flow_shares', 'ws_wtable_shares') as $table) {
         $queries[$table] = "DELETE FROM " . $table . " WHERE target_type = 'user' AND target_id = '" . $id . "'";

@@ -194,7 +194,7 @@ function test_erp_home_figures_a_fraction_left_on_an_account_is_named()
 		pg_assert_same(array($rate, $rate, $rate, $rate), erp_home_figures_run($base, $value)['square'] ?? null, $base);
 	}
 
-	pg_assert_contains("'description' => erp_fx_square_text(\$currency, \$position['base']),", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/fx.php'));
+	pg_assert_contains("'description' => erp_fx_square_text(\$currency, \$position['base'], \$doc_type),", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/fx.php'));
 }
 
 function test_erp_home_figures_returns_cancel_a_yen_invoice_at_each_rate()

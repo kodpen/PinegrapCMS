@@ -71,12 +71,14 @@ function db_item($sql) { return null; }
 function db_values($sql) { return array(); }
 function db_value($sql)
 {
+	if (strpos($sql, 'SELECT held_deposit FROM erp_account_transactions') === 0) { return (string) ($GLOBALS['case']['deposit']['mark'] ?? 0); }
 	if (strpos($sql, 'FROM erp_cash_transactions') !== false) { return '2026-03-09'; }
 
 	return (strpos($sql, 'default_selected') !== false) ? 'US' : '';
 }
 function waf_table_has_column($table, $column) { return ($table === 'erp_document_mails'); }
 function pg_schema_has($table, $column = '') { return false; }
+function erp_overdue_column_exists($table, $column) { return ($column === 'held_deposit'); }
 function prepare_form_data_for_output($value, $type, $html = true, $format = '') { return (string) $value; }
 function pg_sw_default_date_format($type) { return ''; }
 function log_activity($what, $who = '') { $GLOBALS['log'][] = $who . ': ' . $what; }
@@ -100,7 +102,6 @@ function erp_account_language($id) { return ''; }
 function erp_outsider_lang($language, callable $build) { return $build(); }
 function erp_outsider_statement_rows($rows) { return $rows; }
 function erp_cheque_for_cash($id) { return $GLOBALS['case']['cheque']; }
-function erp_held_deposit_state($receipt) { return $GLOBALS['case']['deposit'] + array('mark' => 0, 'left' => 0, 'given' => array(), 'gives_back' => 0); }
 function erp_txn_settlements($id) { return array(); }
 function erp_txn_unallocated($id) { return 50000; }
 function erp_invoices_returned_totals($documents) { return array(); }

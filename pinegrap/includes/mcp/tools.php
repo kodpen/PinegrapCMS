@@ -49,7 +49,10 @@ if (!defined('PG_MCP_PICTURE_BYTES')) {
 // instructions, its request queue, its report and its wakes): a tool only
 // when $agent says the caller is an active application agent's own key
 // (pg_mcp_agent_routes_open()). A person's OAuth connection or devices
-// session must never answer, claim or report as the agent.
+// session must never answer, claim or report as the agent. 'mcp' => 'claude'
+// is the same for the key of the application chosen for Claude: $agent is
+// then 'claude', or 'both' where that application has an agent of its own
+// (pg_mcp_caller_kind()).
 function pg_mcp_route_is_offered($route, $agent = false) {
 
 	$id = isset($route['id']) ? (string)$route['id'] : '';
@@ -72,7 +75,13 @@ function pg_mcp_route_is_offered($route, $agent = false) {
 
 	}
 
-	if (isset($route['mcp']) && ($route['mcp'] === 'agent') && ($agent !== true)) {
+	if (isset($route['mcp']) && ($route['mcp'] === 'agent') && !in_array($agent, array(true, 'both'), true)) {
+
+		return false;
+
+	}
+
+	if (isset($route['mcp']) && ($route['mcp'] === 'claude') && !in_array($agent, array('claude', 'both'), true)) {
 
 		return false;
 
@@ -570,7 +579,8 @@ function pg_mcp_route_on_site($route, $modules) {
 // resources and prompts (resources.php, prompts.php) are offered from the
 // same list, so a route that is no tool for the caller is no resource either.
 // $agent is true only for an active application agent's own key
-// (pg_mcp_agent_routes_open()): its own routes join the list then. $money
+// (pg_mcp_agent_routes_open()), 'claude' for Claude's and 'both' for a key that
+// is both: its own routes join the list then. $money
 // false leaves out every route closed to an app connected by sign-in, marked
 // 'moves_money' or 'makes_media' (pg_mcp_money_open()). $modules: the modules
 // the site runs, read here when left out; a route is given as
@@ -645,7 +655,7 @@ function pg_mcp_routes() {
 
 	if ($routes === null) {
 
-		$routes = pg_mcp_routes_for(api_schema(), api_current_scopes(), pg_mcp_caller_is_agent(), pg_mcp_caller_money_open());
+		$routes = pg_mcp_routes_for(api_schema(), api_current_scopes(), pg_mcp_caller_kind(), pg_mcp_caller_money_open());
 
 	}
 
@@ -877,7 +887,7 @@ function pg_mcp_caller_closed_tool_refusal($name, $field = null) {
 
 	}
 
-	return pg_mcp_closed_tool_refusal(api_schema(), api_current_scopes(), pg_mcp_caller_is_agent(), $name, $field);
+	return pg_mcp_closed_tool_refusal(api_schema(), api_current_scopes(), pg_mcp_caller_kind(), $name, $field);
 
 }
 
@@ -912,6 +922,37 @@ function pg_mcp_caller_is_agent() {
 	}
 
 	return $is;
+
+}
+
+// What pg_mcp_route_is_offered() is told of a caller: true for an active
+// application agent's own key, 'claude' for the key of the application chosen
+// for Claude, 'both' for a key that is both, false for any other. Pure.
+function pg_mcp_caller_kind_of($agent, $claude) {
+
+	if ($claude) {
+
+		return $agent ? 'both' : 'claude';
+
+	}
+
+	return (bool)$agent;
+
+}
+
+// pg_mcp_caller_kind_of() for this request's caller. ws_api_is_claude() is
+// false for an OAuth connection and a devices session of that application.
+function pg_mcp_caller_kind() {
+
+	static $kind = null;
+
+	if ($kind === null) {
+
+		$kind = pg_mcp_caller_kind_of(pg_mcp_caller_is_agent(), function_exists('ws_api_is_claude') && ws_api_is_claude());
+
+	}
+
+	return $kind;
 
 }
 

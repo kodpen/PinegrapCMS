@@ -602,6 +602,7 @@ function pg_settings_categories()
                 'pgset-ws-mcp'               => lang('MCP servers'),
                 'pgset-ws-canvas-templates'  => lang('Canvas templates'),
                 'pgset-ws-assist'            => lang('Assistant jobs in flows'),
+                'pgset-ws-standing'          => lang('Changes without asking'),
             ),
             'keywords' => array(
                 'pgset-ws-claude'            => pg_settings_keywords(lang('workspace, claude, assistant, routine, key, secret, daily summary, connection')),
@@ -613,6 +614,7 @@ function pg_settings_categories()
                 'pgset-ws-mcp'               => pg_settings_keywords(lang('workspace, mcp, mcp server, tools')),
                 'pgset-ws-canvas-templates'  => pg_settings_keywords(lang('workspace, canvas, template, design, agent, named layers')),
                 'pgset-ws-assist'            => pg_settings_keywords(lang('workspace, flows, assistant jobs, stop all, do not touch, token share, outside assistants')),
+                'pgset-ws-standing'          => pg_settings_keywords(lang('workspace, assistant, without asking, allow for good, permission, product on sale, offer')),
             ),
             'lists' => array(
                 'ws_agent' => 2,
@@ -622,6 +624,9 @@ function pg_settings_categories()
                 // Assistant jobs in flows: its drawer's entries, its area checks.
                 'ws_assist_never' => 1,
                 'ws_assist_outside_areas' => 1,
+                // Changes without asking: assistant and kind, as drawn and as posted.
+                'ws_standing_was' => 2,
+                'ws_standing' => 2,
             ),
         ),
 

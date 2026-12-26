@@ -128,13 +128,11 @@ if (!$_POST) {
     $output_fx_square_form = '';
     $fx_square = erp_fx_square_lines($account);
 
-    foreach ($fx_square['lines'] as $line) {
-        $output_fx_square .= '<div class="d-flex flex-column align-items-start gap-3"><span>' . h(lang(array(
-            'string' => 'The balance in {var:1} is zero, but the exchange rates left {var:2} ({var:3}).',
-            'vars' => array($line['currency'], erp_money_out(abs($line['base'])), ($line['base'] > 0) ? lang('owes you') : lang('you owe')),
-        ))) . ' ' . h(erp_fx_square_line_day($line)) . '</span>'
-            . ($readonly ? '' : '<button type="submit" form="erp_fx_square_form" name="fx_currency" value="' . h($line['currency']) . '" class="pg-button pg-button-quiet pg-button-sm">'
-                . '<i class="bi bi-currency-exchange" aria-hidden="true"></i>' . h(lang('Write the exchange difference')) . '</button>') . '</div>';
+    foreach ($fx_square['lines'] as $at => $line) {
+        // One press settles a currency, under the last line of it.
+        $output_fx_square .= '<div class="d-flex flex-column align-items-start gap-3"><span>' . h(erp_fx_square_line_text($line) . ' ' . erp_fx_square_line_day($line)) . '</span>'
+            . (($readonly || (($fx_square['lines'][$at + 1]['currency'] ?? '') === $line['currency'])) ? '' : '<button type="submit" form="erp_fx_square_form" name="fx_currency" value="' . h($line['currency']) . '" class="pg-button pg-button-quiet pg-button-sm">'
+                . '<i class="bi bi-currency-exchange" aria-hidden="true"></i>' . h(($line['type'] === 'mixed') ? lang('Take the exchange difference back') : lang('Write the exchange difference')) . '</button>') . '</div>';
     }
 
     if (!empty($fx_square['open'])) {
@@ -496,11 +494,21 @@ if (!$_POST) {
         $written = erp_fx_square_post($account_id, (int) $user['id'], (string) ($_POST['fx_currency'] ?? ''));
 
         if ($written['success']) {
-            log_activity(lang(array(
-                'string' => 'erp account ({var:1}): the exchange difference left at a zero balance was written ({var:2})',
-                'vars' => array($account['title'], erp_money_out($written['amount'])),
-            )), $_SESSION['sessionusername']);
-            $liveform->add_notice(lang(array('string' => 'The exchange difference was written: {var:1}.', 'vars' => erp_money_out($written['amount']))));
+            if ($written['taken_back'] !== 0) {
+                log_activity(lang(array(
+                    'string' => 'erp account ({var:1}): an exchange difference written while a deposit was held was taken back ({var:2})',
+                    'vars' => array($account['title'], erp_money_out($written['taken_back'])),
+                )), $_SESSION['sessionusername']);
+                $liveform->add_notice(lang(array('string' => 'The exchange difference was taken back: {var:1}.', 'vars' => erp_money_out($written['taken_back']))));
+            }
+
+            if ($written['amount'] !== 0) {
+                log_activity(lang(array(
+                    'string' => 'erp account ({var:1}): the exchange difference left at a zero balance was written ({var:2})',
+                    'vars' => array($account['title'], erp_money_out($written['amount'])),
+                )), $_SESSION['sessionusername']);
+                $liveform->add_notice(lang(array('string' => 'The exchange difference was written: {var:1}.', 'vars' => erp_money_out($written['amount']))));
+            }
         } else {
             $liveform->mark_error('_error', h($written['error']));
         }

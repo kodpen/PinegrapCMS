@@ -94,10 +94,10 @@ function test_ws_api_plan_item_removal_is_one_tool()
 	}
 }
 
-// A channel is marked read with a tool; changing, deleting and hiding a
-// message are no tools, since only a team devices session may make them and
-// an MCP client signs in through an OAuth connection.
-function test_ws_api_message_edit_delete_and_hide_are_no_tools()
+// A channel is marked read with a tool, and an application changes and
+// deletes its own messages with one (workspace_api_assistant_tools_test.php);
+// hiding a message is the person's own view, from a team devices session.
+function test_ws_api_message_hide_is_no_tool()
 {
 	$offered = array();
 
@@ -107,9 +107,11 @@ function test_ws_api_message_edit_delete_and_hide_are_no_tools()
 		}
 	}
 
-	pg_assert_contains('workspace_channels_read', $offered);
+	foreach (array('workspace_channels_read', 'workspace_messages_update', 'workspace_messages_delete') as $tool) {
+		pg_assert_contains($tool, $offered);
+	}
 
-	foreach (array('workspace_messages_update', 'workspace_messages_delete', 'workspace_messages_delete_post', 'workspace_messages_hide') as $tool) {
+	foreach (array('workspace_messages_delete_post', 'workspace_messages_hide') as $tool) {
 		pg_assert_false(in_array($tool, $offered, true), $tool . ' is no tool');
 	}
 }
@@ -168,8 +170,7 @@ function test_ws_api_own_words_routes_are_no_tools()
 		}
 	}
 
-	foreach (array('workspace.messages.update', 'workspace.messages.delete', 'workspace.messages.hide', 'workspace.messages.pin',
-		'workspace.messages.pin_close', 'workspace.polls.update', 'workspace.scheduled_messages.create',
+	foreach (array('workspace.messages.hide', 'workspace.messages.pin_close', 'workspace.polls.update', 'workspace.scheduled_messages.create',
 		'workspace.flows.publish', 'workspace.flow_shares.set', 'workspace.flow_shares.delete', 'workspace.flow_shares.delete_post',
 		'workspace.notes.channel_edit') as $id) {
 		pg_assert_contains($id, $gated);
@@ -214,7 +215,9 @@ function test_ws_api_claude_only_routes_are_no_tools()
 		foreach ($gates as $gate) {
 			if (strpos($source, $gate) !== false) {
 				$gated[] = $route['id'];
-				pg_assert_same(false, $route['mcp'] ?? null, $route['id'] . ' carries \'mcp\' => false');
+				// The one tool of Claude's own key; no other caller is offered it.
+				$own = ($route['id'] === 'workspace.claude.requests.questions') ? 'claude' : false;
+				pg_assert_same($own, $route['mcp'] ?? null, $route['id'] . ' carries the \'mcp\' mark that keeps it from other callers');
 				pg_assert_false(pg_mcp_route_is_offered($route), $route['id'] . ' is no MCP tool');
 				break;
 			}
@@ -1590,9 +1593,8 @@ function test_ws_file_preview_sends_the_original()
 	@rmdir($directory);
 }
 
-// The pin bar's actions are writes of the person's own app: they can be
-// rehearsed, answer with the channel's state the sync carries, and are no
-// MCP tools.
+// The pin bar's actions can be rehearsed and answer with the channel's state
+// the sync carries; an application pins its own message with a tool.
 function test_ws_api_pin_routes()
 {
 	$routes = array();
@@ -1610,7 +1612,7 @@ function test_ws_api_pin_routes()
 		pg_assert_same('workspace:write', $routes[$id]['scope']);
 		pg_assert_same('WorkspaceSyncChannelState', $routes[$id]['returns']);
 		pg_assert_true(!empty($routes[$id]['dry_run']), $id . ' takes dry_run');
-		pg_assert_false(pg_mcp_route_is_offered($routes[$id]), $id . ' is no MCP tool');
+		pg_assert_same($id === 'workspace.messages.pin', pg_mcp_route_is_offered($routes[$id]), $id . ': an application pins its own message, closing the pin is the person\'s');
 	}
 
 	$on = null;

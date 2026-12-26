@@ -37,7 +37,7 @@ function pg_agent_guide_designer_examples() {
 		)),
 		array('wish' => 'Own look', 'ops' => array(
 			array('op' => 'update', 'node' => 'sd_2', 'add_classes' => 'pg-glow'),
-			array('op' => 'css', 'css' => '.pg-glow{box-shadow:0 0 24px rgba(13,110,253,.5)}')
+			array('op' => 'css_add', 'css' => '.pg-glow{box-shadow:0 0 24px #0d6efd}')
 		)),
 		array('wish' => 'Link after', 'ops' => array(
 			array('op' => 'insert', 'after' => 'sd_4', 'html' => '<p><a href="/contact">Contact us</a></p>')
@@ -181,7 +181,7 @@ function pg_agent_guide_designer_sections() {
 			'lines'   => array(
 				'{tool:design.designs.list}: each design_id\'s framework, colours, fonts.',
 				'bootstrap5: ' . pg_design_ai_framework_line(array('framework' => 'bootstrap5')),
-				'custom, legacy: no framework; css, own classes.'
+				'custom, legacy: no framework; own classes.'
 			)
 		),
 
@@ -205,7 +205,7 @@ function pg_agent_guide_designer_sections() {
 			'heading' => 'Frequent mistakes',
 			'lines'   => array(
 				'text on a <pg-keep> or bound element: refused; set_props sets only its data-pg-props.',
-				'Your own class without a css rule draws nothing.'
+				'Own class without CSS: draws nothing.'
 			)
 		)
 
