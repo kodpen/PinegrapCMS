@@ -30,6 +30,8 @@ function test_payment_method_pages_layout_draws_a_driver()
 	pg_assert_false(pg_layout_draws_payment_method('<?php // $payment_driver_methods, value="PayTR" ?>', 'PayTR'), 'a comment draws nothing');
 	pg_assert_false(pg_layout_draws_payment_method('<?php if ($paypal_express_checkout): ?><?php endif ?>', 'PayPal Checkout'), 'the other PayPal');
 	pg_assert_true(pg_layout_draws_payment_method('<?php if ($paypal_express_checkout): ?><?php endif ?>', 'PayPal Express Checkout'));
+	pg_assert_true(pg_layout_draws_payment_method('<?php if ($pay_with_iyzico): ?><?php endif ?>', 'Pay With Iyzico'));
+	pg_assert_false(pg_layout_draws_payment_method('<?php foreach ($payment_driver_methods as $method => $label): ?><?php endforeach ?>', 'Pay With Iyzico'), 'no driver of the list');
 }
 
 // The templates a generated layout is made of draw all of them.
@@ -38,7 +40,7 @@ function test_payment_method_pages_generated_layouts_draw_all()
 	foreach (array('express_order', 'order_preview') as $template) {
 		$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/templates/' . $template . '.php');
 
-		foreach (array('PayTR', 'PayPal Checkout', 'PayPal Express Checkout', 'Givex') as $method) {
+		foreach (array('PayTR', 'PayPal Checkout', 'PayPal Express Checkout', 'Pay With Iyzico', 'Givex') as $method) {
 			pg_assert_true(pg_layout_draws_payment_method($code, $method), $template . ': ' . $method);
 		}
 	}

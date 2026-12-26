@@ -35,8 +35,9 @@
 - ai-connections-feature-cards.md: The feature cards without a key (CX9b): the Provider select and the chosen provider's connection on the assistants' form and the Voice message transcripts card, own keys, the 11.0.241 voice data step
 - ai-connections-hunt.md: Bug hunt of the AI provider connections (2026-12-19): OpenRouter's Save and try, invisible spaces around a pasted key, the Disconnect warning; what read clean
 - ai-connections.md: One connection per AI provider (CX9a): where its key is kept, the key an assistant calls with, the 11.0.240 data step that moved the keys, its page on Connections and who may change it [decision: here]
+- api-3d-channel-canvas.md: A 3D drawing on a channel's canvas over the API and MCP: drawing and operations on the canvas routes, whose drafts a name means, redraw from a canvas's own layer, Claude in a channel
 - api-3d-draft-day-number.md: The day's number of 3D drafts over the API: how many are left (left_today), the refusal at the limit with its number and moment, the Site Log line that names the application
-- api-3d-drawings.md: 3D drawings over the external API: the four routes, a draft's id that is one application's alone, its limits and refusals, the draft under a picture's words, why no route is an MCP tool yet
+- api-3d-drawings.md: 3D drawings over the external API: the four routes, a draft's id that is one application's alone, its limits and refusals, the draft under a picture's words
 - api-affiliate-approve.md: POST /affiliates/{id}/approve (customers:write) through pg_affiliate_approve(), its 409 answers, the Affiliate object
 - api-affiliate-events.md: affiliate.applied and affiliate.approved: which moments announce them, which of the two the affiliate sign-up form gives, their fields, who receives them, what is open
 - api-announce-door.md: The one door for announced moments: pg_announce() is the only caller of api_webhook_enqueue(); the listeners option keeps the quiet callers as they were; erp_event() goes through it
@@ -327,6 +328,7 @@
 - mailchimp-sync-hunt.md: Bug hunt of the MailChimp sync (December 2026): flag cleared on a thrown error, cancelled orders not sent, a refused product passed over, unchecked keys; what read clean, what was left
 - mailchimp-sync-lists-and-orders.md: MailChimp sync: lists read page by page, a title for every product, orders without lines or already sent marked synced, opt_in_status from the order's own box [decision: decisions-made-product-178.md, decisions-made-product-179.md]
 - mailchimp-sync-running-claim.md: How the MailChimp sync in the general job keeps two overlapping runs from syncing at once.
+- mcp-3d-drawings.md: 3D drawings over MCP: tools and parameters listed only while the site makes them (needs, mcp_with), the draft's look as a picture in the tool's answer (mcp_look), the size budgets
 - mcp-agent-own-tools.md: An application agent's own routes as MCP tools ('mcp' => 'agent', #10867): which eleven, only for an active app agent's own key, the callers that never see them, the budget, the second sending form [decision: decisions-made-workspace-43.md]
 - mcp-brief-params.md: The route key mcp_brief: shorter parameter words for a tool with very many parameters (products_create, products_update), so that it stays under 4,096 bytes while OpenAPI keeps the full text
 - mcp-compact-list.md: The MCP server's compact list (mcp_compact.php, AG7): guide_read, tools_find, tools_describe, tools_read, tools_write and the money tools by name; one OAuth resource with mcp.php; refusal codes; sizes

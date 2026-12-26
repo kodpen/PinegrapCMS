@@ -4193,7 +4193,8 @@ function pg_design_ai_request_present($row, $viewer_id = 0, $line = null)
         $status = 'running';
     }
 
-    $records = ($status === 'answered') ? pg_design_ai_tab_records($row, $viewer_id, $line) : null;
+    // One that failed keeps what it had made by then under its reason.
+    $records = in_array($status, array('answered', 'failed'), true) ? pg_design_ai_tab_records($row, $viewer_id, $line) : null;
 
     return array_merge(array(
         'id'           => (int) $row['id'],

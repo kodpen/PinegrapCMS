@@ -134,6 +134,9 @@ function db_item($sql)
 	return $rows ? $rows[0] : array();
 }
 
+// The order's id; the address was not announced yet.
+function db_value($sql) { return (strpos($sql, 'delivered_told_at') !== false) ? 0 : 3; }
+
 // Read back as soon as they are written: what follows only announces.
 function db($sql)
 {

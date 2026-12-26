@@ -1389,6 +1389,7 @@ function get_order_preview_content($properties) {
         // credit limit; submit_order.php weighs the order against it and refuses it
         // for a recurring line.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_on_account.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_page_methods.php');
         $on_account_option = pg_checkout_on_account_choice(pg_erp_open_account_option(), $recurring_transaction == TRUE, null);
 
         // if a non-recurring or recurring transaction is required and at least one payment method will be outputted,
@@ -1401,7 +1402,7 @@ function get_order_preview_content($properties) {
             &&
             (
                 ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && ((ECOMMERCE_AMERICAN_EXPRESS == true) || (ECOMMERCE_DINERS_CLUB == true) || (ECOMMERCE_DISCOVER_CARD == true) || (ECOMMERCE_MASTERCARD == true) || (ECOMMERCE_VISA == true)))
-                || pg_payment_preview_redirect_open($recurring_transaction == TRUE)
+                || pg_checkout_preview_redirect_open($recurring_transaction == TRUE, true)
                 || ($payment_driver_methods !== array())
                 ||
                 $offline_payment_offered
@@ -1685,7 +1686,7 @@ function get_order_preview_content($properties) {
                     $pay_with_iyzico_checked = '';
                 }
 
-                $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>'payment_method_pay_with_iyzico', 'value'=>'Pay With Iyzico', 'checked'=>$pay_with_iyzico_checked, 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="payment_method_pay_with_iyzico"> <img src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/iyzico.png" width="80" height="26" border="0" alt="' . h(lang('Pay with iyzico')) . '" onclick="document.getElementById(\'payment_method_pay_with_iyzico\').checked = true;"></label></div>';
+                $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>'payment_method_pay_with_iyzico', 'value'=>'Pay With Iyzico', 'checked'=>$pay_with_iyzico_checked, 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="payment_method_pay_with_iyzico"> <img src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/iyzico.png" width="176" height="26" border="0" alt="' . h(lang('Pay with iyzico')) . '" onclick="document.getElementById(\'payment_method_pay_with_iyzico\').checked = true;"></label></div>';
             }
 
             // A redirect driver's method: its own radio, selected when it is the only method.
@@ -1764,26 +1765,16 @@ function get_order_preview_content($properties) {
             $output_multicurrency_disclaimer = '<div style="margin-bottom: 15px">' . lang(array('string' => '*This amount is based on our current currency exchange rate to {var:1} and may differ from the exact charges (displayed above in {var:1}).', 'vars' => h($base_currency_name))) . '</div>';
         }
         
-        // if the total is greater than 0 and there is not an active payment method, then prepare error and do not show purchase now button
-        if (
-            ($grand_total > 0)
-            &&
-            (
-                (ECOMMERCE_GIFT_CARD == FALSE)
-                && (ECOMMERCE_CREDIT_DEBIT_CARD == FALSE)
-                && ($payment_driver_methods === array())
-                && ($on_account_option === null)
-                &&
-                !pg_payment_preview_redirect_open($recurring_transaction == TRUE)
-                &&
-                !$offline_payment_offered
-            )
-        ) {
+        // if the order asks for a payment method and none is left, then prepare error and do not show purchase now button
+        if (pg_checkout_no_method_left(($nonrecurring_transaction == TRUE) || ($recurring_transaction == TRUE), array(
+            $show_credit_debit_card_payment_method, $show_paypal_express_checkout_payment_method, $show_pay_with_iyzico_payment_method,
+            $payment_driver_methods, $offline_payment_offered, $on_account_option,
+        ))) {
             $form->mark_error('payment_method', lang('Sorry, this order may not be submitted, because there is not an available payment method. Please contact the administrator of this website.'));
             
             $output_purchase_now_button = '';
             
-        // else the total is 0 or there is an active payment method, so prepare to output purchase now button
+        // else no method is asked or there is one, so prepare to output purchase now button
         } else {
 
             $paypal_label = '';
@@ -2758,7 +2749,11 @@ function get_order_preview_content($properties) {
             // "Put it on my account" (ERP), when the layout that draws the page prints it.
             // The order preview widget, which reads these values, adds it itself.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_on_account.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_page_methods.php');
             $on_account = $layout_data_only ? null : pg_checkout_on_account_for_layout($page_id, $recurring_transaction == TRUE);
+
+            // The Order Preview widget draws the method itself.
+            $iyzico_drawn = $layout_data_only || pg_checkout_page_draws_iyzico($page_id);
 
             // if a non-recurring or recurring transaction is required and at least one payment method will be outputted,
             // then the payment information should be outputted, so prepare to output it
@@ -2770,7 +2765,7 @@ function get_order_preview_content($properties) {
                 &&
                 (
                     ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && ((ECOMMERCE_AMERICAN_EXPRESS == true) || (ECOMMERCE_DINERS_CLUB == true) || (ECOMMERCE_DISCOVER_CARD == true) || (ECOMMERCE_MASTERCARD == true) || (ECOMMERCE_VISA == true)))
-                    || pg_payment_preview_redirect_open($recurring_transaction == TRUE)
+                    || pg_checkout_preview_redirect_open($recurring_transaction == TRUE, $iyzico_drawn)
                     || (pg_payment_checkout_driver_methods($recurring_transaction == TRUE) !== array())
                     ||
                     $offline_payment_offered
@@ -3102,24 +3097,13 @@ function get_order_preview_content($properties) {
                 $form->set('terms', 'required', true);
             }
 
-            // if the total is greater than 0 and there is not an active payment method, then prepare error and do not show purchase now button
-            if (
-                ($total > 0)
-                &&
-                (
-                    (ECOMMERCE_GIFT_CARD == FALSE)
-                    && (ECOMMERCE_CREDIT_DEBIT_CARD == FALSE)
-                    && ($payment_driver_methods === array())
-                    && ($on_account === null)
-                    &&
-                    !pg_payment_preview_redirect_open($recurring_transaction == TRUE)
-                    &&
-                    !$offline_payment_offered
-                )
-            ) {
+            // if the order asks for a payment method and none is left, then prepare error and do not show purchase now button
+            if (pg_checkout_no_method_left(($nonrecurring_transaction == TRUE) || ($recurring_transaction == TRUE), array(
+                $credit_debit_card, $paypal_express_checkout, $pay_with_iyzico, $payment_driver_methods, $offline_payment, $on_account,
+            ))) {
                 $form->mark_error('payment_method', lang('Sorry, this order may not be submitted, because there is not an available payment method. Please contact the administrator of this website.'));
                 
-            // else the total is 0 or there is an active payment method, so prepare to output purchase now button
+            // else no method is asked or there is one, so prepare to output purchase now button
             } else {
                 $purchase_now_button = true;
             }

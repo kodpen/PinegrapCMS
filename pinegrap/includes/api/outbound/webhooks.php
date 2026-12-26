@@ -48,7 +48,7 @@ function api_webhook_core_events() {
 		'order.created'        => 'A new order was placed',
 		'order.status_changed' => 'An order moved to another status',
 		'order.shipped'        => 'A tracking number was recorded for an order',
-		'order.delivered'      => 'A delivery date was recorded for an order',
+		'order.delivered'      => 'The last goods of an order arrived at an address',
 		'order.cancelled'      => 'An order was cancelled',
 		// A parcel checked on the Pack screen (includes/fn/pack.php): every
 		// unit of the address scanned into the box. id is the order's; the

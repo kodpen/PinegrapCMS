@@ -4956,15 +4956,20 @@ function ws_scheduled_do($viewer, $row, $action, $context = array())
                 require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
                 $data = is_array($action['data'] ?? null) ? $action['data'] : array();
-                $body = (string) get_page_content((int) $page['page_id'], '', '', 'preview', true, $data);
+                $marketing = !empty($action['marketing']);
+                $body = ws_flow_mail_in_language($action, function () use ($page, $data) {
+                    return (string) get_page_content((int) $page['page_id'], '', '', 'preview', true, $data);
+                });
                 $format = 'html';
 
                 // A flow's page goes as a campaign's page: a base tag and
                 // absolute addresses; marketing adds the ?t= codes and the
                 // commercial footer.
                 if (!empty($context['flow']['id'])) {
-                    $body = ws_flow_mail_page_html($body, !empty($action['marketing']), URL_SCHEME . HOSTNAME_SETTING, pg_mail_page_tracking_code((string) $page['page_name'], time()), HOSTNAME_SETTING,
-                        pg_mail_organization(), URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/email_preferences.php?id=' . ws_flow_mail_preferences_placeholder());
+                    $body = ws_flow_mail_in_language($action, function () use ($marketing, $page, $body) {
+                        return ws_flow_mail_page_html($body, $marketing, URL_SCHEME . HOSTNAME_SETTING, pg_mail_page_tracking_code((string) $page['page_name'], time()), HOSTNAME_SETTING,
+                            pg_mail_organization(), URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/email_preferences.php?id=' . ws_flow_mail_preferences_placeholder());
+                    });
                 }
 
                 if ($subject === '') {
@@ -4981,7 +4986,11 @@ function ws_scheduled_do($viewer, $row, $action, $context = array())
             // so Communication › Sends lists it with the flow as source.
             $flow_source = !empty($context['flow']['id']) ? 'flow:' . (int) $context['flow']['id'] : '';
             $sender = is_array($action['sender'] ?? null) ? ws_flow_mail_sender_properties($action['sender']) : array();
-            $sent = ws_scheduled_mail((array) $action['to'], $subject, $body, $format, !empty($action['marketing']), $flow_source, $sender);
+            $to = (array) $action['to'];
+            $marketing = !empty($action['marketing']);
+            $sent = ws_flow_mail_in_language($action, function () use ($to, $marketing, $subject, $body, $format, $flow_source, $sender) {
+                return ws_scheduled_mail($to, $subject, $body, $format, $marketing, $flow_source, $sender);
+            });
 
             if ($sent === 0) {
                 return $fail(lang(array('string' => 'The e-mail to {var:1} could not be sent.', 'vars' => implode(', ', (array) $action['to'])))) + array('data' => array('sent' => 0));

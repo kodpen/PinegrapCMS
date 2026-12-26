@@ -1,0 +1,21 @@
+---
+name: assistant-chains-overview
+description: Start file of the assistant's chains: which file says what a chain is, and where the census of the functions a chain could call stands
+---
+
+## Where to start?
+
+- `assistant-chains-census.md`: what a chain could call today, which file
+  holds which chain, what every area shares and what is missing.
+- `../plans/assistant-chains.md`: the plan and its steps while it is open.
+
+## Which file for which area?
+
+- Bookings and site events: `assistant-chains-census-bookings.md`.
+- Forms and paid forms: `assistant-chains-census-forms.md`.
+- Returns: `assistant-chains-census-returns.md`.
+- Quotes and invoices: `assistant-chains-census-invoices.md`; money received
+  and late payers: `assistant-chains-census-payments.md`.
+- Wholesale customers: `assistant-chains-census-customers.md`.
+- Products on sale and the end of a season: `assistant-chains-census-products.md`.
+- Posts and pages: `assistant-chains-census-content.md`.

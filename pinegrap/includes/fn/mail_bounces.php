@@ -804,6 +804,54 @@ function pg_mail_bounce_envelope($sender, $return_path)
 }
 
 /**
+ * The header a message sent with PHP's mail() carries its signed address in.
+ * A report returns it among the headers of the message.
+ *
+ * @return string
+ */
+function pg_mail_bounce_header_name()
+{
+    return 'X-Pinegrap-Bounce';
+}
+
+/**
+ * How one message carries its signed address: as the envelope sender
+ * (pg_mail_bounce_envelope()), or, with PHP's mail(), in a header.
+ *
+ * PHPMailer hands mail() an envelope sender only when it is made of
+ * letters, digits and "@_-.", so nothing in it can reach a shell; the "+" of
+ * the signed address made it leave -f out, and the server's own user became
+ * the return path. There the envelope is the mailbox's plain address and the
+ * header holds the signed one, which shows no more than the envelope does
+ * over SMTP: a reference and its signature. The reader finds it in the
+ * returned message's headers and checks the signature as before. A mailbox
+ * whose plain address would be left out too keeps the sender. Pure.
+ *
+ * @param string $sender       pg_mail_envelope_sender()'s answer
+ * @param string $return_path  pg_mail_bounce_return_path_for()
+ * @param bool   $php_mail     whether PHP's mail() sends the message
+ * @return array sender, header (the value of pg_mail_bounce_header_name(),
+ *               '' for none)
+ */
+function pg_mail_bounce_way($sender, $return_path, $php_mail)
+{
+    $envelope = pg_mail_bounce_envelope($sender, $return_path);
+
+    if (!$php_mail || ($envelope === (string) $sender)) {
+        return array('sender' => $envelope, 'header' => '');
+    }
+
+    $at = strrpos($envelope, '@');
+    $plain = substr($envelope, 0, strrpos(substr($envelope, 0, $at), '+')) . substr($envelope, $at);
+
+    if (preg_match('/^[A-Za-z0-9@_.\-]+$/D', $plain) !== 1) {
+        return array('sender' => (string) $sender, 'header' => '');
+    }
+
+    return array('sender' => $plain, 'header' => '<' . $envelope . '>');
+}
+
+/**
  * Which address a bounce report is about: the failed recipient it names,
  * else the first candidate, when one of its tokens was signed for it. A
  * report with no token, or none that matches, is not the site's to record:

@@ -227,8 +227,18 @@ function ws_talk_work_tool($row, $name, $args, $result)
         return;
     }
 
-    ws_talk_work_file_change((int) $row['id'], function ($file) use ($line) {
-        $file['lines'] = ws_talk_work_append((array) ($file['lines'] ?? array()), $line);
+    $lines = array($line);
+
+    // The look the call took at what it made (ai_look_rounds.php).
+    if (is_array($result) && isset($result['looked'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_look_rounds.php');
+        $lines = array_merge($lines, ws_look_lines_after((int) $row['id'], $result, time()));
+    }
+
+    ws_talk_work_file_change((int) $row['id'], function ($file) use ($lines) {
+        foreach ($lines as $line) {
+            $file['lines'] = ws_talk_work_append((array) ($file['lines'] ?? array()), $line);
+        }
 
         return $file;
     });
@@ -374,13 +384,19 @@ function ws_talk_work_label($tool)
  * done or refused. Pure but for lang().
  *
  * @param array[] $lines ws_talk_work_read()
- * @return array[] text, ok
+ * @return array[] text, ok; note and warn for a look (ws_look_row())
  */
 function ws_talk_work_rows($lines)
 {
     $out = array();
 
     foreach ((array) $lines as $line) {
+        if (in_array($line['tool'] ?? '', array('look', 'mend'), true)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_look_rounds.php');
+            $out[] = ws_look_row($line);
+            continue;
+        }
+
         $out[] = array('text' => ws_talk_work_label((string) ($line['tool'] ?? '')), 'ok' => !empty($line['ok']));
     }
 
@@ -778,6 +794,10 @@ function ws_talk_change_card($change, $icon)
         'more'        => $more,
         'hidden'      => !empty($change['hidden']),
         'warning'     => (string) ($change['warning'] ?? ''),
+        // What the person sets as they press Apply, drawn by the server, and
+        // on the applied card what was chosen (change_choices.php).
+        'choices_html' => ($here && !$bulk) ? (string) ($change['choices_html'] ?? '') : '',
+        'chosen'      => array_values((array) ($change['chosen'] ?? array())),
         // A product that goes on sale without a picture: text, url, link.
         'picture'     => is_array($change['picture'] ?? null) ? $change['picture'] : null,
         // A product switched off that goes on being sold: pieces.
@@ -1177,7 +1197,9 @@ function ws_talk_flow_notes($row)
  *                          slice of a bulk change the person applied) |
  *                          take_out:<row> (a product's row leaves a card
  *                          of pictures, a row a card of work) |
- *                          apply_row:<row> (one row of a card of work)
+ *                          apply_row:<row> (one row of a card of work) |
+ *                          apply:<key>,<key> (applied with what the person
+ *                          set on the card, change_choices.php)
  * @return array ok, error, card (ws_talk_change_card() as it stands after),
  *               cards (all of the answer's, where another change names this
  *               new record: change_new.php);
@@ -1193,6 +1215,9 @@ function ws_talk_decide($viewer, $talk, $change_id, $decision)
     if (preg_match('/^(take_out|apply_row):([0-9]{1,10})$/', (string) $decision, $match)) {
         $decision = $match[1];
         $given = array('field' => $decision, 'value' => $match[2]);
+    } elseif (preg_match('/^apply:([a-z_]{1,40}(?:,[a-z_]{1,40}){0,9})$/D', (string) $decision, $match)) {
+        $decision = 'apply';
+        $given = array('choices' => explode(',', $match[1]));
     }
 
     $row = ((int) $change_id > 0) ? db_item("SELECT id, channel_id, message_id, record_type, snapshot FROM ws_ai_changes WHERE id = '" . (int) $change_id . "'") : null;

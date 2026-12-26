@@ -76,10 +76,7 @@ function pg_checkout_on_account_for_layout($page_id, $recurring)
         return null;
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_page_methods.php');
 
-    $modified = (int) db_value("SELECT layout_modified FROM page WHERE page_id = '" . e($page_id) . "'");
-    $file = pg_layout_own_file(LAYOUT_DIRECTORY_PATH, $page_id, $modified, pg_hosted());
-
-    return pg_checkout_on_account_choice($option, $recurring, ($file === '') ? null : (string) file_get_contents($file));
+    return pg_checkout_on_account_choice($option, $recurring, pg_checkout_own_layout_code($page_id));
 }

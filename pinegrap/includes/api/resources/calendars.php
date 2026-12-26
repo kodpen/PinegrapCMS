@@ -168,6 +168,7 @@ function api_calendar_event_select() {
 			calendar_events.reservations, calendar_events.separate_reservations, calendar_events.limit_reservations,
 			calendar_events.number_of_initial_spots, calendar_events.product_id,
 			calendar_events.unpublish_days,
+			" . (pg_schema_has('calendar_events', 'reservations_close_minutes') ? 'calendar_events.reservations_close_minutes' : '0') . " AS reservations_close_minutes,
 			calendar_events.created_timestamp, calendar_events.last_modified_timestamp
 		FROM calendar_events";
 
@@ -177,7 +178,7 @@ function api_calendar_event_select() {
 // cancelled, in one read each.
 function api_calendar_event_extras($ids) {
 
-	$extras = array('calendars' => array(), 'skipped' => array());
+	$extras = array('calendars' => array(), 'skipped' => array(), 'kinds' => array());
 
 	$ids = array_values(array_unique(array_map('intval', $ids)));
 
@@ -205,6 +206,9 @@ function api_calendar_event_extras($ids) {
 
 	}
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+	$extras['kinds'] = pg_event_ticket_kind_rows($ids);
+
 	return $extras;
 
 }
@@ -212,6 +216,8 @@ function api_calendar_event_extras($ids) {
 // The shape of an event on the wire. $full adds the long description, which a
 // page of fifty events does not need.
 function api_calendar_event_present($row, $extras = array(), $full = false) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+
 
 	$id = (int)$row['id'];
 
@@ -238,8 +244,17 @@ function api_calendar_event_present($row, $extras = array(), $full = false) {
 			'per_occurrence'  => ((int)$row['separate_reservations'] === 1),
 			'limited'         => ((int)$row['limit_reservations'] === 1),
 			'initial_spots'   => (int)$row['number_of_initial_spots'],
-			// The product a reservation is sold through, when it is sold.
-			'product_id'      => ((int)$row['product_id'] > 0) ? (int)$row['product_id'] : null
+			// The product a reservation is sold through, when it is sold: the
+			// first of the event's ticket kinds.
+			'product_id'      => ((int)$row['product_id'] > 0) ? (int)$row['product_id'] : null,
+			'ticket_kinds'    => array_map(function ($kind) {
+
+				return array('product_id' => $kind['product_id'], 'places' => $kind['places'], 'max_per_date' => $kind['max_per_date']);
+
+			}, pg_event_ticket_kinds_of(isset($extras['kinds'][$id]) ? $extras['kinds'][$id] : array(), $row['product_id'])),
+			// Minutes before a date's start its sale closes; 0 sells until
+			// the date ends.
+			'close_minutes'   => (int)$row['reservations_close_minutes']
 		),
 		// How many days after it ends the event leaves the published calendar.
 		'unpublish_days'    => (int)$row['unpublish_days'],
@@ -550,7 +565,13 @@ function api_calendar_event_schema() {
 			'per_occurrence' => 'boolean',
 			'limited'        => 'boolean',
 			'initial_spots'  => 'integer',
-			'product_id'     => 'integer?'
+			'product_id'     => 'integer?',
+			'ticket_kinds'   => array(array(
+				'product_id'   => 'integer',
+				'places'       => 'integer',
+				'max_per_date' => 'integer'
+			)),
+			'close_minutes'  => 'integer'
 		),
 		'unpublish_days'    => 'integer',
 		'created_at'        => 'datetime?',
@@ -1321,6 +1342,9 @@ function api_calendar_events_delete($params) {
 	api_exec("DELETE FROM calendar_events_calendar_event_locations_xref WHERE calendar_event_id = '" . $id . "'");
 
 	api_exec("DELETE FROM remaining_reservation_spots WHERE calendar_event_id = '" . $id . "'");
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+	pg_event_ticket_kinds_forget_event($id);
 
 	pg_stock_notify_forget_event($id);
 

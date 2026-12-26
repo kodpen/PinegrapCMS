@@ -520,8 +520,7 @@ function pg_install_order_shipped_profile($language, $from_name, $email_address)
 // template takes away the starter's pages, and with them the page of its
 // own shipping e-mail), and mark it to become a flow at the general job's
 // first tick (includes/fn/campaign_profile_switch.php), as the profiles of an
-// upgraded site do; where data/ cannot be written it stays a profile. Asked
-// again once the flow is made, it leaves all as it is: the profile turned on
+// upgraded site do. Asked again once the flow is made, it leaves all as it is: the profile turned on
 // again would mail beside its flow. Returns what was done: 'keep', 'enable',
 // 'add', or '' when a query failed.
 function pg_install_order_shipped_mail($language, $user_id)

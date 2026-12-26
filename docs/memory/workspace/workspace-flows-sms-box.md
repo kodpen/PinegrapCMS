@@ -9,7 +9,7 @@ description: Flows' Send an SMS box (kind sms, #9290): the record's person's mob
 - Problems: a typed number empty or not one `pg_sms_number()` reads (a landline, a value), an empty text. `ws_step_sms_check()` also refuses while SMS is not set up (`pg_sms_ready()`) and a marketing box without the sender identity.
 
 ## Whom does it write to?
-- record_person: `ws_step_sms_person()` reads the record as the e-mail box does (`ws_flow_mail_person_source()`, the owner's rights): an order's billing phone (none for a marketplace order, `ws_flow_marketplace_buyer()`, whose own reason the run says), a booking's phone, a contact's mobile, the contact's mobile of a submitted form or of a received e-mail. No number: done, sent 0, the reason in the run.
+- record_person: `ws_step_sms_person()` reads the record as the e-mail box does (`ws_flow_mail_person_source()`, the owner's rights): an order's billing phone (none for a marketplace order, `ws_flow_marketplace_buyer()`, whose own reason the run says), a booking's phone, a contact's mobile, the contact's mobile of a submitted form or of a received e-mail, a sales quote's phone (`workspace-flows-quote-person.md`). No number: done, sent 0, the reason in the run.
 
 ## How does it send?
 - Only queued: `pg_sms_enqueue()` (`platform/sms-outbox-queue.md`), never `pg_sms_send()`. Reference `flow:<run>:<pass>:<box>` so a box run again does not queue twice.
