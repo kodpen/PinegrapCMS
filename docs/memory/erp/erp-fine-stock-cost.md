@@ -29,7 +29,13 @@ module: stock_cost
 ## What keeps hundredths?
 - `order_item_components.unit_cost` has no fine column: the order's profit takes the decimals from today's average while that still rounds to the kept figure.
 - `erp_order_costs`: an order's cost is an amount. 1,000 orders of one screw without an invoice come to 10.00 in Profitability, 8.50 in Profit and loss.
-- The API (`unit_cost`, `dead_value` of the stock plan): FP5 of the plan.
+- The API's `unit_cost` of a stock move, for callers from before `unit_cost_exact`.
+
+## What does the API say?
+- `GET /erp/stock/moves` (MCP `erp_stock_moves`) gives `unit_cost`, whole hundredths, and `unit_cost_exact`, the cost as text: "0.0085" beside 1. It is the kept cost with up to six decimals; the screen shows four of them (`erp_stock_cost_shown()`).
+- A sale's cost is not known when `cost_total` is 0 and `unit_cost_exact` is "0". `unit_cost` 0 alone does not say so: a screw at 0.004 is 0 there.
+- `dead_value` of `GET /erp/stock-plan` is an amount, worked out from the exact cost as on Stock Planning: 10,000 at 0.0085 are 8500. Symptom before: 10000, and null (cost not known) at 0.004.
+- Nothing over the API or MCP takes a stock cost: Opening costs is a screen alone. Every other cost given (an order's profit, the reports, a count's `difference_value`, a listing's `floor`) is an amount and stays in hundredths.
 
 Tests: `tests/erp_fine_stock_cost_test.php`.
 
