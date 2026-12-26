@@ -3307,15 +3307,21 @@ function get_page_type_name($page_type)
  */
 function pg_explorer_page_type_name($page_type)
 {
+    // Kept for the request: a long listing asks for every page.
+    static $kept = array();
+
     $page_type = (string) $page_type;
 
     if (($page_type === '') || ($page_type === 'standard')) {
         return '';
     }
 
-    $name = get_page_type_name($page_type);
+    if (!isset($kept[$page_type])) {
+        $name = get_page_type_name($page_type);
+        $kept[$page_type] = ($name !== null) ? $name : $page_type;
+    }
 
-    return ($name !== null) ? $name : $page_type;
+    return $kept[$page_type];
 }
 /**
  * The stored name of a currency the store lists, '' for a blank code or a
