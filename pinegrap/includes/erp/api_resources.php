@@ -449,6 +449,7 @@ function erp_api_account_transaction_present($row)
         'doc_type' => (string) $row['doc_type'],
         'doc_id' => (int) $row['doc_id'],
         'held_deposit' => ((int) ($row['held_deposit'] ?? 0) === 1),
+        'closes_deposit' => ((int) ($row['held_deposit'] ?? 0) === 2),
         'description' => (string) $row['description'],
         'created_at' => api_time($row['created_at']),
     );
@@ -470,6 +471,7 @@ function erp_api_account_transaction_schema()
         'doc_type' => 'string',
         'doc_id' => 'integer',
         'held_deposit' => 'boolean',
+        'closes_deposit' => 'boolean',
         'description' => 'string',
         'created_at' => 'datetime?',
     );

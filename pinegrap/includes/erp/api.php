@@ -361,7 +361,7 @@ function erp_api_routes()
             'handler' => 'erp_api_accounts_transactions',
             'returns' => array('list' => 'ErpAccountTransaction'),
             'summary' => 'An account statement',
-            'description' => 'The ledger rows of one account, oldest first: opening balance, invoices, returns, receipts, payments, adjustments and exchange differences. direction is debit when the account came to owe more and credit when it paid or was credited; amount is in the row currency and amount_base in the store currency. The running balance is the caller\'s sum, so a page can be resumed with the cursor.',
+            'description' => 'The ledger rows of one account, oldest first: opening balance, invoices, returns, receipts, payments, adjustments and exchange differences. direction is debit when the account came to owe more and credit when it paid or was credited; amount is in the row currency and amount_base in the store currency. The running balance is the caller\'s sum, so a page can be resumed with the cursor. held_deposit marks a deposit that is to be given back, and closes_deposit the row that gives one back or cancels it: name them apart from what is owed, as the account\'s statement does. What is still held is held_deposits of GET /erp/accounts/{id}.',
             'params' => array_merge(array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'from', 'in' => 'query', 'type' => 'datetime', 'description' => 'Rows dated on or after this day.'),
