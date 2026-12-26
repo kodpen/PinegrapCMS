@@ -180,9 +180,11 @@ function pg_page_cache_forms_take($html, $token, $folder, $script)
             $marks[$mark] = true;
 
             // No autocomplete: a browser that goes back would fill in the
-            // token the script had put there.
-            return $match[1] . str_replace($field, '<input type="hidden" name="token" value="" autocomplete="off">'
-                . '<input type="hidden" name="pg_kept" value="1">', $inside);
+            // token the script had put there. The mark comes last: a browser
+            // knows a form by its first fields, and Back may bring the page
+            // drawn afresh, where it fills in what was typed.
+            return $match[1] . str_replace($field, '<input type="hidden" name="token" value="" autocomplete="off">', $inside)
+                . '<input type="hidden" name="pg_kept" value="1">';
         },
         substr($html, 0, $end));
 

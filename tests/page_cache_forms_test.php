@@ -73,7 +73,7 @@ function test_page_cache_forms_marked_form_loses_its_token()
 	$taken = page_cache_forms_take(page_cache_forms_page(page_cache_forms_form() . page_cache_forms_form()));
 
 	pg_assert_same(false, strpos($taken, page_cache_forms_token()), 'no token is left');
-	pg_assert_same(2, substr_count($taken, '<input type="hidden" name="token" value="" autocomplete="off"><input type="hidden" name="pg_kept" value="1">'), 'both forms');
+	pg_assert_same(2, substr_count($taken, '<input type="hidden" name="token" value="" autocomplete="off"><input name="quantity" value="1"><input type="hidden" name="pg_kept" value="1"></form>'), 'both forms, the mark behind every other field');
 	pg_assert_contains('<footer>x</footer><script src="s.js"></script></body>', $taken, 'the script, once, at the end');
 	pg_assert_same(1, substr_count($taken, 's.js'));
 	pg_assert_contains('<input name="quantity" value="1">', $taken, 'the rest of the form stays');
