@@ -22,8 +22,8 @@ description: A document line priced finer than a hundredth (0.085) in the ERP: t
 - A line that comes to 0.00 whose rounded price would come to 0.01 goes at a price of 0.
 
 ## What does the API say?
-- `unit_price` is the rounded one (9) beside the right `line_total`; the webhooks, the assistant's proposal card and the ERP's invoice CSV write it too. A change that leaves `lines` out keeps the fine price. One that sends back the lines it read, with 9, is stored at 0.09 and the document grows from 859.86 to 910.44: FP5 of the plan.
+- Both `unit_price` (9) and `unit_price_exact` ("0.085"), in and out; an assistant's proposed quote too: `erp-api-fine-unit-price.md`. The ERP's invoice CSV still writes the rounded one.
 
 Tests: `tests/erp_fine_price_lines_test.php`.
 
-Related: docs/memory/erp/erp-fine-unit-price-model.md, docs/memory/erp/erp-draft-invoice-stale-save.md, docs/memory/erp/prices-with-tax-books.md
+Related: docs/memory/erp/erp-fine-unit-price-model.md, docs/memory/erp/erp-api-fine-unit-price.md, docs/memory/erp/erp-draft-invoice-stale-save.md, docs/memory/erp/prices-with-tax-books.md

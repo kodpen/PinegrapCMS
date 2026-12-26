@@ -1592,7 +1592,21 @@ function ws_change_object_text($row)
  */
 function ws_change_erp_line_fields()
 {
-    return array('product_id', 'description', 'quantity', 'unit', 'unit_price', 'discount_rate', 'tax_rate', 'tax2_rate', 'withholding_code', 'withholding_rate', 'on_behalf');
+    return array('product_id', 'description', 'quantity', 'unit', 'unit_price', 'unit_price_exact', 'discount_rate', 'tax_rate', 'tax2_rate', 'withholding_code', 'withholding_rate', 'on_behalf');
+}
+
+/**
+ * The ERP's reading of a sent price, loaded alone: the lines of a change are
+ * read where the rest of the module is not needed.
+ */
+function ws_change_erp_price_load()
+{
+    // The gate every file under includes/erp/ checks.
+    if (!defined('PG_ERP_ENTRY')) {
+        define('PG_ERP_ENTRY', true);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/line_price_sent.php');
 }
 
 /**
@@ -1616,6 +1630,8 @@ function ws_change_erp_line_fields()
  */
 function ws_change_erp_lines($value, $limit, $label = 'lines')
 {
+    ws_change_erp_price_load();
+
     $is_list = function ($array) {
         return empty($array) || (array_keys($array) === range(0, count($array) - 1));
     };
@@ -1703,22 +1719,20 @@ function ws_change_erp_lines($value, $limit, $label = 'lines')
             $product_id = (int) $line['product_id'];
         }
 
-        // Minor units, never a decimal, as every money field of the API:
-        // 19.99 sent where 1999 was meant is a price a hundred times too
-        // small.
-        if (!$given('unit_price')) {
-            return lang(array('string' => '{var:1} is required.', 'vars' => $where . '.unit_price'));
+        // A quote is only added by a change, so there is no line whose exact
+        // price unit_price alone could keep.
+        $price = erp_line_price_sent($line, $where);
+
+        if ($price['error'] !== '') {
+            return $price['error'];
         }
 
-        $price = $line['unit_price'];
+        $rounded = erp_line_price_keys($price['price'])['unit_price'];
 
-        if (is_bool($price) || is_array($price) || !is_numeric($price) || (strpos((string) $price, '.') !== false) || (strpos((string) $price, ',') !== false)
-            || (stripos((string) $price, 'e') !== false)) {
-            return lang(array('string' => '{var:1} must be a whole number of minor units, with no decimal separator.', 'vars' => $where . '.unit_price'));
-        }
-
-        if (((float) $price < 0) || ((float) $price > 999999999999999)) {
-            return lang(array('string' => '{var:1} must be between {var:2} and {var:3}.', 'vars' => array($where . '.unit_price', 0, 999999999999999)));
+        if (($price['price'][0] === '-') || ((float) $rounded > 999999999999999)) {
+            return $given('unit_price')
+                ? lang(array('string' => '{var:1} must be between {var:2} and {var:3}.', 'vars' => array($where . '.unit_price', 0, 999999999999999)))
+                : lang(array('string' => '{var:1} must be between {var:2} and {var:3}.', 'vars' => array($where . '.unit_price_exact', 0, '9999999999999.99')));
         }
 
         $figures = array(
@@ -1776,7 +1790,8 @@ function ws_change_erp_lines($value, $limit, $label = 'lines')
             'description'      => $words['description'],
             'quantity'         => ($figures['quantity'] === null) ? 1.0 : $figures['quantity'],
             'unit'             => strtoupper($words['unit']),
-            'unit_price'       => (int) $price,
+            'unit_price'       => (int) $rounded,
+            'unit_price_exact' => $price['price'],
             'discount_rate'    => (float) $figures['discount_rate'],
             'tax_rate'         => $figures['tax_rate'],
             'tax2_rate'        => (float) $figures['tax2_rate'],
@@ -1797,6 +1812,8 @@ function ws_change_erp_lines($value, $limit, $label = 'lines')
  */
 function ws_change_erp_lines_from_built($built)
 {
+    ws_change_erp_price_load();
+
     $out = array();
 
     foreach (is_array($built) ? $built : array() as $line) {
@@ -1810,6 +1827,7 @@ function ws_change_erp_lines_from_built($built)
             'quantity'         => (float) ($line['quantity'] ?? 0),
             'unit'             => (string) ($line['unit_code'] ?? ''),
             'unit_price'       => (int) ($line['unit_price'] ?? 0),
+            'unit_price_exact' => erp_price_exact($line, 'unit_price'),
             'discount_rate'    => (float) ($line['discount_rate'] ?? 0),
             'tax_rate'         => (float) ($line['tax_rate'] ?? 0),
             'tax2_rate'        => (float) ($line['tax2_rate'] ?? 0),
@@ -1872,16 +1890,11 @@ function ws_change_erp_line_text($line, $currency = '', $tax_name = '')
         $quantity .= ' ' . $unit;
     }
 
-    // In its currency where the ERP writes one (its symbol is read from the
-    // currencies table), else the bare amount with the ERP's separators.
-    $price = (int) ($line['unit_price'] ?? 0);
-
-    if (($currency !== '') && function_exists('erp_money_out_currency')) {
-        $price = erp_money_out_currency($price, $currency);
-    } else {
-        $separators = function_exists('erp_number_separators') ? erp_number_separators() : array('decimal' => '.', 'thousands' => ',');
-        $price = number_format($price / 100, max(2, pg_money_decimals($price / 100, $currency)), $separators['decimal'], $separators['thousands']) . (($currency !== '') ? ' ' . $currency : '');
-    }
+    // The exact price, with its currency's sign or bare, as the ERP writes
+    // it; a line without unit_price_exact has unit_price alone.
+    ws_change_erp_price_load();
+    $price = (string) ($line['unit_price_exact'] ?? erp_price_from_units((int) ($line['unit_price'] ?? 0), 2));
+    $price = ($currency !== '') ? erp_price_out($price, $currency) : erp_price_text($price, '');
 
     $parts = array(
         $quantity . ' × ' . trim((string) ($line['description'] ?? '')),
@@ -7615,7 +7628,6 @@ function ws_change_erp_quote_data($values, $user_id)
             'description'         => (string) ($line['description'] ?? ''),
             'quantity'            => (float) ($line['quantity'] ?? 1),
             'unit_code'           => (string) ($line['unit'] ?? ''),
-            'unit_price'          => (int) ($line['unit_price'] ?? 0),
             'offer_id'            => 0,
             'offer_discount_rate' => 0.0,
             'discount_rate'       => (float) ($line['discount_rate'] ?? 0),
@@ -7624,7 +7636,8 @@ function ws_change_erp_quote_data($values, $user_id)
             'withholding_code'    => (string) ($line['withholding_code'] ?? ''),
             'withholding_rate'    => (float) ($line['withholding_rate'] ?? 0),
             'source_line'         => '',
-        ) + (isset($line['on_behalf']) ? array('on_behalf' => empty($line['on_behalf']) ? 0 : 1) : array());
+        ) + erp_line_price_keys((string) ($line['unit_price_exact'] ?? erp_price_from_units((int) ($line['unit_price'] ?? 0), 2)))
+            + (isset($line['on_behalf']) ? array('on_behalf' => empty($line['on_behalf']) ? 0 : 1) : array());
     }
 
     return array(
@@ -7718,6 +7731,10 @@ function ws_change_erp_quote_refusal($values)
 
         if (!empty($line['on_behalf']) && !erp_on_behalf_ready()) {
             return $where . '.on_behalf: ' . lang('The database has to be updated first.');
+        }
+
+        if (!erp_line_price_storable($data['lines'][$index] ?? array())) {
+            return $where . '.unit_price_exact: ' . lang('The database has to be updated first.');
         }
     }
 

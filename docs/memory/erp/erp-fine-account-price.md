@@ -20,7 +20,7 @@ description: An account's own price finer than a hundredth (0.085 a word): how t
 ## Which reader gets the exact price?
 - A new line of a Sales invoice or a Quote: `get_erp_products.php` gives `account_terms.price_exact` ("0.085") only for a finer price, and the picker writes it into the unit price box, also when the account changes.
 - `erp_storefront_line_figures()` gives `unit_price_fine` for the draft invoice of a delivery note.
-- The API's account prices still give whole hundredths.
+- The API's account prices give and take `price` (9) and `price_exact` ("0.085") by the rule of a line: `erp-api-fine-unit-price.md`.
 
 ## What does the Excel file hold?
 - A finer price is a number with all its decimals, an ordinary one stays money. No screen reads a file of account prices or of document lines; the test reads the file's values back to the same prices.
