@@ -187,6 +187,7 @@ function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; 
 eval('function pg_announce() {}');
 eval('function pg_transliterate_to_ascii($text) { return $text; }');
 eval('function pg_schema_has($table, $column = "") { return PgReturnsWithoutGoods\\pg_schema_has($table, $column); }');
+eval('function pg_shipment_rows_ready() { return false; }');
 // return_payment.php is loaded as it is: with no order read, the payment
 // counts as recorded.
 eval('function pg_order_list_ids($ids) { return array(); }');
