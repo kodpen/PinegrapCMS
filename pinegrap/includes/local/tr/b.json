@@ -215,6 +215,7 @@
     "Balance as of": "Bakiye tarihi",
     "Balance as of {var:1}": "{var:1} itibarıyla bakiye",
     "Balance brought forward": "Devreden bakiye",
+    "Balance carried forward": "Devreden bakiye",
     "Balance in minor units": "Kuruş cinsinden bakiye",
     "Balance lines": "Satırları dengele",
     "Balance without the deposits": "Depozitolar hariç bakiye",

@@ -2243,6 +2243,7 @@
     "{var:1} moved {var:2} to {var:3}": "{var:1}, {var:2} görevini {var:3} tarihine taşıdı",
     "{var:1} movement(s)": "{var:1} hareket",
     "{var:1} movement(s) between {var:2} and {var:3}": "{var:2} – {var:3} arasında {var:1} hareket",
+    "{var:1} movements in all; the older ones are in the balance carried forward.": "Toplam {var:1} hareket var; eskileri devreden bakiyenin içinde.",
     "{var:1} ms (slowest {var:2} ms)": "{var:1} ms (en yavaşı {var:2} ms)",
     "{var:1} ms at its fastest": "en hızlı hâlinde {var:1} ms",
     "{var:1} must be a date, in ISO-8601 or YYYY-MM-DD form.": "{var:1} bir tarih olmalıdır (ISO-8601 veya YYYY-AA-GG biçiminde).",

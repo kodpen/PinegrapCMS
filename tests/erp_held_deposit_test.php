@@ -326,6 +326,42 @@ function test_erp_held_deposit_stands_apart_on_the_statement()
 		array('', 0, 115000), array('debit', 20000, 135000), array('debit', 25000, 160000)), 165000, 160000), $run['late'], 'from a day after the deposit came in');
 }
 
+// The end of a statement an account's card shows (statement_card.php): the
+// rows, deposits too, have the balance the whole statement gives them, with
+// several movements on one day and whatever number is asked for.
+function test_erp_held_deposit_end_of_the_statement_on_the_card()
+{
+	$run = erp_held_deposit_test_answers('require_once(PG_FUNCTIONS_DIR . "/includes/erp/statement_card.php");
+		foreach (array(3, 4) as $account) { foreach (array(90, 70, 70, 70, 40, 40, 12) as $index => $days) { money($account, 1000 + $index, $days); } }
+		$first = deposit(3, 50000, 80); deposit(3, 7000, 40); back($first, 20000); erp_held_deposit_set_against($first, 30, 25000);
+		$key = function ($row) { return array((int) ($row["id"] ?? 0), $row["doc_type"], $row["direction"], (int) $row["amount_base"], $row["running_balance"]); };
+		foreach (array(3, 4) as $account) {
+			$whole = erp_held_deposit_statement(erp_account_statement($account), $account);
+			$answers["whole"][$account] = erp_statement_card($account, 0) === ($whole + array("carried" => null));
+			$all = array_map($key, $whole["rows"]); $count = (int) db_value("SELECT COUNT(*) FROM erp_account_transactions WHERE account_id = " . $account);
+			for ($shown = 1; $shown < $count; $shown++) {
+				$card = erp_statement_card($account, $shown); $wrong = array(); $places = array();
+				foreach ($card["rows"] as $row) { if (!empty($row["heading"])) { continue; } $place = array_search($key($row), $all, true); if ($place === false) { $wrong[] = $key($row); } else { $places[] = $place; } }
+				$sorted = $places; sort($sorted);
+				$answers["rows"][] = array($wrong, $places === $sorted, $card["closing"] === $whole["closing"], $places && ($card["carried"] === (($places[0] > 0) ? $whole["rows"][$places[0] - 1]["running_balance"] : 0)));
+				$answers["counts"][$account][] = count($card["rows"]);
+			}
+		}');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(3 => true, 4 => true), $run['whole'], 'all of them: the statement itself');
+	pg_assert_true(count($run['rows']) > 12);
+
+	foreach ($run['rows'] as $row) {
+		pg_assert_same(array(array(), true, true, true), $row, 'every row, its order, the closing and the carried balance');
+	}
+
+	pg_assert_same(range(1, count($run['counts'][4])), $run['counts'][4], 'exactly the number asked for, a day in part too');
+}
+
 // A list weighs many accounts: what they hold is read with their rows, never
 // with a query an account.
 function test_erp_held_deposit_is_read_with_the_rows_of_a_list()
