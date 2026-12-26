@@ -49,7 +49,8 @@ function test_change_form_reply_goes_out_as_the_screen_sends_it()
 	pg_assert_same(array(), $out['other'], 'who may not open the submission reads neither');
 	pg_assert_same(0, $out['before'], 'nothing goes out by proposing it');
 	pg_assert_same(array('ok', 'applied'), array($out['pressed'], $out['status']));
-	pg_assert_same(array(array('item_id' => 70, 'message' => "Hello <b>\n\nsee you", 'created_user_id' => 1)), $out['rows'], 'kept under the submission');
+	// PHP 7.1 gives a stored number as text.
+	pg_assert_same(array(array('item_id' => '70', 'message' => "Hello <b>\n\nsee you", 'created_user_id' => '1')), array_map(function ($row) { return array_map('strval', $row); }, $out['rows']), 'kept under the submission');
 	pg_assert_same(1, count($got['mails']));
 	pg_assert_same(array('c@example.com', 'manager@example.com'), array($got['mails'][0]['to'], $got['mails'][0]['reply_to']));
 	pg_assert_same(false, strpos(implode(' ', array_merge($out['told'], $got['log'])), 'Hello'), 'the channel and the log are not told what was written');
