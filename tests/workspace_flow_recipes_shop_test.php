@@ -98,7 +98,7 @@ function test_flow_recipes_shop_graphs_have_nothing_missing()
 		$steps = $list[$key]['steps'];
 
 		if ($key === 'form_join_list') {
-			$left = array_column(ws_flow_quick_problems($catalogue, array('start' => $expected[1], 'steps' => $steps))['problems'], 'text');
+			$left = array_column(ws_flow_problems(ws_flow_quick_graph($catalogue, array('start' => $expected[1], 'steps' => $steps))['graph']), 'text');
 			pg_assert_same(1, count($left), 'only the group is asked');
 			pg_assert_contains('needs the contact group', $left[0] ?? '');
 			$steps[1]['steps'][0]['config']['group_id'] = 3;
@@ -107,9 +107,9 @@ function test_flow_recipes_shop_graphs_have_nothing_missing()
 		$when = array_map(function ($row) {
 			return array('value' => ($row['value'] !== '') ? $row['value'] : '1000') + $row;
 		}, $list[$key]['only_when']);
-		$checked = ws_flow_quick_problems($catalogue, array('start' => $expected[1], 'config' => $list[$key]['config'], 'only_when' => $when, 'steps' => $steps));
+		$built = ws_flow_quick_graph($catalogue, array('start' => $expected[1], 'config' => $list[$key]['config'], 'only_when' => $when, 'steps' => $steps));
 
-		pg_assert_same(array(true, array()), array($checked['ok'], $checked['problems']), $key);
+		pg_assert_same(array(true, array()), array($built['ok'], $built['ok'] ? ws_flow_problems($built['graph']) : array()), $key);
 	}
 }
 
