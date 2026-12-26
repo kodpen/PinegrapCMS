@@ -562,7 +562,7 @@ function ws_ai_posts_offered($row, $asker)
         return false;
     }
 
-    if (((int) ($row['page_id'] ?? 0) > 0) && function_exists('pg_design_ai_is_design_request') && pg_design_ai_is_design_request($row)) {
+    if (((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row)) {
         return false;
     }
 
@@ -690,6 +690,7 @@ function ws_ai_posts_route_run($id, $path, $input, $caller)
     $_SESSION['sessionusername'] = (string) ($caller['owner']['username'] ?? '');
 
     try {
+        api_route_load($route);
         call_user_func($route['handler'], api_validate_input($route, $input));
         api_fail_server();
     } catch (ApiAnswerCaptured $answer) {
@@ -755,6 +756,7 @@ function ws_ai_posts_homes($caller)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/blog_form.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_outbox.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
 
     $blog = (int) pg_blog_form_page_id();
     $reach = api_form_owner_filter($caller['owner'], 'page.page_id');
@@ -860,6 +862,8 @@ function ws_ai_posts_keep($row, $post)
  */
 function ws_ai_posts_write($caller, $home, $values, $live = false)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
+
     $input = ws_ai_posts_draft_input((int) $home['home'], $values, $home['__fields'], $live);
 
     if (is_string($input)) {

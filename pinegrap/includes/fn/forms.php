@@ -1639,7 +1639,15 @@ function log_activity($description, $user = '')
     $ip = pg_auth_request_address();
 
     $query = "INSERT INTO log (log_description, log_ip, log_user, log_timestamp) VALUES (?, ?, ?, UNIX_TIMESTAMP())";
-    $result = db_q($query, array((string) $description, (string) $ip, (string) $user)) or output_error(lang('Query failed.'));
+    $result = db_q($query, array((string) $description, (string) $ip, (string) $user));
+    if ($result === false) {
+        // A site that lost tables is mended on the installation screen, so a
+        // missing log must not close it (1146: no such table).
+        if (defined('INSTALL_OR_UPDATE') && (mysqli_errno(db::$con) === 1146)) {
+            return;
+        }
+        output_error(lang('Query failed.'));
+    }
     // The ERP keeps its own lines past the six months this log is kept for
     // (includes/erp/audit.php).
     if (function_exists('erp_audit_log_line')) {
@@ -3328,6 +3336,12 @@ function pg_currency_name_and_code($name, $code)
 
     return ($name === '') ? $code : pg_currency_label($name) . ' (' . $code . ')';
 }
+// The classes of a member's badge: a theme colours a badge by the class made
+// from its label. '' for no badge.
+function pg_user_badge_class($label)
+{
+    return ((string) $label === '') ? '' : 'software_badge ' . get_class_name((string) $label);
+}
 function get_login_region_content($login_region_id)
 {
     // if the user is not logged in then prepare header, possibly body with form, and footer
@@ -3471,7 +3485,7 @@ function get_login_region_content($login_region_id)
             if ($badge_label == '') {
                 $badge_label = BADGE_LABEL;
             }
-            $output_badge = ' <span class="software_badge ' . h(get_class_name($badge_label)) . '">' . h($badge_label) . '</span>';
+            $output_badge = ' <span class="' . h(pg_user_badge_class($badge_label)) . '">' . h($badge_label) . '</span>';
         }
         $login_region_body = h($_SESSION['sessionusername']) . $output_badge;
     }

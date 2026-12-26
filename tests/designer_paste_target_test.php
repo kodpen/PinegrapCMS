@@ -584,7 +584,7 @@ function test_designer_paste_target_repeated_paste_duplicates()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_same(0, substr_count($source, 'clipboardNodes.forEach('), 'no paste path copies clipboardNodes into the tree itself');
-	pg_assert_same(4, substr_count($source, '_sdPasteNodes(clipboardNodes)'), 'the context-menu Paste, Ctrl+V in the designer and in the canvas, and the paste event\'s fallback paste through _sdPasteNodes()');
+	pg_assert_same(3, substr_count($source, '_sdPasteNodes(clipboardNodes)'), 'the context-menu Paste, Ctrl+V (one path for the designer and the canvas), and the paste event\'s fallback paste through _sdPasteNodes()');
 
 	$answer = designer_paste_target_test_each(array(
 		'sel(C), paste(own([C]), { sd: "C" }), paste(own([C]), { sd: "C" }), paste(own([C]), { sd: "C" }), deep(S.children)',

@@ -156,6 +156,47 @@ function pg_volunteer_series_spans($start, $end, $weeks)
 }
 
 /**
+ * How many shifts of a weekly series are on a day before today. Pure.
+ *
+ * @param string $start the first shift's start
+ * @param int    $weeks at least one
+ * @param string $today Y-m-d
+ * @return int
+ */
+function pg_volunteer_shifts_past($start, $weeks, $today)
+{
+    $past = 0;
+
+    foreach (pg_volunteer_series_spans($start, $start, $weeks) as $span) {
+        if (substr($span[0], 0, 10) < (string) $today) {
+            $past++;
+        }
+    }
+
+    return $past;
+}
+
+/**
+ * What the screen says of added shifts whose day is past; '' for none.
+ *
+ * @param int $past  pg_volunteer_shifts_past()
+ * @param int $added the shifts added together
+ * @return string plain text
+ */
+function pg_volunteer_shifts_past_text($past, $added)
+{
+    if ((int) $past < 1) {
+        return '';
+    }
+
+    if ((int) $past === 1) {
+        return ((int) $added === 1) ? lang('This shift is on a day already past.') : lang('1 of these shifts is on a day already past.');
+    }
+
+    return lang(array('string' => '{var:1} of these shifts are on days already past.', 'vars' => array((int) $past)));
+}
+
+/**
  * "Copy last week": last week's shifts a week later, with their roles and
  * note, outside any series; a shift this week with the same place, start
  * and end is not copied again, so a second press adds nothing. Pure.

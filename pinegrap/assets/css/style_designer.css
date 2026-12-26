@@ -677,6 +677,11 @@
    is the tab strip, which scrolls on its own, and a clipping toolbar
    swallowed the "Sayfa Ekle" dropdown. */
 .sd-toolbar.sd-toolbar-tabs { overflow: visible; position: relative; z-index: 12; }
+/* While one of its menus is open the strip stands over the editor's body:
+   the menu's own z-index counts inside the strip only, and the column
+   splitters (20), the docked panels (60) and the size badge (200) were
+   drawn over it. */
+.sd-toolbar.sd-toolbar-tabs:has([data-bs-toggle="menu"][aria-expanded="true"]) { z-index: 210; }
 .sd-toolbar-group { display:flex; align-items:center; gap:.3rem; flex-shrink:0; }
 .sd-toolbar-spacer { flex:1; min-width:0; }
 
@@ -1739,7 +1744,7 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
     background: var(--sd-input-bg); border-radius: 11px;
 }
 .sd-otab {
-    position: relative; flex: 1 1 0; min-width: 0; height: 30px; padding: 0 8px;
+    position: relative; flex: 1 1 auto; min-width: 0; height: 30px; padding: 0 5px;
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     border: 0; border-radius: 8px; background: transparent; cursor: pointer;
     color: var(--sd-text-muted); font-size: 12.5px; font-weight: 600; line-height: 1;
@@ -1756,6 +1761,8 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
     font-size: 10.5px; font-weight: 750; line-height: 1;
 }
 .sd-otab.active .sd-otab-count { background: var(--sd-accent); color: var(--sd-panel-bg); }
+/* Three badges leave no room for the icons beside the words. */
+.sd-otabs:not(:has(.sd-otab:not(:has(.sd-otab-count)))) .sd-otab .bi { display: none; }
 /* Under 300 px a tab carries no icon; its badge sits on its top right
    corner, 16 high in a ring of the holder's ground, and takes no width. */
 .sd-rcol-narrow .sd-otab .bi { display: none; }
@@ -1998,6 +2005,8 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
     -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); letter-spacing:.02em;
     border:1px solid rgba(255,255,255,.1);
 }
+/* The map of the Prototype view covers the canvas, not its badge (200). */
+.sd-proto-on .sd-canvas-size-badge { visibility: hidden; }
 .sd-canvas-wrapper { position:relative; }
 
 /* The link marks over the canvas (_sdLinkMarksDraw()): red on a broken
@@ -2279,36 +2288,53 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
    <select data-stylegroup> inside carries change/mark/reset plumbing so the rest of the
    system keeps working without custom wiring. */
 .sd-cp { position: relative; flex: 1; min-width: 0; }
-.sd-cp-trigger {
+/* The look of the panel's selects. */
+.sd-cp .sd-cp-trigger {
     display: flex; align-items: center; gap: 6px;
-    width: 100%; text-align: left;
-    border-radius: var(--pg-radius-sm, 0.25rem) !important;
-    /* .form-select-sm already provides compact height, chevron, padding via .sd-prop-control rules. */
+    width: 100%; height: 30px; min-height: 30px; margin: 0;
+    padding: .3rem .6rem; padding-inline-end: 1.75rem;
+    font-size: 12px; line-height: 1.4; text-align: start;
+    color: var(--sd-text);
+    background: var(--sd-input-bg) url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23b8bdc4' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e") no-repeat right .5rem center / 12px 10px;
+    border: 1px solid var(--sd-input-border); border-radius: 9px;
+    box-shadow: none; outline: none; cursor: pointer;
+    transition: border-color .12s, box-shadow .12s;
 }
+[dir="rtl"] .sd-cp .sd-cp-trigger { background-position: left .5rem center; }
+.sd-cp .sd-cp-trigger:hover { border-color: var(--sd-border-strong); }
+.sd-cp .sd-cp-trigger:focus-visible, .sd-cp .sd-cp-trigger[aria-expanded="true"] { border-color: var(--sd-accent); box-shadow: var(--sd-focus-ring); }
 .sd-cp-label {
     flex: 1; min-width: 0;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
-/* Preview dot — used inside the trigger AND inside each menu option. */
+/* A colour's swatch: --sd-dot is the colour read from the page
+   (_sdDotsPaint()), over a chequered ground that shows through a
+   transparent one. The edge keeps a pale or a dark colour visible on the
+   editor's ground. */
+.sd-color-preview, .sd-color-half {
+    background:
+        linear-gradient(var(--sd-dot, transparent), var(--sd-dot, transparent)),
+        repeating-conic-gradient(#c4c9d0 0% 25%, #fff 0% 50%) 0 0 / 6px 6px;
+}
 .sd-color-preview {
     width: 14px; height: 14px; border-radius: 50%;
     flex-shrink: 0;
-    border: 1px solid rgba(255,255,255,0.15);
-    box-shadow: inset 0 0 0 1px rgba(0,0,0,0.2);
+    border: 1px solid color-mix(in srgb, var(--sd-text) 45%, transparent);
+    background-origin: border-box;
 }
 /* Striped "none" state — familiar visual cue for unset/default. */
 .sd-color-preview-none {
-    background: repeating-linear-gradient(45deg, #2b2f35, #2b2f35 4px, #42464d 4px, #42464d 8px);
-    border-color: var(--sd-panel-border);
+    background: repeating-linear-gradient(45deg, var(--sd-input-bg), var(--sd-input-bg) 3px, var(--sd-text-muted) 3px, var(--sd-text-muted) 4px);
 }
 
 /* Dropdown menu — floats above neighboring rows. */
 .sd-cp-menu {
     position: absolute;
     top: calc(100% + 2px);
-    left: 0;
-    right: 0;
+    /* Wider than a narrow button where the names need it. */
+    inset-inline-end: 0;
+    width: max-content; min-width: 100%; max-width: 14rem;
     z-index: 50;
     background: var(--sd-panel-bg);
     border: 1px solid var(--sd-input-border);
@@ -2340,9 +2366,11 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
     color: var(--sd-text);
     font-size: .72rem;
     line-height: 1.2;
-    text-align: left;
+    text-align: start;
     cursor: pointer;
 }
+.sd-cp-option[hidden], .sd-cp-grp[hidden] { display: none; }
+.sd-cp-option:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: -2px; }
 .sd-cp-option:hover { background: color-mix(in srgb, var(--sd-text) 6%, transparent); }
 .sd-cp-opt-active {
     background: rgba(var(--sd-accent-rgb), .14);
@@ -2962,7 +2990,7 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
     flex: 1 1 auto;
     min-width: 0;
     margin: 0;
-    padding: 0 6px;
+    padding: 0 3px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -2981,6 +3009,10 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
 #sd-panel-tabs .sd-panel-tab:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--sd-accent); }
 #sd-panel-tabs .sd-pal-tab-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #sd-panel-tabs .sd-pal-tab-ic { display: none; font-size: 12.5px; }
+/* A language whose words do not fit side by side (_sdTabsFit()). */
+#sd-panel-tabs.sd-tabs-tight .sd-panel-tab:not(.active) { flex: none; width: 30px; padding: 0; }
+#sd-panel-tabs.sd-tabs-tight .sd-panel-tab:not(.active) .sd-pal-tab-ic { display: inline-block; }
+#sd-panel-tabs.sd-tabs-tight .sd-panel-tab:not(.active) .sd-pal-tab-txt { display: none; }
 @container (max-width: 229.98px) {
     #sd-panel-tabs .sd-panel-tab:not(.active) { flex: none; width: 30px; padding: 0; }
     #sd-panel-tabs .sd-panel-tab:not(.active) .sd-pal-tab-ic { display: inline-block; }
@@ -10303,6 +10335,11 @@ body.sd-proto-on #sd-dock-backdrop { display: none !important; }
 /* Its two tabs, Links and Comments, in the right column's tab pattern
    (.sd-rcol-tab); each pane scrolls under them. */
 .sd-proto-side-head { flex: none; padding: 0; }
+/* Where the words do not fit (_sdTabsFit()) the tabs not chosen are their
+   icons; the word stays for a screen reader and in the tip. */
+.sd-proto-side-head .sd-tabs-tight .sd-rcol-tab:not(.active) .sd-rcol-tab-txt {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+}
 .sd-proto-tab-count { padding: 0 .35rem; border-radius: 999px; background: var(--sd-raised-bg-2); font-size: .68rem; font-weight: 600; }
 .sd-proto-tab-count[hidden] { display: none; }
 .sd-proto-tab-count.sd-bp-pc-new { background: var(--sd-warning); color: var(--sd-panel-bg); }

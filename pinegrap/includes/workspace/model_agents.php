@@ -1425,7 +1425,9 @@ function ws_model_agent_steps($agent, $budget)
 
         // The answers of this step add their tokens to the request.
         ws_ai_usage_request((int) $row['id']);
-        $step = ws_ai_step(ws_agent_waited_start($row));
+        $step = ws_request_carry(function () use ($row) {
+            return ws_ai_step(ws_agent_waited_start($row));
+        });
         ws_ai_usage_request(0);
 
         if ($step === 'held') {

@@ -17,6 +17,13 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The folded rows are Site Settings' own, whose file ends the request without
+// this gate.
+if (!defined('PG_SETTINGS_ENTRY')) {
+    define('PG_SETTINGS_ENTRY', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_picker.php');
 
 /**
@@ -119,7 +126,7 @@ function pg_volunteer_setup_html(array $values, array $forms, $cancel)
     // 5. Messages: a tab each, its subject and text.
     $tabs = '';
     $panes = '';
-    $message_words = array('welcome' => lang('Welcome'), 'call' => lang('Call'), 'reminder' => lang('Reminder'), 'thanks' => lang('Thank you'));
+    $message_words = array('welcome' => lang(array('string' => 'Welcome (a greeting)', 'if_known' => true)) ?? lang('Welcome'), 'call' => lang('Call'), 'reminder' => lang('Reminder'), 'thanks' => lang('Thank you'));
 
     foreach ($message_words as $kind => $label) {
         $text = $values['texts'][$kind];

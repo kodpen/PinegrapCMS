@@ -9,7 +9,7 @@ module: consent_staff, consent_trail
 
 ## What does staff's or an application's answer write?
 - `pg_consent_log_staff()` / `pg_consent_log_staff_many()` (`includes/fn/consent_staff.php`): one `email`/`marketing` row an address, source `panel` or `api` as `pg_audit_actor()` names who acts, with the token and the contact's id, no IP or browser. A job and a visitor write none here.
-- Only when the answer changes (`pg_consent_staff_due()`): it differs from the address's last row, or from the contact's own last one (it had another address). A no is also new over a file's no.
+- Only when the answer changes (`pg_consent_staff_due()`): it differs from the address's last row, or from the contact's own last one (it had another address). A no is also new over a file's no, and after an unanswered confirmation mail.
 - After the save; for a new contact after `customer.created`. None for a contact without an address or one nobody asked (`opt_in_unasked`).
 - It lifts no bounce block, unlike `pg_consent_log_answers()` with source `panel`: the contact screen's "Allow again" does.
 

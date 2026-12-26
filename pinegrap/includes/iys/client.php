@@ -812,7 +812,9 @@ function pg_iys_push_row_read($row)
 
 /**
  * Pushes the answers given since the last run. A row İYS refuses is logged
- * and passed over; a stop keeps the cursor before it for the next run.
+ * and passed over; a stop keeps the cursor before it for the next run. The
+ * cursor is saved after each answered row, so a run that is cut goes on from
+ * the row it was at.
  *
  * @param array $app   pg_iys_app()
  * @param int   $limit rows per run
@@ -868,9 +870,8 @@ function pg_iys_push($app, $limit = 500, $sms = false)
         foreach ($consents as $consent) {
             $answer = pg_iys_call(pg_iys_consent_request($app, $token['token'], $consent));
 
-            // The cursor is saved after the last row: a database restarted
-            // while İYS answered would end the run before it, and every consent
-            // of the run would be pushed again.
+            // A database restarted while İYS answered would end the run before
+            // the cursor is saved, and the row would be pushed again.
             if (function_exists('pg_db_guard_wait_back')) {
                 pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
             }
@@ -915,6 +916,11 @@ function pg_iys_push($app, $limit = 500, $sms = false)
         }
 
         $result['last_id'] = (int) $row['id'];
+
+        if ($consents) {
+            pg_iys_state_save(array('push_id' => $result['last_id']));
+            $app['push_id'] = $result['last_id'];
+        }
     }
 
     if ($result['last_id'] !== $app['push_id']) {

@@ -419,6 +419,13 @@ function ws_question_owner_ids($channel_id, &$held)
 
     if (!isset($held['owners'][$channel_id])) {
         $channel = ws_question_place($channel_id, $held);
+
+        // A talk's questions are asked of its one person, who is a member of
+        // it and no owner.
+        if ($channel && ws_channel_is_assistant_talk($channel)) {
+            return $held['owners'][$channel_id] = array((int) $channel['created_by']);
+        }
+
         $place = (function_exists('ws_thread_parent_channel') ? ws_thread_parent_channel($channel) : null) ?: $channel;
         $held['owners'][$channel_id] = $place ? array_map('intval', (array) db_values("SELECT user_id FROM ws_channel_members
             WHERE channel_id = '" . (int) $place['id'] . "' AND role = 'owner'")) : array();
@@ -490,6 +497,12 @@ function ws_question_asked_ids($channel, $tokens, &$held = array())
 function ws_question_ring($channel, $message_id, $tokens)
 {
     $rung = array();
+
+    // A talk is on its person's screen, with a mark of its own for what is
+    // unread: a round of four questions does not ring four times.
+    if (ws_channel_is_assistant_talk($channel)) {
+        return $rung;
+    }
 
     foreach (ws_question_asked_ids($channel, $tokens) as $user_id) {
         $mention = (int) db_value("SELECT id FROM ws_inbox
@@ -1069,7 +1082,7 @@ function ws_poll_edit_check($viewer, $poll, $data, $as_app = 0)
     }
 
     if ((int) ($poll['withdrawn_at'] ?? 0) > 0) {
-        return $fail(lang('The poll was taken back.'), 'withdrawn_at');
+        return $fail(ws_poll_withdrawn_text($poll), 'withdrawn_at');
     }
 
     if (((int) $poll['closed_at'] > 0) || (((int) $poll['closes_at'] > 0) && ((int) $poll['closes_at'] <= time()))) {
@@ -1442,7 +1455,7 @@ function ws_poll_vote_state($poll, $in_past, $now = null)
 
     // Taken back by its asker (poll_again.php): greyed, no vote, no result.
     if ((int) ($poll['withdrawn_at'] ?? 0) > 0) {
-        return array('ok' => false, 'error' => lang('The poll was taken back.'), 'field' => 'withdrawn_at', 'expired' => false);
+        return array('ok' => false, 'error' => ws_poll_withdrawn_text($poll), 'field' => 'withdrawn_at', 'expired' => false);
     }
 
     if ((int) $poll['closed_at'] > 0) {
@@ -1490,8 +1503,16 @@ function ws_poll_vote_check($viewer, $poll)
         return array('ok' => false, 'error' => lang('That poll could not be found.'), 'field' => 'message_id', 'expired' => false);
     }
 
-    if (!ws_can_post_channel($viewer, ws_channel($poll['channel_id']))) {
+    $channel = ws_channel($poll['channel_id']);
+
+    if (!ws_can_post_channel($viewer, $channel)) {
         return array('ok' => false, 'error' => lang('You cannot post in that channel.'), 'field' => '', 'expired' => false);
+    }
+
+    // The questions before a job are answered together
+    // (ws_talk_questions_send()): one answer alone would wake the assistant.
+    if (ws_agent_question_is($poll) && ws_channel_is_assistant_talk($channel)) {
+        return array('ok' => false, 'error' => lang('Answer the assistant\'s questions in its talk, all together.'), 'field' => '', 'expired' => false);
     }
 
     // Only the people an agent question asks answer it.
@@ -1716,7 +1737,7 @@ function ws_poll_close($viewer, $poll)
         // A disabled account keeps its role and rights, so it is still a
         // member here; nothing is written in its name.
         if ($asker['member'] && !pg_user_id_is_disabled((int) $poll['created_by']) && ws_can_post_channel($asker, $channel)) {
-            $sent = ws_message_send($asker, $channel, $body, array('kind' => 'decision', 'parent_id' => (int) $poll['message_id'], 'app_id' => $app_id));
+            $sent = ws_message_send($asker, $channel, $body, array('kind' => 'decision', 'parent_id' => (int) $poll['message_id'], 'app_id' => $app_id, 'unattended' => true));
             $result_id = $sent['ok'] ? (int) $sent['message_id'] : 0;
         }
 

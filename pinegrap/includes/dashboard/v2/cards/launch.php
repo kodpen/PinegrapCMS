@@ -50,7 +50,7 @@ function pg_dashboard_v2_launch_labels()
         'purpose'  => lang('Change purpose'),
         'hide'     => lang('Hide set-up'),
         'ask'      => lang('What is this site for?'),
-        'ask_line' => lang('The set-up steps follow what the site is for. You can change it later in Site Settings › General.'),
+        'ask_line' => lang('The set-up steps follow what the site is for. You can change it later in Site Settings › Appearance.'),
         'choose'   => lang('Choose'),
         'later'    => lang('Later'),
         'pick'     => lang('Pick what the site is for first.'),

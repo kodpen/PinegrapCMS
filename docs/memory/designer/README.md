@@ -61,13 +61,13 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `designer-phone-*`: 8 files.
 - `designer-preview-*`: 16 files; start at `designer-preview-overview.md`.
 - `designer-prototype-*`: 11 files; start at `designer-prototype-overview.md`.
-- `designer-publish-*`: 16 files; start at `designer-publish-overview.md`.
+- `designer-publish-*`: 18 files; start at `designer-publish-overview.md`.
 - `designer-sketch-*`: 8 files.
 - `designer-start-*`: 8 files.
 - `designer-theme-*`: 6 files.
 - `email-designs-*`: 8 files; start at `email-designs.md`.
 - `form-list-*`: 15 files; start at `form-list-overview.md`.
-- `layout-type-*`: 17 files; start at `layout-type-overview.md`.
+- `layout-type-*`: 18 files; start at `layout-type-overview.md`.
 - `legacy-bootstrap-*`: 14 files; start at `legacy-bootstrap-overview.md`.
 - `legacy-layouts-*`: 8 files.
 - `legacy-to-*`: 8 files.

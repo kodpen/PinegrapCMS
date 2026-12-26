@@ -26,6 +26,11 @@
 (function () {
     "use strict";
 
+    // The panel's talk and the Studio's Assistant tab both bring it.
+    if (window.pgAssistantFeedback) {
+        return;
+    }
+
     // The frame every card that asks for a yes is drawn in.
     var ask = window.pgAssistantAsk;
     // By card id: the card's data, its node and field, and what the person

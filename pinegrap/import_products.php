@@ -272,7 +272,7 @@ if (!$_POST) {
         $handle = pg_csv_open($import_path, $open_error, ($import_temp_path != '') ? '' : pg_csv_set_posted(), $csv_read);
 
         if (!$handle) {
-            $liveform->mark_error('file', h(pg_csv_open_message($open_error, $csv_read)));
+            $liveform->mark_error('file', h(pg_csv_open_message($open_error, $csv_read, pg_products_import_excel_advice())));
 
             if ($import_temp_path != '') { unlink($import_temp_path); }
 
@@ -360,11 +360,26 @@ if (!$_POST) {
 
         // Every row is matched to a product by its name, so a file without a name
         // column imports nothing; say so instead of skipping every row.
+        // One heading with separators in it is a whole row in one cell.
         if (!in_array('name', $column_names, true)) {
-            $liveform->mark_error('file', lang('The file has no name column. Add a column with the heading name for the product ID (SKU).'));
+            $liveform->mark_error('file', ((trim(implode('', array_slice($columns, 1))) === '') && preg_match('/[,;\t]/', (string) $columns[0]))
+                ? h(pg_csv_open_message('rows', array('line' => 1), pg_products_import_excel_advice()))
+                : lang('The file has no name column. Add a column with the heading name for the product ID (SKU).'));
             fclose($handle);
 
             if ($import_temp_path != '') { unlink($import_temp_path); }
+
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_products.php');
+            exit();
+        }
+
+        // The rest of a description where a product's name should be: the rows
+        // are not the products they say.
+        $broken_row = pg_products_import_broken_row($handle, $separator, $column_names);
+
+        if ($broken_row > 0) {
+            $liveform->mark_error('file', h(lang(array('string' => 'Row {var:1} of the file is not a product but the rest of a description: the spreadsheet that saved the file broke a text of more than one line into rows of its own. Nothing was imported.', 'vars' => array($broken_row))) . ' ' . pg_products_import_excel_advice()));
+            fclose($handle);
 
             header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_products.php');
             exit();
@@ -507,7 +522,7 @@ if (!$_POST) {
     // The columns a spreadsheet may have shortened as numbers, by position:
     // an updated product keeps its stored value then
     // (pg_products_import_damaged_numbers()).
-    $number_positions = array_flip(array_intersect($column_names, array('gtin', 'mpn', 'code')));
+    $number_positions = array_flip(array_intersect($column_names, array('gtin', 'mpn', 'code', 'custom_field_1', 'custom_field_2', 'custom_field_3', 'custom_field_4')));
 
     // The weight, dimension and commission limit columns, by position: a
     // row whose cell in one of them is not a number is left out whole and
@@ -603,6 +618,10 @@ if (!$_POST) {
     // it takes off sale go on being sold in.
     $on_sale_before = array();
 
+    // Rows whose price a spreadsheet took for a date, and new rows whose
+    // product ID it changed, each as its line and the reason.
+    $rows_price_dates = array();
+    $rows_name_damaged = array();
     $rows_not_amounts = array();
     $rows_price_too_large = array();
     $rows_not_numbers = array();
@@ -703,6 +722,12 @@ if (!$_POST) {
 
             if (($tax_rate_position !== false) && (pg_tax_rate_problem(pg_products_import_row_value($row, $tax_rate_position)) !== '')) {
                 $rows_tax_rate_not_valid[] = $row_label;
+                continue;
+            }
+
+            // A price that became a date (Ara.50 was 12.50) is not guessed back.
+            if (pg_products_import_price_is_date($row, array_merge(array_values($money_positions), array_keys($market_price_positions)))) {
+                $rows_price_dates[] = $row_label;
                 continue;
             }
 
@@ -1328,6 +1353,16 @@ if (!$_POST) {
                     continue;
                 }
 
+                // A product ID the spreadsheet shortened, or took the first
+                // zeros off, is no new product.
+                $zero_names = $zero_names ?? array_column(db_items("SELECT name FROM products WHERE name REGEXP '^0[0-9]+$'"), 'name');
+                $name_damage = pg_key_code_import_damaged($row[$name_key], $zero_names);
+
+                if ($name_damage !== '') {
+                    $rows_name_damaged[] = array($row_number, $name_damage);
+                    continue;
+                }
+
                 if (pg_products_import_contact_group_refused($user['role'], pg_products_import_row_value($row, $contact_group_position), '', $contact_group_may)) {
                     $rows_contact_group_denied[] = $row_label;
                     continue;
@@ -1655,6 +1690,15 @@ if (!$_POST) {
     // Rows left out because a money cell is not an amount, each as its number
     // among the rows the importer reads (the header is 1; a spreadsheet's
     // empty rows are not counted) and its name, which identifies the row.
+    if ($rows_price_dates) {
+        $rows_listed = implode(', ', array_slice($rows_price_dates, 0, 50)) . ((count($rows_price_dates) > 50) ? ', ...' : '');
+        $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because the spreadsheet turned a price in them into a date: {var:1}. Write the price again with the decimal mark of your spreadsheet, or export the products as an Excel workbook (.xlsx) and change that file.', 'vars' => array($rows_listed))) . h(pg_products_import_excel_hint()));
+    }
+
+    if ($rows_name_damaged) {
+        $liveform_view_products->add_error(h(lang('These rows were not imported because the spreadsheet changed their product ID:')) . '<br>' . implode('<br>', array_map('h', pg_csv_problem_list($rows_name_damaged))));
+    }
+
     if ($rows_not_amounts) {
         $rows_listed = implode(', ', array_slice($rows_not_amounts, 0, 50)) . ((count($rows_not_amounts) > 50) ? ', ...' : '');
         $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because a price, compare-at price or extra shipping cost in them is not an amount: {var:1}.', 'vars' => array($rows_listed))));
@@ -1735,7 +1779,7 @@ if (!$_POST) {
     // Numbers kept because the file had them as a spreadsheet shortens them.
     if ($rows_numbers_kept) {
         $rows_listed = implode(', ', array_slice($rows_numbers_kept, 0, 50)) . ((count($rows_numbers_kept) > 50) ? ', ...' : '');
-        $liveform_view_products->add_notice(lang(array('string' => 'These products kept their stored number, because the file had it without its first zeros or shortened, as a spreadsheet writes it: {var:1}.', 'vars' => array($rows_listed))));
+        $liveform_view_products->add_notice(lang(array('string' => 'These products kept their stored number, because the file had it as a spreadsheet changes one, without its first zeros, shortened or as a date: {var:1}.', 'vars' => array($rows_listed))));
     }
 
     // Shortened numbers that were left empty, as there was none to keep.

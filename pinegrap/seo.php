@@ -1363,16 +1363,45 @@ function pg_seo_traffic_join($type, $id_expression)
             ) AS seo_traffic ON seo_traffic.entity_id = " . $id_expression;
     }
 
+    // CONCAT() keeps the servers from walking the (item_type, item_id) index:
+    // it hands over the visits product by product, each row from another place
+    // of the table, which took 20 to 40 s where reading it through takes one.
     return
         "LEFT JOIN (
             SELECT item_id AS entity_id, SUM(views) AS views
             FROM visitor_content_hourly
             WHERE
                 (stat_date >= '" . e($since) . "')
-                AND (item_type = '" . e($type) . "')
+                AND (CONCAT(item_type) = '" . e($type) . "')
                 AND (item_id > 0)
             GROUP BY item_id
         ) AS seo_traffic ON seo_traffic.entity_id = " . $id_expression;
+}
+
+// The views pg_seo_traffic_join() counts, for some records alone: what a page
+// of a list needs, read through the (item_type, item_id) index.
+//
+// Returns id => views, without the records nobody has visited.
+function pg_seo_traffic_views($type, $ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $ids))));
+
+    if (!$ids || !pg_seo_traffic_ready()) {
+        return array();
+    }
+
+    $views = array();
+    $result = db_q(
+        'SELECT item_id, SUM(views) AS views FROM visitor_content_hourly
+        WHERE (item_type = ?) AND (item_id IN (' . implode(', ', array_fill(0, count($ids), '?')) . ')) AND (stat_date >= ?)
+        GROUP BY item_id',
+        array_merge(array((string) $type), $ids, array(pg_seo_impact_since(pg_seo_impact_window_days()))));
+
+    while ($result && ($row = mysqli_fetch_assoc($result))) {
+        $views[(int) $row['item_id']] = (int) $row['views'];
+    }
+
+    return $views;
 }
 
 // The impact figure, as select-list SQL to sit beside pg_seo_traffic_join().

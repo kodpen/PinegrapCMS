@@ -21,7 +21,7 @@ module: event_tickets, calendar_event_notice, stock_notify
 - A full date's "Tell me when a place frees"; a cancelled order gives its places back and mails the waiting people and the buyer.
 - An event moved with tickets sold: the mail's Before and Now, the tickets page, the door's list on the new day, the count of people told. One date removed: the question before it, the "Will not take place" mail, the tickets page and the event page.
 - A school's six tickets by transfer: "Awaiting payment", Payment Received and its mail.
-- The event page, cart, checkout, order page, receipt and ticket mail in Turkish. "Cumartesi, 9 Ocak, 2027" is the pattern of [[date-language-pattern]].
+- The event page, cart, checkout, order page, receipt and ticket mail in Turkish. "Cumartesi, 9 Ocak 2027" is the pattern of [[date-language-pattern]].
 
 ## What was left?
 - The other templates that sell tickets have no "My Tickets" on My Account (museum, zoo, planetarium, events, music, coworking, brewery, sportsclub, skiresort); the block is in the designer's palette.

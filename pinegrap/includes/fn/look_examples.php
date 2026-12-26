@@ -757,6 +757,8 @@ function pg_look_examples_patterns($prefix = 'light')
     // The theme picker in its three widths (pg_theme_picker.js).
     $patterns[] = pg_look_examples_theme_picker_pattern($p);
 
+    $patterns = array_merge($patterns, pg_look_examples_attribute_patterns($p));
+
     // The e-mail settings drawing (Site Settings › E-mail, boards A to E):
     // the parts the one E-mail category is built from.
     $patterns = array_merge($patterns, pg_look_examples_mail_patterns($p));
@@ -1239,6 +1241,44 @@ function pg_look_examples_form_window_pattern($p)
         'html'    => $window
             . '<p class="pg-text-meta">' . h(lang('From Application Access: a form with tabs in a window of 980 px, a full sheet on a phone. A tab with a change that is not saved carries a dot, and closing then asks once. A tab with nothing to save shows Close alone.')) . '</p>',
     );
+}
+
+/**
+ * What a product attribute's screens draw (product_attribute_sample.php): its
+ * options small, and the color field of an option's row.
+ *
+ * @param string $p the pane's id prefix, already cleaned
+ * @return array list of array('id', 'title', 'classes', 'html')
+ */
+function pg_look_examples_attribute_patterns($p)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_sample.php');
+
+    $option = function ($label, $color = '', $color2 = '') {
+        return array('label' => $label, 'color' => $color, 'color2' => $color2);
+    };
+
+    $patterns = array();
+
+    $patterns[] = array(
+        'id'      => 'pattern-option-samples',
+        'title'   => lang('Option samples'),
+        'classes' => array('.pg-option-samples', '.pg-option-sample', '.pg-option-sample-color', '.pg-option-sample-button', '.pg-text-meta'),
+        'html'    => '<div class="pg-look-stack">'
+            . '<div>' . pg_product_attribute_samples(PG_ATTRIBUTE_KIND_COLOR, array($option(lang('Red'), 'D32F2F'), $option(lang('White'), 'FFFFFF'), $option(lang('Black'), '101010'), $option(lang('Black and white'), '101010', 'FFFFFF'), $option(lang('No color yet')), $option(lang('Blue'), '1565C0'))) . '</div>'
+            . '<div>' . pg_product_attribute_samples(PG_ATTRIBUTE_KIND_BUTTON, array($option('S'), $option('M'), $option('L'))) . '</div>'
+            . '</div><p class="pg-text-meta">' . h(lang('From All Product Attributes: the first options as the site draws them, then how many more. A swatch is its picture in a 24 px square; an option without its color or picture is a button with its label.')) . '</p>',
+    );
+
+    $patterns[] = array(
+        'id'      => 'pattern-color-field',
+        'title'   => lang('Color field'),
+        'classes' => array('.pg-color-field', '.pg-color-box', '.pg-color-hex', '.pg-input'),
+        'html'    => '<div class="pg-look-line">' . pg_product_attribute_color_field($p . '_look_color', lang('Color'), 'D32F2F') . pg_product_attribute_color_field($p . '_look_color_none', lang('Second color')) . '</div>'
+            . '<p class="pg-text-meta">' . h(lang('The text box is the field and may be empty; the color box beside it only writes into it.')) . '</p>',
+    );
+
+    return $patterns;
 }
 
 /**

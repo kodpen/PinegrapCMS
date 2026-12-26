@@ -1065,6 +1065,155 @@
         }
     };
 
+    // ---- empty frames before a save ----
+
+    // The most scenes the question names one by one.
+    var EMPTY_SCENES = 5;
+
+    function emptyCount(found) {
+        return found.reduce(function (n, s) { return n + s.ids.length; }, 0);
+    }
+
+    function emptyTitle(n) {
+        return (n === 1) ? t('framesEmptyOne') : t('framesEmptyMany').replace('{n}', n);
+    }
+
+    function emptyNote() {
+        return t('framesEmptyNote').replace('{words}', function () { return t('framePicture'); });
+    }
+
+    // "On: Front (2), Scene 3 (1)", '' for a document without scenes.
+    function emptyWhere(found) {
+        var list;
+
+        if (!found[0].id) {
+            return '';
+        }
+
+        list = found.slice(0, EMPTY_SCENES).map(function (s) {
+            return (s.name || t('sceneName').replace('{n}', s.index + 1)) + ' (' + s.ids.length + ')';
+        }).join(', ');
+
+        if (found.length > EMPTY_SCENES) {
+            list += ' ' + t('framesEmptyMore').replace('{n}', found.length - EMPTY_SCENES);
+        }
+
+        return t('framesEmptyWhere').replace('{list}', function () { return list; });
+    }
+
+    // The line an export of a document with empty frames shows beside its
+    // settings; null when every frame has its picture.
+    Editor.prototype.framesEmptyLine = function () {
+        var found = M.framesEmpty(this.doc);
+
+        return found.length ? el('p', { class: 'pgie-note pgie-framesempty', text: emptyTitle(emptyCount(found)) + '. ' + emptyNote() }) : null;
+    };
+
+    // The first empty frame shown, chosen, with its panel.
+    Editor.prototype.framesEmptyGo = function (found) {
+        if (this.animBox) {
+            this.closeAnimation();
+        }
+
+        if (found[0].id && !found[0].open) {
+            this.openScene(found[0].id);
+        } else if (this.time !== null) {
+            this.stopMotion(true);
+        }
+
+        this.frameEditEnd();
+        this.toSelect();
+        this.select([found[0].ids[0]]);
+        this.fit();
+        this.stage.focus({ preventScroll: true });
+    };
+
+    // The question before an output that would show empty frames; go() is the
+    // output. Escape and "Go to the first one" leave it undone.
+    Editor.prototype.framesEmptyAsk = function (found, go) {
+        var self = this, n = emptyCount(found), where = emptyWhere(found);
+        var answer = function (fn) {
+            return function () {
+                self.framesGoing = true;
+                self.closeConfirm();
+                self.framesGoing = false;
+                fn();
+            };
+        };
+        var show = el('button', { type: 'button', class: 'pgie-btn pgie-primary', text: (n === 1) ? t('framesEmptyShowOne') : t('framesEmptyShow'), onclick: function () {
+            self.closeConfirm();
+            self.framesEmptyGo(found);
+        } });
+        var drop = el('button', { type: 'button', class: 'pgie-btn', text: (n === 1) ? t('framesEmptyDropOne') : t('framesEmptyDrop'), onclick: answer(function () {
+            if (self.time !== null) {
+                self.stopMotion(true);
+            }
+
+            self.frameEditEnd();
+            self.sel = self.sel.filter(function (id) { return !found.some(function (s) { return s.open && (s.ids.indexOf(id) >= 0); }); });
+            self.change(function (doc) { M.framesDrop(doc, found); });
+            go();
+        }) });
+        var keep = el('button', { type: 'button', class: 'pgie-btn', text: t('framesEmptyKeep'), onclick: answer(go) });
+
+        if (this.confirmBox) {
+            this.closeConfirm();
+        }
+
+        this.confirmBox = el('div', { class: 'pgie-confirm', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'pgie-confirm-title', 'aria-describedby': 'pgie-confirm-text' }, [
+            el('div', { class: 'pgie-confirm-box pgie-conflict-box' }, [
+                el('h2', { id: 'pgie-confirm-title', text: emptyTitle(n) }),
+                el('p', { id: 'pgie-confirm-text', text: emptyNote() }),
+                where ? el('p', { class: 'pgie-framesempty-where', text: where }) : null,
+                el('div', { class: 'pgie-confirm-actions' }, [show, drop, keep])
+            ])
+        ]);
+        this.framesAsking = true;
+        this.confirmReturn = document.activeElement;
+        this.root.appendChild(this.confirmBox);
+        show.focus();
+    };
+
+    // The question closed without an output: a presentation asked for from
+    // the scenes' notice is not what the next save makes.
+    var closeConfirm = Editor.prototype.closeConfirm;
+
+    Editor.prototype.closeConfirm = function () {
+        if (this.framesAsking && !this.framesGoing) {
+            this.asPresentation = false;
+        }
+
+        this.framesAsking = false;
+        closeConfirm.call(this);
+    };
+
+    // Every way a drawing leaves the editor asks once. A download is the
+    // open scene's picture; the others take the whole document.
+    ['writeSave', 'saveToFiles', 'sendTo', 'downloadCanvas', 'startAnimation', 'resizeMake'].forEach(function (name) {
+        var own = Editor.prototype[name];
+
+        if (!own) {
+            return;
+        }
+
+        Editor.prototype[name] = function () {
+            var self = this, args = arguments, found;
+
+            // A save over a newer version (its second argument) was asked for.
+            if (!this.ready || this.saving || ((name === 'writeSave') && args[1])) {
+                return own.apply(this, args);
+            }
+
+            found = M.framesEmpty(this.doc, name === 'downloadCanvas');
+
+            if (!found.length) {
+                return own.apply(this, args);
+            }
+
+            this.framesEmptyAsk(found, function () { own.apply(self, args); });
+        };
+    });
+
     Editor.inits.push(function () {
         this.frameTarget = null;
         this.frameDrop = null;
@@ -1072,5 +1221,7 @@
         this.frameDrag = null;
         this.frameStage = false;
         this.layoutChoosing = false;
+        this.framesAsking = false;
+        this.framesGoing = false;
     });
 }(window.PgImageEditor.parts));

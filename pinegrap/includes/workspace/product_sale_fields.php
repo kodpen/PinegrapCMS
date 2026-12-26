@@ -192,6 +192,7 @@ function ws_ps_check($viewer, $id, $values, $fields)
 function ws_ps_write($id, $read)
 {
     if ($read !== null) {
+        ws_ps_load();
         api_product_sale_write($id, $read);
     }
 }

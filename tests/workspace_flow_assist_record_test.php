@@ -189,6 +189,58 @@ function test_workspace_flow_assist_record_reader_may_not_read()
 	pg_assert_false(strpos(pg_test_function_source('ws_assist_record_data'), 'innerHTML') !== false);
 }
 
+// The assistant's words of a record are for who opens it, by its kind's right
+// and by the record itself; its notes on the whole job for who opens them all.
+function test_workspace_flow_assist_record_words_of_a_record()
+{
+	$l = 'workspace_flow_assist_record_test_line';
+	$log = implode('', array_map('ws_assist_log_line', array(
+		$l(1000, 'started', array('assistant' => 'ai', 'mode' => 'list', 'source' => 'page', 'taken' => 6)),
+		$l(1001, 'record_read', array('record_type' => 'page', 'record_id' => 1, 'title' => 'Page 1'), 1),
+		$l(1002, 'checks', array('met' => 1, 'of' => 2, 'missed' => 'Word one'), 1),
+		$l(1003, 'second', array('change' => 51, 'ok' => false, 'reason' => 'Word two', 'name' => 'Claude')),
+		$l(1004, 'not_applied', array('change' => 51, 'error' => 'Word three'), 1),
+		$l(1005, 'note', array('note' => 'Word four')),
+		$l(1006, 'rule_offered', array('rule' => 'Word five')),
+		$l(1007, 'failed', array('error' => 'Word six'), 1),
+	)));
+	$text = function ($reader) use ($log) {
+		return json_encode(ws_assist_record_data(workspace_flow_assist_record_test_job(array('log' => $log)), workspace_flow_assist_record_test_items(),
+			workspace_flow_assist_record_test_changes(), workspace_flow_assist_record_test_reader($reader), 2000)['lines']);
+	};
+	$whole = $text(array());
+
+	foreach (array('Page 1', 'Word one', 'Word two', 'Word three', 'Word four', 'Word five', 'Word six') as $words) {
+		pg_assert_true(strpos($whole, $words) !== false, $words);
+	}
+
+	foreach (array(array('sees' => array('page' => false, 'form' => true)), array('closed' => array('page' => array(1)))) as $at => $reader) {
+		$told = $text($reader);
+		pg_assert_false(strpos($told, 'Page 1') !== false, 'the name, case ' . $at);
+		pg_assert_false(strpos($told, 'Word ') !== false, 'case ' . $at . ': ' . $told);
+		pg_assert_contains('A record', $told);
+		pg_assert_false(strpos($told, '\"\"') !== false, 'no empty quotes');
+	}
+
+	// Another record of the job is closed: this one's words stay, the notes go.
+	$told = $text(array('closed' => array('page' => array(2))));
+	pg_assert_true((strpos($told, 'Word one') !== false) && (strpos($told, 'Word six') !== false));
+	pg_assert_false((strpos($told, 'Word four') !== false) || (strpos($told, 'Word five') !== false));
+
+	pg_assert_contains('ws_assist_card_closed($viewer, $job, ', pg_test_function_source('ws_assist_records_of_run'));
+
+	// The API's answer asks for the person it names the records for; with
+	// nobody to read for, no kind is open.
+	$source = pg_test_function_source('ws_assist_api_job_answer');
+	pg_assert_contains('$names ? ws_assist_record_kinds($names) : array()', $source);
+	pg_assert_contains('$names ? ws_assist_card_closed($names, $job, ', $source);
+
+	$nobody = ws_assist_api_job_questions(array(array('id' => 1, 'position' => 1, 'record_type' => 'page', 'record_id' => 4, 'title' => 'Word one', 'status' => 'question',
+		'question' => json_encode(array('text' => 'Word two', 'choices' => array('Word three'))), 'answer' => 'Word four')), array('sees' => array(), 'closed' => array()));
+	pg_assert_same(1, count($nobody));
+	pg_assert_same(false, strpos(json_encode($nobody), 'Word'), 'nobody is told a word');
+}
+
 // Past 500 lines or 64 KB the oldest record_read and skipped lines of
 // finished items fold into one line with a count and their tokens, which
 // the record reads as one row.

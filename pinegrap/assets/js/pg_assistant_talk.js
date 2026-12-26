@@ -272,6 +272,13 @@
         var lines = data.lines || [];
         var earlier = !!data.earlier;
         var running = !!data.running;
+        // Read on for what is made in the background alone: a video, the
+        // loop of a 3D drawing. The person may write meanwhile.
+        var resting = !!data.resting;
+        function busy() {
+            return running && !resting;
+        }
+
         // The running request's work list (pg_assistant_cards.js).
         var work = data.work || [];
         var cards = window.pgAssistantCards || null;
@@ -1180,7 +1187,7 @@
         // once the decision that led here is drawn. The server takes the
         // answer up once, whichever tab asks first.
         function goesOn(request) {
-            if (!request || running) {
+            if (!request || busy()) {
                 return false;
             }
             window.setTimeout(function () {
@@ -1353,7 +1360,7 @@
 
         // "Go on" under an answer: a line that carries on its job.
         function goOn(request) {
-            if (running) {
+            if (busy()) {
                 return;
             }
             failed = false;
@@ -1583,7 +1590,9 @@
                     }
                     wait.appendChild(el("span", "", late ? words.late : words.working));
                 }
-                log.appendChild(wait);
+                if (!resting) {
+                    log.appendChild(wait);
+                }
             }
 
             if (failed) {
@@ -1832,6 +1841,7 @@
                 lines = got.lines || [];
                 earlier = !!got.earlier;
                 running = !!got.running;
+                resting = !!got.resting;
                 held = got.held || "";
                 previous = got.previous || null;
                 past = [];
@@ -1943,7 +1953,7 @@
         });
 
         function drawBox() {
-            var stop = running;
+            var stop = busy();
             go.textContent = "";
             go.appendChild(icon(stop ? "bi-stop-fill" : "bi-arrow-up"));
             go.classList.toggle("is-stop", stop);
@@ -2013,8 +2023,11 @@
                     return !item.mine && (item.id > newest());
                 });
 
+                var pending = work.length;
+
                 lines = merge(lines, got.lines || []);
                 running = !!got.running;
+                resting = !!got.resting;
                 work = got.work || [];
                 if (pieces && got.pieces) {
                     pieces.take(got.pieces);
@@ -2034,8 +2047,8 @@
                 // it came goes on by itself. Otherwise the job's card stands
                 // on the new answer, so the ones before are read again.
                 // So is an answer whose last piece was drawn meanwhile: its
-                // card shows what came in.
-                if (!running && (fresh.length || lines.some(waits)) && !goesOn(goingOn(fresh))) {
+                // card shows what came in, also while another piece waits.
+                if (!busy() && (fresh.length || ((!running || (work.length < pending)) && lines.some(waits))) && !goesOn(goingOn(fresh))) {
                     refresh();
                 }
                 openDrafted(fresh);
@@ -2071,7 +2084,7 @@
                 refreshNext = always ? "always" : (refreshNext || "open");
                 return;
             }
-            if (!live || !holder.isConnected || running || (!open.length && !always) || !cards) {
+            if (!live || !holder.isConnected || busy() || (!open.length && !always) || !cards) {
                 return;
             }
 
@@ -2081,12 +2094,13 @@
                 var got = (answer && answer.status === "success" && answer.data) ? answer.data : null;
 
                 // A line was sent, or a card decided, while this was read.
-                if (!got || running || (JSON.stringify(lines) !== before)) {
+                if (!got || busy() || (JSON.stringify(lines) !== before)) {
                     return;
                 }
 
                 var after = merge((got.again || []).concat(got.lines || []), lines);
                 running = !!got.running;
+                resting = !!got.resting;
                 work = got.work || [];
                 held = got.held || "";
 
@@ -2257,6 +2271,7 @@
             }
 
             running = true;
+            resting = false;
             askedAt = Date.now();
             go.disabled = true;
             plus.disabled = true;
@@ -2324,7 +2339,7 @@
         form.addEventListener("submit", function (event) {
             event.preventDefault();
 
-            if (running) {
+            if (busy()) {
                 send({action: "assistant_talk_stop", assistant: assistant.key}).always(read);
                 return;
             }
@@ -2371,7 +2386,7 @@
                 // A command runs while a request runs too (/clear stops it).
                 if (context && context.command(field.value.trim())) {
                     command(field.value.trim());
-                } else if (!running) {
+                } else if (!busy()) {
                     form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event("submit", {cancelable: true}));
                 }
             }

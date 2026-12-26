@@ -19,6 +19,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_board.php');
+
 /**
  * A role's places as a pill in its colour.
  *

@@ -1710,10 +1710,6 @@ if (ECOMMERCE_SHIPPING) {
         // A Turkish district is saved in its listed spelling.
         pg_place_liveform_fix($liveform, $prefix);
 
-        if (!$is_gateway_return) {
-            pg_address_liveform_lengths($liveform, $prefix);
-        }
-
         // Each recipient carries its own arrival date; one without a selection
         // must not inherit the previous recipient's row.
         $arrival_date = array('id' => '', 'code' => '', 'arrival_date' => '');
@@ -1797,6 +1793,12 @@ if (ECOMMERCE_SHIPPING) {
                     $prefix . 'zip_code',
                     lang('Zip/Postal Code is required.') . $output_message_ship_to_name);
             }
+        }
+
+        // After the required fields: a required check takes back the error of
+        // a field that holds a value.
+        if (!$is_gateway_return) {
+            pg_address_liveform_lengths($liveform, $prefix);
         }
 
         // If the country has been selected and the state has also been selected or the state is not

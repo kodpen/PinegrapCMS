@@ -30,6 +30,12 @@ define('PG_PRIVACY_NAMES_LEFT_LINKS', 100);
 // How long log_activity() keeps a line of the site log, in seconds.
 define('PG_PRIVACY_SITE_LOG_KEEP', 15552000);
 
+// How long an import's file stays by itself, in seconds: after its end
+// (PG_IMPORT_UNDO_DAYS), and after an upload that was never started
+// (PG_IMPORT_UNSTARTED_DAYS).
+define('PG_PRIVACY_IMPORT_FILE_KEEP', 2592000);
+define('PG_PRIVACY_IMPORT_WAIT_KEEP', 604800);
+
 /**
  * The kinds of records a name may still stand in.
  *
@@ -43,7 +49,9 @@ define('PG_PRIVACY_SITE_LOG_KEEP', 15552000);
  *        whole, in the column user names. A row the erasure cleans is read
  *        for them as it will stand.
  * piece: the rows one read brings, where a row is a whole file.
- * goes:  the column of the row's time and how long it is kept by itself.
+ * goes:  the column of the row's time and how long it is kept by itself; a
+ *        third value is the earliest time to count from.
+ * said:  what is said of that day instead of the common sentence.
  * ref:   the id the link opens; none for a list that opens no record.
  * url:   its screen, the id at the end. area: who may open it.
  *
@@ -108,6 +116,9 @@ function pg_privacy_names_left_kinds(array $scope)
         'guest_comments' => array('label' => lang('Guest comments under this name; may be somebody else with this name'), 'table' => 'comments', 'texts' => array('name'), 'exact' => true,
             'tied' => '', 'where' => 'created_user_id = 0' . (pg_schema_has('comments', 'remote_actor') ? " AND remote_actor = ''" : ''),
             'ref' => 'id', 'url' => 'edit_comment.php?id=', 'area' => 'manager'),
+        // A row stays whole where a second record lists it.
+        'shared_rows' => array('label' => lang('Rows of the person\'s records that another record keeps'), 'table' => 'forms', 'texts' => array(), 'all' => true,
+            'tied' => _pg_privacy_export_in('id', $scope['shared_row_ids'] ?? array()), 'ref' => 'id', 'url' => 'edit_submitted_form.php?id=', 'area' => 'manager'),
         'contracts' => array('label' => lang('Contracts accepted with an order'), 'table' => 'order_documents', 'texts' => array(), 'all' => true,
             'tied' => _pg_privacy_export_in('order_id', $scope['order_ids']), 'ref' => 'order_id', 'url' => 'view_order.php?id=', 'area' => 'commerce'),
         'products' => array('label' => lang('Custom fields, notes and texts of products'), 'table' => 'products',
@@ -115,6 +126,12 @@ function pg_privacy_names_left_kinds(array $scope)
             'tied' => '', 'ref' => 'id', 'url' => 'edit_product.php?id=', 'area' => 'commerce'),
         'imports' => array('label' => lang('Reports of imports'), 'table' => 'imports', 'texts' => array('report'), 'read_all' => true,
             'tied' => '', 'skip' => $scope['import_report_ids'], 'ref' => 'id', 'url' => 'import.php?id=', 'area' => 'manager'),
+        // An upload in use holds every person of its file until it goes.
+        'import_files_running' => array('label' => lang('Uploaded files of imports still running'), 'table' => 'imports', 'texts' => array(), 'all' => true,
+            'tied' => _pg_privacy_export_in('id', $scope['import_running_ids'] ?? array()), 'goes' => array('started_at', PG_PRIVACY_IMPORT_FILE_KEEP, time()),
+            'said' => lang(array('string' => 'The file of an import is deleted 30 days after the import ends: on {var:1} if it ends today.', 'vars' => array(pg_privacy_names_left_day(time() + PG_PRIVACY_IMPORT_FILE_KEEP)))), 'ref' => 'id', 'url' => 'import.php?id=', 'area' => 'manager'),
+        'import_files_waiting' => array('label' => lang('Uploaded files of imports not started yet'), 'table' => 'imports', 'texts' => array(), 'all' => true,
+            'tied' => _pg_privacy_export_in('id', $scope['import_waiting_ids'] ?? array()), 'goes' => array('created_at', PG_PRIVACY_IMPORT_WAIT_KEEP), 'ref' => 'id', 'url' => 'import.php?id=', 'area' => 'manager'),
         'audit_lines' => array('label' => lang('Audit trail'), 'table' => 'audit_log', 'texts' => array('label', 'before_json', 'after_json'),
             'tied' => '', 'skip' => array_merge($scope['audit_ids'], $scope['product_audit_ids']), 'url' => 'view_audit_log.php', 'area' => 'manager'),
         'erp_audit_lines' => array('label' => lang('ERP audit trail'), 'table' => 'erp_audit_log', 'texts' => array('label', 'description', 'detail'),
@@ -124,6 +141,17 @@ function pg_privacy_names_left_kinds(array $scope)
             'goes' => array('log_timestamp', PG_PRIVACY_SITE_LOG_KEEP),
             'tied' => '', 'skip' => $scope['site_log_ids'], 'url' => 'view_log.php', 'area' => 'manager'),
     );
+}
+
+/**
+ * A day as the list says it.
+ *
+ * @param int $timestamp
+ * @return string
+ */
+function pg_privacy_names_left_day($timestamp)
+{
+    return get_absolute_time(array('timestamp' => $timestamp, 'format' => 'plain_text', 'type' => 'date'));
 }
 
 /**
@@ -256,7 +284,7 @@ function pg_privacy_names_left(array $scope)
 
                 if ((!isset($skip[$last]) && ($all || pg_privacy_name_stands(array_intersect_key($row, array_flip($texts)), $pattern, $exact)))
                     || (($also['where'] !== '') && $also['stands'](array_merge($row, $spec['also']['cleaned'][$last] ?? array())))) {
-                    $newest = isset($spec['goes']) ? max($newest, (int) $row[$spec['goes'][0]]) : 0;
+                    $newest = isset($spec['goes']) ? max($newest, (int) $row[$spec['goes'][0]], $spec['goes'][2] ?? 0) : 0;
                     $found['rows']++;
                     $found['ids'][(int) $row['ref']] = (int) $row['ref'];
                 }
@@ -370,7 +398,7 @@ function pg_privacy_names_left_html(array $left, array $scope, $role, array $not
         }
 
         if (isset($found['goes'])) {
-            $links[] = h(lang(array('string' => 'All of them are gone by themselves by {var:1}.', 'vars' => array(get_absolute_time(array('timestamp' => $found['goes'], 'format' => 'plain_text', 'type' => 'date'))))));
+            $links[] = h($spec['said'] ?? lang(array('string' => 'All of them are gone by themselves by {var:1}.', 'vars' => array(pg_privacy_names_left_day($found['goes'])))));
         }
 
         $rows .= '
@@ -394,11 +422,15 @@ function pg_privacy_names_left_html(array $left, array $scope, $role, array $not
 
     $said = array_merge($said, $notes);
 
+    // Before it runs also what cannot be shown any more afterwards.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_vat_ids.php');
+    $unshown = $done ? '' : pg_privacy_vat_unshown_html($scope);
+
     if (!$said) {
-        return '';
+        return $unshown;
     }
 
-    return ($rows === '' ? '' : '
+    return $unshown . ($rows === '' ? '' : '
                 <div class="table-responsive">
                     <table class="table table-hover mb-0 pg-card-table pg-card-table-fit">
                         <thead>

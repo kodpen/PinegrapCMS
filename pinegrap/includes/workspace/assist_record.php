@@ -415,6 +415,51 @@ function ws_assist_record_item_tokens($lines, $tokens)
 }
 
 /**
+ * A line as its reader is told it: the assistant's words of a record they do
+ * not open (the rule it followed, why a change was not applied, a check
+ * missed, the second pair of eyes' reason) are left out, and so are its notes
+ * on the job as a whole unless the reader opens every record of it. Pure.
+ *
+ * @param array $line    ws_assist_log_lines()
+ * @param array $items   item id => record_type, record_id
+ * @param array $context change (callable: change id => array type, id), told
+ * @param array $reader  sees, closed
+ * @return array
+ */
+function ws_assist_record_line_told($line, $items, $context, $reader)
+{
+    $words = array('rule' => 'rule', 'not_applied' => 'error', 'failed' => 'error', 'checks' => 'missed', 'second' => 'reason', 'note' => 'note', 'rule_offered' => 'rule');
+    $kind = (string) ($line['kind'] ?? '');
+
+    if (!isset($words[$kind], $line['values'][$words[$kind]])) {
+        return $line;
+    }
+
+    $values = (array) $line['values'];
+
+    if (in_array($kind, array('note', 'rule_offered'), true)) {
+        $open = !empty($context['told']);
+    } else {
+        $item = $items[(int) ($line['item'] ?? 0)] ?? null;
+        $record = ($kind === 'second') ? (array) call_user_func($context['change'], (int) ($values['change'] ?? 0)) : array();
+
+        if (isset($values['record_type'])) {
+            $record = array((string) $values['record_type'], (int) ($values['record_id'] ?? 0));
+        } elseif (empty($record) && $item) {
+            $record = array((string) $item['record_type'], (int) $item['record_id']);
+        }
+
+        $open = empty($record) || ws_assist_record_open($reader, $record[0], $record[1]);
+    }
+
+    if (!$open) {
+        $line['values'][$words[$kind]] = '';
+    }
+
+    return $line;
+}
+
+/**
  * The log as rows: each line's time, kind, tile, sentence, details and
  * tokens; skipped records in a row read as one row ("[2–5/20] Skipped").
  * Pure but for lang().
@@ -423,17 +468,18 @@ function ws_assist_record_item_tokens($lines, $tokens)
  * @param array   $items   item id => position, record_type, record_id, title, tokens
  * @param int     $total   the job's items
  * @param array   $context ws_assist_record_sentence() context but title and place
- * @param array   $sees    record type => the reader may read it
+ * @param array   $reader  sees (record type => bool), closed (record type => ids)
  * @return array[] time, t, kind, icon, tone, text, detail, tokens, tokens_text
  */
-function ws_assist_record_rows($lines, $items, $total, $context, $sees)
+function ws_assist_record_rows($lines, $items, $total, $context, $reader)
 {
     $list = !empty($context['list']);
-    $context['title'] = function ($type, $id, $item) use ($items, $sees) {
+    $context['title'] = function ($type, $id, $item) use ($items, $reader) {
         $row = $items[$item] ?? null;
 
         if (is_array($row) && ((($type === '') && ($id === 0)) || (((string) $row['record_type'] === $type) && ((int) $row['record_id'] === $id)))) {
             $type = (string) $row['record_type'];
+            $id = (int) $row['record_id'];
             $title = (string) $row['title'];
         } else {
             $title = '';
@@ -445,7 +491,7 @@ function ws_assist_record_rows($lines, $items, $total, $context, $sees)
             }
         }
 
-        if (empty($sees[$type])) {
+        if (!ws_assist_record_open($reader, $type, $id)) {
             return lang('A record');
         }
 
@@ -482,7 +528,7 @@ function ws_assist_record_rows($lines, $items, $total, $context, $sees)
         }
 
         $run = (($kind === 'skipped') && $list && isset($items[$item])) ? array('first' => (int) $items[$item]['position'], 'last' => (int) $items[$item]['position']) : null;
-        $sentence = ws_assist_record_sentence($line, $context);
+        $sentence = ws_assist_record_sentence(ws_assist_record_line_told($line, $items, $context, $reader), $context);
         $tile = ws_assist_record_tile($kind, (array) ($line['values'] ?? array()));
 
         $rows[] = array(
@@ -529,7 +575,8 @@ function ws_assist_record_duration($seconds)
  * @param array   $job     ws_assist_jobs
  * @param array[] $items   ws_assist_items of the job
  * @param array[] $changes ws_ai_changes of the job (id, record_type, record_id, status)
- * @param array   $reader  sees (type => bool), assistant (name), memory
+ * @param array   $reader  sees (type => bool), closed (type => ids not theirs
+ *                         to open), assistant (name), memory
  *                         (titles), names (id => name), errors (bool),
  *                         card_url, tokens (the job's live sum, null: the
  *                         job's own)
@@ -594,11 +641,12 @@ function ws_assist_record_data($job, $items, $changes, $reader, $now)
         'memory'    => (array) ($reader['memory'] ?? array()),
         'names'     => (array) ($reader['names'] ?? array()),
         'errors'    => !empty($reader['errors']),
+        'told'      => ws_assist_records_open($reader, array_merge($items, (array) $changes)),
         'change'    => function ($id) use ($by_change) {
             return $by_change[$id] ?? array();
         },
     );
-    $record['lines'] = ws_assist_record_rows($lines, $by_id, count($items), $context, (array) ($reader['sees'] ?? array()));
+    $record['lines'] = ws_assist_record_rows($lines, $by_id, count($items), $context, $reader);
 
     return $record;
 }
@@ -636,9 +684,8 @@ function ws_assist_record_none($step, $reason)
 /**
  * The job records of a run's assistant boxes for a reader who may see the
  * run (ws_flow_run_for()): one for each pass of each such box, by its box
- * and pass. Records of kinds the reader may not read are named "A record";
- * a failure's reason and a memory entry's title only where the reader may
- * see them.
+ * and pass. Records the reader may not open are named "A record"; a failure's
+ * reason and a memory entry's title only where the reader may see them.
  *
  * @param array $viewer
  * @param array $run   ws_flow_run_for(), with access
@@ -684,7 +731,10 @@ function ws_assist_records_of_run($viewer, $run, $graph)
     $tokens = array();
 
     if (!empty($ids)) {
-        foreach ((array) db_items("SELECT * FROM ws_assist_items WHERE job_id IN (" . implode(',', $ids) . ") ORDER BY job_id, position, id") as $item) {
+        // Named as the reader may read them now, those of every pass together.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
+
+        foreach (ws_assist_api_items_as_read($viewer, (array) db_items("SELECT * FROM ws_assist_items WHERE job_id IN (" . implode(',', $ids) . ") ORDER BY job_id, position, id")) as $item) {
             $items[(int) $item['job_id']][] = $item;
         }
 
@@ -700,12 +750,10 @@ function ws_assist_records_of_run($viewer, $run, $graph)
         }
     }
 
-    $sees = array();
-
-    foreach ((function_exists('ws_change_types') ? ws_change_types() : array()) as $type => $info) {
-        $sees[$type] = ((string) $info['right'] === '') || !empty($viewer[$info['right']]);
-    }
-
+    $sees = ws_assist_record_kinds($viewer);
+    // The records of every pass are asked together, one query a kind.
+    $worked = array_merge(array(), ...array_values($items), ...array_values($changes));
+    $closed = null;
     $now = time();
     $out = array();
 
@@ -724,6 +772,14 @@ function ws_assist_records_of_run($viewer, $run, $graph)
 
         $reader = ws_assist_record_reader($viewer, $job, $edit);
         $reader['sees'] = $sees;
+
+        if ((int) $job['actor_id'] === (int) $viewer['id']) {
+            $reader['closed'] = array();
+        } else {
+            $closed = ($closed === null) ? ws_assist_card_closed($viewer, $job, $worked) : $closed;
+            $reader['closed'] = $closed;
+        }
+
         $reader['tokens'] = in_array((string) $job['status'], array('queued', 'running', 'waiting'), true) && isset($tokens[(int) $job['id']])
             ? $tokens[(int) $job['id']] : null;
 
@@ -735,6 +791,23 @@ function ws_assist_records_of_run($viewer, $run, $graph)
     }
 
     return $out;
+}
+
+/**
+ * The kinds of records a reader holds the right of.
+ *
+ * @param array $viewer
+ * @return array record type => bool
+ */
+function ws_assist_record_kinds($viewer)
+{
+    $sees = array();
+
+    foreach ((function_exists('ws_change_types') ? ws_change_types() : array()) as $type => $info) {
+        $sees[$type] = ((string) $info['right'] === '') || !empty($viewer[$info['right']]);
+    }
+
+    return $sees;
 }
 
 /**

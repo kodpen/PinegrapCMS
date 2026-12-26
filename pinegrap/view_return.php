@@ -138,7 +138,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // A return label for an approved request (pg_return_create_label()): the
     // request keeps its status, its return code becomes the label's code.
     if ($action === 'label') {
-        $label = pg_return_create_label($return_id, (int) $user['id']);
+        $label = pg_return_create_label($return_id, (int) $user['id'], ($_POST['confirm_unclear'] ?? '') === '1');
 
         if (!$label['ok']) {
             $refuse('_error', $label['error']);
@@ -182,6 +182,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // The yes to the question below.
             'money_elsewhere' => pg_refund_elsewhere_posted($_POST),
             'notify' => $notify,
+            'money_to_buyer' => pg_return_money_to_buyer_posted($_POST),
         ), (int) $user['id']);
 
         // Part of the money pays another invoice by now: nothing was
@@ -471,9 +472,11 @@ $output_forms = '';
 // The tick beside the buttons that write to the customer. One such form
 // stands on the page at a time; a refused post keeps the tick as it was sent,
 // and every other time it is on.
-$output_notify = pg_return_mail_tick_html(pg_return_mail_context($return_id) !== null,
+$can_mail = (pg_return_mail_context($return_id) !== null);
+$goods_went_to = pg_return_present_for($state, pg_return_customer_name($order));
+$output_notify = pg_return_mail_tick_html($can_mail,
     !$liveform->field_in_session('notify_asked') || ((string) $liveform->get_field_value('notify') !== ''),
-    pg_return_present_for($state, pg_return_customer_name($order)));
+    $goods_went_to);
 // A cancelled order's money does not go back with the return.
 $order_open = $order && pg_return_refund_order_open((string) $order['status']);
 
@@ -719,6 +722,17 @@ if ($return_labels || $label_drivers) {
         $return_label_driver = pg_label_driver($return_label['driver']);
         $return_label_cancelled = ($return_label['state'] === 'cancelled');
 
+        // One the service did not say it made has no code and no document.
+        if (in_array($return_label['state'], array('asked', 'failed'), true)) {
+            $output_labels .= '
+                        <li class="d-flex flex-wrap align-items-center gap-3 py-2 border-bottom">
+                            <span class="badge theme-danger text-wrap text-break">' . h(lang('The service did not say whether this label was created')) . '</span>
+                            <span class="small fg-secondary">' . h($return_label_driver ? $return_label_driver['label'] : $return_label['driver']) . ' · ' . h(pg_return_time_text($return_label['created_at'])) . '</span>
+                            ' . (($return_label['state'] === 'asked') ? '<span class="small w-100">' . h(lang('Check the shipment at the service. If the label is there, use its number; if it is not, create the label again.')) . '</span>' : '') . '
+                        </li>';
+            continue;
+        }
+
         $output_labels .= '
                         <li class="d-flex flex-wrap align-items-center gap-3 py-2 border-bottom">
                             <span class="fw-medium text-break">' . h(pg_shipment_label_return_code($return_label)) . '</span>
@@ -728,7 +742,9 @@ if ($return_labels || $label_drivers) {
                         </li>';
     }
 
-    $label_plan = $label_drivers ? pg_shipment_label_return_plan($return, $return_labels, $label_drivers) : null;
+    // While one stands the button asks first and sends the yes.
+    $label_asked = pg_shipment_label_asked_pick($return_labels, $return_id);
+    $label_plan = $label_drivers ? pg_shipment_label_return_plan($return, $return_labels, $label_drivers, true) : null;
     $output_label_action = '';
 
     if ($label_plan && ($label_plan['driver'] !== '')) {
@@ -737,7 +753,8 @@ if ($return_labels || $label_drivers) {
         $output_label_action = '
                     <form method="post" action="view_return.php">
                         ' . $form_keys . '
-                        <button type="submit" name="action" value="label" class="btn btn-solid theme-primary" data-confirm-content="' . h(lang(array('string' => 'A return label is created with {var:1}; the service may charge for it. Its code is sent to the customer by e-mail.', 'vars' => array($label_driver ? $label_driver['label'] : $label_plan['driver'])))) . '"><i class="bi bi-upc-scan me-1" aria-hidden="true"></i>' . h(lang('Create Return Label')) . '</button>
+                        ' . ($label_asked ? '<input type="hidden" name="confirm_unclear" value="1">' : '') . '
+                        <button type="submit" name="action" value="label" class="btn btn-solid theme-primary" data-confirm-content="' . h(($label_asked ? pg_shipment_label_asked_refusal($label_asked)['error'] . ' ' : '') . lang(array('string' => 'A return label is created with {var:1}; the service may charge for it. Its code is sent to the customer by e-mail.', 'vars' => array($label_driver ? $label_driver['label'] : $label_plan['driver'])))) . '"><i class="bi bi-upc-scan me-1" aria-hidden="true"></i>' . h(lang('Create Return Label')) . '</button>
                     </form>';
     } elseif ($label_plan && ($label_plan['label_id'] === 0)) {
         $output_label_action = '
@@ -885,6 +902,9 @@ if ($refund_plan !== null) {
                         <div class="form-text">' . h((($refund_plan['part'] !== null) ? lang('Shipping is given back only once a return invoice takes it off the order. The reference is kept only with a refund made another way.') : lang('Shipping is not included; add it when the whole order comes back. Enter 0 when the money already went back from the order screen. The reference is kept only with a refund made another way.'))) . '</div>
                         ' . $output_erp_note . '
                         ' . $output_notify . '
+                        ' . pg_return_not_to_buyer_html($can_mail, $liveform->field_in_session('not_to_buyer_asked')
+                            ? ((string) $liveform->get_field_value('not_to_buyer') !== '')
+                            : ($goods_went_to !== '')) . '
                         <button type="submit" name="action" value="refund" class="btn btn-solid theme-primary mt-5" data-confirm-content="' . h(lang('The refund will be made and the return marked as refunded.')) . '"><i class="bi bi-cash-coin me-1" aria-hidden="true"></i>' . h(lang('Refund the Money')) . '</button>
                     </form>
                 </div>

@@ -2032,7 +2032,7 @@ function ws_step_idempotency_key($run_id, $node_id, $pass)
  * the record, the value and the count it looked at (ws_flow_graph_present()
  * keeps them back the same way), a start box's the flow it started, a table
  * box's the table and its columns (a box reading a row, its cells): only whoever may change the flow reads
- * them; everybody else reads that a change was made, or not.
+ * them; everybody else reads that the box ran, or could not.
  * Pure.
  *
  * @param string $kind    the box's kind
@@ -2112,7 +2112,9 @@ function ws_step_result_shown($kind, $outcome, $text, $edit)
         return ((string) $outcome === 'yes') ? lang('The condition held.') : lang('The condition did not hold.');
     }
 
-    return ((string) $outcome === 'done') ? lang('The change was made.') : lang('The change could not be made.');
+    // A record that already held the values was not changed: whether it was is
+    // the owner's to read.
+    return ((string) $outcome === 'done') ? lang('A change box ran.') : lang('The change could not be made.');
 }
 
 /**
@@ -2140,15 +2142,26 @@ function ws_step_settlement($ok, $failed_routed)
  * read as before it was converted. Any other run is the flow's name as the
  * run started and the run's number for {{run}}; a change posts its decision
  * under a scheduled action's card in that action's channel, and such a box
- * has neither: its run's result says what it changed. Pure.
+ * has neither: its run's result says what it changed. count_of names the run,
+ * whose window a count "since the last run" is counted in
+ * (ws_flow_count_window()). Pure.
  *
  * @param array      $run     ws_flow_runs row
  * @param array      $context ws_flow_run_context()
  * @param array|null $anchor  ws_scheduled() of the context's anchor_id
- * @return array id, message_id, channel_id, name, run_count, last_run_at
+ * @return array id, message_id, channel_id, name, run_count, count_of
  */
 function ws_step_action_row($run, $context, $anchor)
 {
+    $count_of = array(
+        'run'        => (int) $run['id'],
+        'flow_id'    => (int) ($run['flow_id'] ?? 0),
+        'version_id' => (int) ($run['version_id'] ?? 0),
+        'started_at' => (int) ($run['started_at'] ?? 0),
+        'sched_run'  => (int) ($context['sched_run'] ?? 0),
+        'event'      => ((string) ($context['event'] ?? '') !== ''),
+    );
+
     if (is_array($anchor) && ws_scheduled_anchor_converted($anchor) && ((int) $anchor['id'] === (int) ($context['anchor_id'] ?? 0))) {
         return array(
             'id'          => (int) $anchor['id'],
@@ -2156,7 +2169,7 @@ function ws_step_action_row($run, $context, $anchor)
             'channel_id'  => (int) ($anchor['channel_id'] ?? 0),
             'name'        => (string) $anchor['name'],
             'run_count'   => max(0, (int) ($anchor['run_count'] ?? 0) - 1),
-            'last_run_at' => (int) ($anchor['last_run_at'] ?? 0),
+            'count_of'    => $count_of,
         );
     }
 
@@ -2166,14 +2179,12 @@ function ws_step_action_row($run, $context, $anchor)
         'channel_id'  => 0,
         'name'        => (string) ($context['flow_name'] ?? ''),
         'run_count'   => max(0, (int) $run['id'] - 1),
-        'last_run_at' => 0,
+        'count_of'    => $count_of,
     );
 }
 
 /**
- * The converted scheduled action a run started from, as its steps count
- * from it: the action's run that started this one has already counted as
- * its last, so "since the last run" counts from the run before it.
+ * The converted scheduled action a run started from.
  *
  * @param array $context ws_flow_run_context()
  * @return array|null ws_scheduled(), null for a run no action started
@@ -2182,14 +2193,7 @@ function ws_step_run_anchor($context)
 {
     $anchor = ((int) ($context['anchor_id'] ?? 0) > 0) ? ws_scheduled((int) $context['anchor_id']) : null;
 
-    if (!is_array($anchor)) {
-        return null;
-    }
-
-    $anchor['last_run_at'] = (int) db_value("SELECT MAX(started_at) FROM ws_scheduled_runs
-        WHERE action_id = '" . (int) $anchor['id'] . "' AND id < '" . (int) ($context['sched_run'] ?? 0) . "'");
-
-    return $anchor;
+    return is_array($anchor) ? $anchor : null;
 }
 
 /**
@@ -2401,6 +2405,14 @@ function ws_step_run($run, $step, $node, $graph, $owner)
         return;
     }
 
+    // A flow writes so many messages in an hour: the box that would write the
+    // next one writes nothing and the run stops there, whole.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_message_ceiling.php');
+
+    if (ws_flow_messages_stop($run, $step, $kind, $check['action'], $row)) {
+        return;
+    }
+
     $action = ws_step_fill_action($kind, $check['action'], $values);
 
     // Pinegrap AI is asked after the response, with the box's filled texts
@@ -2538,8 +2550,9 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     // An approval box asked: it waits for the request to end
     // (flow_runs.php). So does an MCP box that asked, its arguments kept
     // beside its values for the call (ws_step_mcp_asked_arguments()), and a
-    // change box that proposed its change.
-    if ((($kind === 'approval') || $asks) && !empty($done['ok'])) {
+    // change box that proposed its change. One whose record already holds the
+    // values asked nobody (held) and ends here.
+    if ((($kind === 'approval') || $asks) && !empty($done['ok']) && empty($done['held'])) {
         ws_flow_approval_wait($step, (int) ($done['approval_id'] ?? 0), (string) ($done['text'] ?? ''), ws_step_result_data($kind, $node['config'], $done) + array_intersect_key($done, array('call' => true)), $kind);
         return;
     }
@@ -2849,7 +2862,11 @@ function ws_flow_box_try($viewer, $flow, $data)
             $action['text'] = lang(array('string' => 'Flow “{var:1}”: {var:2}', 'vars' => array((string) $flow['name'], $action['text'])));
         }
 
-        if ($kind === 'mcp') {
+        $held = ($kind === 'change') ? ws_scheduled_change_held($owner, 0, $action) : '';
+
+        if ($held !== '') {
+            $said = $held;
+        } elseif ($kind === 'mcp') {
             $said = ws_step_mcp_text($action);
         } elseif (($kind === 'change') && !empty($action['asks'])) {
             $said = ws_step_change_ask_said(ws_step_change_told($owner, $action)['text'], (string) $action['channel_name']);
@@ -2914,7 +2931,10 @@ function ws_flow_box_try($viewer, $flow, $data)
             return array('outcome' => ws_flow_condition_settlement($held['holds'])['outcome'], 'said' => $held['text']) + $answer;
         }
 
-        $held = ws_scheduled_rules_hold($owner, array($check['rule']), array('last_run_at' => 0));
+        // A count is read in the window of the run chosen; without one, in
+        // that of a run starting now.
+        $counted = ($run_id > 0) ? $run : array('id' => 0, 'flow_id' => (int) $flow['id']);
+        $held = ws_scheduled_rules_hold($owner, array($check['rule']), ws_step_action_row($counted, ($run_id > 0) ? ws_flow_run_context($run) : array(), null));
         $end = ws_flow_condition_settlement(!empty($held['ok']));
 
         return array(
@@ -3474,7 +3494,7 @@ function ws_step_mcp_ask($owner, $action, $flow_name, $starter_id)
         'approvers' => array((int) $owner['id']),
         'rule'      => 'any',
         'closes_at' => (int) ($action['closes_at'] ?? 0),
-    ));
+    ), 0, true, true);
 
     if (!$created['ok']) {
         return $fail(lang(array('string' => 'Could not ask for approval in #{var:1}: {var:2}', 'vars' => array($channel['name'], $created['error']))));
@@ -3808,7 +3828,8 @@ function ws_step_change_ask_said($change, $channel)
  * @param array  $action     the checked change, with asks, channel_id, closes_at
  * @param string $flow_name  the flow's name, as the run started
  * @param int    $starter_id who started the run
- * @return array ok, text, data; approval_id, message_id
+ * @return array ok, text, data; approval_id, message_id; held where nobody
+ *               was asked, as the record already holds the values
  */
 function ws_step_change_ask($owner, $action, $flow_name, $starter_id)
 {
@@ -3816,6 +3837,13 @@ function ws_step_change_ask($owner, $action, $flow_name, $starter_id)
 
     if (!$channel) {
         return array('ok' => false, 'text' => lang('The channel to write in is gone.'), 'data' => array());
+    }
+
+    // A record that already holds the values leaves nothing to approve.
+    $held = ws_scheduled_change_held($owner, 0, $action);
+
+    if ($held !== '') {
+        return array('ok' => true, 'text' => $held, 'data' => array('record_id' => (int) $action['id']), 'held' => true);
     }
 
     $told = ws_step_change_told($owner, $action);
@@ -3829,7 +3857,7 @@ function ws_step_change_ask($owner, $action, $flow_name, $starter_id)
         'approvers' => array((int) $owner['id']),
         'rule'      => 'any',
         'closes_at' => (int) ($action['closes_at'] ?? 0),
-    ));
+    ), 0, true, true);
 
     if (!$created['ok']) {
         return array('ok' => false, 'text' => lang(array('string' => 'Could not ask for approval in #{var:1}: {var:2}', 'vars' => array($channel['name'], $created['error']))), 'data' => array());
@@ -4512,8 +4540,9 @@ function ws_step_row_check($viewer, $kind, $config)
     $table = ws_wtable((int) $config['table_id']);
     $gate = $table ? ws_wtable_flow_check($viewer, (int) $table['id'], 'edit') : 'refused';
 
+    // Not by its name: whoever asks may not reach the table.
     if ($gate === 'paused') {
-        return $refuse(lang(array('string' => 'The owner of the table “{var:1}” has left the team: nothing is written in it until they are back.', 'vars' => (string) $table['name'])), true);
+        return $refuse(lang('The owner of this table has left the team: nothing is written in it until they are back.'), true);
     }
 
     if ($gate !== '') {

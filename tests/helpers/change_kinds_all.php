@@ -99,7 +99,7 @@ foreach (PgTestEveryKind\ws_change_types() as $kind => $entry) {
 		}
 	}
 
-	$out[$kind] = array('tag' => (string) $entry['tag'], 'fields' => $fields) + array_intersect_key($entry, array('scope' => 1));
+	$out[$kind] = array('tag' => (string) $entry['tag'], 'fields' => $fields) + array_intersect_key($entry, array('scope' => 1, 'actions' => 1));
 }
 
 echo json_encode($out);

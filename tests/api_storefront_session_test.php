@@ -33,6 +33,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/devices.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/idempotency.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/openapi.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/route_files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/storefront_session.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php');
 
@@ -156,6 +157,7 @@ function test_no_stored_answer_holds_a_token()
 		}
 
 		$seen++;
+		api_route_load($route);
 		$answer = array('customer_token' => 'cu1.a.b.c', 'refresh_token' => 'a:b', 'session_id' => 'a');
 		pg_assert_same(array('customer_token' => null, 'refresh_token' => null, 'session_id' => 'a'),
 			api_idempotency_redacted($answer, $route['idempotency_redact']), $key);

@@ -11,7 +11,7 @@ module: record_sender_leave
 |---|---|
 | Contact | the account's own is replaced by the new account's, else none; another person's stays |
 | Followers | the account's rows go, the new account follows as a sender does |
-| Support request | goes to the record's account, else to none; its answers still go to the address it was sent from |
+| Support request | stays when made with an address the first account has proven, goes along with the new account's, else (or both) to no account; answers still go to the address it was sent from |
 | Fee order nobody paid | ended (`pg_form_fee_delete_one()` with `of_form`), and the record lets go of it |
 | Fee order paid or being paid | stays the first account's and the record's, and the screen says so; an order's customer is never changed. So does one of somebody else: a record staff typed in for a caller |
 | `forms.ip_address` | 0; the log line says that it was removed, not what it was |
@@ -35,7 +35,7 @@ module: record_sender_leave
 - `pg_record_sender_lines()`, a line only for a part it touches: under the tick, as rows of the change card, in `detail.sender` of the API's dry run. The request's link needs the right to its channel, the order's number the order right. A decision in a channel names no order.
 
 ## What does an emptied IP address mean to its readers?
-- Nothing where the record has a contact or no account; for an account without a contact it is the state of a submission sent over IPv6 (`submission-sent-over-ipv6.md`), and on a sandbox a member's record was in the export and the erasure while one of staff was named to a person in both lists.
+- Nothing with a contact or no account; for an account without a contact it is the state of a submission sent over IPv6 (`submission-sent-over-ipv6.md`), and on a sandbox a member's record was in the export and the erasure while one of staff was named to a person in both lists.
 
 ## What does not move?
 - E-mails already sent, audit lines, and a file the first account uploaded to the record: it is part of the record. A signature keeps its own evidence (`form_signatures`).

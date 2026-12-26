@@ -26,6 +26,10 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 function api_meta_read($params) {
 
+	require_once(dirname(__FILE__) . '/changes.php');
+	require_once(dirname(__FILE__) . '/orders.php');
+	require_once(dirname(__FILE__) . '/store.php');
+
 	$currency_code = defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : 'USD';
 
 	$meta = array(

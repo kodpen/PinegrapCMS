@@ -139,12 +139,37 @@ function test_workspace_answers_record_names_every_choice()
 
 // ── A request and a job ────────────────────────────────────────────────
 
+// The requests on a task: whose request, the task's channel (1 lets the
+// assistants be asked, 2 does not), who the task is handed to, the request's
+// state, who asked (5 does not see it), and whether the task is given.
+function workspace_answers_record_names_test_task_requests()
+{
+	return array(
+		21 => array('agent:3', 1, 'agent:3', 'running', 1, true),
+		22 => array('agent:3', 1, 'agent:3', 'queued', 1, true),
+		23 => array('agent:3', 1, '', 'running', 1, true),
+		24 => array('agent:3', 1, 'agent:3', 'answered', 1, false),
+		25 => array('agent:3', 1, 'agent:3', 'failed', 1, false),
+		26 => array('agent:3', 1, 'agent:3', 'cancelled', 1, false),
+		27 => array('agent:3', 2, 'agent:3', 'running', 1, false),
+		28 => array('agent:3', 0, 'agent:3', 'running', 1, false),
+		31 => array('claude', 1, 'claude', 'running', 1, true),
+		32 => array('claude', 0, 'claude', 'running', 1, true),
+		33 => array('claude', 1, '', 'queued', 1, true),
+		34 => array('claude', 1, 'claude', 'answered', 1, false),
+		35 => array('claude', 1, 'claude', 'failed', 1, false),
+		36 => array('claude', 1, 'claude', 'cancelled', 1, false),
+		37 => array('claude', 2, 'claude', 'running', 1, false),
+		38 => array('claude', 0, 'claude', 'running', 5, false),
+	);
+}
+
 // $open: whether the folder of the page is open to the person the job runs
-// for. $more: how many further pages the job took.
-function workspace_answers_record_names_test_run($open, $more = 0)
+// for. $more: how many further pages the job took. $gone: the page is no more.
+function workspace_answers_record_names_test_run($open, $more = 0, $gone = false)
 {
 	static $answers = array();
-	$key = (int) $open . '-' . $more;
+	$key = (int) $open . '-' . $more . '-' . (int) $gone;
 
 	if (isset($answers[$key])) {
 		return $answers[$key];
@@ -175,7 +200,11 @@ function workspace_answers_record_names_test_run($open, $more = 0)
 				'person' => array('viewer' => $person, 'scopes' => null),
 				'other'  => array('viewer' => $other, 'scopes' => null),
 				'narrow' => array('viewer' => $person, 'scopes' => array('workspace:read')),
-				'wide'   => array('viewer' => $person, 'scopes' => array('workspace:read', 'pages:read', 'products:read', 'comments:read', 'tasks:read')),
+				'wide'   => array('viewer' => $person, 'scopes' => array('workspace:read', 'pages:read', 'products:read', 'comments:read', 'tasks:read', 'forms:read', 'contact_groups:read')),
+			),
+			'starts'  => array(
+				'form'  => array('event' => 'form.submitted', 'page_id' => 4),
+				'group' => array('event' => 'contact_group.joined', 'status' => '5'),
 			),
 		),
 		'tables'  => array(
@@ -187,35 +216,49 @@ function workspace_answers_record_names_test_run($open, $more = 0)
 			'ws_task_checks' => array(array('task_id' => 0)),
 			'aclfolder'      => array(array('aclfolder_user' => $open ? 5 : 6, 'aclfolder_folder' => 3, 'aclfolder_rights' => 2)),
 			'user'           => array(array('user_id' => 1, 'user_username' => 'ada', 'user_role' => 0, 'user_contact' => 0, 'manage_workspace' => 1, 'user_disabled_at' => 0)),
-			'ws_channels'    => array(array('id' => 1, 'name' => 'sales', 'kind' => 'public', 'topic' => '', 'icon' => '', 'department_id' => 0, 'contact_id' => 0, 'archived_at' => 0, 'agent_channel' => 0, 'claude_access' => 1)),
+			'ws_channels'    => array(array('id' => 1, 'name' => 'sales', 'kind' => 'public', 'topic' => '', 'icon' => '', 'department_id' => 0, 'contact_id' => 0, 'archived_at' => 0, 'agent_channel' => 0, 'claude_access' => 1),
+				array('id' => 2, 'name' => 'closed', 'kind' => 'public', 'topic' => '', 'icon' => '', 'department_id' => 0, 'contact_id' => 0, 'archived_at' => 0, 'agent_channel' => 0, 'claude_access' => 2)),
 			'ws_channel_members' => array(array('channel_id' => 1, 'user_id' => 1, 'via_group' => 0)),
 			'ws_messages'    => array(array('id' => 1, 'channel_id' => 1, 'parent_id' => 0, 'sender_kind' => 'user', 'sender_id' => 1, 'kind' => 'message', 'body' => 'see <#page:4> and <#task:2>', 'task_id' => 0,
 				'file_id' => 0, 'file_name' => '', 'file_group' => 0, 'marked_at' => 0, 'marked_by' => 0, 'deleted_at' => 0, 'locked' => 0, 'created_at' => $at)),
 			'ws_tasks'       => array(array('id' => 2, 'title' => 'Moveplan', 'description' => 'Innerwords', 'channel_id' => 0, 'creator_id' => 1, 'department_id' => 0, 'status' => 'doing', 'priority' => 'high',
 				'start_date' => '2026-12-01', 'due_date' => '2026-12-31', 'delegate' => 'claude', 'delegated_by' => 1, 'deleted_at' => 0, 'notes_count' => 1)),
+			'ws_agents'      => array(array('id' => 3, 'name' => 'Helper', 'handle' => 'helper')),
+			'contact_groups' => array(array('id' => 5, 'name' => 'Friends')),
+			'ws_flow_run_steps' => array(array('id' => 1, 'run_id' => 1, 'node_id' => 'job', 'pass' => 0, 'status' => 'waiting', 'outcome' => '', 'result' => '')),
 			'ws_task_assignees' => array(array('task_id' => 2, 'user_id' => 1, 'assigned_at' => 0)),
 			'ws_task_notes'  => array(array('id' => 1, 'task_id' => 2, 'body' => 'Notewords', 'sender_kind' => 'user', 'sender_id' => 1, 'created_at' => $at, 'deleted_at' => 0)),
-			'ws_ai_changes'  => array(array('id' => 1, 'task_id' => 0, 'assist_job_id' => 0, 'record_type' => 'page', 'record_id' => 4, 'status' => 'pending')),
+			'ws_ai_changes'  => array(array('id' => 1, 'task_id' => 0, 'assist_job_id' => 0, 'record_type' => 'page', 'record_id' => 4, 'status' => 'pending', 'error' => '', 'fields' => '')),
 			'ws_ai_requests' => array(
 				array('page_id' => 4, 'node_id' => 'n1', 'note_text' => 'change it') + $request,
 				array('id' => 2, 'channel_id' => 1, 'message_id' => 1) + $request,
 				array('id' => 4, 'task_id' => 2, 'note_text' => 'do it') + $request,
 				array('id' => 3, 'task_id' => 2, 'note_text' => 'Earlierask', 'note_reply' => 'Earlierwords', 'status' => 'answered', 'answered_at' => $at) + $request,
 			),
-			'ws_assist_jobs' => array(array('id' => 1, 'flow_id' => 1, 'run_id' => 0, 'node_id' => 'job', 'channel_id' => 1, 'message_id' => 1, 'actor_id' => 5, 'assistant' => 'claude', 'mode' => 'single', 'trial' => 0,
+			'ws_assist_jobs' => array(array('id' => 1, 'flow_id' => 1, 'run_id' => 1, 'node_id' => 'job', 'channel_id' => 1, 'message_id' => 1, 'step_id' => 1, 'actor_id' => 5, 'assistant' => 'claude', 'mode' => 'single', 'trial' => 0,
 				'status' => 'waiting', 'outcome' => '', 'error' => '', 'config' => '{}', 'log' => $log, 'summary' => '', 'created_at' => $at, 'started_at' => $at, 'updated_at' => $at)),
 			'ws_assist_items' => array($item, array('id' => 2, 'position' => 2, 'record_type' => 'product', 'record_id' => 7, 'title' => 'Bluebike') + $item,
 				array('id' => 3, 'position' => 3, 'record_type' => 'comment', 'record_id' => 9, 'title' => 'Nicewords') + $item),
 		),
 	);
 
+	// The requests on a task of the table below, each on a task of its own.
+	foreach (workspace_answers_record_names_test_task_requests() as $id => $case) {
+		$ask['tables']['ws_tasks'][] = array_merge($ask['tables']['ws_tasks'][0], array('id' => $id, 'title' => 'Handed' . $id, 'channel_id' => $case[1], 'delegate' => $case[2], 'creator_id' => 1));
+		$ask['tables']['ws_ai_requests'][] = array('id' => $id, 'agent' => $case[0], 'status' => $case[3], 'requested_by' => $case[4], 'task_id' => $id, 'note_text' => 'do it');
+	}
+
 	foreach ($ask['tables']['ws_ai_requests'] as $index => $row) {
 		$ask['tables']['ws_ai_requests'][$index] = array_merge($request, $row);
 	}
 
+	if ($gone) {
+		$ask['tables']['page'][0]['page_id'] = 77;
+	}
+
 	for ($id = 101; $id <= 100 + $more; $id++) {
 		$ask['tables']['page'][] = array('page_id' => $id, 'page_name' => 'Page' . $id, 'page_folder' => 3);
-		$ask['tables']['ws_assist_items'][] = array('id' => $id, 'position' => $id, 'record_id' => $id, 'title' => 'Page' . $id) + $item;
+		$ask['tables']['ws_assist_items'][] = array('id' => $id, 'position' => $id, 'record_id' => $id, 'title' => 'Page' . $id, 'status' => 'failed') + $item;
 	}
 
 	foreach ($ask['tables']['ws_assist_items'] as $index => $row) {
@@ -245,19 +288,139 @@ function test_workspace_answers_record_names_request()
 	pg_assert_same(array(4, 'n1', 'node', true), array($design['page_id'], $design['node_id'], $design['scope'], $design['from_editor']), 'the request still says where it was asked');
 	pg_assert_same('change it', $run['narrow']['requests'][1]['message']['text']);
 
+	// The task of the request itself is given by the hand-over.
 	pg_assert_same('Moveplan', $run['person']['requests'][4]['task']['title']);
-	$task = $run['narrow']['requests'][4]['task'];
-	pg_assert_same(array(2, true), array($task['id'], $task['handed_over']));
-	pg_assert_same($run['person']['requests'][4]['task']['number'], $task['number'], 'a task by its number');
-	pg_assert_same(array('', '', '', '', null, null, array(), array(), array()),
-		array($task['title'], $task['description'], $task['status'], $task['priority'], $task['start_date'], $task['due_date'], $task['assignees'], $task['notes'], $task['earlier']));
-	pg_assert_same('do it', $run['narrow']['requests'][4]['message']['text'], 'what was asked is still read');
+	pg_assert_same($run['person']['requests'][4]['task'], $run['narrow']['requests'][4]['task']);
+	pg_assert_same('do it', $run['narrow']['requests'][4]['message']['text']);
 
-	$given = json_encode($run['narrow']['requests']);
+	pg_assert_contains('Aboutpage', json_encode($run['person']['requests']), 'a person reads the page');
+	pg_assert_same(false, strpos(json_encode($run['narrow']['requests']), 'Aboutpage'));
+	// A task a message names is not handed over.
+	pg_assert_contains('Moveplan', $run['person']['requests'][2]['message']['text']);
+	pg_assert_same(false, strpos($run['narrow']['requests'][2]['message']['text'], 'Moveplan'));
+}
 
-	foreach (array('Aboutpage', 'Moveplan', 'Innerwords', 'Notewords', 'Earlierwords') as $word) {
-		pg_assert_contains($word, json_encode($run['person']['requests']), 'a person reads ' . $word);
-		pg_assert_same(false, strpos($given, $word), $word);
+// The task block and the brief of a request give its task alike: to the
+// assistant it is addressed to, while the request is open, the person who
+// asked sees the task and its channel lets the assistant be asked.
+function test_workspace_answers_record_names_handed_task()
+{
+	$run = workspace_answers_record_names_test_run(true);
+
+	foreach (workspace_answers_record_names_test_task_requests() as $id => $case) {
+		foreach (array('narrow', 'wide') as $reader) {
+			$what = $id . ' ' . $reader . ': ' . implode(', ', array_map('strval', array_slice($case, 0, 5)));
+			$task = $run[$reader]['requests'][$id]['task'];
+			$brief = $run[$reader]['briefs'][$id];
+
+			pg_assert_same($case[5] ? array($id, 'Handed' . $id, 'Innerwords') : array(0, '', ''), array($task['id'], $task['title'], $task['description']), 'the block, ' . $what);
+			pg_assert_same($case[5], strpos($brief, 'Handed' . $id) !== false, 'the brief, ' . $what);
+			pg_assert_same($case[5], strpos($brief, 'Innerwords') !== false, 'the brief, ' . $what);
+			pg_assert_same($case[5] && ($case[2] !== ''), $task['handed_over'], 'handed over, ' . $what);
+		}
+	}
+
+	pg_assert_same(array(3 => 21, 4 => '404'), $run['of_agent'], 'another agent does not read the request');
+
+	// Claude's routine alone works on a task run, never a connection.
+	$row = array('id' => 31, 'status' => 'running', 'task_id' => 31, 'message_id' => 0, 'requested_by' => 1, 'claimed_device_id' => 0, 'created_at' => 1);
+	$holder = ws_claude_request_holder($row, false, true, 2);
+	pg_assert_true(ws_claude_caller_may($holder, $row, 0, 0));
+	pg_assert_false(ws_claude_caller_may($holder, $row, 1, 9));
+
+	pg_assert_contains('ws_delegation_status_open(', pg_test_function_source('ws_api_agent_request_brief'), 'the brief of a closed request on a task is refused');
+}
+
+// ── Every door by one table ────────────────────────────────────────────
+
+// Each door that names a record: what it gives a reader, and the record's
+// name. A new door gets its line here and meets every row below.
+function workspace_answers_record_names_test_doors()
+{
+	$json = function ($value) {
+		return json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+	};
+
+	return array(
+		'the flow choices, a form'  => array('site', 'Complaints', function ($given, $scopes) use ($json) {
+			return $json(workspace_answers_record_names_test_choices($scopes)['events']);
+		}),
+		'the flow choices, a group' => array('site', 'Friends', function ($given, $scopes) use ($json) {
+			return $json(workspace_answers_record_names_test_choices($scopes)['events']);
+		}),
+		'a flow\'s start, a form'   => array('site', 'Complaints', function ($given) {
+			return $given['starts']['form'];
+		}),
+		'a flow\'s start, a group'  => array('site', 'Friends', function ($given) {
+			return $given['starts']['group'];
+		}),
+		'the page of a request'     => array('site', 'Aboutpage', function ($given) use ($json) {
+			return $json($given['requests'][1]);
+		}),
+		'a job over the API'        => array('moment', 'Aboutpage', function ($given) use ($json) {
+			return $json($given['jobs']);
+		}),
+		'the run view'              => array('moment', 'Aboutpage', function ($given) use ($json) {
+			return $json($given['run_view']);
+		}),
+		'the work card'             => array('moment', 'Aboutpage', function ($given) {
+			return $given['card'];
+		}),
+		'"Where it looked"'         => array('moment', 'Aboutpage', function ($given) use ($json) {
+			return $json($given['looked']);
+		}),
+	);
+}
+
+function test_workspace_answers_record_names_every_door()
+{
+	$scopes = array('narrow' => array('workspace:read'), 'wide' => array('workspace:read', 'pages:read', 'forms:read', 'contact_groups:read'));
+	// The reader, whether the record is open to them now or gone, and whether
+	// its name is given.
+	$rows = array(
+		array('person', 'open', true), array('wide', 'open', true), array('narrow', 'open', false),
+		array('other', 'open', true), array('other', 'closed', false), array('person', 'closed', true), array('narrow', 'closed', false),
+		array('person', 'gone', false), array('other', 'gone', false), array('wide', 'gone', false),
+	);
+	$runs = array('open' => workspace_answers_record_names_test_run(true), 'closed' => workspace_answers_record_names_test_run(false), 'gone' => workspace_answers_record_names_test_run(true, 0, true));
+
+	foreach (workspace_answers_record_names_test_doors() as $door => $of) {
+		foreach ($rows as $row) {
+			// What a person reads of a flow or a request is the panel's to say;
+			// these doors are asked by scope.
+			if (($of[0] === 'site') && (($row[0] === 'other') || ($row[1] !== 'open'))) {
+				continue;
+			}
+
+			$given = call_user_func($of[2], $runs[$row[1]][$row[0]], $scopes[$row[0]] ?? null);
+			pg_assert_same($row[2], strpos($given, $of[1]) !== false, $door . ', ' . $row[0] . ', ' . $row[1] . ': ' . mb_substr($given, 0, 300));
+
+			if (!$row[2] && ($of[0] === 'moment') && ($row[0] !== 'narrow')) {
+				pg_assert_contains('A record', $given, $door . ', ' . $row[0] . ', ' . $row[1]);
+			}
+		}
+	}
+}
+
+function test_workspace_answers_record_names_start()
+{
+	$run = workspace_answers_record_names_test_run(true);
+
+	pg_assert_same(array('form' => 'When a form is submitted: Complaints', 'group' => 'When a contact joins the contact group Friends'), $run['person']['starts'], 'a person');
+	pg_assert_same($run['person']['starts'], $run['wide']['starts'], 'with the scopes, as a person');
+	pg_assert_same(array('form' => 'When a form is submitted: A record', 'group' => 'When a contact joins a contact group: A record'), $run['narrow']['starts'], 'the kind and "A record"');
+}
+
+// The panel reads the records in sets too, and no pass asks them for itself.
+function test_workspace_answers_record_names_panel_queries()
+{
+	$few = workspace_answers_record_names_test_run(true);
+	$many = workspace_answers_record_names_test_run(true, 40);
+
+	foreach (array('person', 'other') as $reader) {
+		foreach (array('run_view_queries', 'card_queries') as $figure) {
+			pg_assert_same($few[$reader][$figure], $many[$reader][$figure], $reader . ', ' . $figure);
+		}
 	}
 }
 

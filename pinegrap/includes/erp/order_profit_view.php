@@ -235,7 +235,7 @@ function erp_order_profit_for_orders($order_ids)
                 erp_order_profit.state" . pg_order_card_rate_select_sql('profit_order') . "
             FROM erp_order_profit " . erp_order_profit_counted_join() . "
             WHERE erp_order_profit.order_id IN (" . implode(',', $chunk) . ")") as $row) {
-            $profits[(int) $row['order_id']] = erp_order_profit_in_base($row);
+            $profits[(int) $row['order_id']] = erp_order_profit_whole(erp_order_profit_in_base($row), erp_home_unit());
         }
     }
 
@@ -307,7 +307,7 @@ function erp_order_profit_card($order_id, $status)
         return erp_order_profit_card_frame($body, '');
     }
 
-    $profit = erp_order_profit_in_base($profit);
+    $profit = erp_order_profit_whole(erp_order_profit_in_base($profit), erp_home_unit());
     $costs = (array) db_items("SELECT kind, source, amount, created_at FROM erp_order_costs WHERE order_id = '" . $order_id . "' ORDER BY id");
     $money = function ($kurus) {
         $kurus = (int) $kurus;

@@ -185,11 +185,19 @@ function ws_request_place($row, $reader = null)
  * A flow's job and the daily digest name a channel nobody asked in, so only
  * their person is asked here; their own gates ask the rest.
  *
+ * A request that ended meanwhile (cancelled by its person, or closed by
+ * another door), or that was taken again since, takes no further step
+ * either: its status is read first, and a tool under way is never cut.
+ *
  * @param array $row ws_ai_requests
  * @return bool the request ended: no further step
  */
 function ws_request_step_ends($row)
 {
+    if (!ws_request_still_runs($row)) {
+        return true;
+    }
+
     $app = ws_ai_app();
 
     if ($app) {
@@ -214,6 +222,22 @@ function ws_request_step_ends($row)
     ws_ai_finish_fail($row, $reason);
 
     return true;
+}
+
+/**
+ * Whether the run that holds this row still answers it: the request is under
+ * way and was not started over since (a save of the asking message puts it
+ * back in the queue). Read from the table each time.
+ *
+ * @param array $row ws_ai_requests, as the run took it
+ * @return bool
+ */
+function ws_request_still_runs($row)
+{
+    $now = db_item("SELECT status, claimed_at FROM ws_ai_requests WHERE id = '" . (int) $row['id'] . "'");
+
+    return is_array($now) && in_array((string) $now['status'], array('sent', 'running'), true)
+        && ((int) $now['claimed_at'] === (int) ($row['claimed_at'] ?? 0));
 }
 
 /**

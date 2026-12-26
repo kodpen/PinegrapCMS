@@ -161,8 +161,9 @@ function test_checkout_asks_as_often_for_forty_lines_as_for_one()
 			'lines' => array_fill(1, $count, array(1, 1999)),
 			'steps' => array(array('checkout'), array('checkout')),
 		));
-		// One UPDATE a line is the tax pass's own.
-		$made[] = array($steps[0]['queries'] - $count, $steps[1]['queries'] - $count);
+		// One UPDATE a line is the tax pass's own; the second pass finds every
+		// row as it would write it.
+		$made[] = array($steps[0]['queries'] - $count, $steps[1]['queries']);
 	}
 
 	pg_assert_same($made[0], $made[1]);

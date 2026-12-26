@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 $user = validate_user();
 validate_ecommerce_access($user);
 
@@ -561,6 +562,7 @@ if (!$_POST) {
     $order_outside_note = pg_vat_outside_note(pg_vat_order_outside_countries($id));
 
     $order_tax_exempt_shown = pg_vat_order_tax_exempt_shown($order_vat_row);
+    $order_vat_id = pg_vat_id_shown($order_vat_id);
 
     if ($order_tax_exempt_shown) {
         $tax_exempt = lang('Yes');
@@ -577,6 +579,7 @@ if (!$_POST) {
         // get applied gift cards in order to output them
         $query =
             "SELECT
+                id,
                 gift_card_id,
                 code,
                 amount,
@@ -595,13 +598,12 @@ if (!$_POST) {
             $applied_gift_cards[] = $row;
         }
         
-        $output_gift_card_label_plural_suffix = '';
-        
-        // if there is more than 1 applied gift card, then prepare to output gift card label plural suffix
-        if (count($applied_gift_cards) > 1) {
-            $output_gift_card_label_plural_suffix = 's';
+        // The customer's store credit and the plain cards, each by its name.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+
+        foreach (pg_credit_order_totals_lines($id, $gift_card_discount * 100) as $totals_line) {
+            $output_gift_card_discount_row .= pg_order_view_kv(h($totals_line['label']), '-' . $order_amount($totals_line['amount'] / 100));
         }
-        $output_gift_card_discount_row = pg_order_view_kv(lang(array('string'=>'Gift Card{suffix:1}','vars'=>array(),'suffix'=>array($output_gift_card_label_plural_suffix))), '-' . $order_amount($gift_card_discount));
     }
     // A credit card surcharge and the instalment fee: rows of the Payment
     // card's totals only when the order has them (the number of instalments
@@ -1199,11 +1201,14 @@ if (!$_POST) {
                         // the person who pressed Create Label), is a row
                         // without a number or document: it is shown, never
                         // printed, and Create Label stays.
-                        if ($shipment_label['state'] === 'failed') {
+                        // An asked one says what to do next.
+                        if (in_array($shipment_label['state'], array('failed', 'asked'), true)) {
                             $output_shipment_labels .=
                                 '<li class="d-flex flex-wrap align-items-center gap-3 py-2 border-bottom">
-                                    <span class="badge theme-danger text-wrap">' . (((int) $shipment_label['user_id'] > 0) ? lang('The service did not say whether this label was created') : lang('Automatic label could not be created')) . '</span>
+                                    <span class="badge theme-danger text-wrap text-break">' . ((((int) $shipment_label['user_id'] > 0) || ($shipment_label['state'] === 'asked')) ? lang('The service did not say whether this label was created') : lang('Automatic label could not be created')) . '</span>
                                     <span class="small fg-secondary">' . h(pg_shipment_label_driver_name($shipment_label['driver'])) . ' · ' . get_absolute_time(array('timestamp' => (int) $shipment_label['created_at'], 'type' => 'date')) . '</span>
+                                    ' . ((int) $shipment_label['is_return'] ? '<span class="badge theme-info">' . lang('Return Label') . '</span>' : '')
+                                    . (($shipment_label['state'] === 'asked') ? '<span class="small w-100">' . lang('Check the shipment at the service. If the label is there, use its number; if it is not, create the label again.') . '</span>' : '') . '
                                 </li>';
                             continue;
                         }
@@ -1502,7 +1507,7 @@ if (!$_POST) {
                         products.inventory AS stock_tracked,
                         products.id as product_id,
                         products.image_name as image_name,
-                        products.short_description,
+                        " . pg_order_line_title_sql() . " AS short_description,
                         products.form_quantity_type,
                         products.custom_field_1,
                         products.custom_field_2,
@@ -1840,7 +1845,7 @@ if (!$_POST) {
                     products.inventory AS stock_tracked,
                     products.id as product_id,
                     products.image_name as image_name,
-                    products.short_description,
+                    " . pg_order_line_title_sql() . " AS short_description,
                     products.form_quantity_type,
                     products.custom_field_1,
                     products.custom_field_2,
@@ -2108,6 +2113,8 @@ if (!$_POST) {
     // this double check is not redundant, because there can be a situation where there is a discount with no gift cards if there was an error when the gift card transaction was submitted
     if (($gift_card_discount > 0)  && (count($applied_gift_cards) > 0)) {
         $output_applied_gift_card_rows = '';
+        // A customer's store credit is told apart from the gift cards.
+        $store_credit_ids = pg_credit_applied_ids($id);
 
         // loop through applied gift cards in order to prepare to output them
         foreach ($applied_gift_cards as $applied_gift_card) {
@@ -2119,7 +2126,7 @@ if (!$_POST) {
 
             $output_applied_gift_card_rows .=
                 '<div class="d-flex justify-content-between gap-3">
-                    <span class="translateable fg-secondary">' . lang('Code') . '</span>
+                    <span class="translateable fg-secondary">' . (isset($store_credit_ids[(int) $applied_gift_card['id']]) ? lang('Store credit') : lang('Code')) . '</span>
                     <span class="text-end text-break">' . $output_gift_card_code . '</span>
                 </div>
                 <div class="d-flex justify-content-between gap-3">
@@ -2147,7 +2154,7 @@ if (!$_POST) {
         $output_applied_gift_cards =
             '<div class="card pg-card mt-5">
                     <h2 class="card-header bg-reset border-0 pg-title-section">
-                        ' . lang('Applied Gift Cards') . '
+                        ' . h(pg_credit_applied_heading(pg_credit_applied_cards($id))) . '
                     </h2>
                     <div class="card-body">
                         ' . $output_applied_gift_card_rows . '
@@ -2591,10 +2598,10 @@ if (!$_POST) {
                 WHERE (order_items.order_id = '" . $cancel_order_id . "') AND (order_items.quantity > 0)
                     AND (calendar_events.reservations = 1) AND (calendar_events.limit_reservations = 1)" . pg_order_item_active_sql())
             : 0;
-        // The "Put the stock back" switch: only when the cancel would put
-        // units back; on unless a parcel of the order left, the default
-        // of a cancel with no box (pg_order_cancel_stock_switch()).
-        $cancel_stock_switch = pg_order_cancel_stock_switch(pg_order_stock_put_back_units($cancel_order_id), _order_has_shipped($cancel_order_id), $order_is_local);
+        // The stock switches: the units that have not left, on, as a cancel
+        // with no box does; the sent ones, off.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_stock.php');
+        $cancel_stock_switches = pg_order_cancel_stock_switches(pg_order_cancel_stock_offer($cancel_order_id), $order_is_local);
 
         // The cancelled order's "Mark refund as processed" gives what is owed
         // as store credit, on the same terms as there. A voided payment
@@ -2659,20 +2666,20 @@ if (!$_POST) {
             ? '<p class="fw-semibold mb-2">' . h(lang('Cancelling this order:')) . '</p><ul class="pg-cancel-effects">' . $cancel_payment_note . '</ul>'
             : '';
 
-        // The switch row as the look's form drawer draws one (title, its
+        // Each switch row as the look's form drawer draws one (title, its
         // line, the switch at the end); the hidden field tells the handler
         // the box asked, so an unchecked switch is read as off.
         $output_cancel_stock = '';
-        if ($cancel_stock_switch !== null) {
-            $output_cancel_stock =
-                '<input type="hidden" name="put_stock_back_shown" value="1">
+        foreach ($cancel_stock_switches as $cancel_stock_switch) {
+            $output_cancel_stock .=
+                '<input type="hidden" name="' . $cancel_stock_switch['name'] . '_shown" value="1">
                 <div class="pg-card-inner mt-3"><div class="pg-card-inner-row">
-                    <span class="pg-icon-tile pg-tone-teal" aria-hidden="true"><i class="bi bi-box-seam"></i></span>
+                    <span class="pg-icon-tile pg-tone-teal" aria-hidden="true"><i class="bi ' . ($cancel_stock_switch['on'] ? 'bi-box-seam' : 'bi-truck') . '"></i></span>
                     <div class="flex-grow-1 min-w-0">
-                        <label class="pg-list-row-title d-block" for="put_stock_back">' . h(lang('Put the stock back')) . '</label>
-                        <div class="pg-text-meta" id="put_stock_back_line">' . h(lang($cancel_stock_switch['line'])) . (($cancel_stock_switch['counter'] !== null) ? ' ' . h(lang($cancel_stock_switch['counter'])) : '') . '</div>
+                        <label class="pg-list-row-title d-block" for="' . $cancel_stock_switch['name'] . '">' . h(lang($cancel_stock_switch['label'])) . '</label>
+                        <div class="pg-text-meta" id="' . $cancel_stock_switch['name'] . '_line">' . h(implode(' ', array_map('lang', $cancel_stock_switch['lines']))) . '</div>
                     </div>
-                    <input type="checkbox" class="pg-switch" id="put_stock_back" name="put_stock_back" value="1" aria-describedby="put_stock_back_line"' . ($cancel_stock_switch['on'] ? ' checked' : '') . '>
+                    <input type="checkbox" class="pg-switch" id="' . $cancel_stock_switch['name'] . '" name="' . $cancel_stock_switch['name'] . '" value="1" aria-describedby="' . $cancel_stock_switch['name'] . '_line"' . ($cancel_stock_switch['on'] ? ' checked' : '') . '>
                 </div></div>';
         }
 
@@ -3336,9 +3343,10 @@ if (!$_POST) {
 
         $order_id = $id;
 
-        // The box's "Put the stock back" switch; with no switch drawn (no
-        // units to put back) the cancel's default.
+        // The box's stock switches; for one not drawn (no such units) the
+        // cancel's default.
         $cancel_put_stock_back = pg_order_cancel_stock_asked($liveform->get_field_value('put_stock_back_shown'), $liveform->get_field_value('put_stock_back'));
+        $cancel_put_sent_stock_back = pg_order_cancel_stock_asked($liveform->get_field_value('put_sent_stock_back_shown'), $liveform->get_field_value('put_sent_stock_back'));
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
 
@@ -3359,7 +3367,9 @@ if (!$_POST) {
             // The yes to the question below; false: ask before anything is written.
             pg_refund_elsewhere_posted($_POST) ?? false,
             // "Also cancel the booking", null when no switch was drawn.
-            pg_order_cancel_stock_asked($liveform->get_field_value('cancel_booking_shown'), $liveform->get_field_value('cancel_booking'))
+            pg_order_cancel_stock_asked($liveform->get_field_value('cancel_booking_shown'), $liveform->get_field_value('cancel_booking')),
+            // "Put the sent units back".
+            array('sent_stock_back' => ($cancel_put_sent_stock_back === true))
         );
 
         // Part of the payment pays another invoice by now: nothing was

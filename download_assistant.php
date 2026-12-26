@@ -216,7 +216,11 @@ function da_download_curl($url, $file, $max_bytes)
     curl_setopt($ch, CURLOPT_FOLLOWLOCATION, 1);
     curl_setopt($ch, CURLOPT_MAXREDIRS, 3);
     curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 15);
-    curl_setopt($ch, CURLOPT_TIMEOUT, 900);
+    // A slow line may take long as long as bytes keep coming: the transfer
+    // ends when it stands still for 30 seconds, or after an hour.
+    curl_setopt($ch, CURLOPT_TIMEOUT, 3600);
+    curl_setopt($ch, CURLOPT_LOW_SPEED_LIMIT, 1024);
+    curl_setopt($ch, CURLOPT_LOW_SPEED_TIME, 30);
     curl_setopt($ch, CURLOPT_FAILONERROR, true);
 
     // refused at once when the server announces a larger body

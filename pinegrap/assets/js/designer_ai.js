@@ -2442,7 +2442,7 @@
     // waits there or was made there (pictures, results, links) is named
     // under it with a link to the Workspace's talk, where it is finished.
     function lineHtml(l) {
-        var text = esc(l.text).replace(/\n/g, '<br>');
+        var text = words(l.text);
 
         if (l.from === 'me') {
             return '<div class="sd-ai-me">' + text + '</div>';
@@ -2760,6 +2760,7 @@
 
         el.list.innerHTML = html;
         placePermissions();
+        placeRecords();
         el.list.scrollTop = listScrollAfter(before, el.list.scrollHeight, state.toEnd);
         state.toEnd = false;
     }
@@ -2826,7 +2827,7 @@
         }
 
         if (req.answer) {
-            html += '<div class="sd-ai-answer">' + esc(req.answer).replace(/\n/g, '<br>') + '</div>';
+            html += '<div class="sd-ai-answer">' + words(req.answer) + '</div>';
         }
 
         if (req.scope === 'site' && (req.proposals || []).length) {
@@ -2837,11 +2838,103 @@
             });
         }
 
-        if (!req.waiting && req.status === 'answered' && !(req.proposals || []).length) {
+        if (!req.waiting && req.status === 'answered' && !(req.proposals || []).length && !req.records) {
             html += '<div class="sd-ai-muted">' + esc(t('no_proposal')) + '</div>';
         }
 
-        return html + permissionPlace(req.permission) + '</article>';
+        // The cards of the records stand under the request's card, not in
+        // it: the design's Apply and theirs are never one press.
+        return html + permissionPlace(req.permission) + '</article>' +
+            (req.records ? '<div class="sd-ai-records" data-bs-theme="dark" data-records="' + req.id + '"></div>' : '');
+    }
+
+    // An answer's words: the line ends kept, a link to a screen of this
+    // site ("[Orders](address)") as a link that leaves the Studio open.
+    function words(text) {
+        return esc(text).replace(/\[([^\]\n]{1,160})\]\((https?:\/\/[^\s()]+|\/[^\s()]+)\)/g, function (all, name, address) {
+            var url;
+
+            try {
+                url = new URL(address.replace(/&amp;/g, '&'), window.location.href);
+            } catch (err) {
+                return all;
+            }
+
+            return url.origin === window.location.origin
+                ? '<a class="sd-ai-link" href="' + esc(url.href) + '" target="_blank" rel="noopener">' + name + '</a>' : all;
+        }).replace(/\n/g, '<br>');
+    }
+
+    // The talk's own cards (pg_assistant_cards.js) are nodes with their
+    // buttons: a place is left for them in the list's markup.
+    function placeRecords() {
+        Array.prototype.forEach.call(el.list.querySelectorAll('[data-records]'), function (place) {
+            var req = requestById(Number(place.getAttribute('data-records')));
+            var item = req && req.records;
+
+            if (!item || !window.pgAssistantCards) {
+                return;
+            }
+
+            place.appendChild(window.pgAssistantCards.under(item, cfg.cardWords || {}, function (id, decision) {
+                return decideRecord(req, { change_id: id, decision: decision });
+            }, function (answer, decision) {
+                return decideRecord(req, { all: 1, decision: decision });
+            }, { post: window.pgAssistantCards.post }));
+            // A record opens beside the Studio, whose page may hold unsaved work.
+            place.addEventListener('click', function (e) {
+                var link = e.target.closest ? e.target.closest('a[href]') : null;
+
+                if (link) {
+                    link.target = '_blank';
+                    link.rel = 'noopener';
+                }
+            }, true);
+        });
+    }
+
+    // A press on a card of the talk, decided as in the panel's column. What
+    // stands after is kept on the request, so the next drawing shows it.
+    function decideRecord(req, press) {
+        press.action = 'assistant_talk_decide';
+        press.assistant = req.agent;
+        press.message_id = req.records.id;
+
+        return window.pgAssistantCards.post(press).then(function (data) {
+            var item = req.records;
+            var after = data.card;
+
+            if (data.cards) {
+                // A page's card is drawn by the request, not here.
+                item.cards = data.cards.filter(function (one) { return String(one.id).indexOf('design:') !== 0; });
+            } else if (after) {
+                item.cards = item.cards.map(function (one) { return one.id === after.id ? after : one; });
+            }
+
+            if ('bulk' in data) {
+                item.bulk = data.bulk || null;
+            }
+
+            if (press.all) {
+                return { cards: item.cards, bulk: item.bulk, sentence: data.sentence };
+            }
+
+            if (!after) {
+                throw '';
+            }
+
+            // A flow opens beside the Studio, whose page may hold unsaved work.
+            if (data.flow_url) {
+                window.open(data.flow_url, '_blank', 'noopener');
+                after.left = data.left || [];
+            }
+
+            if (data.cards) {
+                window.setTimeout(drawList, 0);
+            }
+
+            return after;
+        });
     }
 
     // The work's list: a line a tool call, a turning mark while it runs, a

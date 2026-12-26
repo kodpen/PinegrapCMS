@@ -327,3 +327,15 @@ function test_assistant_ask_cards_decided_once_at_the_server()
 	pg_assert_contains('mysqli_affected_rows', $dismiss);
 	pg_assert_contains('A choice was made for this job already.', pg_test_function_source('ws_talk_leave_decide'));
 }
+
+// The Studio's tab hands the cards a part of the panel's words: every word
+// the builder's frame needs there is in it, or a title would stay empty.
+function test_assistant_ask_cards_have_their_words_in_the_studio()
+{
+	$source = pg_test_function_source('pg_design_ai_tab_card_words');
+
+	foreach (array('apply', 'dismiss', 'apply_all', 'dismiss_all', 'bulk_title', 'bulk_does', 'bulk_dismiss', 'card_open') as $word) {
+		pg_assert_contains("words." . $word, assistant_ask_cards_source('assets/js/pg_assistant_cards.js'), $word . ' is a word of the cards');
+		pg_assert_contains("'" . $word . "'", $source, $word . ' reaches the Studio');
+	}
+}

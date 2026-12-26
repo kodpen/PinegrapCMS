@@ -360,6 +360,43 @@ function ws_wtable_card_live($table)
 }
 
 /**
+ * The tables of a list whose card stands in their channel
+ * (ws_wtable_card_live()), their messages read in one query.
+ *
+ * @param array[] $tables ws_wtables rows
+ * @return array table id => true
+ */
+function ws_wtables_cards_live($tables)
+{
+    $ids = array();
+
+    foreach ((array) $tables as $table) {
+        if ((int) ($table['card_message_id'] ?? 0) > 0) {
+            $ids[(int) $table['card_message_id']] = (int) $table['card_message_id'];
+        }
+    }
+
+    if (empty($ids) || !ws_wtable_card_ready()) {
+        return array();
+    }
+
+    $messages = array();
+    $live = array();
+
+    foreach ((array) db_items("SELECT id, channel_id, deleted_at FROM ws_messages WHERE id IN (" . implode(',', $ids) . ")") as $message) {
+        $messages[(int) $message['id']] = $message;
+    }
+
+    foreach ((array) $tables as $table) {
+        if (ws_wtable_card_in_home($table, $messages[(int) ($table['card_message_id'] ?? 0)] ?? null)) {
+            $live[(int) $table['id']] = true;
+        }
+    }
+
+    return $live;
+}
+
+/**
  * Posts the table's card in its channel as the person and makes that
  * message the table's card. The caller has checked that they may.
  *
