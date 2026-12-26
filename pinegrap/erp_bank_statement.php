@@ -53,7 +53,8 @@ $posted_mapping = function () use ($statement) {
 
 // The first lines as the choices read them, for the column card.
 $preview_html = function ($mapping, $rows) use ($statement) {
-    $html = '<div data-erp-bank-preview><h3 class="pg-title-section mb-3">' . lang('How the first lines will be read') . '</h3>';
+    // The currency stands once, in the title: four columns fit a phone then.
+    $html = '<div data-erp-bank-preview><h3 class="pg-title-section mb-3">' . lang('How the first lines will be read') . ' · ' . h((string) $statement['till_currency']) . '</h3>';
     $check = erp_bank_mapping_check($mapping, $rows);
 
     if (($mapping['date'] < 0) || (($mapping['amount'] < 0) && ($mapping['debit'] < 0) && ($mapping['credit'] < 0))) {
@@ -68,7 +69,7 @@ $preview_html = function ($mapping, $rows) use ($statement) {
     $lines = '';
 
     foreach ($preview['lines'] as $line) {
-        $sum = '<td class="text-end text-nowrap">' . h(erp_money_out_currency(abs($line['amount']), (string) $statement['till_currency'])) . '</td>';
+        $sum = '<td class="text-end text-nowrap">' . h(erp_money_input($line['amount'], (string) $statement['till_currency'])) . '</td>';
         $lines .= '<tr><td class="text-nowrap">' . h(prepare_form_data_for_output($line['date'], 'date', false)) . '</td><td class="text-break">' . h(mb_substr($line['description'], 0, 120)) . '</td>'
             . (($line['amount'] < 0) ? $sum . '<td></td>' : '<td></td>' . $sum) . '</tr>';
     }
@@ -77,7 +78,7 @@ $preview_html = function ($mapping, $rows) use ($statement) {
         $lines = '<tr><td colspan="4" class="pg-text-2">' . lang('These columns read no line of the file.') . '</td></tr>';
     }
 
-    return $html . '<div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>' . lang('Date') . '</th><th>' . lang('Description') . '</th><th class="text-end">' . lang('Money out') . '</th><th class="text-end">' . lang('Money in') . '</th></tr></thead><tbody>' . $lines . '</tbody></table></div>'
+    return $html . '<div class="table-responsive"><table class="table table-sm small mb-0"><thead><tr><th>' . lang('Date') . '</th><th>' . lang('Description') . '</th><th class="text-end">' . lang('Money out') . '</th><th class="text-end">' . lang('Money in') . '</th></tr></thead><tbody>' . $lines . '</tbody></table></div>'
         . '<p class="pg-text-2 mt-3 mb-0">' . h(lang(array('string' => 'In the whole file: {var:1} line(s) read, {var:2} left out.', 'vars' => array($preview['read'], $preview['left'])))) . '</p></div>';
 };
 
