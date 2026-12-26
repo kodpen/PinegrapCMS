@@ -11,8 +11,9 @@
  * (ws_flow_resume_refusal()). What waited to start it is dropped and its open
  * runs are cancelled; the runs that acted for the owner before stay out of
  * the new owner's sight unless they read the channel each was started in
- * (ws_flow_run_access()). Its shares, versions, variables and web address
- * stay.
+ * (ws_flow_run_access()). Its shares, versions and variables stay; what
+ * becomes of its web address the new owner says before it goes live
+ * (flow_web_known.php).
  *
  * Loaded by the panel action alone (ws_flow_take in actions.php): no
  * application key, connection or assistant takes a flow over.
