@@ -92,10 +92,12 @@ function ws_canvas_drawings_settle($doc, $folder_id, $user_id)
  * is, claimed by the same conditional UPDATE, and the version's mark
  * becomes "server". Any failure leaves the canvas pending for a browser.
  *
- * @param array $message ws_messages row: id, channel_id, file_id
+ * @param array  $message ws_messages row: id, channel_id, file_id
+ * @param string $png     the picture when the caller has drawn this document
+ *                        already (assist_making.php)
  * @return bool drawn
  */
-function ws_canvas_draw_now($message)
+function ws_canvas_draw_now($message, $png = '')
 {
     try {
         $file_id = (int) ($message['file_id'] ?? 0);
@@ -121,13 +123,15 @@ function ws_canvas_draw_now($message)
             $doc = json_decode((string) json_encode($object), true);
         }
 
-        // The font files its words lack, while the request has the time;
-        // without them the canvas waits for a browser.
-        pg_image_font_fetch_now($doc);
+        if ($png === '') {
+            // The font files its words lack, while the request has the time;
+            // without them the canvas waits for a browser.
+            pg_image_font_fetch_now($doc);
 
-        $png = pg_image_draw_document($doc, function ($src) use ($channel_id, $folder_id) {
-            return ws_canvas_draw_picture_path($src, $channel_id, $folder_id);
-        });
+            $png = pg_image_draw_document($doc, function ($src) use ($channel_id, $folder_id) {
+                return ws_canvas_draw_picture_path($src, $channel_id, $folder_id);
+            });
+        }
 
         if ($png === '') {
             return false;

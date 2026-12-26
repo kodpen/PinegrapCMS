@@ -715,6 +715,8 @@ function ws_flow_assist_box_tier($config)
         return ($value === true) || ($value === 1) || ($value === '1');
     };
     $levels = array_filter(is_array($config['areas'] ?? null) ? $config['areas'] : array(), 'is_string');
+    // "Pictures and designs" writes no record: its files wait in a folder.
+    unset($levels['makes']);
     $applies = in_array('apply', $levels, true)
         || ((($config['on_close'] ?? '') === 'apply') && in_array('propose', $levels, true));
 

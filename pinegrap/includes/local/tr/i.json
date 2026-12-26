@@ -2143,6 +2143,7 @@
     "Its fee order stays, because it is paid.": "Ücret siparişi kaldı, çünkü ödenmiş.",
     "Its fee order stays, because its payment was started.": "Ücret siparişi kaldı, çünkü ödemesi başlatılmış.",
     "Its fee order stays: it is paid or being paid.": "Ücret siparişi kalır: ödenmiş veya ödenmekte.",
+    "Its file was deleted.": "Dosyası silindi.",
     "Its files to download ({var:1}) are not brought over: put them in a private folder and choose it under Grant Private Access to Customer.": "İndirilecek dosyaları ({var:1}) aktarılmadı: onları özel bir klasöre koyun ve üründe Müşteriye Özel Erişim Ver altında bu klasörü seçin.",
     "Its first lines show on the cards of the lists.": "İlk satırları listelerdeki kartlarda görünür.",
     "Its floor, the view, recent work, and when you would like to sell or let.": "Katı, manzarası, son yapılan işler ve ne zaman satmak ya da kiraya vermek istediğiniz.",
