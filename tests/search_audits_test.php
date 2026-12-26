@@ -171,3 +171,44 @@ function test_search_audits_seconds_left()
 	pg_assert_same(0, pg_search_audits_seconds_left(20, 20.0), 'spent');
 	pg_assert_same(0, pg_search_audits_seconds_left(20, 31.2), 'past its budget');
 }
+
+// A job is switched in one place: the card says how it stands and leads to
+// the job's own row in Scheduled jobs, and draws no switch of its own.
+function test_search_audits_card_leads_to_the_job()
+{
+	$engines = pg_search_audits_engines();
+
+	$card = function ($master, $selected) use ($engines) {
+		return pg_search_audits_card(array(
+			'key'       => 'structure',
+			'job'       => 'seo_analyze_job',
+			'engine'    => $engines['structure'],
+			'status'    => array('state' => 'off', 'next' => 0),
+			'running'   => false,
+			'master'    => $master,
+			'selected'  => $selected,
+			'last_done' => 0,
+			'progress'  => array('unfinished' => false, 'percent' => null, 'text' => '', 'changed' => '', 'failures' => array()),
+			'log'       => array(),
+		));
+	};
+
+	$on = $card(true, true);
+	pg_assert_contains('<div class="small">Scheduled &middot;', $on, 'switched on');
+	pg_assert_contains('settings_maintenance.php#pgsub-cron-seo-analyze-job"', $on, 'lands on the job\'s row');
+	pg_assert_same('pgsub-cron-seo-analyze-job', pg_maintenance_cron_row_id('seo_analyze_job'), 'the id the row carries');
+	pg_assert_same(false, strpos($on, 'type="checkbox"'), 'no second switch');
+	pg_assert_contains('data-pg-audit-run="structure"', $on, 'Run now stays');
+	pg_assert_contains('<div class="small">Not scheduled &middot;', $card(true, false), 'switched off');
+	pg_assert_contains('<div class="small">Not scheduled &middot;', $card(false, true), 'the general job runs no jobs');
+}
+
+// One job, one name on both screens.
+function test_search_audits_names_are_the_jobs_names()
+{
+	$jobs = pg_cron_jobs();
+
+	foreach (pg_search_audits_engines() as $key => $engine) {
+		pg_assert_same($jobs[$engine['job']]['label'], $engine['label'], $key);
+	}
+}

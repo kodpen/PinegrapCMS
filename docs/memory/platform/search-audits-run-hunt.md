@@ -9,7 +9,7 @@ module: search_audits
 
 ## What did it fix?
 - An SEO scores Run now request worked past its time budget: once the budget was spent, each table left (products, then pages) still had `pg_seo_recalculate()` build its context and score one row before it looked at the clock. The tick now only counts the stale rows of the tables left (`pg_search_audits_seconds_left()`, `tests/search_audits_test.php`), so `done` stays right and the next request carries on.
-- Run on schedule flipped while Run now drove the pass redrew the card idle between requests (badge Off or Scheduled, Run now enabled, the bar replaced by "records changed"). The switch request now posts `driving` like the card requests.
+- Run on schedule flipped while Run now drove the pass redrew the card idle between requests (badge Off or Scheduled, Run now enabled, the bar replaced by "records changed"). That switch is gone since #21680; the card requests post `driving`.
 
 ## What read clean?
 - Status: a held lock is running whatever the switch, an expired lock is not, never ran is due, interval under a minute taken as a minute.
