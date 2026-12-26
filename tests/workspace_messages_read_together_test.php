@@ -48,9 +48,11 @@ define('OUTPUT_PATH', '/');
 define('PATH', '/');
 define('OUTPUT_SOFTWARE_DIRECTORY', 'pinegrap');
 define('SOFTWARE_DIRECTORY', 'pinegrap');
-$pdo = new PDO('sqlite::memory:');
+// PDO's own sqliteCreateFunction() is deprecated from PHP 8.5 on.
+$driver = class_exists('Pdo\\Sqlite') ? 'Pdo\\Sqlite' : 'PDO';
+$pdo = new $driver('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pdo->sqliteCreateFunction('LOCATE', function ($part, $text) { $at = strpos((string) $text, $part); return ($at === false) ? 0 : $at + 1; });
+$pdo->{($driver === 'PDO') ? 'sqliteCreateFunction' : 'createFunction'}('LOCATE', function ($part, $text) { $at = strpos((string) $text, $part); return ($at === false) ? 0 : $at + 1; });
 $asked = array();
 $tables = array();
 class db { public static $con = true; }
