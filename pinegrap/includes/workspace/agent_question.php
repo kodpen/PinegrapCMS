@@ -608,7 +608,7 @@ function ws_agent_question_map_fields($poll, $viewer, &$held = array())
         $key = implode(',', $asked);
 
         if (!isset($held['away'][$key])) {
-            $held['away'][$key] = ws_agent_question_away_for($asked, $viewer, time());
+            $held['away'][$key] = ws_agent_question_away_for($asked, $viewer, time(), $held);
         }
 
         $out['away_line'] = $held['away'][$key];
