@@ -16383,6 +16383,7 @@ const StyleDesigner = (function () {
                 // the widget's settings and tree are the ones read.
                 _sdAppendCommentSamples(doc, inner, cached, _sysCfg);
                 _sdAppendCommentsEmailNote(doc, inner, cached, _sysCfg);
+                _sdPlaceProductView(doc, inner, cached, _sysCfg);
                 _sysWidgetRenderCfg = _prevCfg;
                 _sysWidgetRenderTreeRoot = _prevRoot;
                 // Real records after the card being designed (canvas only).
@@ -18122,6 +18123,49 @@ const StyleDesigner = (function () {
             }
         });
         return out;
+    }
+
+    // The control a shopper switches how the products are seen with, where
+    // the site puts it: over a Catalog List's cards, and over a product
+    // page's gallery or, without one, its picture. The shop's own markup
+    // (pg_product_view_canvas_sample()), inert and never saved; nothing in a
+    // shop without such an attribute.
+    /* @pg-site-output */
+    function _sdPlaceProductView(doc, inner, cached, cfg) {
+        var view = (typeof sdDesign !== 'undefined' && sdDesign && sdDesign.siteWords && sdDesign.siteWords.product_view) || {};
+        var kind = _swKindOf(cfg);
+        var html = (kind === 'catalog_listing') ? view.list : (kind === 'catalog_item_view') ? view.page : '';
+        var at = null;
+        if (!html || !cached || !cached.tree) return;
+        function own(node) { return node && inner.querySelector('[data-sd-id="' + node._id + '"]'); }
+        if (kind === 'catalog_listing') {
+            // A list of a group without such a product never prints it.
+            if (parseInt(cfg.product_group_id, 10) > 0 && (view.groups || []).indexOf(parseInt(cfg.product_group_id, 10)) === -1) return;
+            at = own(_sdFirstLoopArea(cached.tree));
+            if (at && at.tagName === 'TR') at = at.closest('table');
+        } else {
+            at = inner.querySelector('.pg-carousel-wrapper');
+            if (!at) {
+                (function find(node) {
+                    var bound = node.props && node.props._bindings;
+                    if (at || !node) return;
+                    if (bound && (bound.src === '__image_url' || bound.src === '__thumbnail_url')) { at = own(node); return; }
+                    (node.children || []).forEach(find);
+                })(cached.tree);
+                // Out of a link, a heading or a paragraph around the picture.
+                for (var up = at; up && up !== inner; up = up.parentNode) {
+                    if (/^(A|P|H[1-6]|SPAN|FIGURE|PICTURE|LABEL)$/.test(up.tagName)) at = up;
+                }
+            }
+        }
+        if (!at || !at.parentNode) return;
+        var box = doc.createElement('div');
+        // sd-editor-ph: a sample, left out of the canvas audit.
+        box.className = 'sd-editor-ph ' + (kind === 'catalog_listing' ? 'pg-sw-toolbar d-flex flex-wrap align-items-center gap-2 mb-3' : 'pg-views');
+        box.setAttribute('inert', '');
+        box.style.pointerEvents = 'none';
+        box.innerHTML = view.styles + html;
+        at.parentNode.insertBefore(box, at);
     }
 
     // In the e-mail state, a widget an e-mail draws no comment from
