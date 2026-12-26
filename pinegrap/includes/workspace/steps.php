@@ -2528,8 +2528,7 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     // table box's row, which the table's store writes; the event it sends
     // carries this depth.
     // A role-3 member's change box proposes its change to its owner and
-    // writes nothing now (ws_flow_change_asks()); so does one a person is
-    // asked about first (ws_step_person_check()).
+    // writes nothing now (ws_flow_change_asks()).
     $asks = (($kind === 'mcp') || ($kind === 'change')) && !empty($action['asks']);
 
     if ($asks && ($kind === 'change')) {

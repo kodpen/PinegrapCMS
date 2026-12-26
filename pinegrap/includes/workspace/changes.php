@@ -5644,13 +5644,14 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
     $type = (string) $change['record_type'];
     $action = (string) ($change['action'] ?? 'update');
 
-    // Applied at once by an agent's tier, a leave or a job: never for a kind
-    // a person presses every time, nor for a field asked every time.
-    if (($by_kind !== '') && ws_change_person_only($type, $types)) {
+    // A field asked every time is applied by a person's press alone.
+    if (($by_kind !== '') && ws_change_row_asks_always($change, $types)) {
         return $fail(lang('Only a person applies this change, with the button on its card.'));
     }
 
-    if (($by_kind !== '') && ws_change_row_asks_always($change, $types)) {
+    // Applied at once by an agent's tier, a leave or a job: never for a kind
+    // a person presses every time.
+    if (($by_kind !== '') && ws_change_person_only($type, $types)) {
         return $fail(lang('Only a person applies this change, with the button on its card.'));
     }
 

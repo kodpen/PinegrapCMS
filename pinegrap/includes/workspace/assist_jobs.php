@@ -152,9 +152,12 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
         // Line seven: publishing and "May publish" (assist_page_new.php).
         'publishes'    => $change && function_exists('ws_assist_pn_publishes') && ws_assist_pn_publishes($type),
         'may_publish'  => !empty($config['publish']),
-        // What is asked every time waits for a person (agent_tiers.php).
-        'person'       => $change && ws_change_asks_always($type, $action, (array) $fields, $types),
+        // A new product put on sale waits for a person (assist_record_new.php).
+        'person'       => $change && function_exists('ws_assist_rn_on_sale') && ws_assist_rn_on_sale($type, $action, array_map('strval', (array) $fields)),
     );
+
+    // So does every field asked every time (agent_tiers.php).
+    $facts['person'] = $facts['person'] || ($change && ws_change_asks_always($type, $action, (array) $fields, $types));
 
     // An app agent's job: no more than the lower of its tier and this.
     return function_exists('ws_assist_agents_cap') ? ws_assist_agents_cap($job, ws_assist_gate_answer($facts), (int) $facts['tier']) : ws_assist_gate_answer($facts);

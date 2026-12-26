@@ -207,7 +207,7 @@ function test_sale_flags_ask_a_job()
 {
 	$types = ws_change_types();
 
-	pg_assert_contains("'person'       => \$change && ws_change_asks_always(\$type, \$action, (array) \$fields, \$types)", pg_test_function_source('ws_assist_gate'));
+	pg_assert_contains("\$facts['person'] || (\$change && ws_change_asks_always(\$type, \$action, (array) \$fields, \$types))", pg_test_function_source('ws_assist_gate'));
 	pg_assert_contains('ws_change_row_asks_always($change)', pg_test_function_source('ws_assist_rn_apply_refusal'));
 
 	$facts = array('may_read' => true, 'may_change' => true, 'never' => false, 'kind_level' => 'apply', 'action_level' => 'apply', 'inside' => true, 'ceiling' => 'apply',
