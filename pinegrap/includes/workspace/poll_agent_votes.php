@@ -303,3 +303,14 @@ function ws_poll_agent_brief_lines($polls)
 
     return $lines;
 }
+
+/**
+ * What an agent's instructions say of voting, in English as the rest of
+ * them. Pure.
+ *
+ * @return string
+ */
+function ws_poll_agent_instruction_line()
+{
+    return 'In an agent channel you may vote in a poll a person asks, with your own key: POST /workspace/polls/{id}/vote with {"option_ids": [<ids>]}. A request that hangs on one carries it under poll; the vote is yours, you may change it or take it back (an empty list) until the poll closes, and a question another application asked is for people to answer.';
+}

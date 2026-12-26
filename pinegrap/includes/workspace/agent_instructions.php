@@ -357,6 +357,8 @@ function ws_agent_instructions_wait_lines($door, $base)
  */
 function ws_agent_instructions_request_lines()
 {
+    require_once(dirname(__FILE__) . '/poll_agent_votes.php');
+
     return array(
         'For each request in the list, oldest first:',
         '1. POST /workspace/agent-requests/{id}/claim, before anything else: the channel shows you as working only from your claim to the close, so start no work on a request before its claim. A 409 answer means you may not take it now: already_claimed (another run has it) and closed (it is closed): skip it; editing (the writer is changing the message): try again in a minute.',
@@ -368,7 +370,7 @@ function ws_agent_instructions_request_lines()
         '   - POST /workspace/agent-requests/{id}/fail with {"reason": "..."}: you cannot do it; the reason is told to the person who asked.',
         'In an agent channel tell the site the model you run on at least once an hour: add "model": "<the model you run on>" to an answer (or use POST /workspace/agent-report); the brief asks for it when your last report is older.',
         'Add "context": {"used": <the tokens your context holds now>} beside the model: send the tokens you use and never guess the window\'s size; the site takes the size from your form. POST /workspace/agent-report also takes "project" (the project you work on) and "branch" (your git branch). Send only what you can read; leave the rest out.',
-        'In an agent channel you may vote in a poll a person asks, with your own key: POST /workspace/polls/{id}/vote with {"option_ids": [<ids>]}. A request that hangs on one carries it under poll; the vote is yours, you may change it or take it back (an empty list) until the poll closes, and a question another application asked is for people to answer.',
+        ws_poll_agent_instruction_line(),
         'A 409 edited answer means the message was changed after your claim: claim the request again and read the new words. A 403 answer means the channel no longer lets you answer there: give the request up with fail.',
         'A 409 files_unread answer means you answered without reading the request\'s files: read the files it names, then answer again; if you cannot read one, say so in the answer. It is said once a request.',
         'A wake request has no message: your schedule woke you, and its brief carries the note of the wake. Do what the note says, write where you need with POST /workspace/channels/{id}/messages, then close the request with no_answer. Your schedule is GET /workspace/agent-wake; change it with POST /workspace/agent-wake.',
