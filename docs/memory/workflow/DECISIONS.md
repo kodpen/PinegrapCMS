@@ -2272,6 +2272,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/personal-data-export-support-requests.md: The personal data export's conversations of every mailbox (support requests, e-mail, SMS, WhatsApp): whose they are, a row, and a mailbox the maker cannot open
 - core/personal-data-request-one-person.md: The rule that a personal data request answered for one person never hands out or erases another person's records, and the "Who is meant?" ticks that keep it
 - core/php-regions-eval-and-content.md: get_page_content.php evaluates the assembled page when PHP_REGIONS is on; who may write PHP, where content-level markup is defused with pg_defuse_php_tags(), and the site importer's fetch rules.
+- core/phpmailer-embedding.md: Which PHPMailer the product loads (6.12.0 from includes/phpmailer/src), that no other PHP file stands beside it, and why it is quiet on PHP 8.5 (#9470)
 - core/picture-text-animation-parts.md: A translated animation or video (owner 2026-12-09, #14677 to #14726): which file holds each part, the panel's and the server's, and which PR each step id PA1 to PA6 and PS1 to PS6 names
 - core/picture-text-animation-server.md: A translated GIF, APNG or WebP animation made by the server's translation job (#14711): the frames, the encoder kept between runs in data/temp, the stamp, what waits
 - core/picture-text-animation-store.md: Animations' picture text store rules (PA1, #14677): off-artboard words left out, words over scenes and their node ids, animation.save, kind animation
@@ -3150,6 +3151,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - waf/waf-block-page-wording.md: The block page names the kind of refusal (ban with its end, rate, country, content, automated client), no rule or matched text; owner-approved texts; English shield page
 - waf/waf-bot-rate-exemption.md: Only a crawler waf_bot_verified() proved skips the global, sensitive, api.php and in-flight limits (waf_bot_rate_exempt()); IS_BOT buys no rate relief (#2731).
 - waf/waf-country-panel-exemption.md: Country restriction's panel exemption: the panel sign-in screens for anyone, every other software-directory script only with staff signed in; site sign-in pages not exempt, staff kept to the panel.
+- waf/waf-honest-code-messages.md: waf_honest_mentions(): which messages about code, a path, a map or a pasted mail the firewall lets through in a form field, which stay refused, and the block page hint
 - waf/waf-inflight-request-cap.md: waf_inflight_* concurrent request cap on sensitive scripts: limit, 429 rule concurrent (no offence), file slots under data/temp, 120 s dead slot, fail-open, monitor mode.
 - waf/waf-kill-switch-and-monitor-mode.md: waf_enabled=0 stops everything (absolute kill switch), monitor mode guarantee in waf_deny(), hand-written bans apply in every mode, automatic bans not in Monitor mode.
 - waf/waf-log-request-url-masking.md: Firewall log request_url keeps path and names, credential values become * (waf_mask_request_url(), waf_credential_params(), per-script short names) (#11778)

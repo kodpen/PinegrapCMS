@@ -174,6 +174,7 @@
 - comment-notice-enabled-accounts.md: The moderators' e-mail about a new comment goes to a record's form editor only while the editor's account is enabled; where the condition sits and what tests it
 - comment-one-mail-per-address.md: One comment puts one e-mail to an address, whatever roles it has: administrator before asker, submitter and follower; what approval and a scheduled publish still send, and to whom (#19483)
 - comment-own-edit.md: The comment writer's own Edit and Delete on the server (CTL5, #15903): who may, the comment_own.php door, what an edit writes, what a delete takes, held edits
+- comment-record-threads.md: An article that moves to another record page keeps its comments, watchers and views: which pages' threads a record page shows beside its own, to whom, replies, mails, counts, doors (#19424)
 - comment-replies.md: Which comment a reply may answer (pg_comment_parent_ok()): same thread, visible to the writer, else refused with the text kept; ?reply_to=, staff mails, API parent_id, deleted parents, page copies
 - comment-thread-rules.md: Comment rules the classic comments block shares with the widget (pg_comments_settings, _allow_new, _viewer, _rows, _thread_order); its HTML stays byte for byte, its quirks kept [decision: here]
 - comment-thread-verify.md: Which thread a posted comment joins (pg_comment_thread_verify()): a record view page only its record, a classic catalog or event page only an item it shows; refusals after the page gates
