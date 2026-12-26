@@ -2168,6 +2168,7 @@
     "Its unpaid order was cancelled with it, so there is nothing left to pay.": "Ödenmemiş siparişi de onunla birlikte iptal edildi, ödemeniz gereken bir tutar kalmadı.",
     "Its variations share one stock ({var:1}) in the old shop: here each is counted by itself, and not tracked until you enter its count.": "Varyasyonları eski mağazada tek bir stoğu ({var:1}) paylaşıyor: burada her biri ayrı sayılır ve siz adedini girene kadar izlenmez.",
     "Its webhook is still registered on {var:1}. Remove it in your {var:1} seller panel.": "Webhook'u hâlâ {var:1} üzerinde kayıtlı. {var:1} satıcı panelinizden kaldırın.",
+    "Its widget would change how the page looks: these pages stay System regions.": "Widget'ı sayfanın görünümünü değiştirir: bu sayfalar Sistem bölgesi olarak kalır.",
     "Its words and its link are under “Content”.": "Yazısı ve bağlantısı “İçerik” altındadır.",
     "Its writer may no longer answer there, so it was not sent. It is in Drafts.": "Yazan kişi artık orada yanıt veremediği için gönderilmedi. Taslaklar'da duruyor.",
     "Its {n} page(s) will be moved to the Recycle Bin.": "{n} sayfası Geri Dönüşüm Kutusuna taşınacak.",

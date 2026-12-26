@@ -2607,6 +2607,7 @@
     "{var:1} pages checked in this request, {var:2} could not be rendered.": "Bu istekte {var:1} sayfa denetlendi, {var:2} sayfa işlenemedi.",
     "{var:1} pages checked in this request.": "Bu istekte {var:1} sayfa denetlendi.",
     "{var:1} pages keep a custom layout inside the system region.": "{var:1} sayfa, sistem bölgesinin içinde özel düzenini korur.",
+    "{var:1} pages keep their System region: their widget would change how they look.": "{var:1} sayfa Sistem bölgesini korur: widget'ları görünümlerini değiştirirdi.",
     "{var:1} pages left": "{var:1} sayfa kaldı",
     "{var:1} pages made from “{var:2}”": "“{var:2}” dosyasından {var:1} sayfa yapıldı",
     "{var:1} pages of the design ({var:2}) went back to their classic styles": "tasarımın ({var:2}) {var:1} sayfası klasik stillerine döndü",
