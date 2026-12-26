@@ -3169,7 +3169,9 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     // its answer was written there.
     if (($work->request > 0) && ($work->request !== (int) $let_through)) {
         $asked = db_items("SELECT id, kind, status, received_at, due_at FROM privacy_requests WHERE (id = '" . $work->request . "') AND (status = 'open')");
-        $result['requests'] = array_merge($asked, $result['requests']);
+        $result['requests'] = array_merge($asked, array_values(array_filter($result['requests'], function ($open) use ($work) {
+            return (int) $open['id'] !== $work->request;
+        })));
         $work->request = $asked ? $work->request : 0;
     }
 
