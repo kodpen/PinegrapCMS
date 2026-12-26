@@ -30,7 +30,7 @@ description: Which files a Site API call loads: every route's rows, a handler's 
 - With the routes built, PHP 7.1, Workspace and accounting on: any call 174.7 before; now 158.7 to 160.1 for most (`orders.list` 160.1), 162.5 for `design.pages.list`.
 
 ## What is left?
-- The Workspace: its `bootstrap.php` about 45 MB and its `api_*.php` route files about 7, loaded for every call while the module is on.
+- The Workspace: its `bootstrap.php` about 41 MB (`workspace/workspace-files-apart.md`: what left it, what could go next) and its `api_*.php` route files about 7, loaded for every call while the module is on.
 - The rows of all 963 routes, about 11 MB, built for a call of one.
 
 Related: docs/memory/platform/request-memory-limit.md, docs/memory/workspace/workspace-assistant-load.md, docs/memory/api/api-endpoint-rules.md
