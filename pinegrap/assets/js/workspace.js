@@ -4586,6 +4586,45 @@
             .replace(/â/g, 'a').replace(/î/g, 'i').replace(/û/g, 'u');
     }
 
+    // How a name's marked letters are written with two (ö as oe): the pairs
+    // of pg_name_search_rules(), all languages at once.
+    var NAME_PAIRS = { ae: 'äæ', oe: 'öø', ue: 'ü', ss: 'ß', aa: 'å', th: 'þ' };
+
+    // The marked letters of the given pairs written with two.
+    function namePairs(text, pairs) {
+        pairs.forEach(function (pair) {
+            text = text.replace(new RegExp('[' + NAME_PAIRS[pair] + ']', 'g'), pair);
+        });
+
+        return text;
+    }
+
+    function nameLower(text) {
+        return String(text || '').normalize('NFC').replace(/[İIı]/g, 'i').toLowerCase();
+    }
+
+    function namePlain(text) {
+        return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .replace(/ø/g, 'o').replace(/ł/g, 'l').replace(/[đð]/g, 'd').replace(/ħ/g, 'h');
+    }
+
+    // Whether a name holds the word typed, with its marks, without them or
+    // in the two-letter form: "Ozturk" and "Oeztuerk" find "Öztürk". For
+    // names alone; the twin of pg_name_search_matches().
+    function nameHolds(name, word) {
+        var every = Object.keys(NAME_PAIRS);
+        var typed = namePairs(nameLower(word).trim(), ['ss']);
+        var lower = nameLower(name);
+
+        return [typed, namePairs(typed, every)].some(function (form) {
+            var held = every.filter(function (pair) {
+                return form.indexOf(pair) !== -1;
+            });
+
+            return namePlain(namePairs(lower, held)).indexOf(namePlain(form)) !== -1;
+        });
+    }
+
     var emojiIndex = null;
 
     // The emoji with a word starting with every word typed, in the order of
@@ -5565,7 +5604,7 @@
         list.appendChild(el('div', 'pg-text-meta py-3', t('loading')));
 
         function matches(person, needle) {
-            return !needle || (foldText(person.name).indexOf(needle) !== -1) || (foldText(person.username || '').indexOf(needle) !== -1);
+            return !needle || nameHolds(person.name, needle) || nameHolds(person.username, needle);
         }
 
         function pickRow(person, go) {
@@ -5584,7 +5623,7 @@
         }
 
         function drawList() {
-            var needle = foldText(find.value.trim());
+            var needle = find.value.trim();
             var shown = (people || []).filter(function (person) {
                 return matches(person, needle);
             });
@@ -32258,7 +32297,7 @@
                 }
 
                 BOOT.people.forEach(function (member) {
-                    if (!needle || foldText(member.name).indexOf(needle) !== -1 || foldText(member.username).indexOf(needle) !== -1) {
+                    if (!needle || nameHolds(member.name, query) || nameHolds(member.username, query)) {
                         items.push({ label: member.name, meta: member.title, avatar: member.avatar, face: member, person: member, token: '<@user:' + member.id + '>', shown: shownLabel('@', member.name) });
                     }
                 });
@@ -32298,10 +32337,10 @@
             var people = [];
 
             if (self.notesMode && (type === 'all')) {
-                var wanted = foldText(search.trim());
+                var wanted = search.trim();
 
                 BOOT.people.forEach(function (member) {
-                    if ((people.length < 5) && (!wanted || foldText(member.name).indexOf(wanted) !== -1 || foldText(member.username).indexOf(wanted) !== -1)) {
+                    if ((people.length < 5) && (!wanted || nameHolds(member.name, wanted) || nameHolds(member.username, wanted))) {
                         people.push({ label: member.name, meta: t('notes_person'), avatar: member.avatar, face: member, token: '<@user:' + member.id + '>', shown: shownLabel('@', member.name) });
                     }
                 });
