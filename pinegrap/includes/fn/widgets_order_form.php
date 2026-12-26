@@ -309,7 +309,8 @@ function _pg_of_schedule_rules()
 // The values a product's schedule opens with: the liveform's, on a first
 // visit the product's own schedule. The date is written in the site's order.
 // count_refused: the form came back because of the number of payments.
-function _pg_of_schedule_values($product, $lf, $prefill)
+// $now: Unix timestamp, the current time when null.
+function _pg_of_schedule_values($product, $lf, $prefill, $now = null)
 {
     $id = (int)$product['id'];
     $period = (string)$lf->get_field_value('recurring_payment_period_' . $id);
@@ -318,7 +319,7 @@ function _pg_of_schedule_values($product, $lf, $prefill)
     if ($prefill) {
         $period = (string)$product['payment_period'];
         $count = (string)$product['number_of_payments'];
-        $start = date((DATE_FORMAT == 'month_day' ? 'n/j' : 'j/n') . '/Y', time() + (86400 * (int)$product['start']));
+        $start = date((DATE_FORMAT == 'month_day' ? 'n/j' : 'j/n') . '/Y', pg_calendar_days_later((int)$product['start'], $now));
     }
     return array('period' => $period, 'count' => $count === '0' ? '' : $count, 'start' => $start,
         'count_refused' => (bool)$lf->check_field_error('recurring_number_of_payments_' . $id));

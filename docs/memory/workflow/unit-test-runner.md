@@ -4,7 +4,7 @@ description: tools/test.php: what it loads, which errors fail a test, other PHP 
 ---
 
 ## What does tools/test.php load?
-- `pinegrap/functions.php` (every module under `includes/fn/`) and the ERP `money.php`, no database. Each `tests/*_test.php` is required in name order and its `test_*` functions run; with a filter only matching ones run (`unit-test-filter-speed.md`).
+- `pinegrap/functions.php`, the office files (`pg_office_load()`) and the ERP `money.php`, no database. Each `tests/*_test.php` is required in name order and its `test_*` functions run; with a filter only matching ones run (`unit-test-filter-speed.md`).
 
 ## Which PHP errors fail a test?
 - The error handler turns every warning, notice and deprecation into an `ErrorException`, so the test is an ERROR instead of printing and passing.

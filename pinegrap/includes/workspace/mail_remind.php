@@ -598,9 +598,10 @@ function ws_mail_remind_line($conversation)
 function ws_mail_remind_describe($row, $base)
 {
     // Every column: customer_phone is there only from step 11.0.199 on.
-    $conversation = ((int) $row['message_id'] > 0)
+    $conversation = ((int) $row['message_id'] > 0) ? ws_row_ahead('mail_card', $row['message_id']) : null;
+    $conversation = ($conversation === false)
         ? db_item("SELECT * FROM ws_mail_conversations WHERE message_id = '" . (int) $row['message_id'] . "' LIMIT 1")
-        : null;
+        : $conversation;
     $conversation = is_array($conversation) && $conversation ? $conversation : null;
     $line = ws_mail_remind_line($conversation);
     $subject = $line['subject'];

@@ -30,6 +30,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
 /* ------------------------------------------------------------- what is there */
 
 /**
@@ -100,19 +102,14 @@ function erp_over_allocated_pick(array $allocations, $wanted)
  * - a closed remainder, a bounced cheque or note, and a receipt whose money
  *   is in another currency than the invoice.
  *
- * A receipt dated in the closed period is named, with 'locked' set: its
- * allocation stays as it was filed.
- *
  * @param array $invoice id, account_id, direction, doc_type, status, currency,
  *                       exchange_rate, grand_total, paid_total
- * @return array over (named), free (what a press takes off), locked (why the
- *               rest is not, '' when nothing is held back), rows (settlement
- *               id, account_txn_id, cash_id, source_type, doc_date, amount,
- *               over, locked)
+ * @return array over (what a press takes off), rows (settlement id,
+ *               account_txn_id, cash_id, source_type, doc_date, amount, over)
  */
 function erp_over_allocated($invoice)
 {
-    $none = array('over' => 0, 'free' => 0, 'locked' => '', 'rows' => array());
+    $none = array('over' => 0, 'rows' => array());
 
     if (!is_array($invoice) || ((string) $invoice['doc_type'] !== 'invoice') || in_array((string) $invoice['status'], array('draft', 'cancelled'), true)
         || ((int) $invoice['paid_total'] <= 0)) {
@@ -129,9 +126,8 @@ function erp_over_allocated($invoice)
     $currency = erp_fx_money_currency($invoice);
     $allocations = (array) db_items("SELECT s.id, s.account_txn_id, s.amount, s.doc_date, t.doc_type AS source_type,
             t.doc_id AS cash_id, t.currency, t.exchange_rate
-        FROM erp_settlements s
-        LEFT JOIN erp_account_transactions t ON s.account_txn_id = t.id
-        WHERE s.invoice_id = '" . $invoice_id . "'");
+        FROM " . pg_erp_settlements_sql("e.invoice_id = '" . $invoice_id . "'") . " s
+        LEFT JOIN erp_account_transactions t ON s.account_txn_id = t.id");
     $excess = erp_over_allocated_excess($allocations, $due);
 
     if ($excess <= 0) {
@@ -155,10 +151,7 @@ function erp_over_allocated($invoice)
     $over = $none;
 
     foreach (erp_over_allocated_pick($allocations, $waiting) as $row) {
-        $row['locked'] = erp_lock_refusal((string) $row['doc_date']);
         $over['over'] += $row['over'];
-        $over['free'] += ($row['locked'] === '') ? $row['over'] : 0;
-        $over['locked'] = ($over['locked'] !== '') ? $over['locked'] : $row['locked'];
         $over['rows'][] = $row;
     }
 
@@ -174,11 +167,11 @@ function erp_over_allocated($invoice)
  */
 function erp_over_allocated_of(array $over, $txn_id)
 {
-    $own = array('over' => 0, 'free' => 0, 'locked' => '', 'rows' => array());
+    $own = array('over' => 0, 'rows' => array());
 
     foreach ($over['rows'] as $row) {
         if ((int) $row['account_txn_id'] === (int) $txn_id) {
-            $own = array('over' => $row['over'], 'free' => ($row['locked'] === '') ? $row['over'] : 0, 'locked' => $row['locked'], 'rows' => array($row));
+            $own = array('over' => $row['over'], 'rows' => array($row));
         }
     }
 
@@ -212,10 +205,9 @@ function erp_over_allocated_receipts($txn_ids)
 
     // Only an invoice with a standing return can hold too much.
     foreach ((array) db_items("SELECT DISTINCT " . erp_over_allocated_columns() . "
-        FROM erp_settlements s
+        FROM " . pg_erp_settlements_sql('e.account_txn_id IN (' . implode(',', $txn_ids) . ')') . " s
         INNER JOIN erp_invoices i ON i.id = s.invoice_id
-        WHERE s.account_txn_id IN (" . implode(',', $txn_ids) . ")
-          AND EXISTS (SELECT 1 FROM erp_invoices r WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled')
+        WHERE EXISTS (SELECT 1 FROM erp_invoices r WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled')
         ORDER BY i.id ASC") as $invoice) {
         $over = erp_over_allocated($invoice);
 
@@ -371,10 +363,9 @@ function erp_over_allocated_free($invoice_id, $seen, $created_by = 0, $txn_id = 
     // locked first; one allocated in between is not among them and the
     // figures asked again below then differ.
     $receipts = (array) db_items("SELECT DISTINCT t.id, t.doc_id AS cash_id, c.cash_account_id
-        FROM erp_settlements s
+        FROM " . pg_erp_settlements_sql("e.invoice_id = '" . $invoice_id . "'" . (((int) $txn_id > 0) ? " AND e.account_txn_id = '" . (int) $txn_id . "'" : '')) . " s
         INNER JOIN erp_account_transactions t ON t.id = s.account_txn_id AND t.doc_type IN ('collection', 'payment')
-        INNER JOIN erp_cash_transactions c ON c.id = t.doc_id
-        WHERE s.invoice_id = '" . $invoice_id . "'" . (((int) $txn_id > 0) ? " AND t.id = '" . (int) $txn_id . "'" : ''));
+        INNER JOIN erp_cash_transactions c ON c.id = t.doc_id");
 
     if (empty($receipts)) {
         return $fail(lang('No money is left to free on this invoice.'));
@@ -410,9 +401,7 @@ function erp_over_allocated_free($invoice_id, $seen, $created_by = 0, $txn_id = 
 
     if ($over['over'] <= 0) {
         $refusal = lang('No money is left to free on this invoice.');
-    } elseif ($over['free'] <= 0) {
-        $refusal = $over['locked'];
-    } elseif ($over['free'] !== (int) $seen) {
+    } elseif ($over['over'] !== (int) $seen) {
         $refusal = lang('What can be freed on this invoice has changed since the page was opened. Look at the amount again.');
     }
 
@@ -426,10 +415,6 @@ function erp_over_allocated_free($invoice_id, $seen, $created_by = 0, $txn_id = 
     $known = array_map('intval', array_column($receipts, 'id'));
 
     foreach ($over['rows'] as $row) {
-        if ($row['locked'] !== '') {
-            continue;
-        }
-
         if (!in_array((int) $row['account_txn_id'], $known, true) || !erp_over_allocated_lower($invoice, $row, (int) $created_by)) {
             return $undo();
         }
@@ -450,7 +435,7 @@ function erp_over_allocated_free($invoice_id, $seen, $created_by = 0, $txn_id = 
         )));
     }
 
-    return array('success' => true, 'freed' => $over['free'], 'rows' => $rows, 'error' => '');
+    return array('success' => true, 'freed' => $over['over'], 'rows' => $rows, 'error' => '');
 }
 
 /**
@@ -498,7 +483,7 @@ function erp_allocation_lower($invoice, $row, $created_by)
     $left = (int) $row['amount'] - (int) $row['over'];
 
     if ($left <= 0) {
-        return erp_unsettle((int) $row['id']);
+        return erp_unsettle((int) $row['id'], (int) $created_by);
     }
 
     return erp_settle(array(
@@ -528,14 +513,12 @@ function erp_over_allocated_question(array $over, $invoice)
     $names = array();
 
     foreach ($over['rows'] as $row) {
-        if ($row['locked'] === '') {
-            $names[] = erp_over_allocated_receipt_name($row) . ' (' . erp_money_out_currency($row['over'], $currency) . ')';
-        }
+        $names[] = erp_over_allocated_receipt_name($row) . ' (' . erp_money_out_currency($row['over'], $currency) . ')';
     }
 
     return lang(array(
         'string' => 'Free {var:1} on invoice {var:2}? It becomes unallocated on {var:3} and can be allocated to an open invoice.',
-        'vars' => array(erp_money_out_currency($over['free'], $currency), (string) $invoice['full_number'], implode(', ', $names)),
+        'vars' => array(erp_money_out_currency($over['over'], $currency), (string) $invoice['full_number'], implode(', ', $names)),
     )) . ' ' . (erp_document_in_base($invoice)
         ? lang('The invoice keeps what it asks for, and the balance of the account does not change.')
         : lang(array(
@@ -591,9 +574,6 @@ function erp_over_allocated_html(array $over, $invoice, $names, $form)
     }
 
     $currency = (string) $invoice['currency'];
-    $locked_id = 'erp_over_allocated_locked_' . (int) $invoice['id'];
-    $locked = ($over['locked'] !== '') ? '
-                            <div class="small mt-3" id="' . $locked_id . '">' . h($over['locked']) . '</div>' : '';
 
     return '
                     <div class="alert theme-primary d-flex align-items-start gap-3 mt-5 mb-0" data-erp-over-allocated="' . (int) $invoice['id'] . '">
@@ -602,14 +582,11 @@ function erp_over_allocated_html(array $over, $invoice, $names, $form)
                             <div>' . h(lang(array('string' => '{var:1} more than the invoice asks for', 'vars' => erp_money_out_currency($over['over'], $currency)))) . '</div>
                             ' . $names . '
                             <div class="small mt-3">' . h(lang('After a return the invoice asks for less. Freed, this money can be allocated to an open invoice.')) . '</div>'
-        . $locked
         . (($form !== '') ? '
                             ' . $form . '
-                                <input type="hidden" name="over_allocated" value="' . (int) $over['free'] . '" />
-                                <button type="submit" class="pg-button pg-button-quiet pg-button-sm"' . (($over['free'] > 0)
-                ? ' data-confirm-content="' . h(erp_over_allocated_question($over, $invoice)) . '"'
-                : ' disabled aria-describedby="' . $locked_id . '"') . '><i class="bi bi-unlock" aria-hidden="true"></i>'
-            . h(lang(array('string' => 'Free {var:1} from this invoice', 'vars' => erp_money_out_currency(($over['free'] > 0) ? $over['free'] : $over['over'], $currency)))) . '</button>
+                                <input type="hidden" name="over_allocated" value="' . (int) $over['over'] . '" />
+                                <button type="submit" class="pg-button pg-button-quiet pg-button-sm" data-confirm-content="' . h(erp_over_allocated_question($over, $invoice)) . '"><i class="bi bi-unlock" aria-hidden="true"></i>'
+            . h(lang(array('string' => 'Free {var:1} from this invoice', 'vars' => erp_money_out_currency($over['over'], $currency)))) . '</button>
                             </form>' : '') . '
                         </div>
                     </div>';

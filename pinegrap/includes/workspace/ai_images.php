@@ -356,16 +356,20 @@ function ws_ai_image_data_url($path)
 /**
  * Whether the model behind Pinegrap AI reads pictures: what the gateway's
  * licence answer said last (its ai.vision), yes while it has said nothing.
- * A model assistant running the same loop (model_agents.php) is sent none:
- * its own API may drop the parts, and it would answer as if it had seen
- * them.
+ * A model assistant running the same loop (model_agents.php) is sent
+ * pictures only while its test says it reads them (model_test.php): its own
+ * API may drop the parts, and it would answer as if it had seen them.
  *
  * @return bool
  */
 function ws_ai_vision()
 {
-    if (function_exists('ws_model_running') && ws_model_running()) {
-        return false;
+    $running = function_exists('ws_model_running') ? ws_model_running() : null;
+
+    if ($running) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test.php');
+
+        return ws_model_test_passed('model:' . (int) $running['id'], 'pictures');
     }
 
     return pg_config_text('ws_ai_vision') !== '0';

@@ -14,7 +14,7 @@ description: The bell's count, its list and the Workspace inbox read their lines
 - 405 lines of 9 kinds: count 1588 → 26, list 4517 → 168, inbox 189 → 37.
 
 ## What still reads a line at a time?
-- In the list only: an approval's own decision, whether a flow run can be tried again, and the lines `ws_inbox_describe()` reads itself (a meeting about to start, mail, a guest's message, a task's note, a timer).
+- In the list only: an approval's own decision, a canvas edit, and whether a failed flow run can be tried again. What the other sentences read is read together too: [[bell-line-words-read-together]].
 - The list still describes every line it holds, not a page of them: the drawer's filters and counts are made from all.
 
 ## What must a new kind of line, or a new list of lines, do?

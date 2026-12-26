@@ -56,15 +56,15 @@ function _menu_counts_site(array $with = array())
 
 function _menu_counts_text($count, $at, $tried = 0)
 {
-	return pg_menu_count_text(array('count' => $count, 'oldest' => 77, 'at' => $at, 'tried' => $tried));
+	return pg_menu_count_text(array('count' => $count, 'oldest' => 77, 'older' => 2, 'at' => $at, 'tried' => $tried));
 }
 
-// Counts 5 with the oldest at 88 and writes a "c" into the site's log.
+// Counts 5, the oldest at 88 and 4 older ones, and writes a "c" into the log.
 function _menu_counts_five(ArrayObject $site)
 {
 	return function () use ($site) {
 		$site['log'] .= 'c';
-		return array('count' => 5, 'oldest' => 88);
+		return array('count' => 5, 'oldest' => 88, 'older' => 4);
 	};
 }
 
@@ -83,20 +83,21 @@ function test_menu_counts_due()
 // What cannot be read is as nothing kept.
 function test_menu_counts_parse_other_forms()
 {
-	$none = array('count' => null, 'oldest' => 0, 'at' => 0, 'tried' => 0);
+	$none = array('count' => null, 'oldest' => 0, 'older' => 0, 'at' => 0, 'tried' => 0);
 
 	foreach (array(null, '', 'x', '7', '[]', '{"count":4,"at":9}', '{"form":2,"count":4,"at":9}', array('count' => 4, 'at' => 9)) as $text) {
 		pg_assert_same($none, pg_menu_count_parse($text), json_encode($text));
 	}
 
-	pg_assert_same(array('count' => 4, 'oldest' => 77, 'at' => 9, 'tried' => 8), pg_menu_count_parse(_menu_counts_text(4, 9, 8)), 'its own form');
+	pg_assert_same(array('count' => 4, 'oldest' => 77, 'older' => 2, 'at' => 9, 'tried' => 8), pg_menu_count_parse(_menu_counts_text(4, 9, 8)), 'its own form');
+	pg_assert_same(array('count' => 4, 'oldest' => 77, 'older' => 0), pg_menu_count_answer(pg_menu_count_parse('{"form":1,"count":4,"oldest":77,"at":9,"tried":8}')), 'a count that has no older ones');
 }
 
 // Inside the minute one read and nothing else: no lock, no write.
 function test_menu_counts_fresh_is_one_read()
 {
 	$site = _menu_counts_site(array('text' => _menu_counts_text(3, 999950)));
-	pg_assert_same(array('count' => 3, 'oldest' => 77), pg_menu_count_kept('to_ship', _menu_counts_five($site), _menu_counts_store($site)), 'the kept number and its date');
+	pg_assert_same(array('count' => 3, 'oldest' => 77, 'older' => 2), pg_menu_count_kept('to_ship', _menu_counts_five($site), _menu_counts_store($site)), 'the kept number and its date');
 	pg_assert_same('r', $site['log'], 'one read');
 }
 
@@ -106,7 +107,7 @@ function test_menu_counts_due_is_counted_once()
 {
 	$site = _menu_counts_site(array('text' => _menu_counts_text(3, 900000)));
 	$store = _menu_counts_store($site);
-	pg_assert_same(array('count' => 5, 'oldest' => 88), pg_menu_count_kept('to_ship', _menu_counts_five($site), $store), 'the new number');
+	pg_assert_same(array('count' => 5, 'oldest' => 88, 'older' => 4), pg_menu_count_kept('to_ship', _menu_counts_five($site), $store), 'the new number');
 	pg_assert_same('rlrwcwu', $site['log'], 'the order of the work');
 	pg_assert_same(5, pg_menu_count_kept('to_ship', _menu_counts_five($site), $store)['count'], 'the next request');
 	pg_assert_same('rlrwcwur', $site['log'], 'only reads');
@@ -115,7 +116,7 @@ function test_menu_counts_due_is_counted_once()
 // While another request counts: the last number, or none, and no waiting.
 function test_menu_counts_another_request_counts()
 {
-	foreach (array(array(_menu_counts_text(3, 900000), array('count' => 3, 'oldest' => 77)), array(null, array('count' => 0, 'oldest' => 0))) as $case) {
+	foreach (array(array(_menu_counts_text(3, 900000), array('count' => 3, 'oldest' => 77, 'older' => 2)), array(null, array('count' => 0, 'oldest' => 0, 'older' => 0))) as $case) {
 		$site = _menu_counts_site(array('text' => $case[0], 'lock' => 0));
 		pg_assert_same($case[1], pg_menu_count_kept('to_ship', _menu_counts_five($site), _menu_counts_store($site)), 'what is drawn');
 		pg_assert_same('rl', $site['log'], 'neither counted nor released');
@@ -139,7 +140,7 @@ function test_menu_counts_failure_keeps_the_last()
 		$site['log'] .= 'c';
 		return null;
 	};
-	pg_assert_same(array('count' => 3, 'oldest' => 77), pg_menu_count_kept('to_ship', $fail, $store), 'the last number');
+	pg_assert_same(array('count' => 3, 'oldest' => 77, 'older' => 2), pg_menu_count_kept('to_ship', $fail, $store), 'the last number');
 	pg_assert_same('rlrwcu', $site['log'], 'counted once and released');
 	pg_menu_count_kept('to_ship', $fail, $store);
 	pg_assert_same('rlrwcur', $site['log'], 'the next page only reads');
@@ -184,7 +185,7 @@ function test_menu_counts_session_when_nothing_is_kept()
 		$_SESSION = array('software' => array('menu_counts' => array('to_ship' => array('count' => 2, 'at' => 5))));
 		$site = _menu_counts_site($with);
 		$store = _menu_counts_store($site);
-		pg_assert_same(array('count' => 5, 'oldest' => 88), pg_menu_count_kept('to_ship', _menu_counts_five($site), $store), 'counted');
+		pg_assert_same(array('count' => 5, 'oldest' => 88, 'older' => 4), pg_menu_count_kept('to_ship', _menu_counts_five($site), $store), 'counted');
 		pg_menu_count_kept('to_ship', _menu_counts_five($site), $store);
 		pg_assert_same(1, substr_count($site['log'], 'c'), 'once a minute, not on every page');
 	}
@@ -195,7 +196,7 @@ function test_menu_counts_session_when_nothing_is_kept()
 		$calls++;
 		return null;
 	};
-	pg_assert_same(array('count' => 0, 'oldest' => 0), pg_menu_count_in_session('to_ship', $fail, 1000), 'no number');
+	pg_assert_same(array('count' => 0, 'oldest' => 0, 'older' => 0), pg_menu_count_in_session('to_ship', $fail, 1000), 'no number');
 	pg_menu_count_in_session('to_ship', $fail, 1059);
 	pg_assert_same(1, $calls, 'a failure rests a minute here too');
 	pg_menu_count_in_session('to_ship', $fail, 1060);

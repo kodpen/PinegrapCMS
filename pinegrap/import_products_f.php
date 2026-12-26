@@ -134,7 +134,7 @@ function pg_products_import_row_has_text($row)
 function pg_products_import_flag_columns()
 {
     return array(
-        'enabled', 'taxable', 'inventory', 'backorder', 'form', 'shippable',
+        'enabled', 'taxable', 'on_behalf', 'inventory', 'backorder', 'form', 'shippable',
         'container_required', 'free_shipping', 'commissionable', 'recurring',
         'recurring_schedule_editable_by_customer',
         'recurring_profile_disabled_perform_actions',
@@ -1211,6 +1211,8 @@ function pg_products_import_xlsx_date($serial, $date1904 = false)
 // Turn a .xlsx into the CSV the importer reads, and return its path.
 function pg_products_import_xlsx_to_csv($source_path, &$error, $sheet = 0, $comma = false)
 {
+    pg_office_load();
+
     $error = '';
 
     $zip = new ZipArchive();

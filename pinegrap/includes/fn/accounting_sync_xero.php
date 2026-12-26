@@ -591,9 +591,10 @@ function pg_accounting_sync_xero_payment($kind, $remote_id, $account_id, $date, 
  */
 function pg_accounting_sync_receipt_settlements_sql($receipt_id)
 {
-    return "SELECT s.id, s.invoice_id, s.amount FROM erp_settlements s
-        INNER JOIN erp_account_transactions t ON t.id = s.account_txn_id
-        WHERE t.doc_type IN ('collection', 'payment') AND t.doc_id = '" . (int) $receipt_id . "'
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
+    return "SELECT s.id, s.invoice_id, s.amount FROM " . pg_erp_settlements_sql("e.account_txn_id IN (SELECT t.id FROM erp_account_transactions t
+            WHERE t.doc_type IN ('collection', 'payment') AND t.doc_id = '" . (int) $receipt_id . "')") . " s
         ORDER BY s.id";
 }
 
