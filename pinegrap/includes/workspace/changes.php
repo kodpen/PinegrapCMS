@@ -321,6 +321,8 @@ function ws_change_types()
                 'status' => array('enum', array('incomplete', 'complete', 'exported', 'cancelled'), lang('Status'), 'status'),
                 // The buyer's note, kept as the checkout keeps it.
                 'notes'  => array('long', 1000, lang('Buyer\'s note'), 'notes', 'order_note'),
+                // The staff's own, which no buyer reads (order_staff_note.php).
+                'staff_note' => array('long', 2000, lang('Staff note'), 'staff_note', 'order_note'),
                 // Goes with a cancellation; the order keeps it, nothing is
                 // compared against it.
                 'cancellation_reason' => array('long', 500, lang('Reason for cancelling'), ''),
@@ -700,7 +702,7 @@ function ws_change_types()
                 'answers'       => array('answers', array(50, 10000), lang('Answers'), '__answers'),
                 'remove_sender' => array('bool', 0, lang('The account that sent it no longer sees the record'), ''),
             ),
-            'guide'   => 'A submitted form (a record of a form). A new one names form_id (the form\'s page) and answers (text field name => text); complete false saves it for later, else every required field needs an answer; contact_id (optional) is the customer it is typed in for, a contact with the e-mail address in answers: it ties the submission to that contact and never makes one. Fields other than text are filled on its screen. When the answer that is the sender\'s e-mail address changes, ask the person whether the account that sent the record goes on seeing it: an update takes remove_sender (true or false) beside answers, true when it no longer does; left out, it does. delete removes it with its files and comments',
+            'guide'   => 'A submitted form (a record of a form). A new one names form_id (the form\'s page) and answers (text field name => text); complete false saves it for later, else every required field needs an answer; contact_id (optional) is the customer it is typed in for, a contact with the e-mail address in answers: it ties the submission to that contact and never makes one. Fields other than text are filled on its screen. An update with complete true completes it as that screen does: every required field needs an answer, stored or given with it, and the form\'s e-mails go out; a person applies it, always. When the answer that is the sender\'s e-mail address changes, ask the person whether the account that sent the record goes on seeing it: an update takes remove_sender (true or false) beside answers, true when it no longer does; left out, it does. delete removes it with its files and comments',
         ),
         // An event of the site's calendars; repeats and reservations stay on
         // the event screen.
@@ -1150,7 +1152,7 @@ function ws_change_value($field, $value)
             if (($field[4] ?? '') === 'order_note') {
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
 
-                return pg_order_note_text($value);
+                return pg_order_note_text($value, (int) $field[1]);
             }
 
             return trim(mb_substr(str_replace("\r\n", "\n", (string) $value), 0, (int) $field[1]));
@@ -3281,7 +3283,9 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 return lang('The account that sent a record is taken off it only together with a change of the record\'s e-mail address.');
             }
 
-            return '';
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
+
+            return ws_change_form_complete_refusal($record, (array) $values);
 
         case 'order':
             // Marked as shipped: View Order's rules for the address
@@ -5300,6 +5304,9 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $warning = ws_change_vs_warning((int) $row['record_id'], $values);
         } elseif ($sees && $pending && ($action === 'update') && (($renamed = ws_ai_setting_renamed($type, (int) $row['record_id'], (string) (array_column($fields, 'from', 'name')['name'] ?? ''), $values)) !== '')) {
             $warning = $renamed;
+        } elseif ($sees && $pending && ($type === 'form') && (($action === 'create') || array_key_exists('complete', $values))) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
+            $warning = ws_change_form_complete_warning($action, ($action === 'create') ? null : ws_change_record('form', (int) $row['record_id']), $values);
         } elseif ($sees && $pending && (ws_ai_tw_warning($type) !== '')) {
             $warning = ws_ai_tw_warning($type);
         } elseif ($sees && $pending && ($type === 'erp_account')) {
@@ -5788,6 +5795,15 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         return $fail(lang('Only a person applies this change, with the button on its card.'));
     }
 
+    // Nor for a completed submission, which writes to people.
+    if (($by_kind !== '') && ($type === 'form')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
+
+        if (ws_change_form_row_finishes($change)) {
+            return $fail(lang('Only a person applies this change, with the button on its card.'));
+        }
+    }
+
     // Taken before anything is checked, so two clicks cannot both apply it.
     // Who took it and when is written with it, as a bulk change's start
     // does: ws_change_sweep_stuck() tells a dead write by that moment.
@@ -5914,6 +5930,11 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     // The cancelled dates a moved event lost, for its Undo.
     if (($by_kind !== '') && isset($done['dates_was'])) {
         ws_change_calendar_event_dates_keep((int) $change['id'], $fields, $done['dates_was']);
+    }
+
+    // The alt texts of the pictures it took off a product.
+    if (($by_kind !== '') && isset($done['alts_was'])) {
+        ws_pr_alts_keep((int) $change['id'], $fields, $done['alts_was']);
     }
 
     // What every visitor reads of it, for who may not open the record.
@@ -6328,6 +6349,16 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
         return array('ok' => false, 'error' => lang('Only a person applies this change, with the button on its card.'), 'id' => 0);
     }
 
+    // Completing a submission writes to people: a job does it only where a
+    // person approved this change, which $as_job then says as 'approved'.
+    if ($as_job && ($as_job !== 'approved') && ($type === 'form')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
+
+        if (is_array($record) ? ws_change_form_completes($record, $values) : ws_change_form_finishes($type, $action, $values)) {
+            return array('ok' => false, 'error' => ws_change_form_job_refusal(), 'id' => 0);
+        }
+    }
+
     $id = is_array($record) ? (int) ($record['id'] ?? 0) : 0;
 
     // A tick no person set: no road past the card writes the change.
@@ -6724,6 +6755,11 @@ function ws_change_write_product($viewer, $action, $record, $values)
 
     $fields = ws_change_types()['product']['fields'];
 
+    // What an Undo gives back beside the fields (ws_agent_change_undo()): no
+    // column, so it goes to the pictures' writer alone.
+    $alts_back = array_intersect_key($values, array('__alts_back' => 0));
+    $values = array_diff_key($values, $alts_back);
+
     // A picture drawn in the person's talk is private: a public copy of it
     // is what the product carries, made with the applying person's rights;
     // when it cannot be made, nothing of the change is written.
@@ -6879,7 +6915,7 @@ function ws_change_write_product($viewer, $action, $record, $values)
     pg_products_on_behalf_untax(array((int) $record['id']));
 
     if (!empty($reach)) {
-        ws_pr_write($record, $reach);
+        $alts_was = ws_pr_write($record, $reach + $alts_back);
     }
 
     $refused = ws_pf_write($record, $values);
@@ -6939,7 +6975,8 @@ function ws_change_write_product($viewer, $action, $record, $values)
         return array('ok' => false, 'error' => $refused, 'id' => (int) $record['id']);
     }
 
-    return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'notice' => pg_stock_closed_forgotten_text());
+    return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'notice' => pg_stock_closed_forgotten_text())
+        + (empty($alts_was) ? array() : array('alts_was' => $alts_was));
 }
 
 /**
@@ -7141,7 +7178,7 @@ function ws_change_write_order($viewer, $action, $record, $values)
 
     $set = array();
 
-    foreach (array('notes', 'po_number', 'custom_field_1', 'custom_field_2') as $name) {
+    foreach (array('notes', 'staff_note', 'po_number', 'custom_field_1', 'custom_field_2') as $name) {
         if (array_key_exists($name, $values)) {
             $set[] = $name . " = '" . e($values[$name]) . "'";
         }
@@ -8232,67 +8269,85 @@ function ws_change_write_form($viewer, $action, $record, $values)
         return ws_ai_agenda_form_write($viewer, $action, $record, $values);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
+
     $id = (int) $record['id'];
-    $set = array();
+    $notice = '';
 
     // Read before the answers are written.
     $sender_leaves = !empty($values['remove_sender']) && ws_change_form_address_changes($record, $values);
 
-    // The item as it was, for its revision (collection items only;
-    // includes/fn/record_revisions.php).
-    $revision_before = pg_record_revision_before($id);
+    $write = function () use ($id, $record, $values) {
+        foreach ((array) ($values['answers'] ?? array()) as $name => $answer) {
+            $field = $record['__answer_kinds'][$name] ?? null;
+            $answer = (($field['type'] ?? '') === 'email address') ? pg_email_one_spelling($answer) : $answer;
 
-    if (array_key_exists('complete', $values)) {
-        $set[] = "complete = '" . ($values['complete'] ? '1' : '0') . "'";
-    }
+            if (!$field || ((string) ($record['__answers'][$name] ?? '') === (string) $answer)) {
+                continue;
+            }
 
-    foreach ((array) ($values['answers'] ?? array()) as $name => $answer) {
-        $field = $record['__answer_kinds'][$name] ?? null;
-        $answer = (($field['type'] ?? '') === 'email address') ? pg_email_one_spelling($answer) : $answer;
+            $kept = (int) db_value("SELECT id FROM form_data WHERE form_id = '" . $id . "' AND form_field_id = '" . (int) $field['id'] . "' ORDER BY id LIMIT 1");
 
-        if (!$field || ((string) ($record['__answers'][$name] ?? '') === (string) $answer)) {
-            continue;
+            if ($kept > 0) {
+                db("UPDATE form_data SET data = '" . e($answer) . "' WHERE id = '" . $kept . "' LIMIT 1");
+            } else {
+                db("INSERT INTO form_data (form_id, form_field_id, data, name, type)
+                    VALUES ('" . $id . "', '" . (int) $field['id'] . "', '" . e($answer) . "', '" . e($name) . "', 'standard')");
+            }
         }
 
-        $kept = (int) db_value("SELECT id FROM form_data WHERE form_id = '" . $id . "' AND form_field_id = '" . (int) $field['id'] . "' ORDER BY id LIMIT 1");
-
-        if ($kept > 0) {
-            db("UPDATE form_data SET data = '" . e($answer) . "' WHERE id = '" . $kept . "' LIMIT 1");
-        } else {
-            db("INSERT INTO form_data (form_id, form_field_id, data, name, type)
-                VALUES ('" . $id . "', '" . (int) $field['id'] . "', '" . e($answer) . "', '" . e($name) . "', 'standard')");
+        // A form with pretty URLs on names its records after their Title field;
+        // a retyped title renames the record, as the submission screen does.
+        if (!empty($values['answers']) && check_if_pretty_urls_are_enabled((int) db_value("SELECT page_id FROM forms WHERE id = '" . $id . "' LIMIT 1"))) {
+            update_submitted_form_address_name($id);
         }
-    }
+    };
 
-    $set[] = "last_modified_user_id = '" . (int) $viewer['id'] . "'";
-    $set[] = "last_modified_timestamp = UNIX_TIMESTAMP()";
+    $leave = function () use ($id, $viewer, $sender_leaves, &$notice) {
+        $sender = $sender_leaves ? pg_record_sender($id) : null;
 
-    db("UPDATE forms SET " . implode(', ', $set) . " WHERE id = '" . $id . "' LIMIT 1");
+        if ($sender !== null) {
+            $left = pg_record_sender_leave($id, (int) $sender['user_id'], (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $viewer['id'] . "'"), (int) $viewer['id']);
+            // The decision is read by the whole channel: no order is named.
+            $notice = implode("\n", array_filter(array_merge(array(pg_record_sender_texts($left, lang('The account that sent it'))['warning']),
+                array_map('html_entity_decode', array_column(pg_record_sender_fee_notices($left, false), 'html')))));
+        }
+    };
 
-    // A form with pretty URLs on names its records after their Title field;
-    // a retyped title renames the record, as the submission screen does.
-    if (!empty($values['answers']) && check_if_pretty_urls_are_enabled((int) db_value("SELECT page_id FROM forms WHERE id = '" . $id . "' LIMIT 1"))) {
-        update_submitted_form_address_name($id);
-    }
+    if (ws_change_form_completes($record, $values)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
 
-    pg_record_revision_after($id, $revision_before, 'workspace', (int) $viewer['id']);
+        // As the submission screen's button and the list complete it.
+        $refusal = pg_submitted_form_complete($record, (int) $viewer['id'], 'workspace',
+            array('given' => ws_change_form_given($record, $values), 'write' => $write, 'leave' => $leave));
 
-    if (array_key_exists('complete', $values)) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_finish.php');
-        pg_form_status_keep($id, (string) $record['reference_code'], $record['complete'], $values['complete']);
+        if ($refusal !== '') {
+            return array('ok' => false, 'error' => $refusal);
+        }
+
+        pg_tr_records_saved((int) $record['page_id'], (int) $viewer['id']);
+        // No Undo opens it again: what it sent is out.
+        $notice = implode("\n", array_filter(array(lang('To open the submission again, use Convert Incomplete on its own screen.'), $notice)));
+    } else {
+        // The item as it was, for its revision (collection items only;
+        // includes/fn/record_revisions.php).
+        $revision_before = pg_record_revision_before($id);
+        $write();
+
+        db("UPDATE forms SET " . (array_key_exists('complete', $values) ? "complete = '" . ($values['complete'] ? '1' : '0') . "', " : '') . "
+                last_modified_user_id = '" . (int) $viewer['id'] . "', last_modified_timestamp = UNIX_TIMESTAMP()
+            WHERE id = '" . $id . "' LIMIT 1");
+
+        pg_record_revision_after($id, $revision_before, 'workspace', (int) $viewer['id']);
+
+        if (array_key_exists('complete', $values)) {
+            pg_form_status_keep($id, (string) $record['reference_code'], $record['complete'], $values['complete']);
+        }
+
+        $leave();
     }
 
     ws_change_log(lang(array('string' => 'The submitted form ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => (string) $record['reference_code'])));
-
-    $notice = '';
-    $sender = $sender_leaves ? pg_record_sender($id) : null;
-
-    if ($sender !== null) {
-        $left = pg_record_sender_leave($id, (int) $sender['user_id'], (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $viewer['id'] . "'"), (int) $viewer['id']);
-        // The decision is read by the whole channel: no order is named.
-        $notice = implode("\n", array_filter(array_merge(array(pg_record_sender_texts($left, lang('The account that sent it'))['warning']),
-            array_map('html_entity_decode', array_column(pg_record_sender_fee_notices($left, false), 'html')))));
-    }
 
     return array('ok' => true, 'error' => '', 'id' => $id, 'notice' => $notice);
 }

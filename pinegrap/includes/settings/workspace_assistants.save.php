@@ -206,8 +206,19 @@ if ($ws_admin && (post_value('ws_canvas_templates_card') !== null)) {
 }
 
 if ($ws_agent !== null) {
-    ws_agents_settings_write($ws_viewer, $ws_agent);
-    $liveform->add_notice(lang('The agent was saved.'));
+    $ws_saved_id = ws_agents_settings_write($ws_viewer, $ws_agent);
+
+    if ($ws_saved_id > 0) {
+        $liveform->add_notice(lang('The agent was saved.'));
+
+        // A new model assistant's own drawer opens after its save, with its
+        // test: workspace_assistants.php reads this once.
+        if (($ws_agent_id === 0) && ($ws_agent['values']['kind'] === 'model')) {
+            $_SESSION['software']['ws_assistant_added'] = $ws_saved_id;
+        }
+    } else {
+        $liveform->add_warning(lang('The assistant was not saved: its application could not be made.'));
+    }
 }
 
 $ws_warn = function ($sentence) use ($liveform) {

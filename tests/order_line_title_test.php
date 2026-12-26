@@ -248,6 +248,7 @@ function order_line_title_test_product_readers()
 		'includes/fn/cart_product_changes.php: pg_cart_take_unshipped_lines' => $cart,
 		'includes/fn/cart_restored_shipping.php: pg_cart_shipping_change' => $cart,
 		'includes/fn/counter_sale_required.php: pg_counter_required_cart' => $cart,
+		'includes/fn/customer_quantity_limit.php: pg_customer_quantity_lines' => $cart,
 		'includes/fn/ecommerce.php: check_inventory' => $cart,
 		'includes/fn/ecommerce.php: pg_cart_free_lines_alone' => $cart,
 		'includes/fn/ecommerce.php: check_quantity' => $cart,

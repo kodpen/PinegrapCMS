@@ -893,8 +893,8 @@ function erp_store_credit_refunded($order_id)
  * @param array $invoice   id, currency, exchange_rate
  * @param int   $order_id
  * @return array receipts, refunds: rows with doc_date, amount, amount_base,
- *               currency (erp_order_flow_money_currency()), exchange_rate; a
- *               receipt's payment_method too, '' or null for no till row
+ *               currency (erp_order_flow_money_currency()), exchange_rate and
+ *               payment_method, a receipt's '' or null for no till row
  */
 function erp_order_money_rows($invoice, $order_id)
 {
@@ -922,7 +922,7 @@ function erp_order_money_rows($invoice, $order_id)
             WHERE c.order_id = '" . $order_id . "' AND c.direction = 'in' AND c.doc_type = 'collection' AND " . $not_reversed . "
               AND " . pg_erp_settled_sql("e.invoice_id = '" . $invoice_id . "' AND " . pg_erp_settled_receipt_sql('c.id')) . " = 0")));
 
-        $refunds = (array) db_items("SELECT c.id, c.doc_date, c.amount, c.amount_base, c.currency, c.exchange_rate FROM erp_cash_transactions c
+        $refunds = (array) db_items("SELECT c.id, c.doc_date, c.amount, c.amount_base, c.currency, c.exchange_rate, c.payment_method FROM erp_cash_transactions c
             WHERE c.order_id = '" . $order_id . "' AND c.direction = 'out' AND c.doc_type = 'payment' AND " . $not_reversed . "
             ORDER BY c.doc_date ASC, c.id ASC");
         $refunds = erp_cash_rounding_exact_rows($refunds);
@@ -1997,20 +1997,13 @@ function erp_settlement_allocate($data)
         return $fail($refusal);
     }
 
-    $day = empty($data['from_deposit']) ? (string) $txn['doc_date'] : erp_held_deposit_allocation_day($txn_id, $invoice_id);
-
-    if (!empty($data['from_deposit']) && (($refusal = erp_lock_refusal($day)) !== '')) {
-        erp_tx_rollback();
-        return $fail($refusal);
-    }
-
     $settled = erp_settle(array(
         'invoice_id' => $invoice_id,
         'account_txn_id' => $txn_id,
         'account_id' => (int) $txn['account_id'],
         'amount' => $amount,
         'amount_base' => ($currency === $base) ? $amount : erp_home_allocation_read($invoice_id, $amount, (float) $txn['exchange_rate'], $txn_id)['base'],
-        'doc_date' => $day,
+        'doc_date' => empty($data['from_deposit']) ? (string) $txn['doc_date'] : date('Y-m-d'),
         'created_by' => $created_by,
     ));
 

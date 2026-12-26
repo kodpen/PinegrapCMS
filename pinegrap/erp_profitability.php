@@ -84,6 +84,7 @@ if ($period['error'] !== '') {
 $accounts = $ready ? erp_profitability_accounts() : array();
 $report = $ready ? erp_profitability_report($period['from'], $period['to'], $channel) : array(
     'groups' => array(), 'totals' => erp_profitability_totals(array()), 'orders' => 0, 'capped' => false,
+    'on_behalf' => array('count' => 0, 'invoiced' => 0),
     'products' => array(), 'uncomputed' => 0, 'from' => $period['from'], 'to' => $period['to'], 'channel' => $channel,
 );
 $target = $ready ? erp_profitability_target() : null;
@@ -176,6 +177,15 @@ if ($output_channels === '') {
             <td class="text-end">' . $money($all['net']) . '</td>
             <td class="text-end">' . $margin($all['margin']) . '</td>
         </tr>';
+
+    if ((int) $report['on_behalf']['count'] > 0) {
+        $output_channels .= '
+        <tr class="pg-report-detail" data-pg-sort-fixed>
+            <td class="fg-secondary text-wrap" colspan="2">' . h(lang('Paid on the customer\'s behalf')) . '<div class="pg-text-meta fg-secondary text-wrap">' . h(erp_profit_on_behalf_invoiced_words()) . ' <a href="erp_profit.php?' . h(http_build_query(array('range' => 'dates', 'from' => $period['from'], 'to' => $period['to']))) . '">' . h(lang('Profit and loss')) . '</a></div></td>
+            <td class="text-end fg-secondary">' . $money($report['on_behalf']['invoiced']) . '</td>
+            <td colspan="7"></td>
+        </tr>';
+    }
 }
 
 // A break-even cell: the price, the price at the target margin under it.

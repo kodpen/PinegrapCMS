@@ -86,7 +86,8 @@ function ws_change_decision_left_out($type, $named = true)
     $left_out = array(
         'campaign'       => array('contact_group_ids', 'excluded_contact_group_ids', 'email_address'),
         // The recipient an order was sent to; the parcels are the order's.
-        'order'          => array('address_id'),
+        // The staff's note goes unnamed where a customer may read along.
+        'order'          => $named ? array('address_id') : array('address_id', 'staff_note'),
         'task_note_edit' => array('text'),
         'task_time'      => array('note'),
     );

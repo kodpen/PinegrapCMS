@@ -619,7 +619,7 @@ function pg_assistant_talk_open($user, $request)
     if (!empty($request['past'])) {
         $past = $talk ? ws_talk_past_page($viewer, $talk, max(0, (int) ($request['before_id'] ?? 0))) : array('lines' => array(), 'earlier' => false);
 
-        return array('status' => 'success', 'data' => array('assistant' => $key, 'lines' => $past['lines'], 'earlier' => $past['earlier']));
+        return array('status' => 'success', 'data' => pg_assistant_talk_questions_kit(array('assistant' => $key, 'lines' => $past['lines'], 'earlier' => $past['earlier'])));
     }
 
     if ($closed !== '') {
@@ -646,6 +646,8 @@ function pg_assistant_talk_open($user, $request)
     if ($talk && ws_talk_questions_on()) {
         $data['questions'] = pg_assistant_talk_questions($viewer, $talk);
     }
+
+    $data = pg_assistant_talk_questions_kit($data);
 
     // Shown, the talk is read: the Workspace row's unread dot goes.
     if ($talk && ((int) ($request['before_id'] ?? 0) <= 0)) {
@@ -1033,6 +1035,8 @@ function pg_assistant_talk_sync($user, $request)
             WHERE channel_id = '" . (int) $talk['id'] . "' AND id IN (" . implode(',', $again) . ") ORDER BY id"));
     }
 
+    $data = pg_assistant_talk_questions_kit($data);
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
 
     // An assistant's look at the screen waits for its text: the column
@@ -1289,6 +1293,28 @@ function pg_assistant_talk_questions($viewer, $talk, $known = null)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_questions.php');
 
     return ws_talk_questions_view($viewer, $talk, $known);
+}
+
+/**
+ * An answer of the talk with what draws its questions: the script and its
+ * words, only where a question waits or a line is an answered one's
+ * (assets/js/pg_assistant_questions.js). The talk fetches the script with
+ * the first of either.
+ *
+ * @param array $data lines, questions
+ * @return array $data, with questions_kit (scripts, words) where one is drawn
+ */
+function pg_assistant_talk_questions_kit($data)
+{
+    if (empty($data['questions']['items']) && !array_filter(array_column((array) ($data['lines'] ?? array()), 'answer'))) {
+        return $data;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_questions_screen.php');
+
+    $data['questions_kit'] = array('scripts' => pg_js_bundle_urls('assets/js/pg_assistant_questions.min.js'), 'words' => ws_talk_questions_words());
+
+    return $data;
 }
 
 /**

@@ -12,7 +12,7 @@ module: product_pictures, product_feeds
 - **The feeds' gallery** was sorted by file name; it now has the order saved on the Pictures card.
 - **A broken picture was taken as a good one.** `upload_files` refuses a file that is no picture or a JPEG or PNG that stops before its end (`pg_picture_broken_split()`), names it on its tile without Try Again, and stores the rest. A JPEG's end mark is looked for after its picture data: a camera's preview has one of its own.
 - **The import did not find a photo by its original name:** `Ürün Çekimi 1.JPG` is stored as `Urun_Cekimi_1.JPG`. The exact name is tried first, then `prepare_file_name()` of the cell.
-- **The import could show one picture twice:** a new main picture that was among the product's other pictures leaves them (`pg_products_import_picture_leaves_gallery()`).
+- **The import could show one picture twice:** a new main picture that was among the product's other pictures leaves them (`pg_products_import_picture_first()`).
 - **Small pictures stayed old after a replacement under the same name**, and loaded at full size: ERP line tables, the counter sale, the dashboard's best sellers, the product list's printed label. They use `pg_file_page_address()`, all but the label with `pg_image_panel_thumb_url()`.
 
 ## What was read and is right?

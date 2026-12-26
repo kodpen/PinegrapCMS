@@ -298,6 +298,7 @@ function ws_ai_parity_writes()
             'products.prices'                    => 'propose_bulk_change',
             'products.sale_settings_update'      => 'propose_change:product',
             'products.shelf'                     => 'propose_change:product',
+            'products.image_details'             => 'owed:the alt text of a product\'s picture',
             'inventory.write'                    => 'propose_change:stock',
             'inventory.bulk'                     => 'propose_bulk_change',
             'inventory.location_update'          => 'owed:a stock location closed to sale or opened',

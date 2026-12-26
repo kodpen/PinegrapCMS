@@ -124,7 +124,7 @@ function test_erp_settlement_remove_button_is_never_held_by_the_lock()
 	$receipt = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_receipt.php');
 	$invoice = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_invoice.php');
 
-	pg_assert_contains("\$remove_locked = '';", $receipt);
+	pg_assert_false(strpos($receipt, 'erp_unsettle_locked'), 'the receipt has no such button');
 	pg_assert_contains("\$settlement_locked = \$is_remainder ? erp_lock_refusal((string) \$settlement['doc_date']) : '';", $invoice);
 
 	foreach (array($receipt, $invoice) as $source) {

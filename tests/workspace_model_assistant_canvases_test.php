@@ -103,7 +103,7 @@ PHP
 	}
 
 	pg_assert_same(array(
-		'none'    => array(false, 'It has no application to write through: choose one on its card.'),
+		'none'    => array(false, 'It has no application to write through: open it in Site Settings and save it, and one is made.'),
 		'closed'  => array(false, 'The application it writes through is not active.'),
 		'nothing' => array(false, 'Its application cannot change pages yet'),
 		'open'    => array(true, ''),

@@ -3,13 +3,11 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for the order of a product's pictures: the order the shop saved on
- * the product screen (Pictures card) is the order of the rows of
- * products_images_xref, and the lists of pictures, the ?rss=true feeds, the
+ * the product screen (Pictures card) is products_images_xref.sort_order, and the lists of pictures, the ?rss=true feeds, the
  * structured data and the designed product page give it as it is.
  *
- * The readers run over a small shop in SQLite, in a process of their own: a
- * table without a key is read there in the order its rows were written, as on
- * InnoDB.
+ * The readers run over a small shop in SQLite, in a process of their own. Its
+ * rows are written in another order than their places.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -57,18 +55,19 @@ define("URL_SCHEME", "https://");
 define("HOSTNAME_SETTING", "shop.example");
 $db = new PDO("sqlite::memory:");
 $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$db->exec("CREATE TABLE products_images_xref (product INT, file_name TEXT)");
+$db->exec("CREATE TABLE products_images_xref (id INTEGER PRIMARY KEY, product INT, file_name TEXT, sort_order INT DEFAULT 0)");
 $db->exec("CREATE TABLE files (id INTEGER PRIMARY KEY, name TEXT, folder INT, attachment TEXT DEFAULT \'0\')");
 // Folder 1 is public, 2 is private.
 $db->exec("INSERT INTO files (name, folder) VALUES (\'a.jpg\', 1), (\'b.jpg\', 1), (\'c.jpg\', 1), (\'closed.jpg\', 2), (\'cover.jpg\', 1), (\'x.jpg\', 1), (\'y z.jpg\', 1)");
 $db->exec("CREATE TABLE folder (folder_id INT, folder_parent INT, folder_name TEXT)");
-$db->exec("INSERT INTO products_images_xref VALUES (1, \'a.jpg\'), (2, \'y z.jpg\'), (1, \'b.jpg\')");
+$db->exec("INSERT INTO products_images_xref (product, file_name) VALUES (1, \'a.jpg\'), (2, \'y z.jpg\'), (1, \'b.jpg\')");
 // Product 1 saved again, dragged into another order, between two of product 2.
 $db->exec("DELETE FROM products_images_xref WHERE product = 1");
-$db->exec("INSERT INTO products_images_xref VALUES (1, \'c.jpg\'), (1, \'https://cdn.example.com/0.jpg\'), (2, \'x.jpg\'), (1, \'closed.jpg\'), (1, \'b.jpg\'), (1, \'\'), (1, \'gone.jpg\'), (1, \'a.jpg\')");
+$db->exec("INSERT INTO products_images_xref (product, file_name, sort_order) VALUES (1, \'a.jpg\', 7), (1, \'https://cdn.example.com/0.jpg\', 2), (2, \'x.jpg\', 0), (1, \'closed.jpg\', 3), (1, \'b.jpg\', 4), (1, \'\', 5), (1, \'gone.jpg\', 6), (1, \'c.jpg\', 1)");
 function e($value) { return str_replace("\'", "\'\'", (string) $value); }
 function db_items($sql) { global $db; return $db->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_values($sql) { global $db; return $db->query($sql)->fetchAll(PDO::FETCH_COLUMN); }
+function pg_schema_has() { return true; }
 function db_page_items($sql) { return db_items($sql); }
 function pg_page_read($text, $read) { return call_user_func($read); }
 function encode_url_path($path) { return str_replace("%2F", "/", rawurlencode((string) $path)); }
@@ -139,8 +138,8 @@ function test_product_pictures_shop_order_on_the_designed_page()
 	pg_assert_same(0, preg_match('/SELECT (?:product, )?file_name FROM products_images_xref/', $source), 'no read of its own');
 }
 
-// A sorted read loses the order the shop saved, and so does a join, whose
-// first table the server picks.
+// The shared reader alone knows the order: another ORDER BY loses the one the
+// shop saved, and so does a join, whose first table the server picks.
 function test_product_pictures_shop_order_no_sorted_read()
 {
 	$bad = array();
