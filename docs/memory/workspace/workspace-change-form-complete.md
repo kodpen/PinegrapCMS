@@ -14,8 +14,13 @@ description: An assistant's or application's change (kind form) that completes a
 
 ## Who applies it?
 - A person, with a press: a change that writes to people is asked of a person. Completing is tier 3 (`agent-risk-tiers.md`), a new submission made complete too, whatever the form's settings.
-- `ws_change_form_finishes()` says which change that is; the proposal, a job, a scheduled action ("Completing a submitted form writes to people, …") and a flow's change box (`workspace-flows-member-change.md`) ask it.
+- `ws_change_form_finishes()` says which change that is; the proposal, a job, a scheduled action and a flow's change box (`workspace-flows-member-change.md`) ask it.
+- A scheduled action with such a step is refused at the save, which names the way that works: a flow's "Change a record" box with a channel. One kept from before asks at its hour: `workspace-scheduled-ask.md`.
 - `ws_change_write()` refuses it for whatever runs by itself (`$as_job`), unless a person approved that change (`'approved'`).
+
+## Is setting it back to incomplete the same?
+- Not where it runs by itself, and that is meant: it sends nothing. An assistant's job asks a person for it (the tier goes by the field `complete`); a flow's change box and a scheduled action write it without asking.
+- Its card says "It is set back to incomplete. Nothing is sent."
 
 ## What does it send, and when nothing?
 - What the screen's button sends, once: only the request that takes the record to complete sends (`pg_submitted_form_take_complete()`). A record already complete, or completed by somebody else since, sends nothing; other answers of the change are still written.
@@ -29,4 +34,4 @@ description: An assistant's or application's change (kind form) that completes a
 ## Is a new submission the assistant makes the same?
 - No: `ws_ai_agenda_form_write()` (`ai_agenda_kinds.php`) announces `form.submitted` and sends none of the form's e-mails (`pinegrap-ai-agenda-writes.md`). Its card says "It is added as complete. No notification e-mail goes out."; one saved for later has no line.
 
-Related: docs/memory/ui/list-table-quick-edit-submitted-forms.md, docs/memory/api/form-submitted-source.md, docs/memory/designer/typed-submission-fee.md
+Related: docs/memory/workspace/workspace-scheduled-ask.md, docs/memory/ui/list-table-quick-edit-submitted-forms.md, docs/memory/api/form-submitted-source.md, docs/memory/designer/typed-submission-fee.md

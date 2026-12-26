@@ -208,6 +208,7 @@ function test_change_form_complete_card_line()
 {
 	$got = workspace_change_form_complete_test_run('
 		$line = function ($values, $complete = 0) { return ws_change_form_complete_warning("update", record($complete), $values); };
+		$out["back"] = $line(array("complete" => false), 1);
 		$out["lines"] = array($line(array("complete" => true)), $line(array("complete" => false)), $line(array("answers" => array("City" => "x"))), $line(array("complete" => true), 1));
 		$site["sends"] = array("visitor" => false, "staff" => 1, "campaigns" => false);
 		$out["staff"] = $line(array("complete" => true));
@@ -222,6 +223,7 @@ function test_change_form_complete_card_line()
 
 	pg_assert_same(array('Completing it writes to people. 1 e-mail goes to the visitor. 1 e-mail goes to 2 staff addresses. The form\'s automatic campaigns start.', '', '', ''), $got['lines'] ?? $got,
 		'said of a change that completes, and of no other: how many, to whom, no address');
+	pg_assert_same('It is set back to incomplete. Nothing is sent.', $got['back']);
 	pg_assert_same('Completing it writes to people. 1 e-mail goes to a staff address.', $got['staff']);
 	pg_assert_same('', $got['none'], 'nor of a form with none to send');
 	pg_assert_same(array('It is added as complete. No notification e-mail goes out.', 'It is added as complete. No notification e-mail goes out.', ''), $got['new'], 'a new one says that none goes out, but for one saved for later');
@@ -388,9 +390,12 @@ function test_change_form_complete_by_a_flow_or_a_scheduled_action()
 	pg_assert_same(false, ws_scheduled_completes_form(array('fields' => array('answers' => 'x')) + $action));
 	pg_assert_same(false, ws_scheduled_completes_form(array('type' => 'message') + $action));
 
-	// A scheduled action is refused when it is saved, its follow-ups too.
+	// A scheduled action is refused when it is saved, its follow-ups too, and
+	// told the way that works; one kept from before asks at its hour
+	// (tests/workspace_scheduled_ask_test.php).
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled.php');
-	pg_assert_same(2, substr_count($source, 'return $fail(ws_change_form_job_refusal(),'));
+	pg_assert_contains('use a flow with a “Change a record” box and choose the channel', ws_change_form_scheduled_refusal());
+	pg_assert_same(2, substr_count($source, 'return $fail(ws_change_form_scheduled_refusal(),'));
 
 	// A change box of anybody's flow asks; without a channel it is refused.
 	pg_assert_contains("ws_scheduled_completes_form(\$check['action'])", workspace_change_form_complete_test_source('ws_step_check'));

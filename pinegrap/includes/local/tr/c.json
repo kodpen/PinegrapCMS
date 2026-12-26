@@ -4114,6 +4114,7 @@
     "Completed orders without an invoice": "Faturası kesilmemiş tamamlanan siparişler",
     "Completed the course {var:1}": "{var:1} kursunu tamamladı",
     "Completing a form sends its e-mails, as it does for a single form. A form with an empty required field is left as it is.": "Tamamlanan her form, tek tek tamamlandığında olduğu gibi e-postalarını gönderir. Zorunlu alanı boş olan form olduğu gibi bırakılır.",
+    "Completing a submitted form writes to people, so a person approves it: use a flow with a “Change a record” box and choose the channel it asks in.": "Gönderilen bir formu tamamlamak insanlara yazar, bu yüzden bir kişi onaylar: “Bir kaydı değiştir” kutusu olan bir akış kullanın ve onayın isteneceği kanalı seçin.",
     "Completing a submitted form writes to people, so a person does it: on the submission's own screen or with the button on a card.": "Gönderilen bir formu tamamlamak insanlara yazar, bu yüzden bunu bir kişi yapar: gönderimin kendi ekranında ya da bir kartın düğmesiyle.",
     "Completing a submitted form writes to people, so it is not done at once: you are asked to approve it in this channel first.": "Gönderilen bir formu tamamlamak insanlara yazar, bu yüzden hemen yapılmaz: önce bu kanalda onaylamanız istenir.",
     "Completing a submitted form writes to people, so you are asked to approve it first: choose the channel to ask in.": "Gönderilen bir formu tamamlamak insanlara yazar, bu yüzden önce onayınız istenir: onayın isteneceği kanalı seçin.",

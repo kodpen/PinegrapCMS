@@ -73,7 +73,7 @@ function test_workspace_scheduled_start_once_is_wired()
 	$linked = strpos($execute, 'ws_scheduled_queue_began(');
 	pg_assert_true(($written !== false) && ($linked !== false) && ($written < $linked), 'the row is told its run as soon as it is written');
 	pg_assert_contains("ws_scheduled_record_run(\$row, 'done', array(), \$context, 0, \$now, true)", $execute, 'and the run is written open, never as ended first');
-	pg_assert_true($linked < strpos($execute, 'ws_scheduled_do('), 'before the action does anything');
+	pg_assert_true($linked < strpos($execute, 'ws_scheduled_do_or_ask('), 'before the action does anything');
 	pg_assert_true($linked < strpos($execute, 'ws_flow_anchor_start('), 'and before a flow starts');
 }
 

@@ -72,6 +72,17 @@ function ws_change_form_job_refusal()
 }
 
 /**
+ * Why a scheduled action that completes a submission is not saved, and what
+ * one that has no channel to ask in says: the way that works.
+ *
+ * @return string
+ */
+function ws_change_form_scheduled_refusal()
+{
+    return lang('Completing a submitted form writes to people, so a person approves it: use a flow with a “Change a record” box and choose the channel it asks in.');
+}
+
+/**
  * Whether a job's change waits for a person, where only the names of its
  * fields are known: every change of a submission's status, and every new
  * one. Pure.
@@ -144,17 +155,22 @@ function ws_change_form_complete_refusal($record, $values)
  * The line of a waiting card whose change completes a submission: what goes
  * out once it is applied, by how many and to which kind of receiver. No
  * address: the whole channel reads the card. A new submission sends none of
- * the form's notifications (ws_ai_agenda_form_write()).
+ * the form's notifications (ws_ai_agenda_form_write()). A record set back to
+ * incomplete sends nothing, and its line says so.
  *
  * @param string     $action
  * @param array|null $record null for a new submission
  * @param array      $values
- * @return string '' where nothing is completed or nothing goes out
+ * @return string '' where the status stays or nothing goes out
  */
 function ws_change_form_complete_warning($action, $record, $values)
 {
     if ((string) $action === 'create') {
         return ws_change_form_finishes('form', 'create', $values) ? lang('It is added as complete. No notification e-mail goes out.') : '';
+    }
+
+    if (is_array($record) && !empty($record['complete']) && array_key_exists('complete', $values) && empty($values['complete'])) {
+        return lang('It is set back to incomplete. Nothing is sent.');
     }
 
     if (!is_array($record) || !ws_change_form_completes($record, $values)) {

@@ -930,6 +930,7 @@
     "One of these conversations is gone, or the person may not answer it. List the e-mails again.": "Eine dieser Unterhaltungen ist nicht mehr vorhanden, oder die Person darf sie nicht beantworten. Listen Sie die E-Mails erneut auf.",
     "One of your colleagues is signed in right now.": "Einer Ihrer Kollegen ist gerade angemeldet.",
     "One of your flows asks you to approve": "Einer Ihrer Abläufe bittet Sie um Bestätigung",
+    "One of your scheduled actions asks you to approve": "Eine Ihrer geplanten Aktionen bittet Sie um Bestätigung",
     "One of {var:1} is past its due date, and it is the one to open first.": "Eine von {var:1} ist überfällig, und sie sollten Sie zuerst öffnen.",
     "One of, a value a line": "Einer von, ein Wert pro Zeile",
     "One offer per stay; offers are not added to each other and depend on the rooms that are free.": "Ein Angebot pro Aufenthalt; Angebote werden nicht addiert und hängen von den freien Zimmern ab.",

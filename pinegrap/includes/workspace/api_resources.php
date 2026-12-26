@@ -5584,7 +5584,7 @@ function ws_api_approval_present($viewer, $row, $asked = null)
         // What an approval has to carry in its note (decide), while open.
         'answer'            => $asks['answer'],
         'answer_label'      => ($asks['label'] !== '') ? $asks['label'] : null,
-        'record'            => ((string) $row['record_type'] !== '') ? array('type' => (string) $row['record_type'], 'id' => (int) $row['record_id']) : null,
+        'record'            => (((string) $row['record_type'] !== '') && !ws_approval_scheduled($row)) ? array('type' => (string) $row['record_type'], 'id' => (int) $row['record_id']) : null,
         // The task it is about, as record names it, for a filter by task.
         'task_id'           => ws_api_approval_task_id($row),
         'people'            => $people,
@@ -5905,7 +5905,7 @@ function ws_api_approvals_decide($params)
         ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can answer an approval request an application made; an application key or an OAuth connection cannot, whichever application made it.'));
     }
 
-    // So is a flow's request to complete a submission.
+    // So is a flow's or a scheduled action's request to complete a submission.
     if (ws_step_change_asks_person($approval)) {
         ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can apply or set aside this change; an application key or an OAuth connection cannot.'));
     }

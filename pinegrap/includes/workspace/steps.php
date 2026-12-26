@@ -3740,14 +3740,25 @@ function ws_step_change_id_refusal()
  */
 function ws_step_change_ask_text($change, $flow, $owner, $starter, $room)
 {
-    $text = function ($value) {
-        return str_replace('<', "<\u{2060}", (string) $value);
-    };
-
     $intro = ((string) $starter !== '')
-        ? lang(array('string' => 'Flow “{var:1}”, started by {var:3}, proposes this change and waits for {var:2} to approve it. It is made with their rights.', 'vars' => array($text($flow), $text($owner), $text($starter))))
-        : lang(array('string' => 'Flow “{var:1}” proposes this change and waits for {var:2} to approve it. It is made with their rights.', 'vars' => array($text($flow), $text($owner))));
-    $whole = $intro . "\n" . $text($change);
+        ? lang(array('string' => 'Flow “{var:1}”, started by {var:3}, proposes this change and waits for {var:2} to approve it. It is made with their rights.', 'vars' => array($flow, $owner, $starter)))
+        : lang(array('string' => 'Flow “{var:1}” proposes this change and waits for {var:2} to approve it. It is made with their rights.', 'vars' => array($flow, $owner)));
+
+    return ws_step_change_asked_words($intro, $change, $room);
+}
+
+/**
+ * Who asks for a change and the change itself, as text: a tag in them
+ * mentions nobody. Cut at a character where they do not fit. Pure.
+ *
+ * @param string $intro
+ * @param string $change
+ * @param int    $room   the most characters the words may take
+ * @return string
+ */
+function ws_step_change_asked_words($intro, $change, $room)
+{
+    $whole = str_replace('<', "<\u{2060}", $intro . "\n" . $change);
 
     if (mb_strlen($whole) <= (int) $room) {
         return $whole;
@@ -3783,7 +3794,8 @@ function ws_step_change_told($owner, $action)
 }
 
 /**
- * What goes out once a proposed change completes its submission.
+ * What goes out once a proposed change completes its submission, or that
+ * nothing does once it sets it back to incomplete.
  *
  * @param array      $action the checked change
  * @param array|null $record ws_change_record()
@@ -3791,7 +3803,13 @@ function ws_step_change_told($owner, $action)
  */
 function ws_step_change_sends($action, $record)
 {
-    return ws_scheduled_completes_form($action) ? ws_change_form_complete_warning((string) $action['action'], $record, (array) $action['fields']) : '';
+    if ((string) $action['record'] !== 'form') {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
+
+    return ws_change_form_complete_warning((string) $action['action'], $record, (array) $action['fields']);
 }
 
 /**
@@ -3828,6 +3846,10 @@ function ws_step_change_asked_box($approval)
  */
 function ws_step_change_asks_person($approval)
 {
+    if (ws_approval_scheduled($approval)) {
+        return true;
+    }
+
     $box = ws_step_change_asked_box($approval);
 
     return ($box !== null) && ws_scheduled_completes_form(ws_step_action('change', $box['node']['config']));
@@ -3850,6 +3872,12 @@ function ws_step_change_asked_whole($viewer, $approval)
     if (((int) ($viewer['id'] ?? 0) <= 0) || !empty($viewer['guest_id']) || !is_array($approval)
         || ((int) $approval['created_by'] !== (int) ($viewer['id'] ?? 0))) {
         return '';
+    }
+
+    if (ws_approval_scheduled($approval)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_ask.php');
+
+        return ws_scheduled_asked_whole($viewer, $approval);
     }
 
     $box = ws_step_change_asked_box($approval);

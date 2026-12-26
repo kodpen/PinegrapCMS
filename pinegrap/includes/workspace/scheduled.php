@@ -1230,7 +1230,7 @@ function ws_scheduled_input($viewer, $data, $existing = null)
     }
 
     if (ws_scheduled_completes_form($action['action'])) {
-        return $fail(ws_change_form_job_refusal(), 'action');
+        return $fail(ws_change_form_scheduled_refusal(), 'action');
     }
 
     // What follows, by how the action went. The one "then" of 5.81 is a
@@ -1272,7 +1272,7 @@ function ws_scheduled_input($viewer, $data, $existing = null)
         }
 
         if (ws_scheduled_completes_form($checked['action'])) {
-            return $fail(ws_change_form_job_refusal(), 'follow');
+            return $fail(ws_change_form_scheduled_refusal(), 'follow');
         }
 
         $follow[] = array('on' => $on, 'do' => $checked['action']);
@@ -3130,6 +3130,7 @@ function ws_scheduled_present($viewer, $row, $full = false)
     $channel = ((int) $row['channel_id'] > 0) ? ws_channel($row['channel_id']) : null;
     $note = (((int) $row['note_id'] > 0) && function_exists('ws_note')) ? ws_note($row['note_id']) : null;
     $last = null;
+    $waits = ws_scheduled_waits($row);
 
     if ((int) $row['last_run_at'] > 0) {
         $last = db_item("SELECT status, detail, finished_at FROM ws_scheduled_runs
@@ -3140,7 +3141,8 @@ function ws_scheduled_present($viewer, $row, $full = false)
         'id'          => (int) $row['id'],
         'name'        => (string) $row['name'],
         'status'      => (string) $row['status'],
-        'status_label' => $states[$row['status']] ?? $row['status'],
+        'status_label' => $waits ? lang('Waits for a person') : ($states[$row['status']] ?? $row['status']),
+        'waits'       => $waits,
         'next'        => (((string) $row['status'] === 'active') && ((int) $row['next_run_at'] > 0)) ? ws_scheduled_moment($row['next_run_at']) : '',
         'when'        => $time ? ws_scheduled_rule_text($viewer, $time) : ($trigger_only ? ws_scheduled_rule_text($viewer, ws_scheduled_event_rule($row)) : ''),
         'joins'       => (($event = ws_scheduled_event_rule($row)) !== null) && ($event['type'] === 'join'),
@@ -3776,6 +3778,11 @@ function ws_scheduled_set_status($viewer, $row, $to)
             updated_by = '" . (int) $viewer['id'] . "', updated_at = '" . time() . "'
         WHERE id = '" . (int) $row['id'] . "'");
 
+    // A cancelled action asks nothing any more.
+    if (($to === 'cancelled') && ws_scheduled_waits($row)) {
+        ws_approval_settle(ws_scheduled_asked_open($row['id']), 'withdrawn', (int) $viewer['id']);
+    }
+
     if (($to === 'cancelled') && ws_scheduled_chains_ready()) {
         db("UPDATE ws_scheduled_queue SET status = 'dropped' WHERE action_id = '" . (int) $row['id'] . "' AND status = 'waiting'");
     }
@@ -4360,7 +4367,7 @@ function ws_scheduled_run_end($run_id, $status, $steps, $message_id, $finished)
  *
  * @param int   $id
  * @param bool  $by_hand run at once, whatever its time
- * @param array $context trigger, depth, source_action_id, source_run_id (a start from a chain); start_key (a flow's anchor run now from its canvas, or started from the queue); queue_id (the queue row it was taken from), run_id (the run that row began before)
+ * @param array $context approved (a person's press on what it asked for, scheduled_ask.php); trigger, depth, source_action_id, source_run_id (a start from a chain); start_key (a flow's anchor run now from its canvas, or started from the queue); queue_id (the queue row it was taken from), run_id (the run that row began before)
  * @return string ran | skipped | failed | '' (not run: somebody else has it)
  */
 function ws_scheduled_execute($id, $by_hand = false, $context = array())
@@ -4368,7 +4375,12 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
     $now = time();
     $triggered = !empty($context['trigger']);
 
-    if ($by_hand) {
+    // The press on the request it left (ws_scheduled_asked_settled()).
+    $approved = !empty($context['approved']);
+
+    if ($approved) {
+        $claim = " AND status IN ('active', 'paused', 'failed', 'done')";
+    } elseif ($by_hand) {
         $claim = " AND status IN ('active', 'paused', 'failed')";
     } elseif ($triggered) {
         $claim = " AND status = 'active'";
@@ -4407,6 +4419,7 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
     $status = 'done';
     $posted = 0;
     $flow_run = 0;
+    $waits = false;
     $viewer = ws_change_viewer_for_id($row['created_by']);
 
     // What placeholders and follow-ups read: this action, and the run that
@@ -4468,7 +4481,7 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
         $status = 'failed';
         $steps[] = array('step' => 'rules', 'ok' => false, 'text' => lang('The one who wrote it is no longer on the staff.'));
     } else {
-        $hold = ws_scheduled_rules_hold($viewer, $row['rules'], $row);
+        $hold = ws_scheduled_rules_hold($viewer, $approved ? ws_scheduled_rules_at_press($row['rules']) : $row['rules'], $approved ? ws_scheduled_before_asking($row) : $row);
         $outcome = 'done';
 
         if (!$hold['ok']) {
@@ -4482,15 +4495,18 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
             // canvas names the run's start key (ws_flow_run_now()).
             $done = (((int) ($row['flow_id'] ?? 0) > 0) && function_exists('ws_flow_anchor_start'))
                 ? ws_flow_anchor_start($viewer, $row, $fill + array('by_hand' => $by_hand, 'by_user' => (int) ($context['by_user'] ?? 0), 'start_key' => (string) ($context['start_key'] ?? '')))
-                : ws_scheduled_do($viewer, $row, $row['action'], $fill);
+                : ws_scheduled_do_or_ask($viewer, $row, $row['action'], $fill, -1, $approved);
             $flow_run = (int) ($done['run_id'] ?? 0);
             $steps[] = array('step' => 'action', 'ok' => $done['ok'], 'text' => $done['text']);
             $posted = (int) $done['message_id'];
             $outcome = $done['ok'] ? 'done' : 'failed';
             $fill['result'] = $done['text'];
+            $waits = !empty($done['waits']);
 
             if (!$done['ok']) {
                 $status = 'failed';
+            } elseif ($waits) {
+                $status = 'skipped';
             } elseif (ws_scheduled_flow_run_left($flow_run)) {
                 $status = 'skipped';
                 $outcome = 'skipped';
@@ -4500,15 +4516,17 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
         $fill['status'] = ws_scheduled_run_label($outcome);
 
         // The follow-ups whose outcome matches, in their order. One that
-        // fails after an action that went well makes the run a failure.
-        foreach ((array) $row['follow'] as $item) {
+        // fails after an action that went well makes the run a failure. An
+        // action that waits for a person has no outcome yet: they follow the
+        // press.
+        foreach ($waits ? array() : array_values((array) $row['follow']) as $place => $item) {
             $on = (string) ($item['on'] ?? 'done');
 
             if (($on !== 'always') && ($on !== $outcome)) {
                 continue;
             }
 
-            $then = ws_scheduled_do($viewer, $row, $item['do'], $fill);
+            $then = ws_scheduled_do_or_ask($viewer, $row, $item['do'], $fill, $place, false);
             $steps[] = array('step' => 'follow', 'ok' => $then['ok'], 'text' => $then['text']);
 
             if (!$then['ok'] && ($status === 'done')) {
@@ -4537,7 +4555,7 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
     // flow's run ends (ws_flow_anchor_run_ended()), and so does one taken
     // again whose flow was started already.
     if ((($flow_run === 0) && !($resumed && ($status === 'done'))) || !ws_scheduled_anchor_converted($row)) {
-        ws_scheduled_report($row, $status, $steps, ws_scheduled_run_news($row, $run_id, $status, $by_hand));
+        ws_scheduled_report($row, $status, $steps, !$waits && ws_scheduled_run_news($row, $run_id, $status, $by_hand));
     }
 
     return ($status === 'done') ? 'ran' : $status;
@@ -4901,6 +4919,81 @@ function ws_scheduled_compare($current, $operator, $value, $kind)
 }
 
 // ─── Doing ──────────────────────────────────────────────────────────────
+
+/**
+ * Does one step of an action, or asks the person who set the action up to
+ * approve it where it completes a submitted form (scheduled_ask.php).
+ *
+ * @param array $viewer   the creator
+ * @param array $row
+ * @param array $action
+ * @param array $context  ws_scheduled_do()
+ * @param int   $place    -1 for the action's own step, else the follow-up's place
+ * @param bool  $approved that person has approved the step
+ * @return array ws_scheduled_do(); waits where a person is asked
+ */
+function ws_scheduled_do_or_ask($viewer, $row, $action, $context, $place, $approved)
+{
+    if (!ws_scheduled_completes_form($action)) {
+        return ws_scheduled_do($viewer, $row, $action, $context);
+    }
+
+    if ($approved) {
+        return ws_scheduled_do($viewer, $row, array('approved' => true) + $action, $context);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_ask.php');
+
+    return ws_scheduled_ask($viewer, $row, $action, $place);
+}
+
+/**
+ * Does the action wait for a person's answer?
+ *
+ * @param array $row decoded
+ * @return bool
+ */
+function ws_scheduled_waits($row)
+{
+    foreach (array_merge(array((array) ($row['action'] ?? array())), array_column((array) ($row['follow'] ?? array()), 'do')) as $action) {
+        if (ws_scheduled_completes_form($action)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_ask.php');
+
+            return ws_scheduled_asked_open($row['id']) !== null;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The conditions asked again when a person approves what an action asked for:
+ * those about records and counts. Its days and hours say when it may run by
+ * itself, and held when it asked. Pure.
+ *
+ * @param array $rules
+ * @return array
+ */
+function ws_scheduled_rules_at_press($rules)
+{
+    return array_values(array_filter((array) $rules, function ($rule) {
+        return !in_array($rule['type'] ?? '', array('workday', 'weekdays', 'hours'), true);
+    }));
+}
+
+/**
+ * The action with its last run read as the last one that did not only ask or
+ * skip: a count "since the last run" would else begin at the asking.
+ *
+ * @param array $row
+ * @return array
+ */
+function ws_scheduled_before_asking($row)
+{
+    return array('last_run_at' => (int) db_value("SELECT MAX(finished_at) FROM ws_scheduled_runs
+        WHERE action_id = '" . (int) $row['id'] . "' AND status <> 'skipped' AND finished_at > 0
+            AND started_at < '" . (int) $row['running_at'] . "'")) + $row;
+}
 
 /**
  * Does one action.
@@ -6006,10 +6099,13 @@ function ws_scheduled_change_held($viewer, $channel_id, $action, $input = null)
  */
 function ws_scheduled_completes_form($action)
 {
+    if (((string) ($action['type'] ?? '') !== 'change') || ((string) ($action['record'] ?? '') !== 'form')) {
+        return false;
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
 
-    return ((string) ($action['type'] ?? '') === 'change')
-        && ws_change_form_finishes($action['record'] ?? '', $action['action'] ?? 'update', (array) ($action['fields'] ?? array()));
+    return ws_change_form_finishes($action['record'] ?? '', $action['action'] ?? 'update', (array) ($action['fields'] ?? array()));
 }
 
 /**

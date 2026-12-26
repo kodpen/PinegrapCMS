@@ -4048,6 +4048,7 @@
     "Completed orders without an invoice": "Pedidos completados sin factura",
     "Completed the course {var:1}": "Completó el curso {var:1}",
     "Completing a form sends its e-mails, as it does for a single form. A form with an empty required field is left as it is.": "Completar un formulario envía sus correos, igual que con un solo formulario. Un formulario con un campo obligatorio vacío se deja como está.",
+    "Completing a submitted form writes to people, so a person approves it: use a flow with a “Change a record” box and choose the channel it asks in.": "Completar un formulario enviado escribe a personas, así que lo aprueba una persona: use un flujo con un cuadro “Cambiar un registro” y elija el canal en el que pregunta.",
     "Completing a submitted form writes to people, so a person does it: on the submission's own screen or with the button on a card.": "Completar un formulario enviado escribe a personas, por eso lo hace una persona: en la propia pantalla del envío o con el botón de una tarjeta.",
     "Completing a submitted form writes to people, so it is not done at once: you are asked to approve it in this channel first.": "Completar un formulario enviado escribe a personas, por eso no se hace enseguida: antes se le pide que lo apruebe en este canal.",
     "Completing a submitted form writes to people, so you are asked to approve it first: choose the channel to ask in.": "Completar un formulario enviado escribe a personas, por eso antes se le pide su aprobación: elija el canal donde preguntar.",
