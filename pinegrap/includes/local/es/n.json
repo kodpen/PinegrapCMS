@@ -2966,7 +2966,7 @@
     "No shipping zone yet, so nothing can be shipped": "Aún no hay zona de envío, así que no se puede enviar nada",
     "No shore power": "Sin corriente en muelle",
     "No short link was imported: {var:1} line(s) skipped because a short link has the name already, {var:2} line(s) could not be used.": "No se importó ningún enlace corto: se omitieron {var:1} línea(s) porque un enlace corto ya tiene ese nombre, y {var:2} línea(s) no se pudieron usar.",
-    "No shortlist yet: apply the cut on the Applications tab, or show the whole round.": "Aún no hay preselección: aplique el corte en la pestaña Solicitudes o muestre toda la ronda.",
+    "No shortlist yet: apply the cut on the Applications tab, or show the whole round.": "Aún no hay preselección: aplique el umbral en la pestaña Solicitudes o muestre toda la ronda.",
     "No show planned here yet. Join the mailing list to hear about new dates first.": "Aún no hay conciertos previstos aquí. Únase a la lista de correo para enterarse antes de las fechas nuevas.",
     "No shows played yet.": "Aún no se ha tocado ningún concierto.",
     "No shuffle, no skipping: every record played from the first track to the last.": "Sin orden aleatorio ni saltos: cada disco suena de la primera pista a la última.",
