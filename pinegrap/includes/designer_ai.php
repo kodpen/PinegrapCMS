@@ -5301,8 +5301,13 @@ function pg_design_ai_dismiss($user, $id)
         return array('ok' => false, 'error' => lang('This proposal is closed.'), 'proposal' => null);
     }
 
+    // Applied in the meantime, it stays applied.
     db("UPDATE design_proposals SET status = 'dismissed', decided_by = '" . (int) $user['id'] . "', decided_at = '" . time() . "'
-        WHERE id = '" . (int) $row['id'] . "'");
+        WHERE id = '" . (int) $row['id'] . "' AND status IN ('pending', 'stale')");
+
+    if (mysqli_affected_rows(db::$con) < 1) {
+        return array('ok' => false, 'error' => lang('This proposal is closed.'), 'proposal' => null);
+    }
 
     return array('ok' => true, 'error' => '', 'proposal' => pg_design_ai_proposal_present(pg_design_ai_proposal($row['id'])));
 }

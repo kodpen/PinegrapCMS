@@ -10,8 +10,11 @@ module: privacy_own_notes
 - A shared note stays; its writer is shown as "Former member" once the account is gone, as no name is stored in the note. "Hand over the work" gives no notes; a note moved by "Move to this channel" stays, as it is the channel's and its members work in it.
 - Notes have no bin: the delete is final. "Erase personal data" names the number under "Own Workspace notes" before it is confirmed.
 
+- An account's deletion takes the same notes (`account-own-workspace-rows.md`).
+
 ## What goes with a note?
 - Its versions, places, blocks and inbox lines (`ws_note_delete_rows()`), the text of what was asked of an assistant in it (`ws_ai_requests`), and the files in its folder that nothing uses by id or by name. A file in use stays, open to an administrator alone (`platform/deleted-place-keeps-file-rule.md`).
+- They go before the note's own row, so an erasure finished later finds them again (core/privacy-erasure-can-be-finished.md).
 - The account's note lock, import marks, shares given to it and groups nobody else sees go too; a group it shared stays.
 
 ## What does the export list?

@@ -16,7 +16,7 @@ module: picture_drawing_3d, agent_guide_3d
 
 ## What is refused, and with which code?
 - The checks, limits and sentences are the assistants' (`ws_canvas_ai_drawing_shut()`, `_order()`, `_waited()`, `ws_api_claude_drawing_refusal()`).
-- 403 `drawing_off` on all of them while `pg_drawing_3d_offered()` says no; 429 `quota_exceeded` (the day, or the applications' share of it, `platform/drawing-3d-applications-share.md`; the guide, a state and a picture are still read); 429 `rate_limited` past 30 orders a minute of one application, a number of its own beside the people's; 422 for a recipe; 503 when the service is away.
+- 403 `drawing_off` on all of them while `pg_drawing_3d_offered()` says no; 429 `quota_exceeded` (the day, `api-3d-draft-day-number.md`, or the applications' share of it, `platform/drawing-3d-applications-share.md`; the guide, a state and a picture are still read); 429 `rate_limited` past 30 orders a minute of one application, a number of its own beside the people's; 422 for a recipe; 503 when the service is away.
 - A rehearsal reads the call and what the site keeps; it asks the service nothing, counts nothing.
 
 ## Are they MCP tools?
@@ -32,4 +32,4 @@ module: picture_drawing_3d, agent_guide_3d
 
 Tests: `tests/api_drawing_3d_test.php`.
 
-Related: docs/memory/api/api-file-drawings.md, docs/memory/platform/drawing-3d-client.md, docs/memory/workspace/assistant-claude-3d-drawings.md
+Related: docs/memory/api/api-3d-draft-day-number.md, docs/memory/api/api-file-drawings.md, docs/memory/platform/drawing-3d-client.md, docs/memory/workspace/assistant-claude-3d-drawings.md

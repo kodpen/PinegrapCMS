@@ -63,6 +63,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_answers.php');
 // The block "Proof" of each line.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_panel.php');
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+
 // Handle Parasut API actions submitted from the order detail page.
 if (isset($_POST['parasut_action'])) {
     validate_token_field();
@@ -767,10 +769,16 @@ if (!$_POST) {
         }
     }
 
+    // Of a contact's accounts one holds a counter sale's rights: the row names
+    // it when the contact has more than one.
+    $sale_account = $order_is_local ? pg_order_view_sale_account($contact_id, $order_customer_id) : null;
+    $output_sale_account = pg_order_view_sale_account_html($sale_account, ($sale_account !== null) && pg_can_open_user($user, $sale_account['user_role']));
+
     $output_customer_rows = $output_new_links . pg_order_view_kv(lang('Email'), pg_privacy_is_person_token($billing_email_address) ? h(pg_privacy_shown_address($billing_email_address, 'words')) : (((string) $billing_email_address !== '') ? '<span id="pg_order_email">' . h($billing_email_address) . '</span> <span class="pg-copy">' . pg_copy_button($billing_email_address, lang('Copy the e-mail address'), 'pg_order_email') . '</span>' : ''))
         . pg_order_view_kv(lang('Phone'), pg_phone_call_link($billing_phone_number))
         . pg_order_view_kv(lang('Fax'), h($billing_fax_number))
         . ((($username != '') && !$order_is_local) ? pg_order_view_kv(lang('User'), $output_order_user) : '')
+        . pg_order_view_kv(lang('User'), $output_sale_account)
         . pg_order_view_kv(MEMBER_ID_LABEL, h($member_id))
         // Nobody is asked at the counter, and the address is the till's.
         . ($order_is_local ? '' : pg_order_view_kv(lang('Opt-In'), $opt_in) . pg_order_view_kv(lang('IP Address'), h($ip_address)));

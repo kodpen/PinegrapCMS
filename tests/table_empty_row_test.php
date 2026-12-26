@@ -45,3 +45,11 @@ function test_table_empty_row_is_what_the_erp_lists_use()
 		pg_assert_same(0, preg_match('/<td colspan="[^>]*text-center/', $source), $file . ': no row of its own');
 	}
 }
+
+function test_table_empty_row_on_an_application_programme()
+{
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/edit_application_program.php');
+
+	pg_assert_same(2, substr_count($source, 'pg_table_empty_row('), 'Applications and Decisions');
+	pg_assert_same(0, preg_match('/<td colspan="[^>]*py-7/', $source), 'no row of its own');
+}

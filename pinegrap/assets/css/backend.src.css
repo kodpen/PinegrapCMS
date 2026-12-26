@@ -6027,6 +6027,11 @@ body.toolbar {
   body.pg-assistant-open .software-content {
     margin-right: clamp(18rem, 24vw, 22.5rem);
   }
+  /* The Workspace with a panel of its own open and no room for both: the
+     column lies over the page (bindColumn() in workspace.js). */
+  body.pg-assistant-open.pg-assistant-over .software-content {
+    margin-right: 0;
+  }
 }
 /* While a modal window is open the column lives in it (pg_assistant_panel.js
    place()), above its backdrop. Docked, the window keeps to the screen left
@@ -6041,6 +6046,16 @@ body.toolbar {
 @media (max-width: 1199.98px) {
   .pg-assistant {
     --pg-assistant-w: 22.5rem;
+  }
+}
+/* In the Workspace's flow layer, which fills the screen: docked, the layer's
+   bar and its canvas keep to the left of the column. */
+@media (min-width: 1200px) {
+  .ws-flow-layer.pg-assistant-host:has(> .pg-assistant:not([hidden])) {
+    padding-right: clamp(18rem, 24vw, 22.5rem);
+  }
+  .ws-flow-layer > .pg-assistant {
+    top: 0;
   }
 }
 @media (max-width: 767.98px) {
@@ -6060,7 +6075,7 @@ body.toolbar {
   padding: 0 8px 0 16px;
   box-shadow: inset 0 -1px 0 var(--pg-border-color);
 }
-/* The title takes the room, so Open in Workspace, More and Close stand at
+/* The title takes the room, so the switch, More and Close stand at
    the column's right edge; .pg-title-status's own margin: 0 comes later in
    this sheet, hence the head's selector. The icon buttons share one size
    and the head's centre line, More's menu wrapper included. */
@@ -6514,11 +6529,18 @@ body.toolbar {
 }
 /* The line's menu (a right click, a long press, the menu key, the bar's
    picker): the look's menu, placed where it was asked, the emoji row on
-   top; above the Assistant column, as the Workspace's own menu. */
+   top. It stands in the window the talk sits in (floatHost() in
+   pg_assistant_talk.js); the z-index only lifts it over that window's own
+   parts, as the Workspace's own menu. */
 .pg-assistant-ctx.menu {
   position: fixed;
   z-index: 1095;
   max-width: 19rem;
+}
+/* A longer language's words go on in a second line, inside the box. */
+.pg-assistant-ctx .menu-item {
+  white-space: normal;
+  text-align: start;
 }
 .pg-assistant-ctx-emoji {
   display: flex;
@@ -6748,6 +6770,16 @@ body.toolbar {
   outline: 2px solid var(--pg-accent);
   outline-offset: 2px;
 }
+/* In the box's place in an old talk nothing can be asked in any more: why,
+   and the picker of the other assistants. */
+.pg-assistant-closed {
+  padding: 10px 12px;
+  border: 1px solid var(--pg-border-color);
+  border-radius: 16px;
+}
+.pg-assistant-closed > p {
+  margin: 0 0 6px;
+}
 .pg-assistant-hint {
   display: flex;
   align-items: center;
@@ -6878,6 +6910,32 @@ body.toolbar {
   margin: 4px 0 0;
   overflow-wrap: anywhere;
 }
+/* What a yes does, under the title. */
+.pg-assistant-card p.pg-assistant-card-does {
+  margin: 0 0 4px;
+}
+/* Decided: one quiet line without a frame; its arrow opens what was asked. */
+.pg-assistant-card.is-decided {
+  padding: 0;
+}
+/* A long name wraps inside its own part: the ways and the arrow stay beside
+   it, on the line. */
+.pg-assistant-card.is-decided > p.pg-assistant-card-done {
+  flex-wrap: nowrap;
+  margin: 0;
+}
+.pg-assistant-card.is-decided > p.pg-assistant-card-done > :not(span) {
+  flex: none;
+}
+.pg-assistant-card-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 12px;
+}
+.pg-assistant-card-body[hidden] {
+  display: none;
+}
 /* Filled first, quiet second, the ghost at the right; it wraps in a
    narrow column. */
 .pg-assistant-card-foot {
@@ -6983,8 +7041,7 @@ body.toolbar {
   align-items: center;
   gap: 6px;
 }
-/* A job's leave: its card asks above the first proposal; once given, one
-   quiet line with Take it back. */
+/* A job's leave: its card asks above the first proposal. */
 .pg-assistant-leave .pg-assistant-card-title .bi {
   color: var(--pg-accent);
 }
@@ -7066,9 +7123,24 @@ body.toolbar {
 }
 .pg-assistant-who {
   position: relative;
+  min-width: 0;
+  max-width: 100%;
+}
+/* A long name ends in dots and never presses the round button. */
+.pg-assistant-who > span,
+.pg-assistant-pick > span {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-assistant-who .pg-assistant-face,
+.pg-assistant-who ~ .pg-assistant-send {
+  flex: none;
 }
 .pg-assistant-pick {
   display: inline-flex;
+  min-width: 0;
   align-items: center;
   gap: 7px;
   height: 28px;
@@ -7093,7 +7165,9 @@ body.toolbar {
   position: absolute;
   bottom: calc(100% + 6px);
   left: 0;
+  overflow-y: auto;
   min-width: 15rem;
+  max-height: min(24rem, 50vh);
   margin: 0;
   padding: 4px;
   list-style: none;
@@ -17733,40 +17807,6 @@ html[data-bs-theme="dark"] .ws-group-icon {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* A talk with an assistant in the conversation's place: the head's
-   picture and name over the lock and "Only you see this"; the talk the
-   panel's Assistant draws (.pg-assistant-*), as wide as a channel's
-   message box, its writing box at the foot. */
-.ws-assistant-heading {
-  display: flex;
-  align-items: center;
-  gap: .5rem;
-  min-width: 0;
-  margin: 0;
-}
-.ws-assistant-head-face {
-  flex: none;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-}
-.ws-assistant-private {
-  display: inline-flex;
-  align-items: center;
-  gap: .25rem;
-}
-.ws-assistant-talk {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  width: 100%;
-  max-width: 52rem;
-  min-height: 0;
-  margin: 0 auto;
-}
-.ws-assistant-talk .pg-assistant-foot {
-  padding-bottom: 14px;
-}
 .ws-menu-side .ws-assistant-face img {
   border-radius: 50%;
 }
@@ -20789,8 +20829,18 @@ button.pg-pill:disabled {
 }
 .ws-poll-other {
   display: flex;
+  flex-wrap: wrap;
   gap: .4rem;
   padding-left: 1.6rem;
+}
+.ws-poll-other > .ws-words {
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* The sentence of an anonymous poll takes the line under the field. */
+.ws-poll-other-shown {
+  flex: 1 0 100%;
+  margin-top: 0;
 }
 /* The words of "Other" (wordsField()): a box as high as the row's other
    fields that grows with its lines to four, then scrolls. Send stays at its
@@ -20812,6 +20862,14 @@ textarea.pg-input.ws-words {
 .ws-words + .pg-button {
   align-self: flex-end;
   margin-bottom: 2px;
+}
+/* An anonymous poll's words have no name to tell one from the next. */
+.ws-poll-word-alone {
+  padding-inline-start: .5rem;
+  border-inline-start: 2px solid var(--pg-border-color);
+}
+.ws-poll-word-alone + .ws-poll-word-alone {
+  margin-top: .2rem;
 }
 /* What was written on "Other" keeps its lines where it is read whole. */
 .ws-poll-word,
@@ -37256,6 +37314,10 @@ a.ws-tag-card-head:focus-visible span {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
+.ws-task-time-row .ws-task-time-rate {
+    flex: 0 0 6rem;
+    width: 6rem;
+}
 .ws-task-time-total {
     text-align: end;
     font-size: .8rem;
@@ -39065,6 +39127,13 @@ html.ws-flow-layer-on body {
   align-items: center;
   margin-bottom: var(--ws-space-1);
 }
+/* A condition: the field's name has the line, the comparison goes under it. */
+.wsf-constant.wsf-where {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.wsf-where > :last-child {
+  grid-column: 1 / -1;
+}
 .wsf-readonly .pgc-node {
   cursor: pointer;
 }
@@ -40019,6 +40088,8 @@ html[data-bs-theme="dark"] .wsf-tone-text-2 { --wsf-tone: #f0c060; }
 .wsf-outline-reads {
   margin: var(--ws-space-1) 0 var(--ws-space-2);
   color: var(--pg-fg-2);
+  /* A list a box gave is one long word. */
+  overflow-wrap: anywhere;
 }
 .wsf-outline-read-icon {
   margin-right: var(--ws-space-1);

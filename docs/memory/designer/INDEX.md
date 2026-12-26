@@ -43,7 +43,7 @@
 - assistant-tab-elsewhere-links.md: The Studio's Assistant tab, under a line asked elsewhere: "Decide it in the Workspace." for a waiting card, the pieces it does not draw by kind, and "Open in Workspace"
 - assistant-tab-hunt.md: Bug hunt of the Studio's Assistant tab (2026-12-12): reader's place, every waiting request carried on, the saved assistant, page switch, Apply all; what read clean and was left
 - assistant-tab-show-earlier.md: "Show earlier" in the Studio's Assistant tab: the quiet row above the oldest line of the talk, ai_earlier reads the 20 lines before it with their cards, the row stays while more are left [decision: decisions-made-product-215.md]
-- assistant-talk-page-design.md: A page's content or design asked in the panel's or the Workspace's talk runs as the Studio's request; its card there with Apply, Open in the Studio, Dismiss, Take back
+- assistant-talk-page-design.md: A page's content or design asked in the panel's or the Workspace's talk runs as the Studio's request; its card there with Apply, Open in the Studio, Dismiss, Undo
 - attrs-panel-undo.md: Undo steps of the designer's Attributes panel text fields (id, prop-bound attributes, custom attribute name and value) and when its style row is written
 - audience-conditions-hunt.md: Bug hunt of the audience conditions on page elements (2026-12-19, #16959): what was fixed, what read clean (tokens, cache copies, editor list), what was left
 - audience-conditions.md: Audience conditions on page elements: the __audience_* tokens, the pg_ret cookie, personal or per country/device copies in the page cache, the editor list [decision: decisions-made-product-23.md]
@@ -255,6 +255,7 @@
 - custom-form-fee-ended.md: A form fee that went back (refunded or cancelled order): what Edit Submitted Form, the Paid field of the form views and the submissions API (paid, fee_ended) say; part refund, restore
 - custom-form-fee-gives.md: What a form with a fee gives (membership, group, folder, key code, volunteer application), it gives when the payment is recorded: where it waits, to whom and how it is given once [decision: here]
 - custom-form-fee-record-deleted.md: Deleting a submitted form whose fee order is unpaid: the order goes with it, what stays, the question and its e-mail switch, what each door does, a payment that comes for a deleted record [decision: here]
+- custom-form-fee-taken-back.md: A form fee whose order had Take Back Payment Received reads Unpaid on every screen, filter and in the API; what a record reads once its fee order is deleted (form_fee_ended_<order id>)
 - custom-form-field-name-fold.md: The designer's Field name box refuses a name another field of the form has as the database compares it (no case, no diacritics), through _cfNameFold() (#11453)
 - custom-form-field-rules.md: Visitor rules of a designed form field (form_fields.rules, step 11.0.135, PR #3737): "Not before today" and "Required when", where they are written and checked, the staff exemption, Cafe and Clinic. [decision: decisions-made-product-9.md]
 - custom-form-finished-later.md: A site form saved for later and finished by its sender gives and charges what one sent in one go does, once; what "once" is read from, the fee, staff's finish, what is left out [decision: decisions-made-product-344.md]
@@ -893,6 +894,7 @@
 - designer-content-translation.md: Which texts of a designer node enter the site translation (pg_tr_node_fields()), visible text kept in an underscore prop such as _labelDetail, and form records translated through translate_records.
 - designer-corner-box.md: Style › Border and corner's corners as one drawing (DP7b, #10633): sides, all corners, each corner as the browser rounds it, Shift and Alt, what it writes (today's radius classes) and reads
 - designer-custom-spacing-hunt.md: Bug hunt of the designer's spacing in a design without Bootstrap (Spacing box, canvas bands, layout lines, Measure): what was fixed, what read clean, what was left
+- designer-dark-windows.md: How a dark window of the Page Design Studio gets its look (sd-settings-modal-dark with sd-modal-content, or sd-chrome-dialog), why the header was white with pale text (#21250), the test
 - designer-dialog-opener.md: A Modal or Offcanvas from the Components tab comes with the button that opens it (_sdPlaceDialogOpener); copy, paste and delete of the pair; issue #15350 [decision: here]
 - designer-document-to-page-drawing.md: The drawing of the "From a document" start (`document-to-page.md`): boards F1 what opens it, F2 the form, F3 the sections as rows
 - designer-document-to-page-rows-drawing.md: The "From a document" drawing, boards F4 to F6: a row's kind list, opened words, left out, moved; "Sort it for me" proposals (FD4); busy, refusals, cut short, 390 px

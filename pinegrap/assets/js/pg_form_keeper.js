@@ -45,6 +45,16 @@
     // How far the start of the page that answers a send may lie from it.
     var SEND_MS = 10000;
 
+    // Whether a press on a form that was sent just before is held back.
+    //   it: {until, pressed}, pressed the button a form nobody had changed was
+    //       sent by, null for one with typed work
+    // Typed work goes once, whichever button sends it: "Save" and "Save &
+    // Continue" would make two records. Without any, each button asks for
+    // something of its own (the download of one backup, then of another).
+    function holds(it, button, now) {
+        return (now < it.until) && !(it.pressed && button && (it.pressed !== button));
+    }
+
     // Whether a control's value counts as the person's work.
     //   control: {name, type, id, disabled}
     //   edited:  whether a rich text or code editor holds the control's text
@@ -264,7 +274,7 @@
     }
 
     var rules = {
-        HOLD_MS: HOLD_MS, tellsError: tellsError, markOf: markOf, sentMark: sentMark, refusedForms: refusedForms, answersSend: answersSend,
+        HOLD_MS: HOLD_MS, holds: holds, tellsError: tellsError, markOf: markOf, sentMark: sentMark, refusedForms: refusedForms, answersSend: answersSend,
         counts: counts, read: read, snapshot: snapshot, decide: decide, heard: heard
     };
 
@@ -296,7 +306,7 @@
         var it = kept.get(form);
 
         if (!it) {
-            it = { baseline: null, mark: null, sent: false, refused: false, asking: false, until: 0, keyed: new WeakSet() };
+            it = { baseline: null, mark: null, sent: false, refused: false, asking: false, until: 0, pressed: null, keyed: new WeakSet() };
             kept.set(form, it);
         }
 
@@ -673,12 +683,13 @@
             return;
         }
 
-        if (it.asking || (Date.now() < it.until)) {
+        if (it.asking || holds(it, e.submitter, Date.now())) {
             e.preventDefault();
             return;
         }
 
         if (!stateUrl || !changed(form)) {
+            it.pressed = changed(form) ? null : (e.submitter || null);
             leaves(form);
             it.until = Date.now() + HOLD_MS;
             return;
@@ -692,6 +703,7 @@
 
             if (what === 'send') {
                 it.until = Date.now() + HOLD_MS;
+                it.pressed = null;
                 deliver(form, e.submitter);
                 return;
             }

@@ -85,7 +85,7 @@
     var CARD_GAP = 24;
     // The label of each kind of template setting (ws_flow_template_setting_types()).
     var SETTINGS = { channel: 'fl_tpl_set_channel', person: 'fl_tpl_set_person', time: 'fl_tpl_set_time', url: 'fl_tpl_set_url', address: 'fl_tpl_set_address', table: 'fl_tpl_set_table', text: 'fl_tpl_set_text',
-        page: 'fl_records_page', group: 'fl_tpl_set_group', subject: 'fl_email_subject', day: 'fl_tpl_set_day', form: 'fl_tpl_set_form', cells: 'fl_tpl_set_cells' };
+        page: 'fl_records_page', group: 'fl_tpl_set_group', subject: 'fl_email_subject', day: 'fl_tpl_set_day', form: 'fl_tpl_set_form', cells: 'fl_tpl_set_cells', roles: 'fl_tpl_set_roles' };
     var SAVE_DELAY = 1500;
     // Browsers refuse a keepalive request body over 64 KiB; the action and
     // the token ride on top of the draft.
@@ -169,6 +169,7 @@
         row_get: { name: 'fl_kind_row_get', group: 'system', into: true, out: ['done', 'failed'] },
         rows_get: { name: 'fl_kind_rows_get', group: 'system', into: true, out: ['done', 'failed'] },
         record_get: { name: 'fl_kind_record_get', group: 'system', into: true, out: ['done', 'failed'] },
+        records_find: { name: 'fl_kind_records_find', group: 'system', into: true, out: ['done', 'failed'] },
         list_records: { name: 'fl_kind_list_records', group: 'system', into: true, out: ['done', 'failed'] },
         contact_group: { name: 'fl_kind_contact_group', group: 'system', into: true, out: ['done', 'failed'] },
         // A classifying Pinegrap AI box leaves on its named outcomes instead
@@ -266,6 +267,7 @@
         ['row_get', 'fl_kind_row_get'],
         ['rows_get', 'fl_kind_rows_get'],
         ['record_get', 'fl_kind_record_get'],
+        ['records_find', 'fl_kind_records_find'],
         ['list_records', 'fl_kind_list_records'],
         ['contact_group', 'fl_kind_contact_group'],
         ['ai', 'fl_kind_ai'],
@@ -317,7 +319,7 @@
 
     // The boxes listed under Records and tables in the palette; on the
     // canvas they keep the system group's colour (KINDS).
-    var PALETTE_RECORDS = ['change', 'contact_group', 'record_get', 'list_records', 'row_add', 'row_get', 'row_set', 'rows_get'];
+    var PALETTE_RECORDS = ['change', 'contact_group', 'record_get', 'records_find', 'list_records', 'row_add', 'row_get', 'row_set', 'rows_get'];
 
     // The palette's groups folded at first: the steps used less often and
     // the values.
@@ -1112,6 +1114,10 @@
             return recordGetMeta(node);
         }
 
+        if (node.kind === 'records_find') {
+            return recordsFindMeta(node);
+        }
+
         if (node.kind === 'list_records') {
             return recordsMeta(node);
         }
@@ -1236,9 +1242,6 @@
     //            its name is changed (the layer's title)
     //   home     with single and no flow: the channel a new flow is made
     //            with as its home (Add › Flow in a channel's composer)
-    //   onAssistant  called with { text, examples } by New flow's card that
-    //            opens the assistant: the screen beneath the layer opens
-    //            the talk with that guide
     // Returns { destroy(), flush() }, null without the Workspace kit:
     // destroy() stops the run's looks and the timers, saves what is unsaved
     // and empties root, giving the save's promise; flush() saves what is
@@ -1289,7 +1292,7 @@
         });
         mountState();
         state.screen = true;
-        state.mounted = { root: root, single: !!options.single, onClose: (typeof options.onClose === 'function') ? options.onClose : null, onShow: (typeof options.onShow === 'function') ? options.onShow : null, onAssistant: (typeof options.onAssistant === 'function') ? options.onAssistant : null, home: options.single ? (parseInt(options.home, 10) || 0) : 0, instance: instance, ready: !!FL.ready };
+        state.mounted = { root: root, single: !!options.single, onClose: (typeof options.onClose === 'function') ? options.onClose : null, onShow: (typeof options.onShow === 'function') ? options.onShow : null, home: options.single ? (parseInt(options.home, 10) || 0) : 0, instance: instance, ready: !!FL.ready };
         K.clear(root);
 
         if (!FL.ready) {
@@ -2683,10 +2686,9 @@
     }
 
     // The card that opens the assistant: its talk gets the guide of a new
-    // flow and three examples that fill its field (pgAssistantPanel.guide());
-    // in a layer over a channel the screen beneath opens the talk
-    // (mount()'s onAssistant). Whoever may not ask an assistant, and a site
-    // with none, see the card dimmed with the reason in place of the button.
+    // flow and three examples that fill its field (pgAssistantPanel.guide()),
+    // in a layer over a channel too: the column stands in the layer. Whoever
+    // may not ask an assistant, and a site with none, see the card dimmed with the reason in place of the button.
     // The card holds no field: a flow is asked for in one place.
     function aiStartCard() {
         var start = FL.ai_start;
@@ -2713,12 +2715,8 @@
 
         go.setAttribute('data-refocus', 'tpl-ai');
         go.addEventListener('click', function () {
-            var guide = { text: t('fl_ai_start_guide'), examples: start.examples || [] };
-
-            if (state.mounted && state.mounted.onAssistant) {
-                state.mounted.onAssistant(guide);
-            } else if (window.pgAssistantPanel) {
-                window.pgAssistantPanel.guide(guide, go);
+            if (window.pgAssistantPanel) {
+                window.pgAssistantPanel.guide({ text: t('fl_ai_start_guide'), examples: start.examples || [] }, go);
             }
         });
         card.appendChild(go);
@@ -3270,7 +3268,9 @@
     // reaches (ws_flow_row_tables()): only those whose rows they may change
     // once one of its boxes adds or changes rows, as the server refuses any
     // other (ws_flow_template_table_refusal()). A template that asks which
-    // answer goes into which column needs a record link column besides.
+    // answer goes into which column needs a record link column besides, one
+    // that asks which column is which a column for each
+    // (ws_flow_template_roles_tables(), the template's tables).
     function setupTables(template, setting) {
         var kinds = {};
 
@@ -3281,7 +3281,7 @@
         var answered = asksAnswers(template);
 
         return stepLists().tables.filter(function (table) {
-            return (!writes || !!table.edit) && (!answered || (!!answerLinkColumn(table.columns, {}) && !!answerColumns(table).length));
+            return (!writes || !!table.edit) && (!template.tables || (template.tables.indexOf(table.id) !== -1)) && (!answered || (!!answerLinkColumn(table.columns, {}) && !!answerColumns(table).length));
         });
     }
 
@@ -3372,16 +3372,126 @@
         return box;
     }
 
-    // panel holds the drawn control of the answers' columns, which follow
-    // the form and the table.
+    // The column or choice each role of a template stands at in a table: the
+    // one it stood at before, while the table has it or one of the same name;
+    // else, for a role never answered, the one named as the role is, or the
+    // only one of a type no other role takes. A role left out is asked.
+    // before: role => { value, name }, role => value given back.
+    function rolesAt(roles, before, columns) {
+        var at = {};
+        var used = {};
+
+        roles.forEach(function (role) {
+            var column = role.of && columns.filter(function (item) { return item.id === at[role.of]; })[0];
+            var offered = roleOffers(role, columns, column).filter(function (item) { return !used[(role.of || '') + ':' + item.value]; });
+            var was = before[role.key];
+            var named = function (name) { return offered.filter(function (item) { return K.foldText(item.name) === K.foldText(name); })[0]; };
+            var found;
+
+            if (was) {
+                found = offered.filter(function (item) { return (item.value === was.value) && (item.name === was.name); })[0] || named(was.name);
+            } else {
+                var rivals = roles.filter(function (item) { return !role.of && !item.of && item.types.some(function (type) { return role.types.indexOf(type) !== -1; }); });
+
+                found = named(role.label) || (((offered.length === 1) && (rivals.length === 1)) ? offered[0] : null);
+            }
+
+            if (found) {
+                at[role.key] = found.value;
+                used[(role.of || '') + ':' + found.value] = true;
+            }
+        });
+
+        return at;
+    }
+
+    // What a role may be answered with: the columns of its types, or the
+    // choices of the status column given for the role it hangs on.
+    function roleOffers(role, columns, column) {
+        if (role.of) {
+            return ((column && column.options && column.options.choices) || []).map(function (choice) { return { value: choice.key, name: choice.label }; });
+        }
+
+        return columns.filter(function (item) { return role.types.indexOf(item.type) !== -1; }).map(function (item) { return { value: item.id, name: item.name }; });
+    }
+
+    // Which column is which: a list of the table's columns for each role,
+    // and of the status column's choices for the roles that are one of them,
+    // drawn again as another table or status column is chosen.
+    function setupRoles(setting, answers) {
+        var box = el('div', 'wsf-setup-cells');
+        var chosen = {};
+        var draw = function (focus) {
+            var table = stepLists().tables.filter(function (item) { return item.id === answers.table; })[0];
+            var columns = (table && table.columns) || [];
+
+            K.clear(box);
+            answers.roles = {};
+
+            if (!table) {
+                box.appendChild(el('div', 'pg-field-help', t('fl_tpl_roles_first')));
+                return;
+            }
+
+            answers.roles = rolesAt(setting.roles, chosen, columns);
+            setting.roles.forEach(function (role) {
+                var column = role.of && columns.filter(function (item) { return item.id === answers.roles[role.of]; })[0];
+                var offered = roleOffers(role, columns, column);
+                var keep = function (value) {
+                    var item = offered.filter(function (one) { return String(one.value) === String(value); })[0];
+
+                    chosen[role.key] = item || { value: '', name: '' };
+                };
+                var pick = K.select([['', t(role.of ? 'fl_tpl_roles_choice' : 'fl_tpl_roles_column')]].concat(offered.map(function (item) {
+                    return [String(item.value), item.name];
+                })), String(answers.roles[role.key] || ''));
+
+                if (answers.roles[role.key]) {
+                    keep(answers.roles[role.key]);
+                }
+
+                pick.setAttribute('data-role', role.key);
+                pick.addEventListener('change', function () {
+                    keep(pick.value);
+
+                    // Its choices follow a status column.
+                    if (setting.roles.some(function (item) { return item.of === role.key; })) {
+                        draw(role.key);
+                    } else if (chosen[role.key].name === '') {
+                        delete answers.roles[role.key];
+                    } else {
+                        answers.roles[role.key] = chosen[role.key].value;
+                    }
+                });
+                box.appendChild(field(role.label, pick));
+
+                if (focus === role.key) {
+                    pick.focus();
+                }
+            });
+        };
+
+        box.setAttribute('role', 'group');
+        box.setAttribute('aria-label', t(SETTINGS.roles));
+        box.tabIndex = -1;
+        box.redraw = function () { draw(''); };
+        box.redraw();
+
+        return box;
+    }
+
+    // panel holds the drawn controls that name the table's columns, which
+    // follow the form and the table.
     function setupControl(setting, answers, template, panel) {
         var type = setting.type;
         var value = settingValue(setting);
         var control;
         var followed = function () {
-            if (panel.cells) {
-                panel.cells.redraw();
-            }
+            [panel.cells, panel.roles].forEach(function (drawn) {
+                if (drawn) {
+                    drawn.redraw();
+                }
+            });
         };
 
         answers[type] = value;
@@ -3430,6 +3540,8 @@
             });
         } else if (type === 'cells') {
             control = panel.cells = setupCells(answers);
+        } else if (type === 'roles') {
+            control = panel.roles = setupRoles(setting, answers);
         } else if (type === 'person') {
             control = el('div', 'wsf-people-list');
             control.setAttribute('role', 'group');
@@ -3486,7 +3598,7 @@
         control.setAttribute('data-setting', type);
 
         // A list page's help says which records a run leaves out.
-        var help = { address: 'fl_email_to_help', page: 'fl_records_only_new_help', table: asksAnswers(template) ? 'fl_tpl_table_link_help' : '' }[type];
+        var help = { address: 'fl_email_to_help', page: 'fl_records_only_new_help', table: template.tables ? 'fl_tpl_table_roles_help' : (asksAnswers(template) ? 'fl_tpl_table_link_help' : '') }[type];
 
         return field(t(SETTINGS[type] || type), control, help ? t(help) : '');
     }
@@ -3496,7 +3608,7 @@
     // checks the answers again (ws_flow_template_setup()).
     function setupPanel(template) {
         var answers = {};
-        var panel = { cells: null };
+        var panel = { cells: null, roles: null };
         var flow = state.flow;
         var error = el('div', 'wsf-setup-error d-none');
         var actions = el('div', 'wsf-setup-actions');
@@ -5189,8 +5301,8 @@
             ? [{ key: 'cells', label: t('fl_rows_cells'), text: config.cells }] : [];
 
         // So do a read's conditions, kept as JSON as the cells are.
-        if (((node.kind === 'row_get') || (node.kind === 'rows_get')) && (typeof config.where === 'string') && config.where) {
-            cells.push({ key: 'where', label: t('fl_rows_where'), text: config.where });
+        if (((node.kind === 'row_get') || (node.kind === 'rows_get') || (node.kind === 'records_find')) && (typeof config.where === 'string') && config.where) {
+            cells.push({ key: 'where', label: t((node.kind === 'records_find') ? 'fl_find_where' : 'fl_rows_where'), text: config.where });
         }
 
         return (VALUE_FIELDS[node.kind] || []).filter(function (item) {
@@ -6097,7 +6209,7 @@
         return PALETTE.filter(function (item) {
             return memberKind(item[0]) && ((item[0] !== 'mcp') || mcp) && (((item[0] !== 'row') && (item[0] !== 'row_get') && (item[0] !== 'rows_get')) || tables)
                 && ((item[0] !== 'no_order') || stepLists().no_order)
-                && ((item[0] !== 'record_get') || (stepLists().reads.length > 0))
+                && (((item[0] !== 'record_get') && (item[0] !== 'records_find')) || (stepLists().reads.length > 0))
                 && ((item[0] !== 'list_records') || (((FL.steps || {}).list_pages || []).length > 0))
                 && ((item[0] !== 'contact_group') || (stepLists().groups.length > 0))
                 && ((item[0] !== 'ai') || stepLists().ai)
@@ -7311,7 +7423,7 @@
         // A For each box gives the fields of an item it names
         // (ws_flow_loop_outputs()).
         if (node.kind === 'for_each') {
-            var named = (/\.rows\}\}\s*$/.test(String(node.config.list || '')) && rowsItemLabels(node)) || {};
+            var named = (/\.(rows|list|sums)\}\}\s*$/.test(String(node.config.list || '')) && rowsItemLabels(node)) || {};
 
             (node.config.fields || []).forEach(function (key) {
                 if (/^[a-z_][a-z0-9_]{0,31}$/.test(key)) {
@@ -7668,12 +7780,14 @@
 
     // Whether a value holds a list a For each box may go through: a
     // webhook's answer, the list an End for each box gathered, the rows a
-    // box read (ws_step_rows_get_list()), or a list column's cell
+    // box read (ws_step_rows_get_list()), the records a box found and their
+    // sums (ws_step_records_find_outputs()), or a list column's cell
     // (ws_flow_row_cell_text()).
     function listValue(source) {
         return ((source.node.kind === 'webhook') && (source.value.key === 'body'))
             || ((source.node.kind === 'for_each_end') && (source.value.key === 'list'))
             || ((source.node.kind === 'rows_get') && (source.value.key === 'rows'))
+            || ((source.node.kind === 'records_find') && ((source.value.key === 'list') || (source.value.key === 'sums')))
             || !!source.value.list;
     }
 
@@ -10151,6 +10265,10 @@
             recordGetFields(box, node);
         }
 
+        if (node.kind === 'records_find') {
+            recordsFindFields(box, node);
+        }
+
         if (node.kind === 'list_records') {
             recordsFields(box, node);
         }
@@ -10319,7 +10437,7 @@
             flush().then(function () {
                 return K.api('ws_flow_box_try', { flow_id: flow.id, node_id: node.id, run_id: Number(runs.value) || 0 });
             }).then(function (data) {
-                drawTry(out, data.try || {});
+                drawTry(out, data.try || {}, node);
             }).catch(function (error) {
                 out.appendChild(el('div', 'fg-danger', (error && error.message) || t('error_generic')));
             }).then(function () {
@@ -10336,7 +10454,7 @@
     // The answer of ws_flow_box_try in words: what the box would do, why it
     // would fail, its texts filled in, the values left empty, its next times
     // and the arrow it would leave on.
-    function drawTry(out, tried) {
+    function drawTry(out, tried, node) {
         if (tried.said) {
             out.appendChild(el('div', 'fw-semibold text-break', tried.said));
         }
@@ -10346,7 +10464,7 @@
         }
 
         (tried.texts || []).forEach(function (text) {
-            var shown = el('div', 'border rounded-4 p-3 mt-1 text-break', text.text);
+            var shown = el('div', 'border rounded-4 p-3 mt-1 text-break', whereSaid(node, text.text));
 
             shown.style.whiteSpace = 'pre-wrap';
             out.appendChild(shown);
@@ -12970,8 +13088,9 @@
     }
 
     // The conditions a box keeps, a JSON list of column, op and value
-    // (ws_wtable_where_list()); a text it cannot read is none.
-    function whereList(text) {
+    // (ws_wtable_where_list()); a text it cannot read is none. named: the
+    // column is a record field's key, not a table column's number.
+    function whereList(text, named) {
         var list;
 
         try {
@@ -12983,7 +13102,7 @@
         return (Array.isArray(list) ? list : []).filter(function (item) {
             return item && (typeof item === 'object') && !Array.isArray(item);
         }).map(function (item) {
-            return { column: parseInt(item.column, 10) || 0, op: (typeof item.op === 'string') ? item.op : '', value: ((item.value === undefined) || (item.value === null)) ? '' : String(item.value) };
+            return { column: named ? ((typeof item.column === 'string') ? item.column : '') : (parseInt(item.column, 10) || 0), op: (typeof item.op === 'string') ? item.op : '', value: ((item.value === undefined) || (item.value === null)) ? '' : String(item.value) };
         });
     }
 
@@ -13024,7 +13143,8 @@
         var current = String(item.value || '');
 
         if ((column.type === 'status') || (column.type === 'checkbox')) {
-            var choices = (column.type === 'checkbox') ? [['1', t('fl_rows_where_ticked')], ['0', t('fl_rows_where_unticked')]]
+            var choices = (column.type === 'checkbox')
+                ? ((node.kind === 'records_find') ? [['1', t('fl_find_yes')], ['0', t('fl_find_no')]] : [['1', t('fl_rows_where_ticked')], ['0', t('fl_rows_where_unticked')]])
                 : [['', t('fl_rows_where_value')]].concat(((column.options || {}).choices || []).map(function (choice) { return [String(choice.key), choice.label]; }));
 
             if (current && !choices.some(function (choice) { return choice[0] === current; })) {
@@ -13043,27 +13163,61 @@
 
         var help = { money: t('fl_rows_money_help'), date: t(((column.options || {}).time) ? 'fl_rows_time_help' : 'fl_rows_date_help') }[column.type] || '';
 
+        help = ((node.kind === 'records_find') && (column.type === 'number')) ? t('fl_find_number_help') : help;
+
         return valueField(node, t('fl_rows_where_value'), whereShown(column, current), 500, function (text) {
             item.value = whereKept(column, text);
             keep();
         }, false, help);
     }
 
+    // A tried box's conditions in words, a line each: the column's name, the
+    // comparison and the value. Any other text of a box comes back as it is.
+    function whereSaid(node, text) {
+        var finds = !!node && (node.kind === 'records_find');
+
+        if ((!finds && (!node || (node.kind !== 'rows_get'))) || (String(text).charAt(0) !== '[')) {
+            return text;
+        }
+
+        var columns = finds ? ((recordRead(node.config) || {}).where || []) : rowQueryColumns(rowTable(node.config));
+        var operators = stepLists().where.operators;
+
+        return whereList(text, finds).map(function (item) {
+            var column = columns.filter(function (one) { return one.id === item.column; })[0] || { name: '#' + item.column, type: '' };
+            var value = String(item.value || '');
+
+            if ((item.op === 'empty') || (item.op === 'not_empty')) {
+                value = '';
+            } else if (column.type === 'checkbox') {
+                value = finds ? t((value === '0') ? 'fl_find_no' : 'fl_find_yes') : t((value === '0') ? 'fl_rows_where_unticked' : 'fl_rows_where_ticked');
+            } else if (column.type === 'status') {
+                value = (((column.options || {}).choices || []).filter(function (choice) { return String(choice.key) === value; })[0] || { label: value }).label;
+            } else {
+                value = whereShown(column, value);
+            }
+
+            return (column.name + ' ' + (operators[item.op] || item.op) + ' ' + value).trim();
+        }).join('\n') || text;
+    }
+
     // A box's conditions (ws_flow_js_where()): how they join, then each its
     // column, a comparison that column's type takes and, unless it asks for
-    // an empty cell, the value it compares with; at most ten.
+    // an empty cell, the value it compares with; at most ten. A box that
+    // finds records compares its kind's fields, each named by its key.
     function whereFields(box, node) {
         var config = node.config;
-        var table = rowTable(config);
-        var columns = rowQueryColumns(table);
+        var finds = (node.kind === 'records_find');
+        var table = finds ? recordRead(config) : rowTable(config);
+        var columns = finds ? ((table || {}).where || []) : rowQueryColumns(table);
         var info = stepLists().where;
-        var list = whereList(config.where);
+        var list = whereList(config.where, finds);
         var keep = function () {
             config.where = list.length ? JSON.stringify(list) : '';
             refreshNode(node);
         };
 
-        box.appendChild(el('div', 'pg-field-label', t('fl_rows_where')));
+        box.appendChild(el('div', 'pg-field-label', t(finds ? 'fl_find_where' : 'fl_rows_where')));
 
         if (list.length > 1) {
             var join = K.select([['all', t('fl_rows_where_all')], ['any', t('fl_rows_where_any')]], (config.match === 'any') ? 'any' : 'all');
@@ -13073,26 +13227,26 @@
                 config.match = join.value;
                 refreshNode(node);
             });
-            box.appendChild(field(t('fl_rows_where_match'), join));
+            box.appendChild(field(t(finds ? 'fl_find_match' : 'fl_rows_where_match'), join));
         }
 
         list.forEach(function (item, index) {
             var column = columns.filter(function (one) { return one.id === item.column; })[0] || null;
             var ops = column ? (info.types[column.type] || []) : [];
             var wrap = el('fieldset', 'mb-5');
-            var line = el('div', 'wsf-constant');
-            var pick = K.select([[0, t('fl_rows_where_column')]].concat(columns.map(function (one) { return [one.id, one.name]; }))
+            var line = el('div', 'wsf-constant wsf-where');
+            var pick = K.select([[0, t(finds ? 'fl_find_field' : 'fl_rows_where_column')]].concat(columns.map(function (one) { return [one.id, one.name]; }))
                 .concat((item.column && !column) ? [[item.column, '#' + item.column]] : []), item.column || 0);
             var op = K.select(ops.concat(((item.op !== '') && (ops.indexOf(item.op) === -1)) ? [item.op] : []).map(function (key) {
                 return [key, info.operators[key] || key];
             }), item.op);
             var remove = K.button('pg-icon-button pg-icon-button-sm', '', 'bi-x-lg', t('fl_rows_where_remove'));
 
-            pick.setAttribute('aria-label', t('fl_rows_where_column'));
+            pick.setAttribute('aria-label', t(finds ? 'fl_find_field' : 'fl_rows_where_column'));
             pick.setAttribute('data-refocus', 'rows-where-' + node.id + '-' + index);
             pick.disabled = !state.edit;
             pick.addEventListener('change', function () {
-                var next = columns.filter(function (one) { return one.id === (parseInt(pick.value, 10) || 0); })[0] || null;
+                var next = columns.filter(function (one) { return String(one.id) === pick.value; })[0] || null;
                 var takes = next ? (info.types[next.type] || []) : [];
 
                 item.column = next ? next.id : 0;
@@ -13118,8 +13272,8 @@
             });
 
             line.appendChild(pick);
-            line.appendChild(op);
             line.appendChild(remove);
+            line.appendChild(op);
             wrap.appendChild(line);
 
             if (column && (item.op !== 'empty') && (item.op !== 'not_empty')) {
@@ -13143,8 +13297,8 @@
         });
         box.appendChild(add);
 
-        if (!list.length && (node.kind === 'rows_get')) {
-            box.appendChild(el('p', 'small fg-secondary', t('fl_rows_where_none')));
+        if (!list.length && ((node.kind === 'rows_get') || (finds && table))) {
+            box.appendChild(el('p', 'small fg-secondary', t(finds ? 'fl_find_none' : 'fl_rows_where_none')));
         }
     }
 
@@ -13215,11 +13369,17 @@
 
     // The fields of an item of the list a For each box walks, named as its
     // table names them when the list is the rows a box read: the row's id
-    // and number and one per column (ws_step_rows_get_items()); else null.
+    // and number and one per column (ws_step_rows_get_items()), or as the
+    // record's kind names them when it is the records a box found; else null.
     function rowsItemLabels(loop) {
-        var match = /^\{\{node\.([a-z][a-z0-9_]{0,31})\.rows\}\}$/.exec(String((loop.config || {}).list || '').trim());
+        var match = /^\{\{node\.([a-z][a-z0-9_]{0,31})\.(rows|list|sums)\}\}$/.exec(String((loop.config || {}).list || '').trim());
         var source = match ? nodeById(match[1]) : null;
-        var table = (source && (source.kind === 'rows_get')) ? rowTable(source.config) : null;
+
+        if (source && (source.kind === 'records_find')) {
+            return recordsItemLabels(source.config, match[2]);
+        }
+
+        var table = (source && (source.kind === 'rows_get') && (match[2] === 'rows')) ? rowTable(source.config) : null;
 
         if (!table) {
             return null;
@@ -13355,6 +13515,105 @@
             drawSettings();
         });
         box.appendChild(field(words.form || '#', pick, words.help || ''));
+    }
+
+    // Its kind, and how many conditions it has.
+    function recordsFindMeta(node) {
+        var config = node.config;
+        var read = recordRead(config);
+
+        if (!config.record) {
+            return t('fl_record_none');
+        }
+
+        var form = recordForm(config);
+        var name = form ? form.name : (read ? read.label : config.record);
+        var count = whereList(config.where, true).length;
+
+        return count ? t('fl_find_meta', name, count) : name;
+    }
+
+    // The fields of an item of the list a box that finds records gives
+    // (ws_step_records_find_items()), or of its sums, by their names.
+    function recordsItemLabels(config, list) {
+        var read = recordRead(config);
+        var labels = { record_id: t('fl_record_id') };
+
+        if (list === 'sums') {
+            return { currency: t('fl_find_currency'), amount: t('fl_find_amount') };
+        }
+
+        if (!read || (list !== 'list')) {
+            return null;
+        }
+
+        read.outputs.concat((recordForm(config) || {}).outputs || []).forEach(function (item) {
+            if (item.key !== 'found') {
+                labels[item.key] = item.label;
+            }
+        });
+
+        return labels;
+    }
+
+    // A box that finds records: a kind the person reads, its conditions,
+    // which end of the records comes first, how many its list holds and the
+    // amount it sums (ws_step_records_find_normalize()). Its count, list
+    // and sums are offered to the boxes after it (boxValues()).
+    function recordsFindFields(box, node) {
+        var config = node.config;
+        var read = recordRead(config);
+        var most = stepLists().where.limit || 50;
+
+        box.appendChild(listChoice('reads', t('fl_record_kind'), t('fl_find_help'), t('fl_record_kind_pick'), stepLists().reads.map(function (item) {
+            return [item.kind, item.label];
+        }), config.record, 'find-kind-' + node.id, function (value) {
+            config.record = (value === '0') ? '' : value;
+            // Conditions and a sum name the fields of the kind they were made on.
+            config.page_id = 0;
+            config.where = '';
+            config.sum = '';
+            refreshNode(node);
+            drawSettings();
+        }));
+
+        if (config.record === 'form') {
+            recordFormField(box, node);
+        }
+
+        whereFields(box, node);
+
+        var dir = K.select([['desc', t('fl_find_dir_desc')], ['asc', t('fl_find_dir_asc')]], (config.dir === 'asc') ? 'asc' : 'desc');
+        var limit = el('input', 'pg-input pg-input-sm wsf-number');
+        var sums = ((read || {}).sums || []).map(function (item) { return [item.key, item.label]; });
+
+        dir.addEventListener('change', function () {
+            config.dir = dir.value;
+            refreshNode(node);
+        });
+        limit.type = 'number';
+        limit.min = '1';
+        limit.max = String(most);
+        limit.value = String(config.limit || most);
+        limit.addEventListener('input', function () {
+            var typed = parseInt(limit.value, 10);
+
+            config.limit = isNaN(typed) ? most : Math.max(1, Math.min(most, typed));
+            refreshNode(node);
+        });
+        box.appendChild(field(t('fl_find_dir'), dir));
+        box.appendChild(field(t('fl_find_limit'), limit, t('fl_find_limit_help')));
+
+        if (sums.length || config.sum) {
+            var known = sums.some(function (item) { return item[0] === config.sum; });
+            var sum = K.select([['', t('fl_find_sum_none')]].concat(sums, (config.sum && !known) ? [[config.sum, config.sum]] : []), config.sum || '');
+
+            sum.addEventListener('change', function () {
+                config.sum = sum.value;
+                refreshNode(node);
+            });
+            box.appendChild(field(t('fl_find_sum'), sum, t('fl_find_sum_help')));
+        }
     }
 
     // The list pages a records box may read (ws_flow_records_pages()).
@@ -16811,6 +17070,8 @@
             config = { table_id: (listed.length === 1) ? listed[0].id : 0, match: 'all', where: '', sort: 0, dir: 'asc', limit: stepLists().where.limit || 50 };
         } else if (kind === 'record_get') {
             config = { record: '', id: '', page_id: 0 };
+        } else if (kind === 'records_find') {
+            config = { record: '', page_id: 0, match: 'all', where: '', dir: 'desc', limit: stepLists().where.limit || 50, sum: '' };
         } else if (kind === 'list_records') {
             var pages = recordsPages();
 

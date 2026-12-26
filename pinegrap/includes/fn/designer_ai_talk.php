@@ -375,7 +375,7 @@ function pg_design_ai_tab_card_words()
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 
-    return array_intersect_key(pg_assistant_panel_words(), array_flip(array('apply', 'compare', 'dismiss', 'undo', 'apply_all', 'apply_ask', 'dismiss_all', 'cancel',
+    return array_intersect_key(pg_assistant_panel_words(), array_flip(array('apply', 'compare', 'dismiss', 'undo', 'apply_all', 'apply_ask', 'dismiss_all', 'bulk_title', 'bulk_does', 'bulk_dismiss', 'card_open', 'cancel',
         'more_one', 'more', 'rows_all', 'rows_fewer', 'take_out', 'apply_row', 'compare_title', 'field_name', 'before', 'after', 'nothing', 'close', 'rows_title', 'failed')));
 }
 

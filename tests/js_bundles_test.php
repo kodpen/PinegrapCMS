@@ -43,11 +43,11 @@ function test_js_bundles_list_each_source_once()
 	// window with its background effects (the Workspace and the guest page
 	// join calls with them), and the drawing of readers' highlights (the
 	// guest page draws the ones for everyone read only), and the card
-	// "Permission needed", a talk's other cards and its feedback (the panel's assistant and the Studio's draw the
+	// "Permission needed" with the frame it is drawn in, a talk's other cards and its feedback (the panel's assistant and the Studio's draw the
 	// same one; a second load returns at once), and the dates (the panel, the
 	// image editor on a site page and the prototype's viewer), and the keys
 	// of a write sent again (the Workspace and the guest page).
-	$shared = array('assets/js/pg_google_fonts.js' => true, 'assets/js/workspace_calls.js' => true, 'assets/js/workspace_call_background.js' => true, 'assets/js/workspace_highlights.js' => true, 'assets/js/pg_assistant_permission.js' => true, 'assets/js/pg_assistant_cards.js' => true, 'assets/js/pg_assistant_feedback.js' => true, 'assets/js/workspace_dates.js' => true, 'assets/js/workspace_send_key.js' => true);
+	$shared = array('assets/js/pg_google_fonts.js' => true, 'assets/js/workspace_calls.js' => true, 'assets/js/workspace_call_background.js' => true, 'assets/js/workspace_highlights.js' => true, 'assets/js/pg_assistant_ask.js' => true, 'assets/js/pg_assistant_permission.js' => true, 'assets/js/pg_assistant_cards.js' => true, 'assets/js/pg_assistant_feedback.js' => true, 'assets/js/workspace_dates.js' => true, 'assets/js/workspace_send_key.js' => true);
 
 	foreach (pg_js_bundles() as $bundle => $sources) {
 		foreach ($sources as $source) {

@@ -117,7 +117,8 @@ function test_api_canvas_drawing_3d_redraw()
 		list($doc) = canvas_ai_design3d_test_cover($row, $draw, $context);
 		$ground = $doc['layers'][0]['id'];
 		$app = api_drawing_3d_test_app();
-		$context = array('secret' => 'k', 'canvas' => function ($message_id) use (&$doc) {
+		$context = array('secret' => 'k', 'site_log' => function () {
+		}, 'canvas' => function ($message_id) use (&$doc) {
 			pg_assert_same(5, $message_id);
 
 			return ws_canvas_design3d_asked($doc);
@@ -281,6 +282,21 @@ function test_drawing_3d_share_of_applications()
 	pg_assert_contains(gmdate('H:i', DRAWING_3D_TEST_NOW + 7200), api_file_drawing_3d_shut(true, $context)['error']);
 	pg_assert_same(null, api_file_drawing_3d_shut(false, $context), 'the guide and a draft are still read');
 
+	// Said as theirs, with their number and the moment in UTC; a draft's
+	// answer counts down to it.
+	$at = gmdate('Y-m-d\TH:i:s\Z', DRAWING_3D_TEST_NOW + 7200);
+
+	foreach (array($third, api_file_drawing_3d_shut(true, $context)) as $refusal) {
+		$told = api_file_drawing_3d_used_told($refusal, $context);
+		pg_assert_same(array('limit' => 2, 'resets_at' => $at), $told['more']);
+		pg_assert_contains(pg_drawing_3d_used_text('applications', $at), $told['error']);
+	}
+
+	pg_assert_same(array(1, 0), array($first['left_today'], api_file_drawing_3d_left($context)));
+	pg_drawing_3d_state_set(array('used_until' => array('draft' => DRAWING_3D_TEST_NOW + 7200)), $context);
+	pg_assert_contains(pg_drawing_3d_used_text('licence', $at), api_file_drawing_3d_used_told($third, $context)['error'], 'the licence\'s own number is used up too: nobody draws');
+	pg_drawing_3d_state_set(array('used_until' => array('draft' => 0)), $context);
+
 	// What is there already costs nothing, and a person still draws.
 	pg_assert_same('done', api_drawing_3d_test_draw(api_canvas_drawing_3d_test_scene(1), $app, $context)['state']);
 	pg_assert_true('used' !== pg_drawing_3d_order('draft', api_canvas_drawing_3d_test_scene(4)['scene'], array(), 10, array('applications' => false) + $context)['result'], 'a person');
@@ -291,6 +307,7 @@ function test_drawing_3d_share_of_applications()
 	pg_assert_same(0, pg_drawing_3d_share_wait('draft', $later));
 
 	// None at all.
+	pg_assert_same(0, api_file_drawing_3d_left(array('share' => 0) + $context));
 	pg_assert_same('used', api_file_drawing_3d_shut(true, array('share' => 0) + $context)['code']);
 }
 

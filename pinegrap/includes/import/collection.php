@@ -257,10 +257,10 @@ function pg_import_collection_yes($cell)
 }
 
 /**
- * The Unix time of a date cell, 0 when it is empty or unreadable. Webflow
- * writes JavaScript's date text ("Fri Mar 15 2024 10:20:30 GMT+0000
- * (Coordinated Universal Time)"), whose zone name in brackets PHP cannot
- * read; Wix writes ISO 8601 in UTC. Pure.
+ * The Unix time of a date cell, 0 when it is empty, zeros only or
+ * unreadable. Webflow writes JavaScript's date text ("Fri Mar 15 2024
+ * 10:20:30 GMT+0000 (Coordinated Universal Time)"), whose zone name in
+ * brackets PHP cannot read; Wix writes ISO 8601 in UTC. Pure.
  *
  * @param string $cell
  * @return int
@@ -269,7 +269,7 @@ function pg_import_collection_time($cell)
 {
     $cell = trim(preg_replace('/\s*\([^)]*\)\s*$/', '', (string) $cell));
 
-    if ($cell === '') {
+    if (($cell === '') || pg_date_input_zero($cell)) {
         return 0;
     }
 
@@ -279,10 +279,10 @@ function pg_import_collection_time($cell)
 }
 
 /**
- * The day a date cell names (Y-m-d), '' when it is empty or unreadable. The
- * day is read in the cell's own time zone: Webflow and Wix write a date
- * field as midnight UTC, which in the site's zone west of UTC is the day
- * before. Pure.
+ * The day a date cell names (Y-m-d), '' when it is empty, zeros only or
+ * unreadable. The day is read in the cell's own time zone: Webflow and Wix
+ * write a date field as midnight UTC, which in the site's zone west of UTC
+ * is the day before. Pure.
  *
  * @param string $cell
  * @return string
@@ -291,7 +291,7 @@ function pg_import_collection_date($cell)
 {
     $cell = trim(preg_replace('/\s*\([^)]*\)\s*$/', '', (string) $cell));
 
-    if (($cell === '') || (strtotime($cell) === false)) {
+    if (($cell === '') || pg_date_input_zero($cell) || (strtotime($cell) === false)) {
         return '';
     }
 

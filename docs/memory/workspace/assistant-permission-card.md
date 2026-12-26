@@ -15,7 +15,7 @@ module: assistant_permission
 
 ## Where is it kept and drawn?
 - Key `permission` of `data/assistant_talk/request-<id>.json`, for a Studio request too (not `data/design_ai/`): scopes, app_id, by, state, at; once given also given_by, given_at, again. No table or column.
-- One builder, `ws_ai_permission_card()` in `includes/workspace/assistant_permission_card.php`, and one card, `assets/js/pg_assistant_permission.js`, in the panel's Assistant column, a talk, a channel's answer, a task and the Studio's Assistant; a note's in the talk ([[assistant-task-note-proposals]]). The Studio passes its own classes (`look`). The script sits in two bundles, `pg_assistant` and `style_designer_ai` (the shared list of `tests/js_bundles_test.php`); a second load returns at once.
+- One builder, `ws_ai_permission_card()` in `includes/workspace/assistant_permission_card.php`, and one card, `assets/js/pg_assistant_permission.js` (laid out by [[assistant-asking-cards]]), in the panel's Assistant column, a talk, a channel's answer, a task and the Studio's Assistant; a note's in the talk ([[assistant-task-note-proposals]]). The Studio passes its own classes (`look`). Both scripts sit in two bundles, `pg_assistant` and `style_designer_ai` (`tests/js_bundles_test.php`).
 - Sample: Design examples, "Assistant talk".
 
 ## Who sees the button, and what does the yes write?

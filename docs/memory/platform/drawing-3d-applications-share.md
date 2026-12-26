@@ -15,7 +15,7 @@ module: drawing_3d_share
 - Kept in `state.json` (`applications`: until, draft, final, long) until the day's end; changed under a lock (`state.lock`, `pg_drawing_3d_state_change()`), as every value of the state is now.
 
 ## What is told past it?
-- 429 `quota_exceeded` with `Retry-After`: "The share of today's 3D drawings that applications may make is used up." The guide and drafts that are there are still read.
+- 429 `quota_exceeded` with `Retry-After`: "The share of today's 3D drawings that applications may make is used up.", with `limit` and `resets_at` as at the day's limit (`api/api-3d-draft-day-number.md`). A draft's `left_today` counts down to it. The guide and drafts that are there are still read.
 - A full size past it: the draft stands with `want`; whoever opens the picture next has it drawn.
 - "Today" on the page shows "Applications: 3 of 25" once they have drawn.
 

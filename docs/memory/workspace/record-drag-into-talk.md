@@ -4,7 +4,7 @@ description: A Workspace record dragged into a channel box or a talk's field put
 ---
 
 ## What does a drag do?
-- A row that carries `data-pg-ref` (its tag, `<#kind:id>`), dragged with a mouse into a writing box, puts the tag there: in a channel's or a discussion's box the chip the `#` list puts there (`wsEditor.replaceTyped(0, {token, shown, icon})` at the drop point), in a talk's plain field (the Workspace talk's `#ws_assistant_field`, the panel's Assistant column's `#pg_assistant_field`) the tag's text at the caret with a space on each side. The line then carries the tag as any tagged line does.
+- A row that carries `data-pg-ref` (its tag, `<#kind:id>`), dragged with a mouse into a writing box, puts the tag there: in a channel's or a discussion's box the chip the `#` list puts there (`wsEditor.replaceTyped(0, {token, shown, icon})` at the drop point), in the Assistant column's plain field (`#pg_assistant_field`) the tag's text at the caret with a space on each side. The line then carries the tag as any tagged line does.
 - Shown words as the `#` list writes them: "#" before a record's label; a message's chip says "Message #12" (`mr_label`) without one.
 - Rows: a message (`ws-msg`, not deleted, not a system line), a task's list row (`taskRows()`, My Tasks' rows through `rowParts.menu`), a Board card of a task (`cardNode()` in `workspace_board_channel.js`, My Tasks' board too), a Planning Board plan item (`<#plan:N>`, a `ws_events` row).
 - Not a note or a flow: neither has a tag kind (`ws_tag_type_keys()`); their drag waits for one, added as PP3 adds kinds.
@@ -21,9 +21,7 @@ description: A Workspace record dragged into a channel box or a talk's field put
 
 ## What does "Ask the assistant" do?
 - `refAskItem(kind, id, label, icon, fields)` in `workspace.js`: in the task menu (`taskMenu()`, after "Open the task"), a message's More (`group: 'more'`, rank 85), a plan item's menu.
-- Where the Workspace screen is drawn (`app.center`) and `BOOT.assistants` has a row: it opens the Workspace talk in place (`app.showAssistant(key, ref)`) and puts the tag in its field once drawn (`PGWsRefDrag.intoTalk()`).
-- On another panel screen the Assistant column does: `record-drag-into-assistant-column.md`.
-- Neither (no column, no assistant): the entry is left out.
+- On the Workspace as on every panel screen the Assistant column opens with the tag in its field: `record-drag-into-assistant-column.md`. No column: the entry is left out.
 
 ## How was it checked?
 - `tests/workspace_ref_drag_test.php`: `token()`, `parse()`, `textInsert()`, `dropEffect()` under Node, and the wiring (the column's field, `pgAssistantPanel.ask()`, the drawer closed first).

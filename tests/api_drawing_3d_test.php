@@ -38,14 +38,19 @@ const API_DRAWING_3D_SCENE = '{"size":[1600,900],"stage":"#e6dcff","items":[{"id
 
 function api_drawing_3d_test_app($id = 4, $owner = 1)
 {
-	return array('id' => $id, 'owner' => array('id' => $owner));
+	return array('id' => $id, 'name' => 'Shop robot ' . $id, 'api_key' => 'key' . $id, 'owner' => array('id' => $owner, 'username' => 'ayse'));
 }
 
-// A context that counts what is asked of the address.
-function api_drawing_3d_test_context(&$asked, array $options = array(), array $more = array())
+// A context that counts what is asked of the address and keeps the lines of
+// the Site Log.
+function api_drawing_3d_test_context(&$asked, array $options = array(), array $more = array(), &$lines = array())
 {
 	$context = canvas_ai_drawing3d_test_context($options);
 	$asked = 0;
+	$lines = array();
+	$context['site_log'] = function ($line, $user) use (&$lines) {
+		$lines[] = array($line, $user);
+	};
 	$transport = $context['transport'];
 	$context['transport'] = function ($method, $url, $call) use ($transport, &$asked) {
 		$asked++;
@@ -83,6 +88,11 @@ function test_api_drawing_3d_routes()
 		pg_assert_true(pg_mcp_route_is_offered($route) && ($route['needs'] === 'drawing_3d'), $id . ' is a tool where 3D is offered');
 	}
 
+	foreach (array('create', 'get') as $name) {
+		pg_assert_same('integer?', $routes['files.drawings.3d_drafts.' . $name]['returns']['left_today'] ?? '', $name);
+	}
+
+	pg_assert_contains('resets_at', $routes['files.drawings.3d_drafts.create']['details']);
 	pg_assert_true(!empty($routes['files.drawings.3d_drafts.create']['dry_run']));
 	pg_assert_true(!empty($routes['files.drawings.3d_drafts.picture']['binary']));
 
@@ -193,6 +203,161 @@ function test_api_drawing_3d_refusals()
 	foreach (array($refused, $busy, $used, $away) as $one) {
 		pg_assert_same(0, preg_match('/draw_3d|change_canvas|tell the person/i', $one['error']), $one['error']);
 	}
+}
+
+// ── The day's number ─────────────────────────────────────────────────────────
+
+function test_api_drawing_3d_left_today()
+{
+	$context = api_drawing_3d_test_context($asked, array(), array('share' => 100));
+	$tell = function (array $draft, $resets = DRAWING_3D_TEST_NOW + 3600) use ($context) {
+		pg_assert_true(pg_drawing_3d_state_set(array('daily' => array('draft' => $draft), 'resets_at' => $resets, 'asked' => DRAWING_3D_TEST_NOW), $context));
+	};
+
+	pg_drawing_3d_state_set(array('daily' => array()), $context);
+	pg_assert_same(null, api_file_drawing_3d_left($context), 'the service never told a number');
+
+	foreach (array(
+		'the licence\'s alone'     => array(array('used' => 12, 'most' => 100), 88),
+		'the site\'s rest smaller' => array(array('used' => 12, 'most' => 100, 'site_used' => 8, 'site_most' => 50), 42),
+		'the licence\'s smaller'   => array(array('used' => 97, 'most' => 100, 'site_used' => 8, 'site_most' => 50), 3),
+		'past the number'          => array(array('used' => 101, 'most' => 100), 0),
+		'nothing that ends'        => array(array('used' => 0, 'most' => 0), null),
+	) as $what => $is) {
+		$tell($is[0]);
+		pg_assert_same($is[1], api_file_drawing_3d_left($context), $what);
+	}
+
+	foreach (array(DRAWING_3D_TEST_NOW, 0) as $ended) {
+		$tell(array('used' => 12, 'most' => 100), $ended);
+		pg_assert_same(null, api_file_drawing_3d_left($context), 'the numbers of a day that ended tell nothing of today');
+	}
+
+	$tell(array('used' => 12, 'most' => 100));
+	pg_drawing_3d_state_set(array('used_until' => array('draft' => DRAWING_3D_TEST_NOW + 60)), $context);
+	pg_assert_same(0, api_file_drawing_3d_left($context), 'the service refused one since');
+}
+
+// The number moves with the drafts drawn since the service told it.
+function test_api_drawing_3d_left_after_drafts()
+{
+	// The kept files carry the time they were written: any is later than 1000.
+	$context = api_drawing_3d_test_context($asked, array(), array('share' => 100));
+	$app = api_drawing_3d_test_app();
+	pg_drawing_3d_state_set(array('daily' => array('draft' => array('used' => 12, 'most' => 100)), 'resets_at' => DRAWING_3D_TEST_NOW + 3600, 'asked' => 1000), $context);
+
+	$told = api_drawing_3d_test_draw(array('scene' => API_DRAWING_3D_SCENE), $app, $context);
+	pg_assert_same(87, $told['left_today']);
+	$before = $asked;
+	pg_assert_same(87, api_file_drawing_3d_state($told['id'], $app, $context)['left_today']);
+	pg_assert_same($before, $asked, 'nobody is asked for it');
+
+	pg_assert_same(87, api_drawing_3d_test_draw(array('scene' => API_DRAWING_3D_SCENE), $app, $context)['left_today'], 'the same recipe counts once');
+	pg_assert_same(86, api_drawing_3d_test_draw(array('from' => $told['id'], 'change' => '{"light":"warm"}'), $app, $context)['left_today']);
+
+	// A full size and one refused are no drafts of the day; neither is one
+	// from before the service told its number.
+	$kept = function ($id, $kind, $answer, $time) use ($context) {
+		pg_drawing_3d_keep($id . '.json', (string) json_encode(array('kind' => $kind, 'again' => false, 'sent' => '{}') + ($answer ? array('answer' => $answer) : array())), $context);
+		touch(pg_drawing_3d_folder($context) . '/' . $id . '.json', $time);
+	};
+	$done = array('state' => 'done', 'result' => new stdClass());
+	$kept(str_repeat('1', 32), 'final', $done, 1005);
+	$kept(str_repeat('2', 32), 'draft', array('state' => 'refused'), 1005);
+	$kept(str_repeat('3', 32), 'draft', $done, 995);
+	$kept(str_repeat('4', 32), 'draft', array(), 1005);
+	pg_assert_same(86, api_file_drawing_3d_left($context));
+	$kept(str_repeat('5', 32), 'draft', $done, 1005);
+	pg_assert_same(85, api_file_drawing_3d_left($context), 'an assistant\'s draft counts too');
+}
+
+function test_api_drawing_3d_limit_told()
+{
+	$context = api_drawing_3d_test_context($asked);
+	$until = DRAWING_3D_TEST_NOW + 3600;
+	pg_drawing_3d_state_set(array('daily' => array('draft' => array('used' => 100, 'most' => 100, 'site_used' => 8, 'site_most' => 50)), 'resets_at' => $until), $context);
+	$zone = date_default_timezone_get();
+
+	// The moment is the same wherever the site stands.
+	foreach (array('UTC', 'Asia/Tokyo', 'America/Los_Angeles') as $place) {
+		date_default_timezone_set($place);
+		$told = api_file_drawing_3d_used_told(api_file_drawing_3d_shut(true, $context), $context);
+		date_default_timezone_set($zone);
+		$at = gmdate('Y-m-d\TH:i:s\Z', $until);
+		pg_assert_same(array('limit' => 100, 'resets_at' => $at), $told['more'], $place);
+		pg_assert_same(pg_drawing_3d_used_text('licence', $at) . ' ' . lang(array('string' => 'The day\'s limit for drafts: {var:1}.', 'vars' => array(100))), $told['error']);
+		pg_assert_same(array('used', 3600), array($told['code'], $told['wait']));
+	}
+
+	pg_drawing_3d_state_set(array('daily' => array('draft' => array('used' => 60, 'most' => 100, 'site_used' => 50, 'site_most' => 50))), $context);
+	$told = api_file_drawing_3d_used_told(api_file_drawing_3d_shut(true, $context), $context);
+	pg_assert_same(50, $told['more']['limit'], 'the site\'s share');
+	pg_assert_contains(pg_drawing_3d_used_text('site'), $told['error']);
+
+	// Refused by the service itself, which never told its numbers here.
+	$context = api_drawing_3d_test_context($asked, array('used' => true));
+	pg_drawing_3d_state_set(array('daily' => array(), 'resets_at' => 0), $context);
+	$used = api_drawing_3d_test_draw(array('scene' => API_DRAWING_3D_SCENE), api_drawing_3d_test_app(), $context);
+	$told = api_file_drawing_3d_used_told($used, $context);
+	pg_assert_same(array('resets_at' => gmdate('Y-m-d\TH:i:s\Z', pg_drawing_3d_state($context)['used_until']['draft'])), $told['more'], 'no number is made up');
+
+	$busy = array('error' => 'x', 'code' => 'busy', 'wait' => 60);
+	pg_assert_same($busy, api_file_drawing_3d_used_told($busy, $context), 'another refusal stays as it is');
+
+	pg_assert_contains('api_file_drawing_3d_used_told(', pg_test_function_source('api_file_drawing_3d_fail'));
+	pg_assert_contains('$error += $more', pg_test_function_source('api_fail'));
+	pg_assert_same(429, api_error_catalogue()['quota_exceeded'][0] ?? 0);
+}
+
+function test_api_drawing_3d_log_names_the_application()
+{
+	$context = api_drawing_3d_test_context($asked, array(), array(), $lines);
+	$app = api_drawing_3d_test_app();
+	$scene = array('scene' => API_DRAWING_3D_SCENE);
+	$line = function ($app) {
+		return array(lang(array('string' => 'A 3D draft was drawn through the API by the application {var:1} (key {var:2}).', 'vars' => array($app['name'], $app['api_key']))), 'ayse');
+	};
+
+	api_file_drawing_3d_order_of($scene, $app, $context);
+	pg_assert_same(array(), $lines, 'a rehearsal writes none');
+
+	$told = api_drawing_3d_test_draw($scene, $app, $context);
+	pg_assert_same(array($line($app)), $lines);
+
+	// Read again, asked for again, or drawn for another application before.
+	api_file_drawing_3d_state($told['id'], $app, $context);
+	api_drawing_3d_test_draw(array('from' => $told['id']), $app, $context);
+	api_drawing_3d_test_draw($scene, $app, $context);
+	api_drawing_3d_test_draw($scene, api_drawing_3d_test_app(5), $context);
+	pg_assert_same(1, count($lines));
+
+	api_drawing_3d_test_draw(array('from' => $told['id'], 'change' => '{"light":"warm"}'), $app, $context);
+	pg_assert_same(2, count($lines), 'a change is a new draft');
+
+	// The service keeps a drawing for a day: after it the recipe is drawn anew.
+	$drawing = api_file_drawing_3d_named($told['id'], $app, 'k');
+	pg_assert_false(api_file_drawing_3d_is_new($drawing, $context));
+	pg_drawing_3d_keep($drawing . '.logged', (string) json_encode(array('at' => DRAWING_3D_TEST_NOW - 86400)), $context);
+	touch(pg_drawing_3d_folder($context) . '/' . $drawing . '.json', DRAWING_3D_TEST_NOW - 86400);
+	pg_assert_true(api_file_drawing_3d_is_new($drawing, $context));
+
+	foreach (array('refuse', 'used', 'away') as $option) {
+		$context = api_drawing_3d_test_context($asked, array($option => true), array(), $lines);
+		pg_assert_true(isset(api_drawing_3d_test_draw($scene, $app, $context)['error']));
+		pg_assert_same(array(), $lines, $option . ': nothing was drawn');
+	}
+
+	// One that was not drawn for want of a drawer is new when it is.
+	$open = api_drawing_3d_test_context($asked, array(), array('path' => $context['path']), $lines);
+	pg_drawing_3d_state_set(array('away_until' => 0, 'draw_until' => 0), $open);
+	pg_assert_same('done', api_drawing_3d_test_draw($scene, $app, $open)['state']);
+	pg_assert_same(1, count($lines));
+
+	// Still being drawn: told once, however often it is ordered meanwhile.
+	$slow = api_drawing_3d_test_context($asked, array('slow' => 5), array(), $lines);
+	pg_assert_same('running', api_drawing_3d_test_draw($scene, $app, $slow)['state']);
+	api_drawing_3d_test_draw($scene, $app, $slow);
+	pg_assert_same(1, count($lines));
 }
 
 // Every check stands before the rehearsal's stop, the order after it.

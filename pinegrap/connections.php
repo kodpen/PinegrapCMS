@@ -67,6 +67,7 @@ $providers = array_filter(pg_connect_providers(), function ($provider) {
 // writes are refused.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_page.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
 
 $provider_categories = pg_connections_provider_categories($user);
 

@@ -131,6 +131,7 @@
 - disable-functions-rule.md: Hosts remove functions via disable_functions, on PHP 8 a call throws: pg_ini_set(), pg_time_limit(), pg_ignore_user_abort(), others behind function_exists(); jobs lost when time runs out [decision: decisions-made-product-348.md]
 - disk-full-backup-hunt.md: Second full-disk hunt (2026-12-22, #18221): backup, restore, update backup, archive extraction and the exports; what was wrong, what is right, what is left
 - disk-full-hunt.md: What a full disk or an unwritable folder does to each write: the helpers that keep files whole, the test helper that imitates a full disk, what was fixed and what is left
+- disk-full-restore-trial.md: A restore tried on a full disk at every step (2026-12-25, MariaDB 10.11, MySQL 8.0): what the site is, what the screen says, what stays behind, what each server does when its disk is full
 - dkim-key-in-file-manager.md: dkim.key never leaves the server through the panel (no view, archive, copy, rename, channel copy) and only staff may give a file that name; pg_file_withheld(), pg_file_name_reserved()
 - docker-check.md: How the Docker stack is checked: tools/check_docker.sh in CI (docker-check.yml) and how to build and run it in the cloud sandbox
 - docker-decisions.md: Owner's Docker decisions (2026-10-19/20): docker/ in the release tree, an addition only, no env in the product, nginx only, Software Update in the container left as it is
@@ -167,7 +168,8 @@
 - feedback-followup.md: After a survey answer (FD5): feedback.received per write, a low score's task, channel line and feedback.detractor once, the 48-hour escalation, the outcome asked on closing
 - feedback-loop-hunt.md: Bug hunt of the satisfaction survey loop (sends, answer page, follow-up, escalation, feedback API, 2026-12-11, #15000): four faults fixed, the stop link's 30 days left as #15007, what read clean
 - feedback-loop.md: Satisfaction surveys as a whole (built 2026.11.0, #10808 to #11235): what binds them, which file holds each part, what was left out; start here before a feedback_* change [decision: decisions-made-product-89.md]
-- feedback-report.md: Survey Results (FD6): Communication › Surveys › Results, filters, Excel, Frequent words, the contact card's Scores, group rules Last survey score and Answered a survey
+- feedback-report-totals.md: Survey Results and the least number of answers: whose row, which Total and which headline figures are held back on the Staff member tab, the other tabs, in Excel and in GET /feedback/summary
+- feedback-report.md: Survey Results (FD6): Communication › Surveys › Results, filters, Excel, Frequent words, the contact card's Scores, group rules Last survey score and Answered a survey [decision: decisions-made-product-395.md]
 - feedback-rules.md: Satisfaction surveys' pure rules (includes/fn/feedback.php): score bands per kind, NPS/CSAT/effort sums, 30-day fatigue, low score, owner chooser, signed answer token [decision: here]
 - feedback-send-pass.md: Survey pass of the general job (FD3): hours 09:00-20:00, checks before a send, one reminder, no answer after 30 days, consent of service and commercial surveys, periodic NPS
 - feedback-sends.md: Satisfaction surveys queued (FD3): the events that queue one, the row and its token hash, the cancels, booking.completed, workspace.mail.closed, ticket.checked_in in flows
@@ -296,6 +298,7 @@
 - install-command-line.md: php install/index.php install (PR #621): a site from PG_INSTALL_* variables without the screen; what it refuses, output and exit status, how the screen's code runs
 - install-country-field.md: The installer's first step asks the country (IC2): the Country select, the line that says what the site starts with, the hidden time zone, the refusal, the Summary's Country, Currency and Time zone
 - install-cut-before-ready.md: A new installation cut between its tables being put in place and the versions (phase swapped): the window that started it goes on, everybody else reads how to start again (#21051)
+- install-database-fault.md: The installer when the database data/config.php names cannot be reached: 503, what happened by the connection's error, never "empty config.php" as the way on, the command line's error line and exit 1
 - install-design-later.md: Design chosen later at installation: a "being set up" page (maintenance mode) until the first design, then open by itself; the set-up card's "Choose your design" [decision: decisions-made-product-151.md]
 - install-design-request-cut.md: The design template's own request of a new installation, killed by the server or cut by a proxy: all or nothing, its note is free again, a finished run answers the screen that asks twice
 - install-design-step.md: The installer's Design step: purpose chips and search over live-picture tiles, the chosen template's block, theme cards and tour, "choose later", the classic sample site link, 1440 px [decision: decisions-made-product-151.md, decisions-made-product-35.md]
@@ -584,7 +587,7 @@
 - request-memory-limit.md: What an ordinary request takes under the default memory_limit of 128 MB without OPcache, the one function that raises it, the words read from an index, the tests that warn early [decision: decisions-made-product-370.md]
 - restore-closing-line-and-floor.md: A new dump ends with a counted closing line, eleven tables are the floor of any restore, and a restore cut before its files is named on both screens (#21028, #21029)
 - restore-cut-off-backup.md: The install-screen restore refuses a cut-off sql.sql before the site is touched, asks before a dump of unknown end drops tables, and opens without the user table (#21028, PR #21036)
-- restore-files-placement.md: The install-screen restore replaces data/files and data/layouts only when the disk holds the backup's files, and names files it could not write (pg_restore_place_folder()) [decision: decisions-made-product-386.md]
+- restore-files-placement.md: How a restore brings files/ and layouts/: copied beside the site's before the load, moved right after the swap while the site answers 503, counted, and only then the old side goes [decision: decisions-made-product-386.md]
 - restore-keeps-site-state.md: A restore keeps the backup's e-mail addresses and row times and the site's encryption key; a new site's run state is written only for a starter folder or the baseline [decision: decisions-made-product-289.md]
 - restore-newer-version-refused.md: The install-screen restore refuses a backup taken with a newer software version, after loading and before the swap, so the site is never changed (pg_restore_version_newer())
 - return-address-send-to.md: send_to of the Sign in, Forgot password, Sign up and Log out links: one return address, never a nested one (pg_visitor_return_url()); the 301 of old nested addresses of membership pages [decision: here]

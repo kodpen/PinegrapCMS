@@ -4,11 +4,11 @@ description: E-mailing an issued ERP invoice (4.97): the attachment, erp_documen
 ---
 
 ## How does an invoice e-mail go? (`includes/erp/mail.php`, 2026.4.4 step 4.97)
-- A short covering e-mail with the PDF attached: the provider's official copy once GİB accepted an e-document (kept once, as the invoice screen keeps it), the store's kept PDF otherwise. At most `ERP_MAIL_MAX_RECIPIENTS` (5) addresses.
+- A short covering e-mail with the PDF attached: the provider's official copy once GİB accepted an e-document (kept once, as the invoice screen keeps it), the store's kept PDF otherwise. An attached list of hours goes too (`erp-hours-list.md`). At most `ERP_MAIL_MAX_RECIPIENTS` (5) addresses.
 - Issued sales documents only (`erp_mail_invoice_refusal()`: no purchase, draft or cancelled one). The account's invoice address (`erp_accounts.invoice_email`) goes first, its main address otherwise; a paper that is no invoice the other way round (erp-papers-recipient.md).
 - The body's "Amount due" is `erp_mail_invoice_amount_due()`: total less `paid_total` less live returns (`returned_total`, read by `erp_mail_invoice()`), as the invoice screen counts it; nothing owed gives no amount and no due date. Before PR #13182 the returns were left out and a part-returned invoice asked for goods sent back (tests/erp_mail_invoice_amount_due_test.php).
 - Every e-mail is an `erp_document_mails` row, written `queued` and settled `sent` or `failed`: the invoice screen lists them, a failed one can be sent again, one that never finished shows as queued.
-- Send the e-mail (invoice, quote and purchase order screens) sends synchronously inside the request, so its form sends once per press (`data-erp-send-once`, ui/send-once-screens.md); before, a second press during a slow send mailed the document twice.
+- Send the e-mail (invoice, quote and purchase order screens) sends synchronously inside the request, so its form sends once per press (`data-erp-send-once`, ui/send-once-screens.md).
 
 - The covering text is the store's own (Site Settings › Accounting), else a built-in one: "Thank you for your purchase…" for an invoice, "Your return invoice is attached…" for a return (`erp_mail_default_message($invoice)`), which the automatic e-mail sends too.
 - The answer of Send the e-mail (sent, a wrong address, a failed send) is drawn on the e-mail card the page lands on (`$output_mail_result` in `edit_erp_invoice.php`, as on the purchase order); at the page top it was out of sight, and a wrong address, which leaves no history row, looked like nothing had happened.

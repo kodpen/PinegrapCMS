@@ -1521,7 +1521,7 @@ function api_schema() {
 			'returns' => 'FeedbackSummary',
 			'summary' => 'Satisfaction survey figures for a month or a year',
 			'description' => 'The figures of Communication > Surveys > Results: the surveys sent in a month (or the twelve months ending with it), their answers, answer rate, low answers, the score, open follow-ups, a row per group and the frequent words of the comments. One kind at a time, since an NPS and a CSAT do not add up: kind, or a survey_id, which uses its own kind. Read only.',
-			'details' => 'A month is the site\'s, YYYY-MM; a later one reads as the current month. score is the NPS (-100 to 100, with promoters, passives and detractors) or the share of satisfied (CSAT 4-5) or easy (effort 1-2) answers in percent; average is the CSAT or effort mean. rate is answers of the sends in percent. group: touchpoint (the default), service, staff, course, event, form or month; staff is refused with 403 below the manager role. A staff member with fewer than staff_min answers has few true and only sent and answered. rows come with the most answers first, months in time order. words lists the 20 words found in the most comments, each counted once a comment, without stop words; no AI. open_followups counts low answers whose follow-up task has no outcome yet. Before the update with surveys ready is false and every figure is empty.',
+			'details' => 'A month is the site\'s, YYYY-MM; a later one reads as the current month. score is the NPS (-100 to 100, with promoters, passives and detractors) or the share of satisfied (CSAT 4-5) or easy (effort 1-2) answers in percent; average is the CSAT or effort mean. rate is answers of the sends in percent. group: touchpoint (the default), service, staff, course, event, form or month; staff is refused with 403 below the manager role. A row with held true gives only sent and answered. few is true for a staff member with fewer than staff_min answers and, in another group, for a row of fewer than staff_min answers that all belong to one staff member held back; held without few is a further row held back so that nobody\'s score can be reckoned from the total. When no one else has answers, total_held is true, total gives only sent and answered, and open_followups is null. rows come with the most answers first, months in time order. words lists the 20 words found in the most comments, each counted once a comment, without stop words; no AI. open_followups counts low answers whose follow-up task has no outcome yet. Before the update with surveys ready is false and every figure is empty.',
 			'params'  => array(
 				array('name' => 'month',      'in' => 'query', 'type' => 'string', 'max_length' => 7, 'description' => 'The month as YYYY-MM; with period=year, the last of the twelve. Defaults to the current month.'),
 				array('name' => 'period',     'in' => 'query', 'type' => 'enum', 'values' => array('month', 'year'), 'default' => 'month'),
@@ -4839,6 +4839,21 @@ function api_schema() {
 		),
 
 		array(
+			'id'      => 'users.own_contact',
+			'method'  => 'POST',
+			'path'    => '/users/{id}/own-contact',
+			'scope'   => 'users:write',
+			'handler' => 'api_users_own_contact',
+			'dry_run' => true,
+			'returns' => 'UserUpdated',
+			'summary' => 'Give an account a customer record of its own',
+			'description' => 'For an account whose customer record is another account\'s too, as "Give this account its own contact" on the user screen: a new customer record with the account\'s e-mail address is made and linked. The one it leaves stays with the other accounts, with its membership and every counter sale made to it. A marketing refusal of the address comes along; no consent is made up. 409 customer_not_shared when no other account has the record. The key also needs customers:write.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
 			'id'      => 'users.delete',
 			'method'  => 'DELETE',
 			'path'    => '/users/{id}',
@@ -4848,7 +4863,7 @@ function api_schema() {
 			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'running_subscriptions' => 'integer[]', 'shown_records' => 'integer?'),
 			'summary' => 'Delete a panel user',
 			'description' => 'Closes an account as the users screen does: its sign-in tokens, passkeys, linked identities, access records and address book go with it. It cannot be undone; switch the account off with disabled to keep it. An administrator\'s account and the owner\'s own are refused with 403. Running subscriptions do not stop it: they go on being charged, and running_subscriptions names their ids, in the dry run too; cancel_subscriptions cancels them first.',
-			'details' => 'When a subscription cannot be cancelled the answer is 409 subscription_move_refused and the account stays. The person\'s submitted form records stay on the site: shown_records says how many a visitor can still open, in the dry run too; null when the key has no forms:read or they could not be counted. The second factor and the favourites go with the account; the customer record it was linked to stays. Sends user.deleted. POST /users/{id}/delete does the same for servers that refuse DELETE.',
+			'details' => 'When a subscription cannot be cancelled the answer is 409 subscription_move_refused and the account stays. The person\'s submitted form records stay on the site: shown_records says how many a visitor can still open, in the dry run too; null when the key has no forms:read or they could not be counted. The second factor, the favourites and the Workspace notes nobody else can open go with the account, for good; the customer record it was linked to stays. Sends user.deleted. POST /users/{id}/delete does the same for servers that refuse DELETE.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'cancel_subscriptions', 'in' => 'query', 'type' => 'bool', 'description' => 'true cancels the running subscriptions before the account is deleted; the key then also needs customers:write. false when not sent.')
@@ -6417,10 +6432,10 @@ function api_schema() {
 			'needs'   => 'drawing_3d',
 			'mcp_look' => 'api_file_drawing_3d_look',
 			'dry_run' => true,
-			'returns' => array('id' => 'string', 'state' => 'string', 'size' => 'integer[]', 'items' => 'object', 'free' => 'object', 'beside' => 'object', 'places_are' => 'string', 'room' => 'object?', 'board' => 'integer[]', 'notes' => 'string[]', 'picture' => 'string', 'note' => 'string'),
+			'returns' => array('id' => 'string', 'state' => 'string', 'size' => 'integer[]', 'items' => 'object', 'free' => 'object', 'beside' => 'object', 'places_are' => 'string', 'room' => 'object?', 'board' => 'integer[]', 'notes' => 'string[]', 'picture' => 'string', 'left_today' => 'integer?', 'note' => 'string'),
 			'summary' => 'Draw a 3D draft',
-			'description' => 'Draws a picture with the look of a 3D render from a recipe, as a draft, and waits up to 20 seconds for it. Send scene, or from with change. Answers its id, its look, its things with their boxes and the places words fit on (items), the free sides, board, room for words and notes. No file is made: POST /files/drawings with drawing lays it under your words. 403 drawing_off while the site makes no 3D drawings.',
-			'details' => 'free and beside give the free share of each side; board the size in pixels of a picture made of it; room the empty space beside the things in the pixels of board (null when no side is free enough, or for a cut-out); notes what to look at; picture the address of its look. With message_id, from is a 3D drawing of that canvas, by its layer\'s id or name: a draft of the drawing as it is now, for the operation redraw of POST /workspace/messages/{id}/canvas (needs workspace:read). state running: it is still being drawn, ask GET /files/drawings/3d-drafts/{id} again. A draft is kept for two days and is this application\'s alone; the same recipe is the same draft and counts once. A recipe the drawing service refuses is 422 with its reason, to mend that place alone, and does not count. 403 drawing_off while the site makes no 3D drawings; 429 quota_exceeded when the day\'s drafts of the licence or the site are used up (Retry-After says when they start again), or the share of them that applications may make (System tools > Connections > 3D drawings); 429 rate_limited past 30 orders a minute of one application; 503 when the drawing service is away. A rehearsal checks the call and the form of the recipe; it draws nothing and asks the drawing service nothing.',
+			'description' => 'Draws a picture with the look of a 3D render from a recipe, as a draft, and waits up to 20 seconds for it. Send scene, or from with change. Answers its id, its look, its things with their boxes and the places words fit on (items), the free sides, board, room for words, notes and left_today, the drafts left today. No file is made: POST /files/drawings with drawing lays it under your words. 403 drawing_off while the site makes no 3D drawings.',
+			'details' => 'free and beside give the free share of each side; board the size in pixels of a picture made of it; room the empty space beside the things in the pixels of board (null when no side is free enough, or for a cut-out); notes what to look at; picture the address of its look. With message_id, from is a 3D drawing of that canvas, by its layer\'s id or name: a draft of the drawing as it is now, for the operation redraw of POST /workspace/messages/{id}/canvas (needs workspace:read). state running: it is still being drawn, ask GET /files/drawings/3d-drafts/{id} again. A draft is kept for two days and is this application\'s alone; the same recipe is the same draft and counts once. A recipe the drawing service refuses is 422 with its reason, to mend that place alone, and does not count. left_today is the smallest rest of the licence\'s number, the site\'s share and the applications\' share, as the drawing service last told the first two, less the drafts drawn on this site since; other sites of the licence may have drawn more. null: no number is known for today. 403 drawing_off while the site makes no 3D drawings; 429 quota_exceeded when the day\'s drafts of the licence or the site are used up, or the share of them that applications may make (System tools > Connections > 3D drawings): the error carries limit, that number (left out when it is not known), and resets_at, the moment it starts again in UTC, Retry-After the same in seconds; 429 rate_limited past 30 orders a minute of one application; 503 when the drawing service is away. A rehearsal checks the call and the form of the recipe; it draws nothing and asks the drawing service nothing.',
 			'params'  => array(
 				array('name' => 'scene',  'in' => 'body', 'type' => 'string', 'max_length' => 60000, 'description' => 'The whole recipe: a JSON object written as a text, as GET /files/drawings/3d-guide describes it. Send this or from.'),
 				array('name' => 'from',   'in' => 'body', 'type' => 'string', 'max_length' => 104, 'description' => 'The id of a draft of this application to change; with message_id a 3D drawing of that canvas, by its layer\'s id or name. Send this or scene.'),
@@ -6437,7 +6452,7 @@ function api_schema() {
 			'handler' => 'api_file_drawing_3d_get',
 			'needs'   => 'drawing_3d',
 			'mcp_look' => 'api_file_drawing_3d_look',
-			'returns' => array('id' => 'string', 'state' => 'string', 'size' => 'integer[]', 'items' => 'object', 'free' => 'object', 'beside' => 'object', 'places_are' => 'string', 'room' => 'object?', 'board' => 'integer[]', 'notes' => 'string[]', 'picture' => 'string', 'note' => 'string', 'reason' => 'string', 'scene' => 'string'),
+			'returns' => array('id' => 'string', 'state' => 'string', 'size' => 'integer[]', 'items' => 'object', 'free' => 'object', 'beside' => 'object', 'places_are' => 'string', 'room' => 'object?', 'board' => 'integer[]', 'notes' => 'string[]', 'picture' => 'string', 'left_today' => 'integer?', 'note' => 'string', 'reason' => 'string', 'scene' => 'string'),
 			'summary' => 'One 3D draft',
 			'description' => 'How far a draft of POST /files/drawings/3d-drafts is, waited for up to 20 seconds while it runs: state is running, done, refused or failed, with reason for the last two. A finished one has the fields of that answer and scene, its whole recipe as drawn. 404 not_found for a draft this application did not make or that is no longer kept (two days). 403 drawing_off while the site makes no 3D drawings.',
 			'params'  => array(
@@ -8280,6 +8295,7 @@ function api_error_catalogue() {
 		'design_page_invalid'      => array(422, 'The design operations together make a page that is not valid.'),
 		'credit_limit'             => array(422, 'The sale would take the customer past the credit limit the store enforces. Take a payment first, or raise the limit on the account.'),
 
+		'quota_exceeded'           => array(429, 'The day\'s number is used up. Retry-After says how many seconds until it starts again; where the error carries them, resets_at is that moment in UTC and limit the number.'),
 		'rate_limited'             => array(429, 'Too many calls. Retry-After says how long to wait.'),
 
 		'server_error'             => array(500, 'Something failed inside the site. The request_id identifies it in the log.'),

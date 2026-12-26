@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/helpers/email_sql.php');
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
 
 // escape() asks the connection class; without a database it falls back to
 // addslashes() once the class exists.
@@ -120,7 +121,7 @@ function test_privacy_erase_tables_are_pinned()
 			'form_data' => 'delete', 'form_signatures' => 'delete', 'form_old_address' => 'delete', 'form_old_file' => 'delete', 'seo_record' => 'delete',
 			'application_reviews' => 'delete', 'application_entries' => 'delete', 'application_reviewers' => 'anonymise',
 			'kept_forms' => 'anonymise', 'shared_rows' => 'anonymise', 'forms' => 'delete',
-			'watchers' => 'delete', 'wishlist_items' => 'delete', 'comment_likes' => 'delete', 'ws_wtable_site_people' => 'delete', 'ws_profiles' => 'delete', 'ws_notes' => 'delete', 'membership_activations' => 'delete', 'stock_notify' => 'delete', 'customer_rhythm' => 'delete', 'bookings' => 'anonymise',
+			'watchers' => 'delete', 'wishlist_items' => 'delete', 'comment_likes' => 'delete', 'ws_wtable_site_people' => 'delete', 'ws_profiles' => 'delete', 'ws_notes' => 'delete', 'ws_wtables' => 'delete', 'membership_activations' => 'delete', 'stock_notify' => 'delete', 'customer_rhythm' => 'delete', 'bookings' => 'anonymise',
 			'feedback_responses' => 'anonymise',
 			'volunteer_signups' => 'delete', 'volunteer_documents' => 'delete', 'volunteers' => 'delete',
 			'feedback_responses' => 'anonymise', 'waiting_tickets' => 'anonymise',
@@ -317,6 +318,7 @@ function test_privacy_erase_find_columns_are_pinned()
 			'ws_wtable_site_people' => $user,
 			'ws_profiles' => $user,
 			'ws_notes' => $user,
+			'ws_wtables' => $user,
 			'membership_activations' => array('contact_id' => 'contact_ids', 'user_id' => 'user_ids', 'email' => 'emails'),
 			'stock_notify' => array('user_id' => 'user_ids', 'email_address' => 'emails'),
 			'customer_rhythm' => array('customer_key' => 'customer_keys', 'contact_id' => 'contact_ids'),
@@ -386,6 +388,7 @@ function test_privacy_erase_tables_are_consistent()
 	// since the person's other records are found through the orders.
 	$order = array_keys(pg_privacy_erase_tables());
 	pg_assert_same(array('orders', 'contacts', 'user'), array_slice($order, -3), 'orders, contact and account last');
+	pg_assert_same(array('orders', 'contacts', 'user', 'privacy_requests'), array_slice(array_keys(pg_privacy_erase_order(pg_privacy_erase_tables())), -4), 'and as they run, before the requests that hold the address');
 
 	foreach (pg_privacy_erase_tables() as $key => $spec) {
 		pg_assert_true(!isset($spec['table']) || (is_string($spec['table']) && ($spec['table'] !== $key)), $key . ' table');
@@ -817,7 +820,7 @@ function test_privacy_request_send_closes_sibling_erasures()
 {
 	$send = pg_test_function_source('pg_privacy_request_send');
 
-	pg_assert_contains('pg_privacy_erase_sibling_erasures(pg_privacy_erase_scope($dry[\'found\']), (int) $request[\'id\'])', $send, 'the siblings read from the dry run\'s person');
+	pg_assert_contains('pg_privacy_erase_sibling_erasures($dry[\'scope\'] ?? pg_privacy_erase_scope($dry[\'found\']), (int) $request[\'id\'])', $send, 'the siblings read from the dry run\'s person');
 	pg_assert_true(strpos($send, 'pg_privacy_erase_sibling_erasures(') < strpos($send, '$operator, true,'), 'read before the erasure anonymises them');
 	pg_assert_same(1, substr_count($send, '$operator, true,'), 'one erasure');
 	pg_assert_contains("foreach (\$siblings as \$sibling)", $send, 'each one closed');
@@ -848,7 +851,8 @@ function test_privacy_erase_deletes_unproven_requests()
 	pg_assert_contains("\$where = '(' . \$where . ') AND ' . \$spec['where'];", pg_test_function_source('pg_privacy_erase_run'), 'an entry narrows its rows');
 	pg_assert_contains('db("DELETE FROM privacy_requests WHERE (" . $where . ") AND (received_at = 0)");', $unproven, 'unproven rows deleted');
 	pg_assert_contains("pg_privacy_erase_where(pg_privacy_erase_tables()['privacy_requests']['find'], \$scope, 'privacy_requests')", $unproven, 'found as the entry finds them');
-	pg_assert_true(strpos($erase, '_pg_privacy_erase_unproven_requests($scope);') > strpos($erase, 'pg_privacy_erase_run($scope, true)'), 'on the apply only');
+	pg_assert_contains('$work->steps = pg_privacy_erase_steps($scope, $marks);', $erase, 'a step of the erasure');
+	pg_assert_contains('_pg_privacy_erase_unproven_requests($scope);', pg_test_function_source('pg_privacy_erase_steps'), 'on the apply only');
 }
 
 // The erase screen shows the open requests and no Erase card.
