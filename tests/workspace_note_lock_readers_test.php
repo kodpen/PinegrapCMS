@@ -54,6 +54,7 @@ function workspace_note_lock_readers()
 		'includes/workspace/note_groups.php'        => 'none: groups and places, no text; ws_note_groups() redacts a closed group',
 		'includes/workspace/note_group_shares.php'  => 'none: share rows only; a locked note or group is never shared',
 		'includes/workspace/notes_import.php'       => 'ws_note_lock_closed(',
+		'includes/workspace/api_assistant_tools.php' => 'none: asks whether a note found reaches Claude; its line comes from record_ai.php, which keeps a closed note\'s title alone',
 		'includes/workspace/api_day.php'            => 'none: search hits come from ws_notes_list(), which keeps a closed note\'s title alone',
 		'includes/workspace/forward.php'            => 'none: writes through ws_note_save(), whose check holds the gate',
 		'includes/workspace/scheduled.php'          => 'ws_note_lock_name(',

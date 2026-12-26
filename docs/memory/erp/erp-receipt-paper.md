@@ -32,7 +32,7 @@ description: "The paper of a receipt or payment (Print, E-mail, PDF on its scree
 
 ## Where is the code, and what is left?
 - `includes/erp/receipt_paper.php` (figures, HTML, mail), `receipt_paper_screen.php` (toolbar, card), `templates/receipt.html`, `get_erp_receipt_pdf.php`. Not in `bootstrap.php`: each caller requires it.
-- Left: the paper and its sending over the API and MCP. There is no template of the shop's own for it.
+- Over the API and MCP: `erp-paper-receipt-api.md`. Left: there is no template of the shop's own for it.
 
 Tests: `tests/erp_receipt_paper_test.php`.
 

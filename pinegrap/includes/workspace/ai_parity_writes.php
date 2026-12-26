@@ -84,6 +84,7 @@ function ws_ai_parity_writes()
         'talk' => array(
             'workspace.claude.requests.document' => 'write_document',
             'workspace.claude.requests.work'     => 'left_out:workspace/claude-talk-tools',
+            'workspace.claude.requests.questions' => 'ask_person',
         ),
         'pins' => array(
             'workspace.messages.pin'            => 'pin_message',
@@ -412,6 +413,7 @@ function ws_ai_parity_writes()
             'erp.receipts.cancel'           => 'owed:a receipt or a payment recorded or cancelled',
             'erp.receipts.allocate'         => 'owed:a receipt matched with the invoices it pays, or the match taken off',
             'erp.receipts.unallocate'       => 'owed:a receipt matched with the invoices it pays, or the match taken off',
+            'erp.receipts.email'            => 'owed:the paper of a receipt or a payment sent by e-mail',
             'erp.invoices.free_over_allocated' => 'owed:a receipt matched with the invoices it pays, or the match taken off',
             'erp.cash_transfers.create'     => 'owed:money moved between two tills',
             'erp.waybills.create'           => 'owed:a delivery note written, cancelled or invoiced',
@@ -497,6 +499,7 @@ function ws_ai_parity_writes()
             'forms.submission_create'           => 'propose_change:form',
             'forms.submission_update'           => 'propose_change:form',
             'forms.submission_delete'           => 'propose_change:form',
+            'workspace.post_drafts.create'      => 'draft_post',
             'forms.submission_reply'            => 'owed:an answer e-mailed to whoever sent a form',
             'forms.submission_revision_restore' => 'owed:an earlier version of a record put back',
         ),

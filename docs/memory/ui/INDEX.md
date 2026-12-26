@@ -1370,6 +1370,7 @@
 - settings-seo.md: Site Settings › SEO as folded rows: Search engines, Site icon, Social sharing, Structured data, AI crawlers, each row's line of state and pill
 - settings-system-tools.md: The System tools screen (system_tools.php): the screens beside Site Settings as cards, the dialog's one row to it, the palette rows; gates from pg_settings_tool_groups() [decision: decisions-made-product-14.md]
 - settings-team.md: Site Settings › Team and working hours as folded rows: the rows' order, names, each row's line of state and pill (team_fold.php)
+- settings-what-stays.md: What the settings tidy left where it is and why: a record's own settings, two doors to one store, the rules every tidy of a Site Settings category keeps [decision: decisions-made-product-209.md]
 - settings-window-turkish-texts.md: Site Settings window wording in Turkish (#5029, PR #5079): mid-sentence relative time, Turkish starter dollar name, translated language names, the category-switch question, settled terms
 - settings-workspace-gate.md: The Workspace heading of the Site Settings dialog and its gate: who opens which category, where the gate is asked, the Defaults card moved
 - sheet-formula-level-drawing.md: The drawing of formulas in the Excel editor at the calculator's level (2026-11-29, poll 276): board F1 the list and its limit, F2 the hint line and the "Functions" list; labels in English

@@ -8,6 +8,9 @@ description: File and Catalog Manager tour steps name the control they ring by i
 - The item-menu step names every way in: right-click, the Menu key or Shift+F10 ([[explorer-keyboard]]), a long press on touch. Never "anything in the middle of the screen", "the sliders", "the two buttons on the right", "the bar along the bottom" or "this menu": the bubble is read aloud (`role=dialog` plus a `role=status` line), and those name nothing to look for. Same rule as [[notice-button-names]].
 - `#explorer_more_button` (the `more` step's target) carries `title` and `aria-label` `lang('More')` ("Daha fazla"); it was an unnamed icon-only menu toggle (#3476).
 
+## Which number of days does the Recycle Bin step say?
+- The site's own: `pg_recycle_days_applied()` of `config.recycle_retention_days`, the number the bin's cleanup uses; a stored 0 reads as 30 there, so the step says 30. It said a fixed 30 before.
+
 ## What does a step say about the screen's past?
 - Nothing: the tour describes this screen to someone who may never have seen an earlier one. The tree step said "Clicking one opens it now, where the old screen only expanded it" (Turkish "eski ekran yalnızca dalı açıyordu"); it now says "Clicking one opens it, and its arrow shows or hides the folders (groups) inside it" (#12594). `test_folder_tour_texts_describe_this_screen_only` refuses "old screen", "now, where", "no longer", "used to".
 

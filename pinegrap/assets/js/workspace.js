@@ -24135,8 +24135,9 @@
                     // A change asked every time has its own two answers.
                     var allow = (change.words && change.words.apply) || t('change_apply');
                     var apply = button('pg-button pg-button-fill pg-button-sm', allow, 'bi-check2');
-
-                    apply.addEventListener('click', function () {
+                    // Applied, and not asked again.
+                    var forGood = change.for_good ? button('pg-button pg-button-quiet pg-button-sm', change.for_good.text, 'bi-check2-all') : null;
+                    var applying = function (always) {
                         var question = (change.bulk && change.bulk.work) ? change.bulk.confirm : change.bulk ? t(change.bulk.delete ? 'bulk_delete_warning' : (change.bulk.create ? 'bulk_create_warning' : 'bulk_warning'), change.bulk.total) : change.warning;
                         var missing = choices ? choices.querySelector('[data-ws-choice][required]:not(:checked)') : null;
 
@@ -24163,13 +24164,13 @@
                                 return;
                             }
 
-                            apply.disabled = true;
+                            [apply, forGood, dismiss].forEach(function (one) {
+                                if (one) {
+                                    one.disabled = true;
+                                }
+                            });
 
-                            if (dismiss) {
-                                dismiss.disabled = true;
-                            }
-
-                            api('ws_ai_change_apply', { change_id: change.id, choices: set }).then(function (answer) {
+                            api('ws_ai_change_apply', { change_id: change.id, choices: set, for_good: always ? 1 : 0 }).then(function (answer) {
                                 // A leave over bookings already made says so.
                                 if (answer && answer.bookings) {
                                     planItemSaved(answer);
@@ -24185,9 +24186,16 @@
                                 self.sync();
                             });
                         });
-                    });
+                    };
 
+                    apply.addEventListener('click', function () { applying(false); });
                     actions.appendChild(apply);
+
+                    if (forGood) {
+                        card.appendChild(el('div', 'pg-text-meta', change.for_good.help));
+                        forGood.addEventListener('click', function () { applying(true); });
+                        actions.appendChild(forGood);
+                    }
                 }
 
                 // A drafted scheduled action opens as a new flow of the one
@@ -24362,6 +24370,30 @@
                 if (proposal.summary) {
                     card.appendChild(el('div', 'ws-draft-text', proposal.summary));
                 }
+
+                // The rules of the page's CSS that go, change and are
+                // added; a long list is folded.
+                (proposal.css || []).forEach(function (css) {
+                    var line = el('div', css.kind === 'lost' ? 'ws-change-warning' : 'ws-draft-meta');
+
+                    var fold = (css.rules.length > 6) ? el('details', '') : null;
+                    var first = fold ? el('summary', '') : line;
+
+                    if (css.kind === 'lost') {
+                        first.appendChild(icon('bi-exclamation-triangle', 'me-1'));
+                    }
+
+                    if (fold) {
+                        first.appendChild(document.createTextNode(css.line));
+                        fold.appendChild(first);
+                        fold.appendChild(document.createTextNode(css.rules.join(' · ')));
+                        line.appendChild(fold);
+                    } else {
+                        line.appendChild(document.createTextNode(css.line + ': ' + css.rules.join(' · ')));
+                    }
+
+                    card.appendChild(line);
+                });
 
                 if (proposal.removed && proposal.removed.length) {
                     var removed = el('div', 'ws-change-warning');
@@ -25242,7 +25274,7 @@
 
             function finish() {
                 if (poll.again_of_message) {
-                    var earlier = button('pg-button pg-button-ghost pg-button-sm', t('poll_earlier'), 'bi-arrow-up');
+                    var earlier = button('pg-button pg-button-ghost pg-button-sm', t('aq_earlier'), 'bi-arrow-up');
                     earlier.addEventListener('click', function () { self.jumpTo(poll.again_of_message); });
                     foot.appendChild(earlier);
                 }

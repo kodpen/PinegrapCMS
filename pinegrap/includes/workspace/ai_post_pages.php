@@ -472,6 +472,30 @@ function ws_ai_post_pages_read($home, $count)
 }
 
 /**
+ * The new page change an article makes in a home, checked: what
+ * ws_ai_post_pages_write() refuses before it writes.
+ *
+ * @param array $viewer ws_viewer()
+ * @param array $home   ws_ai_post_pages_homes() entry
+ * @param mixed $values title, body, description
+ * @return array error ('' when it may be written), values, removed
+ */
+function ws_ai_post_pages_check($viewer, $home, $values)
+{
+    if ((string) ($home['__body_key'] ?? '') === '') {
+        return array('error' => 'This home\'s newest article has no body to copy.');
+    }
+
+    $made = ws_ai_post_pages_change($home, $values);
+
+    if (!empty($made['error'])) {
+        return $made;
+    }
+
+    return array('error' => ws_change_check($viewer, 'page_new', 'create', null, $made['values'])) + $made;
+}
+
+/**
  * Writes an article as a draft page in a home, as the reader, through the
  * new page change: ws_change_check(), then ws_change_write(). With $live the
  * draft is then put on the site by the change that publishes one; a draft
@@ -489,20 +513,10 @@ function ws_ai_post_pages_write($viewer, $home, $values, $live = false)
         return array('error' => $error, 'why' => $error, 'unsure' => false);
     };
 
-    if ((string) ($home['__body_key'] ?? '') === '') {
-        return $fail('This home\'s newest article has no body to copy.');
-    }
+    $made = ws_ai_post_pages_check($viewer, $home, $values);
 
-    $made = ws_ai_post_pages_change($home, $values);
-
-    if (!empty($made['error'])) {
+    if ($made['error'] !== '') {
         return $fail($made['error']);
-    }
-
-    $refusal = ws_change_check($viewer, 'page_new', 'create', null, $made['values']);
-
-    if ($refusal !== '') {
-        return $fail($refusal);
     }
 
     $done = ws_change_write($viewer, 'page_new', 'create', null, $made['values']);

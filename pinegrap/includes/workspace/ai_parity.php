@@ -78,13 +78,13 @@ function ws_ai_parity()
         'messages' => array(
             'label'  => 'Messages, discussions and replies',
             'area'   => 'workspace',
-            'routes' => array('workspace.messages.*', 'workspace.threads.*', 'workspace.directs.*', 'workspace.saved_replies.*', 'workspace.scheduled_messages.*', 'workspace.labels.*', 'workspace.highlights.*', 'workspace.inbox.*', 'workspace.sync', 'workspace.search', 'workspace.refs.get', 'workspace.blocks.*', 'notifications.*'),
-            'tools'  => array('read_channel', 'search_messages', 'read_talk', 'answer', 'post_message', 'edit_message', 'delete_message', 'react_message', 'propose_change'),
+            'routes' => array('workspace.messages.*', 'workspace.threads.*', 'workspace.directs.*', 'workspace.saved_replies.*', 'workspace.scheduled_messages.*', 'workspace.labels.*', 'workspace.highlights.*', 'workspace.inbox.*', 'workspace.sync', 'workspace.search', 'workspace.records.*', 'workspace.screens.*', 'workspace.refs.get', 'workspace.blocks.*', 'notifications.*'),
+            'tools'  => array('read_channel', 'search_messages', 'search_records', 'find_screen', 'read_talk', 'answer', 'post_message', 'edit_message', 'delete_message', 'react_message', 'propose_change'),
         ),
         'talk' => array(
             'label'  => 'The talk: documents, cards read back, the work list and link buttons',
             'area'   => 'workspace',
-            'routes' => array('workspace.claude.requests.talk', 'workspace.claude.requests.talk.card', 'workspace.claude.requests.drafts', 'workspace.claude.requests.document', 'workspace.claude.requests.work'),
+            'routes' => array('workspace.claude.requests.talk', 'workspace.claude.requests.talk.card', 'workspace.claude.requests.drafts', 'workspace.claude.requests.document', 'workspace.claude.requests.work', 'workspace.claude.requests.questions'),
             'tools'  => array('read_talk', 'read_card', 'write_document', 'ask_person'),
         ),
         'pins' => array(
@@ -207,7 +207,7 @@ function ws_ai_parity()
             'label'  => 'Pages, menus, folders and files',
             'area'   => 'content',
             'routes' => array('pages.*', 'menus.*', 'short_links.*', 'comments.*', 'folders.*', 'files.*', 'seo.*', 'content_review.*', 'fediverse.*'),
-            'tools'  => array('read_page', 'read_page_as_visitor', 'read_site', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'propose_change'),
+            'tools'  => array('read_page', 'read_page_as_visitor', 'read_site', 'read_aside', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'propose_change'),
         ),
         'design' => array(
             'label'  => 'Design',
@@ -218,7 +218,7 @@ function ws_ai_parity()
         'forms' => array(
             'label'  => 'Forms',
             'area'   => 'content',
-            'routes' => array('forms.*'),
+            'routes' => array('forms.*', 'workspace.post_homes.*', 'workspace.post_drafts.*'),
             'tools'  => array('search_records', 'read_record', 'read_module', 'find_post_homes', 'read_posts', 'draft_post', 'propose_change'),
         ),
         'calendars' => array(

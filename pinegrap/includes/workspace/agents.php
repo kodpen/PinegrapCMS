@@ -1019,6 +1019,10 @@ function ws_channel_agent_remove($viewer, $channel_id, $agent_id)
 
     db("DELETE FROM ws_channel_agents WHERE channel_id = '" . (int) $channel_id . "' AND agent_id = '" . (int) $agent_id . "'");
 
+    // What it was allowed there for good goes with its place.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php');
+    ws_standing_forget('agent:' . (int) $agent_id, (int) $channel_id);
+
     $agent = ws_agent((int) $agent_id);
     ws_channel_agent_line_write($channel_id, ws_channel_agent_line('removed', $viewer['id'], $agent ? (string) $agent['handle'] : '', array(), (string) (ws_channel((int) $channel_id)['kind'] ?? '')));
 
@@ -1374,6 +1378,9 @@ function ws_agent_delete($agent)
 
     db("DELETE FROM ws_channel_agents WHERE agent_id = '" . (int) $agent['id'] . "'");
     db("DELETE FROM ws_agents WHERE id = '" . (int) $agent['id'] . "'");
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php');
+    ws_standing_forget((((string) $agent['kind'] === 'model') ? 'model:' : 'agent:') . (int) $agent['id']);
 
     return true;
 }

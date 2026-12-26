@@ -48065,41 +48065,6 @@ const StyleDesigner = (function () {
                         _navSection + _sortSection + _priceSection + _stockSection + _attrFilterSection
                     );
 
-                    // ── Select-type group settings ─────────────────────────
-                    // Active mode (browse vs. select) is no longer a widget-level
-                    // setting — it's derived at render time from each
-                    // product_group's display_type column. These settings only
-                    // apply when an item turns out to be a select-type group.
-                    var _attrDisplay     = (typeof _cfg.attribute_display === 'string' && _cfg.attribute_display === 'dropdown') ? 'dropdown' : 'buttons';
-                    var _showCart        = !!_cfg.show_add_to_cart;
-                    var _oosBehavior     = (['hide','disable','show'].indexOf(_cfg.out_of_stock_behavior) !== -1) ? _cfg.out_of_stock_behavior : 'disable';
-
-                    var _selectSection =
-                        row(_sdT('Attribute display'),
-                            '<select class="form-control form-control-sm" id="sd-sw-attr-display" data-sw-id="' + sid + '">' +
-                                '<option value="buttons"'  + (_attrDisplay === 'buttons'  ? ' selected' : '') + '>' + esc(_sdT('Button group')) + '</option>' +
-                                '<option value="dropdown"' + (_attrDisplay === 'dropdown' ? ' selected' : '') + '>' + esc(_sdT('Dropdown')) + '</option>' +
-                            '</select>'
-                        ) +
-                        row(_sdT('Add to cart button'),
-                            '<label class="sd-prop-switch">' +
-                                '<input type="checkbox" class="sd-sw-inp" id="sd-sw-show-cart" data-sw-id="' + sid + '"' + (_showCart ? ' checked' : '') + '>' +
-                                '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
-                            '</label>' +
-                            '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('Adds the data-pg-show-cart="1" data attribute to the container.')) + '</div>'
-                        ) +
-                        row(_sdT('Out of stock behaviour'),
-                            '<select class="form-control form-control-sm" id="sd-sw-oos-behavior" data-sw-id="' + sid + '">' +
-                                '<option value="disable"' + (_oosBehavior === 'disable' ? ' selected' : '') + '>' + esc(_sdT('Disable it (the button is disabled)')) + '</option>' +
-                                '<option value="hide"'    + (_oosBehavior === 'hide'    ? ' selected' : '') + '>' + esc(_sdT('Hide it (do not render the variant at all)')) + '</option>' +
-                                '<option value="show"'    + (_oosBehavior === 'show'    ? ' selected' : '') + '>' + esc(_sdT('Show it (ignore the stock status)')) + '</option>' +
-                            '</select>'
-                        );
-
-                    systemSection += sect('bi-layers', _sdT('Select-Type Group Settings'),
-                        _selectSection
-                    );
-
                     // ── Per-card "Add to Cart" button (catalog listing) ──
                     // Destination settings for the per-card add-to-cart flow.
                     // POST form per product card. Settings:
@@ -48790,6 +48755,12 @@ const StyleDesigner = (function () {
                         _sdT('Without a label the skip button is not drawn.'))) +
                     row(_sdT('After skipping'), _ofPage('skip_button_next_page_id',
                         _sdT('Where the skip button takes the visitor, nothing added.'))) +
+                    row(_sdT('Order by a list of codes'),
+                        '<label class="sd-prop-switch">' +
+                            '<input type="checkbox" class="sd-sw-inp" data-sw-id="' + sid + '" data-sw-cfg="order_list" data-sw-cfg-kind="bool"' + (_cfg.order_list ? ' checked' : '') + '>' +
+                            '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
+                        '</label>' +
+                        _ofHint(esc(_sdT('A box under the form on the site takes a pasted list, one code and quantity a line, and reads it back before it goes into the cart. It finds every product the visitor may buy in the shop, not only those of this form\'s group.')))) +
                     row(_sdT('Controls'),
                         _ofHint(_sdT('The form reads its controls by name: {var}.', '<code>product, donation, product_id, quantity, ship_to, add_name, submit_add, submit_skip</code>')))
                 );

@@ -966,7 +966,65 @@ function erp_api_accounts_reconciliation($params)
 
     erp_pdf_letters_api_warn('reconciliation', $account_id, lang('Reconciliation Letter'), $options, $html);
 
-    api_ok(erp_api_document_present(erp_reconciliation_file_name($account_id, $options['as_of']) . '.pdf', 'application/pdf', $pdf));
+    $balance = erp_reconciliation_balance($account_id, $options['as_of']);
+
+    api_ok(erp_api_reconciliation_present(
+        erp_api_document_present(erp_reconciliation_file_name($account_id, $options['as_of']) . '.pdf', 'application/pdf', $pdf),
+        $options['as_of'],
+        $balance,
+        erp_reconciliation_sums($account_id, $options['as_of'], $balance)
+    ));
+}
+
+/**
+ * The letter's file and the sums it asks the other side to agree to.
+ *
+ * @param array      $document  erp_api_document_present()
+ * @param string     $as_of     Y-m-d
+ * @param array      $balance   erp_reconciliation_balance()
+ * @param array|null $sums      erp_reconciliation_sums()
+ * @return array
+ */
+function erp_api_reconciliation_present($document, $as_of, $balance, $sums)
+{
+    $owed = ($sums !== null) ? $sums['owed'] : $balance;
+    $deposits = array();
+
+    foreach (($sums['deposits'] ?? array()) as $deposit) {
+        $deposits[] = array(
+            'direction' => ($deposit['direction'] === 'purchase') ? 'payment' : 'collection',
+            'currency' => $deposit['currency'],
+            'amount' => api_money($deposit['amount']),
+        );
+    }
+
+    return $document + array(
+        'as_of' => (string) $as_of,
+        'currency' => erp_account_own_currency($balance['currency']),
+        'owed' => api_money($owed['base']),
+        'owed_fc' => api_money($owed['fc']),
+        'held_deposits' => $deposits,
+        'balance' => api_money($balance['base']),
+        'balance_fc' => api_money($balance['fc']),
+    );
+}
+
+// What erp_api_reconciliation_present() returns.
+function erp_api_reconciliation_schema()
+{
+    return erp_api_document_schema() + array(
+        'as_of' => 'date',
+        'currency' => 'string',
+        'owed' => 'integer',
+        'owed_fc' => 'integer',
+        'held_deposits' => array(array(
+            'direction' => 'string',
+            'currency' => 'string',
+            'amount' => 'integer',
+        )),
+        'balance' => 'integer',
+        'balance_fc' => 'integer',
+    );
 }
 
 /* ---------------------------------------------------------------------------
@@ -1651,6 +1709,108 @@ function erp_api_receipts_get($params)
     $settlements = erp_api_receipt_settlements(array((int) $row['ledger_id']));
 
     api_ok(erp_api_receipt_present($row, $settlements[(int) $row['ledger_id']] ?? array()));
+}
+
+/**
+ * What the paper of a receipt or a payment reads, or a 404 for a movement
+ * that is not there or has no paper. Its file is loaded here, by the two
+ * calls that need it.
+ *
+ * @param int $cash_id
+ * @return array  erp_receipt_paper()
+ */
+function erp_api_receipt_paper($cash_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/receipt_paper.php');
+
+    $paper = erp_receipt_paper((int) $cash_id);
+
+    if ($paper === null) {
+        api_fail_not_found(lang('Receipt'));
+    }
+
+    if (($refusal = erp_receipt_paper_refusal($paper)) !== '') {
+        api_fail(404, 'not_found', $refusal);
+    }
+
+    return $paper;
+}
+
+/**
+ * The parts the paper's PDF cannot draw, among the warnings of the answer.
+ *
+ * @param array $paper  erp_receipt_paper()
+ */
+function erp_api_receipt_paper_warn(array $paper)
+{
+    if ($letters = erp_receipt_paper_letters($paper)) {
+        api_answer_warnings(array(erp_pdf_letters_sentence($letters, erp_receipt_name($paper['receipt']))));
+    }
+}
+
+function erp_api_receipts_document($params)
+{
+    $paper = erp_api_receipt_paper((int) $params['id']);
+
+    $pdf = erp_invoice_pdf(erp_receipt_paper_html((int) $paper['receipt']['id'], $paper));
+
+    if ($pdf === false) {
+        api_fail(503, 'service_unavailable', lang('The PDF library is not installed.'));
+    }
+
+    erp_api_receipt_paper_warn($paper);
+
+    api_ok(erp_api_document_present(erp_receipt_file_name($paper['receipt']) . '.pdf', 'application/pdf', $pdf));
+}
+
+function erp_api_receipts_email($params)
+{
+    $owner = erp_api_owner();
+
+    if (!$owner['cash']) {
+        api_fail(403, 'forbidden', lang('The application owner does not hold the ERP cash right.'));
+    }
+
+    $paper = erp_api_receipt_paper((int) $params['id']);
+    $receipt_id = (int) $paper['receipt']['id'];
+
+    if (!erp_mail_ready()) {
+        api_fail(503, 'service_unavailable', lang('Sending documents by e-mail comes with the software update; run the update to use it.'));
+    }
+
+    if (($refusal = erp_receipt_mail_refusal($paper)) !== '') {
+        api_fail(409, 'receipt_not_sendable', $refusal);
+    }
+
+    $to = trim((string) ($params['to'] ?? ''));
+    $to = ($to !== '') ? $to : erp_receipt_mail_defaults($paper)['to'];
+    $addresses = erp_mail_addresses($to);
+
+    if ($addresses['error'] !== '') {
+        api_fail_validation($addresses['error'], 'to');
+    }
+
+    if (erp_reconciliation_sender() === '') {
+        api_fail_validation(lang('The store has no e-mail address to send from. Set one under Settings.'));
+    }
+
+    erp_api_receipt_paper_warn($paper);
+
+    api_dry_run_stop('sent', 'erp_receipt_email', array('receipt_id' => $receipt_id, 'to' => $addresses['addresses']));
+
+    $sent = erp_receipt_mail_send($receipt_id, implode(', ', $addresses['addresses']),
+        (string) ($params['subject'] ?? ''), (string) ($params['message'] ?? ''), $owner['id']);
+
+    if (empty($sent['success'])) {
+        api_fail(503, 'service_unavailable', (string) $sent['error']);
+    }
+
+    erp_api_log(lang(array(
+        'string' => 'ERP receipt {var:1} was e-mailed to {var:2} through the API.',
+        'vars' => array(erp_receipt_name($paper['receipt']), implode(', ', $addresses['addresses'])),
+    )));
+
+    api_ok(array('receipt_id' => $receipt_id, 'to' => $addresses['addresses']));
 }
 
 function erp_api_receipts_create($params)

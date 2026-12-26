@@ -236,6 +236,7 @@ function erp_openapi_objects()
         'ErpCashAccount' => 'erp_api_cash_account_schema',
         'ErpWaybill' => 'erp_api_waybill_schema',
         'ErpDocument' => 'erp_api_document_schema',
+        'ErpReconciliationLetter' => 'erp_api_reconciliation_schema',
         'ErpExpense' => 'erp_api_expense_schema',
         'ErpExpenseCategory' => 'erp_api_expense_category_schema',
         'ErpQuote' => 'erp_api_quote_schema',
@@ -507,9 +508,10 @@ function erp_api_routes()
             'path' => '/erp/accounts/{id}/reconciliation',
             'scope' => 'erp:read',
             'handler' => 'erp_api_accounts_reconciliation',
-            'returns' => 'ErpDocument',
+            'returns' => 'ErpReconciliationLetter',
             'summary' => 'A reconciliation letter as a PDF',
             'description' => 'The account reconciliation letter (cari mutabakat mektubu) the panel produces: the balance as of a day, the movements of the period, the agree / disagree boxes. Nothing is written or sent; the letter is the ledger\'s reading on that day, base64 encoded in the answer for an integration that mails or files it. The panel\'s own screen can e-mail it directly. warnings names the parts whose letters (Japanese, Thai) the PDF shows as empty boxes.',
+            'details' => 'While a deposit that is to be given back is held, the letter asks for each sum by itself, with boxes of its own: owed, what is owed without the deposits, and each of held_deposits in its own currency (direction collection for money of the account, payment for money left with it). Never add them together; balance is the ledger\'s, with the deposits in it, and only explains. Without a deposit owed is balance. owed and balance are in the store currency, positive when the account owes the store; owed_fc and balance_fc count the movements in currency, the account\'s own.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'as_of', 'in' => 'query', 'type' => 'datetime', 'description' => 'The day the balance is stated for. Today when left out; a future day is not a statement and falls back to today.'),
@@ -920,6 +922,40 @@ function erp_api_routes()
             'summary' => 'One receipt or payment',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+            ),
+        ),
+
+        array(
+            'id' => 'erp.receipts.document',
+            'method' => 'GET',
+            'path' => '/erp/receipts/{id}/document',
+            'scope' => 'erp_cash:read',
+            'handler' => 'erp_api_receipts_document',
+            'returns' => 'ErpDocument',
+            'summary' => 'The paper of a receipt or a payment as a PDF',
+            'description' => 'The same paper the receipt screen prints and e-mails, base64 encoded inside the JSON answer: a receipt for money taken in, a payment voucher for money paid out, with the documents the money was set against and what is left to pay on each. It is drawn from the books at every call and says as of which day, so it changes when the allocations do. The movement that sends a bounced cheque back pays nobody and answers 404. warnings names the parts whose letters (Japanese, Thai) the PDF shows as empty boxes.',
+            'details' => 'A cancelled receipt keeps its paper, which says that it was cancelled and on which day. The paper of a bounced cheque says that the cheque was returned unpaid. A deposit to be given back says how much of it is still held.',
+            'params' => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+            ),
+        ),
+
+        array(
+            'id' => 'erp.receipts.email',
+            'method' => 'POST',
+            'path' => '/erp/receipts/{id}/email',
+            'scope' => 'erp_cash:write',
+            'handler' => 'erp_api_receipts_email',
+            'dry_run' => true,
+            'returns' => array('receipt_id' => 'integer', 'to' => 'string[]'),
+            'summary' => 'E-mail the paper of a receipt or a payment',
+            'description' => 'Sends the paper to the customer or the supplier as a PDF, from the store\'s address, and records it with the receipt the way the panel does. No till moves. A cancelled receipt answers 409 receipt_not_sendable. An e-mail cannot be called back: try it with X-Dry-Run first, whose detail names the addresses. A send the mail server refuses answers 503 and is recorded as failed. The application owner must hold the ERP cash right. warnings names the parts whose letters (Japanese, Thai) the PDF shows as empty boxes.',
+            'details' => 'The movement that sends a bounced cheque back has no paper and answers 404; the one it undoes is sent, and says that the cheque was returned unpaid. Send an Idempotency-Key so a retried call does not write to the customer twice.',
+            'params' => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'to', 'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'Addresses, separated by commas. The account\'s main address, or its invoice address when it has no other, when left out.'),
+                array('name' => 'subject', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'The store\'s default subject when left out.'),
+                array('name' => 'message', 'in' => 'body', 'type' => 'string', 'max_length' => 5000, 'description' => 'The covering text. A line that says the money was received or paid when left out.'),
             ),
         ),
 

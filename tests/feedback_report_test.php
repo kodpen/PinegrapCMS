@@ -543,3 +543,24 @@ function test_feedback_report_screen_prints_the_extra_answers()
 	pg_assert_contains('pg_feedback_report_notes($comments)', $screen, 'the Comments sheet');
 	pg_assert_contains("\$row['extra']", $screen, 'the Results sheet');
 }
+
+function test_feedback_report_words_leave_markup_out()
+{
+	$words = pg_feedback_words(array(
+		'<script>alert("hacked")</script> Friendly <strong class="lead">team</strong>',
+		'&lt;b&gt;Friendly&lt;/b&gt;&nbsp;team<br/>here',
+		'<!-- hidden --> team <style>p{color:red}</style>',
+	), 'en', 20);
+
+	pg_assert_same(array('team' => 3, 'friendly' => 2), array_slice($words, 0, 2, true));
+
+	foreach (array('script', 'strong', 'class', 'lead', 'alert', 'nbsp', 'hidden', 'style', 'color') as $markup) {
+		pg_assert_false(isset($words[$markup]), $markup . ' is markup');
+	}
+
+	$plain = pg_feedback_words(array('Waited 5 < 10 minutes > expected, script writer <3 loved'), 'en', 20);
+
+	foreach (array('minutes', 'expected', 'script', 'writer', 'loved') as $word) {
+		pg_assert_true(isset($plain[$word]), $word . ' was written as a word');
+	}
+}

@@ -276,8 +276,8 @@ define('WS_MESSAGE_MAX', 5000);
 // database, with what they call there and in any file of changes: one added
 // later is found by itself. What the scene, or the script it is told of,
 // declares stays; a call to a table or a file the scene does not have is
-// answered above.
-function take($file, $names, $script = '')
+// answered above. Without names the whole file is taken.
+function take($file, $names = null, $script = '')
 {
 	$named = array('includes/workspace/agent_tiers.php' => array());
 
@@ -285,7 +285,8 @@ function take($file, $names, $script = '')
 		$named['includes/workspace/' . basename($path)] = array();
 	}
 
-	$named['includes/workspace/' . $file . '.php'] = $names;
+	$names = $names ?? array_keys(pg_test_functions_of_file('includes/workspace/' . $file . '.php'));
+	$named['includes/workspace/' . $file . '.php'] = array_filter($names, function ($name) { return !function_exists($name); });
 
 	pg_test_functions_define($named, '', function ($code) {
 		$code = str_replace(array('mysqli_affected_rows(db::$con)', 'mysqli_insert_id(db::$con)'), array('$GLOBALS[\'affected\']', 'insert_id()'), $code);
@@ -294,12 +295,13 @@ function take($file, $names, $script = '')
 	}, $script);
 }
 
-take('changes', array('ws_changes_input', 'ws_changes_store', 'ws_change_dismiss_check'), $argv[1]);
+take('changes', array('ws_changes_input', 'ws_changes_store', 'ws_change_dismiss_check', 'ws_change_stood_on'), $argv[1]);
 take('assist_card', array('ws_assist_decide_all_takes'), $argv[1]);
+take('change_fields', null, $argv[1]);
 
 // The chain files whole.
 foreach (glob(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain*.php') as $path) {
-	take(basename($path, '.php'), array_keys(pg_test_functions_of_file('includes/workspace/' . basename($path))), $argv[1]);
+	take(basename($path, '.php'), null, $argv[1]);
 }
 
 // Proposes the steps and stores them; the ids, or the refusal.

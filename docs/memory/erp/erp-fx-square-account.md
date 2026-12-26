@@ -10,6 +10,7 @@ description: An ERP account kept in a foreign currency and at zero in it has no 
 - Row: `kind='fx_diff'`, `doc_type='fx_square'`, `doc_id` = the last ledger row in the account's currency. Not while `erp_fx_auto_diff()` is off.
 
 ## Which figures count?
+- With a deposit held, two sums, each at zero by itself: `erp-fx-two-positions.md`.
 - `erp_fx_square_position()`: the movements in the account's currency and the differences written for them. A home currency invoice still open on a euro account is real money and stays owed.
 - An account kept in the home currency follows the same rule for each foreign currency on it: `erp-fx-square-home-account.md`.
 
@@ -24,7 +25,7 @@ description: An ERP account kept in a foreign currency and at zero in it has no 
 - A `cancel` ledger row whose `doc_id` is not an invoice or a return names its row in `reverses` (`erp_account_post()`).
 
 ## What about an account that already stood at zero with a balance left?
-- Nothing is corrected by itself. Edit Account says so in the Balance card and "Write the exchange difference" writes it (`erp_fx_square_post()`), on the day of its last movement in that currency.
+- Nothing is corrected by itself, but for a difference that counted a held deposit as paid (`erp-fx-two-positions.md`). Edit Account says so in the Balance card and "Write the exchange difference" writes it (`erp_fx_square_post()`), on the day of its last movement in that currency.
 - An allocation on such an account leaves the old balance as it is; the next time a movement brings the account to zero, all of it is written.
 - In a locked period it is written on the first open day, and the line says so (`erp-fx-difference-date.md`).
 

@@ -320,10 +320,12 @@ function pg_page_copy_form_fields($drawn, $fields, $beside)
         }
 
         if (isset($own[$name])) {
-            // A field that comes back into the design is asked for again, and
-            // the site takes only the choices the page's own field has.
+            // A field that comes back into the design is asked for again, the
+            // site takes only the choices the page's own field has, and what
+            // the field is (a number box) is told by its kind alone.
             if (!$beside && ((!empty($field['required']) !== !empty($own[$name]['required']))
                 || ($asks($field) !== $asks($own[$name]))
+                || (pg_cf_field_kind($field) !== pg_cf_field_kind($own[$name]))
                 || ($choices($field) !== $choices($own[$name])))) {
                 $dropped++;
             }
@@ -344,9 +346,10 @@ function pg_page_copy_form_fields($drawn, $fields, $beside)
 
     foreach ($out ? $own : array() as $name => $field) {
         if (!isset($out[$name])) {
-            if (!$beside && (!empty($field['required']) || !empty($field['rules']))) {
+            if (!$beside && (!empty($field['required']) || $asks($field))) {
                 $field['required'] = 0;
-                $field['rules'] = array();
+                // Its answers stay, and are read by what the field is.
+                $field['rules'] = array_diff_key(pg_cf_rules_clean($field['rules'] ?? array(), (string) ($field['type'] ?? '')), $asks($field));
                 $dropped++;
             }
 

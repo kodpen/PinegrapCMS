@@ -518,12 +518,12 @@ function api_storefront_order_present($order, $titles, $days) {
 
 		$components = array();
 
-		// A bundle's products by their titles, never by the panel's codes.
+		// A bundle's products by the names they were sold under.
 		foreach ($item['components'] as $component) {
 
 			$components[] = array(
 				'product_id' => $component['product_id'],
-				'name'       => $component['description'],
+				'name'       => $component['product_title'],
 				'quantity'   => $component['quantity']
 			);
 
