@@ -5271,6 +5271,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             'hidden'       => !$sees,
             'reason'       => $sees ? ws_plain_text($viewer, (string) $row['reason'], $refs) : '',
             'warning'      => $warning,
+            // Applied, no card offers an Undo (agent_tiers.php).
+            'lasting'      => $pending && (ws_change_row_tier($row, $types) === WS_TIER_IRREVERSIBLE),
             'picture'      => ($pending && $sees) ? ws_picture_line_change($type, $action, (int) $row['record_id'], $values) : null,
             'off_sale'     => $sees ? ws_off_sale_line_change($type, $action, (int) $row['record_id'], $values, (string) $row['status']) : null,
             'ways_in'      => $sees ? ws_ways_in_line_change($viewer, $row, $action, $fields) : null,
@@ -5291,7 +5293,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         );
     }
 
-    return $out;
+    return ws_change_cards_told($rows, $out);
 }
 
 /**
@@ -5674,6 +5676,8 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
     // may be undone (contact_opt_in_undo.php).
     $opt_in_watch = (($by_kind !== '') && ($type === 'contact') && ($action !== 'delete')) ? ws_contact_opt_in_watch($record, $values) : null;
 
+    ws_change_open_load();
+    $site = ws_change_site_before($type, $action, (int) $change['record_id']);
     $done = ws_change_write($viewer, $type, $action, $record, $values, false);
 
     if (function_exists('ws_assist_up_in_hand')) {
@@ -5725,6 +5729,10 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
         ws_change_calendar_event_dates_keep((int) $change['id'], $fields, $done['dates_was']);
     }
 
+    // What every visitor reads of it, for who may not open the record.
+    $site = ws_change_site_after($type, $action, $record_id, $site);
+    ws_change_site_keep((int) $change['id'], $site);
+
     if ($channel === null) {
         db("UPDATE ws_ai_changes SET status = 'applied', error = '', record_id = '" . $record_id . "',
                 decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'
@@ -5737,7 +5745,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
 
     $label = (($types[$type]['tag'] === '') && function_exists('ws_assist_up_record_label')) ? ws_assist_up_record_label($type, $record_id) : '';
     $named = ws_change_decision_named($viewer, $type, is_array($record) ? $record : $values, $channel, array('action' => $action, 'id' => $record_id, 'values' => $values));
-    $decision = ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $label, $named, ws_ai_pk_own_talk($channel, (int) $viewer['id']));
+    $decision = ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $label, $named, ws_ai_pk_own_talk($channel, (int) $viewer['id']), $site);
     $body = $decision['body'];
 
     // What goes beside the change is about the record as well; who applied it
@@ -5851,9 +5859,11 @@ function ws_change_told_job($change)
  * @param bool   $own       whether the person who applied it is its one
  *                          reader (ws_ai_pk_own_talk()); what anybody else
  *                          is told of a field: ws_change_decision_says()
+ * @param array[] $site     what every visitor reads of it, told where $named
+ *                          is false (ws_change_site_after())
  * @return array body (the translated sentence), lines (the value lines)
  */
-function ws_change_decision_text(array $types, $type, $action, array $fields, array $values, $record, $record_id, array $done, $label = '', $named = true, $own = false)
+function ws_change_decision_text(array $types, $type, $action, array $fields, array $values, $record, $record_id, array $done, $label = '', $named = true, $own = false, $site = array())
 {
     $record_id = (int) $record_id;
     // A name the change gives is a value too.
@@ -5865,6 +5875,10 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
         $tag = ws_change_setting_heading(array_keys($values));
     }
     $lines = (!$named && ($action === 'update')) ? ws_change_decision_changed($types[$type], $type, $fields) : array();
+
+    if (!$named && $site) {
+        $lines = ws_change_site_said($types[$type], $type, $action, $fields, $site);
+    }
 
     // A private kind is named by its tag alone, as the proposal card hides
     // the values from a reader without the kind's right.

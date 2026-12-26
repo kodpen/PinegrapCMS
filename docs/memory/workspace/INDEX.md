@@ -145,6 +145,7 @@
 - assistant-3d-loops.md: An assistant makes a 3D drawing move: seconds of draw_3d, the way address of a talk's pieces, what lands on the open canvas and on a talk's design, where no loop can be made, a redraw
 - assistant-answer-census.md: Census of what an assistant answer carries (each change card, a task, a picture, a link button) on each place it is drawn: finished there, a link on, or a dead end with its bug issue [decision: here]
 - assistant-answer-counts.md: Pinegrap AI's answer held against the proposals that are kept (AA1): which new record a call goes on, one card for a repeated one, what is left out, told once, the server's line under it
+- assistant-asking-cards.md: The one builder of every card on which an assistant asks for a yes (pgAssistantAsk.card): the order of its parts, the button words and ranks, the decided line with its arrow, how a new card kind joins
 - assistant-background-pieces.md: A talk's pieces drawn in the background (AC6): make_video, the server's frame runs and ffmpeg, else the asker's open panel tab; the progress lines, the day a piece waits [decision: here]
 - assistant-board-writes.md: Pinegrap AI proposes a board's columns, its task fields and a Trello board brought in (PP5f): kinds, who may, what a deletion takes, late cards, how an import goes on
 - assistant-booking-move.md: The assistants propose a booking's move or hand-over as a change card (staff_id, start_at, notify): free times they read, whose rights count, when the card is out of date, no undo
@@ -615,6 +616,7 @@
 - my-tasks-bar-one-line.md: The widths of My Tasks' bar from 576 px: when its six views turn into a select, why the search has a 6rem basis, when the bar may take a second row (large text)
 - my-tasks-hunt.md: Second bug hunt of My Tasks (2026-12-22, PR #17573) - list, Board, add line, noticed tasks, count beside the name: eight faults fixed, what read clean, what was left
 - my-tasks-over-limit.md: My Tasks of a person with more than 500 tasks - the List in batches with "Show more", whole counts of the Board's columns and the date groups, my_tasks_over_limit.php (#18073)
+- new-messages-count-index.md: Why the whole count of a Workspace channel's new messages stays slow at 100,000 unread, the covering index on ws_messages that was measured and refused, and what to do if it is slow on a real site [decision: here]
 - new-product-options-prices-address.md: What a new product an assistant proposes may carry (options, prices by market, catalog name, On sale), how it is held against its variant set, and why On sale waits for a person
 - note-document-head.md: A note's head is the document head (#12312): My Notes' card head, a channel note's Edit window and Write a note window; what each holds, Undo and Redo off the rows, Close asking
 - note-media-missing.md: A note picture whose file does not load becomes a "This file is not available." card, drawn in the browser on the error event; Edit the picture hidden, text unchanged
@@ -950,6 +952,7 @@
 - workspace-change-overview.md: The workspace-change-* files as a whole: which file answers which question about a proposed record change (who proposes, who reads the card, what names a record, moves, units, limits)
 - workspace-change-proposal-display.md: How an application's proposal is shown: its name on cards, bells, push, Site Log (every bulk slice) and decisions, the task drawer's "Proposed for" line, the agent GET /workspace/decisions gives
 - workspace-change-proposals.md: Record changes an application proposes as cards (proposals.php, api_proposals.php): routes, agents oauth:/app:, checks, role-3 contacts, the hourly limit and its lock, who applies, what is written
+- workspace-change-public-side.md: What a reader who may not open a record is told of a change on it when every visitor reads the record: a product on sale (name, price), an event on a public calendar [decision: here]
 - workspace-change-readers.md: Who reads a change card's values, also of a bulk change and of a job's rows: the kind's right and the gate of its record, by the function the decision asks; a kind with neither is closed
 - workspace-change-scopes.md: With which scope an application (key or connection) is given the name of a record in a proposed change: ws_change_named_kinds(), own kind hidden, others by kind and number, decision and undo
 - workspace-change-text-limits.md: Workspace change catalogue text limits must fit their columns (non-strict cuts in silence): the six once over, the channel summary kept, longer values, line breaks in one-line drawer fields, the test
@@ -1308,6 +1311,7 @@
 - workspace-flows-task-event-person.md: A flow task box given to "The person the event names" (CH3b): the payload user_id, the required fallback people, where it is resolved, the gallery flow content_review_due [decision: here]
 - workspace-flows-task-labels.md: Task labels in Flows: the condition rule "The task's label is", the "Labels" field of the Task and "Open a task without waiting" boxes, how each is checked, tried and run
 - workspace-flows-template-adding.md: How a built-in flow template is added and tested (flow_templates.php, tests/workspace_flow_templates_test.php), which built-in templates exist and which memory file holds each
+- workspace-flows-template-complex.md: Complex flow templates, with branches, a wait and a follow-up: Message triage with a follow-up (form_triage), Content calendar from a table (content_calendar), the language a template writes in [decision: here]
 - workspace-flows-template-events.md: The flow templates started by a site event that wait, ask for approval or follow up (T1-T5, T10-T13): their boxes, what each is offered with, how they are tested
 - workspace-flows-template-flow-only.md: The flow templates a scheduled action never had (G3): new_customer, quote_approval, text_review; their boxes, the one person setting, how they are tested
 - workspace-flows-template-form-rows.md: Ready flow form_rows "Form answers into a Data table" (FD5): its three boxes, the setup's form, table and answer-per-column questions, what the server refuses, when it is dimmed
@@ -1315,6 +1319,7 @@
 - workspace-flows-template-format.md: Flow templates (G1 #2161, flow_templates.php): format, the scheduled templates that came over or wait, the gallery
 - workspace-flows-template-last-day.md: The forms, orders and chain flow templates (R1b, #2787): counts since the last run once a day, the orders webhook, chain a manual start a "Start a flow" box starts
 - workspace-flows-template-post-digest.md: Flow template post_digest, "Digest of new posts" (post-digest DG4): its five boxes, when it is offered, what its setup asks, the setting types page, group, subject and day
+- workspace-flows-template-roles.md: The flow template setting "Which column is which" (type roles): a role to a column of the chosen table or to a choice of its status column; how a template uses it, its checks, the panel
 - workspace-flows-template-saved.md: Flow templates saved on the site (G3a #3146, G3b #3242): ws_flow_templates, what a save keeps, settings, rights, panel actions, the editor's Save as template, the gallery's saved cards
 - workspace-flows-template-setup.md: Placing a flow template (G2): motion schedule from ws_flow_template_motion(), drawn threads, reduced motion, the setup panel, ws_flow_template_setup action, answers checked on the server
 - workspace-flows-template-table.md: Saved flow templates ask the table of a row box (PR #3597): the table setting, the setup panel's picker, the reach refused at Use, the fields a changed table clears

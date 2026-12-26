@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_notes.php');
+
 function test_privacy_own_notes_where_takes_only_what_nobody_else_reads()
 {
 	pg_assert_same('', pg_privacy_own_notes_where(array()), 'no account, no note');

@@ -200,7 +200,7 @@ function test_assistant_job_leave_wired()
 
 	$cards = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_cards.js');
 	pg_assert_contains('words.leave_ask', $cards);
-	pg_assert_contains('act("job", all)', $cards);
-	pg_assert_contains('act("back", [back])', $cards);
+	pg_assert_contains('run: press("job")', $cards);
+	pg_assert_contains('run: press("back")', $cards);
 	pg_assert_contains('action: "assistant_talk_leave"', file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js'));
 }
