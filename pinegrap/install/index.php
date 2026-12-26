@@ -2912,6 +2912,12 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 		}
 
+		if ($liveform->check_field_error('backup_site_key') == true) {
+
+			$install_error_step = 1;
+
+		}
+
 	}
 
 	// the question about replacing an existing site belongs to the last step
@@ -3204,6 +3210,8 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			var panel = $(".pg-step-panel[data-panel=5]");
 			if (panel.length === 0) { return; }
 			panel.addClass("pg-install-running");
+			// what the try before this one answered must not stand above the answer of this one
+			$("#content > .pg-install-column > [role=alert]").remove();
 			$(".pg-install-top-language").addClass("d-none");
 			panel.find(".pg-install-lead").removeClass("d-none");
 			panel.find(".pg-install-heading").text("' . escape_javascript(lang('The installation is running')) . '");
@@ -5788,7 +5796,7 @@ else {
 
 				$install_restore_save();
 
-				$liveform->mark_error('', h($install_site_key_refusal) . (($install_restore['phase'] === 'loaded') ? '<br>' . lang('The site was not changed. The loaded backup waits beside it, so trying again goes on from here.') : ''));
+				$liveform->mark_error('backup_site_key', h($install_site_key_refusal) . (($install_restore['phase'] === 'loaded') ? '<br>' . lang('The site was not changed. The loaded backup waits beside it, so trying again goes on from here.') : ''));
 
 				return_to_form();
 

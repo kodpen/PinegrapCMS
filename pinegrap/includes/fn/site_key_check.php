@@ -267,7 +267,7 @@ function pg_site_key_missing_lines()
  */
 function pg_site_key_field_html($shown)
 {
-    return '<div id="pg_backup_key_row"' . ($shown ? '' : ' class="d-none"') . '>'
+    return '<div id="pg_backup_key_row" class="mt-3' . ($shown ? '' : ' d-none') . '">'
         . pg_install_ui_field(
             lang('Encryption key of the site the backup was taken from'),
             pg_install_ui_password('<input type="password" name="backup_site_key" id="backup_site_key" value="" autocomplete="off" spellcheck="false" aria-describedby="backup_site_key_help backup_site_key_error">'),
