@@ -1139,6 +1139,109 @@ function test_workspace_flow_templates_sort_incoming_forms()
 	pg_assert_false(in_array('form_sort', $keys(array('recap_ai' => true, 'events' => array('order.created'))), true), 'it needs its event');
 }
 
+// The message triage: Pinegrap AI picks a sale, help or a complaint, every
+// one of them ends in a task that waits two days, and a task still open then
+// reminds its person and tells the manager; a finished one does neither.
+function test_workspace_flow_templates_message_triage()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_ai_box.php');
+
+	$kinds = ws_flow_kinds();
+	$by_key = array_column(ws_flow_templates(ws_flow_templates_test_fill(array('channel' => 3, 'recap_ai' => true))), null, 'key');
+	pg_assert_true(isset($by_key['form_triage']), 'offered with the event and Pinegrap AI');
+	$template = $by_key['form_triage'];
+	$graph = ws_flow_graph_normalize(ws_flow_templates_test_filled($template));
+	$nodes = array_column($graph['nodes'], null, 'id');
+
+	pg_assert_same(array(), array_column(ws_flow_graph_check($graph), 'text'), 'it publishes');
+	pg_assert_same('form.submitted', $nodes['start']['config']['event']);
+	pg_assert_same('record_person', $nodes['mail']['config']['recipient'], 'the mail goes to who wrote');
+
+	$types = array_column($template['settings'], 'type');
+	sort($types);
+	pg_assert_same(array('channel', 'person'), $types);
+
+	$ai = ws_step_ai_normalize($nodes['sort']['config']);
+	pg_assert_same(array(), ws_step_ai_problems($ai, 'sort'));
+	pg_assert_same(3, count($ai['classes']), 'sale, help, complaint');
+
+	foreach ($graph['edges'] as $edge) {
+		$node = $nodes[$edge['from']];
+		$outcomes = ($node['kind'] === 'ai') ? ws_step_ai_arrow_outcomes($ai) : ($kinds[$node['kind']]['outcomes'] ?? array());
+		pg_assert_true(($node['id'] === 'start') || in_array($edge['on'], $outcomes, true), $edge['from'] . ' on ' . $edge['on']);
+	}
+
+	foreach (array('sale', 'help', 'complaint') as $id) {
+		pg_assert_same('task', $nodes[$id]['kind'], $id . ' waits for its task');
+		pg_assert_same(48, (int) $nodes[$id]['config']['timeout'], $id . ' waits two days');
+	}
+
+	// The boxes each path runs, by the outcomes its boxes leave on.
+	$walk = function ($outcomes) use ($graph) {
+		$steps = array('start' => array('status' => 'done', 'outcome' => 'next'));
+		$ran = array();
+
+		for ($i = 0; $i < 20; $i++) {
+			$next = ws_flow_walk($graph, $steps);
+
+			foreach ($next['skipped'] as $id) {
+				$steps[$id] = array('status' => 'skipped', 'outcome' => '');
+			}
+
+			foreach ($next['ready'] as $id) {
+				$steps[$id] = array('status' => 'done', 'outcome' => $outcomes[$id] ?? 'done');
+				$ran[] = $id;
+			}
+
+			if (!$next['ready']) {
+				break;
+			}
+		}
+
+		sort($ran);
+
+		return implode(' ', $ran);
+	};
+
+	pg_assert_same('lead read sale sort', $walk(array('sort' => 'class_1')), 'a sale done in time');
+	pg_assert_same('lead manager read remind sale sort', $walk(array('sort' => 'class_1', 'sale' => 'timeout')), 'a sale still open');
+	pg_assert_same('closed lead manager read remind sale sort', $walk(array('sort' => 'class_1', 'lead' => 'failed', 'sale' => 'timeout')), 'a sender who is no contact keeps the task and its follow-up');
+	pg_assert_same('help mail read sort', $walk(array('sort' => 'class_2')), 'help done in time');
+	pg_assert_same('help mail manager read remind sort', $walk(array('sort' => 'class_2', 'help' => 'timeout')), 'help still open');
+	pg_assert_same('ask complaint read sort', $walk(array('sort' => 'class_3', 'ask' => 'approved')), 'a complaint taken up');
+	pg_assert_same('ask complaint manager read remind sort', $walk(array('sort' => 'class_3', 'ask' => 'expired', 'complaint' => 'timeout')), 'a complaint nobody decided on, still open');
+	pg_assert_same('ask complaint read sort', $walk(array('sort' => 'class_3', 'ask' => 'failed')), 'a complaint whose approval could not be asked');
+	pg_assert_same('ask closed read sort', $walk(array('sort' => 'class_3', 'ask' => 'rejected')), 'a complaint turned down');
+	pg_assert_same('read sort unsure', $walk(array('sort' => 'other')), 'one it cannot place');
+
+	$without_ai = array_column(ws_flow_templates(ws_flow_templates_test_fill(array('recap_ai' => false))), null, 'key');
+	pg_assert_false($without_ai['form_triage']['usable'] ?? true, 'it needs Pinegrap AI');
+	pg_assert_same('ai', $without_ai['form_triage']['unusable_code'] ?? '', 'what to turn on');
+	$no_event = array_column(ws_flow_templates(ws_flow_templates_test_fill(array('recap_ai' => true, 'events' => array('order.created')))), 'key');
+	pg_assert_false(in_array('form_triage', $no_event, true), 'it needs its event');
+}
+
+// What the sender of the form reads is in the site's language, whoever uses
+// the template; what the shop's own people read is in that person's.
+function test_workspace_flow_templates_message_triage_languages()
+{
+	$site = pg_tr_source_language();
+	$other = ($site === 'tr') ? 'en' : 'tr';
+	$texts = function () {
+		$template = array_column(ws_flow_templates(ws_flow_templates_test_fill(array('recap_ai' => true))), null, 'key')['form_triage'];
+		$nodes = array_column($template['graph']['nodes'], null, 'id');
+
+		return array('mail' => $nodes['mail']['config']['subject'] . $nodes['mail']['config']['body'],
+			'task' => $nodes['sale']['config']['title'], 'told' => $nodes['manager']['config']['text']);
+	};
+	$in_site = pg_tr_hold_language($site, $texts);
+	$in_panel = pg_tr_hold_language($other, $texts);
+
+	pg_assert_same($in_site['mail'], $in_panel['mail'], 'the sender\'s mail keeps the site\'s language');
+	pg_assert_true($in_site['task'] !== $in_panel['task'], 'the task is in the language of who uses it');
+	pg_assert_true($in_site['told'] !== $in_panel['told'], 'so is what the manager is told');
+}
+
 // The digest of new posts (D10): weekly at a day and hour, the records new
 // since the last run, a count of 0 ends, else one e-mail to a contact group
 // with those records drawn; usable only with records_mail.

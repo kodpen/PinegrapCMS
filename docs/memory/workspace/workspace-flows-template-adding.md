@@ -24,6 +24,7 @@ description: How a built-in flow template is added and tested (flow_templates.ph
 - review_request, restock_approval, return_task, booking_cancelled, order_cancelled, booking_reminder, failed_runs, invoice_overdue_follow_up, cart_quote_follow_up, low_review, subscription_failed: `workspace-flows-template-events.md`.
 - goods_received, cash_count (an approval with a number answer): `workspace-flows-approval-answer.md`.
 - form_sort (Pinegrap AI picks sales, support or spam): `workspace-flows-template-form-sort.md`.
+- form_triage (Pinegrap AI picks sale, help or complaint; each task is followed up after two days): `workspace-flows-template-complex.md`.
 - form_rows (Form answers into a Data table): `workspace-flows-template-form-rows.md`.
 - content_review_due (a task for the person the event names): `workspace-flows-task-event-person.md`.
 - post_digest (Digest of new posts, a list's new records to a contact group): `workspace-flows-template-post-digest.md`.

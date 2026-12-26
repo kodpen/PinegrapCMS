@@ -8887,6 +8887,7 @@
     "Approve and open the draft": "Onayla ve taslağı aç",
     "Approve asks for it and it is required; a number is read as the calculator reads it. The flow gets the last decider's answer.": "Onayla düğmesi bunu sorar ve zorunludur; sayı, hesap makinesinin okuduğu gibi okunur. Akış, son karar verenin cevabını alır.",
     "Approve for the buyer": "Alıcı adına onayla",
+    "Approve it to open a task for it.": "Onaylarsanız bunun için bir görev açılır.",
     "Approve selected": "Seçilenleri onayla",
     "Approve the Return": "İadeyi Onayla",
     "Approve the change to {var:1}": "{var:1} değişikliğini onayla",

@@ -616,6 +616,56 @@ function ws_flow_templates($fill)
         'edges' => array(array('start', 'read', 'next'), array('read', 'sort', 'done'), array('sort', 'sales', 'class_1'),
             array('sort', 'support', 'class_2'), array('sort', 'spam', 'class_3'), array('sort', 'unsure', 'other')));
 
+    // Submitted forms sorted by Pinegrap AI, each on its own path, and none
+    // forgotten: every path opens a task that waits two days, and one still
+    // open then reminds its person and tells the manager. The manager is
+    // whoever uses the template; the setup asks who does the tasks. A
+    // complaint nobody decided on in time, or whose approval could not be
+    // asked, opens its task all the same, and a sale whose sender is no
+    // contact yet keeps its task without a channel. The sender reads the
+    // mail, so its words are in the site's language, never the panel's.
+    $follow = function ($title, $priority) use ($me) {
+        return array('kind' => 'task', 'config' => array('title' => $title, 'description' => '{{record}}' . "\n" . '{{record_link}}',
+            'assignees' => array($me), 'due_in' => 2, 'priority' => $priority, 'timeout' => 48), 'setting' => array('person', 'assignees'));
+    };
+    $out[] = array('key' => 'form_triage', 'category' => 'site', 'icon' => 'bi-signpost-split',
+        'title' => lang('Message triage with a follow-up'),
+        'help' => lang('Pinegrap AI sorts each submitted form into a sale, a request for help or a complaint. Each becomes a task, you approve the complaints first, and you are told what is still open after two days.'),
+        'boxes' => array(
+            'start'     => $on('form.submitted'),
+            'read'      => array('kind' => 'record_get', 'config' => array('record' => 'form', 'id' => '{{trigger.record_id}}')),
+            'sort'      => array('kind' => 'ai', 'config' => array('mode' => 'classify',
+                'prompt' => lang('Sort this submitted web form. Sale: a question about buying, prices or an offer. Help: a question about something already bought or in use. Complaint: somebody unhappy with a product, a service or a person.'),
+                'text' => '{{node.read.answers}}', 'classes' => array(lang('Sale'), lang('Help'), lang('Complaint')), 'closes_in' => 24)),
+            'lead'      => array('kind' => 'lead', 'config' => array('private' => false, 'user_ids' => array())),
+            'sale'      => $follow(lang('Answer the sales question {{record_title}}'), 'high'),
+            'mail'      => array('kind' => 'email', 'config' => pg_site_lang(function () {
+                return array('to' => '', 'recipient' => 'record_person', 'purpose' => 'info', 'page_id' => 0,
+                    'subject' => lang('We received your message'),
+                    'body' => lang('Hello,') . "\n\n" . lang('Thank you for writing to us. We received your message and will answer soon.'));
+            })),
+            'help'      => $follow(lang('Answer the support request {{record_title}}'), 'normal'),
+            'ask'       => array('kind' => 'approval', 'config' => array('channel_id' => $channel, 'title' => lang('Take up the complaint {{record_title}}?'),
+                'text' => '{{record}}' . "\n" . lang('Approve it to open a task for it.'), 'approvers' => array($me), 'rule' => 'any', 'closes_in' => 48),
+                'setting' => array('channel', 'channel_id')),
+            'unsure'    => array('kind' => 'notify', 'config' => array('user_ids' => array($me),
+                'text' => lang('Pinegrap AI could not sort a submitted form: {{record}}')), 'setting' => array('person', 'user_ids')),
+            'complaint' => $follow(lang('Settle the complaint {{record_title}}'), 'high'),
+            'closed'    => array('kind' => 'end', 'config' => array()),
+            'remind'    => array('kind' => 'notify', 'config' => array('user_ids' => array($me),
+                'text' => lang('Your task for {{record}} is still open after two days.')), 'setting' => array('person', 'user_ids')),
+            'manager'   => array('kind' => 'notify', 'config' => array('user_ids' => array($me),
+                'text' => lang('Nobody has finished the task for {{record}} in two days.'))),
+        ),
+        'edges' => array(array('start', 'read', 'next'), array('read', 'sort', 'done'),
+            array('sort', 'lead', 'class_1'), array('sort', 'sale', 'class_1'),
+            array('sort', 'mail', 'class_2'), array('sort', 'help', 'class_2'),
+            array('sort', 'ask', 'class_3'), array('sort', 'unsure', 'other'), array('lead', 'closed', 'failed'),
+            array('ask', 'complaint', 'approved'), array('ask', 'complaint', 'expired'), array('ask', 'complaint', 'failed'),
+            array('ask', 'closed', 'rejected'),
+            array('sale', 'remind', 'timeout'), array('help', 'remind', 'timeout'), array('complaint', 'remind', 'timeout'),
+            array('sale', 'manager', 'timeout'), array('help', 'manager', 'timeout'), array('complaint', 'manager', 'timeout')));
+
     // The templates a scheduled action has no form for: tasks that wait for
     // each other, a wait between them, approvals and their outcomes.
 
