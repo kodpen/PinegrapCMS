@@ -539,6 +539,7 @@ function _pg_delivery_problems_select($carrier = 'shipping_tracking_numbers.carr
             orders.type AS order_type,
             orders.billing_first_name,
             orders.billing_last_name,
+            orders.billing_country,
             ship_tos.ship_to_name,
             ship_tos.first_name AS ship_to_first_name,
             ship_tos.last_name AS ship_to_last_name,
@@ -1106,9 +1107,10 @@ function pg_delivery_problems_settings_save(array $settings)
  *
  * @param array $settings pg_delivery_tower_settings()
  * @param array $filters  the list's filters, kept after a save
+ * @param string $calendar_line pg_settings_calendar_line(), under the kinds
  * @return string
  */
-function pg_delivery_problem_settings_drawer(array $settings, array $filters)
+function pg_delivery_problem_settings_drawer(array $settings, array $filters, $calendar_line = '')
 {
     $rows = '';
 
@@ -1131,7 +1133,7 @@ function pg_delivery_problem_settings_drawer(array $settings, array $filters)
         . '<div class="mt-3">'
         . pg_delivery_problem_field('delivery_settings_not_handed_over_days', lang('Working days before a label counts as not handed over'), $number('not_handed_over_days', $settings['not_handed_over_days'], 1, 10), lang('From 1 to 10.'))
         . pg_delivery_problem_field('delivery_settings_stuck_extra_days', lang('Days a parcel may take beyond the usual before it is stuck'), $number('stuck_extra_days', $settings['stuck_extra_days'], 0, 30), lang('From 0 to 30.'))
-        . '</div></details>';
+        . '</div></details>' . $calendar_line;
 
     $foot = '<span class="flex-grow-1"></span>'
         . '<button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="drawer">' . h(lang('Cancel')) . '</button>'

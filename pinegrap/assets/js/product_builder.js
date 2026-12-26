@@ -366,6 +366,9 @@
             if ($container.children('.item').length > count) {
                 var $new = $container.children('.item').last();
 
+                /* A view's slot bound to the picture follows it
+                   (product_view_pictures.js). */
+                $container.trigger('pg:picture-replaced', [tileStoredName($item), tileStoredName($new)]);
                 $item.replaceWith($new);
                 refreshCoverBadge();
                 footSay('ok', label('pics_replaced').replace('{file}', name), '');
@@ -2120,6 +2123,8 @@
                 options.push({
                     attr_id:   String($card.data('attr-id')),
                     attr_name: String($card.data('attr-name')),
+                    // The title shoppers read; attr_name is the panel's.
+                    attr_title: String($card.data('attr-title')),
                     option_id: $(this).val(),
                     label:     $(this).data('label')
                 });
@@ -2380,7 +2385,7 @@
 
             var amount = priceToNumber(raw);
 
-            if (isNaN(amount)) {
+            if (isNaN(amount) || tooFine(amount)) {
                 return false;
             }
 
@@ -3233,43 +3238,28 @@
        and it has to stay the same rule: the preview and the stored price
        disagreeing is worse than no preview.
 
-       Rule: the last separator is the decimal point when one or two digits
-       follow it and nothing else does. Everything else groups thousands.
+       pg_typed_amount.js holds it: one mark with three digits behind it is
+       read by the panel's own decimal mark (1.234), and never groups behind a
+       0 (0.085).
 
          12,50    -> 12.5       1,223.00 -> 1223
          12.50    -> 12.5       1.223,00 -> 1223
-         1,234    -> 1234       1.234    -> 1234
 
        The first version of this did String(v).replace(',', '.'), which replaces
        only the first comma: "1,223.00" became "1.223.00", and parseFloat stops
        at the second dot and returns 1.223. */
     function priceToNumber(value) {
 
-        value = String(value === undefined || value === null ? '' : value)
-            .replace(/[^0-9.,]/g, '');
+        /* The sign is dropped, as the save drops it. */
+        var typed = window.pgTypedAmount(String(value === undefined || value === null ? '' : value)
+            .replace(/[^0-9.,]/g, ''), cfg.moneySeparators);
 
-        if (value === '') {
-            return NaN;
-        }
+        return (typed === null) ? NaN : typed;
+    }
 
-        /* Three digits behind the panel's own decimal mark are a fraction in
-           a currency counted in thousandths; one point is left then, and no
-           grouping. */
-        if (cfg.moneyDecimals === 3) {
-            var typed = window.pgTypedAmount(value, cfg.moneySeparators);
-            return (typed === null) ? NaN : typed;
-        }
-
-        var m = /^(.*)([.,])([0-9]{1,2})$/.exec(value);
-
-        if (m) {
-            var whole = m[1].replace(/[.,]/g, '');
-            value = (whole === '' ? '0' : whole) + '.' + m[3];
-        } else {
-            value = value.replace(/[.,]/g, '');
-        }
-
-        return parseFloat(value);
+    /* Whether an amount has a third decimal, which no price keeps. */
+    function tooFine(amount) {
+        return Math.abs(amount * 100 - Math.round(amount * 100)) > 0.000001 * Math.max(1, Math.abs(amount));
     }
 
     /* An amount as a matrix row's price box shows it: two decimals, the
@@ -3284,6 +3274,10 @@
         /* A third decimal is left for the save to refuse by name. */
         if (cfg.moneyDecimals === 3) {
             return amount.toFixed(3).replace('.', seps.decimal);
+        }
+
+        if (tooFine(amount)) {
+            return String(amount).replace('.', seps.decimal);
         }
 
         return amount.toFixed(((cfg.moneyDecimals === 0) && (Math.round(amount * 100) % 100 === 0)) ? 0 : 2).replace('.', seps.decimal);
@@ -3533,15 +3527,18 @@
            The first version listed each combination as a chip. Sixteen variants
            produced sixteen chips on one nowrap line, which ran out of the panel
            and across the form — and it was describing a page that never looks
-           like that. */
-        var dimensions = selectedDimensions();
+           like that. A quality of the product is chosen here and by no
+           shopper. */
+        var dimensions = $.grep(selectedDimensions(), function (options) {
+            return !$('.pg-pb-attribute[data-attr-id="' + options[0].attr_id + '"]').is('[data-pg-no-choice]');
+        });
         var picks      = '';
         var shown      = Math.min(dimensions.length, 3);
         var i;
 
         for (i = 0; i < shown; i++) {
             picks += '<div class="pg-pb-wf-select">' +
-                '<span class="text-truncate">' + esc(dimensions[i][0].attr_name) + '</span>' +
+                '<span class="text-truncate">' + esc(dimensions[i][0].attr_title) + '</span>' +
                 '<i class="bi bi-chevron-down"></i></div>';
         }
 
@@ -3700,10 +3697,16 @@
         $('#pg_pb_access_quantity').text((days > 0) ? daysForTwo(days) : '').toggleClass('d-none', days < 1);
     }).trigger('input');
 
-    /* When access opens is asked of a product that sells some. */
-    $('#membership_renewal, #grant_private_access').on('input change', function () {
+    /* When access opens is asked of a product that sells some, or puts its
+       buyer into a contact group; with the switch off the group's own box
+       says that it does not wait. */
+    $('#membership_renewal, #grant_private_access, #contact_group_id, #access_when_paid').on('input change', function () {
+
+        var group = parseInt($('#contact_group_id').val(), 10) > 0;
+
         $('#access_when_paid').closest('.col-12').toggleClass('d-none',
-            !(parseInt($('#membership_renewal').val(), 10) > 0) && !$('#grant_private_access').is(':checked'));
+            !(parseInt($('#membership_renewal').val(), 10) > 0) && !$('#grant_private_access').is(':checked') && !group);
+        $('#pg_pb_group_before_payment').toggleClass('d-none', !group || $('#access_when_paid').is(':checked'));
     });
 
     /* The save button says where it goes. With a product form switched on the
@@ -4041,6 +4044,13 @@
        opened it takes the focus. Not when the operator has moved on while an
        option was being saved. */
     function closeOptionAdd($wrap) {
+
+        /* The number box stays open, empty for the next one. */
+        if ($wrap.is('[data-pg-number]')) {
+            $wrap.find('.pg-pb-option-add-input').val('').removeClass('is-invalid').trigger('focus');
+            return;
+        }
+
         var active = document.activeElement;
         var mine = !active || active === document.body || $wrap[0].contains(active);
 
@@ -4087,15 +4097,27 @@
             label:        value
         }).done(function (option) {
 
-            /* Insert before the add control so the "+" stays at the end. */
-            $wrap.before(option.html);
+            if (!option.found) {
+
+                /* Insert before the add control so the "+" stays at the end. */
+                if ($wrap.is('[data-pg-number]')) {
+                    $card.find('.pg-pb-chiprow').append(option.html);
+                } else {
+                    $wrap.before(option.html);
+                }
+
+                /* The default-option select is a second list of the same options. */
+                $card.find('.pg-pb-attr-default').append(
+                    $('<option>').attr('value', option.id).text(option.label));
+            }
+
             closeOptionAdd($wrap);
 
-            /* The default-option select is a second list of the same options. */
-            $card.find('.pg-pb-attr-default').append(
-                $('<option>').attr('value', option.id).text(option.label));
-
-            renderMatrix();
+            /* Ticked as a hand would: on Edit Product it takes the place of
+               the option the product had, and the variants are drawn again. */
+            $card.find('.pg-pb-option').filter(function () {
+                return this.value === String(option.id);
+            }).prop('checked', true).trigger('change');
 
         }).fail(function (message) {
             $input.addClass('is-invalid');
@@ -4211,10 +4233,11 @@
 
         var $feedback = $field.siblings('.invalid-feedback');
 
-        /* Under an input group the sentence follows the group, out of reach
-           of the rule that shows it, so it is shown by class. */
+        /* Under an input group, or a box with a sign in it, the sentence
+           follows the group, out of reach of the rule that shows it, so it is
+           shown by class. */
         if (!$feedback.length) {
-            $feedback = $field.closest('.input-group').siblings('.invalid-feedback').addClass('d-block');
+            $feedback = $field.closest('.input-group, .form-adorn').siblings('.invalid-feedback').addClass('d-block');
         }
 
         if ($feedback.length && message) {
@@ -4223,7 +4246,7 @@
     }
 
     $(document).on('input change', '.is-invalid', function () {
-        $(this).removeClass('is-invalid').closest('.input-group').siblings('.invalid-feedback').removeClass('d-block');
+        $(this).removeClass('is-invalid').closest('.input-group, .form-adorn').siblings('.invalid-feedback').removeClass('d-block');
     });
 
     /* Why a row's price cannot be stored, as a label key, '' when it can:
@@ -4244,7 +4267,27 @@
             return 'price_not_number';
         }
 
+        /* Marks that make no amount (1.2.3): pg_amount_typed_unreadable(). */
+        var figure = value.replace(/[^0-9.,]/g, '');
+        var marks  = figure.replace(/[0-9]/g, '');
+
+        if ((marks !== '') && (marks.split(marks.slice(-1)).length > 2) &&
+            (/\..*,|,.*\./.test(marks) || !/^\d{1,3}(?:[.,]\d{2,3})*[.,]\d{3}$/.test(figure))) {
+            return 'price_not_number';
+        }
+
+        /* The save has a sentence of its own for a currency with none or
+           three decimals. */
+        if ((cfg.moneyDecimals !== 0) && (cfg.moneyDecimals !== 3) && tooFine(priceToNumber(value))) {
+            return 'price_too_fine';
+        }
+
         return (Math.round(priceToNumber(value) * 100) > 2147483647) ? 'price_too_large' : '';
+    }
+
+    /* The sentence of rowPriceProblem() for a price as it was read. */
+    function priceProblemText(problem, value) {
+        return label(problem).replace('{price}', typedPrice(priceToNumber(value)));
     }
 
     /* Whether a bundle discount can be stored: the twin of
@@ -4419,7 +4462,8 @@
             rows:      typedValues,
             recurring: recurring,
             pictures:  keptPictures(),
-            bundle:    window.pgBundleCard ? window.pgBundleCard.rows() : []
+            bundle:    window.pgBundleCard ? window.pgBundleCard.rows() : [],
+            views:     window.pgViewPictures ? window.pgViewPictures.values() : {}
         };
     }
 
@@ -4957,7 +5001,11 @@
         }).first();
 
         if ($badPrice.length) {
-            return stopSubmit(event, $badPrice, label(priceProblem));
+            return stopSubmit(event, $badPrice, priceProblemText(priceProblem, $badPrice.val()));
+        }
+
+        if (rowPriceProblem($('#price').val()) === 'price_too_fine') {
+            return stopSubmit(event, $('#price'), priceProblemText('price_too_fine', $('#price').val()));
         }
 
         /* The discount counts only while the bundle is on and its price is
@@ -4967,6 +5015,15 @@
         if ($discount.length && $('#bundle').prop('checked') && ($('#bundle_pricing').val() === 'sum') &&
             !discountReadable($discount.val())) {
             return stopSubmit(event, $discount, '');
+        }
+
+        /* A number typed and not used yet would be left out without a word. */
+        var $number = $('[data-pg-number] .pg-pb-option-add-input:visible').filter(function () {
+            return this.value.trim() !== '';
+        }).first();
+
+        if ($number.length) {
+            return stopSubmit(event, $number, label('number_not_used'));
         }
 
         $('#variants_json').val(JSON.stringify(collectVariants()));
@@ -5122,6 +5179,10 @@
 
         if (window.pgBundleCard) {
             window.pgBundleCard.put(kept.bundle);
+        }
+
+        if (window.pgViewPictures) {
+            window.pgViewPictures.put(kept.views || {});
         }
 
         /* With the variants switch off no tick may stand behind its closed

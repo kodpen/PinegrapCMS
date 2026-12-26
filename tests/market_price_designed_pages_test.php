@@ -173,14 +173,15 @@ function db_item($sql) { $GLOBALS["pg_queries"][] = $sql; return array(); }
 function pg_schema_has($table, $column = null) { return true; }
 function h($content) { return htmlspecialchars((string) $content, ENT_QUOTES, "UTF-8"); }
 function get_discounted_product_prices($for_member = true) { return array(5 => 8008.0); }
+function pg_page_offer_prices($for_member = true) { return get_discounted_product_prices($for_member); }
 function lang($text) { return is_array($text) ? $text["string"] : $text; }
 function encode_url_path($path) { return $path; }
 function pg_erp_member_prices() { return array(); }
 ';
 	$functions = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 
-	// The two readers above stand in for the ones of the module.
-	foreach (array('get_discounted_product_prices', 'pg_erp_member_prices') as $name) {
+	// The readers above stand in for the ones of the module.
+	foreach (array('get_discounted_product_prices', 'pg_page_offer_prices', 'pg_erp_member_prices') as $name) {
 		$functions = str_replace('function ' . $name . '(', 'function pg_test_real_' . $name . '(', $functions);
 	}
 
@@ -190,7 +191,7 @@ define("PG_ERP_ENTRY", true);
 eval(' . var_export('?>' . $functions, true) . ');
 ';
 
-	foreach (array('asset_version', 'order_currency', 'markets', 'market_cart', 'market_prices', 'bundles', 'price_history', 'preorder', 'widgets_catalog') as $name) {
+	foreach (array('asset_version', 'order_currency', 'markets', 'market_cart', 'market_prices', 'bundles', 'price_history', 'preorder', 'tax_inside', 'tax_note', 'widgets_catalog') as $name) {
 		if (is_file(PG_FUNCTIONS_DIR . '/includes/fn/' . $name . '.php')) {
 			$script .= 'require_once ' . var_export(PG_FUNCTIONS_DIR . '/includes/fn/' . $name . '.php', true) . ";\n";
 		}

@@ -404,7 +404,9 @@ function pg_shipment_tracking_apply($row, $decision)
 
     // A bought label has left once the carrier reports on it.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_correction.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_left.php');
     $invoice_ship_date = pg_shipment_correction_invoice_date((int) $row['order_id']);
+    $left_before = pg_units_address_left((int) $row['ship_to_id']);
 
     $recorded = pg_shipment_record((int) $row['order_id'], (int) $row['ship_to_id'], (string) $row['number'], array(
         'source'        => 'carrier',
@@ -417,7 +419,17 @@ function pg_shipment_tracking_apply($row, $decision)
         return false;
     }
 
+    // Before the arrival below, whose message asks what is still to send.
+    if (!$left_before && ($decision['delivered'] || pg_units_address_left((int) $row['ship_to_id']))) {
+        pg_units_left_record((int) $row['order_id'], (int) $row['ship_to_id']);
+    }
+
     if (!$decision['delivered']) {
+        if ($decision['status'] === 'returned') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_returned.php');
+            pg_shipment_returned_reported((int) $row['order_id']);
+        }
+
         pg_shipment_correction_invoice_follow((int) $row['order_id'], $invoice_ship_date);
 
         return true;

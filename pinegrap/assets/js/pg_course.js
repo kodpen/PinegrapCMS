@@ -41,22 +41,29 @@
     }
 
     // A Y-m-d day as the page's language writes it, read at noon so no time
-    // zone moves it to another day.
-    function day(ymd, lang) {
+    // zone moves it to another day. A language that writes the month first
+    // (English) puts the day before it on a site whose dates do.
+    function day(ymd, lang, dayFirst) {
         var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || ''));
         if (!m) return String(ymd || '');
         var date = new Date(+m[1], +m[2] - 1, +m[3], 12);
         try {
-            return new Intl.DateTimeFormat(lang || undefined, { year: 'numeric', month: 'long', day: 'numeric' }).format(date);
+            var format = new Intl.DateTimeFormat(lang || undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+            var part = {};
+            var order = format.formatToParts(date).filter(function (piece) {
+                part[piece.type] = piece.value;
+                return piece.type !== 'literal';
+            }).map(function (piece) { return piece.type; }).join(' ');
+            return (dayFirst && order === 'month day year') ? part.day + ' ' + part.month + ' ' + part.year : format.format(date);
         } catch (e) {
             return date.toDateString();
         }
     }
 
     // The words of a lesson's state badge.
-    function stateText(labels, lesson, lang) {
+    function stateText(labels, lesson, lang, dayFirst) {
         if (lesson.state === 'done') return text(labels, 'Done');
-        if (lesson.state === 'opens') return text(labels, 'Opens on', day(lesson.opens_on, lang));
+        if (lesson.state === 'opens') return text(labels, 'Opens on', day(lesson.opens_on, lang, dayFirst));
         if (lesson.state === 'locked') return text(labels, 'Locked');
         if (lesson.state === 'away') return text(labels, 'Away');
         return text(labels, 'Open');
@@ -108,8 +115,16 @@
         return button.disabled || button.getAttribute('aria-disabled') === 'true';
     }
 
+    // The bar's filled part. Some themes set the bar's height to auto; the
+    // fill's least height keeps such a bar open, and a bar with a height of
+    // its own cuts what is taller.
+    function drawFill(fill, course) {
+        fill.style.width = percent(course) + '%';
+        if (!fill.style.minHeight) fill.style.minHeight = '.75rem';
+    }
+
     if (typeof module === 'object' && module.exports) {
-        module.exports = { lock: lock, locked: locked, text: text, day: day, stateText: stateText, countText: countText, percent: percent,
+        module.exports = { lock: lock, locked: locked, text: text, day: day, stateText: stateText, countText: countText, percent: percent, drawFill: drawFill,
             refusal: refusal, retryWithNewToken: retryWithNewToken };
         return;
     }
@@ -215,7 +230,7 @@
                 bar.setAttribute('aria-valuenow', String(percent(course)));
                 bar.setAttribute('aria-valuetext', countText(labels, course));
             }
-            if (fill) fill.style.width = percent(course) + '%';
+            if (fill) drawFill(fill, course);
             if (count) count.textContent = countText(labels, course);
             showCertificate(block, count || bar, course.certificate);
         });
@@ -232,7 +247,7 @@
                     return;
                 }
                 var reachable = lesson.state === 'done' || lesson.state === 'open';
-                drawRow(copy, lesson.name, reachable ? lesson.url : '', stateText(labels, lesson, lang), STATE_CLASS[lesson.state]);
+                drawRow(copy, lesson.name, reachable ? lesson.url : '', stateText(labels, lesson, lang, config.dayFirst === true), STATE_CLASS[lesson.state]);
             });
             var next = first(block, 'data-pg-course-next');
             if (next) {

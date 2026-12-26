@@ -490,9 +490,11 @@ function erp_account_price_terms_read($value, $stored_price = null)
         return array('price' => 0, 'discount_rate' => 0.0, 'error' => lang(array('string' => '{var:1} is too large.', 'vars' => array(lang('Account price')))));
     }
 
-    $refusal = ($stored_price !== null)
-        ? pg_money_fraction_refusal(lang('Account price'), $price, erp_base_currency(), $stored_price, $value['price'] ?? '')
-        : pg_money_thousandth_refusal(lang('Account price'), $value['price'] ?? '', erp_base_currency());
+    $refusal = erp_price_decimals_refusal(lang('Account price'), $value['price'] ?? '', erp_base_currency());
+
+    if (($refusal === '') && ($stored_price !== null)) {
+        $refusal = pg_money_fraction_refusal(lang('Account price'), $price, erp_base_currency(), $stored_price, $value['price'] ?? '');
+    }
 
     if ($refusal !== '') {
         return array('price' => 0, 'discount_rate' => 0.0, 'error' => $refusal);
@@ -824,7 +826,7 @@ function erp_account_price_cells($row, $account_rate = 0)
     $price = (int) $row['price'];
     $rate = (float) $row['discount_rate'];
     $none = '<span class="fg-secondary">—</span>';
-    $net = erp_account_price_net($row, $account_rate);
+    $net = erp_account_price_net($row, $account_rate, erp_home_unit());
 
     return array(
         'product' => array(
@@ -860,13 +862,15 @@ function erp_account_price_cells($row, $account_rate = 0)
  * catalogue's basis: its own price, else the list price less the product's
  * discount or the account's discount on everything else, else the list price.
  * An own price left above a lowered list price raises nothing: the store and
- * a new line charge the list price then (erp_storefront_price()).
+ * a new line charge the list price then (erp_storefront_price()). A whole unit
+ * in a currency without decimals, as the store charges it.
  *
  * @param array        $row          list_price, price and discount_rate
  * @param float|string $account_rate the account's discount on everything else
+ * @param int          $unit         the base currency's smallest unit (erp_home_unit())
  * @return int
  */
-function erp_account_price_net($row, $account_rate)
+function erp_account_price_net($row, $account_rate, $unit = 1)
 {
     $terms = erp_account_price_terms_pick(array(
         'entries' => array(0 => array('price' => (int) $row['price'], 'discount_rate' => (float) $row['discount_rate'])),
@@ -874,7 +878,7 @@ function erp_account_price_net($row, $account_rate)
     ), 0);
     $list_price = (int) ($row['list_price'] ?? 0);
 
-    return (int) erp_storefront_price($list_price, $terms)['price'];
+    return (int) pg_round_to_step((int) erp_storefront_price($list_price, $terms)['price'], $unit);
 }
 
 /**

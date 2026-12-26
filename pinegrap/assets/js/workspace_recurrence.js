@@ -61,6 +61,8 @@
 
         for (var i = 1; i < arguments.length; i++) {
             out = out.split('{' + i + '}').join(String(arguments[i]));
+            // {s1}: the English plural's ending beside the count {1}.
+            out = out.split('{s' + i + '}').join((String(arguments[i]) === '1') ? '' : 's');
         }
 
         return out;
@@ -327,7 +329,8 @@
      * @param {Object}      helpers   api, ask, toast, done (close and refresh), open (another task)
      * @param {Object}      dates     start, due (the date inputs), startRow, dueRow (their form
      *                                rows), department (the department select, whose days off count)
-     * @return {{node: HTMLElement, value: function}}
+     * @return {{node: HTMLElement, words: function, value: function}}  words: the rule as a
+     *                                sentence, '' without one
      */
     function field(task, defaults, editable, helpers, dates) {
         var current = (task && task.recurrence) ? task.recurrence : null;
@@ -644,6 +647,23 @@
         var filled = '';
         var last = choice.value;
 
+        // Unchanged since the drawer opened, or an earlier copy whose dates say
+        // nothing about the series: the server's own words and dates.
+        function unchanged() {
+            return older || (active && (snapshot() === saved));
+        }
+
+        // The rule in words, '' when the task does not repeat.
+        function words() {
+            var shape = rule();
+
+            if (!shape) {
+                return '';
+            }
+
+            return (unchanged() && current.label) ? current.label : describe(shape);
+        }
+
         // ── Drawing ──
 
         function relabel() {
@@ -754,12 +774,9 @@
                 return;
             }
 
-            // Unchanged since the drawer opened, or an earlier copy whose
-            // dates say nothing about the series: the server's own words.
-            var unchanged = older || (active && (snapshot() === saved));
             var line = el('div', 'ws-when-rule');
             line.appendChild(icon('bi-arrow-repeat'));
-            line.appendChild(document.createTextNode(' ' + (unchanged && current.label ? current.label : describe(shape))));
+            line.appendChild(document.createTextNode(' ' + words()));
             summary.appendChild(line);
 
             var gap = gapDays();
@@ -769,7 +786,7 @@
             var held = due.value || '';
             var next = [];
 
-            if (unchanged && current.upcoming && current.upcoming.length) {
+            if (unchanged() && current.upcoming && current.upcoming.length) {
                 next = current.upcoming.slice();
             } else {
                 next = coming(shape, 3, gap, held, department());
@@ -908,6 +925,7 @@
 
         return {
             node: wrap,
+            words: words,
             value: function () {
                 if (older) {
                     return null;

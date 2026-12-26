@@ -18,7 +18,7 @@ description: A form list or detail link opening another page with the record's v
 ## Which names and values are sent?
 - Names: `pg_sw_url_param_name()` (URL-filter rule, [[form-list-url-filters]]); a refused, valueless or repeated name is dropped; at most `pg_sw_page_link_max()` = 8 (JS `_SW_PAGE_LINK_MAX`).
 - Values: `pg_sw_raw_token_value()` in `pg_sw_apply_tokens()` order: `$extra_raw` (record address, whole: [[page-link-record-address]]; ids), a `pg_sw_standard_fields()` name the query read, the form field as stored (no date format, `, `-joined). `id`, `user_id`, `__*`: nothing.
-- A value is sent only when `pg_sw_url_param_value()` reads it back unchanged (≤ 100 chars, one line). None left: the bare page. `translate_records` on: source values (`$by_form_source`, `$custom_source`).
+- A value is sent only when `pg_sw_url_param_value()` reads it back unchanged (one line, ≤ 100 chars; ≤ 1,000 to a page with a form, `$link['form']`). None left: the bare page. `translate_records` on: source values (`$by_form_source`, `$custom_source`).
 
 ## What if there is no record, or no page?
 - List surround and empty states (`$page_link_bare`), detail with no record: the bare page.
@@ -32,9 +32,9 @@ description: A form list or detail link opening another page with the record's v
 
 ## How does the editor offer it?
 - Only for `href` when `_swPageLinkOffered(node)` (stored `regionType` in `_SW_PAGE_LINK_TYPES`); elsewhere a typed `__page_link` shows as Custom and prints `#`.
-- `_sdPageLinkRows()`: page by `_swPageOptions()`/`_swPageVal()`, rows of name + field (standard fields minus `_swStandardYields()`); edits `_sdPageLinkEdit()`.
+- `_sdPageLinkRows()`: page by `_swPageOptions()`/`_swPageVal()`, rows of name + field (standard fields minus `_swStandardYields()`).
 - `_swPageLinkNameWarn()`: an earlier row takes a name only if sent (`_swPageLinkRowSends()`, usable name).
-- `_swPageLinkPageGone()`: a `_pages` tab is live (`_allPagesCache`: once a session).
+- `_swPageLinkPageGone()`: a `_pages` tab is live.
 - `SW_PAGE_LINK_TOKEN` is in no palette (`{{` never offers it).
 
 ## What does the code view do with the spec?

@@ -26,6 +26,7 @@ module: base_move, store_currencies
 - Orders (`includes/fn/base_move_orders.php`): the old code and rate on an order, a third currency's rate, carts with a payment under way: `base-currency-move-orders.md`.
 - The ERP (`includes/fn/base_move_erp.php`): base figures and rates of documents, ledger and tills, who is refused meanwhile: `base-currency-move-erp.md`, by the rules of `erp/erp-base-currency-move.md`.
 - Catalogue: the rule `base-currency-move-catalogue.md`, the work `base-currency-move-catalogue-job.md`. Settings: the rule `base-currency-move-settings.md`, the work `base-currency-move-settings-job.md`.
+- Figures left in the old base and their readers: `base-currency-changed-hunt.md`; a paid commission set back: `commission-set-back-after-move.md`.
 - Visit totals, customer figures, and the list of what a move converts, leaves and what is looked at by hand: `base-currency-move-sums-told.md`.
 
 ## How is a new part added?

@@ -1574,12 +1574,63 @@ function get_affiliate_welcome_screen()
     }
     return $output;
 }
+/**
+ * The user names of the staff behind a "Log in as this user" session, the
+ * first one first; array() for anybody else.
+ *
+ * @return string[]
+ */
+function pg_log_operators()
+{
+    static $names = array();
+
+    $ids = !empty($_SESSION['software']['logged_in_as_different_user'])
+        ? array_values(array_filter(array_map('intval', (array) ($_SESSION['software']['login_as_operators'] ?? array())))) : array();
+
+    if (!$ids) {
+        return array();
+    }
+
+    $key = implode(',', $ids);
+
+    if (!isset($names[$key])) {
+        $rows = db_items("SELECT user_id, user_username FROM user WHERE user_id IN (" . $key . ")");
+        $found = array_column(is_array($rows) ? $rows : array(), 'user_username', 'user_id');
+        $names[$key] = array();
+
+        foreach ($ids as $id) {
+            // An account deleted since is still told by its number.
+            $names[$key][] = (string) ($found[$id] ?? ('#' . $id));
+        }
+    }
+
+    return $names[$key];
+}
+
+/**
+ * A site log line of staff who act as a customer: the row's user is the
+ * customer's account, so the line names who was behind it. Pure.
+ *
+ * @param string   $description
+ * @param string[] $operators pg_log_operators()
+ * @return string
+ */
+function pg_log_operator_line($description, array $operators)
+{
+    if (!$operators) {
+        return $description;
+    }
+
+    return $description . ' ' . lang(array('string' => '(done by {var:1}, logged in as this user)', 'vars' => array(implode(', ', $operators))));
+}
+
 function log_activity($description, $user = '')
 {
     // If a username was not passed, and a user is logged in,
     // then use that user's username.
     if (($user == '') && defined('USER_USERNAME')) {
         $user = USER_USERNAME;
+        $description = pg_log_operator_line((string) $description, pg_log_operators());
     }
     // The address the session rows carry (includes/authentication.php): the
     // visitor behind a trusted proxy as the firewall resolves it, else the
@@ -1588,7 +1639,15 @@ function log_activity($description, $user = '')
     $ip = pg_auth_request_address();
 
     $query = "INSERT INTO log (log_description, log_ip, log_user, log_timestamp) VALUES (?, ?, ?, UNIX_TIMESTAMP())";
-    $result = db_q($query, array((string) $description, (string) $ip, (string) $user)) or output_error(lang('Query failed.'));
+    $result = db_q($query, array((string) $description, (string) $ip, (string) $user));
+    if ($result === false) {
+        // A site that lost tables is mended on the installation screen, so a
+        // missing log must not close it (1146: no such table).
+        if (defined('INSTALL_OR_UPDATE') && (mysqli_errno(db::$con) === 1146)) {
+            return;
+        }
+        output_error(lang('Query failed.'));
+    }
     // The ERP keeps its own lines past the six months this log is kept for
     // (includes/erp/audit.php).
     if (function_exists('erp_audit_log_line')) {
@@ -1601,7 +1660,7 @@ function log_activity($description, $user = '')
     // all log entries before 6 months ago are deleted
     if ($random_number == 1) {
         $query = "DELETE FROM log WHERE log_timestamp < (UNIX_TIMESTAMP() - 15552000)";
-        $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
+        $result = db_q($query) or output_error(lang('Query failed.'));
     }
 }
 /**
@@ -1634,7 +1693,9 @@ function pg_log_actor($user, $ip)
 /**
  * Whether a user may clear a log for good (the clear action of the
  * Performance Log, the Firewall Log and the 404 log): administrators, or every
- * user who can open the screen when mass deletion is on.
+ * user who can open the screen when mass deletion is on. The Site Log has a
+ * rule of its own: it is cleared only while mass deletion is on, by an
+ * administrator too (view_log.php).
  *
  * @param mixed $mass_deletion The MASS_DELETION setting.
  * @param mixed $role          The user's role number (USER_ROLE), null when unknown.
@@ -1773,6 +1834,29 @@ function pg_date_input_iso($text)
 
     return sprintf('%04d-%02d-%02d', $year, $month, $day);
 }
+
+/**
+ * Whether the cell of a date column is a date of zeros only, which other
+ * systems write where they have no date: 0, 00000000, 0000-00-00,
+ * 00/00/0000, 00.00.0000, with or without a midnight after it (00:00, or
+ * 00.00 as some countries write a time), and 00:00:00, which is how the sheet
+ * reader gives a workbook's date cell that holds 0.
+ * An importer reads it as an empty cell. Only for a cell known to be a date:
+ * in any other column 0 is a number. An empty text is false. Pure.
+ *
+ * @param mixed $text
+ * @return bool
+ */
+function pg_date_input_zero($text)
+{
+    return is_scalar($text) && (preg_match(
+        '/^(?:0+'
+        . '|0{1,4}\s*([-\/.,])\s*0{1,2}\s*\1\s*0{1,4}(?:(?:\s+|T)0{1,2}:00(?::00(?:\.0+)?)?(?:Z|[-+]00:?00)?|\s+0{1,2}\.00(?:\.00)?)?'
+        . '|0{1,2}:00(?::00)?)$/D',
+        trim((string) $text)
+    ) === 1);
+}
+
 function validate_date_and_time($date_and_time)
 {
     // An ISO date and time ('2026-10-26T17:00'), as an <input
@@ -2112,7 +2196,16 @@ function get_product_options($include_blank_option = true, $keep_id = 0)
     }
     return $product_options;
 }
-function get_recipient_options()
+/**
+ * The recipients a shopper picks from, label => value.
+ *
+ * @param bool $escaped true for a liveform select, which prints both raw;
+ *                      false for a drawer that escapes them itself: a name
+ *                      escaped twice is posted as another name and opens a
+ *                      second recipient
+ * @return array
+ */
+function get_recipient_options($escaped = true)
 {
     $recipient_options = array();
     $recipient_options[''] = '';
@@ -2127,7 +2220,7 @@ function get_recipient_options()
     if (isset($_SESSION['ecommerce']['recipients']) == true) {
         // loop through all recipients to build recipient options
         foreach ($_SESSION['ecommerce']['recipients'] as $recipient) {
-            $value = h($recipient);
+            $value = $escaped ? h($recipient) : (string) $recipient;
             $recipient_options[$value] = $value;
         }
     }
@@ -2925,37 +3018,64 @@ function select_user_role($selected_user_role, $parent_user_role)
     }
     return $output;
 }
-// output options for drop-down selection for selecting a contact group
-function select_contact_group($contact_group_id = '', $user = '')
+/**
+ * The contact groups by name, each with whether a pick list offers it: the
+ * groups the user may use (pg_contact_form_groups()), every group with no
+ * user or above the user role. The rights are one read for the whole list.
+ *
+ * A form that draws several lists of the groups reads them once with this and
+ * hands them to select_contact_group().
+ *
+ * @param array|string $user The signed-in user (validate_user()), empty to
+ *                           offer every group
+ * @return array[] id, name and offered (bool)
+ */
+function pg_contact_group_choices($user = '')
+{
+    $open = null;
+
+    if ($user && ($user['role'] >= 3)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
+        $open = array_flip(array_map('intval', array_column(pg_contact_form_groups($user), 'id')));
+    }
+
+    $choices = array();
+    $result = mysqli_query(db::$con, "SELECT id, name FROM contact_groups ORDER BY name") or output_error(lang('Query failed.'));
+
+    while ($row = mysqli_fetch_assoc($result)) {
+        $row['offered'] = ($open === null) || isset($open[(int) $row['id']]);
+        $choices[] = $row;
+    }
+
+    return $choices;
+}
+/**
+ * The options of a contact group pick list: the groups the user has access to
+ * and the group chosen now.
+ *
+ * @param int|string   $contact_group_id The group chosen now
+ * @param array|string $user             The signed-in user, empty to offer
+ *                                       every group
+ * @param array|null   $choices          pg_contact_group_choices() of the same
+ *                                       user, when the form draws several lists
+ * @return string
+ */
+function select_contact_group($contact_group_id = '', $user = '', $choices = null)
 {
     $output = '';
-    // get contact groups
-    $query = "SELECT
 
-           id,
+    if ($choices === null) {
+        $choices = pg_contact_group_choices($user);
+    }
 
-           name
+    foreach ($choices as $choice) {
+        $selected = ($choice['id'] == $contact_group_id) ? ' selected="selected"' : '';
 
-        FROM contact_groups
-
-        ORDER BY name";
-    $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
-    while ($row = mysqli_fetch_assoc($result)) {
-        $id = $row['id'];
-        $name = $row['name'];
-        if ($id == $contact_group_id) {
-            $selected = ' selected="selected"';
-        } else {
-            $selected = '';
-        }
-        // if access does not need to be validated
-        // or contact group is the current selected contact group
-        // or user has access to this contact group,
-        // prepare to output contact group option
-        if (!$user || $selected || (validate_contact_group_access($user, $id) == true)) {
-            $output .= '<option value="' . $id . '"' . $selected . '>' . h($name) . '</option>';
+        if ($selected || $choice['offered']) {
+            $output .= '<option value="' . $choice['id'] . '"' . $selected . '>' . h($choice['name']) . '</option>';
         }
     }
+
     return $output;
 }
 // Prepare options for a pick list of offers.
@@ -3239,6 +3359,12 @@ function pg_currency_name_and_code($name, $code)
 
     return ($name === '') ? $code : pg_currency_label($name) . ' (' . $code . ')';
 }
+// The classes of a member's badge: a theme colours a badge by the class made
+// from its label. '' for no badge.
+function pg_user_badge_class($label)
+{
+    return ((string) $label === '') ? '' : 'software_badge ' . get_class_name((string) $label);
+}
 function get_login_region_content($login_region_id)
 {
     // if the user is not logged in then prepare header, possibly body with form, and footer
@@ -3382,7 +3508,7 @@ function get_login_region_content($login_region_id)
             if ($badge_label == '') {
                 $badge_label = BADGE_LABEL;
             }
-            $output_badge = ' <span class="software_badge ' . h(get_class_name($badge_label)) . '">' . h($badge_label) . '</span>';
+            $output_badge = ' <span class="' . h(pg_user_badge_class($badge_label)) . '">' . h($badge_label) . '</span>';
         }
         $login_region_body = h($_SESSION['sessionusername']) . $output_badge;
     }
@@ -3520,13 +3646,13 @@ function pg_zone_address_zone_ids($kind, $country_code, $state_code)
     }
 
     $country_zones = array();
-    $result = db_q("SELECT " . $countries_xref . "." . $column . " AS zone_id
+    $rows = db_q_rows("SELECT " . $countries_xref . "." . $column . " AS zone_id
         FROM " . $countries_xref . "
         INNER JOIN countries ON countries.id = " . $countries_xref . ".country_id
         WHERE countries.code = ?
-        ORDER BY " . $countries_xref . "." . $column, array((string) $country_code)) or output_error(lang('Query failed.'));
+        ORDER BY " . $countries_xref . "." . $column, array((string) $country_code));
 
-    while ($row = mysqli_fetch_assoc($result)) {
+    foreach ($rows as $row) {
         $country_zones[(int) $row['zone_id']] = array();
     }
 
@@ -3534,20 +3660,19 @@ function pg_zone_address_zone_ids($kind, $country_code, $state_code)
         return array();
     }
 
-    $result = db_q("SELECT id FROM countries WHERE code = ?", array((string) $country_code)) or output_error(lang('Query failed.'));
-    $row = mysqli_fetch_assoc($result);
+    $rows = db_q_rows("SELECT id FROM countries WHERE code = ?", array((string) $country_code));
 
-    // $row is null when the country code is not in the database.
-    $country_id = isset($row['id']) ? (int) $row['id'] : 0;
+    // No row when the country code is not in the database.
+    $country_id = isset($rows[0]['id']) ? (int) $rows[0]['id'] : 0;
 
     // The states of that country each zone lists: a zone with none of them
     // covers the whole country.
-    $result = db_q("SELECT " . $states_xref . "." . $column . " AS zone_id, " . $states_xref . ".state_id
+    $rows = db_q_rows("SELECT " . $states_xref . "." . $column . " AS zone_id, " . $states_xref . ".state_id
         FROM " . $states_xref . "
         INNER JOIN states ON states.id = " . $states_xref . ".state_id
-        WHERE states.country_id = ?", array($country_id)) or output_error(lang('Query failed.'));
+        WHERE states.country_id = ?", array($country_id));
 
-    while ($row = mysqli_fetch_assoc($result)) {
+    foreach ($rows as $row) {
         if (isset($country_zones[(int) $row['zone_id']])) {
             $country_zones[(int) $row['zone_id']][] = (int) $row['state_id'];
         }
@@ -3556,17 +3681,17 @@ function pg_zone_address_zone_ids($kind, $country_code, $state_code)
     $state_id = 0;
 
     if ((string) $state_code !== '') {
-        $result = db_q("SELECT id FROM states WHERE (code = ?) AND (country_id = ?)", array((string) $state_code, $country_id)) or output_error(lang('Query failed.'));
-        $row = mysqli_fetch_assoc($result);
-        $state_id = isset($row['id']) ? (int) $row['id'] : 0;
+        $rows = db_q_rows("SELECT id FROM states WHERE (code = ?) AND (country_id = ?)", array((string) $state_code, $country_id));
+        $state_id = isset($rows[0]['id']) ? (int) $rows[0]['id'] : 0;
 
         // An address saved before the country had a list, or sent by an
         // application, may hold the state's name.
         if ($state_id === 0) {
-            $result = db_q("SELECT id, code, name FROM states WHERE country_id = ?", array($country_id)) or output_error(lang('Query failed.'));
-
-            while (($state_id === 0) && ($row = mysqli_fetch_assoc($result))) {
-                $state_id = pg_state_is($row, $state_code) ? (int) $row['id'] : 0;
+            foreach (db_q_rows("SELECT id, code, name FROM states WHERE country_id = ?", array($country_id)) as $row) {
+                if (pg_state_is($row, $state_code)) {
+                    $state_id = (int) $row['id'];
+                    break;
+                }
             }
         }
     }
@@ -3592,14 +3717,12 @@ function get_tax_rate_for_address($country_code, $state_code)
         return false;
     }
 
-    $query = "SELECT tax_rate FROM tax_zones WHERE id = ?";
-    $result = db_q($query, array((string) $zone_ids[0])) or output_error(lang('Query failed.'));
-    $row = mysqli_fetch_assoc($result);
+    $rows = db_q_rows("SELECT tax_rate FROM tax_zones WHERE id = ?", array((string) $zone_ids[0]));
 
     // A zone set to 0.000 is still a zone: a shop that keeps its rates on
     // the articles sets the zone to zero, and treating that as "outside
     // every zone" would stop tax on every product with a rate of its own.
-    return $row['tax_rate'] ?? null;
+    return $rows[0]['tax_rate'] ?? null;
 }
 function generate_order_reference_code()
 {
@@ -4456,6 +4579,27 @@ function get_standard_fields_for_view()
     return $standard_fields;
 }
 
+// A standard field's value as a page or an e-mail prints it. The query answers
+// "Paid" whatever the language, so a stored filter goes on matching; whoever
+// reads the page is told in the words of the rest of it.
+function pg_form_standard_shown($name, $data)
+{
+    return (($name === 'paid') && ($data === 'Paid')) ? lang('Paid') : $data;
+}
+
+// The value a filter compares the field Paid with: the word the pages print
+// ("Pagado") is the "Paid" of the query. Any other field keeps its value.
+function pg_form_paid_filter_value($sql_name, $value)
+{
+    if (!is_string($sql_name) || (strpos($sql_name, 'THEN "Paid" ELSE') === false)) {
+        return $value;
+    }
+
+    $typed = mb_strtolower(trim((string) $value), 'UTF-8');
+
+    return (($typed !== '') && ($typed === mb_strtolower(lang('Paid'), 'UTF-8'))) ? 'Paid' : $value;
+}
+
 // The ORDER BY of a classic form list view's page, ending on the record id.
 // The page is read with LIMIT start, count; by the configured sort fields
 // alone, records sharing a value (one category, one submit second) have no
@@ -4691,6 +4835,7 @@ function prepare_sql_operation($operator, $operand_1, $operand_2)
     if ((string) $operand_2 === pg_filter_unknown_viewer()) {
         return (($operator == 'is not equal to') || ($operator == 'does not contain')) ? '(TRUE = TRUE)' : '(TRUE = FALSE)';
     }
+    $operand_2 = pg_form_paid_filter_value($operand_1, $operand_2);
     $quote = '';
     // If the operator is a size operator and the second operand is not numeric,
     // then prepare to add single quotes around the second operand.  We have to eliminate

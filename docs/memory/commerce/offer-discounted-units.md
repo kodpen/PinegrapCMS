@@ -9,7 +9,8 @@ description: How many units of a cart line an offer discounts (cheapest item: on
 
 ## How is a gift priced on a line that is already partly discounted?
 - `pg_offer_gift_line_unit_price($line_unit_price, $quantity, $paid_unit_price, $gift_unit_price, $gift_units)`: the gift's units come off the line's total (`line_unit_price × quantity`) at the paid units' own price, then `floor(total / quantity)`. On a plain line it equals `pg_offer_spread_unit_price()`.
-- The paid units' own price is the line's unit price, unless the line's own action (`order_items.offer_action_id`, joined in `apply_offer_gift_to_cart()`) is a `cheapest` target or another `add product`: then the unit price is already an average and the paid units stand at the list price, or the member's agreed price (`pg_erp_member_prices()`).
+- The paid units' own price is the line's unit price, unless the line's own action (`order_items.offer_action_id`, joined in `apply_offer_gift_to_cart()`) is a `cheapest` target: then the unit price is already an average and the paid units stand at the list price, or the member's agreed price (`pg_erp_member_prices()`).
+- Two or more gifts of one product on the line: `offer-two-gifts-one-line.md`.
 - Two rounded spreads keep at most 2 × (quantity − 1) minor units with the customer: Y×3 at 10,00 with the cheapest free and one gift charges 332 × 3 = 9,96.
 
 ## What was the symptom? (#984, PR #1148)

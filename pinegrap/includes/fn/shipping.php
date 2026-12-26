@@ -361,7 +361,7 @@ function pg_shipment_number_shapes()
  * Whether a tracking number looks wrong for its carrier.
  *
  * A warning only: the row is written either way and still counts as shipped
- * (_order_has_shipped() reads the number, never this). What is checked:
+ * (pg_order_parcels_left() reads the number, never this). What is checked:
  *
  *   every number   letters, digits, spaces and hyphens, 5 to 40 of them and
  *                  starting with a letter or digit - a pasted link, a note
@@ -741,7 +741,8 @@ function pg_shipment_status_set_sql($status, $status_at)
     $status_at = (int) $status_at;
     $left = '';
 
-    if ($status !== 'created') {
+    // A return reported first says nothing of the day it left.
+    if (!in_array($status, array('created', 'returned'), true)) {
         $left = "shipped_at = IF((source = 'carrier') AND (status IN ('', 'created')) AND (shipped_at = created_at),
                     GREATEST(created_at, '" . $status_at . "'), shipped_at), ";
     }
@@ -970,9 +971,10 @@ function pg_shipment_delivered($ship_to_id, $time, $opts = array())
         return false;
     }
 
-    // A carrier speaks for its parcel, whose row holds the time.
+    // A carrier speaks for its parcel, whose row holds the time; a date typed
+    // for the address speaks for goods without a number too.
     if ($kept) {
-        return pg_delivery_told_settle($order_id, $ship_to_id, ((int) $opts['parcel'] > 0) ? 0 : $time, !empty($opts['notify']));
+        return pg_delivery_told_settle($order_id, $ship_to_id, (((int) $opts['parcel'] > 0) && empty($opts['first'])) ? 0 : $time, !empty($opts['notify']));
     }
 
     pg_shipment_delivered_announce($ship_to_id, $time, !empty($opts['notify']));
@@ -1087,6 +1089,38 @@ function pg_shipment_rows($ship_to_id)
             'source'         => 'panel',
             'format_warning' => 0,
         );
+    }
+
+    return $rows;
+}
+
+/**
+ * pg_shipment_rows() for a buyer or an app: a parcel that has not left the
+ * shop (pg_shipment_left_shop()) says no ship time, since its shipped_at is
+ * the moment its label was bought. On an address with units marked as shipped
+ * the time stays: somebody said that the goods went.
+ *
+ * @param  int   $ship_to_id
+ * @return array as pg_shipment_rows()
+ */
+function pg_shipment_rows_told($ship_to_id)
+{
+    $rows = pg_shipment_rows($ship_to_id);
+
+    if (!in_array('carrier', array_column($rows, 'source'), true)) {
+        return $rows;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
+    $waiting = array_filter($rows, function ($row) { return !pg_shipment_left_shop($row); });
+
+    if (!$waiting || ((int) db_value("SELECT COALESCE(SUM(shipped_quantity), 0) FROM order_items WHERE ship_to_id = '" . (int) $ship_to_id . "'") > 0)) {
+        return $rows;
+    }
+
+    foreach (array_keys($waiting) as $key) {
+        $rows[$key]['shipped_at'] = 0;
     }
 
     return $rows;
@@ -1441,7 +1475,7 @@ function pg_shipment_api_parcels($ship_to_id, $method = null, $number = null)
     $default = pg_shipping_default_carrier();
     $parcels = array();
 
-    foreach (pg_shipment_rows($ship_to_id) as $row) {
+    foreach (pg_shipment_rows_told($ship_to_id) as $row) {
         $parcel = pg_shipment_api_parcel($row, (string) $method, $default);
 
         if (($parcel['number'] === '') || (($number !== null) && (strcasecmp($parcel['number'], (string) $number) !== 0))) {
@@ -1538,16 +1572,21 @@ function pg_shipment_numbers_with_carrier($numbers, $carrier)
 /**
  * The mail-merge fields the order_shipped and order_delivered e-mails offer:
  * ^^tracking_numbers^^ (every number), ^^carrier_name^^ (each carrier once),
- * ^^tracking_url^^ (the first parcel that has a link: one link is what an
- * href can hold) and ^^recipient_names^^. Always all four, empty when nothing
+ * ^^tracking_url^^ (one link is what an href can hold: the first parcel that
+ * has one, or, when the message is about new numbers, the first of those: the
+ * others were told before) and ^^recipient_names^^. Always all four, empty when nothing
  * is known, so a [[...||...]] conditional falls to its else part.
  *
  * @param  array  $views           rows of pg_shipment_view()
  * @param  string $recipient_names pg_shipment_recipient_names()
+ * @param  array  $new_numbers     the numbers this message tells about, if any
  * @return array list of name, data
  */
-function pg_shipment_merge_fields($views, $recipient_names = '')
+function pg_shipment_merge_fields($views, $recipient_names = '', $new_numbers = array())
 {
+    $new_numbers = array_map(function ($number) {
+        return strtolower(trim((string) $number));
+    }, (array) $new_numbers);
     $numbers = array();
     $carriers = array();
     $url = '';
@@ -1566,7 +1605,7 @@ function pg_shipment_merge_fields($views, $recipient_names = '')
             $carriers[] = $carrier;
         }
 
-        if (($url === '') && !empty($view['url'])) {
+        if (($url === '') && !empty($view['url']) && (!$new_numbers || in_array(strtolower($number), $new_numbers, true))) {
             $url = (string) $view['url'];
         }
     }
@@ -1707,23 +1746,26 @@ function pg_shipment_recipient_names($ship_to_ids)
 
 /**
  * The mail-merge fields of the given addresses of one order: their parcels,
- * read from the rows the way the order screen shows them, and their names.
+ * read from the rows the way the order screen shows them, and their names. A
+ * parcel that came back is not named beside the one sent in its place.
  *
  * @param  int[] $ship_to_ids
  * @return array list of name, data (pg_shipment_merge_fields())
  */
-function pg_shipment_mail_fields($ship_to_ids)
+function pg_shipment_mail_fields($ship_to_ids, $new_numbers = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_returned.php');
+
     $default = pg_shipping_default_carrier();
     $views = array();
 
     foreach (pg_shipment_methods($ship_to_ids) as $ship_to_id => $method) {
-        foreach (pg_shipment_rows($ship_to_id) as $row) {
+        foreach (pg_shipment_without_returned(pg_shipment_rows($ship_to_id)) as $row) {
             $views[] = pg_shipment_view($row, $method, $default);
         }
     }
 
-    return pg_shipment_merge_fields($views, pg_shipment_recipient_names($ship_to_ids));
+    return pg_shipment_merge_fields($views, pg_shipment_recipient_names($ship_to_ids), $new_numbers);
 }
 
 /**
@@ -2780,10 +2822,12 @@ function pg_shipping_postcode_province_text($province)
  * fact only when a record says so; otherwise it is the checkout estimate,
  * even after the estimated day has passed.
  *
- * An address counts as shipped when it has a numbered parcel or a shipped
- * quantity ("Mark Shipped" writes the quantity and no parcel). Its day is its
- * earliest parcel shipped_at, else its ship_date. The earliest shipped address
- * wins; with none shipped, the earliest ship_date of all is the estimate.
+ * An address counts as shipped when it has a numbered parcel that left the
+ * shop (pg_shipment_left_shop()) or a shipped quantity ("Mark Shipped" writes
+ * the quantity and no parcel). Its day is the earliest shipped_at of the
+ * parcels that left, else its ship_date, and a label's own time, the moment
+ * it was bought, only with neither. The earliest shipped address wins; with
+ * none shipped, the earliest ship_date of all is the estimate.
  *
  * What is still on its way or left to ship speaks for Delivered
  * (pg_shipment_address_progress()): the step is the earliest delivery_date
@@ -2799,7 +2843,8 @@ function pg_shipping_postcode_province_text($province)
  * @param  array $addresses each: ship_date, delivery_date (Y-m-d, '' or
  *                          '0000-00-00'), shipped_quantity (int), parcels
  *                          (rows with shipped_at, delivered_at, status_at
- *                          unix ints, 0 when unknown, and status), lines
+ *                          unix ints, 0 when unknown, status, and left,
+ *                          pg_shipment_left_shop(); absent: true), lines
  *                          (rows with quantity, shipped_quantity,
  *                          show_shipped_quantity), name (the recipient's),
  *                          told (pg_delivery_told(), absent: 0)
@@ -2824,6 +2869,8 @@ function pg_shipment_timeline_steps($addresses)
         return ($ts > 0 && ($current === 0 || $ts < $current)) ? $ts : $current;
     };
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_returned.php');
+
     $shipped_real = 0;
     $shipped_estimate = 0;
     $delivered_last = 0;
@@ -2841,6 +2888,8 @@ function pg_shipment_timeline_steps($addresses)
         $parcels = isset($address['parcels']) ? (array) $address['parcels'] : array();
         $lines = isset($address['lines']) ? (array) $address['lines'] : array();
         $is_returned = pg_shipment_parcels_returned($parcels);
+        $parcels = pg_shipment_without_made_good($parcels);
+        $address['parcels'] = $parcels;
         $progress = pg_shipment_address_progress($address);
         $ship_day = $day(isset($address['ship_date']) ? $address['ship_date'] : '');
         $shipped_estimate = $earliest($shipped_estimate, $ship_day);
@@ -2849,15 +2898,21 @@ function pg_shipment_timeline_steps($addresses)
         }
 
         $parcel_shipped = 0;
+        $label_bought = 0;
         foreach ($parcels as $parcel) {
-            $parcel_shipped = $earliest($parcel_shipped, isset($parcel['shipped_at']) ? (int) $parcel['shipped_at'] : 0);
+            $parcel_time = isset($parcel['shipped_at']) ? (int) $parcel['shipped_at'] : 0;
+            if ($parcel['left'] ?? true) {
+                $parcel_shipped = $earliest($parcel_shipped, $parcel_time);
+            } else {
+                $label_bought = $earliest($label_bought, $parcel_time);
+            }
         }
         $parcel_count += count($parcels);
         $arrived += $progress['arrived'];
         $delivered_last = max($delivered_last, $progress['last']);
 
         if ($progress['shipped']) {
-            $shipped_real = $earliest($shipped_real, ($parcel_shipped > 0) ? $parcel_shipped : $ship_day);
+            $shipped_real = $earliest($shipped_real, $parcel_shipped ?: ($ship_day ?: $label_bought));
         }
 
         if ($is_returned) {
@@ -2901,7 +2956,8 @@ function pg_shipment_timeline_steps($addresses)
  * sender neither arrived nor is on its way to the buyer. Left to ship is a
  * line that keeps a shipped quantity below its own, and an address with lines
  * that has not been shipped at all; a line that keeps no shipped quantity
- * went with its address's parcel. Pure.
+ * went with its address's parcel. A label bought for a parcel that has not
+ * left ships nothing, and is waited for. Pure.
  *
  * @param  array $address as pg_shipment_timeline_steps() takes one
  * @return array shipped (bool); arrived (parcels) and last, the unix time of
@@ -2912,9 +2968,12 @@ function pg_shipment_timeline_steps($addresses)
  */
 function pg_shipment_address_progress($address)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_returned.php');
+
     $parcels = isset($address['parcels']) ? (array) $address['parcels'] : array();
     $lines = isset($address['lines']) ? (array) $address['lines'] : array();
-    $shipped = !empty($parcels) || (isset($address['shipped_quantity']) && (int) $address['shipped_quantity'] > 0);
+    $left = array_filter($parcels, function ($parcel) { return $parcel['left'] ?? true; });
+    $shipped = !empty($left) || (isset($address['shipped_quantity']) && (int) $address['shipped_quantity'] > 0);
     $arrived = 0;
     $last = 0;
     $held_back = !$shipped && !empty($lines);
@@ -2960,7 +3019,8 @@ function pg_shipment_address_progress($address)
         'arrived'   => $arrived,
         'last'      => $last,
         'held_back' => $held_back,
-        'waits'     => $held_back || empty($parcels),
+        'waits'     => ($held_back || empty($parcels))
+            && !pg_shipment_estimate_passed((string) ($address['delivery_date'] ?? ''), $parcels),
     );
 }
 

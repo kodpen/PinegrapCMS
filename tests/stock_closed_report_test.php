@@ -85,7 +85,7 @@ function test_stock_closed_report_changes_nothing_without_them()
 	$stock = pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_stock.php');
 	pg_assert_contains("if (\$closed_units > 0) {\n    \$columns = array(", $stock);
 	pg_assert_contains("(\$closed_units > 0) ? \$worth : array()", $stock);
-	pg_assert_contains("if (\$goods['came'] <= 0) {\n        return '';", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/returns_goods_report.php'));
+	pg_assert_contains("if ((\$goods['came'] <= 0) && (\$goods['not_back']['units'] <= 0)) {\n        return '';", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/returns_goods_report.php'));
 
 	$window = array('period' => '30d', 'unit' => 'day');
 	$sales = array('units' => 1, 'revenue' => 1, 'orders' => 1, 'before' => null, 'chart' => array());
@@ -135,14 +135,18 @@ function test_stock_closed_report_every_reader_of_the_value()
 
 function test_returns_goods_report_fold()
 {
-	$sums = array('came' => '10', 'unsaid' => '3', 'unfit' => '4', 'lost' => '1200.0000', 'uncosted' => '1');
+	$sums = array('came' => '10', 'unsaid' => '3');
+	$line = array('return_id' => 5, 'order_id' => 4, 'received_at' => 1000);
+	$plain = array($line + array('product_id' => 70, 'units' => '3', 'cost' => '400'), $line + array('product_id' => 71, 'units' => '1', 'cost' => '0'));
 	$moves = array(
 		array('return_id' => 5, 'item_id' => 9, 'fit' => false, 'product_id' => 70, 'units' => 3),
 		array('return_id' => 5, 'item_id' => 9, 'fit' => true, 'product_id' => 70, 'units' => 3),
 	);
 
-	pg_assert_same(array('came' => 10, 'fit' => 3, 'unfit' => 4, 'kept' => 3, 'unsaid' => 3, 'lost' => 1200, 'uncosted' => 1, 'sets' => false),
-		pg_return_goods_fold($sums, array(), $moves));
+	pg_assert_same(array('came' => 10, 'fit' => 3, 'unfit' => 4, 'kept' => 3, 'unsaid' => 3, 'lost' => 1200, 'uncosted' => 1, 'sets' => false, 'lines' => array(
+		$line + array('product_id' => 70, 'units' => 3, 'cost' => 400, 'lost' => 1200),
+		$line + array('product_id' => 71, 'units' => 1, 'cost' => 0, 'lost' => 0),
+	)), pg_return_goods_fold($sums, array(), $moves, $plain));
 
 	// Two sets of two cups and a pot, one complete: one cup went to repairs.
 	$part = array('return_id' => 6, 'item_id' => 8, 'quantity' => 2, 'fit_quantity' => 1);
@@ -164,7 +168,7 @@ function test_returns_goods_report_fold()
 
 function test_returns_goods_report_cells()
 {
-	$goods = pg_return_goods_fold(array('came' => 10, 'unsaid' => 0, 'unfit' => 4, 'lost' => 1200, 'uncosted' => 0), array(), array());
+	$goods = pg_return_goods_fold(array('came' => 10, 'unsaid' => 0), array(), array(), array(array('return_id' => 5, 'product_id' => 70, 'units' => 4, 'cost' => 300)));
 
 	pg_assert_same(3, substr_count(pg_return_goods_cells($goods, true, '$'), 'pg-figure-grid-cell'));
 	pg_assert_contains(lang('Lost on unfit goods'), pg_return_goods_cells($goods, true, '$'));

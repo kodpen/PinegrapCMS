@@ -82,6 +82,16 @@ function test_legal_documents_lines_table()
 	pg_assert_contains('<thead>', $html, 'header');
 }
 
+// A subscription's line says how often and how much is charged again.
+function test_legal_documents_line_names_the_repeat()
+{
+	$line = array('name' => 'Magazine', 'quantity' => 1, 'unit_price' => 5000, 'line_total' => 5000);
+	$html = pg_legal_document_lines_html(array($line + array('repeat' => 'After today <again> every month.')), 'legal_documents_test_money');
+
+	pg_assert_contains('<td>Magazine<br><small>After today &lt;again&gt; every month.</small></td>', $html, 'the repeat under the name');
+	pg_assert_false(strpos(pg_legal_document_lines_html(array($line + array('repeat' => '')), 'legal_documents_test_money'), '<small>'), 'a line sold once');
+}
+
 // Zero amounts leave their field empty (so [[...]] drops the row), the total
 // and subtotal always print, and both discounts add up.
 function test_legal_documents_values_from_order()
@@ -489,7 +499,7 @@ function test_legal_documents_for_order_names_lines_by_short_description()
 {
 	$section = legal_documents_test_function_source((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php'), 'pg_legal_documents_for_order');
 
-	pg_assert_contains('products.short_description', $section, 'the short description is read');
+	pg_assert_contains('pg_order_line_title_sql() . " AS short_description', $section, 'the line\'s own name, else the short description, is read');
 	pg_assert_contains('LEFT JOIN products ON products.id = order_items.product_id', $section, 'a deleted product keeps the line');
 	pg_assert_contains("pg_legal_document_item_name(\$item['short_description'], \$item['product_name'])", $section, 'each line is named by it');
 }
@@ -608,7 +618,7 @@ function test_legal_documents_token_matches()
 function test_legal_documents_payment_methods()
 {
 	pg_assert_same(array('Credit/Debit Card', 'PayPal Express Checkout', 'Offline Payment', 'Pay With Iyzico', 'PayPal Checkout', 'PayTR'), array_keys(pg_legal_document_payment_methods()), 'the built-in values, then the shipped redirect drivers\'');
-	pg_assert_same('Pay With Iyzico', pg_legal_document_payment_label('Pay With Iyzico'), 'a known method by its label');
+	pg_assert_same('Pay with iyzico', pg_legal_document_payment_label('Pay With Iyzico'), 'a known method by its label');
 	pg_assert_same('Something else', pg_legal_document_payment_label('Something else'), 'an unknown one as it is');
 }
 
@@ -832,6 +842,25 @@ function test_legal_documents_kvkk_copy_html()
 }
 
 // A KVKK copy's note speaks of consent, not acceptance.
+// The address and the browser are kept as proof of the acceptance: staff read
+// them on the copy, on paper too; the buyer's own copy does not carry them.
+function test_legal_documents_acceptance_proof_for_staff()
+{
+	$row = array('type' => 'contract', 'accepted_at' => mktime(13, 21, 0, 10, 19, 2026), 'ip' => '203.0.113.24', 'user_agent' => 'Mozilla/5.0 (X11)');
+	$proof = pg_legal_document_acceptance_proof($row);
+
+	pg_assert_contains(pg_legal_document_acceptance_note($row), $proof);
+	pg_assert_contains('203.0.113.24', $proof);
+	pg_assert_contains('Mozilla/5.0 (X11)', $proof);
+	pg_assert_true(strpos(pg_legal_document_acceptance_note($row), '203.0.113.24') === false, 'the buyer\'s copy and e-mail');
+
+	pg_assert_same(pg_legal_document_acceptance_note(array('accepted_at' => $row['accepted_at'])), pg_legal_document_acceptance_proof(array('accepted_at' => $row['accepted_at'], 'ip' => '', 'user_agent' => '')), 'nothing kept, nothing said');
+	$unaccepted = array('accepted_at' => null) + $row;
+	pg_assert_same(pg_legal_document_acceptance_note($unaccepted), pg_legal_document_acceptance_proof($unaccepted), 'not accepted: no address of an acceptance');
+
+	pg_assert_contains('a@b<br />', pg_legal_document_page_html('T', '', 'en', "a@b\nc"), 'a line each');
+}
+
 function test_legal_documents_kvkk_acceptance_note()
 {
 	pg_assert_same(lang('The customer gave no explicit consent.'), pg_legal_document_acceptance_note(array('type' => 'kvkk', 'accepted_at' => null)));

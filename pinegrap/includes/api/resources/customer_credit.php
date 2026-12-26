@@ -26,6 +26,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(dirname(__FILE__) . '/customers.php');
+
 // Answers 503 before the update that adds the store credit columns.
 function api_customer_credit_ready_or_fail() {
 

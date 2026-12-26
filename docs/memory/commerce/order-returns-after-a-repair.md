@@ -5,11 +5,11 @@ module: returns, shipment_later, order_mail_address, product_form_pieces
 ---
 
 ## How do staff say that a repaired piece went back to the customer?
-- "Close the Return" of a received return asks "Did the goods go back to the customer?", with no answer chosen. No: closed, the goods stay held. Yes: the status `given_back` ("Goods went back to the customer"), an end; the lines can be returned again.
+- "Close the Return" of a received return asks "Did the goods go back to the customer?", with no answer chosen (not of tickets sent to no address: `order-returns-without-delivery.md`). No: closed, the goods stay held. Yes: the status `given_back` ("Goods went back to the customer"), an end; the lines can be returned again.
 - A return closed earlier with the goods received and no refund has the button "The Goods Went Back to the Customer". `pg_return_can_give_back()` is the rule, checked again in `pg_return_move()`.
 - Architect (2026-12-24): a status, no column; `order_returns.status` is text checked in code. It stamps `closed_at`. My Account shows it as "Return closed" (`pg_return_present()`), so no layout meets a new code.
 - API: `action` `give_back`; `close` keeps its meaning and holds the goods. An older client reads a status it does not know: `status` is a string, `status_label` is its text.
-- "Record a Return" with nothing left names the closed returns that may be in the way.
+- "Record a Return" names the closed returns that may be in the way (`pg_return_kept_hint()`).
 
 ## Which day does the return period count from after a later parcel?
 - From the time the address was announced as delivered (`order-sent-in-parts.md`). Without that time, from the sale's own parcels: `pg_shipment_later_sale()` leaves out every parcel behind the first gap of more than `PG_SHIPMENT_LATER_DAYS`. The day the sale's last parcel left replaces `ship_date`; `delivery_date` counts only while it is before the later parcel. My Account's right of withdrawal date reads the same state.

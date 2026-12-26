@@ -1,11 +1,11 @@
 ---
 name: order-cancel-shipping-gate
-description: Who the shipping gate blocks on order cancel (customer only, by tracking code), why ship_date is ignored, USER_MANAGE_ECOMMERCE check, validate_user id key.
+description: Who the shipping gate blocks on order cancel (customer only), why ship_date is ignored, USER_MANAGE_ECOMMERCE check, validate_user id key.
 ---
 
 ## Who is blocked by the shipping gate?
 - Admin/operator is NEVER blocked: they have context the code lacks (customer called, parcel returned, duplicate order). In `process_order_cancellation()` the gate is wrapped in `!$is_admin`.
-- A customer is blocked only if a tracking number exists. Criterion `_order_has_shipped()`: a `shipping_tracking_numbers` row of the order with a non-empty `number`.
+- For a customer's goods the gate is a parcel that left, or a bought label that has not moved, by `pg_order_parcels_left()` (reasons: docs/memory/commerce/customer-cancel-nothing-given.md).
 - `orders.tracking_code` is never read: it is the campaign code the visitor arrived with (`get_tracking_code()`), not a parcel; it was read until 2026.4.4.
 - `$is_admin` is now load-bearing: besides the log note it bypasses the shipping gate. NEVER pass `true` from a visitor-facing path without verifying the role.
 
@@ -22,6 +22,6 @@ description: Who the shipping gate blocks on order cancel (customer only, by tra
 - Reading the wrong key wrote `cancelled_by = 0`, which reports read as "customer cancelled it themselves".
 
 ## When does the order view widget offer the cancel form?
-- `can_cancel` mirrors `process_order_cancellation()`: cancel allowed by the site, not already cancelled, `pg_order_status_move($status, 'cancelled') !== 'refuse'` (a basket, `incomplete`, is refused), and for the customer no tracking code. The status check was missing, so an incomplete basket showed a form `cancel_order.php` refused.
+- `can_cancel` mirrors `process_order_cancellation()`: cancel allowed by the site, not already cancelled, `pg_order_status_move($status, 'cancelled') !== 'refuse'` (a basket, `incomplete`, is refused), and `pg_customer_order_cancel_answer()` says yes. The status check was missing, so an incomplete basket showed a form `cancel_order.php` refused.
 
 Related: docs/memory/commerce/order-cancellation-flow.md

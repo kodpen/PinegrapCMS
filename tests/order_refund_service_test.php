@@ -50,10 +50,12 @@ define('BASE_CURRENCY_CODE', 'USD');
 function pg_order_amount_currency($order, $base) { return ($order['charged_currency'] ?? '') ?: $base; }
 function pg_money_fraction_refusal($label, $minor, $code, $stored = null) { return (($code === 'JPY') && ($minor % 100) && ($minor !== $stored)) ? 'fraction' : ''; }
 function e($t) { return addslashes((string) $t); }
-function db_item($q) { return $GLOBALS['case']['order']; }
+function db_item($q) {
+	if (!preg_match("/log_description LIKE '(.*)'\\)/", $q, $m)) { return $GLOBALS['case']['order']; }
+	foreach ($GLOBALS['lines'] as $line) { if (preg_match('/^' . str_replace('%', '.*', preg_quote(stripslashes($m[1]), '/')) . '$/', $line)) { return array('log_id' => 1, 'log_timestamp' => time(), 'log_description' => $line); } }
+	return null; }
 function db_items($q) { return array(); }
 function db_value($q) { if (strpos($q, 'GET_LOCK') !== false) { return $GLOBALS['case']['locked'] ? 0 : 1; }
-	if (preg_match("/log_description LIKE '(.*)'\\) LIMIT/", $q, $m)) { foreach ($GLOBALS['lines'] as $line) { if (preg_match('/^' . str_replace('%', '.*', preg_quote(stripslashes($m[1]), '/')) . '$/', $line)) { return '1'; } } return ''; }
 	return (strpos($q, 'refunded_amount') !== false) ? $GLOBALS['case']['order']['refunded_amount'] + 1000 : ''; }
 function db($q) { $GLOBALS['sql'][] = $q; }
 function log_activity($line, $user = '') { $GLOBALS['lines'][] = $line; }
@@ -74,6 +76,7 @@ function pg_order_money($order, $cents) { return '$' . number_format($cents / 10
 function pg_event_tickets_return_refunded($id, $lines) { return 0; }
 function pg_referral_order_refunded($id) {}
 function pg_shipment_rows_ready() { return false; }
+function pg_review_order_refunded($id) { $GLOBALS['sql'][] = 'reviews ' . $id; }
 require $pg_dir . '/includes/fn/order_refund.php';
 $done = pg_order_refund_send(9, $case['ask']);
 echo json_encode(array('ok' => $done['ok'], 'code' => $done['code'], 'field' => $done['field'], 'error' => $done['error'], 'unclear' => $done['unclear'], 'reference' => $done['reference'], 'calls' => $calls, 'sql' => $sql, 'lines' => $lines));

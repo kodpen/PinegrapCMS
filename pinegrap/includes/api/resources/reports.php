@@ -587,8 +587,10 @@ function api_reports_sales_group_rows($group, $rest) {
 // it is placed: its subtotal and tax come from its active lines, its
 // shipping from its recipients (api_reports_sales_cart_joins()), its
 // discount when it was sent to pay; gift card and charges are settled at
-// placing. Pure.
-function api_reports_sales_figures($carts) {
+// placing. The subtotal is without tax: where an order's prices hold it, the
+// tax comes off, by the order's own mark ($marked: orders.prices_include_tax
+// exists). Pure when $marked is given.
+function api_reports_sales_figures($carts, $marked = null) {
 
 	if (!$carts) {
 
@@ -600,13 +602,15 @@ function api_reports_sales_figures($carts) {
 
 		}
 
+		$figures['subtotal'] = pg_line_amount_without_tax_sql($figures['subtotal'], $figures['tax'], 'orders', $marked);
+
 		return $figures;
 
 	}
 
-	$subtotal = 'COALESCE(cart_lines.subtotal, 0)';
-
 	$tax = 'COALESCE(cart_lines.tax, 0)';
+
+	$subtotal = pg_line_amount_without_tax_sql('COALESCE(cart_lines.subtotal, 0)', $tax, 'orders', $marked);
 
 	$shipping = 'COALESCE(cart_ships.shipping, 0)';
 
@@ -853,6 +857,8 @@ function api_sales_report_schema() {
 // rollup.
 function api_reports_vitals($params) {
 
+	require_once(dirname(__FILE__) . '/visitors.php');
+
 	if (!pg_vitals_ready()) {
 
 		api_fail(503, 'service_unavailable', lang('The database has not been upgraded yet. Run the software update first.'));
@@ -958,6 +964,8 @@ function api_vitals_report_schema() {
 // those a touch recovered, in all, by channel and by message.
 function api_reports_cart_recovery($params) {
 
+	require_once(dirname(__FILE__) . '/visitors.php');
+
 	if (!function_exists('pg_cart_recovery_ready') || !pg_cart_recovery_ready()) {
 
 		api_fail(503, 'service_unavailable', lang('The database has not been upgraded yet. Run the software update first.'));
@@ -1059,10 +1067,7 @@ function api_reports_customer_value($params) {
 
 	if (($summary !== null) && $names_shown) {
 
-		$names = pg_customer_value_order_names(array_merge(
-			array_column((array)$summary['top']['all'], 0),
-			array_column((array)$summary['top']['year'], 0)
-		));
+		$names = pg_customer_value_top_names($summary);
 
 	}
 
@@ -1361,9 +1366,11 @@ function api_reports_customer_rhythm($params) {
 
 	$out = array();
 
+	$closed = pg_customer_rhythm_closed($now);
+
 	foreach ($rows as $row) {
 
-		$out[] = api_customer_rhythm_customer_present($row, $names_shown, $now);
+		$out[] = api_customer_rhythm_customer_present($row, $names_shown, $now, $closed);
 
 	}
 
@@ -1505,8 +1512,9 @@ function api_customer_rhythm_due($row, $summary, $now) {
 }
 
 // One customer of GET /reports/customer-rhythm. Pure: the row as
-// api_customer_rhythm_page_query() reads it, whether names are shown, now.
-function api_customer_rhythm_customer_present($row, $names_shown, $now) {
+// api_customer_rhythm_page_query() reads it, whether names are shown, now, the
+// shop's closed periods as times.
+function api_customer_rhythm_customer_present($row, $names_shown, $now, $closed = array()) {
 
 	$name = null;
 
@@ -1531,7 +1539,7 @@ function api_customer_rhythm_customer_present($row, $names_shown, $now) {
 		'last_order_number'     => ((int)$row['order_number'] > 0) ? (int)$row['order_number'] : null,
 		'days_since_last_order' => pg_customer_rhythm_days_since($row, $now),
 		'interval_days'         => (int)$row['interval_days'],
-		'own_interval'          => pg_customer_rhythm_own_interval($row),
+		'own_interval'          => pg_customer_rhythm_own_interval($row, $closed),
 		'chance'                => (int)$row['chance'],
 		'expected_value'        => (int)$row['expected_value'],
 		'average_order'         => (int)$row['avg_order'],

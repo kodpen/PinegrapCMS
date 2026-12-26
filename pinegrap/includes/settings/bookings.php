@@ -34,6 +34,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_home_lines.php');
 
 // The tables come with the 2026.11.0 upgrade (11.0.157); before it every
 // row says so and draws no control the save would ignore.
@@ -404,9 +405,13 @@ $booking_zone_line = '
                                         'vars'   => h(date_default_timezone_get()))) . '</div>
                                 </div>';
 
+// A link for a person who may open that category, else the words alone.
+$booking_holidays_open = pg_settings_home_open('working_calendar', $user, pg_settings_home_facts('working_calendar', $user));
 $booking_holidays_link = '
                                 <div class="col-12">
-                                    <a href="#settings/workspace_team/pgset-ws-calendar" class="small">' . h(lang('Holidays are kept in Team and working hours')) . '</a>
+                                    ' . ($booking_holidays_open
+                                        ? '<a href="#settings/workspace_team/pgset-ws-calendar" class="small">' . h(lang('Holidays are kept in Team and working hours')) . '</a>'
+                                        : '<div class="form-text mt-0">' . h(lang('Holidays are kept in Team and working hours')) . '</div>') . '
                                 </div>';
 
 $output_booking_staff = '';
@@ -522,7 +527,8 @@ $output_booking_staff = '
                     <div class="col-12">' . (($output_booking_staff !== '')
                         ? '
                         <div data-pg-booking-members>' . $output_booking_staff . '
-                        </div>'
+                        </div>
+                        <div class="pg-text-meta mt-2">' . h(lang('The services of one staff member share that person\'s time: while one is booked, the others are not offered for the same hours.')) . '</div>'
                         : '
                         <div class="pg-text-meta">' . h($booking_candidates
                             ? lang('Nobody takes bookings yet. Add a staff member, then choose their services and hours.')
@@ -697,7 +703,8 @@ $output_booking_policy =
 // ── Messages ──
 // Which booking mails and texts go: a switched-on campaign profile with a
 // booking action, a switched-on SMS event. Each is set on its own screen;
-// this row only shows it and posts nothing.
+// this row shows it, and posts only the button that
+// makes the reminder's e-mail.
 $booking_mail_profiles = db_items(
     "SELECT action, schedule_length, schedule_unit, schedule_time, purpose FROM email_campaign_profiles
     WHERE (enabled = '1') AND (action_item_id = '0')
@@ -714,7 +721,13 @@ if (function_exists('pg_sms_message_settings')) {
     }
 }
 
-$booking_messages = pg_booking_settings_messages(is_array($booking_mail_profiles) ? $booking_mail_profiles : array(), $booking_sms_events, $booking_policy['reminder_hours']);
+// The profiles still to come: the first moved or cancelled booking brings its
+// own; the reminder's is made with the button.
+$booking_mail_first = array_values(array_filter(array('booking_rescheduled', 'booking_cancelled'), 'pg_booking_mail_profile_due'));
+$booking_mail_flows = array_values(array_filter(pg_booking_mail_actions(), 'pg_booking_flow_mails'));
+$booking_reminder_offer = $booking_policy['reminder_hours'] && pg_booking_mail_profile_due('booking_reminder', true);
+
+$booking_messages = pg_booking_settings_messages(is_array($booking_mail_profiles) ? $booking_mail_profiles : array(), $booking_sms_events, $booking_policy['reminder_hours'], $booking_mail_first, $booking_mail_flows);
 
 $booking_message_faces = array(
     'mails' => array('bi-envelope', 'blue', OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_email_campaign_profiles.php'),
@@ -742,7 +755,8 @@ $output_booking_messages = '
                     <div class="col-12">
                         <div class="pg-card-inner">' . $booking_message_rows . '
                         </div>
-                        <div class="pg-text-meta mt-2">' . h($booking_messages['meta']) . '</div>
+                        <div class="pg-text-meta mt-2">' . h($booking_messages['meta']) . '</div>' . ($booking_reminder_offer ? '
+                        <button type="submit" name="booking_reminder_mail" value="1" class="pg-button pg-button-quiet pg-button-sm mt-3"><i class="bi bi-envelope-plus" aria-hidden="true"></i>' . lang('Save and make the reminder e-mail') . '</button>' : '') . '
                     </div>';
 
 

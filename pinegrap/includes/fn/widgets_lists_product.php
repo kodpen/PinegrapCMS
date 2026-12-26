@@ -15,7 +15,8 @@
 //
 // A product list repeats what one product holds: its images, its attribute
 // values, the products bought with it, the contents of a bundle, its
-// quantity prices (the detail view only). The catalog detail and listing
+// quantity prices, lines and keywords (the last three in the detail view
+// only). The catalog detail and listing
 // renderers read the rows of the sources their tree lists
 // (pg_sw_list_wanted()) for the products they show and publish them
 // (pg_sw_list_publish('product', …)); the finish pass draws each span from
@@ -102,6 +103,33 @@ function pg_sw_list_product_sources()
                 array('__qty_break_label', lang('Quantity and price')),
             ),
         ),
+        // The catalog detail's opened parts (pg_civ_part()); the renderer
+        // files their rows from what it has read, not
+        // pg_sw_list_product_read().
+        'product.lines' => array(
+            'family'       => 'product',
+            'key'          => '__id',
+            'label'        => lang('Product lines'),
+            'arg'          => '',
+            'arg_required' => false,
+            'tokens'       => array(
+                array('__product_line_name', lang('Product name (shown in the store)')),
+                array('__product_line_price_html', lang('Price (HTML)')),
+                array('__product_line_stock', lang('Out of stock message')),
+                array('__product_line_preorder', lang('Pre-order note')),
+            ),
+        ),
+        'product.keywords' => array(
+            'family'       => 'product',
+            'key'          => '__id',
+            'label'        => lang('Keywords of the product'),
+            'arg'          => '',
+            'arg_required' => false,
+            'tokens'       => array(
+                array('__keyword_text', lang('Keyword')),
+                array('__keyword_url', lang('Address of its search')),
+            ),
+        ),
     );
 }
 
@@ -131,7 +159,8 @@ function pg_sw_list_product_image_rows($main, $extra)
 // product's attributes were given (products_attributes_xref.sort_order, as
 // the product builder, the feeds and the API keep it), rows of the same
 // order as given. An option marked as no value, and an empty one, give no
-// row.
+// row. A quality with dots or small pictures beside its words (option_html)
+// gives them as attr_value_drawn (pg_sw_lists_draw_values()).
 function pg_sw_list_product_attr_rows($rows)
 {
     $rows = array_values(is_array($rows) ? $rows : array());
@@ -149,9 +178,36 @@ function pg_sw_list_product_attr_rows($rows)
         $value = isset($row['option_label']) ? trim((string)$row['option_label']) : '';
         if ($value === '') continue;
         $label = pg_product_attribute_title(isset($row['label']) ? $row['label'] : '', isset($row['name']) ? $row['name'] : '');
-        $out[] = array('__attr_name' => $label, '__attr_value' => $value);
+        $out[] = array('__attr_name' => $label, '__attr_value' => $value)
+            + (isset($row['option_html']) ? array('attr_value_drawn' => (string)$row['option_html']) : array());
     }
     return $out;
+}
+
+// The dots and small pictures of the qualities among some products' option
+// rows (pg_product_several_rows()), of the kinds color and swatch: option id
+// => HTML that stands before its word. No query without such a quality.
+function pg_sw_list_product_quality_marks($by_product)
+{
+    $qualities = array();
+    foreach (array_flip(pg_product_attribute_role_ids(PG_ATTRIBUTE_ROLE_QUALITY)) as $aid => $i) {
+        if (in_array(pg_product_attribute_setting($aid)['kind'], array(PG_ATTRIBUTE_KIND_COLOR, PG_ATTRIBUTE_KIND_SWATCH), true)) $qualities[$aid] = array('options' => array());
+    }
+    if (!$qualities) return array();
+    foreach ((array)$by_product as $rows) {
+        foreach ((array)$rows as $row) {
+            if (isset($qualities[(int)$row['attribute_id']])) $qualities[(int)$row['attribute_id']]['options'][(int)$row['option_id']] = true;
+        }
+    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_choice.php');
+    $marks = array();
+    foreach (pg_product_attribute_looks($qualities) as $look) {
+        foreach ($look['options'] as $oid => $option) {
+            $mark = pg_product_attribute_option_mark($look['kind'], $option, defined('OUTPUT_PATH') ? OUTPUT_PATH : '/', true);
+            if ($mark !== '') $marks[$oid] = $mark;
+        }
+    }
+    return $marks;
 }
 
 // The rows of a related products list from the cross-sell items
@@ -173,7 +229,8 @@ function pg_sw_list_product_related_rows($items)
             '__related_url'               => isset($it['url']) ? (string)$it['url'] : '#',
             '__related_image_url'         => isset($it['image_url']) ? (string)$it['image_url'] : '',
             '__related_price'             => isset($it['price_formatted'])
-                ? html_entity_decode((string)$it['price_formatted'], ENT_QUOTES | ENT_HTML5, 'UTF-8') : '',
+                ? html_entity_decode((string)$it['price_formatted'], ENT_QUOTES | ENT_HTML5, 'UTF-8')
+                    . (empty($it['tax_note']) ? '' : ' ' . lang('Tax included')) : '',
             '__related_original_price'    => (!empty($it['has_discount']) && isset($it['original_price_formatted']))
                 ? html_entity_decode((string)$it['original_price_formatted'], ENT_QUOTES | ENT_HTML5, 'UTF-8') : '',
             '__related_reference_price'   => isset($it['reference_price']) ? (string)$it['reference_price'] : '',
@@ -187,22 +244,29 @@ function pg_sw_list_product_related_rows($items)
 // (pg_bundle_contents_of()), in the bundle's order: name, short
 // description, how many of it the bundle holds, its address on the detail
 // page ($url_prefix ending in '/', '' for none: '#') and its main image.
-// A component switched off is not shown, as nowhere else in the catalog.
+// A component switched off is sold inside the bundle all the same, so it is
+// listed by its name and quantity alone: its page is not open to the
+// visitor, so its address is not drawn as a link ('unlinked',
+// pg_sw_lists_unlink()), it has no image, and its name stands for its code.
 function pg_sw_list_product_bundle_rows($items, $url_prefix)
 {
     $base = defined('OUTPUT_PATH') ? OUTPUT_PATH : '/';
     $out  = array();
     foreach (is_array($items) ? $items : array() as $it) {
-        if (!is_array($it) || empty($it['product_id']) || (isset($it['enabled']) && (string)$it['enabled'] !== '1')) continue;
+        if (!is_array($it) || empty($it['product_id'])) continue;
+        $off     = isset($it['enabled']) && (string)$it['enabled'] !== '1';
+        $name    = pg_product_store_name($it['short_description'] ?? '', $it['name'] ?? '');
         $address = isset($it['address_name']) ? (string)$it['address_name'] : '';
         $image   = isset($it['image_name']) ? (string)$it['image_name'] : '';
-        $out[] = array(
-            '__bundle_item_name'              => isset($it['name']) ? (string)$it['name'] : '',
-            '__bundle_item_short_description' => pg_product_store_name($it['short_description'] ?? '', $it['name'] ?? ''),
+        $row = array(
+            '__bundle_item_name'              => $off ? $name : (isset($it['name']) ? (string)$it['name'] : ''),
+            '__bundle_item_short_description' => $name,
             '__bundle_item_quantity'          => (string)max(1, (int)(isset($it['quantity']) ? $it['quantity'] : 1)),
-            '__bundle_item_url'               => ((string)$url_prefix !== '' && $address !== '') ? $url_prefix . encode_url_path($address) : '#',
-            '__bundle_item_image_url'         => pg_product_picture_url($image, $base),
+            '__bundle_item_url'               => $off ? '' : (((string)$url_prefix !== '' && $address !== '') ? $url_prefix . encode_url_path($address) : '#'),
+            '__bundle_item_image_url'         => $off ? '' : pg_product_picture_url($image, $base),
         );
+        if ($off) $row['unlinked'] = '__bundle_item_url';
+        $out[] = $row;
     }
     return $out;
 }
@@ -256,15 +320,21 @@ function pg_sw_list_product_read($products, $sources, $detail_page_id = 0, $bund
 
     if (isset($sources['product.images'])) {
         $by = pg_product_more_images(array_keys($main));
-        foreach ($main as $pid => $image) {
-            $out['product.images'][$pid] = array_slice(pg_sw_list_product_image_rows($image, isset($by[$pid]) ? $by[$pid] : array()), 0, 100);
+        // No picture whose file was deleted, asked once for the products.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+        $covers = array();
+        foreach ($main as $pid => $image) $covers[$pid] = array('id' => $pid, 'image_name' => $image);
+        $covers = pg_product_rows_pictures_shown($covers, 'image_name', $by);
+        foreach ($covers as $pid => $cover) {
+            $out['product.images'][$pid] = array_slice(pg_sw_list_product_image_rows($cover['image_name'], isset($by[$pid]) ? $by[$pid] : array()), 0, 100);
         }
     }
     if (isset($sources['product.attributes'])) {
         // An attribute the product has several options of is one row.
-        $by = pg_product_several_rows(array_keys($main));
+        $by    = pg_product_several_rows(array_keys($main));
+        $marks = pg_sw_list_product_quality_marks($by);
         foreach (array_keys($main) as $pid) {
-            $out['product.attributes'][$pid] = array_slice(pg_sw_list_product_attr_rows(pg_product_several_fold_rows(isset($by[$pid]) ? $by[$pid] : array())), 0, 100);
+            $out['product.attributes'][$pid] = array_slice(pg_sw_list_product_attr_rows(pg_product_several_fold_rows(isset($by[$pid]) ? $by[$pid] : array(), $marks)), 0, 100);
         }
     }
     // The price before the discount of every related card is read once,
@@ -284,6 +354,14 @@ function pg_sw_list_product_read($products, $sources, $detail_page_id = 0, $bund
     }
     if (isset($sources['product.bundle_items'])) {
         if ($bundles === null) $bundles = pg_bundle_contents_of(array_keys(pg_bundle_ids_among(array_keys($main))));
+        // The contents of all the bundles as one list, so their pictures are
+        // asked once: none whose file was deleted.
+        $parts = array();
+        foreach ((array)$bundles as $pid => $rows) {
+            foreach ((array)$rows as $row) $parts[] = array('bundle_of' => $pid) + (array)$row;
+        }
+        $bundles = array();
+        foreach (pg_shop_rows_pictures($parts, 'product_id') as $row) $bundles[$row['bundle_of']][] = $row;
         $page   = $bundles ? pg_sw_catalog_detail_page_name((int)$detail_page_id) : '';
         $prefix = ($page !== '') ? (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path($page) . '/' : '';
         foreach (array_keys($main) as $pid) {

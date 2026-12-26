@@ -113,6 +113,20 @@ function ws_picture_line_product($record)
 }
 
 /**
+ * The variants of a new variant set that show no picture: a row without
+ * pictures of its own shows the set's. Pure.
+ *
+ * @param array $values the set, field => value
+ * @return array[] the rows
+ */
+function ws_picture_line_set_bare($values)
+{
+    return empty($values['images']) ? array_filter((array) ($values['variants'] ?? array()), function ($row) {
+        return empty($row['images']);
+    }) : array();
+}
+
+/**
  * The line of a proposed change of one product (or a new variant set) that
  * puts it on sale, or null.
  *
@@ -128,14 +142,8 @@ function ws_picture_line_change($type, $action, $record_id, $values)
         return null;
     }
 
-    // A row without pictures of its own shows the set's.
     if (($type === 'variant_set') && ($action === 'create')) {
-        $rows = (array) ($values['variants'] ?? array());
-        $bare = empty($values['images']) ? array_filter($rows, function ($row) {
-            return empty($row['images']);
-        }) : array();
-
-        return $bare ? ws_picture_line_many(count($bare), count($rows)) : null;
+        return ws_picture_line_many(count(ws_picture_line_set_bare($values)), count((array) ($values['variants'] ?? array())));
     }
 
     if ($type !== 'product') {
@@ -190,7 +198,7 @@ function ws_picture_line_many($without, $count, $gone = 0)
     }
 
     return array(
-        'text' => lang(array('string' => 'On sale without a picture of their own once applied: {var:1} of {var:2} products.', 'vars' => array((int) $without, (int) $count))) . pg_product_pictures_gone_text($gone),
+        'text' => lang(array('string' => 'On sale without a picture of their own once applied: {var:1} of {var:2} product{suffix:2}.', 'vars' => array((int) $without, (int) $count), 'suffix' => array('', ((int) $count === 1) ? '' : 's'))) . pg_product_pictures_gone_text($gone),
         'url'  => pg_product_no_picture_list_url(),
         'link' => lang('Products on sale without a picture'),
     );
@@ -207,7 +215,7 @@ function ws_picture_line_many($without, $count, $gone = 0)
 function ws_picture_line_no_group_many($without, $count)
 {
     return ($without > 0)
-        ? lang(array('string' => 'In no product group once applied, so the shop\'s lists and its search do not show them: {var:1} of {var:2} products.', 'vars' => array((int) $without, (int) $count)))
+        ? lang(array('string' => 'In no product group once applied, so the shop\'s lists and its search do not show them: {var:1} of {var:2} product{suffix:2}.', 'vars' => array((int) $without, (int) $count), 'suffix' => array('', ((int) $count === 1) ? '' : 's')))
         : '';
 }
 
@@ -221,6 +229,20 @@ function ws_picture_line_no_group_many($without, $count)
  */
 function ws_picture_line_bulk($spec, $viewer = null)
 {
+    // New variant sets: their variants counted together.
+    if (ws_bulk_sets_is($spec)) {
+        $bare = $count = 0;
+
+        foreach ((array) ($spec['rows'] ?? array()) as $row) {
+            if (!empty($row['enabled'])) {
+                $count += count((array) $row['variants']);
+                $bare += count(ws_picture_line_set_bare($row));
+            }
+        }
+
+        return ws_picture_line_many($bare, $count);
+    }
+
     if (!is_array($spec) || (($spec['type'] ?? '') !== 'product')) {
         return null;
     }

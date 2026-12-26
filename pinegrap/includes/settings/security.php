@@ -25,6 +25,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/security_settings_fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_existence.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 
@@ -55,18 +56,29 @@ $security_number = function ($id, $label, $value, $unit, $size, $maxlength, $hel
 };
 
 // A card inside its row: the id the search index, the anchors and the save
-// read, its title, and its fields.
-$security_card = function ($id, $title, $body, $gy = 'gy-5') {
+// read, its title, and its fields. An administrator's row is drawn as it
+// stands for anybody else: its body is a disabled fieldset, so no control in
+// it changes or is posted, and a line says who changes it. The save judges
+// the same rows again (pg_security_admin_fields()).
+$security_admin = pg_security_admin_may($user);
+$security_locked = $security_admin ? array() : array_keys(pg_security_admin_fields());
+
+$security_card = function ($id, $title, $body, $gy = 'gy-5') use ($security_locked) {
+    $locked = in_array(substr($id, strlen('pgset-')), $security_locked, true);
+
     return '
     <div id="' . $id . '" class="pg-set-card">
         <div class="card">
             <div class="card-header bg-reset border-0 pg-title-section">
                 ' . $title . '
             </div>
-            <div class="card-body">
-                <div class="row ' . $gy . '">' . $body . '
+            <' . ($locked ? 'fieldset class="card-body" disabled="disabled"' : 'div class="card-body"') . '>
+                <div class="row ' . $gy . '">' . $body . ($locked ? '
+                    <div class="col-12">
+                        <div class="form-text mt-0">' . h(lang('Only an administrator can change this.')) . '</div>
+                    </div>' : '') . '
                 </div>
-            </div>
+            </' . ($locked ? 'fieldset' : 'div') . '>
         </div>
     </div>';
 };
@@ -282,6 +294,13 @@ $security_parts['captcha'] = array('html' => $security_card('pgset-captcha', lan
     + pg_security_fold_forms($captcha_checked !== '', $form_limits_ready && $form_spam_blacklist, $security_blocked_emails);
 
 // ── Registration and membership ──
+// What hiding an account costs a site that cannot send e-mail is said under
+// its switch: a sign-up then ends with a link that is mailed.
+$account_existence_switch = !$account_existence_offered ? '' : $security_switch('account_existence_hidden', 'account_existence_hidden', $account_existence_hidden,
+    lang('Do not say whether an address has an account'),
+    lang('Sign-up, forms, the checkout, a change of address and sign-in with a provider then answer every address in the same way.')
+    . (($account_existence_hidden && pg_account_existence_mail_stopped()) ? '<div class="alert theme-warning mt-3 mb-0 py-3 small" role="alert"><i class="bi bi-exclamation-triangle-fill me-3" aria-hidden="true"></i>' . lang('This site cannot send e-mail now, so a sign-up waits for an e-mail that will not arrive.') . ' <a class="pg-link-secondary" href="' . h(pg_settings_link('mail_sending', 'pgset-mail-system')) . '">' . lang('E-mail sending') . '</a></div>' : ''));
+
 $security_parts['membership'] = array('html' => $security_card('pgset-membership', lang('Registration and membership'), '
                     <div class="pg-f-lg">
                         <label for="registration_contact_group_id" class="form-label">' . lang('Registration contact group') . '</label>
@@ -303,6 +322,7 @@ $security_parts['membership'] = array('html' => $security_card('pgset-membership
                         <label for="membership_email_address" class="form-label">' . lang('Membership e-mail address') . '</label>
                         <input type="text" name="membership_email_address" id="membership_email_address" class="form-control" value="' . h($membership_email_address) . '" inputmode="email" data-inputmask-alias="email"/>
                     </div>'
+    . $account_existence_switch
     . $security_switch('membership_expiration_warning_email', 'membership_expiration_warning_email', $membership_expiration_warning_email_checked !== '', lang('Send an expiration warning to members'),
         lang('Sent by the membership job, so it needs that scheduled task to run.'))
     . '
@@ -319,10 +339,10 @@ $security_parts['membership'] = array('html' => $security_card('pgset-membership
                         <label for="membership_expiration_warning_email_days_before_expiration" class="form-label">' . lang('Days before') . '</label>
                         <label class="form-control form-adorn form-adorn-end">
                             <span class="form-adorn-text" aria-hidden="true">' . lang('day(s)') . '</span>
-                            <input type="text" name="membership_expiration_warning_email_days_before_expiration" id="membership_expiration_warning_email_days_before_expiration" class="form-ghost text-end" value="' . h($membership_expiration_warning_email_days_before_expiration) . '" maxlength="3" inputmode="numeric" data-inputmask-alias="decimal"/>
+                            <input type="text" name="membership_expiration_warning_email_days_before_expiration" id="membership_expiration_warning_email_days_before_expiration" class="form-ghost text-end" value="' . h($membership_expiration_warning_email_days_before_expiration) . '" maxlength="3" inputmode="numeric" data-inputmask-alias="integer"/>
                         </label>
                     </div>'))
-    + pg_security_fold_membership($membership_expiration_warning_email_checked !== '', $membership_expiration_warning_email_days_before_expiration);
+    + pg_security_fold_membership($membership_expiration_warning_email_checked !== '', $membership_expiration_warning_email_days_before_expiration, $account_existence_hidden);
 
 // ── Audit trail ──
 // How long the trail keeps its lines; the general job removes older ones
@@ -343,10 +363,26 @@ if ($audit_retention_ready) {
 }
 
 // ── Deleting many at once ──
+// Two gates, each with its own column: the panel's own buttons
+// (config.mass_deletion) and what the Workspace's assistants may propose
+// (config.ws_ai_bulk_delete, drawn where the Workspace is there and ready).
+// A hidden field beside each switch says it was drawn to be changed, as a
+// switch that is off is not posted; in a locked row it is not posted either.
+$deletion_assistants = pg_security_deletion_assistants_ready();
+$deletion_bulk = $deletion_assistants ? ws_bulk_delete_allowed() : null;
+
 $security_parts['deletion'] = array('html' => $security_card('pgset-deletion', lang('Deleting many at once'),
-    $security_switch('mass_deletion', 'mass_deletion', $mass_deletion_checked !== '', lang('Delete everything a filter matches'),
-        lang('Contacts and Submitted Forms offer a button that deletes every item their filters match, and everyone who can open the site log or the performance log may clear it. Off, items are deleted one at a time and only administrators clear the logs.'))))
-    + pg_security_fold_deletion($mass_deletion_checked !== '');
+    '
+                    <input type="hidden" name="mass_deletion_card" value="1">' . ($deletion_assistants ? '
+                    <input type="hidden" name="ws_bulk_card" value="1">' : '')
+    . $security_switch('mass_deletion', 'mass_deletion', $mass_deletion_checked !== '', lang('Delete everything a filter matches'),
+        lang('On, Contacts and Submitted Forms have a button that deletes everything their filters match, and everyone who can open the Site, Performance, Firewall or 404 Log can empty it. Off, contacts and forms are deleted one by one or by selecting them. The Performance, Firewall and 404 logs can then be emptied by administrators only, and the Site Log by nobody.'))
+    . ($deletion_assistants
+        ? $security_switch('ws_bulk_delete', 'ws_bulk_delete', $deletion_bulk, lang('The assistants may propose deleting records in bulk'),
+            lang('On, Pinegrap AI and Claude may propose one change that deletes many records; the person who asked applies it with their own rights.') . ' '
+            . lang('Off, a request such as "delete every file" is refused. Records with a Recycle Bin go there; the others are deleted for good.'))
+        : '')))
+    + pg_security_fold_deletion($mass_deletion_checked !== '', $deletion_bulk);
 
 // ── Encryption key ──
 // The key in config.php that seals stored card numbers, the payment gateway

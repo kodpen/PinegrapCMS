@@ -5,7 +5,8 @@
  * A recipient whose address and shipping method are already chosen: whether
  * they still hold for its lines when one comes back to it or the shopper goes
  * on to the checkout or to the payment, and what the shopper is told when they
- * do not. Used by cart_action.php and submit_order.php. Loaded by its callers.
+ * do not. Used by cart_action.php, shopping_cart.php and submit_order.php.
+ * Loaded by its callers.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -152,8 +153,8 @@ function pg_cart_arrival_date_offered($ship_to)
 
 /**
  * Checks every complete recipient of the cart again on the way to the
- * checkout, as the classic cart's Checkout button does (shopping_cart.php),
- * and before the payment (pg_order_preview_shipping_check()): a line added
+ * checkout, from the classic cart (shopping_cart.php) and the designed one
+ * (cart_action.php), and before the payment (pg_order_preview_shipping_check()): a line added
  * since, a day that closed or a method switched off since, may leave the
  * chosen shipping unusable. A recipient that fails is asked for its shipping
  * again; the others stay as they are.
@@ -162,8 +163,8 @@ function pg_cart_arrival_date_offered($ship_to)
  * @param bool $change   false to look only: nothing is charged or marked
  * @return array recipient id => what no longer holds, for
  *               pg_cart_shipping_change_text(): problem ('destination',
- *               'arrival_date', 'day', 'method' or 'rate'), day, method,
- *               product, and ship_to_name when the cart has several
+ *               'arrival_date', 'day', 'method' or 'rate'), day, day_name,
+ *               method, product, and ship_to_name when the cart has several
  */
 function pg_cart_checkout_shipping_check($order_id, $change = true)
 {
@@ -218,11 +219,11 @@ function pg_cart_checkout_shipping_check($order_id, $change = true)
  * @param array  $ship_to     the recipient as pg_cart_checkout_shipping_check() reads it
  * @param string $problem
  * @param array  $product_ids the products sent to it
- * @return array problem, day, method, product
+ * @return array problem, day, day_name, method, product
  */
 function pg_cart_shipping_change($ship_to, $problem, $product_ids)
 {
-    $change = array('problem' => $problem, 'day' => '', 'method' => '', 'product' => '');
+    $change = array('problem' => $problem, 'day' => '', 'day_name' => '', 'method' => '', 'product' => '');
 
     if ($problem === 'arrival_date') {
         $change['day'] = (string) $ship_to['arrival_date'];
@@ -258,34 +259,80 @@ function pg_cart_shipping_change($ship_to, $problem, $product_ids)
         }
     }
 
+    // A day the shop named is told by that name too; one the buyer typed is
+    // the date alone.
+    if ($change['day'] !== '') {
+        $arrival_date = (array) db_item("SELECT name, custom FROM arrival_dates WHERE id = '" . (int) $ship_to['arrival_date_id'] . "'");
+
+        if (empty($arrival_date['custom'])) {
+            $change['day_name'] = trim((string) ($arrival_date['name'] ?? ''));
+        }
+    }
+
     return $change;
 }
 
 /**
- * What the shopper reads when a recipient's shipping no longer holds at the
- * payment, in the language of the page.
+ * What the shopper reads when a recipient's shipping no longer holds, in the
+ * language of the page.
  *
- * @param array $change an entry of pg_cart_checkout_shipping_check()
+ * @param array $change     an entry of pg_cart_checkout_shipping_check()
+ * @param bool  $at_payment false on the way from the cart to the checkout,
+ *                          where no order was refused
  * @return string plain text
  */
-function pg_cart_shipping_change_text($change)
+function pg_cart_shipping_change_text($change, $at_payment = true)
 {
     $day = ($change['day'] === '') ? '' : prepare_form_data_for_output($change['day'], 'date');
+    $day_name = ($change['day_name'] === '') ? '' : pg_tr_data_text($change['day_name']);
     $method = pg_tr_data_text($change['method']);
+
+    if (($day_name !== '') && ($day_name !== $day)) {
+        $day = $day_name . ' (' . $day . ')';
+    }
 
     if ($change['problem'] === 'destination') {
         $text = lang(array('string' => 'Sorry, {var:1} cannot be delivered to its shipping address. Please remove it or change the address.', 'vars' => array(pg_tr_data_text($change['product']))));
     } elseif ($change['problem'] === 'arrival_date') {
-        $text = lang(array('string' => 'Sorry, your order was not placed: the arrival date {var:1} is no longer offered. Please choose your shipping again.', 'vars' => array($day)));
+        $text = $at_payment
+            ? lang(array('string' => 'Sorry, your order was not placed: the arrival date {var:1} is no longer offered. Please choose your shipping again.', 'vars' => array($day)))
+            : lang(array('string' => 'Sorry, the arrival date {var:1} is no longer offered. Please choose your shipping again.', 'vars' => array($day)));
     } elseif ($change['problem'] === 'day') {
-        $text = lang(array('string' => 'Sorry, your order was not placed: {var:1} is no longer available for {var:2}. Please choose another arrival date or shipping method.', 'vars' => array($method, $day)));
+        $text = $at_payment
+            ? lang(array('string' => 'Sorry, your order was not placed: {var:1} is no longer available for {var:2}. Please choose another arrival date or shipping method.', 'vars' => array($method, $day)))
+            : lang(array('string' => 'Sorry, {var:1} is no longer available for {var:2}. Please choose another arrival date or shipping method.', 'vars' => array($method, $day)));
     } elseif ($change['problem'] === 'rate') {
         $text = lang('Sorry, we could not find a shipping method for this recipient because we could not get the real-time rate. Please check that the address is correct.  If it is already correct, then you might try again in a few minutes.');
     } else {
-        $text = lang(array('string' => 'Sorry, your order was not placed: the shipping method {var:1} is no longer available. Please choose your shipping again.', 'vars' => array($method)));
+        $text = $at_payment
+            ? lang(array('string' => 'Sorry, your order was not placed: the shipping method {var:1} is no longer available. Please choose your shipping again.', 'vars' => array($method)))
+            : lang(array('string' => 'Sorry, the shipping method {var:1} is no longer available. Please choose your shipping again.', 'vars' => array($method)));
     }
 
     return $text . (($change['ship_to_name'] === '') ? '' : ' (' . $change['ship_to_name'] . ')');
+}
+
+/**
+ * Puts what no longer holds on the shipping step the cart's Checkout opens.
+ *
+ * @param array $changes          see pg_cart_checkout_shipping_check()
+ * @param int   $shipping_page_id the page of that step; an express order page
+ *                                takes the shipping of every recipient itself
+ */
+function pg_cart_checkout_shipping_tell($changes, $shipping_page_id)
+{
+    if (!$changes) {
+        return;
+    }
+
+    $texts = array();
+
+    foreach ($changes as $change) {
+        $texts[] = h(pg_cart_shipping_change_text($change, false));
+    }
+
+    $step_form = new liveform(pg_checkout_page_is_express($shipping_page_id) ? 'express_order' : 'shipping_address_and_arrival');
+    $step_form->mark_error('incomplete_ship_tos_error', implode('<br>', $texts));
 }
 
 /**

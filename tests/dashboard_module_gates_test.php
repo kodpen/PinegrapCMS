@@ -55,7 +55,7 @@ function test_dashboard_activity_forms_needs_the_module()
 function test_dashboard_brief_forms_signal_needs_the_module()
 {
 	$brief = dashboard_module_gates_source('includes/dashboard/brief.php');
-	pg_assert_true(strpos(dashboard_module_gates_block_condition($brief, '$greeting_forms = db_item('), 'FORMS === true') !== false, 'forms signal needs Forms on');
+	pg_assert_true(strpos(dashboard_module_gates_block_condition($brief, '$greeting_forms = pg_form_visitor_count('), 'FORMS === true') !== false, 'forms signal needs Forms on');
 }
 
 function test_dashboard_brief_feature_links_follow_their_screens()

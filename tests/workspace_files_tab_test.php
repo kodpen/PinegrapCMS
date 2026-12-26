@@ -77,7 +77,7 @@ function test_workspace_files_tab_gallery_is_drawn_a_page_at_a_time()
 	pg_assert_true((bool) preg_match('/\n\.ws-gallery-tile \{[^}]*aspect-ratio: 4 \/ 3;/', $css), 'a tile keeps its size before its picture arrives');
 
 	$strings = ws_file_edit_js_strings();
-	pg_assert_same('Show {1} more pictures', $strings['files_more_pictures'] ?? '', 'the button is a screen text');
+	pg_assert_same('Show {1} more picture{s1}', $strings['files_more_pictures'] ?? '', 'the button is a screen text');
 }
 
 function test_workspace_files_tab_shows_its_count()
@@ -92,7 +92,7 @@ function test_workspace_files_tab_shows_its_count()
 	pg_assert_contains("['files', counts.files, 'tab_files_count']", $source, 'the Files tab carries the mark');
 
 	$strings = ws_file_edit_js_strings();
-	pg_assert_same('{1} files', $strings['tab_files_count'] ?? '', 'its title is a screen text');
+	pg_assert_same('{1} file{s1}', $strings['tab_files_count'] ?? '', 'its title is a screen text');
 }
 
 function test_workspace_files_tab_tiles_ask_a_small_copy()

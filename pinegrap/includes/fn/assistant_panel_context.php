@@ -81,7 +81,8 @@ function pg_assistant_panel_context_view($view, $fresh)
     $view['percent'] = 0;
     $view['tone'] = 'success';
     $view['tokens'] = 0;
-    $view['kinds'] = array('conversation' => 0, 'screen' => 0, 'tools' => 0);
+    $view['told'] = 0;
+    $view['kinds'] = array('conversation' => 0, 'screen' => 0, 'tools' => 0, 'rules' => 0);
     $view['shortened'] = false;
     $view['cache'] = null;
 
@@ -144,15 +145,15 @@ function pg_assistant_panel_context($talk, $viewer, $assistant, $screen = 0)
     pg_assistant_panel_usage_load();
 
     if (!$talk) {
-        $view = ws_talk_context_view(array(), ws_talk_limit_view(0, $assistant)['limit'], 0);
+        $view = ws_talk_context_view(array(), ws_talk_window($assistant), 0, ws_talk_limit_view(0, $assistant, ws_talk_site_cap())['limit']);
         $view['usage'] = (($assistant === 'ai') && function_exists('pg_design_ai_usage')) ? pg_design_ai_usage() : null;
 
         return $view;
     }
 
-    $fresh = !ws_talk_told_turns($viewer, $talk);
+    $view = ws_talk_context($talk, $viewer, $screen);
 
-    return pg_assistant_panel_context_view(ws_talk_context($talk, $viewer, $screen), $fresh);
+    return pg_assistant_panel_context_view($view, $view['fresh']);
 }
 
 /**
@@ -196,13 +197,17 @@ function pg_assistant_panel_context_words()
         'conversation' => lang('Conversation'),
         'screen'       => lang('This screen'),
         'tools'        => lang('Tools'),
+        'rules'        => lang('Instructions'),
         'shortened'    => lang('Older turns were shortened'),
         'compress'     => lang('Compress'),
         'new'          => lang('New conversation'),
-        'more'         => lang('More actions'),
+        'more_actions' => lang('More actions'),
         'usage_hint'   => lang('Context and allowance'),
         'today'        => lang('Today'),
         'month'        => lang('This month'),
+        // What filled the ring: {k} is Context, Today or This month.
+        'ring_shows'   => lang('The ring shows the fullest: {k}'),
+        'ctx_next'     => lang('What the next message sends, of what the assistant can read'),
         'ctx_sub'      => lang('Older lines are shortened at the limit. Limit: /autocompact'),
         'usage_foot'   => lang('This month is the daily allowance times the days of the month, and counts this site only.'),
         'tokens'       => lang(array('string' => '{var:1} tokens', 'vars' => '{n}')),
@@ -242,7 +247,7 @@ function pg_assistant_talk_command($user, $request)
         return array('status' => 'error', 'message' => lang('This assistant is not available.'));
     }
 
-    $refused = ws_talk_open_refusal(ws_talk_ready(), $key, !empty($viewer['member']), ws_user_may_use_assistants((int) $viewer['id']), ws_talk_assistant_on($key));
+    $refused = ws_talk_open_refusal(ws_talk_ready(), $key, !empty($viewer['member']), ws_user_may_use_assistants((int) $viewer['id']), ws_talk_assistant_on($key), ws_talk_closed_reason($key));
 
     if ($refused !== '') {
         return array('status' => 'error', 'message' => $refused);

@@ -110,8 +110,9 @@
 }
 
 /* The Assistant tab's talk keeps the panel's own button colours
-   (pg_image_editor_assistant.js). */
-.pgie button:where(:not(.pgie-assist button)) {
+   (pg_image_editor_assistant.js), and so does the menu of its lines, which
+   stands here while the editor is full screen. */
+.pgie button:where(:not(.pgie-assist button, .pg-assistant-ctx button)) {
   font: inherit;
   color: inherit;
 }
@@ -3382,6 +3383,18 @@
   margin: 0;
 }
 
+/* Cancel and Create stay at the box's foot while its content scrolls: with
+   "Start from a design" open they stood below the first screen. */
+.pgie-newbox > .pgie-confirm-actions {
+  position: sticky;
+  z-index: 1;
+  bottom: -20px;
+  margin: 0 -20px -20px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--pgie-line);
+  background: var(--pgie-surface);
+}
+
 .pgie-presets {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -4666,18 +4679,24 @@ a.pgie-langthumb:focus-visible {
 /* -- Fill (pg_image_editor_fill.js) -- */
 
 /* The fill's kind tiles: each draws its own fill, 68 px high so a long name
-   takes two lines. */
+   takes two lines. A tile whose longest word needs more than a quarter of
+   the row ("Transparent") takes it from the others. */
+.pgie-ratios.pgie-kinds4 {
+  grid-template-columns: repeat(4, minmax(min-content, 1fr));
+}
+
 .pgie-ratios.pgie-kinds4 .pgie-ratio {
   height: 68px;
   grid-template-rows: 28px 1fr;
   line-height: 1.12;
 }
 
-/* A long name takes a second line instead of an ellipsis. */
+/* A long name takes a second line instead of an ellipsis, broken between
+   its words; hidden overflow would keep it from widening its tile. */
 .pgie .pgie-kinds4 .pgie-ratio > span:last-child {
+  overflow: visible;
   white-space: normal;
   text-align: center;
-  overflow-wrap: anywhere;
 }
 
 .pgie-ratio-shape i.pgie-fk {
@@ -4729,7 +4748,7 @@ a.pgie-langthumb:focus-visible {
 }
 
 .pgie .pgie-kinds5 .pgie-ratio > span:last-child {
-  overflow-wrap: normal;
+  overflow: hidden;
 }
 
 /* Glass's tile: the layer's colour seen through a light pane with a lit
@@ -4738,6 +4757,125 @@ a.pgie-langthumb:focus-visible {
   border: 0;
   background: linear-gradient(135deg, color-mix(in srgb, var(--pgie-knob) 70%, transparent), color-mix(in srgb, var(--pgie-knob) 25%, transparent)), currentColor;
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pgie-knob) 85%, transparent), 0 0 0 1px var(--pgie-line);
+}
+
+/* -- 3D drawings (pg_image_editor_drawing3d.js) -- */
+
+/* The panel's state line, a spinner before it while it is being drawn. */
+.pgie-d3state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--pgie-tx);
+}
+
+.pgie-d3state .pgie-followspin {
+  flex: none;
+}
+
+/* Why the address refused a recipe, as it said it. */
+.pgie-d3why {
+  overflow-wrap: anywhere;
+}
+
+/* A layer whose draft is awaited: what stood there, faded under a small
+   spinner. */
+.pgie-d3wait {
+  opacity: 0.45;
+}
+
+.pgie-d3spins {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pgie-d3spin {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: -16px 0 0 -16px;
+  border-radius: 50%;
+  background: var(--pgie-surface);
+  box-shadow: var(--pgie-shadow);
+}
+
+/* The groups, as high as the Photos mode's topics. */
+.pgie .pgie-d3groups {
+  min-height: 36px;
+}
+
+/* The 3D mode's tiles: a see-through picture shown whole, the box where a
+   picture did not come. */
+.pgie-d3tile img {
+  padding: 6px;
+  object-fit: contain;
+}
+
+.pgie-d3blank {
+  display: grid;
+  place-items: center;
+  height: 96px;
+  color: var(--pgie-muted);
+}
+
+.pgie .pgie-d3tile:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.pgie-stkfiles .pgie-d3fold {
+  grid-column: 1 / -1;
+}
+
+/* A thing being drawn: its tile's picture where the drawing will stand. */
+.pgie-d3ghost {
+  position: absolute;
+}
+
+.pgie-d3ghost img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.pgie-d3ghost .pgie-d3spin {
+  top: 50%;
+  left: 50%;
+}
+
+/* -- A 3D drawing changed by hand (pg_image_editor_drawing3dhand.js) -- */
+
+/* Five lights in one row. */
+.pgie-ratios.pgie-d3lights {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+
+/* A finger on a slider turns the thing and does not scroll the panel. */
+.pgie-d3slides .pgie-trackin {
+  touch-action: none;
+}
+
+/* A view of the turning object in the drawing's place while it is turned:
+   what lies under it, faint for a drawing of several things. */
+.pgie-d3under > :not(.pgie-d3view) {
+  opacity: 0.35;
+}
+
+.pgie-d3away > :not(.pgie-d3view) {
+  visibility: hidden;
+}
+
+/* A colour no dot can show: the assistant's own. */
+.pgie-d3odd {
+  background: repeating-linear-gradient(135deg, var(--pgie-line) 0 3px, var(--pgie-surface) 3px 6px);
 }
 
 /* -- Shadow (pg_image_editor_shadow.js) -- */

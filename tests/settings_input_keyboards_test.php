@@ -104,5 +104,5 @@ function test_settings_input_keyboards_address_lists()
 function test_settings_input_keyboards_merchant_numbers()
 {
 	settings_input_keyboards_test_box('includes/settings/prep.php', 'merchant_shipping_rate', 'decimal', false);
-	settings_input_keyboards_test_box('includes/settings/prep.php', 'merchant_return_days', 'numeric', false);
+	settings_input_keyboards_test_box('includes/fn/return_period.php', 'return_period_days', 'numeric', false);
 }

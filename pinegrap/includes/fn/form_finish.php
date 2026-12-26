@@ -116,6 +116,23 @@ function pg_form_finish_was_given($form_id, $reference_code)
 }
 
 /**
+ * Whether a record that gave its form's part before still owes the fee: its
+ * order was ended when the account that sent it left it
+ * (pg_record_sender_fee_end()), and no order was written since.
+ *
+ * @param int    $form_id
+ * @param string $reference_code
+ * @return bool
+ */
+function pg_form_finish_fee_open($form_id, $reference_code)
+{
+    return pg_form_payment_ready() && pg_audit_ready()
+        && ((int) db_value("SELECT COUNT(*) FROM forms WHERE (id = '" . (int) $form_id . "') AND (order_id = 0) AND (paid_at = 0)") > 0)
+        && ((int) db_value("SELECT COUNT(*) FROM audit_log WHERE (entity_type = 'submitted_form') AND (entity_id = '" . (int) $form_id . "')
+            AND (action = 'fee_order_ended') AND (label = '" . e((string) $reference_code) . "')") > 0);
+}
+
+/**
  * Keeps that a form was saved for later with ?connect_to_contact=false in its
  * address, which the record does not hold: its finish writes nothing to the
  * sender's contact either.
@@ -161,26 +178,30 @@ function pg_form_finish_settings($page_id)
  * @param array  $hidden pg_submitted_form_rule_hidden()
  * @return array|null fee (pg_form_fee(), null for none), outcome
  *                    (pg_cf_address_limit_outcome()) and limit; null for a
- *                    record that gave its form's part before
+ *                    record that gave its form's part before. One that did
+ *                    and still owes its fee (pg_form_finish_fee_open()) also
+ *                    has fee_email, the payer's address: only the fee is asked
  */
 function pg_form_finish_check($liveform, array $record, array $fields, array $kept, array $hidden)
 {
     $page_id = (int) $record['page_id'];
     $check = array('fee' => null, 'outcome' => '', 'limit' => 0);
 
-    if (!pg_audit_ready() || pg_form_finish_was_given($record['id'], $record['reference_code'])) {
+    $given = !pg_audit_ready() || pg_form_finish_was_given($record['id'], $record['reference_code']);
+
+    if ($given && !pg_form_finish_fee_open($record['id'], $record['reference_code'])) {
         return null;
     }
 
     $settings = pg_form_finish_settings($page_id);
 
     if (!$settings || empty($settings['enabled'])) {
-        return $check;
+        return $given ? null : $check;
     }
 
     // A membership is for those who never had one; somebody may have become
     // a member since they saved the form.
-    $member = ((int) $settings['membership'] === 1) && ((int) $settings['membership_days'] > 0);
+    $member = !$given && ((int) $settings['membership'] === 1) && ((int) $settings['membership_days'] > 0);
 
     if ($member && ((string) db_value("SELECT contacts.member_id FROM user INNER JOIN contacts ON contacts.id = user.user_contact WHERE user.user_id = '" . (int) $record['user_id'] . "'") !== '')) {
         $liveform->add_error(h(lang('You may not submit a membership trial form, because you are a member or have been a member.')));
@@ -203,7 +224,13 @@ function pg_form_finish_check($liveform, array $record, array $fields, array $ke
         $named[$field['name']] = $id;
     }
 
-    $check['fee'] = pg_form_finish_fee($liveform, $page_id, $values, $named);
+    $fee_settings = pg_form_payment_settings($page_id);
+    $check['fee'] = (($fee_settings !== null) && pg_form_fee_unasked($fee_settings, $fields, $values, $hidden))
+        ? null : pg_form_finish_fee($liveform, $page_id, $values, $named);
+
+    if ($given) {
+        return ($check['fee'] === null) ? null : $check + array('fee_email' => pg_cf_submitter_address_guess($fields, $values, (string) USER_EMAIL_ADDRESS));
+    }
 
     if ($liveform->check_form_errors() || pg_user_has_panel_access() || !pg_cf_form_writes_to_submitter($settings)) {
         return $check;
@@ -254,7 +281,7 @@ function pg_form_finish_fee($liveform, $page_id, array $values, array $named)
     $refusal = '';
 
     if (!$fee['ok']) {
-        $refusal = pg_form_payment_amount_message($fee['error']);
+        $refusal = pg_form_payment_amount_message($fee['error'], $fee['typed'] ?? null);
     } elseif (!pg_form_payment_methods($settings['offline'])) {
         $refusal = lang('The payment could not be started. Please try again later.');
     } else {
@@ -327,6 +354,7 @@ function pg_form_finish_answers(array $fields, array $rows, array $hidden, array
         }
 
         $asked = empty($field['office_use_only']) && pg_cf_type_has_options($field['type']);
+        $value = pg_cf_opt_in_answer($field, $value);
 
         if (!pg_cf_contact_column($column)) {
             $out['sms_opt_in_asked'] = $asked && !$sms_dropped;
@@ -378,6 +406,14 @@ function pg_form_finish($page_id, $form_id, array $check)
     }
 
     $reference_code = (string) $record['reference_code'];
+
+    // It gave its part before, to the account that sent it: the fee alone.
+    if (isset($check['fee_email'])) {
+        pg_form_status_keep($form_id, $reference_code, 0, 1);
+
+        return array('contact_id' => (int) $record['contact_id'], 'email' => $check['fee_email'], 'key_code' => '', 'fee' => $check['fee'], 'outcome' => '');
+    }
+
     $now = time();
 
     // The line that says it was given comes first: without it nothing is.
@@ -401,7 +437,7 @@ function pg_form_finish($page_id, $form_id, array $check)
     $given = array('contact_id' => (int) $record['contact_id'], 'email' => '', 'key_code' => '');
 
     if ($settings && !empty($settings['enabled'])) {
-        $given = pg_form_finish_give($page_id, $form_id, $reference_code, $settings, $check['outcome']);
+        $given = pg_form_finish_give($page_id, $form_id, $reference_code, $settings, $check['outcome'], $check['fee'] !== null);
     }
 
     return $given + array('fee' => $check['fee'], 'outcome' => $check['outcome']);
@@ -415,9 +451,10 @@ function pg_form_finish($page_id, $form_id, array $check)
  * @param string $reference_code
  * @param array  $settings pg_form_finish_settings()
  * @param string $outcome  pg_cf_address_limit_outcome()
+ * @param bool   $fee_owed the form gives when its payment is recorded
  * @return array contact_id, email, key_code
  */
-function pg_form_finish_give($page_id, $form_id, $reference_code, array $settings, $outcome)
+function pg_form_finish_give($page_id, $form_id, $reference_code, array $settings, $outcome, $fee_owed = false)
 {
     $user_id = (int) USER_ID;
     $contact = (array) db_item(
@@ -451,6 +488,13 @@ function pg_form_finish_give($page_id, $form_id, $reference_code, array $setting
     // Off the sender's contact, no answer is the contact's either.
     if (!$connect) {
         $answers = array('columns' => array(), 'opt_in_asked' => false, 'sms_opt_in_asked' => false) + $answers;
+    }
+
+    // With double opt-in the press on the mailed link writes the yes.
+    if (isset($answers['columns']['opt_in'])
+        && pg_fs_opt_in_waits($settings['double_opt_in'], $settings['contact_group_id'], $answers['opt_in_asked'], (int) $answers['columns']['opt_in'] === 1, false)) {
+        $answers['opt_in_waits'] = $answers['opt_in_asked'];
+        unset($answers['columns']['opt_in'], $answers['columns']['opt_in_unasked']);
     }
 
     foreach ($answers['columns'] as $column => $value) {
@@ -493,6 +537,7 @@ function pg_form_finish_give($page_id, $form_id, $reference_code, array $setting
         'form_id'        => $form_id,
         'reference_code' => $reference_code,
         'complete'       => true,
+        'fee_owed'       => $fee_owed,
     ) + $settings, array(
         'user_id'             => $user_id,
         'contact_id'          => $contact_id,
@@ -503,11 +548,29 @@ function pg_form_finish_give($page_id, $form_id, $reference_code, array $setting
         'existing_user_found' => false,
         'contact_groups'      => array(),
         'address_over'        => ($outcome !== ''),
+        'own_contact'         => !$for_someone_else,
     ), array('sql' => $sql) + $answers);
 
     pg_ad_conversion_lead($page_id, $reference_code, $email);
 
     return array('contact_id' => (int) $gives['contact_id'], 'email' => $email, 'key_code' => $gives['key_code']);
+}
+
+/**
+ * The notice a sender reads after the finish: that the quiz was not passed,
+ * with its score, else the one given. Pure.
+ *
+ * @param string     $message
+ * @param array|null $record  quiz, quiz_pass_percentage, quiz_score
+ * @return string
+ */
+function pg_form_finish_message($message, $record)
+{
+    if (empty($record['quiz']) || pg_cf_quiz_passed($record['quiz_score'], (int) $record['quiz_pass_percentage'])) {
+        return $message;
+    }
+
+    return lang(array('string' => 'The quiz was submitted successfully, however you did not pass the quiz. Your score was {var:1}%.', 'vars' => (int) $record['quiz_score']));
 }
 
 /**
@@ -523,9 +586,10 @@ function pg_form_finish_give($page_id, $form_id, $reference_code, array $setting
 function pg_form_finish_staff_fee($page_id, $form_id, $contact_id)
 {
     $settings = pg_typed_fee_settings($page_id);
-    $record = ($settings === null) ? null : db_item("SELECT reference_code, order_id FROM forms WHERE id = '" . (int) $form_id . "'");
+    $record = ($settings === null) ? null : db_item("SELECT reference_code, order_id, user_id, ip_address FROM forms WHERE id = '" . (int) $form_id . "'");
 
-    if (!$record || ((int) $record['order_id'] > 0) || pg_form_finish_was_given($form_id, $record['reference_code'])) {
+    if (!$record || ((int) $record['order_id'] > 0)
+        || (pg_form_finish_was_given($form_id, $record['reference_code']) && !pg_form_finish_fee_open($form_id, $record['reference_code']))) {
         return null;
     }
 
@@ -545,7 +609,68 @@ function pg_form_finish_staff_fee($page_id, $form_id, $contact_id)
         return null;
     }
 
+    if (!pg_form_finish_was_given($form_id, $record['reference_code'])) {
+        pg_form_finish_staff_keep($page_id, $form_id, $record, (int) $contact_id);
+    }
+
     return array('contact_id' => (int) $contact_id, 'email' => '', 'key_code' => '', 'fee' => $fee, 'outcome' => '');
+}
+
+/**
+ * Whether a draft was typed in by the member of staff its forms.user_id
+ * names, who is not its sender. A visitor's draft holds their address; one
+ * that could not be kept (IPv6) is told by the account. Pure.
+ *
+ * @param mixed $ip_address forms.ip_address
+ * @param mixed $role       user_role
+ * @param mixed $forms      user_manage_forms
+ * @return bool
+ */
+function pg_form_finish_typed_by_staff($ip_address, $role, $forms)
+{
+    return ((int) $ip_address === 0) && (((int) $role < 3) || ($forms === 'yes'));
+}
+
+/**
+ * Keeps what a visitor's draft with a fee gives once it is paid, when staff
+ * completed it: the completion itself gives nothing.
+ *
+ * @param int   $page_id
+ * @param int   $form_id
+ * @param array $record     reference_code, user_id, ip_address
+ * @param int   $contact_id forms.contact_id
+ * @return void
+ */
+function pg_form_finish_staff_keep($page_id, $form_id, array $record, $contact_id)
+{
+    $settings = pg_form_finish_settings($page_id);
+    $sender = db_item("SELECT user_role, user_manage_forms, user_contact, user_email FROM user WHERE user_id = '" . (int) $record['user_id'] . "'");
+
+    if (!$settings || empty($settings['enabled']) || !$sender || pg_form_finish_typed_by_staff($record['ip_address'], $sender['user_role'], $sender['user_manage_forms'])) {
+        return;
+    }
+
+    $settings['quiz_need'] = ((int) $settings['quiz'] === 1) ? (int) $settings['quiz_pass_percentage'] : 0;
+
+    // As at the sender's own finish (pg_form_finish_give()).
+    if (!pg_cf_quiz_passed(pg_cf_quiz_rescore($form_id), $settings['quiz_need'])) {
+        $settings = array('membership' => 0, 'contact_group_id' => 0, 'offer_id' => 0, 'private' => 0) + $settings;
+    }
+
+    $connect = (int) db_value(
+        "SELECT COUNT(*) FROM audit_log
+        WHERE (entity_type = 'submitted_form') AND (entity_id = '" . (int) $form_id . "')
+            AND (action = 'saved_for_later') AND (label = '" . e($record['reference_code']) . "')") === 0;
+
+    $form = array('page_id' => (int) $page_id) + $settings;
+
+    // The sender gave no answer about marketing e-mail here, so none is
+    // written for them.
+    pg_form_gives_keep((int) $form_id, (string) $record['reference_code'], pg_form_gives_waiting($form, array(
+        'connect'          => $connect,
+        'for_someone_else' => ($contact_id > 0) && ($contact_id !== (int) $sender['user_contact']),
+        'contact_groups'   => array(),
+    ), array('opt_in_asked' => true), pg_form_offer_open($form, (string) $sender['user_email']), pg_volunteer_open_programme_ids($page_id)));
 }
 
 /**

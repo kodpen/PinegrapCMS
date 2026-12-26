@@ -13,7 +13,7 @@ description: A talk's leave for one job: what a job is ("Go on"), the card that 
 ## When does the card ask?
 - On the job's newest answer when it proposes two changes or more, or the job says more steps follow, while something is left to decide (`ws_talk_leave_state()`). Once every change is decided it closes, in this tab, after a reload and in another tab; "Go on" stays (`assistant-job-goes-on.md`).
 - With nothing to follow, it asks only while a change it may apply waits. The quiet line "Leave given" stays on the first answer.
-- "May the assistant apply this job's steps without asking?", "Steps that cannot be undone are still asked one by one.", "For this job" (filled), "This time" (quiet, while a change it may apply waits), "No". `pgAssistantCards.leave()`, above the first card, in every holder of the talk.
+- "May the assistant apply this job's steps without asking?", "Steps that cannot be undone are still asked one by one.", "For this job" (filled), "This time" (quiet, while a change it may apply waits), "No". `pgAssistantCards.leave()`, above the first card, laid out by `assistant-asking-cards.md`.
 
 ## What does each choice do?
 - `api.php assistant_talk_leave` (assistant, request_id, choice) → `ws_talk_leave_decide()`: only the person's own job's first request.

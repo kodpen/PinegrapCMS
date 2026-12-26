@@ -455,7 +455,7 @@ function pg_sms_message_settings_fields()
     $html = '
                                         <input type="hidden" name="sms_msg_card" value="1"/>
                                         ' . pg_sms_message_language_field() . '
-                                        <div class="col-12 form-text">' . lang('Sent to the order\'s billing phone number, for a product back in stock to the number the customer gave, or for an overdue receivable to the ERP account\'s phone number, if it is a mobile number and SMS is set up. These are informational messages: put no promotion, discount or campaign in them, or they need the recipient\'s consent recorded in İYS. Leave a text empty to send the built-in one.') . '</div>';
+                                        <div class="col-12 form-text">' . lang('Sent to the order\'s billing phone number, for a product back in stock to the number the customer gave, or for an overdue receivable to the ERP account\'s phone number, if it is a mobile number and SMS is set up. These are informational messages: put no promotion, discount or campaign in them, or they need the recipient\'s consent to marketing messages. Leave a text empty to send the built-in one.') . '</div>';
 
     if (!pg_sms_ready()) {
         $html .= '
@@ -503,20 +503,24 @@ function pg_sms_marketing_settings_fields()
     $label = ($marketing['label'] !== '') ? $marketing['label'] : pg_sms_marketing_label_default();
     $note = pg_built_in_text_note($marketing['label'], pg_tr_hold_language('en', 'pg_sms_marketing_label_default'));
 
-    return '
-                                        <div class="col-12">
-                                            <h6 class="fw-bold mb-1">' . lang('Marketing Messages') . '</h6>
-                                            <div class="form-text">' . lang('Every marketing SMS ends with the sender identity and the type label below, as İYS and BTK rules require. A marketing SMS goes only to a number whose owner consented to marketing SMS on the site and refused it neither here nor in İYS, and none goes while both identity fields are empty. Order, shipping, code and reminder messages never carry them.') . '</div>
-                                        </div>
-                                        <div class="col-12 md:col-6">
-                                            <label class="form-label" for="sms_mkt_trade_name">' . lang('Trade Name') . '</label>
-                                            <input type="text" name="sms_mkt_trade_name" id="sms_mkt_trade_name" value="' . h($marketing['trade_name']) . '" maxlength="120" class="form-control"/>
-                                        </div>
+    // MERSİS is Turkey's trade registry number: elsewhere the box is there
+    // only to read or clear a number kept already.
+    $mersis = ((strtoupper(trim(pg_address_default_country())) === 'TR') || ($marketing['mersis'] !== '')) ? '
                                         <div class="col-12 md:col-6">
                                             <label class="form-label" for="sms_mkt_mersis">' . lang('MERSİS Number') . '</label>
                                             <input type="text" name="sms_mkt_mersis" id="sms_mkt_mersis" value="' . h($marketing['mersis']) . '" maxlength="20" inputmode="numeric" class="form-control"/>
                                             <div class="form-text">' . lang('16 digits.') . '</div>
+                                        </div>' : '';
+
+    return '
+                                        <div class="col-12">
+                                            <h6 class="fw-bold mb-1">' . lang('Marketing Messages') . '</h6>
+                                            <div class="form-text">' . lang('Every marketing SMS ends with the sender identity and the type label below; in Turkey the İYS and BTK rules require both. A marketing SMS goes only to a number whose owner consented to marketing SMS on the site and refused it neither here nor, for a Turkish number, in İYS, and none goes while both identity fields are empty. Order, shipping, code and reminder messages never carry them.') . '</div>
                                         </div>
+                                        <div class="col-12 md:col-6">
+                                            <label class="form-label" for="sms_mkt_trade_name">' . lang('Trade Name') . '</label>
+                                            <input type="text" name="sms_mkt_trade_name" id="sms_mkt_trade_name" value="' . h($marketing['trade_name']) . '" maxlength="120" class="form-control"/>
+                                        </div>' . $mersis . '
                                         <div class="col-12">
                                             <label class="form-label" for="sms_mkt_label">' . lang('Type Label') . '</label>
                                             <input type="text" name="sms_mkt_label" id="sms_mkt_label" value="' . h($label) . '" maxlength="120" class="form-control"/>
@@ -619,8 +623,10 @@ function pg_sms_order_texted($order)
  */
 function pg_sms_message_order($order_id, $ship_to_id = 0, $numbers = array())
 {
+    // id, status and order_date tell an order a move of the base currency has
+    // not reached yet (pg_order_in_move()): its total is in the old base.
     $order = db_item(
-        "SELECT order_number, billing_first_name, billing_phone_number, billing_country, total, type" . (pg_order_charged_ready() ? ", charged_currency" : "") . (pg_schema_has('orders', 'legal_acceptance') ? ", legal_acceptance" : "") . "
+        "SELECT id, status, order_date, order_number, billing_first_name, billing_phone_number, billing_country, total, type" . (pg_order_charged_ready() ? ", charged_currency" : "") . (pg_schema_has('orders', 'legal_acceptance') ? ", legal_acceptance" : "") . "
         FROM orders
         WHERE id = '" . (int) $order_id . "'");
 
@@ -769,26 +775,36 @@ function pg_sms_order_delivered($order_id, $ship_to_id)
 }
 
 /**
- * The shipped message's carrier, tracking numbers and first tracking link
- * for an address's numbers, shared by the text and the WhatsApp message.
+ * The shipped message's carrier, tracking numbers and tracking link for an
+ * address's numbers, shared by the text and the WhatsApp message. The link
+ * and the carrier are those of the number handed over first.
  *
  * @param int      $ship_to_id
- * @param string[] $numbers the address's numbers as stored
+ * @param string[] $numbers the address's numbers as stored, a new one first
  * @return array carrier, tracking_number, tracking_url
  */
 function pg_sms_order_shipped_fields($ship_to_id, $numbers)
 {
     $method = pg_shipment_methods(array($ship_to_id))[(int) $ship_to_id] ?? '';
     $default = pg_shipping_default_carrier();
-    $numbers = array_map('strtolower', array_map('strval', (array) $numbers));
+    $numbers = array_values(array_map('strtolower', array_map('strval', (array) $numbers)));
     $first = null;
+    $first_place = null;
     $listed = array();
 
-    foreach (pg_shipment_rows($ship_to_id) as $row) {
-        if (in_array(strtolower((string) $row['number']), $numbers, true)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_returned.php');
+
+    foreach (pg_shipment_without_returned(pg_shipment_rows($ship_to_id)) as $row) {
+        $place = array_search(strtolower((string) $row['number']), $numbers, true);
+
+        if ($place !== false) {
             $view = pg_shipment_view($row, $method, $default);
             $listed[] = $view['number'];
-            $first = ($first === null) ? $view : $first;
+
+            if (($first_place === null) || ($place < $first_place)) {
+                $first = $view;
+                $first_place = $place;
+            }
         }
     }
 

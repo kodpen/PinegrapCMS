@@ -1,19 +1,24 @@
 ---
 name: workspace-flows-quick-setup-dialog
-description: Quick setup dialog (workspace_flow_quick.js, QS2 #9244, QS3 #9278): first stage (areas, starts, search, Only when), second (recipes, kinds, a step's setting, One more step)
+description: Quick setup dialog (workspace_flow_quick.js, QS2 #9244, QS3 #9278): first stage (Ready setups, areas, starts, search, Only when), second (recipes, kinds, a step's setting, One more step)
 ---
 
 ## Where is it?
-- `assets/js/workspace_flow_quick.js`, served in `workspace_flow.min.js` after `workspace_flow.js` (`pg_js_bundles()`). CSS: the `.wsf-quick*` block before the Share dialog's in `backend.src.css`. Texts: `fl_quick_*` in `ws_flow_js_strings()`; `tests/workspace_flows_canvas_test.php` reads this script too.
-- Server and choices: `workspace-flows-quick-setup.md`; the drawing: `flows-quick-setup-look/quick-setup.html` (removed once built; in git at `592ad1f18a`).
+- `assets/js/workspace_flow_quick.js`, served in `workspace_flow.min.js` after `workspace_flow.js` (`pg_js_bundles()`). CSS: the `.wsf-quick*` block before the Share dialog's in `backend.src.css`.
+- Server and choices: `workspace-flows-quick-setup.md`.
 
 ## How is it opened?
-- `window.PGWsFlowQuick.open(kit, quick, options)`: kit is `window.PGWsKit`, quick is `flows.quick` of `ws_flow_js_config()`, `options.operators` the comparisons' labels (`steps.operators`), `options.start` a start to begin on, `options.home` (channel), `options.onDone`, `options.onClose`. It answers false with no catalogue. No screen opens it yet: the ways in are QS5.
+- `window.PGWsFlowQuick.open(kit, quick, options)`: kit is `window.PGWsKit`, quick is `flows.quick` of `ws_flow_js_config()`, `options.operators` the comparisons' labels (`steps.operators`), `options.start` a start to begin on, `options.home` (channel), `options.onDone`, `options.onClose`. It answers false with no catalogue. Ways in: `workspace-flows-quick-setup-rules.md`.
+
+## What does "Ready setups" do? (#21170)
+- The rail's first entry, where the dialog opens: every recipe, the six most used first (those the site can run), then by area; its search reads title, line, start and area (`readyGroups()`, `searchReady()`). Cards: the gallery's (`PGWsFlow.offerCard()`), dimmed with the sentence and without Use where the site lacks something.
+- Use (`begin()`) opens the recipe's steps, as `?quick=<key>` does. One for any start about a record asks for its start first (`state.pending`: only the starts it fits); one whose `only_when` has an empty value opens on the start, and Next waits for the value.
 
 ## What does the first stage do?
-- Rail: the catalogue's areas in order, a line where `part` changes, a count for the site's own areas; it opens on the first `site` area, or a given start's own area (never Often used).
+- Rail: the catalogue's areas in order, a line where `part` changes, a count for the site's own areas; a given start opens its own area (never Often used).
 - Cards: the area's starts as native radios in a `radiogroup`, the sentence (`label`) and the short name under it, none when it repeats the sentence (`workspace-flows-words.md`); the tile shows the area's icon. Search: every word in the sentence, name or area name, Turkish letters folded as `foldText()`, each start once; the rail goes quiet meanwhile.
 - "Only when": shown when the start has values; a row is a value, a comparison of its type (as the canvas's `VALUE_OPS`), and what it is compared with (none for empty / not empty), up to `limits.only_when`. Another start clears the rows.
+- A start at a time shows its day, hour and repeat in the same card (`startTime()`).
 
 ## What does the second stage do? (QS3 #9278)
 - Drawn in this script. `state.chosen.steps` [{id, kind, label, config, steps}], `state.at` the id of the step whose setting is shown, '' while a kind is chosen; the row and the stage label number steps in order, held ones after their box.
@@ -27,5 +32,3 @@ description: Quick setup dialog (workspace_flow_quick.js, QS2 #9244, QS3 #9278):
 - The third stage, the Summary: `workspace-flows-quick-setup-summary.md`. `PGWsFlowQuick.choices()` gives what the dialog would send (`pure.sent()`).
 - Pure parts in `PGWsFlowQuick.pure`, run in Node by `tests/workspace_flow_quick_js_test.php`.
 
-## What was checked?
-- A browser look on a harness page with the real CSS and a test catalogue, light, dark and 390 px (QS2, QS3: the fields of a recipe's steps, a value of the Read a record box); no run on a site.

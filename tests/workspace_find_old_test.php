@@ -114,11 +114,12 @@ function test_workspace_find_old_words_over_a_line_end()
 function test_workspace_find_old_archived_channel()
 {
 	$got = pg_test_php_run('
-define("PG_FUNCTIONS_DIR", $pg_dir); define("OUTPUT_PATH", "/"); define("OUTPUT_SOFTWARE_DIRECTORY", "p");
+define("PG_FUNCTIONS_DIR", $pg_dir); define("OUTPUT_PATH", "/"); define("OUTPUT_SOFTWARE_DIRECTORY", "p"); define("WS_SIDE_UNREAD_CAP", 100);
 function lang($text) { return $text; }
 function ws_time_label($time) { return ""; }
 function ws_fold($text) { return mb_strtolower($text, "UTF-8"); }
 function pg_list_search_bare($text) { return $text; }
+function pg_list_search_spellings($text) { return array($text); }
 function row($id, $name, $topic) { return array("id" => $id, "name" => $name, "topic" => $topic, "last_message_at" => 0, "icon" => "", "icon_badge" => "", "joined" => true); }
 function ws_channels_for($viewer, $archived = false) { return $archived ? array(row(2, "north 2024", "The fair")) : array(row(5, "north", "")); }
 require $pg_dir . "/includes/workspace/search_words.php";

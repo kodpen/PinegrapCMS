@@ -93,12 +93,6 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
             $liveform->mark_error('merchant_country', lang('The merchant country must be a two-letter country code, for example TR or DE.'));
         }
 
-        $merchant_return_days_check = trim((string) post_value('merchant_return_days'));
-
-        if (($merchant_return_days_check !== '') && !preg_match('/^\d{1,4}$/D', $merchant_return_days_check)) {
-            $liveform->mark_error('merchant_return_days', lang('The return window must be a whole number of days, 0 for no returns, or empty.'));
-        }
-
         if (pg_merchant_shipping_rate_minor(post_value('merchant_shipping_rate')) === null) {
             $liveform->mark_error('merchant_shipping_rate', lang('The shipping rate must be an amount, 0 for free shipping, or empty.'));
         }
@@ -142,11 +136,6 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
         // cannot be read was refused above.
         $merchant_shipping_rate_value = (int) pg_merchant_shipping_rate_minor(post_value('merchant_shipping_rate'));
 
-        $merchant_return_days_input = trim(post_value('merchant_return_days'));
-        $merchant_return_days_value = ($merchant_return_days_input === '')
-            ? -1
-            : max(0, (int) $merchant_return_days_input);
-
         $merchant_transit_days_min_value = max(0, min(60, (int) post_value('merchant_transit_days_min')));
         $merchant_transit_days_max_value = max($merchant_transit_days_min_value, min(60, (int) post_value('merchant_transit_days_max')));
 
@@ -156,8 +145,6 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
             merchant_shipping_rate = '" . $merchant_shipping_rate_value . "',
             merchant_transit_days_min = '" . $merchant_transit_days_min_value . "',
             merchant_transit_days_max = '" . $merchant_transit_days_max_value . "',
-            merchant_return_days = '" . $merchant_return_days_value . "',
-            merchant_return_fees = '" . ((post_value('merchant_return_fees') == '1') ? 1 : 0) . "',
             custom_jsonld = '" . escape($site_custom_jsonld_input) . "',";
     }
     // AI crawlers and llms.txt (2026.11.0, 11.0.21; includes/fn/ai_crawlers.php):

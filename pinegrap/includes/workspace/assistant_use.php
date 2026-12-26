@@ -85,25 +85,38 @@ function ws_assistant_use_bounds($period, $now)
  * question in the period. Every status is named so the period is bounded
  * on idx_status (status, created_at) as a range of each; the hint keeps
  * MariaDB from scanning the table, which it chose even for a week of two
- * years' rows (3.8 ms against 48 ms on 100,000). A flow's
- * assistant job is asked by no person and is left out. Pure.
+ * years' rows (3.8 ms against 48 ms on 100,000). What no person asked is
+ * left out: a flow's assistant job, a record change an application proposed
+ * by itself (ws_proposal_where()) and a wake of an agent no person caused
+ * (ws_agent_wake_cause()). An assistant woken by the answer to its own
+ * question goes on with what it was asked before: its tokens count, a
+ * request it is not. Pure.
  *
  * @param int  $from
  * @param int  $to
- * @param bool $has_job_column    ws_ai_requests.assist_job_id exists
- * @param bool $has_cached_column ws_ai_requests.tokens_cached exists
+ * @param bool $has_job_column      ws_ai_requests.assist_job_id exists
+ * @param bool $has_cached_column   ws_ai_requests.tokens_cached exists
+ * @param bool $has_question_column ws_polls.agent_question exists
  * @return string SQL
  */
-function ws_assistant_use_sql($from, $to, $has_job_column, $has_cached_column = false)
+function ws_assistant_use_sql($from, $to, $has_job_column, $has_cached_column = false, $has_question_column = false)
 {
-    return "SELECT requested_by, COUNT(*) AS requests, SUM(tokens_in + tokens_out) AS tokens, " . ($has_cached_column ? "SUM(tokens_cached)" : "0") . " AS cached, MAX(created_at) AS last_at
-        FROM ws_ai_requests USE INDEX (idx_status)
-        WHERE status IN ('queued', 'sent', 'running', 'answered', 'failed', 'cancelled')
-            AND created_at >= " . (int) $from . "
-            AND created_at <= " . (int) $to . "
-            AND requested_by > 0" . ($has_job_column ? "
-            AND assist_job_id = 0" : "") . "
-        GROUP BY requested_by";
+    // The message of an agent's question is the agent's own: a request on it
+    // is the agent woken by the answer. ws_polls.message_id is unique.
+    $asked = $has_question_column ? "p.id IS NULL" : "1 = 1";
+
+    return "SELECT r.requested_by, SUM(CASE WHEN " . $asked . " THEN 1 ELSE 0 END) AS requests, SUM(r.tokens_in + r.tokens_out) AS tokens, "
+        . ($has_cached_column ? "SUM(r.tokens_cached)" : "0") . " AS cached, MAX(CASE WHEN " . $asked . " THEN r.created_at ELSE 0 END) AS last_at
+        FROM ws_ai_requests r USE INDEX (idx_status)" . ($has_question_column ? "
+        LEFT JOIN ws_polls p ON p.message_id = r.message_id AND p.agent_question = 1 AND r.message_id > 0" : "") . "
+        WHERE r.status IN ('queued', 'sent', 'running', 'answered', 'failed', 'cancelled')
+            AND r.created_at >= " . (int) $from . "
+            AND r.created_at <= " . (int) $to . "
+            AND r.requested_by > 0
+            AND " . ws_proposal_where('r', false) . "
+            AND NOT ((r.agent LIKE 'agent:%' OR r.agent LIKE 'model:%' OR r.agent LIKE 'await:%' OR r.agent LIKE 'mwait:%') AND r.mcp_task_note <> 'person')" . ($has_job_column ? "
+            AND r.assist_job_id = 0" : "") . "
+        GROUP BY r.requested_by";
 }
 
 /**
@@ -280,7 +293,7 @@ function ws_assistant_use_answer($bounds, $table)
  */
 function ws_assistant_use_read($bounds, $now)
 {
-    $rows = (array) db_items(ws_assistant_use_sql($bounds['from'], $bounds['to'], pg_schema_has('ws_ai_requests', 'assist_job_id'), pg_schema_has('ws_ai_requests', 'tokens_cached')));
+    $rows = (array) db_items(ws_assistant_use_sql($bounds['from'], $bounds['to'], pg_schema_has('ws_ai_requests', 'assist_job_id'), pg_schema_has('ws_ai_requests', 'tokens_cached'), ws_agent_question_ready()));
     $team = ws_team_ids();
     $people = ws_people(array_merge($team, array_map('intval', array_column($rows, 'requested_by'))));
     $switches = array();
@@ -426,6 +439,7 @@ function ws_assistant_use_card_html()
             'switch'   => lang('May use assistants'),
             'total'    => lang('Total'),
             'people'   => lang(array('string' => '{var:1} people', 'vars' => '#')),
+            'person_one' => lang('1 person'),
             'cached'   => lang(array('string' => '{var:1} from the cache', 'vars' => '#')),
             'percent'  => lang(array('string' => '{var:1}%', 'vars' => '#')),
             'cached_hint' => lang('Input tokens the provider read from its prompt cache, counted in Tokens'),
@@ -624,7 +638,7 @@ function ws_assistant_use_script()
 
             var rows = el(\'tbody\');
             var total = el(\'tr\', \'ws-use-total\');
-            var name = el(\'td\', \'ws-use-name\', strings.total + \' · \' + strings.people.replace(\'#\', num(answer.total.people)));
+            var name = el(\'td\', \'ws-use-name\', strings.total + \' · \' + (answer.total.people === 1 ? strings.person_one : strings.people.replace(\'#\', num(answer.total.people))));
 
             name.title = strings.hint;
             total.appendChild(name);

@@ -398,7 +398,7 @@
                     '<div class="col-12 xl:col small fg-secondary">' + esc(L.contactGroupHint) + '</div>';
             }
             h += rowHtml('condition', i, t, cols, err, 'cond-remove', L.removeCondition,
-                (c.type === 'product group') ? groupReachNote(c.group_ids) : '');
+                (c.type === 'product group') ? groupReachNote(c.group_ids) : ((c.type === 'contact group') ? groupPaymentNote(c.group_id) : ''));
         });
         box.innerHTML = h;
         show($('#pg-if-conditions-all'), S.conditions.length > 1);
@@ -572,6 +572,11 @@
             return '<div class="col-12 small ' + (g.reach ? 'fg-secondary' : 'fg-emphasis-warning') + '">' + icon(g.reach ? 'bi-info-circle' : 'bi-exclamation-triangle') + ' ' +
                 fmt(esc(L.groupReach), [esc(g.name), g.reach]) + '</div>';
         }).join('');
+    }
+    // Said of a contact group a product fills with the order, paid or not.
+    function groupPaymentNote(id) {
+        return CONTACT_GROUPS.some(function (g) { return (g.id == id) && g.before_payment; })
+            ? '<div class="col-12 small fg-secondary">' + icon('bi-info-circle') + ' ' + esc(L.groupBeforePayment) + '</div>' : '';
     }
     function actionGroupPicker(a, i) {
         var h = '<div class="col-12 sm:col-7 lg:col-4 2xl:col-3"><select class="form-control form-control-sm" aria-label="' + esc(L.selectGroupPlaceholder) + '" data-on="act-group" data-index="' + i + '">';
@@ -1281,7 +1286,7 @@
             S.actions = [newAction('discount product', { value: 100, target: 'cheapest' })];
         } else if (key === 'groupcheapest') {
             S.conditions = [{ type: 'product group', group_ids: firstGroup ? [firstGroup] : [], quantity: 3 }];
-            S.actions = [newAction('discount product', { value: 100, target: 'cheapest' })];
+            S.actions = [newAction('discount product', { value: 100, target: 'cheapest', group: true })];
         } else if (key === 'bigcart') {
             S.conditions = [{ type: 'cart quantity', quantity: 3 }];
             S.actions = [newAction('discount shipping', { value: 100, shipping_method_ids: allMethods() })];

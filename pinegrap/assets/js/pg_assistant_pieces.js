@@ -24,8 +24,9 @@
  *   the browser to save: the canvas opened (action assistant_talk_download,
  *   the talk's read gate), drawn by PgImageEditor.parts.makeDownload() as
  *   a picture, a PDF or a video; a .pptx's slides are written by the same
- *   action. documentPdf(messageId, index): an answer's document as the PDF
- *   the server writes. Nothing is kept on the site.
+ *   action. documentPdf(answer, index): an answer's document as the PDF
+ *   the server writes; answer is its message's id, or {request_id} of a run
+ *   on a task. Nothing is kept on the site.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -265,8 +266,16 @@
         });
     }
 
-    function documentPdf(messageId, index) {
-        return Promise.resolve(send({action: "assistant_talk_download", kind: "document", message_id: messageId, index: index})).then(saveAnswer);
+    function documentPdf(answer, index) {
+        var request = {action: "assistant_talk_download", kind: "document", index: index};
+
+        if (answer && answer.request_id) {
+            request.request_id = answer.request_id;
+        } else {
+            request.message_id = answer;
+        }
+
+        return Promise.resolve(send(request)).then(saveAnswer);
     }
 
     window.pgAssistantPieces = {take: take, drawing: drawing, download: download, documentPdf: documentPdf};

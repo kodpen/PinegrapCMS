@@ -136,3 +136,14 @@ function test_workspace_ai_mention_keeps_everything_else()
 	pg_assert_same('@admin', ws_ai_drop_asker_name('@admin', $asker), 'nothing after it: kept');
 	pg_assert_same('@admin Bugün.', ws_ai_drop_asker_name('@admin Bugün.', array('username' => '', 'name' => '')), 'no names');
 }
+
+// The attempt given back while the licence's other calls run: the column is
+// unsigned, and one taken off a count that an edit set back to 0 fails the
+// query before GREATEST(…, 0) reads it.
+function test_workspace_ai_allowance_attempt_given_back_never_below_zero()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+
+	pg_assert_contains('ai_attempts = IF(ai_attempts > 0, ai_attempts - 1, 0)', $source);
+	pg_assert_true(strpos($source, 'GREATEST(ai_attempts - 1') === false, 'no difference is taken before the count is asked');
+}

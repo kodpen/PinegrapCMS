@@ -43,6 +43,7 @@ function delivery_told_test_run($steps, $data = array())
 	}
 
 	$data += array(
+		'now'         => delivery_told_test_at('2026-12-24'),
 		'orders'      => array(array('id' => 3, 'order_date' => delivery_told_test_at('2026-11-28'))),
 		'ship_tos'    => array(array('id' => 7, 'order_id' => 3)),
 		'order_items' => array(delivery_told_test_line(1), delivery_told_test_line(2)),
@@ -120,7 +121,7 @@ function delivery_told_test_sendcloud($day)
 
 function delivery_told_test_decision($answer)
 {
-	$decision = pg_shipment_tracking_decide(array('status' => 'in_transit', 'carrier' => 'x', 'tracking_url' => 'https://example.test/', 'number' => 'N'), $answer, time());
+	$decision = pg_shipment_tracking_decide(array('status' => 'in_transit', 'carrier' => 'x', 'tracking_url' => 'https://example.test/', 'number' => 'N'), $answer, delivery_told_test_at('2026-12-24'));
 	pg_assert_true($decision['ok'] && $decision['delivered'], 'the recorded answer says delivered');
 
 	return $decision;
@@ -359,6 +360,8 @@ function test_delivery_told_waits()
 	pg_assert_same('on_road', pg_delivery_told_waits(array($arrived, delivery_told_test_parcel(2, '2026-11-30')), $unit, false));
 	pg_assert_same('returned', pg_delivery_told_waits(array($arrived, $back), $unit, false));
 	pg_assert_same('', pg_delivery_told_waits(array($arrived, $back, $again), $unit, false), 'sent again');
+	$same_day = array('created_at' => $back['status_at'] - 3600, 'shipped_at' => $back['status_at'] - 3600) + $again;
+	pg_assert_same('', pg_delivery_told_waits(array($arrived, $back, $same_day), $unit, false), 'one rule with the pill: it left the day the other came back');
 	pg_assert_same('unsent', pg_delivery_told_waits(array($arrived), $unsent, false));
 	pg_assert_same('', pg_delivery_told_waits(array(), $unsent, false), 'a shop that types a delivery date alone');
 	pg_assert_same('unsent', pg_delivery_told_waits(array(), array_merge($unit, $unsent), false));
@@ -519,4 +522,106 @@ function test_delivery_told_is_read_by_the_others()
 	$commerce = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 	pg_assert_contains('pg_delivery_told_order($order_id)', $commerce);
 	pg_assert_contains('pg_delivery_told_restored($order_id)', $commerce);
+}
+
+// A line of 60 with 36 in the shop, sent under a number alone: what the first
+// parcel carried is recorded, and its arrival is not the order's.
+function test_delivery_told_of_a_line_short_of_stock()
+{
+	$line = array('stock_taken' => 36) + delivery_told_test_line(1, null, 60);
+	$out = delivery_told_test_run(array(
+		array('carrier', 1, delivery_told_test_geliver('2026-12-02')),
+		array('reason', 3, 7),
+		array('sql', 'UPDATE order_items SET shipped_quantity = 60, stock_taken = 60'),
+		array('insert', 'shipping_tracking_numbers', delivery_told_test_parcel(2, '2026-12-14')),
+		array('carrier', 2, delivery_told_test_geliver('2026-12-16')),
+	), array(
+		'order_items' => array($line),
+		'shipping_tracking_numbers' => array(delivery_told_test_parcel(1, '2026-11-30', '', array('source' => 'carrier', 'status' => 'created'))),
+	));
+
+	if (delivery_told_test_skipped($out)) {
+		return;
+	}
+
+	pg_assert_same(array(), $out[0]['said'], '24 are still to come');
+	pg_assert_contains('not recorded as sent: 24.', $out[1]['answer']);
+	pg_assert_same('order.delivered 2026-12-16', $out[4]['said'][0]);
+}
+
+// One parcel came back and the one sent after it arrived; the last goods are
+// brought by hand, and the date staff type is about them.
+function test_delivery_told_by_hand_beside_a_returned_parcel()
+{
+	$out = delivery_told_test_run(array(
+		array('delivered_address', 7, delivery_told_test_at('2026-12-18'), array('notify' => true, 'first' => false)),
+		array('sql', 'UPDATE order_items SET shipped_quantity = 1'),
+		array('delivered_address', 7, delivery_told_test_at('2026-12-18'), array('notify' => true, 'first' => true)),
+	), array(
+		'order_items' => array(delivery_told_test_line(1, 1), delivery_told_test_line(2, 0)),
+		'shipping_tracking_numbers' => array(
+			delivery_told_test_parcel(1, '2026-11-30', '', array('status' => 'returned', 'status_at' => delivery_told_test_at('2026-12-04'))),
+			delivery_told_test_parcel(2, '2026-12-06', '2026-12-08'),
+		),
+	));
+
+	if (delivery_told_test_skipped($out)) {
+		return;
+	}
+
+	pg_assert_same(array(), $out[0]['said']);
+	pg_assert_same('order.delivered 2026-12-18', $out[2]['said'][0] ?? '');
+	pg_assert_same(array(delivery_told_test_at('2026-12-18')), $out[2]['told']);
+}
+
+// Cash on delivery is owed from the time the order was delivered, whatever is
+// sent on it since; an address without that time is read from its parcels.
+function test_delivery_told_cash_is_owed_from_it()
+{
+	$at = delivery_told_test_at('2026-12-02');
+	$out = delivery_told_test_run(array(
+		array('owed', 3),
+		array('sql', 'UPDATE ship_tos SET delivered_told_at = ' . $at . ' WHERE id = 7'),
+		array('owed', 3),
+		array('sql', 'UPDATE ship_tos SET delivered_told_at = ' . ($at + 86400) . ' WHERE id = 8'),
+		array('owed', 3),
+	), array(
+		'ship_tos'    => array(array('id' => 7, 'order_id' => 3), array('id' => 8, 'order_id' => 3), array('id' => 9, 'order_id' => 3)),
+		'order_items' => array(delivery_told_test_line(1), array('ship_to_id' => 8) + delivery_told_test_line(2)),
+	));
+
+	if (delivery_told_test_skipped($out)) {
+		return;
+	}
+
+	pg_assert_same(0, $out[0]['answer']);
+	pg_assert_same(0, $out[2]['answer'], 'one of its two addresses');
+	pg_assert_same($at + 86400, $out[4]['answer'], 'the last address; one without goods is not asked');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/cash_on_delivery.php');
+	pg_assert_contains('" . pg_delivery_told_order_sql() . " AS told', $source, 'the day it is owed from');
+}
+
+// Lines a marketplace cancelled are not waited for.
+function test_delivery_told_marketplace_lines_dropped()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/orders.php');
+	$from = strpos($source, "\nfunction mp_order_apply_line_cancels(");
+	pg_assert_true($from !== false);
+	pg_assert_contains('pg_delivery_told_order($order_id);', substr($source, $from, strpos($source, "\n}\n", $from) - $from));
+
+	$out = delivery_told_test_run(array(
+		array('settle_order', 3),
+		array('sql', 'DELETE FROM order_items WHERE id = 2'),
+		array('settle_order', 3),
+	), array(
+		'order_items' => array(delivery_told_test_line(1, 1), delivery_told_test_line(2, 0)),
+		'shipping_tracking_numbers' => array(delivery_told_test_parcel(1, '2026-11-30', '2026-12-02')),
+	));
+
+	if (delivery_told_test_skipped($out)) {
+		return;
+	}
+
+	pg_assert_same(array(array(), array('order.delivered 2026-12-02 untold')), array($out[0]['said'], $out[2]['said']));
 }

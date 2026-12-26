@@ -11,6 +11,7 @@ module: widgets_catalog
 
 ## What do the card's price range and product count say then?
 - Those of the matching products only. Donations stay out of the range but keep the card, as the product list shows them.
+- With a colour or swatch chosen, a variant set's card shows the price of the one member it draws ([[catalog-list-choice-by-kind]]); the count stays that of all matches.
 
 ## What if a text is searched as well?
 - Both hold: the group's own name, description or address carries the text, and the group holds a product that meets the filters. A search alone asks the group's own words only.
@@ -23,7 +24,7 @@ module: widgets_catalog
 - The classic Catalog page has no such filter beside group cards, and the API has no route that lists group cards under one.
 
 ## Does the filter follow the visitor into a card?
-- No: the card's address is the group's plain one, so the click opens the group unfiltered. The filter form in that group narrows it again.
+- Yes: the card's address carries it, so the group shows the products the card counted (`catalog-filter-into-groups.md`).
 
 ## What does it cost?
 - One query for all cards, the one that reads their price ranges anyway: 18 to 52 ms on MariaDB 10.11 and 9 to 38 ms on MySQL 8.0 with 10,000 products in 500 groups.
@@ -31,4 +32,4 @@ module: widgets_catalog
 ## What did it look like before?
 - `?pmin=1&pmax=2` listed every child group with its full range (299.95) and never said "No products found." (#20316).
 
-Related: catalog-listing-system-widget.md, catalog-listing-subtree-sort.md
+Related: catalog-filter-into-groups.md, catalog-listing-system-widget.md, catalog-listing-subtree-sort.md

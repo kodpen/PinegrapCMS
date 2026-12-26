@@ -1235,7 +1235,7 @@ _sdCommentSample = null;
 process.stdout.write(JSON.stringify(out));
 JS;
 
-	$res = comments_widget_designer_test_node(array('_sdBindTextSlot', '_propsWithBindings', '_displayValueForBinding',
+	$res = comments_widget_designer_test_node(array('_sdBindTextSlot', '_propsWithBindings', '_sdBoundText', '_displayValueForBinding',
 		'_sdCommentsPageToken', '_sdIsHtmlPreviewToken', '_sdCommentsTextToken', '_sdPathProps', '_sdPathFill', '_sdSitePath'), $script);
 	if ($res === null) {
 		return;

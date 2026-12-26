@@ -385,6 +385,8 @@ function ws_assist_pn_form_name($page_id)
  */
 function ws_assist_pn_check($viewer, $type, $action, $record, $values)
 {
+    ws_assist_pn_load();
+
     // A page a person sent to the Recycle Bin is restored there, not
     // published or binned again from a proposal.
     if ((($type === 'page_publish') || ($action === 'delete')) && !empty($record['__pn_binned'])) {
@@ -487,6 +489,8 @@ function ws_assist_pn_form_block($form_page, $user_id)
  */
 function ws_change_write_page_new($viewer, $action, $record, $values)
 {
+    ws_assist_pn_load();
+
     $fail = function ($error) use ($record) {
         return array('ok' => false, 'error' => $error, 'id' => is_array($record) ? (int) $record['id'] : 0);
     };
@@ -752,7 +756,7 @@ function ws_assist_pn_tool($changes)
             'form'        => array('type' => 'integer', 'description' => 'The page id of a form the page shows, such as one proposed with propose_form and made.'),
             'publish'     => array('type' => 'boolean', 'description' => 'Publish the page after the draft, only where the job may publish.'),
             'reason'      => array('type' => 'string', 'description' => 'One line on why.'),
-            'rule'        => array('type' => 'string', 'description' => 'The title of the memory entry whose rule this follows, when one does.'),
+            'rule'        => array('type' => 'string', 'description' => 'Title of the memory entry whose rule this follows.'),
         ), 'required' => array('title')),
     ));
 }
@@ -851,6 +855,8 @@ function ws_assist_pn_tool_args($args, $config, $places, $folder, $reach)
  */
 function ws_assist_pn_tool_run($row, &$state, $args)
 {
+    ws_assist_pn_load();
+
     $job = ws_assist_job((int) $row['assist_job_id']);
 
     if (!$job) {
@@ -964,7 +970,7 @@ function ws_assist_pn_diff_html($data, $change, $names, $url)
         }
 
         if (count($texts) > WS_ASSIST_PN_SHOWN) {
-            $content .= '<p class="ws-diff-line pg-text-meta">' . h(lang(array('string' => 'and {var:1} more texts', 'vars' => count($texts) - WS_ASSIST_PN_SHOWN))) . '</p>';
+            $content .= '<p class="ws-diff-line pg-text-meta">' . h(lang(array('string' => 'and {var:1} more text{suffix:1}', 'vars' => count($texts) - WS_ASSIST_PN_SHOWN, 'suffix' => ((int) (count($texts) - WS_ASSIST_PN_SHOWN) === 1) ? '' : 's'))) . '</p>';
         }
 
         if ((string) ($names['form'] ?? '') !== '') {
@@ -973,7 +979,7 @@ function ws_assist_pn_diff_html($data, $change, $names, $url)
 
         $info = '<p class="ws-diff-line">' . h(lang('Template:')) . ' <strong>' . h((string) ($names['template'] ?? '')) . '</strong> <span class="pg-text-meta">' . h(lang('(copied from the chosen template)')) . '</span></p>'
             . '<p class="ws-diff-line">' . h(lang('Title:') . ' ' . $title) . '</p>'
-            . '<div class="ws-diff-pane" data-field="description"><p class="ws-diff-line" data-ws-diff-shown>' . h(lang('Meta description:') . ' ' . (($description === '') ? lang('(empty)') : lang(array('string' => '{var:1} characters', 'vars' => mb_strlen($description))))) . '</p>'
+            . '<div class="ws-diff-pane" data-field="description"><p class="ws-diff-line" data-ws-diff-shown>' . h(lang('Meta description:') . ' ' . (($description === '') ? lang('(empty)') : lang(array('string' => '{var:1} character{suffix:1}', 'vars' => mb_strlen($description), 'suffix' => (mb_strlen($description) === 1) ? '' : 's')))) . '</p>'
             . $box(lang('Meta description'), $description, true) . '</div>'
             . '<p class="ws-diff-line">' . h(lang('In search: off (draft)')) . '</p>';
 

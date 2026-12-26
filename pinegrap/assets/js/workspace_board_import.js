@@ -45,6 +45,8 @@
 
         values.forEach(function (value, index) {
             text = text.split('{' + (index + 1) + '}').join(String(value));
+            // {s1}: the English plural's ending beside the count {1}.
+            text = text.split('{s' + (index + 1) + '}').join((String(value) === '1') ? '' : 's');
         });
 
         return text;
@@ -298,7 +300,10 @@
             var counts = preview.counts || {};
             var pills = el('div', 'ws-bi-pills');
 
-            [t('bi_lists', counts.lists || 0), t('bi_cards', counts.cards || 0), t('bi_labels', counts.labels || 0), t('bi_people', counts.members || 0), t('bi_fields', counts.fields || 0)].forEach(function (text) {
+            // The lists below count open cards alone: archived ones are named.
+            var cards = (preview.archived > 0) ? t('bi_cards_archived', counts.cards || 0, preview.archived) : t('bi_cards', counts.cards || 0);
+
+            [t('bi_lists', counts.lists || 0), cards, t('bi_labels', counts.labels || 0), (counts.members === 1) ? t('bi_people_one') : t('bi_people', counts.members || 0), t('bi_fields', counts.fields || 0)].forEach(function (text) {
                 pills.appendChild(el('span', 'ws-bi-pill', text));
             });
             body.appendChild(pills);
@@ -422,6 +427,20 @@
             line.appendChild(icon('bi-check-circle-fill'));
             line.appendChild(document.createTextNode(data.text || ''));
             body.appendChild(line);
+
+            // Tasks on days their person is away, and the plan's list of them.
+            if (data.away_text) {
+                var away = el('p', 'fg-secondary mt-4 mb-0', data.away_text + ' ');
+
+                if (data.away_url) {
+                    var clashes = el('a', '', t('bi_clashes'));
+
+                    clashes.href = data.away_url;
+                    away.appendChild(clashes);
+                }
+
+                body.appendChild(away);
+            }
 
             var go = button('pg-button pg-button-fill pg-button-sm', t('bi_open'));
 

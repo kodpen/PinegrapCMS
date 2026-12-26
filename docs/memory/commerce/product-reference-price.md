@@ -14,7 +14,7 @@ description: Reference price ("price before the discount"): pg_price_history_ref
 - Edited in Settings › Ecommerce › Reference Price (`pgset-reference-price`, `includes/settings/commerce.php`), drawn and saved only once the column exists. TEXT, not ENUM or VARCHAR: no VARCHAR on `config` (data/config-table-no-varchar.md). The API exposes no shop settings, so there is no API field.
 
 ## How is the window read?
-- `pg_price_history_window_sql($ids, $channel, $start, $end)`: one query per page of products, never per product. It returns rows after `$start` and before `$end`, plus the rows of the newest second at or before `$start` (ties all come back), ordered product, changed_at, id. Every source counts: an offer price that applied is a price.
+- `pg_price_history_window_sql($ids, $channel, $start, $end)`: one query per page of products, never per product. It returns rows after `$start` and before `$end`, plus the rows of the newest second at or before `$start` (ties all come back), ordered product, changed_at, id. Every source counts: an offer price that applied is a price. A 0 from before the first price does not count (reference-price-before-first-price.md).
 - `$start` is `pg_price_history_window_start($rule, $end)` (days × 86400).
 - The price at the start is the newest row at or before it (changed_at, then id). A row stamped exactly at the end is left out: the end is where the price the reference stands beside began.
 - Prices go through `pg_price_history_minor_units()`: `round()`, never `(int)` truncation; a row without a numeric price is skipped.

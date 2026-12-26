@@ -17,7 +17,7 @@ module: privacy
 - A line with the account's id is rewritten even when another account has the same title.
 
 ## What does the erase screen say?
-- Under the kept records, when an ERP account or a line of the trail is among them: notes written by hand and lines that may belong to another account with the same title are not cleaned (`pg_privacy_erase_left_notes()`).
+- In the card "Where the name may still stand" (`core/privacy-copied-texts.md`), when an ERP account or a line of the trail is among them: notes written by hand and lines that may belong to another account with the same title are not cleaned (`pg_privacy_erase_left_notes()`).
 - Architect (2026-12): both are left on purpose; a person looks at them.
 
 ## What is left?

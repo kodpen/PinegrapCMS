@@ -11,44 +11,36 @@
  *   or an hourglass while it waits for a tab, and a quiet note under it. While the request runs the rows
  *   stand open above the "Working…" line; under an answer they fold into
  *   one row "3 steps" that opens them.
- * - card(): a change the answer proposes (the answer's line.cards, built by
- *   ws_talk_change_card()): its title with the record kind's icon, at most six rows
- *   and "2 more" (a new task's: every row, folded past the sixth, its
- *   steps a list of their own), then a foot of "Apply" (filled), "Compare" (quiet) and
- *   "Dismiss" (ghost, at the right). A design proposal's card (built by
- *   pg_design_ai_talk_card(), its rows plain lines) has "Open in the
- *   Studio" (quiet) in place of "Compare", and "Take back" for "Undo".
- *   The buttons call the api.php action
- *   assistant_talk_decide, which decides it through the Workspace card's own
- *   actions; a decided card shows one quiet line, "Applied · 15:24" with
- *   "Undo" where the change can be undone, or "Dismissed", and its buttons
- *   are gone from the tab order. "Compare" shows the before and after in a
- *   dialog. A card of pictures for many products holds every row, folded
- *   past the first six ("Show all 12"), each with a button that takes its
- *   product out. A bulk change's Apply asks first, naming how many records it
- *   reaches; once applied its card asks for the next slice while it is
- *   drawn ("Being applied… 40 of 120 done"). An MCP call's card names the
- *   account it runs with, or what is missing before it can run. A flow
- *   draft's card has "Open as a flow" (filled) and "Dismiss": opened, the
- *   new flow's editor opens (on the Flows screen, its canvas, without a
- *   reload: PGWsFlow.drafts), and the card's line reads "Opened as a flow ·
- *   15:24 · Open the flow".
- *   A task the answer proposed (built by ws_talk_task_card()) has its
- *   people, due day, priority and words as rows, then "Open the task"
- *   (filled, the same open button) and "Dismiss": opened, the line reads
- *   "Opened as T-12 by Zehra · Open the task", linking the task.
+ * - card(): what the answer proposes (the answer's line.cards), in the
+ *   frame every asking card has (pgAssistantAsk, pg_assistant_ask.js), its
+ *   kind in data.ask: a change and a setting (ws_talk_change_card()), a page
+ *   design (pg_design_ai_talk_card()), a drafted flow, a task
+ *   (ws_talk_task_card()). Its rows are at most six and "2 more" (a new
+ *   task's: every row, folded past the sixth, its steps a list of their
+ *   own). The yes is "Apply", "Open as a flow" or "Open the task"; the quiet
+ *   ones "Compare" (the before and after in a dialog) and "Open in the
+ *   Studio"; the no "Dismiss". They call the api.php action
+ *   assistant_talk_decide, which decides through the Workspace card's own
+ *   actions; the decided line has "Undo" where the change can be undone, or
+ *   the link of the flow or the task it was opened as. A card of pictures
+ *   for many products holds every row, folded past the first six ("Show all
+ *   12"), each with a button that takes its product out. A bulk change's
+ *   Apply asks first, naming how many records it reaches; once applied its
+ *   card asks for the next slice while it is drawn ("Being applied… 40 of
+ *   120 done"). An MCP call's card names the account it runs with, or what
+ *   is missing before it can run. On the Flows screen an opened flow is
+ *   shown on the canvas there, without a reload (PGWsFlow.drafts).
+ *   A card with no data.ask asks nothing (a drafted post, ws_ai_posts_card()).
  * - leave(): above the first proposal of a job of several steps, the card
  *   that asks "May the assistant apply this job's steps without asking?"
- *   with "For this job" (filled), "This time" (quiet) and "No" (ghost);
- *   once given, one quiet line "Leave given for this job · Take it back".
- *   A card the leave does not reach (it cannot be undone, or it sends
- *   something out of the site) says so above its buttons.
+ *   with "For this job", "This time" and "No"; once given, its line has
+ *   "Take it back". A card the leave does not reach (it cannot be undone, or
+ *   it sends something out of the site) says so under its sentence.
  * - goOn(): "Go on" under an answer that says more steps follow; its line
  *   carries on the same job.
  * - bulk row: under the last card of an answer with two or more cards
  *   still waiting with a button (the answer's line.bulk, ws_talk_bulk()),
- *   "Apply all (9)" (filled, asked first) and "Dismiss all" (ghost, at
- *   the right): one request for the answer; then each card is drawn as it
+ *   a card with "Apply all (9)" (asked first) and "Dismiss all": one request for the answer; then each card is drawn as it
  *   stands after and one sentence says how it went. A card decided in the
  *   Workspace is neither counted nor touched.
  * - pictures(): a picture the assistant drew in the talk (the answer's
@@ -76,9 +68,14 @@
  *   picture, PDF, presentation, video) and "Send to channel" (ghost). A
  *   row's file is drawn by this tab (pgAssistantPieces.download()); the
  *   card's status line counts the pages or frames, or says it failed.
+ * - livePage(): a live page of the talk (line.pages, ws_talk_page_cards()):
+ *   its name and "Open page", which runs it in the card in the guarded
+ *   frame (live_page.php) until it is closed.
  * - made(): what an answer in a channel made: the same picture, video and
  *   document cards with the buttons this reader may press, "Draw again" for
- *   the person who asked (action assistant_channel_again).
+ *   the person who asked (action assistant_channel_again). On a task what a
+ *   run made, its canvases too; the holder is told when a piece is done and
+ *   when a new run started (hooks.done(), hooks.again()).
  * - links(): the records and reports the answer names, as small quiet
  *   buttons that open them in the same tab.
  * - picker(): the assistant's picture and name in the writing box; with two
@@ -96,7 +93,14 @@
 (function () {
     "use strict";
 
+    // The panel's talk and the Studio's Assistant tab both bring it.
+    if (window.pgAssistantCards) {
+        return;
+    }
+
     var seq = 0;
+    // The frame every card that asks for a yes is drawn in.
+    var ask = window.pgAssistantAsk;
 
     function el(tag, className, text) {
         var node = document.createElement(tag);
@@ -196,8 +200,9 @@
     var compareDialog = null;
 
     // A list of rows as a table: head, rows (text cells, the first one the
-    // row's name) and an empty cell's words.
-    function table(head, rows, words) {
+    // row's name) and an empty cell's words; keep, the columns whose cells
+    // stay on one line (a product code, a price).
+    function table(head, rows, words, keep) {
         var node = el("table", "table pg-assistant-compare");
         var line = el("tr", "");
         head.forEach(function (text) {
@@ -215,6 +220,9 @@
                 var cell = el(index ? "td" : "th", (index && !text) ? "pg-text-meta" : "", text || (index ? words.nothing : ""));
                 if (!index) {
                     cell.scope = "row";
+                }
+                if (keep && keep.indexOf(index) !== -1) {
+                    cell.classList.add("text-nowrap");
                 }
                 tr.appendChild(cell);
             });
@@ -256,7 +264,7 @@
         // A variant set's columns are its attributes: a wide one scrolls in
         // its own box, never the window.
         var box = el("div", "table-responsive");
-        box.appendChild(table(head, rows, words));
+        box.appendChild(table(head, rows, words, list && list.keep));
         compareDialog.body.appendChild(box);
         if (list && list.more) {
             compareDialog.body.appendChild(el("p", "pg-text-meta", count(words, "more_one", "more", list.more)));
@@ -312,13 +320,13 @@
     // A proposal's card. decide(id, decision) answers with the card as it
     // stands after, or rejects with the server's sentence.
     function card(data, words, decide) {
-        var node = el("div", "pg-card-inner pg-assistant-card");
-        node.setAttribute("data-change", data.id);
-
-        var title = el("div", "pg-assistant-card-title");
-        title.appendChild(icon(data.icon || "bi-pencil-square"));
+        var pending = (data.status === "pending");
+        var facts = [];
+        var notes = [];
         var what = el("span", "");
         var kind = data.action ? data.action + " · " + data.kind : data.kind;
+        // How a decided card's line names it.
+        var called = data.name;
         what.appendChild(document.createTextNode(kind + ((data.name || data.record_html) ? ": " : "")));
         if (data.name) {
             what.appendChild(el("strong", "", data.name));
@@ -326,10 +334,9 @@
             var tag = el("span", "");
             // The server's markup of the record's tag (ws_render_inline()).
             tag.innerHTML = data.record_html;
+            called = tag.textContent;
             what.appendChild(tag);
         }
-        title.appendChild(what);
-        node.appendChild(title);
 
         // A card of pictures for many products holds every row; the ones
         // past the first few are folded, and stay open once opened.
@@ -359,7 +366,7 @@
             if (row.mark) {
                 line.appendChild(el("span", "ws-bulk-mark is-" + row.state, row.mark + (row.why ? ": " + row.why : "")));
             }
-            if (data.take_out && row.row && !row.state) {
+            if (pending && data.take_out && row.row && !row.state) {
                 var held = el("div", "pg-assistant-card-take");
                 held.appendChild(line);
                 (data.each ? ["apply_row", "take_out"] : ["take_out"]).forEach(function (what) {
@@ -380,7 +387,7 @@
                 line.hidden = !unfolded[data.id];
                 folded.push(line);
             }
-            node.appendChild(line);
+            facts.push(line);
         });
 
         if (folded.length) {
@@ -398,22 +405,22 @@
                 tellFold();
             });
             tellFold();
-            node.appendChild(fold);
+            facts.push(fold);
         }
 
         if (data.more) {
-            node.appendChild(el("div", "pg-text-meta pg-assistant-card-row", count(words, "more_one", "more", data.more)));
+            facts.push(el("div", "pg-text-meta pg-assistant-card-row", count(words, "more_one", "more", data.more)));
         }
-        // A quiet line under the rows: a settings change says the whole
-        // site changes.
-        if (data.note) {
-            node.appendChild(el("p", "pg-text-meta pg-assistant-card-row", data.note));
+        // A quiet line under the rows. What a bulk change came to stands
+        // under its folded line.
+        if (data.note && data.note !== data.does) {
+            ((!pending && data.outcome) ? notes : facts).push(el("p", "pg-text-meta pg-assistant-card-row", data.note));
         }
-        if (data.warning && data.status === "pending") {
-            node.appendChild(el("p", "pg-text-meta pg-assistant-card-warning", data.warning));
+        if (data.warning && pending && data.warning !== data.does) {
+            notes.push(el("p", "pg-text-meta pg-assistant-card-warning", data.warning));
         }
         // A product goes on sale without a picture: said, never asked.
-        if (data.picture && data.status === "pending") {
+        if (data.picture && pending) {
             var bare = el("p", "pg-text-meta pg-assistant-card-warning", data.picture.text);
             if (data.picture.url) {
                 var way = el("a", "", data.picture.link);
@@ -421,7 +428,7 @@
                 bare.appendChild(document.createTextNode(" "));
                 bare.appendChild(way);
             }
-            node.appendChild(bare);
+            notes.push(bare);
         }
         // A product switched off goes on being sold, an account keeps its
         // other ways in when its e-mail changes: said before Apply and after
@@ -446,22 +453,16 @@
                     line.appendChild(document.createTextNode(piece.text));
                 }
             });
-            node.appendChild(line);
+            // Set aside or undone, it is no longer so.
+            ((pending || data.status === "applied") ? notes : facts).push(line);
         });
         // A leave stands for the job, and this one is asked all the same.
-        if (data.asks && data.status === "pending") {
-            node.appendChild(el("p", "pg-text-meta pg-assistant-card-asks", data.asks));
+        if (data.asks && pending) {
+            notes.unshift(el("p", "pg-text-meta pg-assistant-card-asks", data.asks));
         }
-
-        var trouble = el("p", "pg-text-meta pg-assistant-card-error");
-        trouble.setAttribute("role", "alert");
-        trouble.hidden = true;
 
         // What "Apply all" could not do to this card, which still waits.
-        if (data.trouble && data.status === "pending") {
-            trouble.textContent = data.trouble;
-            trouble.hidden = false;
-        }
+        var trouble = ask.trouble(pending ? data.trouble : "");
 
         // place: the row a button took out, whose place the focus keeps.
         function act(decision, buttons, place) {
@@ -524,100 +525,94 @@
             });
         }
 
-        if (data.status === "pending") {
-            var foot = el("div", "pg-assistant-card-foot");
-            var apply = data.can_apply ? button("pg-button-fill", words.apply) : null;
-            // A flow draft is opened as a new flow and a proposed task as a
-            // task: neither is applied.
-            var open = data.can_open ? button("pg-button-fill", data.open_flow) : null;
-            var look = ((data.compare && data.compare.length) || data.table) ? button("pg-button-quiet", words.compare) : null;
-            var studio = null;
-            if (data.open_url) {
-                // The Studio on the proposal: the server's address only.
-                studio = el("a", "pg-button pg-button-sm pg-button-quiet", data.open);
-                studio.href = data.open_url;
-            }
-            var dismiss = data.can_dismiss ? button("pg-button-ghost pg-assistant-card-dismiss", words.dismiss) : null;
-            var deciding = [apply, open, dismiss].filter(Boolean);
-
-            // One order: the filled one first, the quiet one, the ghost at
-            // the right.
-            [apply, open, look, studio, dismiss].forEach(function (one) {
-                if (one) {
-                    foot.appendChild(one);
-                }
+        var buttons = [];
+        var ways = [];
+        var deciding = function () {
+            return buttons.filter(function (one) {
+                return one.rank !== "other";
+            }).map(function (one) {
+                return one.node;
             });
-            if (apply) {
-                apply.addEventListener("click", function () {
-                    // A bulk change asks first, naming how many records.
-                    if (!data.confirm) {
-                        act("apply", deciding);
-                        return;
-                    }
-                    askQuestion(data.confirm, words).then(function (yes) {
-                        if (yes) {
-                            act("apply", deciding);
-                        }
-                    });
-                });
-            }
-            if (open) {
-                open.addEventListener("click", function () {
-                    act("open", deciding);
-                });
-            }
-            if (look) {
-                look.addEventListener("click", function () {
-                    compare(data, words);
-                });
-            }
-            if (dismiss) {
-                dismiss.addEventListener("click", function () {
-                    act("dismiss", deciding);
-                });
-            }
+        };
 
-            var why = data.no_right || data.blocked || data.elsewhere;
-            if (why) {
-                node.appendChild(el("p", "pg-text-meta", why));
-            }
-            if (foot.firstChild) {
-                node.appendChild(foot);
-            }
-        } else if (data.line) {
-            var troubleLine = (data.status === "failed") || (data.status === "stale");
-            var done = el("p", "pg-text-meta pg-assistant-card-done" + (troubleLine ? " is-trouble" : ""));
-            done.appendChild(icon((data.status === "applied") ? "bi-check2" : (troubleLine ? "bi-exclamation-triangle" : ((data.status === "applying") ? "bi-hourglass-split" : "bi-dash-circle"))));
-            done.appendChild(el("span", "", data.line));
-            if (data.can_undo) {
-                var undo = el("button", "pg-assistant-card-undo", data.undo || words.undo);
-                undo.type = "button";
-                undo.addEventListener("click", function () {
-                    act("undo", [undo]);
+        if (data.can_apply) {
+            buttons.push({rank: "yes", text: words.apply, run: function () {
+                // A bulk change asks first, naming how many records.
+                if (!data.confirm) {
+                    act("apply", deciding());
+                    return;
+                }
+                askQuestion(data.confirm, words).then(function (yes) {
+                    if (yes) {
+                        act("apply", deciding());
+                    }
                 });
-                done.appendChild(document.createTextNode(" · "));
-                done.appendChild(undo);
-            }
-            // The flow a draft was opened as: the server's address only.
-            if (data.flow_url) {
-                var flow = el("a", "pg-assistant-card-undo", data.flow_link);
-                flow.href = data.flow_url;
-                done.appendChild(document.createTextNode(" · "));
-                done.appendChild(flow);
-            }
-            node.appendChild(done);
-            // What the flow did not keep of a drafted scheduled action, said
-            // once, right after it was opened.
-            if (data.left && data.left.length) {
-                var left = el("ul", "pg-text-meta pg-assistant-card-row");
-                data.left.forEach(function (one) {
-                    left.appendChild(el("li", "", one));
-                });
-                node.appendChild(left);
-            }
+            }});
+        }
+        // A flow draft is opened as a new flow and a proposed task as a task:
+        // neither is applied.
+        if (data.can_open) {
+            buttons.push({rank: "yes", text: data.open_flow, run: function () {
+                act("open", deciding());
+            }});
+        }
+        if ((data.compare && data.compare.length) || data.table) {
+            buttons.push({rank: "other", text: words.compare, run: function () {
+                compare(data, words);
+            }});
+        }
+        // The Studio on the proposal: the server's address only.
+        if (data.open_url) {
+            buttons.push({rank: "other", text: data.open, href: data.open_url});
+        }
+        if (data.can_dismiss) {
+            buttons.push({rank: "no", text: words.dismiss, run: function () {
+                act("dismiss", deciding());
+            }});
         }
 
-        node.appendChild(trouble);
+        if (data.can_undo) {
+            var undo = {text: words.undo, run: function () {
+                act("undo", [undo.node]);
+            }};
+            ways.push(undo);
+        }
+        // The flow a draft was opened as: the server's address only.
+        if (data.flow_url) {
+            ways.push({text: data.flow_link, href: data.flow_url});
+        }
+        // What the flow did not keep of a drafted scheduled action, said
+        // once, right after it was opened.
+        if (!pending && data.left && data.left.length) {
+            var left = el("ul", "pg-text-meta pg-assistant-card-row");
+            data.left.forEach(function (one) {
+                left.appendChild(el("li", "", one));
+            });
+            notes.push(left);
+        }
+
+        var failed = (data.status === "failed") || (data.status === "stale");
+        var node = ask.card({
+            kind: data.ask || "",
+            id: data.id,
+            icon: data.icon || "bi-pencil-square",
+            title: what,
+            does: data.does,
+            facts: facts,
+            notes: notes,
+            why: data.no_right || data.blocked || data.elsewhere,
+            trouble: trouble,
+            buttons: buttons,
+            open: words.card_open,
+            decided: pending ? null : {
+                icon: (data.status === "applied") ? "bi-check2" : (failed ? "bi-exclamation-triangle" : ((data.status === "applying") ? "bi-hourglass-split" : "bi-dash-circle")),
+                name: data.ask ? (called || kind) : "",
+                text: data.line,
+                trouble: failed,
+                ways: ways
+            }
+        });
+        node.setAttribute("data-change", data.id);
 
         // A bulk change the reader applied: its next slice, one at a time,
         // while the card stands on the screen; the card is drawn anew each
@@ -654,11 +649,13 @@
             return null;
         }
 
-        var trouble = el("p", "pg-text-meta pg-assistant-card-error");
-        trouble.setAttribute("role", "alert");
-        trouble.hidden = true;
+        var trouble = ask.trouble("");
 
-        function act(choice, buttons) {
+        function act(choice) {
+            var buttons = (given ? [back] : all).map(function (one) {
+                return one.node;
+            });
+
             buttons.forEach(function (one) {
                 one.disabled = true;
             });
@@ -672,61 +669,40 @@
             });
         }
 
-        if (data.state === "given" || data.state === "back") {
-            var line = el("p", "pg-text-meta pg-assistant-leave-line");
-            line.appendChild(icon((data.state === "given") ? "bi-shield-check" : "bi-shield"));
-            line.appendChild(el("span", "", (data.state === "given") ? words.leave_given : words.leave_taken));
-            if (data.state === "given") {
-                var back = el("button", "pg-assistant-card-undo", words.leave_back);
-                back.type = "button";
-                back.addEventListener("click", function () {
-                    act("back", [back]);
-                });
-                line.appendChild(document.createTextNode(" · "));
-                line.appendChild(back);
-            }
-            var wrap = el("div", "pg-assistant-leave");
-            wrap.appendChild(line);
-            wrap.appendChild(trouble);
-
-            return wrap;
+        function press(choice) {
+            return function () {
+                act(choice);
+            };
         }
 
-        var node = el("div", "pg-card-inner pg-assistant-card pg-assistant-leave");
-        var title = el("div", "pg-assistant-card-title");
-        title.appendChild(icon("bi-shield-check"));
-        title.appendChild(el("span", "", words.leave_ask));
-        node.appendChild(title);
-        node.appendChild(el("p", "pg-text-meta", words.leave_line));
+        var given = (data.state === "given");
+        var decided = given || (data.state === "back");
+        var back = {text: words.leave_back, run: press("back")};
+        var all = [{rank: "yes", text: words.leave_job, run: press("job")}, {rank: "no", text: words.leave_no, run: press("no")}];
 
-        var foot = el("div", "pg-assistant-card-foot");
-        var job = button("pg-button-fill", words.leave_job);
-        var once = data.once ? button("pg-button-quiet", words.leave_once) : null;
-        var no = button("pg-button-ghost pg-assistant-card-dismiss", words.leave_no);
-        var all = [job, once, no].filter(Boolean);
-
-        all.forEach(function (one) {
-            foot.appendChild(one);
-        });
-        job.addEventListener("click", function () {
-            act("job", all);
-        });
-        if (once) {
-            once.addEventListener("click", function () {
-                act("once", all);
-            });
+        if (data.once) {
+            all.push({rank: "other", text: words.leave_once, run: press("once")});
         }
-        no.addEventListener("click", function () {
-            act("no", all);
+
+        var node = ask.card({
+            kind: "leave",
+            id: data.request,
+            icon: "bi-shield-check",
+            title: words.leave_ask,
+            does: words.leave_line,
+            trouble: trouble,
+            buttons: all,
+            open: words.card_open,
+            decided: decided ? {
+                icon: given ? "bi-shield-check" : "bi-shield",
+                text: given ? words.leave_given : words.leave_taken,
+                ways: given ? [back] : []
+            } : null
         });
-        node.appendChild(foot);
-        node.appendChild(trouble);
+        node.className += " pg-assistant-leave";
 
         return node;
     }
-
-    // The bulk changes whose next slice is asked for now, by id.
-    var stepping = {};
 
     // "Go on" under an answer that says more steps follow, under the
     // sentence that says why the job did not go on by itself (item.stopped).
@@ -1207,6 +1183,53 @@
 
     // A design's card. Its Download menu's rows come from the server; a
     // row's file is drawn by this tab and handed to the browser.
+    // The page runs only once it is opened, and stops when it is closed; the
+    // panel takes nothing from its frame but its height.
+    function livePage(data, words) {
+        var node = el("div", "pg-card-inner pg-assistant-card pg-assistant-picture");
+        var holder = el("div", "pg-assistant-page-frame");
+        var foot = el("div", "pg-assistant-card-foot");
+        var toggle = button("pg-button-fill", words.page_open);
+        var frame = null;
+
+        function sized(event) {
+            if (!frame || !document.contains(frame)) {
+                window.removeEventListener("message", sized);
+                return;
+            }
+            if ((event.source === frame.contentWindow) && event.data && (event.data.pg === "guarded-frame") && isFinite(event.data.height)) {
+                frame.style.height = Math.max(120, Math.min(480, Math.round(event.data.height))) + "px";
+            }
+        }
+
+        toggle.setAttribute("aria-expanded", "false");
+        toggle.addEventListener("click", function () {
+            if (frame) {
+                frame.remove();
+                frame = null;
+                window.removeEventListener("message", sized);
+            } else {
+                frame = document.createElement("iframe");
+                frame.setAttribute("sandbox", data.sandbox);
+                frame.setAttribute("referrerpolicy", "no-referrer");
+                frame.title = data.name;
+                frame.src = data.frame;
+                window.addEventListener("message", sized);
+                holder.appendChild(frame);
+            }
+            toggle.textContent = frame ? words.close : words.page_open;
+            toggle.setAttribute("aria-expanded", frame ? "true" : "false");
+        });
+
+        node.appendChild(holder);
+        node.appendChild(el("div", "pg-assistant-card-title", data.name));
+        node.appendChild(el("p", "pg-text-meta", words.page));
+        foot.appendChild(toggle);
+        node.appendChild(foot);
+
+        return node;
+    }
+
     function design(data, words) {
         var node = el("div", "pg-card-inner pg-assistant-card pg-assistant-picture pg-assistant-design");
         var frame = el("div", "pg-assistant-picture-frame");
@@ -1220,14 +1243,13 @@
         frame.appendChild(image);
         node.appendChild(frame);
         node.appendChild(el("div", "pg-assistant-card-title", data.name));
-        node.appendChild(el("p", "pg-text-meta", data.pending ? words.drawing : data.size));
+        node.appendChild(el("p", "pg-text-meta", data.pending ? (data.said || words.drawing) : data.size));
 
         var foot = el("div", "pg-assistant-card-foot");
         var open = el("a", "pg-button pg-button-sm pg-button-fill", words.open);
         var send = el("a", "pg-button pg-button-sm pg-button-ghost", words.send_channel);
 
         open.href = data.open;
-        send.href = data.send;
         foot.appendChild(open);
 
         if (pieces && pieces.download && (data.rows || []).length) {
@@ -1274,7 +1296,10 @@
             foot.appendChild(wrap);
         }
 
-        foot.appendChild(send);
+        if (data.send) {
+            send.href = data.send;
+            foot.appendChild(send);
+        }
         node.appendChild(foot);
         status.setAttribute("role", "status");
         node.appendChild(status);
@@ -1287,9 +1312,11 @@
         var designs = item.designs || [];
         var videos = item.videos || [];
         var documents = item.documents || [];
+        // A task draws its live pages itself, with the channel's card.
+        var pages = item.task ? [] : (item.pages || []);
         var pieces = window.pgAssistantPieces;
 
-        if (!designs.length && !videos.length && !documents.length) {
+        if (!designs.length && !videos.length && !documents.length && !pages.length) {
             return null;
         }
 
@@ -1298,12 +1325,15 @@
         designs.forEach(function (one) {
             box.appendChild(design(one, words));
         });
+        pages.forEach(function (one) {
+            box.appendChild(livePage(one, words));
+        });
         videos.forEach(function (one) {
             box.appendChild(video(one, words, job.again));
         });
         documents.forEach(function (one, index) {
-            box.appendChild(documentCard(one, words, job.post, (pieces && pieces.documentPdf && item.id && (job.pdf !== false)) ? function () {
-                return pieces.documentPdf(item.id, index);
+            box.appendChild(documentCard(one, words, job.post, (pieces && pieces.documentPdf && (item.id || item.request) && (job.pdf !== false)) ? function () {
+                return pieces.documentPdf(item.id || {request_id: item.request}, index);
             } : null));
         });
 
@@ -1337,7 +1367,7 @@
     function cardList(item, words, decide, decideAll) {
         var box = el("div", "pg-assistant-cards");
         var list = el("div", "pg-assistant-cards-list");
-        var foot = el("div", "pg-assistant-card-foot pg-assistant-bulk");
+        var foot = el("div", "pg-assistant-bulk");
         var said = el("p", "pg-text-meta pg-assistant-bulk-said");
         var trouble = el("p", "pg-text-meta pg-assistant-card-error");
 
@@ -1405,25 +1435,30 @@
                 return;
             }
 
-            // The filled one first, the ghost at the right, as a card's.
+            var buttons = [];
+
             if (bulk.apply > 0) {
-                var apply = button("pg-button-fill", String(words.apply_all || "").replace("{n}", bulk.apply));
-                apply.addEventListener("click", function () {
+                buttons.push({rank: "yes", text: String(words.apply_all || "").replace("{n}", bulk.apply), run: function () {
                     askApply(words, bulk.apply).then(function (yes) {
                         if (yes) {
                             run("apply");
                         }
                     });
-                });
-                foot.appendChild(apply);
+                }});
             }
             if (bulk.dismiss > 0) {
-                var dismiss = button("pg-button-ghost pg-assistant-card-dismiss", words.dismiss_all);
-                dismiss.addEventListener("click", function () {
+                buttons.push({rank: "no", text: words.dismiss_all, run: function () {
                     run("dismiss");
-                });
-                foot.appendChild(dismiss);
+                }});
             }
+            foot.appendChild(ask.card({
+                kind: "bulk",
+                id: item.id,
+                icon: "bi-ui-checks",
+                title: String(words.bulk_title || "").replace("{n}", Math.max(bulk.apply, bulk.dismiss)),
+                does: (bulk.apply > 0) ? words.bulk_does : words.bulk_dismiss,
+                buttons: buttons
+            }));
         }
 
         drawCards(item.cards || []);
@@ -1554,9 +1589,20 @@
                 option.classList.toggle("is-active", at === active);
             });
             list.setAttribute("aria-activedescendant", options[active].id);
+            // A long list scrolls: the chosen row is in sight.
+            options[active].scrollIntoView({block: "nearest"});
+        }
+
+        // The canvas's stage keeps the focus where it is, so a press there
+        // brings the list no focusout.
+        function beside(event) {
+            if (!wrap.contains(event.target)) {
+                hide(false);
+            }
         }
 
         function show() {
+            window.addEventListener("pointerdown", beside, true);
             list.hidden = false;
             open.setAttribute("aria-expanded", "true");
             mark(active);
@@ -1564,6 +1610,7 @@
         }
 
         function hide(back) {
+            window.removeEventListener("pointerdown", beside, true);
             list.hidden = true;
             open.setAttribute("aria-expanded", "false");
             if (back) {
@@ -1653,24 +1700,43 @@
         });
     }
 
-    // An answer of this person in an open channel waits for a piece: the
-    // server is asked every four seconds until nothing waits there, and
-    // pg_assistant_pieces.js draws what it offers. The finished card comes
-    // with the conversation's own poll.
+    // An answer of this person in an open channel, or a run of theirs on a
+    // task, waits for a piece: the server is asked every four seconds until
+    // nothing waits there, and pg_assistant_pieces.js draws what it offers.
+    // In a channel the finished card comes with the conversation's own poll;
+    // a task's holder is told by done(), the newest one that asked.
     var watched = {};
 
-    function watch(channelId) {
+    function watch(place, done) {
         var pieces = window.pgAssistantPieces;
+        var key = place.task_id ? "task:" + place.task_id : "channel:" + place.channel_id;
 
-        if (!pieces || watched[channelId]) {
+        if (!pieces) {
             return;
         }
-        watched[channelId] = true;
+        if (watched[key]) {
+            watched[key].done = done;
+            return;
+        }
+        watched[key] = {done: done};
 
         (function ask() {
-            post({action: "assistant_channel_sync", channel_id: channelId, drawing: pieces.drawing()}).then(function (data) {
+            var request = {action: "assistant_channel_sync", drawing: pieces.drawing()};
+
+            if (place.task_id) {
+                request.task_id = place.task_id;
+            } else {
+                request.channel_id = place.channel_id;
+            }
+
+            post(request).then(function (data) {
                 if (!data.waiting) {
-                    delete watched[channelId];
+                    var tell = watched[key].done;
+
+                    delete watched[key];
+                    if (tell) {
+                        tell();
+                    }
                     return;
                 }
 
@@ -1682,20 +1748,22 @@
         })();
     }
 
-    // "Draw again" pressed under a channel's answer, by the answer's id: the
-    // conversation draws its messages anew, and the press outlives that.
+    // "Draw again" pressed under a channel's answer or a task's run, by its
+    // id: the screen draws them anew, and the press outlives that.
     var pressed = {};
 
     // What an answer in a channel made (assistant_channel_cards.php): the
     // talk's cards with the reader's buttons, a line for each video still
-    // to be drawn, and what a press of "Draw again" came to.
-    function made(data) {
+    // to be drawn, and what a press of "Draw again" came to. hooks, on a
+    // task: done(), again().
+    function made(data, hooks) {
         var words = data.words;
+        var key = data.request ? "request:" + data.request : data.id;
         var box = el("div", "pg-assistant-made");
         var state = el("p", "pg-text-meta pg-assistant-download-status");
 
         function show() {
-            var now = pressed[data.id] || {};
+            var now = pressed[key] || {};
 
             state.textContent = now.said || "";
             state.classList.toggle("fg-danger", !!now.failed);
@@ -1705,15 +1773,18 @@
         }
 
         function again() {
-            if (pressed[data.id] && (pressed[data.id].busy || pressed[data.id].done)) {
+            if (pressed[key] && (pressed[key].busy || pressed[key].done)) {
                 return;
             }
-            pressed[data.id] = {busy: true};
+            pressed[key] = {busy: true};
             show();
-            post({action: "assistant_channel_again", message_id: data.id}).then(function () {
-                pressed[data.id] = {done: true, said: words.again_done};
+            post(data.request ? {action: "assistant_channel_again", request_id: data.request} : {action: "assistant_channel_again", message_id: data.id}).then(function () {
+                pressed[key] = {done: true, said: words.again_done};
+                if (hooks && hooks.again) {
+                    hooks.again();
+                }
             }, function (message) {
-                pressed[data.id] = {failed: true, said: message || words.failed};
+                pressed[key] = {failed: true, said: message || words.failed};
             }).then(show);
         }
 
@@ -1735,11 +1806,11 @@
         show();
 
         if (data.watch) {
-            watch(data.channel);
+            watch(data.task ? {task_id: data.task} : {channel_id: data.channel}, hooks && hooks.done);
         }
 
         return box;
     }
 
-    window.pgAssistantCards = {steps: steps, card: card, leave: leave, goOn: goOn, marks: marks, links: links, pictures: pictures, results: results, made: made, under: under, picker: picker};
+    window.pgAssistantCards = {steps: steps, card: card, leave: leave, goOn: goOn, marks: marks, links: links, pictures: pictures, results: results, made: made, under: under, picker: picker, post: post};
 })();

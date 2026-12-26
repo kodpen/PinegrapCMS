@@ -358,7 +358,7 @@ function erp_reconciliation_data($account_id, $options)
         'state' => (string) ($account_row['state'] ?? ''),
         'country' => (string) $account_row['country_code'],
         'postcode' => (string) $account_row['postcode'],
-        'email' => (string) $account_row['email'],
+        'email' => pg_privacy_shown_address($account_row['email']),
     );
     $account['locality'] = erp_address_locality($account, $account['country']);
     $account['address_lines'] = erp_template_text_rows(erp_address_lines($account, $account['country']));
@@ -414,6 +414,9 @@ function erp_reconciliation_data($account_id, $options)
         $opening = (int) $last_folded['running_balance'];
         $rows = array_slice($rows, $folded);
     }
+
+    // The letter leaves the store: a reason staff typed stays in the books.
+    $rows = erp_outsider_statement_rows($rows);
 
     $movements = array();
     $base_currency = erp_base_currency();

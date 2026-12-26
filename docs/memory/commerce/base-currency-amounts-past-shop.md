@@ -13,7 +13,7 @@ Order unit = `orders.charged_currency`, `''` read as the base. Minor units unles
 | 2 | `orders.charged_rate` | the rate, to the old base | checkout, renewals → `pg_order_base_sql()` | old-base units added as new [T] |
 | 3 | `order_items` price, tax, tax_total, shipping | the order's | checkout → as 1 | as 1 [T] |
 | 4 | `ship_tos` shipping_cost, original_shipping_cost | the order's | checkout → order screens | as 1 [T] |
-| 5 | `order_item_components.unit_cost` | none, base | order completion → cost of a bundle | relabelled [R] |
+| 5 | `order_item_components.unit_cost` | none, base | order completion → cost of a bundle | converted by the move |
 | 6 | `order_refunds.amount_cents` | the order's | refunds → order, returns, referral | as 1 [T] |
 | 7 | `order_returns.refund_amount` | the order's | View Return → returns, API | as 1 [T] |
 | 8 | `applied_gift_cards.amount` | the order's | checkout → card, order, refund as credit | as 1 [T] |

@@ -38,6 +38,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function ws_leave_bookings_staff($staff, $item, $people, $scope)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+
     $people = array_map('intval', (array) $people);
     $found = array();
 
@@ -61,6 +63,8 @@ function ws_leave_bookings_staff($staff, $item, $people, $scope)
  */
 function ws_leave_bookings_notice($found, $zone)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+
     if (!$found) {
         return null;
     }

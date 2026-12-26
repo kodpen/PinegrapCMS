@@ -148,7 +148,7 @@ function test_erp_order_on_road_line_opens_the_invoices()
 // condition and pg_order_cod_on_road() keep the same.
 function test_erp_order_on_road_sql_keeps_what_is_on_its_way()
 {
-	$known = array('paid_at' => true, 'on_account' => true, 'status' => true, 'shipped' => true, 'refunds' => false);
+	$known = array('paid_at' => true, 'on_account' => true, 'status' => true, 'shipped' => true, 'refunds' => false, 'told' => true);
 	$today = '2026-12-24';
 
 	pg_assert_same('', pg_order_cod_on_road_sql('i', $today, false, $known), 'event off: nothing is asked');
@@ -168,8 +168,9 @@ function test_erp_order_on_road_sql_keeps_what_is_on_its_way()
 	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 	$db->exec('CREATE TABLE erp_invoices (id INT, order_id INT)');
 	$db->exec('CREATE TABLE orders (id INT, status TEXT, payment_method TEXT, paid_at INT, erp_on_account INT, order_date INT)');
+	$db->exec('CREATE TABLE ship_tos (id INT, order_id INT, delivered_told_at INT)');
 	$db->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, quantity INT, shipped_quantity INT, show_shipped_quantity INT)');
-	$db->exec("CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, status TEXT, source TEXT DEFAULT '', shipped_at INT, delivered_at INT DEFAULT 0)");
+	$db->exec("CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, status TEXT, source TEXT DEFAULT '', shipped_at INT, delivered_at INT DEFAULT 0, status_at INT DEFAULT 0)");
 
 	$kept = array();
 
@@ -207,6 +208,15 @@ function test_erp_order_on_road_sql_keeps_what_is_on_its_way()
 
 	$ids = $db->query('SELECT i.id FROM erp_invoices i WHERE ' . pg_order_cod_on_road_sql('i', $today, true, $known) . ' ORDER BY i.id')->fetchAll(PDO::FETCH_COLUMN);
 	pg_assert_same(array_keys(array_filter($kept)), array_map('intval', $ids));
+
+	// Order 13 was announced as delivered; what is on its way is a spare part.
+	$asked = function () use ($db, $today, $known) {
+		return array_map('intval', $db->query('SELECT i.id FROM erp_invoices i WHERE i.id = 13 AND ' . pg_order_cod_on_road_sql('i', $today, true, $known))->fetchAll(PDO::FETCH_COLUMN));
+	};
+	$db->exec('INSERT INTO ship_tos VALUES (1, 13, 0)');
+	pg_assert_same(array(13), $asked(), 'not announced');
+	$db->exec('UPDATE ship_tos SET delivered_told_at = ' . $ago(60));
+	pg_assert_same(array(), $asked(), 'announced: a parcel sent since keeps nobody waiting');
 }
 
 // A counter sale paid at the till is nobody's debt: the digest, the follow-up

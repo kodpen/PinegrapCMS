@@ -37,7 +37,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 function test_workspace_model_providers_complete()
 {
 	$providers = ws_model_providers();
-	pg_assert_same(array('openai', 'anthropic', 'gemini', 'mistral', 'deepseek', 'openrouter', 'azure', 'custom'), array_keys($providers));
+	pg_assert_same(array('alibaba', 'anthropic', 'azure', 'deepseek', 'gemini', 'mistral', 'openai', 'openrouter', 'perplexity', 'xai', 'custom'), array_keys($providers));
 
 	foreach ($providers as $id => $provider) {
 		pg_assert_true(strlen($id) <= 32, 'fits ws_agents.provider');
@@ -59,10 +59,152 @@ function test_workspace_model_providers_complete()
 	pg_assert_same('https://api.anthropic.com/v1', $anthropic['base']);
 	pg_assert_true($anthropic['key'] && !$anthropic['http'], 'Anthropic needs a key and https');
 	pg_assert_same('anthropic', ws_model_api('anthropic'));
-	pg_assert_same('chat', ws_model_api('openai'));
+	pg_assert_same('responses', ws_model_api('openai'));
+	pg_assert_same('chat', ws_model_api('mistral'));
 	pg_assert_same('chat', ws_model_api('nope'));
 	pg_assert_true(lang($anthropic['model_hint']) !== '', 'the hint is a sentence to translate');
 	pg_assert_true(strpos($anthropic['terms_url'], 'https://') === 0);
+}
+
+function test_workspace_model_providers_order_is_the_alphabet()
+{
+	$names = array_column(ws_model_providers(), 'name');
+	pg_assert_same('Custom address', array_pop($names), 'the custom address is last');
+
+	$sorted = $names;
+	usort($sorted, 'strcasecmp');
+	pg_assert_same($sorted, $names, 'the others by name, whoever they are');
+}
+
+function test_workspace_model_marks_every_row()
+{
+	foreach (ws_model_providers() as $id => $provider) {
+		foreach (array('tools', 'pictures', 'forced', 'parallel', 'names') as $field) {
+			pg_assert_true(array_key_exists($field, $provider), $id . ' has ' . $field);
+		}
+
+		$marks = ws_model_marks($id);
+		pg_assert_same(array('tools', 'pictures', 'typed_address', 'api', 'tools_api', 'forced', 'parallel'), array_keys($marks), $id);
+		pg_assert_same(array(), array_diff($marks['pictures'], array('url', 'data')), $id . ' names known picture forms');
+		pg_assert_true(in_array($marks['tools_api'], array('chat', 'anthropic', 'responses'), true), $id);
+		pg_assert_same($marks['api'], $marks['tools_api'], $id . ': called where its tools are');
+		pg_assert_same(ws_model_api($id), $marks['api'], $id . ': called by the API it is written for');
+		pg_assert_same($provider['base'] === '', $marks['typed_address'], $id);
+		pg_assert_same($marks['typed_address'], isset($provider['base_example']), $id . ': a typed address has an example');
+	}
+
+	$typed = array_values(array_filter(array_keys(ws_model_providers()), function ($id) {
+		return ws_model_marks($id)['typed_address'];
+	}));
+	pg_assert_same(array('alibaba', 'azure', 'custom'), $typed);
+
+	$responses = array_values(array_filter(array_keys(ws_model_providers()), function ($id) {
+		return ws_model_marks($id)['tools_api'] === 'responses';
+	}));
+	pg_assert_same(array('openai', 'xai'), $responses);
+	pg_assert_same('responses', ws_model_marks('openai')['api'], 'called where its models call tools');
+	pg_assert_same('chat', ws_model_marks('azure')['api'], 'a deployment stays on chat completions');
+	pg_assert_same('chat', ws_model_marks('openrouter')['api']);
+	pg_assert_same('chat', ws_model_marks('custom')['api']);
+	pg_assert_same(array('data'), ws_model_marks('gemini')['pictures']);
+	pg_assert_same(array('data'), ws_model_marks('custom')['pictures'], 'a local server takes the picture itself');
+	pg_assert_same(
+		array('tools' => false, 'pictures' => array(), 'typed_address' => false, 'api' => 'chat', 'tools_api' => 'chat', 'forced' => false, 'parallel' => false),
+		ws_model_marks('nope'),
+		'an unknown provider can do nothing'
+	);
+}
+
+function test_workspace_model_provider_named()
+{
+	$expected = array(
+		'ChatGPT' => 'openai', 'chat gpt' => 'openai', '@ChatGPT' => 'openai', 'Gemini' => 'gemini', "GEM\u{0130}N\u{0130}" => 'gemini', "gem\u{0131}n\u{0131}" => 'gemini',
+		'Le Chat' => 'mistral', 'le-chat' => 'mistral', 'Grok' => 'xai', 'xAI' => 'xai', 'Qwen' => 'alibaba', 'Perplexity' => 'perplexity',
+		'deepseek' => 'deepseek', 'Azure OpenAI' => 'azure', 'Ollama' => 'custom',
+	);
+
+	foreach ($expected as $typed => $provider) {
+		$found = ws_model_provider_named($typed);
+		pg_assert_same($provider, $found['provider'] ?? null, $typed);
+		pg_assert_same('', $found['note'], $typed . ' needs no sentence');
+	}
+
+	foreach (array('Copilot', 'microsoft copilot', 'Microsoft 365 Copilot') as $typed) {
+		$found = ws_model_provider_named($typed);
+		pg_assert_same('azure', $found['provider'], $typed);
+		pg_assert_contains('no model API of its own', $found['note'], $typed);
+	}
+
+	foreach (array('', ' ', '@', 'Claude', 'chat', 'Ayşe', '通义') as $typed) {
+		pg_assert_same(null, ws_model_provider_named($typed), 'no provider: ' . $typed);
+	}
+
+	$seen = array();
+
+	foreach (ws_model_providers() as $id => $provider) {
+		foreach ($provider['names'] as $name) {
+			$plain = ws_model_name_plain($name);
+			pg_assert_true($plain !== '' && !isset($seen[$plain]), $name . ' leads to one provider');
+			$seen[$plain] = $id;
+		}
+	}
+}
+
+// What an assistant set up before a row changed is called with: its
+// address, headers and body, by provider.
+function test_workspace_model_existing_assistants_are_called_as_before()
+{
+	$body = array('model' => 'x', 'messages' => array(), 'reasoning_effort' => 'low', 'max_tokens' => 3000, 'tool_choice' => 'required');
+	$typed = array('azure' => 'https://r.openai.azure.com/openai/v1', 'custom' => 'http://localhost:11434/v1');
+	$addresses = array(
+		'anthropic'  => 'https://api.anthropic.com/v1/messages',
+		'gemini'     => 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
+		'mistral'    => 'https://api.mistral.ai/v1/chat/completions',
+		'deepseek'   => 'https://api.deepseek.com/v1/chat/completions',
+		'openrouter' => 'https://openrouter.ai/api/v1/chat/completions',
+		'azure'      => 'https://r.openai.azure.com/openai/v1/chat/completions',
+		'custom'     => 'http://localhost:11434/v1/chat/completions',
+	);
+
+	foreach ($addresses as $provider => $address) {
+		pg_assert_same($address, ws_model_endpoint($provider, $typed[$provider] ?? ''), $provider);
+		pg_assert_same('', ws_model_base_problem($provider, $typed[$provider] ?? ''), $provider . ' still saves');
+
+		if ($provider === 'anthropic') {
+			continue;
+		}
+
+		pg_assert_true(in_array('Authorization: Bearer k', ws_model_headers($provider, 'k'), true), $provider);
+
+		$limit = ($provider === 'azure') ? 'max_completion_tokens' : 'max_tokens';
+		// DeepSeek answers a forced choice with HTTP 400 while its model
+		// thinks, which it does unless told not to.
+		$choice = ($provider === 'deepseek') ? 'auto' : 'required';
+		$sent = ws_model_payload($provider, 'kept-model', $body);
+		ksort($sent);
+		$wanted = array($limit => 3000, 'messages' => array(), 'model' => 'kept-model', 'tool_choice' => $choice);
+		ksort($wanted);
+		pg_assert_same($wanted, $sent, $provider);
+	}
+}
+
+function test_workspace_model_new_rows_are_called_by_their_marks()
+{
+	$body = array('messages' => array(), 'max_tokens' => 9, 'tool_choice' => 'required', 'reasoning_effort' => 'low');
+
+	pg_assert_same('https://api.perplexity.ai/orchestrator/v1/chat/completions', ws_model_endpoint('perplexity', ''));
+	pg_assert_same('https://api.grok.com/v1/responses', ws_model_endpoint('xai', ''));
+	pg_assert_same('https://w.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/chat/completions', ws_model_endpoint('alibaba', 'https://w.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/'));
+
+	pg_assert_same('required', ws_model_payload('perplexity', 'm', $body)['tool_choice']);
+	pg_assert_same(9, ws_model_payload('perplexity', 'm', $body)['max_completion_tokens']);
+	pg_assert_same('auto', ws_model_payload('alibaba', 'm', $body)['tool_choice'], 'a refused forced choice is not sent');
+	pg_assert_same('none', ws_model_payload('alibaba', 'm', array('tool_choice' => 'none') + $body)['tool_choice'], 'any other choice is kept');
+	pg_assert_true(!isset(ws_model_payload('alibaba', 'm', array('messages' => array()))['tool_choice']), 'none is added');
+
+	pg_assert_contains('maas.aliyuncs.com', ws_model_base_problem('alibaba', ''), 'the sentence shows that provider\'s own example');
+	pg_assert_contains('openai.azure.com', ws_model_base_problem('azure', ''));
+	pg_assert_true(ws_model_base_problem('alibaba', 'http://w.example/v1') !== '', 'https alone');
 }
 
 function test_workspace_model_anthropic_endpoint_and_headers()
@@ -288,7 +430,9 @@ function test_workspace_model_payload_others_unchanged()
 
 function test_workspace_model_endpoint()
 {
-	pg_assert_same('https://api.openai.com/v1/chat/completions', ws_model_endpoint('openai', 'https://evil.example/v1'), 'a fixed base ignores what is given');
+	pg_assert_same('https://api.mistral.ai/v1/chat/completions', ws_model_endpoint('mistral', 'https://evil.example/v1'), 'a fixed base ignores what is given');
+	pg_assert_same('https://api.openai.com/v1/responses', ws_model_endpoint('openai', 'https://evil.example/v1'));
+	pg_assert_same('https://api.openai.com/v1/models', ws_model_endpoint('openai', '', '/models'), 'the model list keeps its path');
 	pg_assert_same('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', ws_model_endpoint('gemini', ''));
 	pg_assert_same('https://r.openai.azure.com/openai/v1/chat/completions', ws_model_endpoint('azure', 'https://r.openai.azure.com/openai/v1/'));
 	pg_assert_same('http://localhost:11434/v1/chat/completions', ws_model_endpoint('custom', 'http://localhost:11434/v1/chat/completions'), 'a full address is kept');
@@ -311,11 +455,11 @@ function test_workspace_model_payload()
 {
 	$body = array('model' => 'gpt-oss', 'messages' => array(), 'reasoning_effort' => 'low', 'max_tokens' => 3000, 'tool_choice' => 'required');
 
-	$openai = ws_model_payload('openai', 'gpt-4.1-mini', $body);
-	pg_assert_same('gpt-4.1-mini', $openai['model']);
-	pg_assert_true(!isset($openai['reasoning_effort']) && !isset($openai['max_tokens']));
-	pg_assert_same(3000, $openai['max_completion_tokens']);
-	pg_assert_same('required', $openai['tool_choice']);
+	$azure = ws_model_payload('azure', 'gpt-4.1-mini', $body);
+	pg_assert_same('gpt-4.1-mini', $azure['model']);
+	pg_assert_true(!isset($azure['reasoning_effort']) && !isset($azure['max_tokens']));
+	pg_assert_same(3000, $azure['max_completion_tokens']);
+	pg_assert_same('required', $azure['tool_choice']);
 
 	$mistral = ws_model_payload('mistral', 'mistral-small', $body);
 	pg_assert_same(3000, $mistral['max_tokens']);

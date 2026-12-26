@@ -486,15 +486,32 @@ function pg_shipping_method_sample_text($methods)
  */
 function pg_shipping_method_list_zones($id)
 {
+    return pg_shipping_method_list_zones_of(array($id))[(int) $id] ?? array();
+}
+
+/**
+ * The zones several methods ship to, read in one query.
+ *
+ * @param array $ids
+ * @return array method id => (zone id => name), a method with no zone left out
+ */
+function pg_shipping_method_list_zones_of(array $ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+
+    if (!$ids) {
+        return array();
+    }
+
     $zones = array();
 
     foreach ((array) db_items(
-        "SELECT zones.id, zones.name
+        "SELECT shipping_methods_zones_xref.shipping_method_id, zones.id, zones.name
         FROM shipping_methods_zones_xref
         JOIN zones ON shipping_methods_zones_xref.zone_id = zones.id
-        WHERE shipping_methods_zones_xref.shipping_method_id = '" . (int) $id . "'
+        WHERE shipping_methods_zones_xref.shipping_method_id IN (" . implode(',', $ids) . ")
         ORDER BY zones.name") as $zone) {
-        $zones[(string) $zone['id']] = (string) $zone['name'];
+        $zones[(int) $zone['shipping_method_id']][(string) $zone['id']] = (string) $zone['name'];
     }
 
     return $zones;
@@ -682,6 +699,7 @@ function pg_shipping_method_quick_update($method_id, $field, $value, $user_id, a
     }
 
     $left = '';
+    $renamed = '';
     $changed = array();
 
     foreach ($change['columns'] as $column => $new) {
@@ -717,6 +735,11 @@ function pg_shipping_method_quick_update($method_id, $field, $value, $user_id, a
             $left = pg_zone_left_text(pg_zone_left_names($unserved, pg_zone_unserved()), true);
         }
 
+        // The orders of a method that has another name now show it too.
+        if (isset($changed['name'])) {
+            $renamed = pg_shipping_method_renamed_text($method_id, (string) $method['name'], $changed['name']);
+        }
+
         // Switched on or off, or made protected or public again.
         pg_stock_web_places_changed();
 
@@ -743,5 +766,8 @@ function pg_shipping_method_quick_update($method_id, $field, $value, $user_id, a
 
     $answer = pg_shipping_method_quick_saved(pg_shipping_method_list_cells($method, pg_shipping_method_list_zones($method_id), $quick_edit), $field);
 
-    return ($left === '') ? $answer : $answer + array('notice_html' => h($left));
+    // One field is written at a time, so one of the two is said.
+    $notice = $left . $renamed;
+
+    return ($notice === '') ? $answer : $answer + array('notice_html' => h($notice));
 }

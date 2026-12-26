@@ -212,6 +212,10 @@ function ws_ai_campaign_group_refusal($action, $values, $role, $taken = false, $
             return lang('The contact group could not be read.');
         }
 
+        if ((int) $holding === 1) {
+            return lang('This contact group holds 1 contact. Take it out first on the contact screen.');
+        }
+
         return ((int) $holding > 0)
             ? lang(array('string' => 'This contact group holds {var:1} contacts. Take them out first on the contact screen.', 'vars' => array((int) $holding)))
             : '';
@@ -464,6 +468,19 @@ function ws_change_write_campaign($viewer, $action, $record, $values)
 
     if (empty($set)) {
         return array('ok' => false, 'error' => lang('No writable field was sent.'), 'id' => $id);
+    }
+
+    // Made ready again with a start time more than a day old it goes now, as
+    // on the campaign screen: the job would hold it again.
+    if (isset($set['status']) && ((string) ($record['type'] ?? '') === 'manual')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
+
+        $kept = (string) ($set['start_time'] ?? ($record['start_time'] ?? ''));
+        $released = pg_email_campaign_released_start($kept, (string) $record['status'], $set['status'], time());
+
+        if ($released !== $kept) {
+            $set['start_time'] = $released;
+        }
     }
 
     $columns = array();

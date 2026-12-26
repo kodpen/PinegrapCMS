@@ -456,6 +456,21 @@ function erp_auto_receipt_tie($order_id, $invoice_id, $created_by = 0)
 }
 
 /**
+ * Whether an unpaid order whose receipt stands is still waiting for its
+ * payment. A counter sale whose receipts cover its total is not: they are its
+ * payment, as its Payment card reads them. Pure.
+ *
+ * @param array    $order    orders row: type, total
+ * @param int|null $received pg_counter_sale_received()'s, minor units; null
+ *                           when it is not known
+ * @return bool
+ */
+function erp_auto_receipt_waits_again(array $order, $received)
+{
+    return ((string) ($order['type'] ?? '') !== 'local') || ($received === null) || ((int) $received < (int) $order['total']);
+}
+
+/**
  * What the order's ERP card says about its payment's receipt: that none was
  * written for want of a till, with the way to the setting and to recording it
  * by hand, that one still stands while the order waits for its payment again,
@@ -478,8 +493,9 @@ function erp_auto_receipt_card_note($order_id)
 
     if (((int) $order['paid_at'] <= 0) && in_array((string) $order['status'], erp_order_billable_statuses(), true)) {
         $standing = erp_auto_receipts_of_order($order_id);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale.php');
 
-        return empty($standing) ? '' : erp_auto_receipt_note_html(
+        return (empty($standing) || !erp_auto_receipt_waits_again($order, pg_counter_sale_received(array($order_id))[(int) $order_id] ?? null)) ? '' : erp_auto_receipt_note_html(
             lang(array('string' => 'Receipt #{var:1}, written when this order was marked paid, still stands, while the order waits for its payment again. Cancel it if the money did not arrive.', 'vars' => array((int) $standing[0]['id']))),
             erp_can_open_receipt() ? array(array('label' => lang('Open the receipt'), 'url' => 'erp_receipt.php?id=' . (int) $standing[0]['id'])) : array()
         );

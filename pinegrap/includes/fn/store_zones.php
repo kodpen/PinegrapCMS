@@ -287,7 +287,8 @@ function pg_store_zone_delete($zone_id, $name = '')
 
 /**
  * Creates or updates a tax zone and its countries and states, and announces
- * tax_zone.created or tax_zone.updated.
+ * tax_zone.created or tax_zone.updated. Named taxes sent with it take the
+ * place of the zone's own, and the zone's rate is what they come to.
  *
  * @param int    $tax_zone_id  0 creates one
  * @param string $name
@@ -295,12 +296,17 @@ function pg_store_zone_delete($zone_id, $name = '')
  * @param array  $country_ids
  * @param array  $state_ids
  * @param int    $user_id      Who made the change
+ * @param array|null $taxes    pg_zone_taxes_typed()['taxes']; empty takes the names away, null leaves them
  * @return int  The tax zone's id, 0 when a query failed
  */
-function pg_store_tax_zone_save($tax_zone_id, $name, $tax_rate, $country_ids, $state_ids, $user_id)
+function pg_store_tax_zone_save($tax_zone_id, $name, $tax_rate, $country_ids, $state_ids, $user_id, $taxes = null)
 {
     $tax_zone_id = (int) $tax_zone_id;
     $created = ($tax_zone_id < 1);
+
+    if ($taxes) {
+        $tax_rate = pg_zone_taxes_rate($taxes);
+    }
 
     if ($created) {
         $saved = db_q(
@@ -318,6 +324,10 @@ function pg_store_tax_zone_save($tax_zone_id, $name, $tax_rate, $country_ids, $s
         return 0;
     }
 
+    if (($taxes !== null) && !pg_zone_taxes_save($tax_zone_id, $taxes)) {
+        return 0;
+    }
+
     // System Status names a shop whose own country has no tax zone.
     if (function_exists('pg_system_status_forget')) {
         pg_system_status_forget();
@@ -329,7 +339,7 @@ function pg_store_tax_zone_save($tax_zone_id, $name, $tax_rate, $country_ids, $s
 }
 
 /**
- * Deletes a tax zone with its countries and states; announces
+ * Deletes a tax zone with its countries, states and named taxes; announces
  * tax_zone.deleted.
  *
  * @param int    $tax_zone_id
@@ -344,6 +354,10 @@ function pg_store_tax_zone_delete($tax_zone_id, $name = '')
         if (!pg_store_tax_area_take("DELETE FROM " . $table . " WHERE tax_zone_id = ?", array($tax_zone_id))) {
             return false;
         }
+    }
+
+    if (!pg_zone_taxes_delete($tax_zone_id)) {
+        return false;
     }
 
     if (!db_q("DELETE FROM tax_zones WHERE id = ?", array($tax_zone_id))) {

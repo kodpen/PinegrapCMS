@@ -42,7 +42,8 @@ function pg_install_ui_notice($tone, $icon, $body, $id = '', $role = 'note')
 
 // The lock screen: a site exists and this session has not shown that an
 // administrator is here. $args: token (the token field), error, wait (the
-// minutes of a lock-out, 0 for none), remaining (attempts left).
+// minutes of a lock-out, 0 for none), remaining (attempts left), no_users
+// (the database has no table of users, so its own password is asked).
 function pg_install_ui_lock($args)
 {
     $disabled = ($args['wait'] > 0) ? ' disabled' : '';
@@ -54,6 +55,19 @@ function pg_install_ui_lock($args)
 
     if ($args['wait'] > 0) {
         $notices .= pg_install_ui_notice('warning', 'bi-hourglass-split', h(lang(array('string' => 'Too many failed attempts. Please try again in {var:1} minutes.', 'vars' => (int) $args['wait']))), '', 'alert');
+    }
+
+    if (!empty($args['no_users'])) {
+
+        $body = $notices
+            . $args['token']
+            . pg_install_ui_field(lang('Database Username'), '<input type="text" class="pg-input" id="install_unlock_username" name="install_unlock_username" autocomplete="off" spellcheck="false"' . $disabled . '>', 'install_unlock_username')
+            . pg_install_ui_field(lang('Database Password'), pg_install_ui_password('<input type="password" id="install_unlock_password" name="install_unlock_password" autocomplete="off"' . $disabled . '>'), 'install_unlock_password', lang('Attempts remaining') . ': ' . (int) $args['remaining'])
+            . '<p class="pg-field-help"><i class="bi bi-shield-lock" aria-hidden="true"></i> ' . h(lang('Both are in the file data/config.php on your server (DB_USERNAME and DB_PASSWORD). Then restore a whole backup here.')) . '</p>';
+
+        return '<form method="post" autocomplete="off" class="pg-install-lock">'
+            . pg_install_ui_state('pg_install_lock', lang('The users of this site are missing from its database'), lang('Nobody can sign in without them. Show that the server is yours with the user name and password of the database.'), $body, '<div class="pg-install-foot"><span></span><button type="submit" class="pg-button pg-button-fill" name="install_unlock" value="1"' . $disabled . '><i class="bi bi-unlock" aria-hidden="true"></i>' . h(lang('Unlock')) . '</button></div>')
+            . '</form>';
     }
 
     $body = $notices
@@ -70,6 +84,37 @@ function pg_install_ui_lock($args)
     return '<form method="post" autocomplete="on" class="pg-install-lock">'
         . pg_install_ui_state('pg_install_lock', lang('A Pinegrap site is already installed on this server'), lang('Verify your identity with an administrator account of the existing site to see the installation and restore options.'), $body, $foot)
         . '</form>';
+}
+
+// Shown in the lock screen's place while a new installation that was cut has
+// no administrator: nothing to fill in, only what happened and the way on.
+function pg_install_ui_cut_unowned()
+{
+    $foot = '<div class="pg-install-foot"><span></span>'
+        . '<a class="pg-button pg-button-fill" href="index.php"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i>' . h(lang('Refresh')) . '</a>'
+        . '</div>';
+
+    return pg_install_ui_state('pg_install_cut', lang('The installation of this site was cut off'), lang('It stopped before its administrator was added, so there is nobody to sign in with yet.'), pg_install_cut_way_on(), $foot);
+}
+
+// Said to the administrator who opens the installer on a new site whose
+// installation was cut after they were added and before the site was ready.
+function pg_install_ui_cut_unready()
+{
+    return '<div class="mb-7">' . pg_install_ui_notice('warning', 'bi-exclamation-triangle-fill', '<b>' . h(lang('The installation of this site was cut off before it was finished.')) . '</b>'
+        . '<div>' . h(lang('Its texts, region or design may be missing. If the window it was started in is still open, go on there. Otherwise install the site again below.')) . '</div>', 'pg_install_cut_notice') . '</div>';
+}
+
+// The page in the installer's place while the database that data/config.php
+// names cannot be reached: what happened, what to do, and last what the file
+// is kept for. $words: pg_install_database_fault_words(); $address: this page.
+function pg_install_ui_database_fault($words, $address)
+{
+    $foot = '<div class="pg-install-foot"><span></span>'
+        . '<a class="pg-button pg-button-fill" href="' . h($address) . '"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i>' . h(lang('Try again')) . '</a>'
+        . '</div>';
+
+    return pg_install_ui_state('pg_install_database_fault', lang('The database of this site cannot be reached'), $words['happened'], '<p>' . h($words['todo']) . '</p><p>' . h($words['keep']) . '</p>', $foot);
 }
 
 // The answer a demonstration site gives to a submitted form.

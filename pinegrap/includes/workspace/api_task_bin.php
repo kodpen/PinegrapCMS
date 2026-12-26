@@ -204,6 +204,7 @@ function ws_api_tasks_binned_list($viewer, $params)
     $rows = (array) db_items("SELECT t.* FROM ws_tasks t WHERE " . implode(' AND ', $where) . "
         ORDER BY t.deleted_at DESC, t.id DESC LIMIT " . WS_API_TASK_BIN_READ);
 
+    $before = ws_tasks_ahead($viewer, $rows, ws_task_assignees_map(array_column($rows, 'id')));
     $tasks = array();
 
     foreach ($rows as $row) {
@@ -222,6 +223,8 @@ function ws_api_tasks_binned_list($viewer, $params)
     foreach ($tasks as $task) {
         $out[] = ws_api_task_present($viewer, $task, array(), $known);
     }
+
+    ws_tasks_ahead_end($before);
 
     api_ok_list($out, $limit, null);
 }

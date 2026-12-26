@@ -302,6 +302,106 @@ function test_check_in_picks_keep_the_nearest_dates_under_the_cap()
 	pg_assert_same(array('9-0', '10-0', '7-6'), array_map($name, pg_check_in_picks_nearest($rows, $now - 86400, 3)));
 }
 
+// The rows the pick list's reads give, by table, and how many reads were asked.
+function check_in_test_together(array $events, array $removed = array(), array $rooms = array())
+{
+	$GLOBALS['check_in_test_reads'] = 0;
+
+	return function ($sql, array $ids) use ($events, $removed, $rooms) {
+		$GLOBALS['check_in_test_reads']++;
+		pg_assert_same(count($ids), substr_count($sql, '?'), 'a value for each mark');
+
+		if (strpos($sql, 'FROM calendar_events_calendar_event_locations_xref') !== false) {
+			$rows = $rooms;
+			$key = 'calendar_event_id';
+		} elseif (strpos($sql, 'FROM calendar_event_exceptions') !== false) {
+			$rows = $removed;
+			$key = 'calendar_event_id';
+		} else {
+			$rows = $events;
+			$key = 'id';
+		}
+
+		return array_values(array_filter($rows, function ($row) use ($ids, $key) {
+			return in_array((int) $row[$key], $ids, true);
+		}));
+	};
+}
+
+// An event as the pick list reads it: half an hour, daily but on Mondays.
+function check_in_test_event($event_id, array $more = array())
+{
+	$sold = check_in_test_sold($event_id, 0);
+	unset($sold['calendar_event_id'], $sold['recurrence_number']);
+
+	return $more + $sold + array('id' => $event_id, 'name' => 'Event ' . $event_id, 'location' => '', 'all_day' => 0, 'total_recurrence_number' => 1000);
+}
+
+function test_check_in_picks_read_their_events_together()
+{
+	$events = array();
+
+	for ($id = 1; $id <= PG_CHECK_IN_EVENTS_PART + 1; $id++) {
+		$events[] = check_in_test_event($id);
+	}
+
+	$events[1]['location'] = 'By the gate';
+	$events[2]['recurrence_type'] = '';
+	$read = check_in_test_together($events,
+		array(array('calendar_event_id' => 2, 'recurrence_number' => 3), array('calendar_event_id' => 2, 'recurrence_number' => 5)),
+		array(array('calendar_event_id' => 2, 'name' => 'Hall A'), array('calendar_event_id' => 2, 'name' => 'Hall B')));
+	$out = pg_check_in_events_read(array_column($events, 'id'), $read);
+
+	pg_assert_same(6, $GLOBALS['check_in_test_reads'], 'three reads for each part of ids');
+	pg_assert_same(PG_CHECK_IN_EVENTS_PART + 1, count($out));
+	pg_assert_same('Hall A, Hall B, By the gate', $out[2]['location']);
+	pg_assert_same(array(3, 5), $out[2]['removed']);
+	pg_assert_same(0, $out[3]['recurrence'], 'an unknown repeat type is no repeat');
+	pg_assert_same(array(), pg_check_in_events_read(array(), $read), 'no event, no read');
+	pg_assert_same(6, $GLOBALS['check_in_test_reads']);
+}
+
+function test_check_in_event_day_goes_on_from_the_days_counted()
+{
+	$chosen = array('sun' => 1, 'mon' => 0, 'tue' => 1, 'wed' => 1, 'thu' => 1, 'fri' => 1, 'sat' => 1);
+
+	foreach (array('day', 'week', 'month', 'year') as $type) {
+		$event = check_in_test_event(7, array('recurrence_type' => $type, 'start_time' => '2027-01-31 10:00:00', 'end_time' => '2027-02-01 01:00:00'));
+		$days = array();
+
+		// Out of order, as the first open date is looked for by halving.
+		foreach (array(40, 3, 41, 0, 90, 12) as $number) {
+			pg_assert_same(pg_calendar_occurrence_date('2027-01-31', $type, 'day_of_the_month', $chosen, $number), pg_check_in_event_day($event, $number, $days), $type . ' ' . $number);
+		}
+	}
+
+	$days = array();
+	$on = pg_check_in_event_on(check_in_test_event(7, array('start_time' => '2027-01-31 22:00:00', 'end_time' => '2027-02-01 01:00:00')), 1, $days);
+	pg_assert_same('2027-02-02 22:00:00', $on['start_date_and_time'], 'Monday the 1st is no date');
+	pg_assert_same('2027-02-03 01:00:00', $on['end_date_and_time'], 'the end on the day after');
+}
+
+function test_check_in_picks_dated_leaves_out_and_opens_a_series()
+{
+	$sold = function ($event_id, $number) {
+		return array('calendar_event_id' => $event_id, 'recurrence_number' => $number);
+	};
+	$now = strtotime('2027-02-09 10:15:00');
+	$events = array(
+		7  => check_in_test_event(7, array('removed' => array(7))),
+		8  => check_in_test_event(8, array('removed' => array(0, 8), 'separate_reservations' => 0, 'total_recurrence_number' => 9)),
+		10 => check_in_test_event(10, array('removed' => array(), 'recurrence' => 0, 'start_time' => '2027-02-08 12:00:00', 'end_time' => '2027-02-08 13:00:00')),
+	);
+	// Event 9 is not among those the user may check in.
+	$groups = array($sold(8, 0), $sold(10, 0), $sold(9, 0), $sold(7, 5), $sold(7, 6), $sold(7, 7), $sold(7, 1001), $sold(10, 1));
+	$value = function ($row) {
+		return $row['value'] . ($row['ended'] ? ' ended' : '');
+	};
+
+	pg_assert_same(array('e-8-6', 'e-8-7', 'e-8-9', 'e-10-0 ended', 'e-7-6'), array_map($value, pg_check_in_picks_dated($groups, $events, $now, true)));
+	pg_assert_same(array('e-10-0 ended', 'e-7-6'), array_map($value, pg_check_in_picks_dated($groups, $events, $now, false)), 'date 0 is over where no series is kept');
+}
+
 function test_check_in_lost_write_answers_from_the_row_read_again()
 {
 	$pick = check_in_test_pick();
@@ -485,13 +585,22 @@ function test_check_in_scan_again_after_no_answer()
 }
 
 // A date taken off the calendar stayed in the door's pick list, beside the
-// dates that take place.
-function test_check_in_picks_leave_out_a_date_off_the_calendar()
+// dates that take place; the list is made by one read of each table.
+function test_check_in_picks_read_no_date_on_its_own()
 {
-	$fn = new ReflectionFunction('pg_check_in_picks');
-	$source = implode('', array_slice(file($fn->getFileName()), $fn->getStartLine() - 1, $fn->getEndLine() - $fn->getStartLine() + 1));
+	$source = '';
 
-	pg_assert_contains('pg_calendar_event_date_gone_now($event_id, (int) $group[\'recurrence_number\'])', $source, 'a reserved date is asked about');
+	foreach (array('pg_check_in_picks', 'pg_check_in_picks_dated') as $name) {
+		$fn = new ReflectionFunction($name);
+		$source .= implode('', array_slice(file($fn->getFileName()), $fn->getStartLine() - 1, $fn->getEndLine() - $fn->getStartLine() + 1));
+	}
+
+	pg_assert_contains("pg_calendar_event_date_gone(\$event, \$group_number, \$event['removed'])", $source, 'a reserved date is asked about');
+	pg_assert_contains('pg_check_in_day_allowed($user, $ids)', $source, 'only the events the user may check in');
+
+	foreach (array('get_calendar_event(', 'pg_calendar_event_date_gone_now(', 'pg_event_ticket_series(') as $single) {
+		pg_assert_false(strpos($source, $single) !== false, $single . ' reads one date');
+	}
 }
 
 // A guest without a code was found neither by the full name on their own
@@ -560,6 +669,13 @@ function test_check_in_undo_hands_the_survey_to_another_ticket_that_came()
 // A series' first day stays in the list until a day after its end and stood
 // above today's date, chosen already on a telephone left open: a guest of
 // day two was told "Already checked in".
+function test_event_check_in_reads_the_country_the_name_is_written_by()
+{
+	// A Hungarian buyer is asked for at the door as their ticket names them.
+	pg_assert_same('Kovács Anna', pg_check_in_guest_name(array(), array('billing_first_name' => 'Anna', 'billing_last_name' => 'Kovács', 'billing_country' => 'HU')));
+	pg_assert_contains('orders.billing_country', PG_CHECK_IN_TICKET_COLUMNS, 'read with the ticket');
+}
+
 function test_check_in_a_date_that_ended_says_so()
 {
 	$at = function ($text) { return strtotime($text); };

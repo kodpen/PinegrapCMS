@@ -88,7 +88,8 @@ function pg_privacy_emails_still_held(array $gone)
     $held = array();
 
     foreach (array_chunk(array_map('strval', array_keys($gone)), 500) as $chunk) {
-        foreach ((array) db_values("SELECT DISTINCT email_address FROM contacts WHERE " . _pg_privacy_export_in('email_address', $chunk)) as $email) {
+        // By the bytes: two addresses may differ by an accent alone.
+        foreach ((array) db_values("SELECT DISTINCT CAST(email_address AS BINARY) AS email_address FROM contacts WHERE " . _pg_privacy_export_in('email_address', $chunk)) as $email) {
             $held[pg_privacy_normalize_email((string) $email)] = true;
         }
 

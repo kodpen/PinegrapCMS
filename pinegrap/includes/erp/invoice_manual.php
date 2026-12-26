@@ -564,6 +564,56 @@ function erp_invoice_source_direction_check($invoice, $direction)
 }
 
 /**
+ * What the screen says when a purchase invoice carries a supplier's number
+ * that another document of the same account carries: the same paper typed
+ * twice is owed, and paid, twice. A word and no refusal, as a supplier may
+ * begin its numbers anew. Pure.
+ *
+ * @param string $number the supplier's invoice number
+ * @param array  $other  full_number of the other document, '' for a draft
+ * @param string $url    where the other document opens
+ * @return string  HTML
+ */
+function erp_supplier_invoice_twice_text($number, $other, $url)
+{
+    $name = '<a href="' . h($url) . '">' . h(((string) $other['full_number'] !== '') ? (string) $other['full_number'] : lang('Draft')) . '</a>';
+
+    return lang(array('string' => 'The supplier\'s invoice number {var:1} is on another invoice of this account too: {var:2}. Check that the same invoice is not recorded twice.', 'vars' => array(h((string) $number), $name)));
+}
+
+/**
+ * erp_supplier_invoice_twice_text() of a stored purchase invoice, found by
+ * the account and the number as the incoming e-invoices find theirs
+ * (erp_edoc_inbox_proposal()).
+ *
+ * @param int $invoice_id
+ * @return string  HTML, '' when the number stands alone
+ */
+function erp_supplier_invoice_twice_warning($invoice_id)
+{
+    $invoice = db_item("SELECT id, account_id, supplier_invoice_no FROM erp_invoices
+        WHERE id = '" . (int) $invoice_id . "' AND direction = 'purchase' AND doc_type = 'invoice' AND supplier_invoice_no <> ''");
+
+    if (!is_array($invoice)) {
+        return '';
+    }
+
+    $other = db_item("SELECT id, full_number, status FROM erp_invoices
+        WHERE direction = 'purchase' AND doc_type = 'invoice' AND account_id = '" . (int) $invoice['account_id'] . "'
+          AND supplier_invoice_no = '" . escape((string) $invoice['supplier_invoice_no']) . "'
+          AND id <> '" . (int) $invoice['id'] . "' AND status <> 'cancelled'
+        ORDER BY (status = 'draft'), id LIMIT 1");
+
+    if (!is_array($other)) {
+        return '';
+    }
+
+    $url = (((string) $other['status'] === 'draft') ? 'edit_erp_invoice_draft.php' : 'edit_erp_invoice.php') . '?id=' . (int) $other['id'];
+
+    return erp_supplier_invoice_twice_text($invoice['supplier_invoice_no'], $other, $url);
+}
+
+/**
  * What a draft holds, as one digest: the header fields and the lines its form
  * writes. What the save works out itself (the totals, the copy of the
  * account) and the rows' ids are left out, so a save that changes nothing
@@ -807,6 +857,7 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/india_papers.php');
     $line_no = 0;
 
     foreach ($built['lines'] as $line) {
@@ -827,7 +878,7 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
                 discount_amount = '" . (int) $line['discount_amount'] . "',
                 tax_rate = '" . escape(number_format($line['tax_rate'], 3, '.', '')) . "',
                 tax_total = '" . (int) $line['tax_total'] . "'," . erp_tax2_line_sql($line) . "
-                vat_exemption_code = '" . escape(erp_vat_line_exemption_code($line)) . "',
+                " . erp_india_line_hs_code_sql($line) . "vat_exemption_code = '" . escape(erp_vat_line_exemption_code($line)) . "',
                 withholding_code = '" . escape($line['withholding_code']) . "',
                 withholding_rate = '" . escape(number_format($line['withholding_rate'], 3, '.', '')) . "',"
                 . (erp_invoice_lines_have_withholding() ? "
@@ -898,14 +949,17 @@ function erp_invoice_issue_party_row($invoice)
  * Refused when the row is not a draft, the account is passive or is not the
  * one of the delivery note the draft was opened from, there are no lines, or
  * a foreign-currency document has no rate and none is recorded for its issue
- * date.
+ * date. Lines that come to 0 are named in a refusal of their own
+ * ('zero_price') until the caller says they were seen (zero_price.php).
  *
- * @param int $invoice_id
- * @param int $created_by
+ * @param int  $invoice_id
+ * @param int  $created_by
+ * @param bool $zero_price_ok  The lines at 0 were seen: issue them as they are
  * @return array ['success' => bool, 'invoice_id' => int, 'full_number' => string, 'error' => string,
+ *               'zero_price' => bool (on a refusal: the lines at 0 are what it asks about),
  *               'written_back' => array (erp_waybill_write_back(), on success)]
  */
-function erp_invoice_issue($invoice_id, $created_by = 0)
+function erp_invoice_issue($invoice_id, $created_by = 0, $zero_price_ok = false)
 {
     $invoice_id = (int) $invoice_id;
     $created_by = (int) $created_by;
@@ -1062,6 +1116,13 @@ function erp_invoice_issue($invoice_id, $created_by = 0)
 
     $grand_total_base = ($currency === $base) ? $totals['grand_total'] : erp_home_value($totals['grand_total'], $exchange_rate);
 
+    // Asked last but for the credit limit: whatever else is wrong is said
+    // before the question, so a yes is not met by another refusal.
+    if (!$zero_price_ok && (($refusal = erp_zero_price_refusal($built['lines'], $currency, $direction)) !== '')) {
+        erp_tx_rollback();
+        return array_merge($fail($refusal), array('zero_price' => true));
+    }
+
     $numbered = erp_next_number($series, ($direction === 'sales') ? 'sales_invoice' : 'purchase_invoice', $issue_date);
 
     if (!$numbered['success']) {
@@ -1117,6 +1178,8 @@ function erp_invoice_issue($invoice_id, $created_by = 0)
         return $fail($error);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/india_papers.php');
+
     // The stored per-line figures are rewritten from the same computation
     // the totals came from, so a line never disagrees with its document.
     foreach ($built['lines'] as $index => $line) {
@@ -1131,11 +1194,14 @@ function erp_invoice_issue($invoice_id, $created_by = 0)
             'product_id' => $line['product_id'],
             'vat_exemption_code' => (string) ($rows[$index]['vat_exemption_code'] ?? ''),
         ));
+        // And its product's HS code, unless the draft holds one.
+        $hs_code = trim((string) ($rows[$index]['gtip'] ?? ''));
+        $hs_code_sql = erp_india_line_hs_code_sql(array('product_id' => $line['product_id']) + (($hs_code !== '') ? array('gtip' => $hs_code) : array()));
 
         $ok = erp_query("UPDATE erp_invoice_items SET
                 discount_amount = '" . (int) $line['discount_amount'] . "',
                 tax_total = '" . (int) $line['tax_total'] . "'," . erp_tax2_line_sql($line) . "
-                vat_exemption_code = '" . escape($exemption) . "',
+                " . $hs_code_sql . "vat_exemption_code = '" . escape($exemption) . "',
                 withholding_rate = '" . escape(number_format($line['withholding_rate'], 3, '.', '')) . "',"
                 . (erp_invoice_lines_have_withholding() ? "
                 withholding_amount = '" . (int) $line['withholding_amount'] . "'," : "") . "
@@ -1259,6 +1325,9 @@ function erp_invoice_draft_delete($invoice_id)
         erp_waybill_unlink_invoice($invoice_id);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/hours_list.php');
+    erp_hours_list_let_go($invoice_id);
+
     return array('success' => true, 'error' => '');
 }
 
@@ -1270,8 +1339,10 @@ function erp_invoice_draft_delete($invoice_id)
  * A foreign-currency document needs a rate above zero.
  *
  * @param array $data  See erp_invoice_draft_save(); lines each carry
- *                     description, quantity, unit_price in kurus, tax_rate
- * @return array ['success' => bool, 'invoice_id' => int, 'full_number' => string, 'error' => string]
+ *                     description, quantity, unit_price in kurus, tax_rate;
+ *                     zero_price_ok (bool) as erp_invoice_issue() takes it
+ * @return array ['success' => bool, 'invoice_id' => int, 'full_number' => string, 'error' => string,
+ *               'zero_price' => bool (on a refusal, see erp_invoice_issue())]
  */
 function erp_invoice_create_manual($data)
 {
@@ -1297,11 +1368,11 @@ function erp_invoice_create_manual($data)
         return $fail($saved['error'], $saved['field'] ?? '_error');
     }
 
-    $issued = erp_invoice_issue($saved['invoice_id'], (int) ($data['created_by'] ?? 0));
+    $issued = erp_invoice_issue($saved['invoice_id'], (int) ($data['created_by'] ?? 0), !empty($data['zero_price_ok']));
 
     if (!$issued['success']) {
         erp_tx_rollback();
-        return $fail($issued['error']);
+        return array_merge($fail($issued['error']), array('zero_price' => !empty($issued['zero_price'])));
     }
 
     if (!erp_tx_commit()) {

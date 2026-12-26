@@ -23,7 +23,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_volunteering.php');
 function _volunteer_self_view_test_html(array $mine, array $documents = array())
 {
 	$view = array(
-		'programme' => array('id' => 1, 'name' => 'Food bank', 'state' => 'paused', 'roles' => array('r1' => array('name' => 'Driver')), 'call_channels' => array()),
+		'programme' => array('id' => 1, 'name' => 'Food bank', 'state' => 'paused', 'roles' => array('r1' => array('name' => 'Driver')), 'call_channels' => array()), 'call_channels' => array(),
 		'volunteer' => array('id' => 4, 'state' => 'applied'),
 		'mine'      => $mine,
 		'open'      => array(),
@@ -64,7 +64,7 @@ function test_volunteer_swap_request_is_withdrawn()
 	pg_assert_contains('>Leave the waitlist</button>', _volunteer_self_view_test_html(array(_volunteer_self_view_test_signup('waiting'))));
 
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	pg_assert_contains("if (r.__volunteering_state === 'swap') buttons = button(danger, _sdT('Withdraw my request'));", $js, 'the designer\'s twin says the same');
+	pg_assert_contains("case 'swap': return button(danger, _sdT('Withdraw my request'));", $js, 'the designer\'s twin says the same');
 }
 
 // Leaving the waitlist gives up no place: the answer does not say a place

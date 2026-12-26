@@ -156,6 +156,9 @@ function ws_events_catalog()
             'order.pack_short'     => array('label' => lang('An order is packed short'), 'when' => lang('When an order\'s parcel is closed with units missing'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
             'order.return.received' => array('label' => lang('A return arrives back'), 'when' => lang('When the goods of a return arrive back'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
             'order.return.refunded' => array('label' => lang('A return is refunded'), 'when' => lang('When a return is refunded'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
+            'order.proof.sent'     => array('label' => lang('A proof is sent'), 'when' => lang('When a proof is sent to the buyer'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
+            'order.proof.approved' => array('label' => lang('A proof is approved'), 'when' => lang('When a proof is approved'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
+            'order.proof.changes_requested' => array('label' => lang('Changes are asked for in a proof'), 'when' => lang('When the buyer asks for changes in a proof'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
             'marketplace.order.imported' => array('label' => lang('A marketplace order is imported'), 'when' => lang('When a marketplace order is imported'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
             'inventory.changed'    => array('label' => lang('A product\'s stock changes'), 'when' => lang('When a product\'s stock changes'), 'record' => 'product', 'right' => 'ecommerce', 'filter' => ''),
         );
@@ -328,6 +331,7 @@ function ws_events_catalog()
             'erp.edoc.received'        => array('label' => lang('An e-document is received'), 'when' => lang('When an incoming e-document is read from the provider'), 'record' => 'edoc', 'right' => 'erp', 'filter' => ''),
             'erp.quote.accepted'       => array('label' => lang('A sales quote is accepted'), 'when' => lang('When a sales quote is accepted'), 'record' => 'erp_quote', 'right' => 'erp', 'filter' => ''),
             'erp.quote.rejected'       => array('label' => lang('A sales quote is rejected'), 'when' => lang('When a sales quote is rejected'), 'record' => 'erp_quote', 'right' => 'erp', 'filter' => ''),
+            'erp.quote.change_requested' => array('label' => lang('A change of a sales quote is asked for'), 'when' => lang('When a customer asks for a change of a sales quote through its link'), 'record' => 'erp_quote', 'right' => 'erp', 'filter' => ''),
         );
     }
 
@@ -496,22 +500,6 @@ function ws_events_checks_creator($event)
     }
 
     return false;
-}
-
-/**
- * The delivery problem kinds a rule of shipment.problem and
- * shipment.problem_resolved may be narrowed to (pg_delivery_tower_kinds()).
- *
- * @return array kind => label
- */
-function ws_events_problem_kinds()
-{
-    return array(
-        'stuck'           => lang('Stuck in transit'),
-        'not_handed_over' => lang('Not handed over'),
-        'problem'         => lang('Delivery problem'),
-        'returned'        => lang('Returned'),
-    );
 }
 
 /**
@@ -1777,7 +1765,7 @@ function ws_events_fill_values($viewer, $event, $payload)
             if (is_array($order)) {
                 $statuses = ws_events_order_statuses();
                 $status = (($event === 'order.status_changed') && ((string) ($payload['status'] ?? '') !== '')) ? (string) $payload['status'] : (string) $order['status'];
-                $values['{{customer}}'] = ws_events_person_name($order['billing_company'], pg_person_name($order['billing_first_name'], $order['billing_last_name'], $order['billing_country']), $order['billing_email_address']);
+                $values['{{customer}}'] = ws_events_person_name($order['billing_company'], pg_person_name($order['billing_first_name'], $order['billing_last_name'], $order['billing_country']), pg_privacy_shown_address($order['billing_email_address']));
                 $values['{{amount}}'] = ws_order_money_out($order, (int) $order['total']);
                 $values['{{record_status}}'] = (string) ($statuses[$status] ?? $status);
             }

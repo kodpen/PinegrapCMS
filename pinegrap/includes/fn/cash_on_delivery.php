@@ -194,15 +194,16 @@ function pg_order_cod_on_road($order_date, $sent_at, $delivered, $cancelled, $da
 
 /**
  * pg_order_cod_on_road() as a condition over an invoice: its order is cash on
- * delivery, not paid and still on its way. Delivered is what the orders list
- * calls delivered (pg_order_list_quick_sql()).
+ * delivery, not paid and still on its way. Delivered is an order announced as
+ * delivered (pg_delivery_told_order_sql()), whatever is sent on it since, and
+ * what the orders list calls delivered (pg_order_list_quick_sql()).
  *
  * @param string    $invoice  the erp_invoices alias
  * @param string    $day      Y-m-d
  * @param bool|null $cod_on   pg_cod_event_on(), read when null
  * @param array     $known    the columns there: paid_at, on_account, status,
- *                            shipped, refunds; each asked of the schema when
- *                            absent
+ *                            shipped, refunds, told; each asked of the schema
+ *                            when absent
  * @return string SQL; '' when no order can be cash on delivery
  */
 function pg_order_cod_on_road_sql($invoice, $day, $cod_on = null, $known = array())
@@ -223,16 +224,20 @@ function pg_order_cod_on_road_sql($invoice, $day, $cod_on = null, $known = array
         $waits = '(' . $sent . ">= '" . pg_order_cod_wait_since($day, pg_order_cod_sent_days()) . "')) OR (NOT " . $sent . '> 0)) AND ' . $waits . '))';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
+
     return 'EXISTS (SELECT 1 FROM orders WHERE (orders.id = ' . $invoice . ".order_id) AND (orders.paid_at = 0)"
         . " AND (orders.status IN ('complete', 'exported')) AND " . $waits
         . ' AND ' . pg_order_is_cod_sql(true, $known['on_account'] ?? pg_schema_has('orders', 'erp_on_account'))
+        . ' AND (' . pg_delivery_told_order_sql($known['told'] ?? null) . ' = 0)'
         . ' AND NOT ' . pg_order_list_quick_sql('delivered', $day, true, $status, false, true, true, $known['refunds'] ?? null) . ')';
 }
 
 /**
  * From which day the money of cash-on-delivery orders is owed: the day the
- * last parcel was delivered, or, with no delivery recorded, the last day
- * pg_order_cod_on_road() waits for one.
+ * order was announced as delivered, which a parcel sent later does not move;
+ * without that time the day its last parcel was delivered, or, with no
+ * delivery recorded, the last day pg_order_cod_on_road() waits for one.
  *
  * @param array $order_ids
  * @return array order id => Y-m-d; other orders are left out
@@ -245,15 +250,19 @@ function pg_order_cod_owed_from($order_ids)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
+
     $from = array();
 
     foreach ((array) db_items("SELECT orders.id, orders.order_date,
+            " . pg_delivery_told_order_sql() . " AS told,
             IF(" . pg_order_list_quick_sql('delivered', date('Y-m-d'), true, true, false, true, true) . ", 1, 0) AS delivered,
             (SELECT MAX(parcel.delivered_at) FROM shipping_tracking_numbers AS parcel WHERE parcel.order_id = orders.id) AS delivered_at,
             (SELECT MAX(sent.shipped_at) FROM shipping_tracking_numbers AS sent WHERE sent.order_id = orders.id AND TRIM(sent.number) <> '') AS sent_at
         FROM orders
         WHERE orders.id IN (" . implode(',', $ids) . ") AND " . pg_order_is_cod_sql(true, pg_schema_has('orders', 'erp_on_account'))) as $order) {
-        $from[(int) $order['id']] = pg_order_cod_owed_day($order['order_date'], $order['sent_at'], $order['delivered'], $order['delivered_at']);
+        $from[(int) $order['id']] = pg_order_cod_owed_day($order['order_date'], $order['sent_at'],
+            ((int) $order['told'] > 0) ? 1 : $order['delivered'], (int) $order['told'] ?: $order['delivered_at']);
     }
 
     return $from;
@@ -264,8 +273,8 @@ function pg_order_cod_owed_from($order_ids)
  *
  * @param int $order_date   unix time
  * @param int $sent_at      unix time the last parcel was sent, 0 for none
- * @param int $delivered    1 when every parcel is delivered
- * @param int $delivered_at unix time of the last delivery, 0 when not known
+ * @param int $delivered    1 when the order was delivered
+ * @param int $delivered_at unix time of that delivery, 0 when not known
  * @return string Y-m-d
  */
 function pg_order_cod_owed_day($order_date, $sent_at, $delivered, $delivered_at)
@@ -399,10 +408,47 @@ function pg_order_erp_returned($order_id)
 }
 
 /**
+ * Whether an order is the deposit of a booking, as a SQL condition over an
+ * orders row; '' where no booking takes a deposit. Pure when $ready is given.
+ *
+ * @param bool|null $ready pg_booking_deposit_ready(), read when null
+ * @return string
+ */
+function pg_order_booking_deposit_sql($ready = null)
+{
+    $ready = ($ready === null) ? (function_exists('pg_booking_deposit_ready') && pg_booking_deposit_ready()) : (bool) $ready;
+
+    return $ready ? 'EXISTS (SELECT 1 FROM bookings WHERE bookings.order_id = orders.id)' : '';
+}
+
+/**
+ * Whether an unpaid Offline Payment order is a booking's deposit, which is
+ * paid at the counter on arrival. Asked of the database only when the row
+ * does not say it itself ('booking_deposit').
+ *
+ * @param array $order id, payment_method, erp_on_account; booking_deposit
+ * @return bool
+ */
+function pg_order_paid_on_arrival($order)
+{
+    if (((string) ($order['payment_method'] ?? '') !== 'Offline Payment') || !empty($order['erp_on_account'])) {
+        return false;
+    }
+
+    if (isset($order['booking_deposit'])) {
+        return (bool) (int) $order['booking_deposit'];
+    }
+
+    $sql = ((int) ($order['id'] ?? 0) > 0) ? pg_order_booking_deposit_sql() : '';
+
+    return ($sql !== '') && ((int) db_value("SELECT COUNT(*) FROM orders WHERE (orders.id = '" . (int) $order['id'] . "') AND " . $sql) > 0);
+}
+
+/**
  * The status label of an unpaid Offline Payment order, as the order screen
- * and the printed order both show it: "Payment on delivery" for a
- * cash-on-delivery order, "Awaiting bank transfer" for any other. Payment
- * is still awaited either way; only the words differ.
+ * and the printed order both show it: "Payment on arrival" for a booking's
+ * deposit, "Payment on delivery" for a cash-on-delivery order, "Awaiting bank
+ * transfer" for any other. Payment is still awaited; only the words differ.
  *
  * @param array     $order    as pg_order_row_is_cod() takes it
  * @param bool|null $event_on pg_cod_event_on(), read when null
@@ -410,6 +456,10 @@ function pg_order_erp_returned($order_id)
  */
 function pg_order_offline_unpaid_label($order, $event_on = null)
 {
+    if (pg_order_paid_on_arrival($order)) {
+        return lang('Payment on arrival');
+    }
+
     return pg_order_row_is_cod($order, $event_on)
         ? lang('Payment on delivery')
         : lang('Awaiting bank transfer');

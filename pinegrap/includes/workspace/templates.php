@@ -735,8 +735,8 @@ function ws_templates_builtin()
             'icon'        => 'bi-person-workspace',
             'color'       => 9,
             'summary'     => lang('Who the customer is, who we talk to there, what they want and by when. Fill this in after the kick-off meeting.'),
-            'pinned'      => lang('The list of needs and the offer are followed on the Tasks tab; what is agreed is kept on the Decisions tab.'),
-            'welcome'     => lang('Welcome to the channel of our new customer. The work of the first weeks is on the Tasks tab.'),
+            'pinned'      => lang('The list of needs and the offer are followed on the Board tab; what is agreed is kept on the Decisions tab.'),
+            'welcome'     => lang('Welcome to the channel of our new customer. The work of the first weeks is on the Board tab.'),
             'body'        => array(
                 'tasks' => array(
                     $task(lang('Kick-off meeting'), lang('Meet the customer and agree on the goals and the way of working.'), 'high', 0, 2, 60, 'creator',
@@ -1217,7 +1217,7 @@ function ws_template_assignees($viewer, $rule, $department_id)
  * @param array $viewer
  * @param array $channel
  * @param array $template ws_template()
- * @param array $options  new_channel, app_id (as ws_template_apply())
+ * @param array $options  new_channel, app_id, unattended (as ws_template_apply())
  * @return array ok, error, body (cleaned), planned (task data), unassigned,
  *               denied, summary_kept, pinned_kept, write_summary, write_pin,
  *               write_welcome
@@ -1323,11 +1323,11 @@ function ws_template_apply_check($viewer, $channel, $template, $options = array(
 
     // The messages written in the person's name count against the limit of
     // twenty a minute (ws_rate_limited()); asked once, before anything is
-    // written, so the channel is not left with half of them.
+    // written, so the channel is not left with half of them. A flow that
+    // opens a customer's channel types nothing.
     $messages = count($body['notes']) + ($result['write_welcome'] ? 1 : 0) + (($result['write_pin'] && ($app_id === 0)) ? 1 : 0);
 
-    if (($messages > 0) && ((int) db_value("SELECT COUNT(*) FROM ws_messages
-        WHERE sender_kind = 'user' AND sender_id = '" . (int) $viewer['id'] . "' AND created_at > '" . (time() - 60) . "'") + $messages > 20)) {
+    if (($messages > 0) && empty($options['unattended']) && (ws_messages_typed_lately($viewer['id']) + $messages > WS_MESSAGES_A_MINUTE)) {
         return $fail(lang('You are sending messages too quickly. Please wait a moment.'));
     }
 
@@ -1350,9 +1350,11 @@ function ws_template_apply_check($viewer, $channel, $template, $options = array(
  * @param array $options  new_channel (the channel was made from the template
  *                        a moment ago: the welcome is written), app_id (an API
  *                        application acting for $viewer writes the pinned
- *                        message)
- * @return array ok, error, message, warning, tasks, notes, unassigned (made
- *               with nobody on them), denied (of those, for want of the
+ *                        message), unattended (a flow applies it,
+ *                        ws_message_send())
+ * @return array ok, error, message, warning, away (tasks on days their
+ *               person is away), away_url (ws_tasks_away_told()), tasks, notes,
+ *               unassigned (made with nobody on them), denied (of those, for want of the
  *               right), summary_kept, pinned_kept, links_skipped, task_ids,
  *               note_ids
  */
@@ -1361,7 +1363,7 @@ function ws_template_apply($viewer, $channel, $template, $options = array())
     $result = array(
         'ok' => false, 'error' => '', 'message' => '', 'warning' => false,
         'tasks' => 0, 'notes' => 0, 'unassigned' => 0, 'denied' => 0, 'summary_kept' => false, 'pinned_kept' => false,
-        'links_skipped' => 0, 'task_ids' => array(), 'note_ids' => array(),
+        'links_skipped' => 0, 'task_ids' => array(), 'note_ids' => array(), 'away' => 0, 'away_url' => '',
     );
 
     $checked = ws_template_apply_check($viewer, $channel, $template, $options);
@@ -1374,6 +1376,7 @@ function ws_template_apply($viewer, $channel, $template, $options = array())
 
     $new_channel = !empty($options['new_channel']);
     $app_id = (int) ($options['app_id'] ?? 0);
+    $written_as = !empty($options['unattended']) ? array('unattended' => true) : array();
     $body = $checked['body'];
     $planned = $checked['planned'];
     $write_summary = $checked['write_summary'];
@@ -1427,7 +1430,7 @@ function ws_template_apply($viewer, $channel, $template, $options = array())
     });
 
     if ($write_welcome) {
-        $sent = ws_message_send($viewer, $channel, $template['welcome']);
+        $sent = ws_message_send($viewer, $channel, $template['welcome'], $written_as);
 
         if (!$sent['ok']) {
             $broke = $sent['error'];
@@ -1514,7 +1517,7 @@ function ws_template_apply($viewer, $channel, $template, $options = array())
         }
 
         $result['note_ids'][] = (int) $saved['note_id'];
-        $shared = ws_note_share_channel($viewer, ws_note($saved['note_id']), $channel);
+        $shared = ws_note_share_channel($viewer, ws_note($saved['note_id']), $channel, $written_as);
 
         if (!$shared['ok']) {
             $broke = $shared['error'];
@@ -1531,7 +1534,7 @@ function ws_template_apply($viewer, $channel, $template, $options = array())
     }
 
     if (($broke === '') && $write_pin) {
-        $sent = ws_message_send($viewer, $channel, $template['pinned'], array('app_id' => $app_id));
+        $sent = ws_message_send($viewer, $channel, $template['pinned'], array('app_id' => $app_id) + $written_as);
 
         if ($sent['ok']) {
             ws_channel_pin_message($viewer, ws_channel($channel['id']), $sent['message_id']);
@@ -1569,19 +1572,20 @@ function ws_template_apply($viewer, $channel, $template, $options = array())
     }
 
     ws_message_system($channel['id'], lang(array(
-        'string' => 'Template applied: {var:1} — {var:2} tasks, {var:3} notes',
+        'string' => 'Template applied: {var:1} — {var:2} task{suffix:2}, {var:3} note{suffix:3}',
         'vars'   => array($template['name'], $result['tasks'], $result['notes']),
+        'suffix' => array('', ((int) $result['tasks'] === 1) ? '' : 's', ((int) $result['notes'] === 1) ? '' : 's'),
     )));
 
     // What the person is told: what came in, then what did not.
-    $parts = array(lang(array('string' => 'Template applied: {var:1} — {var:2} tasks, {var:3} notes', 'vars' => array($template['name'], $result['tasks'], $result['notes']))) . '.');
+    $parts = array(lang(array('string' => 'Template applied: {var:1} — {var:2} task{suffix:2}, {var:3} note{suffix:3}', 'vars' => array($template['name'], $result['tasks'], $result['notes']), 'suffix' => array('', ((int) $result['tasks'] === 1) ? '' : 's', ((int) $result['notes'] === 1) ? '' : 's'))) . '.');
 
     if ($result['denied'] > 0) {
-        $parts[] = lang(array('string' => '{var:1} tasks could not be assigned and have nobody on them: you may give tasks only to yourself or to the people in the departments you lead.', 'vars' => $result['denied']));
+        $parts[] = (((int) $result['denied'] === 1) ? lang('1 task could not be assigned and has nobody on it: you may give tasks only to yourself or to the people in the departments you lead.') : lang(array('string' => '{var:1} tasks could not be assigned and have nobody on them: you may give tasks only to yourself or to the people in the departments you lead.', 'vars' => $result['denied'])));
     }
 
     if ($result['unassigned'] > $result['denied']) {
-        $parts[] = lang(array('string' => '{var:1} tasks have nobody on them: the person they were meant for was not found (a department without a lead, or somebody no longer in the team).', 'vars' => $result['unassigned'] - $result['denied']));
+        $parts[] = (((int) ($result['unassigned'] - $result['denied']) === 1) ? lang('1 task has nobody on it: the person it was meant for was not found (a department without a lead, or somebody no longer in the team).') : lang(array('string' => '{var:1} tasks have nobody on them: the person they were meant for was not found (a department without a lead, or somebody no longer in the team).', 'vars' => $result['unassigned'] - $result['denied'])));
     }
 
     if ($result['summary_kept']) {
@@ -1592,9 +1596,18 @@ function ws_template_apply($viewer, $channel, $template, $options = array())
         $parts[] = lang('The channel already had a pinned message; it was left as it was.');
     }
 
+    // Nobody was asked about people who are away: how many tasks it is.
+    $away = ws_tasks_away_told($viewer, $channel, $made);
+
+    if ($away['count'] > 0) {
+        $parts[] = $away['text'];
+        $result['away'] = $away['count'];
+        $result['away_url'] = $away['url'];
+    }
+
     $result['ok'] = true;
     $result['message'] = implode(' ', $parts);
-    $result['warning'] = ($result['unassigned'] > 0) || $result['summary_kept'] || $result['pinned_kept'];
+    $result['warning'] = ($result['away'] > 0) || ($result['unassigned'] > 0) || $result['summary_kept'] || $result['pinned_kept'];
 
     pg_announce('workspace.template.applied', array(
         'channel_id'  => (int) $channel['id'],
@@ -1910,10 +1923,11 @@ function ws_templates_js_config($viewer)
 function ws_templates_js_strings()
 {
     return array(
+        'tpl_clashes'         => lang('Show clashes'),
         'tpl_from'            => lang('From a template'),
         'tpl_none'            => lang('No template'),
         'tpl_none_help'       => lang('An empty channel'),
-        'tpl_counts'          => ws_js_template('{var:1} tasks · {var:2} notes', 2),
+        'tpl_counts'          => ws_js_template('{var:1} task{suffix:1} · {var:2} note{suffix:2}', 2),
         'tpl_builtin'         => lang('Built-in'),
         'tpl_suggest_help'    => lang('The template suggests the name, who can see it, the department and the colour; change them as you like.'),
         'tpl_empty'           => lang('No templates yet.'),
@@ -2069,7 +2083,7 @@ function ws_templates_settings_card($self_url, $viewer, $form = null, &$all = nu
  */
 function ws_templates_settings_row_line($present)
 {
-    return lang(array('string' => '{var:1} tasks · {var:2} notes', 'vars' => array($present['tasks'], $present['notes'])))
+    return lang(array('string' => '{var:1} task{suffix:1} · {var:2} note{suffix:2}', 'vars' => array($present['tasks'], $present['notes']), 'suffix' => array(((int) $present['tasks'] === 1) ? '' : 's', ((int) $present['notes'] === 1) ? '' : 's')))
         . ($present['builtin'] ? '' : ' · ' . lang(array('string' => 'used {var:1} time{suffix:1}', 'vars' => $present['uses'], 'suffix' => array(((int) $present['uses'] === 1) ? '' : 's'))))
         . ($present['description'] !== '' ? ' · ' . $present['description'] : '');
 }

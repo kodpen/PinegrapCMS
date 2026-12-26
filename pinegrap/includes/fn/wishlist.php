@@ -469,7 +469,8 @@ function pg_wishlist_product_live_sql()
 }
 
 /**
- * Whether a product may be saved: it exists and the catalog shows it.
+ * Whether a product may be saved: it exists, the catalog shows it and the
+ * visitor may open a page that lists it, if any page does.
  *
  * @param int $product_id
  * @return bool
@@ -482,7 +483,10 @@ function pg_wishlist_product_ok($product_id)
         return false;
     }
 
-    return db_value("SELECT 1 FROM products WHERE (products.id = '" . $product_id . "') AND " . pg_wishlist_product_live_sql()) !== null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+
+    return (db_value("SELECT 1 FROM products WHERE (products.id = '" . $product_id . "') AND " . pg_wishlist_product_live_sql()) !== null)
+        && !pg_catalog_product_closed($product_id);
 }
 
 /**
@@ -585,7 +589,10 @@ function pg_wishlist_ids()
         WHERE " . $where . " AND " . pg_wishlist_product_live_sql() . "
         ORDER BY wishlist_items.added_at DESC, wishlist_items.id DESC");
 
-    return array_map('intval', $ids);
+    $ids = array_map('intval', $ids);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+
+    return array_values(array_diff($ids, array_keys(pg_catalog_closed_products($ids))));
 }
 
 /**

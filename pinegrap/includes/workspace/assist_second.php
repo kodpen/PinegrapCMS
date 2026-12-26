@@ -240,7 +240,11 @@ function ws_assist_second_line($verdict)
         return lang('Second pair of eyes: looking');
     }
 
-    return !empty($verdict['ok']) ? lang('Second pair of eyes: suitable')
+    if (!empty($verdict['ok'])) {
+        return lang('Second pair of eyes: suitable');
+    }
+
+    return ((string) ($verdict['reason'] ?? '') === '') ? lang('Second pair of eyes: not suitable')
         : lang(array('string' => 'Second pair of eyes: not suitable · "{var:1}"', 'vars' => (string) ($verdict['reason'] ?? '')));
 }
 
@@ -893,7 +897,9 @@ function ws_assist_second_card($card, $job)
             continue;
         }
 
-        $card['rows'][$index]['line'] = trim((string) $row['line'] . (((string) $row['line'] !== '') ? ' · ' : '') . ws_assist_second_line($verdict));
+        if (empty($row['closed'])) {
+            $card['rows'][$index]['line'] = trim((string) $row['line'] . (((string) $row['line'] !== '') ? ' · ' : '') . ws_assist_second_line($verdict));
+        }
 
         if (is_array($verdict) && empty($verdict['ok']) && in_array('diff', (array) $row['buttons'], true)) {
             $card['foot']['approve'] -= in_array('apply', (array) $row['buttons'], true) ? 1 : 0;

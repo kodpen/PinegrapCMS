@@ -222,7 +222,7 @@ function pg_fv_offline_folder_ids($bin_ids, $draft_id, $workspace_id = 0)
 // it to other visitors, and the list named it with a link that did not open.
 // The DKIM signing key, which older installations registered in a public
 // folder, is never served (get_file.php) and is left out the same way. So is
-// a panel team chat attachment ($chat: the chat tables exist,
+// a chat attachment ($chat: the chat's attachment column exists,
 // pg_fv_chat_ready()): it is stored with attachment = 0 in the chat upload
 // folder, the public top folder by default, and get_file.php opens it only
 // for the conversation's sides.
@@ -230,7 +230,6 @@ function pg_fv_files_sql($folder_id, $chat = false)
 {
     $not_chat = $chat
         ? " AND (id NOT IN (SELECT m.attachment_file_id FROM chat_messages m
-            INNER JOIN chat_conversations c ON c.id = m.conversation_id AND c.channel = 'backend'
             WHERE m.attachment_file_id > 0))"
         : '';
     return "SELECT name, description, design
@@ -239,15 +238,14 @@ function pg_fv_files_sql($folder_id, $chat = false)
         ORDER BY name ASC";
 }
 
-// Whether the panel chat's attachment column exists, so pg_fv_files_sql()
+// Whether the chat's attachment column exists, so pg_fv_files_sql()
 // may ask it; before it the query would fail and list no file at all.
 function pg_fv_chat_ready()
 {
     static $ready = null;
     if ($ready === null) {
         $ready = function_exists('pg_schema_has')
-            && pg_schema_has('chat_messages', 'attachment_file_id')
-            && pg_schema_has('chat_conversations', 'channel');
+            && pg_schema_has('chat_messages', 'attachment_file_id');
     }
     return $ready;
 }

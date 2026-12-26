@@ -25,7 +25,6 @@ module: submitted_form_list, list_excel
 - An invoice takes one delivery note, so the notes of a month stay "Not yet invoiced" beside a typed invoice.
 - Return an Invoice starts with everything that is left on each line: one short box on a long invoice means emptying the other lines.
 - An order put on the account waits for its payment before it is picked (`commerce/cash-on-delivery-pick-pack.md`).
-- A pick wave and Pack name the person, not the firm.
 - No percentage raises the agreed prices of all accounts.
 - A delivery may be asked for a day the method does not go out (`commerce/cake-shop-new-year-hunt.md`). The classic express order page shows no tax before the address is posted, by decision (`commerce/express-order-tax-address.md`).
 

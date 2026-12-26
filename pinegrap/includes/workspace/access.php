@@ -80,11 +80,77 @@ function ws_enabled()
 }
 
 /**
+ * The key an account's answer is kept under in a cache of this request: a
+ * new one once the account is asked again (ws_person_ask_again()), and one of
+ * its own while a step is carried (ws_request_carry()), so the answer of
+ * before is not found. Pure but for the two.
+ *
+ * @param int $user_id
+ * @return string
+ */
+function ws_person_key($user_id)
+{
+    return (int) $user_id . '.' . (int) ($GLOBALS['ws_person_rounds'][(int) $user_id] ?? 0) . (empty($GLOBALS['ws_request_carried']) ? '' : 'c');
+}
+
+/**
+ * Lets the answers kept about one account go, so that each function that
+ * keeps one (its rights, its channels, the departments it leads) reads it
+ * anew when it is asked next. The rights of other people stay. A run that
+ * goes on for minutes calls it before each step (request_place.php); a
+ * screen never does.
+ *
+ * An answer kept about a record (a note's lock, a channel held for a screen,
+ * the shares of a flow, whether an assistant is on) is read anew as well:
+ * ws_person_asks counts the calls for the caches that hold one.
+ *
+ * @param int $user_id
+ */
+function ws_person_ask_again($user_id)
+{
+    $GLOBALS['ws_person_rounds'][(int) $user_id] = (int) ($GLOBALS['ws_person_rounds'][(int) $user_id] ?? 0) + 1;
+    $GLOBALS['ws_person_asks'] = (int) ($GLOBALS['ws_person_asks'] ?? 0) + 1;
+
+    $held = &ws_channel_rows_held();
+    $held = array();
+}
+
+/**
+ * Carries a step of an assistant's request or of a flow's run. Meanwhile
+ * the session that carries it gives its inspections to nobody
+ * (ws_audit_open()).
+ *
+ * @param callable $step
+ * @return mixed what $step returns
+ */
+function ws_request_carry($step)
+{
+    $GLOBALS['ws_request_carried'] = (int) ($GLOBALS['ws_request_carried'] ?? 0) + 1;
+
+    try {
+        return $step();
+    } finally {
+        $GLOBALS['ws_request_carried']--;
+    }
+}
+
+/**
+ * Whether a request or a run takes a step now (ws_request_carry()).
+ *
+ * @return bool
+ */
+function ws_request_carried()
+{
+    return (int) ($GLOBALS['ws_request_carried'] ?? 0) > 0;
+}
+
+/**
  * The rights of one account in the workspace.
  *
  * $user is the array validate_user() or pg_load_user_row() returns; any right
  * it does not carry is read from the table. The answer is cached per account
- * for the request.
+ * for the request, or until the account is asked again
+ * (ws_person_ask_again()).
  *
  * @param array $user
  * @return array id, role, member, assign, board, settings, replies
@@ -94,9 +160,10 @@ function ws_rights($user)
     static $cache = array();
 
     $id = (int) ($user['id'] ?? 0);
+    $key = ws_person_key($id);
 
-    if (isset($cache[$id])) {
-        return $cache[$id];
+    if (isset($cache[$key])) {
+        return $cache[$key];
     }
 
     $role = (int) ($user['role'] ?? 3);
@@ -112,7 +179,7 @@ function ws_rights($user)
     );
 
     if (($id <= 0) || !ws_ready()) {
-        return $cache[$id] = $rights;
+        return $cache[$key] = $rights;
     }
 
     if (!array_key_exists('manage_workspace', $user)) {
@@ -126,7 +193,7 @@ function ws_rights($user)
 
     // A profile can take a staff account out of the team - an agency designer
     // who only ever touches the page styles has no business in its channels.
-    $excluded = ((int) db_value("SELECT excluded FROM ws_profiles WHERE user_id = '" . $id . "'") === 1);
+    $excluded = ((int) ($user['workspace_excluded'] ?? db_value("SELECT excluded FROM ws_profiles WHERE user_id = '" . $id . "'")) === 1);
 
     if ($role < 3) {
         $member = ws_rights_is_member($role, 0, $excluded);
@@ -136,7 +203,7 @@ function ws_rights($user)
         $rights['settings'] = $member;
         $rights['replies'] = ws_rights_team_replies($role, $member, 0);
 
-        return $cache[$id] = $rights;
+        return $cache[$key] = $rights;
     }
 
     if (ws_rights_is_member($role, $user['manage_workspace'] ?? 0, $excluded)) {
@@ -155,7 +222,7 @@ function ws_rights($user)
         $rights['replies'] = ws_rights_team_replies($role, true, $user['manage_workspace_replies'] ?? 0);
     }
 
-    return $cache[$id] = $rights;
+    return $cache[$key] = $rights;
 }
 
 /**
@@ -254,6 +321,40 @@ function ws_rights_for_id($user_id)
 }
 
 /**
+ * ws_rights_for_id() for several accounts, in one query: ws_rights() is
+ * handed what it would read for each and decides as ever.
+ *
+ * @param int[] $user_ids
+ * @return array user id => rights; an account that is not there has none
+ */
+function ws_rights_for_ids($user_ids)
+{
+    $out = array();
+
+    foreach ((array) $user_ids as $user_id) {
+        if ((int) $user_id > 0) {
+            $out[(int) $user_id] = null;
+        }
+    }
+
+    if ($out && ws_ready()) {
+        foreach ((array) db_items("SELECT u.user_id AS id, u.user_role AS role, u.manage_workspace, u.manage_workspace_assign, u.manage_workspace_board,
+                u.manage_workspace_settings" . (ws_team_replies_column() ? ', u.manage_workspace_replies' : '') . ", COALESCE(p.excluded, 0) AS workspace_excluded
+            FROM user u
+            LEFT JOIN ws_profiles p ON p.user_id = u.user_id
+            WHERE u.user_id IN (" . implode(',', array_keys($out)) . ")") as $row) {
+            $out[(int) $row['id']] = ws_rights($row);
+        }
+    }
+
+    foreach ($out as $user_id => $rights) {
+        $out[$user_id] = $rights ?? ws_rights(array('id' => 0));
+    }
+
+    return $out;
+}
+
+/**
  * The departments in use an account leads: whose people it may give work to,
  * whose board and plan it reads and changes. An archived department gives its
  * lead no rights over people; its own tasks stay with the lead
@@ -267,14 +368,15 @@ function ws_lead_departments($user_id)
     static $cache = array();
 
     $user_id = (int) $user_id;
+    $key = ws_person_key($user_id);
 
-    if (!isset($cache[$user_id])) {
-        $cache[$user_id] = array_map('intval', (array) db_values("SELECT m.department_id FROM ws_department_members m
+    if (!isset($cache[$key])) {
+        $cache[$key] = array_map('intval', (array) db_values("SELECT m.department_id FROM ws_department_members m
             INNER JOIN ws_departments d ON d.id = m.department_id
             WHERE m.user_id = '" . $user_id . "' AND m.is_lead = 1 AND d.archived = 0"));
     }
 
-    return $cache[$user_id];
+    return $cache[$key];
 }
 
 /**
@@ -290,13 +392,14 @@ function ws_lead_task_departments($user_id)
     static $cache = array();
 
     $user_id = (int) $user_id;
+    $key = ws_person_key($user_id);
 
-    if (!isset($cache[$user_id])) {
-        $cache[$user_id] = array_map('intval', (array) db_values("SELECT department_id FROM ws_department_members
+    if (!isset($cache[$key])) {
+        $cache[$key] = array_map('intval', (array) db_values("SELECT department_id FROM ws_department_members
             WHERE user_id = '" . $user_id . "' AND is_lead = 1"));
     }
 
-    return $cache[$user_id];
+    return $cache[$key];
 }
 
 /**
@@ -333,6 +436,11 @@ function ws_channel($channel_id)
         return $held[(int) $channel_id];
     }
 
+    // Looked for with others, and not there.
+    if (ws_row_ahead('channel', $channel_id) === null) {
+        return null;
+    }
+
     $row = db_item("SELECT * FROM ws_channels WHERE id = '" . (int) $channel_id . "'");
 
     return is_array($row) ? $row : null;
@@ -349,6 +457,34 @@ function &ws_channel_rows_held()
     static $rows = array();
 
     return $rows;
+}
+
+/**
+ * The rows read ahead of a list of inbox lines (rows_ahead.php):
+ * kind => (id => row, null for one that is not there); empty otherwise.
+ *
+ * @return array by reference
+ */
+function &ws_rows_ahead_store()
+{
+    static $store = array();
+
+    return $store;
+}
+
+/**
+ * One row read ahead.
+ *
+ * @param string $kind
+ * @param int    $id
+ * @return mixed|false the row, null when it was asked for and is not there,
+ *                     false when it was not read ahead: the caller reads it
+ */
+function ws_row_ahead($kind, $id)
+{
+    $store = &ws_rows_ahead_store();
+
+    return (isset($store[$kind]) && array_key_exists((int) $id, $store[$kind])) ? $store[$kind][(int) $id] : false;
 }
 
 /**
@@ -383,18 +519,19 @@ function ws_channels_by_ids($channel_ids)
 }
 
 /**
- * Reads the channels a screen is about to ask one by one, and the account's
- * membership in each, in two queries: ws_channel() and
+ * Reads the channels a screen is about to ask one by one, and the
+ * membership of the account (or of several) in each, in two queries: ws_channel() and
  * ws_channel_membership() then answer from them. Only for a request that
  * changes no channel, since a held row is not read again.
  *
- * @param int[] $channel_ids
- * @param int   $user_id
+ * @param int[]     $channel_ids
+ * @param int|int[] $user_ids
  * @return void
  */
-function ws_channels_hold($channel_ids, $user_id)
+function ws_channels_hold($channel_ids, $user_ids)
 {
-    $rows = ws_channels_by_ids($channel_ids);
+    $user_ids = array_map('intval', (array) $user_ids);
+    $rows = $user_ids ? ws_channels_by_ids($channel_ids) : array();
 
     if (!$rows) {
         return;
@@ -407,20 +544,22 @@ function ws_channels_hold($channel_ids, $user_id)
     $prefix = (int) ($GLOBALS['ws_membership_generation'] ?? 0) . ':';
 
     // A channel the account is not in has no row: held as none.
-    foreach (array_keys($rows) as $channel_id) {
-        $members[$prefix . $channel_id . ':' . (int) $user_id] = null;
+    foreach ($user_ids as $user_id) {
+        foreach (array_keys($rows) as $channel_id) {
+            $members[$prefix . $channel_id . ':' . ws_person_key($user_id)] = null;
+        }
     }
 
     foreach ((array) db_items("SELECT * FROM ws_channel_members
-        WHERE user_id = '" . (int) $user_id . "' AND channel_id IN (" . implode(',', array_keys($rows)) . ")") as $row) {
-        $members[$prefix . (int) $row['channel_id'] . ':' . (int) $user_id] = $row;
+        WHERE user_id IN (" . implode(',', $user_ids) . ") AND channel_id IN (" . implode(',', array_keys($rows)) . ")") as $row) {
+        $members[$prefix . (int) $row['channel_id'] . ':' . ws_person_key($row['user_id'])] = $row;
     }
 }
 
 /**
  * The membership rows read in this request.
  *
- * @return array "generation:channel:account" => row or null, by reference
+ * @return array "generation:channel:ws_person_key()" => row or null, by reference
  */
 function &ws_channel_membership_rows()
 {
@@ -442,7 +581,7 @@ function ws_channel_membership($channel_id, $user_id)
 
     // The generation moves whenever the request changes a membership, so a
     // row written a moment ago is never answered from before it existed.
-    $key = (int) ($GLOBALS['ws_membership_generation'] ?? 0) . ':' . (int) $channel_id . ':' . (int) $user_id;
+    $key = (int) ($GLOBALS['ws_membership_generation'] ?? 0) . ':' . (int) $channel_id . ':' . ws_person_key($user_id);
 
     if (!array_key_exists($key, $cache)) {
         $row = db_item("SELECT * FROM ws_channel_members
@@ -463,24 +602,37 @@ function ws_channel_membership_forget()
 }
 
 /**
- * Has this session opened a private channel for inspection?
+ * Has this person opened a private channel for inspection?
  *
  * An administrator does not read private channels in passing. Opening one is
  * a deliberate act that leaves a line in the channel itself and in the
  * activity log (ws_channel_audit_open()); the session then remembers it for
  * as long as it lasts.
  *
+ * It counts for the session's own person, in a page: nobody else read for in
+ * the same call has it, and a request's viewer (ws_ai_viewer()) never does,
+ * whoever's browser carries the request.
+ *
  * A channel a member of staff is in is never open to inspection by another:
  * staff read the private rooms of the people they are responsible for, not
  * each other's. The answer follows the membership as it is now, so a room
  * opened for inspection closes again when a member of staff joins it.
  *
- * @param int $channel_id
+ * @param int   $channel_id
+ * @param array $viewer
  * @return bool
  */
-function ws_audit_open($channel_id)
+function ws_audit_open($channel_id, $viewer)
 {
-    return !empty($_SESSION['software']['ws_audit'][(int) $channel_id]) && !ws_channel_has_staff($channel_id);
+    $id = (int) ($viewer['id'] ?? 0);
+
+    if (($id <= 0) || ((int) ($viewer['role'] ?? 3) >= 3) || !empty($viewer['of_request']) || ws_request_carried()) {
+        return false;
+    }
+
+    return ((int) ($_SESSION['sessionuserid'] ?? 0) === $id)
+        && !empty($_SESSION['software']['ws_audit'][(int) $channel_id])
+        && !ws_channel_has_staff($channel_id);
 }
 
 /**
@@ -494,7 +646,7 @@ function ws_channel_has_staff($channel_id)
     static $cache = array();
 
     $channel_id = (int) $channel_id;
-    $generation = $GLOBALS['ws_membership_generation'] ?? 0;
+    $generation = (int) ($GLOBALS['ws_membership_generation'] ?? 0) . '.' . (int) ($GLOBALS['ws_person_asks'] ?? 0);
 
     if (!isset($cache[$channel_id]) || ($cache[$channel_id][0] !== $generation)) {
         $count = (int) db_value("SELECT COUNT(*) FROM ws_channel_members m
@@ -575,12 +727,13 @@ function ws_can_read_channel($rights, $channel)
         return true;
     }
 
-    return ($rights['role'] < 3) && ws_audit_open($channel['id']);
+    return ($rights['role'] < 3) && ws_audit_open($channel['id'], $rights);
 }
 
 /**
- * Reads the person's membership of the private channels among these rows in
- * one query, before ws_can_read_channel() asks it for each of them.
+ * Reads the person's membership of the channels among these rows that it
+ * opens (private ones, a guest's, a mailbox's room) in one query, before
+ * ws_can_read_channel() asks it for each of them.
  *
  * @param array   $rights
  * @param array[] $channels ws_channels rows
@@ -589,11 +742,11 @@ function ws_channels_can_read_ahead($rights, $channels)
 {
     $rows = &ws_channel_membership_rows();
     $prefix = (int) ($GLOBALS['ws_membership_generation'] ?? 0) . ':';
-    $suffix = ':' . (int) ($rights['id'] ?? 0);
+    $suffix = ':' . ws_person_key($rights['id'] ?? 0);
     $wanted = array();
 
     foreach (empty($rights['member']) ? array() : (array) $channels as $channel) {
-        if (is_array($channel) && ((string) $channel['kind'] === 'private') && !array_key_exists($prefix . (int) $channel['id'] . $suffix, $rows)) {
+        if (is_array($channel) && in_array((string) $channel['kind'], array('private', 'guest', 'mailbox'), true) && !array_key_exists($prefix . (int) $channel['id'] . $suffix, $rows)) {
             $wanted[(int) $channel['id']] = (int) $channel['id'];
         }
     }
@@ -732,6 +885,12 @@ function ws_can_manage_channel($rights, $channel)
  */
 function ws_task_assignee_ids($task_id)
 {
+    $ahead = ws_row_ahead('task_people', $task_id);
+
+    if ($ahead !== false) {
+        return $ahead;
+    }
+
     return array_map('intval', (array) db_values("SELECT user_id FROM ws_task_assignees
         WHERE task_id = '" . (int) $task_id . "' ORDER BY assigned_at, user_id"));
 }
@@ -1178,25 +1337,135 @@ function ws_unread_hidden_condition($ready, $user_id, $alias = '')
 // here, so the panel frame finds it without the module.
 
 /**
- * The assistants a person has a talk with, by the tag ws_ai_requests.agent
- * uses: Pinegrap AI and Claude. Pure.
+ * The two assistants the product itself brings, by the tag
+ * ws_ai_requests.agent uses: Pinegrap AI and Claude. Read only where a model
+ * assistant has no part; what lists a talk's assistants asks
+ * ws_talk_assistants(). Pure.
  *
  * @return string[]
  */
-function ws_talk_assistants()
+function ws_talk_assistants_own()
 {
     return array('ai', 'claude');
 }
 
 /**
- * Is the tag one of ws_talk_assistants()? Pure.
+ * The assistants a person can talk with, by the tag ws_ai_requests.agent
+ * uses: Pinegrap AI, Claude, then every active model assistant whose test
+ * holds ("model:<id>"). The one list the Assistant column, the Workspace's
+ * Assistants group, a note's question and the daily digest read. The two
+ * first are listed whether or not they are switched on
+ * (ws_talk_assistant_on()).
+ *
+ * @return string[]
+ */
+function ws_talk_assistants()
+{
+    return array_merge(ws_talk_assistants_own(), array_keys(ws_talk_model_rows()));
+}
+
+/**
+ * The model assistants a person can talk with, by handle. One query, and
+ * none while no model assistant passed its test (ws_model_test_passed());
+ * read anew when a running request asks its rights again.
+ *
+ * @return array[] "model:<id>" => id, handle, name, avatar, app_id
+ */
+function ws_talk_model_rows()
+{
+    static $rows = null;
+    static $read_at = 0;
+
+    $asks = (int) ($GLOBALS['ws_person_asks'] ?? 0);
+
+    if (($rows !== null) && ($read_at === $asks)) {
+        return $rows;
+    }
+
+    $rows = array();
+    $read_at = $asks;
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test.php');
+
+    if (!ws_model_test_passed('') || !pg_schema_has('ws_agents', 'door_secret_sealed')) {
+        return $rows;
+    }
+
+    foreach ((array) db_items("SELECT id, handle, name, avatar, app_id FROM ws_agents
+        WHERE kind = 'model' AND status = 'active' AND app_id > 0 ORDER BY handle") as $row) {
+        $key = 'model:' . (int) $row['id'];
+
+        if (ws_model_test_passed($key)) {
+            $rows[$key] = $row;
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * The model assistant a talk's tag names. Pure.
+ *
+ * @param string $assistant ws_channels.assistant
+ * @return int ws_agents.id; 0 for any other tag
+ */
+function ws_talk_model_id($assistant)
+{
+    return preg_match('/^model:([1-9][0-9]{0,9})$/D', (string) $assistant, $match) ? (int) $match[1] : 0;
+}
+
+/**
+ * Is the tag one a talk may carry: Pinegrap AI's, Claude's or a model
+ * assistant's? Says nothing of whether it can be asked now
+ * (ws_talk_assistant_on()): the talk of a removed one keeps its tag. Pure.
  *
  * @param string $assistant
  * @return bool
  */
 function ws_talk_assistant_known($assistant)
 {
-    return in_array((string) $assistant, ws_talk_assistants(), true);
+    return in_array((string) $assistant, ws_talk_assistants_own(), true) || (ws_talk_model_id($assistant) > 0);
+}
+
+/**
+ * Why the talk of a model assistant takes no new line: '' while it can be
+ * asked, and for the two others, whose talk closes with them.
+ *
+ * @param string $assistant ws_channels.assistant
+ * @return string
+ */
+function ws_talk_closed_reason($assistant)
+{
+    $id = ws_talk_model_id($assistant);
+
+    if (($id === 0) || ws_talk_assistant_on($assistant)) {
+        return '';
+    }
+
+    $row = pg_schema_has('ws_agents', 'door_secret_sealed')
+        ? db_item("SELECT status, app_id FROM ws_agents WHERE id = '" . $id . "' AND kind = 'model'") : null;
+
+    return ws_talk_closed_sentence($row ? (array) $row : null);
+}
+
+/**
+ * The sentence of ws_talk_closed_reason() from the assistant's row. Pure but
+ * for lang().
+ *
+ * @param array|null $row status, app_id; null for one that was removed
+ * @return string
+ */
+function ws_talk_closed_sentence($row)
+{
+    if (!$row) {
+        return lang('This assistant was removed. The conversation stays here to read; nothing new can be asked.');
+    }
+
+    if (((string) $row['status'] !== 'active') || ((int) $row['app_id'] <= 0)) {
+        return lang('This assistant is switched off. The conversation stays here to read; nothing new can be asked.');
+    }
+
+    return lang('This assistant has to pass its test again. The conversation stays here to read; nothing new can be asked until then.');
 }
 
 /**
@@ -1230,16 +1499,22 @@ function ws_channel_is_assistant_talk($channel)
 }
 
 /**
- * Is the assistant switched on in Site Settings: Pinegrap AI's or Claude's
- * own switch on the config row. Read here rather than through the module's
- * ws_ai_config() / ws_claude_config(), which the panel frame does not load.
+ * Can the assistant be asked now: Pinegrap AI's or Claude's own switch on
+ * the config row, or a model assistant's place in ws_talk_model_rows(). The
+ * switches are read here rather than through the module's ws_ai_config() /
+ * ws_claude_config(), which the panel frame does not load.
  *
- * @param string $assistant ai | claude
+ * @param string $assistant ai | claude | model:<id>
  * @return bool
  */
 function ws_talk_assistant_on($assistant)
 {
     static $row = null;
+    static $read_at = 0;
+
+    if (ws_talk_model_id($assistant) > 0) {
+        return isset(ws_talk_model_rows()[(string) $assistant]);
+    }
 
     $column = array('ai' => 'ws_ai_enabled', 'claude' => 'ws_claude_enabled')[(string) $assistant] ?? '';
 
@@ -1247,7 +1522,10 @@ function ws_talk_assistant_on($assistant)
         return false;
     }
 
-    if ($row === null) {
+    $asks = (int) ($GLOBALS['ws_person_asks'] ?? 0);
+
+    if (($row === null) || ($read_at !== $asks)) {
+        $read_at = $asks;
         $names = array_values(array_filter(array('ws_ai_enabled', 'ws_claude_enabled'), function ($name) {
             return pg_schema_has('config', $name);
         }));
@@ -1282,27 +1560,29 @@ function ws_user_may_use_assistants($user)
         return false;
     }
 
+    $key = ws_person_key($user_id);
+
     // A row that carries the column says it without a query, and the
     // answer is kept: a later question by the id alone asks none either.
     if ($stored !== null) {
-        $cache[$user_id] = ws_assistants_right_verdict(true, $stored);
+        $cache[$key] = ws_assistants_right_verdict(true, $stored);
 
-        return $cache[$user_id];
+        return $cache[$key];
     }
 
-    if (array_key_exists($user_id, $cache)) {
-        return $cache[$user_id];
+    if (array_key_exists($key, $cache)) {
+        return $cache[$key];
     }
 
     if (!pg_schema_has('user', 'use_assistants')) {
         return ws_assistants_right_verdict(false, null);
     }
 
-    if (!array_key_exists($user_id, $cache)) {
-        $cache[$user_id] = ws_assistants_right_verdict(true, db_value("SELECT use_assistants FROM user WHERE user_id = '" . $user_id . "'"));
+    if (!array_key_exists($key, $cache)) {
+        $cache[$key] = ws_assistants_right_verdict(true, db_value("SELECT use_assistants FROM user WHERE user_id = '" . $user_id . "'"));
     }
 
-    return $cache[$user_id];
+    return $cache[$key];
 }
 
 /**
@@ -1338,7 +1618,8 @@ function ws_assistants_off_note()
  *
  * @param bool $team    the reader is of the team
  * @param bool $may_use ws_user_may_use_assistants() of the reader
- * @param bool $on      ws_talk_assistant_on() of the talk's assistant
+ * @param bool $on      ws_talk_assistant_on() of the talk's assistant; true
+ *                      for a model assistant's, whose talk stays readable
  * @param bool $by_app  an application calls
  * @param bool $own     the reader is the talk's one person
  * @return bool
@@ -1422,15 +1703,18 @@ function ws_talk_can_read($rights, $channel)
     $answering = ((int) ($channel['id'] ?? 0) > 0) && (ws_talk_answer_reach() === (int) $channel['id']);
     $by_app = !$answering && !ws_direct_api_caller_passes($app, $own_session, ws_talk_api_reach());
     $me = (int) $rights['id'];
+    $assistant = (string) ($channel['assistant'] ?? '');
 
     return ws_talk_read_verdict(!empty($rights['member']), ws_user_may_use_assistants($me),
-        ws_talk_assistant_on((string) ($channel['assistant'] ?? '')), $by_app,
+        (ws_talk_model_id($assistant) > 0) || ws_talk_assistant_on($assistant), $by_app,
         // Its person made it and is its one member.
         ($me > 0) && ((int) ($channel['created_by'] ?? 0) === $me) && (bool) ws_channel_membership((int) $channel['id'], $me));
 }
 
 /**
  * May this person write in the talk with an assistant (ws_can_post_channel())?
+ * Nobody writes in one whose assistant cannot be asked any more
+ * (ws_talk_closed_reason()).
  *
  * @param array $rights
  * @param array $channel ws_channels row of kind assistant
@@ -1438,5 +1722,6 @@ function ws_talk_can_read($rights, $channel)
  */
 function ws_talk_can_post($rights, $channel)
 {
-    return ws_talk_post_verdict(ws_talk_can_read($rights, $channel), (int) ($channel['archived_at'] ?? 0) > 0);
+    return ws_talk_post_verdict(ws_talk_can_read($rights, $channel) && ws_talk_assistant_on((string) ($channel['assistant'] ?? '')),
+        (int) ($channel['archived_at'] ?? 0) > 0);
 }

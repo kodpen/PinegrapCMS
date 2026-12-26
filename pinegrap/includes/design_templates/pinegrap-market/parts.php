@@ -325,7 +325,7 @@ $market_promises = array(
     array('icon' => 'bi-basket', 'title' => lang('One cart for every shop'), 'text' => lang('Buy from several makers and pay once; we send it all.')),
     array('icon' => 'bi-hand-thumbs-up', 'title' => lang('Makers chosen by hand'), 'text' => lang('We meet every maker and see their work before their shop opens.')),
     array('icon' => 'bi-truck', 'title' => lang('Tracked delivery'), 'text' => lang('Every order is packed with care and tracked to your door.')),
-    array('icon' => 'bi-arrow-counterclockwise', 'title' => lang('30 days to return'), 'text' => lang('Not right? Send it back within 30 days, whichever shop it came from.')),
+    array('icon' => 'bi-arrow-counterclockwise', 'title' => lang('Easy returns'), 'text' => lang('Not right? Send it back, whichever shop it came from.')),
 );
 
 // How the market works, in the order the how-it-works page tells it.
@@ -342,7 +342,7 @@ $market_steps = array(
 $notice = function () use ($el, $icon, $span, $link) {
     return $el('p', 'd-flex align-items-center gap-2 mb-0', lang('Notice'), array(
         $icon('bi-truck', 'text-primary'),
-        $span(lang('One cart for every shop, tracked delivery and 30 days to return.'), '', lang('Text')),
+        $span(lang('One cart for every shop, tracked delivery and easy returns.'), '', lang('Text')),
         $link(lang('How it works'), '{{page:how_it_works}}', 'link-primary fw-semibold text-nowrap'),
     ));
 };
@@ -897,7 +897,7 @@ $messages = function ($class = '') {
 // visitor. $w: the words (title, empty, heading, label, sign_in, submit,
 // watch_box, follow, unfollow, close, reopen), reply (each comment can be
 // answered and shared), watch (the boxes to follow the thread).
-$comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, $bind, $show_when, $loop, $widget_root, $messages) {
+$comment_thread = function ($w) use ($el, $heading, $para, $link, $image, $span, $attr, $bind, $show_when, $loop, $widget_root, $messages) {
     $actions = array();
     if ($w['reply']) {
         $actions[] = $link(lang('Reply'), '#', 'link-primary', array(), array('_bindings' => array('action' => 'comment_reply')));
@@ -929,6 +929,10 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
                 $el('p', 'mb-0 pg-hide-if-empty', lang('Quoted text'), array(), array('text' => lang('Quoted text'), '_bindings' => array('text' => '__comment_quote'))),
             ), $show_when('comment_has_quote')),
             $el('div', 'mt-2', lang('Message'), array(), array('text' => lang('Comment text'), '_bindings' => array('text' => '__comment_message_html'))),
+            $el('div', 'mt-3', lang('Photo'), array(
+                $image('', lang('Photo'), 'img-thumbnail', array('loading' => 'lazy', 'maxWidth' => '160px', 'maxHeight' => '160px',
+                    '_bindings' => array('src' => '__comment_file_url'))),
+            ), $show_when('comment_has_image')),
             $el('p', 'small mt-3 mb-0', lang('Attachment'), array(
                 $link('file.pdf', '#', 'me-2', array(), array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__comment_file_url', 'text' => '__comment_file_name'))),
                 $span('12 KB', 'text-body-secondary', lang('Value'), $bind('__comment_file_size')),

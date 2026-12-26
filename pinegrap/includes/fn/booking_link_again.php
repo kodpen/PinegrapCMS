@@ -37,7 +37,7 @@ function pg_booking_link_again_open($row, $key, $now)
     return ((string) $key !== '')
         && ((string) ($row['status'] ?? '') === 'confirmed')
         && ((int) ($row['start_at'] ?? 0) > (int) $now)
-        && (trim((string) ($row['email'] ?? '')) !== '');
+        && (trim(pg_privacy_shown_address($row['email'] ?? '')) !== '');
 }
 
 /**
@@ -127,6 +127,9 @@ function pg_booking_link_again_send($id, $now)
             'contact_id'          => pg_contact_of_person($row['email'], $row['name'] ?? '', (int) ($row['user_id'] ?? 0)),
             'email_address'       => trim((string) $row['email']),
             'email_address_first' => true,
+            'words'               => function ($profile) {
+                return pg_booking_mail_words_read('booking_confirmed', $profile);
+            },
             'body'                => function ($body) use ($context) {
                 return pg_booking_mail_body($body, $context['closed'], $context['contact']);
             },

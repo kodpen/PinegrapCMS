@@ -206,7 +206,7 @@ function test_music_press_booking_form()
 		'__new_account_set_password_url', 'has_set_password_link', 'has_new_account', 'record_found', 'record_not_found', 'submitted_this_session');
 	foreach (array('booking_detail', 'my_bookings_list', 'staff_bookings_list', 'email_booking_admin', 'email_booking_client') as $key) {
 		foreach (_test_mupr_tokens($d['widgets'][$key]['tree']) as $t) {
-			pg_assert_true(isset($c[$t]) || in_array($t, $own, true), "$key reads $t, a field of the enquiry");
+			pg_assert_true(isset($c[preg_replace('/__file_name$/', '', $t)]) || in_array($t, $own, true), "$key reads $t, a field of the enquiry");
 		}
 		if ($key !== 'my_bookings_list' && $key !== 'staff_bookings_list') {
 			pg_assert_same('{{tab:booking}}', $d['widgets'][$key]['config']['custom_form_page_id'], "$key reads the enquiries");

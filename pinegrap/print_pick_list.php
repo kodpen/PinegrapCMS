@@ -19,6 +19,7 @@
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_waves.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
 
 $user = validate_user();
@@ -33,22 +34,33 @@ if (!$wave) {
 }
 
 $rows = '';
+$lines = pg_pick_wave_lines($wave['id'], $refunded);
+$addresses = pg_pick_wave_addresses($wave['id']);
+// What is not in the shop, or not paid. A closed wave picks nothing any more.
+$lines = pg_pack_lines_with_states($lines, ($wave['status'] === PG_WAVE_CLOSED) ? array() : pg_pack_line_states(array_column(array_filter($addresses, function ($row) {
+    return (int) $row['removed_at'] === 0;
+}), 'ship_to_id')));
 
-foreach (pg_pick_wave_lines($wave['id'], $refunded) as $line) {
+foreach ($lines as $line) {
+    $states = '';
+
+    foreach (pg_pack_state_texts($line['state']) as $text) {
+        $states .= '<div class="state">' . h($text) . '</div>';
+    }
+
     $rows .= '
         <tr>
             <td class="tick"><span class="box"></span></td>
             <td class="bin">' . pg_rtl_isolate(h($line['bin'])) . (($line['location'] !== '') ? '<div class="options">' . pg_rtl_isolate(h($line['location'])) . '</div>' : '') . '</td>
             <td>' . pg_rtl_isolate(h($line['code'])) . '</td>
-            <td>' . pg_rtl_isolate(h($line['name'])) . (($line['options']) ? '<div class="options">' . implode(' · ', array_map('pg_rtl_isolate', array_map('h', $line['options']))) . '</div>' : '') . (($line['refunded'] > 0) ? '<div class="options">' . h(pg_pack_refunded_text($line['refunded'])) . '</div>' : '') . '</td>
-            <td class="units">' . h(pg_format_number($line['units'], 0)) . '</td>
+            <td>' . pg_rtl_isolate(h($line['name'])) . (($line['options']) ? '<div class="options">' . implode(' · ', array_map('pg_rtl_isolate', array_map('h', $line['options']))) . '</div>' : '') . (($line['refunded'] > 0) ? '<div class="options">' . h(pg_pack_refunded_text($line['refunded'])) . '</div>' : '') . $states . '</td>
+            <td class="units">' . h(pg_format_number($line['here'], 0)) . (($line['here'] < $line['units']) ? '<div class="options">' . h(lang(array('string' => 'of {var:1}', 'vars' => array(pg_format_number($line['units'], 0))))) . '</div>' : '') . '</td>
             <td class="units">' . h(pg_format_number($line['addresses'], 0)) . '</td>
         </tr>';
 }
 
 $refunded_text = pg_pick_refunded_text($refunded);
 $orders = '';
-$addresses = pg_pick_wave_addresses($wave['id']);
 $notes = '';
 $noted = array();
 
@@ -96,7 +108,12 @@ echo
         .bin { font-size: 1.4em; font-weight: bold; white-space: nowrap; }
         .units { text-align: right; white-space: nowrap; }
         .options { color: #333333; font-size: .9em; }
+        .state { font-weight: bold; }
         .orders { display: flex; flex-wrap: wrap; gap: 1em 2em; }
+        /* A person and a firm under the bars: a long name wraps, or it would
+           push the next code off its row. */
+        .order { max-width: 100%; }
+        .order > .options { max-width: 22em; overflow-wrap: anywhere; }
         .order-code { height: 60px; }
         /* On a line of its own: a mark beside the bars takes the blank margin a
            scanner needs. */

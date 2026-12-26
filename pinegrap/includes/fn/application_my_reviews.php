@@ -766,7 +766,7 @@ function pg_application_reminders_run($now = null)
             $build = function () use ($program, $reviewer, $ends_at, $now) {
                 return array(
                     pg_application_reminder_subject($program['name'], pg_application_days_left($ends_at, $now)),
-                    lang(array('string' => 'You have {var:1} entries left to review in "{var:2}". The round ends on {var:3}.', 'vars' => array((int) $reviewer['open_reviews'], $program['name'], get_absolute_time(array('timestamp' => $ends_at, 'format' => 'plain_text'))))),
+                    lang(array('string' => 'You have {var:1} applications left to review in "{var:2}". The round ends on {var:3}.', 'vars' => array((int) $reviewer['open_reviews'], $program['name'], get_absolute_time(array('timestamp' => $ends_at, 'format' => 'plain_text'))))),
                 );
             };
             list($subject, $body) = ((int) $reviewer['user_id'] > 0) ? pg_staff_lang($build) : pg_site_lang($build);
@@ -797,7 +797,7 @@ function pg_application_review_pills()
 {
     return array(
         0 => '<span class="pg-pill pg-tone-gray">' . h(lang('To do')) . '</span>',
-        1 => '<span class="pg-pill pg-tone-amber">' . h(lang('Started')) . '</span>',
+        1 => '<span class="pg-pill pg-tone-amber">' . h((lang(array('string' => 'Started (a review)', 'if_known' => true)) ?? lang('Started'))) . '</span>',
         2 => '<span class="pg-pill pg-tone-teal">' . h(lang('Sent')) . '</span>',
     );
 }
@@ -812,7 +812,7 @@ function pg_application_review_pills()
 function pg_application_review_entry_name(array $program, array $row)
 {
     if ($program['blind'] || ((string) $row['reference_code'] === '')) {
-        return lang(array('string' => 'Entry {var:1}', 'vars' => array((int) ($row['entry_id'] ?? $row['id']))));
+        return lang(array('string' => 'Application {var:1}', 'vars' => array((int) ($row['entry_id'] ?? $row['id']))));
     }
 
     return (string) $row['reference_code'];
@@ -864,14 +864,14 @@ function pg_application_review_cards_html(array $programs, callable $url)
         $progress = lang(array('string' => '{var:1} of {var:2} sent', 'vars' => array($program['done'], $program['assigned'])));
         $days = pg_application_review_days_text($program['ends_at']);
         $empty = (($program['assigned'] > 0) && ($program['done'] === $program['assigned']))
-            ? '<p class="pg-text-2 mb-0" role="status">' . h(lang('Every entry given to you is sent. Thank you.')) . '</p>' : '';
+            ? '<p class="pg-text-2 mb-0" role="status">' . h(lang('Every application given to you is sent. Thank you.')) . '</p>' : '';
         $cards .= '<section class="pg-card p-5 mb-5" aria-labelledby="mr_program_' . $program['id'] . '">'
             . '<div class="d-flex flex-wrap align-items-center gap-2"><h2 class="pg-title-section mb-0 flex-grow-1" id="mr_program_' . $program['id'] . '">' . h($program['name']) . '</h2>'
             . (($days !== '') ? '<span class="pg-text-2">' . h($days) . '</span>' : '') . '</div>'
             . '<p class="pg-card-sub mb-3">' . h(lang(array('string' => 'Round {var:1}', 'vars' => array(max(1, $program['round']))))) . ' · ' . h($progress) . '</p>'
             . '<div class="progress mb-5" role="progressbar" aria-label="' . h($progress) . '" aria-valuenow="' . $percent . '" aria-valuemin="0" aria-valuemax="100" style="height:0.5rem"><div class="progress-bar" style="width:' . $percent . '%"></div></div>'
             . $empty
-            . (($rows !== '') ? '<div class="pg-card-inner' . (($empty !== '') ? ' mt-4' : '') . '">' . $rows . '</div>' : '<p class="pg-text-2 mb-0">' . h(lang('No entries were given to you in this round yet.')) . '</p>')
+            . (($rows !== '') ? '<div class="pg-card-inner' . (($empty !== '') ? ' mt-4' : '') . '">' . $rows . '</div>' : '<p class="pg-text-2 mb-0">' . h(lang('No applications were given to you in this round yet.')) . '</p>')
             . '</section>';
     }
 
@@ -949,10 +949,10 @@ function pg_application_review_screen_html(array $mr, $action, $hidden, callable
 
     $conflict = $open ? '<section class="pg-card p-5 mb-5" id="mr_conflict" aria-labelledby="mr_conflict_title" hidden>'
         . '<h2 class="pg-title-section mb-0" id="mr_conflict_title">' . h(lang('I know this applicant')) . '</h2>'
-        . '<p class="pg-card-sub mb-4">' . h(lang('The entry goes to another reviewer and you do not score it. Your reason is kept for the programme\'s managers.')) . '</p>'
+        . '<p class="pg-card-sub mb-4">' . h(lang('The application goes to another reviewer and you do not score it. Your reason is kept for the programme\'s managers.')) . '</p>'
         . '<label class="pg-field-label" for="mr_conflict_reason">' . h(lang('How you know them')) . '</label>'
         . '<textarea class="pg-input mb-4" id="mr_conflict_reason" name="conflict_reason" rows="2" maxlength="500"></textarea>'
-        . '<button type="submit" name="submit_conflict" value="1" class="pg-button pg-button-quiet">' . h(lang('Pass the entry on')) . '</button>'
+        . '<button type="submit" name="submit_conflict" value="1" class="pg-button pg-button-quiet">' . h(lang('Pass the application on')) . '</button>'
         . '</section>' : '';
 
     return '<form id="mr_form" action="' . h($action) . '" method="post">
@@ -961,7 +961,7 @@ function pg_application_review_screen_html(array $mr, $action, $hidden, callable
         <div class="row gy-5 mb-5">
             <div class="col-12 lg:col-7"><section class="pg-card p-5 h-100" aria-labelledby="mr_answers_title">
                 <h2 class="pg-title-section mb-0" id="mr_answers_title">' . h(lang('Answers')) . '</h2>
-                <p class="pg-card-sub mb-4">' . h($program['blind'] ? lang('Blind review: who applied is hidden. Uploaded files show as uploaded.') : lang('The entry as it was sent.')) . '</p>
+                <p class="pg-card-sub mb-4">' . h($program['blind'] ? lang('Blind review: who applied is hidden. Uploaded files show as uploaded.') : lang('The application as it was sent.')) . '</p>
                 <div class="pg-card-inner">' . $answers . '</div>
             </section></div>
             <div class="col-12 lg:col-5"><section class="pg-card p-5 h-100" aria-labelledby="mr_scores_title">
@@ -1038,8 +1038,8 @@ function pg_application_review_post($mr, $liveform, callable $url, $autosave)
         }
 
         $liveform->add_notice(h($conflict['moved']
-            ? lang('The entry went to another reviewer. Your reason is kept for the programme\'s managers.')
-            : lang('The entry was taken off your list. No other reviewer is free for it yet: the programme\'s managers see it.')));
+            ? lang('The application went to another reviewer. Your reason is kept for the programme\'s managers.')
+            : lang('The application was taken off your list. No other reviewer is free for it yet: the programme\'s managers see it.')));
         go($url(0));
     }
 

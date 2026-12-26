@@ -191,9 +191,11 @@ function pg_vendor_api_env()
  *   headers  more "Name: value" lines (Authorization)
  *   json     false for an answer that is not JSON (the release signature,
  *            the package): no Accept line
- *   timeout  seconds for the whole call (default 8; the package takes 120)
+ *   timeout  seconds for the whole call (default 8)
+ *   stall, stall_bytes  pg_curl_run_options()' limit on a transfer that
+ *            stands still (the package, whose timeout is a high ceiling)
  *   cap      bytes the body may have (default 64 KB)
- *   sink     an open file the body is written to (the package)
+ *   sink, accept  pg_curl_run_options()' (the package)
  * @return array
  */
 function pg_vendor_api_options($site, $env, $options)
@@ -232,9 +234,12 @@ function pg_vendor_api_options($site, $env, $options)
         $out['body'] = (string) $options['body'];
     }
 
-    if (isset($options['sink'])) {
-        $out['sink'] = $options['sink'];
+    if (!empty($options['stall'])) {
+        $out['stall'] = (int) $options['stall'];
+        $out['stall_bytes'] = isset($options['stall_bytes']) ? (int) $options['stall_bytes'] : 1024;
     }
+
+    $out += array_intersect_key($options, array('sink' => 1, 'accept' => 1));
 
     return $out;
 }

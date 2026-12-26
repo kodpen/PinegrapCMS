@@ -36,7 +36,8 @@
  *   <input type="date|datetime-local|time" data-pg-date|data-pg-datetime|data-pg-time>
  *                                         a native input stays the hidden store and keeps
  *                                         posting ISO ('2026-10-26', '2026-10-26T17:05',
- *                                         '17:05'); its min and max bound the calendar;
+ *                                         '17:05'); its min and max bound the calendar,
+ *                                         also when a script changes them;
  *                                         without JavaScript it is the native input
  *   <div data-pg-date-selects>            a wrapper of month, day and year selects
  *                                         (start_month, start_day, start_year): the selects
@@ -1015,9 +1016,14 @@
         return label('locale', 'en');
     }
 
-    // Monday first where the screen's picker options say so (Turkish), else
-    // Sunday as the jQuery UI picker had it.
+    // The day the site's settings on the tag of pg_datetime.js name, else the
+    // screen's picker options; without either Monday in Turkish and Sunday in
+    // any other language.
     function firstWeekday(lang) {
+        var own = (window.pgDateTime && window.pgDateTime.firstDay) ? window.pgDateTime.firstDay() : null;
+        if (own !== null) {
+            return own;
+        }
         var o = window.datetimepicker_options;
         if (o && o.firstDay !== undefined) {
             return +o.firstDay || 0;
@@ -1376,7 +1382,24 @@
             }
         };
         el.addEventListener('change', stored);
-        el.pgParts = { box: box, mode: mode, off: function () { el.removeEventListener('change', stored); unwatch(); } };
+        // A script that moves the store's min or max (a designed form's "Not
+        // before this field") moves the calendar's first and last day.
+        var Observer = window.MutationObserver, limits = (Observer && boundsOf(el)) ? new Observer(function () {
+            var b = boundsOf(el);
+            if (b && box.pgCalendar) {
+                box.pgCalendar.control.bound(b.min, b.max);
+            }
+        }) : null;
+        if (limits) {
+            limits.observe(el, { attributes: true, attributeFilter: ['min', 'max'] });
+        }
+        el.pgParts = { box: box, mode: mode, off: function () {
+            el.removeEventListener('change', stored);
+            unwatch();
+            if (limits) {
+                limits.disconnect();
+            }
+        } };
         fillParts(el);
         makeCalendar(el, box, mode, function () {
             return readParts(box.value, mode);

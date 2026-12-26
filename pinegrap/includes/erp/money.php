@@ -53,6 +53,17 @@ if (!defined('ERP_RATE_DECIMALS')) {
 if (!defined('ERP_MAX_BASE_AMOUNT')) {
     define('ERP_MAX_BASE_AMOUNT', 1000000000000000000);
 }
+// The most decimals a person types in an ERP unit price. The only place the
+// limit is told in PHP; priceDecimals in erp_invoice_editor.js is held equal
+// to it by a test.
+if (!defined('ERP_PRICE_DECIMALS')) {
+    define('ERP_PRICE_DECIMALS', 4);
+}
+// A price finer than a hundredth stays below this, in the main unit: its
+// *_fine column counts millionths, and a BIGINT ends at 9.22 trillion units.
+if (!defined('ERP_MAX_FINE_PRICE')) {
+    define('ERP_MAX_FINE_PRICE', 9000000000000);
+}
 
 /**
  * Whether typed text is an amount and nothing else: an optional leading
@@ -79,8 +90,11 @@ function erp_amount_text_valid($text)
  *
  * A currency counted in thousandths writes three digits behind its decimal
  * mark (1.250), so there the site's own mark decides, as pg_parse_amount()
- * reads it. A third decimal other than 0 is dropped here: the caller asks
- * pg_money_fraction_refusal() with the typed text first.
+ * reads it. Any other figure with three or more digits behind a mark that
+ * cannot group thousands (0.085, 12.3456, 1234.567) has decimals too, never
+ * 85.00. A third decimal other than 0 is dropped here: the caller asks
+ * pg_money_fraction_refusal() or erp_price_decimals_refusal() with the typed
+ * text first.
  *
  * @param string|int|float $value
  * @param string|null      $currency  the amount's currency; null for the base
@@ -103,6 +117,10 @@ function erp_kurus($value, $currency = null)
     }
 
     $thousandths = pg_currency_thousandths(($currency === null) ? (defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '') : $currency);
+
+    if (!$thousandths && erp_amount_long_fraction($digits)) {
+        $thousandths = true;
+    }
 
     if ($thousandths) {
         $digits = pg_amount_typed_figure($digits);
@@ -147,6 +165,74 @@ function erp_kurus($value, $currency = null)
     $kurus = ((int) $whole * 100) + (int) $fraction;
 
     return $negative ? -$kurus : $kurus;
+}
+
+/**
+ * Whether three or more digits stand behind the last mark of a figure and
+ * that mark is not the lone one of a figure such as 1.234, which groups
+ * thousands. pg_amount_typed_figure() tells such a figure's decimals from
+ * repeated groups (1,234,567). Pure.
+ *
+ * @param string $digits  Digits, dots and commas alone
+ * @return bool
+ */
+function erp_amount_long_fraction($digits)
+{
+    return (preg_match('/[.,][0-9]{3,}$/D', $digits) === 1) && (preg_match('/^[1-9][0-9]{0,2}[.,][0-9]{3}$/D', $digits) !== 1);
+}
+
+/**
+ * Why a typed price cannot be kept: prices are stored in hundredths, and a
+ * price such as 0.085 a word would lose its last digit. A lone mark that can
+ * group thousands (1.085) does, as erp_kurus() reads it, and is not refused.
+ * '' when nothing is lost. Plain text.
+ *
+ * A box whose price is kept in two columns (erp_price_pair()) passes
+ * ERP_PRICE_DECIMALS and reads the text with erp_price_typed(); a currency
+ * counted in thousandths has no limit of its own there.
+ *
+ * @param string $label     The box's name, for the start of the sentence
+ * @param mixed  $typed     The text of the box
+ * @param string $currency  The price's currency
+ * @param bool   $per_line  Whether a quantity stands beside the price, which
+ *                          a price per 100 or 1,000 can be paired with
+ * @param int    $decimals  The most decimals the price can have
+ * @return string
+ */
+function erp_price_decimals_refusal($label, $typed, $currency, $per_line = false, $decimals = 2)
+{
+    if ($decimals > 2) {
+        $parts = explode('.', erp_price_typed_figure($typed));
+        $fraction = rtrim($parts[1] ?? '', '0');
+
+        if (strlen($fraction) <= $decimals) {
+            return '';
+        }
+
+        $vars = array($label, $parts[0] . pg_number_separators()['decimal'] . $fraction, (int) $decimals);
+
+        return $per_line
+            ? lang(array('string' => '{var:1}: {var:2} has more than {var:3} decimals. Enter the price of 100 or 1,000 and divide the quantity by it.', 'vars' => $vars))
+            : lang(array('string' => '{var:1}: {var:2} has more than {var:3} decimals.', 'vars' => $vars));
+    }
+
+    if (pg_currency_thousandths($currency)) {
+        return pg_money_thousandth_refusal($label, $typed, $currency);
+    }
+
+    $digits = preg_replace('/[^0-9.,]/', '', is_scalar($typed) ? (string) $typed : '');
+    $parts = explode('.', pg_amount_typed_figure($digits));
+    $fraction = rtrim($parts[1] ?? '', '0');
+
+    if (!erp_amount_long_fraction($digits) || (strlen($fraction) <= 2)) {
+        return '';
+    }
+
+    $figure = $parts[0] . pg_number_separators()['decimal'] . $fraction;
+
+    return $per_line
+        ? lang(array('string' => '{var:1}: {var:2} has more than two decimals. Enter the price of 100 or 1,000 and divide the quantity by it.', 'vars' => array($label, $figure)))
+        : lang(array('string' => '{var:1}: {var:2} has more than two decimals.', 'vars' => array($label, $figure)));
 }
 
 /**
@@ -336,9 +422,10 @@ function erp_quantity_unit_html($quantity, $unit_code)
  *
  * @param string|int|float $value
  * @param array|null       $separators  erp_number_separators() when null
+ * @param int              $least       decimals written at least, with zeros
  * @return string
  */
-function erp_decimal_text($value, $separators = null)
+function erp_decimal_text($value, $separators = null, $least = 0)
 {
     $value = trim((string) $value);
 
@@ -355,9 +442,11 @@ function erp_decimal_text($value, $separators = null)
     // UTF-8 that h() prints as nothing.
     $whole = implode($separators['thousands'], array_map('strrev', array_reverse(str_split(strrev($whole), 3))));
     $fraction = rtrim($match[3] ?? '', '0');
+    $nothing = ($whole === '0') && ($fraction === '');
+    $fraction = str_pad($fraction, (int) $least, '0');
     $text = $whole . (($fraction !== '') ? ($separators['decimal'] . $fraction) : '');
 
-    return (($match[1] === '-') && ($text !== '0')) ? ('-' . $text) : $text;
+    return (($match[1] === '-') && !$nothing) ? ('-' . $text) : $text;
 }
 
 /**
@@ -822,6 +911,335 @@ function erp_line_amount_fits($unit_price, $quantity)
     }
 
     return (abs((float) $unit_price) * $quantity) <= ERP_MAX_LINE_AMOUNT;
+}
+
+/**
+ * A decimal text as an exact price: no zeros in front or at the end, a point
+ * for the mark, no "-0" ("0.0850" is "0.085", "1.00" is "1"). Pure.
+ *
+ * An exact price is a text because no number holds every one of them: a
+ * price up to ERP_MAX_LINE_AMOUNT is past an integer in millionths, and a
+ * float has no 0.085.
+ *
+ * @param string $text
+ * @param int    $decimals  the most it can have
+ * @return string|null  null for a text that is no decimal, or has more
+ */
+function erp_price_canonical($text, $decimals)
+{
+    if (preg_match('/^(-?)0*([0-9]+)(?:\.([0-9]*))?$/D', $text, $match) !== 1) {
+        return null;
+    }
+
+    $fraction = rtrim($match[3] ?? '', '0');
+
+    if (strlen($fraction) > $decimals) {
+        return null;
+    }
+
+    $price = $match[2] . (($fraction !== '') ? ('.' . $fraction) : '');
+
+    return (($match[1] === '-') && ($price !== '0')) ? ('-' . $price) : $price;
+}
+
+/**
+ * A float with the fewest decimals that are this float again: 0.085, never
+ * 0.08500000000000001 or 1.0E-5. Pure.
+ *
+ * @param float $value
+ * @return string
+ */
+function erp_price_float_text($value)
+{
+    for ($places = 0; $places <= 10; $places++) {
+        if ((float) sprintf('%.' . $places . 'F', $value) === $value) {
+            return sprintf('%.' . $places . 'F', $value);
+        }
+    }
+
+    return sprintf('%.17F', $value);
+}
+
+/**
+ * A price with a point for its decimal mark and no grouping, as the API, a
+ * file's own format or a line kept as JSON holds it, as an exact price. The
+ * site's separators do not count here: "1.085" is a little over one
+ * everywhere. A box is read with erp_price_typed(). Pure.
+ *
+ * @param mixed $value
+ * @return string|null  null for no decimal, or more than ERP_PRICE_DECIMALS
+ */
+function erp_price_decimal($value)
+{
+    $value = is_float($value) ? erp_price_float_text($value) : $value;
+
+    return (is_string($value) || is_int($value)) ? erp_price_canonical(trim((string) $value), ERP_PRICE_DECIMALS) : null;
+}
+
+/**
+ * The figure of a price box with every decimal typed, read by
+ * pg_amount_typed_figure(): the site's decimal mark settles "1.085". A minus
+ * counts wherever it stands, as erp_kurus() takes it ("€-5").
+ *
+ * @param mixed $typed
+ * @return string  '' without a digit
+ */
+function erp_price_typed_figure($typed)
+{
+    if (is_float($typed)) {
+        return erp_price_float_text($typed);
+    }
+
+    $typed = is_scalar($typed) ? (string) $typed : '';
+    $figure = pg_amount_typed_figure(preg_replace('/[^0-9.,]/', '', $typed));
+
+    return (($figure !== '') && (strpos($typed, '-') !== false)) ? ('-' . $figure) : $figure;
+}
+
+/**
+ * A typed unit price as an exact price; '0' for an empty box. Never rounded:
+ * a figure with more than ERP_PRICE_DECIMALS decimals is null, and
+ * erp_price_decimals_refusal() with that limit says why. The twin is
+ * typedPrice() in assets/js/erp_invoice_editor.js.
+ *
+ * @param mixed $typed  the text of the box; a number is taken as it is
+ * @return string|null  null too for what is no figure (erp_typed_price_ok())
+ */
+function erp_price_typed($typed)
+{
+    if (is_int($typed) || is_float($typed)) {
+        return erp_price_decimal($typed);
+    }
+
+    if (!erp_typed_price_ok($typed)) {
+        return null;
+    }
+
+    $figure = erp_price_typed_figure($typed);
+
+    return ($figure === '') ? '0' : erp_price_canonical($figure, ERP_PRICE_DECIMALS);
+}
+
+/**
+ * The parts of an exact price, null for a text that is none. Six decimals at
+ * most: what the *_fine columns count. Pure.
+ *
+ * @param mixed $price
+ * @return array|null  sign ('' or '-'), whole, fraction (digits, no zeros at
+ *                     the end)
+ */
+function erp_price_parts($price)
+{
+    $price = is_scalar($price) ? erp_price_canonical((string) $price, 6) : null;
+
+    if ($price === null) {
+        return null;
+    }
+
+    $parts = explode('.', ltrim($price, '-'));
+
+    return array('sign' => ($price[0] === '-') ? '-' : '', 'whole' => $parts[0], 'fraction' => $parts[1] ?? '');
+}
+
+/**
+ * An exact price as the two columns that keep it: the price in hundredths,
+ * rounded half away from zero, and the whole price in millionths where it is
+ * finer than a hundredth, else 0. Hundredths of the main unit in every
+ * currency, as every ERP amount is stored: 1.255 dinars are finer, 0.50 yen
+ * are not. Ask erp_price_fits() first. Pure.
+ *
+ * @param string $price
+ * @return array  price, fine: integers, or their digits where the PHP build's
+ *                integer is too small; both 0 for a text that is no price
+ */
+function erp_price_pair($price)
+{
+    $parts = erp_price_parts($price);
+
+    if ($parts === null) {
+        return array('price' => 0, 'fine' => 0);
+    }
+
+    $number = function ($digits, $more) use ($parts) {
+        $digits = ltrim($digits, '0');
+        $digits = ($digits === '') ? '0' : $digits;
+        $value = $digits + $more;
+
+        if (is_int($value)) {
+            return ($parts['sign'] === '-') ? -$value : $value;
+        }
+
+        return $parts['sign'] . (($more === 0) ? $digits : sprintf('%.0F', $value));
+    };
+
+    $fraction = $parts['fraction'];
+
+    return array(
+        'price' => $number($parts['whole'] . substr(str_pad($fraction, 2, '0'), 0, 2), ((int) substr($fraction, 2, 1) >= 5) ? 1 : 0),
+        'fine' => (strlen($fraction) > 2) ? $number($parts['whole'] . str_pad($fraction, 6, '0'), 0) : 0,
+    );
+}
+
+/**
+ * A stored whole number of hundredths (2) or millionths (6) as an exact
+ * price. Pure.
+ *
+ * @param int|float|string|null $units
+ * @param int                   $places
+ * @return string
+ */
+function erp_price_from_units($units, $places)
+{
+    $units = is_float($units) ? sprintf('%.0F', $units) : trim((string) $units);
+
+    if (preg_match('/^(-?)([0-9]+)$/D', $units, $match) !== 1) {
+        return '0';
+    }
+
+    $digits = str_pad($match[2], $places + 1, '0', STR_PAD_LEFT);
+
+    return erp_price_canonical($match[1] . substr($digits, 0, -$places) . '.' . substr($digits, -$places), $places);
+}
+
+/**
+ * The exact price of a row, from its two columns: the one reader of the pair.
+ *
+ * The fine column counts only while it rounds to the other one. Every writer
+ * fills the old column, and one that does not know the fine column changes
+ * it alone, so where they disagree the fine price is out of date. A row read
+ * before the site's update added the fine column has no such key and is its
+ * old column. Pure.
+ *
+ * @param array  $row
+ * @param string $column  unit_price, price, avg_cost, last_cost or unit_cost;
+ *                        the fine column is the same name with _fine
+ * @return string
+ */
+function erp_price_exact($row, $column)
+{
+    $price = erp_price_from_units($row[$column] ?? 0, 2);
+    $fine = erp_price_from_units($row[$column . '_fine'] ?? 0, 6);
+
+    if (($fine === '0') || ((string) erp_price_pair($fine)['price'] !== (string) erp_price_pair($price)['price'])) {
+        return $price;
+    }
+
+    return $fine;
+}
+
+/**
+ * A line's amount from its exact price and quantity: erp_line_total() for a
+ * price finer than a hundredth, and the same figure for any other. Rounded
+ * once, half away from zero, on the exact product: 0.085 x 8,430 is 716.55.
+ * The caller takes it to the currency's step (pg_round_to_step()), as there.
+ * The twin is priceLineTotal() in assets/js/erp_invoice_editor.js. Pure.
+ *
+ * On a 32-bit build the steps run on floats and are exact for a price of up
+ * to five decimals; six with a quantity of four may pass 2^53.
+ *
+ * @param string $price
+ * @param float  $quantity
+ * @return int|float  Hundredths; a float only on a 32-bit build, past PHP_INT_MAX
+ */
+function erp_price_line_total($price, $quantity)
+{
+    $parts = erp_price_parts($price);
+
+    if ($parts === null) {
+        return 0;
+    }
+
+    $fraction = str_pad($parts['fraction'], 2, '0');
+    $units = ($parts['whole'] . $fraction) + 0;
+
+    return erp_multiply_units(($parts['sign'] === '-') ? -$units : $units, erp_decimal_units($quantity, 4), 10000 * (int) pow(10, strlen($fraction) - 2));
+}
+
+/**
+ * Whether an exact price can be stored and multiplied by the quantity:
+ * erp_line_amount_fits(), the hold a typed price has at ten times the line
+ * cap, and the reach of a *_fine column. False for a text that is no price.
+ * Pure.
+ *
+ * @param string|null $price
+ * @param float       $quantity
+ * @return bool
+ */
+function erp_price_fits($price, $quantity)
+{
+    $parts = erp_price_parts($price);
+
+    if ($parts === null) {
+        return false;
+    }
+
+    // Bounds alone, far above what a float rounds: no amount comes from it.
+    $size = (float) ($parts['whole'] . '.' . $parts['fraction']);
+
+    if ((($size * 100) > (10 * ERP_MAX_LINE_AMOUNT)) || ((strlen($parts['fraction']) > 2) && ((float) $parts['whole'] >= ERP_MAX_FINE_PRICE))) {
+        return false;
+    }
+
+    return erp_line_amount_fits($size * 100, $quantity);
+}
+
+/**
+ * How many decimals an exact price is written with at least: those of its
+ * currency (0.50, 1.250 in dinars), none for a whole price in a currency
+ * without decimals. Pure.
+ *
+ * @param string $price
+ * @param string $currency  '' for two
+ * @return int
+ */
+function erp_price_least_decimals($price, $currency)
+{
+    return max((strpos((string) $price, '.') === false) ? 0 : 2, pg_currency_written_decimals($currency));
+}
+
+/**
+ * An exact price's figure as the ERP writes it: the currency's decimals, and
+ * more only where the price has them (0.085, not 0.0850; 1.10, not 1.1).
+ * The twin is priceText() in assets/js/erp_invoice_editor.js.
+ *
+ * @param string $price
+ * @param string $currency
+ * @return string  Plain text
+ */
+function erp_price_text($price, $currency)
+{
+    return erp_decimal_text($price, null, erp_price_least_decimals($price, $currency));
+}
+
+/**
+ * An exact price with its currency's sign, placed as erp_money_out_currency()
+ * places it; the same text for a price of whole hundredths.
+ *
+ * @param string $price
+ * @param string $currency
+ * @return string  Plain text, for callers to put through h()
+ */
+function erp_price_out($price, $currency)
+{
+    $marks = erp_currency_marks($currency);
+    $figure = erp_price_text($price, $currency);
+
+    return pg_money_placed(ltrim($figure, '-'), $marks['symbol'], $marks['suffix'], ($figure[0] === '-') ? '-' : '');
+}
+
+/**
+ * An exact price as a box is filled with it: the site's decimal mark and no
+ * grouping, so erp_price_typed() reads the same price back. The exact price
+ * itself would not do: "1.085" is 1085 where a comma is written. The twin is
+ * priceInput() in assets/js/erp_invoice_editor.js.
+ *
+ * @param string $price
+ * @param string $currency
+ * @return string
+ */
+function erp_price_input($price, $currency)
+{
+    return erp_decimal_text($price, array('decimal' => erp_number_separators()['decimal'], 'thousands' => ''), erp_price_least_decimals($price, $currency));
 }
 
 /**

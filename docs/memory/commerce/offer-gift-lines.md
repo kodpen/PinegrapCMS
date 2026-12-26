@@ -4,10 +4,10 @@ description: An offer's gift line ('add product' result): the price it is charge
 ---
 
 ## What price does a gift line get?
-- `pg_offer_gift_price($product_price, $amount, $percentage)`: the product's price less the action's amount, or less its percentage (`pg_percent_off()`, offer-percent-rounding.md); minor units, never below 0. Every place that prices a gift uses it: `apply_offer_gift_to_cart()` (first placement), the gift-line pass at the top of `apply_offers_to_cart()` (rewrites price and quantity on every cart pass), `get_best_offer_id()` and the claim button's `add_pending_offers()`.
+- `pg_offer_gift_price($product_price, $amount, $percentage)`: the product's price less the action's amount, or less its percentage (`pg_percent_off()`, offer-percent-rounding.md); minor units, never below 0. Used by `apply_offer_gift_to_cart()` (first placement), the gift-line pass at the top of `apply_offers_to_cart()` (rewrites price and quantity on every cart pass), `get_best_offer_id()` and the claim button's `add_pending_offers()`.
 - The editor does not cap an amount at the product's price, and a product's price can drop after the offer was set up; without the floor the gift line was rewritten with a negative price on the next cart pass and took money off the subtotal (`order_items.price` is a signed INT).
 
-- A gift off sale is not given: `product-off-sale-hunt.md`.
+- Off sale: `product-off-sale-hunt.md`; out of stock: `offer-gift-out-of-stock.md`.
 
 ## Which recipient does a gift go to?
 - Shipping off, or the gift not shippable: no recipient (`ship_to_id` 0).
@@ -15,7 +15,8 @@ description: An offer's gift line ('add product' result): the price it is charge
 - Several recipients: an order-scope offer asks `get_ship_to_id_for_offer_gift()` (the one paying recipient, else the claim button asks); a recipient-scope offer walks the cart's recipients and skips group 0, the items that are not shipped, which is no recipient.
 
 ## When is a free gift not placed by itself?
-- The checkout refuses a free line (`price <= 0`) alone in a recipient (`shopping_cart.php`, `submit_order.php`: no `price > 0` line in the same `ship_to`). So a free shippable gift is only placed where a paid line is: with one recipient `apply_offer_gift_to_cart()` returns `false` when the buyer's recipient (`pg_single_recipient_ship_to_id()`, looked up without opening it) has none (`pg_ship_to_has_paid_line()`), and `apply_offers_to_cart()` keeps the offer in `pending_offers` for the claim button, as the multi-recipient branch does. With several recipients `get_ship_to_id_for_offer_gift()` already answers 0.
+- The checkout refuses a free line (`price <= 0`) alone in a recipient (`pg_free_lines_alone()`; not a piece "cheapest" freed), except where the recipient collects at a pickup point (`pg_stock_pickup_free_lines_alone()`).
+- So a free shippable gift is only placed where a paid line is: with one recipient `apply_offer_gift_to_cart()` returns `false` when the buyer's recipient (`pg_single_recipient_ship_to_id()`, looked up without opening it) has none (`pg_ship_to_has_paid_line()`), and `apply_offers_to_cart()` keeps the offer in `pending_offers` for the claim button, as the multi-recipient branch does. With several recipients `get_ship_to_id_for_offer_gift()` already answers 0.
 - The gift-line pass at the top of `apply_offers_to_cart()` applies the same rule in both modes: when the last paid line leaves the recipient, the free gift there is removed (not refused) and the offer goes back to "request it". A gift the shopper claimed and a gift with a price above 0 are not touched.
 
 ## What was the symptom? (#983, PR #1137)

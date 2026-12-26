@@ -416,6 +416,8 @@
 
         values.forEach(function (value, index) {
             text = text.split('{' + (index + 1) + '}').join(String(value));
+            // {s1}: the English plural's ending beside the count {1}.
+            text = text.split('{s' + (index + 1) + '}').join((String(value) === '1') ? '' : 's');
         });
 
         return text;
@@ -886,6 +888,24 @@
         }
     }
 
+    // The Assistant column opened, shut or went to the other assistant
+    // (pg_assistant_panel.js): its row is marked, and an answer that waited
+    // is read once the talk is on the screen.
+    document.addEventListener('pg-assistant-shown', function (event) {
+        var shown = event.detail || {};
+
+        if (!state.data) {
+            return;
+        }
+
+        ((current().assistants || {}).rows || []).forEach(function (row) {
+            if (shown.read && (row.key === shown.assistant)) {
+                row.unread = false;
+            }
+        });
+        refresh();
+    });
+
     // What is on the screen: the channel screen says (hooks.current());
     // before it has, the address does.
     function here() {
@@ -907,7 +927,6 @@
             view: query.get('view') || '',
             channel: parseInt(query.get('channel') || '0', 10) || 0,
             thread: parseInt(query.get('thread') || '0', 10) || 0,
-            assistant: query.get('assistant') !== null ? (query.get('assistant') || '') : '',
             screen: screen
         };
     }
@@ -1975,7 +1994,8 @@
         // Before the chat's script has said how many conversations it
         // holds, an unread one tells that there is at least one.
         var visitorTalks = (state.chatTalks === null) ? ((data.chat && (data.chat.unread > 0)) ? 1 : 0) : state.chatTalks;
-        var openAssistant = (now.view === 'assistant') ? (now.assistant || '') : '';
+        // The assistant whose talk the panel's Assistant column shows now.
+        var openAssistant = window.pgAssistantPanel ? window.pgAssistantPanel.shown() : '';
         var aiOpen = chatCurrent() === 'ai';
         var sections = sideSections({
             talks: talksOnly,
@@ -2141,8 +2161,9 @@
                 item.setAttribute('data-ws-side-key', 'a:' + row.key);
                 item.setAttribute('data-pg-menu-label', row.name);
 
+                // Beside the page, so not the page itself.
                 if (openAssistant === row.key) {
-                    item.setAttribute('aria-current', 'page');
+                    item.setAttribute('aria-current', 'true');
                 }
 
                 item.appendChild(face);
@@ -2161,8 +2182,10 @@
 
                 item.appendChild(marks);
 
-                if (typeof hooks.openAssistant === 'function') {
-                    inPlace(item, function () { hooks.openAssistant(row.key); });
+                // In the Assistant column beside the screen; where none is
+                // drawn the address leads to a screen that has it.
+                if (window.pgAssistantPanel) {
+                    inPlace(item, function () { window.pgAssistantPanel.open(item, false, row.key); });
                 }
 
                 helpers.appendChild(item);

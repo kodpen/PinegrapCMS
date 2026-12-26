@@ -74,6 +74,7 @@ function ws_pr_guide($kind, $fields)
         . '. images are files already on the site, by file name (search_records, type file), a picture drawn in the person\'s talk by the name it was given, or an Artifact Canvas drawing once it is saved into Files (type file, action create); nothing is fetched from another site'
         . '. Asked for products with no picture named, offer the choice in your answer (no pictures, files already on the site, or placeholders, which only a row of propose_bulk_change takes, one row for one product too) and add none on your own'
         . '. ' . $ids
+        . (isset($fields['options']) ? '; image beside an option read is the picture of the product that shows this way to look at it: it is chosen on Edit Product and is no part of a change' : '')
         . '. A new product filed into a variant set with group_ids needs options: one option of each attribute the set varies on, and no combination a product of the set has';
 }
 
@@ -372,9 +373,14 @@ function ws_pr_record($row)
     }
 
     $options = array();
+    $option_images = array();
 
-    foreach ((array) db_items("SELECT attribute_id, option_id FROM products_attributes_xref WHERE product_id = '" . $id . "' ORDER BY sort_order, attribute_id, option_id") as $pair) {
+    foreach ((array) db_items("SELECT attribute_id, option_id" . (pg_product_attribute_kinds_ready() ? ", image_name" : "") . " FROM products_attributes_xref WHERE product_id = '" . $id . "' ORDER BY sort_order, attribute_id, option_id") as $pair) {
         $options[] = array('attribute_id' => (int) $pair['attribute_id'], 'option_id' => (int) $pair['option_id']);
+
+        if ((string) ($pair['image_name'] ?? '') !== '') {
+            $option_images[(int) $pair['attribute_id'] . ':' . (int) $pair['option_id']] = (string) $pair['image_name'];
+        }
     }
 
     $prices = pg_market_prices_for_product($id);
@@ -382,10 +388,27 @@ function ws_pr_record($row)
 
     $row['__images'] = $images;
     $row['__options'] = $options;
+    $row['__option_images'] = $option_images;
     $row['__market_prices'] = $prices;
     $row['__zone_ids'] = array_map('intval', (array) db_values("SELECT zone_id FROM products_zones_xref WHERE product_id = '" . $id . "' ORDER BY zone_id"));
 
     return $row;
+}
+
+/**
+ * A product's options as they are read, with the picture of the product that
+ * shows an option of a view. A change compares and writes the ids alone. Pure.
+ *
+ * @param array $record ws_pr_record()
+ * @return array each attribute_id, option_id, and image (a file name) where there is one
+ */
+function ws_pr_options_read($record)
+{
+    return array_map(function ($pair) use ($record) {
+        $image = (string) ($record['__option_images'][$pair['attribute_id'] . ':' . $pair['option_id']] ?? '');
+
+        return $pair + (($image !== '') ? array('image' => $image) : array());
+    }, (array) ($record['__options'] ?? array()));
 }
 
 /**
@@ -558,7 +581,7 @@ function ws_pr_show($field, $value, $limit = 300)
     switch ($field[0]) {
         case 'images':
             $names = array_values(array_map('strval', (array) $value));
-            $parts = $names ? array(lang(array('string' => '{var:1} pictures', 'vars' => count($names))) . ': ' . implode(', ', $names)) : array();
+            $parts = $names ? array(lang(array('string' => '{var:1} picture{suffix:1}', 'vars' => count($names), 'suffix' => (count($names) === 1) ? '' : 's')) . ': ' . implode(', ', $names)) : array();
             break;
 
         case 'options':

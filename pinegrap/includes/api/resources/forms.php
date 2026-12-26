@@ -456,6 +456,15 @@ function api_form_field_present($row, $options = array()) {
 	$field['role']        = (isset($row['role']) && ((string)$row['role'] !== '')) ? (string)$row['role'] : null;
 	$field['writable']    = api_form_field_writable($row);
 
+	// "Not before this field": the date field a visitor's answer may not
+	// come before, set by api_form_fields_present(). Staff and the API are
+	// not held to it.
+	$field['not_before']  = isset($row['not_before']) ? $row['not_before'] : null;
+
+	// false for a question taken off the page while its answers were kept: no
+	// visitor is asked it any more, earlier submissions still answer it.
+	$field['asked']       = empty($row['retired']);
+
 	return $field;
 
 }
@@ -511,11 +520,25 @@ function api_form_field_kind_target($kind, $form_id, $name) {
 
 }
 
+// An API call holds a form's files as POST /files does; the panel's reader of a
+// form (get_form) runs without that file's rules.
+function api_forms_files_load() {
+
+	if (defined('PG_API_ENTRY')) {
+
+		require_once(dirname(__FILE__) . '/files.php');
+
+	}
+
+}
+
 // The files an upload field takes, as POST /files with form_id and field
 // holds them: the picture types for a collection's image field, else what
 // that route takes (api_files_form_field_types()), up to
 // api_files_size_limit() bytes. null for any other field.
 function api_form_field_upload($row) {
+
+	api_forms_files_load();
 
 	if (((string)$row['type'] !== 'file upload') || !function_exists('api_files_form_field_types')) {
 
@@ -1086,6 +1109,10 @@ function api_form_fields_present($id) {
 		WHERE page_id = '" . $id . "'
 		ORDER BY sort_order ASC, id ASC");
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
+
+	$field_rows = pg_form_answers_flagged($field_rows, $id);
+
 	// The values a choice had before its present one: a submission keeps the
 	// value of its day.
 	$earlier = array();
@@ -1163,6 +1190,13 @@ function api_form_fields_present($id) {
 		$key = (int)$field_row['id'];
 
 		$field_row['role'] = isset($roles[$key]) ? $roles[$key] : null;
+
+		$before = pg_cf_not_before_of($field_row, $field_rows);
+
+		$field_row['not_before'] = ($before === null) ? null : array(
+			'field'    => (string)$before['name'],
+			'same_day' => pg_cf_rules_clean($field_row['rules'], (string)$field_row['type'])['not_before']['same_day']
+		);
 
 		if (isset($field_row['kind']) && ($field_row['kind'] === 'reference') && array_key_exists((int)$field_row['child_form_id'], $targets)) {
 
@@ -1737,7 +1771,7 @@ function api_form_submission_update($params) {
 
 		$fields = pg_submitted_form_fields((int)$row['page_id']);
 
-		$choices = api_form_answer_choices((int)$row['page_id'], $fields);
+		$choices = api_form_answer_choices((int)$row['page_id'], $fields, $params['values']);
 
 		$answers = api_form_submission_answers($params['values'], $fields, $choices, null, $uploads, $removed);
 
@@ -1825,7 +1859,7 @@ function api_form_submission_update($params) {
 	// screen checks them; a number is stored the screen's way.
 	if ($answers) {
 
-		$answers = api_form_kind_answers($answers, $fields, function_exists('pg_coll_field_kinds') ? pg_coll_field_kinds((int)$row['page_id']) : array(), 'pg_coll_kind_options');
+		$answers = api_form_kind_answers($answers, $fields, function_exists('pg_coll_field_kinds') ? pg_coll_field_kinds((int)$row['page_id']) : array(), 'pg_coll_choices_asked');
 
 		if (!is_array($answers)) {
 
@@ -1896,7 +1930,24 @@ function api_form_submission_update($params) {
 
 	}
 
-	api_dry_run_stop('updated', 'form_submission', array('id' => $id, 'values' => count($answers) + count($uploads), 'removed' => $removed));
+	// What the account's leave takes with it, a line a part.
+	$leaves = array();
+
+	if (($sender !== null) && api_dry_run_requested()) {
+
+		$leaves['sender'] = array();
+		$lines = pg_record_sender_lines(pg_record_sender_effects($sender), pg_record_sender_target($sender, $answers), (bool)$complete_after,
+			array('orders' => api_has_scope(api_current_scopes(), 'orders:read')));
+
+		foreach ($lines as $part => $line) {
+
+			$leaves['sender'][] = array('part' => $part, 'text' => $line['text']);
+
+		}
+
+	}
+
+	api_dry_run_stop('updated', 'form_submission', array('id' => $id, 'values' => count($answers) + count($uploads), 'removed' => $removed) + $leaves);
 
 	// The item as it was, for its revision (collection items only;
 	// includes/fn/record_revisions.php).
@@ -1998,8 +2049,9 @@ function api_form_submission_update($params) {
 		'vars'   => array((string)$row['reference_code'], $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
 
-	$sender_removed = ($sender !== null)
-		&& (pg_record_sender_leave($id, (int)$sender['user_id'], $app['owner']['username'])['state'] === 'moved');
+	$sender_left = ($sender !== null)
+		? pg_record_sender_leave($id, (int)$sender['user_id'], $app['owner']['username'], (int)$app['owner']['id'])
+		: null;
 
 	$row = api_form_submission_owned($params['id'], $id, $app['owner']);
 
@@ -2028,7 +2080,7 @@ function api_form_submission_update($params) {
 
 	}
 
-	$out['sender_removed'] = $sender_removed;
+	$out += api_form_sender_left_present($sender_left, api_has_scope(api_current_scopes(), 'orders:read'));
 
 	api_ok($out);
 
@@ -2588,8 +2640,9 @@ function api_form_unsendable_field_types() {
 // The option values each choice field of a form takes, field id => list:
 // the options drawn for it (form_field_options), except a collection's
 // reference, product or page field, which offers the records, products or
-// pages of its kind instead (api_form_kind_choices()).
-function api_form_answer_choices($page_id, $fields) {
+// pages of its kind instead (api_form_kind_choices()): the newest, and an
+// older one $items, the {name, value} objects sent, name.
+function api_form_answer_choices($page_id, $fields, $items = array()) {
 
 	$choices = array();
 
@@ -2601,18 +2654,49 @@ function api_form_answer_choices($page_id, $fields) {
 
 	$kinds = function_exists('pg_coll_field_kinds') ? pg_coll_field_kinds((int)$page_id) : array();
 
-	return api_form_kind_choices($choices, $fields, $kinds, 'pg_coll_kind_options');
+	return api_form_kind_choices($choices, $fields, $kinds, 'pg_coll_choices_asked', api_form_sent_values($items, $fields));
+
+}
+
+// The values sent for each field, field id => list, as they came: what is no
+// {name, value} object is refused later (api_form_submission_answers()). Pure.
+function api_form_sent_values($items, $fields) {
+
+	$sent = array();
+
+	foreach ((array)$items as $item) {
+
+		if (!api_form_value_item_ok($item) || !isset($item['value'])) {
+
+			continue;
+
+		}
+
+		foreach ($fields as $field) {
+
+			if ((string)$field['name'] === trim((string)$item['name'])) {
+
+				$sent[(int)$field['id']][] = (string)$item['value'];
+
+			}
+
+		}
+
+	}
+
+	return $sent;
 
 }
 
 // $choices with the choice fields that have a reference, product or page kind
 // offering what their kind offers, as the site form and the submission
 // screens draw them (pg_cf_reference_choices_for()): the keys of
-// $options_of($kind) as strings (a record's reference code, a product id, a
-// page id). A kind whose list is null (a reference whose form is gone) keeps
-// the drawn options. Pure: $kinds is pg_coll_field_kinds(), $options_of
-// pg_coll_kind_options().
-function api_form_kind_choices($choices, $fields, $kinds, $options_of) {
+// $options_of($kind, the field's values in $sent) as strings (a record's
+// reference code, a product id, a page id). A kind whose list is null (a
+// reference whose form is gone) keeps the drawn options. Pure: $kinds is
+// pg_coll_field_kinds(), $options_of pg_coll_choices_asked(), $sent
+// api_form_sent_values().
+function api_form_kind_choices($choices, $fields, $kinds, $options_of, $sent = array()) {
 
 	foreach ($fields as $field) {
 
@@ -2624,7 +2708,7 @@ function api_form_kind_choices($choices, $fields, $kinds, $options_of) {
 
 		}
 
-		$options = call_user_func($options_of, $kinds[$key]);
+		$options = call_user_func($options_of, $kinds[$key], isset($sent[$key]) ? $sent[$key] : array());
 
 		if (is_array($options)) {
 
@@ -2641,11 +2725,11 @@ function api_form_kind_choices($choices, $fields, $kinds, $options_of) {
 // The answers of an update held to what a collection field's kind takes, as
 // the Edit Submitted Form screen holds them (pg_coll_check_field()): a
 // number is stored as pg_coll_number_value() writes it, a duration as
-// pg_duration_read() does, a reference, product or page names one of what its kind offers ($options_of($kind), null when
-// its form is gone: not checked), in a text box too. An empty answer passes.
+// pg_duration_read() does, a reference, product or page names one of what its kind offers ($options_of($kind, the answer),
+// null when its form is gone: not checked), in a text box too. An empty answer passes.
 // Returns the answers, or the refusal as a string. The create holds them in
 // the same check through its live form. Pure: $kinds is pg_coll_field_kinds(),
-// $options_of pg_coll_kind_options().
+// $options_of pg_coll_choices_asked().
 function api_form_kind_answers($answers, $fields, $kinds, $options_of) {
 
 	foreach ($fields as $field) {
@@ -2688,7 +2772,7 @@ function api_form_kind_answers($answers, $fields, $kinds, $options_of) {
 
 		} elseif (in_array($kind, array('reference', 'product', 'page'), true)) {
 
-			$options = call_user_func($options_of, $kinds[$key]);
+			$options = call_user_func($options_of, $kinds[$key], $answers[$key]);
 
 			if (is_array($options) && !pg_coll_reference_ok($answers[$key], $options)) {
 
@@ -3345,6 +3429,8 @@ function api_form_upload_file_refusal($file, $field, $owner, $form_id) {
 	// POST /files holds a file filed for it.
 	$is_image = (isset($field['kind']) ? (string)$field['kind'] : '') === 'image';
 
+	api_forms_files_load();
+
 	if ($is_image && function_exists('api_files_form_field_types')) {
 
 		$types = api_files_form_field_types(true);
@@ -3495,7 +3581,7 @@ function api_form_submission_create($params) {
 
 	$fields = pg_submitted_form_fields($id);
 
-	$choices = api_form_answer_choices($id, $fields);
+	$choices = api_form_answer_choices($id, $fields, isset($params['values']) ? $params['values'] : array());
 
 	$uploads = array();
 
@@ -3555,6 +3641,34 @@ function api_form_submission_create($params) {
 
 	}
 
+	// The customer the record is made for: a contact the box "For the customer"
+	// of Add a submission would offer the owner of the key. An owner without
+	// the contacts right is answered as if the contact were not there; a key
+	// that may not read customers asks nothing about one.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/submission_customer.php');
+
+	$customer = null;
+
+	if (isset($params['contact_id'])) {
+
+		if (validate_contacts_access($app['owner'], true)) {
+
+			api_require_scope('customers:read');
+
+		}
+
+		$named = pg_submission_customer_named($app['owner'], (int)$params['contact_id'], $fields, $answers);
+
+		if ($named['error'] !== '') {
+
+			api_fail_validation($named['error'], 'contact_id');
+
+		}
+
+		$customer = $named['customer'];
+
+	}
+
 	$pretty_urls = check_if_pretty_urls_are_enabled($id);
 
 	// The forms scope is held by roles below the user role and by a user with
@@ -3605,9 +3719,10 @@ function api_form_submission_create($params) {
 
 	}
 
-	api_dry_run_stop('created', 'form_submission', array('form_id' => $id, 'values' => count($answers) + count($given), 'complete' => $complete, 'removed' => $removed));
+	api_dry_run_stop('created', 'form_submission', array('form_id' => $id, 'values' => count($answers) + count($given), 'complete' => $complete, 'removed' => $removed)
+		+ (($customer !== null) ? array('contact_id' => $customer['contact_id']) : array()));
 
-	$created = pg_submitted_form_create($liveform, $fields, $id, $complete, $author_id, $office_use_only_access, $pretty_urls, $given, !empty($params['send_notifications']));
+	$created = pg_submitted_form_create($liveform, $fields, $id, $complete, $author_id, $office_use_only_access, $pretty_urls, $given, !empty($params['send_notifications']), $customer);
 
 	$liveform->remove_form();
 
@@ -3646,9 +3761,9 @@ function api_form_submission_create($params) {
 			'form_id'        => $id,
 			'form_name'      => $form_name,
 			'reference_code' => $created['reference_code'],
-			'contact_id'     => null,
+			'contact_id'     => ($created['contact_id'] > 0) ? $created['contact_id'] : null,
 			'source'         => 'api'
-		));
+		), pg_submission_customer_announce_options($created['contact_id']));
 
 		// A key with forms:write over this form: the record's texts go to
 		// the languages that translate on save.
@@ -3668,9 +3783,21 @@ function api_form_submission_create($params) {
 	// Only an update replaces an answer or takes a sender off.
 	$out['replaced'] = array();
 
-	$out['sender_removed'] = false;
+	$out += api_form_sender_left_present(null, false);
 
 	api_ok($out, 201);
+
+}
+
+// Whether the account that sent a record left it with this write, the part it
+// failed at (nothing was moved then) and what became of its fee order. Pure.
+function api_form_sender_left_present($left, $may_id) {
+
+	return array(
+		'sender_removed' => ($left !== null) && ($left['state'] === 'moved'),
+		'sender_failed'  => (($left !== null) && ($left['failed'] !== '')) ? $left['failed'] : null,
+		'fee_order'      => (($left !== null) && ($left['fee'] !== null)) ? pg_form_fee_delete_api($left['fee'], $may_id) : null
+	);
 
 }
 
@@ -3790,7 +3917,19 @@ function api_form_field_schema() {
 		'writable'        => array(
 			'create' => 'boolean',
 			'update' => 'boolean'
-		)
+		),
+		'not_before'      => 'FormFieldNotBefore?',
+		'asked'           => 'boolean'
+	);
+
+}
+
+// The rule "Not before this field" of a date field.
+function api_form_field_not_before_schema() {
+
+	return array(
+		'field'    => 'string',
+		'same_day' => 'boolean'
 	);
 
 }
@@ -3888,7 +4027,8 @@ function api_form_submission_schema() {
 // what the rich text filter took out of the answers sent, one entry per field
 // (api_form_removed_entry()), empty when nothing was; and the answers of
 // somebody else an update replaced (api_form_replaced_present()), empty for a
-// create; and whether the update took the account that sent the record off it.
+// create; whether the update took the account that sent the record off it, the
+// part that failed at, and what became of the account's fee order.
 function api_form_submission_written_schema() {
 
 	return api_form_submission_schema() + array(
@@ -3906,7 +4046,9 @@ function api_form_submission_written_schema() {
 			'user'        => 'string?',
 			'revision_no' => 'integer?'
 		)),
-		'sender_removed' => 'boolean'
+		'sender_removed' => 'boolean',
+		'sender_failed'  => 'string?',
+		'fee_order'      => 'object?'
 	);
 
 }

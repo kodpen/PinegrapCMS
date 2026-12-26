@@ -25,6 +25,6 @@ module: lead_touch
 - Known limit, not fixed: the row cannot be told from the visitor's own form (no link to its order, no source column). That needs a column on `forms`, a schema change, and is not asked for this alone: the gap hides from Leads only a contact who has already bought, never a new prospect. When a submission comes to know its order for another reason, the earlier check uses it.
 
 ## Do submissions staff, an import or the API write count?
-- No: they are written without `forms.contact_id` (only `custom_form.php` sets it) and the check reads forms by contact. A path that starts writing a contact on such a submission keeps it out of the earlier lead acts, and brings the mark that tells it apart.
+- No. Written without `forms.contact_id` they are not found: the check reads forms by contact. One staff typed in for a confirmed customer has the contact, makes no lead (`by_staff` of `pg_form_contact_part()`) and is kept out of the earlier acts by `pg_submission_typed_sql()` (`ui/submission-for-the-customer.md`). Another path that starts writing a contact does the same.
 
 Related: docs/memory/visitors/lead-customer-order-paths.md, docs/memory/visitors/lead-sources-report.md, docs/memory/visitors/lead-touch-save-paths.md, docs/memory/visitors/lead-touch-hunt.md, docs/memory/visitors/lead-sources-customer-rule.md, docs/memory/visitors/lead-touch-repair-step.md

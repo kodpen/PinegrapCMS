@@ -144,11 +144,11 @@ function ws_change_vs_matrix_item($rows, $matrix, $label, $shown)
         'to'     => $shown,
         'html'   => '',
         'matrix' => array(
-            'head'    => array_merge($matrix['axes'], array(lang('SKU'), lang('Price'), lang('Stock')), $more['head']),
+            'head'    => array_merge($matrix['axes'], array(lang('SKU'), pg_typed_price_label(lang('Price'), lang('Price (with tax)')), lang('Stock')), $more['head']),
             'rows'    => $cells,
             // The column of the prices; the stock is the next.
             'price'   => count($matrix['axes']) + 1,
-            'count'   => lang(array('string' => '{var:1} variants', 'vars' => array(count($cells)))),
+            'count'   => lang(array('string' => '{var:1} variant{suffix:1}', 'vars' => array(count($cells)), 'suffix' => (count($cells) === 1) ? '' : 's')),
             'compare' => lang('Compare'),
             'manual'  => lang('Price typed for this variant'),
         ),

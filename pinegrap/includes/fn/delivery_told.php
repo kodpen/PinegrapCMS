@@ -20,6 +20,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_later.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_returned.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
 
 /**
@@ -63,17 +64,37 @@ function pg_delivery_told($ship_to)
 }
 
 /**
+ * When a whole order was delivered, in SQL: the latest of its addresses'
+ * times, 0 while one that has goods keeps none. For MySQL and SQLite both.
+ *
+ * @param bool|null $ready pg_delivery_told_ready(), read when null
+ * @return string over an orders row
+ */
+function pg_delivery_told_order_sql($ready = null)
+{
+    if (!(($ready === null) ? pg_delivery_told_ready() : $ready)) {
+        return '0';
+    }
+
+    return "COALESCE((SELECT CASE WHEN MIN(told.delivered_told_at) > 0 THEN MAX(told.delivered_told_at) ELSE 0 END
+        FROM ship_tos AS told
+        WHERE (told.order_id = orders.id)
+            AND (told.id IN (SELECT told_line.ship_to_id FROM order_items AS told_line WHERE told_line.order_id = orders.id))), 0)";
+}
+
+/**
  * What the delivery of an address still waits for. Pure.
  *
  * - An order cancelled or refunded in full waits for nothing.
  * - Every numbered parcel has to arrive. One that came back to the sender
- *   waits for the parcel recorded after it, which is the goods sent again.
+ *   waits for the parcel sent after it, as the Shipped pill does
+ *   (pg_shipment_made_good()).
  * - Every unit to deliver has to be sent (pg_units_to_send()); one refunded
  *   before it left is none. Where nothing is recorded as sent and no parcel
  *   arrived, a delivery date alone says that all of it did.
  *
  * @param  array $parcels the numbered parcels: status, status_at,
- *                        delivered_at, created_at
+ *                        shipped_at, delivered_at
  * @param  array $units   pg_units_to_send() of the address's lines
  * @param  bool  $closed  the order is cancelled or refunded in full
  * @return string '' for nothing, on_road, returned or unsent
@@ -85,23 +106,19 @@ function pg_delivery_told_waits($parcels, $units, $closed)
     }
 
     $arrived = false;
-    $returned = 0;
-    $newest = 0;
+    $returned = false;
 
-    foreach ((array) $parcels as $parcel) {
+    foreach (pg_shipment_without_made_good($parcels) as $parcel) {
         if ((int) $parcel['delivered_at'] > 0) {
             $arrived = true;
         } elseif ((string) $parcel['status'] === 'returned') {
-            $returned = max($returned, (int) $parcel['status_at']);
-            continue;
+            $returned = true;
         } else {
             return 'on_road';
         }
-
-        $newest = max($newest, (int) $parcel['created_at']);
     }
 
-    if (($returned > 0) && ($newest < $returned)) {
+    if ($returned) {
         return 'returned';
     }
 

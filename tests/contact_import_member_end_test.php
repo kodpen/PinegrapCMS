@@ -28,6 +28,24 @@ function test_contact_import_member_end_dates_read()
 	}
 }
 
+// Other systems write "no end date" as a zero.
+function test_contact_import_member_end_zero_is_no_end()
+{
+	$names = array(0 => 'first_name', 1 => 'member_id', 2 => 'expiration_date');
+	$columns = array(0 => 'Name', 1 => 'Member', 2 => 'End');
+
+	foreach (array('0', '0000-00-00', '0000-00-00 00:00:00', '0000-00-00T00:00:00', '0000/00/00', '00.00.0000', '00/00/0000 00:00', ' 0 ',
+		'00:00', '00:00:00', '00,00,0000', '00 / 00 / 0000', '0000-00-00T00:00:00Z', '00.00.0000 00.00', '00.00.0000 00.00.00') as $cell) {
+		pg_assert_same(array('value' => '0000-00-00', 'problem' => ''), pg_contact_import_value('expiration_date', $cell, 0, 'End'), 'no end: "' . $cell . '"');
+		pg_assert_same('', pg_contact_import_member_end_problem(array('Ada', 'M1', $cell), $names), 'the row is imported: "' . $cell . '"');
+		pg_assert_same(array('values' => array('first_name' => 'Ada', 'expiration_date' => '0000-00-00'), 'problems' => array()), pg_contact_import_update_values(array('Ada', 'M1', $cell), $names, $columns, array()), 'an update: "' . $cell . '"');
+	}
+
+	foreach (array('-', '.', '00.00', '0-', '10', '0000-00-10', '2026-00-00', '00.01.1900', '0 days', '0000-00-00 0', '00/00/0000 000000', '0000-00-00 00:00:0', '0-000-0', '31.12.2026 00.00') as $cell) {
+		pg_assert_contains($cell, pg_contact_import_value('expiration_date', $cell, 0, 'End')['problem'], $cell . ' is named');
+	}
+}
+
 function test_contact_import_member_end_unreadable()
 {
 	$names = array(0 => 'first_name', 1 => 'member_id', 2 => 'expiration_date');

@@ -191,7 +191,7 @@ function test_veterinary_appointments_widgets_read_their_form()
 			foreach ($nodes as $n) {
 				foreach ($n['props']['_bindings'] ?? array() as $what => $token) {
 					if ($what === 'eo_visible_if' || in_array($token, $system, true)) continue;
-					pg_assert_true(in_array($token, $forms[$form], true), "$key reads $token, a field of the form");
+					pg_assert_true(in_array(preg_replace('/__file_name$/', '', $token), $forms[$form], true), "$key reads $token, a field of the form");
 					$read++;
 				}
 			}

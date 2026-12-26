@@ -123,10 +123,11 @@ function pg_announce_listeners($event, $data)
 
 // What customer.consent_changed carries for a consent_log row, or null when
 // the row announces nothing: a cookie answer (no customer), a pending one (no
-// answer yet), an import (a bulk path), or no customer record to name.
+// answer yet), an import (a bulk path), an erasure (the customer is gone), or
+// no customer record to name.
 function pg_consent_changed_event($id, $row, $contact_id)
 {
-    if (($row['channel'] === 'cookie') || ($row['status'] === 'pending') || ($row['source'] === 'import') || ((int) $contact_id <= 0)) {
+    if (($row['channel'] === 'cookie') || ($row['status'] === 'pending') || in_array($row['source'], array('import', 'erasure'), true) || ((int) $contact_id <= 0)) {
         return null;
     }
 
@@ -360,6 +361,9 @@ function pg_event_workspace_events()
         'order.return.approved',
         'order.return.received',
         'order.return.refunded',
+        'order.proof.sent',
+        'order.proof.approved',
+        'order.proof.changes_requested',
         'cart_quote.created',
         'cart_quote.ordered',
         'marketplace.order.imported',
@@ -411,6 +415,7 @@ function pg_event_workspace_events()
         'erp.edoc.received',
         'erp.quote.accepted',
         'erp.quote.rejected',
+        'erp.quote.change_requested',
     );
 }
 

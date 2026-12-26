@@ -681,7 +681,7 @@ $booking_widgets = array(
             $radios('fy-bk-journey', 'journey', lang('Journey'), $journey_choices, $journey_choices[0][0]),
             $row(array(
                 $col(array($field('fy-bk-out', lang('Outward date'), $input('fy-bk-out', 'date', 'outward_date', 'off', true, $fy_not_before_today))), '6'),
-                $col(array($field('fy-bk-back', lang('Return date'), $input('fy-bk-back', 'date', 'return_date', 'off', false, $fy_not_before_today),
+                $col(array($field('fy-bk-back', lang('Return date'), $input('fy-bk-back', 'date', 'return_date', 'off', false, array('rules' => array('min_date' => 'today', 'not_before' => array('field' => 'outward_date', 'same_day' => true)))),
                     'mb-3', lang('For a return crossing only.'))), '6'),
             ), '3'),
             $field('fy-bk-sailing', lang('Preferred sailing'), $input('fy-bk-sailing', 'text', 'sailing', 'off', false), 'mb-3',
@@ -739,6 +739,8 @@ $booking_widgets = array(
                 $fy_detail(lang('Cabin'), '', lang('Cabin'), $fy_bound($cabin_choices[0], 'cabin')),
                 $fy_detail(lang('Assistance'), 'pg-hide-if-empty', lang('Assistance'), $fy_bound(lang('A wheelchair space on the car deck lift'), 'assistance')),
                 $fy_detail(lang('Traveller'), '', lang('Traveller'), $fy_person(), true),
+                $fy_detail(lang('Email'), 'text-break', lang('Email'), $fy_bound('jane.cooper@example.com', 'email')),
+                $fy_detail(lang('Phone'), '', lang('Phone'), $fy_bound('+90 555 000 00 00', 'phone')),
                 $fy_detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $fy_bound('ABC123', 'reference_code'))
             ),
             'words_label'     => lang('Notes'),
@@ -832,6 +834,8 @@ $booking_widgets = array(
                 $fy_detail(lang('Coach'), '', lang('Coach'), $fy_bound($gr_coach_choices[0], 'coach')),
                 $fy_detail(lang('Best way to reach you'), '', lang('Contact by'), $fy_bound(lang('E-mail'), 'contact_method')),
                 $fy_detail(lang('Organiser'), '', lang('Organiser'), $fy_person(), true),
+                $fy_detail(lang('Email'), 'text-break', lang('Email'), $fy_bound('jane.cooper@example.com', 'email')),
+                $fy_detail(lang('Phone'), '', lang('Phone'), $fy_bound('+90 555 000 00 00', 'phone')),
                 $fy_detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $fy_bound('ABC123', 'reference_code'))
             ),
             'words_label'     => lang('About your trip'),

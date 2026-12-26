@@ -51,7 +51,7 @@ function erp_list_names_wrap_pins()
 			'<div class="text-break">\' . h($row[\'supplier_title\']) . \'</div><div class="small fg-secondary">\' . h($row[\'supplier_tax_number\']) . \'</div>\', \'align-middle text-wrap text-break\'',
 		),
 		'erp_invoice_recurrences.php' => array(
-			'<td style="max-width:260px" class="text-break">\' . h((string) $row[\'account_title\']) . \'</td>',
+			'<td style="min-width:14rem;max-width:260px" class="text-break">\' . h((string) $row[\'account_title\']) . \'</td>',
 		),
 		'erp_purchase_orders.php' => array(
 			'<td style="max-width:280px" class="text-break">\' . h((string) $row[\'account_title\']) . \'</td>',
@@ -67,10 +67,10 @@ function erp_list_names_wrap_pins()
 			'\'align-middle text-wrap text-break\', array(\'data-pg-sort-value\' => $label)',
 		),
 		'erp_stock_counts.php' => array(
-			'<td class="text-wrap text-break" style="max-width:280px"><a class="pg-link-body-emphasis fw-semibold" href="erp_stock_count.php?id=',
+			'<td class="text-wrap text-break" style="min-width:14rem;max-width:280px"><a class="pg-link-body-emphasis fw-semibold" href="erp_stock_count.php?id=',
 		),
 		'erp_stock_count.php' => array(
-			'<td class="text-wrap text-break" style="max-width:14rem">\' . h($name)',
+			'<td class="text-wrap text-break">\' . h($name)',
 		),
 		'erp_account_sync.php' => array(
 			'. \'<div class="small fg-secondary">\' . h(implode(\' · \', $sub)) . \'</div>\', \'align-middle text-wrap text-break\'',

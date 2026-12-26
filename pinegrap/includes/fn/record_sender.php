@@ -5,8 +5,9 @@
  * The account that sent a form record (forms.user_id) once staff change the
  * record's e-mail address: staff say whether that account keeps seeing the
  * record. Edit Submitted Form draws the choice; it, the external API and the
- * Workspace take the account off the record here. Nothing here checks who is
- * asking: each caller has checked that the person manages the form's records.
+ * Workspace take the account off the record in record_sender_leave.php.
+ * Nothing here checks who is asking: each caller has checked that the person
+ * manages the form's records.
  *
  * Loaded where it is needed, not by functions.php.
  *
@@ -19,6 +20,8 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_sender_leave.php');
 
 /**
  * Whether two answers of an e-mail address field are different addresses:
@@ -92,6 +95,7 @@ function pg_record_sender($form_id)
 {
     $row = db_item(
         "SELECT forms.id, forms.page_id, forms.user_id, forms.contact_id, forms.reference_code, forms.form_editor_user_id,
+            forms.complete, forms.ip_address, " . (pg_form_payment_ready() ? 'forms.order_id' : '0 AS order_id') . ",
             user.user_username, user.user_email, user.user_role, user.user_manage_forms, user.user_contact,
             contacts.first_name, contacts.last_name
         FROM forms
@@ -165,100 +169,6 @@ function pg_record_sender_is_staff(array $sender)
 }
 
 /**
- * Takes the account that sent a record off it, once the record's changed
- * address is stored: the record goes to the account whose proven address it
- * now carries, else to none. With the account go its own contact, where the
- * record names it, and its places among the followers of the record; what it
- * wrote stays, and nobody is told. An account that is the owner of the new
- * address keeps the record. Writes the line in the site log.
- *
- * @param int    $form_id   forms.id
- * @param int    $sender_id the account the person was shown; a record that
- *                          names another by now is left alone
- * @param string $actor     user name for the log
- * @return array state ('moved', 'kept' the new address is its own, 'gone' not
- *               its record, 'failed'), user_id (the record's account now),
- *               staff (the account still reads it by a right of its own)
- */
-function pg_record_sender_leave($form_id, $sender_id, $actor)
-{
-    $form_id = (int) $form_id;
-    $sender = pg_record_sender($form_id);
-
-    if (($sender === null) || ((int) $sender['user_id'] !== (int) $sender_id)) {
-        return array('state' => 'gone', 'user_id' => ($sender === null) ? 0 : (int) $sender['user_id'], 'staff' => false);
-    }
-
-    $sender_id = (int) $sender['user_id'];
-    $address = '';
-
-    foreach (pg_record_sender_addresses($form_id) as $stored) {
-        if (trim($stored) !== '') {
-            $address = trim($stored);
-            break;
-        }
-    }
-
-    if (pg_email_address_matches(pg_proven_email_address($sender_id, $sender['user_email']), $address)) {
-        return array('state' => 'kept', 'user_id' => $sender_id, 'staff' => false);
-    }
-
-    $user_id = pg_record_sender_account_of($address);
-    $account = ($user_id > 0) ? db_item("SELECT user_username, user_contact FROM user WHERE user_id = '" . $user_id . "'") : null;
-    $contact = '';
-
-    // The contact a signed-in sender's record is filed under is their own;
-    // one filled in for somebody else names that person and stays.
-    if (((int) $sender['contact_id'] > 0) && ((int) $sender['contact_id'] === (int) $sender['user_contact'])) {
-        $contact = ", contact_id = '" . (is_array($account) ? (int) $account['user_contact'] : 0) . "'";
-    }
-
-    $by_address = (trim((string) $sender['user_email']) !== '')
-        ? " OR ((email_address != '') AND " . pg_email_address_sql('email_address', $sender['user_email']) . ")"
-        : '';
-
-    if (!db("DELETE FROM watchers WHERE (item_type = 'submitted_form') AND (item_id = '" . $form_id . "') AND ((user_id = '" . $sender_id . "')" . $by_address . ")")
-        || !db("UPDATE forms SET user_id = '" . $user_id . "'" . $contact . " WHERE (id = '" . $form_id . "') AND (user_id = '" . $sender_id . "')")) {
-        return array('state' => 'failed', 'user_id' => $sender_id, 'staff' => false);
-    }
-
-    if ($user_id > 0) {
-        pg_record_sender_follow($form_id, (int) $sender['page_id']);
-    }
-
-    log_activity(lang(array(
-        'string' => 'the account {var:1} that sent the submitted form (form name: {var:2}, reference code: {var:3}) was taken off it when its e-mail address was changed; the record belongs to {var:4} now',
-        'vars'   => array(
-            (string) $sender['user_username'],
-            (string) db_value("SELECT form_name FROM custom_form_pages WHERE page_id = '" . (int) $sender['page_id'] . "'"),
-            (string) $sender['reference_code'],
-            is_array($account) ? (string) $account['user_username'] : lang('no account'),
-        ),
-    )), (string) $actor);
-
-    return array('state' => 'moved', 'user_id' => $user_id, 'staff' => pg_record_sender_is_staff($sender));
-}
-
-/**
- * Makes a record's new account a follower of the public threads its record
- * opened, as a sender is made one. A page whose authors were not seen to yet
- * does it by itself (pg_comment_author_follow_sync()).
- *
- * @param int $form_id      forms.id
- * @param int $form_page_id the form's page
- */
-function pg_record_sender_follow($form_id, $form_page_id)
-{
-    foreach (pg_comment_author_follow_marks() as $page_id => $mark) {
-        $page = ($mark >= (int) $form_id) ? pg_comment_thread_page($page_id) : null;
-
-        if (($page !== null) && $page['public'] && $page['mails_both'] && ((int) $page['form_page_id'] === (int) $form_page_id)) {
-            db_q(pg_comment_author_follow_sql($page_id, $form_page_id, (int) $form_id - 1, (int) $form_id, pg_user_enabled_sql('u'), pg_consent_log_ready()));
-        }
-    }
-}
-
-/**
  * What the person who ticked the choice reads after the save. Pure but for
  * lang().
  *
@@ -276,7 +186,9 @@ function pg_record_sender_texts(array $left, $name)
     if ($left['state'] === 'kept') {
         $texts['warning'] = $say('{var:1} still sees the record: the new e-mail address is its own.');
     } elseif ($left['state'] === 'failed') {
-        $texts['warning'] = $say('{var:1} could not be taken off the record and still sees it.');
+        $part = pg_record_sender_part_words()[$left['failed'] ?? ''] ?? '';
+        $texts['warning'] = $say('{var:1} could not be taken off the record and still sees it.')
+            . (($part !== '') ? ' ' . lang(array('string' => 'It failed at this part, so nothing of it was changed: {var:1}.', 'vars' => array($part))) : '');
     } elseif (($left['state'] === 'moved') && $left['staff']) {
         $texts['warning'] = $say('{var:1} is not the sender of the record any more, but still sees it: it manages the form or is the record\'s form editor.');
     } elseif ($left['state'] === 'moved') {
@@ -286,6 +198,29 @@ function pg_record_sender_texts(array $left, $name)
     }
 
     return $texts;
+}
+
+/**
+ * What became of the fee order, said after the save.
+ *
+ * @param array $left       pg_record_sender_leave()
+ * @param bool  $may_orders the viewer has the order right
+ * @return array list of warning (bool), html
+ */
+function pg_record_sender_fee_notices(array $left, $may_orders)
+{
+    return empty($left['fee']) ? array() : pg_form_fee_delete_notices(array($left['fee']), false, $may_orders);
+}
+
+/**
+ * The list of a leave's lines, for the help under the choice. Pure.
+ *
+ * @param array[] $lines pg_record_sender_lines()
+ * @return string HTML, '' for none
+ */
+function pg_record_sender_list(array $lines)
+{
+    return $lines ? '<ul id="record_sender_parts" class="pg-field-help mt-2 mb-0 ps-8"><li>' . implode('</li><li>', array_column($lines, 'html')) . '</li></ul>' : '';
 }
 
 /**
@@ -300,9 +235,10 @@ function pg_record_sender_texts(array $left, $name)
  * @param bool   $shown   an address differs already (a refused save, a
  *                        loaded revision)
  * @param bool   $ticked
+ * @param array  $lines   pg_record_sender_lines()
  * @return string HTML
  */
-function pg_record_sender_choice($name, $user_id, array $stored, $shown, $ticked)
+function pg_record_sender_choice($name, $user_id, array $stored, $shown, $ticked, array $lines = array())
 {
     $off = $shown ? '' : ' disabled';
 
@@ -312,10 +248,11 @@ function pg_record_sender_choice($name, $user_id, array $stored, $shown, $ticked
                                 <p class="pg-field-help text-break mb-2">' . h(lang(array('string' => 'The account that sent this record: {var:1}', 'vars' => array($name)))) . '</p>
                                 <div class="d-flex align-items-start gap-3">
                                     <input type="hidden" name="record_sender" value="' . (int) $user_id . '"' . $off . '>
-                                    <input type="checkbox" class="pg-checkbox mt-1 flex-shrink-0" id="record_sender_leaves" name="record_sender_leaves" value="1" aria-describedby="record_sender_help"' . (($shown && $ticked) ? ' checked' : '') . $off . '>
+                                    <input type="checkbox" class="pg-checkbox mt-1 flex-shrink-0" id="record_sender_leaves" name="record_sender_leaves" value="1" aria-describedby="record_sender_help' . ($lines ? ' record_sender_parts' : '') . '"' . (($shown && $ticked) ? ' checked' : '') . $off . '>
                                     <label class="pg-text-2" for="record_sender_leaves">' . h(lang('This account no longer sees the record')) . '</label>
                                 </div>
                                 <p class="pg-field-help mt-2 mb-0" id="record_sender_help">' . h(lang('The record then goes to the account whose confirmed address this is, or to no account. Nobody is told, and what the account added stays.')) . '</p>
+                                ' . pg_record_sender_list($lines) . '
                             </div>
                         </div>
                         <script>

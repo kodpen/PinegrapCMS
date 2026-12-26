@@ -25,7 +25,11 @@ function test_shopping_cart_reads_only_active_lines()
 	// Each SELECT that reads order_items of the session's order.
 	preg_match_all('/SELECT[^;]*?FROM order_items[^;]*?order_id = [^;]*;/s', $source, $reads);
 
-	pg_assert_true(count($reads[0]) >= 7, 'the line reads are found');
+	pg_assert_true(count($reads[0]) >= 4, 'the line reads are found');
+
+	// Checkout's read of a recipient's lines is in the shipping check both carts share.
+	$check = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/cart_restored_shipping.php');
+	pg_assert_contains("WHERE order_items.ship_to_id = '\" . (int) \$ship_to['id'] . \"'\" . pg_order_item_active_sql('order_items')", $check, 'the shipping check');
 
 	foreach ($reads[0] as $read) {
 		pg_assert_contains("pg_order_item_active_sql('order_items')", $read, 'active lines only: ' . substr(preg_replace('/\s+/', ' ', $read), 0, 80));

@@ -276,6 +276,9 @@ function test_share_link_address_page_keeps_its_headers_404_and_limit()
 	pg_assert_contains("header('Referrer-Policy: no-referrer')", $page);
 	pg_assert_contains("header('Cache-Control: private, no-store')", $page);
 	pg_assert_contains('http_response_code(404)', $page, 'one 404 for every fault');
+	pg_assert_contains('output_header_secure(', $page, 'told on the site\'s notice page');
+	pg_assert_contains('pg_secure_card(', $page, 'told on the site\'s notice page');
+	pg_assert_same(1, substr_count($page, 'pg_secure_card('), 'one text, which never tells whether there was a link');
 	pg_assert_contains('ws_share_link_count_open(', $page, 'an open is counted');
 	pg_assert_contains('pg_send_nosniff()', $page);
 }

@@ -12,14 +12,13 @@ description: Job record of the flow box "Complete with an assistant" in the run 
 - An open job's tokens are its requests' sum now; its duration counts to `updated_at`, so a run read again with nothing moved is unchanged and the polling slows down.
 
 ## How is a log line said?
-- Values are kept, sentences made at read time (`ws_assist_record_sentence()`): Job started, Memory read (titles the reader may read), "[n/N] Record read", "[a–b/N] Skipped" (skips in a row are one row), Change proposed, Outside its permission (wanted to read / change / work on another record, not done), Question asked, Waiting for a decision, The change was applied / dismissed, Closed unanswered, Not applied at once, The change was undone, Stopped, Failed, Job ended.
-- Source read: `workspace-flows-assist-outside.md`.
-- Undo this run in the foot: `workspace-flows-assist-applies.md`.
-- Tones (`ws_assist_record_tile()`): refused rose, question violet, proposed amber, applied teal, started violet, failed rose; the rest quiet.
+- Sentences are made at read time (`ws_assist_record_sentence()`): Job started, Memory read (titles they may read), "[n/N] Record read", "[a–b/N] Skipped" (skips in a row: one row), Change proposed, Outside its permission (wanted to read / change / work on another record, not done), Question asked, Waiting for a decision, The change was applied / dismissed, Closed unanswered, Not applied at once, The change was undone, Stopped, Failed, Job ended.
+- Source read: `workspace-flows-assist-outside.md`. Looked up: `workspace-flows-assist-reading.md`.
+- Tones (`ws_assist_record_tile()`): refused rose, question violet, proposed amber, applied teal, started violet, failed rose; others quiet.
 - A folded line (`{folded: n}`) reads "N records read or skipped, folded" with the folded lines' tokens.
 
 ## Who sees what?
-- A record of a kind the reader may not read (`ws_change_types()` right) is "A record"; a refused record never taken is named by its kind ("Product #8").
+- A record the reader may not open now, or that is gone, is "A record" (`workspace-flows-assist-job-read.md`); a refused record never taken is named by its kind ("Product #8").
 - A failure's reason and the step's reason of a box that started no job only for who edits the flow (`access` edit). The memory titles only where `ws_memory_can_read()`. "Open the work card" only with the Workspace on and the card's channel readable.
 
 ## What do the tokens show?

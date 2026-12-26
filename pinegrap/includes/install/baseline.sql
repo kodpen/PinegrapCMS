@@ -369,7 +369,7 @@ CREATE TABLE `application_reviewers` (
   `program_id` int(10) unsigned NOT NULL DEFAULT 0,
   `user_id` int(10) unsigned NOT NULL DEFAULT 0,
   `name` varchar(150) NOT NULL DEFAULT '',
-  `email` varchar(190) NOT NULL DEFAULT '',
+  `email` varchar(190) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
   `token_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `categories` text DEFAULT NULL,
   `revoked_at` int(10) unsigned NOT NULL DEFAULT 0,
@@ -607,6 +607,17 @@ CREATE TABLE `calendar_event_locations` (
   `created_timestamp` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `calendar_event_products` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `calendar_event_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `product_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `places` smallint(5) unsigned NOT NULL DEFAULT 1,
+  `sort_order` int(10) unsigned NOT NULL DEFAULT 0,
+  `max_per_date` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_event_product` (`calendar_event_id`,`product_id`),
+  KEY `idx_product` (`product_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `calendar_event_view_pages` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `page_id` int(10) unsigned NOT NULL DEFAULT 0,
@@ -658,6 +669,7 @@ CREATE TABLE `calendar_events` (
   `recurrence_day_fri` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `recurrence_day_sat` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `unpublish_days` smallint(5) unsigned NOT NULL DEFAULT 0,
+  `reservations_close_minutes` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `product_id` (`product_id`),
   KEY `published` (`published`),
@@ -1069,7 +1081,7 @@ CREATE TABLE `config` (
   `ecommerce_iyzipay_installment` enum('1','2','3','6','9','12') NOT NULL DEFAULT '1',
   `ecommerce_iyzipay_threeds` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `time_format` enum('twelve_hours','twenty_four_hours') NOT NULL DEFAULT 'twelve_hours',
-  `product_image_code_template` text NOT NULL DEFAULT '',
+  `product_image_code_template` text NOT NULL,
   `custom_css` text NOT NULL,
   `strutured_data` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `advanced_visual_effects` int(10) unsigned NOT NULL DEFAULT 1,
@@ -1365,7 +1377,7 @@ CREATE TABLE `config` (
   `ecommerce_metric_units` tinyint(1) unsigned NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 INSERT INTO `config` (`url_scheme`,`email_address`,`stats_url`,`title`,`meta_description`,`meta_keywords`,`forgot_password_link`,`organization_name`,`organization_address_1`,`organization_address_2`,`organization_city`,`organization_state`,`organization_zip_code`,`organization_country`,`ecommerce_email_address`,`registration_email_address`,`ecommerce_payment_gateway`,`ecommerce_paypal_payflow_pro_merchant_login`,`ecommerce_paypal_payflow_pro_password`,`debug`,`ecommerce_payment_gateway_mode`,`page_editor_font`,`page_editor_font_size`,`page_editor_font_style`,`page_editor_font_color`,`page_editor_background_color`,`membership_email_address`,`member_id_label`,`ecommerce_shipping`,`ecommerce_recipient_mode`,`ecommerce_tax`,`ecommerce_tax_exempt`,`ecommerce_product_restriction_message`,`ecommerce_end_of_day_time`,`ecommerce_no_shipping_methods_message`,`opt_in_label`,`ecommerce_tax_exempt_label`,`ecommerce_american_express`,`ecommerce_diners_club`,`ecommerce_discover_card`,`ecommerce_mastercard`,`ecommerce_visa`,`affiliate_program`,`affiliate_default_commission_rate`,`affiliate_automatic_approval`,`affiliate_email_address`,`ecommerce`,`forms`,`visitor_tracking`,`pay_per_click_flag`,`registration_contact_group_id`,`membership_contact_group_id`,`affiliate_contact_group_id`,`ecommerce_paypal_payflow_pro_partner`,`ecommerce_paypal_payflow_pro_user`,`calendars`,`ecommerce_authorizenet_api_login_id`,`ecommerce_authorizenet_transaction_key`,`proxy_address`,`password_hint`,`mass_deletion`,`ecommerce_multicurrency`,`ecommerce_clearcommerce_client_id`,`ecommerce_clearcommerce_user_id`,`ecommerce_clearcommerce_password`,`ecommerce_payment_gateway_transaction_type`,`ecommerce_credit_debit_card`,`ecommerce_paypal_express_checkout`,`ecommerce_paypal_express_checkout_transaction_type`,`ecommerce_paypal_express_checkout_mode`,`ecommerce_paypal_express_checkout_api_username`,`ecommerce_paypal_express_checkout_api_password`,`ecommerce_paypal_express_checkout_api_signature`,`ecommerce_first_data_global_gateway_store_number`,`ecommerce_first_data_global_gateway_pem_file_name`,`ecommerce_retrieve_order_next_page_id`,`version`,`membership_expiration_warning_email`,`membership_expiration_warning_email_subject`,`membership_expiration_warning_email_page_id`,`membership_expiration_warning_email_days_before_expiration`,`hostname`,`ecommerce_paypal_payments_pro_api_username`,`ecommerce_paypal_payments_pro_api_password`,`ecommerce_paypal_payments_pro_api_signature`,`remember_me`,`strong_password`,`ecommerce_address_verification`,`usps_user_id`,`ecommerce_gift_card`,`ecommerce_givex_primary_hostname`,`ecommerce_givex_secondary_hostname`,`ecommerce_givex_user_id`,`ecommerce_givex_password`,`number_of_queries`,`ecommerce_offline_payment`,`ecommerce_offline_payment_only_specific_orders`,`captcha`,`subscription_id`,`powered_by_link`,`private_label`,`last_software_update_check_timestamp`,`software_update_available`,`page_editor_version`,`social_networking_facebook`,`social_networking_twitter`,`social_networking_addthis`,`special_user_id`,`number_of_email_recipients`,`google_analytics`,`google_analytics_web_property_id`,`whos_online`,`whos_online_server_url`,`whos_online_group_id`,`whos_online_chat`,`whos_online_last_chat_check_timestamp`,`whos_online_chat_button_online_file_name`,`whos_online_chat_button_offline_file_name`,`badge_label`,`last_sitemap_check_timestamp`,`last_sitemap_check_hash`,`additional_sitemap_content`,`additional_robots_content`,`affiliate_group_offer_id`,`last_recurring_commission_check_timestamp`,`ecommerce_reward_program`,`ecommerce_reward_program_points`,`ecommerce_reward_program_membership`,`ecommerce_reward_program_membership_days`,`ecommerce_reward_program_email`,`ecommerce_reward_program_email_bcc_email_address`,`ecommerce_reward_program_email_subject`,`ecommerce_reward_program_email_page_id`,`ecommerce_sage_merchant_id`,`ecommerce_sage_merchant_key`,`social_networking_plusone`,`social_networking_linkedin`,`path`,`social_networking`,`social_networking_type`,`social_networking_code`,`installer`,`ecommerce_custom_product_field_1_label`,`ecommerce_custom_product_field_2_label`,`search_type`,`ecommerce_custom_product_field_3_label`,`ecommerce_custom_product_field_4_label`,`plain_text_email_campaign_footer`,`ecommerce_address_verification_enforcement_type`,`mobile`,`timezone`,`date_format`,`ecommerce_givex`,`ecommerce_surcharge_percentage`,`ads`,`ecommerce_gift_card_validity_days`,`auto_dialogs`,`ecommerce_stripe_api_key`,`ecommerce_private_folder_id`,`unpublish_event_timestamp`,`ups_key`,`ups_user_id`,`ups_password`,`ups_account`,`last_modified_user_id`,`last_modified_timestamp`,`license_check_timestamp`,`tracking_code_duration`,`ups`,`fedex`,`fedex_key`,`fedex_password`,`fedex_account`,`fedex_meter`,`mailchimp`,`mailchimp_key`,`mailchimp_list_id`,`mailchimp_store_id`,`mailchimp_sync_running`,`mailchimp_sync_days`,`mailchimp_sync_limit`,`mailchimp_automation`,`subscription_key`,`software_language`,`software_theme`,`ecommerce_iyzipay_api_key`,`ecommerce_iyzipay_secret_key`,`ecommerce_iyzipay_installment`,`ecommerce_iyzipay_threeds`,`time_format`,`product_image_code_template`,`custom_css`,`strutured_data`,`advanced_visual_effects`,`last_software_auto_backup`,`parasut_tc_in_field`,`enable_parasut`,`enable_iyzipay_protected_currency`,`iyzipay_protected_currency_code`,`indexnow_key`,`ecommerce_troy`,`allowed_bots`,`block_unknown_bots`,`ecommerce_show_product_images`,`social_networking_whatsapp`,`social_networking_telegram`,`social_networking_pinterest`,`social_networking_reddit`,`social_networking_email`,`ecommerce_pay_with_iyzico`,`barcode_enabled`,`barcode_default_type`,`barcode_label_width`,`barcode_label_height`,`barcode_label_template`,`parasut_client_id`,`parasut_client_secret`,`parasut_username`,`parasut_password`,`parasut_company_id`,`parasut_use_sandbox`,`parasut_default_product_id`,`parasut_default_warehouse_id`,`waf_enabled`,`waf_mode`,`waf_sensitivity`,`waf_signature_scan`,`waf_rate_limit`,`waf_rate_limit_requests`,`waf_rate_limit_sensitive`,`waf_auto_ban`,`waf_auto_ban_threshold`,`waf_auto_ban_minutes`,`waf_block_attack_tools`,`waf_verify_bots`,`waf_trusted_proxies`,`waf_exclusions`,`waf_blocked_agents`,`waf_log_retention_days`,`waf_external_provider`,`waf_external_seen`,`waf_log_max_rows`,`perf_monitor`,`visitor_rollup_max_id`,`visitor_rollup_cursor`,`visitor_rollup_done`,`sfv_rollup_cutover`,`sfv_rollup_cursor`,`sfv_rollup_done`,`chat_enabled`,`chat_site_enabled`,`chat_operator_user_id`,`chat_welcome_message`,`chat_offline_email`,`chat_captcha`,`chat_retention_days`,`chat_widget_theme`,`chat_widget_color`,`chat_widget_icon`,`chat_widget_title`,`chat_allow_files`,`chat_allow_images`,`chat_visitor_image_limit`,`job_dispatch_enabled`,`job_dispatch`,`job_dispatch_lock_until`,`image_product_optimize`,`image_product_max_dimension`,`image_product_min_dimension`,`image_file_resize_trigger`,`image_file_max_dimension`,`image_resize_quality`,`og_default_image`,`organization_logo`,`merchant_country`,`merchant_shipping_rate`,`merchant_transit_days_min`,`merchant_transit_days_max`,`merchant_return_days`,`merchant_return_fees`,`custom_jsonld`,`waf_allow_ai_fetchers`,`waf_allow_ai_search`,`waf_ai_ranges_checked`,`recycle_folder_id`,`recycle_retention_days`,`recycle_last_purge`,`chat_upload_folder_id`,`product_upload_folder_id`,`login_throttle`,`login_throttle_attempts`,`login_throttle_minutes`,`login_throttle_lockout`,`password_wrap_cursor`,`password_wrap_done`,`oauth_google_enabled`,`oauth_google_client_id`,`oauth_google_client_secret`,`oauth_google_secret_iv`,`remember_me_device_limit_enabled`,`remember_me_device_limit`,`banned_email_addresses`,`remember_me_device_limit_strict`,`software_update_channel`,`api_enabled`,`api_require_https`,`api_openapi_public`,`api_log_retention_days`,`api_log_last_purge`,`api_upload_folder_id`,`push_vapid_public`,`push_vapid_private`,`app_icon`,`marketplace_sync_last_run`,`waf_rate_limit_api`,`signature_tsa_url`,`signature_tsa_auth`,`signature_tsa_username`,`signature_tsa_password`,`security_headers`,`security_frame_protection`,`security_hsts`,`security_csp_mode`,`security_csp_policy`,`waf_text_log`,`waf_inflight_limit`,`waf_auto_ban_max_minutes`,`login_throttle_captcha_after`,`parasut_credentials_enc`,`erp_enabled`,`erp_parasut_enabled`,`erp_default_series`,`erp_auto_invoice_on`,`erp_default_cash_account_id`,`erp_einvoice_scenario`,`erp_web_address`,`erp_seller_vkn`,`erp_seller_tax_office`,`erp_invoice_template`,`ecommerce_offline_payment_cancel_days`,`erp_fx_enabled`,`erp_fx_currencies`,`erp_fx_auto_diff`,`erp_default_due_days`,`erp_overdue_notify_days`,`erp_overdue_notify_panel`,`erp_overdue_notify_email`,`erp_overdue_notify_push`,`erp_overdue_notify_recipients`,`erp_overdue_notify_frequency`,`erp_overdue_notify_hour`,`erp_overdue_notify_checked`,`erp_overdue_notify_sent_at`,`erp_overdue_notify_customer`,`erp_walkin_account_id`,`erp_waybill_template`,`erp_reconciliation_template`,`erp_edoc_autosend`,`erp_number_style`,`erp_tax_name`,`local_sale_prices`,`erp_tax2_name`,`erp_shipping_tax`,`erp_stock_documents`,`erp_accountant_email`,`erp_accountant_monthly`,`erp_accountant_pdfs`,`erp_lock_date`,`workspace_enabled`,`ws_day_minutes`,`ws_workdays`,`ws_default_task_minutes`,`ws_folder_id`,`ws_claude_enabled`,`ws_claude_app_id`,`ws_claude_routine_url`,`ws_claude_token`,`ws_claude_hold_until`,`ws_claude_error`,`ws_notes_folder_id`,`erp_invoice_mail_auto`,`erp_invoice_mail_message`,`erp_credit_limit_mode`,`erp_notify_collections`,`erp_notify_collection_min`,`erp_notify_low_stock`,`erp_vat_net_withholding`,`erp_vat_exemption_code`,`chat_allow_audio`,`ws_ai_enabled`,`ws_ai_app_id`,`ws_ai_license_state`,`ws_ai_license_checked`,`ws_ai_license_expires`,`ws_ai_model`,`ws_ai_error`,`ws_ai_hold_until`,`translation_source_language`,`translation_prefixes`,`translation_google_key`,`translation_style_note`,`translation_attribution`,`draft_folder_id`,`ws_ai_bulk_delete`,`backup_keep`,`backup_remote_type`,`backup_remote_settings`,`backup_remote_error`,`backup_remote_sent_at`,`mfa_required_role`,`cookie_consent`,`cookie_consent_policy_url`,`erp_notify_quote_expiry`,`erp_notify_quote_expiry_days`,`language_redirect`,`language_redirect_mode`,`language_redirect_scope`,`language_redirect_fallback`,`waf_country_mode`,`waf_country_list`,`waf_country_unknown`,`waf_country_exempt_panel`,`waf_country_exempt_api`,`waf_country_exempt_bots`,`signin_providers`,`search_console`,`google_site_verification`,`erp_storefront_account_prices`,`erp_open_account_payment`,`erp_late_fee_rate`,`erp_late_fee_tax_rate`,`visitor_retention_days`,`visitor_summary`,`visitor_ip_days`,`ecommerce_legal_documents`,`ecommerce_preinfo_template`,`ecommerce_contract_template`,`product_feeds`,`ops_alerts`,`ops_alert_email`,`ops_alert_push`,`ops_alert_recipients`,`ops_alert_error_rate`,`ops_alert_disk_percent`,`ops_alert_mail_failures`,`ops_alert_cert_days`,`update_backup`,`maintenance_mode`,`maintenance_until`,`maintenance_allow_ips`,`image_derivative_formats`,`image_quality_webp`,`image_quality_avif`,`page_revisions_keep`,`page_revisions_days`,`robots_ai_rules`,`robots_ai_training`,`llms_txt`,`additional_llms_content`,`erp_auto_invoice_tax_number_only`,`erp_auto_invoice_min_total`,`form_limit_ip_hour`,`form_limit_recipient_day`,`form_limit_domain_hour`,`form_spam_blacklist`,`page_cache_generation`,`erp_efatura_web_threshold`,`erp_efatura_general_threshold`,`passkey_signin`,`audit_log_retention_years`,`ecommerce_kvkk_page_id`,`ecommerce_reference_price_rule`,`max_image_preview_large`,`main_host_redirect`,`ws_voice_enabled`,`ws_voice_hold_until`,`review_photos`,`speculation_prefetch`,`erp_auto_invoice_marketplace`,`erp_quote_expiry_followup`,`image_upload_max_dimension`,`ws_claude_summary_hour`,`ws_claude_summary_channel_id`,`ecommerce_metric_units`) VALUES
-(NULL,NULL,'http://www.google.com/analytics',NULL,NULL,'','1',NULL,NULL,'',NULL,NULL,NULL,NULL,NULL,'','','','','0','live','0','0','1','0','0','',NULL,'1','single recipient','1','1','','17:00:00','','','','1','1','1','1','1','1','30.00','0','','1','1','1','ppc_','1','3','4','','','1','','','','0','0','0','','','','Authorize & Capture','1','0','Authorize & Capture','sandbox','','','','','','0','2026.4.10','0','','0','7','','','','','1','1','0','','1','','','','','0','1','1','1','','0','0','0','0','latest','0','0','0','0','0','0','','0','','','0','0','default','default','VIP','0','','','','0','0','0','0','0','0','0','','','0','','','0','0','','1','advanced','','','','','advanced','','','','warning','0','','month_day','0','0.000','0','0','1','','284','0','','','','','0','0','0','30','0','0','','','','','0','','','','0','1095','200','0','','en','coloron','','','1','0','twelve_hours','','/* Custom Stylesheet that can overwrite backend CSS files */','1','1','0','do not use','0','0','','','1','googlebot\nbingbot\nslurp\nduckduckbot\nbaiduspider\nyandexbot\nsogou\nexabot\nfacebot\nia_archiver','1','1','0','0','0','0','0','0','0','CODE128','60','40',NULL,'','','','','','0','','','1','monitor','medium','1','1','300','30','1','5','60','1','1',NULL,NULL,NULL,'14','','0','20000','1','0','0','1','0','0','1','0','0','0','','1','1','60','auto','#0d6efd','chat','','0','0','5','1','email_campaign_job,update_search_index,seo_analyze_job,seo_a11y_job','0','1','2400','500','2560','1920','82','','','','-1','1','3','-1','0',NULL,'1','1','0','0','30','0','0','0','1','10','15','60','0','0','0','','','','0','0',NULL,'0','stable','1','1','0','30','0','0','',NULL,'','0','180','','none','','','1','1','0','report',NULL,'1','3','10080','3',NULL,'0','0','PGF','off','0','basic','','','',NULL,'0','0','USD,EUR,GBP','1','0','0','1','1','1',NULL,'daily','9','0','0','0','0',NULL,NULL,'1','gib','','gross','','','1',NULL,'0','1','0000-00-00','0','480','31','60','0','0','0',NULL,NULL,'0',NULL,'0','0',NULL,'warn','0','0','0','0',NULL,'0','0','0','','0','0',NULL,NULL,'0','',NULL,NULL,NULL,'1','0','0','4','',NULL,NULL,'0','99','1',NULL,'1','3','0','both','home',NULL,'off',NULL,'0','1','1','1',NULL,NULL,NULL,'0','0','0.000',NULL,'90','1','30','0',NULL,NULL,NULL,'1','1','1',NULL,'50','10','10','14','1','0','0',NULL,'7','80','50','30','90','0','0','0',NULL,'0','0','10','3','0','0','0','50000000','300000000','0','2','0',NULL,'1','0','0','0','0','1','0','0','2560','255','0','1');
+(NULL,NULL,'http://www.google.com/analytics',NULL,NULL,'','1',NULL,NULL,'',NULL,NULL,NULL,NULL,NULL,'','','','','0','live','0','0','1','0','0','',NULL,'1','single recipient','1','1','','17:00:00','','','','1','1','1','1','1','1','30.00','0','','1','1','1','ppc_','1','3','4','','','1','','','','0','0','0','','','','Authorize & Capture','1','0','Authorize & Capture','sandbox','','','','','','0','2026.4.10','0','','0','7','','','','','1','1','0','','1','','','','','0','1','0','1','','0','0','0','0','latest','0','0','0','0','0','0','','0','','','0','0','default','default','VIP','0','','','','0','0','0','0','0','0','0','','','0','','','0','0','','1','advanced','','','','','advanced','','','','warning','0','','month_day','0','0.000','0','0','1','','284','0','','','','','0','0','0','30','0','0','','','','','0','','','','0','1095','200','0','','en','coloron','','','1','0','twelve_hours','','/* Custom Stylesheet that can overwrite backend CSS files */','1','1','0','do not use','0','0','','','1','googlebot\nbingbot\nslurp\nduckduckbot\nbaiduspider\nyandexbot\nsogou\nexabot\nfacebot\nia_archiver','1','1','0','0','0','0','0','0','0','CODE128','60','40',NULL,'','','','','','0','','','1','monitor','medium','1','1','300','30','1','5','60','1','1',NULL,NULL,NULL,'14','','0','20000','1','0','0','1','0','0','1','0','0','0','','1','1','60','auto','#0d6efd','chat','','0','0','5','1','email_campaign_job,update_search_index,seo_analyze_job,seo_a11y_job','0','1','2400','500','2560','1920','82','','','','-1','1','3','-1','0',NULL,'1','1','0','0','30','0','0','0','1','10','15','60','0','0','0','','','','0','0',NULL,'0','stable','1','1','0','30','0','0','',NULL,'','0','180','','none','','','1','1','0','report',NULL,'1','3','10080','3',NULL,'0','0','PGF','off','0','basic','','','',NULL,'0','0','USD,EUR,GBP','1','0','0','1','1','1',NULL,'daily','9','0','0','0','0',NULL,NULL,'1','gib','','gross','','','1',NULL,'0','1','0000-00-00','0','480','31','60','0','0','0',NULL,NULL,'0',NULL,'0','0',NULL,'warn','0','0','0','0',NULL,'0','0','0','','0','0',NULL,NULL,'0','',NULL,NULL,NULL,'1','0','0','4','',NULL,NULL,'0','99','1',NULL,'1','3','0','both','home',NULL,'off',NULL,'0','1','1','1',NULL,NULL,NULL,'0','0','0.000',NULL,'90','1','30','0',NULL,NULL,NULL,'1','1','1',NULL,'50','10','10','14','1','0','0',NULL,'7','80','50','30','90','0','0','0',NULL,'0','0','10','3','0','0','0','50000000','300000000','0','2','0',NULL,'1','0','0','0','0','1','0','0','2560','255','0','1');
 CREATE TABLE `config_text` (
   `name` varchar(64) NOT NULL,
   `value` text DEFAULT NULL,
@@ -1483,6 +1495,19 @@ CREATE TABLE `contact_scores` (
   PRIMARY KEY (`contact_id`),
   KEY `idx_hot_interest` (`hot`,`interest`),
   KEY `idx_touched` (`touched_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `contact_tax_exemptions` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `contact_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `country` varchar(50) NOT NULL DEFAULT '',
+  `state` varchar(50) NOT NULL DEFAULT '',
+  `certificate_number` varchar(100) NOT NULL DEFAULT '',
+  `valid_until` date DEFAULT NULL,
+  `note` varchar(255) NOT NULL DEFAULT '',
+  `created_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `created_user_id` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_contact` (`contact_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `contacts` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -2151,7 +2176,7 @@ CREATE TABLE `email_campaign_profiles` (
   `schedule_length` int(10) unsigned NOT NULL DEFAULT 0,
   `schedule_unit` enum('days','hours') NOT NULL DEFAULT 'days',
   `schedule_period` enum('before','after') NOT NULL DEFAULT 'before',
-  `schedule_base` enum('action','calendar_event_start_time') NOT NULL DEFAULT 'action',
+  `schedule_base` varchar(40) NOT NULL DEFAULT 'action',
   `created_user_id` int(10) unsigned NOT NULL DEFAULT 0,
   `created_timestamp` int(10) unsigned NOT NULL DEFAULT 0,
   `last_modified_user_id` int(10) unsigned NOT NULL DEFAULT 0,
@@ -2195,6 +2220,22 @@ CREATE TABLE `email_campaigns` (
   KEY `created_timestamp` (`created_timestamp`),
   KEY `start_time` (`start_time`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `email_confirmations` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `kind` varchar(20) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '',
+  `user_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `email` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
+  `data` text DEFAULT NULL,
+  `token_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `refuse_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `created_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `expires_at` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_request` (`kind`,`email`,`user_id`),
+  UNIQUE KEY `uniq_token` (`token_hash`),
+  UNIQUE KEY `uniq_refuse` (`refuse_hash`),
+  KEY `idx_expires` (`expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `email_recipients` (
   `email_address` varchar(100) NOT NULL DEFAULT '',
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -2215,7 +2256,8 @@ CREATE TABLE `email_recipients` (
   KEY `email_address` (`email_address`),
   KEY `type` (`type`),
   KEY `contact_id` (`contact_id`),
-  KEY `idx_pending` (`complete`,`next_attempt_at`)
+  KEY `idx_pending` (`complete`,`next_attempt_at`),
+  KEY `idx_campaign_complete` (`email_campaign_id`,`complete`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `erp_account_prices` (
   `account_id` int(10) unsigned NOT NULL,
@@ -2224,6 +2266,7 @@ CREATE TABLE `erp_account_prices` (
   `discount_rate` decimal(6,3) NOT NULL DEFAULT 0.000,
   `updated_by` int(10) unsigned NOT NULL DEFAULT 0,
   `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `price_fine` bigint(20) NOT NULL DEFAULT 0,
   PRIMARY KEY (`account_id`,`product_id`),
   KEY `idx_product` (`product_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -2244,6 +2287,7 @@ CREATE TABLE `erp_account_transactions` (
   `description` varchar(255) NOT NULL DEFAULT '',
   `created_by` int(10) unsigned NOT NULL DEFAULT 0,
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `held_deposit` tinyint(3) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_statement` (`account_id`,`doc_date`,`id`),
   KEY `idx_document` (`doc_type`,`doc_id`)
@@ -2374,6 +2418,8 @@ CREATE TABLE `erp_cash_accounts` (
   `currency` char(3) NOT NULL DEFAULT '',
   `iban` varchar(34) NOT NULL DEFAULT '',
   `bank_name` varchar(100) NOT NULL DEFAULT '',
+  `swift_code` varchar(11) NOT NULL DEFAULT '',
+  `routing_code` varchar(34) NOT NULL DEFAULT '',
   `opening_balance` bigint(20) NOT NULL DEFAULT 0,
   `balance` bigint(20) NOT NULL DEFAULT 0,
   `is_active` tinyint(1) NOT NULL DEFAULT 1,
@@ -2405,6 +2451,9 @@ CREATE TABLE `erp_cash_transactions` (
   `order_id` int(10) unsigned NOT NULL DEFAULT 0,
   `account_title` varchar(255) NOT NULL DEFAULT '',
   `account_tax_number` varchar(32) NOT NULL DEFAULT '',
+  `series` varchar(10) NOT NULL DEFAULT '',
+  `issue_year` smallint(5) unsigned NOT NULL DEFAULT 0,
+  `full_number` varchar(32) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`),
   KEY `idx_book` (`cash_account_id`,`doc_date`,`id`),
   KEY `idx_document` (`doc_type`,`doc_id`),
@@ -2605,6 +2654,7 @@ CREATE TABLE `erp_expense_categories` (
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
   `tax_deductible` tinyint(1) NOT NULL DEFAULT 1,
+  `on_behalf` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_sort` (`is_active`,`sort_order`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -2674,6 +2724,7 @@ CREATE TABLE `erp_expenses` (
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
   `recurrence_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `on_behalf` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_date` (`expense_date`),
   KEY `idx_category` (`category_id`,`expense_date`),
@@ -2729,6 +2780,8 @@ CREATE TABLE `erp_invoice_items` (
   `offer_discount_rate` decimal(6,3) NOT NULL DEFAULT 0.000,
   `withholding_amount` bigint(20) NOT NULL DEFAULT 0,
   `source_line` varchar(16) NOT NULL DEFAULT '',
+  `unit_price_fine` bigint(20) NOT NULL DEFAULT 0,
+  `on_behalf` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_invoice` (`invoice_id`,`line_no`),
   KEY `idx_product` (`product_id`),
@@ -2759,6 +2812,18 @@ CREATE TABLE `erp_invoice_recurrences` (
   KEY `idx_due` (`status`,`next_date`),
   KEY `idx_source` (`source_invoice_id`),
   KEY `idx_account` (`account_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `erp_invoice_tax_parts` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `invoice_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `invoice_item_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `name` varchar(50) NOT NULL DEFAULT '',
+  `rate` decimal(6,3) NOT NULL DEFAULT 0.000,
+  `amount` bigint(20) NOT NULL DEFAULT 0,
+  `position` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_invoice` (`invoice_id`),
+  KEY `idx_invoice_item` (`invoice_item_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `erp_invoices` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -2888,6 +2953,8 @@ CREATE TABLE `erp_product_costs` (
   `last_cost_date` date NOT NULL DEFAULT '0000-00-00',
   `last_move_id` bigint(20) unsigned NOT NULL DEFAULT 0,
   `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `avg_cost_fine` bigint(20) NOT NULL DEFAULT 0,
+  `last_cost_fine` bigint(20) NOT NULL DEFAULT 0,
   PRIMARY KEY (`product_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `erp_purchase_orders` (
@@ -3000,12 +3067,13 @@ CREATE TABLE `erp_settlements` (
   `account_txn_id` bigint(20) unsigned NOT NULL DEFAULT 0,
   `account_id` int(10) unsigned NOT NULL DEFAULT 0,
   `doc_date` date NOT NULL DEFAULT '0000-00-00',
+  `changed_on` date NOT NULL DEFAULT '0000-00-00',
   `amount` bigint(20) NOT NULL DEFAULT 0,
   `amount_base` bigint(20) NOT NULL DEFAULT 0,
   `created_by` int(10) unsigned NOT NULL DEFAULT 0,
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uniq_pair` (`invoice_id`,`account_txn_id`),
+  UNIQUE KEY `uniq_pair_day` (`invoice_id`,`account_txn_id`,`changed_on`),
   KEY `idx_invoice` (`invoice_id`),
   KEY `idx_txn` (`account_txn_id`),
   KEY `idx_account` (`account_id`,`doc_date`)
@@ -3082,6 +3150,7 @@ CREATE TABLE `erp_stock_moves` (
   `created_by` int(10) unsigned NOT NULL DEFAULT 0,
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   `stock_changed` int(11) DEFAULT NULL,
+  `unit_cost_fine` bigint(20) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uniq_line_product` (`kind`,`line_id`,`product_id`),
   KEY `idx_product` (`product_id`,`id`),
@@ -3400,7 +3469,8 @@ CREATE TABLE `files` (
   KEY `type` (`type`),
   KEY `design` (`design`),
   KEY `theme` (`theme`),
-  KEY `idx_erp_doc` (`erp_doc_type`,`erp_doc_id`)
+  KEY `idx_erp_doc` (`erp_doc_type`,`erp_doc_id`),
+  KEY `idx_folder` (`folder`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `folder` (
   `folder_id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -3667,6 +3737,8 @@ CREATE TABLE `forms` (
   `complete` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `order_id` int(10) unsigned NOT NULL DEFAULT 0,
   `paid_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `gives_waiting` text DEFAULT NULL,
+  `made_by_order_item_id` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `reference_code` (`reference_code`),
   KEY `page_id` (`page_id`),
@@ -3674,7 +3746,8 @@ CREATE TABLE `forms` (
   KEY `submitted_timestamp` (`submitted_timestamp`),
   KEY `address_name` (`address_name`(250)),
   KEY `complete` (`complete`),
-  KEY `idx_order_id` (`order_id`)
+  KEY `idx_order_id` (`order_id`),
+  KEY `idx_made_by_order_item` (`made_by_order_item_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `gift_cards` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -3741,7 +3814,7 @@ CREATE TABLE `iyzipay_3ds_state` (
   `subtotal_cents` int(11) NOT NULL,
   `discount_cents` int(11) DEFAULT 0,
   `installment_charge_cents` int(11) DEFAULT 0,
-  `created_at` timestamp NULL DEFAULT current_timestamp(),
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `base_total_cents` int(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `conversation_id` (`conversation_id`),
@@ -3841,7 +3914,7 @@ CREATE TABLE `login_regions` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `mail_bounces` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
-  `address` varchar(191) NOT NULL DEFAULT '',
+  `address` varchar(191) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
   `kind` enum('hard','soft','complaint','manual') NOT NULL DEFAULT 'hard',
   `source` varchar(40) NOT NULL DEFAULT '',
   `soft_count` smallint(5) unsigned NOT NULL DEFAULT 0,
@@ -4354,6 +4427,7 @@ CREATE TABLE `order_item_components` (
   `unit_cost` bigint(20) NOT NULL DEFAULT 0,
   `stock_taken` int(10) unsigned DEFAULT NULL,
   `stock_returned` int(10) unsigned DEFAULT NULL,
+  `unit_price` bigint(20) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_order_item` (`order_item_id`),
   KEY `idx_order` (`order_id`)
@@ -4371,6 +4445,28 @@ CREATE TABLE `order_item_gift_cards` (
   KEY `order_id` (`order_id`),
   KEY `order_item_id` (`order_item_id`),
   KEY `quantity_number` (`quantity_number`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `order_item_proofs` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `order_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `order_item_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `version` int(10) unsigned NOT NULL DEFAULT 0,
+  `file_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `note` text DEFAULT NULL,
+  `status` varchar(16) NOT NULL DEFAULT 'sent',
+  `sent_by` int(10) unsigned NOT NULL DEFAULT 0,
+  `sent_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `answered_by` int(10) unsigned NOT NULL DEFAULT 0,
+  `answer_name` varchar(100) NOT NULL DEFAULT '',
+  `answer_note` text DEFAULT NULL,
+  `answered_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `reminded_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `reminders` int(10) unsigned NOT NULL DEFAULT 0,
+  `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_line_version` (`order_item_id`,`version`),
+  KEY `idx_order` (`order_id`),
+  KEY `idx_updated` (`updated_at`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `order_items` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -4406,6 +4502,9 @@ CREATE TABLE `order_items` (
   `preorder_date` date DEFAULT NULL,
   `places_taken` int(10) unsigned DEFAULT NULL,
   `access_from` date DEFAULT NULL,
+  `proof_required` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `product_title` varchar(255) NOT NULL DEFAULT '',
+  `tax_reason` varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '',
   PRIMARY KEY (`id`),
   KEY `order_id` (`order_id`),
   KEY `ship_to_id` (`ship_to_id`),
@@ -4467,6 +4566,27 @@ CREATE TABLE `order_receipt_pages` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `page_id` (`page_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `order_refund_attempts` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `order_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `return_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `order_refund_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `user_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `checked_user_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `created_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `settled_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `amount` int(11) NOT NULL DEFAULT 0,
+  `payment_service` varchar(40) NOT NULL DEFAULT '',
+  `status` varchar(20) NOT NULL DEFAULT 'asked',
+  `reference` varchar(190) NOT NULL DEFAULT '',
+  `message` varchar(255) NOT NULL DEFAULT '',
+  `source` varchar(20) NOT NULL DEFAULT '',
+  `attempt_key` char(40) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `details` text DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_attempt_key` (`attempt_key`),
+  KEY `idx_order_status` (`order_id`,`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `order_refunds` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `order_id` int(10) unsigned NOT NULL,
@@ -4505,6 +4625,17 @@ CREATE TABLE `order_reports` (
   `last_modified_timestamp` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `order_return_item_parts` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `return_item_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `product_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `quantity` int(10) unsigned NOT NULL DEFAULT 0,
+  `kept_quantity` int(10) unsigned NOT NULL DEFAULT 0,
+  `fit_quantity` int(10) unsigned DEFAULT NULL,
+  `kept_amount` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_return_item_part` (`return_item_id`,`product_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `order_return_items` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `return_id` int(10) unsigned NOT NULL DEFAULT 0,
@@ -4513,6 +4644,7 @@ CREATE TABLE `order_return_items` (
   `fit_quantity` int(10) unsigned DEFAULT NULL,
   `fit_location_id` int(10) unsigned NOT NULL DEFAULT 0,
   `pieces` text DEFAULT NULL,
+  `exchange_product_id` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_return_item` (`return_id`,`order_item_id`),
   KEY `idx_order_item` (`order_item_id`)
@@ -4544,9 +4676,54 @@ CREATE TABLE `order_returns` (
   `refund_reference` varchar(255) NOT NULL DEFAULT '',
   `refund_unclear` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `withdrawal_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `exchange_order_id` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_order` (`order_id`),
   KEY `idx_status` (`status`,`requested_at`),
+  KEY `idx_updated` (`updated_at`,`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `order_tax_parts` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `order_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `order_item_id` int(10) unsigned DEFAULT NULL,
+  `name` varchar(50) NOT NULL DEFAULT '',
+  `rate` decimal(6,3) NOT NULL DEFAULT 0.000,
+  `amount` int(11) NOT NULL DEFAULT 0,
+  `position` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_order` (`order_id`),
+  KEY `idx_order_item` (`order_item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `order_withdrawal_items` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `withdrawal_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `order_item_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `quantity` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_withdrawal_item` (`withdrawal_id`,`order_item_id`),
+  KEY `idx_order_item` (`order_item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `order_withdrawals` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `order_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `user_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `name` varchar(150) NOT NULL DEFAULT '',
+  `email` varchar(255) NOT NULL DEFAULT '',
+  `whole` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `note` text DEFAULT NULL,
+  `source` varchar(16) NOT NULL DEFAULT '',
+  `language` varchar(16) NOT NULL DEFAULT '',
+  `status` varchar(16) NOT NULL DEFAULT 'received',
+  `submitted_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `receipt_sent_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `handled_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `handled_by` int(10) unsigned NOT NULL DEFAULT 0,
+  `staff_note` text DEFAULT NULL,
+  `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_order` (`order_id`),
+  KEY `idx_status` (`status`,`submitted_at`),
   KEY `idx_updated` (`updated_at`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `orders` (
@@ -4643,6 +4820,11 @@ CREATE TABLE `orders` (
   `payment_driver` varchar(32) NOT NULL DEFAULT '',
   `notes` text DEFAULT NULL,
   `prices_include_tax` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `follows_order_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `follows_kind` varchar(16) NOT NULL DEFAULT '',
+  `key_code` varchar(50) NOT NULL DEFAULT '',
+  `tax_number` varchar(20) NOT NULL DEFAULT '',
+  `tax_office` varchar(100) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`),
   UNIQUE KEY `reference_code` (`reference_code`),
   KEY `order_date` (`order_date`),
@@ -4657,7 +4839,8 @@ CREATE TABLE `orders` (
   KEY `idx_order_date` (`order_date`),
   KEY `idx_erp_invoice` (`erp_invoice_id`),
   KEY `idx_erp_on_account` (`erp_on_account`,`erp_account_id`),
-  KEY `idx_contact` (`contact_id`)
+  KEY `idx_contact` (`contact_id`),
+  KEY `idx_follows_order` (`follows_order_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `page` (
   `page_id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -4735,7 +4918,8 @@ CREATE TABLE `page` (
   KEY `page_type` (`page_type`),
   KEY `idx_seo_score` (`seo_score`),
   KEY `idx_publish_at` (`publish_at`),
-  KEY `idx_unpublish_at` (`unpublish_at`)
+  KEY `idx_unpublish_at` (`unpublish_at`),
+  KEY `idx_page_style` (`page_style`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `page_bundle` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -4982,6 +5166,11 @@ CREATE TABLE `product_attribute_options` (
   `label` varchar(255) NOT NULL DEFAULT '',
   `no_value` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `sort_order` smallint(5) unsigned NOT NULL DEFAULT 0,
+  `color` char(6) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT '',
+  `color2` char(6) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT '',
+  `image_name` varchar(255) NOT NULL DEFAULT '',
+  `amount` decimal(15,4) NOT NULL DEFAULT 0.0000,
+  `meaning_value` varchar(24) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT '',
   PRIMARY KEY (`id`),
   KEY `product_attribute_id` (`product_attribute_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -4994,6 +5183,12 @@ CREATE TABLE `product_attributes` (
   `last_modified_user_id` int(10) unsigned NOT NULL DEFAULT 0,
   `last_modified_timestamp` int(10) unsigned NOT NULL DEFAULT 0,
   `several` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `kind` varchar(16) NOT NULL DEFAULT 'text',
+  `role` varchar(16) NOT NULL DEFAULT 'choice',
+  `meaning` varchar(24) NOT NULL DEFAULT '',
+  `unit` varchar(16) NOT NULL DEFAULT '',
+  `view_list` varchar(8) NOT NULL DEFAULT 'switch',
+  `view_product` tinyint(3) unsigned NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`),
   KEY `name` (`name`),
   KEY `created_timestamp` (`created_timestamp`),
@@ -5252,6 +5447,11 @@ CREATE TABLE `products` (
   `preorder_limit` int(10) unsigned DEFAULT NULL,
   `created_timestamp` int(10) unsigned NOT NULL DEFAULT 0,
   `access_when_paid` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `proof_required` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `on_behalf` tinyint(1) NOT NULL DEFAULT 0,
+  `maximum_quantity_scope` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `maximum_quantity_days` smallint(5) unsigned NOT NULL DEFAULT 0,
+  `withdrawal_exempt` varchar(16) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`),
   KEY `timestamp` (`timestamp`),
   KEY `name` (`name`),
@@ -5261,13 +5461,15 @@ CREATE TABLE `products` (
   KEY `idx_seo_score` (`seo_score`),
   KEY `recycled` (`recycled`),
   KEY `address_name` (`address_name`(191)),
-  KEY `idx_timestamp` (`timestamp`)
+  KEY `idx_timestamp` (`timestamp`),
+  KEY `idx_seo_stale` (`seo_analysis_current`,`timestamp`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `products_attributes_xref` (
   `product_id` int(10) unsigned NOT NULL DEFAULT 0,
   `attribute_id` int(10) unsigned NOT NULL DEFAULT 0,
   `option_id` int(10) unsigned NOT NULL DEFAULT 0,
   `sort_order` smallint(5) unsigned NOT NULL DEFAULT 0,
+  `image_name` varchar(255) NOT NULL DEFAULT '',
   KEY `product_id` (`product_id`),
   KEY `attribute_id` (`attribute_id`),
   KEY `option_id` (`option_id`)
@@ -6287,6 +6489,15 @@ CREATE TABLE `target_options` (
   KEY `trigger_form_field_id` (`trigger_form_field_id`),
   KEY `trigger_option_id` (`trigger_option_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `tax_zone_taxes` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `tax_zone_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `name` varchar(50) NOT NULL DEFAULT '',
+  `rate` decimal(6,3) unsigned NOT NULL DEFAULT 0.000,
+  `position` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_tax_zone` (`tax_zone_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `tax_zones` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `name` varchar(50) NOT NULL DEFAULT '',
@@ -6605,8 +6816,8 @@ CREATE TABLE `visitor_content_hourly` (
   UNIQUE KEY `uniq_bucket` (`bucket_key`),
   KEY `idx_date_hour` (`stat_date`,`stat_hour`),
   KEY `idx_date_views` (`stat_date`,`views`),
-  KEY `idx_item` (`item_type`,`item_id`),
-  KEY `idx_page_date` (`page_id`,`stat_date`)
+  KEY `idx_page_date` (`page_id`,`stat_date`),
+  KEY `idx_item_date_views` (`item_type`,`item_id`,`stat_date`,`views`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `visitor_report_filters` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -7094,6 +7305,7 @@ CREATE TABLE `ws_agents` (
   `report_at` int(10) unsigned NOT NULL DEFAULT 0,
   `duty` text DEFAULT NULL,
   `context_size` int(10) unsigned NOT NULL DEFAULT 0,
+  `hourly_max` smallint(5) unsigned NOT NULL DEFAULT 30,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uniq_handle` (`handle`),
   KEY `idx_app` (`app_id`),
@@ -7968,7 +8180,7 @@ CREATE TABLE `ws_mail_blocks` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `box_id` int(10) unsigned NOT NULL DEFAULT 0,
   `kind` enum('address','domain') NOT NULL DEFAULT 'address',
-  `value` varchar(255) NOT NULL DEFAULT '',
+  `value` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
   `created_by` int(10) unsigned NOT NULL DEFAULT 0,
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
@@ -8029,7 +8241,8 @@ CREATE TABLE `ws_mail_conversations` (
   KEY `idx_message` (`message_id`),
   KEY `idx_contact` (`contact_id`),
   KEY `idx_assignee` (`assignee_id`,`status`),
-  KEY `idx_box_phone` (`box_id`,`customer_phone`)
+  KEY `idx_box_phone` (`box_id`,`customer_phone`),
+  KEY `idx_user` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `ws_mail_items` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -8194,7 +8407,8 @@ CREATE TABLE `ws_messages` (
   KEY `idx_kind` (`channel_id`,`kind`,`id`),
   KEY `idx_file` (`file_id`),
   KEY `idx_touched` (`channel_id`,`touched_at`),
-  KEY `idx_file_group` (`file_group`)
+  KEY `idx_file_group` (`file_group`),
+  KEY `idx_created` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `ws_note_deletions` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -8761,6 +8975,20 @@ CREATE TABLE `ws_threads` (
   KEY `idx_parent` (`parent_channel_id`,`closed_at`),
   KEY `idx_message` (`message_id`),
   KEY `idx_purge` (`purge_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `ws_time_rates` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `erp_account_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `channel_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `rate` bigint(20) NOT NULL,
+  `currency` char(3) NOT NULL DEFAULT '',
+  `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `updated_by` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_rate` (`user_id`,`erp_account_id`,`channel_id`,`currency`),
+  KEY `idx_channel` (`channel_id`),
+  KEY `idx_account` (`erp_account_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `ws_voice` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,

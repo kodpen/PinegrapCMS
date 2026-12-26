@@ -223,7 +223,7 @@ function test_event_ticket_series_first_open_date()
 	pg_assert_same(0, pg_check_in_series_first_open(array(), $end_of, 0), 'no dates');
 
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in.php');
-	pg_assert_contains('pg_check_in_series_first_open($series[\'dates\']', $source, 'the pick list uses it');
+	pg_assert_contains('pg_check_in_series_first_open($numbers, function', $source, 'the pick list uses it');
 	pg_assert_contains('PG_CHECK_IN_SERIES_PICKS', $source, 'and lists a bounded number of dates');
 }
 
@@ -316,4 +316,74 @@ function test_event_ticket_series_table_step()
 
 	$install = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 	pg_assert_contains("\t\t'event_ticket_checkins',\n", $install, 'listed in get_tables()');
+}
+
+// A place in a series is a place on every date of it: the cart, the checkout
+// and the order name the first and the last date, not the first alone, which
+// lies in the past for whoever joins in the third week.
+function test_event_ticket_series_order_line_names_the_whole_series()
+{
+	$first = event_ticket_series_test_event(array('all_day' => '0', 'start_date' => '2026-12-07', 'end_date' => '2026-12-07', 'start_date_and_time' => '2026-12-07 18:00:00', 'date_and_time_range' => 'FIRST', 'time_range' => '18:00 - 19:30'));
+	$last = array('start_date_and_time' => '2027-02-24 18:00:00') + $first;
+	$range = pg_event_ticket_series_range($first, $last);
+	$day = function ($date) {
+		return get_absolute_time(array('timestamp' => strtotime($date), 'format' => 'plain_text', 'type' => 'date', 'size' => 'long'));
+	};
+
+	pg_assert_same($day('2026-12-07') . ' - ' . $day('2027-02-24') . ', 18:00 - 19:30', $range, 'both dates and the hours');
+	pg_assert_same($day('2026-12-07') . ' - ' . $day('2027-02-24'), pg_event_ticket_series_range(array('time_range' => '') + $first, $last), 'no hours shown');
+	pg_assert_same('FIRST', pg_event_ticket_series_range($first, $first), 'one date left');
+	pg_assert_same('FIRST', pg_event_ticket_series_range($first, false), 'no last date');
+}
+
+// The first Monday of a course is taken off for a holiday: the course starts a
+// week later, and so does all that counts from its start.
+function test_event_ticket_series_starts_with_its_first_date_left()
+{
+	$zero = event_ticket_series_test_event(array('name' => 'Choir', 'start_date' => '2027-01-11', 'end_date' => '2027-01-11', 'start_date_and_time' => '2027-01-11 18:00:00', 'end_date_and_time' => '2027-01-11 19:00:00', 'time_range' => '18:00 - 19:00'));
+	$first = array('start_date' => '2027-01-18', 'end_date' => '2027-01-18', 'start_date_and_time' => '2027-01-18 18:00:00', 'end_date_and_time' => '2027-01-18 19:00:00') + $zero;
+	$last = array('start_date_and_time' => '2027-03-15 18:00:00') + $zero;
+	$event = pg_event_ticket_series_event($zero, $first, $last);
+
+	pg_assert_same('Choir', $event['name']);
+	pg_assert_same('2027-01-18 18:00:00', $event['start_date_and_time'], 'the first date left');
+	pg_assert_same('2027-01-18 19:00:00', $event['end_date_and_time'], 'and its end');
+	pg_assert_same(pg_event_ticket_series_range($first, $last), $event['date_and_time_range'], 'the range too');
+	pg_assert_same('2027-01-11 18:00:00', pg_event_ticket_series_event($zero, $zero, $last)['start_date_and_time'], 'nothing removed');
+}
+
+// Removing the first date, or putting it back, moves the reminders that wait.
+function test_event_ticket_series_removed_date_moves_the_waiting_messages()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/update_calendar_event_exception.php');
+
+	$source .= (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_remove.php');
+
+	pg_assert_same(2, substr_count($source, 'pg_calendar_event_messages_waiting('), 'read before Remove and Unremove');
+	pg_assert_same(2, substr_count($source, 'pg_calendar_event_messages_follow('), 'followed after both');
+
+	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_calendar_event.php');
+	pg_assert_true(strpos($edit, 'pg_calendar_event_messages_waiting(') < strpos($edit, 'if (pg_calendar_event_form_exceptions_cleared('), 'Edit Event reads them before the removed dates are cleared');
+}
+
+function test_event_ticket_series_every_order_line_asks_for_the_reserved_event()
+{
+	foreach (array('get_shopping_cart.php' => 2, 'get_order_preview.php' => 2, 'get_express_order.php' => 2, 'get_shipping_method.php' => 2, 'view_order.php' => 2,
+		'includes/fn/widgets_cart.php' => 2,
+		// The receipts, the order pages and Print Order ask through it;
+		// a waiting message counts from it.
+		'includes/fn/calendar_event_changed.php' => 2,
+		// The messages about a reservation: when they go and what they name.
+		'includes/fn/mail.php' => 1, 'includes/fn/campaign_hold.php' => 1, 'includes/fn/order_completion.php' => 1,
+		'includes/fn/campaign_merge_fields.php' => 1) as $file => $count) {
+		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_same($count, substr_count($source, 'pg_calendar_event_reserved('), $file);
+	}
+
+	// The designed order page and its receipt ask through
+	// pg_calendar_event_order_line(), which names a date that is gone.
+	foreach (array('includes/fn/widgets_entity_fields.php', 'includes/fn/widgets_order_told.php') as $file) {
+		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_same(1, substr_count($source, 'pg_calendar_event_order_line((int)'), $file);
+	}
 }

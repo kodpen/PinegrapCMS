@@ -1144,7 +1144,7 @@ $messages = function ($class = '') {
 // visitor. $w: the words (title, empty, heading, label, sign_in, submit,
 // watch_box, follow, unfollow, close, reopen), reply (each comment can be
 // answered and shared), watch (the boxes to follow the thread).
-$comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, $bind, $show_when, $loop, $widget_root, $messages) {
+$comment_thread = function ($w) use ($el, $heading, $para, $link, $image, $span, $attr, $bind, $show_when, $loop, $widget_root, $messages) {
     $actions = array();
     if ($w['reply']) {
         $actions[] = $link(lang('Reply'), '#', 'link-primary', array(), array('_bindings' => array('action' => 'comment_reply')));
@@ -1176,6 +1176,10 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
                 $el('p', 'mb-0 pg-hide-if-empty', lang('Quoted text'), array(), array('text' => lang('Quoted text'), '_bindings' => array('text' => '__comment_quote'))),
             ), $show_when('comment_has_quote')),
             $el('div', 'mt-2', lang('Message'), array(), array('text' => lang('Comment text'), '_bindings' => array('text' => '__comment_message_html'))),
+            $el('div', 'mt-3', lang('Photo'), array(
+                $image('', lang('Photo'), 'img-thumbnail', array('loading' => 'lazy', 'maxWidth' => '160px', 'maxHeight' => '160px',
+                    '_bindings' => array('src' => '__comment_file_url'))),
+            ), $show_when('comment_has_image')),
             $el('p', 'small mt-3 mb-0', lang('Attachment'), array(
                 $link('file.pdf', '#', 'me-2', array(), array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__comment_file_url', 'text' => '__comment_file_name'))),
                 $span('12 KB', 'text-body-secondary', lang('Value'), $bind('__comment_file_size')),
@@ -3822,6 +3826,7 @@ $widgets = array(
                 $detail(lang('Guests'), '2', 'guests'),
                 $detail(lang('Seating'), lang('Terrace'), 'seating'),
                 $name_detail(lang('Name')),
+                $detail(lang('Email'), 'jane.cooper@example.com', 'email', 'col-sm-8 text-break'),
                 $detail(lang('Phone'), '+90 555 000 00 00', 'phone'),
                 $detail(lang('Reference Code'), 'ABC123', 'reference_code', 'col-sm-8 mb-0 font-monospace')
             )),
@@ -3907,7 +3912,7 @@ $widgets = array(
                 array('field' => 'reservation_date', 'operator' => 'is greater than or equal to', 'value' => '', 'dynamic_value' => 'current date'),
             ),
             'search_enabled'       => true,
-            'search_fields'        => array('first_name', 'last_name', 'cafe', 'status'),
+            'search_fields'        => array('first_name', 'last_name', 'cafe', 'status', 'reference_code'),
             'search_width'         => 'half',
             'search_label'         => lang('Search by guest, café or status...'),
             'empty_message'        => lang('No bookings from today on.'),
@@ -3999,6 +4004,7 @@ $widgets = array(
                 $detail(lang('Guests'), '25', 'guests'),
                 $detail(lang('Delivery'), lang('Delivered to us'), 'delivery'),
                 $name_detail(lang('Contact person')),
+                $detail(lang('Email'), 'jane.cooper@example.com', 'email', 'col-sm-8 text-break'),
                 $detail(lang('Phone'), '+90 555 000 00 00', 'phone'),
                 $detail(lang('Reference Code'), 'ABC123', 'reference_code', 'col-sm-8 mb-0 font-monospace')
             )),
@@ -4500,6 +4506,10 @@ $widgets = array(
                                 $el('div', 'p-4 rounded-4 bg-body-tertiary', lang('First Message'), array(
                                     $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Sender'), array_merge(
                                         array($icon('bi-person-circle', 'fs-5 text-primary')), $person_name())),
+                                    $el('div', 'small mb-3', lang('Contact Details'), array(
+                                        $el('p', 'pg-hide-if-empty mb-1', lang('Email'), array($span(lang('Email') . ': ', 'text-body-secondary', lang('Label')), $span('jane.cooper@example.com', 'pg-field-value text-break', lang('Email'), $bind('email')))),
+                                        $el('p', 'pg-hide-if-empty mb-1', lang('Phone'), array($span(lang('Phone') . ': ', 'text-body-secondary', lang('Label')), $span('+90 555 000 00 00', 'pg-field-value', lang('Phone'), $bind('phone')))),
+                                    )),
                                     $el('div', 'lh-lg', lang('Message'), array(), array_merge(
                                         array('text' => lang('Hello, we would like to celebrate a birthday upstairs at Riverside for about thirty people.')), $bind('message'))),
                                 )),
@@ -4663,6 +4673,11 @@ $widgets = array(
             $mail_account_greeting(),
             $mail_para(lang('Your account is ready.')),
             $mail_button(lang('Go to my account'), '#', array('_bindings' => array('href' => '__my_account_url'))),
+            $el('div', '', lang('Confirm my address'), array(
+                $mail_button(lang('Confirm my address'), '#', array('_bindings' => array('href' => '__confirm_address_url'))),
+                $mail_para(lang('Opened in the browser where you signed up, the link confirms your address and nothing else changes.'), 'small text-body-secondary mb-3', 'font-size:13px;color:#75655a;margin:0 0 16px'),
+                $mail_para(lang('Opened anywhere else, it asks you for a new password, signs out every device and removes the passkeys, two-step sign-in and connected sign-in providers of the account.'), 'small text-body-secondary mb-3', 'font-size:13px;color:#75655a;margin:0 0 16px'),
+            ), $show_when('can_confirm_address')),
             $mail_para(lang('See you soon at the café!'), 'small text-body-secondary mb-0', 'font-size:13px;color:#75655a;margin:0'),
         )),
     ),
@@ -4855,6 +4870,7 @@ $widgets['email_application_admin'] = $mail_widget('email_application_new', 'car
         $mail_line(lang('Position applied for'), array($span(lang('Barista'), '', lang('Job Opening'), $bind('position')))),
         $mail_line(lang('Café'), array($span(lang('Old Town'), '', lang('Café'), $bind('cafe')))),
         $mail_line(lang('Preferred hours'), array($span(lang('Part time'), '', lang('Preferred hours'), $bind('availability')))),
+        $mail_line(lang('CV (PDF or Word)'), array($span('cv.pdf', '', lang('Value'), $bind('cv__file_name')))),
     ), lang('Job Application')),
     $mail_person(lang('Applicant')),
     $mail_line(lang('A few words about you'), array($span(lang('Two summers behind the counter of a beach café, and I love latte art.'), '', lang('Message'), $bind('message')))),
@@ -5003,7 +5019,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Café'),
-    'version'     => '1.5.8',
+    'version'     => '1.5.10',
     // Switched on at the first Publish where they are off: the forms the
     // booking, catering and contact pages are, the contact page's map and
     // the calendars the calendar page shows.

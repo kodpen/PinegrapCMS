@@ -6,6 +6,7 @@ module: membership_link, membership_activation
 
 ## How does an account link a membership?
 - An account with a verified e-mail address links a membership to itself by member number when the membership's contact has the same address.
+- The refusal of a members' page (403, no membership on the account) links there. A page of the Membership Entrance type stays open to a signed-in account without a membership (`pg_membership_entrance_forwards()`); members and staff are sent on.
 
 ## Which end date does the account's contact get?
 - Its own contact has no member ID: the linked membership's own end. An old Expiration Date still on it is no membership (`pg_order_membership_counted_end()`, `membership-one-year-hunt.md`). Before, the later of the two dates won, so the person stayed a member until the old one.

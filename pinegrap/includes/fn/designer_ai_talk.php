@@ -146,27 +146,32 @@ function pg_design_ai_tab_ask_line($user, $agent, $page_id, $words)
  *
  * @param array  $row  ws_ai_requests
  * @param string $text
+ * @return int the line's message id, 0 for none
  */
 function pg_design_ai_tab_answer($row, $text)
 {
     $channel = ((int) ($row['channel_id'] ?? 0) > 0) ? ws_channel((int) $row['channel_id']) : null;
 
     if (!ws_channel_is_assistant_talk($channel) || (trim((string) $text) === '')) {
-        return;
+        return 0;
     }
 
     $config = ((string) $row['agent'] === 'ai') ? ws_ai_config() : ws_claude_config();
     $writer = ws_talk_answer_writer(ws_ai_viewer((int) $row['requested_by']), $channel);
 
     if (!$writer || ((int) ($config['app_id'] ?? 0) <= 0)) {
-        return;
+        return 0;
     }
 
     $sent = ws_talk_answer_send($writer, $channel, $row, (string) $text, array('app_id' => (int) $config['app_id']));
 
-    if ($sent['ok']) {
-        db("UPDATE ws_ai_requests SET reply_message_id = '" . (int) $sent['message_id'] . "' WHERE id = '" . (int) $row['id'] . "'");
+    if (!$sent['ok']) {
+        return 0;
     }
+
+    db("UPDATE ws_ai_requests SET reply_message_id = '" . (int) $sent['message_id'] . "' WHERE id = '" . (int) $row['id'] . "'");
+
+    return (int) $sent['message_id'];
 }
 
 /**
@@ -246,63 +251,18 @@ function pg_design_ai_tab_marks($channel_id)
 }
 
 /**
- * The read-only cards of a talk's answers drawn outside their place: a
- * record's change (ws_talk_card()) and a page's proposals, one card a
- * request ("Design proposal · Home page").
- *
- * @param int[]   $answer_ids
- * @param array[] $designs answer id => ws_ai_requests row of a design request
- * @return array answer id => [title, state, waiting, rows]
- */
-function pg_design_ai_tab_cards($answer_ids, $designs)
-{
-    $cards = array();
-    $states = array('pending' => lang('Waiting'), 'applied' => lang('Applied'), 'dismissed' => lang('Dismissed'));
-
-    foreach ($answer_ids ? (array) db_items("SELECT message_id, record_type, action, record_id, fields, status FROM ws_ai_changes
-        WHERE message_id IN (" . implode(',', array_map('intval', $answer_ids)) . ") ORDER BY id") : array() as $change) {
-        $card = ws_talk_card($change);
-        $card['waiting'] = ($card['state'] === 'pending');
-        $card['state'] = $states[$card['state']] ?? $card['state'];
-        $card['rows'] = array_slice($card['rows'], 0, PG_DESIGN_AI_TAB_CARD_ROWS);
-        $cards[(int) $change['message_id']][] = $card;
-    }
-
-    foreach ((array) $designs as $answer_id => $request) {
-        $rows = (array) db_items("SELECT page_id, summary, status FROM design_proposals
-            WHERE request_id = '" . (int) $request['id'] . "' AND " . PG_DESIGN_AI_ROWS . " ORDER BY id LIMIT " . PG_DESIGN_AI_TAB_CARD_ROWS);
-
-        if (!$rows) {
-            continue;
-        }
-
-        $page = pg_design_ai_page((int) $request['page_id']);
-        $cards[(int) $answer_id][] = array(
-            'title' => lang(array('string' => 'Design proposal · {var:1}', 'vars' => $page ? (string) $page['page_name'] : (string) $request['page_id'])),
-            'state' => $states[(string) $rows[0]['status']] ?? (string) $rows[0]['status'],
-            'waiting' => ((string) $rows[0]['status'] === 'pending'),
-            'rows'  => array_map(function ($row) {
-                return pg_design_ai_first_words((string) $row['summary'], 160);
-            }, $rows),
-        );
-    }
-
-    return $cards;
-}
-
-/**
- * The pieces each answer made that the tab does not draw: its pictures,
- * videos, documents, designs and link buttons, read as the Workspace's talk
- * reads them (ws_talk_extras()), counted by kind.
+ * What stands under a talk's answers, read as the Workspace's talk reads it
+ * (ws_talk_extras()): the cards of records and pages the viewer may see, what
+ * was made, the feedback drafted.
  *
  * @param array   $viewer  ws_viewer()
  * @param array[] $rows    ws_messages rows (id, body)
  * @param int[]   $answers the answers' ids
- * @return array answer id => kind => count, only answers with any
+ * @return array answer id => its line
  */
-function pg_design_ai_tab_piece_counts($viewer, $rows, $answers)
+function pg_design_ai_tab_extras($viewer, $rows, $answers)
 {
-    if (!$answers || !function_exists('ws_talk_extras')) {
+    if (!$answers || !$viewer || !function_exists('ws_talk_extras')) {
         return array();
     }
 
@@ -312,21 +272,129 @@ function pg_design_ai_tab_piece_counts($viewer, $rows, $answers)
         $lines[] = array('id' => (int) $id, 'mine' => false, 'quiet' => false);
     }
 
-    $out = array();
+    return array_column(ws_talk_extras($viewer, $rows, ws_changes_map($viewer, $answers), $lines), null, 'id');
+}
 
-    foreach (ws_talk_extras($viewer, $rows, array(), $lines) as $line) {
-        $counts = array();
+/**
+ * A card of the talk as a line asked elsewhere shows it, read only: its
+ * title, its state and its first rows as plain words. Pure but for lang().
+ *
+ * @param array $card ws_talk_change_card(), pg_design_ai_talk_card()
+ * @return array title, state, waiting, rows
+ */
+function pg_design_ai_tab_card($card)
+{
+    $plain = function ($html) {
+        return trim(html_entity_decode(strip_tags((string) $html), ENT_QUOTES, 'UTF-8'));
+    };
+    $name = ((string) ($card['name'] ?? '') !== '') ? (string) $card['name'] : $plain($card['record_html'] ?? '');
+    $kind = implode(' · ', array_filter(array((string) ($card['action'] ?? ''), (string) ($card['kind'] ?? '')), 'strlen'));
+    $waiting = ((string) ($card['status'] ?? '') === 'pending');
+    $rows = array();
 
-        foreach (array('pictures', 'videos', 'documents', 'designs', 'links') as $kind) {
-            $counts[$kind] = count((array) ($line[$kind] ?? array()));
-        }
-
-        if (array_sum($counts) > 0) {
-            $out[(int) $line['id']] = $counts;
-        }
+    foreach (array_slice((array) ($card['rows'] ?? array()), 0, PG_DESIGN_AI_TAB_CARD_ROWS) as $row) {
+        $to = ((string) ($row['to'] ?? '') !== '') ? (string) $row['to'] : (((string) ($row['html'] ?? '') !== '') ? $plain($row['html']) : (string) ($row['from'] ?? ''));
+        $rows[] = pg_design_ai_first_words((((string) ($row['label'] ?? '') !== '') ? $row['label'] . ': ' : '') . $to, 160);
     }
 
-    return $out;
+    return array(
+        'title'   => $kind . ((($kind !== '') && ($name !== '')) ? ': ' : '') . $name,
+        'state'   => $waiting ? lang('Waiting') : (string) ($card['line'] ?? ''),
+        'waiting' => $waiting,
+        'rows'    => array_values(array_filter($rows, 'strlen')),
+    );
+}
+
+/**
+ * The cards of what a request of the tab proposes beside the page: records,
+ * tasks, flows and the feedback drafted, with their "Apply all" row. The
+ * page's own proposals are the request's card and are left out. Only for the
+ * person who asked: the talk is theirs alone.
+ *
+ * @param array      $row       ws_ai_requests
+ * @param int        $viewer_id
+ * @param array|null $line      its answer's line when it was read already
+ * @return array|null id (the answer's line), cards, bulk, feedback
+ */
+function pg_design_ai_tab_records($row, $viewer_id, $line = null)
+{
+    $answer = (int) ($row['reply_message_id'] ?? 0);
+
+    if (($answer <= 0) || ((int) $viewer_id <= 0) || ((int) $row['requested_by'] !== (int) $viewer_id)) {
+        return null;
+    }
+
+    if ($line === null) {
+        $viewer = pg_design_ai_tab_viewer(array('id' => (int) $viewer_id));
+        $talk = $viewer ? ws_channel((int) $row['channel_id']) : null;
+
+        if (!ws_channel_is_assistant_talk($talk) || !ws_can_read_channel($viewer, $talk)) {
+            return null;
+        }
+
+        $line = pg_design_ai_tab_extras($viewer, (array) db_items("SELECT id, body FROM ws_messages
+            WHERE id = '" . $answer . "' AND channel_id = '" . (int) $talk['id'] . "' AND deleted_at = 0"), array($answer))[$answer] ?? array();
+    }
+
+    $cards = array_values(array_filter((array) ($line['cards'] ?? array()), function ($card) {
+        return pg_design_ai_talk_proposal_of($card['id'] ?? '') <= 0;
+    }));
+
+    return ($cards || !empty($line['feedback']))
+        ? array('id' => $answer, 'cards' => $cards, 'bulk' => $line['bulk'] ?? null, 'feedback' => $line['feedback'] ?? null)
+        : null;
+}
+
+/**
+ * A line's words as the tab shows them: a tag as the name its reader may
+ * see, without the tag itself, which only an assistant reads.
+ *
+ * @param array|null $viewer ws_viewer()
+ * @param string     $text
+ * @param array|null $refs   resolved already, to spare the queries
+ * @param int        $limit
+ * @return string
+ */
+function pg_design_ai_tab_words($viewer, $text, $refs = null, $limit = 0)
+{
+    $tag = '/ ?<[@#][a-z_]+:[0-9]{1,10}>/';
+
+    if ($viewer && (($limit > 0) || preg_match($tag, $text))) {
+        $text = ws_ai_text($viewer, $text, $refs, $limit);
+    }
+
+    return (string) preg_replace($tag, '', $text);
+}
+
+/**
+ * The words of the talk's own cards, for the tab's script.
+ *
+ * @return array key => words
+ */
+function pg_design_ai_tab_card_words()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+
+    return array_intersect_key(pg_assistant_panel_words(), array_flip(array('apply', 'compare', 'dismiss', 'undo', 'apply_all', 'apply_ask', 'dismiss_all', 'bulk_title', 'bulk_does', 'bulk_dismiss', 'card_open', 'cancel',
+        'more_one', 'more', 'rows_all', 'rows_fewer', 'take_out', 'apply_row', 'compare_title', 'field_name', 'before', 'after', 'nothing', 'close', 'rows_title', 'failed')));
+}
+
+/**
+ * The pieces an answer made that the tab does not draw: its pictures,
+ * videos, documents, designs and link buttons, counted by kind. Pure.
+ *
+ * @param array $line pg_design_ai_tab_extras()' line
+ * @return array kind => count
+ */
+function pg_design_ai_tab_piece_counts($line)
+{
+    $counts = array();
+
+    foreach (array('pictures', 'videos', 'documents', 'designs', 'links') as $kind) {
+        $counts[$kind] = count((array) ($line[$kind] ?? array()));
+    }
+
+    return $counts;
 }
 
 /**
@@ -396,7 +464,6 @@ function pg_design_ai_tab_page($viewer, $talk, $page_id, $before = 0, $past = fa
     }
 
     $by_question = array();
-    $designs = array();
     $merged = array();
     $here = pg_design_ai_tab_place($page_id);
     $present = array();
@@ -408,10 +475,6 @@ function pg_design_ai_tab_page($viewer, $talk, $page_id, $before = 0, $past = fa
         }
 
         $by_question[(int) $request['message_id']] = (int) $request['id'];
-
-        if ((int) $request['reply_message_id'] > 0) {
-            $designs[(int) $request['reply_message_id']] = $request;
-        }
 
         $present[(int) $request['message_id']] = $request;
     }
@@ -432,8 +495,7 @@ function pg_design_ai_tab_page($viewer, $talk, $page_id, $before = 0, $past = fa
         }
     }
 
-    $cards = pg_design_ai_tab_cards($answers, $designs);
-    $pieces = pg_design_ai_tab_piece_counts($viewer, $rows, $answers);
+    $extras = pg_design_ai_tab_extras($viewer, $rows, $answers);
     $requests = array();
 
     foreach ($rows as &$row) {
@@ -444,7 +506,7 @@ function pg_design_ai_tab_page($viewer, $talk, $page_id, $before = 0, $past = fa
         }
 
         $row['label'] = ($tag !== '') ? $labels[$tag] : '';
-        $row['text'] = ws_ai_text($viewer, (string) $row['body'], $refs, PG_DESIGN_AI_TAB_TEXT);
+        $row['text'] = pg_design_ai_tab_words($viewer, (string) $row['body'], $refs, PG_DESIGN_AI_TAB_TEXT);
 
         if ((trim($row['text']) === '') && ((string) $row['file_name'] !== '')) {
             $row['text'] = (string) $row['file_name'];
@@ -455,11 +517,12 @@ function pg_design_ai_tab_page($viewer, $talk, $page_id, $before = 0, $past = fa
 
         if ($request && !$past && ($tag === $here)) {
             $merged[] = (int) $request['reply_message_id'];
-            $requests[] = pg_design_ai_request_present($request, (int) $viewer['id']);
+            $requests[] = pg_design_ai_request_present($request, (int) $viewer['id'], $extras[(int) $request['reply_message_id']] ?? array());
         }
 
-        $row['cards'] = $cards[(int) $row['id']] ?? array();
-        $row['pieces'] = isset($pieces[(int) $row['id']]) ? pg_design_ai_tab_pieces_text($pieces[(int) $row['id']]) : '';
+        $under = $extras[(int) $row['id']] ?? array();
+        $row['cards'] = array_map('pg_design_ai_tab_card', (array) ($under['cards'] ?? array()));
+        $row['pieces'] = pg_design_ai_tab_pieces_text(pg_design_ai_tab_piece_counts($under));
     }
 
     unset($row);
@@ -486,8 +549,8 @@ function pg_design_ai_tab_page($viewer, $talk, $page_id, $before = 0, $past = fa
 /**
  * What the tab knows of the talk beside its lines: its assistant, the
  * page's place and its words, the lines of the conversations before the
- * last New conversation, and the Context of the next request
- * (ws_talk_context()) with the assistant's window.
+ * last New conversation, and the Context of the conversation
+ * (ws_talk_context(), without the talk's own tools) with the assistant's window.
  *
  * @param array      $viewer
  * @param array|null $talk
@@ -509,7 +572,7 @@ function pg_design_ai_tab_head($viewer, $talk, $agent, $page_id)
         'previous'   => ($floor > 0) ? (int) db_value("SELECT COUNT(*) FROM ws_messages
             WHERE channel_id = '" . (int) $talk['id'] . "' AND id <= '" . $floor . "' AND deleted_at = 0 AND sender_kind <> 'system'") : 0,
         'window'     => function_exists('ws_talk_window') ? ws_talk_window($agent) : 0,
-        'context'    => $talk ? ws_talk_context($talk, $viewer) : null,
+        'context'    => $talk ? ws_talk_context($talk, $viewer, 0, false) : null,
     );
 }
 

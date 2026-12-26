@@ -216,7 +216,7 @@ $access_control_type = $file_open['access'];
 $designed_attachment = $file_open['designed'];
 
 // To whoever may not open these, the file does not exist.
-if (in_array($file_open['reason'], array('withheld', 'erp', 'workspace', 'note', 'note_lock'), true)) {
+if (in_array($file_open['reason'], array('withheld', 'erp', 'workspace', 'note', 'note_lock', 'left', 'bin'), true)) {
     if (!in_array($file_open['reason'], array('withheld', 'erp'), true)) {
         header('Cache-Control: no-store');
     }
@@ -258,6 +258,7 @@ switch ($file_open['reason']) {
         break;
 
     case 'product_form':
+    case 'order_proof':
     case 'volunteer':
         header('Cache-Control: no-store');
 
@@ -349,6 +350,16 @@ switch ($file_open['reason']) {
 // and one that sends visitors on does so now (router.php).
 if (function_exists('pg_short_link_answer_open')) {
     pg_short_link_answer_open();
+}
+
+// The name a file sent with an order is saved under once the order is placed:
+// the order's number and the field's name (includes/fn/order_files.php).
+$product_form_name = '';
+
+if ($product_form_upload) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_files.php');
+    $product_form_name = pg_order_file_download_name((int) $file['id'], pg_pfu_file_lines((int) $file['id']));
 }
 
 // If this is a private file, then log access so admins can keep track of users accessing private
@@ -659,7 +670,7 @@ if ($file['stored'] && !$file['local']) {
             300,
             array(
                 'content_type' => $file_store_type,
-                'disposition'  => pg_file_serve_disposition($file['name'], $file_store_type !== 'application/octet-stream'),
+                'disposition'  => pg_file_serve_disposition(($product_form_name !== '') ? $product_form_name : $file['name'], $file_store_type !== 'application/octet-stream'),
             ));
     }
 
@@ -692,7 +703,7 @@ if ($file_store_answer === 'redirect') {
 }
 
 $file['path'] = ($file_store_answer === 'copy') ? $file_store_copy : FILE_DIRECTORY_PATH . '/' . $file['name'];
-$file['download_name'] = $file['name'];
+$file['download_name'] = ($product_form_name !== '') ? $product_form_name : $file['name'];
 
 // A responsive derivative: the picture at one of a few fixed widths, or as
 // WebP / AVIF, asked for as ?w=960&f=webp (includes/image_engine.php). It is
@@ -1229,7 +1240,7 @@ function initialize_user()
         && (isset($_SESSION['sessionuserid']) == FALSE)
         && (pg_sign_in_cookie() !== '')
     ) {
-        $token_user_id = pg_auth_token_verify(pg_sign_in_cookie());
+        $token_user_id = pg_auth_token_verify(pg_sign_in_cookie(), $returned);
 
         // The refusals initialize_user() makes, from the same function: a
         // disabled account's or a blocked member's token signs nobody in and
@@ -1246,9 +1257,8 @@ function initialize_user()
             $user = pg_load_user_row($token_user_id);
 
             if (is_array($user) && isset($user['id'])) {
-                pg_session_sign_in($user['id'], $user['username']);
+                pg_session_sign_in($user['id'], $user['username'], $returned ? 'remembered' : 'same_return');
                 pg_session_bind_token(pg_sign_in_cookie_selector(), $user['id']);
-                log_activity(pg_log_lang(array('string' => 'user logged in')), $user['username']);
             } else {
                 $user = null;
             }

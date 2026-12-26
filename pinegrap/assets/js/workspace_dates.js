@@ -44,17 +44,19 @@
      * The browser's twin of pg_form_output_time().
      *
      * @param {string} value
+     * @param {string} [zone] the zone's name for the hour, written after it
      * @return {string} the value itself when it is no clock
      */
-    function clock(value) {
+    function clock(value, zone) {
         var parts = /^(\d{1,2}):(\d{2})/.exec(value || '');
         var hour = parts ? parseInt(parts[1], 10) % 24 : 0;
+        var after = (parts && zone && (typeof zone === 'string')) ? ' ' + zone : '';
 
         if (!parts || (String(picker().timeFormat || '').charAt(0) !== 'h')) {
-            return value || '';
+            return (value || '') + after;
         }
 
-        return ((hour % 12) || 12) + ':' + parts[2] + ((hour < 12) ? ' AM' : ' PM');
+        return ((hour % 12) || 12) + ':' + parts[2] + ((hour < 12) ? ' AM' : ' PM') + after;
     }
 
     // An Intl format in the zone given, else in the page's, else in the

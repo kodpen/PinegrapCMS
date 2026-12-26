@@ -13,7 +13,7 @@ description: What Pinegrap AI and Claude are told of a person's talk with them: 
 
 ## What is the limit?
 - Four characters a token. Unset: a quarter of the window (Pinegrap AI 131,072 → 32,768; Claude 200,000 → 50,000).
-- Ceiling: the window less 40,000 (`ws_talk_limit_view()`); `ws_talk_site_cap()` lowers it. A higher value is cut to it; a value just set answers "The most allowed here is … tokens; set to that."
+- Ceiling: the window less 40,000 (`ws_talk_limit_view()`); `ws_talk_site_cap()` lowers it. A higher value is cut to it; a value set answers "The most allowed here is … tokens; set to that."
 - Over the limit the oldest whole turn becomes a line till it fits; with all lines, the oldest lines go. Nothing is summarised. A retried call gets half.
 
 ## How is the rest read?
@@ -22,13 +22,13 @@ description: What Pinegrap AI and Claude are told of a person's talk with them: 
 - Both: 20 lines a read (newest first, from 200 rows; a full page answers `more`, `ws_talk_read_next()`), since the last New conversation, as the asker; only for an open request of its asker's own talk (`ws_talk_read_refused()`: 404 / tool error otherwise, 409 once closed), or a channel's after Remember (`assistant-talk-channel-consent.md`).
 
 ## What do Compress, New conversation and the limit do?
-- Actions `ws_talk_compress`, `ws_talk_new`, `ws_talk_limit` (`ws_handle_action()`, panel list with the token): classed `message` for a talk, `manage` (refused) for a direct message; `ws_talk_action()` keeps them to the talk's person. Each answers `context`; AT5 draws them.
+- Actions `ws_talk_compress`, `ws_talk_new`, `ws_talk_limit` (`ws_handle_action()`, panel list with the token): classed `message` for a talk, `manage` (refused) for a direct message; `ws_talk_action()` keeps them to the talk's person. Each answers `context`.
 - Compress: `ws_channels.assistant_compact_after` (step 11.0.326, owner's schema decision 72) takes the question id of the newest turn but 2; turns up to it are lines. It only moves forward; twice with no line between is one. Answers "Compressed: {n} turns were shortened."
 - New conversation: `ws_channel_clear()` (its person may clear a talk, `ws_can_clear_channel()`); open requests are cancelled, the line reads "New conversation", the log names no line. No line since the last version: nothing made (`made` false).
 - Limit (`value`): '' says it, `off` takes it back (0), a number of at least 1,000 sets it (a separator only between 3-digit groups).
 
 ## What is the Context figure?
-- `ws_talk_context($talk, $viewer, $screen)`: Conversation (the block), This screen (given by the caller), Tools (Pinegrap AI's tool definitions; 0 with Claude) against the limit, percent capped at 100, amber from 80, `shortened`; `usage` is `pg_design_ai_usage()` with Pinegrap AI, null with Claude.
+- `ws_talk_context($talk, $viewer, $screen)`: what the next step sends against the assistant's window, and the conversation against the limit above; `assistant-context-figure.md`.
 
 ## Where is it tested?
 - `tests/workspace_assistant_talk_told_test.php`, `…_hunt_test.php`.

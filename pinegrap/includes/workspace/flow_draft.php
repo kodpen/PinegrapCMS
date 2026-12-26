@@ -341,9 +341,9 @@ function ws_flow_draft_outline($viewer, $graph, $patch = null)
     // The rest of a patch are changes, still listed beside the card's
     // picture (workspace.js hides only box_ and more lines there).
     if (($more > 0) && ($patch !== null)) {
-        $lines[] = array('name' => 'patch_more', 'label' => '', 'text' => lang(array('string' => 'and {var:1} more changes', 'vars' => $more)));
+        $lines[] = array('name' => 'patch_more', 'label' => '', 'text' => lang(array('string' => 'and {var:1} more change{suffix:1}', 'vars' => $more, 'suffix' => ((int) $more === 1) ? '' : 's')));
     } elseif ($more > 0) {
-        $lines[] = array('name' => 'more', 'label' => '', 'text' => lang(array('string' => 'and {var:1} more boxes', 'vars' => $more)));
+        $lines[] = array('name' => 'more', 'label' => '', 'text' => (($more === 1) ? lang('and 1 more box') : lang(array('string' => 'and {var:1} more boxes', 'vars' => $more))));
     }
 
     $problems = array();
@@ -579,7 +579,7 @@ function ws_flow_draft_open_held($viewer, $change_id)
         return $fail(lang('This draft was already opened or dismissed.'));
     }
 
-    if (!ws_can_schedule($viewer) || !ws_can_post_channel($viewer, ws_channel($row['channel_id']))) {
+    if (!ws_can_schedule($viewer) || !ws_change_place_open($viewer, $row)) {
         return $fail(lang('Only staff in the team can build flows.'));
     }
 
@@ -1116,7 +1116,7 @@ function ws_flow_draft_card_source($viewer, $change_id)
         return $fail(lang('This draft was already opened or dismissed.'));
     }
 
-    if (!ws_can_schedule($viewer) || !ws_can_post_channel($viewer, ws_channel($row['channel_id']))) {
+    if (!ws_can_schedule($viewer) || !ws_change_place_open($viewer, $row)) {
         return $fail(lang('Only staff in the team can build flows.'));
     }
 
@@ -1277,8 +1277,8 @@ define('WS_FLOW_LAYOUT_DOWN_STEP', 176);
 
 /**
  * May Pinegrap AI draft a flow for this request? Only for a request in a
- * channel (not a note, a task or an MCP server's alias), from a person who
- * builds flows.
+ * channel, on a task or in a note (not to an MCP server's alias), from a
+ * person who builds flows.
  *
  * @param array      $row   the request
  * @param array|null $asker ws_ai_viewer()
@@ -1287,9 +1287,7 @@ define('WS_FLOW_LAYOUT_DOWN_STEP', 176);
 function ws_flow_ai_offered($row, $asker)
 {
     return is_array($asker)
-        && ((int) ($row['channel_id'] ?? 0) > 0)
-        && ((int) ($row['note_id'] ?? 0) === 0)
-        && ((int) ($row['task_id'] ?? 0) === 0)
+        && (((int) ($row['channel_id'] ?? 0) > 0) || ((int) ($row['task_id'] ?? 0) > 0) || ((int) ($row['note_id'] ?? 0) > 0))
         && ((int) ($row['mcp_server_id'] ?? 0) === 0)
         && function_exists('ws_changes_ready') && ws_changes_ready()
         && ws_flows_ready() && ws_can_schedule($asker);
@@ -1369,7 +1367,8 @@ function ws_flow_ai_catalogue_hints($catalogue, $subjects)
         'sms.purpose' => array('hint' => 'info for an answer or a reminder; marketing only goes to a number whose person agreed to marketing SMS, with the sender identity added'),
         'email.purpose' => array('hint' => 'with recipient record_person: info for an answer or a reminder; marketing only goes to a person who agreed to marketing e-mail, with an unsubscribe link'),
         'change.id' => array('hint' => 'the record\'s number, or one value alone such as {{trigger.record_id}} (the record the run is about) or {{node.ID.record_id}} of a Read a record box, read as the box runs'),
-        'delay.mode' => array('hint' => 'for waits amount unit; until waits until the date in at, less amount unit when set; at most 90 days'),
+        'delay.mode' => array('hint' => 'for waits amount unit; until waits until the date in at, moved by amount unit when set (side); at most 90 days'),
+        'delay.side' => array('hint' => 'with mode until, before (the default) waits until amount unit before the date in at, after until amount unit after it, such as 1 days after {{trigger.end_at}}'),
         'delay.at' => array('hint' => 'with mode until, the date and time it waits until: one value such as {{trigger.FIELD}} or a date written as YYYY-MM-DD HH:MM; a date that has passed goes on at once, or ends the run with passed end'),
         'delay.time' => array('hint' => 'optional time of day HH:MM in the site\'s zone: the wait ends at the first such time at or after its end (mode for with amount 0 waits until that time comes next)'),
         'delay.passed' => array('hint' => 'with mode until, go (the default) lets the boxes after it start at once when the moment has passed; end ends the run there'),
@@ -1416,7 +1415,8 @@ function ws_flow_ai_catalogue_hints($catalogue, $subjects)
         'agent'    => 'asks an agent of the registry (agent_id) in the channel channel_id where it is allowed, writing @handle and the prompt there, and waits for its answer (answer, message_id); the agent acts within its own tier there; closes_in is the hours it waits before leaving on failed',
         'assist'   => 'hands an assistant a job over the site\'s records: it reads them and proposes changes that a person decides on a work card in the channel channel_id; instruction (values allowed) says what to do; it leaves on changed, nothing, question, partial, rejected or failed and gives summary, report, items (a list a For each box goes through), titles and counts',
         'web'      => 'starts the flow when another system (a form service, a shop, an automation tool) posts to the flow\'s own web address; fields lists the body fields it reads, each {"key":"order_no","type":"text"} or type number, then read as {{trigger.KEY}}',
-        'record_get' => 'reads one record (record: order, product, contact, booking, task or form, a submitted form) named by its id or one value such as {{trigger.record_id}}, with the owner\'s rights; it gives found (1, or 0 when the record is not there or out of reach) and the record\'s fields, such as email, status or total; with record form, page_id is the page of the form and each answer is then a value form_answer_FIELD_ID (for one that points at a record, a product or a page its code or id, with the title in form_answer_FIELD_ID_title), which a row_add writes into a column of its type; that row keeps the link to the submission, so its table needs a record link column',
+        'record_get' => 'reads one record (record: order, product, contact, booking, task, form, a submitted form, cart_quote or erp_invoice) named by its id or one value such as {{trigger.record_id}}, with the owner\'s rights; it gives found (1, or 0 when the record is not there or out of reach) and the record\'s fields, such as email, status or total; with record form, page_id is the page of the form and each answer is then a value form_answer_FIELD_ID (for one that points at a record, a product or a page its code or id, with the title in form_answer_FIELD_ID_title), which a row_add writes into a column of its type; that row keeps the link to the submission, so its table needs a record link column',
+        'records_find' => 'finds the records of one kind (record, as record_get\'s) that meet its conditions, of those the owner may read, for a daily or weekly round over the site: where is a JSON list of up to 10 conditions, each {"column":"FIELD","op":"eq","value":"1"} with the ops of rows_get, joined by match all or any, none for every record; its fields are those record_get gives (money in units such as 12.5), each date field also as FIELD_age, whole days since it in the site\'s time zone (0 today, below 0 ahead; more than two days old is gt 2), low_stock (1 running low) on a product and overdue (1) on an erp_invoice; page_id, with record form, is the page of the one form; dir desc puts the newest first, asc the oldest; limit (1-50) is how many the list holds; sum is a money field to sum; it gives count (every record that met them), more (1 when there are more than count says), list, which a For each box goes through (list {{node.ID.list}}, fields such as record_id, email or total), sum, a text with one sum per currency, and sums, a list of currency and amount',
         'contact_group' => 'adds a contact to the contact group group_id (way add) or takes it out (way remove); only a group filled by hand; contact is the contact\'s id or one value such as {{trigger.contact_id}}, empty for the contact of the run\'s record; adding never changes the contact\'s marketing consent; it gives contact_id and changed (1, or 0 when the contact was already as asked)',
     );
 
@@ -2421,6 +2421,8 @@ function ws_flow_ai_problem_texts($graph)
 function ws_flow_draft_answer_refusal($graph, $catalogue = null, $problems = null)
 {
     $graph = ws_flow_graph_normalize($graph);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_permission_needs.php');
+
     // A permission is asked for before anything is drawn
     // (assistant_permission_needs.php).
     $stop = ($problems === null) ? ws_ai_permission_claude_flow_stop($graph) : '';
@@ -2466,6 +2468,8 @@ function ws_flow_ai_propose($row, &$state, $args)
         return array('error' => 'At most ' . WS_FLOW_AI_PER_ANSWER . ' flows are drafted for one request. Answer with those.');
     }
 
+    // Where a new flow lives: the request's channel, or its task's.
+    $here = ws_ai_request_channel_id($row, $asker);
     $catalogue = ws_flow_ai_catalogue();
     $keys = ws_flow_ai_setting_keys($catalogue);
     $reason = trim(mb_substr(preg_replace('/\s+/u', ' ', is_scalar($args['reason'] ?? null) ? (string) $args['reason'] : ''), 0, 500));
@@ -2495,7 +2499,7 @@ function ws_flow_ai_propose($row, &$state, $args)
             return array('error' => 'changes are for a flow that exists (flow_id). A new flow is sent as name, boxes and arrows.');
         }
 
-        $made = ws_flow_ai_graph($args, $keys, array('asker' => (int) $asker['id'], 'channel' => (int) $row['channel_id']));
+        $made = ws_flow_ai_graph($args, $keys, array('asker' => (int) $asker['id'], 'channel' => $here));
 
         if (!$made['ok']) {
             return array('error' => $made['error']);
@@ -2513,7 +2517,7 @@ function ws_flow_ai_propose($row, &$state, $args)
     }
 
     if ($flow === null) {
-        $made = ws_flow_draft_proposal_row((int) $asker['id'], ws_flow_ai_proposal_change(array('name' => $args['name'] ?? '', 'reason' => $reason), $graph), (int) $row['channel_id']);
+        $made = ws_flow_draft_proposal_row((int) $asker['id'], ws_flow_ai_proposal_change(array('name' => $args['name'] ?? '', 'reason' => $reason), $graph), $here);
 
         if (!$made['ok']) {
             return array('error' => $made['error']);
@@ -2831,7 +2835,7 @@ function ws_flow_ai_start($viewer, $events)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 
     $rights = ws_rights($viewer);
-    $there = ws_enabled() && ws_talk_ready() && !empty(pg_assistant_panel_assistants(ws_assistants()));
+    $there = ws_enabled() && ws_talk_ready() && !empty(pg_assistant_panel_assistants(array_intersect_key(ws_assistants(), array_flip(ws_talk_assistants_own()))));
 
     return ws_flow_ai_start_state(!empty($rights['member']) && ws_user_may_use_assistants((int) $viewer['id']), $there)
         + array('examples' => ws_flow_ai_start_examples($events));

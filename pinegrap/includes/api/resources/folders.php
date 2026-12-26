@@ -1055,6 +1055,20 @@ function api_folders_update($params) {
 
 	$level = (int)$row['folder_level'];
 
+	// As in the file manager: files of a deleted note or conversation are told
+	// by where their folder lies.
+	if (($new_parent !== $parent) && pg_folder_left_refused($id, array('id' => (int)$app['owner']['id']))) {
+
+		api_fail(403, 'forbidden', pg_folder_left_message($row['folder_name']));
+
+	}
+
+	if (($new_own !== $own) && pg_folders_right_refused_ids(array($id), array('id' => (int)$app['owner']['id']))) {
+
+		api_fail(403, 'forbidden', pg_folder_right_refused_message($row['folder_name']));
+
+	}
+
 	if ($new_parent !== $parent) {
 
 		$level = (int)api_value("SELECT folder_level FROM folder WHERE folder_id = '" . $new_parent . "'") + 1;

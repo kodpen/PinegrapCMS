@@ -496,8 +496,11 @@ function pg_panel_software_update($request, $action)
             }
 
             // The download is written under a name of its own in
-            // data/temp/, one per check.
-            $_SESSION['software']['update'] = $decision['pin'] + array('package_file' => 'vendor_update_' . bin2hex(random_bytes(8)) . '.zip');
+            // data/temp/. What an earlier run of this session has of the
+            // same release is kept and gone on with.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/update_download.php');
+            $_SESSION['software']['update'] = pg_vendor_update_download_pin($decision['pin'], isset($_SESSION['software']['update']) ? $_SESSION['software']['update'] : null);
+            unset($_SESSION['software']['update_ended']);
 
             respond(array(
                 'status' => 'success',
@@ -508,16 +511,82 @@ function pg_panel_software_update($request, $action)
         case 'download':
             // The release the check step pinned: its signed manifest, then
             // its package, each checked before the next is fetched
-            // (pg_vendor_update_download()). Any failure deletes the package
-            // and forgets the pin; the operator starts again from a check.
+            // (pg_vendor_update_download()). A call fetches for some seconds
+            // and answers done false with the run id while there is more to
+            // come; the screen then calls the step again with that id. A
+            // refusal deletes the package and forgets the pin; a line that
+            // broke leaves both, and the next check goes on with them.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/update_download.php');
+
+            $download_run = (isset($request['run']) && is_string($request['run'])) ? $request['run'] : '';
+            $ended = isset($_SESSION['software']['update_ended']) ? $_SESSION['software']['update_ended'] : null;
+
+            // The run ended in a call whose answer never reached the screen.
+            if (($download_run !== '') && is_array($ended) && ($ended['run'] === $download_run)) {
+                respond(array(
+                    'status' => 'error',
+                    'message' => $ended['message']
+                ));
+            }
+
             $pin = pg_panel_software_update_pin();
-            $download = pg_vendor_update_download($pin);
+
+            if (($download_run !== '') && ($download_run !== pg_vendor_update_download_run($pin))) {
+                respond(array(
+                    'status' => 'error',
+                    'message' => lang('The update was not checked in this session. Start the update again.')
+                ));
+            }
+
+            $download_state = isset($pin['download']) ? $pin['download'] : array();
+            unset($pin['download']);
+
+            // Seen by the next call if the server ends this one.
+            if (isset($download_state['mode']) && ($download_state['mode'] === 'whole')) {
+                $_SESSION['software']['update']['download']['began'] = true;
+            }
+
+            pg_ignore_user_abort(true);
+
+            // Every other page of this person would wait for the session
+            // until the call is over.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+            $held = pg_session_release();
+
+            $download = pg_vendor_update_download($pin, $download_state);
+
+            if (is_array($held)) {
+                pg_session_install_open();
+                $current = isset($_SESSION['software']['update']['package_file']) ? $_SESSION['software']['update']['package_file'] : '';
+
+                // Started again meanwhile (a gateway gave up on this request
+                // and the person pressed the button once more), or signed
+                // out: the pin of now stays, this run's package goes.
+                if ($current !== $pin['package_file']) {
+                    $path = pg_vendor_update_package_path($pin['package_file']);
+
+                    if (is_file($path)) {
+                        @unlink($path);
+                    }
+
+                    respond(array(
+                        'status' => 'error',
+                        'message' => lang('The update was not checked in this session. Start the update again.')
+                    ));
+                }
+            }
+
+            if ($download['log'] !== '') {
+                log_activity($download['log']);
+            }
 
             if (!$download['ok']) {
-                pg_vendor_update_forget();
+                $_SESSION['software']['update_ended'] = array('run' => pg_vendor_update_download_run($pin), 'message' => $download['message']);
 
-                if ($download['log'] !== '') {
-                    log_activity($download['log']);
+                if ($download['keep']) {
+                    $_SESSION['software']['update']['download'] = $download['state'];
+                } else {
+                    pg_vendor_update_forget();
                 }
 
                 respond(array(
@@ -526,9 +595,26 @@ function pg_panel_software_update($request, $action)
                 ));
             }
 
+            if (!$download['done']) {
+                // An earlier call still at work writes the state itself.
+                if (!$download['busy']) {
+                    $_SESSION['software']['update']['download'] = $download['state'];
+                }
+
+                respond(array(
+                    'status'  => 'success',
+                    'done'    => false,
+                    'run'     => pg_vendor_update_download_run($pin),
+                    'part'    => $download['part'],
+                    'wait'    => $download['wait'],
+                    'whole'   => $download['whole'],
+                    'message' => $download['message']
+                ));
+            }
+
             // The verified manifest's git_ref, for the build file the
             // replace step writes.
-            $_SESSION['software']['update'] = $download['pin'];
+            $_SESSION['software']['update'] = $download['pin'] + array('download' => $download['state']);
 
             respond(array(
                 'status' => 'success',

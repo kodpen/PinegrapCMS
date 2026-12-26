@@ -134,6 +134,21 @@ function ws_flow_no_order_last($orders)
 }
 
 /**
+ * The last orders without those of customers whose address belongs to
+ * disabled accounts only (pg_customer_rhythm_disabled_contacts()): a flow
+ * that asks a customer back never starts for them.
+ *
+ * @param array    $last     ws_flow_no_order_last()
+ * @param array[]  $contacts rows with id and email_address
+ * @param callable $accounts as pg_comment_mail_accounts()
+ * @return array contact id => order
+ */
+function ws_flow_no_order_enabled($last, $contacts, $accounts = 'pg_comment_mail_accounts')
+{
+    return array_diff_key((array) $last, pg_customer_rhythm_disabled_contacts((array) $contacts, $accounts));
+}
+
+/**
  * The customers to start runs for: their last order crossed the threshold
  * (ws_flow_no_order_crossed()), they placed none since ($later), no run
  * was started by that order yet ($started); the longest waiting first, at
@@ -228,7 +243,7 @@ function ws_flow_no_order_outputs()
  */
 function ws_flow_no_order_said($config)
 {
-    return lang(array('string' => 'A customer has not ordered for {var:1} days', 'vars' => (int) ($config['days'] ?? WS_FLOW_NO_ORDER_DAYS)));
+    return lang(array('string' => 'A customer has not ordered for {var:1} day{suffix:1}', 'vars' => (int) ($config['days'] ?? WS_FLOW_NO_ORDER_DAYS), 'suffix' => ((int) ($config['days'] ?? WS_FLOW_NO_ORDER_DAYS) === 1) ? '' : 's'));
 }
 
 /**
@@ -286,6 +301,7 @@ function ws_flow_no_order_scan($viewer, $flow, $version, $trigger, $fill)
             $later = db_values("SELECT DISTINCT contact_id FROM orders WHERE " . $placed . " AND contact_id IN (" . $in . ") AND order_date > '" . $cut . "'");
             $last = ws_flow_no_order_last(db_items("SELECT contact_id, id, order_number, order_date FROM orders
                 WHERE " . $placed . " AND contact_id IN (" . $in . ") AND order_date > '" . $from . "' AND order_date <= '" . $cut . "'"));
+            $last = empty($last) ? array() : ws_flow_no_order_enabled($last, db_items("SELECT id, email_address FROM contacts WHERE id IN ('" . implode("','", array_map('intval', array_keys($last))) . "')"));
             $known = empty($last) ? array() : db_values("SELECT start_key FROM ws_flow_runs WHERE flow_id = '" . $flow_id . "' AND " . ws_flow_no_order_started_where(array_column($last, 'id')));
 
             foreach (ws_flow_no_order_pick($last, (array) $later, (array) $known, $days, $now, $budget - $started) as $pick) {
@@ -300,7 +316,7 @@ function ws_flow_no_order_scan($viewer, $flow, $version, $trigger, $fill)
         }
     }
 
-    return array('ok' => true, 'text' => lang(array('string' => 'flow “{var:1}” started for {var:2} customers', 'vars' => array($flow['name'], $started))), 'message_id' => 0, 'run_id' => 0);
+    return array('ok' => true, 'text' => lang(array('string' => 'flow “{var:1}” started for {var:2} customer{suffix:2}', 'vars' => array($flow['name'], $started), 'suffix' => array('', ((int) $started === 1) ? '' : 's'))), 'message_id' => 0, 'run_id' => 0);
 }
 
 /**
