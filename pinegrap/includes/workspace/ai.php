@@ -6905,6 +6905,10 @@ function ws_ai_record_present($asker, $type, $id)
                 }
             }
 
+            if (($type === 'product') && isset($fields['options'])) {
+                $fields['options'] = ws_pr_options_read($record);
+            }
+
             if (($type === 'product') && isset($types['stock']['fields']['quantity'])) {
                 $fields['quantity_in_stock'] = ws_change_current_value($types['stock']['fields']['quantity'], $record);
             }
