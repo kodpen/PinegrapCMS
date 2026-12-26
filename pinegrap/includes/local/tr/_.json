@@ -3356,6 +3356,7 @@
     "{var:1} visitor{suffix:1}": "{var:1} ziyaretçi",
     "{var:1} visit{suffix:1}": "{var:1} ziyaret",
     "{var:1} visit{suffix:1} in the last 30 minutes": "Son 30 dakikada {var:1} ziyaret",
+    "{var:1} voice messages": "{var:1} sesli mesaj",
     "{var:1} vote{suffix:1}": "{var:1} oy",
     "{var:1} wait for you": "{var:1} tanesi sizi bekliyor",
     "{var:1} waiting": "{var:1} bekliyor",

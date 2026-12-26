@@ -316,7 +316,8 @@ function pg_design_ai_tab_card($card)
  * @param int        $viewer_id
  * @param array|null $line      its answer's line when it was read already
  * @return array|null id (the answer's line), cards, bulk, feedback, and what
- *                    was made: designs, pages, videos, documents, drawing, lines
+ *                    was made: designs, pages, videos, documents, voices, drawing,
+ *                    lines
  */
 function pg_design_ai_tab_records($row, $viewer_id, $line = null)
 {
@@ -384,7 +385,7 @@ function pg_design_ai_tab_card_words()
         'more_one', 'more', 'rows_all', 'rows_fewer', 'take_out', 'apply_row', 'compare_title', 'field_name', 'before', 'after', 'nothing', 'close', 'rows_title', 'failed',
         // What was made: a canvas, a video, a document, a live page.
         'open', 'send_channel', 'send', 'draw_again', 'draw_again_video_text', 'drawing', 'download', 'download_pdf', 'download_busy', 'download_done', 'download_failed',
-        'page', 'page_open', 'save_note', 'doc_title', 'doc_channel', 'doc_note_line', 'doc_send_line', 'doc_saved', 'doc_sent', 'doc_open_note', 'doc_no_channel')));
+        'page', 'page_open', 'voice', 'voice_text', 'save_note', 'doc_title', 'doc_channel', 'doc_note_line', 'doc_send_line', 'doc_saved', 'doc_sent', 'doc_open_note', 'doc_no_channel')));
 }
 
 /**
@@ -399,7 +400,7 @@ function pg_design_ai_tab_piece_counts($line)
 {
     $counts = array();
 
-    foreach (array('pictures', 'videos', 'documents', 'designs', 'pages', 'links') as $kind) {
+    foreach (array('pictures', 'videos', 'documents', 'designs', 'pages', 'voices', 'links') as $kind) {
         $counts[$kind] = count((array) ($line[$kind] ?? array()));
     }
 
@@ -410,14 +411,14 @@ function pg_design_ai_tab_piece_counts($line)
  * The words naming an answer's pieces the tab does not draw ("2 pictures
  * · 1 link"); '' with none. Pure.
  *
- * @param array $counts kind => count (pictures, videos, documents, designs, pages, links)
+ * @param array $counts kind => count (pictures, videos, documents, designs, pages, voices, links)
  * @return string
  */
 function pg_design_ai_tab_pieces_text($counts)
 {
     $n = array();
 
-    foreach (array('pictures', 'videos', 'documents', 'designs', 'pages', 'links') as $kind) {
+    foreach (array('pictures', 'videos', 'documents', 'designs', 'pages', 'voices', 'links') as $kind) {
         $n[$kind] = max(0, (int) ($counts[$kind] ?? 0));
     }
 
@@ -428,6 +429,7 @@ function pg_design_ai_tab_pieces_text($counts)
         'documents' => ($n['documents'] === 1) ? lang('1 document') : lang(array('string' => '{var:1} documents', 'vars' => (string) $n['documents'])),
         'designs'   => ($n['designs'] === 1) ? lang('1 design') : lang(array('string' => '{var:1} designs', 'vars' => (string) $n['designs'])),
         'pages'     => ($n['pages'] === 1) ? lang('1 live page') : lang(array('string' => '{var:1} live pages', 'vars' => (string) $n['pages'])),
+        'voices'    => ($n['voices'] === 1) ? lang('1 voice message') : lang(array('string' => '{var:1} voice messages', 'vars' => (string) $n['voices'])),
         'links'     => ($n['links'] === 1) ? lang('1 link') : lang(array('string' => '{var:1} links', 'vars' => (string) $n['links'])),
     );
     $out = array();

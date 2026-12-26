@@ -318,6 +318,10 @@ function ws_talk_work_label($tool, $of = '')
         return lang('Wrote a document');
     }
 
+    if ($tool === 'send_voice_message') {
+        return lang('Sent a voice message');
+    }
+
     if ($tool === 'ask_person') {
         return lang('Asked you before the job');
     }
@@ -1058,7 +1062,7 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
     $made = array();
 
     foreach ($files as $id => $file) {
-        if (!empty($file['videos']) || !empty($file['documents']) || !empty($file['designs']) || !empty($file['pages'])) {
+        if (!empty($file['videos']) || !empty($file['documents']) || !empty($file['designs']) || !empty($file['pages']) || !empty($file['voices'])) {
             $made[$id] = $file;
         }
     }
@@ -1083,6 +1087,14 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
     // The designs each request drew (assistant_talk_design.php).
     $drawn = ($made && function_exists('ws_talk_design_cards')) ? ws_talk_design_cards($made) : array();
     $live = $made ? ws_talk_page_cards($viewer, $made) : array();
+    // The voice messages the person asked for (voice_talk.php).
+    $voices = array();
+
+    if (array_filter(array_column($made, 'voices'))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/voice_talk.php');
+        $voices = ws_voice_talk_cards($made);
+    }
+
     // The requests with a piece still to be drawn: the open talk reads their
     // answers again when it is (pg_assistant_talk.js).
     $drawing = array_column(array_filter(ws_talk_pieces_read((int) $viewer['id']), function ($piece) {
@@ -1158,6 +1170,7 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         $lines[$index]['designs'] = (array) ($drawn[$id] ?? array());
         $lines[$index]['drawing'] = isset($drawing[$requests[$id] ?? 0]);
         $lines[$index]['pages'] = (array) ($live[$id] ?? array());
+        $lines[$index]['voices'] = (array) ($voices[$id] ?? array());
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_feedback.php');
 
         // The message to Kodpen it drafted (ai_feedback.php).

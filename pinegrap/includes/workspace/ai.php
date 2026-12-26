@@ -2665,7 +2665,7 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
         && !in_array('task', ws_ai_new_names((array) ($state['proposals'] ?? array())), true) && !in_array('task', array_column((array) ($state['proposals']['changes'] ?? array()), 'type'), true) && ws_ai_asks_for_task($state) && $room) {
         $result = array('ok' => false, 'error' => 'The request asks for a task: call propose_task for it first, then call answer again.');
         $state['task_nudged'] = 1;
-    } elseif (empty($state['proposals']['changes']) && empty($state['proposals']['pages']) && empty($state['proposals']['scheduled']) && empty($state['proposals']['flows']) && empty($state['canvas_done']) && empty($state['live_page_done']) && empty($state['screen_filled']) && empty($state['done_nudged']) && ((int) ($row['note_id'] ?? 0) === 0) && (empty($state['design']) || !empty($state['tools_loaded']))
+    } elseif (empty($state['proposals']['changes']) && empty($state['proposals']['pages']) && empty($state['proposals']['scheduled']) && empty($state['proposals']['flows']) && empty($state['canvas_done']) && empty($state['live_page_done']) && empty($state['screen_filled']) && empty($state['voice_done']) && empty($state['done_nudged']) && ((int) ($row['note_id'] ?? 0) === 0) && (empty($state['design']) || !empty($state['tools_loaded']))
         && ws_ai_claims_done($text) && $room) {
         // An answer that says a record was changed, with no change
         // proposed (a canvas or live page made or edited is done, not
@@ -5597,6 +5597,13 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         $parts = ws_ai_briefing_order(array('standing' => $standing, 'told' => $told, 'changing' => $changing, 'request' => $asked));
     }
 
+    // A talk's parts say it themselves, the Studio's too (assistant_talk_told.php).
+    $where = (((int) ($row['note_id'] ?? 0) <= 0) && ((int) ($row['task_id'] ?? 0) <= 0)) ? ws_channel((int) ($row['channel_id'] ?? 0)) : null;
+
+    if (!ws_channel_is_assistant_talk($where)) {
+        $parts = array_merge($parts, ws_voice_message_told($row, $where, $request_text));
+    }
+
     $text = array_merge(ws_ai_briefing_head($asker, $agent, '', !$moment_told), array(''), $parts);
 
     // Pinegrap AI's read_page_as_visitor is a tool; Claude's is a route.
@@ -6122,10 +6129,9 @@ function ws_ai_tools($row)
     }
 
     if (!$note && !$task) {
-        // A voice message from a text, where the site has a speech service
-        // and the channel does not keep its recordings (voice.php).
-        if (function_exists('ws_voice_speech_ready') && ws_voice_speech_ready()) {
-            $tools[] = $tool('send_voice_message', 'Post a voice message answering the request, only when the request asks in so many words for a voice message: the site speaks the text with its speech service. Plain sentences in the language of the request, no tags, no Markdown. Still call answer at the end.', array(
+        // A voice message from a text, only where one can be made (voice.php).
+        if (ws_voice_message_offered(ws_voice_message_place(ws_ai_request_channel($row, $asker), $row))) {
+            $tools[] = $tool('send_voice_message', 'Post a voice message answering the request, only when the request asks in so many words for a voice message: the site speaks the text with its speech service. Plain sentences in the language of the request, no tags, no Markdown. An error says why none was sent: tell it in one plain sentence and answer in words. Still call answer at the end.', array(
                 'text'  => array('type' => 'string', 'description' => 'What is said; kept as the voice message\'s transcript.'),
                 'voice' => array('type' => 'string', 'description' => 'A voice of the service in place of the site\'s, only when the request names one.'),
             ), array('text'));
@@ -6303,7 +6309,7 @@ function ws_ai_tool_groups()
         'voice' => array(
             'tools' => array('send_voice_message'),
             'about' => 'post a voice message',
-            'words' => array('sesli', 'ses kayd', 'seslendir', 'voice', 'audio', 'speak'),
+            'words' => array('sesli', 'ses kay', 'ses mesaj', 'ses not', 'seslendir', 'voice', 'audio', 'speak', 'sprach', 'vocal', 'vocaux', 'de voz'),
         ),
         'design' => array(
             'tools' => array('read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'page_details', 'design_details', 'replace_text_many', 'find_components', 'place_component', 'find_collections', 'bind_list', 'move_to_variables', 'read_recipe', 'check_design', 'add_site_part', 'add_folder', 'add_form', 'add_page', 'add_capability', 'place_photo', 'draw_illustration', 'ask_page_design'),
@@ -7029,13 +7035,22 @@ function ws_ai_tool_run($row, &$state, $name, $args)
                 return array('error' => 'The voice message cannot be posted there.');
             }
 
-            $sent = ws_voice_message_send($writer, $channel, (string) ($args['text'] ?? ''), array(
-                'app_id'    => (int) $app['id'],
-                'parent_id' => (int) $row['message_id'],
-                'voice'     => (string) ($args['voice'] ?? ''),
-            ));
+            $options = array('app_id' => (int) $app['id'], 'voice' => (string) ($args['voice'] ?? ''));
 
-            return empty($sent['ok']) ? array('error' => (string) $sent['error']) : array('ok' => true, 'message_id' => (int) $sent['message_id']);
+            if (ws_channel_is_assistant_talk($channel)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/voice_talk.php');
+                $sent = ws_voice_talk_send($row, $writer, $channel, (string) ($args['text'] ?? ''), $options);
+            } else {
+                $sent = ws_voice_message_send($writer, $channel, (string) ($args['text'] ?? ''), $options + array('parent_id' => (int) $row['message_id'], 'request' => $row));
+            }
+
+            if (empty($sent['ok'])) {
+                return array('error' => (string) $sent['error']);
+            }
+
+            $state['voice_done'] = 1;
+
+            return array('ok' => true, 'message_id' => (int) $sent['message_id']);
     }
 
     return array('error' => 'There is no tool named ' . $name . '.');
