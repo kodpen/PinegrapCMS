@@ -241,6 +241,11 @@ function ws_talk_leave_may($type, $action, $fields = array(), $types = null)
  */
 function ws_talk_leave_row_may($row, $types = null)
 {
+    // A chain always asks the person, step by step.
+    if ((int) ($row['chain_id'] ?? 0) > 0) {
+        return false;
+    }
+
     // Many tasks or plan items: undone together, so held to what one is.
     if (ws_bulk_work_row_is($row)) {
         return ws_bulk_work_leave_may($row, $types);
@@ -740,7 +745,10 @@ function ws_talk_leave_decide($viewer, $talk, $request_id, $choice)
     $messages = array_map('intval', (array) db_values("SELECT reply_message_id FROM ws_ai_requests
         WHERE id IN (" . implode(',', $ids) . ") AND reply_message_id > 0 ORDER BY id"));
 
-    return array('ok' => true, 'error' => '', 'applied' => $applied, 'messages' => $messages);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+
+    // The answers whose cards closed with one applied here are drawn again.
+    return array('ok' => true, 'error' => '', 'applied' => $applied, 'messages' => array_values(array_unique(array_merge($messages, ws_change_twins_touched()))));
 }
 
 /**

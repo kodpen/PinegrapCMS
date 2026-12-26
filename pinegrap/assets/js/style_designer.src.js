@@ -10795,6 +10795,8 @@ const StyleDesigner = (function () {
         var r = btn.getBoundingClientRect();
         var mw = menu.offsetWidth;
         menu.style.top = Math.round(r.bottom + 6) + 'px';
+        // In a window too low for every row the menu scrolls.
+        menu.style.maxHeight = Math.max(120, window.innerHeight - Math.round(r.bottom + 6) - 8) + 'px';
         menu.style.left = Math.round(Math.max(8, Math.min(r.left, window.innerWidth - mw - 8))) + 'px';
         var first = menu.querySelector('[role="menuitemcheckbox"]');
         if (first) first.focus();
@@ -19311,7 +19313,7 @@ const StyleDesigner = (function () {
                     eo_billing_country_select: _sdT('Country List — <select> (filled by the backend — 240 countries)'),
                     eo_payment:                _sdT('Payment Block — the whole block (filled by the backend)'),
                     eo_payment_methods:        _sdT('Payment Methods (radios — site Settings → E-Commerce)'),
-                    eo_installment:            _sdT('Instalment Picker (Iyzipay BIN lookup — filled once the card number is entered)'),
+                    eo_installment:            _sdT('Instalment Picker (iyzico BIN lookup — filled once the card number is entered)'),
                     eo_terms:                  _sdT('Terms Acceptance (LEGACY — the new tree uses a real checkbox + a Bootstrap modal)'),
                     eo_saved_cart_link:        _sdT('Saved Cart Link (the visitor can return to the cart with the order #)'),
                     eo_address_book:           _sdT('Saved Addresses for billing (address book and past orders — hidden when empty)'),
@@ -49292,7 +49294,7 @@ const StyleDesigner = (function () {
                     eo_billing_country_select: _sdT('Country List (240 countries)'),
                     eo_payment:                _sdT('Payment Block (old monolithic)'),
                     eo_payment_methods:        _sdT('Payment Methods (radios)'),
-                    eo_installment:            _sdT('Instalment Picker (Iyzipay)'),
+                    eo_installment:            _sdT('Instalment Picker (iyzico)'),
                     eo_terms:                  _sdT('Terms Acceptance (LEGACY)'),
                     eo_saved_cart_link:        _sdT('Saved Cart Link (return with the order #)'),
                     eo_address_book:           _sdT('Saved Addresses (billing)'),
@@ -55472,7 +55474,7 @@ const StyleDesigner = (function () {
             ['custom_field_1',  _sdT('Custom field 1 (defined in express_order_pages)')],
             ['custom_field_2',  _sdT('Custom field 2')],
             ['po_number',       _sdT('PO number (corporate)')],
-            ['identitynumber',  _sdT('National ID number (Iyzipay)')],
+            ['identitynumber',  _sdT('National ID number (iyzico)')],
             ['referral_source', _sdT('Referral source')],
             // Order note — optional textarea. submit_order.php keeps it in
             // orders.notes (pg_order_note_save()).
@@ -90640,7 +90642,7 @@ const StyleDesigner = (function () {
                 'st.textContent="html.pg-pv-hot a[data-pg-pv]{outline:2px solid rgba(13,110,253,.8)!important;outline-offset:2px!important}' +
                     'html.pg-pv-hot a[data-pg-pv=site]{outline-style:dashed!important;outline-color:rgba(108,117,125,.9)!important}";' +
                 'document.head.appendChild(st);var b=document.createElement("button");b.type="button";b.id="pg-pv-hotspots";' +
-                'b.textContent=L;b.title=T;b.style.cssText="position:fixed;left:12px;bottom:12px;z-index:2147483647;' +
+                'b.textContent=L;b.title=T;b.style.cssText="position:fixed;left:12px;bottom:12px;z-index:2147483645;' +
                     'font:13px/1.2 system-ui,sans-serif;padding:6px 10px;border:1px solid #adb5bd;border-radius:6px;' +
                     'box-shadow:0 2px 6px rgba(0,0,0,.2);cursor:pointer";' +
                 'b.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();var v=!on();' +

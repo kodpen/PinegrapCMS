@@ -126,6 +126,7 @@
 - booking-repeated-hour.md: The hour the clocks repeat in autumn: how a booking's time names which of the two it is (CEST, CET) on pages, mails, SMS and staff screens; the skipped spring hour in the API
 - booking-resources-model.md: Rooms and devices for bookings: the three tables, the pure rules of what is free (needs met, the pick, busy with buffers, days out of use) and their readers in includes/fn/booking_resources.php
 - booking-resources-taken.md: How a booking takes the room and device its service needs: the doors, the order of the locks, what a move or a live hold keeps, a paid late hold, when the uses are deleted with their booking
+- booking-resources-told.md: Where a booking's room or device is named: to the customer (mail, text, manage page, My bookings, calendar file) only with "Name it to the customer" on, to the staff in the Workspace always
 - booking-retention.md: How long bookings are kept (cancelled rows pruned after 400 days by the general job) and what the personal data export and erasure do with a person's bookings (#5032) [decision: decisions-made-product-19.md]
 - booking-staff-leaves-hunt.md: Bug hunt of a business that takes bookings and loses one of its staff (2026-12-23): leave, taking over, the manage page, messages, reports; what it fixed, read clean and left
 - booking-tells-staff.md: Who is told in the bell and on their devices when a customer books, moves or cancels a booking: the booking's staff member, else whoever manages bookings; what is told to nobody
@@ -423,7 +424,7 @@
 - event-ticket-guest-name.md: Whose name a ticket, the check-in list and its file show when one buyer orders for many: which product form fields are read as first, last or whole name, by their Field Name
 - event-ticket-kinds-site.md: How the site sells an event's kinds of ticket: the reserve form with a quantity a kind, what refuses it, a press sent twice, the waiting list by kind, the ticket and mails that name the kind
 - event-ticket-kinds.md: Ticket kinds of a calendar event (Edit Event, "Ticket kinds"): several products sharing a date's places, "Places per piece", "Most per date", "Bookings close", the function that answers them
-- event-ticket-only-by-date.md: A product that is only an event's ticket is not sold without its date: which products that is, the one function that answers, where the refusal is made, what an open cart and the pages say [decision: here]
+- event-ticket-only-by-date.md: A product that is only an event's ticket, or a set with one in it, is not sold without its date: the one function that answers, where it is refused, what a cart and the pages say [decision: here]
 - event-tickets-api.md: Event tickets (TK5): GET /calendars/events/{id}/tickets (orders:read), ticket.checked_in, the product's "Gives tickets" switch, the personal data export's tickets [decision: here]
 - event-tickets-check-in.md: Event ticket check-in at the door (TK3): event_check_in.php, the pick, the camera or the typed code, one conditional UPDATE, the answers, rights, counts, undo
 - event-tickets-hunt-3.md: Third bug hunt of event tickets and check-in (2026-12-18, #16179): six faults of the door screen fixed, what read clean on a sandbox with real orders, what was left
@@ -724,6 +725,7 @@
 - order-emails-hunt.md: The bug hunt of the e-mails an order sends its customer (2026-12-02, PR #12964): eight faults fixed, the e-mails rendered on a sandbox at 600 and 390 px, what read clean, what was left
 - order-event-names-day.md: Where the customer reads which event, day and hour an order's line reserved: the design templates' order page and receipt e-mail, one helper for both, the classic papers (#19348)
 - order-exchange-made.md: What an exchange order's lines cost (pg_return_exchange_order_price()): what was paid for the returned piece plus or less the variants' difference, its discount and its tax, to the cent
+- order-exchange-press.md: The Exchange card on a return and "Make the exchange order": what is checked, what the return pays (orders.return_paid), what a cancel frees, how the ERP side is closed
 - order-export-filter-joins.md: The order exports read their order ids with DISTINCT while a product name or shipping filter joins order_items or ship_tos, so no row is written twice (PR #5210)
 - order-files-download.md: How a customer's files of an order download: name from order number and field, one zip from View Order, the customer's own file name, why an order and its form record are not linked
 - order-follow.md: An order that follows another (orders.follows_order_id, follows_kind) as includes/fn/order_follow.php writes, ships, completes and takes it back; what its completion leaves out per kind
@@ -820,7 +822,7 @@
 - order-returns-refund-columns.md: The refund kept on a return (order_returns.refund_*, step 11.0.34, owner 2026-10-24): columns, the one writer, the backfill from audit trail and order_refunds, OrderReturn.refund, panel [decision: here]
 - order-returns-refund.md: Refund of a received return (PR #936): driver or recorded, suggested amount, the lock, revert on refusal, what is written, the hand-off, the mail
 - order-returns-reminders.md: Daily refund reminder of customer returns (return_reminder_job.php): the two stages, the once-only stamps on order_returns (step 11.0.25), how the job is scheduled
-- order-returns-scope.md: What customer returns cover and leave out (an exchange is only a wish; any quantity per line), the Turkish rules they follow, who decided what, and the PRs of the finished returns plan [decision: here]
+- order-returns-scope.md: What customer returns cover and leave out (staff make an exchange's order; any quantity per line), the Turkish rules they follow, who decided what, and the PRs of the finished returns plan [decision: here]
 - order-returns-send-address.md: Send it to: the address a buyer of an approved return without a return code reads, the approval form sentence, the note asked for when the site has no address [decision: here]
 - order-returns-set-kept-amount.md: What a set's part the buyer kept takes off the suggested refund and the return invoice (order_return_item_parts.kept_amount): the share, who writes and reads it, the last return, points, profit
 - order-returns-set-parts.md: What came back of a returned set, part by part: units, "Kept by the buyer" and fit for sale (order_return_item_parts), who writes and reads the rows, a part's price at the sale
@@ -847,6 +849,7 @@
 - order-several-addresses-hunt.md: Bug hunt of one order sent to several recipients (2026-12-23, PR #18493), from the cart to the invoice, delivery note, labels, reports and Site API; the faults fixed, what read clean, what was left
 - order-ship-date-shipping-day.md: On which day an order with a Requested Arrival Date ships: the last day the shipping method ships on (its Shipping Days, no excluded date) that still arrives in time; one rule with arrival at once
 - order-ship-mark-hunt.md: Bug hunt of View Order's "Mark as shipped" for one address (#16440): label parcel and second address fixed, carrier select kept, numbers once; what read clean, what was left [decision: decisions-made-product-7.md]
+- order-ship-marks-read-once.md: View Order reads the order once for the ship marks and "Mark as delivered" cards of all its addresses; a mark that is written reads again
 - order-shipped-from-facts.md: When an order reads Shipped, Partially shipped or Delivered, or is To ship: parcels, shipped quantities, refunds by lines, several addresses, never a date; who reads the rule [decision: decisions-made-product-325.md, decisions-made-product-398.md]
 - order-staff-note.md: The note the staff keep on an order (orders.staff_note, never the buyer's orders.notes): where it is read and written, who may, how two savers are kept apart, and every place that must not show it [decision: here]
 - order-status-moves.md: pg_order_status_move(), the one order status rule the API and the Workspace follow; cancel only through process_order_cancellation(), restore only through its helper; full refund cancels (PR #1500)
@@ -878,7 +881,9 @@
 - orders-list-hidden-by-filters.md: Orders list (view_orders.php): opens on every type; the line and links naming what the Type and Status filters hide; the empty screen with Add order (OL1) [decision: here]
 - orders-list-quick-filters.md: All Orders quick filters (Awaiting payment, To ship, Shipped, Delivered): SQL held equal to the pills by an SQLite test, counts over the other filters (#11208) [decision: decisions-made-panel-15.md]
 - orders-list-state-filter.md: The orders list's Billing and Shipping State filters join states by code inside the address's own country (pg_order_list_state_join()), since a state code is unique only per country
+- orders-over-years-indexes-measured.md: Two indexes and a stored "may be to ship" mark measured for the To ship list on a million orders and not taken; the figures and what each would cost
 - orders-over-years-late-counts.md: All Orders over a period of more than 50,000 orders opens first and its quick filters' counts are filled in by one later request; the threshold, the request, the waiting mark, how it was measured
+- orders-over-years-late-figures.md: To ship, Shipped, Delivered and proof lists over more than 50,000 orders draw rows first, total and export later; the two forms of the To ship query, page times
 - orders-over-years-speed.md: Speed of All Orders (view_orders.php) over a period of years on a shop with a million orders: one query for the figures, how it is read, the traps, what stays slow
 - orders-paged-list.md: Commerce > Orders reads its rows in batches on the server (list table driver); its rights, search, sort, bulk choice over the whole range, and the range that ended in an error
 - orders-payment-list-file.md: Import Payments (Orders list): a carrier's or payment service's list of collected money read from a CSV or Excel file: columns, order or tracking number, decimal mark, what is left alone, totals
@@ -959,6 +964,7 @@
 - pick-pack-notes.md: The Pack screen shows the order's note and the form answers above the lines, a product form's in its line; no e-mail address for the packing right alone; a wave marks orders with a note [decision: here]
 - pick-pack-nothing-here.md: A pick list line with nothing in the shop asks for no tick and does not hold the wave from "All picked"; when it is judged, goods that arrive meanwhile, the printed list, the API [decision: here]
 - pick-pack-pack.md: Orders › Pack (pack.php): access, the order code and the address list, a scan's verdict and its words, the checked pack's label, marketplace accept, audit line and order.packed [decision: decisions-made-product-311.md]
+- pick-pack-parcels.md: An address that leaves in several parcels has a pack row, a label and a count for each: when a pack with units missing is checked, when the next starts, what each label declares and marks as sent
 - pick-pack-recipient.md: How a pick wave's Addresses, the printed pick list and Pack name an address: the person and the firm on one line, their order by country, the "Ship to" name, right-to-left names
 - pick-pack-refunded.md: Units refunded before sending, in pick waves, Pack, the packing slip, labels and shipment marks: not picked, not packed, not counted as sent; an address packed already is marked [decision: here]
 - pick-pack-rules.md: Pick and pack's pure rules (includes/fn/pick_pack.php): shelf address sort, wave rule filter and ship-by day, who leaves a wave, pick list totals, scan verdict codes, pack state
@@ -1080,7 +1086,8 @@
 - product-picture-fetched.md: What happens to a product picture given as an address on another site, by Import Products or the Site API? The general job fetches it into Files: waiting list, place, tries, failures [decision: here]
 - product-picture-other-site-places.md: What do the cart, orders, structured data, RSS feed, API and counter sale do with a product picture whose address is on another site? The gallery, the share picture, a GET sent back as a PATCH
 - product-picture-other-site.md: How is a product picture given as an address on another site (a CDN) drawn and sent? As it is, through pg_product_picture_url(): feeds, marketplaces, API, e-mails, pages
-- product-pictures-order-alt.md: A product's pictures: the one writer and the ordered reader of products_images_xref, the order and alt text columns, what copies, the API and the Workspace keep, what is left for the shop
+- product-picture-text-shop.md: Where the shop prints a product picture's alt text (#21605): the reader, the pass by the picture's address, scripts, product data, share card, translation; what is left out
+- product-pictures-order-alt.md: A product's pictures: the one writer and the ordered reader of products_images_xref, the order and alt text columns, what copies, the API and the Workspace keep
 - product-preorder-hunt.md: Bug hunt of product pre-order (2026-12-04): what was fixed, what read clean, what was left
 - product-preorder.md: Product pre-order (11.0.151, PR #5550): columns, the date an order line keeps (11.0.313, #13255), back order path, when it runs, tokens and notes, arrival date bound, hourly end, API field [decision: decisions-made-schema-63.md]
 - product-price-bound-and-export.md: Catalog Manager and Edit Selected refuse a price past PG_PRODUCT_PRICE_MAX instead of MySQL's silent cut; the Catalog Manager export leaves the Recycle Bin out (#4441, #4443, PR #4515)
@@ -1254,6 +1261,7 @@
 - short-link-list-paging.md: The Short Links list is read by the server 100 rows at a time (list_table_rows): its source, what the search finds in SQL, how each column sorts, what still covers every link
 - short-link-recycle-bin.md: How short links treat a product, product group, page or file in the Recycle Bin (lists, save checks on every entry point), where a deleted short link goes, and posted lists on the short link screens.
 - sign-in-half-way-hunt.md: A guest who signs in or registers half way: what the session keeps, when the cart joins the account and is priced for it, whose draft a form in steps shows
+- site-log-money-sign.md: How a Site Log line writes an amount: pg_order_log_money() (minor units, base currency) or another plain-text printer, never prepare_amount(); the packages text kept on an address; the guard test
 - site-units-hunt.md: Bug hunt of 2026-12-02 on the site's Units choice (UN1, UN2): what it fixed (the product lists' Weight and Dim cells and quick edit) and what read clean
 - ski-resort-winter-hunt.md: Bug hunt of a ski resort's winter (2026-12-25, #20495): season passes, family day passes, ski hire, lessons, closed days, gift cards, the end sale; fixed, read clean, left
 - small-electronics-maker-hunt.md: Bug hunt (2026-12-25) of a small maker of electronics with serial numbers, from the batch bought in parts to the firmware file, the unit replaced under guarantee and the order abroad

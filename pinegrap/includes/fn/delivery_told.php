@@ -189,24 +189,40 @@ function pg_delivery_told_closed($order_id)
 }
 
 /**
+ * What the delivery of every address of an order asks of the order, for a
+ * screen that draws them all.
+ *
+ * @param  int        $order_id
+ * @param  array|null $units    as pg_order_address_units() takes them
+ * @return array units (ship_to id => list of units), closed
+ */
+function pg_delivery_told_order_read($order_id, $units = null)
+{
+    return array('units' => pg_order_address_units($order_id, $units), 'closed' => pg_delivery_told_closed($order_id));
+}
+
+/**
  * Where the delivery of an address stands.
  *
- * @param  int $order_id
- * @param  int $ship_to_id
+ * @param  int        $order_id
+ * @param  int        $ship_to_id
+ * @param  array|null $read       pg_delivery_told_order_read() of a screen
+ *                                that draws every address; null reads it now
  * @return array told (pg_delivery_told()), parcels (numbered rows), units
  *               (pg_units_to_send() of its lines), waits
  *               (pg_delivery_told_waits()), arrived (pg_delivery_told_time())
  */
-function pg_delivery_told_state($order_id, $ship_to_id)
+function pg_delivery_told_state($order_id, $ship_to_id, $read = null)
 {
+    $read = is_array($read) ? $read : pg_delivery_told_order_read($order_id);
     $parcels = pg_delivery_told_parcels($ship_to_id);
-    $units = pg_order_address_units($order_id)[(int) $ship_to_id] ?? array();
+    $units = $read['units'][(int) $ship_to_id] ?? array();
 
     return array(
         'told'    => pg_delivery_told((int) $ship_to_id),
         'parcels' => $parcels,
         'units'   => $units,
-        'waits'   => pg_delivery_told_waits($parcels, $units, pg_delivery_told_closed($order_id)),
+        'waits'   => pg_delivery_told_waits($parcels, $units, $read['closed']),
         'arrived' => pg_delivery_told_time($parcels),
     );
 }
@@ -491,18 +507,19 @@ function pg_delivery_told_reason($state)
  * The reason and the button on View Order's shipment card. The state comes
  * from the database; nothing is drawn on a cancelled or incomplete order.
  *
- * @param  int    $order_id
- * @param  int    $ship_to_id
- * @param  string $status orders.status
+ * @param  int        $order_id
+ * @param  int        $ship_to_id
+ * @param  string     $status orders.status
+ * @param  array|null $read   as pg_delivery_told_state() takes it
  * @return string HTML
  */
-function pg_delivery_told_card($order_id, $ship_to_id, $status)
+function pg_delivery_told_card($order_id, $ship_to_id, $status, $read = null)
 {
     if (!pg_delivery_told_ready() || in_array((string) $status, array('incomplete', 'cancelled', 'canceled'), true)) {
         return '';
     }
 
-    $state = pg_delivery_told_state($order_id, $ship_to_id);
+    $state = pg_delivery_told_state($order_id, $ship_to_id, $read);
     $reason = pg_shipment_later_ids($state['parcels']) ? '' : pg_delivery_told_reason($state);
 
     if ($reason === '') {

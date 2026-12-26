@@ -6,7 +6,7 @@ description: The Paraşüt product card of a Pinegrap product (parasut_sync_prod
 ## Who opens a product card?
 - `parasut_sync_product($product_id, $token, $taken_out)` (includes/fn/parasut.php, the legacy client: its `POST products` is not written to `erp_edoc_log`), once per product: the id is kept in `products.parasut_product_id` and later calls return it without a request.
 - Callers: the ERP driver's `erp_edoc_parasut_line_product()` (an invoice line with a product, also the legacy Create Invoice's lines) and E-Shipment (`parasut_create_shipment()`, a tracked line without an id; reads `error`).
-- A card Paraşüt does not open refuses the invoice; the default product/service takes only lines without a product (erp-parasut-product-card-not-opened.md). A kept card Paraşüt no longer holds is forgotten and opened again (erp-parasut-stale-kept-ids.md).
+- A card Paraşüt does not open refuses the invoice; the default product/service takes only lines without a product (erp-parasut-product-card-not-opened.md); a line of one piece has a second card (erp-parasut-one-piece-card.md). A kept card Paraşüt no longer holds is forgotten and opened again (erp-parasut-stale-kept-ids.md).
 
 ## What does the create send? (#1517)
 - `POST products` with `parasut_product_attributes()`: `name` (short description, else the SKU), `code` (erp-parasut-product-card-code.md), `list_price` (`price` / 100, two decimals), `currency`, `vat_rate` (the invoice line's rate, else `tax_rate`; none → 0, a card has no "zone decides": erp-parasut-product-card-not-opened.md), `inventory_tracking` (`products.inventory`), and for a tracked product `initial_stock_count`: the stock before the document (erp-parasut-product-card-opening-stock.md).
@@ -18,7 +18,7 @@ description: The Paraşüt product card of a Pinegrap product (parasut_sync_prod
 - Always `TRL` before #1631. Cards opened then keep it: nothing updates an existing card.
 
 ## Why is there no stock_updates request? (#1517)
-- `initial_stock_count` in the create already sets the stock (demo: 3 → `stock_count` 3.0). The `POST stock_updates` that followed was answered 422 "Güncellenen stok miktarı bulunamadı." every time and only reached the error log. The warehouse lookup before it (`parasut_ensure_default_warehouse()`, which also writes `config.parasut_default_warehouse_id`) went with it; the helper stays for E-Shipment.
+- `initial_stock_count` in the create already sets the stock (demo: 3 → `stock_count` 3.0). The `POST stock_updates` that followed was answered 422 "Güncellenen stok miktarı bulunamadı." every time and only reached the error log. The warehouse lookup before it (`parasut_ensure_default_warehouse()`) went with it; it stays for E-Shipment.
 - `/stock_updates` cannot seed stock from zero either: an inflow shipment document seeds short stock (erp-parasut-legacy-shipment-stock.md).
 
 ## How was it checked live? (2026-10-24, demo company 830533)

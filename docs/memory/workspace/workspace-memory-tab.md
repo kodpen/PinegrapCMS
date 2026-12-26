@@ -8,7 +8,7 @@ description: The Memory tab (GM3a, MS3): the general and the channel's part as r
 
 ## What does ws_memory_list answer?
 - `parts`, each `ws_memory_panel_part()`: `key` (`general` | `channel`), `can_post`, `can_move`, `count`, `more` (a search found more than it shows), `groups` (`ws_memory_groups()`: projects A–Z with case aside, No project last, each group's records pinned first then newest). Every record carries `first_line` (`ws_memory_panel_line()`: without a search `ws_memory_first_line()`, the first non-blank line, spaces folded, cut at 160 characters with "…"). `search` true when the words given held one.
-- In an agent channel, for whoever keeps the general memory (`ws_memory_brief_general()`), the general part comes first and the channel's part has `can_move`. With `general=1` the general part comes alone.
+- In an agent channel, for whoever keeps the general memory (`ws_memory_brief_general()`), the general part comes first, except while a guest reads the channel, and the channel's part has `can_move`. With `general=1` the general part comes alone.
 
 ## How does the tab's search work?
 - A `pg-toolbar` with the search box (Search the memory, `ws-bar-search`) above both parts, built in MS3 (#11882). Typing waits 300 ms, then `ws_memory_list` is asked again with `search=<words>`; an answer overtaken by a newer search is dropped. The words stay while the tab is open.

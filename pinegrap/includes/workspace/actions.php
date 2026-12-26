@@ -65,6 +65,25 @@ function ws_action_ok($data = array())
 }
 
 /**
+ * The records a decision in the Workspace has just written, for the panel
+ * screens open in the person's other tabs (change_open_records.php).
+ *
+ * @param int[]|null $ids    ws_ai_changes; null for those of a job
+ * @param int        $job_id the assistant's job
+ * @return array[] kind and id, no value
+ */
+function ws_action_changed($ids, $job_id = 0)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_open_records.php');
+
+    if (($ids === null) && ((int) $job_id > 0)) {
+        $ids = (array) db_values("SELECT id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job_id . "' AND status IN ('applied', 'undone')");
+    }
+
+    return ws_change_open_records_told((array) $ids);
+}
+
+/**
  * A guest link as an inline SVG QR code, for the screen that shows the link
  * once. Drawn here so the token never goes into an image URL.
  *
@@ -5493,7 +5512,19 @@ function ws_handle_action($action, $request)
                 return ws_action_error($result['error']);
             }
 
-            return ws_action_ok(array('decision_id' => $result['decision_id'], 'warnings' => $result['warnings'] ?? array(), 'bookings' => $result['bookings'] ?? null));
+            return ws_action_ok(array('decision_id' => $result['decision_id'], 'warnings' => $result['warnings'] ?? array(), 'bookings' => $result['bookings'] ?? null,
+                'changed' => ws_action_changed(array((int) ($request['change_id'] ?? 0)))));
+
+        // One press on a chain of changes (change_chain_apply.php): the next
+        // step, the stopped one once more, the one left out, or the rest
+        // left. The answer carries the chain as it stands after it, also
+        // when the step was refused.
+        case 'ws_ai_chain_step':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_apply.php');
+            $result = ws_change_chain_act($viewer, (int) ($request['chain_id'] ?? 0), (string) ($request['do'] ?? ''), (int) ($request['position'] ?? 0), $request['choices'] ?? array());
+            $said = array('chain' => $result['chain'], 'warnings' => $result['warnings']);
+
+            return $result['ok'] ? ws_action_ok($said) : ws_action_error($result['error']) + $said;
 
         // The next slice of a bulk change being applied (bulk.php): the
         // screen of the person who applied it carries it on.
@@ -5504,7 +5535,9 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('That proposal could not be found.'));
             }
 
-            return ws_action_ok(ws_bulk_step((int) ($request['change_id'] ?? 0)));
+            $step = ws_bulk_step((int) ($request['change_id'] ?? 0));
+
+            return ws_action_ok($step + array('changed' => (($step['status'] ?? '') === 'applied') ? ws_action_changed(array((int) $request['change_id'])) : array()));
 
         case 'ws_ai_change_dismiss':
             $result = ws_change_dismiss($viewer, (int) ($request['change_id'] ?? 0));
@@ -5518,7 +5551,8 @@ function ws_handle_action($action, $request)
         case 'ws_assist_decide_all':
             $result = ws_assist_decide_all($viewer, (int) ($request['job_id'] ?? 0), ((string) ($request['decision'] ?? '') === 'apply') ? 'apply' : 'dismiss');
 
-            return $result['ok'] ? ws_action_ok(array('done' => $result['done'], 'waiting' => $result['waiting'], 'left' => $result['left'], 'failed' => $result['failed'], 'text' => $result['text'])) : ws_action_error($result['error']);
+            return $result['ok'] ? ws_action_ok(array('done' => $result['done'], 'waiting' => $result['waiting'], 'left' => $result['left'], 'failed' => $result['failed'], 'text' => $result['text'],
+                'changed' => ws_action_changed(null, (int) ($request['job_id'] ?? 0)))) : ws_action_error($result['error']);
 
         case 'ws_assist_stop':
             $result = ws_assist_card_stop($viewer, (int) ($request['job_id'] ?? 0));
@@ -5550,7 +5584,8 @@ function ws_handle_action($action, $request)
         case 'ws_assist_undo_run':
             $result = ws_assist_undo_run($viewer, (int) ($request['job_id'] ?? 0));
 
-            return $result['ok'] ? ws_action_ok(array('done' => $result['done'], 'failed' => $result['failed'], 'text' => $result['text'])) : ws_action_error($result['error']);
+            return $result['ok'] ? ws_action_ok(array('done' => $result['done'], 'failed' => $result['failed'], 'text' => $result['text'],
+                'changed' => ws_action_changed(null, (int) ($request['job_id'] ?? 0)))) : ws_action_error($result['error']);
 
         // "Add to memory" on a done card: the rule offered goes into the
         // box's working notes (assist_notes.php).
@@ -5564,7 +5599,7 @@ function ws_handle_action($action, $request)
         case 'ws_agent_change_undo':
             $result = ws_agent_change_undo($viewer, (int) ($request['change_id'] ?? 0));
 
-            return $result['ok'] ? ws_action_ok(array('decision_id' => $result['decision_id'])) : ws_action_error($result['error']);
+            return $result['ok'] ? ws_action_ok(array('decision_id' => $result['decision_id'], 'changed' => ws_action_changed(array((int) $request['change_id'])))) : ws_action_error($result['error']);
 
         // A person's own account on an MCP server (mcp.php): connecting one
         // sends them to the service and back to the channel they were in, or
@@ -5758,13 +5793,16 @@ function ws_handle_action($action, $request)
             // comes first as its own part; a channel's records move there.
             $parts = array();
             $terms = ws_memory_search_terms($request['search'] ?? '');
+            // While a guest reads the channel its tab leaves the general part
+            // out, and its records still move.
             $general = !ws_memory_is_general($channel, 'id') && ws_memory_brief_general($viewer, $channel);
+            $move = !ws_memory_is_general($channel, 'id') && ws_agent_channel_is($channel) && ws_memory_general_can($viewer);
 
             if ($general) {
                 $parts[] = ws_memory_panel_part('general', 0, true, false, $terms);
             }
 
-            $parts[] = ws_memory_panel_part(ws_memory_is_general($channel, 'id') ? 'general' : 'channel', $channel['id'], ws_memory_can_write($viewer, $channel), $general, $terms);
+            $parts[] = ws_memory_panel_part(ws_memory_is_general($channel, 'id') ? 'general' : 'channel', $channel['id'], ws_memory_can_write($viewer, $channel), $move, $terms);
 
             return ws_action_ok(array('parts' => $parts, 'search' => (bool) $terms));
 
@@ -5780,7 +5818,7 @@ function ws_handle_action($action, $request)
             if ((int) ($request['id'] ?? 0) > 0) {
                 $current = ws_memory_row((int) $request['id']);
 
-                if (!$current || ((int) $current['channel_id'] !== (int) $channel['id'])) {
+                if (!$current || !ws_memory_in_place($current, $channel)) {
                     return ws_action_error(lang('That memory entry could not be found.'));
                 }
             }

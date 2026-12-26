@@ -53,6 +53,7 @@ class db
 	public static $during = null;
 	public static $keys = array();
 	public static $broken = '';
+	public static $exchanges = false;
 }
 
 function e($value) { return str_replace("'", "''", (string) $value); }
@@ -81,7 +82,7 @@ function pg_order_log_money($cents) { return number_format($cents / 100, 2); }
 function mysqli_affected_rows($con) { return db::$changed; }
 function mysqli_insert_id($con) { return (int) $con->lastInsertId(); }
 function waf_table_has_column($table, $column) { return true; }
-function pg_schema_has($table, $column = '') { return $column !== 'email_campaign_id'; }
+function pg_schema_has($table, $column = '') { return ($column !== 'email_campaign_id') && (($column !== 'return_paid') || db::$exchanges); }
 function pg_returns_ready() { return true; }
 function pg_credit_ready() { return true; }
 function pg_audience_ready() { return false; }
@@ -257,7 +258,7 @@ function pg_preorder_access_ready() { return false; }
 function pg_order_paid_access_ready() { return false; }
 function pg_preorder_access_day($line) { return date('Y-m-d', (int) $line['order_date']); }
 
-foreach (array('order_membership_back', 'order_refund_rights', 'order_refund_attempts', 'order_refund') as $module) {
+foreach (array('order_membership_back', 'order_refund_rights', 'order_refund_attempts', 'order_return_paid', 'order_refund') as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
 	$source = preg_replace(array('/^<\?php/', '/^require_once\(.*$/m', '/^function pg_order_refund_source\(/m'), array('', '', 'function shop_refund_source('), $source);
 	eval('namespace PgRefundRights; ' . $source);
@@ -277,6 +278,8 @@ function shop(array $order = array())
 	db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
 	db::$con->$function('IF', function ($if, $then, $else) { return $if ? $then : $else; }, 3);
 	db::$con->$function('CONCAT', function () { return implode('', func_get_args()); });
+	db::$con->$function('GREATEST', 'max');
+	db::$con->$function('LEAST', 'min');
 	db::$con->$function('UNIX_TIMESTAMP', function ($date) { return strtotime($date); }, 1);
 	db::$log = db::$locks = db::$asked = db::$answer = db::$refused = db::$mails = db::$cancels = db::$result = db::$keys = array();
 	db::$cannot = db::$broken = '';
@@ -285,7 +288,8 @@ function shop(array $order = array())
 	db::$meanwhile = null;
 
 	foreach (array(
-		"CREATE TABLE orders (id INT, order_number TEXT, status TEXT, type TEXT, user_id INT, contact_id INT, total INT, refunded_amount INT, transaction_id TEXT, order_date INT, reference_code TEXT, charged_currency TEXT DEFAULT '', refund_status TEXT DEFAULT '', refunded_at INT, refund_reference TEXT DEFAULT '', erp_invoice_id INT DEFAULT 0)",
+		"CREATE TABLE orders (id INT, order_number TEXT, status TEXT, type TEXT, user_id INT, contact_id INT, total INT, refunded_amount INT, transaction_id TEXT, order_date INT, reference_code TEXT, charged_currency TEXT DEFAULT '', refund_status TEXT DEFAULT '', refunded_at INT, refund_reference TEXT DEFAULT '', erp_invoice_id INT DEFAULT 0,
+			follows_order_id INT DEFAULT 0, follows_kind TEXT DEFAULT '', return_paid INT DEFAULT 0, gift_card_short INT DEFAULT 0)",
 		"CREATE TABLE log (log_id INTEGER PRIMARY KEY, log_timestamp INT, log_description TEXT)",
 		"CREATE TABLE order_items (id INT, order_id INT, product_id INT, quantity INT, saved_for_later INT DEFAULT 0, recurring_profile_id TEXT DEFAULT '', recurring_profile_enabled TEXT DEFAULT '0', access_from TEXT, preorder_date TEXT)",
 		"CREATE TABLE products (id INT, grant_private_access INT DEFAULT 0, private_folder INT DEFAULT 0, private_days INT DEFAULT 0, send_to_page INT DEFAULT 0, membership_renewal INT DEFAULT 0, reward_points INT DEFAULT 0,

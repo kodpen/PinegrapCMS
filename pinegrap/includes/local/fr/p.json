@@ -3530,6 +3530,7 @@
     "Products only (ECOMMERCE required)": "Produits seulement (ECOMMERCE requis)",
     "Products reached in {var:1} and the groups under it: {var:2}.": "Produits atteints dans {var:1} et les groupes en dessous : {var:2}.",
     "Products retrieved successfully.": "Les produits ont été récupérés.",
+    "Products running low: {{node.low.count}}.": "Produits bientôt épuisés : {{node.low.count}}.",
     "Products scoring under 55 out of 100 on title, description, keywords and content.": "Produits avec moins de 55 sur 100 pour le titre, la description, les mots-clés et le contenu.",
     "Products short of stock: {var:1}": "Produits en manque de stock : {var:1}",
     "Products shown": "Produits affichés",

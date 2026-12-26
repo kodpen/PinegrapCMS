@@ -20,6 +20,187 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * What a picture's alt text is kept under: its name without the case, as the
+ * picture readers compare names. Pure.
+ *
+ * @param string $name
+ * @return string
+ */
+function pg_product_picture_key($name)
+{
+    return mb_strtolower(trim((string) $name), 'UTF-8');
+}
+
+/**
+ * What a picture is looked up by from the address a page prints: its name in
+ * Files, or the address itself for one on another site. Pure but for the
+ * site's own address.
+ *
+ * @param string $address with a version, a copy's size or the site's host
+ * @return string pg_product_picture_key(), '' for an address of no picture
+ */
+function pg_product_picture_address_key($address)
+{
+    $address = trim((string) $address);
+    $path = (string) preg_replace('/[?#].*$/s', '', $address);
+
+    if (preg_match('~^(?:https?:)?//([^/]*)(.*)$~is', $path, $m)) {
+        if (pg_address_is_outside($address)) {
+            return pg_product_picture_key(rawurldecode($address));
+        }
+
+        $path = $m[2];
+    }
+
+    $base = defined('PATH') ? PATH : '/';
+    $name = (strpos($path, $base) === 0) ? substr($path, strlen($base)) : '';
+
+    return (strpos($name, '/') === false) ? pg_product_picture_key(rawurldecode($name)) : '';
+}
+
+/**
+ * The products whose pictures this request has drawn, and the alt texts read
+ * for them so far.
+ *
+ * @return array unread (product id => product id), texts (product id =>
+ *               picture => text, as stored), names (the products' names as keys)
+ */
+function &pg_shop_pictures_state()
+{
+    static $state = array('unread' => array(), 'texts' => array(), 'names' => array());
+
+    return $state;
+}
+
+/**
+ * Remembers products a page draws pictures of; their alt texts are read
+ * together by the first that needs one.
+ *
+ * @param array $product_ids
+ * @param array $row         the product's name and short_description, where at hand
+ */
+function pg_shop_pictures_note($product_ids, $row = array())
+{
+    $state = &pg_shop_pictures_state();
+
+    foreach (array('name', 'product_name', 'short_description') as $key) {
+        if (isset($row[$key])) {
+            $state['names'][(string) $row[$key]] = true;
+        }
+    }
+
+    foreach ((array) $product_ids as $id) {
+        $id = (int) $id;
+
+        if (($id > 0) && !isset($state['texts'][$id])) {
+            $state['unread'][$id] = $id;
+        }
+    }
+}
+
+/**
+ * The alt texts of products' pictures in the page's language: one query for
+ * these and for every product drawn since the last.
+ *
+ * @param array|null $product_ids null for every product drawn so far
+ * @return array product id => pg_product_picture_key() => text, those with a text alone
+ */
+function pg_shop_picture_texts($product_ids = null)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_picture_text.php');
+
+    $state = &pg_shop_pictures_state();
+    pg_shop_pictures_note((array) $product_ids);
+
+    if ($state['unread']) {
+        $read = pg_product_image_alts($state['unread']);
+
+        foreach ($state['unread'] as $id) {
+            $state['texts'][$id] = $read[$id] ?? array();
+        }
+
+        $state['unread'] = array();
+    }
+
+    $texts = array_filter(($product_ids === null) ? $state['texts']
+        : array_intersect_key($state['texts'], array_flip(array_map('intval', (array) $product_ids))));
+
+    if ($texts && pg_tr_active()) {
+        // The page's own pass reads the same map.
+        pg_tr_load();
+        pg_tr_map_load(pg_tr_language());
+
+        foreach ($texts as $id => $of) {
+            $texts[$id] = array_map('pg_tr_data_text', $of);
+        }
+    }
+
+    return $texts;
+}
+
+/**
+ * The text of one picture of a product.
+ *
+ * @param int    $product_id
+ * @param string $name the picture's name
+ * @return string '' for none
+ */
+function pg_shop_picture_text($product_id, $name)
+{
+    $texts = (trim((string) $name) === '') ? array() : pg_shop_picture_texts(array($product_id));
+
+    return $texts ? (string) ($texts[(int) $product_id][pg_product_picture_key($name)] ?? '') : '';
+}
+
+/**
+ * A page's share picture with the text of the product it shows.
+ *
+ * @param array|null $image      pg_og_image_from_file_name()
+ * @param int        $product_id 0 for a product group's picture
+ * @param string     $name       the picture's name
+ * @return array|null
+ */
+function pg_shop_share_image($image, $product_id, $name)
+{
+    $text = ($image && ((int) $product_id > 0)) ? pg_shop_picture_text($product_id, $name) : '';
+
+    return ($text === '') ? $image : array('alt' => $text) + $image;
+}
+
+/**
+ * That text for a script's data: 'image_alt', and nothing without one.
+ *
+ * @param int    $product_id
+ * @param string $name
+ * @return array
+ */
+function pg_shop_picture_text_field($product_id, $name)
+{
+    $text = pg_shop_picture_text($product_id, $name);
+
+    return ($text === '') ? array() : array('image_alt' => $text);
+}
+
+/**
+ * HTML of the shop with the alt texts of its products' pictures; as it is
+ * where none of them has one.
+ *
+ * @param string     $html
+ * @param array|null $product_ids null for every product drawn so far
+ * @return string
+ */
+function pg_shop_html_with_texts($html, $product_ids = null)
+{
+    if (($product_ids === null) && !array_filter(pg_shop_pictures_state())) {
+        return $html;
+    }
+
+    $texts = pg_shop_picture_texts($product_ids);
+
+    return $texts ? pg_product_picture_texts_html($html, pg_product_picture_texts_by_key($texts), pg_shop_pictures_state()['names']) : $html;
+}
+
+/**
  * The rows of a page of the shop with the pictures it may draw: a name whose
  * file was deleted becomes the first picture of the product's gallery that is
  * there, or ''. A product group has its main picture alone.
@@ -47,9 +228,12 @@ function pg_shop_rows_pictures($rows, $id_key = 'id', $name_key = 'image_name')
     foreach ($rows as $index => $row) {
         $id = ($id_key !== '') ? (int) ($row[$id_key] ?? 0) : 0;
 
-        if (($id > 0) && (($row['type'] ?? 'product') === 'product')
-            && (trim((string) ($row[$name_key] ?? '')) !== '') && ($shown[$index][$name_key] === '')) {
-            $gone[$id] = array('id' => $id, 'image_name' => $row[$name_key]);
+        if (($id > 0) && (($row['type'] ?? 'product') === 'product') && (trim((string) ($row[$name_key] ?? '')) !== '')) {
+            pg_shop_pictures_note(array($id), $row);
+
+            if ($shown[$index][$name_key] === '') {
+                $gone[$id] = array('id' => $id, 'image_name' => $row[$name_key]);
+            }
         }
     }
 
@@ -165,9 +349,11 @@ function pg_shop_order_pictures($order_id)
  * @param string   $code
  * @param string[] $addresses the pictures' addresses
  * @param string   $alt       what ^^image_alt^^ says
+ * @param array    $texts     the alt texts of a product's pictures (pg_shop_picture_texts()),
+ *                            in place of $alt for those that have one
  * @return string $code as it is when it has no picture loop
  */
-function pg_shop_code_with_pictures($code, $addresses, $alt)
+function pg_shop_code_with_pictures($code, $addresses, $alt, $texts = array())
 {
     $code = (string) $code;
     $start = strpos($code, '^^image_loop_start^^');
@@ -182,7 +368,8 @@ function pg_shop_code_with_pictures($code, $addresses, $alt)
 
     foreach ($addresses as $address) {
         if ((string) $address !== '') {
-            $pictures .= str_replace('^^image_url^^', $address, str_replace('^^image_alt^^', $alt, $part));
+            $text = $texts ? (string) ($texts[pg_product_picture_address_key($address)] ?? '') : '';
+            $pictures .= str_replace('^^image_url^^', $address, str_replace('^^image_alt^^', ($text !== '') ? h($text) : $alt, $part));
         }
     }
 

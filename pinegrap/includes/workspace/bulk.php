@@ -436,6 +436,9 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
         return $fail(lang('bulk is an object of {type, action, scope, field, operation, value}.'));
     }
 
+    // By the names an assistant knows the fields by, or their keys.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    $bulk = ws_change_bulk_keyed($bulk);
     $types = ws_change_types();
     $type = (string) ($bulk['type'] ?? '');
 
@@ -1240,6 +1243,8 @@ function ws_bulk_start($viewer, $change)
     $state['failed'] = 0;
     $state['errors'] = array();
     $state['lines'] = array();
+    // Which records or rows were written: change_twins.php.
+    $state['made'] = array();
     $state['started_by'] = (int) $viewer['id'];
     // The products it takes off sale, for the sentence at its end.
     $state['on_sale'] = ws_off_sale_bulk_before($spec, $viewer, $match['ids']);
@@ -1371,13 +1376,25 @@ function ws_bulk_step($change_id)
         }
 
         if (ws_bulk_pictures_is($spec)) {
+            $before = (int) $state['done'];
             ws_bulk_pictures_write($viewer, (int) $change['id'], $spec, $state, (int) $id);
+
+            if ((int) $state['done'] > $before) {
+                $state['made'][(int) $id] = (int) $id;
+            }
+
             continue;
         }
 
         if (ws_ai_mk_is($spec)) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+            $before = (int) $state['done'];
             ws_ai_mk_bulk_write($viewer, (int) $change['id'], $spec, $state, (int) $id);
+
+            if ((int) $state['done'] > $before) {
+                $state['made'][(int) $id] = (int) $id;
+            }
+
             continue;
         }
 
@@ -1442,6 +1459,7 @@ function ws_bulk_step($change_id)
         }
 
         $state['done']++;
+        $state['made'][(int) $id] = (int) $id;
 
         if (count($state['lines']) < 30) {
             $state['lines'][] = '<#' . $types[$type]['tag'] . ':' . (int) $id . '>';
@@ -1476,6 +1494,16 @@ function ws_bulk_step($change_id)
 
     db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
     ws_message_touch($change['message_id']);
+
+    // What it wrote closes the waiting cards that would write the same.
+    if ($finished && ($state['done'] > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+        $after = db_item("SELECT * FROM ws_ai_changes WHERE id = '" . (int) $change['id'] . "'");
+
+        if (is_array($after)) {
+            ws_change_twins_done($after);
+        }
+    }
 
     return array('status' => $finished ? 'applied' : 'applying', 'progress' => ws_bulk_present(array('fields' => $change['fields'], 'snapshot' => json_encode($state)))['progress']);
 }
@@ -1598,6 +1626,7 @@ function ws_bulk_create_row($viewer, $change_id, $spec, &$state, $index)
     }
 
     $state['done']++;
+    $state['made'][(int) $index] = (int) $done['id'];
 
     if (count($state['lines']) < 30) {
         $state['lines'][] = '<#' . $types[$type]['tag'] . ':' . (int) $done['id'] . '>';
@@ -1910,7 +1939,7 @@ function ws_bulk_guide($asker)
         . (in_array('mail_state', $kinds, true) ? 'E-mail conversations (mail_state) take only scope ids with the ids list_mail gave, at most ' . WS_AI_MAIL_BULK_MAX . ', operation set and field status (open, waiting, closed; closed is also "needs no answer") or holder (me, none or a user id). ' : '')
         . 'only_empty names a text field the records must have empty ("fill in the missing ones"). round whole rounds money to whole units. '
         . (ws_bulk_delete_allowed() ? 'action delete deletes the records reached (they go to the Recycle Bin where there is one). ' : 'Deleting in bulk is switched off on this site: do not propose it, say an administrator can allow it under Site Settings › Accounts and sign-in › Deleting many at once. ')
-        . (in_array('product', $kinds, true) ? 'To make many new products at once (a list in the request, or products written from a description), call propose_bulk_change once with type product, action create and rows: a JSON list of at most ' . WS_BULK_CREATE_MAX . ' objects of the fields a new product takes, each with a name (its Product ID / SKU, unique) and usually short_description (its Product Name, which customers see) and price in minor units; a row takes images as one new product does, or placeholder: true in place of images, a plain tile with the product\'s name drawn by the site as the row is made; when no picture is named, offer the choice in your answer (no pictures, files already on the site, or placeholders) and add none on your own; a row filed into a variant set with group_ids takes options, one of each attribute the set varies on, as no other row and no product of the set has; they are made off sale unless a row sets enabled. More than that goes through the product import, so say so. '
+        . (in_array('product', $kinds, true) ? 'To make many new products at once (a list in the request, or products written from a description), call propose_bulk_change once with type product, action create and rows: a JSON list of at most ' . WS_BULK_CREATE_MAX . ' objects of the fields a new product takes, each with a name (its Product ID / SKU, unique) and usually product_name (its Product Name, which customers see) and price in minor units; a row takes images as one new product does, or placeholder: true in place of images, a plain tile with the product\'s name drawn by the site as the row is made; when no picture is named, offer the choice in your answer (no pictures, files already on the site, or placeholders) and add none on your own; a row filed into a variant set with group_ids takes options, one of each attribute the set varies on, as no other row and no product of the set has; they are made off sale unless a row sets enabled. More than that goes through the product import, so say so. '
             . 'To make several variant products at once, call it once with type variant_set, action create and rows: a JSON list of at most ' . WS_BULK_SETS_MAX . ' objects of the fields a new variant_set takes (name, axes, variants, price, price_rules, parent_name and the shared fields), one per variant product; no name, SKU or barcode twice on the card. One of them alone is a propose_change. ' : '')
         . 'The person who asked sees how many records it reaches and applies it with one click.';
 }

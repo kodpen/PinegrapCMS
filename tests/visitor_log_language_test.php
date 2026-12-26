@@ -155,7 +155,7 @@ function visitor_log_language_allowed()
 			'validate_email_access' => $gate,
 		),
 		'includes/fn/connect.php' => array('pg_connect_finish' => $panel, 'pg_connect_paste' => $panel),
-		'includes/fn/ecommerce.php' => array('pg_order_gift_card_short_paid' => $panel, 'pg_order_quick_update' => $panel),
+		'includes/fn/ecommerce.php' => array('pg_order_quick_update' => $panel),
 		'includes/fn/files.php' => array('pg_top_folder_named' => $panel),
 		'includes/fn/mail.php' => array('pg_auto_campaigns_write' => 'worded while pg_tr_suspend() holds'),
 		'includes/fn/membership_activation.php' => array('pg_membership_activation_staff' => $panel),

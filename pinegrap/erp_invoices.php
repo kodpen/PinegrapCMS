@@ -240,10 +240,16 @@ $period_text = erp_invoice_list_period_text($period);
 $parts = ($period_text !== '') ? array($period_text) : array();
 $output_filter_note = '';
 
+// The overdue view names the invoices it leaves out: paid on delivery and
+// still on the road. They come with the overdue ones, from one reading.
+$names_on_road = ($filter === 'overdue') && ($filter_direction !== 'purchase') && ($filter_bucket === '');
+$on_road_count = 0;
+
 if ($filter !== '') {
     $aged = erp_aging_invoices($filter_direction, $filter_as_of, array(
         'account_id' => $filter_account_id,
-        'overdue' => ($filter === 'overdue'),
+        'overdue' => ($filter === 'overdue') && !$names_on_road,
+        'overdue_or_on_road' => $names_on_road,
         'on_road' => ($filter === 'on_road'),
         'due_within' => ($filter === 'due_week') ? 7 : 0,
         'bucket' => $filter_bucket,
@@ -255,6 +261,11 @@ if ($filter !== '') {
 
     $ids = array();
     foreach ($aged as $aged_row) {
+        if ($names_on_road && ($aged_row['on_road'] === 1)) {
+            $on_road_count++;
+            continue;
+        }
+
         $ids[] = (int) $aged_row['id'];
     }
 
@@ -361,11 +372,7 @@ $output_invoice_count = ($invoice_total > count($invoices))
 
 $output_cap_note = '';
 
-// The overdue view names the invoices it leaves out: paid on delivery and
-// still on the road.
-$output_on_road = (($filter === 'overdue') && ($filter_direction !== 'purchase') && ($filter_bucket === ''))
-    ? erp_on_road_line_html(count(erp_aging_invoices('sales', $filter_as_of, array('account_id' => $filter_account_id, 'on_road' => true))), $filter_account_id)
-    : '';
+$output_on_road = erp_on_road_line_html($on_road_count, $filter_account_id);
 
 if ($invoice_total > count($invoices)) {
     $output_cap_note = '
