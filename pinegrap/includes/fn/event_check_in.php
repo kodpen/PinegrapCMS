@@ -1162,7 +1162,7 @@ function pg_check_in_picks_dated(array $groups, array $events, $now, $series_rea
     $dated = array();
     $days = array();
 
-    // get_calendar_event() asks each date's ticket kinds: read at once.
+    // The ticket kinds of all the dates are read at once.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
     pg_event_ticket_kinds_prime(array_column($groups, 'calendar_event_id'));
 
