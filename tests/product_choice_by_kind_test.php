@@ -110,7 +110,9 @@ function test_product_choice_text_only_shop_is_byte_for_byte()
 	product_choice_test_kinds(array(1 => array(), 2 => array('kind' => 'number'), 4 => array('kind' => 'yesno')), function () use ($vattrs, $were) {
 		$looks = pg_product_attribute_looks($vattrs);
 		pg_assert_same(array(), $looks, 'a text, a number and a yes or no are lists');
-		pg_assert_same(array(), pg_product_attribute_canvas_sample(), 'and the canvas draws its list');
+		$sample = pg_product_attribute_canvas_sample();
+		pg_assert_false(isset($sample['kinds']) || isset($sample['styles']), 'and the canvas draws its list');
+		pg_assert_same(array('number' => true, 'yesno' => true), $sample['filters'], 'with the filters of the Catalog List');
 
 		foreach ($were as $style => $sha1) {
 			$html = 'a' . product_choice_test_marker(array('renderStyle' => $style)) . 'b' . product_choice_test_marker(array('renderStyle' => $style, 'itemClass' => 'i', 'controlClass' => 'c'));
@@ -177,6 +179,7 @@ function test_product_choice_canvas_sample_is_the_shops_kinds()
 		$sample = pg_product_attribute_canvas_sample();
 		pg_assert_same(array('color' => true), $sample['kinds'], 'a quality is no choice');
 		pg_assert_contains('.pg-attr-options{', $sample['styles']);
+		pg_assert_same(array('kinds', 'styles'), array_keys($sample), 'no filter of a kind the shop has not');
 	});
 }
 

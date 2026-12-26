@@ -24,7 +24,7 @@ description: A page change asked for on a task or in a note: the page tools run 
 - Pinegrap AI's answer goes without its proposals. Claude's are stored before it answers, so they are set aside (`dismissed`) and the answer ends "No proposal stands under this answer.": refusing the answer would refuse every later one too.
 
 ## Who may read the words behind a proposal?
-- The words of a task, a note or a talk open in the Studio (`ai_proposal=`) for the asker alone (`pg_design_ai_linked_request()`); a channel's for any designer (confirmed 1, 2026-12-25).
+- The words of a task, a note or a talk open in the Studio (`ai_proposal=`) for the asker alone (`pg_design_ai_linked_request()`); a public channel's for any designer, another channel's for who reads it (confirmed 1, 2026-12-26). The change itself stays open to every designer: `../designer/studio-assistant-calls.md`.
 
 Code: `includes/workspace/assistant_page_proposals.php`, loaded by `ws_ai_cards_load()`. Tests: `tests/assistant_page_proposals_test.php`, `designer_ai_reach_test.php`.
 

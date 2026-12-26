@@ -17,7 +17,7 @@ description: Typed cells of the ERP lists in the view export (VX5 and the list e
 - Stock and cost: Stock as a number, Average cost, Last purchase and Stock value as money (home currency; the purchase date line is not in the file). A product whose stock is not tracked keeps "Stock not tracked" and the value's dash.
 - Minimum stock: Stock and Minimum as numbers (the Low badge is not in the file; no minimum keeps its dash).
 - Stock plan: Stock, Units a day (two decimals, as shown), Days left and To order as numbers; Runs out and Order by date as dates. A dash (no history, no day) keeps its text.
-- An account's prices: List price and Account price as money, Discount % as a number (12.5); no price or discount keeps its dash.
+- An account's prices: List price, Account price and Net price as money, a price finer than a hundredth as a number with all its decimals (0.085), Discount % as a number (12.5); no price or discount keeps its dash.
 - Until #14863 these four lists wrote every figure as shown text ("1.250,00 ₺", "12 Low"): the VX5 step had typed only the five lists above.
 - Account matching (`erp_account_sync_*`): no number, money or date column; nothing to type.
 

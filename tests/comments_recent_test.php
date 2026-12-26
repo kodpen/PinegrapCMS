@@ -1328,7 +1328,7 @@ function test_comments_recent_wiring()
 	pg_assert_contains("\$cfg['recent_filters']", comments_recent_test_php_body('pg_comments_recent_options'), 'the list\'s own key');
 	pg_assert_contains("pg_comments_recent_sources(\$options['page_ids'], \$options['show'], \$viewer, 'db_items', \$options['filters'])", $recent, 'the renderer hands the filters to the sources');
 	$sources = comments_recent_test_php_body('pg_comments_recent_sources');
-	pg_assert_contains("pg_sw_list_record_filter_clause(\$form_id, array('filters' => \$list_filters), \$view_cfg, \$page_id, pg_sw_filter_request())", $sources, 'the one record source\'s gate holds the list\'s filters after the view\'s');
+	pg_assert_contains("pg_sw_list_record_filter_clause(\$form_id, array('filters' => \$list_filters, 'cancelled_tickets' => true), \$view_cfg, \$page_id, pg_sw_filter_request())", $sources, 'the one record source\'s gate holds the list\'s filters after the view\'s');
 	pg_assert_contains("pg_sw_filters_compare_viewer(array_merge(pg_sw_record_view_filters(\$view_cfg), \$list_filters))", $sources, 'a list filter on the viewer counts as the view\'s would');
 	pg_assert_contains("'list_filters' => \$filtered", $sources, 'the decision knows the list is filtered');
 	pg_assert_contains("'sources' => count(\$ids)", $sources, 'and over how many pages');

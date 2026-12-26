@@ -68,11 +68,14 @@ define('WS_MODEL_ANTHROPIC_CACHE_CHARS', 4);
  * not a model name).
  *
  * The marks: tools (its models call tools), pictures (url: by an address,
- * data: the picture itself as a data URL), tools_api (responses where the
- * provider's newest models call tools only through its Responses API: the
- * row is then called there, whatever its model; absent: the API of the
- * call), forced (false where
- * tool_choice "required" is refused), parallel (it takes
+ * data: the picture itself as a data URL), files (the part it takes a PDF
+ * in: file, as chat completions and the Responses API do; document,
+ * Anthropic's block; document_url, Mistral's; '' where its pages name none
+ * for the PDF itself: the model is told it could not be shown), tools_api
+ * (responses where the provider's newest models call tools only through its
+ * Responses API: the row is then called there, whatever its model; absent:
+ * the API of the call), forced (false where tool_choice "required" is
+ * refused), parallel (it takes
  * parallel_tool_calls; false also where its pages do not name it).
  *
  * The names people type for it (names), a sentence for a name that is no
@@ -89,7 +92,7 @@ function ws_model_providers()
             // key belongs to that region.
             'name' => 'Alibaba Cloud (Qwen)', 'base' => '', 'base_example' => 'https://your-workspace.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1', 'key' => true, 'header' => 'bearer', 'http' => false,
             'tokens' => 'max_tokens', 'model_hint' => 'qwen4-max',
-            'tools' => true, 'pictures' => array('url', 'data'), 'forced' => false, 'parallel' => true,
+            'tools' => true, 'pictures' => array('url', 'data'), 'files' => '', 'forced' => false, 'parallel' => true,
             'names' => array('Qwen', 'Alibaba', 'Alibaba Cloud', 'Model Studio'),
             'terms' => 'Alibaba Cloud does not train on what is sent, and stores what the model calls produce; it is processed in the region of the address you give.',
             'terms_url' => 'https://www.alibabacloud.com/help/en/model-studio/privacy-notice',
@@ -98,7 +101,7 @@ function ws_model_providers()
             'name' => 'Anthropic', 'base' => 'https://api.anthropic.com/v1', 'api' => 'anthropic', 'key' => true, 'header' => 'x-api-key', 'http' => false,
             'tokens' => 'max_tokens', 'model_hint' => 'a model name from Anthropic\'s model list', 'hint_lang' => true,
             // The newest models refuse a forced choice.
-            'tools' => true, 'pictures' => array('url', 'data'), 'forced' => false, 'parallel' => true,
+            'tools' => true, 'pictures' => array('url', 'data'), 'files' => 'document', 'forced' => false, 'parallel' => true,
             'names' => array('Anthropic'),
             'terms' => 'Anthropic does not train on what is sent through its API unless you allow it, and deletes it within 30 days, keeping it longer only to enforce its usage policy or where the law requires it.',
             'terms_url' => 'https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data',
@@ -106,7 +109,7 @@ function ws_model_providers()
         'azure' => array(
             'name' => 'Azure OpenAI', 'base' => '', 'base_example' => 'https://your-resource.openai.azure.com/openai/v1', 'key' => true, 'header' => 'api-key', 'http' => false,
             'tokens' => 'max_completion_tokens', 'model_hint' => 'your deployment name', 'hint_lang' => true,
-            'tools' => true, 'pictures' => array('url', 'data'), 'forced' => true, 'parallel' => true,
+            'tools' => true, 'pictures' => array('url', 'data'), 'files' => 'file', 'forced' => true, 'parallel' => true,
             'names' => array('Azure', 'Azure OpenAI', 'Copilot', 'Microsoft Copilot', 'Microsoft 365 Copilot'),
             'name_notes' => array('copilot' => 'Microsoft Copilot has no model API of its own: its models are reached through Azure OpenAI.'),
             'terms' => 'Azure OpenAI does not use what is sent to train models; it is processed in the region of your resource.',
@@ -117,7 +120,7 @@ function ws_model_providers()
             'tokens' => 'max_tokens', 'model_hint' => 'deepseek-flash',
             // Its models think unless told not to, and refuse a forced
             // choice while they do.
-            'tools' => true, 'pictures' => array('url', 'data'), 'forced' => false, 'parallel' => false,
+            'tools' => true, 'pictures' => array('url', 'data'), 'files' => '', 'forced' => false, 'parallel' => false,
             'names' => array('DeepSeek'),
             'terms' => 'DeepSeek keeps and processes what is sent on servers in the People\'s Republic of China and may use it to improve its services.',
             'terms_url' => 'https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html',
@@ -125,7 +128,7 @@ function ws_model_providers()
         'gemini' => array(
             'name' => 'Google Gemini', 'base' => 'https://generativelanguage.googleapis.com/v1beta/openai', 'key' => true, 'header' => 'bearer', 'http' => false,
             'tokens' => 'max_tokens', 'model_hint' => 'gemini-3.8-flash',
-            'tools' => true, 'pictures' => array('data'), 'forced' => true, 'parallel' => false,
+            'tools' => true, 'pictures' => array('data'), 'files' => '', 'forced' => true, 'parallel' => false,
             'names' => array('Gemini', 'Google Gemini', 'Google AI'),
             'terms' => 'On the free tier Google may use what is sent to improve its products and people may read it; with billing turned on it does not.',
             'terms_url' => 'https://aistudio.google.com/docs/terms',
@@ -133,7 +136,7 @@ function ws_model_providers()
         'mistral' => array(
             'name' => 'Mistral', 'base' => 'https://api.mistral.ai/v1', 'key' => true, 'header' => 'bearer', 'http' => false,
             'tokens' => 'max_tokens', 'model_hint' => 'mistral-medium-latest',
-            'tools' => true, 'pictures' => array('url', 'data'), 'forced' => true, 'parallel' => true,
+            'tools' => true, 'pictures' => array('url', 'data'), 'files' => 'document_url', 'forced' => true, 'parallel' => true,
             'names' => array('Mistral', 'Mistral AI', 'Le Chat', 'Mistral Vibe'),
             'terms' => 'In its free mode Mistral may use what is sent to train its models; you can opt out there and on pay-as-you-go.',
             'terms_url' => 'https://help.mistral.ai/en/articles/347617-do-you-use-my-user-data-to-train-your-artificial-intelligence-models',
@@ -141,7 +144,7 @@ function ws_model_providers()
         'openai' => array(
             'name' => 'OpenAI', 'base' => 'https://api.openai.com/v1', 'key' => true, 'header' => 'bearer', 'http' => false,
             'tokens' => 'max_completion_tokens', 'model_hint' => 'gpt-5.4-mini',
-            'tools' => true, 'pictures' => array('url', 'data'), 'tools_api' => 'responses', 'forced' => true, 'parallel' => true,
+            'tools' => true, 'pictures' => array('url', 'data'), 'files' => 'file', 'tools_api' => 'responses', 'forced' => true, 'parallel' => true,
             'names' => array('OpenAI', 'ChatGPT', 'GPT'),
             'terms' => 'OpenAI does not train on what is sent through its API unless you opt in, and keeps it up to 30 days for abuse monitoring.',
             'terms_url' => 'https://openai.com/enterprise-privacy/',
@@ -149,7 +152,7 @@ function ws_model_providers()
         'openrouter' => array(
             'name' => 'OpenRouter', 'base' => 'https://openrouter.ai/api/v1', 'key' => true, 'header' => 'bearer', 'http' => false,
             'tokens' => 'max_tokens', 'model_hint' => 'openai/gpt-5.4-mini',
-            'tools' => true, 'pictures' => array('url', 'data'), 'forced' => true, 'parallel' => true,
+            'tools' => true, 'pictures' => array('url', 'data'), 'files' => 'file', 'forced' => true, 'parallel' => true,
             'names' => array('OpenRouter'),
             'terms' => 'OpenRouter keeps no prompts unless you opt in, but passes them to the model\'s provider, whose own policy applies; its privacy settings can leave out providers that train on them.',
             'terms_url' => 'https://openrouter.ai/docs/features/privacy-and-logging',
@@ -157,7 +160,7 @@ function ws_model_providers()
         'perplexity' => array(
             'name' => 'Perplexity', 'base' => 'https://api.perplexity.ai/orchestrator/v1', 'key' => true, 'header' => 'bearer', 'http' => false,
             'tokens' => 'max_completion_tokens', 'model_hint' => 'google/gemini-3.8-flash',
-            'tools' => true, 'pictures' => array('url', 'data'), 'forced' => true, 'parallel' => true,
+            'tools' => true, 'pictures' => array('url', 'data'), 'files' => 'file', 'forced' => true, 'parallel' => true,
             'names' => array('Perplexity', 'Sonar'),
             'terms' => 'Perplexity does not train on what is sent through its API, but passes it to the model\'s provider, whose own terms apply too; both may keep it for a while.',
             'terms_url' => 'https://docs.perplexity.ai/docs/resources/privacy-security',
@@ -165,7 +168,7 @@ function ws_model_providers()
         'xai' => array(
             'name' => 'xAI (Grok)', 'base' => 'https://api.grok.com/v1', 'key' => true, 'header' => 'bearer', 'http' => false,
             'tokens' => 'max_completion_tokens', 'model_hint' => 'grok-4.7',
-            'tools' => true, 'pictures' => array('url', 'data'), 'tools_api' => 'responses', 'forced' => true, 'parallel' => true,
+            'tools' => true, 'pictures' => array('url', 'data'), 'files' => '', 'tools_api' => 'responses', 'forced' => true, 'parallel' => true,
             'names' => array('Grok', 'xAI'),
             'terms' => 'xAI does not train on what is sent through its API unless you allow it, and deletes it after 30 days; it does not promise the region it is processed in.',
             'terms_url' => 'https://docs.grok.com/developers/faq/security',
@@ -175,7 +178,7 @@ function ws_model_providers()
             'tokens' => 'max_tokens', 'model_hint' => 'llama3.1',
             // Nothing is known of the server: it is called as any chat API,
             // and gets a picture in the one form a local server takes.
-            'tools' => true, 'pictures' => array('data'), 'forced' => true, 'parallel' => false,
+            'tools' => true, 'pictures' => array('data'), 'files' => 'file', 'forced' => true, 'parallel' => false,
             'names' => array('Ollama', 'LM Studio', 'vLLM'),
             'terms' => 'What is sent goes to the address given here: its own terms apply, the site knows nothing more of them.',
             'terms_url' => '',
@@ -188,8 +191,8 @@ function ws_model_providers()
  *
  * tools: its models call tools. pictures: the forms it takes a picture in,
  * url (an address) and data (the picture itself, as a data URL).
- * typed_address: each assistant gives the address. api: the API it is
- * called by, chat, anthropic or responses (ws_model_api()). tools_api: the API
+ * files: the part it takes a PDF in, '' for none. typed_address: each
+ * assistant gives the address. api: the API it is called by, chat, anthropic or responses (ws_model_api()). tools_api: the API
  * its models call tools through, the same as api. forced:
  * tool_choice "required" may be sent. parallel: parallel_tool_calls may be
  * sent.
@@ -206,6 +209,7 @@ function ws_model_marks($provider)
     return array(
         'tools'         => $row ? $row['tools'] : false,
         'pictures'      => $row ? $row['pictures'] : array(),
+        'files'         => $row ? $row['files'] : '',
         'typed_address' => $row ? ($row['base'] === '') : false,
         'api'           => $api,
         'tools_api'     => $row['tools_api'] ?? $api,
@@ -347,8 +351,8 @@ function ws_model_endpoint($provider, $base, $path = '/chat/completions')
  * The shape of a provider's API: chat (OpenAI's chat completions, which
  * Pinegrap AI's loop writes and reads), anthropic (the Messages API) or
  * responses (the Responses API, model_responses.php). The last holds for
- * every call of the provider, with tools or without: the card's Try then
- * tests the way the work goes, and the last answer of a request reads the
+ * every call of the provider, with tools or without: the card's test then
+ * tries the way the work goes, and the last answer of a request reads the
  * same conversation its tool rounds wrote. Pure.
  *
  * @param string $provider
@@ -451,6 +455,11 @@ function ws_model_payload($provider, $model, $payload)
     $payload = (array) $payload;
     $payload['model'] = (string) $model;
     unset($payload['reasoning_effort']);
+
+    if (array_filter(array_column((array) ($payload['messages'] ?? array()), 'content'), 'is_array')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_pictures.php');
+        $payload = ws_model_parts_fit($payload, ws_model_marks($provider));
+    }
 
     if (ws_model_api($provider) === 'anthropic') {
         return ws_model_anthropic_request($payload);
@@ -574,7 +583,10 @@ function ws_model_anthropic_request($payload)
         } else {
             $role = 'user';
 
-            if ($text !== '') {
+            if (is_array($message['content'] ?? null)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_pictures.php');
+                $blocks = ws_model_anthropic_blocks($message['content']);
+            } elseif ($text !== '') {
                 $blocks[] = array('type' => 'text', 'text' => $text);
             }
         }

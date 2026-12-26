@@ -60,12 +60,21 @@ function message_file_readers_for_staff()
 	return array('no_record_view', 'other_form', 'gone', 'draft_public', 'not_published', 'comments_off', 'filter_fails', 'filter_own_fails', 'filter_reference_other', 'filter_address', 'filter_no_field');
 }
 
+// On a page that no longer shows the record, while other pages do: the
+// comment is read there, by whoever may open both. The request's own person
+// alone. A record that is not complete is shown by pages without filters
+// alone, several of them: none takes the comment.
+function message_file_readers_moved()
+{
+	return array('filter_fails', 'filter_reference_other');
+}
+
 function test_message_file_opens_for_the_record_s_own_people()
 {
 	$open = message_file_readers_run()['open'];
 	$own = array_merge(array('own', 'classic_own', 'signed_in'), message_file_readers_for_all());
 
-	message_file_readers_check($open, 'sender', array_merge($own, array('draft_own', 'registration', 'filter_viewer')), array_merge(message_file_readers_for_staff(), array('filter_viewer_not')));
+	message_file_readers_check($open, 'sender', array_merge($own, message_file_readers_moved(), array('draft_own', 'registration', 'filter_viewer')), array_merge(array_diff(message_file_readers_for_staff(), message_file_readers_moved()), array('filter_viewer_not')));
 	message_file_readers_check($open, 'proven', array_merge($own, array('registration', 'filter_viewer_mail', 'filter_viewer_not')), array_merge(message_file_readers_for_staff(), array('filter_viewer')));
 	message_file_readers_check($open, 'watcher', $own, array_merge(message_file_readers_for_staff(), array('registration', 'draft_own')));
 }
@@ -102,12 +111,13 @@ function test_message_file_opens_for_the_staff_of_the_page_and_the_record()
 // session holds the record: it counts for nobody else.
 function test_message_file_of_the_session_s_own_person()
 {
-	$closed = message_file_readers_for_staff();
+	$closed = array_diff(message_file_readers_for_staff(), message_file_readers_moved());
+	$all = array_merge(message_file_readers_for_all(), message_file_readers_moved());
 
-	message_file_readers_check(message_file_readers_run(array('0'))['open'], 'session', message_file_readers_for_all(), array_merge($closed, array('own', 'classic_own', 'signed_in')));
-	message_file_readers_check(message_file_readers_run(array('0', 'SENT000500'))['open'], 'session', array_merge(message_file_readers_for_all(), array('own', 'classic_own')), array_merge($closed, array('signed_in', 'draft_own', 'registration')));
+	message_file_readers_check(message_file_readers_run(array('0'))['open'], 'session', $all, array_merge($closed, array('own', 'classic_own', 'signed_in')));
+	message_file_readers_check(message_file_readers_run(array('0', 'SENT000500'))['open'], 'session', array_merge($all, array('own', 'classic_own')), array_merge($closed, array('signed_in', 'draft_own', 'registration')));
 	message_file_readers_check(message_file_readers_run(array('10'))['open'], 'session', array('own', 'classic_own', 'draft_own', 'registration'), $closed);
-	message_file_readers_check(message_file_readers_run(array('11'))['open'], 'session', message_file_readers_for_all(), array_merge($closed, array('own', 'classic_own', 'draft_own', 'registration')));
+	message_file_readers_check(message_file_readers_run(array('11'))['open'], 'session', $all, array_merge($closed, array('own', 'classic_own', 'draft_own', 'registration')));
 }
 
 function test_message_files_asked_together_answer_the_same_at_few_queries()
@@ -117,6 +127,11 @@ function test_message_files_asked_together_answer_the_same_at_few_queries()
 	pg_assert_same($run['open'], $run['together']);
 
 	foreach ($run['queries'] as $who => $counts) {
+		// Asked of the form's other pages, a few statements each: 27 of them
+		// here.
+		$moved = array_intersect_key($counts, array_flip(array_merge(message_file_readers_moved(), array('draft_public'))));
+		pg_assert_true(max($moved) - $counts['post'] <= 27 * 5, $who . ': a comment on a page the record left');
+		$counts = array_diff_key($counts, $moved);
 		pg_assert_true(max($counts) - $counts['post'] <= 15, $who . ': at most ' . (max($counts) - $counts['post']) . ' more than a post\'s file');
 	}
 }

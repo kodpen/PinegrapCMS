@@ -678,7 +678,7 @@ function pg_form_finish_staff_keep($page_id, $form_id, array $record, $contact_i
 
 /**
  * Sends what a finished record sends, as custom_form.php does: the form's
- * messages, which wait for an owed fee, and its campaigns.
+ * messages and its campaigns, which both wait for an owed fee.
  *
  * @param int   $page_id
  * @param int   $form_id
@@ -702,7 +702,7 @@ function pg_form_finish_send($page_id, $form_id, array $finish)
         'order'        => null,
     ));
 
-    if ($finish['outcome'] === '') {
+    if (($finish['outcome'] === '') && ($finish['fee'] === null)) {
         create_auto_email_campaigns(array(
             'action' => 'custom_form_submitted',
             'action_item_id' => (int) $page_id,

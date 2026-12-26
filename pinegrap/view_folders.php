@@ -2937,6 +2937,135 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         });
     }
 
+    // The rows of a long listing, put together again from its columns: the
+    // other half of pg_explorer_rows_packed(). What few rows share (a style,
+    // a score with its labels) is one object in all of them, never changed.
+    function unpackRows(packed) {
+
+        if (!packed || Array.isArray(packed)) { return packed || []; }
+
+        var rows = [];
+
+        var names = Object.keys(packed.columns);
+
+        for (var index = 0; index < packed.count; index++) { rows.push({}); }
+
+        names.forEach(function (name) {
+
+            var column = packed.columns[name];
+
+            rows.forEach(function (row, at) {
+                row[name] = column.each ? column.each[at] : (column.set ? column.set[column.at[at]] : column.all);
+            });
+        });
+
+        // A text made of the row's other columns, once those are in place.
+        names.forEach(function (name) {
+
+            var of = packed.columns[name].of;
+
+            if (!of) { return; }
+
+            rows.forEach(function (row) {
+
+                var texts = row[name];
+
+                if (!Array.isArray(texts)) { return; }
+
+                row[name] = of.reduce(function (text, own, at) {
+                    var value = (own === 'timestamp') ? (new Date(row[own] * 1000).toISOString().slice(0, 19) + 'Z') : row[own];
+                    return text + value + texts[at + 1];
+                }, texts[0]);
+            });
+        });
+
+        return rows;
+    }
+
+    // ── The visits of a long listing's pages ────────────────────────────
+    //
+    // A listing of more pages than the server sums the visits of at once comes
+    // without them. Wherever the Impact of such a page is drawn stands a mark
+    // (impactCellHtml()), and the figures are asked for the marks in the page;
+    // sorted by Impact, for every page once.
+    var visitsAsked = {};
+    var visitsTimer = null;
+
+    function askPageVisits() {
+
+        window.clearTimeout(visitsTimer);
+        visitsTimer = window.setTimeout(function () {
+
+            var sorted = (state.sort.key === 'impact') && (!!state.items) &&
+                state.items.pages.some(function (page) { return page.visits_wait; });
+            var ids = [];
+
+            if (visitsAsked.all) { return; }
+
+            if (sorted) {
+                visitsAsked.all = true;
+            } else {
+                document.querySelectorAll('[data-visits-of]').forEach(function (mark) {
+                    var id = Number(mark.getAttribute('data-visits-of'));
+                    if ((!visitsAsked[id]) && (ids.length < 500)) { visitsAsked[id] = true; ids.push(id); }
+                });
+
+                if (ids.length === 0) { return; }
+            }
+
+            var seq = loadSeq;
+
+            // Without an answer the marks stay and the next draw asks again.
+            var failed = function () {
+                if (seq !== loadSeq) { return; }
+                delete visitsAsked.all;
+                ids.forEach(function (id) { delete visitsAsked[id]; });
+            };
+
+            api({ type: 'explorer_list', page_visits: sorted ? 'all' : ids }, function (response) {
+                if (seq !== loadSeq) { return; }
+                if (response.status !== 'success') { failed(); return; }
+                showPageVisits(response, sorted ? null : ids);
+            }, failed);
+        }, 60);
+    }
+
+    // Gives the pages their figures: those asked for, or every page (null).
+    function showPageVisits(response, ids) {
+
+        var places = {};
+        var asked = {};
+        var pages = {};
+
+        response.ids.forEach(function (id, at) { places[id] = at; });
+        (ids || []).forEach(function (id) { asked[id] = true; });
+
+        state.items.pages.forEach(function (page) {
+
+            if (ids && (!asked[page.id])) { return; }
+
+            var at = places[page.id];
+
+            page.impact = (at === undefined) ? null : response.impact[at];
+            page.views = (at === undefined) ? 0 : response.views[at];
+            page.visits_wait = false;
+            pages[page.id] = page;
+        });
+
+        // The order was waiting for the figures too.
+        if ((!ids) && (state.sort.key === 'impact')) {
+            renderContent();
+            applySelectionClasses();
+        }
+
+        document.querySelectorAll('[data-visits-of]').forEach(function (mark) {
+            var page = pages[mark.getAttribute('data-visits-of')];
+            if (page) { mark.outerHTML = impactCellHtml(page, mark.hasAttribute('data-inline')); }
+        });
+
+        askPageVisits();
+    }
+
     // What a request without a usable answer is told as. A 503 is the server
     // saying that it, or its database, is away for a moment; the action may
     // have been carried out before that.
@@ -3101,7 +3230,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             return;
         }
 
-        var payload = { type: 'explorer_list' };
+        var payload = { type: 'explorer_list', rows_packed: 1 };
 
         if (state.mode === 'all') {
             payload.view_mode = 'all_files';
@@ -3146,7 +3275,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             state.breadcrumb = response.breadcrumb || [];
             state.caps = response.capabilities || {};
             state.diskUsage = response.disk_usage || '';
-            state.items = { folders: response.folders || [], pages: response.pages || [], files: response.files || [] };
+            state.items = { folders: response.folders || [], pages: unpackRows(response.pages), files: unpackRows(response.files) };
+            visitsAsked = {};
             state.recycle = response.recycle || { available: false, folder_id: 0, retention_days: 0, inside: false, count: 0 };
             state.binEntries = response.bin_entries || {};
             state.selection = {};
@@ -4337,7 +4467,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
     function loadShortLinks(seq, done) {
 
-        var payload = { type: 'explorer_short_links_list', rows_common: 1 };
+        var payload = { type: 'explorer_short_links_list', rows_packed: 1 };
 
         if (state.viewTypeExplicit) { payload.view_type = state.viewType; }
 
@@ -4362,12 +4492,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             if (response.capabilities) { state.caps = Object.assign({}, state.caps, response.capabilities); }
             if (response.recycle) { state.recycle = response.recycle; }
 
-            // What every link has alike is sent once (pg_explorer_rows_common()).
-            state.items = {
-                folders: [],
-                pages: [],
-                files: (response.files || []).map(function (row) { return Object.assign({}, response.files_common, row); })
-            };
+            state.items = { folders: [], pages: [], files: unpackRows(response.files) };
             state.selection = {};
             state.lastIndex = -1;
 
@@ -5979,6 +6104,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         }
 
         armThumbLoader();
+        askPageVisits();
         marqueeGrown(shift);
 
         return true;
@@ -6020,6 +6146,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         hideRowTips(host);
         host.innerHTML = itemsHtml(state.drawnFrom, state.drawnTo);
         armThumbLoader();
+        askPageVisits();
         document.getElementById('explorer_content').scrollTop = 0;
         drawAround();
     }
@@ -6197,6 +6324,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         }
 
         drawAround();
+        askPageVisits();
 
         // Last, because the chip strip says how many rows came through
         // the filters and that number is only known once they have run.
@@ -8404,6 +8532,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             '<table class="table table-sm"><tbody>' + rows + '</tbody></table>' +
             seoSection;
 
+        askPageVisits();
         bindBinActions(pane);
 
         var fileEditButton = pane.querySelector('[data-role="file-edit"]');
@@ -8521,6 +8650,11 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // panel says over which days they were counted).
     function impactCellHtml(item, inline) {
         if (item.kind !== 'page') { return ''; }
+
+        // Asked for once it is drawn (askPageVisits()).
+        if (item.visits_wait) {
+            return '<span class="fg-secondary" data-visits-of="' + item.id + '"' + (inline ? ' data-inline' : '') + '>…</span>';
+        }
 
         if (item.impact === null || item.impact === undefined) {
             return '<span class="fg-secondary">–</span>';

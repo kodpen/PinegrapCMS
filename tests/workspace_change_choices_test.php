@@ -37,7 +37,7 @@ function workspace_change_choices_test_run($action, $call, $extra = '')
 {
 	$code = '';
 
-	foreach (array('ws_change_apply_check', 'ws_change_choices_load', 'ws_change_apply', 'ws_change_notice_lines', 'ws_change_told_job', 'ws_change_write') as $name) {
+	foreach (array('ws_change_apply_check', 'ws_change_choices_load', 'ws_change_apply', 'ws_change_notice_lines', 'ws_change_told_job', 'ws_change_card_only', 'ws_change_write') as $name) {
 		$code .= workspace_change_choices_test_body($name) . "\n";
 	}
 

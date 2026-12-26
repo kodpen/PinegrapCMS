@@ -129,6 +129,8 @@ function test_workspace_flow_assist_box_settings()
 		'never'       => array(),
 		'tier3'       => false,
 		'changes_max' => WS_ASSIST_CHANGES_DEFAULT,
+		'made_folder_id' => 0,
+		'made_max'    => WS_ASSIST_MADE_DEFAULT,
 		'time'        => WS_ASSIST_TIME,
 		'steps'       => WS_ASSIST_STEPS_SINGLE,
 		'tokens'      => array('kind' => 'none', 'value' => 0),

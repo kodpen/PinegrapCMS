@@ -962,6 +962,8 @@ if (!$_POST) {
     // in a field still saves, never marks the first card shipped (the
     // browser presses the form's first submit button).
     $ship_mark_shown = false;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_left.php');
+    $units_left_marks = ($status === 'cancelled') ? array() : pg_units_left_marks($id);
     $ship_mark_address = ((string) $contact_id !== '')
         ? (string) db_value("SELECT email_address FROM contacts WHERE id = '" . e($contact_id) . "'")
         : '';
@@ -1332,6 +1334,7 @@ if (!$_POST) {
                         '<div class="pg-shipment-mark pg-print-none mt-5">
                             <button type="submit" name="submit_mark_shipped" value="' . $ship_to_id . '" class="pg-button pg-button-quiet pg-button-sm" aria-describedby="pg_ship_mark_help_' . $ship_to_id . '"' . pg_order_ship_mark_ask_attribute($ship_mark['ask']) . '><i class="bi bi-truck" aria-hidden="true"></i>' . h(lang('Mark as shipped')) . '</button>
                             <p class="form-text fg-secondary mb-0 mt-2" id="pg_ship_mark_help_' . $ship_to_id . '">' . h(lang('Saves today as the ship date with the tracking numbers and stays on this order.')) . '</p>
+                            ' . (($ship_mark['waits'] > 0) ? '<p class="form-text fg-secondary mb-0" data-pg-ship-waits><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>' . h(pg_units_waiting_text($ship_mark['waits'])) . '</p>' : '') . '
                             ' . pg_order_ship_mark_mail_line(pg_order_shipped_mail_status(), pg_order_cancellation_mails_customer($head_order), $ship_mark_address) . '
                         </div>';
                 }
@@ -1784,6 +1787,8 @@ if (!$_POST) {
                 // line with no address goes into the card after the shipments.
                 // A cancelled order's put-back lowered stock_taken, so its
                 // "Taken from stock" note would read as oversold: none there.
+                $units_added_text = pg_units_left_added_text($units_left_marks[(int) $order_item_id] ?? null);
+
                 $output_line_row = pg_order_view_line(array(
                     'name_html' => $output_product_name . ($line_states[(int) $order_item_id] ?? ''),
                     'image_html' => $output_image,
@@ -1804,7 +1809,7 @@ if (!$_POST) {
                     'amount_html' => (int) $quantity . ' × ' . $order_amount($product_price),
                     'shipped_html' => pg_order_view_line_shipped($output_shipped_quantity_field, $quantity),
                     'total_html' => $order_amount($product_total),
-                    'parts_html' => $output_gift_cards . $output_forms . pg_order_proof_block($id, $order_item_id, pg_order_proof_line_name($order_item)),
+                    'parts_html' => (($units_added_text !== '') ? '<p class="form-text fg-secondary mb-2 pg-print-none" data-pg-units-added><i class="bi bi-truck me-1" aria-hidden="true"></i>' . h($units_added_text) . '</p>' : '') . $output_gift_cards . $output_forms . pg_order_proof_block($id, $order_item_id, pg_order_proof_line_name($order_item)),
                 ));
 
                 if ((int) $ship_tos[$key]['ship_to_id'] > 0) {
@@ -3923,7 +3928,7 @@ if (!$_POST) {
         $ship_mark_tracking = pg_order_opened_tracking_request($_POST, $ship_to_id, pg_shipment_rows($ship_to_id));
 
         // A shipped quantity typed beside a line is what goes today; a line
-        // nobody touched goes in full.
+        // nobody touched goes in full, or as far as the shop holds it.
         $ship_mark_typed = pg_order_opened_shipped_request($_POST, $ship_mark['items']);
 
         if ($ship_mark_typed['error'] !== '') {
@@ -3953,7 +3958,8 @@ if (!$_POST) {
 
         // The saved values are drawn, not what was posted.
         $liveform->remove_form();
-        $liveform->add_notice(lang('The shipment has been marked shipped.'));
+        $ship_mark_waits = pg_units_waiting_text(pg_units_waiting($ship_mark_request['items']));
+        $liveform->add_notice(lang('The shipment has been marked shipped.') . (($ship_mark_waits !== '') ? ' ' . h($ship_mark_waits) : ''));
         go($back);
 
     // "Mark as delivered" on a shipment card: nothing more will be sent to
@@ -4101,7 +4107,8 @@ if (!$_POST) {
         // if the user is going to be sent to the view orders screen, then prepare notice
         if (basename((string) parse_url($target, PHP_URL_PATH)) === 'view_orders.php') {
             $liveform_view_orders = new liveform('view_orders');
-            $liveform_view_orders->add_notice(lang('The order has been saved.'));
+            $save_added = pg_units_left_saved_text($response['units_added']);
+            $liveform_view_orders->add_notice(lang('The order has been saved.') . (($save_added !== '') ? ' ' . h($save_added) : ''));
         }
         
         header('Location: ' . URL_SCHEME . HOSTNAME . $target);

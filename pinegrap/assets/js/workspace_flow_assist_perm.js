@@ -52,6 +52,14 @@
             out[key] = (typeof kept[key] === 'string') ? kept[key] : offer.defaults[key];
         });
 
+        // A box saved before "Pictures and designs" makes them where its
+        // preset now does (ws_assist_area_makes_before()).
+        if (out.makes && Object.keys(kept).length && (typeof kept.makes !== 'string')) {
+            out.makes = (offer.makes_before || []).some(function (before) {
+                return Object.keys(before).every(function (key) { return out[key] === before[key]; });
+            }) ? 'propose' : 'off';
+        }
+
         return out;
     }
 
@@ -174,8 +182,10 @@
 
             seg.setAttribute('role', 'group');
             seg.setAttribute('aria-labelledby', name.id);
-            h.offer.levels.forEach(function (level) {
-                var choice = K.lookButton('pg-seg-item', t(LEVEL_WORDS[level]), '');
+            (area.levels || h.offer.levels).forEach(function (level) {
+                // What this area makes changes no record: its second level is Makes.
+                var word = ((area.key === 'makes') && (level === 'propose')) ? 'fl_assist_level_makes' : LEVEL_WORDS[level];
+                var choice = K.lookButton('pg-seg-item', t(word), '');
                 var key = 'assist-area-' + area.key + '-' + level + '-' + node.id;
 
                 choice.setAttribute('aria-pressed', (node.config.areas[area.key] === level) ? 'true' : 'false');

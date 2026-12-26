@@ -374,14 +374,15 @@ function test_workspace_model_responses_refused_model()
 
 // The bodies of the providers asked another way, as they were sent before
 // the Responses API was written: a change here changes what running
-// assistants send.
+// assistants send. The picture is the data URL the loop writes; Anthropic's
+// body holds it as its image block.
 function test_workspace_model_chat_and_anthropic_bodies_byte_for_byte()
 {
 	$body = array(
 		'model'    => 'gpt-oss',
 		'messages' => array(
 			array('role' => 'system', 'content' => 'You are helpful.'),
-			array('role' => 'user', 'content' => array(array('type' => 'text', 'text' => 'Find order 5: ğ/é'), array('type' => 'image_url', 'image_url' => array('url' => 'https://site.example/a.png')))),
+			array('role' => 'user', 'content' => array(array('type' => 'text', 'text' => 'Find order 5: ğ/é'), array('type' => 'image_url', 'image_url' => array('url' => 'data:image/png;base64,AAAA')))),
 			array('role' => 'assistant', 'content' => 'Looking.', 'tool_calls' => array(array('id' => 'call_1', 'type' => 'function', 'function' => array('name' => 'read_record', 'arguments' => '{"id":5}')))),
 			array('role' => 'tool', 'tool_call_id' => 'call_1', 'content' => 'Order 5: paid'),
 		),
@@ -389,15 +390,15 @@ function test_workspace_model_chat_and_anthropic_bodies_byte_for_byte()
 		'tool_choice' => 'required', 'temperature' => 0.2, 'reasoning_effort' => 'low', 'max_tokens' => 3000, 'stream' => false,
 	);
 	$sent = array(
-		'alibaba'    => 'f75a5b06068483bce8403a7fb6390da955392834',
-		'anthropic'  => '2d447b64590bed328abb6770269381cef6279db3',
-		'azure'      => 'db7c6d8c37f7db0496b7ea0eae64f7c0c3483aa2',
-		'custom'     => 'd5b30860f0432969f4b221408fdf45dac60d31ea',
-		'deepseek'   => 'f75a5b06068483bce8403a7fb6390da955392834',
-		'gemini'     => 'd5b30860f0432969f4b221408fdf45dac60d31ea',
-		'mistral'    => 'd5b30860f0432969f4b221408fdf45dac60d31ea',
-		'openrouter' => 'd5b30860f0432969f4b221408fdf45dac60d31ea',
-		'perplexity' => 'db7c6d8c37f7db0496b7ea0eae64f7c0c3483aa2',
+		'alibaba'    => 'b07e1b5627088bb23d7bf01fa44e897d2a84fa74',
+		'anthropic'  => 'f75bbbea578de5865b400b4115a9fa9321c02f60',
+		'azure'      => 'c020ec7217347a673caeeeda2c59b4a3785d3f42',
+		'custom'     => '5526a659d2c2772291db75a72c3f713b1dc814fa',
+		'deepseek'   => 'b07e1b5627088bb23d7bf01fa44e897d2a84fa74',
+		'gemini'     => '5526a659d2c2772291db75a72c3f713b1dc814fa',
+		'mistral'    => '5526a659d2c2772291db75a72c3f713b1dc814fa',
+		'openrouter' => '5526a659d2c2772291db75a72c3f713b1dc814fa',
+		'perplexity' => 'c020ec7217347a673caeeeda2c59b4a3785d3f42',
 	);
 
 	foreach ($sent as $provider => $sum) {

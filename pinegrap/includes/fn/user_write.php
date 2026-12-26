@@ -678,7 +678,7 @@ function pg_user_doors_close_queries($user_id)
     );
 
     foreach (array('ws_calendar_feeds', 'push_subscriptions', 'push_queue', 'ws_inbox', 'ws_mail_reads', 'ws_mail_reminders', 'ws_message_hides',
-        'ws_assistant_memory_choices', 'ws_canvas_consents', 'ws_department_members', 'ws_holiday_feeds', 'ws_profiles') as $table) {
+        'ws_assistant_memory_choices', 'ws_canvas_consents', 'ws_department_members', 'ws_holiday_feeds', 'ws_profiles', 'ws_time_rates') as $table) {
         $queries[$table] = "DELETE FROM " . $table . " WHERE user_id = '" . $id . "'";
     }
 

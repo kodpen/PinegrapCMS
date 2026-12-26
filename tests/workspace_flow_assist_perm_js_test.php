@@ -130,7 +130,7 @@ function test_workspace_flow_assist_perm_js_wiring()
 	pg_assert_contains('window.PGWsFlowAssistPerm.draw(panel, node', $flow);
 	pg_assert_contains('permissions: assist.permissions', $flow);
 	pg_assert_true(strpos($bundle, "assets/js/workspace_flow.js\nassets/js/workspace_flow_assist_perm.js") !== false, 'bundled after the canvas');
-	pg_assert_contains("'permissions' => ws_assist_areas_offer(\$viewer)", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/flow_assist_box.php'));
+	pg_assert_contains('$permissions = ws_assist_areas_offer($viewer)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/flow_assist_box.php'));
 }
 
 // A fake kit for drawing the tab in node: each element keeps its class,

@@ -464,8 +464,9 @@ function pg_form_payment_mark_paid_query($order_id, $now, $short_known = false)
  * Marks the record a paid order paid for, called by pg_order_complete() for
  * every order it completes and by pg_order_mark_paid() when staff record a
  * payment; an order no record points at, or one not yet paid, changes
- * nothing. A record marked by this call is announced as form.paid and sends
- * the form's e-mails it held back at submit (pg_cf_form_mails_send_for_record()).
+ * nothing. A record marked by this call is announced as form.paid, sends
+ * the form's e-mails it held back at submit (pg_cf_form_mails_send_for_record())
+ * and starts the form's campaigns (pg_form_payment_campaigns()).
  *
  * @param  int      $order_id
  * @param  int|null $now
@@ -506,11 +507,64 @@ function pg_form_payment_mark_paid($order_id, $now = null)
         pg_announce('form.paid', pg_form_paid_event_payload($row));
 
         pg_cf_form_mails_send_for_record($row);
+        pg_form_payment_campaigns($row);
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_account_mails.php');
         pg_form_account_tell_paid($row);
     }
 
     return true;
+}
+
+/**
+ * Starts the "Custom Form Submitted" campaigns of a record whose fee was just
+ * paid; a profile's delay counts from now. The order is not named to them: a
+ * campaign with an order is read as one about a cart. Their language is the
+ * one the payer ordered in, as the form's own e-mails.
+ *
+ * @param array $record forms row: page_id, contact_id; legal_acceptance of
+ *                      the fee's order
+ * @return void
+ */
+function pg_form_payment_campaigns(array $record)
+{
+    if ((int) ($record['contact_id'] ?? 0) <= 0) {
+        return;
+    }
+
+    pg_auto_campaign_renderer_language();
+
+    pg_order_mail_lang($record, function () use ($record) {
+        create_auto_email_campaigns(array(
+            'action'         => 'custom_form_submitted',
+            'action_item_id' => (int) $record['page_id'],
+            'contact_id'     => (int) $record['contact_id']));
+    });
+}
+
+/**
+ * When the "Custom Form Submitted" campaigns of a form start: '' at the send
+ * (no fee), 'always' at the payment of its fee, 'maybe' at either. An amount
+ * read from an answer can come to nothing to pay (pg_form_fee_unasked(), a 0
+ * staff type in), and the record a product's order makes on the form owes no
+ * fee of its own.
+ *
+ * @param int $page_id
+ * @return string
+ */
+function pg_form_payment_campaign_start($page_id)
+{
+    $settings = pg_form_payment_settings($page_id);
+
+    if ($settings === null) {
+        return '';
+    }
+
+    if (($settings['amount_source'] !== 'product')
+        || ((int) db_value("SELECT COUNT(*) FROM products WHERE (submit_form = '1') AND (submit_form_custom_form_page_id = '" . (int) $page_id . "')") > 0)) {
+        return 'maybe';
+    }
+
+    return 'always';
 }
 
 /**

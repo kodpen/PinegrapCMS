@@ -843,17 +843,38 @@ function pg_import_product_option($axis, $value, $user_id, &$open = array())
 
     $option_id = (int) db_value("SELECT id FROM product_attribute_options
         WHERE product_attribute_id = '" . $attribute_id . "' AND label = '" . e($value) . "' ORDER BY id LIMIT 1");
+    $setting = pg_product_attribute_setting($attribute_id);
+    $kind = $setting['kind'];
+
+    $no_value = 0;
+
+    // "1.5" of the source is the shop's "1,5". A "yes" is the one option of a
+    // yes or no attribute; a "no" has to be told from it as a choice, so it is
+    // the option that says no value, which no filter and no text counts.
+    if (($option_id <= 0) && in_array($kind, array(PG_ATTRIBUTE_KIND_NUMBER, PG_ATTRIBUTE_KIND_YESNO), true)) {
+        $options = (array) db_items("SELECT id, label, amount, no_value FROM product_attribute_options
+            WHERE product_attribute_id = '" . $attribute_id . "' ORDER BY sort_order, id");
+        $word = mb_strtolower($value);
+
+        if ($kind === PG_ATTRIBUTE_KIND_NUMBER) {
+            $option_id = pg_product_attribute_number_option($value, $options);
+        } elseif (in_array($word, array('no', 'false', '0', 'n', mb_strtolower(lang('No'))), true)) {
+            $no_value = 1;
+            $option_id = (int) (array_column($options, 'id', 'no_value')[1] ?? 0);
+        } elseif (in_array($word, array('yes', 'true', '1', 'y', mb_strtolower(lang('Yes'))), true)) {
+            $option_id = (int) (array_column($options, 'id', 'no_value')[0] ?? 0);
+        }
+    }
 
     if ($option_id <= 0) {
         $sort_order = 1 + (int) db_value("SELECT MAX(sort_order) FROM product_attribute_options WHERE product_attribute_id = '" . $attribute_id . "'");
         db("INSERT INTO product_attribute_options (product_attribute_id, label, no_value, sort_order)
-            VALUES ('" . $attribute_id . "', '" . e($value) . "', '0', '" . $sort_order . "')");
+            VALUES ('" . $attribute_id . "', '" . e($value) . "', '" . $no_value . "', '" . $sort_order . "')");
         $option_id = (int) mysqli_insert_id(db::$con);
 
         // A label the attribute's kind does not read is kept as the source
         // has it: the option is drawn by its label.
-        $setting = pg_product_attribute_setting($attribute_id);
-        pg_product_attribute_option_fields_write($option_id, array('label' => $value), $setting['kind']);
+        pg_product_attribute_option_fields_write($option_id, array('label' => $value), $kind);
 
         if (pg_product_attribute_meaning_value_ready()) {
             $open = array_merge($open, array_column(pg_product_attribute_meaning_open($setting['meaning'], array(array('label' => $value))), 'label'));

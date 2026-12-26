@@ -2233,6 +2233,10 @@ function ws_threads_purge($limit = WS_THREAD_PURGE_BATCH)
             db("DELETE FROM " . $table . " WHERE channel_id = '" . $thread_id . "'" . (($table === 'design_proposals') ? " AND agent <> 'editor'" : ''));
         }
 
+        // Its stored hourly rates (time_rates.php).
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/time_rates.php');
+        ws_time_rates_forget('channel_id', $thread_id);
+
         // A note group shared in it is no longer shared there
         // (note_group_shares.php).
         if (function_exists('ws_note_group_shares_channel_gone')) {

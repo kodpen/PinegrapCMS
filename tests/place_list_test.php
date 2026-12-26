@@ -99,7 +99,7 @@ function test_place_list_order_follows_the_list()
 
 	$views = pg_place_list_order(42, array('order_by_field' => 'number_of_views', 'detail_page_id' => 9), $lookup, false);
 	pg_assert_contains('number_of_views', $views['sql'], 'the most viewed first, as the list');
-	pg_assert_contains("page_id = '9'", $views['sql']);
+	pg_assert_contains(pg_record_views_sql(), $views['sql'], 'on every page of the form');
 
 	$two = pg_place_list_order(42, array('order_by_field' => 'submitted_form_id', 'order_by_direction' => 'ASC', 'order_by_2_field' => 'city', 'order_by_2_direction' => 'DESC'), $lookup, false);
 	pg_assert_same(0, strpos($two['sql'], 'forms.id ASC, '), 'the first order first');

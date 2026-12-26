@@ -1492,6 +1492,8 @@ function pg_settings_legacy_anchors()
         'pack_before_label' => array('commerce',  'pgset-store'),
         'ecommerce_custom_product_field_1_label' => array('commerce', 'pgset-store'),
         'ecommerce_low_stock_threshold' => array('commerce', 'pgset-store'),
+        // The barcode label template is edited in a drawer of Store.
+        'barcode_label_template' => array('commerce', 'pgset-label-template'),
         'pgsub-shipping'   => array('commerce',   'pgset-shipping'),
         'pgsub-giftcards'  => array('commerce',   'pgset-giftcards'),
         // The reward programme left Gift Cards & Rewards for Rewards; an old

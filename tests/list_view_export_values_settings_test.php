@@ -43,7 +43,7 @@ function list_view_export_values_settings_cells()
 		'includes/fn/arrival_date_list_edit.php' => array(array("'date', (string) \$row[\$field])", 'a stored day; words stay text')),
 		'includes/fn/comment_list_edit.php' => array(array("'datetime', (\$scheduled === '') ? null : (string) \$comment['publish_date_and_time'])", 'the scheduled moment')),
 		'includes/workspace/wtable_list.php' => array(array("'number', (int) \$rows)", 'the rows'), array("'date', pg_list_export_time(\$expires))", 'the day it expires')),
-		'duplicate_products.php' => array(array("'price' => array('money', (int) \$row['price'])", 'the price'), array("'out_of_stock_date' => array('datetime'", 'the moment it ran out')),
+		'includes/fn/duplicate_product_list.php' => array(array("'price' => array('money', (int) \$row['price'])", 'the price'), array("'out_of_stock_date' => array('datetime'", 'the moment it ran out')),
 		'database_engine.php' => array(array("'number', (int) \$catalog_row['rows'])", 'a table\'s rows')),
 		'view_application_programs.php' => array(array("'number', (int) \$program['entries'])", 'the entries')),
 		'cloudflare.php' => array(array("'number', (\$r['ttl'] == 1) ? false : (int) \$r['ttl'])", 'the TTL; Auto keeps its word')),

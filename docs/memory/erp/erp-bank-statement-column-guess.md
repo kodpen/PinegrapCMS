@@ -15,16 +15,16 @@ description: How the column screen of an ERP bank statement comes with its colum
 - Dates: booking day, then transaction day, then a plain "Date"; the value date last.
 
 ## What do the values decide?
-- The running balance (`erp_bank_balance_proof()`): from line to line, oldest or newest first, it moves by the amount. That names the amount column without a heading, tells money out from money in, and overrules a heading that says the opposite (the choice is then left open).
+- The running balance (`erp_bank_balance_proof()`): from line to line, oldest or newest first, it moves by the amount. That names the amount column without a heading, tells money out from money in, and overrules a heading that says the opposite (a pair is then left open).
 - The description, between equal headings or without one: the text column at least 1.5 times as long as the next.
 
 ## What is left unchosen on purpose?
-- One amount column without any minus and without a balance that agrees: which way the money went is not in it (a D/C letter column is not read). It would book every payment as a collection.
+- What a plus means in one amount column, and a direction's side: [[erp-bank-statement-money-side]].
 - Two amount columns without headings, balance or minus; two date columns of different days without headings; two texts of one length.
-- A credit card's single amount column: one bank writes a purchase as a plus, another as a minus, and the balance is a debt. Only a money-out and a money-in heading are believed there.
 
-## Day or month first, comma or point?
-- By the whole column (`erp_bank_date_order()`, `erp_bank_decimal_mark()`; the balance helps with the mark). What the file says wins over what is remembered. Dates with points are day first when no cell says otherwise.
+## Day, month or year first, comma or point?
+- By the whole column (`erp_bank_date_order()`, `erp_bank_decimal_mark()`; the balance helps with the mark). What the file says wins over what is remembered.
+- Dates: a part that can be no month (23/04/2026) decides; then the lines' running order, the one reading whose days go one way; with a two-digit year also the part that does not change from line to line, which is the year. Dates with points are not month first. What is left with two readings is asked; "year first" is offered for two-digit years (PR #21375).
 - Open in the whole column: "Choose" stands in the select, and `erp_bank_mapping_check()` refuses the statement until it is chosen. "Decimals are written" is drawn only where an amount reads both ways (1,234); it is stored as `decimal` in the statement's `mapping`.
 
 ## What does the preview show?
