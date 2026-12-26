@@ -491,6 +491,14 @@ function erp_mail_invoice_html($invoice, $message)
         $rows[] = array(lang('GİB Number'), (string) $invoice['gib_number']);
     }
 
+    // As on the attached paper: the part of the total passed on.
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf_paper.php');
+    $on_behalf = erp_on_behalf_invoice_total((int) ($invoice['id'] ?? 0));
+
+    if ($on_behalf !== null) {
+        $rows[] = array(lang('Paid on the customer\'s behalf'), erp_money_out_currency($on_behalf, $currency));
+    }
+
     $rows[] = array(lang('Total'), erp_money_out_currency((int) $invoice['grand_total'], $currency));
 
     if (((string) $invoice['doc_type'] !== 'return') && ($open > 0)) {

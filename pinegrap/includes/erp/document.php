@@ -404,6 +404,8 @@ function erp_invoice_document_labels()
         'total' => lang('Total'),
         'no_lines' => lang('This document has no lines.'),
         'subtotal' => lang('Subtotal'),
+        // Above and below the lines grouped at the end (erp_on_behalf_paper()).
+        'on_behalf' => lang('Paid on the customer\'s behalf'),
         'shipping' => lang('Shipping'),
         'surcharge' => lang('Surcharge'),
         'vat_total' => erp_tax_label('calculated'),
@@ -798,6 +800,18 @@ function erp_invoice_document_data($invoice_id, $source = null)
         );
     }
 
+    // Lines paid on the customer's behalf are printed together at the end,
+    // with a subtotal.
+    $on_behalf = array();
+
+    if (array_filter(array_column($rows, 'on_behalf'))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf_paper.php');
+
+        $grouped = erp_on_behalf_paper($lines, $rows, $money);
+        $lines = $grouped['lines'];
+        $on_behalf = $grouped['group'];
+    }
+
     // The taxes by name, where the document keeps names: a row each, and the
     // whole tax under them unless one name carries it all.
     $tax_rows = array();
@@ -841,7 +855,8 @@ function erp_invoice_document_data($invoice_id, $source = null)
         'account' => $account,
         'invoice' => $document,
         'lines' => $lines,
-        'lines_size' => erp_document_lines_size($lines),
+        'on_behalf' => $on_behalf,
+        'lines_size' => erp_document_lines_size(array_merge($lines, array($on_behalf))),
         'totals' => $totals,
         'signature' => is_array($source) ? (array) ($source['signature'] ?? array()) : array(),
         // A line's tax amount holds both taxes on a document that carries
