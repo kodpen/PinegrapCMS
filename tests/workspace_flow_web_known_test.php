@@ -147,6 +147,55 @@ PHP
 	), $out);
 }
 
+// The boxes that call an outside address: one mark with the web address's,
+// from the take-over to the first publish; renewing or keeping the web
+// address leaves it, and publishing leaves the web address's.
+function test_workspace_flow_web_known_outside_boxes()
+{
+	$out = pg_test_flow_web_known_run(<<<'PHP'
+$hook = array('nodes' => array($web['nodes'][0],
+	array('id' => 'n2', 'kind' => 'webhook', 'config' => array('url' => 'https://hooks.x.test/s3cret', 'text' => '')),
+	array('id' => 'n3', 'kind' => 'web_check', 'config' => array('url' => 'https://x.test/'))));
+$out['counted'] = array(ws_flow_outside_addresses($hook), ws_flow_outside_addresses($web), ws_flow_outside_addresses(null),
+	ws_flow_outside_addresses(array('nodes' => array(array('id' => 'n2', 'kind' => 'webhook', 'config' => array('url' => ''))))));
+ws_flow_web_known_taken(7, $hook);
+$out['no web address'] = array($store, ws_flow_outside_known(7), ws_flow_web_known($flow));
+ws_flow_outside_known_published(7);
+$out['published'] = array($store, ws_flow_outside_known(7));
+ws_flow_web_renew(array(), $flow);
+ws_flow_web_known_taken(7, $hook);
+$out['both'] = array($store['ws_flow_known_7'], ws_flow_web_known($flow));
+ws_flow_web_answer_write(array(), $flow, $hook, 'keep');
+$out['kept'] = $store['ws_flow_known_7'];
+ws_flow_outside_known_published(7);
+$out['kept, published'] = array($store['ws_flow_known_7'], ws_flow_web_known($flow), ws_flow_outside_known(7));
+ws_flow_web_known_taken(7, $hook);
+ws_flow_web_renew(array(), $flow);
+$out['renewed before the publish'] = array($store['ws_flow_known_7'], ws_flow_web_known($flow), ws_flow_outside_known(7));
+PHP
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'counted'                    => array(2, 0, 0, 0),
+		'no web address'             => array(array('ws_flow_known_7' => 'boxes'), true, ''),
+		'published'                  => array(array(), false),
+		'both'                       => array('owed boxes', 'owed'),
+		'kept'                       => 'kept boxes',
+		'kept, published'            => array('kept', 'kept', false),
+		'renewed before the publish' => array('boxes', '', true),
+	), $out);
+
+	pg_assert_contains('ws_flow_outside_known_published($flow_id)', pg_test_function_source('ws_flow_publish'));
+	pg_assert_contains("ws_flow_web_known_save((int) \$flow['id'], '')", pg_test_function_source('ws_flow_bin_write'), 'the mark goes with the flow');
+	pg_assert_same('boolean', ws_api_flow_schema()['outside_known_before'] ?? '');
+	pg_assert_contains("'outside_known_before' => ws_flow_outside_known(", pg_test_function_source('ws_api_flows_supervision'));
+	pg_assert_contains("'outside_known' => \$edit &&", pg_test_function_source('ws_flow_detail'));
+}
+
 // The take-over leaves the mark; both ways a flow goes live ask, and carry
 // the answer out before the flow is live.
 function test_workspace_flow_web_known_doors()
@@ -196,7 +245,7 @@ function test_workspace_flow_web_known_screen()
 {
 	$script = workspace_flow_web_known_test_file('assets/js/workspace_flow.js');
 
-	pg_assert_contains("webAddressAsked(startNode())", $script);
+	pg_assert_contains("webAddressAsked(startNode(), state.graph.nodes)", $script);
 	pg_assert_contains("{ value: 'renew', label: t('fl_web_address_renew'), help: t('fl_web_known_renew'), fill: true }", $script, 'the primary answer');
 	pg_assert_contains("{ value: 'keep', label: t('fl_web_known_keep'), help: t('fl_web_known_keep_help') }", $script);
 	pg_assert_contains('known.hidden = !address || !flow.web_known;', $script);

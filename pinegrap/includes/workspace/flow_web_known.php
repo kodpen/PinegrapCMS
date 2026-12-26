@@ -6,10 +6,16 @@
  * (flow_takeover.php). The address carries a secret its owner before could
  * read (flow_web_start.php), so it is neither left in use nor renewed
  * without a word of the new owner: before a version with a web start goes
- * live, they answer once whether the address is renewed or kept. A mark
- * beside the secret says where that stands, a config_text row a flow
+ * live, they answer once whether the address is renewed or kept. The outside
+ * addresses its "Call a webhook" and "Check a web address" boxes call are
+ * ones the owner before could read too: only the outside service can renew
+ * them, so those boxes carry a line until the new owner publishes.
+ *
+ * One mark a flow says where that stands, a config_text row of words
  * (ws_flow_known_<flow id>): "owed" from the take-over on, "kept" once the
- * answer was to keep it, no row once the address was renewed.
+ * answer was to keep the web address, neither once it was renewed; "boxes"
+ * from the take-over to the first publish. Never an address. The row goes
+ * with the flow's deletion.
  *
  * Loaded where it is asked (the publish and resume checks, a flow opened on
  * the canvas, the address read or renewed, the take-over): no ordinary
@@ -39,11 +45,40 @@ function ws_flow_web_known_name($flow_id)
 }
 
 /**
+ * The mark's words with one part written anew: the web address's (owed |
+ * kept | '') and whether the boxes still carry their line. Pure.
+ *
+ * @param string    $mark  the row as it is
+ * @param string    $web   owed | kept | ''
+ * @param bool|null $boxes null leaves it as it is
+ * @return string
+ */
+function ws_flow_web_known_words($mark, $web, $boxes = null)
+{
+    $boxes = ($boxes === null) ? in_array('boxes', explode(' ', (string) $mark), true) : $boxes;
+
+    return trim($web . ($boxes ? ' boxes' : ''));
+}
+
+/**
+ * The web address's word of the mark. Pure.
+ *
+ * @param string $mark
+ * @return string owed | kept | ''
+ */
+function ws_flow_web_known_web($mark)
+{
+    $web = array_intersect(array('owed', 'kept'), explode(' ', (string) $mark));
+
+    return (string) reset($web);
+}
+
+/**
  * Writes the mark, '' to remove it, and lets go of the values this request
  * read before.
  *
  * @param int    $flow_id
- * @param string $mark owed | kept | ''
+ * @param string $mark ws_flow_web_known_words()
  * @return bool
  */
 function ws_flow_web_known_save($flow_id, $mark)
@@ -69,15 +104,57 @@ function ws_flow_web_known_forget($flow_id)
 }
 
 /**
- * The flow was taken over: the address it has is one its owner before could
- * read. A flow with no address owes no answer.
+ * The flow was taken over: the addresses it has are ones its owner before
+ * could read. A flow with none owes no answer and shows no line.
+ *
+ * @param int        $flow_id
+ * @param array|null $graph the version published last
+ */
+function ws_flow_web_known_taken($flow_id, $graph = null)
+{
+    $mark = ws_flow_web_known_words('', (pg_config_text(ws_flow_web_secret_name($flow_id)) !== '') ? 'owed' : '', ws_flow_outside_addresses($graph) > 0);
+
+    if ($mark !== '') {
+        ws_flow_web_known_save($flow_id, $mark);
+    }
+}
+
+/**
+ * How many boxes of a graph call an address outside the site that a person
+ * typed. Pure.
+ *
+ * @param array|null $graph
+ * @return int
+ */
+function ws_flow_outside_addresses($graph)
+{
+    return count(array_filter((array) ($graph['nodes'] ?? array()), function ($node) {
+        return in_array((string) $node['kind'], array('webhook', 'web_check'), true) && ((string) ($node['config']['url'] ?? '') !== '');
+    }));
+}
+
+/**
+ * Do the flow's boxes call outside addresses its owner before knew, and has
+ * nobody published it since?
+ *
+ * @param int $flow_id
+ * @return bool
+ */
+function ws_flow_outside_known($flow_id)
+{
+    return in_array('boxes', explode(' ', pg_config_text(ws_flow_web_known_name($flow_id))), true);
+}
+
+/**
+ * The flow was published by whoever owns it now: its boxes carry no line
+ * any more. What becomes of the web address stays as it was answered.
  *
  * @param int $flow_id
  */
-function ws_flow_web_known_taken($flow_id)
+function ws_flow_outside_known_published($flow_id)
 {
-    if (pg_config_text(ws_flow_web_secret_name($flow_id)) !== '') {
-        ws_flow_web_known_save($flow_id, 'owed');
+    if (ws_flow_outside_known($flow_id)) {
+        ws_flow_web_known_save($flow_id, ws_flow_web_known_web(pg_config_text(ws_flow_web_known_name($flow_id))));
     }
 }
 
@@ -89,9 +166,9 @@ function ws_flow_web_known_taken($flow_id)
  */
 function ws_flow_web_known($flow)
 {
-    $mark = pg_config_text(ws_flow_web_known_name((int) $flow['id']));
+    $web = ws_flow_web_known_web(pg_config_text(ws_flow_web_known_name((int) $flow['id'])));
 
-    return (in_array($mark, array('owed', 'kept'), true) && (ws_flow_web_secret((int) $flow['id']) !== '')) ? $mark : '';
+    return (($web !== '') && (ws_flow_web_secret((int) $flow['id']) !== '')) ? $web : '';
 }
 
 /**
@@ -150,7 +227,8 @@ function ws_flow_web_answer_write($viewer, $flow, $graph, $answer)
     }
 
     $flow_id = (int) $flow['id'];
-    $taken = pg_config_text_claim(ws_flow_web_known_name($flow_id), 'owed', 'kept');
+    $mark = pg_config_text(ws_flow_web_known_name($flow_id));
+    $taken = pg_config_text_claim(ws_flow_web_known_name($flow_id), $mark, ws_flow_web_known_words($mark, 'kept'));
 
     ws_flow_web_known_forget($flow_id);
 
@@ -162,7 +240,7 @@ function ws_flow_web_answer_write($viewer, $flow, $graph, $answer)
         $renewed = ws_flow_web_renew_write($flow_id);
 
         if (!$renewed['ok']) {
-            ws_flow_web_known_save($flow_id, 'owed');
+            ws_flow_web_known_save($flow_id, $mark);
 
             return $renewed;
         }

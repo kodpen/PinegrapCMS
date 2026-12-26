@@ -110,9 +110,12 @@ function ws_flow_take($viewer, $flow_id)
     ws_flow_runs_cancel_for_flow($flow, lang('Cancelled: the flow was taken over.'));
 
     // Its web address is one the owner before could read: the new owner says
-    // what becomes of it before the flow goes live.
+    // what becomes of it before the flow goes live. So are the outside
+    // addresses its boxes call.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_web_known.php');
-    ws_flow_web_known_taken((int) $flow['id']);
+    $version = ws_flow_version($flow['version_id']);
+
+    ws_flow_web_known_taken((int) $flow['id'], is_array($version) ? ws_flow_graph_of($version) : null);
 
     // The new owner needs no share of their own flow.
     if (ws_flow_shares_ready()) {

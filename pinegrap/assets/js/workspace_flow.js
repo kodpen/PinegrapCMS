@@ -11140,9 +11140,25 @@
         }, true));
     }
 
+    // Does the box call an outside address the owner before knew? From a
+    // take-over until the new owner publishes, while the address is the one
+    // of the published version.
+    function outsideKnown(node) {
+        var published = (state.flow && state.flow.graph && state.flow.graph.nodes) || [];
+
+        return !!(state.edit && state.flow && state.flow.outside_known) && (['webhook', 'web_check'].indexOf(node.kind) !== -1) && !!node.config.url
+            && published.some(function (item) { return (item.id === node.id) && (item.config.url === node.config.url); });
+    }
+
     // A webhook or a web check: the https address, then what each needs.
     function urlFields(box, node) {
         var config = node.config;
+        var known = el('p', 'pg-field-help mb-0');
+        // Follows the address and the text as they are typed.
+        var tellKnown = function () {
+            known.hidden = !outsideKnown(node);
+            known.textContent = ((node.kind === 'webhook') && config.text) ? t('fl_outside_known_sent') : t('fl_outside_known');
+        };
 
         if (node.kind === 'webhook') {
             // A number of a box before may go into the path or query; only
@@ -11150,6 +11166,7 @@
             // refuses one there).
             var address = valueField(node, t('fl_url'), config.url, 2000, function (value) {
                 config.url = value.trim();
+                tellKnown();
                 refreshNode(node);
             }, false, t('fl_hook_url_help'), function (item) {
                 return item.value.type === 'number';
@@ -11159,9 +11176,13 @@
         } else {
             box.appendChild(field(t('fl_url'), textInput(config.url, 2000, function (value) {
                 config.url = value.trim();
+                tellKnown();
                 refreshNode(node);
             }), t('fl_url_help')));
         }
+
+        box.lastChild.appendChild(known);
+        tellKnown();
 
         if (node.kind === 'webhook') {
             var format = K.select([['generic', t('fl_hook_generic')], ['text', t('fl_hook_text')], ['discord', t('fl_hook_discord')]], config.format || 'generic');
@@ -11173,6 +11194,7 @@
             box.appendChild(field(t('fl_hook_format'), format, t('fl_hook_help')));
             box.appendChild(valueField(node, t('fl_post_body'), config.text, 4000, function (value) {
                 config.text = value;
+                tellKnown();
                 refreshNode(node);
             }, true));
 
@@ -17727,7 +17749,7 @@
             }
 
             var n = (state.flow.version || 0) + 1;
-            var known = webAddressAsked(startNode());
+            var known = webAddressAsked(startNode(), state.graph.nodes);
 
             K.ask(t('fl_publish_ask', n), t('fl_publish_do', n), false, known && known.words, known).then(function (yes) {
                 if (yes) {
@@ -17739,14 +17761,25 @@
 
     // What becomes of the web address after the flow was taken over, asked
     // once, before the flow goes live: the owner before knew it. null where
-    // nothing is asked (start: the start box of what goes live).
-    function webAddressAsked(start) {
+    // nothing is asked (start: the start box of what goes live, nodes: its
+    // boxes, of which those that call an outside address the owner before
+    // knew are counted).
+    function webAddressAsked(start, nodes) {
+        var outside = nodes.filter(outsideKnown).length;
+        var words = el('div');
+
         if ((state.flow.web_known !== 'owed') || !start || (start.kind !== 'web')) {
             return null;
         }
 
+        words.appendChild(el('p', 'mb-0', t('fl_web_known_ask')));
+
+        if (outside) {
+            words.appendChild(el('p', 'pg-field-help mb-0', t('fl_outside_known_ask', outside)));
+        }
+
         return {
-            words: el('p', 'mb-0', t('fl_web_known_ask')),
+            words: words,
             answers: [
                 { value: 'renew', label: t('fl_web_address_renew'), help: t('fl_web_known_renew'), fill: true },
                 { value: 'keep', label: t('fl_web_known_keep'), help: t('fl_web_known_keep_help') }
@@ -17757,8 +17790,8 @@
     // Resume asks nothing of its own; the web address of an owner before is
     // asked about as Publish asks.
     function resumeFlow(control) {
-        var live = ((state.flow.graph && state.flow.graph.nodes) || []).filter(function (node) { return node.kind === 'web'; })[0];
-        var known = webAddressAsked(live);
+        var nodes = (state.flow.graph && state.flow.graph.nodes) || [];
+        var known = webAddressAsked(nodes.filter(function (node) { return node.kind === 'web'; })[0], nodes);
 
         if (!known) {
             act('ws_flow_resume', control, t('fl_resumed'));
@@ -17810,6 +17843,7 @@
                     flow.start = data.flow.start;
                     flow.run_now = data.flow.run_now;
                     flow.web_known = data.flow.web_known;
+                    flow.outside_known = data.flow.outside_known;
                     // Its row's start words follow the live version.
                     flow.start_text = data.flow.start_text;
                     flow.changed = true;

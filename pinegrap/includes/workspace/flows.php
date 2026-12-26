@@ -3083,6 +3083,7 @@ function ws_flow_publish($viewer, $flow, $data = array())
     // The variables the version declares: new ones at their start value,
     // the value of one with the same name and kind kept.
     ws_flow_variables_declare($flow_id, $live);
+    ws_flow_outside_known_published($flow_id);
 
     log_activity(lang(array('string' => 'workspace flow ({var:1}) was published as version {var:2}', 'vars' => array($flow['name'], $n))), (string) ($_SESSION['sessionusername'] ?? ''));
     ws_flow_announce_changed($flow_id, 'published', (int) $viewer['id']);
@@ -3230,6 +3231,9 @@ function ws_flow_bin_write($flow, $by)
 
     ws_flow_runs_cancel_for_flow($flow);
     ws_flow_anchor_set_status($flow['id'], 'cancelled');
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_web_known.php');
+    ws_flow_web_known_save((int) $flow['id'], '');
 
     log_activity(lang(array('string' => 'workspace flow ({var:1}) was deleted', 'vars' => $flow['name'])), (string) ($_SESSION['sessionusername'] ?? ''));
 
@@ -3640,6 +3644,7 @@ function ws_flow_detail($viewer, $flow)
         'variables' => function_exists('ws_flow_variables_shown') ? ws_flow_variables_shown($flow['id']) : array(),
         // Whether the owner before knows its web address (flow_web_known.php).
         'web_known' => $edit ? ws_flow_web_known($flow) : '',
+        'outside_known' => $edit && ws_flow_outside_known((int) $flow['id']),
         // Resume would take the version it was paused at, not one an earlier
         // owner published (flow_versions.php).
         'resumes'  => is_array($version) && (ws_flow_resume_refusal($flow['status'], $flow['version_id'], $flow['owner_id'], $version['published_by']) === ''),
@@ -3819,6 +3824,9 @@ function ws_flow_js_strings()
         'fl_web_known_keep_help' => lang('Nothing changes for the system that calls it, and whoever knows the address can still start the flow.'),
         'fl_web_known_renewed' => lang('The web address was renewed. Copy it from the start box for the system that calls it.'),
         'fl_web_known_line'   => lang('The owner before knew this address'),
+        'fl_outside_known_ask' => ws_js_template('Boxes that call an outside address the owner before knew: {var:1}', 1),
+        'fl_outside_known'    => lang('The owner before knew this address. If it holds a secret, renew it at the service.'),
+        'fl_outside_known_sent' => lang('The owner before knew this address and what is sent with it. If it holds a secret, renew it at the service.'),
         'fl_publish_do'       => ws_js_template('Publish version {var:1}', 1),
         'fl_published'        => ws_js_template('Published as version {var:1}.', 1),
         'fl_publish_owner'    => lang('Only the owner publishes this flow; your changes are kept in its draft.'),

@@ -138,6 +138,7 @@ function ws_api_flow_present($flow, $version, $full)
         'access'     => (string) $flow['access'],
         'owner_id'   => (int) $flow['owner_id'],
         'owner_gone' => false,
+        'outside_known_before' => false,
         'channel_id' => ((int) $flow['channel_id'] > 0) ? (int) $flow['channel_id'] : null,
         'draft_rev'  => (int) $flow['draft_rev'],
         'version'    => is_array($version) ? ws_api_flow_version_present($version) : null,
@@ -165,6 +166,7 @@ function ws_api_flow_schema()
         'access'     => 'string',
         'owner_id'   => 'integer',
         'owner_gone' => 'boolean',
+        'outside_known_before' => 'boolean',
         'channel_id' => 'integer?',
         'draft_rev'  => 'integer',
         'version'    => 'WorkspaceFlowVersion?',
@@ -441,12 +443,13 @@ function ws_api_flow_answer($viewer, $id, $full = true)
  * shows no older one: ws_flow_last_runs()); next_run, when a live flow that
  * starts at a time runs next (ws_flows_next_runs()); changed, whether its
  * draft holds something its live version does not, for whoever may change
- * it, null for anybody else; owner_gone, whether its owner is no longer on
+ * it, null for anybody else; outside_known_before, whether its boxes call
+ * outside addresses an owner before knew; owner_gone, whether its owner is no longer on
  * the team (ws_flow_owners_gone()), as the panel's list says it.
  *
  * @param array   $viewer
  * @param array[] $rows ws_flows rows with access
- * @return array flow id => last_run, next_run, changed, owner_gone
+ * @return array flow id => last_run, next_run, changed, owner_gone, outside_known_before
  */
 function ws_api_flows_supervision($viewer, $rows)
 {
@@ -475,6 +478,9 @@ function ws_api_flows_supervision($viewer, $rows)
     $gone = ws_flow_owners_gone($rows);
     $out = array();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_web_known.php');
+    pg_config_text_ahead(array_map('ws_flow_web_known_name', array_keys($by_id)));
+
     foreach ($by_id as $id => $row) {
         $run = $last[$id] ?? null;
 
@@ -483,6 +489,7 @@ function ws_api_flows_supervision($viewer, $rows)
             'next_run' => isset($next[$id]) ? ws_flow_time($next[$id]) : null,
             'changed'  => ((string) $row['access'] === 'edit') ? !empty($changed[$id]) : null,
             'owner_gone' => isset($gone[(int) $row['owner_id']]),
+            'outside_known_before' => ws_flow_outside_known((int) $id),
         );
     }
 

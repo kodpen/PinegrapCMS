@@ -415,7 +415,8 @@ function ws_flow_web_renew_write($flow_id)
         return ws_flow_refusal(lang('The web address could not be saved.')) + array('url' => '');
     }
 
-    ws_flow_web_known_save($flow_id, '');
+    ws_flow_web_known_forget($flow_id);
+    ws_flow_web_known_save($flow_id, ws_flow_web_known_words(pg_config_text(ws_flow_web_known_name($flow_id)), ''));
 
     return array('ok' => true, 'error' => '', 'status' => 200, 'field' => '',
         'url' => ws_flow_web_url_of(URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY, (int) $flow_id, $secret));
