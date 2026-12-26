@@ -75,8 +75,8 @@ function test_privacy_export_conversations_of_every_mailbox()
 {
 	$out = privacy_export_mail_test_run(1);
 
-	pg_assert_same(array(1), array_column($out['support_requests']['rows'], 'id'), 'the support box');
-	pg_assert_same(array(2, 3, 5), array_column($out['conversations']['rows'], 'id'), 'the plain boxes, by address, number and contact; nobody else\'s');
+	pg_assert_same(array(1), array_map('intval', array_column($out['support_requests']['rows'], 'id')), 'the support box');
+	pg_assert_same(array(2, 3, 5), array_map('intval', array_column($out['conversations']['rows'], 'id')), 'the plain boxes, by address, number and contact; nobody else\'s');
 
 	$row = $out['conversations']['rows'][0];
 	pg_assert_same('Sales', $row['box']);
@@ -92,8 +92,8 @@ function test_privacy_export_conversations_of_a_closed_mailbox()
 	foreach (array(2, 0) as $operator) {
 		$out = privacy_export_mail_test_run($operator);
 
-		pg_assert_same(array(1), array_column($out['support_requests']['rows'], 'id'), 'a support box is listed');
-		pg_assert_same(array(2, 3, 5), array_column($out['conversations']['rows'], 'id'), 'a plain box is listed');
+		pg_assert_same(array(1), array_map('intval', array_column($out['support_requests']['rows'], 'id')), 'a support box is listed');
+		pg_assert_same(array(2, 3, 5), array_map('intval', array_column($out['conversations']['rows'], 'id')), 'a plain box is listed');
 		pg_assert_same('ada@example.com', $out['conversations']['rows'][0]['customer_email']);
 		pg_assert_same(202, (int) $out['conversations']['rows'][0]['last_in_at']);
 		pg_assert_same('Sales', $out['conversations']['rows'][0]['box']);
