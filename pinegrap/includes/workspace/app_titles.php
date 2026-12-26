@@ -114,6 +114,32 @@ function ws_app_texts_as_read($texts, $scopes, $viewer, $places = array())
         return $texts;
     }
 
+    // A list of inbox lines reads the texts of all its lines first
+    // (ws_inbox_titles_ahead()): each line then finds its own here, kept for
+    // this reader alone and until the list is drawn. frame.php, which
+    // holds ws_viewer(), loads the store (access.php) with it.
+    $keys = array();
+    $store = null;
+
+    if (is_array($viewer)) {
+        $store = &ws_rows_ahead_store();
+    }
+
+    if (isset($store['channels_before'])) {
+        foreach ($named as $key => $text) {
+            $keys[$key] = serialize(array((int) ($viewer['id'] ?? 0), (int) ($viewer['guest_id'] ?? 0), $scopes, $places[$key] ?? array(0, 0), $text));
+
+            if (isset($store['title_text'][$keys[$key]])) {
+                $texts[$key] = $store['title_text'][$keys[$key]];
+                unset($named[$key]);
+            }
+        }
+
+        if (!$named) {
+            return $texts;
+        }
+    }
+
     $reader = ws_app_title_reader($scopes, $viewer);
 
     foreach ($named as $key => $text) {
@@ -126,6 +152,10 @@ function ws_app_texts_as_read($texts, $scopes, $viewer, $places = array())
     foreach ($named as $key => $text) {
         $reader['place'] = $places[$key] ?? array(0, 0);
         $texts[$key] = ws_app_title_text($text, $reader);
+
+        if (isset($keys[$key])) {
+            $store['title_text'][$keys[$key]] = $texts[$key];
+        }
     }
 
     return $texts;

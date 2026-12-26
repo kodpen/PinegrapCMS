@@ -97,7 +97,7 @@ namespace {
 				}
 			}
 
-			foreach (array('ws_titles_as_read', 'ws_change_people_open', 'ws_change_opened', 'ws_change_given_sql') as $function) {
+			foreach (array('ws_titles_as_read', 'ws_inbox_titles_ahead', 'ws_change_people_open', 'ws_change_opened', 'ws_change_given_sql') as $function) {
 				$source .= pg_test_function_source($function) . "\n";
 			}
 
@@ -233,6 +233,64 @@ namespace {
 				return strpos($title, 'Row') !== false;
 			})), 'names for ' . $user_id);
 		}
+	}
+
+	// The lines of the bell are read one by one: what they tell is read for
+	// all of them first, for their reader alone and for that one list.
+	function test_workspace_change_title_person_lines_of_a_list_ask_nothing()
+	{
+		if (!_workspace_change_title_person_site()) {
+			return;
+		}
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/rows_ahead.php');
+
+		$neutral = lang('A flow asks to approve a change');
+		$approvals = $messages = $expected = array();
+
+		for ($id = 101; $id <= 140; $id++) {
+			$title = _workspace_change_title_person_title('Row ' . $id);
+			_workspace_change_title_person_sql("INSERT INTO ws_approvals (title, record_type, record_id, message_id, channel_id) VALUES ('" . SQLite3::escapeString($title) . "', 'contact_group', " . (($id === 120) ? 5 : 6) . ', ' . $id . ', 9)');
+			$approvals[$id] = array('message_id' => $id, 'channel_id' => 9, 'title' => $title);
+			$messages[$id] = array('id' => $id, 'channel_id' => 9, 'body' => '**' . $title . '**');
+			$expected[$id] = ($id === 120) ? $title : $neutral;
+		}
+
+		$person = function ($user_id) {
+			return \PgChangeTitlePerson\ws_viewer(\PgChangeTitlePerson\pg_load_user_row($user_id));
+		};
+		$told = function ($viewer) use ($approvals, $messages) {
+			\PgChangeTitlePerson\Site::$asked = 0;
+			$out = array();
+
+			foreach ($approvals as $id => $row) {
+				$out[$id] = \PgChangeTitlePerson\ws_titles_as_read($viewer, array($row))[0]['title'];
+				pg_assert_same($out[$id], trim(\PgChangeTitlePerson\ws_titles_as_read($viewer, array($messages[$id]), 'body')[0]['body'], '*'));
+			}
+
+			return $out;
+		};
+
+		$three = $person(3);
+		$store = &ws_rows_ahead_store();
+		$store = array('channels_before' => array(), 'approval' => $approvals, 'message' => $messages);
+
+		try {
+			\PgChangeTitlePerson\Site::$asked = 0;
+			\PgChangeTitlePerson\ws_inbox_titles_ahead($three);
+			pg_assert_same(4, \PgChangeTitlePerson\Site::$asked, 'the requests and the groups, for the titles and for the messages');
+
+			pg_assert_same($expected, $told($three));
+			pg_assert_same(0, \PgChangeTitlePerson\Site::$asked, 'the lines ask nothing');
+
+			pg_assert_same(array_fill(101, 40, $neutral), $told($person(4)), 'another reader is judged by their own rights');
+			pg_assert_same(array_fill(101, 40, $neutral), $told(array('record_scopes' => array('workspace:read')) + $three), 'an application of the same person by its scopes');
+		} finally {
+			ws_rows_ahead_forget();
+		}
+
+		_workspace_change_title_person_sql('DELETE FROM users_contact_groups_xref');
+		pg_assert_same($neutral, $told($three)[120], 'the next list reads the rights again');
 	}
 
 	// A request's own message and the line that tells how it ended are read by
