@@ -75,7 +75,6 @@ ini_set('session.save_path', $run_directory);
 ini_set('session.serialize_handler', 'php');
 ini_set('session.use_strict_mode', '0');
 ini_set('session.use_cookies', '0');
-ini_set('session.use_only_cookies', '0');
 ini_set('session.cache_limiter', '');
 session_id('addresspages');
 $run_session_file = $run_directory . '/sess_addresspages';
