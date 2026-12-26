@@ -7,7 +7,7 @@ description: What is taken out of an assistant's answer before it is read (AT5):
 - `ws_answer_inner_said()` (`includes/workspace/answer_inner.php`) reads an answer once, before it is kept. A card's handle ("c33", "[card d34.1]") becomes the card's title, or goes when it stands alone in brackets; only a handle of a card in the asker's own talk is one, so "c4" of any other meaning stays.
 - "(ID: 57)" after a name goes, and `product:57` becomes the record's name where the asker may open it, else its kind. Two ids after the same word stay: there the number tells two records apart.
 - A fragment that ends in a dash or dots and is taken back in so many words ("— let me rephrase:", "… düzeltiyorum:") goes. "Correction:" alone is not one: it heads a line. No other sentence is ever taken out.
-- "2026-12-26T14:33:00Z" and "14:33 UTC" are said in the site's time. A line with another time without a zone, and a time that would fall on another day, stay as they are.
+- "2026-12-26T14:33:00Z" and "14:33 UTC" are said in the site's time and Time Format (5:33 PM on a 12-hour site). A line with another time without a zone, and a time that would fall on another day, stay as they are.
 
 ## What stays untouched?
 - A code block, `code`, a table's formula, an address in or outside a link, a tag; a number or a card's id the person wrote in the request; ids when they asked for an id; UTC when they asked for UTC.

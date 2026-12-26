@@ -40,6 +40,7 @@ function ws_answer_inner_kept_pattern()
  * @param array  $given asked (string, the person's own words), card (handle =>
  *                      its title, '' for one without, null when it is no card),
  *                      kinds (kind => label), zone (DateTimeZone), now (int),
+ *                      clock (string, the site's Time Format as date() writes it),
  *                      untitled (string, what a card without a title is called)
  * @return string
  */
@@ -207,17 +208,23 @@ function ws_answer_inner_times($text, $asked, $given)
     $steady = (count((array) $zone->getTransitions($now - 1209600, $now + 1209600)) <= 1);
     $clocks = (count((array) $zone->getTransitions($now - 31622400, $now + 31622400)) > 1);
 
-    $local = function ($time, $day = '') use ($zone, $utc, $now) {
+    $clock = (string) ($given['clock'] ?? pg_time_format_code());
+
+    $local = function ($time, $day = '') use ($zone, $utc, $now, $clock) {
         $day = ($day !== '') ? $day : gmdate('Y-m-d', $now);
         $format = (strpos($day, '.') !== false) ? 'd.m.Y' : 'Y-m-d';
-        $read = DateTime::createFromFormat('!' . $format . ' H:i', $day . ' ' . $time, $utc);
+        $moment = implode('-', ($format === 'Y-m-d') ? array($day) : array_reverse(explode('.', $day))) . 'T' . $time;
+        $read = DateTime::createFromFormat('!Y-m-d\TH:i', $moment, $utc);
 
         // 31 February or 25:00 is no time to turn.
-        if (!$read || ($read->format($format . ' H:i') !== $day . ' ' . $time)) {
+        if (!$read || ($read->format('Y-m-d\TH:i') !== $moment)) {
             return null;
         }
 
-        return array($read->setTimezone($zone)->format($format), $read->format('H:i'), $read->format($format) === $day);
+        $read->setTimezone($zone);
+
+        // The day as the answer writes days, the time as the site writes times.
+        return array($read->format($format), $read->format($clock), $read->format($format) === $day, substr($read->format('Y-m-d\TH:i'), 11));
     };
 
     // The site's time with the same time in UTC behind it.
@@ -225,7 +232,7 @@ function ws_answer_inner_times($text, $asked, $given)
         $text = preg_replace_callback('/([0-9]{2}:[0-9]{2})([ \t]*\(([0-9]{2}:[0-9]{2})[ \t]*' . $mark . '\))/u', function ($match) use ($local) {
             $turned = $local($match[3]);
 
-            return ($turned && ($turned[1] === $match[1])) ? $match[1] : $match[0];
+            return ($turned && ($turned[3] === $match[1])) ? $turned[1] : $match[0];
         }, $text);
         $lines = explode("\n", (string) $text);
 
@@ -390,7 +397,20 @@ function ws_answer_inner_said($text, $asker_id, $channel_id)
             }
 
             if ($talks === null) {
-                $talks = (array) db_items("SELECT * FROM ws_channels WHERE kind = 'assistant' AND created_by = '" . $asker_id . "' ORDER BY id DESC LIMIT 10");
+                $talks = array();
+
+                // The person's own talks, those they last asked in first.
+                $asked_in = db_values("SELECT channel_id FROM ws_ai_requests WHERE requested_by = '" . $asker_id . "' AND channel_id > 0 ORDER BY id DESC LIMIT 200");
+
+                foreach (array_slice(array_unique((array) $asked_in), 0, 30) as $id) {
+                    $talk = ws_channel((int) $id);
+
+                    if (is_array($talk) && ws_channel_is_assistant_talk($talk) && ((int) $talk['created_by'] === $asker_id)) {
+                        $talks[] = $talk;
+                    }
+                }
+
+                $talks = array_slice($talks, 0, 10);
             }
 
             foreach ($talks as $talk) {

@@ -24,13 +24,14 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // An answer as a person in Istanbul (UTC+3) reads it.
-function answer_inner_test_out($text, $asked = '', $zone = 'Europe/Istanbul', $now = '2026-12-26 12:00')
+function answer_inner_test_out($text, $asked = '', $zone = 'Europe/Istanbul', $now = '2026-12-26 12:00', $clock = 'twenty_four_hours')
 {
 	$cards = array('c33' => 'Coffee mug', 'c34' => '', 'd34.1' => 'Price list');
 	$given = array(
 		'asked'    => $asked,
 		'kinds'    => array('product' => 'Product', 'task' => 'Task', 'product_attribute' => 'Product attribute'),
 		'zone'     => new DateTimeZone($zone),
+		'clock'    => pg_time_format_code($clock),
 		'now'      => strtotime($now . ' UTC'),
 		'untitled' => 'the card',
 		'card'     => function ($handle) use ($cards) {
@@ -137,6 +138,8 @@ function test_answer_inner_times_of_the_site()
 	pg_assert_same('Day 2026-02-31 10:00 UTC', answer_inner_test_out('Day 2026-02-31 10:00 UTC'), 'no such day');
 	pg_assert_same('At 14:33 UTC.', answer_inner_test_out('At 14:33 UTC.', '', 'Europe/Berlin', '2026-10-24 12:00'), 'the clocks change tomorrow');
 	pg_assert_same('On 5 July at 14:33 UTC.', answer_inner_test_out('On 5 July at 14:33 UTC.', '', 'Europe/Berlin'), 'summer time, read in winter');
+	pg_assert_same('At 5:33 PM, 2026-12-26 5:33 PM.', answer_inner_test_out('At 14:33 UTC, 2026-12-26 14:33 UTC.', '', 'Europe/Istanbul', '2026-12-26 12:00', 'twelve_hours'), 'the site\'s Time Format');
+	pg_assert_same('At 5:33 PM.', answer_inner_test_out('At 17:33 (14:33 UTC).', '', 'Europe/Istanbul', '2026-12-26 12:00', 'twelve_hours'));
 	pg_assert_same('Today at 15:33.', answer_inner_test_out('Today at 14:33 UTC.', '', 'Europe/Berlin'));
 	pg_assert_same('2026-07-01 16:33', answer_inner_test_out('2026-07-01T14:33:00Z', '', 'Europe/Berlin'), 'the offset of that day');
 }

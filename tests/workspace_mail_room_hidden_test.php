@@ -86,10 +86,6 @@ function workspace_mail_room_hidden_test_readers()
 		// The channels a scheduled wake reaches and its brief lists.
 		'includes/workspace/agent_wake.php::ws_agent_wake_channels_from'   => array('id'),
 		'includes/workspace/ai.php::ws_ai_latest_requests'                 => array('id'),
-		// The person's own talks, whose cards an answer to them may name.
-		'includes/workspace/answer_inner.php::ws_answer_inner_said'        => array('talk'),
-		// The person's own talks, whose cards an answer to them may name.
-		'includes/workspace/answer_inner.php::ws_answer_inner_said'        => array('talk'),
 		'includes/workspace/api_resources.php::ws_api_channel_groups_delete' => array('key:group_id'),
 		'includes/workspace/api_resources.php::ws_api_message_threads'     => array('id'),
 		'includes/workspace/api_threads.php::ws_api_threads_list'          => array('kinds'),
