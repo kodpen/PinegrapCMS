@@ -105,10 +105,9 @@ $order_by = pg_list_order_by($sort_levels, array(
     'last_modified'         => 'shipping_methods.timestamp',
 ));
 
-$query = pg_shipping_method_list_sql() . "
-        ORDER BY $order_by";
-
-$result = mysqli_query(db::$con, $query) or output_error('Query failed.');
+$methods = (array) db_items(pg_shipping_method_list_sql() . "
+        ORDER BY $order_by");
+$method_zones = pg_shipping_method_list_zones_of(array_column($methods, 'id'));
 
 // Every method is printed: the list table driver sorts and searches them in
 // the browser (browser mode).
@@ -116,11 +115,11 @@ $list_rows = array();
 $list_methods = array();
 $now = date('Y-m-d H:i:s');
 
-while ($row = mysqli_fetch_assoc($result)) {
+foreach ($methods as $row) {
     $list_methods[] = array('name' => $row['name'], 'user_id' => $row['user_id']);
     $list_rows[] = array(
         'id' => (int) $row['id'],
-        'cells' => pg_shipping_method_list_cells($row, pg_shipping_method_list_zones($row['id']), $quick_edit, $now),
+        'cells' => pg_shipping_method_list_cells($row, $method_zones[(int) $row['id']] ?? array(), $quick_edit, $now),
     );
 }
 

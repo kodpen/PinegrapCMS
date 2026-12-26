@@ -187,22 +187,24 @@ function pg_stock_returned_ready($table)
 
 /**
  * A row's stock_taken and stock_returned after a cancel put $units back:
- * taken lowered, never below 0, and a tracked row with nothing recorded (a
- * line from before stock_taken) recorded 0, so the next cancel gives
- * nothing; returned raised by the units. The SQL of
+ * taken lowered, never below 0; a tracked row with nothing recorded (a line
+ * from before stock_taken) counts as having taken $held, so what stays out is
+ * recorded and the next cancel gives nothing twice; returned raised by the units. The SQL of
  * pg_stock_put_back_record() writes the same. Pure.
  *
  * @param mixed $taken    the row's stock_taken: null for not recorded
  * @param mixed $returned the row's stock_returned: null for nothing put back
  * @param int   $units
+ * @param int   $held     the units the row held (pg_stock_taken_put_back()),
+ *                        no fewer than $units
  * @return array array(taken, returned)
  */
-function pg_stock_put_back_after($taken, $returned, $units)
+function pg_stock_put_back_after($taken, $returned, $units, $held = 0)
 {
     $units = max(0, (int) $units);
-    $taken = (($taken === null) || ($taken === '')) ? 0 : max(0, (int) $taken - $units);
+    $taken = (($taken === null) || ($taken === '')) ? max($units, (int) $held) : (int) $taken;
 
-    return array($taken, max(0, (int) $returned) + $units);
+    return array(max(0, $taken - $units), max(0, (int) $returned) + $units);
 }
 
 /**
@@ -212,9 +214,10 @@ function pg_stock_put_back_after($taken, $returned, $units)
  * @param string $table order_items or order_item_components
  * @param int    $id
  * @param int    $units
+ * @param int    $held  the units the row held, as pg_stock_put_back_after()
  * @return void
  */
-function pg_stock_put_back_record($table, $id, $units)
+function pg_stock_put_back_record($table, $id, $units, $held = 0)
 {
     if (((int) $id <= 0) || ((int) $units <= 0) || !in_array($table, array('order_items', 'order_item_components'), true) || !pg_stock_taken_ready($table)) {
         return;
@@ -226,7 +229,7 @@ function pg_stock_put_back_record($table, $id, $units)
     }
 
     db("UPDATE " . $table . "
-        SET stock_taken = IF(stock_taken IS NULL, 0, GREATEST(0, CAST(stock_taken AS SIGNED) - " . (int) $units . ")),
+        SET stock_taken = GREATEST(0, CAST(COALESCE(stock_taken, " . max((int) $units, (int) $held) . ") AS SIGNED) - " . (int) $units . "),
             stock_returned = COALESCE(stock_returned, 0) + " . (int) $units . "
         WHERE id = '" . (int) $id . "'");
 }
@@ -279,9 +282,10 @@ function pg_stock_out_flag_sql($quantity_sql)
  * @param string $source      the writer, for pg_product_stock_changed()
  * @param string $ref         the order number, kept on the stock move
  * @param string $note        the stock move's note
+ * @param int    $held        the units the row held, when it gives a part
  * @return int the units put back, 0 when the write was refused
  */
-function pg_stock_put_back_units($table, $row_id, $product_id, $units, $location_id, $source, $ref, $note = '')
+function pg_stock_put_back_units($table, $row_id, $product_id, $units, $location_id, $source, $ref, $note = '', $held = 0)
 {
     $product_id = (int) $product_id;
     $units = (int) $units;
@@ -310,7 +314,7 @@ function pg_stock_put_back_units($table, $row_id, $product_id, $units, $location
         );
     }
 
-    pg_stock_put_back_record($table, $row_id, $units);
+    pg_stock_put_back_record($table, $row_id, $units, $held);
 
     db("UPDATE products SET out_of_stock = '0' WHERE (id = '" . $product_id . "') AND (inventory_quantity > 0) AND (out_of_stock != '0')");
 
@@ -347,6 +351,39 @@ function pg_stock_put_back_here($held, $each, $sent)
 }
 
 /**
+ * The units a row holds by where they are: still here, or gone with the sent
+ * units of its line. Units a return settled are in neither; they are among
+ * those that left as far as so many did, and are never taken off twice.
+ * Every put-back and every count shown before one goes through here. Pure.
+ *
+ * @param int $held    the units the row would give (pg_stock_taken_put_back())
+ * @param int $each    units of the product in one unit of the line
+ * @param int $sent    units of the line that left
+ * @param int $settled units of the line a return said where they went
+ *                     (pg_return_stock_settled())
+ * @return array here, sent
+ */
+function pg_stock_put_back_parts($held, $each, $sent, $settled)
+{
+    $all = pg_stock_put_back_here($held, $each, $settled);
+    $here = min($all, pg_stock_put_back_here($held, $each, $sent));
+
+    return array('here' => $here, 'sent' => $all - $here);
+}
+
+/**
+ * The units of pg_stock_put_back_parts() that were asked for. Pure.
+ *
+ * @param array $units here, sent (units)
+ * @param array $parts here, sent (bool)
+ * @return int
+ */
+function pg_stock_put_back_asked(array $units, array $parts)
+{
+    return (empty($parts['here']) ? 0 : $units['here']) + (empty($parts['sent']) ? 0 : $units['sent']);
+}
+
+/**
  * The FROM and WHERE of the order lines a put-back reads. A line whose
  * product was deleted is read too, with no product columns: a bundle deleted
  * after the sale still gives back the components it took, and a plain line
@@ -375,12 +412,14 @@ function pg_stock_put_back_lines_sql(array $order_ids, $active)
  * @param int    $order_id
  * @param string $source   the writer, for pg_product_stock_changed()
  * @param string $note     the stock moves' note (a deleted order)
- * @param array  $sent     order line id => units that left the shop and stay
- *                         out (pg_order_delete_stock_offer()); a cancel
- *                         gives none
+ * @param array  $sent     order line id => units that left the shop
+ *                         (pg_order_cancel_stock_sent(),
+ *                         pg_order_delete_stock_offer())
+ * @param array  $parts    which units go back: here (those still in the
+ *                         shop), sent (those of $sent)
  * @return int the units put back
  */
-function pg_order_stock_put_back($order_id, $source, $note = '', array $sent = array())
+function pg_order_stock_put_back($order_id, $source, $note = '', array $sent = array(), array $parts = array('here' => true, 'sent' => false))
 {
     $order_id = (int) $order_id;
 
@@ -407,16 +446,14 @@ function pg_order_stock_put_back($order_id, $source, $note = '', array $sent = a
     // Units a return of the order already said where they went stay there.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
 
-    foreach (pg_return_stock_settled(array($order_id)) as $item_id => $units) {
-        $sent[$item_id] = max($units, isset($sent[$item_id]) ? (int) $sent[$item_id] : 0);
-    }
+    $settled = pg_return_stock_settled(array($order_id));
 
     foreach ($items as $item) {
         $quantity = max(1, (int) $item['quantity']);
 
         // A bundle line puts back the components it took, as recorded when
         // it was sold.
-        $bundle = pg_bundle_return_stock($item['id'], $quantity, $source, $note, $sent[(int) $item['id']] ?? 0);
+        $bundle = pg_bundle_return_stock($item['id'], $quantity, $source, $note, $sent[(int) $item['id']] ?? 0, $settled[(int) $item['id']] ?? 0, $parts);
 
         if ($bundle !== false) {
             $put_back += $bundle;
@@ -429,13 +466,14 @@ function pg_order_stock_put_back($order_id, $source, $note = '', array $sent = a
 
         // Only what the sale took goes back; nothing taken, nothing written
         // and nothing announced.
-        $units = pg_stock_put_back_here(pg_stock_taken_put_back($item['stock_taken'], $quantity), 1, $sent[(int) $item['id']] ?? 0);
+        $held = pg_stock_taken_put_back($item['stock_taken'], $quantity);
+        $units = pg_stock_put_back_asked(pg_stock_put_back_parts($held, 1, $sent[(int) $item['id']] ?? 0, $settled[(int) $item['id']] ?? 0), $parts);
 
         if ($units === 0) {
             continue;
         }
 
-        $put_back += pg_stock_put_back_units('order_items', $item['id'], $item['product_id'], $units, $location_id, $source, $ref, $note);
+        $put_back += pg_stock_put_back_units('order_items', $item['id'], $item['product_id'], $units, $location_id, $source, $ref, $note, $held);
     }
 
     // Units at a location turned off or closed to sale are for sale nowhere: the log
@@ -468,48 +506,6 @@ function pg_order_stock_put_back_preview(array $rows)
         }
 
         $units += pg_stock_put_back_here(pg_stock_taken_put_back($row['stock_taken'] ?? null, $row['asked'] ?? 0), $row['each'] ?? 1, $row['settled'] ?? 0);
-    }
-
-    return $units;
-}
-
-/**
- * The units a cancel of the order would put back now, for the cancel box:
- * the rows pg_order_stock_put_back() reads (lines in the order; a bundle
- * line by its stored components), counted by
- * pg_order_stock_put_back_preview().
- *
- * @param int $order_id
- * @return int
- */
-function pg_order_stock_put_back_units($order_id)
-{
-    $units = pg_orders_stock_put_back_units(array($order_id));
-
-    return isset($units[(int) $order_id]) ? $units[(int) $order_id] : 0;
-}
-
-/**
- * The same count for many orders, read together.
- *
- * @param int[] $order_ids
- * @return array order id => units, orders with none left out
- */
-function pg_orders_stock_put_back_units(array $order_ids)
-{
-    $order_ids = array_filter(array_unique(array_map('intval', $order_ids)), function ($id) {
-        return $id > 0;
-    });
-    $units = array();
-
-    foreach (array_chunk($order_ids, 500) as $chunk) {
-        foreach (pg_orders_stock_put_back_rows($chunk) as $order_id => $rows) {
-            $given = pg_order_stock_put_back_preview($rows);
-
-            if ($given > 0) {
-                $units[$order_id] = $given;
-            }
-        }
     }
 
     return $units;
@@ -609,25 +605,6 @@ function pg_order_stock_returned_units($order_id)
     }
 
     return $units;
-}
-
-/**
- * Whether a cancel puts the order's stock back. A caller that asked (the
- * order screen's switch, the API's put_stock_back, a marketplace's own
- * cancel) is followed; without a choice an order with a tracking number
- * keeps its stock, since its goods have left. Pure.
- *
- * @param bool|null $asked   the caller's choice, null for none
- * @param bool      $shipped the order has a tracking number (_order_has_shipped())
- * @return bool
- */
-function pg_order_cancel_puts_stock_back($asked, $shipped)
-{
-    if ($asked === null) {
-        return !$shipped;
-    }
-
-    return (bool) $asked;
 }
 
 /**

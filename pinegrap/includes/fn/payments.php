@@ -101,7 +101,7 @@ function pg_payment_builtin_drivers()
     return array(
         'iyzico' => array(
             'label'    => 'iyzico',
-            'log_name' => 'Iyzipay',
+            'log_name' => 'iyzico',
             'kind'     => 'card',
             'gateway'  => 'Iyzipay',
             'file'     => 'iyzico.php',
@@ -109,7 +109,7 @@ function pg_payment_builtin_drivers()
         ),
         'pay_with_iyzico' => array(
             'label'    => 'Pay with iyzico',
-            'log_name' => 'Iyzipay',
+            'log_name' => 'iyzico',
             'kind'     => 'redirect',
             'method'   => 'Pay With Iyzico',
             'file'     => 'iyzico.php',
@@ -1240,6 +1240,11 @@ function pg_payment_method_label($method)
 {
     $method = (string) $method;
 
+    // The stored value keeps its old capital; the service writes its name small.
+    if ($method === 'Pay With Iyzico') {
+        return lang('Pay with iyzico');
+    }
+
     if (in_array($method, pg_payment_builtin_methods(), true)) {
         return lang($method);
     }
@@ -1358,7 +1363,7 @@ function pg_order_paid_with_method($payment_method, $card_type)
  * Payment is offered only when the order may be paid offline (its products
  * allow it, or the page always allows it).
  *
- * @param array $switches        built-in method => bool (its config switch)
+ * @param array $switches        built-in method => bool (pg_payment_builtin_switches())
  * @param array $driver_methods  the methods of the redirect drivers offered (switched on, keys stored)
  * @param bool  $recurring       the order has a recurring line
  * @param bool  $offline_allowed the order may be paid offline
@@ -1444,47 +1449,136 @@ function pg_payment_card_brands_accepted($config)
 }
 
 /**
- * The switch of each built-in method, from the store's config. With
- * $card_brands the card counts as on only while at least one card brand is
- * accepted, as the designer's express order widget has always asked.
+ * The config constants that hold the keys a built-in method pays with: what
+ * submit_order.php signs a PayPal Express Checkout request with, and what
+ * the iyzico driver does (pg_payment_iyzico_settings()). Each service has one
+ * set of keys; its mode changes only the address asked. None for the card,
+ * whose gateway is judged elsewhere, and for Offline Payment. Pure.
  *
- * @param bool $card_brands
- * @return array method => bool
+ * @param string $method
+ * @return array constant names
  */
-function pg_payment_builtin_switches($card_brands = false)
+function pg_payment_builtin_key_constants($method)
 {
-    $on = function ($constant) {
-        return defined($constant) && (constant($constant) == true);
-    };
+    $constants = array(
+        'PayPal Express Checkout' => array('ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT_API_USERNAME', 'ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT_API_PASSWORD', 'ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT_API_SIGNATURE'),
+        'Pay With Iyzico'         => array('ECOMMERCE_IYZIPAY_API_KEY', 'ECOMMERCE_IYZIPAY_SECRET_KEY'),
+    );
 
-    $card = $on('ECOMMERCE_CREDIT_DEBIT_CARD');
+    return $constants[(string) $method] ?? array();
+}
 
-    if ($card && $card_brands) {
-        $card = (pg_payment_card_brands_accepted(pg_payment_card_brand_config()) !== array());
+/**
+ * Whether every key a built-in method pays with is stored. A sealed secret
+ * the site's key cannot open is '' in its constant, so it counts as missing.
+ *
+ * @param string     $method
+ * @param array|null $config constant => value; null reads the constants
+ * @return bool
+ */
+function pg_payment_builtin_keys_stored($method, $config = null)
+{
+    foreach (pg_payment_builtin_key_constants($method) as $constant) {
+        $value = ($config === null) ? (defined($constant) ? constant($constant) : '') : ($config[$constant] ?? '');
+
+        if (trim((string) $value) === '') {
+            return false;
+        }
     }
 
-    return array(
-        'Credit/Debit Card'       => $card,
-        'PayPal Express Checkout' => $on('ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT'),
-        'Pay With Iyzico'         => $on('ECOMMERCE_PAY_WITH_IYZICO'),
-        'Offline Payment'         => $on('ECOMMERCE_OFFLINE_PAYMENT'),
+    return true;
+}
+
+/**
+ * Whether a built-in method can be offered at the checkout: switched on with
+ * its keys stored. Disconnect on a page of Connections removes the keys and
+ * keeps the switch, and a method without its keys would only fail at the
+ * provider. The checkout pages, the submit and every list of the methods ask
+ * this one (the redirect drivers: pg_payment_driver_offered()).
+ *
+ * @param string     $method
+ * @param array|null $config constant => value; null reads the constants
+ * @param bool       $keys   false asks for the switch alone
+ * @return bool
+ */
+function pg_payment_builtin_offered($method, $config = null, $keys = true)
+{
+    $switches = array(
+        'Credit/Debit Card'       => 'ECOMMERCE_CREDIT_DEBIT_CARD',
+        'PayPal Express Checkout' => 'ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT',
+        'Pay With Iyzico'         => 'ECOMMERCE_PAY_WITH_IYZICO',
+        'Offline Payment'         => 'ECOMMERCE_OFFLINE_PAYMENT',
     );
+    $switch = $switches[(string) $method] ?? '';
+
+    if ($switch === '') {
+        return false;
+    }
+
+    $on = ($config === null) ? (defined($switch) ? constant($switch) : false) : ($config[$switch] ?? false);
+
+    return ($on == true) && (!$keys || pg_payment_builtin_keys_stored($method, $config));
+}
+
+/**
+ * Whether PayPal Express Checkout or Pay with iyzico opens the payment part
+ * of an order preview page. PayPal does. Pay with iyzico alone does not
+ * (docs/memory/commerce/payment-method-lists.md), but beside a PayPal that
+ * is switched on it was always shown there, so it stays when only PayPal's
+ * keys are missing.
+ *
+ * @param bool       $recurring the order has a recurring line
+ * @param array|null $config    constant => value; null reads the constants
+ * @return bool
+ */
+function pg_payment_preview_redirect_open($recurring, $config = null)
+{
+    return !$recurring && (pg_payment_builtin_offered('PayPal Express Checkout', $config)
+        || (pg_payment_builtin_offered('PayPal Express Checkout', $config, false) && pg_payment_builtin_offered('Pay With Iyzico', $config)));
+}
+
+/**
+ * Whether each built-in method can be offered, from the store's config
+ * (pg_payment_builtin_offered()). With $card_brands the card counts as on
+ * only while at least one card brand is accepted, as the designer's express
+ * order widget has always asked.
+ *
+ * @param bool $card_brands
+ * @param bool $keys        false asks for the switches alone
+ * @return array method => bool
+ */
+function pg_payment_builtin_switches($card_brands = false, $keys = true)
+{
+    $switches = array();
+
+    foreach (pg_payment_builtin_methods() as $method) {
+        $switches[$method] = pg_payment_builtin_offered($method, null, $keys);
+    }
+
+    if ($switches['Credit/Debit Card'] && $card_brands) {
+        $switches['Credit/Debit Card'] = (pg_payment_card_brands_accepted(pg_payment_card_brand_config()) !== array());
+    }
+
+    return $switches;
 }
 
 /**
  * The payment methods an order is offered, from the store's config and the
  * redirect drivers offered: switched on with their keys stored
- * (pg_payment_checkout_methods_decide(), pg_payment_driver_offered()).
+ * (pg_payment_checkout_methods_decide(), pg_payment_builtin_offered(),
+ * pg_payment_driver_offered()).
  *
  * @param array $order recurring (bool, default false), offline_allowed (bool,
  *                     default true), card_brands (bool, default false: see
- *                     pg_payment_builtin_switches())
+ *                     pg_payment_builtin_switches()), returned (bool, default
+ *                     false: a visitor back from the service, for whom the
+ *                     built-in methods go by their switches alone)
  * @return array methods
  */
 function pg_payment_checkout_methods($order = array())
 {
     return pg_payment_order_currency_methods(pg_payment_checkout_methods_decide(
-        pg_payment_builtin_switches(!empty($order['card_brands'])),
+        pg_payment_builtin_switches(!empty($order['card_brands']), empty($order['returned'])),
         array_keys(pg_payment_checkout_driver_keys()),
         !empty($order['recurring']),
         !array_key_exists('offline_allowed', $order) || !empty($order['offline_allowed'])
@@ -1603,6 +1697,95 @@ function pg_payment_checkout_driver_methods($recurring)
     }
 
     return $methods;
+}
+
+/**
+ * A redirect driver's method on a checkout page that has a layout file of its
+ * own, the starter site's five among them: a heading when it is the order's
+ * only method (the page posts that one in a hidden field), a radio beside
+ * others.
+ *
+ * @param string $method the value the form posts
+ * @param string $label
+ * @param int    $number_of_payment_methods
+ * @param bool   $boxed the radio in the starter theme's own drawn box, else the plain label
+ * @return string HTML
+ */
+function pg_payment_checkout_row_html($method, $label, $number_of_payment_methods, $boxed)
+{
+    $label = h((string) $label);
+    $heading = $boxed ? '<h5 class="mb8">' . $label . '</h5>' : '<h3>' . $label . '</h3>';
+
+    if ((int) $number_of_payment_methods === 1) {
+        return $heading;
+    }
+
+    $radio = '<input type="radio" name="payment_method" value="' . h((string) $method) . '">';
+
+    if ($boxed) {
+        return '<div class="radio"><div class="radio-option"><div class="inner"></div>' . $radio . '<span>' . $heading . '</span></div></div>';
+    }
+
+    return '<div class="radio"><label>' . $radio . ' ' . $label . '</label></div>';
+}
+
+
+/**
+ * What the purchase button says while a method that goes on at its service
+ * is chosen: the methods the checkout pages have words for.
+ *
+ * @return array method => label
+ */
+function pg_payment_button_labels()
+{
+    return array(
+        'PayPal Express Checkout' => lang('Continue to PayPal'),
+        'Pay With Iyzico'         => lang('Continue to iyzico'),
+    );
+}
+
+/**
+ * The script that names those methods on the purchase buttons of a designed
+ * checkout form, and gives each button its own words back when another method
+ * is chosen. Printed after the form's buttons. The classic pages
+ * have software.init_payment_method() (frontend.src.js) for it.
+ *
+ * @param array  $offered the methods the form offers
+ * @param string $form_id the form's id
+ * @return string '' when none of them has a label
+ */
+function pg_payment_button_script($offered, $form_id)
+{
+    $labels = array_intersect_key(pg_payment_button_labels(), array_flip(array_map('strval', (array) $offered)));
+
+    if (!$labels) {
+        return '';
+    }
+
+    return '<script>(function () {
+    var form = document.getElementById(' . json_encode((string) $form_id, JSON_HEX_TAG | JSON_HEX_AMP) . ');
+    var labels = ' . json_encode($labels, JSON_HEX_TAG | JSON_HEX_AMP) . ';
+    if (!form) return;
+    function name() {
+        var picked = form.querySelector("input[type=radio][name=payment_method]:checked:not(:disabled), input[type=hidden][name=payment_method]:not(:disabled)");
+        var label = picked && Object.prototype.hasOwnProperty.call(labels, picked.value) ? labels[picked.value] : "";
+        form.querySelectorAll("[name=submit_purchase_now]").forEach(function (button) {
+            var key = button.tagName === "INPUT" ? "value" : "innerHTML";
+            if (label) {
+                if (button.pgOwnLabel === undefined) button.pgOwnLabel = button[key];
+                button[key === "value" ? key : "textContent"] = label;
+            } else if (button.pgOwnLabel !== undefined) {
+                button[key] = button.pgOwnLabel;
+                delete button.pgOwnLabel;
+            }
+        });
+    }
+    form.addEventListener("change", function (e) {
+        if (e.target && e.target.name === "payment_method") name();
+    });
+    window.addEventListener("pageshow", name);
+    name();
+})();</script>';
 }
 
 
@@ -1902,6 +2085,8 @@ function pg_payment_return_gate($type_value, $mode, $due = null)
         return;
     }
 
+    pg_payment_return_hold($type_value, $mode);
+
     $express = ((string) $mode === 'paypal_express_checkout_return');
     $started = $express
         ? pg_payment_express_return_started($_SESSION['ecommerce'] ?? null, $_GET['token'] ?? '',
@@ -1949,7 +2134,7 @@ function pg_payment_return_to_receipt($type_value, $order_id)
     $liveform->remove_form();
 
     $page_id = (isset($_GET['page_id']) && is_string($_GET['page_id'])) ? $_GET['page_id'] : '';
-    $page = mysqli_fetch_assoc(db_q(pg_order_checkout_page_sql($type_value), array($page_id)));
+    $page = mysqli_fetch_assoc(db_q(pg_order_checkout_page_sql($type_value), array(pg_checkout_page_serves($type_value, $page_id) ? $page_id : '')));
 
     header('Location: ' . pg_order_next_page_url($page_id, is_array($page) ? $page['next_page_id'] : 0, $order_id));
     exit();
@@ -1969,6 +2154,8 @@ function pg_payment_return_to_receipt($type_value, $order_id)
  */
 function pg_payment_return_receipt($type_value, $mode)
 {
+    pg_payment_return_hold($type_value, $mode);
+
     $states = $_SESSION['ecommerce']['payment_state'] ?? array();
     $order_id = pg_payment_return_state_order_id($mode, $states);
     $status = ($order_id > 0) ? (string) db_value("SELECT status FROM orders WHERE id = '" . $order_id . "'") : '';
@@ -3509,9 +3696,7 @@ function pg_payment_driver_connection_html($definition, $fields, $settings)
             ? lang('The keys are kept on the gateway\'s page of Connections.')
             : lang('The keys are missing, so card payments cannot be taken with this gateway. Enter them on its page of Connections.');
     } else {
-        $line = $connected
-            ? lang('The keys are kept on its page of Connections.')
-            : lang('The keys are missing, so this payment method cannot be switched on. Enter them on its page of Connections.');
+        $line = pg_payment_method_connection_line($connected, !empty($settings['enabled']));
     }
 
     return pg_payment_connection_block_html('pgsub-payment-' . $definition['key'] . '-connection', $definition['label'], $connected, $line, pg_payment_gateway_connections_url($definition['key']));
@@ -3745,22 +3930,62 @@ function pg_payment_method_choice_refusal($id, $on, $was_on, $stored)
 }
 
 /**
+ * The line under a payment method's connection on the card: where its keys
+ * are, or what their absence means: a method already on is not offered at
+ * the checkout, one that is off cannot be switched on. Pure but for lang().
+ *
+ * @param bool $connected
+ * @param bool $on        the stored switch
+ * @return string
+ */
+function pg_payment_method_connection_line($connected, $on)
+{
+    if ($connected) {
+        return lang('The keys are kept on its page of Connections.');
+    }
+
+    return $on
+        ? lang('It is switched on, but the checkout does not offer it, because its keys are missing or cannot be read. Enter them on its page of Connections.')
+        : lang('The keys are missing, so this payment method cannot be switched on. Enter them on its page of Connections.');
+}
+
+/**
  * Its connection on the card, in the switch's box. Pure.
  *
- * @param string $id     id of pg_payment_method_connections()
- * @param array  $stored column => config value
+ * @param string $id       id of pg_payment_method_connections()
+ * @param array  $stored   column => config value
+ * @param bool   $readable the checkout can read the keys stored
  * @return string HTML
  */
-function pg_payment_method_connection_html($id, $stored)
+function pg_payment_method_connection_html($id, $stored, $readable = true)
 {
     $definitions = pg_payment_method_connections();
-    $connected = pg_payment_gateway_connected($definitions[$id], $stored);
+    $connected = $readable && pg_payment_gateway_connected($definitions[$id], $stored);
 
     return pg_payment_connection_block_html('pgsub-payment-' . $id . '-connection', $definitions[$id]['label'], $connected,
-        $connected
-            ? lang('The keys are kept on its page of Connections.')
-            : lang('The keys are missing, so this payment method cannot be switched on. Enter them on its page of Connections.'),
+        pg_payment_method_connection_line($connected, !empty($stored[$definitions[$id]['switch']])),
         pg_payment_gateway_connections_url($definitions[$id]['page']));
+}
+
+/**
+ * Pay with iyzico's connection on the card. It pays with the keys on
+ * iyzico's page, the card gateway's, and can be switched on before them.
+ * Pure but for lang().
+ *
+ * @param array $stored   column => config value (pg_payment_gateway_connection_stored())
+ * @param bool  $on       the stored switch
+ * @param bool  $readable the checkout can read the keys stored
+ * @return string HTML
+ */
+function pg_payment_pay_with_iyzico_connection_html($stored, $on, $readable = true)
+{
+    $connected = $readable && pg_payment_gateway_connected(pg_payment_gateway_connections()['iyzico'], $stored);
+
+    return pg_payment_connection_block_html('pgsub-payment-pay_with_iyzico-connection', lang('Pay with iyzico'), $connected,
+        ($connected || $on)
+            ? pg_payment_method_connection_line($connected, $on)
+            : lang('The keys are missing. Enter them on its page of Connections before you switch this payment method on.'),
+        pg_payment_gateway_connections_url('iyzico'));
 }
 
 /**

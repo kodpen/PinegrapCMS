@@ -18,13 +18,13 @@ module: privacy_requests
 
 ## How does the foot change?
 - On Answer: Cancel and "Send the answer" (fill), or for an erasure "Erase and send" (danger, a confirm that it cannot be undone), disabled until the steps allow it; not printed while another open request holds the erasure (`privacy-request-holds-erasure.md`). On Request and History: Refuse, Cancel, Save. The script swaps them by `data-privacy-foot`.
-- `action=send` calls `pg_privacy_request_send()`; its codes become errors inside the drawer, which keeps the text written (mail not sent: nothing erased).
+- `action=send` calls `pg_privacy_request_send()`; its codes become errors inside the drawer, which keeps the text written. An erasure is done first, the e-mail goes once it is whole: `privacy-erasure-can-be-finished.md`.
 - The server holds the disabled Send too: a correction, objection or other answer runs the gather and returns `refused` when the steps do not allow sending (`pg_privacy_request_send_gathers()`); an erasure and an information answer are refused by their dry run and export. Refuse is not held (#11779).
 
 ## What was fixed on the way?
 - History reads `audit_log.user_id, username` (`pg_privacy_request_history_query()`, pinned), never `actor_name`, which does not exist. The drawer named by the address opens through `pgUI.ready()`; on a phone the sheet is 88vh (`--pg-drawer-height`).
 
 ## Tests?
-- `tests/privacy_request_answer_test.php`: the step states, Gather's line, the gather mode and lists, each kind's text, the stepper markup, the request let through. A sent answer was not seen: the sandbox has no mail server.
+- `tests/privacy_request_answer_test.php`: the step states, Gather's line, the gather mode and lists, each kind's text, the stepper markup, the request let through.
 
 Related: [[privacy-requests]], [[personal-data-erasure]], [[personal-data-export]]

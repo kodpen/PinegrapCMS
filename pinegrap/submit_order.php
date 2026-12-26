@@ -41,6 +41,14 @@ function submit_order($type) {
     // this order.
     pg_payment_return_gate($type_value, $_GET['mode'] ?? '');
 
+    // The settings of the page the form names count while it is a checkout
+    // page. The order of one that is no longer gets the site's rule, as an
+    // order with no page does, and its buyer is led back to $page_id, a page
+    // that shows the form. A payment service is told the page the form named.
+    $posted_page_id = $page_id;
+    $settings_page_id = pg_checkout_page_serves($type_value, $page_id) ? $page_id : '';
+    $page_id = pg_checkout_back_page_id($type_value, $page_id);
+
     $liveform = new liveform($type_value);
 
     $ghost = $_SESSION['software']['ghost'] ?? false;
@@ -516,6 +524,7 @@ function submit_order($type) {
         // numbers, so an array there counts as a total not posted.
         pg_liveform_single_values($liveform, array('billing_salutation', 'billing_first_name', 'billing_last_name', 'billing_company', 'billing_address_1', 'billing_address_2', 'billing_city', 'billing_state', 'billing_zip_code', 'billing_country', 'billing_phone_number', 'billing_fax_number', 'billing_email_address', 'custom_field_1', 'custom_field_2', 'opt_in', 'opt_in_displayed', 'opt_in_sms', 'opt_in_sms_shown', 'tax_exempt', 'tax_number', 'tax_office', 'po_number', 'referral_source', 'update_contact', 'gift_card_code', 'payment_method', 'card_number', 'cardholder', 'expiration', 'expiration_month', 'expiration_year', 'card_verification_number', 'installment', 'notes', 'terms', 'agree_terms', 'legal_preinfo', 'legal_contract', 'legal_kvkk'));
         pg_liveform_single_values($liveform, array('total', 'total_with_surcharge'), null);
+        pg_consent_checkout_staff_quiet($liveform);
 
         // Clear stale field errors from a PREVIOUS submit before re-validating.
         // Without this, a payment_gateway error from a prior Iyzipay/PayPal
@@ -549,8 +558,8 @@ function submit_order($type) {
                     form
                 FROM express_order_pages
                 WHERE page_id = ?";
-            $result = db_q($query, array((string) $page_id)) or output_error('Query failed.');
-            // No row when the id names no express order page: no custom fields then.
+            $result = db_q($query, array((string) $settings_page_id)) or output_error('Query failed.');
+            // No row when no express order page serves the order: no custom fields then.
             $row = mysqli_fetch_assoc($result) ?: array();
 
             $custom_field_1_label = $row['custom_field_1_label'] ?? '';
@@ -608,12 +617,16 @@ function submit_order($type) {
                 }
             }
 
+            // express_order.php asked this already, but a required check above
+            // takes back the error of a field that holds a value.
+            pg_address_liveform_lengths($liveform, 'billing_', array('tax_office', 'po_number'));
+
             // If a custom billing form is enabled, then submit form.
             if ($form == 1) {
 
                 submit_custom_form(array(
                     'form' => $liveform,
-                    'page_id' => $page_id,
+                    'page_id' => $settings_page_id,
                     'page_type' => 'express order',
                     'form_type' => 'billing',
                     'require' => true));
@@ -878,6 +891,16 @@ function submit_order($type) {
     if ((ECOMMERCE_TAX == true) && !pg_payment_is_return_mode($_GET['mode'] ?? '')) {
         $vat_notice = pg_vat_order_recheck($_SESSION['ecommerce']['order_id'] ?? 0);
 
+        // Nor is an order sold without tax on a certificate that ran out, or
+        // holds nowhere it goes. The box is off when the page comes back.
+        if ($vat_notice === '') {
+            $vat_notice = pg_checkout_exempt_settle($_SESSION['ecommerce']['order_id'] ?? 0);
+
+            if ($vat_notice !== '') {
+                $liveform->assign_field_value('tax_exempt', '');
+            }
+        }
+
         if ($vat_notice !== '') {
             $liveform->add_notice(h($vat_notice));
             $tax_exempt = 0;
@@ -1120,12 +1143,12 @@ function submit_order($type) {
     // we just need the terms page name in the block below, however we will go ahead and get other values
     // that we will use later in the code, in order to minimize database queries
     $query = pg_order_checkout_page_sql($type_value);
-    $result = db_q($query, array((string) $page_id)) or output_error('Query failed.');
-    // No row when the id names no page of this type: none of its settings then.
+    $result = db_q($query, array((string) $settings_page_id)) or output_error('Query failed.');
+    // No row when no page of this type serves the order: none of its settings then.
     $row = mysqli_fetch_assoc($result) ?: array();
     
     $terms_page_name = $row['page_name'] ?? '';
-    $offline_payment_always_allowed = pg_checkout_page_offline_always($type_value, (int) $page_id, $row['offline_payment_always_allowed'] ?? 0);
+    $offline_payment_always_allowed = pg_checkout_page_offline_always($type_value, (int) $settings_page_id, $row['offline_payment_always_allowed'] ?? 0);
     $auto_registration = $row['auto_registration'] ?? '';
     $pre_save_hook_code = $row['pre_save_hook_code'] ?? '';
     $post_save_hook_code = $row['post_save_hook_code'] ?? '';
@@ -1550,6 +1573,12 @@ function submit_order($type) {
     // the base the cart was last priced in, never from the total the page posts.
     if (!$payment_returned && pg_base_move_cart_confirm((int) ($_SESSION['ecommerce']['order_id'] ?? 0))) {
         $liveform->add_notice(lang('The shop\'s currency has changed, so the amounts of your order were updated. Please review the new total and submit the order again.'));
+    }
+
+    // The same for a page left open while the shop turned "Prices include tax": the total moved, a
+    // lower one too, which the check of the total below lets pass.
+    foreach ($payment_returned ? array() : pg_cart_tax_rule_notices((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) as $tax_rule_notice) {
+        $liveform->add_notice($tax_rule_notice);
     }
 
     // Check min and max quantity requirements for products.
@@ -2273,12 +2302,13 @@ function submit_order($type) {
                 'ship_to'                  => pg_payment_order_ship_to((int) ($_SESSION['ecommerce']['order_id'] ?? 0)),
                 'customer_id'              => $user_id,
                 'ip'                       => pg_auth_request_address(),
-                'basket_id'                => (string) $page_id,
+                'basket_id'                => (string) $posted_page_id,
+                'checkout_type'            => $type_value,
                 // In the language the order was placed in (pg_lang): the
                 // return completes the order, sends its receipt and leads to
                 // the receipt page.
                 'return_url'               => ($payment_return_mode !== '')
-                    ? URL_SCHEME . HOSTNAME . pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/' . $type_value . '.php?mode=' . $payment_return_mode . '&page_id=' . (int) $page_id)
+                    ? URL_SCHEME . HOSTNAME . pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/' . $type_value . '.php?mode=' . $payment_return_mode . '&page_id=' . (int) $posted_page_id)
                     : '',
                 // The payment service's token for a card typed into its own fields.
                 'token'                    => (isset($_POST['payment_token']) && is_string($_POST['payment_token'])) ? $_POST['payment_token'] : '',
@@ -2364,7 +2394,7 @@ function submit_order($type) {
                         'shipping' => $shipping,
                         'gift_card_discount' => $gift_card_discount,
                         'surcharge' => $surcharge,
-                        'checkout_page_id' => $page_id,
+                        'checkout_page_id' => (int) $settings_page_id,
                         // The boxes the visitor ticked, with their address
                         // and browser, for the documents a later completion
                         // keeps, and the language the checkout was served
@@ -3608,7 +3638,7 @@ function submit_order($type) {
                 if (($_GET['mode'] ?? '') != 'paypal_express_checkout_return') {
                     // Back in the language the order was placed in, as the
                     // other payment services' return.
-                    $paypal_express_checkout_returnurl = URL_SCHEME . HOSTNAME . pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/' . $type_value . '.php?mode=paypal_express_checkout_return&page_id=' . $page_id);
+                    $paypal_express_checkout_returnurl = URL_SCHEME . HOSTNAME . pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/' . $type_value . '.php?mode=paypal_express_checkout_return&page_id=' . $posted_page_id);
                     $paypal_express_checkout_cancelurl = URL_SCHEME . HOSTNAME . (defined('LANGUAGE_PATH') ? LANGUAGE_PATH : PATH) . get_page_name($page_id);
                     
                     $post_data =
@@ -3637,6 +3667,15 @@ function submit_order($type) {
                     // one counts as empty, and PayPal answers that with its own error.
                     $paypal_express_checkout_token = (isset($_GET['token']) && is_string($_GET['token'])) ? $_GET['token'] : '';
                     $paypal_express_checkout_payer_id = (isset($_GET['PayerID']) && is_string($_GET['PayerID'])) ? $_GET['PayerID'] : '';
+
+                    // Asked again on the row read under the payment lock: money is
+                    // taken only for the token the order holds now.
+                    if (!pg_payment_is_current($payment_order, $paypal_express_checkout_token)) {
+                        $liveform->mark_error('paypal_express_checkout', h(pg_payment_not_current_sentence()));
+                        pg_stock_hold_release($stock_hold_order_id);
+                        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . get_page_name($page_id));
+                        exit();
+                    }
 
                     $post_data =
                         'METHOD=DoExpressCheckoutPayment&' .
@@ -3716,7 +3755,9 @@ function submit_order($type) {
                         $paypal_express_checkout_url = 'https://www.paypal.com/webscr&cmd=_express-checkout&useraction=commit&token=';
                     }
                     
-                    // The visitor's return is known by this token.
+                    // The visitor's return is known by this token, which the order
+                    // holds as its payment.
+                    pg_payment_express_hold($payment_order_id, $response['TOKEN'] ?? '');
                     $_SESSION['ecommerce']['paypal_express_totals'] = pg_payment_express_totals($_SESSION['ecommerce']['paypal_express_totals'] ?? null, $response['TOKEN'] ?? '', $total);
                     $_SESSION['ecommerce']['paypal_express'] = pg_payment_express_kept($_SESSION['ecommerce']['paypal_express'] ?? null, (int) ($_SESSION['ecommerce']['order_id'] ?? 0), $response['TOKEN'] ?? '');
 
@@ -3802,16 +3843,12 @@ function submit_order($type) {
             // password link goes by e-mail (pg_form_account_kiosk_mail()).
             if (!$ghost && !$registration['account']['kiosk']) {
 
-                pg_session_sign_in($registration['user_id'], $registration['username']);
+                pg_session_sign_in($registration['user_id'], $registration['username'], 'order');
 
                 // Bind this fresh session to a device token while the device
                 // limit is on, so it counts toward the limit and can be signed
                 // out from another device. No-op when the limit is off.
                 pg_login_set_device_cookie((int) $_SESSION['sessionuserid'], false);
-
-                log_activity(
-                    pg_log_lang(array('string' => 'user was auto-logged in by order auto-registration')),
-                    $_SESSION['sessionusername'] ?? '');
             }
         }
     }
@@ -3830,7 +3867,7 @@ function submit_order($type) {
     }
 
     if ($affiliate_rate !== null) {
-        $commission = pg_order_commission(pg_order_mark_donations($nonrecurring_products, (int) ($_SESSION['ecommerce']['order_id'] ?? 0)), $affiliate_rate, $discount, $subtotal, $gift_card_discount, $total_without_surcharge);
+        $commission = pg_order_commission(pg_order_mark_donations($nonrecurring_products, (int) ($_SESSION['ecommerce']['order_id'] ?? 0)), $affiliate_rate, $discount, $subtotal, $gift_card_discount, $total_without_surcharge, $include_tax);
     }
     
     // if Credit/Debit Card payment method was selected, then prepare to update fields in order table for Credit/Debit Card
@@ -3961,7 +3998,7 @@ function submit_order($type) {
             'ip_address' => pg_auth_request_address(),
         )
         // The checkout page, once step 11.0.120 has added its column.
-        + (pg_schema_has('orders', 'checkout_page_id') ? array('checkout_page_id' => pg_order_checkout_page_id($page_id)) : array()),
+        + (pg_schema_has('orders', 'checkout_page_id') ? array('checkout_page_id' => pg_order_checkout_page_id($settings_page_id)) : array()),
         ($payment_return_method !== '')
             ? pg_payment_documents_kept($_SESSION['ecommerce']['payment_documents'] ?? null, (int) ($_SESSION['ecommerce']['order_id'] ?? 0), $legal_types_ticked())['types']
             : $legal_types_ticked(),

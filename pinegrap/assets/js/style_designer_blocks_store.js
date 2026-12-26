@@ -115,7 +115,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
         var campaign = kit.div('h-100 rounded-4 p-4 p-lg-5 text-bg-primary d-flex flex-column justify-content-center', _sdT('Campaign'), [
             kit.h('span', _sdT('New season'), 'badge text-bg-secondary align-self-start mb-3'),
             kit.h('h1', _sdT('Everything you love, delivered to your door'), 'display-5 fw-bold mb-3'),
-            kit.p(_sdT('Fresh arrivals in every category, sent the same working day, and returns within 14 days.'), 'lead mb-4'),
+            kit.p(_sdT('Fresh arrivals in every category, sent the same working day, and no fuss if you send something back.'), 'lead mb-4'),
             kit.div('d-flex flex-wrap gap-2 mb-4', _sdT('Buttons'), [
                 // On the primary panel: a solid second-colour button and a
                 // link in the panel's own text colour.
@@ -154,13 +154,13 @@ StyleDesigner.registerBlockFamily(function (kit) {
     // The photo's pins repeat the list's numbers, so they are hidden from a
     // screen reader, which reads the list.
     var pin = function (n) {
-        return span(n, 'pg-store-pin pg-store-pin-' + n + ' text-bg-primary', _sdT('Pin'), [{ name: 'aria-hidden', value: 'true' }]);
+        return span(n, 'pg-store-pin pg-store-pin-' + n + ' text-bg-primary', _sdT('Pin (on a picture)', null, 'Pin'), [{ name: 'aria-hidden', value: 'true' }]);
     };
     // A piece of the look in the list: its number, picture, name, kind and
     // price.
     var lookPiece = function (n, seed, title, kind, price) {
         return kit.tag('li', 'd-flex align-items-center gap-3', title, [
-            span(n, 'pg-store-num text-bg-primary', _sdT('Number')),
+            span(n, 'pg-store-num text-bg-primary', _sdT('Number (in a list)', null, 'Number')),
             kit.img(seed, 112, 112, title, 'pg-store-thumb'),
             kit.div('flex-grow-1 min-w-0', _sdT('Text'), [
                 kit.h('h3', title, 'h6 fw-semibold mb-0'),

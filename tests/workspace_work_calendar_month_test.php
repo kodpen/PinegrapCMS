@@ -38,6 +38,7 @@ function workspace_work_calendar_test_run($asked)
 	$script = <<<'PHP'
 define('PG_FUNCTIONS_DIR', $argv[1]);
 define('WS_DEFAULT_TASK_MINUTES', 60);
+define('WS_SIDE_UNREAD_CAP', 100);
 $asked = json_decode(base64_decode($argv[2]), true);
 date_default_timezone_set($asked['zone'] ?? 'UTC');
 

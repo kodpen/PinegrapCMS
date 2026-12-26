@@ -204,8 +204,10 @@ function pg_panel_shared_component($request, $action)
             // A form widget: the questions with answers this takes off the
             // pages it stands on go only when the request names them.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
-            $sc_refusal = pg_form_answers_refusal(pg_form_answers_widget_losses($sc_id, $sc_tree, $sc_src_cfg),
-                isset($request['form_answers']) ? $request['form_answers'] : null);
+            $sc_losses = pg_form_answers_widget_losses($sc_id, $sc_tree, $sc_src_cfg);
+            $sc_keep = isset($request['form_answers_keep']) ? $request['form_answers_keep'] : null;
+            $sc_refusal = pg_form_answers_refusal($sc_losses, isset($request['form_answers']) ? $request['form_answers'] : null,
+                $sc_keep, pg_schema_has('form_fields', 'rules'));
             if ($sc_refusal !== null) {
                 respond($sc_refusal);
             }
@@ -219,6 +221,7 @@ function pg_panel_shared_component($request, $action)
             db("UPDATE shared_components
                     SET tree_json = '" . e($sc_tree) . "'" . $sc_cfg_clause . ", updated_at = " . time() . "
                     WHERE id = '$sc_id' LIMIT 1");
+            pg_form_answers_keep_losses($sc_losses, $sc_keep);
             pg_audit_record('update', 'shared_components', $sc_id, $sc_before);
             if (function_exists('pg_tr_owner_saved')) {
                 pg_tr_owner_saved('shared', $sc_id);
@@ -1036,6 +1039,8 @@ function _sc_flag_binned_pages($rows)
 // (`may_edit_content`). Both 0 before the schema step.
 function _sc_content_flags($rows, $user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+
     if (!is_array($rows) || empty($rows)) return is_array($rows) ? $rows : array();
 
     $ids = array();

@@ -222,7 +222,7 @@ $menu_links[] = array(lang('About'), '{{page:about}}');
 $announcement = function () use ($el, $icon, $span) {
     return $el('p', 'd-flex align-items-center justify-content-center justify-content-md-start gap-2 mb-0', lang('Announcement'), array(
         $icon('bi-gift', ''),
-        $span(lang('Free gift wrapping · Returns within 30 days'), '', lang('Text')),
+        $span(lang('Free gift wrapping · Easy returns'), '', lang('Text')),
     ));
 };
 
@@ -524,7 +524,7 @@ $service_notes = function ($class = 'py-5 border-top') use ($el, $heading, $para
             $heading('h2', lang('Our promises'), 'visually-hidden'),
             $rise($el('ul', 'list-unstyled row g-4 mb-0', lang('Notes List'), array(
                 $item('bi-gift', lang('Free gift wrapping'), lang('Every order leaves in our paper and ribbon, with a handwritten card if you like.')),
-                $item('bi-arrow-counterclockwise', lang('30-day returns'), lang('Changed your mind? Send it back unworn within 30 days for a full refund.')),
+                $item('bi-arrow-counterclockwise', lang('Easy returns'), lang('Changed your mind? Send it back unworn for a full refund.')),
                 $item('bi-credit-card', lang('Ways to pay'), lang('The checkout lists every way you can pay before you place your order.')),
             ))),
         )),
@@ -1096,7 +1096,7 @@ $gift_wrapping = function () use ($el, $heading, $para, $link, $image, $span, $i
             $item('bi-pencil', lang('A handwritten card with your message')),
             $item('bi-droplet', lang('A care card for the piece inside')),
             $item('bi-truck', lang('Gift-wrapped for free and sent within one working day.')),
-            $item('bi-arrow-repeat', lang('30 days for them to change it')),
+            $item('bi-arrow-repeat', lang('An easy exchange if it does not suit them')),
         )),
         $link(lang('Send as a gift'), '{{page:shop}}', 'btn btn-primary w-100'),
     ));
@@ -1276,7 +1276,7 @@ $pages[] = array(
                         $rise($row(array(
                             $stat('12', lang('years on the same street')),
                             $stat('40+', lang('independent makers')),
-                            $stat('30', lang('days to change your mind')),
+                            $stat('6', lang('days open each week')),
                         ), '3', '', 'text-center'), 120),
                     ), '', '5'),
                 ), '4', '', 'g-lg-5 align-items-center py-lg-4'),
@@ -2076,7 +2076,7 @@ $pages[] = array(
                         $el('div', 'accordion accordion-flush border-top', lang('FAQ'), array(
                             $care(11, lang('Can you engrave a piece?'), lang('Most rings and bracelets can carry up to two initials. Write to us before you order and we confirm what fits on the piece you have chosen.'), lang('engraving, initials, personalise, name'), 'bq-help-faq'),
                             $care(12, lang('Do you wrap gifts?'), lang('Every order leaves in our paper and ribbon, with a handwritten card if you ask for one. Gift wrapping is free.'), lang('gift wrapping, present, card, ribbon'), 'bq-help-faq'),
-                            $care(13, lang('How do I return a piece?'), lang('Send it back unworn within 30 days. Write to us from the contact page with your order number and we tell you how; the money goes back the way you paid.'), lang('return, refund, exchange, send back'), 'bq-help-faq'),
+                            $care(13, lang('How do I return a piece?'), lang('Send it back unworn. Write to us from the contact page with your order number and we tell you how; the money goes back the way you paid.'), lang('return, refund, exchange, send back'), 'bq-help-faq'),
                             $care(14, lang('Where do I find your answer to my message?'), lang('In your inbox: sign in and open Inbox from the menu under your name. Every reply is on the conversation page, and you can write back there.'), lang('inbox, reply, answer, conversation'), 'bq-help-faq'),
                         ), array('id' => 'bq-help-faq')),
                     ), '10', '8'),
@@ -3057,6 +3057,11 @@ $widgets = array(
             $mail_account_greeting(),
             $mail_para(lang('Your account is ready.')),
             $mail_button(lang('Go to my account'), '#', array('_bindings' => array('href' => '__my_account_url'))),
+            $el('div', '', lang('Confirm my address'), array(
+                $mail_button(lang('Confirm my address'), '#', array('_bindings' => array('href' => '__confirm_address_url'))),
+                $mail_para(lang('Opened in the browser where you signed up, the link confirms your address and nothing else changes.'), 'small text-body-secondary mb-3', 'font-size:13px;color:#7a6b70;margin:0 0 16px'),
+                $mail_para(lang('Opened anywhere else, it asks you for a new password, signs out every device and removes the passkeys, two-step sign-in and connected sign-in providers of the account.'), 'small text-body-secondary mb-3', 'font-size:13px;color:#7a6b70;margin:0 0 16px'),
+            ), $show_when('can_confirm_address')),
             $mail_para(lang('Thank you for joining us.'), 'small text-body-secondary mb-0', 'font-size:13px;color:#7a6b70;margin:0'),
         )),
     ),
@@ -3425,7 +3430,7 @@ $catalog = array(
     // The Details tab of every product page.
     'details' => array(
         lang('Gift-wrapped for free and sent within one working day.'),
-        lang('Returns within 30 days of delivery.'),
+        lang('Easy returns if you change your mind.'),
     ),
     'groups' => array(
         'boutique' => array(
@@ -3554,7 +3559,7 @@ $boutique_css = implode("\n", array(
 
 return array(
     'name'        => lang('Boutique'),
-    'version'     => '1.6.6',
+    'version'     => '1.6.9',
     'framework'   => 'bootstrap5',
     'order'       => 30,
     'icon'        => 'bi-gem',

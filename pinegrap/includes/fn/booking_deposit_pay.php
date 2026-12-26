@@ -657,6 +657,12 @@ function pg_booking_pay_return()
 {
     $pending = pg_booking_pay_pending();
     $key = ($pending !== null) ? (string) $pending['driver'] : '';
+
+    // Held to the end of the request, as the checkout's own return is.
+    if ($pending !== null) {
+        pg_payment_order_lock($pending['order_id']);
+    }
+
     $order = ($pending !== null) ? db_item("SELECT * FROM orders WHERE id = '" . (int) $pending['order_id'] . "'") : null;
 
     if (!is_array($order) || ($key === '') || (($_GET['mode'] ?? '') !== pg_payment_return_mode($key))) {

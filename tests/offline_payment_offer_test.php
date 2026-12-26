@@ -90,6 +90,7 @@ $pdo = new PDO("sqlite::memory:");
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $pdo->setAttribute(PDO::ATTR_STRINGIFY_FETCHES, true);
 $widgets = array();
+$preview = false;
 function e($v) { return str_replace("\'", "\'\'", (string) $v); }
 function h($v) { return htmlspecialchars((string) $v, ENT_QUOTES); }
 function lang($v) { return $v; }
@@ -97,9 +98,10 @@ function db($sql) { return $GLOBALS["pdo"]->exec($sql) !== false; }
 function db_items($sql) { return $GLOBALS["pdo"]->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_item($sql) { $r = db_items($sql); return $r ? $r[0] : null; }
 function db_value($sql) { $r = db_item($sql); return $r ? reset($r) : null; }
-function pg_page_off_site_folder_ids() { return array(99); }
-function pg_designer_not_binned_sql_for($ids, $column) { return " AND $column NOT IN (" . implode(",", $ids) . ")"; }
 function pg_checkout_page_widget($page_id, $kind) { $w = isset($GLOBALS["widgets"][$page_id]) ? $GLOBALS["widgets"][$page_id] : null; return ($w && $w["regionType"] === $kind) ? $w : null; }
+function pg_checkout_page_off_site($page_id) { return (int) db_value("SELECT page_folder FROM page WHERE page_id = $page_id") === 99; }
+function pg_checkout_page_now($kind, $page_id) { $w = pg_checkout_page_widget($page_id, $kind); $type = db_value("SELECT page_type FROM page WHERE page_id = " . (int) $page_id); return (!pg_checkout_page_off_site($page_id) && ($w || ($type === str_replace("_", " ", $kind)))) ? array("widget" => $w) : null; }
+function pg_preview_as_may_write() { return !$GLOBALS["preview"]; }
 function pg_cf_copy_row($row, $over) { unset($row["id"]); return array_merge($row, $over); }
 function pg_cf_insert_copied_row($table, $row) { db("INSERT INTO $table (" . implode(",", array_keys($row)) . ") VALUES (\'" . implode("\',\'", array_map("e", $row)) . "\')"); }
 function check_for_page_type_properties($type) { return $type !== "standard"; }
@@ -213,6 +215,35 @@ page(4, "binned", array(), "express order", 99); row(4, 1); page(5, "widget-gone
 $out = array(names());'));
 }
 
+function test_offline_offer_page_that_is_no_checkout_any_more()
+{
+	if (!_offline_offer_ready()) {
+		return;
+	}
+
+	pg_assert_same(array(true, false, array(), 1, true, array('dealers'), false, true, true), _offline_offer_run(true, '
+page(10, "dealers"); row(10, 1);
+$out[] = post(10, 1);
+$widgets[10]["regionType"] = "faq";
+$out[] = post(10, 1); $out[] = names(); $out[] = flag(10);
+$widgets[10]["regionType"] = "express_order";
+$out[] = post(10, 1); $out[] = names();
+$widgets[10]["regionType"] = "faq"; $out[] = post(10, 1); $out[] = post(10, 2);
+$widgets[10]["regionType"] = "express_order"; $out[] = view(10, 1);'), 'the row stays, says nothing while the widget is off, and counts again after');
+	pg_assert_same(array(true), _offline_offer_run(false, 'page(10, "dealers", array("regionType" => "faq")); row(10, 0); $out = array(post(10, 1));'), 'the box off: every order');
+}
+
+function test_offline_offer_draft_draws_what_its_submit_gets()
+{
+	if (!_offline_offer_ready()) {
+		return;
+	}
+
+	pg_assert_same(array(false, false, true, true), _offline_offer_run(true, '
+page(10, "draft", array(), "standard", 99); row(10, 1);
+$out = array(view(10, 1), post(10, 1), view(10, 2)); $preview = true; $out[] = view(10, 1);'), 'the Preview draws the page as it will be on the site');
+}
+
 function test_offline_offer_note()
 {
 	pg_assert_same('', pg_offline_payment_always_note_html(array(), true), 'no page, no note');
@@ -233,7 +264,7 @@ function test_offline_offer_every_checkout_asks_it()
 
 	$submit = _offline_offer_source('submit_order.php');
 	pg_assert_contains("'offline_allowed' => pg_offline_payment_offered(\$offline_payment_always_allowed, \$offline_payment_allowed)", $submit);
-	pg_assert_contains('pg_checkout_page_offline_always($type_value, (int) $page_id,', $submit);
+	pg_assert_contains('pg_checkout_page_offline_always($type_value, (int) $settings_page_id,', $submit);
 
 	$cart = _offline_offer_source('includes/fn/widgets_cart.php');
 	pg_assert_false(strpos($cart, 'SET offline_payment_always_allowed = 1') !== false, 'no view switches it on');
@@ -246,7 +277,7 @@ function test_offline_offer_staff_submit_keeps_the_order()
 {
 	$source = _offline_offer_source('express_order.php');
 	$at = (int) strpos($source, '$sql_offline_payment_allowed = "offline_payment_allowed');
-	pg_assert_contains("pg_checkout_page_widget((int) (\$_POST['page_id'] ?? 0), 'express_order') === null", substr($source, $at - 300, 300));
+	pg_assert_contains("(\$pg_checkout_page !== null) && (\$pg_checkout_page['widget'] === null)", substr($source, $at - 300, 300));
 }
 
 function test_offline_offer_new_shop_starts_with_the_box_off()

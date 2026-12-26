@@ -97,7 +97,7 @@ function test_ws_poll_vote_settles_an_agent_question()
 {
 	$source = ws_agent_question_test_source('ws_poll_vote');
 	$settle = strpos($source, 'ws_agent_question_settle(');
-	$write = strpos($source, 'INSERT IGNORE INTO ws_poll_votes');
+	$write = strpos($source, 'ws_poll_vote_write(');
 
 	pg_assert_true(($settle !== false) && ($write !== false) && ($settle < $write), 'settled before the answer is written');
 	pg_assert_contains('ws_agent_question_wake($viewer, $poll)', $source);
@@ -134,6 +134,8 @@ function test_ws_agent_question_decision_lines()
 {
 	pg_assert_same('How is a plan drawn? — Bar (Erdal Güral)', ws_agent_question_decision_line(' How is a plan drawn? ', 'Bar', 'Erdal Güral'));
 	pg_assert_same('Q — A', ws_agent_question_decision_line('Q', 'A', ''));
+	pg_assert_same('Q — "a b" (E)', ws_agent_question_decision_line('Q', ws_agent_question_answer_text(array('other_text' => "a\n\nb")), 'E'), 'one line');
+	pg_assert_same("X, \"a\nb\"", ws_agent_question_answer_text(array('labels' => array('X'), 'other_text' => "a\nb")), 'the agent reads the lines');
 
 	$merged = ws_agent_question_decisions_merge(
 		array(array('body' => 'd1', 'marked_at' => 30), array('body' => 'd2', 'marked_at' => 10)),

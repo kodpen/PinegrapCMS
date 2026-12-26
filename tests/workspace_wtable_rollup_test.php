@@ -211,7 +211,7 @@ function test_workspace_wtable_rollup_wired()
 
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	pg_assert_true(strpos($js, "['formula', 'lookup', 'rollup'].indexOf(column.type) === -1") !== false, 'Add/Change a row leaves them out');
-	pg_assert_same(3, substr_count($js, 'rowQueryColumns('), 'defined, conditions and sort');
+	pg_assert_same(4, substr_count($js, 'rowQueryColumns('), 'defined, conditions, their words and sort');
 
 	$hints = pg_test_function_source('ws_flow_ai_catalogue_hints');
 	pg_assert_true(substr_count($hints, 'rollup column') >= 2, 'row_get and rows_get say a rollup is read');

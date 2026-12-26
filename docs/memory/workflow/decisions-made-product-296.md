@@ -7,7 +7,7 @@ description: Decisions made, product part 296 (2026-12-23, architect): a return 
 - `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before: `decisions-made-product-295.md`.
 
 ## What can a return refund on an order whose payment has not arrived? (architect, 2026-12-23)
-- Only the part already paid: what the gift cards really gave (`applied_gift_cards.amount`) and store credit. The return screen and the Site API read one plan, `pg_return_refund_plan()`; the card says to mark the payment received on the order first.
+- Only what was received (gift cards as `applied_gift_cards.amount`, store credit, a part payment), less what is owed for goods kept (`decisions-made-product-373.md`). The return screen and the Site API read one plan, `pg_return_refund_plan()`; the card says to mark the payment received on the order first.
 - The measure is `pg_order_payment_not_arrived()`: a bank transfer or a payment that may pend with `paid_at` 0, cash on delivery and an order on the customer's account included. Not `pg_order_awaiting_payment()`: an order whose gift cards fell short but whose payment arrived refunds that payment, and the shortfall is in no figure.
 - The return itself can still be accepted; the limit opens by itself once the payment is recorded. No schema.
 

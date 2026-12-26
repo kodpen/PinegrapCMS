@@ -199,6 +199,7 @@ function test_garden_centre_ship_date_counts_from_the_day()
 
 function test_garden_centre_dates_read_the_pre_order()
 {
+	require_once(PG_FUNCTIONS_DIR . '/shipping.php');
 	$source = pg_test_function_source('pg_order_complete_ship_dates');
 
 	pg_assert_contains('pg_preorder_address_days(', $source, 'a new order\'s two dates');

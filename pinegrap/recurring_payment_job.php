@@ -57,8 +57,10 @@ if (!defined('REQUEST_URL')) {
 // A paid renewal writes the amount of its recurring commission profile: while
 // the shop moves to another base currency the profiles are converted first,
 // else the next run charges.
+$renewals = array();
+
 if (pg_base_move_settle('recurring_commission_profiles')) {
-    pg_subscription_renewals_run(time());
+    $renewals = pg_subscription_renewals_run(time());
 }
 
 // A subscription the customer cancelled runs until the end of the period
@@ -287,5 +289,11 @@ if ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && (ECOMMERCE_PAYMENT_GATEWAY == 'PayP
 
 // Scheduled-task health: record that this job finished. See pg_cron_ran().
 pg_cron_ran('recurring_payment_job');
+
+// More renewals are due than one run charges: the rest is charged in a minute,
+// on the day the customers were told, not a day later.
+if (!empty($renewals['left'])) {
+    pg_cron_due_again('recurring_payment_job', 60);
+}
 
 ?>

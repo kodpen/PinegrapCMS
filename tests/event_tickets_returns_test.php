@@ -234,3 +234,80 @@ function test_event_tickets_order_screen_refund_calls_it()
 	$units = pg_test_function_source('pg_event_tickets_refunded_units');
 	pg_assert_contains('pg_credit_points_lines_counted($order_id)', $units, 'a later cancel reads the noted lines too');
 }
+
+function test_event_tickets_return_pick_the_named_ones()
+{
+	$tickets = array(
+		event_tickets_returns_test_ticket(11, 1, 'valid'),
+		event_tickets_returns_test_ticket(12, 2, 'used', 1700000000),
+		event_tickets_returns_test_ticket(13, 3, 'valid'),
+		event_tickets_returns_test_ticket(14, 4, 'valid'),
+	);
+
+	pg_assert_same(array(11), pg_event_tickets_return_pick($tickets, 1, array(1)), 'the ticket the return names, not the highest unit');
+	pg_assert_same(array(12), pg_event_tickets_return_pick($tickets, 1, array(2)), 'a checked-in one when it is named');
+	pg_assert_same(array(11, 14), pg_event_tickets_return_pick($tickets, 2, array(1)), 'what is not named: unchecked first, highest unit first');
+	pg_assert_same(array(13, 11), pg_event_tickets_return_pick($tickets, 2, array(), array(4)), 'one another return names comes last');
+	pg_assert_same(array(13, 11, 12, 14), pg_event_tickets_return_pick($tickets, 9, array(), array(4)), 'and only when no other is left');
+	pg_assert_same(array(14), pg_event_tickets_return_pick($tickets, 1, array(9)), 'a name without a ticket leaves the usual pick');
+
+	$tickets[0]['state'] = 'void';
+	pg_assert_same(array(14), pg_event_tickets_return_pick($tickets, 1, array(1)), 'a named one that is void already: the usual pick');
+}
+
+function test_event_tickets_named_by_an_orders_returns()
+{
+	$rows = array(
+		array('return_id' => 1, 'status' => 'refunded', 'shipped_at' => 0, 'received_at' => 5, 'refunded_at' => 9, 'order_item_id' => 501, 'pieces' => '4'),
+		array('return_id' => 2, 'status' => 'requested', 'shipped_at' => 0, 'received_at' => 0, 'refunded_at' => 0, 'order_item_id' => 501, 'pieces' => '1'),
+		array('return_id' => 3, 'status' => 'received', 'shipped_at' => 0, 'received_at' => 7, 'refunded_at' => 0, 'order_item_id' => 501, 'pieces' => '2,3'),
+		array('return_id' => 4, 'status' => 'rejected', 'shipped_at' => 0, 'received_at' => 0, 'refunded_at' => 0, 'order_item_id' => 501, 'pieces' => '5'),
+		array('return_id' => 5, 'status' => 'received', 'shipped_at' => 0, 'received_at' => 8, 'refunded_at' => 0, 'order_item_id' => 502, 'pieces' => null),
+	);
+
+	pg_assert_same(array(501 => array('own' => array(), 'refunded' => array(4), 'open' => array(2, 3, 1))), pg_event_tickets_named_of($rows, 0), 'received goods before the others, a rejected return names nothing');
+	pg_assert_same(array(501 => array('own' => array(2, 3), 'refunded' => array(4), 'open' => array(1))), pg_event_tickets_named_of($rows, 3), 'the return being refunded');
+}
+
+function test_event_tickets_lines_refunded_take_the_named_ones()
+{
+	$GLOBALS['event_tickets_returns_test_sql'] = array();
+
+	$query = function ($sql, array $params) {
+		$GLOBALS['event_tickets_returns_test_sql'][] = $params;
+
+		return count($params) - 1;
+	};
+	$read = function () {
+		return array(event_tickets_returns_test_ticket(11, 1, 'valid'), event_tickets_returns_test_ticket(12, 2, 'valid'), event_tickets_returns_test_ticket(13, 3, 'valid'));
+	};
+
+	pg_event_tickets_lines_refunded(9001, array(501 => 1), $query, $read, array(501 => array(1)));
+	pg_event_tickets_lines_refunded(9001, array(501 => 1), $query, $read, array(), array(501 => array(3)));
+	pg_assert_same(array(array(9001, 11), array(9001, 12)), $GLOBALS['event_tickets_returns_test_sql'], 'the named one, and never first the one another return names');
+}
+
+// The order screen gave one unit back and took the highest ticket; a return
+// recorded for that unit then names another: one unit stays one ticket.
+function test_event_tickets_return_swaps_the_ticket_the_order_screen_took()
+{
+	$tickets = array(
+		event_tickets_returns_test_ticket(11, 1, 'valid'),
+		event_tickets_returns_test_ticket(12, 2, 'used', 1700000000),
+		event_tickets_returns_test_ticket(13, 3, 'void'),
+	);
+
+	pg_assert_same(array(array(11), array(13)), pg_event_tickets_return_swap($tickets, array(1), array()), 'the named one ends, the unnamed one comes back');
+	pg_assert_same(array(array(), array()), pg_event_tickets_return_swap($tickets, array(1), array(3)), 'one a refunded return names stays void');
+	pg_assert_same(array(array(), array()), pg_event_tickets_return_swap($tickets, array(3), array()), 'the named one is void already');
+	pg_assert_same(array(array(12), array(13)), pg_event_tickets_return_swap($tickets, array(1, 2), array()), 'never more ended than given back');
+	pg_assert_same(array(array(), array()), pg_event_tickets_return_swap($tickets, array(), array()), 'nothing named, nothing moves');
+}
+
+function test_event_tickets_reapply_order_after_a_restore()
+{
+	$named = array(501 => array('own' => array(), 'refunded' => array(2), 'open' => array(1)));
+
+	pg_assert_same(array(array(501 => array(2)), array(501 => array(1))), pg_event_tickets_reapply_names($named, array(501 => array('paid' => 1))), 'the refunded return\'s ticket; the open one\'s is kept');
+	pg_assert_same(array(array(501 => array(2, 1)), array(501 => array())), pg_event_tickets_reapply_names($named, array(501 => array('paid' => 1, 'screen' => 1))), 'the order screen took the open return\'s ticket');
+}

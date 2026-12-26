@@ -269,13 +269,13 @@ function test_local_order_rights_user()
 	$completion = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
 	$points = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/store_credit_points.php');
 
-	pg_assert_contains("SELECT user_id FROM user WHERE user_contact = '\" . \$contact_id . \"' ORDER BY user_id ASC LIMIT 1", $completion, 'the contact\'s account');
+	pg_assert_contains("pg_order_rights_contact_account_sql(\"'\" . \$contact_id . \"'\")", $completion, 'the contact\'s account');
 
 	// What a cancellation, a restore and a refunded return take back follows
 	// the same account.
 	pg_assert_contains('pg_order_folder_access_take_back(pg_order_folder_access_lines($order[\'id\']), pg_order_rights_user_id($order), $order[\'id\']);', $completion, 'cancelled access');
 	pg_assert_same(3, substr_count($completion, 'pg_order_rights_user_id($order)'), 'cancelled, restored and refunded access');
-	pg_assert_contains(' . pg_order_rights_orders_sql($user_id) . ', $completion, 'another order holding the access');
+	pg_assert_contains(' . pg_order_given_orders_sql($user_id) . ', $completion, 'another order holding the access');
 	pg_assert_same(2, substr_count($points, 'pg_order_rights_user_id($order)'), 'cancelled and refunded points');
 	pg_assert_same(0, substr_count($points, "pg_credit_points_take_back(\$order['user_id']"), 'never the order\'s user_id');
 }

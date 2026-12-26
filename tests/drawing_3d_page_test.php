@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_page.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
 
 const DRAWING_3D_PAGE_TEST_NOW = 1798100000;
 
@@ -220,7 +221,7 @@ function test_drawing_3d_page_leaves_the_other_gates()
 	$off = $shown(array('languages' => true));
 
 	pg_assert_true(in_array('drawing_3d', $off, true), 'with the Workspace off the row is there');
-	pg_assert_same(array(), array_values(array_intersect($off, array('pinegrap_ai', 'claude', 'openai', 'anthropic', 'gemini', 'mistral', 'deepseek', 'openrouter', 'azure_openai'))), 'the assistants\' rows are not');
+	pg_assert_same(array(), array_values(array_intersect($off, array('pinegrap_ai', 'claude', 'openai', 'anthropic', 'gemini', 'mistral', 'deepseek', 'openrouter', 'azure_openai', 'alibaba', 'perplexity', 'xai'))), 'the assistants\' rows are not');
 	pg_assert_true(in_array('drawing_3d', $shown(array('workspace_assistants' => true)), true), 'and with it on');
 }
 

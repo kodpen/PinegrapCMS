@@ -118,7 +118,7 @@ function ws_record_kinds()
                 'from'   => 'orders LEFT JOIN contacts ON contacts.id = orders.contact_id',
                 'id'     => 'orders.id',
                 'title'  => 'orders.order_number',
-                'names'  => array('orders.billing_company'),
+                'names'  => array(pg_name_search_column('orders.billing_company')),
                 'exact'  => array('orders.order_number', 'contacts.email_address'),
                 'people' => array(array('orders.billing_first_name', 'orders.billing_last_name'), array('contacts.first_name', 'contacts.last_name')),
                 // The address, the phones, the parcels and the payment's
@@ -224,7 +224,7 @@ function ws_record_kinds()
                 'from'   => 'contacts',
                 'id'     => 'contacts.id',
                 'title'  => 'TRIM(' . ws_record_name_sql('contacts.first_name', 'contacts.last_name') . ')',
-                'names'  => array('contacts.company'),
+                'names'  => array(pg_name_search_column('contacts.company')),
                 'exact'  => array('contacts.email_address'),
                 'people' => array(array('contacts.first_name', 'contacts.last_name')),
                 // Any of the contact's phone numbers, in any spelling.
@@ -248,7 +248,7 @@ function ws_record_kinds()
                 'from'   => 'user',
                 'id'     => 'user.user_id',
                 'title'  => 'user.user_username',
-                'names'  => array('user.user_username'),
+                'names'  => array(pg_name_search_column('user.user_username')),
                 'exact'  => array('user.user_email'),
                 'people' => array(),
                 'number' => true,
@@ -369,7 +369,7 @@ function ws_record_kinds()
                 'from'   => 'bookings LEFT JOIN booking_services ON booking_services.id = bookings.service_id',
                 'id'     => 'bookings.id',
                 'title'  => 'bookings.name',
-                'names'  => array('bookings.name', 'booking_services.name'),
+                'names'  => array(pg_name_search_column('bookings.name'), 'booking_services.name'),
                 'exact'  => array('bookings.email', 'bookings.phone'),
                 'people' => array(),
                 // The phone number in any other spelling.
@@ -607,8 +607,8 @@ function ws_record_address($kind, $id, $base, $by = '')
 /**
  * Whether the site feature a kind belongs to is on (Site Settings,
  * Features). A closed feature's records keep their tags, but neither search
- * box offers them, as the menu offers none of its screens. Pure but for the
- * feature's constant.
+ * box offers them, as the menu offers none of its screens. The orders of a
+ * shop that is switched off are the exception (pg_shop_part_open()).
  *
  * @param string $kind
  * @return bool
@@ -617,7 +617,8 @@ function ws_record_module_on($kind)
 {
     $module = ws_searched_record_kind($kind)['module'] ?? '';
 
-    return ($module === '') || (defined($module) && (constant($module) == true));
+    return ($module === '') || (defined($module) && (constant($module) == true))
+        || (($kind === 'order') && pg_shop_part_open('orders'));
 }
 
 /**
@@ -659,7 +660,8 @@ function ws_record_search_spaced($query)
  * @param string   $kind  a kind with a search part
  * @param string   $query as typed; "#1045" is the number 1045 for a kind of
  *                        ws_record_kinds()
- * @param callable $match (string[] names, string[] exact, string query): the
+ * @param callable $match (array names, string[] exact, string query), a name
+ *                        being an expression or a pg_name_search_column(): the
  *                        caller's condition, one of its columns holding the
  *                        query; the two boxes fold the Turkish letters under
  *                        rules of their own
@@ -682,10 +684,10 @@ function ws_record_search_where($kind, $query, $match)
 
     foreach ($search['people'] as $person) {
         if (strpos($spaced, ' ') === false) {
-            $names[] = $person[0];
-            $names[] = $person[1];
+            $names[] = pg_name_search_column($person[0]);
+            $names[] = pg_name_search_column($person[1]);
         } else {
-            $joined[] = ws_record_name_sql($person[0], $person[1]);
+            $joined[] = pg_name_search_column(ws_record_name_sql($person[0], $person[1]));
         }
     }
 
@@ -1570,6 +1572,18 @@ function ws_ref_backfill_next($cursor, $last_id, $read, $batch)
 }
 
 /**
+ * Are there still notes or table rows whose tags were not written? Asked by
+ * the general job before it loads the module, and by the pass itself.
+ *
+ * @return bool
+ */
+function ws_ref_sources_backfill_due()
+{
+    return !ws_ref_backfill_cursor(pg_config_text('ws_refs_backfill'))['done']
+        && pg_schema_has('config_text') && ws_ref_sources_ready();
+}
+
+/**
  * Writes the tags of the notes and workflow table rows saved before ws_refs
  * took them (2026.11.0, 11.0.116), from the general job, for at most
  * $seconds a run: the notes first, then the rows, each batch's tags replaced
@@ -1586,7 +1600,7 @@ function ws_ref_sources_backfill_run($seconds = WS_REF_BACKFILL_SECONDS)
 {
     $cursor = ws_ref_backfill_cursor(pg_config_text('ws_refs_backfill'));
 
-    if ($cursor['done'] || !pg_schema_has('config_text') || !ws_ref_sources_ready()) {
+    if (!ws_ref_sources_backfill_due()) {
         return $cursor;
     }
 
@@ -2503,9 +2517,9 @@ function ws_refs_resolve($viewer, $tokens)
     if (!empty($ids['booking'])) {
         $rows = array();
         $scope = false;
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
 
         if (function_exists('pg_booking_ready') && pg_booking_ready()) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
             $scope = pg_booking_agenda_user_scope(array('id' => (int) $viewer['id'], 'role' => (int) $viewer['role']));
             $rows = (array) db_items("SELECT b.id, b.staff_id, b.name, b.start_at, b.status, s.name AS service_name
                 FROM bookings b
@@ -2612,7 +2626,30 @@ function ws_refs_resolve($viewer, $tokens)
         }
     }
 
-    return $out;
+    // An application is told a record's name with the scope that reads such
+    // a record (change_scopes.php).
+    return isset($viewer['record_scopes']) ? ws_change_scoped_refs($out, $viewer['record_scopes']) : $out;
+}
+
+/**
+ * Message rows as this reader is given their words. A person reads them as
+ * they stand; for an application (ws_viewer_scoped()) the decision of a
+ * change to a record goes by its scopes. Taken before the tags of the rows
+ * are resolved.
+ *
+ * @param array   $viewer
+ * @param array[] $rows   ws_messages rows, or parts of them with their id
+ * @return array[]
+ */
+function ws_rows_as_read($viewer, $rows)
+{
+    if (!isset($viewer['record_scopes'])) {
+        return $rows;
+    }
+
+    return array_map(function ($row) use ($viewer) {
+        return ws_change_scoped_row($viewer, $row);
+    }, (array) $rows);
 }
 
 /**
@@ -2734,7 +2771,9 @@ function ws_ref_search_number($query)
  * Pure when the charset is given.
  *
  * @param string      $query
- * @param string[]    $text    SQL expressions of names, never input
+ * @param array       $text    SQL expressions of names and titles, never
+ *                             input; a person's or a company's name as
+ *                             pg_name_search_column()
  * @param string[]    $exact   SQL expressions matched as typed, never input
  * @param string|null $charset the connection charset; null reads it
  * @return string parenthesised SQL condition
@@ -2826,7 +2865,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
     if (($type === 'user') || ($type === 'dept')) {
         if ($type === 'user') {
             foreach (ws_team_members() as $person) {
-                if (($query === '') || ws_text_contains($person['name'], $query) || ws_text_contains($person['username'], $query)) {
+                if (($query === '') || pg_name_search_matches($person['name'], $query) || pg_name_search_matches($person['username'], $query)) {
                     $out[] = array('token' => '<@user:' . $person['id'] . '>', 'type' => 'user', 'id' => $person['id'],
                         'label' => $person['name'], 'meta' => $person['title'], 'icon' => 'bi-person', 'avatar' => $person['avatar']);
                 }
@@ -2925,6 +2964,14 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
                     . $search['id'] . " = '" . (int) $number . "') DESC, ";
             }
 
+            // The names holding what was typed before those of another
+            // spelling, which the few rows would else be filled with.
+            if ($search['people'] && ($query !== '')) {
+                $first .= pg_name_search_first_sql(array_map(function ($person) {
+                    return ws_record_name_sql($person[0], $person[1]);
+                }, $search['people']), ws_record_search_spaced($query));
+            }
+
             // A kind that says how well a record matches: the best first.
             if (isset($search['rank'])) {
                 $first .= call_user_func($search['rank'], $query);
@@ -2937,7 +2984,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
 
         case 'invoice':
             $found = db_values("SELECT i.id FROM erp_invoices i LEFT JOIN erp_accounts a ON a.id = i.account_id
-                WHERE " . ws_ref_search_like_sql($query, array('a.title'), array('i.full_number')) . "
+                WHERE " . ws_ref_search_like_sql($query, array(pg_name_search_column('a.title')), array('i.full_number')) . "
                 ORDER BY i.id DESC LIMIT " . $limit);
             break;
 
@@ -2961,7 +3008,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
             } elseif ($query === '') {
                 $where = "1 = 1";
             } else {
-                $where = '(' . ws_ref_search_like_sql($query, array('c.first_name', 'c.last_name', "CONCAT(c.first_name, ' ', c.last_name)", 'c.company'), array('c.email_address'))
+                $where = '(' . ws_ref_search_like_sql($query, pg_name_search_columns(array('c.first_name', 'c.last_name', "CONCAT(c.first_name, ' ', c.last_name)", 'c.company')), array('c.email_address'))
                     . pg_email_search_or_sql(array('c.email_address'), $query) . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $query) . ')';
             }
 
@@ -2974,20 +3021,20 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
 
         case 'erp_account':
             $found = db_values("SELECT id FROM erp_accounts
-                WHERE (" . ws_ref_search_like_sql($query, array('title'), array('email')) . " OR tax_number LIKE '" . $like . "%'" . pg_email_search_or_sql(array('email'), $query) . pg_phone_search_or_sql(array('phone'), $query) . ")
-                ORDER BY (status = 'active') DESC, title LIMIT " . $limit);
+                WHERE (" . ws_ref_search_like_sql($query, array(pg_name_search_column('title')), array('email')) . " OR tax_number LIKE '" . $like . "%'" . pg_email_search_or_sql(array('email'), $query) . pg_phone_search_or_sql(array('phone'), $query) . ")
+                ORDER BY " . pg_name_search_first_sql(array('title'), $query) . "(status = 'active') DESC, title LIMIT " . $limit);
             break;
 
         case 'waybill':
             $found = db_values("SELECT w.id FROM erp_waybills w LEFT JOIN erp_accounts a ON a.id = w.account_id
-                WHERE " . ws_ref_search_like_sql($query, array('a.title'), array('w.full_number')) . "
+                WHERE " . ws_ref_search_like_sql($query, array(pg_name_search_column('a.title')), array('w.full_number')) . "
                 ORDER BY w.id DESC LIMIT " . $limit);
             break;
 
         case 'receipt':
             $where = ($number !== '')
                 ? "c.id = '" . (int) $number . "'"
-                : ws_ref_search_like_sql($query, array_merge(ws_erp_account_copy_search_columns('erp_cash_transactions', 'c', 'a'), array('c.description')));
+                : ws_ref_search_like_sql($query, array_merge(pg_name_search_columns(ws_erp_account_copy_search_columns('erp_cash_transactions', 'c', 'a')), array('c.description')));
 
             $found = db_values("SELECT c.id FROM erp_cash_transactions c LEFT JOIN erp_accounts a ON a.id = c.account_id
                 WHERE c.doc_type IN ('collection', 'payment') AND " . $where . "
@@ -2996,7 +3043,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
 
         case 'edoc':
             $found = db_values("SELECT id FROM erp_edoc_inbox
-                WHERE " . ws_ref_search_like_sql($query, array('supplier_title'), array('gib_number')) . "
+                WHERE " . ws_ref_search_like_sql($query, array(pg_name_search_column('supplier_title')), array('gib_number')) . "
                 ORDER BY id DESC LIMIT " . $limit);
             break;
 
@@ -3163,6 +3210,7 @@ function ws_record_refs($viewer, $type, $id, $limit = 20)
 
         $channels = array();
         $senders = ws_record_ref_senders($messages);
+        $messages = ws_rows_as_read($viewer, $messages);
 
         foreach ($messages as $message) {
             $channel_id = (int) $message['channel_id'];

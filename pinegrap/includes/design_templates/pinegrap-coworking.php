@@ -214,7 +214,7 @@ $booking_price = function (array $prices) use ($base_currency) {
 
 return array(
     'name'        => lang('Coworking'),
-    'version'     => '2.2.10',
+    'version'     => '2.2.12',
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
     // minor units, the weekly hours of the staff member.
@@ -222,7 +222,6 @@ return array(
         'services' => array(
             array('name' => $spaces['boardroom']['name'], 'minutes' => 60, 'price' => $booking_price($spaces['boardroom']['price'])),
             array('name' => $spaces['huddle']['name'], 'minutes' => 60, 'price' => $booking_price($spaces['huddle']['price'])),
-            array('name' => lang('Day desk'), 'minutes' => 480, 'price' => $booking_price($plans['day']['price'])),
         ),
         'staff'    => array('hours' => array(
             1 => array(array('08:00', '18:00')),

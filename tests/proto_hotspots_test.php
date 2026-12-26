@@ -1526,7 +1526,7 @@ function test_proto_hotspots_head_and_mark_keys()
 {
 	$out = proto_hotspots_test_node('var e = { x: 100, y: 100 };'
 		. ' out = { near: [H.nearHead(e, { x: 110, y: 100 }, 1), H.nearHead(e, { x: 115, y: 100 }, 1), H.nearHead(e, { x: 120, y: 100 }, 0.5), H.nearHead(e, { x: 110, y: 100 }, 2), H.nearHead(null, e, 1)],'
-		. ' keys: [{ key: "Enter" }, { key: " " }, { key: "l" }, { key: "L" }, { key: "l", ctrlKey: true }, { key: "ContextMenu" }, { key: "F10", shiftKey: true }, { key: "F10" }, { key: "x" }, null].map(H.markKey) };');
+		. ' keys: [{ key: "Enter" }, { key: " " }, { key: "l" }, { key: "L" }, { key: "l", ctrlKey: true }, { key: "ContextMenu" }, { key: "F10", shiftKey: true }, { key: "F10" }, { key: "x" }, null].map(function (e) { return H.markKey(e); }) };');
 
 	if ($out === null) {
 		return;
@@ -1549,7 +1549,7 @@ function test_proto_hotspots_view_draws_from_a_mark()
 	pg_assert_contains("drag.kind = 'connect';", $source, 'the core draws it, lights its targets and calls connected()');
 	pg_assert_contains("if (done.kind === 'row' && !done.moved && event.type === 'pointerup') _sdProtoPickRow(done.row);", $source, 'a click on a mark still picks its link');
 	pg_assert_contains('if (!H.nearHead({ x: end.x, y: end.y }, at, k)) return;', $source, 'a press within reach of an arrow\'s head takes the nearest one');
-	pg_assert_contains('var act = hot ? window.PGProtoHotspots.markKey(event) : \'\';', $source, 'a mark\'s keys');
+	pg_assert_contains('var act = hot ? window.PGProtoHotspots.markKey(event, _sdKeyLetter(event)) : \'\';', $source, 'a mark\'s keys');
 	pg_assert_contains("return link ? _sdProtoMenuOpen(link.frame, link.port, hot) : false;", $source, 'L on a mark opens its target menu');
 	pg_assert_contains("if (el && state === 'own') el.tabIndex = 0;", $source, 'Tab reaches only the selected frame\'s marks');
 	pg_assert_contains('_sdProtoLift(id || \'\');', $source, 'the pointer lifts an arrow');
@@ -1905,7 +1905,7 @@ function test_proto_hotspots_view_back_from_the_editor()
 	$row = proto_hotspots_test_designer_fn('_sdProtoOpenRow');
 
 	pg_assert_true($back !== '' && $spot !== '' && $pick !== '' && $draw !== '' && $row !== '', 'the functions are found');
-	pg_assert_same(2, substr_count($source, 'if (window.PGProtoHotspots && window.PGProtoHotspots.backKey(e) && _sdProtoBack()) {'), 'the editor\'s document and the canvas frame take the key');
+	pg_assert_same(2, substr_count($source, 'if (window.PGProtoHotspots && window.PGProtoHotspots.backKey(e, _sdKeyLetter(e)) && _sdProtoBack()) {'), 'the editor\'s document and the canvas frame take the key');
 	pg_assert_contains("if (document.body.classList.contains('sd-email-design')) return false;", $back, 'an e-mail design has no Prototype view: the key is left alone');
 	pg_assert_contains('if (_sdProto.open) _sdProto.goTo = { spot: spot, seq: _sdProto.seq };', $back, 'the pick waits for the load the key opened');
 	pg_assert_contains('_sdProtoBackPick(spot);', $back, 'in an open view the link is picked at once');
@@ -2291,10 +2291,11 @@ function test_proto_hotspots_picture_frame_and_head()
 	}
 
 	pg_assert_true(strpos($out['head'], 'animation:none!important;transition:none!important') !== false, 'the stilling rule');
-	pg_assert_same(0, strpos($out['doc'], '<!DOCTYPE html><html><head>' . $out['head'] . "\n<meta charset"), 'the head goes first, before what the page loads');
+	pg_assert_same(0, strpos($out['doc'], '<!DOCTYPE html><html data-pg-still><head>' . $out['head'] . "\n<meta charset"), 'the head goes first, before what the page loads');
 	pg_assert_same(1, substr_count($out['doc'], 'Content-Security-Policy'), 'once, not into <header>');
 	pg_assert_same(0, stripos($out['doc'], '<script') === false ? 0 : 1, 'no script element is left');
 	pg_assert_true(strpos($out['doc'], '<header>x</header></body>') !== false, 'the rest of the page stays');
+	pg_assert_true(strpos($out['doc'], '<html data-pg-still>') !== false, 'folded parts stay closed, though no script runs');
 	pg_assert_same('', $out['none'], 'no head, no picture');
 }
 

@@ -69,19 +69,22 @@ function api_calendar_ids_visible($owner = null) {
 
 	$id = (int)$owner['id'];
 
-	if (!isset($ids[$id])) {
+	// Read anew once the person is asked again (ws_person_ask_again()).
+	$key = $id . '.' . (int)($GLOBALS['ws_person_rounds'][$id] ?? 0);
 
-		$ids[$id] = array();
+	if (!isset($ids[$key])) {
+
+		$ids[$key] = array();
 
 		foreach (api_rows("SELECT calendar_id FROM users_calendars_xref WHERE user_id = '" . $id . "'") as $row) {
 
-			$ids[$id][] = (int)$row['calendar_id'];
+			$ids[$key][] = (int)$row['calendar_id'];
 
 		}
 
 	}
 
-	return $ids[$id];
+	return $ids[$key];
 
 }
 
@@ -1827,7 +1830,7 @@ function api_calendar_reservation_present($row, $with_customer) {
 		$customer = array(
 			'contact_id' => ((int)$row['contact_id'] > 0) ? (int)$row['contact_id'] : null,
 			'name'       => trim((string)$row['billing_first_name'] . ' ' . (string)$row['billing_last_name']),
-			'email'      => (string)$row['billing_email_address']
+			'email'      => pg_privacy_shown_address($row['billing_email_address'], 'api')
 		);
 
 	}
@@ -1865,7 +1868,7 @@ function api_calendar_reservation_customer_schema() {
 	return array(
 		'contact_id' => 'integer?',
 		'name'       => 'string',
-		'email'      => 'string'
+		'email'      => 'string?'
 	);
 
 }

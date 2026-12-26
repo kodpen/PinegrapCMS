@@ -30,14 +30,15 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * The target statuses a return change takes: a staff move of the return's
- * screen, refunded (its refund form) or not_sent, which leaves the return
- * closed (pg_return_not_sent()). Pure.
+ * screen, refunded (its refund form), not_sent, which leaves the return
+ * closed (pg_return_not_sent()), or without_goods, approved with nothing to
+ * send back (pg_return_waive_goods()). Pure.
  *
  * @return string[]
  */
 function ws_ai_store_return_statuses()
 {
-    return array('approved', 'rejected', 'shipped', 'received', 'closed', 'given_back', 'refunded', 'not_sent');
+    return array('approved', 'rejected', 'shipped', 'received', 'closed', 'given_back', 'refunded', 'not_sent', 'without_goods');
 }
 
 /**
@@ -114,7 +115,7 @@ function ws_ai_store_kinds()
             ),
             'tier3'      => array('status', 'note', 'carrier', 'tracking_number', 'amount', 'method', 'reference', 'goods'),
             'ask_always' => true,
-            'guide'      => 'One move a change, as the return\'s screen makes it: status approved (note, carrier), rejected (note, the customer is told why), shipped (tracking_number, carrier), received (goods, only when the person said where they go: one entry a line of the return, "order_item_id fit=units fit for sale into=location id open to sale unfit_into=location id closed to sale reason=why the others are not fit"; into is left out on a site without stock locations, unfit_into for units thrown away; a set names complete sets, or each product as "order_item_id/product_id fit=units"; left out, no stock moves; also on a closed return with shipped_at and no received_at whose parcel arrived after all), not_sent (such a closed return whose customer sent nothing: it stays closed and its goods can be returned again), closed (goods that were received stay with the shop), given_back (goods received, or closed since, that went back to the customer with no refund, a repaired piece: it can be returned again), or refunded (only a received return: amount in minor units, method driver (the payment service) or manual (recorded, with reference)). The customer is mailed on approved, rejected and refunded',
+            'guide'      => 'One move a change, as the return\'s screen makes it: status approved (note, carrier), without_goods (note; a request, or an approved return with nothing sent yet, whose goods the shop does not want back: they arrived dead or broken, say; it is approved, the customer is told that nothing has to be sent back, and it can be refunded at once; it counts for every line), rejected (note, the customer is told why), shipped (tracking_number, carrier), received (goods, only when the person said where they go: one entry a line of the return, "order_item_id fit=units fit for sale into=location id open to sale unfit_into=location id closed to sale reason=why the others are not fit"; into is left out on a site without stock locations, unfit_into for units thrown away; a set names complete sets, or each product as "order_item_id/product_id fit=units"; left out, no stock moves; also on a closed return with shipped_at and no received_at whose parcel arrived after all), not_sent (such a closed return whose customer sent nothing: it stays closed and its goods can be returned again), closed (goods that were received stay with the shop), given_back (goods received, or closed since, that went back to the customer with no refund, a repaired piece: it can be returned again), or refunded (only a received return, or an approved one whose without_goods is true: amount in minor units, method driver (the payment service) or manual (recorded, with reference)). The customer is mailed on approved, without_goods, rejected and refunded',
         );
     }
 
@@ -211,11 +212,20 @@ function ws_ai_store_kinds()
                 'remove_options' => array('lines', array(100, 270), lang('Options removed'), '__options_removed'),
             ) + (pg_product_attribute_several_ready() ? array(
                 'several'        => array('bool', 0, lang('A product can have several of these'), 'several'),
+            ) : array()) + (pg_product_attribute_kinds_ready() ? array(
+                'role'            => array('enum', pg_product_attribute_roles(), lang('What for'), 'role'),
+                'kind'            => array('enum', pg_product_attribute_kinds(), lang('Kind'), 'kind'),
+                'unit'            => array('text', 16, lang('Unit'), 'unit'),
+                'meaning'         => array('enum', pg_product_attribute_meanings(), lang('Meaning'), 'meaning'),
+                'view_list'       => array('enum', pg_product_attribute_view_lists(), lang('View in product lists'), 'view_list'),
+                'view_product'    => array('bool', 0, lang('View on the product page'), 'view_product'),
+                'option_colors'   => array('lines', array(100, 290), lang('Colors of options'), '__option_colors'),
+                'option_pictures' => array('lines', array(100, 530), lang('Pictures of options'), '__option_pictures'),
             ) : array()),
             // An option removed or renamed leaves or changes every product
             // that comes in it; a delete takes the attribute off all of them.
             'tier3'    => array('options', 'remove_options'),
-            'guide'    => 'What variants are told apart by (Size) and the options they come in (S, M, L). name is its unique code, label what the shop shows. A new one names name and options (one label a line). An update adds an option by its label, renames one as "id: new label", and removes one in remove_options (its label, or "id: label"); options not named stay. Removing an option takes it off every product that came in it; delete takes the attribute off every product and group. several is true for a quality a product can have several of (the models a part fits), which no shopper chooses by and no variant is told apart by. Find the id with search_records (type product_attribute)',
+            'guide'    => 'What variants are told apart by (Size) and the options they come in (S, M, L). name is its unique code, label what the shop shows. A new one names name and options (one label a line). An update adds an option by its label, renames one as "id: new label", and removes one in remove_options (its label, or "id: label"); options not named stay. Removing an option takes it off every product that came in it; delete takes the attribute off every product and group. several is true for a quality a product can have several of (the models a part fits), which no shopper chooses by and no variant is told apart by. role says what it is for: choice (shoppers pick by it), quality or view (a way to look at the product, lit or unlit). kind is how options are drawn (number takes numbers alone and a unit, yesno one option), meaning what they are to search engines. option_colors has a line an option, "Red: D32F2F" or "Red: D32F2F / FFFFFF", option_pictures "Oak: oak.jpg" with a file of the file manager; nothing after the colon takes it off. Find the id with search_records (type product_attribute)',
         );
     }
 
@@ -249,7 +259,8 @@ function ws_ai_store_scope_refusal($type, $scopes)
         return '';
     }
 
-    $hint = function_exists('pg_agent_guide_hint') ? pg_agent_guide_hint('insufficient_scope') : null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide_hints.php');
+    $hint = pg_agent_guide_hint('insufficient_scope');
 
     return 'Pinegrap AI\'s application lacks the permission ' . implode(' and ', $lacking) . ' for a ' . $type . ' change. '
         . 'Tell the person who asked that an administrator grants it on the Pinegrap AI row of Site Settings > Assistants and agents, and propose nothing of this kind.'
@@ -258,7 +269,7 @@ function ws_ai_store_scope_refusal($type, $scopes)
 
 /**
  * Whether a return may take this move: the staff moves its status offers,
- * a refund only once the goods were received, a rejection with its note,
+ * a refund only once the goods were received or are not wanted, a rejection with its note,
  * the refund's fields only with a refund and a refund with its amount and
  * method. The writers check again under the order's return lock. Pure but
  * for the status labels.
@@ -266,7 +277,8 @@ function ws_ai_store_scope_refusal($type, $scopes)
  * @param string $status the return's status now
  * @param array  $values field => value, as ws_change_value() gave them
  * @param string[] $moves the statuses staff may move it to
- *                         (pg_return_staff_actions()), and not_sent
+ *                         (pg_return_staff_actions()), not_sent,
+ *                         without_goods and refunded
  * @return string why not, or ''
  */
 function ws_ai_store_return_refusal($status, $values, $moves)
@@ -277,10 +289,18 @@ function ws_ai_store_return_refusal($status, $values, $moves)
         return lang('Choose the status the return moves to.');
     }
 
-    $allowed = ($to === 'refunded') ? ((string) $status === 'received') : in_array($to, (array) $moves, true);
+    $allowed = in_array($to, (array) $moves, true);
 
     if (!$allowed && (($to === 'not_sent') || (($to === 'received') && ((string) $status === 'closed')))) {
         return pg_return_take_up_text();
+    }
+
+    if (!$allowed && ($to === 'without_goods')) {
+        return pg_return_waive_text();
+    }
+
+    if (!$allowed && ($to === 'refunded') && ((string) $status === 'approved')) {
+        return pg_return_not_refundable_text();
     }
 
     if (!$allowed) {
@@ -289,6 +309,7 @@ function ws_ai_store_return_refusal($status, $values, $moves)
 
     $fields = array(
         'approved' => array('note', 'carrier'),
+        'without_goods' => array('note'),
         'rejected' => array('note'),
         'shipped'  => array('tracking_number', 'carrier'),
         'received' => array('goods'),
@@ -376,7 +397,7 @@ function ws_ai_store_check($viewer, $type, $action, $record, $values)
         }
 
         // A refund the order's currency cannot hold is refused here already.
-        if ((($values['status'] ?? '') === 'refunded') && (($record['status'] ?? '') === 'received') && isset($values['amount'])) {
+        if ((($values['status'] ?? '') === 'refunded') && pg_return_can_refund($record) && isset($values['amount'])) {
             $return = pg_return_load((int) $record['id']);
             $plan = $return ? pg_return_refund_plan($return) : null;
             $refusal = is_array($plan) ? pg_return_refund_fraction_refusal($plan, (int) round((float) $values['amount'])) : '';
@@ -388,7 +409,8 @@ function ws_ai_store_check($viewer, $type, $action, $record, $values)
 
         $status = (string) ($record['status'] ?? '');
 
-        $moves = array_merge(pg_return_staff_actions($status, $record), pg_return_can_take_up($record) ? array('not_sent') : array());
+        $moves = array_merge(pg_return_staff_actions($status, $record), pg_return_can_take_up($record) ? array('not_sent') : array(),
+            pg_return_can_waive_goods($record) ? array('without_goods') : array(), pg_return_can_refund($record) ? array('refunded') : array());
         $refusal = ws_ai_store_return_refusal($status, (array) $values, $moves);
 
         if (($refusal !== '') || empty($values['goods'])) {
@@ -416,7 +438,7 @@ function ws_ai_store_check($viewer, $type, $action, $record, $values)
     }
 
     if ($type === 'product_attribute') {
-        return ws_ai_store_attribute_check((string) $action, $record, (array) $values);
+        return ws_ai_store_attribute_check((string) $action, $record, (array) $values, $viewer);
     }
 
     if (ws_ai_setting_is($type)) {
@@ -719,7 +741,7 @@ function ws_ai_store_refunded_was($change, $id)
 /**
  * A return moved by the person who applies the change, as its screen moves
  * it: pg_return_staff_move() (the audit line, the log and the customer's
- * mail), pg_return_not_sent() or pg_return_refund() (the payment service or a recorded refund,
+ * mail), pg_return_not_sent(), pg_return_waive_goods() or pg_return_refund() (the payment service or a recorded refund,
  * its mail). The status the change was read at is sent as status_was, so a
  * return moved in between is not moved again; the order's refunded amount at
  * the proposal goes as refunded_was, so money given back in between from the
@@ -768,6 +790,12 @@ function ws_change_write_return($viewer, $action, $record, $values)
 
     if ($to === 'not_sent') {
         $done = pg_return_not_sent($id, $options);
+
+        return array('ok' => $done['ok'], 'error' => $done['error'], 'id' => $id);
+    }
+
+    if ($to === 'without_goods') {
+        $done = pg_return_waive_goods($id, $options + (isset($values['note']) ? array('note' => (string) $values['note']) : array()), (int) $viewer['id']);
 
         return array('ok' => $done['ok'], 'error' => $done['error'], 'id' => $id);
     }
@@ -944,7 +972,7 @@ function ws_change_write_cart_quote($viewer, $action, $record, $values)
 function ws_ai_store_record_of($type, $row)
 {
     if ($type === 'product_attribute') {
-        return array_merge($row, array('__options_sent' => array(), '__options_removed' => array()));
+        return array_merge($row, array('__options_sent' => array(), '__options_removed' => array(), '__option_colors' => array(), '__option_pictures' => array()));
     }
 
     if ($type === 'return') {
@@ -975,7 +1003,7 @@ function ws_ai_store_record_of($type, $row)
  */
 function ws_ai_store_show($type, $name, $value, $record_id = 0)
 {
-    if (($type === 'product_attribute') && in_array($name, array('options', 'remove_options'), true) && ($value === array())) {
+    if (($type === 'product_attribute') && in_array($name, array('options', 'remove_options', 'option_colors', 'option_pictures'), true) && ($value === array())) {
         return '—';
     }
 
@@ -986,6 +1014,11 @@ function ws_ai_store_show($type, $name, $value, $record_id = 0)
     // No status of a return: the closed one stays closed.
     if (($type === 'return') && ($name === 'status') && ($value === 'not_sent')) {
         return lang('Nothing was sent');
+    }
+
+    // Nor is this one: the return is approved.
+    if (($type === 'return') && ($name === 'status') && ($value === 'without_goods')) {
+        return lang('Approved without the goods');
     }
 
     if (($type === 'return') && ($name === 'amount')) {
@@ -1230,6 +1263,87 @@ function ws_ai_store_attribute_removals($lines, $current)
 }
 
 /**
+ * The colors and pictures of option_colors and option_pictures put to the
+ * options they name, each by its label or as "id: label", among those the
+ * change adds or renames, else among the attribute's own. Pure.
+ *
+ * @param array $sent    the checked options of the change
+ * @param array $current the attribute's options (id, label)
+ * @param array $values  the change's
+ * @return array|string $sent with them, or why a line cannot be read
+ */
+function ws_ai_store_attribute_looks($sent, $current, $values)
+{
+    foreach (array('option_colors', 'option_pictures') as $field) {
+        foreach ((array) ($values[$field] ?? array()) as $line) {
+            if (!preg_match('/^(.+?)\s*:\s*([^:]*)$/u', (string) $line, $match)) {
+                return lang(array('string' => 'Write the option, a colon and its color or picture: {var:1}.', 'vars' => array((string) $line)));
+            }
+
+            $label = preg_match('/^#?(\d+)\s*:\s*(.+)$/u', $match[1], $named) ? $named[2] : $match[1];
+            $at = null;
+
+            foreach ($sent as $index => $option) {
+                if (pg_product_attribute_form_label_taken($label, array((string) $option['label']))) {
+                    $at = $index;
+                }
+            }
+
+            foreach (($at === null) ? (array) $current : array() as $option) {
+                if (pg_product_attribute_form_label_taken($label, array((string) $option['label'])) && (!$named || ((int) $named[1] === (int) $option['id']))) {
+                    $at = count($sent);
+                    $sent[] = array('id' => (int) $option['id'], 'label' => trim((string) $option['label']));
+                    break;
+                }
+            }
+
+            if ($at === null) {
+                return lang(array('string' => 'The attribute has no option {var:1}.', 'vars' => $match[1]));
+            }
+
+            if ($field === 'option_pictures') {
+                $sent[$at]['image_name'] = $match[2];
+                continue;
+            }
+
+            $colors = array_map('pg_product_attribute_color', explode('/', $match[2]));
+
+            if ((count($colors) > 2) || in_array(null, $colors, true)) {
+                return pg_product_attribute_options_problem_text(array('kind' => 'color', 'index' => $at, 'label' => $sent[$at]['label']), true);
+            }
+
+            $sent[$at]['color'] = $colors[0];
+            $sent[$at]['color2'] = $colors[1] ?? '';
+        }
+    }
+
+    return $sent;
+}
+
+/**
+ * Why a picture named for an option cannot be used, '' when all can: each is
+ * a picture of the file manager this person may pick.
+ *
+ * @param array $options
+ * @param array $viewer
+ * @return string
+ */
+function ws_ai_store_attribute_pictures_refusal($options, $viewer)
+{
+    $names = array_filter(array_map('strval', array_column($options, 'image_name')), 'strlen');
+    $found = $names ? (array) db_values("SELECT name FROM files WHERE name IN ('" . implode("', '", array_map('e', $names)) . "')
+        AND " . pg_picker_where_for(pg_picker_kinds()['image'], $viewer)) : array();
+
+    foreach ($names as $name) {
+        if (!in_array($name, $found, true)) {
+            return lang(array('string' => '{var:1} is not a picture of the file manager you may use.', 'vars' => $name));
+        }
+    }
+
+    return '';
+}
+
+/**
  * What an attribute change comes to, as the route works it out: the
  * columns set and the plan of its options, or why it cannot be made.
  *
@@ -1237,14 +1351,15 @@ function ws_ai_store_attribute_removals($lines, $current)
  * @param array|null $record a product_attributes row
  * @param array      $values
  * @param array      $current its options now (an update)
- * @return array set, several (the mark asked, null for none), options (a
- *               create), plan (an update), error
+ * @param array|null $viewer  who may pick the pictures, null to look for none
+ * @return array set, settings (its kind, use and the rest where asked),
+ *               options (a create), plan (an update), error
  */
-function ws_ai_store_attribute_plan($action, $record, $values, $current)
+function ws_ai_store_attribute_plan($action, $record, $values, $current, $viewer = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_write.php');
 
-    $out = array('set' => array(), 'several' => null, 'options' => array(), 'plan' => null, 'error' => '');
+    $out = array('set' => array(), 'settings' => array(), 'options' => array(), 'plan' => null, 'error' => '');
     $id = is_array($record) ? (int) $record['id'] : 0;
 
     if (isset($values['name'])) {
@@ -1266,21 +1381,28 @@ function ws_ai_store_attribute_plan($action, $record, $values, $current)
         $out['set']['label'] = (string) $values['label'];
     }
 
-    if (isset($values['several'])) {
-        $out['several'] = (bool) $values['several'];
-        $refusal = (($action === 'update') && ($out['several'] !== in_array($id, pg_product_attribute_several_ids(), true)))
-            ? pg_product_attribute_several_refusal($id, $out['several']) : '';
-
-        if ($refusal !== '') {
-            return array('error' => $refusal) + $out;
-        }
-    }
+    $out['settings'] = array_intersect_key($values, pg_product_attribute_settings_of(array()));
 
     $read = pg_product_attribute_options_from(ws_ai_store_attribute_options($values['options'] ?? array(), $action === 'update'), $action === 'update');
 
     if ($read['problem'] !== null) {
         return array('error' => pg_product_attribute_options_problem_text($read['problem'], $action === 'update')) + $out;
     }
+
+    $read['options'] = ws_ai_store_attribute_looks($read['options'], $current, $values);
+    $refusal = is_string($read['options']) ? $read['options'] : (($viewer === null) ? '' : ws_ai_store_attribute_pictures_refusal($read['options'], $viewer));
+
+    if ($refusal !== '') {
+        return array('error' => $refusal) + $out;
+    }
+
+    // The attribute's fields and options held against each other and against
+    // the products that have it.
+    $settings_error = function ($options) use ($id, $record, $out) {
+        $before = pg_product_attribute_settings_of((array) $record);
+
+        return pg_product_attribute_settings_plan($id, $before, $out['settings'], $options)['problem']['text'] ?? '';
+    };
 
     if ($action === 'create') {
         if (isset($values['remove_options'])) {
@@ -1289,7 +1411,9 @@ function ws_ai_store_attribute_plan($action, $record, $values, $current)
 
         $out['options'] = $read['options'];
 
-        return empty($read['options']) ? array('error' => lang('Please add an option.')) + $out : $out;
+        return array('error' => empty($read['options']) ? lang('Please add an option.') : $settings_error(array_map(function ($option) {
+            return $option + array('touched' => true);
+        }, $read['options']))) + $out;
     }
 
     $remove = ws_ai_store_attribute_removals($values['remove_options'] ?? array(), $current);
@@ -1306,7 +1430,7 @@ function ws_ai_store_attribute_plan($action, $record, $values, $current)
 
     $out['plan'] = $plan;
 
-    return $out;
+    return array('error' => $settings_error(pg_product_attribute_plan_options($current, $plan))) + $out;
 }
 
 /**
@@ -1315,9 +1439,10 @@ function ws_ai_store_attribute_plan($action, $record, $values, $current)
  * @param string     $action
  * @param array|null $record
  * @param array      $values
+ * @param array      $viewer
  * @return string why not, or ''
  */
-function ws_ai_store_attribute_check($action, $record, $values)
+function ws_ai_store_attribute_check($action, $record, $values, $viewer)
 {
     if ($action === 'delete') {
         return is_array($record) ? '' : lang('That record could not be found.');
@@ -1331,7 +1456,7 @@ function ws_ai_store_attribute_check($action, $record, $values)
 
     $current = ($action === 'update') ? pg_product_attribute_options_of((int) $record['id']) : array();
 
-    return ws_ai_store_attribute_plan($action, $record, $values, $current)['error'];
+    return ws_ai_store_attribute_plan($action, $record, $values, $current, $viewer)['error'];
 }
 
 /**
@@ -1363,14 +1488,14 @@ function ws_change_write_product_attribute($viewer, $action, $record, $values)
     }
 
     $current = ($id > 0) ? pg_product_attribute_options_of($id) : array();
-    $made = ws_ai_store_attribute_plan((string) $action, $record, (array) $values, $current);
+    $made = ws_ai_store_attribute_plan((string) $action, $record, (array) $values, $current, $viewer);
 
     if ($made['error'] !== '') {
         return array('ok' => false, 'error' => $made['error'], 'id' => $id);
     }
 
     if ($action === 'create') {
-        $id = pg_product_attribute_create((string) $made['set']['name'], (string) ($made['set']['label'] ?? ''), $made['options'], (int) $viewer['id'], ($made['several'] === true));
+        $id = pg_product_attribute_create((string) $made['set']['name'], (string) ($made['set']['label'] ?? ''), $made['options'], (int) $viewer['id'], $made['settings']);
 
         if ($id <= 0) {
             return array('ok' => false, 'error' => lang('The record could not be saved.'), 'id' => 0);
@@ -1385,15 +1510,13 @@ function ws_change_write_product_attribute($viewer, $action, $record, $values)
         return array('ok' => false, 'error' => lang('That record could not be found.'), 'id' => $id);
     }
 
-    // The mark first: refused here (another change was saved meanwhile),
-    // nothing else is written.
-    $refusal = ($made['several'] === null) ? '' : pg_product_attribute_several_save($id, $made['several']);
+    // Refused here (another change was saved meanwhile), nothing is written.
+    $problem = pg_product_attribute_update($id, $made['set'], $made['plan'], (int) $viewer['id'], $made['settings']);
 
-    if ($refusal !== '') {
-        return array('ok' => false, 'error' => $refusal, 'id' => $id);
+    if ($problem !== null) {
+        return array('ok' => false, 'error' => $problem['text'], 'id' => $id);
     }
 
-    pg_product_attribute_update($id, $made['set'], $made['plan'], (int) $viewer['id']);
     ws_change_log(lang(array('string' => 'Product attribute ({var:1}) was changed in the Workspace.', 'vars' => (string) ($made['set']['name'] ?? $record['name']))));
 
     return array('ok' => true, 'error' => '', 'id' => $id);
@@ -1583,15 +1706,29 @@ function ws_ai_store_read_line($kind, $row)
     }
 
     if ($kind === 'product_attribute') {
+        $options = (array) ($row['__options'] ?? array());
+        // The colors and pictures as option_colors and option_pictures take them.
+        $lines = function ($text) use ($options) {
+            return array_values(array_filter(array_map(function ($option) use ($text) {
+                return ($text($option) === '') ? '' : (int) $option['id'] . ': ' . (string) $option['label'] . ': ' . $text($option);
+            }, $options), 'strlen'));
+        };
+
         return array(
             'type'    => 'product_attribute',
             'id'      => (int) $row['id'],
             'name'    => (string) $row['name'],
             'label'   => (string) $row['label'],
-            'several' => in_array((int) $row['id'], pg_product_attribute_several_ids(), true),
+        ) + pg_product_attribute_setting((int) $row['id']) + array(
             'options' => array_map(function ($option) {
                 return (int) $option['id'] . ': ' . (string) $option['label'];
-            }, (array) ($row['__options'] ?? array())),
+            }, $options),
+            'option_colors' => $lines(function ($option) {
+                return implode(' / ', array_filter(array((string) ($option['color'] ?? ''), (string) ($option['color2'] ?? '')), 'strlen'));
+            }),
+            'option_pictures' => $lines(function ($option) {
+                return (string) ($option['image_name'] ?? '');
+            }),
         );
     }
 
@@ -1659,7 +1796,7 @@ function ws_ai_store_rows(&$state, $kind, $try, $id = 0)
         $rows = (array) db_items("SELECT id, name, label FROM product_attributes WHERE " . $where . " ORDER BY id DESC LIMIT " . (int) WS_AI_STORE_READ_MAX);
 
         foreach ($rows as $index => $row) {
-            $rows[$index]['__options'] = (array) db_items("SELECT id, label FROM product_attribute_options
+            $rows[$index]['__options'] = (array) db_items("SELECT * FROM product_attribute_options
                 WHERE product_attribute_id = '" . (int) $row['id'] . "' ORDER BY sort_order ASC, id ASC LIMIT 100");
         }
     } elseif ($kind === 'commission') {

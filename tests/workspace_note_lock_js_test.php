@@ -51,7 +51,8 @@ function workspace_note_lock_js_test_node($body)
 
 	pg_assert_same(0, $code, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
 
-	return json_decode(implode("\n", $out), true);
+	// The last line: a script that waits prints its answer after the body's.
+	return json_decode((string) end($out), true);
 }
 
 function test_workspace_note_lock_js_behind()
@@ -193,4 +194,49 @@ function test_workspace_note_lock_js_wait_said_in_dialogs()
 	// The server's wait text always says 15 minutes; the dialogs say the
 	// minutes left, as the pane does.
 	pg_assert_true(strpos($form, 'reason(kit, error)') !== false, 'a refused dialog says the minutes of the pause left');
+}
+
+// A refused dialog stays open with what was typed: the reason is told in the
+// open question, never in a second one opened while the first is closing.
+function test_workspace_note_lock_js_refusal_keeps_the_dialog()
+{
+	$result = workspace_note_lock_js_test_node('
+		var made = function () {
+			return { children: [], attrs: {}, setAttribute: function (k, v) { this.attrs[k] = v; }, appendChild: function (c) { this.children.push(c); c.parentNode = this; }, querySelector: function () { return null; } };
+		};
+		var asked = 0, said = [], closed = 0;
+		var kit = {
+			el: made,
+			t: function (k) { return k; },
+			ask: function (title, ok, danger, box, options) {
+				asked++;
+				made().appendChild(box);
+
+				return options.run().then(null, function (error) {
+					said.push(error.message);
+
+					return options.run();
+				}).then(function () { return true; });
+			},
+			askClosed: function () { closed++; return Promise.resolve(); }
+		};
+		var sent = 0;
+		window.setTimeout = function () {};
+		window.PGWsNoteLock.withPin({ kit: kit }, "title", "ok", function () {
+			sent++;
+
+			return (sent === 1) ? Promise.reject({ code: "pin", message: "That PIN is not right." }) : Promise.resolve({ done: 1 });
+		}).then(function (data) {
+			console.log(JSON.stringify([asked, said, closed, data]));
+			process.exit(0);
+		});
+
+		return null;
+	');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(1, array('That PIN is not right.'), 1, array('done' => 1)), $result);
 }

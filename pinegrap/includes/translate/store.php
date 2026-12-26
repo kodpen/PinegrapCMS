@@ -20,6 +20,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// Untranslated texts of a request asked for one by one before all of the
+// language's are read at once (pg_tr_untranslated_in_use()).
+define('PG_TR_UNTRANSLATED_SINGLE_READS', 10);
+
 /* ---------------------------------------------------------------------------
    Normalisation and hashing
    --------------------------------------------------------------------------- */
@@ -891,6 +895,42 @@ function pg_tr_lookup($hash, $language)
     $single[$key] = is_array($row) ? array('text' => $row['text'], 'engine' => $row['engine'], 'status' => $row['status']) : null;
 
     return $single[$key];
+}
+
+/**
+ * Whether a text without a translation in a language (pg_tr_lookup() found
+ * none) is one the site uses for more than the interface's own words. The
+ * first few texts of a request are one indexed read each; a page with more
+ * of them reads all such texts of the language at once, so a site not
+ * translated yet does not cost a query a text.
+ *
+ * @param string $hash
+ * @param string $language
+ * @return bool
+ */
+function pg_tr_untranslated_in_use($hash, $language)
+{
+    static $asked = array();
+    static $all = array();
+
+    if (isset($all[$language])) {
+        return isset($all[$language][$hash]);
+    }
+
+    $in_use = "EXISTS (SELECT 1 FROM translation_uses u WHERE u.string_id = s.id AND u.owner_type <> 'ui')";
+    $asked[$language] = ($asked[$language] ?? 0) + 1;
+
+    if ($asked[$language] <= PG_TR_UNTRANSLATED_SINGLE_READS) {
+        return (bool) db_value("SELECT s.id FROM translation_strings s WHERE s.hash = '" . e($hash) . "' AND " . $in_use . " LIMIT 1");
+    }
+
+    $all[$language] = array_fill_keys((array) db_values(
+        "SELECT s.hash FROM translation_strings s
+         WHERE " . $in_use . "
+           AND NOT EXISTS (SELECT 1 FROM translations t WHERE t.string_id = s.id AND t.language = '" . e($language) . "')"
+    ), true);
+
+    return isset($all[$language][$hash]);
 }
 
 /**

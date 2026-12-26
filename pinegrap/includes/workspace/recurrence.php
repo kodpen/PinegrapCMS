@@ -214,8 +214,9 @@ function ws_recurrence_weekday_names()
 
 /**
  * The date() pattern of a day the Workspace heads a list with: "24 September,
- * Thursday" in English and Turkish, the language's own order where it has one
- * ("mardi 22 décembre", "Dienstag, 22. Dezember", "martes, 22 de diciembre").
+ * Thursday" in English, "24 Eylül Perşembe" in Turkish, which writes no comma
+ * there, the language's own order where it has one ("mardi 22 décembre",
+ * "Dienstag, 22. Dezember", "martes, 22 de diciembre").
  * Always the day before the month, whatever order the site's dates have. Pure.
  *
  * @param bool        $with_year
@@ -229,7 +230,9 @@ function ws_written_day_pattern($with_year, $language = null)
         return pg_date_pattern('long', 'day_month', $with_year, $language);
     }
 
-    return $with_year ? 'j F Y, l' : 'j F, l';
+    $comma = ((($language === null) ? lang(array('info' => true)) : $language) === 'tr') ? '' : ',';
+
+    return ($with_year ? 'j F Y' : 'j F') . $comma . ' l';
 }
 
 /**
@@ -258,7 +261,7 @@ function ws_written_day_label($time, $with_year)
  */
 function ws_written_day_month_pattern($language = null)
 {
-    return preg_replace('/^l,? |, l$/', '', ws_written_day_pattern(false, $language));
+    return preg_replace('/^l,? |,? l$/', '', ws_written_day_pattern(false, $language));
 }
 
 /**
@@ -794,16 +797,78 @@ function ws_recurrence_validate($data)
 }
 
 /**
+ * Whether a running series stays as it is when this rule is sent for a task:
+ * the same rule again, unless the newest copy's date was moved in the same
+ * save. Pure.
+ *
+ * @param array|null $series
+ * @param array      $task   the task as saved
+ * @param array      $rule   ws_recurrence_validate()'s rule
+ * @param array|null $before the task as it was before the save
+ * @return bool
+ */
+function ws_recurrence_stands($series, $task, $rule, $before)
+{
+    if (!$series || ((string) $series['status'] !== 'active')) {
+        return false;
+    }
+
+    $latest_moved = is_array($before)
+        && ((int) $series['last_task_id'] === (int) $task['id'])
+        && (ws_task_occurrence_date($before) !== ws_task_occurrence_date($task));
+
+    return !$latest_moved
+        && ((string) $series['frequency'] === $rule['frequency'])
+        && ((int) $series['interval_count'] === (int) $rule['interval_count'])
+        && ((int) $series['weekdays'] === (int) $rule['weekdays'])
+        && ((string) ($series['end_date'] ?? '') === (string) ($rule['end_date'] ?? ''));
+}
+
+/**
+ * The task as it will be once this repeat is set: a copy is due on a day, so
+ * a task with no date takes today, the site's day, as its due date. Every
+ * other task, and one whose repeat this does not change, stays as it is.
+ * ws_recurrence_save() writes what this says, and whoever asks about the
+ * people on the task (ws_task_handover()) asks about it.
+ *
+ * @param array      $task   the task as it would be without the repeat
+ * @param mixed      $data   see ws_recurrence_validate(); a rule it refuses
+ *                           changes nothing
+ * @param array|null $before the task as stored before the save; gives what
+ *                           $task leaves out
+ * @return array
+ */
+function ws_recurrence_task_after($task, $data, $before = null)
+{
+    $checked = ws_recurrence_validate($data);
+
+    if (!$checked['ok'] || ($checked['rule']['frequency'] === 'none') || (ws_task_window($task) !== null)) {
+        return $task;
+    }
+
+    $whole = $task + (array) $before;
+
+    if (!ws_recurrence_stands(ws_recurrence($whole['recurrence_id'] ?? 0), $whole, $checked['rule'], $before)) {
+        $task['due_date'] = date('Y-m-d');
+    }
+
+    return $task;
+}
+
+/**
  * Whether the person may set this repeat on a task: the checks of
  * ws_recurrence_save(), made on their own so that the API's dry run meets the
- * same refusals.
+ * same refusals. A repeat that gives the task its day hands it over on that
+ * day, so it is asked here, for every place that sets one; the refusal's
+ * field is 'assignees'.
  *
- * @param array $viewer
- * @param array $task
- * @param mixed $data see ws_recurrence_validate()
+ * @param array      $viewer
+ * @param array      $task   the task as saved
+ * @param mixed      $data   see ws_recurrence_validate()
+ * @param array|null $before the task as it was before the save
  * @return array ok, error, field, rule
  */
-function ws_recurrence_save_check($viewer, $task, $data)
+function ws_recurrence_save_check($viewer, $task, $data, $before = null)
 {
     if (!ws_recurrence_ready()) {
         return array('ok' => false, 'error' => lang('The workspace is not installed yet: the database has to be updated first.'), 'field' => '', 'rule' => array());
@@ -813,7 +878,18 @@ function ws_recurrence_save_check($viewer, $task, $data)
         return array('ok' => false, 'error' => lang('You cannot change this task.'), 'field' => '', 'rule' => array());
     }
 
-    return ws_recurrence_validate($data);
+    $checked = ws_recurrence_validate($data);
+    $after = $checked['ok'] ? ws_recurrence_task_after($task, $data, $before) : $task;
+
+    if ($after !== $task) {
+        $refusal = ws_task_handover_refusal($viewer, $after, ws_task_assignee_ids((int) $task['id']));
+
+        if ($refusal !== '') {
+            return array('ok' => false, 'error' => $refusal, 'field' => 'assignees', 'rule' => $checked['rule']);
+        }
+    }
+
+    return $checked;
 }
 
 /**
@@ -822,8 +898,8 @@ function ws_recurrence_save_check($viewer, $task, $data)
  * Setting it on a task that does not repeat starts a series with this task
  * as its first copy. Changing it keeps the series and counts the new rule
  * from the latest copy, so no copy is made twice and none is skipped by the
- * change. A task with no date takes today as its due date: a copy is due on
- * a day, and the rule counts from it.
+ * change. A task with no date takes today as its due date
+ * (ws_recurrence_task_after()), and the rule counts from it.
  *
  * The same rule sent again keeps the schedule, unless the newest copy's date
  * was moved in the same save: then the series counts from the new date, the
@@ -838,7 +914,7 @@ function ws_recurrence_save_check($viewer, $task, $data)
  */
 function ws_recurrence_save($viewer, $task, $data, $before = null)
 {
-    $check = ws_recurrence_save_check($viewer, $task, $data);
+    $check = ws_recurrence_save_check($viewer, $task, $data, $before);
 
     if (!$check['ok']) {
         return $check + array('changed' => false);
@@ -859,10 +935,6 @@ function ws_recurrence_save($viewer, $task, $data, $before = null)
         return array('ok' => true, 'error' => '', 'field' => '', 'changed' => false);
     }
 
-    $latest_moved = $active && is_array($before)
-        && ((int) $series['last_task_id'] === (int) $task['id'])
-        && (ws_task_occurrence_date($before) !== ws_task_occurrence_date($task));
-
     // The dates typed in this save say how long a copy runs. A copy the
     // calendar moved off a day off, saved as it is, says nothing: its gap is
     // the move's, not the task's.
@@ -877,11 +949,7 @@ function ws_recurrence_save($viewer, $task, $data, $before = null)
 
     // The same rule sent again (a task saved without touching its repeat)
     // leaves the schedule as it is.
-    if ($active && !$latest_moved
-        && ((string) $series['frequency'] === $rule['frequency'])
-        && ((int) $series['interval_count'] === (int) $rule['interval_count'])
-        && ((int) $series['weekdays'] === (int) $rule['weekdays'])
-        && ((string) ($series['end_date'] ?? '') === (string) ($rule['end_date'] ?? ''))) {
+    if (ws_recurrence_stands($series, $task, $rule, $before)) {
         // The newest copy's dates may have moved: the next copy opens as far
         // ahead of its due date as this one does.
         if (ws_recurrence_has_lead() && ((int) $series['last_task_id'] === (int) $task['id'])) {
@@ -892,8 +960,10 @@ function ws_recurrence_save($viewer, $task, $data, $before = null)
     }
 
     // A copy is due on a day.
-    if (((string) ($task['due_date'] ?? '') === '') && ((string) ($task['start_date'] ?? '') === '')) {
-        db("UPDATE ws_tasks SET due_date = '" . e(date('Y-m-d')) . "', updated_at = '" . $now . "' WHERE id = '" . (int) $task['id'] . "'");
+    $after = ws_recurrence_task_after($task, $data, $before);
+
+    if ($after !== $task) {
+        db("UPDATE ws_tasks SET due_date = '" . e($after['due_date']) . "', updated_at = '" . $now . "' WHERE id = '" . (int) $task['id'] . "'");
         $task = ws_task($task['id']);
     }
 
@@ -990,6 +1060,41 @@ function ws_recurrence_save($viewer, $task, $data, $before = null)
 }
 
 /**
+ * The rule a series is saved with again when its newest copy is moved and
+ * takes the copies after it along (ws_recurrence_moved()); null when only the
+ * copy moves.
+ *
+ * @param array|null $series
+ * @param array      $before    the task before the move
+ * @param array      $task      the task after the move
+ * @param bool       $following the copies after it move too
+ * @return array|null as ws_recurrence_validate() takes it
+ */
+function ws_recurrence_moved_rule($series, $before, $task, $following)
+{
+    if (!$following || !$series || ((string) $series['status'] !== 'active') || ((int) $series['last_task_id'] !== (int) $task['id'])
+        || (ws_task_occurrence_date($before) === ws_task_occurrence_date($task))) {
+        return null;
+    }
+
+    $days = ws_recurrence_mask_days($series['weekdays']);
+
+    if (((string) $series['frequency'] === 'weekly') && (count($days) === 1)
+        && ($days[0] === (int) date('N', strtotime(ws_recurrence_base_date($before) . ' 12:00:00')))) {
+        $days = array();
+    }
+
+    $end = (string) ($series['end_date'] ?? '');
+
+    return array(
+        'frequency' => (string) $series['frequency'],
+        'interval'  => max(1, (int) $series['interval_count']),
+        'weekdays'  => $days,
+        'end_date'  => (($end !== '') && ($end !== '0000-00-00')) ? $end : '',
+    );
+}
+
+/**
  * After a copy of a repeating task was moved to another day on the board:
  * either the copies after it move with it ($following), the way changing the
  * newest copy's due date in its drawer moves them, or only this copy moved
@@ -1015,9 +1120,9 @@ function ws_recurrence_moved($viewer, $before, $task, $following)
     }
 
     $series = ws_recurrence($task['recurrence_id']);
-    $latest = $series && ((string) $series['status'] === 'active') && ((int) $series['last_task_id'] === (int) $task['id']);
+    $rule = ws_recurrence_moved_rule($series, $before, $task, $following);
 
-    if (!$following || !$latest) {
+    if ($rule === null) {
         // The copy still stands for the day it was due on, so the series and
         // the copy's drawer keep reading the rule from that day.
         $kept = (string) ($before['recurrence_date'] ?? '');
@@ -1029,20 +1134,7 @@ function ws_recurrence_moved($viewer, $before, $task, $following)
         return false;
     }
 
-    $days = ws_recurrence_mask_days($series['weekdays']);
-
-    if (((string) $series['frequency'] === 'weekly') && (count($days) === 1)
-        && ($days[0] === (int) date('N', strtotime(ws_recurrence_base_date($before) . ' 12:00:00')))) {
-        $days = array();
-    }
-
-    $end = (string) ($series['end_date'] ?? '');
-    $result = ws_recurrence_save($viewer, $task, array(
-        'frequency' => (string) $series['frequency'],
-        'interval'  => max(1, (int) $series['interval_count']),
-        'weekdays'  => $days,
-        'end_date'  => (($end !== '') && ($end !== '0000-00-00')) ? $end : '',
-    ), $before);
+    $result = ws_recurrence_save($viewer, $task, $rule, $before);
 
     if (!$result['ok']) {
         return false;
@@ -1405,7 +1497,7 @@ function ws_recurrence_spawn($series, $date)
         $channel = ws_channel($channel_id);
 
         if ($channel && ws_can_post_channel($actor, $channel)) {
-            $sent = ws_message_send($actor, $channel, '', array('kind' => 'task', 'task_id' => $task_id));
+            $sent = ws_message_send($actor, $channel, '', array('kind' => 'task', 'task_id' => $task_id, 'unattended' => true));
 
             if (!empty($sent['ok'])) {
                 db("UPDATE ws_tasks SET source_message_id = '" . (int) $sent['message_id'] . "' WHERE id = '" . $task_id . "'");

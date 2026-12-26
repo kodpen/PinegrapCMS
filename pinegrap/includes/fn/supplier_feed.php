@@ -21,7 +21,7 @@
  *   network (LIBXML_NONET, no LIBXML_NOENT).
  * - CSV: pg_csv_open() and pg_csv_read_separator(); the cursor keeps the
  *   byte offset, the separator and the headings. A file that is not UTF-8
- *   comes from pg_csv_open() as UTF-8, read in the code page of its country.
+ *   is made UTF-8 first (pg_supplier_feed_text_ready()).
  * - JSON: decoded whole on each call (PG_SUPPLIER_FEED_JSON_MAX_BYTES at
  *   most); record path of keys joined with "/", '' for a top-level list; the
  *   cursor is the index of the next record.
@@ -308,6 +308,98 @@ function pg_supplier_feed_is_list($array)
 }
 
 /**
+ * The character set the Content-Type of a feed's answer names, for
+ * pg_supplier_feed_text_ready(). ISO-8859-1 and ASCII say nothing: they are
+ * what a server adds to every text file when nobody set one up. Pure.
+ *
+ * @param string $content_type text/csv; charset=windows-1254
+ * @return string a set of pg_office_csv_sets(), '' for none
+ */
+function pg_supplier_feed_answer_set($content_type)
+{
+    if (!preg_match('/;\s*charset\s*=\s*["\']?\s*([\w.:-]+)/i', (string) $content_type, $said)
+        || in_array(strtolower($said[1]), array('iso-8859-1', 'latin1'), true)) {
+        return '';
+    }
+
+    $set = strtolower(pg_text_set_by_name($said[1]));
+
+    return ($set === 'utf-8') ? '' : $set;
+}
+
+/**
+ * Turns a downloaded feed into UTF-8 where it is, once, before its first
+ * record is read, so each part of a pull reads the same letters. A CSV feed
+ * is read by a byte order mark, $pick, valid UTF-8, $charset, the guess from
+ * the site's language, in this order; $charset is left aside when the file
+ * cannot be in it. An XML or JSON feed that is not UTF-8 and names no set of
+ * its own is read in $charset, else left as it is.
+ *
+ * @param string     $file
+ * @param string     $format  'xml', 'csv' or 'json'
+ * @param string     $pick    the feed's own "Character set", '' for none
+ * @param string     $charset pg_supplier_feed_answer_set()
+ * @param array|null $read    what it was read as (pg_csv_read_state())
+ * @return string '' or the error of pg_csv_open(); the file is untouched then
+ */
+function pg_supplier_feed_text_ready($file, $format, $pick, $charset, &$read = null)
+{
+    $file = (string) $file;
+    $read = pg_csv_read_state();
+    $csv = ($format === 'csv');
+
+    if (!$csv && (($charset === '') || preg_match('/^\s*<\?xml\s[^>]*\bencoding\s*=/i', (string) @file_get_contents($file, false, null, 0, 1024)))) {
+        return '';
+    }
+
+    $handle = pg_csv_open($file, $error, $csv ? $pick : '', $read);
+
+    if (!$handle) {
+        return $csv ? $error : '';
+    }
+
+    if (($read['source'] === 'guess') && ($charset !== '')) {
+        if ($charset === $read['encoding']) {
+            $read['source'] = 'answer';
+        } elseif (($said = pg_csv_open($file, $refused, $charset, $answer)) && ($answer['source'] === 'pick')) {
+            fclose($handle);
+            $handle = $said;
+            $read = pg_csv_read_state($charset, 'answer');
+        }
+    }
+
+    if (($read['encoding'] === 'utf-8') || (!$csv && ($read['source'] !== 'answer'))) {
+        fclose($handle);
+
+        return '';
+    }
+
+    // Beside the file first: a full disk leaves the download whole.
+    $copy = $file . '.utf8';
+    $to = @fopen($copy, 'wb');
+    $written = ($to !== false);
+    $bytes = 0;
+
+    while ($written && !feof($handle)) {
+        $chunk = (string) fread($handle, 65536);
+        $bytes += strlen($chunk);
+        $written = pg_stream_write_all($to, $chunk);
+    }
+
+    fclose($handle);
+    $written = ($to !== false) && fclose($to) && $written;
+    clearstatcache(true, $copy);
+
+    if (!$written || (@filesize($copy) !== $bytes) || !@rename($copy, $file)) {
+        @unlink($copy);
+
+        return $read['error'] = 'write';
+    }
+
+    return '';
+}
+
+/**
  * Reads up to $limit records of a feed file from a cursor.
  *
  * @param string $file
@@ -494,7 +586,7 @@ function pg_supplier_feed_flat_put(&$out, $key, $value)
  */
 function pg_supplier_feed_read_csv($file, $cursor, $limit)
 {
-    $handle = pg_csv_open((string) $file, $error);
+    $handle = pg_csv_open((string) $file, $error, '', $read);
 
     if (!$handle) {
         return array('records' => array(), 'cursor' => null, 'error' => $error);

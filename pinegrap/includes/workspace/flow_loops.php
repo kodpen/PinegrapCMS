@@ -544,17 +544,25 @@ function ws_flow_loop_pure_of($nodes, $loops)
 /**
  * The most items a For each box can take: a count typed as a whole number
  * in Repeat N times mode is that number (at most WS_FLOW_LOOP_ITEMS_MAX);
- * a list, or a count read from a value, may be as long as the cap. Pure.
+ * the rows a Read rows box listed are at most its limit; another list, or a
+ * count read from a value, may be as long as the cap. Pure.
  *
  * @param array $config the For each box's settings
+ * @param array $nodes  node id => box, for the box the list comes from
  * @return int
  */
-function ws_flow_loop_items_most($config)
+function ws_flow_loop_items_most($config, $nodes = array())
 {
     $count = trim((string) ($config['count'] ?? ''));
 
     if ((($config['mode'] ?? '') === 'count') && preg_match('/^[1-9][0-9]*$/', $count)) {
         return min((int) $count, WS_FLOW_LOOP_ITEMS_MAX);
+    }
+
+    if ((($config['mode'] ?? 'list') !== 'count') && (trim((string) ($config['path'] ?? '')) === '')
+        && preg_match('/^\s*\{\{node\.([A-Za-z0-9_]+)\.rows\}\}\s*$/', (string) ($config['list'] ?? ''), $match)
+        && (($nodes[$match[1]]['kind'] ?? '') === 'rows_get')) {
+        return (int) ws_step_rows_get_normalize($nodes[$match[1]]['config'] ?? array())['limit'];
     }
 
     return WS_FLOW_LOOP_ITEMS_MAX;
@@ -592,7 +600,7 @@ function ws_flow_loop_box_runs($nodes, $loops)
             }
         }
 
-        $items = ws_flow_loop_items_most($nodes[$id]['config'] ?? array());
+        $items = ws_flow_loop_items_most($nodes[$id]['config'] ?? array(), $nodes);
         $out['loops'][(string) $id] = array('boxes' => $boxes, 'items' => $items, 'runs' => $boxes * $items);
         $out['total'] += $boxes * $items;
     }

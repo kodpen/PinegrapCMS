@@ -323,6 +323,21 @@ function pg_sw_list_search_reference_fields($field_ids, $kinds, $title_of, $show
 }
 
 /**
+ * The title field of a form, by which a search finds its records; 0 for a
+ * form without one or whose title is for office use only.
+ *
+ * @param int $form
+ * @return int
+ */
+function pg_sw_list_search_title_field($form)
+{
+    return (int)db_value(
+        "SELECT id FROM form_fields
+         WHERE page_id = '" . (int)$form . "' AND rss_field = 'title' AND office_use_only = 0
+         LIMIT 1");
+}
+
+/**
  * pg_sw_list_search_reference_fields() for the visitor of this request, who
  * searches the titles the page would print for them
  * (pg_reference_told_names()).
@@ -333,12 +348,7 @@ function pg_sw_list_search_reference_fields($field_ids, $kinds, $title_of, $show
  */
 function pg_sw_list_search_visitor_references($custom_form_page_id, $field_ids)
 {
-    return pg_sw_list_search_reference_fields($field_ids, pg_coll_field_kinds($custom_form_page_id), function ($form) {
-        return (int)db_value(
-            "SELECT id FROM form_fields
-             WHERE page_id = '" . (int)$form . "' AND rss_field = 'title' AND office_use_only = 0
-             LIMIT 1");
-    }, function ($form) {
+    return pg_sw_list_search_reference_fields($field_ids, pg_coll_field_kinds($custom_form_page_id), 'pg_sw_list_search_title_field', function ($form) {
         return pg_sw_can_edit_submitted_forms($form) ? null : pg_reference_shown_sql($form);
     });
 }
@@ -371,6 +381,109 @@ function pg_sw_list_search_reference_sql($references, $found)
         $sql[] = "SELECT fd_r.form_id AS id FROM (" . implode(' UNION ', $named) . ") named_q
                   INNER JOIN form_data fd_r ON fd_r.data = named_q.code
                   WHERE fd_r.form_field_id = '" . (int)$reference['field'] . "'";
+    }
+
+    return $sql;
+}
+
+/**
+ * The Record rows fields among the fields a list searches, each with the
+ * title field of its rows' form. Pure but for $title_of.
+ *
+ * @param int[]    $field_ids the fields the list searches for this visitor
+ * @param array    $kinds     pg_coll_field_kinds() of the list's form
+ * @param callable $title_of  form page id => id of its title field, 0 for none
+ * @return array[] rows of field, form, title
+ */
+function pg_sw_list_search_rows_fields($field_ids, $kinds, $title_of)
+{
+    $fields = array();
+    foreach ($field_ids as $field_id) {
+        $kind = isset($kinds[$field_id]) ? $kinds[$field_id] : array('kind' => '', 'reference_page_id' => 0);
+        $form = (int)$kind['reference_page_id'];
+        if ($kind['kind'] !== 'rows' || $form <= 0) continue;
+        $title = (int)call_user_func($title_of, $form);
+        if ($title > 0) $fields[] = array('field' => (int)$field_id, 'form' => $form, 'title' => $title);
+    }
+
+    return $fields;
+}
+
+/**
+ * The searched fields whose stored text is read: all but the Record rows
+ * fields, which hold only the codes of their rows. In the ten characters of
+ * a dozen codes a short word is found by chance. array(0), which is no
+ * field, when none is left. Pure.
+ *
+ * @param int[] $field_ids the fields the list searches for this visitor
+ * @param array $kinds     pg_coll_field_kinds() of the list's form
+ * @return int[]
+ */
+function pg_sw_list_search_text_ids($field_ids, $kinds)
+{
+    $ids = array();
+    foreach ($field_ids as $field_id) {
+        if (!isset($kinds[$field_id]) || $kinds[$field_id]['kind'] !== 'rows') $ids[] = (int)$field_id;
+    }
+
+    return $ids ? $ids : array(0);
+}
+
+/**
+ * The records each row stands in, by the row's code. Pure.
+ *
+ * @param array[] $lists rows of form_id and data, the codes a list holds
+ * @return array code => int[]
+ */
+function pg_sw_list_search_rows_holders($lists)
+{
+    $holders = array();
+    foreach ($lists as $list) {
+        foreach (pg_coll_rows_codes((string)$list['data']) as $code) $holders[$code][] = (int)$list['form_id'];
+    }
+
+    return $holders;
+}
+
+/**
+ * The queries that give the ids of the records one of whose rows has the
+ * typed title, one a field: "aubergine" finds the recipe that names it only
+ * among its ingredients. A row is told by the record it stands in, so it
+ * needs no page of its own. The lists are read here and not in the query,
+ * where taking the codes apart costs ten times as much.
+ *
+ * @param array[] $fields pg_sw_list_search_rows_fields()
+ * @param string  $found  the condition that finds the text in title_q.data
+ * @param callable|null $translated on a page in another language: a row of
+ *                        $fields => ids of the rows whose title there has
+ *                        the text
+ * @return string[]
+ */
+function pg_sw_list_search_rows_sql($fields, $found, $translated = null)
+{
+    static $holders = array();
+
+    $sql = array();
+    foreach ($fields as $field) {
+        $row_ids = ($translated !== null) ? array_map('intval', (array)call_user_func($translated, $field)) : array();
+        $codes = (array)db_values(
+            "SELECT forms.reference_code FROM form_data title_q
+             INNER JOIN forms ON forms.id = title_q.form_id
+             WHERE title_q.form_field_id = '" . (int)$field['title'] . "'
+               AND " . ($row_ids ? "($found OR title_q.form_id IN (" . implode(',', $row_ids) . "))" : $found) . "
+               AND forms.page_id = '" . (int)$field['form'] . "'
+               AND forms.complete = 1");
+        if (!$codes) continue;
+        if (!isset($holders[$field['field']])) {
+            $holders[$field['field']] = pg_sw_list_search_rows_holders((array)db_items(
+                "SELECT form_id, data FROM form_data
+                 WHERE form_field_id = '" . (int)$field['field'] . "' AND data != ''"));
+        }
+        $ids = array();
+        foreach ($codes as $code) {
+            foreach ((isset($holders[$field['field']][$code]) ? $holders[$field['field']][$code] : array()) as $id) $ids[$id] = $id;
+        }
+        if ($ids) $sql[] = 'SELECT forms.id FROM forms WHERE forms.id IN (' . implode(',', $ids) . ')';
     }
 
     return $sql;
@@ -451,7 +564,7 @@ function pg_sw_list_search_conditions($query, $match, $format = '')
         return '(' . ($sql ? implode(' OR ', $sql) : '0 = 1') . ')';
     };
 
-    $whole = $any((string) $query);
+    $whole = $any(pg_list_search_phrase($query));
     $words = (pg_sw_list_search_day($query, $format) === '') ? pg_product_search_words($query) : array();
 
     if (!$words) {

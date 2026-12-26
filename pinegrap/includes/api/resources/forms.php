@@ -461,6 +461,10 @@ function api_form_field_present($row, $options = array()) {
 	// not held to it.
 	$field['not_before']  = isset($row['not_before']) ? $row['not_before'] : null;
 
+	// false for a question taken off the page while its answers were kept: no
+	// visitor is asked it any more, earlier submissions still answer it.
+	$field['asked']       = empty($row['retired']);
+
 	return $field;
 
 }
@@ -516,11 +520,25 @@ function api_form_field_kind_target($kind, $form_id, $name) {
 
 }
 
+// An API call holds a form's files as POST /files does; the panel's reader of a
+// form (get_form) runs without that file's rules.
+function api_forms_files_load() {
+
+	if (defined('PG_API_ENTRY')) {
+
+		require_once(dirname(__FILE__) . '/files.php');
+
+	}
+
+}
+
 // The files an upload field takes, as POST /files with form_id and field
 // holds them: the picture types for a collection's image field, else what
 // that route takes (api_files_form_field_types()), up to
 // api_files_size_limit() bytes. null for any other field.
 function api_form_field_upload($row) {
+
+	api_forms_files_load();
 
 	if (((string)$row['type'] !== 'file upload') || !function_exists('api_files_form_field_types')) {
 
@@ -1090,6 +1108,10 @@ function api_form_fields_present($id) {
 		FROM form_fields
 		WHERE page_id = '" . $id . "'
 		ORDER BY sort_order ASC, id ASC");
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
+
+	$field_rows = pg_form_answers_flagged($field_rows, $id);
 
 	// The values a choice had before its present one: a submission keeps the
 	// value of its day.
@@ -3407,6 +3429,8 @@ function api_form_upload_file_refusal($file, $field, $owner, $form_id) {
 	// POST /files holds a file filed for it.
 	$is_image = (isset($field['kind']) ? (string)$field['kind'] : '') === 'image';
 
+	api_forms_files_load();
+
 	if ($is_image && function_exists('api_files_form_field_types')) {
 
 		$types = api_files_form_field_types(true);
@@ -3894,7 +3918,8 @@ function api_form_field_schema() {
 			'create' => 'boolean',
 			'update' => 'boolean'
 		),
-		'not_before'      => 'FormFieldNotBefore?'
+		'not_before'      => 'FormFieldNotBefore?',
+		'asked'           => 'boolean'
 	);
 
 }

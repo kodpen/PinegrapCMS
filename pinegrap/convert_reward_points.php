@@ -37,6 +37,8 @@ if ($points_user_id <= 0) {
     output_error(h(lang('You must be logged in to view this page.')), 403);
 }
 
+pg_shop_off_refuse();
+
 $points_account_url = pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY);
 $points_send_to = pg_safe_redirect_path($_POST['send_to'] ?? '', $points_account_url);
 

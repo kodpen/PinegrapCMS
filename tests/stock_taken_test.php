@@ -92,8 +92,8 @@ function test_stock_taken_every_taker_records_and_every_cancel_reads()
 		pg_assert_contains('if ($units === 0)', $body, $reader[1] . ': nothing taken, nothing written or announced');
 	}
 
-	pg_assert_contains("pg_stock_put_back_record(\$table, \$row_id, \$units);", stock_taken_test_function('includes/fn/stock_sales.php', 'pg_stock_put_back_units'), 'every put-back write is recorded on its row');
-	pg_assert_contains('process_order_cancellation($order_id, $reason, true, 0, false, true)', stock_taken_test_function('includes/api/outbound/orders.php', 'mp_order_cancel'), 'the marketplace cancel forces the shared put-back');
+	pg_assert_contains("pg_stock_put_back_record(\$table, \$row_id, \$units, \$held);", stock_taken_test_function('includes/fn/stock_sales.php', 'pg_stock_put_back_units'), 'every put-back write is recorded on its row');
+	pg_assert_contains('process_order_cancellation($order_id, $reason, true, 0, false, true, null, null, null, array(\'sent_stock_back\' => true))', stock_taken_test_function('includes/api/outbound/orders.php', 'mp_order_cancel'), 'the marketplace cancel forces the shared put-back');
 	pg_assert_false(strpos(stock_taken_test_function('includes/api/outbound/orders.php', 'mp_order_cancel'), 'pg_order_stock_put_back(') !== false, 'the marketplace cancel puts back only through the cancel');
 
 	// The record and the lowering touch only these two tables.
@@ -232,11 +232,12 @@ function test_stock_taken_put_back_after()
 	pg_assert_same(array(2, 1), pg_stock_put_back_after(3, null, 1), 'part back: the rest stays taken');
 	pg_assert_same(array(0, 5), pg_stock_put_back_after('2', '3', 2), 'as the database gives it, added to what is already back');
 	pg_assert_same(array(0, 4), pg_stock_put_back_after(null, null, 4), 'no figure: recorded 0, so a second cancel gives nothing');
+	pg_assert_same(array(1, 3), pg_stock_put_back_after(null, null, 3, 4), 'no figure, a part back: the sent unit stays taken');
 	pg_assert_same(0, pg_stock_taken_put_back(0, 4), 'the second cancel of that line puts nothing back');
 	pg_assert_same(array(0, 1), pg_stock_put_back_after(0, null, 1), 'never below 0');
 
 	$record = stock_taken_test_function('includes/fn/stock_sales.php', 'pg_stock_put_back_record');
-	pg_assert_contains('stock_taken = IF(stock_taken IS NULL, 0, GREATEST(0, CAST(stock_taken AS SIGNED) - ', $record, 'the SQL writes what the pure function works out');
+	pg_assert_contains('stock_taken = GREATEST(0, CAST(COALESCE(stock_taken, " . max((int) $units, (int) $held) . ") AS SIGNED) - ', $record, 'the SQL writes what the pure function works out');
 	pg_assert_contains('stock_returned = COALESCE(stock_returned, 0) + ', $record);
 	pg_assert_contains('pg_stock_taken_returned($table, $id, $units);', $record, 'before the step: stock_taken lowered, as before');
 }
@@ -269,16 +270,6 @@ function test_stock_taken_put_back_active_lines_at_the_order_location()
 	pg_assert_false(strpos($step, 'db(') !== false, 'no data moved');
 }
 
-// A cancel's put-back without a choice follows the tracking number; a
-// caller's true or false is followed whatever the order holds.
-function test_stock_taken_cancel_default_follows_the_tracking_number()
-{
-	pg_assert_true(pg_order_cancel_puts_stock_back(null, false), 'no tracking number: put back');
-	pg_assert_false(pg_order_cancel_puts_stock_back(null, true), 'shipped: kept');
-	pg_assert_true(pg_order_cancel_puts_stock_back(true, true), 'forced on a shipped order');
-	pg_assert_false(pg_order_cancel_puts_stock_back(false, false), 'forced off');
-}
-
 // The restore's log line: nothing when nothing went back, the short units
 // named only when the stock could not give them.
 function test_stock_taken_restore_line()
@@ -296,12 +287,11 @@ function test_stock_taken_cancel_and_restore_call_the_put_back()
 {
 	$cancel = stock_taken_test_function('includes/fn/ecommerce.php', 'process_order_cancellation_locked');
 	$update = strpos($cancel, "status              = 'cancelled'");
-	$put_back = strpos($cancel, 'pg_order_stock_put_back(');
+	$put_back = strpos($cancel, 'pg_order_cancel_stock_back(');
 
 	pg_assert_contains('$attempt_refund = null, $put_stock_back = null,', $cancel, 'sixth parameter, default null');
 	pg_assert_true(($update !== false) && ($put_back > $update), 'after the guarded status write');
 	pg_assert_true($put_back < strpos($cancel, '_send_order_cancellation_email('), 'before the mail');
-	pg_assert_contains('pg_order_cancel_puts_stock_back($put_stock_back, _order_has_shipped($order_id))', $cancel);
 	pg_assert_contains("'stock_put_back' => \$stock_put_back", $cancel);
 
 	pg_assert_contains("pg_order_stock_take_again(\$order_id, 'panel')", stock_taken_test_function('includes/fn/ecommerce.php', 'pg_order_restore_cancelled_locked'));
@@ -333,7 +323,7 @@ function test_stock_taken_order_screen_passes_the_switch()
 	$view = stock_taken_test_source('view_order.php');
 	pg_assert_contains("pg_order_cancel_stock_asked(\$liveform->get_field_value('put_stock_back_shown'), \$liveform->get_field_value('put_stock_back'))", $view, 'the switch is read');
 	pg_assert_contains('$cancel_put_stock_back', $view);
-	pg_assert_contains('name="put_stock_back"', $view, 'the switch is drawn');
+	pg_assert_contains('name="\' . $cancel_stock_switch[\'name\'] . \'_shown"', $view, 'the switches are drawn');
 	pg_assert_false(strpos($view, 'The stock is not put back') !== false, 'the old line is gone');
 	pg_assert_same(2, substr_count($view, "(\$status == 'cancelled') ? '' : pg_order_view_stock_taken_fact("), 'a cancelled order\'s lines carry no taken note');
 }

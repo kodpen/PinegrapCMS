@@ -757,14 +757,17 @@ function pg_calendar_event_places_to_come(array $groups, $to_come)
  * of the series, so they count for any date of it. Places given back by a
  * refunded return or a refund by lines are nobody's.
  *
- * @param int      $event_id
- * @param int|null $number one date only
+ * @param int       $event_id
+ * @param int|null  $number one date only
+ * @param bool|null $shares given by a caller that has read the event and
+ *                          knows the date is on the calendar and to come:
+ *                          whether the series shares its places
  * @return int
  */
-function pg_calendar_event_places_reserved($event_id, $number = null)
+function pg_calendar_event_places_reserved($event_id, $number = null, $shares = null)
 {
     $event_id = (int) $event_id;
-    $event = get_calendar_event($event_id, 0);
+    $event = ($shares === null) ? get_calendar_event($event_id, 0) : array('recurrence' => 1, 'separate_reservations' => $shares ? 0 : 1);
 
     if (!is_array($event) || (defined('ECOMMERCE') && (ECOMMERCE != true))) {
         return 0;
@@ -786,7 +789,11 @@ function pg_calendar_event_places_reserved($event_id, $number = null)
             AND (orders.status NOT IN ('incomplete', 'cancelled'))" . pg_order_item_active_sql() . $where . "
         GROUP BY order_items.recurrence_number");
 
-    return pg_calendar_event_places_to_come($groups, function ($date) use ($event_id, $event, $shared, $number) {
+    return pg_calendar_event_places_to_come($groups, function ($date) use ($event_id, $event, $shared, $number, $shares) {
+        if ($shares !== null) {
+            return true;
+        }
+
         if (pg_calendar_event_date_gone_now($event_id, $date)) {
             return false;
         }

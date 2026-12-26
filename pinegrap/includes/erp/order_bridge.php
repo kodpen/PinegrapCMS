@@ -46,6 +46,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/books_start.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_notice_texts.php');
@@ -902,7 +904,7 @@ function erp_order_shipment_recipients($order_id, $ship_to_id = 0)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
 
     $parcels = (array) db_items("SELECT ship_to_id, number"
-        . (pg_shipment_rows_ready() ? ', source, status, shipped_at, delivered_at' : '') . "
+        . (pg_shipment_rows_ready() ? ', source, status, status_at, shipped_at, delivered_at' : '') . "
         FROM shipping_tracking_numbers
         WHERE order_id = '" . $order_id . "' AND TRIM(number) <> ''
         ORDER BY id ASC");
@@ -950,6 +952,8 @@ function erp_order_shipment_recipients($order_id, $ship_to_id = 0)
  */
 function erp_order_shipment_day($ship_date, $order_type, $shipping, array $parcels, $today)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
     $day = '';
 
     foreach ($parcels as $parcel) {
@@ -1394,7 +1398,7 @@ function erp_invoice_from_order_locked($order_id, $options = array())
             : erp_notice_key('order_incomplete'));
     }
 
-    $items = (array) db_items("SELECT order_items.*, products.short_description,
+    $items = (array) db_items("SELECT order_items.*, " . pg_order_line_title_sql() . " AS short_description,
             products.tax_rate AS product_tax_rate, products.start AS product_start, products.selection_type AS product_selection_type
         FROM order_items
         LEFT JOIN products ON order_items.product_id = products.id
@@ -1488,6 +1492,8 @@ function erp_invoice_from_order_locked($order_id, $options = array())
         return $fail(($key !== '') ? $key : $numbered['error']);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/india_papers.php');
+
     $totals = $built['totals'];
     $sale = erp_order_sale_fields($order);
     $issued = erp_invoice_issue_state((int) $totals['grand_total'], $issue_date, $sale['payment_date']);
@@ -1560,7 +1566,7 @@ function erp_invoice_from_order_locked($order_id, $options = array())
                 discount_amount = '" . (int) $line['discount_amount'] . "',
                 tax_rate = '" . escape((string) $line['tax_rate']) . "',
                 tax_total = '" . (int) $line['tax_total'] . "',
-                vat_exemption_code = '" . escape(erp_vat_line_exemption_code($line)) . "',
+                " . erp_india_line_hs_code_sql($line) . "vat_exemption_code = '" . escape(erp_vat_line_exemption_code($line)) . "',
                 line_total = '" . (int) $line['line_total'] . "'");
 
         // A bundle line keeps the components the order sold it with; the
@@ -2277,7 +2283,7 @@ function erp_order_invoice_notes($order, $turkish = null)
 
     return (string) pg_order_mail_lang($order, function () use ($order, $exempt, $outside) {
         if ($exempt) {
-            return lang('Tax-Exempt');
+            return pg_order_exempt_in_part((int) ($order['id'] ?? 0)) ? pg_order_exempt_in_part_note() : lang('Tax-Exempt');
         }
 
         $note = pg_vat_order_note($order);

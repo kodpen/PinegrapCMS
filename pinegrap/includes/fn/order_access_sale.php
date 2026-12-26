@@ -21,6 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once __DIR__ . '/order_line_title.php';
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_locations.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_web.php');
@@ -99,8 +100,12 @@ function pg_order_access_sales_html(array $sales)
     $links = array();
 
     foreach ($sales as $sale) {
+        // The price carries the currency's symbol as stored (&#8378;): it is
+        // decoded, so that the escaping below does not show its code.
+        $price = html_entity_decode((string) $sale['price'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
         $links[] = '<a class="pg-error-link" href="' . h($sale['url']) . '">'
-            . h($sale['name'] . (($sale['price'] !== '') ? ' · ' . $sale['price'] : '')) . '</a>';
+            . h($sale['name'] . (($price !== '') ? ' · ' . $price : '')) . '</a>';
     }
 
     return lang(array('string' => 'Get access: {var:1}', 'vars' => array(implode(', ', $links))));
@@ -311,7 +316,7 @@ function pg_order_access_quantity_line($order_id)
         "SELECT
             order_items.quantity,
             products.name,
-            products.short_description,
+            " . pg_order_line_title_sql() . " AS short_description,
             products.grant_private_access,
             products.private_folder,
             products.private_days,

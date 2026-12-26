@@ -27,7 +27,7 @@ function test_change_password_keeps_the_log_in_as_mark()
 	$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/change_password.php');
 
 	$read = strpos($code, "\$pg_logged_in_as_other = !empty(\$_SESSION['software']['logged_in_as_different_user']);");
-	$sign_in = strpos($code, 'pg_session_sign_in($change_user_id, $username);');
+	$sign_in = strpos($code, 'pg_session_sign_in($change_user_id, $username, \'goes_on\');');
 	pg_assert_true($read !== false && $sign_in !== false && $read < $sign_in, 'the mark is read before the sign-in clears it');
 
 	$restore = strpos($code, "\$_SESSION['software']['logged_in_as_different_user'] = true;", (int) $sign_in);

@@ -69,19 +69,27 @@ function ws_flow_version_numbered($flow_id, $n)
 
 /**
  * Why a flow cannot be resumed as it stands, '' when it can: only a paused
- * flow, and only one with a live version to go back to. Pure.
+ * flow, only one with a live version to go back to, and only on a version
+ * its owner published themself: one of an earlier owner (flow_takeover.php)
+ * is published anew. Pure.
  *
- * @param string $status     ws_flows.status
- * @param int    $version_id ws_flows.version_id
- * @return string '' | not_paused | no_version
+ * @param string $status       ws_flows.status
+ * @param int    $version_id   ws_flows.version_id
+ * @param int    $owner_id     ws_flows.owner_id
+ * @param int    $published_by ws_flow_versions.published_by of that version
+ * @return string '' | not_paused | no_version | not_own
  */
-function ws_flow_resume_refusal($status, $version_id)
+function ws_flow_resume_refusal($status, $version_id, $owner_id = 0, $published_by = 0)
 {
     if ((string) $status !== 'paused') {
         return 'not_paused';
     }
 
-    return ((int) $version_id > 0) ? '' : 'no_version';
+    if ((int) $version_id <= 0) {
+        return 'no_version';
+    }
+
+    return ((int) $owner_id === (int) $published_by) ? '' : 'not_own';
 }
 
 /**
@@ -107,16 +115,19 @@ function ws_flow_resume_check($viewer, $flow)
         return ws_flow_refusal(lang('Only the owner of a flow can resume it.'), 403);
     }
 
-    $refusal = ws_flow_resume_refusal($flow['status'], $flow['version_id']);
+    $version = ws_flow_version($flow['version_id']);
+    $refusal = ws_flow_resume_refusal($flow['status'], $flow['version_id'], $flow['owner_id'], is_array($version) ? $version['published_by'] : 0);
 
     if ($refusal === 'not_paused') {
         return ws_flow_refusal(lang('Only a paused flow can be resumed.'));
     }
 
-    $version = ws_flow_version($flow['version_id']);
-
     if (($refusal === 'no_version') || !$version || ((int) $version['flow_id'] !== (int) $flow['id'])) {
         return ws_flow_refusal(lang('This flow has no published version to resume. Publish it instead.'));
+    }
+
+    if ($refusal === 'not_own') {
+        return ws_flow_refusal(lang('Somebody else published this version. Publish the flow yourself to make it live.'));
     }
 
     $check = ws_flow_publish_check($viewer, array('draft' => (string) $version['graph']) + $flow);

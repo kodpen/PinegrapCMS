@@ -195,6 +195,8 @@
             // How the picked metric counts gift cards: sold with everything
             // counted, left out of one product group's money.
             var cards = el("p", "form-text");
+            // Whose form entries are counted.
+            var sent = el("p", "form-text", L.sent);
             var value = {id: 0};
             var timer = null;
             var asked = 0;
@@ -226,6 +228,7 @@
             function redraw() {
                 var k = kind();
                 row.hidden = !k;
+                sent.hidden = metric.value !== "forms";
                 cards.hidden = (data.net || []).indexOf(metric.value) === -1;
                 input.placeholder = (L.find || {})[k] || "";
                 pick(0, "");
@@ -291,6 +294,7 @@
             row.appendChild(chosen);
             row.appendChild(found);
             row.appendChild(cards);
+            row.appendChild(sent);
             row.appendChild(said);
             form.appendChild(row);
             redraw();
@@ -880,9 +884,11 @@
             if (goal.only) {
                 top.appendChild(el("span", "pg-dash-item-note pg-dash-goal-only-note", goal.only));
             }
-            if (goal.cards) {
-                top.appendChild(el("span", "pg-dash-item-note pg-dash-goal-only-note", goal.cards));
-            }
+            [goal.cards, goal.counts].forEach(function (words) {
+                if (words) {
+                    top.appendChild(el("span", "pg-dash-item-note pg-dash-goal-only-note", words));
+                }
+            });
             body.appendChild(top);
 
             var rows = el("dl", "pg-dash-goal-values");

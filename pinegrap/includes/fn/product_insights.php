@@ -623,7 +623,8 @@ function pg_product_insights_returns($product_id, $window)
 
 /**
  * What the returns pg_product_insights_returns() counts brought back, of the
- * ones whose goods were received.
+ * ones whose goods were received, and the units refunded without them
+ * (not_back).
  *
  * @param int   $product_id
  * @param array $window
@@ -638,7 +639,9 @@ function pg_product_insights_goods($product_id, $window, $costs)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_goods_report.php');
 
-    return pg_return_goods_figures(0, $costs, pg_product_insights_sales_where($product_id, (int) $window['start']));
+    $where = pg_product_insights_sales_where($product_id, (int) $window['start']);
+
+    return pg_return_goods_figures(0, $costs, $where) + array('not_back' => pg_return_goods_not_back(0, $costs, $where));
 }
 
 /**
@@ -792,6 +795,7 @@ function pg_product_insights_margin($product_id, $window)
         }
 
         $item_costs = erp_profitability_item_costs($orders, $lines);
+        $lines = erp_profitability_orders_sold_lines($lines);
 
         foreach ($orders as $order_id => $profit) {
             foreach (erp_profitability_split(erp_order_profit_in_base($profit), $lines[$order_id], $item_costs[$order_id] ?? array()) as $row) {
@@ -1062,6 +1066,17 @@ function pg_product_insights_bucket_name($start, $unit)
 }
 
 /**
+ * Units as the Performance card writes them: "1 unit", "3 units". Pure.
+ *
+ * @param int $units
+ * @return string
+ */
+function pg_product_insights_units_text($units)
+{
+    return lang(array('string' => ((int) $units === 1) ? '{var:1} unit' : '{var:1} units', 'vars' => array(pg_format_number((int) $units, 0))));
+}
+
+/**
  * The figure cells of the Performance card, in the board's order; a figure
  * the read left out has no cell. Pure.
  *
@@ -1096,7 +1111,7 @@ function pg_product_insights_figure_cells($data, $symbol, $now)
     }
 
     if ($figures['returns'] !== null) {
-        $cells .= pg_figure_grid_cell(lang('Returns'), h(lang(array('string' => '{var:1} units', 'vars' => array(pg_format_number((int) $figures['returns'], 0))))),
+        $cells .= pg_figure_grid_cell(lang('Returns'), h(pg_product_insights_units_text($figures['returns'])),
             ($figures['returns_share'] !== null) ? lang(array('string' => '{var:1}% of units sold', 'vars' => array(pg_format_number($figures['returns_share'], 1)))) : '');
     }
 
@@ -1151,7 +1166,7 @@ function pg_product_insights_chart_html($data)
 
     foreach ($chart as $bucket) {
         $units = (int) $bucket['units'];
-        $name = pg_product_insights_bucket_name($bucket['start'], $unit) . ': ' . lang(array('string' => '{var:1} units', 'vars' => array(pg_format_number($units, 0))));
+        $name = pg_product_insights_bucket_name($bucket['start'], $unit) . ': ' . pg_product_insights_units_text($units);
         $bars .= '<i' . (($units === 0) ? ' class="is-zero"' : '') . ' style="height:' . max(4, (int) round($units * 100 / $top)) . '%" title="' . h($name) . '"></i>';
     }
 
@@ -1178,30 +1193,30 @@ function pg_product_insights_interest_html($data, $carts_url)
         return '<div class="pg-figure-grid-row' . ($wide ? ' is-wide' : '') . '"><i class="bi ' . $icon . '" aria-hidden="true"></i>'
             . '<span>' . h($text) . '</span> <b class="pg-tabular">' . h($value) . '</b>' . $extra . '</div>';
     };
-    $count = function ($string, $value) {
-        return lang(array('string' => $string, 'vars' => array(pg_format_number((int) $value, 0))));
+    $count = function ($one, $many, $value) {
+        return lang(array('string' => ((int) $value === 1) ? $one : $many, 'vars' => array(pg_format_number((int) $value, 0))));
     };
 
-    $rows = $row('bi-cart-x', lang('Left in carts'), $count('{var:1} carts', $carts['left_carts']),
-            ' <span class="pg-text-meta">· ' . h($count('{var:1} units', $carts['left_units'])) . '</span>'
+    $rows = $row('bi-cart-x', lang('Left in carts'), $count('{var:1} cart', '{var:1} carts', $carts['left_carts']),
+            ' <span class="pg-text-meta">· ' . h(pg_product_insights_units_text($carts['left_units'])) . '</span>'
             . (((int) $carts['left_carts'] > 0) ? '<a class="pg-figure-grid-row-link" href="' . h($carts_url) . '">' . h(lang('View carts')) . '</a>' : ''), true)
-        . $row('bi-cart', lang('In open carts'), $count('{var:1} carts', $carts['open_carts']), ' <span class="pg-text-meta">· ' . h(lang('last 6 hours')) . '</span>');
+        . $row('bi-cart', lang('In open carts'), $count('{var:1} cart', '{var:1} carts', $carts['open_carts']), ' <span class="pg-text-meta">· ' . h(lang('last 6 hours')) . '</span>');
 
     if ($interest['favourites'] !== null) {
-        $rows .= $row('bi-heart', lang('Favourites'), $count('{var:1} people', $interest['favourites']));
+        $rows .= $row('bi-heart', lang('Favourites'), $count('{var:1} person', '{var:1} people', $interest['favourites']));
     }
 
     if ($interest['waiting'] !== null) {
-        $rows .= $row('bi-bell', lang('Waiting for stock'), $count('{var:1} people', $interest['waiting']));
+        $rows .= $row('bi-bell', lang('Waiting for stock'), $count('{var:1} person', '{var:1} people', $interest['waiting']));
     }
 
     if ($carts['saved_carts'] !== null) {
-        $rows .= $row('bi-bookmark', lang('Saved for later'), $count('{var:1} carts', $carts['saved_carts']));
+        $rows .= $row('bi-bookmark', lang('Saved for later'), $count('{var:1} cart', '{var:1} carts', $carts['saved_carts']));
     }
 
     if ($interest['rating_count'] !== null) {
         $rows .= ($interest['rating_avg'] !== null)
-            ? $row('bi-star', lang('Rating'), pg_format_number($interest['rating_avg'], 1), ' <span class="pg-text-meta">· ' . h($count('{var:1} reviews', $interest['rating_count'])) . '</span>')
+            ? $row('bi-star', lang('Rating'), pg_format_number($interest['rating_avg'], 1), ' <span class="pg-text-meta">· ' . h($count('{var:1} review', '{var:1} reviews', $interest['rating_count'])) . '</span>')
             : $row('bi-star', lang('Rating'), '—', ' <span class="pg-text-meta">· ' . h(lang('No reviews yet')) . '</span>');
     }
 

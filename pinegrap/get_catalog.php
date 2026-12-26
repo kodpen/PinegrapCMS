@@ -361,6 +361,9 @@ function get_catalog($properties) {
                 $featured_items = array_slice($featured_and_new_items, 0, count($featured_items));
                 $new_items = array_slice($featured_and_new_items, count($featured_items));
 
+                // Their addresses and price ranges, read together.
+                $items_read = pg_catalog_items_read($featured_and_new_items);
+
                 // if there is at least one featured item, then prepare top item and prepare to output top item heading for a featured item
                 if (count($featured_items) > 0) {
                     $top_item_type = 'featured';
@@ -420,7 +423,7 @@ function get_catalog($properties) {
                 
                 // if this item is a product group, then get price range for all product groups and products in this product group
                 if ($top_item['type'] == 'product group') {
-                    $price_range = pg_price_range_shown(get_price_range($top_item['id'], $discounted_product_prices));
+                    $price_range = pg_price_range_shown(get_price_range($top_item['id'], $discounted_product_prices, $items_read['groups']));
                     
                     // if there are non-donation products in product group, then output price range
                     if ($price_range['non_donation_products_exist'] == true) {
@@ -479,13 +482,13 @@ function get_catalog($properties) {
                 
                 // if this item is a product group and this product group is set to display its contents on a catalog page, then prepare link to catalog page
                 if (($top_item['type'] == 'product group') && ($top_item['display_type'] == 'browse')) {
-                    $output_top_item_more_detail = '<div class="more_detail"><a href="' . OUTPUT_PATH . h(encode_url_path($current_page_name)) . '/' . h(encode_url_path(get_catalog_item_address_name_from_id($top_item['id'], $top_item['type']))) . '?previous_url_id=' . urlencode(generate_url_id()) . '">' . lang('More Detail') . '</a></div>';
+                    $output_top_item_more_detail = '<div class="more_detail"><a href="' . OUTPUT_PATH . h(encode_url_path($current_page_name)) . '/' . h(encode_url_path(pg_catalog_items_address($items_read, $top_item))) . '?previous_url_id=' . urlencode(generate_url_id()) . '">' . lang('More Detail') . '</a></div>';
                     
                 // else this item is a product or a product group that is set to display its contents on a catalog detail page,
                 // so if there is a catalog detail page selected, then prepare link to catalog detail page
                 } elseif ($catalog_detail_page_id != 0) {
                     
-                    $output_top_item_more_detail = '<div class="more_detail"><a href="' . OUTPUT_PATH . h(encode_url_path($catalog_detail_page_name)) . '/' . h(encode_url_path(get_catalog_item_address_name_from_id($top_item['id'], $top_item['type']))) . '?previous_url_id=' . urlencode(generate_url_id()) . '">' . lang('More Detail') . '</a></div>';
+                    $output_top_item_more_detail = '<div class="more_detail"><a href="' . OUTPUT_PATH . h(encode_url_path($catalog_detail_page_name)) . '/' . h(encode_url_path(pg_catalog_items_address($items_read, $top_item))) . '?previous_url_id=' . urlencode(generate_url_id()) . '">' . lang('More Detail') . '</a></div>';
                 }
                 
                 $output_edit_container_start = '';
@@ -554,13 +557,13 @@ function get_catalog($properties) {
                                 
                                 // if this item is a product group and this product group is set to display its contents on a catalog page, then prepare link to catalog page
                                 if (($featured_item['type'] == 'product group') && ($featured_item['display_type'] == 'browse')) {
-                                    $output_link_start = '<a href="' . OUTPUT_PATH . h(encode_url_path($current_page_name)) . '/' . h(encode_url_path(get_catalog_item_address_name_from_id($featured_item['id'], $featured_item['type']))) . '?previous_url_id=' . urlencode(generate_url_id()) . '">';
+                                    $output_link_start = '<a href="' . OUTPUT_PATH . h(encode_url_path($current_page_name)) . '/' . h(encode_url_path(pg_catalog_items_address($items_read, $featured_item))) . '?previous_url_id=' . urlencode(generate_url_id()) . '">';
                                     $output_link_end = '</a>';
                                     
                                 // else this item is a product or a product group that is set to display its contents on a catalog detail page,
                                 // so if there is a catalog detail page selected, then prepare link to catalog detail page
                                 } elseif ($catalog_detail_page_id != 0) {
-                                    $output_link_start = '<a href="' . OUTPUT_PATH . h(encode_url_path($catalog_detail_page_name)) . '/' . h(encode_url_path(get_catalog_item_address_name_from_id($featured_item['id'], $featured_item['type']))) . '?previous_url_id=' . urlencode(generate_url_id()) . '">';
+                                    $output_link_start = '<a href="' . OUTPUT_PATH . h(encode_url_path($catalog_detail_page_name)) . '/' . h(encode_url_path(pg_catalog_items_address($items_read, $featured_item))) . '?previous_url_id=' . urlencode(generate_url_id()) . '">';
                                     $output_link_end = '</a>';
                                 }
                                 
@@ -587,7 +590,7 @@ function get_catalog($properties) {
                                 
                                 // if this item is a product group, then get price range for all product groups and products in this product group
                                 if ($featured_item['type'] == 'product group') {
-                                    $price_range = pg_price_range_shown(get_price_range($featured_item['id'], $discounted_product_prices));
+                                    $price_range = pg_price_range_shown(get_price_range($featured_item['id'], $discounted_product_prices, $items_read['groups']));
                                     
                                     // if there are non-donation products in product group, then output price range
                                     if ($price_range['non_donation_products_exist'] == true) {
@@ -719,7 +722,7 @@ function get_catalog($properties) {
                                 
                                 // if this item is a product group and this product group is set to display its contents on a catalog page, then prepare link to catalog page
                                 if (($new_item['type'] == 'product group') && ($new_item['display_type'] == 'browse')) {
-                                    $output_link_start = '<a href="' . OUTPUT_PATH . h(encode_url_path($current_page_name)) . '/' . h(encode_url_path(get_catalog_item_address_name_from_id($new_item['id'], $new_item['type']))) . '?previous_url_id=' . urlencode(generate_url_id()) . '">';
+                                    $output_link_start = '<a href="' . OUTPUT_PATH . h(encode_url_path($current_page_name)) . '/' . h(encode_url_path(pg_catalog_items_address($items_read, $new_item))) . '?previous_url_id=' . urlencode(generate_url_id()) . '">';
                                     $output_link_end = '</a>';
                                     
                                 // else this item is a product or a product group that is set to display its contents on a catalog detail page,
@@ -734,7 +737,7 @@ function get_catalog($properties) {
                                         $id_name = 'product_id';
                                     }
                                     
-                                    $output_link_start = '<a href="' . OUTPUT_PATH . h(encode_url_path($catalog_detail_page_name)) . '/' . h(encode_url_path(get_catalog_item_address_name_from_id($new_item['id'], $new_item['type']))) . '?previous_url_id=' . urlencode(generate_url_id()) . '">';
+                                    $output_link_start = '<a href="' . OUTPUT_PATH . h(encode_url_path($catalog_detail_page_name)) . '/' . h(encode_url_path(pg_catalog_items_address($items_read, $new_item))) . '?previous_url_id=' . urlencode(generate_url_id()) . '">';
                                     $output_link_end = '</a>';
                                 }
                                 
@@ -761,7 +764,7 @@ function get_catalog($properties) {
                                 
                                 // if this item is a product group, then get price range for all product groups and products in this product group
                                 if ($new_item['type'] == 'product group') {
-                                    $price_range = pg_price_range_shown(get_price_range($new_item['id'], $discounted_product_prices));
+                                    $price_range = pg_price_range_shown(get_price_range($new_item['id'], $discounted_product_prices, $items_read['groups']));
                                     
                                     // if there are non-donation products in product group, then output price range
                                     if ($price_range['non_donation_products_exist'] == true) {
@@ -959,6 +962,9 @@ function get_catalog($properties) {
             // No picture whose file was deleted, asked once for the page.
             $items = pg_shop_rows_pictures($items);
 
+            // Their addresses and price ranges, read together.
+            $items_read = pg_catalog_items_read($items);
+
             // initialize variable that will store output for item rows
             $output_item_rows = '';
             
@@ -983,7 +989,7 @@ function get_catalog($properties) {
                 
                 // if this item is a product group and this product group is set to display its contents on a catalog page, then prepare link to catalog page
                 if (($item['type'] == 'product group') && ($item['display_type'] == 'browse')) {
-                    $output_link_start = '<a href="' . OUTPUT_PATH . h(encode_url_path($current_page_name)) . '/' . h(encode_url_path(get_catalog_item_address_name_from_id($item['id'], $item['type']))) . '?previous_url_id=' . urlencode(generate_url_id()) . '">';
+                    $output_link_start = '<a href="' . OUTPUT_PATH . h(encode_url_path($current_page_name)) . '/' . h(encode_url_path(pg_catalog_items_address($items_read, $item))) . '?previous_url_id=' . urlencode(generate_url_id()) . '">';
                     $output_link_end = '</a>';
                     
                 // else this item is a product or a product group that is set to display its contents on a catalog detail page,
@@ -998,7 +1004,7 @@ function get_catalog($properties) {
                         $id_name = 'product_id';
                     }
                     
-                    $output_link_start = '<a href="' . OUTPUT_PATH . h(encode_url_path($catalog_detail_page_name)) . '/' . h(encode_url_path(get_catalog_item_address_name_from_id($item['id'], $item['type']))) . '?previous_url_id=' . urlencode(generate_url_id()) . '">';
+                    $output_link_start = '<a href="' . OUTPUT_PATH . h(encode_url_path($catalog_detail_page_name)) . '/' . h(encode_url_path(pg_catalog_items_address($items_read, $item))) . '?previous_url_id=' . urlencode(generate_url_id()) . '">';
                     $output_link_end = '</a>';
                 }
                 
@@ -1025,7 +1031,7 @@ function get_catalog($properties) {
                 
                 // if this item is a product group, then get price range for all product groups and products in this product group
                 if ($item['type'] == 'product group') {
-                    $price_range = pg_price_range_shown(get_price_range($item['id'], $discounted_product_prices));
+                    $price_range = pg_price_range_shown(get_price_range($item['id'], $discounted_product_prices, $items_read['groups']));
                     
                     // if there are non-donation products in product group, then output price range
                     if ($price_range['non_donation_products_exist'] == true) {
@@ -1528,6 +1534,9 @@ function get_catalog($properties) {
             // No picture whose file was deleted, asked once for the page.
             $items = pg_shop_rows_pictures($items);
 
+            // Their addresses and price ranges, read together.
+            $items_read = pg_catalog_items_read($items);
+
             // Loop through the catalog items in order to prepare more info.
             foreach ($items as $key => $item) {
                 // Without a Product Name its Product ID / SKU is the name on the card.
@@ -1544,10 +1553,10 @@ function get_catalog($properties) {
                 $item['url'] = '';
 
                 if (($item['type'] == 'product group') && ($item['display_type'] == 'browse')) {
-                    $item['url'] = $catalog_url . encode_url_path(get_catalog_item_address_name_from_id($item['id'], $item['type'])) . $query_string;
+                    $item['url'] = $catalog_url . encode_url_path(pg_catalog_items_address($items_read, $item)) . $query_string;
 
                 } elseif ($catalog_detail_page_id) {
-                    $item['url'] = $catalog_detail_url . encode_url_path(get_catalog_item_address_name_from_id($item['id'], $item['type'])) . $query_string;
+                    $item['url'] = $catalog_detail_url . encode_url_path(pg_catalog_items_address($items_read, $item)) . $query_string;
                 }
 
                 $item['image_url'] = '';
@@ -1557,7 +1566,7 @@ function get_catalog($properties) {
                 }
                 
                 if ($item['type'] == 'product group') {
-                    $item['price_range'] = get_price_range($item['id'], $discounted_product_prices);
+                    $item['price_range'] = get_price_range($item['id'], $discounted_product_prices, $items_read['groups']);
                 }
 
                 // Get the price or price range for output.
@@ -1635,7 +1644,8 @@ function get_catalog($properties) {
         $product_groups = get_product_groups(array(
             'id' => $product_group_id,
             'display_type' => 'browse',
-            'status' => 'enabled'));
+            'status' => 'enabled',
+            'address' => true));
 
         $catalog_url = PATH . encode_url_path($current_page_name) . '/';
         $query_string = '?previous_url_id=' . urlencode(generate_url_id());
@@ -1646,7 +1656,8 @@ function get_catalog($properties) {
             // The layout templates always read this key, so it has to exist on every group.
             $product_group['current'] = false;
 
-            $product_group['url'] = $catalog_url . encode_url_path(get_catalog_item_address_name_from_id($product_group['id'], 'product group')) . $query_string;
+            $product_group['url'] = $catalog_url . encode_url_path($product_group['address_name'] ?? '') . $query_string;
+            unset($product_group['address_name']);
 
             if ($product_group['id'] == $current_product_group_id) {
                 $product_group['current'] = true;
@@ -1793,6 +1804,9 @@ function get_featured_and_new_items($parent_product_group_id, $items = array())
         }
     }
     
+    // What only pages closed to the visitor list is no item for them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+
     // A disabled product group is skipped with everything under it.
-    return pg_catalog_featured_new_walk($items, $parent_product_group_id, date('Y-m-d'));
+    return pg_catalog_featured_new_walk(pg_catalog_open_items($items), $parent_product_group_id, date('Y-m-d'));
 }

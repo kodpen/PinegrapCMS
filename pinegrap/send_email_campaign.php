@@ -22,6 +22,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_send.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_right.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_pick.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_merge_fields.php');
 
 // The window is drawn once and its script sends the next batches through the
 // JSON mode (?format=json), which answers {sent, total, done, error}. A JSON
@@ -134,10 +135,11 @@ if (($status == 'ready') && pg_email_campaign_close_begun(array('id' => $id) + $
     output_error_in_popup(h(lang('The message was not sent: it was to go before an event that has begun.')));
 }
 
-// So is a review request whose customer has reviewed everything it asks about.
+// So is a review request with nothing left to ask: everything is reviewed
+// already, or off sale by now.
 if (($status == 'ready') && ($action == 'order_review_request') && ((int) $email_campaign['order_id'] > 0) && pg_reviews_ready()
     && pg_review_request_close_reviewed($id, $email_campaign['order_id'])) {
-    output_error_in_popup(h(lang('The message was not sent: the customer has already reviewed everything it asks about.')));
+    output_error_in_popup(h(lang('Not sent: everything this message asks about is reviewed already, refunded or no longer on sale.')));
 }
 
 // Only a ready campaign is sent: a paused or cancelled one stops here even
@@ -153,6 +155,19 @@ $already_complete = ($status == 'complete');
 // right, asked at each batch.
 if (!$already_complete && ($type == 'manual') && (pg_email_campaign_sender_refusal($user['id'], array('id' => $id) + $email_campaign) !== '')) {
     output_error_in_popup(h(pg_email_campaign_sender_refused_text()));
+}
+
+// The first batch goes out while the window is drawn, so the fields that
+// would reach the recipients as written are read first, and passed with
+// "Send anyway". A window that sends already asks nothing.
+$unfilled_shown = (isset($_GET['unfilled_shown']) && is_string($_GET['unfilled_shown'])) ? $_GET['unfilled_shown'] : '';
+
+if (!$already_complete && !$send_json) {
+    $unfilled = pg_campaign_unfilled_fields('email', $email_campaign);
+
+    if (pg_campaign_unfilled_unread($unfilled, $unfilled_shown)) {
+        send_email_campaign_ask_unfilled($id, $unfilled, pg_campaign_fields_help('email', $type, $action));
+    }
 }
 
 // A delivery email() refuses is stored as an attempt, as the campaign job
@@ -274,16 +289,6 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
         $subject = $subject_template;
         $body = $body_template;
 
-        // Create an array that will store the fields for variables that need to be replaced.
-        $fields = array();
-        
-        // setup variables
-        $mail_merge_first_name = '';
-        $mail_merge_last_name = '';
-        $mail_merge_nickname = '';
-        $mail_merge_salutation = '';
-        $mail_merge_suffix = '';
-        
         // get contact information for email recipient
         $query =
             "SELECT
@@ -300,103 +305,10 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
             $result = db_q($query, array((int) $email_recipient['contact_id'])) or output_error('Query failed.');
             $row = mysqli_fetch_assoc($result);
         }
-        if (!$row) {
-            $row = array('first_name' => '', 'last_name' => '', 'nickname' => '', 'salutation' => '', 'suffix' => '');
-        }
 
-        $first_name = trim($row['first_name']);
-        $last_name = trim($row['last_name']);
-        
-        // if there is a first name in the database, update the variable
-        if ($row['first_name'] != '') {
-            $mail_merge_first_name = ' ' . trim($row['first_name']);
-        }
-        
-        // if there is a last name in the database, update the variable
-        if ($row['last_name'] != '') {
-            $mail_merge_last_name = ' ' . trim($row['last_name']);
-        }
-        
-        // if there is a nickname in the database, update the variable
-        if ($row['nickname'] != '') {
-            $mail_merge_nickname = trim($row['nickname']);
-        }
-        
-        // if there is a salutation in the database, update the variable
-        if ($row['salutation'] != '') {
-            $mail_merge_salutation = trim($row['salutation']);
-        }
-        
-        // if there is a suffix in the database, update the variable
-        if ($row['suffix'] != '') {
-            $mail_merge_suffix = ', ' . trim($row['suffix']);
-        }
-        
-        // if there is a nickname for the current email recipient, use that for the dynamic data
-        if ($mail_merge_nickname != '') {
-            $mail_merge_dynamic_data = trim($mail_merge_nickname);
-            
-        // else, there was not a nickname, so display the users full name
-        } else {
-            $mail_merge_dynamic_data = trim($mail_merge_salutation . $mail_merge_first_name . $mail_merge_last_name . $mail_merge_suffix);
-        }
-
-        // Add name field so that variable is replaced.
-        $fields[] = array(
-            'name' => 'name',
-            'data' => $mail_merge_dynamic_data,
-            'type' => '');
-
-        // Add first_name field so that variable is replaced.
-        $fields[] = array(
-            'name' => 'first_name',
-            'data' => $first_name,
-            'type' => '');
-
-        // Add last_name field so that variable is replaced.
-        $fields[] = array(
-            'name' => 'last_name',
-            'data' => $last_name,
-            'type' => '');
-
-        // If this is an auto email campaign, then add fields for that type of campaign.
-        if ($type == 'automatic') {
-            // Add field for action date and time.
-            $fields[] = array(
-                'name' => 'action_date_and_time',
-                'data' => date('Y-m-d H:i:s', $created_timestamp),
-                'type' => 'date and time');
-
-            // If this email campaign was created due to a calendar event being reserved, then add fields for that.
-            if ($action == 'calendar_event_reserved') {
-                $calendar_event = pg_calendar_event_reserved($action_item_id, $calendar_event_recurrence_number);
-
-                // Add field for calendar event date and time range.
-                $fields[] = array(
-                    'name' => 'calendar_event_date_and_time_range',
-                    'data' => $calendar_event['date_and_time_range'],
-                    'type' => '');
-
-                // Add field for calendar event start date and time.
-                $fields[] = array(
-                    'name' => 'calendar_event_start_date_and_time',
-                    'data' => $calendar_event['start_date_and_time'],
-                    'type' => 'date and time');
-
-                // Add field for calendar event end date and time.
-                $fields[] = array(
-                    'name' => 'calendar_event_end_date_and_time',
-                    'data' => $calendar_event['end_date_and_time'],
-                    'type' => 'date and time');
-
-            // An abandoned cart's mail names the order, as the job fills it.
-            } else if ($action == 'order_abandoned') {
-                $fields[] = array(
-                    'name' => 'order_reference_code',
-                    'data' => $order_reference_code,
-                    'type' => '');
-            }
-        }
+        // What this kind of campaign fills (pg_campaign_merge_field_names()).
+        $fields = pg_campaign_merge_fields(array('order_reference_code' => $order_reference_code) + $email_campaign, $row ? $row : null);
+        $mail_merge_dynamic_data = $fields[0]['data'];
 
         // Replace variables in subject (e.g. ^^name^^).
         $subject = replace_variables(array(
@@ -516,7 +428,7 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
 
     echo
     output_header_secure(array('title'=>lang('Send E-mail Campaign'),'icon'=>'campaign')) . '
-    <noscript><meta http-equiv="refresh" content="1;url=' . URL_SCHEME . h($_SERVER['HTTP_HOST']) . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/send_email_campaign.php?id=' . h(urlencode($_GET['id'])) . get_token_query_string_field() . '"></noscript>
+    <noscript><meta http-equiv="refresh" content="1;url=' . URL_SCHEME . h($_SERVER['HTTP_HOST']) . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/send_email_campaign.php?id=' . h(urlencode($_GET['id'])) . '&amp;unfilled_shown=' . h(urlencode($unfilled_shown)) . get_token_query_string_field() . '"></noscript>
     <nav id="header" class="navbar sticky-top rounded-0 navbar-expand border-bottom shadow-sm bg-body">
         <div class="container-fluid">
             <span class="navbar-text me-auto">' . lang('Send E-mail Campaign') . '</span>
@@ -811,6 +723,22 @@ function output_error_in_popup($error_message)
         ' . pg_save_bar('
                     <button type="button" name="submit_save" value="Close" onclick="pgSendClose(true)" class="btn mb-1 mt-1  btn-solid theme-secondary submit-primary" ><span class="bi bi-x-lg me-3" aria-hidden="true"></span>' . lang(array('string'=>'Close') ) . '</button>', array('group' => 'btn-group btn-group-sm flex-wrap justify-content-center mb-0')) . '
     </main>' . send_email_campaign_close_script(0) . output_footer_secure();
+    exit();
+}
+
+// The fields the campaign sends as they are written, before its first batch:
+// nothing is sent until "Send anyway" is pressed.
+function send_email_campaign_ask_unfilled($id, $unfilled, $help)
+{
+    echo
+    output_header_secure(array('title'=>lang('Send E-mail Campaign'),'icon'=>'campaign')) . '
+    <main id="content" class="container-fluid">
+        <h1 class="h5 mt-5">' . lang('Send E-mail Campaign') . '</h1>
+        ' . pg_campaign_unfilled_alert($unfilled, $help, lang('Nothing has been sent yet.')) . '
+        ' . pg_save_bar('
+                    <button type="button" value="Close" onclick="pgSendClose(false)" class="btn mb-1 mt-1 btn-solid theme-secondary"><span class="bi bi-x-lg me-3" aria-hidden="true"></span>' . lang(array('string'=>'Close') ) . '</button>
+                    <a class="btn mb-1 mt-1 btn-solid theme-warning" href="send_email_campaign.php?id=' . (int) $id . '&amp;unfilled_shown=' . h(pg_campaign_unfilled_marks($unfilled)) . get_token_query_string_field() . '"><span class="bi bi-send me-3" aria-hidden="true"></span>' . lang('Send anyway') . '</a>', array('group' => 'btn-group btn-group-sm flex-wrap justify-content-center mb-0')) . '
+    </main>' . send_email_campaign_close_script($id) . output_footer_secure();
     exit();
 }
 

@@ -19,7 +19,7 @@ module: subscription_vat
 - A valid id given before the date (My Account's profile, or staff on the contact) takes the change back, also on the charge day; one given later ends the tax by a notice of its own.
 
 ## Who says why a renewal is without tax?
-- `pg_subscription_tax_free_reason()`: `reverse_charge`, `exempt` (the ticked box, still for ever: the open half of #19878) or ''. `pg_subscription_renewal_tax_order()` gives the renewal order's tax columns for the amount charged.
+- `pg_subscription_tax_free_reason()`: `reverse_charge`, `exempt` (the ticked box: `subscriptions-renewal-certificate.md`) or ''. `pg_subscription_renewal_tax_order()` gives the renewal order's tax columns for the amount charged.
 
 ## Which limits hold?
 - One id is asked once a run for all its subscriptions; 300 questions and a third of the job's time, 90 seconds at most. Charges nearest first, ids already refused last. A member state that fails twice is left out for the run, VIES failing three times in a row ends the questions.

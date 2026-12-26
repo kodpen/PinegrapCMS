@@ -499,9 +499,15 @@ function pg_form_payment_mark_paid($order_id, $now = null)
     );
 
     if ($row) {
+        // What the form gives, before the event and the e-mails tell of it.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_gives.php');
+        $row['contact_id'] = pg_form_gives_paid($row);
+
         pg_announce('form.paid', pg_form_paid_event_payload($row));
 
         pg_cf_form_mails_send_for_record($row);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_account_mails.php');
+        pg_form_account_tell_paid($row);
     }
 
     return true;
@@ -547,6 +553,20 @@ function pg_form_payment_ended_sql($table = 'forms')
         . " WHEN " . pg_order_refund_state_sql(array('refunded_amount' => true, 'refund_status' => true, 'paid_at' => true, 'order_refunds' => true)) . " = 'refunded' THEN 'refunded'"
         . " WHEN orders.status = 'cancelled' THEN 'cancelled'"
         . " ELSE '' END FROM orders WHERE orders.id = " . $table . ".order_id), '')";
+}
+
+/**
+ * The condition that is true while the payment of a record's fee order is
+ * taken back (pg_order_unmark_paid()). forms.paid_at stays then, so whatever
+ * is still to be given for the payment asks the order too. Pure; the caller
+ * checks pg_form_payment_ready() first.
+ *
+ * @param  string $table the forms table's name or alias in the query
+ * @return string SQL
+ */
+function pg_form_payment_taken_back_sql($table = 'forms')
+{
+    return "EXISTS (SELECT 1 FROM orders WHERE (orders.id = " . $table . ".order_id) AND (orders.paid_at = 0))";
 }
 
 /**
