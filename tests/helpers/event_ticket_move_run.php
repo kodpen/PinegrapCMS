@@ -80,6 +80,7 @@ function pg_order_item_active_sql() { return ' AND (order_items.saved_for_later 
 function pg_order_line_name_sql() { return 'order_items.product_name'; }
 function pg_stock_web_sql($table) { return '0'; }
 function pg_event_tickets_refunded_units($order_id) { return array(); }
+function pg_page_cache_places_written($event_id, $date, $before) { return false; }
 function pg_check_in_rows($sql, array $params) { return db_q($sql, $params)->fetchAll(\PDO::FETCH_ASSOC); }
 function pg_check_in_day_allowed(array $user, array $ids) { return array_values(array_diff($ids, $user['closed'])); }
 function pg_check_in_allowed($event_id, array $user, $access) { return !in_array((int) $event_id, $user['closed'], true); }
