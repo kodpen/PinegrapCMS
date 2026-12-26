@@ -42,7 +42,7 @@ function test_state_form_both_screens_draw_the_shared_card()
 		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_contains('pg_state_form_cards(', $source, $file . ' draws the shared cards');
 		pg_assert_contains('pg_state_form_layout(', $source, $file . ' draws the wide layout with the save bar');
-		pg_assert_contains('pg_state_form_values($_POST)', $source, $file . ' reads the posted values through the shared helper');
+		pg_assert_contains(($file === 'add_state.php') ? 'pg_state_form_values($_POST)' : 'pg_state_form_values(pg_form_opened_post($_POST, $now))', $source, $file . ' reads the posted values through the shared helper');
 		pg_assert_contains('validate_token_field()', $source, $file . ' checks the token');
 		pg_assert_contains('validate_ecommerce_access($user)', $source, $file . ' keeps its gate');
 	}
