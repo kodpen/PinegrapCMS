@@ -140,7 +140,6 @@ StyleDesigner.definePart('recordedit', function (K) {
         '.pg-re-f.pg-re-empty:empty:before{content:attr(data-re-ph);opacity:.5;font-style:italic}' +
         '.pg-re-pic.ph{background:rgba(22,27,34,.72)}' +
         'html.pg-re-side-w{padding-right:240px!important}' +
-        'html.pg-re-side-w #pg-pv-hotspots{right:252px!important}' +
         '#pg-re-side{position:fixed;z-index:2147483644;right:0;top:var(--pg-pva-h,40px);bottom:var(--pg-re-h,0px);width:240px;overflow:auto;padding:12px;background:#161b22;border-left:1px solid #30363d;color:#c9d1d9;color-scheme:dark;font:12.5px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;text-align:left;letter-spacing:normal}' +
         '#pg-re-side *{box-sizing:border-box}' +
         '#pg-re-side h2{margin:0 0 8px;font-size:10.5px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:#8c96a4}' +
@@ -178,7 +177,7 @@ StyleDesigner.definePart('recordedit', function (K) {
         '@media (max-width:' + (NARROW - 0.02) + 'px){' +
             'html.pg-re-side-w{padding-right:0!important}' +
             '#pg-re-foot .pg-re-fb{display:inline-block}' +
-            '#pg-re-side{display:none;left:0;width:auto;top:auto;max-height:70vh;border-left:0;border-top:1px solid #30363d;border-radius:16px 16px 0 0;box-shadow:0 -14px 34px rgba(0,0,0,.45)}' +
+            '#pg-re-side{display:none;left:0;width:auto;top:auto;max-height:min(70vh,calc(100vh - var(--pg-pva-h,40px) - var(--pg-re-h,0px)));border-left:0;border-top:1px solid #30363d;border-radius:16px 16px 0 0;box-shadow:0 -14px 34px rgba(0,0,0,.45)}' +
             '#pg-re-side.open{display:block}' +
             'html.pg-re-sheet #pg-pv-hotspots{display:none!important}' +
             '.pg-re-fl input[type=text],.pg-re-fl input[type=date],.pg-re-fl select{min-height:40px}' +
@@ -186,7 +185,11 @@ StyleDesigner.definePart('recordedit', function (K) {
         '@media (max-width:560px){' +
             '#pg-re-foot .pg-re-r>span{flex-basis:100%}' +
             '.pg-re-cards{grid-template-columns:1fr}' +
-            '.pg-re-pop{position:fixed!important;left:0!important;right:0;top:auto!important;bottom:0;border-radius:16px 16px 0 0;padding:10px 10px 14px}' +
+            // A sheet above the foot bar, which is always there at this width.
+            // Only the layer's menus: the side panel's own text bar stays in
+            // its row.
+            '#pg-re-layer .pg-re-pop{position:fixed!important;left:0!important;right:0;top:auto!important;bottom:var(--pg-re-h,0px);border-radius:16px 16px 0 0;padding:10px 10px 14px}' +
+            'html.pg-re-popped #pg-pv-hotspots{display:none!important}' +
             '.pg-re-cal{width:auto}' +
         '}';
 
@@ -412,7 +415,7 @@ StyleDesigner.definePart('recordedit', function (K) {
         if (l) l.parentNode.removeChild(l);
         var p = d.getElementById('pg-re-side');
         if (p) p.parentNode.removeChild(p);
-        d.documentElement.classList.remove('pg-re-side-w', 'pg-re-sheet');
+        d.documentElement.classList.remove('pg-re-side-w', 'pg-re-sheet', 'pg-re-popped');
         R.pop = null;
         R.spots = [];
         clearTimeout(R.warn.timer);
@@ -554,6 +557,7 @@ StyleDesigner.definePart('recordedit', function (K) {
     function closePop() {
         if (R.pop && R.pop.node && R.pop.node.parentNode) R.pop.node.parentNode.removeChild(R.pop.node);
         R.pop = null;
+        if (R.doc) R.doc.documentElement.classList.remove('pg-re-popped');
     }
 
     function openPop(s, cls, inner, above) {
@@ -563,6 +567,7 @@ StyleDesigner.definePart('recordedit', function (K) {
         node.setAttribute('role', 'dialog');
         node.innerHTML = inner;
         layer().appendChild(node);
+        R.doc.documentElement.classList.add('pg-re-popped');
         node.style.left = Math.max(8, Math.min(b.left, R.win.pageXOffset + R.doc.documentElement.clientWidth - node.offsetWidth - 8)) + 'px';
         node.style.top = (above ? b.top - node.offsetHeight - 8 : b.bottom + 8) + 'px';
         R.pop = { node: node, el: s.el, s: s };
