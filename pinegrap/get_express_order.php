@@ -2808,14 +2808,11 @@ function get_express_order_content($properties) {
                     $form->assign_field_value('referral_source', $contact['lead_source']);
                 }
 
-                if ($order['opt_in'] == 1) {
-                    $form->assign_field_value('opt_in', '1');
-                } else {
-                    $form->assign_field_value('opt_in', '');
-                }
-
-                // The SMS box starts ticked, as the e-mail box of a new order does.
-                $form->assign_field_value('opt_in_sms', '1');
+                // Both start ticked on a new order, empty over the buyer's refusal.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_opt_in.php');
+                $box_contact = array('id' => $contact_id, 'email_address' => $contact['email_address']);
+                $form->assign_field_value('opt_in', pg_marketing_box_value('email', $box_contact, $order['opt_in']));
+                $form->assign_field_value('opt_in_sms', pg_marketing_box_value('sms', $box_contact, '1'));
 
                 // If the visitor is logged in and not ghosting and the visitor has selected
                 // that he/she does not want his/her contact info updated with the billing info
@@ -3417,7 +3414,7 @@ function get_express_order_content($properties) {
                 if ($offline_payment_offered) {
                     // if the offline payment label is blank, then set it to the default label
                     if ($offline_payment_label == '') {
-                        $offline_payment_label = lang('Offline Payment');
+                        $offline_payment_label = pg_transfer_checkout_label('Offline Payment');
                     }
                     
                     // set the offline payment label in the session so that it can be used on the order receipt screen
@@ -3433,6 +3430,9 @@ function get_express_order_content($properties) {
                     
                     // output the radio button for the payment method
                     $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>'payment_method_offline_payment', 'value'=>'Offline Payment', 'checked'=>$offline_payment_checked, 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="payment_method_offline_payment"> ' . h($offline_payment_label) . '</label></div>';
+
+                    // The shop's bank account, shown while the method is chosen.
+                    $output_payment_methods .= pg_transfer_checkout_html();
                 }
                 
                 if ($on_account_option !== null) {
@@ -5479,14 +5479,10 @@ function get_express_order_content($properties) {
                     $form->set('referral_source', $contact['lead_source']);
                 }
 
-                if ($order['opt_in'] == 1) {
-                    $form->set('opt_in', '1');
-                } else {
-                    $form->set('opt_in', '');
-                }
-
-                // The SMS box starts ticked, as the e-mail box of a new order does.
-                $form->set('opt_in_sms', '1');
+                // Both start ticked on a new order, empty over the buyer's refusal.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_opt_in.php');
+                $form->set('opt_in', pg_marketing_box_value('email', $contact, $order['opt_in']));
+                $form->set('opt_in_sms', pg_marketing_box_value('sms', $contact, '1'));
 
                 // If the visitor is logged in and the visitor has selected
                 // that he/she does not want his/her contact info updated with the billing info
@@ -5923,7 +5919,7 @@ function get_express_order_content($properties) {
 
                     // if the offline payment label is blank, then set it to the default label
                     if ($offline_payment_label == '') {
-                        $offline_payment_label = lang('Offline Payment');
+                        $offline_payment_label = pg_transfer_checkout_label('Offline Payment');
                     }
 
                     // set the offline payment label in the session so that it can be used on the order receipt screen
@@ -5954,6 +5950,9 @@ function get_express_order_content($properties) {
                 // cash-on-delivery code's field: it comes with the system
                 // part every layout prints.
                 $system .= pg_sms_cod_field_html();
+
+                // So does the shop's bank account.
+                $system .= $offline_payment ? pg_transfer_checkout_html(true) : '';
             }
 
             if (

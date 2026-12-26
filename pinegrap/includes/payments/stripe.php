@@ -58,6 +58,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_refund_result.php');
+
 function pg_payment_stripe_capabilities()
 {
     // Stripe charges a kept card off-session for any account: no switch.
@@ -120,7 +122,7 @@ function pg_payment_stripe_fields()
  */
 function pg_payment_stripe_webhook_events()
 {
-    return array('payment_intent.succeeded', 'payment_intent.payment_failed', 'setup_intent.succeeded', 'charge.refunded', 'charge.dispute.created');
+    return array('payment_intent.succeeded', 'payment_intent.payment_failed', 'setup_intent.succeeded', 'charge.refunded', 'charge.dispute.created', 'refund.failed');
 }
 
 /**
@@ -244,6 +246,11 @@ function pg_payment_stripe_complete($order, $amount, $return, $state)
 function pg_payment_stripe_refund($order, $amount, $lines)
 {
     return pg_payment_stripe_refund_with($order, $amount, pg_payment_stripe_settings(), 'pg_payment_stripe_request');
+}
+
+function pg_payment_stripe_refund_result($order, $sent)
+{
+    return pg_payment_stripe_refund_result_with($order, $sent, pg_payment_stripe_settings(), 'pg_payment_stripe_request');
 }
 
 function pg_payment_stripe_cancel($order, $transaction_id)
@@ -1866,10 +1873,13 @@ function pg_payment_stripe_fee($intent, $amount, $settings)
  * @param string   $intent_id
  * @param array    $settings
  * @param callable $http
+ * @param string   $key       the refund's own name (pg_payment_refund_key()),
+ *                            '' for none
  * @return array cancelled (bool), reference (the intent's or the refund's
- *               id), log (one line), message (Stripe's words on a refusal)
+ *               id), log (one line), message (Stripe's words on a refusal),
+ *               unclear (bool: the refund may have been made all the same)
  */
-function pg_payment_stripe_void_with($intent_id, $settings, $http)
+function pg_payment_stripe_void_with($intent_id, $settings, $http, $key = '')
 {
     $read = pg_payment_stripe_call($http, $settings, 'GET', '/v1/payment_intents/' . $intent_id);
     $status = ($read['ok'] && isset($read['body']['status']) && is_string($read['body']['status'])) ? $read['body']['status'] : '';
@@ -1879,7 +1889,7 @@ function pg_payment_stripe_void_with($intent_id, $settings, $http)
     }
 
     if ($status === 'succeeded') {
-        $call = pg_payment_stripe_call($http, $settings, 'POST', '/v1/refunds', array('payment_intent' => $intent_id, 'reason' => 'requested_by_customer'));
+        $call = pg_payment_stripe_call($http, $settings, 'POST', '/v1/refunds', array('payment_intent' => $intent_id, 'reason' => 'requested_by_customer') + pg_payment_stripe_refund_metadata($key), ($key !== '') ? 'pg-refund-' . $key : '');
         $reference = ($call['ok'] && isset($call['body']['id']) && is_string($call['body']['id'])) ? $call['body']['id'] : '';
         $refund_status = ($call['ok'] && isset($call['body']['status']) && is_string($call['body']['status'])) ? $call['body']['status'] : '';
 
@@ -1889,7 +1899,7 @@ function pg_payment_stripe_void_with($intent_id, $settings, $http)
 
         $message = ($call['message'] !== '') ? $call['message'] : 'refund ' . ($refund_status !== '' ? $refund_status : 'not made');
 
-        return array('cancelled' => false, 'reference' => '', 'message' => $message, 'log' => array(pg_log_lang(array('string' => 'Stripe payment {var:1} could not be refunded. MANUAL REFUND REQUIRED. Gateway message: {var:2}', 'vars' => array($intent_id, $message)))));
+        return array('cancelled' => false, 'reference' => '', 'message' => $message, 'unclear' => pg_payment_stripe_charge_unclear($call), 'log' => array(pg_log_lang(array('string' => 'Stripe payment {var:1} could not be refunded. MANUAL REFUND REQUIRED. Gateway message: {var:2}', 'vars' => array($intent_id, $message)))));
     }
 
     $call = pg_payment_stripe_call($http, $settings, 'POST', '/v1/payment_intents/' . $intent_id . '/cancel', array('cancellation_reason' => 'requested_by_customer'));
@@ -1950,11 +1960,23 @@ function pg_payment_stripe_refund_with($order, $amount, $settings, $http)
         unset($params['amount']);
     }
 
-    // The same refund asked twice before the first was recorded (a retry
-    // after a timeout, a double click) carries the same key, and Stripe
-    // makes it once; once recorded, refunded_amount moves and a further
-    // refund of the same amount is a new one.
-    $call = pg_payment_stripe_call($http, $settings, 'POST', '/v1/refunds', $params, 'pg-refund-' . sha1(pg_payment_stripe_order_value($order, 'id') . '|' . $transaction_id . '|' . (int) $amount . '|' . pg_payment_stripe_order_value($order, 'refunded_amount')));
+    $key = pg_payment_refund_key($order);
+
+    if ($key !== '') {
+        $params['metadata']['refund_key'] = $key;
+    }
+
+    // The same refund asked twice carries the same key, and Stripe makes it
+    // once. For a refund without a name of its own: once recorded,
+    // refunded_amount moves and a further refund of the same amount is a new
+    // one.
+    $call = pg_payment_stripe_call($http, $settings, 'POST', '/v1/refunds', $params, 'pg-refund-' . (($key !== '') ? $key : sha1(pg_payment_stripe_order_value($order, 'id') . '|' . $transaction_id . '|' . (int) $amount . '|' . pg_payment_stripe_order_value($order, 'refunded_amount'))));
+
+    // The request never left the server: nothing was refunded, and it can be
+    // asked again.
+    if ($call['unsent']) {
+        return pg_payment_failure(lang('The payment service could not be reached.'), array('message' => $call['message']));
+    }
 
     // No answer at all: the request may have reached Stripe and the money
     // may have gone back.
@@ -1996,6 +2018,63 @@ function pg_payment_stripe_refund_with($order, $amount, $settings, $http)
 }
 
 /**
+ * The refund's own name as Stripe's metadata, which the list of a payment's
+ * refunds and the messages about one give back. Pure.
+ *
+ * @param string $key pg_payment_refund_key()
+ * @return array a parameter of the request; empty without a name
+ */
+function pg_payment_stripe_refund_metadata($key)
+{
+    return ($key !== '') ? array('metadata' => array('refund_key' => $key)) : array();
+}
+
+/**
+ * What became of a refund whose answer was lost, from Stripe's list of the
+ * payment's refunds. It is found by the refund_key of its metadata.
+ *
+ * @param array    $order    orders row (transaction_id)
+ * @param array    $sent     key, amount, at
+ * @param array    $settings
+ * @param callable $http
+ * @return array an answer (pg_payment_refund_found())
+ */
+function pg_payment_stripe_refund_result_with($order, $sent, $settings, $http)
+{
+    // The order's own currency: its amounts are kept in it (order_currency.php).
+    $settings = pg_payment_stripe_order_settings($settings, $order);
+    $transaction_id = pg_payment_stripe_order_value($order, 'transaction_id');
+
+    if (preg_match('/^(pi|ch)_[A-Za-z0-9]{1,250}$/', $transaction_id, $kind) !== 1) {
+        return pg_payment_refund_unknown('not a Stripe payment: ' . $transaction_id);
+    }
+
+    $call = pg_payment_stripe_call($http, $settings, 'GET', '/v1/refunds', array((($kind[1] === 'ch') ? 'charge' : 'payment_intent') => $transaction_id, 'limit' => 100));
+
+    if (!$call['ok'] || !isset($call['body']['data']) || !is_array($call['body']['data'])) {
+        return pg_payment_refund_unknown(($call['message'] !== '') ? $call['message'] : 'HTTP ' . $call['status']);
+    }
+
+    $states = array('succeeded' => 'refunded', 'pending' => 'pending', 'failed' => 'failed', 'canceled' => 'failed');
+    $refunds = array();
+
+    foreach ($call['body']['data'] as $refund) {
+        $refund = is_array($refund) ? $refund : array();
+        $status = is_string($refund['status'] ?? null) ? $refund['status'] : '';
+        $refunds[] = array(
+            'key'       => is_string($refund['metadata']['refund_key'] ?? null) ? $refund['metadata']['refund_key'] : '',
+            'amount'    => pg_payment_stripe_hundredths($refund['amount'] ?? null, $settings['currency']),
+            'state'     => $states[$status] ?? '',
+            'reference' => is_string($refund['id'] ?? null) ? $refund['id'] : '',
+            'at'        => is_int($refund['created'] ?? null) ? $refund['created'] : null,
+        );
+    }
+
+    return pg_payment_refund_found(
+        array('step' => pg_payment_stripe_whole_units($settings['currency']) ? 100 : 1) + $sent, $refunds, empty($call['body']['has_more']));
+}
+
+/**
  * Voids a cancelled order's payment: cancelled while it has not taken money,
  * refunded in full once it has.
  *
@@ -2012,11 +2091,16 @@ function pg_payment_stripe_cancel_with($order, $transaction_id, $settings, $http
     $transaction_id = (string) $transaction_id;
 
     if (preg_match('/^ch_[A-Za-z0-9]{1,250}$/', $transaction_id) === 1) {
-        $call = pg_payment_stripe_call($http, $settings, 'POST', '/v1/refunds', array('charge' => $transaction_id, 'reason' => 'requested_by_customer'));
+        $key = pg_payment_refund_key($order);
+        $call = pg_payment_stripe_call($http, $settings, 'POST', '/v1/refunds', array('charge' => $transaction_id, 'reason' => 'requested_by_customer') + pg_payment_stripe_refund_metadata($key), ($key !== '') ? 'pg-refund-' . $key : '');
         $refund_status = ($call['ok'] && isset($call['body']['status']) && is_string($call['body']['status'])) ? $call['body']['status'] : '';
 
         if (in_array($refund_status, array('succeeded', 'pending'), true)) {
             return array('success' => true, 'status' => 'cancelled', 'refund_reference' => (string) $call['body']['id']);
+        }
+
+        if (pg_payment_stripe_charge_unclear($call)) {
+            return pg_payment_unclear(($call['message'] !== '') ? $call['message'] : lang('The payment service could not be reached.'), array('message' => $call['message']));
         }
 
         return pg_payment_failure(($call['message'] !== '') ? $call['message'] : lang('The payment was not accepted.'), array('message' => $call['message']));
@@ -2026,7 +2110,11 @@ function pg_payment_stripe_cancel_with($order, $transaction_id, $settings, $http
         return pg_payment_not_own_failure('Stripe', $transaction_id);
     }
 
-    $void = pg_payment_stripe_void_with($transaction_id, $settings, $http);
+    $void = pg_payment_stripe_void_with($transaction_id, $settings, $http, pg_payment_refund_key($order));
+
+    if (!$void['cancelled'] && !empty($void['unclear'])) {
+        return pg_payment_unclear($void['message'], array('message' => $void['message']));
+    }
 
     if (!$void['cancelled']) {
         return pg_payment_failure($void['message'], array('message' => $void['message']));
@@ -3424,6 +3512,8 @@ function pg_payment_stripe_saved_card_details($intent, $settings, $http)
  *                             own refund or on Stripe's screen (amount:
  *                             everything refunded so far, cumulative)
  *   charge.dispute.created    pending: the card holder disputes the payment
+ *   refund.failed             failed: a refund Stripe had accepted came back;
+ *                             raw.refund names it (key, reference, message)
  *
  * The log line names the event without its end; the callback finishes it
  * with the order it found and what it did (pg_payment_notify_outcome()).
@@ -3602,6 +3692,26 @@ function pg_payment_stripe_notify_with($headers, $body, $settings, $now, $http =
                 'card_ref'        => $card_ref,
                 'log'             => array_merge(array(pg_log_lang(array('string' => 'Stripe reports that a card was saved without a payment ({var:1})', 'vars' => array($text('id'))))), $card['log']),
                 'raw'             => array('currency' => strtoupper($metadata['currency']), 'reference_code' => $metadata['reference_code']) + $raw,
+            );
+
+        case 'refund.failed':
+            if (preg_match('/^(pi|ch)_[A-Za-z0-9]{1,250}$/', ($text('payment_intent') !== '') ? $text('payment_intent') : $text('charge'), $refunded) !== 1) {
+                return $ignored;
+            }
+
+            return array(
+                'success'          => true,
+                'status'           => 'failed',
+                'transaction_id'   => $refunded[0],
+                'order_reference'  => $refunded[0],
+                'amount'           => pg_payment_stripe_hundredths($object['amount'] ?? null, $currency),
+                'refund_reference' => $text('id'),
+                'log'              => array(pg_log_lang(array('string' => 'Stripe reports that refund {var:1} of payment {var:2} failed', 'vars' => array($text('id'), $refunded[0])))),
+                'raw'              => $raw + array('refund' => array(
+                    'key'       => is_string($object['metadata']['refund_key'] ?? null) ? $object['metadata']['refund_key'] : '',
+                    'reference' => $text('id'),
+                    'message'   => $text('failure_reason'),
+                )),
             );
 
         case 'charge.refunded':

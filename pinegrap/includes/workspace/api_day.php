@@ -978,15 +978,7 @@ function ws_api_my_day_get_for($viewer, $params, $passes = null)
             }
         }
 
-        $known = ws_api_tasks_known($ids);
-        $rows = $ids ? array_column((array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', $ids) . ") AND " . ws_task_live_sql()), null, 'id') : array();
-        $before = ws_tasks_ahead($viewer, $rows, ws_task_assignees_map($ids));
-
-        foreach ($ids as $id) {
-            $day['due'][] = ws_api_task_present($viewer, $rows[$id] ?? null, array(), $known);
-        }
-
-        ws_tasks_ahead_end($before);
+        $day['due'] = ws_api_tasks_present($viewer, $ids);
 
         $running = ws_task_time_ready() ? ws_task_time_running($me) : null;
 

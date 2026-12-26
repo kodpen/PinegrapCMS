@@ -5,7 +5,7 @@ module: open_cart_tax
 ---
 
 ## What happens to open carts when Tax is switched off?
-- The Commerce settings save calls `pg_open_cart_tax_clear()` (`includes/fn/open_cart_tax.php`) after it wrote the switches: `tax_total`, `tax`, `tax_rate`, `tax_country` of every incomplete order's lines are emptied. It runs on every save with Tax off, so a shop that switched it off earlier is put right by its next save.
+- The Commerce settings save calls `pg_open_cart_tax_clear()` (`includes/fn/open_cart_tax.php`) after it wrote the switches: `tax_total`, `tax`, `tax_rate`, `tax_country`, `tax_reason` of every incomplete order's lines are emptied. It runs on every save with Tax off, so a shop that switched it off earlier is put right by its next save.
 - Before: no page took the tax again or printed it, but `submit_order.php` adds up `order_items.tax_total`. The total was higher than the one shown, so "the total has changed" refused the order at every try; with an iyzico installment, which skips that check, the hidden tax was charged.
 
 ## And when Allow tax-exempt is switched off?

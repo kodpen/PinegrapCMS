@@ -4136,11 +4136,11 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // No auto-prepended messages placeholder — designer drops a Messages
     // content node inside the widget tree to control where alerts render.
     $_pg_assets = _pg_widget_layout_css_once();  // price-block + discount-hide + variant-states CSS
+    if ($_pg_ranges) $_pg_assets .= pg_catalog_range_assets($body . $static_html);
     if ($_pg_choice) {
         $body = pg_catalog_choice_draw($_pg_choice, $body);
         $_pg_assets .= pg_catalog_choice_assets($body . $static_html);
     }
-    if ($_pg_ranges) $_pg_assets .= pg_catalog_range_assets($body . $static_html);
     // A currency picker's form, after the widget (pg_sw_currency_picker()).
     $_pg_currency_form = $_pg_currencies ? pg_sw_currency_form_html($widget_id, $_pg_currencies, get_request_uri()) : '';
     if ($static_html === '') return $_pg_assets . $body . $_pg_currency_form;

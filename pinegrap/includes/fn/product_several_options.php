@@ -401,7 +401,8 @@ function pg_product_several_rows($product_ids)
 
     foreach ($ids ? (array) db_items(
         "SELECT pax.product_id, pax.attribute_id, pax.option_id, pax.sort_order, pa.name, pa.label,
-                pao.label AS option_label, pao.no_value, pao.sort_order AS option_sort
+                pao.label AS option_label, pao.no_value, pao.sort_order AS option_sort"
+            . (pg_product_attribute_kinds_ready() ? ', pao.amount' : '') . (pg_product_attribute_meaning_value_ready() ? ', pao.meaning_value' : '') . "
          FROM products_attributes_xref pax
          INNER JOIN product_attributes pa ON pa.id = pax.attribute_id
          INNER JOIN product_attribute_options pao ON pao.id = pax.option_id

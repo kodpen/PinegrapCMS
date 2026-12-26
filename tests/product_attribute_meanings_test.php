@@ -83,6 +83,16 @@ function test_product_meanings_google_takes()
 		array('size', array('n/a'), null),
 		array('size', array('multisize'), null),
 		array('size', array('small, medium'), null),
+		array('size', array('42,5'), '42.5'),
+		array('size', array('7,5 UK', '8'), '7.5 UK/8'),
+		array('size', array('42,5, 43'), null),
+		array('size', array('32,34'), null),
+		array('size', array('8,10'), null),
+		array('size', array('42,50 EU'), null),
+		array('size', array('1,5,2'), null),
+		array('size', array('42, 5'), null),
+		array('size', array('S,5'), null),
+		array('gender', array('not_sent'), null),
 		array('size', array(str_repeat('9', 101)), null),
 		array('material', array('Cotton', 'Polyester'), 'Cotton/Polyester'),
 		array('material', array('A', 'B', 'C', 'D'), null),
@@ -135,7 +145,9 @@ function test_product_meanings_feed_rows()
 		pg_assert_same($before, pg_product_feed_render($format, array($plain), $options)['body'], $format . ': no meaning, the same bytes');
 
 		if (strpos($format, 'openai_') === 0) {
-			pg_assert_same($before, pg_product_feed_render($format, array($meant), $options)['body'], $format . ' names no meaning');
+			$body = pg_product_feed_render($format, array(array('meanings' => $meant['meanings'] + array('pattern' => 'Striped')) + $item), $options)['body'];
+			pg_assert_contains(($format === 'openai_jsonl') ? '"color":"Red & \\"x\\"","gender":"male"' : ',"Red & ""x""",male,', $body, $format);
+			pg_assert_same(false, strpos($body, 'Striped'), $format . ' has no field for a pattern');
 		}
 	}
 
@@ -189,8 +201,10 @@ function test_product_meanings_import()
 		return;
 	}
 
-	pg_assert_same(array('Renk' => 'color', 'Size' => '', 'Ayak' => ''), $out['meanings'], 'made by the import: its meaning; there before or unnamed: as it was');
-	pg_assert_same(6, $out['options'], 'every option written');
+	pg_assert_same(array('Renk' => 'color', 'Size' => '', 'Ayak' => '', 'Cinsiyet' => 'gender'), $out['meanings'], 'made by the import: its meaning; there before or unnamed: as it was');
+	pg_assert_same(9, $out['options'], 'every option written');
+	pg_assert_same(array('Kadın' => '', 'Başka' => ''), $out['values'], 'no value a person did not see');
+	pg_assert_same(array('Kadın', 'Başka'), $out['open'], 'and the import names them');
 	$ids = array_map('intval', array_column($out['chosen'], 0));
 	pg_assert_same(array(81, 81, 91, 91), array($ids[0], $ids[1], $ids[4], $ids[5]), 'the same number and a yes are the option there is');
 	pg_assert_true(($ids[2] > 91) && ($ids[3] === $ids[2]) && ($out['chosen'][2][1]['amount'] == 12), 'a new number once, with its amount');

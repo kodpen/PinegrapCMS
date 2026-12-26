@@ -105,6 +105,7 @@ function ws_notice_tool_kinds($scheduled_on_flows = true)
         'note_group_added'   => 'notes',
         'note_group_shared'  => 'notes',
         'wtable_shared'      => 'wtables',
+        'wtable_taken'       => 'wtables',
         // A run on the canvas, or the flow list.
         'flow_finished'      => 'flows',
         'flow_shared'        => 'flows',
@@ -452,7 +453,7 @@ function ws_notice_tool_read_kinds($key, $scheduled_on_flows = true)
             return array('always' => $scheduled_on_flows ? array('flow_shared', 'flows_stopped', 'flow_taken_over', 'scheduled_failed') : array('flow_shared', 'flows_stopped', 'flow_taken_over'), 'gone' => array('flow_finished'));
 
         case 'wtables':
-            return array('always' => array('wtable_shared'), 'gone' => array());
+            return array('always' => array('wtable_shared', 'wtable_taken'), 'gone' => array());
 
         case 'calendar':
             return array('always' => array('meeting_soon', 'leave_entered', 'leave_changed', 'leave_removed'), 'gone' => array());

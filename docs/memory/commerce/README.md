@@ -36,11 +36,11 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `express-order-*`: 21 files; start at `express-order-overview.md`.
 - `gift-card-*`: 18 files; start at `gift-card-overview.md`.
 - `marketplace-order-*`: 6 files.
-- `order-cancel-*`: 16 files; start at `order-cancel-overview.md`.
+- `order-cancel-*`: 17 files; start at `order-cancel-overview.md`.
 - `order-completion-*`: 13 files; start at `order-completion.md`.
-- `order-line-*`: 11 files; start at `order-line-overview.md`.
+- `order-line-*`: 12 files; start at `order-line-overview.md`.
 - `order-report-*`: 9 files.
-- `order-returns-*`: 27 files; start at `order-returns.md`.
+- `order-returns-*`: 28 files; start at `order-returns.md`.
 - `order-screen-*`: 12 files; start at `order-screen-overview.md`.
 - `order-view-*`: 7 files.
 - `orders-list-*`: 9 files.

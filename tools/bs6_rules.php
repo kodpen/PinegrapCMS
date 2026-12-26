@@ -812,6 +812,7 @@ function bs6_site_functions()
 		'includes/fn/payments.php' => array('pg_payment_box'),
 		'includes/fn/privacy.php' => array('pg_consent_sms_checkout_row'),
 		'includes/fn/renewal_words.php' => array('_pg_renewal_put', 'pg_renewal_notice_html', 'pg_renewal_place_product'),
+		'includes/fn/return_exchange.php' => array('pg_return_exchange_site_classes'),
 		'includes/fn/return_pieces.php' => array('pg_return_pieces_site_classes'),
 		'includes/fn/returns.php' => array('pg_return_actions_html', 'pg_return_badge_class', 'pg_return_form_html', 'pg_returns_list_html'),
 		'includes/fn/site_push_order.php' => array('pg_site_push_order_button_html'),

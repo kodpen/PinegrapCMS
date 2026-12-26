@@ -256,7 +256,7 @@ function pg_order_proof_reminder_fields_html()
     $settings = pg_order_proof_reminder_settings();
     $field = function ($name, $value, $label, $help) {
         return '
-                    <div class="pg-f-md">
+                    <div class="pg-f-xs">
                         <label for="' . $name . '" class="form-label">' . h($label) . '</label>
                         <input type="number" class="form-control" id="' . $name . '" name="' . $name . '" min="0" max="' . pg_order_proof_reminder_fields()[$name]['max'] . '" step="1" value="' . (int) $value . '" aria-describedby="' . $name . '_help"/>
                         <div class="form-text" id="' . $name . '_help">' . h($help) . '</div>

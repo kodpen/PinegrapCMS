@@ -277,7 +277,8 @@ function pg_order_export_ids(array $filter, $order)
  * @return array billing and shipping (names of the custom fields), ship_tos
  *               (whether there is a recipient), currency (whether the file
  *               names each order's currency), include_tax (whether an order's
- *               prices hold their tax, so the file says which), refunded
+ *               prices hold their tax, so the file says which), key_code
+ *               (whether an order names its key code), refunded
  *               (whether units were refunded before they were sent), portions
  */
 function pg_order_export_look(array $filter, array $ids)
@@ -287,6 +288,7 @@ function pg_order_export_look(array $filter, array $ids)
     $lines = array();
     $ship_tos = false;
     $include_tax = false;
+    $key_code = false;
     $refunded = false;
     $currency = pg_order_page_list_export_currency_on(array(), BASE_CURRENCY_CODE, ECOMMERCE_MULTICURRENCY === true);
 
@@ -322,6 +324,10 @@ function pg_order_export_look(array $filter, array $ids)
             $include_tax = (bool) array_filter(array_column(db_items("SELECT id, prices_include_tax FROM orders WHERE id" . $in), 'prices_include_tax'));
         }
 
+        if (!$key_code && pg_schema_has('orders', 'key_code')) {
+            $key_code = (bool) array_filter(array_column(db_items("SELECT id, key_code FROM orders WHERE id" . $in . " AND key_code <> '' LIMIT 1"), 'key_code'), 'strlen');
+        }
+
         $refunded = $refunded || (bool) pg_order_export_refunded($portion);
     }
 
@@ -331,6 +337,7 @@ function pg_order_export_look(array $filter, array $ids)
         'ship_tos' => $ship_tos,
         'currency' => $currency,
         'include_tax' => $include_tax,
+        'key_code' => $key_code,
         'refunded' => $refunded,
         'portions' => pg_order_export_portions($ids, $lines, $limits),
     );
@@ -441,6 +448,10 @@ function pg_order_export_orders(array $filter, array $ids)
 
     if (pg_schema_has('orders', 'prices_include_tax')) {
         $columns[] = 'prices_include_tax';
+    }
+
+    if (pg_schema_has('orders', 'key_code')) {
+        $columns[] = 'key_code';
     }
 
     // Whether the payment arrived (pg_order_payment_not_arrived()).
@@ -699,9 +710,9 @@ function pg_order_export_provider(array $order)
 }
 
 /**
- * The headings of an order's row. The provider, the buyer's note and whether
- * the prices hold their tax stand after the custom fields, so every other
- * column keeps its place in the file.
+ * The headings of an order's row. The provider, the buyer's note, whether
+ * the prices hold their tax and the key code stand after the custom fields,
+ * so every other column keeps its place in the file.
  *
  * @param array $look pg_order_export_look()
  * @return array
@@ -720,7 +731,8 @@ function pg_order_export_order_headings(array $look)
         array('http_referer', 'ip_address', 'installment_charges'),
         array_map('csv_cell', $look['billing']),
         array('payment_provider', 'order_note'),
-        !empty($look['include_tax']) ? array('prices_include_tax') : array());
+        !empty($look['include_tax']) ? array('prices_include_tax') : array(),
+        !empty($look['key_code']) ? array('key_code') : array());
 }
 
 /**
@@ -800,7 +812,8 @@ function pg_order_export_order_cells(array $order, array $answers, array $look, 
         pg_order_export_amount($order['installment_charges']));
 
     return array_merge($cells, pg_order_export_custom_cells($look['billing'], $answers), array(csv_cell(pg_order_export_provider($order)), csv_cell($order['notes'])),
-        !empty($look['include_tax']) ? array($order['prices_include_tax'] ? 'yes' : 'no') : array());
+        !empty($look['include_tax']) ? array($order['prices_include_tax'] ? 'yes' : 'no') : array(),
+        !empty($look['key_code']) ? array(csv_cell($order['key_code'])) : array());
 }
 
 /**

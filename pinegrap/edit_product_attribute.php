@@ -47,7 +47,7 @@ $stored_options = db_items(
     "SELECT
         id,
         label,
-        no_value" . (pg_product_attribute_kinds_ready() ? ", color, color2, image_name" : "") . "
+        no_value" . (pg_product_attribute_kinds_ready() ? ", color, color2, image_name" : "") . (pg_product_attribute_meaning_value_ready() ? ", meaning_value" : "") . "
     FROM product_attribute_options
     WHERE product_attribute_id = '" . $id . "'
     ORDER BY sort_order");

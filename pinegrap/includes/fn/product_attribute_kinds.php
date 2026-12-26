@@ -84,6 +84,17 @@ function pg_product_attribute_kinds_ready()
 }
 
 /**
+ * Whether this site has product_attribute_options.meaning_value, which came
+ * after the columns above (product_attribute_meaning_values.php).
+ *
+ * @return bool
+ */
+function pg_product_attribute_meaning_value_ready()
+{
+    return pg_schema_has('product_attribute_options', 'meaning_value');
+}
+
+/**
  * The settings of a product_attributes row; what the row lacks, or a value
  * no list has, is the plain one. The mark alone makes a quality: a row from
  * before the use was stored. Pure.
