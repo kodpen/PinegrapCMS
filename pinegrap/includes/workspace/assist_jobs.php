@@ -1277,7 +1277,7 @@ function ws_assist_job_start($run, $step, $node, $actor, $action)
         $why = ws_flow_again_job($before);
 
         if ($why !== '') {
-            $fail((string) $before['error'], ws_flow_again_sentence($why));
+            $fail(trim(lang(array('string' => 'The assistant\'s job failed: {var:1}', 'vars' => (string) $before['error']))) . ' ' . ws_flow_again_sentence($why), null);
             return;
         }
 
