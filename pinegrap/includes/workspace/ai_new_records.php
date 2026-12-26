@@ -300,8 +300,10 @@ function ws_ai_new_take_out(&$state, $name)
         foreach ((array) ($state['proposals'][$list] ?? array()) as $key => $one) {
             if ((string) ($one['new'] ?? '') === (string) $name) {
                 unset($state['proposals'][$list][$key]);
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
 
-                return array('ok' => true, 'note' => 'new:' . $name . ' is taken out of the answer: no card is drawn for it.');
+                return array('ok' => true, 'note' => 'new:' . $name . ' is taken out of the answer: no card is drawn for it.'
+                    . ws_change_twins_left_told($state, ($list === 'tasks') ? 'draft:' . $name : $key));
             }
         }
     }
@@ -462,7 +464,7 @@ function ws_ai_new_settles($row)
  * @param array $row   the request
  * @param array $state
  * @return array proposals, left (name, why, said: why as the person reads
- *               it), twins, cards (how many proposals stand under the answer)
+ *               it, stays: the waiting cards it leaves as they are), twins, cards (how many proposals stand under the answer)
  */
 function ws_ai_new_settle($row, $state)
 {
@@ -494,7 +496,7 @@ function ws_ai_new_settle($row, $state)
 
             if (!$checked['ok']) {
                 $why = preg_replace('/^changes\[0\]: /', '', (string) $checked['error']);
-                $left[] = array('name' => ws_ai_new_called($change), 'why' => $why, 'said' => ws_ai_new_labelled($why, ws_change_types()[(string) $change['type']] ?? array(), (string) $change['type']));
+                $left[$key] = array('name' => ws_ai_new_called($change), 'why' => $why, 'said' => ws_ai_new_labelled($why, ws_change_types()[(string) $change['type']] ?? array(), (string) $change['type']));
                 continue;
             }
 
@@ -513,9 +515,14 @@ function ws_ai_new_settle($row, $state)
         }
 
         $proposals['changes'] = $kept;
+
+        // What it would have taken the place of stays (change_twins.php).
+        foreach ($left as $key => $one) {
+            $left[$key]['stays'] = ws_change_twins_left_told(array('proposals' => $proposals) + $state, $key);
+        }
     }
 
-    return array('proposals' => $proposals, 'left' => $left, 'twins' => $twins, 'cards' => ws_ai_new_cards($proposals));
+    return array('proposals' => $proposals, 'left' => array_values($left), 'twins' => $twins, 'cards' => ws_ai_new_cards($proposals));
 }
 
 /**
@@ -608,7 +615,7 @@ function ws_ai_new_told($said, $settled, $refused)
     $lines = array();
 
     foreach ($settled['left'] as $one) {
-        $lines[] = '- ' . $one['name'] . ' is not kept: ' . $one['why'];
+        $lines[] = '- ' . $one['name'] . ' is not kept: ' . $one['why'] . ($one['stays'] ?? '');
     }
 
     if (!$lines && !(($said !== null) && ((int) $said > $cards)) && !(($said === null) && $refused && ($cards === 0))) {
@@ -716,6 +723,8 @@ function ws_ai_new_agreed($row, $state, $text, $said = null, $settled = null)
  */
 function ws_ai_new_final_told($settled, $refused)
 {
+    $stays = implode('', array_column($settled['left'], 'stays'));
+
     if ((int) $settled['cards'] > 0) {
         $names = array();
 
@@ -728,8 +737,8 @@ function ws_ai_new_final_told($settled, $refused)
         }
 
         return ' ' . (int) $settled['cards'] . ' proposals are shown under your answer and nothing else' . ($names ? ': ' . implode(', ', $names) : '')
-            . '. Say that you propose them, never that they are done, and name no other card.';
+            . '. Say that you propose them, never that they are done, and name no other card.' . $stays;
     }
 
-    return ($settled['left'] || $refused) ? ' No proposal of yours is kept and none is shown under your answer: never say that one is.' : '';
+    return ($settled['left'] || $refused) ? ' No proposal of yours is kept and none is shown under your answer: never say that one is.' . $stays : '';
 }

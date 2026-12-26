@@ -2211,6 +2211,8 @@ function ws_ai_step($row)
 
         if (isset($result['error']) && in_array($name, array('propose_task', 'propose_change', 'propose_bulk_change'), true)) {
             $state['propose_refused'] = 1;
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+            $result['error'] .= ws_change_twins_refused_told($row, $state, (array) $call['args']);
         }
 
         // A request asked in a person's talk shows each call on its work
@@ -3981,7 +3983,14 @@ function ws_ai_propose_change($row, &$state, $args)
     if (!empty($args['chain'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain.php');
 
-        return ws_ai_propose_chain($row, $state, $args);
+        $told = ws_ai_propose_chain($row, $state, $args);
+
+        if (isset($told['note'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+            $told['note'] .= ws_change_twins_chain_told($row, $state);
+        }
+
+        return $told;
     }
 
     $types = ws_change_types();
@@ -4208,7 +4217,7 @@ function ws_ai_propose_change($row, &$state, $args)
         'note' => 'Proposed, not done: it is shown under your answer and the person who asked applies it. '
             . ((((int) ($row['task_id'] ?? 0) > 0) || ((int) ($row['assist_job_id'] ?? 0) > 0) || in_array('task', ws_ai_new_names($state['proposals']), true)) ? '' : 'Before you answer: if the request also asks for a task, call propose_task for it now - a task only written in the answer cannot be opened. ')
             . 'Then call answer, saying that you propose it.'
-            . ws_change_twins_told($row, $checked['ok'] ? $checked['rows'] : array())
+            . ws_change_twins_told($row, $checked['ok'] ? $checked['rows'] : array(), $state, $key)
             . (($new !== '') ? ws_ai_new_told_name($new) : '')
             . ((!$checked['ok'] && ($action === 'create')) ? ' Still missing for the new record: ' . preg_replace('/^changes\[0\]: /', '', $checked['error']) : '')
             . (!empty($waits) ? ' Still missing for this change, call propose_change for it now: ' . implode(', ', $waits) . '.' : ''),
@@ -4302,8 +4311,9 @@ function ws_ai_propose_bulk($row, &$state, $args)
             . ' instead (load_tools brings it when you do not have it), unless you proposed it that way already in this answer: then its card stands and nothing more is needed.');
     }
 
-    $told = ws_change_twins_told($row, array(array('type' => $bulk['type'], 'action' => 'bulk', 'record_id' => 0, 'fields' => $checked['spec'])));
-    $state['proposals']['changes']['bulk:' . count((array) ($state['proposals']['changes'] ?? array()))] = array(
+    $key = 'bulk:' . count((array) ($state['proposals']['changes'] ?? array()));
+    $told = ws_change_twins_told($row, array(array('type' => $bulk['type'], 'action' => 'bulk', 'record_id' => 0, 'fields' => $checked['spec'])), $state, $key);
+    $state['proposals']['changes'][$key] = array(
         'type'   => $bulk['type'],
         'action' => 'bulk',
         'bulk'   => $bulk,
@@ -4379,18 +4389,19 @@ function ws_ai_propose_task(&$state, $args, $row = array())
         'ok'        => true,
         'assignees' => ($checked['rows'][0]['assignees'] !== '') ? $checked['rows'][0]['assignees'] : 'nobody (only members of the team can be given a task)',
         'note'      => 'Proposed, not opened: it is shown under your answer and somebody in the channel opens it with one click. Next: whatever else the request asks for, then answer.' . ws_ai_new_told_name($args['new'])
-            . ws_ai_task_twins_told($row, $checked['rows'][0]),
+            . ws_ai_task_twins_told($row, $checked['rows'][0], $state),
     );
 }
 
 /**
  * ws_change_twins_told() for a task proposed with propose_task.
  *
- * @param array $row  the request
- * @param array $task ws_ai_drafts_input() row
+ * @param array $row   the request
+ * @param array $task  ws_ai_drafts_input() row
+ * @param array $state the conversation, by reference
  * @return string
  */
-function ws_ai_task_twins_told($row, $task)
+function ws_ai_task_twins_told($row, $task, &$state)
 {
     if (!$row) {
         return '';
@@ -4400,7 +4411,7 @@ function ws_ai_task_twins_told($row, $task)
     $draft = ws_change_twin_draft(array('task_id' => 0) + $task);
 
     return ws_change_twins_told($row, array(array('type' => 'task', 'action' => 'create', 'record_id' => 0,
-        'fields' => json_decode($draft['fields'], true), 'again' => !empty($task['again']))));
+        'fields' => json_decode($draft['fields'], true), 'again' => !empty($task['again']))), $state, 'draft:' . (string) ($task['new'] ?? ''));
 }
 
 /**

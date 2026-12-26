@@ -844,43 +844,282 @@ function ws_change_twins_done($row, $record_id = 0)
    --------------------------------------------------------------------------- */
 
 /**
+ * The waiting cards of earlier answers a request's proposals are laid
+ * against, as ws_change_twins_stored() will find them: none for a job, whose
+ * proposals take no card's place.
+ *
+ * @param array    $request the ws_ai_requests row
+ * @param string[] $types   record kinds
+ * @return array handle (c12, t5) => row, oldest first
+ */
+function ws_change_twins_before($request, $types)
+{
+    if ((int) ($request['assist_job_id'] ?? 0) > 0) {
+        return array();
+    }
+
+    $out = array();
+
+    foreach (ws_change_twins_open(ws_change_twins_place($request), $types) as $row) {
+        if (!$row['app'] && ((int) $row['request_id'] < (int) $request['id']) && ((int) $row['requested_by'] === (int) $request['requested_by'])) {
+            $out[(empty($row['draft']) ? 'c' : 't') . (int) $row['id']] = $row;
+        }
+    }
+
+    return array_reverse($out, true);
+}
+
+/**
+ * A request with the channel its cards will stand in: a note's stand in the
+ * asker's talk, every other request's where it was asked.
+ *
+ * @param array $request
+ * @return array
+ */
+function ws_change_twins_place($request)
+{
+    return (((int) ($request['note_id'] ?? 0) > 0) ? array('channel_id' => ws_ai_request_channel_id($request)) : array()) + (array) $request;
+}
+
+/**
+ * What the proposals of an answer take from the waiting cards of earlier
+ * ones, over the whole answer. Pure.
+ *
+ * @param array  $state  twins: proposal key => handle => keys of the card's
+ *                       parts (ws_change_twins_told()); proposals
+ * @param string $except the key of a proposal left out of the count
+ * @return array handle => keys
+ */
+function ws_change_twins_held($state, $except = '')
+{
+    $kept = (array) ($state['proposals']['changes'] ?? array());
+    $out = array();
+
+    foreach ((array) ($state['proposals']['tasks'] ?? array()) as $task) {
+        $kept['draft:' . (string) ($task['new'] ?? '')] = $task;
+    }
+
+    foreach (array_intersect_key((array) ($state['twins'] ?? array()), $kept) as $key => $cards) {
+        foreach (((string) $key === (string) $except) ? array() : (array) $cards as $handle => $keys) {
+            $out[$handle] = array_values(array_unique(array_merge($out[$handle] ?? array(), (array) $keys)));
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The cards a proposal of the answer corrects by their handle (`replaces`,
+ * change_new.php), which close whole; only a person's talk has handles.
+ *
+ * @param array $request
+ * @param array $state proposals
+ * @return array handle => true
+ */
+function ws_change_twins_corrected($request, $state)
+{
+    $out = array();
+
+    foreach (array_merge((array) ($state['proposals']['tasks'] ?? array()), array_values((array) ($state['proposals']['changes'] ?? array()))) as $one) {
+        if (is_scalar($one['replaces'] ?? null)) {
+            $out[strtolower(trim((string) $one['replaces']))] = true;
+        }
+    }
+
+    $channel = $out ? ws_channel((int) (ws_change_twins_place($request)['channel_id'] ?? 0)) : null;
+
+    return ($channel && ws_channel_is_assistant_talk($channel)) ? $out : array();
+}
+
+/**
+ * Handles in one line. Pure.
+ *
+ * @param string[] $cards
+ * @return string
+ */
+function ws_change_twins_listed($cards)
+{
+    return implode(', ', array_slice($cards, 0, 10)) . ((count($cards) > 10) ? ' and ' . (count($cards) - 10) . ' more' : '');
+}
+
+/**
  * What an assistant is told of a proposal it just made: that its card stands,
- * and which waiting card of an earlier answer it takes the place of.
+ * and what happens to the waiting cards of earlier answers it does the work
+ * of. They change as the answer is stored (ws_change_twins_stored()), so the
+ * words are bound to that: until then nothing of them is gone. A bulk card's
+ * rows are counted over every proposal of the answer.
  *
  * @param array   $request the ws_ai_requests row
  * @param array[] $rows    ws_changes_input() rows, or a proposed task's own
  *                         fields as a new task
+ * @param array   $state   the conversation, by reference: proposals, twins
+ * @param string  $key     the proposal's key in the state; draft:<name> for a
+ *                         proposed task
  * @return string English, as every tool answer is
  */
-function ws_change_twins_told($request, $rows)
+function ws_change_twins_told($request, $rows, &$state = array(), $key = '')
 {
     $out = ' One card stands for it now: do not propose the same again, neither with this tool nor with another.';
-    $request = array('channel_id' => ws_ai_request_channel_id($request)) + (array) $request;
     $new = array();
     $types = array();
 
     foreach ($rows as $row) {
-        $row = ws_change_twin_row($row, $request);
+        $row = ws_change_twin_row($row, ws_change_twins_place($request));
         $types[] = $row['record_type'];
         $new = array_merge($new, $row['again'] ? array() : array_values(ws_change_twin_parts($row)));
     }
 
-    $cards = array();
+    unset($state['twins'][$key]);
+    $held = ws_change_twins_held($state);
+    $corrected = $new ? ws_change_twins_corrected($request, $state) : array();
+    $took = array();
+    $closes = array();
+    $loses = array();
 
-    foreach ($new ? ws_change_twins_open($request, $types) : array() as $other) {
-        if ($other['app'] || ((int) $other['request_id'] === (int) $request['id']) || ((int) $other['requested_by'] !== (int) $request['requested_by'])) {
-            continue;
-        }
-
+    foreach ($new ? ws_change_twins_before($request, $types) : array() as $handle => $other) {
         $parts = ws_change_twin_parts($other);
         $hits = ws_change_twin_hits($parts, $new, false);
 
-        if ($hits && !ws_change_twin_named_by($other)) {
-            $cards[] = (empty($other['draft']) ? 'c' : 't') . (int) $other['id'] . ((count($hits) < count($parts)) ? ' (' . count($hits) . ' of its rows)' : '');
+        if (!$hits || (!isset($corrected[$handle]) && ws_change_twin_named_by($other))) {
+            continue;
+        }
+
+        $took[$handle] = array_keys($hits);
+        // Without the rows decided since an earlier proposal of the answer.
+        $gone = array_intersect_key($parts, $hits + array_flip($held[$handle] ?? array()));
+
+        if (isset($corrected[$handle]) || (count($gone) === count($parts))) {
+            $closes[] = $handle;
+        } elseif (ws_change_twin_without($other, array_keys($gone), false) !== null) {
+            $left = count($parts) - count($gone);
+            $loses[] = $handle . ' loses ' . count($gone) . ' of its rows to this answer and still waits with the other ' . $left;
         }
     }
 
-    return $out . ($cards ? ' It repeats what waits on ' . implode(', ', array_slice($cards, 0, 5)) . ' of an earlier answer: yours takes that place, so speak of one card. Only when the request asks for one more equal record, send again true.' : '');
+    if ($took) {
+        $state['twins'][$key] = $took;
+    }
+
+    if (!$closes && !$loses) {
+        return $out;
+    }
+
+    return $out . ' It repeats what waits from an earlier answer. The moment your answer is sent with this card under it, this happens by itself: '
+        . implode('; ', array_merge($closes ? array(ws_change_twins_listed($closes) . ((count($closes) > 1) ? ' close' : ' closes') . ' as a whole, marked "Replaced"') : array(), array_slice($loses, 0, 10)))
+        . '. The person has nothing to do for it. So speak of the new card'
+        . ($closes ? ', and never write that ' . ws_change_twins_listed($closes) . ' still ' . ((count($closes) > 1) ? 'wait' : 'waits') . ', must not be applied or must be removed' : '') . '.'
+        . (in_array('create', array_column($new, 'do'), true) ? ' Only when the request asks for one more equal record, send again true.' : '');
+}
+
+/**
+ * What an assistant is told of a chain that repeats a waiting card: a chain
+ * takes no card's place (ws_change_twins_open()), so both wait.
+ *
+ * @param array $request
+ * @param array $state proposals (the chain among them), twins
+ * @return string '' when nothing is repeated
+ */
+function ws_change_twins_chain_told($request, $state)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    $new = array();
+
+    // The steps as they are kept (ws_ai_chain_steps()): a step on a record
+    // another step makes has no id yet and repeats nothing.
+    foreach ((array) ($state['proposals']['changes']['chain']['chain'] ?? array()) as $step) {
+        $fields = array();
+
+        foreach ((array) $step['fields'] as $name => $value) {
+            $fields[] = array('name' => ws_change_field_key($step['type'], (string) $name), 'to' => $value);
+        }
+
+        $new = array_merge($new, array_values(ws_change_twin_parts(ws_change_twin_row(
+            array('type' => $step['type'], 'action' => $step['action'], 'record_id' => (int) ($step['id'] ?? 0), 'fields' => $fields), ws_change_twins_place($request)))));
+    }
+
+    $cards = array();
+
+    foreach (array_diff_key(ws_change_twins_before($request, array_column($new, 'type')), ws_change_twins_held($state)) as $handle => $other) {
+        if (ws_change_twin_hits(ws_change_twin_parts($other), $new, false)) {
+            $cards[] = $handle;
+        }
+    }
+
+    return $cards ? ' A step repeats what waits on ' . ws_change_twins_listed($cards) . ' of an earlier answer. Steps in order take no card\'s place, so that still waits beside them: say so.' : '';
+}
+
+/**
+ * What an assistant is told of a proposal that is no longer kept: the waiting
+ * cards it would have taken the place of stay as they are, unless another
+ * proposal of the answer does the same to them. Pure.
+ *
+ * @param array  $state proposals, twins
+ * @param string $key   the proposal's key
+ * @return string '' when it touched none
+ */
+function ws_change_twins_left_told($state, $key)
+{
+    $cards = array_keys(array_diff_key((array) ($state['twins'][$key] ?? array()), ws_change_twins_held($state, $key)));
+
+    return $cards ? ' It takes no card\'s place then: ' . ws_change_twins_listed($cards) . ' of an earlier answer still ' . ((count($cards) > 1) ? 'wait as they are' : 'waits as it is') . '.' : '';
+}
+
+/**
+ * What an assistant is told beside a refusal: the waiting cards of earlier
+ * answers for the records the call names stay as they are. Read from the call
+ * as it was sent, since a refused one has no checked rows.
+ *
+ * @param array $request
+ * @param array $state proposals, twins
+ * @param array $args  of propose_change, propose_bulk_change or propose_task
+ * @return string '' when none waits
+ */
+function ws_change_twins_refused_told($request, $state, $args)
+{
+    $read = function ($value) {
+        $value = is_string($value) ? (json_decode($value, true) ?? preg_split('/[\s,;]+/', $value, -1, PREG_SPLIT_NO_EMPTY)) : $value;
+
+        return is_array($value) ? $value : array($value);
+    };
+    $word = function ($name, $else) use ($args) {
+        return (is_scalar($args[$name] ?? null) && (trim((string) $args[$name]) !== '')) ? strtolower(trim((string) $args[$name])) : $else;
+    };
+    $type = $word('type', 'task');
+    $do = $word('action', isset($args['type']) ? 'update' : 'create');
+    $ids = array_merge(array($args['id'] ?? 0), $read($args['ids'] ?? array()), array_keys($read($args['values'] ?? array())));
+    $names = array($args['title'] ?? '', $args['value'] ?? '');
+
+    foreach (array_merge($read($args['rows'] ?? array()), array($read($args['fields'] ?? array()))) as $row) {
+        $row = is_array($row) ? $row : array();
+        $ids[] = $row['id'] ?? 0;
+        $names = array_merge($names, array_values($row));
+    }
+
+    $ids = array_filter(array_map('intval', array_filter($ids, 'is_scalar')));
+    $names = array_filter(array_map('ws_change_twin_fold', array_filter($names, 'is_scalar')), 'strlen');
+    $cards = array();
+
+    // A product's stock is a kind of its own (ws_ai_propose_change()).
+    foreach (array_diff_key(ws_change_twins_before($request, array($type, ($type === 'product') ? 'stock' : '')), ws_change_twins_held($state)) as $handle => $other) {
+        $kind = ws_change_types()[(string) $other['record_type']] ?? array();
+
+        foreach (ws_change_twin_parts($other) as $part) {
+            $called = array();
+
+            foreach ($part['values'] as $name => $value) {
+                if (($name === (ws_change_twin_codes()[$part['type']] ?? '')) || in_array(ws_change_field($kind, (string) $name)[3] ?? '', (array) ($kind['names'] ?? array()), true)) {
+                    $called[] = ws_change_twin_fold($value);
+                }
+            }
+
+            if (($part['do'] === $do) && (($do === 'create') ? array_intersect($called, $names) : in_array($part['id'], $ids, true))) {
+                $cards[] = $handle;
+                break;
+            }
+        }
+    }
+
+    return $cards ? ' Nothing of this call is kept, so it takes no card\'s place: ' . ws_change_twins_listed($cards) . ' of an earlier answer still ' . ((count($cards) > 1) ? 'wait as they are' : 'waits as it is') . '.' : '';
 }
 
 /**

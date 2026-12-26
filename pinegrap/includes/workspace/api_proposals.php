@@ -84,7 +84,7 @@ function ws_api_changes_param($applier, $required = false, $scheduled = false, $
     if (!$scheduled && !$brief) {
         $param['of']['replaces'] = 'string';
         $param['of']['again'] = 'boolean';
-        $param['description'] .= ' replaces: in an answer in the person\'s own talk, the handle of a waiting card of an earlier answer that this corrects (c12, t5); that card is set aside, and the changes that named it close with it. One job is one card: a new record, or the fields of a record, that a waiting card of an earlier answer to the same person holds takes that card\'s place by itself, and one record is never sent as a bulk change (422). again: true for a new record the person asked for once more, equal to one that waits: both cards stay.';
+        $param['description'] .= ' replaces: in an answer in the person\'s own talk, the handle of a waiting card of an earlier answer that this corrects (c12, t5); that card is set aside, and the changes that named it close with it. One job is one card: a new record, or the fields of a record, that a waiting card of an earlier answer to the same person holds takes that card\'s place by itself as the answer is stored (the older card closes as Replaced; a bulk card loses only the rows held here and closes with its last), so never write that it still waits or has to be removed, and one record is never sent as a bulk change (422). again: true for a new record the person asked for once more, equal to one that waits: both cards stay.';
     }
 
     // A flow runs in the name of whoever publishes it, so an application
