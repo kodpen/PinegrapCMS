@@ -325,3 +325,25 @@ function test_workspace_flow_box_an_inbox_line_quotes()
 	$job = ws_flow_box_records_graph(array('job' => array('assist', array())));
 	pg_assert_same(false, strpos(ws_flow_notice_scoped($told, $run, $job, array('node_id' => 'job') + $failed, $without), 'q@example.com'));
 }
+
+// A condition's sentence names the record its field is compared with too.
+function test_workspace_flow_box_condition_on_a_field_that_points_at_a_record()
+{
+	$rule = array('type' => 'record', 'record' => 'product', 'id' => 3, 'op' => 'eq', 'value' => '4');
+	$pointing = '';
+
+	foreach (ws_scheduled_record_types() as $type => $info) {
+		foreach (array_keys($info['fields']) as $field) {
+			$kind = ws_change_names_kind($type, $field);
+
+			if (($kind !== '') && !ws_change_kind_read($kind, array(ws_change_own_scope(ws_change_types()[$type])))) {
+				$pointing = $kind;
+				$reads = ws_flow_box_reads('condition', array('rule' => array('record' => $type, 'field' => $field) + $rule));
+				pg_assert_true(in_array($kind, $reads, true) && (count($reads) === 2), $type . ' ' . $field);
+			}
+		}
+	}
+
+	pg_assert_true($pointing !== '', 'a field that points at another kind');
+	pg_assert_same(array('product'), ws_flow_box_reads('condition', array('rule' => array('field' => 'name') + $rule)));
+}

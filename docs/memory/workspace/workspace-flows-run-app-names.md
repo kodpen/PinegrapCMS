@@ -17,7 +17,7 @@ description: "What an application reads of a flow run's boxes (ws_flow_steps_as_
 ## Which record is a run about?
 - The one of its context (`ws_flow_run_reads()`): the event's, the event's chosen form or contact group, the customer who stopped ordering, the contact it was started for. Without a run the graph's start box tells it. A mention, a failed run's sentence and a context that cannot be read may name any record, so no single scope opens them.
 - The assistant's box names its records itself as it is read (`ws_assist_steps_as_read()`); its summary is passed on only where every record its result lists is read.
-- A change box asks the scope of its record and of every kind its fields point at.
+- A change box and a condition ask the scope of their record and of the kinds their fields point at.
 
 ## What of the line “Scheduled action “…” was skipped: …” in a channel?
 - What the steps said is told with the scopes that read every record the action may name; else the line ends after how it went, its name kept (`ws_scheduled_lines_as_read()`, `scheduled_lines.php`: `ws_rows_as_read()`, `ws_change_scoped_message()`, the API's message lists). The stored line never changes, and the search follows what is read.

@@ -154,7 +154,10 @@ function ws_flow_box_reads($kind, $config)
                     $record = (string) ($rule['record'] ?? '');
                     $tag = (string) (ws_scheduled_record_types()[$record]['tag'] ?? '');
 
-                    return array(($tag !== '') ? $tag : $record);
+                    // The value it is compared with may be another record.
+                    $points = ws_change_names_kind($record, (string) ($rule['field'] ?? ''));
+
+                    return array_merge(array(($tag !== '') ? $tag : $record), ($points !== '') ? array($points) : array());
             }
 
             return array('');
