@@ -1521,7 +1521,8 @@ if (pg_privacy_rules_due()) {
     $privacy_rules_changed = 0;
 
     foreach ($privacy_rules as $privacy_rule_counts) {
-        $privacy_rules_changed += (int) $privacy_rule_counts['changed'];
+        // A rule that counts by kind writes its own line when its pass is through.
+        $privacy_rules_changed += empty($privacy_rule_counts['kinds']) ? (int) $privacy_rule_counts['changed'] : 0;
     }
 
     if ($privacy_rules_changed > 0) {

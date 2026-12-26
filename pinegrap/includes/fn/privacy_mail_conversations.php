@@ -644,6 +644,8 @@ function _pg_privacy_mail_files_delete(array $file_ids)
         return;
     }
 
+    // The versions of a picture live in the picture files.
+    pg_picture_load();
     pg_cloudflare_note_files(array_column($gone, 'id'));
     pg_record_files_delete($gone);
 
