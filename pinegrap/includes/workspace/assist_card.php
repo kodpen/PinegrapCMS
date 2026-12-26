@@ -70,9 +70,10 @@ function ws_assist_card_state($job, $items)
  * @param string $state   ws_assist_card_state()
  * @param string $outcome the job's
  * @param array  $counts  ws_assist_counts()
+ * @param bool   $made    the job proposed nothing: what it did is what it made
  * @return array label, tone
  */
-function ws_assist_card_pill($state, $outcome, $counts)
+function ws_assist_card_pill($state, $outcome, $counts, $made = false)
 {
     switch ($state) {
         case 'working':
@@ -92,6 +93,10 @@ function ws_assist_card_pill($state, $outcome, $counts)
 
         case 'unfinished':
             return array('label' => lang('Left unfinished'), 'tone' => 'amber');
+    }
+
+    if (($outcome === 'changed') && $made) {
+        return array('label' => lang('Made'), 'tone' => 'teal');
     }
 
     if ($outcome === 'changed') {
@@ -204,6 +209,9 @@ function ws_assist_card_stop_reason($log, $name = '')
         case 'changes':
             return lang('The job reached its limit of changes.');
 
+        case 'made':
+            return lang('The job reached its limit of made things.');
+
         case 'tokens':
             return lang('The assistant\'s tokens ran out.');
 
@@ -271,7 +279,7 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         'job_id'    => (int) $job['id'],
         'state'     => $state,
         'title'     => ((string) ($config['box_title'] ?? '') !== '') ? (string) $config['box_title'] : lang('Complete with an assistant'),
-        'pill'      => ws_assist_card_pill($state, (string) ($job['outcome'] ?? ''), $counts),
+        'pill'      => ws_assist_card_pill($state, (string) ($job['outcome'] ?? ''), $counts, (int) ($job['proposed'] ?? 1) === 0),
         'progress'  => null,
         'line'      => '',
         'rows'      => array(),
@@ -646,6 +654,11 @@ function ws_assist_card_html($card)
         $html .= '<p class="pg-text-2 ws-assist-line">' . h($card['line']) . '</p>';
     }
 
+    // The pictures and designs it made (assist_making.php).
+    if (!empty($card['made'])) {
+        $html .= ws_assist_made_html($card['made'], (string) ($card['base'] ?? ''));
+    }
+
     if (!empty($card['rows'])) {
         $html .= '<div class="ws-assist-rows" role="list">';
 
@@ -831,6 +844,18 @@ function ws_assist_cards_map($viewer, $ids, $changes)
 
     $now = time();
     $out = array();
+    $made = array();
+
+    // The files every card's job made, by the reader's right on each
+    // (assist_making.php).
+    foreach ($jobs as $job) {
+        if (strpos((string) $job['config'], '"made":[{') !== false) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
+            $made[(int) $job['id']] = json_decode((string) $job['config'], true);
+        }
+    }
+
+    $made = $made ? ws_assist_made_rows($viewer, $made) : array();
 
     foreach ($jobs as $job) {
         $message_id = (int) $job['message_id'];
@@ -862,6 +887,12 @@ function ws_assist_cards_map($viewer, $ids, $changes)
         $card = function_exists('ws_assist_checks_card') ? ws_assist_checks_card($card, $job, $items[(int) $job['id']] ?? array(), $proposed[(int) $job['id']] ?? array()) : $card;
         $card['rule'] = ws_assist_notes_card_rule($viewer, $job, $card['state']);
         $config = json_decode((string) $job['config'], true);
+
+        // A working card that shows no progress keeps to its line and Stop.
+        if (isset($made[(int) $job['id']]) && (($card['state'] !== 'working') || ws_assist_job_settings($job)['live'])) {
+            $card['made'] = $made[(int) $job['id']];
+            $card['base'] = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
+        }
 
         $out[$message_id] = array(
             'job_id'  => (int) $job['id'],

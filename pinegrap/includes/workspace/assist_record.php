@@ -39,6 +39,7 @@ function ws_assist_record_tile($kind, $values)
         'memory_read' => array('bi-bookmark', ''),
         'record_read' => array('bi-journal-text', ''),
         'looked'      => array('bi-search', ''),
+        'made'        => array('bi-image', 'teal'),
         'skipped'     => array('bi-skip-forward', ''),
         'proposed'    => array('bi-pencil', 'amber'),
         'rule'        => array('bi-bookmark-check', ''),
@@ -170,6 +171,14 @@ function ws_assist_record_sentence($line, $context)
 
             return array('text' => lang('Looked up'), 'detail' => ws_assist_reading_detail($values, (string) (($context['names'] ?? array())[(int) ($values['by'] ?? 0)] ?? '')));
 
+        // A picture or a design (assist_making.php): its name stays with the
+        // card, which asks the reader's right on the file.
+        case 'made':
+            $detail[] = ((string) ($values['thing'] ?? '') === 'design') ? lang('Design') : lang('Picture');
+            $detail[] = (string) ($values['id'] ?? '');
+
+            return array('text' => $place . (empty($values['changed']) ? lang('Made') : lang('Made thing changed')), 'detail' => $detail);
+
         case 'skipped':
             return array('text' => $place . lang('Skipped'), 'detail' => array(lang('not changed since the last look')));
 
@@ -196,6 +205,15 @@ function ws_assist_record_sentence($line, $context)
 
         case 'refused':
             $action = (string) ($values['action'] ?? '');
+
+            // A making tool names no record (assist_making.php).
+            if (in_array((string) ($values['tool'] ?? ''), array('made_folder', 'find_photos', 'draw_picture', 'draw_canvas', 'read_canvas', 'edit_canvas'), true)) {
+                return array('text' => lang('Outside its permission'), 'detail' => array(
+                    ((string) $values['tool'] === 'made_folder') ? lang('wanted to save a file where the person the flow runs for may not') : lang('wanted to make a picture or a design'),
+                    lang('not done'),
+                ));
+            }
+
             // A reading that is no record is named by what it reads.
             if (isset($values['reading'])) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
@@ -625,7 +643,7 @@ function ws_assist_record_data($job, $items, $changes, $reader, $now)
         'job_id'   => (int) $job['id'],
         'state'    => $state,
         'outcome'  => (string) ($job['outcome'] ?? ''),
-        'pill'     => ws_assist_card_pill($state, (string) ($job['outcome'] ?? ''), $counts),
+        'pill'     => ws_assist_card_pill($state, (string) ($job['outcome'] ?? ''), $counts, (int) ($job['proposed'] ?? 1) === 0),
         'title'    => (string) ($reader['assistant'] ?? ''),
         'figures'  => array(
             array('key' => 'looked', 'label' => lang('looked at'), 'value' => $number((int) $counts['looked'] + (int) $counts['skipped'])),

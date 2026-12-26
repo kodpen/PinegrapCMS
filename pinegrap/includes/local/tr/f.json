@@ -537,6 +537,7 @@
     "Files are still arriving, {var:1} is waiting": "Dosyalar hâlâ geliyor, {var:1} bekliyor",
     "Files are stored under Import / this name in the file manager, keeping the project's folders.": "Dosyalar, dosya yöneticisinde Import / bu ad altında, projenin klasör yapısı korunarak saklanır.",
     "Files can be kept once the software update has been run.": "Dosyalar yazılım güncellemesi çalıştırıldıktan sonra saklanabilir.",
+    "Files cannot be saved in this folder.": "Bu klasöre dosya kaydedilemiyor.",
     "Files cannot be uploaded here.": "Buraya dosya yüklenemez.",
     "Files copied to backup directory. Copying layouts, please wait...": "Dosyalar yedekleme dizinine kopyalandı. Düzenler kopyalanıyor, lütfen bekleyin...",
     "Files differ from the release": "Dosyalar sürümden farklı",

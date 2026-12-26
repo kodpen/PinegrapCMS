@@ -36,6 +36,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 /**
@@ -55,7 +56,7 @@ function assistant_windows_load()
 		'ws_report_ai_offered', 'ws_canvas_ai_offered', 'ws_page_ai_offered', 'pg_design_ai_tools_allowed', 'ws_flow_ai_offered', 'ws_scheduled_draft_ai_offered',
 		'ws_ai_channel_of_request', 'ws_ai_channel_tools', 'ws_ai_allowance_offered', 'ws_ai_allowance_tools', 'ws_ai_feedback_tools',
 		'ws_ai_own_plans_offered', 'ws_ai_own_plans_tools', 'ws_ai_screen_offered', 'ws_ai_screen_tools', 'ws_ai_request_channel',
-		'ws_assist_job_tools', 'ws_assist_reading_tools', 'ws_assist_reading_kinds', 'ws_ai_module_reads_offered', 'ws_ai_reads_offered',
+		'ws_assist_job_tools', 'ws_assist_reading_tools', 'ws_assist_reading_kinds', 'ws_assist_making_tools', 'ws_ai_module_reads_offered', 'ws_ai_reads_offered',
 		'ws_assistant_window_of', 'ws_ai_tool_run', 'ws_canvas_ai_drawing_tools', 'ws_canvas_design3d_tools', 'pg_picture_drawing_3d_tools');
 
 	$answers = array(
@@ -79,7 +80,7 @@ function assistant_windows_load()
 		'ws_assist_job'                => 'return array("id" => 4, "actor_id" => 3, "assistant" => "ai");',
 		'ws_assist_job_settings'       => 'return array("areas" => array_fill_keys(array_keys(ws_assist_areas()), "propose"), "tier3" => true);',
 		'ws_assist_site_settings'      => 'return array("outside" => "all", "ceiling" => "apply", "never" => array());',
-		'ws_assist_gate'               => 'return "read";',
+		'ws_assist_gate'               => 'return (func_get_arg(2) === "make") ? "propose" : "read";',
 		'ws_assist_tool_run'           => 'return null;',
 	);
 

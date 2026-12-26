@@ -98,6 +98,7 @@ function test_workspace_flow_assist_card_states()
 	pg_assert_same(array('label' => '3 proposals · 1 question', 'tone' => 'amber'), ws_assist_card_pill('waiting', '', array('pending' => 3, 'questions' => 1)));
 	pg_assert_same(array('label' => '1 proposal', 'tone' => 'amber'), ws_assist_card_pill('waiting', '', array('pending' => 1, 'questions' => 0)));
 	pg_assert_same(array('label' => '5 changes applied', 'tone' => 'teal'), ws_assist_card_pill('done', 'changed', array('applied' => 5)));
+	pg_assert_same(array('label' => 'Made', 'tone' => 'teal'), ws_assist_card_pill('done', 'changed', array('applied' => 0), true), 'a job that only made things');
 	pg_assert_same(array('label' => 'Rejected', 'tone' => 'rose'), ws_assist_card_pill('done', 'rejected', array()));
 	pg_assert_same(array('label' => 'Nothing to do', 'tone' => 'gray'), ws_assist_card_pill('done', 'nothing', array()));
 	pg_assert_same(array('label' => 'Has a question', 'tone' => 'violet'), ws_assist_card_pill('done', 'question', array()));
