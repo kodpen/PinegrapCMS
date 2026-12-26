@@ -6,7 +6,7 @@ module: session_release
 
 ## Who loads includes/fn/session_release.php?
 - Neither `init.php` nor `functions.php`: each request that lets the session go loads it with `require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');` after `init.php`.
-- `address_suggest.php` (address suggestions of every address form), `places.php` (the typed address of the "Map of places" block), `place_coordinates.php` ("Find from the address", "Find missing coordinates"), `settings_pane.php` (Site Settings) and `includes/fn/list_import_run.php` (list imports).
+- `address_suggest.php` (address suggestions of every address form), `places.php` (the typed address of the "Map of places" block), `place_coordinates.php` ("Find from the address", "Find missing coordinates"), `settings_pane.php` (Site Settings), `translations_action.php` (a running translation, its CSV import: `translation-run-session-release.md`) and `includes/fn/list_import_run.php` (list imports).
 - `includes/fn/address_autocomplete.php` calls none of its functions: `pg_addr_session_settle()` writes the suggestion store back by itself, as the list asked for last must stay.
 - A new page that calls `pg_session_release()` or `pg_session_settle()` adds the same line.
 

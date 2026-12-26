@@ -55,11 +55,21 @@ if (!$translations_is_import && !$translations_is_export) {
     }
 }
 
+// The session as pg_session_release() wrote it, once a call let it go.
+$translations_session = null;
+
 /**
- * Answers and ends the request.
+ * Answers and ends the request. What a call that let the session go wrote
+ * into it afterwards is stored first.
  */
 function translations_respond($response)
 {
+    global $translations_session;
+
+    if ($translations_session !== null) {
+        pg_session_settle($translations_session);
+    }
+
     header('Content-Type: application/json; charset=utf-8');
     echo encode_json($response);
     exit;
@@ -193,6 +203,14 @@ if (!$translations_is_import && !$translations_is_export) {
     // the site's target languages.
     if (($language !== '') && (!pg_tr_language_row($language) || ($language === pg_tr_source_language()))) {
         translations_respond(array('status' => 'error', 'message' => lang('The language is not one of the site\'s target languages.')));
+    }
+
+    // These ask an engine, scan the site or follow one another without a
+    // pause, up to twenty seconds each: every other request of this browser
+    // would wait for the session until they answer.
+    if (in_array($action, array('update', 'retry', 'again', 'package', 'results', 'run'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+        $translations_session = pg_session_release();
     }
 
     switch ($action) {
@@ -759,14 +777,17 @@ if ($translations_form_action === 'glossary_save') {
 // ── the import: a posted file, written as reviewed translations, then back
 // to the screen with the counts ──
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+
 // A refused import keeps its tick for the dialog: sent again without it, the
 // file's machine translations would be written as reviewed. It keeps the
 // character set too, and the screen opens the dialog again for either.
-$import_refused = function ($field, $message) use ($liveform, $back) {
+$import_refused = function ($field, $message) use ($liveform, $back, &$translations_session) {
     $liveform->mark_error($field, $message);
     $liveform->assign_field_value('as_machine', empty($_POST['as_machine']) ? '0' : '1');
     $liveform->assign_field_value('encoding', pg_csv_set_posted('csv'));
     $liveform->assign_field_value('import_refused', $message);
+    pg_session_settle($translations_session);
     go($back);
 };
 
@@ -790,6 +811,9 @@ if (empty($_FILES['csv']) || !pg_sheet_import_file($_FILES['csv'])) {
 }
 
 $csv = (string) file_get_contents($_FILES['csv']['tmp_name']);
+
+// A long file takes seconds; its counts go into the session at the end.
+$translations_session = pg_session_release();
 $summary = pg_tr_csv_import($language, $csv, (int) $user['id'], !empty($_POST['as_machine']), pg_csv_set_posted('csv'));
 
 if ($summary['error'] !== '') {
@@ -817,4 +841,5 @@ if ($summary['problems']) {
     $liveform->add_error(implode('<br>', $shown));
 }
 
+pg_session_settle($translations_session);
 go($back);
