@@ -7804,6 +7804,7 @@ CREATE TABLE `ws_channel_members` (
 CREATE TABLE `ws_channel_memory` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `channel_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `user_id` int(10) unsigned NOT NULL DEFAULT 0,
   `project` varchar(80) NOT NULL DEFAULT '',
   `title` varchar(150) NOT NULL DEFAULT '',
   `text` text DEFAULT NULL,
@@ -7814,11 +7815,13 @@ CREATE TABLE `ws_channel_memory` (
   `author_id` int(10) unsigned NOT NULL DEFAULT 0,
   `updated_by_kind` enum('user','app') NOT NULL DEFAULT 'user',
   `updated_by_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `written_via` varchar(16) NOT NULL DEFAULT '',
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_channel` (`channel_id`,`pinned`,`updated_at`),
-  KEY `idx_expires` (`expires_at`)
+  KEY `idx_expires` (`expires_at`),
+  KEY `idx_user` (`user_id`,`pinned`,`updated_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `ws_channel_stages` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -8684,6 +8687,7 @@ CREATE TABLE `ws_profiles` (
   `meeting_url` varchar(500) DEFAULT NULL,
   `mail_pinned` tinyint(1) NOT NULL DEFAULT 0,
   `status` text DEFAULT NULL,
+  `assistant_memory` tinyint(3) unsigned NOT NULL DEFAULT 1,
   PRIMARY KEY (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `ws_reactions` (

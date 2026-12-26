@@ -11,7 +11,7 @@ module: privacy_workspace_names, privacy_names_left
 - Order: own lines and sessions, then channels (`last` 1), then guests (`last` 2): the lines and a channel's name are read from the guest's name, the rooms from the channel's tie. An erasure finished later finds the guests by the kept ids (docs/memory/core/privacy-erasure-can-be-finished.md).
 
 ## What is listed instead?
-- What people wrote or named: a channel's name, topic and summary, messages, forwards, voice transcripts, questions to the assistant, MCP calls, tasks and their notes, channel memory, blocked senders (the block goes on working), and guests of other rooms with exactly this name. Kinds: `pg_privacy_ws_names_left_kinds()`.
+- What people wrote or named: a channel's name, topic and summary, messages, forwards, voice transcripts, questions to the assistant, MCP calls, tasks and their notes, channel memory (never a person's own record, `workspace/channel-memory-kinds.md`), blocked senders (the block goes on working), and guests of other rooms with exactly this name. Kinds: `pg_privacy_ws_names_left_kinds()`.
 - "… left the channel: the account was deleted" outside the person's rooms is listed too: no id ties it to them.
 - The kinds are linked for Manager and above; a private channel is named by its number alone and opens only to its members.
 
