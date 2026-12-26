@@ -26,6 +26,9 @@ module: erp_settled
 - The invoice's Settlement table and the receipt's Allocations: the row keeps its filed date, the Amount is what stands, and each change is a line under it ("12/01/2026: $65.00 taken back"). One taken back whole stays in the list at 0 without a Remove button.
 - The question before Remove says that the books of its day are closed and on which day it is taken back (`erp_settlement_closed_note()`).
 
+## How does a deposit's statement show a part taken back?
+- On its own line and day, in words that say it was taken back from the invoice, not as a deposit set against it with an amount below 0. The deposit's own readers (`includes/erp/held_deposit.php`) read what stands, as every other.
+
 ## What is not done?
 - Xero and QuickBooks are not told of a change made after the receipt was sent: a job of its own.
 
