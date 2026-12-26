@@ -36,13 +36,15 @@ function test_touch_press_area_layer()
 	$rule = isset($match[2]) ? $match[2] : '';
 
 	foreach (array('.pg-icon-button', '.pg-list-table-sort', '.pg-gather-toggle', '.ws-side-toggle', '.ws-side-find', '.pg-switch',
-		'.pg-dash-btn', '.pg-dash-btn-sm', '.pg-dash-card-edit', '.pg-dash-card-period', '.pg-dash-personal-add') as $control) {
+		'.pg-dash-btn', '.pg-dash-btn-sm', '.pg-dash-card-edit', '.pg-dash-card-period', '.pg-dash-personal-add',
+		'.ws-channels-toggle', '.ws-direct-who', '.ws-head-faces') as $control) {
 		pg_assert_true(preg_match('/' . preg_quote($control, '/') . '(?![\w-])/', $list) === 1, $control . ' has the layer');
 	}
 
 	pg_assert_contains('height: max(100%, var(--pg-press, 44px));', $rule);
 	pg_assert_contains('width: 100%;', $rule, 'never over the control beside it');
 	pg_assert_contains('position: absolute;', $rule, 'out of the flow, so nothing moves');
+	pg_assert_contains(".ws-head-row > .ws-direct-heading {\n  overflow: visible;\n}", str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css')), 'the heading around a person\'s button does not cut its layer');
 }
 
 // The cross is drawn with a mask, which takes a layer out of reach: its room

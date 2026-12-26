@@ -4379,6 +4379,11 @@ body.workspace #header .pg-searchbar-kbd {
   background: var(--pg-tint-hover);
   color: var(--pg-fg-body);
 }
+/* A face keeps its box beside a long name in a flex row: the name gives
+   way, never the picture, or the circle is squeezed into an oval. */
+.avatar {
+  flex: none;
+}
 /* Avatars the size of the old 50px, 34px and 28px pictures (contacts list
    and order, dashboard Who is Online, Workspace settings). */
 .avatar.pg-avatar-50 {
@@ -4389,7 +4394,6 @@ body.workspace #header .pg-searchbar-kbd {
 }
 .avatar.pg-avatar-28 {
   --bs-avatar-size: 28px;
-  flex: 0 0 auto;
 }
 /* A login without a name in the address book: a rounded square, so the
    missing name shows (pg_avatar_markup()). */
@@ -17082,9 +17086,14 @@ b.ws-agent-card-anchor:focus-visible {
   min-width: 0;
   white-space: nowrap;
 }
-.ws-thread-source-line > b,
 .ws-thread-source-line > .ws-thread-source-time {
   flex-shrink: 0;
+}
+/* A long name gives way, never the time beside it. */
+.ws-thread-source-line > b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .ws-thread-source-snippet {
   flex: 1 1 auto;
@@ -17950,6 +17959,11 @@ html[data-bs-theme="dark"] .ws-group-icon {
   min-width: 0;
   margin: 0;
 }
+/* The name cuts itself; the heading would cut the finger's room of the
+   button in it (:where(.pg-icon-button, …)::before). */
+.ws-head-row > .ws-direct-heading {
+  overflow: visible;
+}
 .ws-direct-names .ws-head-name {
   font-weight: 600;
 }
@@ -18262,6 +18276,7 @@ html[data-bs-theme="dark"] .ws-group-icon {
    text colour. */
 .ws-head-icon {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
   width: 1.75rem;
@@ -44391,11 +44406,13 @@ select.pg-input:is([multiple], [size]:not([size="1"])) {
    where a row that scrolls would be made higher. */
 @media (pointer: coarse) {
   :where(.pg-icon-button, .pg-list-table-sort, .pg-gather-toggle, .ws-side-toggle, #ws-menu-side .ws-side-find,
+    .ws-channels-toggle, .ws-direct-who, .ws-head-faces,
     .pg-dash-btn, .pg-dash-btn-sm, .pg-dash-card-edit, .pg-dash-card-period, .pg-dash-brief-again,
     .pg-dash-card-more, .pg-dash-personal-add, .pg-dash-status-details, .pg-dash-queue-row > .btn, .pg-dash .pg-button-sm) {
     position: relative;
   }
   :where(.pg-icon-button, .pg-list-table-sort, .pg-gather-toggle, .ws-side-toggle, #ws-menu-side .ws-side-find, .pg-switch,
+    .ws-channels-toggle, .ws-direct-who, .ws-head-faces,
     .pg-dash-btn, .pg-dash-btn-sm, .pg-dash-card-edit, .pg-dash-card-period, .pg-dash-brief-again,
     .pg-dash-card-more, .pg-dash-personal-add, .pg-dash-status-details, .pg-dash-queue-row > .btn, .pg-dash .pg-button-sm)::before {
     content: "";
