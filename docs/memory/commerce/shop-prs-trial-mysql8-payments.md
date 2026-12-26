@@ -1,10 +1,11 @@
 ---
 name: shop-prs-trial-mysql8-payments
-description: Trial before the 2026.11.0 release, MySQL 8.0.46, part two (2026-12-26): five starter checkout layouts with a pretend PayPal, on-account payment, refused renewals; what was mended and not tried
+description: Trial before the 2026.11.0 release, MySQL 8.0.46, part two (2026-12-26): five starter checkout layouts with a pretend PayPal, on-account payment, refused renewals
 ---
 
 Part one (returns, form fees, erasure mail, yen prices, e-mail preferences):
-`shop-prs-trial-mysql8.md`.
+`shop-prs-trial-mysql8.md`. Part three (the Orders list, what was mended, what was
+not tried): `shop-prs-trial-mysql8-orders.md`.
 
 ## Did the five starter checkout layouts stand (#21166)?
 - Yes, with PayPal Checkout against a pretend service: express order, quote, donation, checkout preview, order preview. Cancelled: "The payment was cancelled.", the order stays incomplete, no mail. Paid on the second try: one order, one capture of the order's total, one receipt to the buyer and one to the shop. (confirmed 1, 2026-12-26)

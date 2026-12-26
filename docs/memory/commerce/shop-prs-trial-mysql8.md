@@ -1,7 +1,9 @@
 ---
 name: shop-prs-trial-mysql8
-description: A trial of what the shop's last PRs before 2026.11.0 named as not tried (2026-12-26, MySQL 8.0.46): what was walked, what stood, what was mended, what is still untried
+description: A trial of what the shop's last PRs before 2026.11.0 named as not tried (2026-12-26, MySQL 8.0.46), part one: returns, form fees, erasure mail, yen prices, e-mail preferences
 ---
+
+Checkouts and renewals: `shop-prs-trial-mysql8-payments.md`. Orders list, mended, not tried: `shop-prs-trial-mysql8-orders.md`.
 
 ## What was walked, and on which version?
 - The development code of 2026-12-26 (`80eb325b6`, open version 2026.11.0), PHP 8.6, MySQL 8.0.46 in its default strict mode, a sandbox shop with ERP on, two markets, Turkish and English.
