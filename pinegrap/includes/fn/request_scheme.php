@@ -30,9 +30,12 @@
  * So is the check of an address a visitor is sent back to
  * (pg_safe_redirect_path()), which the router asks without functions.php.
  *
+ * And whether a post comes from a page of the host it was sent to
+ * (pg_request_same_origin()).
+ *
  * Loaded by functions.php, and on its own by get_file.php, router.php, the
- * router's page cache module and prototype.php, which read the request
- * before functions.php. The peer check requires
+ * router's page cache module, form_values.php and prototype.php, which read
+ * the request before functions.php. The peer check requires
  * waf.php for the address matching and the Cloudflare ranges, when it is
  * asked and the firewall is not loaded yet (a script that loads functions.php
  * without init.php); that file is guarded and only defines. The parser needs
@@ -741,4 +744,39 @@ function pg_safe_redirect_path($url, $fallback = '')
     }
 
     return pg_uri_ascii($url);
+}
+
+/**
+ * Whether a post comes from a page of the host it was sent to, for the
+ * addresses that carry no form token: Sec-Fetch-Site when the browser sends
+ * it, otherwise the Origin's host and port against the Host header. No other
+ * name of the installation counts, neither the configured host nor a name
+ * without www: a page asks the host it was opened on. A post with neither
+ * header is refused. Pure.
+ *
+ * @param array $server $_SERVER
+ * @return bool
+ */
+function pg_request_same_origin(array $server)
+{
+    if (isset($server['HTTP_SEC_FETCH_SITE']) && is_string($server['HTTP_SEC_FETCH_SITE'])) {
+        return ($server['HTTP_SEC_FETCH_SITE'] === 'same-origin');
+    }
+
+    $origin = isset($server['HTTP_ORIGIN']) && is_string($server['HTTP_ORIGIN']) ? $server['HTTP_ORIGIN'] : '';
+    $host = isset($server['HTTP_HOST']) && is_string($server['HTTP_HOST']) ? strtolower(trim($server['HTTP_HOST'])) : '';
+
+    if (($origin === '') || ($host === '')) {
+        return false;
+    }
+
+    $parts = parse_url($origin);
+
+    if (!is_array($parts) || empty($parts['host'])) {
+        return false;
+    }
+
+    $from = strtolower($parts['host']) . (isset($parts['port']) ? ':' . $parts['port'] : '');
+
+    return hash_equals($host, $from);
 }
