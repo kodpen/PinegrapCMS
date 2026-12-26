@@ -219,7 +219,7 @@ $end = $map(1, 5);
 $out['words'] = array($end['options'][2]['words'] === $before['options'][2]['words'], $end['options'][2]['voters'], $end['options'][0]['words']);
 $out['asked'] = $people_asked;
 $rows = $votes();
-$out['kept'] = array(array_values(array_unique(array_column($rows, 'user_id'))), array_sum(array_column($rows, 'created_at')), min(array_column($rows, 'guest_id')) > 2147483000);
+$out['kept'] = array(array_values(array_unique(array_map('intval', array_column($rows, 'user_id')))), array_sum(array_column($rows, 'created_at')), min(array_column($rows, 'guest_id')) > 2147483000);
 $again = ws_poll_anonymise(1);
 $out['again'] = array($again['voters'], $votes() === $rows);
 echo json_encode($out);
