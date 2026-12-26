@@ -4755,6 +4755,8 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
         // its own for a button's href; the password token, which older
         // designs print as text, carries a sentence with that link
         // (pg_cf_new_account_password_note()).
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_opening.php');
+        $form_row = pg_account_opening_record_shown($form_row);
         $new_account_email = pg_cf_new_account_email((int)$form_row['id']);
         $new_account_link  = ($new_account_email !== '') ? pg_cf_new_account_link((int)$form_row['id']) : '';
         $new_account_note  = ($new_account_email !== '')
@@ -4857,6 +4859,9 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
     if ($found_and_allowed && pg_cf_new_account_link_mailed((int)$form_row['id'])
         && strpos($loop_template . $static_html, '^^__new_account_password^^') === false) {
         $rendered = '<div class="alert alert-info pg-form-told" role="status">' . $extra['__new_account_password'] . '</div>' . $rendered; /* @pg-site-output */
+    }
+    if ($found_and_allowed) {
+        $rendered = pg_account_opening_alert(pg_account_opening_form_told((int)$form_row['id'])) . $rendered;
     }
     if ($static === '') return _pg_sw_resolve_visibility($rendered, $flags);
     return _pg_sw_resolve_visibility(str_replace('<!--pg-loop-slot-->', $rendered, $static), $flags);
@@ -11521,7 +11526,7 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
         && isset($_GET[$form_page_id . '_confirmation'])
         && $_GET[$form_page_id . '_confirmation'] === 'true'
         && (pg_cf_confirmation_shows_message($cf_page_row['confirmation_type'] ?? '', $cf_page_row['confirmation_page_id'] ?? 0)
-            || pg_form_account_page_shut((int)($cf_page_row['confirmation_page_id'] ?? 0)))) {
+            || pg_form_account_page_shut((int)($cf_page_row['confirmation_page_id'] ?? 0), $form_page_id))) {
         $cf_done = pg_cf_confirmation_message_or_default($cf_page_row['confirmation_message'] ?? '');
         return '<div class="confirmation_message alert alert-success">' . $cf_done . pg_form_account_message_html() . '</div>';
     }

@@ -3815,7 +3815,16 @@ function submit_order($type) {
     // pg_order_complete_from_payment() does.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
 
+    // On a site that does not say whether an address has an account, a guest's order leaves the
+    // same note and receipt for every address, and signs nobody in.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_opening.php');
+
+    $account_one_answer = !USER_LOGGED_IN && !$ghost && empty($return_customer['user_id']) && pg_account_opening_quiet();
+    $account_asked = false;
+
     if (pg_order_access_opens_account($auto_registration, $products) and (!USER_LOGGED_IN or $ghost) and empty($return_customer['user_id'])) {
+
+        $account_asked = true;
 
         // The account with the billing e-mail when its address is proven,
         // or a new one when no account has it (none for a blocked address or
@@ -3825,7 +3834,9 @@ function submit_order($type) {
         $registration = pg_order_auto_register($billing_email_address, $contact_id);
         $user_id = ($registration['user_id'] > 0) ? $registration['user_id'] : '';
 
-        if ($registration['type'] === 'new') {
+        if ($account_one_answer) {
+            $_SESSION['software']['auto_registration'] = pg_account_opening_note();
+        } elseif ($registration['type'] === 'new') {
 
             // Remember the account in the session, so the receipt page can
             // name it and give the customer its set password link. A staff
@@ -3850,6 +3861,10 @@ function submit_order($type) {
                 pg_login_set_device_cookie((int) $_SESSION['sessionuserid'], false);
             }
         }
+    }
+
+    if ($account_one_answer) {
+        $registration['account'] = pg_account_opening_order_entry($registration['account'], $account_asked);
     }
 
     // The affiliate's commission is a value of the order; its rows are
@@ -4032,7 +4047,7 @@ function submit_order($type) {
     );
 
     // An account opened in kiosk mode is handed over by e-mail alone.
-    if (!empty($_SESSION['software']['auto_registration']['kiosk'])) {
+    if (!$account_one_answer && !empty($_SESSION['software']['auto_registration']['kiosk'])) {
         $_SESSION['software']['auto_registration'] = pg_form_account_kiosk_mail($_SESSION['software']['auto_registration']);
     }
 

@@ -73,6 +73,8 @@ function pg_cf_new_account_link() { return 'https://shop.example/set'; }
 function pg_cf_new_account_link_mailed() { return false; }
 function pg_form_account_link_mailed() {}
 function pg_form_payment_ready() { return false; }
+function pg_cf_new_account_for_submitter() { return true; }
+function pg_form_account_note() { return null; }
 
 PHP
 	. pg_test_function_source('pg_cf_new_account_plain_text') . "\n"

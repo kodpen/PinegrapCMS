@@ -674,12 +674,24 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
 
+        // On a site that does not say whether an address has an account, a
+        // guest's receipt reads the same for every address.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_existence.php');
+        $one_answer = ($user_id <= 0) && pg_account_existence_hidden();
+        $asked = false;
+
         if (($user_id <= 0) && pg_order_access_opens_account($settings['auto_registration'], $lines)) {
+            $asked = true;
             $registration = pg_order_auto_register($order['billing_email_address'], (int) $order['contact_id']);
 
             if ($registration['user_id'] > 0) {
                 $user_id = $registration['user_id'];
             }
+        }
+
+        if ($one_answer) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_opening.php');
+            $registration['account'] = pg_account_opening_order_entry($registration['account'], $asked);
         }
 
         $affiliate_rate = null;
@@ -1198,7 +1210,8 @@ function pg_order_complete_customer_language(array $context)
  * - contact_id, reference_code: the order's
  * - receipt: the checkout page's receipt settings (none: no receipt)
  * - new_account: the account the order opened (email_address, user_id,
- *   ghost; its link goes in the customer's receipt), array() for none
+ *   ghost; its link goes in the customer's receipt), array() for none; or
+ *   pg_account_opening_order_entry(), whose link goes by itself
  * - auto_registration: new, existing or '' (address book)
  * - key_code: pg_order_key_code(); affiliate_rate: pg_order_affiliate_rate()
  * - recurring_products: the lines whose recurring payments start later
@@ -1249,8 +1262,14 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
 
     db_q($query['sql'], $query['params']) or output_error('Query failed.');
 
-    // The lock: a row that was no longer incomplete was not changed.
+    // The lock: a row that was no longer incomplete was not changed. The
+    // account this request opened still gets its link.
     if (mysqli_affected_rows(db::$con) < 1) {
+        if (!empty($context['new_account']['one_answer'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_opening.php');
+            pg_account_opening_hand_over($context['new_account']);
+        }
+
         return null;
     }
 
@@ -1569,6 +1588,15 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
 
     if (empty($context['renewal']) && pg_order_access_waits($user_id, $opened_lines)) {
         pg_order_access_notify($order_id, $order_number);
+    }
+
+    // What a receipt that reads the same for every address leaves out.
+    if (!empty($context['new_account']['one_answer'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_opening.php');
+
+        pg_tr_in_language($customer_language, function () use ($order_id, $order_number, $billing_email_address, $context) {
+            pg_account_opening_order_mail($order_id, $order_number, $billing_email_address, $context['new_account']);
+        });
     }
 
     // A subscription the order kept no card for.
@@ -2139,13 +2167,15 @@ function pg_order_receipt_subject($stored)
  * @param array      $new_account    the account the order opened
  *                                   (email_address, user_id, ghost), whose
  *                                   link the customer's copy carries;
- *                                   array() for none
+ *                                   array() for none; or
+ *                                   pg_account_opening_order_entry()
  * @return void
  */
 function pg_order_complete_receipt($order_id, $order_number, array $receipt, $customer_email, array $new_account = array())
 {
     $order_id = (int) $order_id;
     $has_account = ((string) ($new_account['email_address'] ?? '') !== '');
+    $one_answer = !empty($new_account['one_answer']);
 
     if (($order_id <= 0) || (($receipt['email'] ?? '') != 1)) {
         return;
@@ -2182,12 +2212,12 @@ function pg_order_complete_receipt($order_id, $order_number, array $receipt, $cu
 
     $bcc_email_addresses = pg_order_receipt_bcc_list(ECOMMERCE_EMAIL_ADDRESS, $product_addresses);
 
-    foreach (pg_order_receipt_copies($customer_email, $bcc_email_addresses, $has_account) as $receipt_copy) {
+    foreach (pg_order_receipt_copies($customer_email, $bcc_email_addresses, $has_account || $one_answer) as $receipt_copy) {
         pg_order_receipt_audience($receipt_copy['audience']);
 
         // The renderers name the account this completion opened, never one
         // a session holds.
-        pg_order_receipt_new_account($has_account ? $new_account : array());
+        pg_order_receipt_new_account(($has_account || $one_answer) ? $new_account : array());
 
         // The receipt prints an order kept in another currency in it.
         $receipt_display = pg_order_display_begin((int) $order_id);
@@ -2225,7 +2255,7 @@ function pg_order_complete_receipt($order_id, $order_number, array $receipt, $cu
 
             // No button to an order that no account can open.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
-            $body = pg_order_mail_button_fitted($body, $order_id);
+            $body = pg_order_mail_button_fitted($body, $order_id, $one_answer && ($receipt_copy['audience'] === 'customer'));
         }
 
         pg_order_display_end($receipt_display);

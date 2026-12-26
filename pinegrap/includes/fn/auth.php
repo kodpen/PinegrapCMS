@@ -7225,6 +7225,11 @@ function pg_order_new_account_email()
 {
     $entry = pg_order_new_account_entry();
 
+    // An entry that says the same for every address names one to staff alone.
+    if (!empty($entry['one_answer']) && (pg_order_receipt_audience() !== 'store')) {
+        return '';
+    }
+
     return (is_array($entry) && isset($entry['email_address'])) ? (string) $entry['email_address'] : '';
 }
 
@@ -7252,7 +7257,7 @@ function pg_order_new_account_link()
 {
     $entry = pg_order_new_account_entry();
 
-    if (!is_array($entry) || empty($entry['user_id']) || !pg_order_new_account_drawn_for_customer()) {
+    if (!is_array($entry) || empty($entry['user_id']) || !empty($entry['one_answer']) || !pg_order_new_account_drawn_for_customer()) {
         return '';
     }
 

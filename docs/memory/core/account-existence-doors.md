@@ -1,7 +1,7 @@
 ---
 name: account-existence-doors
 description: The setting "Do not say whether an address has an account": the one function that answers it, when its switch is drawn, the doors it covers by step
-module: account_existence, account_opening
+module: account_existence
 ---
 
 ## Which setting is it, and where is it?
@@ -23,9 +23,9 @@ module: account_existence, account_opening
 - AE2 `storefront_sign_up`: `api_storefront_customer_sign_up()`. One status and body, no session; its schema and documentation line say so.
 - AE2 `sign_up_limit`: every try counts, by address and by visitor, with one refusal.
 - AE2 `sign_up_notices`: the welcome e-mail, the staff notice and the ad event wait until the link is opened.
-- AE3 `form_account`: `custom_form.php`. Nobody is signed in, the link goes by e-mail, the message is one sentence for every address.
-- AE3 `checkout_account`: `submit_order.php`, `pg_order_auto_register()`. The same on the checkout and the receipt.
-- AE3 `receipt_membership`: the receipt of an order with membership days reads the same for every address.
+- AE3 `form_account`: `custom_form.php`. Nobody is signed in, the link goes by e-mail, message and next page are the same for every address (`account-opening-one-answer.md`).
+- AE3 `checkout_account`: `submit_order.php`, `pg_order_complete_from_payment()`. The same on the receipt page and in its e-mail.
+- AE3 `receipt_membership`: a guest's receipt names no member number and nothing that waits; an e-mail of its own to the billing address does.
 - AE4 `address_change`: `email_preferences.php`, reached from My Account. "We sent a link to the new address."; it changes from the link.
 - AE4 `affiliate_sign_up`: `affiliate_sign_up_form.php` and its widget, a signed-in member's form; a changed address answers as above.
 - AE4 `provider_refusal`: `signin.php`. The refusal names no account of the site.
