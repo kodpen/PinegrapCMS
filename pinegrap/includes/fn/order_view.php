@@ -1335,7 +1335,9 @@ function pg_order_status_pill($status)
  *                          its payment is not recorded)
  * @param array  $addresses ship_to_id => see pg_order_view_address_shipping()
  * @param string $today     Y-m-d; no pill reads it, a date proves nothing
- * @return array order, payment, shipping, addresses (ship_to_id => pill)
+ * @return array order, payment, shipping, addresses (ship_to_id => pill),
+ *               states: the words of pg_order_view_address_shipping() behind
+ *               the last two, shipping (null without a pill) and addresses
  */
 function pg_order_view_states(array $order, array $addresses, $today)
 {
@@ -1401,6 +1403,7 @@ function pg_order_view_states(array $order, array $addresses, $today)
     );
 
     $address_pills = array();
+    $address_states = array();
     $count = array('delivered' => 0, 'shipped' => 0, 'returned' => 0, 'partial' => 0, 'none' => 0);
     $settled = 0;
     $owed = false;
@@ -1408,6 +1411,7 @@ function pg_order_view_states(array $order, array $addresses, $today)
         $address = is_array($address) ? $address : array();
         $state = pg_order_view_address_shipping($address);
         $address_pills[$ship_to_id] = $words[$state];
+        $address_states[$ship_to_id] = $state;
 
         // Nothing went to it and nothing is left to send: every unit was
         // refunded first. The other addresses speak for the order.
@@ -1430,15 +1434,15 @@ function pg_order_view_states(array $order, array $addresses, $today)
     }
     if ($all > 0) {
         if ($count['delivered'] === $all) {
-            $shipping = $words['delivered'];
+            $shipping = 'delivered';
         } elseif ($count['returned'] === $all) {
-            $shipping = $words['returned'];
+            $shipping = 'returned';
         } elseif (!$owed && ($count['delivered'] + $count['shipped'] + $count['returned'] === $all)) {
-            $shipping = $words['shipped'];
+            $shipping = 'shipped';
         } elseif ($count['none'] < $all) {
-            $shipping = $words['partial'];
+            $shipping = 'partial';
         } else {
-            $shipping = $words['none'];
+            $shipping = 'none';
         }
 
         // A cancelled order names its shipping only when some of it left.
@@ -1450,8 +1454,9 @@ function pg_order_view_states(array $order, array $addresses, $today)
     return array(
         'order' => $order_pill,
         'payment' => $payment,
-        'shipping' => $shipping,
+        'shipping' => ($shipping === null) ? null : $words[$shipping],
         'addresses' => $address_pills,
+        'states' => array('shipping' => $shipping, 'addresses' => $address_states),
     );
 }
 

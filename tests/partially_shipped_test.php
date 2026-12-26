@@ -159,3 +159,45 @@ function test_partially_shipped_with_a_second_address()
 	pg_assert_same(lang('Partially shipped'), $pill(array($typed(36, array('returned')), $typed(60, array('delivered')))), 'the parcel came back and 24 were never sent');
 	pg_assert_same(lang('Shipped'), $pill(array($typed(60, array('returned')), $typed(60, array('delivered')))), 'all of it had been sent');
 }
+
+// Delivered two years ago, 2 ordered and 1 typed as shipped: its line keeps no
+// record of the stock it took, so the update brings it into no list of work.
+function test_partially_shipped_an_old_order_stays_out_of_to_ship()
+{
+	$orders = array(1 => array(
+		'refund_notes' => array(), 'returned' => array(), 'status' => 'complete', 'payment_method' => 'Credit/Debit Card', 'transaction_id' => '', 'paid_at' => 1, 'total' => 1000,
+		'addresses' => array(10 => array('ship_date' => '2024-11-10', 'delivery_date' => '2024-11-12', 'lines' => array(array('quantity' => 2, 'shipped_quantity' => 1, 'show_shipped_quantity' => 1)), 'parcels' => array('T' => 'delivered'))),
+	));
+	$db = _order_list_quick_db($orders);
+
+	if ($db === null) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	$db->exec('CREATE TABLE products (id INT, inventory INT, inventory_quantity INT, preorder INT, preorder_date TEXT)');
+	$db->exec('CREATE TABLE order_item_components (id INTEGER PRIMARY KEY, order_item_id INT, product_id INT, quantity INT, stock_taken INT)');
+
+	foreach (array('product_id INT DEFAULT 1', 'preorder_date TEXT', 'stock_taken INT') as $column) {
+		$db->exec('ALTER TABLE order_items ADD COLUMN ' . $column);
+	}
+
+	$found = function ($code) use ($db) {
+		return $db->query('SELECT COUNT(*) FROM orders WHERE ' . pg_order_list_quick_sql($code, '2026-11-22', true, true, false, false, false, true, true, true))->fetchColumn();
+	};
+
+	// A product with stock on the shelf, one without, one that tracks none, one
+	// deleted since.
+	foreach (array('(1, 1, 50, 0, NULL)', '(1, 1, 0, 0, NULL)', '(1, 0, 0, 0, NULL)', '') as $product) {
+		$db->exec('DELETE FROM products');
+		$db->exec($product ? 'INSERT INTO products VALUES ' . $product : 'SELECT 1');
+		pg_assert_same(0, (int) $found('to_ship'), 'not to ship: ' . $product);
+	}
+
+	pg_assert_same(array(1, 0, 0), array((int) $found('unshipped'), (int) $found('shipped'), (int) $found('delivered')), 'its own record says that a unit was not sent');
+
+	// A set sold before the record: its components have none.
+	$db->exec('INSERT INTO products VALUES (1, 1, 50, 0, NULL)');
+	$db->exec('INSERT INTO order_item_components (order_item_id, product_id, quantity) SELECT id, 1, 2 FROM order_items WHERE ship_to_id = 10');
+	pg_assert_same(0, (int) $found('to_ship'), 'nor a set');
+}

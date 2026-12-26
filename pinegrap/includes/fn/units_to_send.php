@@ -243,27 +243,40 @@ function pg_shipment_left_time_sql($alias)
 }
 
 /**
- * The orders whose Shipping pill (pg_order_view_states()) reads Partially
- * shipped, for a page that shows a few orders or one.
+ * The words behind the Shipping pills (pg_order_view_states()) of a few
+ * orders, read together: for a page of them or for one.
+ *
+ * @param array $orders order id => orders.status
+ * @return array order id => shipping (none, partial, shipped, delivered,
+ *               returned; null where no pill is drawn), addresses (ship_to_id
+ *               => such a word); an order with no line to an address is absent
+ */
+function pg_orders_shipping_states(array $orders)
+{
+    $ids = pg_order_list_ids(array_keys($orders));
+    $addresses = $ids ? pg_order_addresses_refunded(pg_order_list_addresses(
+        (array) db_items(pg_order_list_ship_lines_sql($ids)),
+        (array) db_items(pg_order_list_parcels_sql($ids, pg_shipment_rows_ready())))) : array();
+    $states = array();
+
+    foreach ($addresses as $order_id => $of_order) {
+        $states[(int) $order_id] = pg_order_view_states(array('status' => (string) $orders[$order_id]), $of_order, '')['states'];
+    }
+
+    return $states;
+}
+
+/**
+ * The orders whose Shipping pill reads Partially shipped.
  *
  * @param int[] $order_ids
  * @return int[]
  */
 function pg_orders_part_shipped(array $order_ids)
 {
-    $ids = pg_order_list_ids($order_ids);
-    $addresses = $ids ? pg_order_addresses_refunded(pg_order_list_addresses(
-        (array) db_items(pg_order_list_ship_lines_sql($ids)),
-        (array) db_items(pg_order_list_parcels_sql($ids, pg_shipment_rows_ready())))) : array();
-    $part = array();
-
-    foreach ($addresses as $order_id => $of_order) {
-        if ((pg_order_view_states(array('status' => 'complete'), $of_order, '')['shipping'][0] ?? '') === lang('Partially shipped')) {
-            $part[] = (int) $order_id;
-        }
-    }
-
-    return $part;
+    return array_keys(array_filter(pg_orders_shipping_states(array_fill_keys($order_ids, 'complete')), function ($state) {
+        return $state['shipping'] === 'partial';
+    }));
 }
 
 /**
