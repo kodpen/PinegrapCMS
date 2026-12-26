@@ -10,7 +10,7 @@ module: stock_locations
 
 ## What does the screen say?
 - An open count with two or more locations carries a note above the scan box, and in the confirmation of "Apply the count": count every location together, which location takes the difference, one location alone is corrected on the product screen (`erp_stock_count_locations_text()`).
-- Each line lists where its pieces are under Stock (`erp_stock_count_places_text()`).
+- Each line lists where its pieces are under the product's name (`erp_stock_count_places_text()`).
 - A count of one location would need a location on the count: a schema question, not taken up (#18845).
 
 Tests: `tests/erp_stock_count_apply_test.php`.

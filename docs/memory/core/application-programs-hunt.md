@@ -5,11 +5,11 @@ module: application_programs
 ---
 
 ## Which area was read?
-- Forms › Application programmes (`view_application_programs.php`), a programme's Set-up, "Open for entries", Close and Delete (`edit_application_program.php`), `includes/fn/application_programs.php`, and the site side: the period check in `custom_form.php` and `edit_submitted_form.php`, the entry row on completion.
+- Forms › Application programmes (`view_application_programs.php`), a programme's Set-up, "Open for applications", Close and Delete (`edit_application_program.php`), `includes/fn/application_programs.php`, and the site side: the period check in `custom_form.php` and `edit_submitted_form.php`, the entry row on completion.
 
 ## What was fixed?
-- "Open for entries" on a programme whose closing time had passed said "The programme is open for entries.", yet the form refused every entry. Now it refuses with "The closing time has passed. Set a later one first." (`pg_application_program_open_missing()`, code `ended`).
-- A Set-up save on an open programme could empty the closing time or leave weights that are not 100. The programme then took entries with no end, or was reviewed on broken criteria, though "Open for entries" requires both. Now the save is refused with "An open programme needs these: Period / Rounds and criteria." A draft or a closed programme saves as before (`pg_application_program_save_missing()`).
+- "Open for applications" on a programme whose closing time had passed said "The programme is open for applications.", yet the form refused every entry. Now it refuses with "The closing time has passed. Set a later one first." (`pg_application_program_open_missing()`, code `ended`).
+- A Set-up save on an open programme could empty the closing time or leave weights that are not 100. The programme then took entries with no end, or was reviewed on broken criteria, though "Open for applications" requires both. Now the save is refused with "An open programme needs these: Period / Rounds and criteria." A draft or a closed programme saves as before (`pg_application_program_save_missing()`).
 - Tests: `tests/application_programs_test.php`.
 
 ## What read clean?

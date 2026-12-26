@@ -193,6 +193,7 @@ if (($_SESSION['ecommerce']['order_id'] ?? '')) {
 
 // store order id in session
 $_SESSION['ecommerce']['order_id'] = $new_order_id;
+pg_cart_staff_unreminded($new_order_id);
 
 // The new cart follows the visitor's market before its lines are written:
 // a donation line keeps the amount written here, as no later repricing

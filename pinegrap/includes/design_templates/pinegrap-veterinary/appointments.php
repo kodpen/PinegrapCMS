@@ -413,6 +413,7 @@ $mail_appointment = function () use ($mail_box, $mail_line, $span, $bind, $pet_l
         $mail_line(lang('Vet'), array($span($sample_vet, '', lang('Vet'), $bind('vet')))),
         $mail_line(lang('When'), $visit_when()),
         $mail_line(lang('New or registered'), array($span($visit_choices[0][1], '', lang('New or registered'), $bind('visit')))),
+        $mail_line(lang('Earlier results or a photo (optional)'), array($span('blood-test.pdf', '', lang('Value'), $bind('records__file_name')))),
     ), lang('Appointment Request'));
 };
 $mail_plan_join = function () use ($mail_box, $mail_line, $span, $bind, $pet_line, $sample_plan, $age_choices, $contact_choices) {
@@ -679,6 +680,13 @@ $appointment_widgets = array(
                 $detail(lang('When'), '', lang('When'), $visit_when(), true),
                 $detail(lang('New or registered'), '', lang('New or registered'), $bound($visit_choices[0][1], 'visit')),
                 $detail(lang('Name'), '', lang('Name'), $owner_name(), true),
+                $detail(lang('Earlier results or a photo (optional)'), 'text-break', lang('Earlier results or a photo (optional)'), array(
+                    $span('blood-test.pdf', 'pg-field-value d-none', lang('Value'), $bind('records')),
+                    $link('blood-test.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
+                        '_bindings' => array('href' => 'records', 'text' => 'records__file_name'))),
+                ), true),
+                $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
             ),
             $sample_notes,
@@ -733,6 +741,8 @@ $appointment_widgets = array(
                 $detail(lang('Preferred start'), '', lang('Preferred start'), $bound(lang('Preferred start'), 'start_date')),
                 $detail(lang('Reply by'), '', lang('Reply by'), $bound($contact_choices[0][1], 'reply_by')),
                 $detail(lang('Name'), '', lang('Name'), $owner_name(), true),
+                $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
             ),
             $sample_plan_notes,

@@ -229,7 +229,7 @@ function erp_api_account_present($row)
         'is_person' => ((int) $row['is_person'] === 1),
         'tax_number' => (string) $row['tax_number'],
         'tax_office' => (string) $row['tax_office'],
-        'email' => (string) $row['email'],
+        'email' => pg_privacy_shown_address($row['email'], 'api'),
         'phone' => (string) $row['phone'],
         'address' => array(
             'line_1' => (string) $row['address'],
@@ -288,7 +288,7 @@ function erp_api_account_schema()
         'is_person' => 'boolean',
         'tax_number' => 'string',
         'tax_office' => 'string',
-        'email' => 'string',
+        'email' => 'string?',
         'phone' => 'string',
         'address' => array(
             'line_1' => 'string',
@@ -811,7 +811,7 @@ function erp_api_accounts_update($params)
         }
     }
 
-    if (($data['email'] !== '') && function_exists('validate_email_address') && !validate_email_address($data['email'])) {
+    if (($data['email'] !== '') && ($data['email'] !== (string) $account['email']) && function_exists('validate_email_address') && !validate_email_address($data['email'])) {
         api_fail_validation(lang('That is not an e-mail address.'), 'email');
     }
 
@@ -2925,12 +2925,45 @@ function erp_api_quote_signature_schema()
 }
 
 /**
+ * The customer's last answer through the guest link, or null. waiting turns
+ * false once anything else happened to the quote.
+ *
+ * @param array $answers  From erp_quote_answers_of(), newest first
+ * @return array|null
+ */
+function erp_api_quote_customer_answer_present(array $answers)
+{
+    if (empty($answers)) {
+        return null;
+    }
+
+    return array(
+        'kind' => $answers[0]['kind'],
+        'note' => $answers[0]['note'],
+        'answered_at' => api_time($answers[0]['at']),
+        'waiting' => $answers[0]['waiting'],
+    );
+}
+
+// What erp_api_quote_customer_answer_present() returns, declared for the OpenAPI document.
+function erp_api_quote_customer_answer_schema()
+{
+    return array(
+        'kind' => 'string',
+        'note' => 'string',
+        'answered_at' => 'datetime',
+        'waiting' => 'boolean',
+    );
+}
+
+/**
  * @param array      $row
  * @param array      $lines      From erp_api_quote_lines()
  * @param array|null $signature  erp_signatures row, null for an unsigned quote
+ * @param array      $answers    From erp_quote_answers(), of this quote
  * @return array
  */
-function erp_api_quote_present($row, $lines, $signature = null)
+function erp_api_quote_present($row, $lines, $signature = null, array $answers = array())
 {
     // An invoiced quote whose draft was deleted names no invoice any more;
     // erp_quote_state() reads it as accepted again.
@@ -2962,6 +2995,7 @@ function erp_api_quote_present($row, $lines, $signature = null)
         'notes' => (string) $row['notes'],
         'lines' => $lines,
         'signature' => erp_api_quote_signature_present($row, $signature),
+        'customer_answer' => erp_api_quote_customer_answer_present($answers),
         'decided_at' => api_time($row['decided_at']),
         'created_at' => api_time($row['created_at']),
         'updated_at' => api_time($row['updated_at']),
@@ -3018,6 +3052,7 @@ function erp_api_quote_schema()
         )),
         // A nested object cannot be nullable inline; a nullable reference can.
         'signature' => 'ErpQuoteSignature?',
+        'customer_answer' => 'ErpQuoteCustomerAnswer?',
         'decided_at' => 'datetime?',
         'created_at' => 'datetime?',
         'updated_at' => 'datetime?',
@@ -3088,11 +3123,12 @@ function erp_api_quotes_list($params)
 
     $lines = erp_api_quote_lines($page['rows']);
     $signatures = erp_api_quote_signatures(array_column($page['rows'], 'id'));
+    $answers = erp_quote_answers(array_column($page['rows'], 'id'));
 
     $out = array();
 
     foreach ($page['rows'] as $row) {
-        $out[] = erp_api_quote_present($row, $lines[(int) $row['id']] ?? array(), $signatures[(int) $row['id']] ?? null);
+        $out[] = erp_api_quote_present($row, $lines[(int) $row['id']] ?? array(), $signatures[(int) $row['id']] ?? null, $answers[(int) $row['id']] ?? array());
     }
 
     api_ok_list($out, $page['limit'], $page['next_cursor'], $page['total']);
@@ -3109,8 +3145,9 @@ function erp_api_quotes_get($params)
     }
 
     $lines = erp_api_quote_lines(array($quote));
+    $answers = erp_quote_answers(array((int) $quote['id']));
 
-    api_ok(erp_api_quote_present($quote, $lines[(int) $quote['id']] ?? array(), erp_signature('quote', (int) $quote['id'])));
+    api_ok(erp_api_quote_present($quote, $lines[(int) $quote['id']] ?? array(), erp_signature('quote', (int) $quote['id']), $answers[(int) $quote['id']] ?? array()));
 }
 
 /* ---------------------------------------------------------------------------
@@ -3313,6 +3350,9 @@ function erp_api_stock_level_present($row)
         // Units at locations closed to sale: in neither quantity nor low.
         'closed_quantity' => (int) ($row['closed_quantity'] ?? 0),
         'minimum' => $minimum,
+        // A set's minimum is bought as its parts; a part says what they need.
+        'bundle' => ((string) ($row['bundle'] ?? '0') === '1'),
+        'minimum_for_bundles' => (int) ($row['set_minimum'] ?? 0),
         // The Minimum stock screen's rule: on sale and at or under a minimum.
         'low' => erp_stock_level_low($row),
     );
@@ -3329,6 +3369,8 @@ function erp_api_stock_level_schema()
         'quantity' => 'integer',
         'closed_quantity' => 'integer',
         'minimum' => 'integer',
+        'bundle' => 'boolean',
+        'minimum_for_bundles' => 'integer',
         'low' => 'boolean',
     );
 }
@@ -3352,7 +3394,7 @@ function erp_api_stock_levels($params)
     $from = "FROM products p LEFT JOIN erp_stock_minimums m ON m.product_id = p.id";
 
     $page = erp_api_page("SELECT p.id, p.name AS product_sku, p.short_description AS product_name,
-            p.inventory_quantity, p.enabled, COALESCE(m.min_quantity, 0) AS min_quantity " . $from,
+            p.inventory_quantity, p.enabled, " . erp_stock_minimum_columns_sql() . " " . $from,
         $where, '', 'p.id', $params, $from);
 
     $out = array();
@@ -3404,7 +3446,7 @@ function erp_api_stock_move_present($row)
         'direction' => (string) $row['direction'],
         'quantity' => (float) $row['quantity'],
         'unit_cost' => api_money($row['unit_cost']),
-        'cost_total' => api_money($row['cost_total']),
+        'cost_total' => api_money(pg_round_to_step((int) $row['cost_total'], erp_home_unit())),
         'stock_effect' => $effect,
         'stock_after' => ($effect === 'applied') ? (int) $row['stock_after'] : null,
         'invoice_id' => (int) $row['invoice_id'],

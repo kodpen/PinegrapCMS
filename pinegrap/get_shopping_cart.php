@@ -32,7 +32,9 @@ function get_shopping_cart($properties) {
 
     // A cart in a market prints its amounts as they are, in its currency.
     $display = pg_market_cart_display_begin();
-    $output = get_shopping_cart_content($properties);
+    $output = pg_db_keeping(function () use ($properties) {
+        return get_shopping_cart_content($properties);
+    });
     pg_order_display_end($display);
 
     return $completed_order_line . $output;
@@ -88,6 +90,8 @@ function get_shopping_cart_content($properties) {
     $_SESSION['ecommerce']['billing_information_page_id'] = $next_page_id_without_shipping;
     
     $form = new liveform('shopping_cart');
+
+    pg_checkout_gone_tell($form);
     
     // If a reference code was passed in the query string, then retrieve order.
 
@@ -1364,7 +1368,7 @@ function get_shopping_cart_content($properties) {
                             '<tr class="products data row_' . ($row_count % 2) . '">
                                 <td class="mobile_left" style="vertical-align: top">' . h($name) . '</td>
                                 <td class="mobile_right mobile_width" style="vertical-align: top; width: 100%">' . $output_description . '</td>
-                                <td class="mobile_left" style="vertical-align: top">' . h(lang($payment_period)) . '</td>
+                                <td class="mobile_left" style="vertical-align: top">' . h(pg_order_view_period_told($payment_period, $recurring_schedule_editable_by_customer, $number_of_payments)) . '</td>
                                 <td class="mobile_left" style="vertical-align: top; margin-left: .5em">' . $output_quantity . '</td>
                                 <td class="mobile_left" style="vertical-align: top; text-align: right; margin-left: .5em">' . $output_product_price . '</td>
                                 <td class="mobile_right" style="vertical-align: top; text-align: right; white-space: nowrap; margin-left: .5em">' . $output_total_price_or_donation_amount_text_box . '</td>
@@ -2188,6 +2192,10 @@ function get_shopping_cart_content($properties) {
             $date_and_time_fields = array();
             $time_fields = array();
 
+            // The products' pictures, read once for all recipients: none whose file
+            // was deleted.
+            $line_pictures = pg_shop_order_pictures($order_id);
+
             foreach ($recipients as $key => $recipient) {
 
                 $recipient['shipping'] = false;
@@ -2405,6 +2413,8 @@ function get_shopping_cart_content($properties) {
                     }
 
                     $item['image_url'] = '';
+
+                    $item['image_name'] = $line_pictures[$item['product_id']] ?? '';
 
                     if ($item['image_name'] != '') {
                         $item['image_url'] = pg_product_picture_url($item['image_name'], PATH);
@@ -2730,6 +2740,7 @@ function get_shopping_cart_content($properties) {
                                                 WHERE
                                                     page_id = '" . $submitted_form['page_id'] . "'
                                                     AND (rss_field = 'title')
+                                                    AND (office_use_only = 0)
                                                 ORDER BY sort_order");
 
                                             $title = get_submitted_form_title($submitted_form['id']);
@@ -2860,6 +2871,12 @@ function get_shopping_cart_content($properties) {
                         }
 
                         $payment_periods = pg_order_view_period_add($payment_periods, $item['payment_period'], $item['amount'], 0);
+
+                        // The layout prints the period beside the item: a
+                        // fixed number of payments is told with it.
+                        if (pg_order_view_schedule_told(1, 0, $item['number_of_payments'])) {
+                            $item['payment_period'] = pg_order_view_period_told($item['payment_period'], $item['recurring_schedule_editable_by_customer'], $item['number_of_payments']);
+                        }
 
                     }
 

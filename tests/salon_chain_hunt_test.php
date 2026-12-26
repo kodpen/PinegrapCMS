@@ -83,7 +83,7 @@ function test_salon_unfinished_deposit_is_no_left_cart()
 	pg_assert_same(array(2), array_map('intval', $ids('SELECT id FROM orders WHERE ' . pg_cart_started_sql())), 'the cart alone');
 	pg_assert_same(array(2), array_map('intval', $ids('SELECT orders.id FROM order_items INNER JOIN orders ON orders.id = order_items.order_id WHERE ' . pg_product_insights_cart_where(3, true))), 'Left in carts');
 
-	foreach (array('get_my_account.php' => '$incomplete_orders = db_items(', 'includes/fn/audiences.php' => "case 'left_cart':\n            require_once", 'includes/fn/cart_recovery.php' => 'function pg_cart_recovery_left_cart(') as $file => $from) {
+	foreach (array('get_my_account.php' => '$incomplete_orders = pg_shop_off() ? array() : db_items(', 'includes/fn/audiences.php' => "case 'left_cart':\n            require_once", 'includes/fn/cart_recovery.php' => 'function pg_cart_recovery_left_cart(') as $file => $from) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_contains('pg_cart_started_sql()', substr($source, (int) strpos($source, $from), 1500), $file);
 	}

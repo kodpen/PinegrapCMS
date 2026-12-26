@@ -23,6 +23,7 @@ if (!defined('PG_API_PANEL')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(__DIR__ . '/helpers/clock_turn.php');
 
 // Runs $body in a PHP process of its own, over an in-memory SQLite copy of
 // the tables holding a channel of 1,460 live tasks and one in the bin:
@@ -71,14 +72,14 @@ function pg_schema_has($table, $column = '')
 	return in_array($table, array('ws_labels', 'ws_task_labels', 'ws_channel_task_fields'), true) || (($table === 'ws_tasks') && in_array($column, array('deleted_at', 'stage_id', 'board_position', 'fields'), true));
 }
 
-$pdo = new PDO('sqlite::memory:');
-$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pdo->sqliteCreateFunction('FIELD', function ($value) {
+require PG_FUNCTIONS_DIR . '/../tests/helpers/sqlite.php';
+$pdo = pg_test_sqlite();
+pg_test_sqlite_function($pdo, 'FIELD', function ($value) {
 	$at = array_search($value, array_slice(func_get_args(), 1), true);
 
 	return ($at === false) ? 0 : $at + 1;
 }, -1);
-$pdo->sqliteCreateFunction('SUBSTRING_INDEX', function ($text, $mark, $count) {
+pg_test_sqlite_function($pdo, 'SUBSTRING_INDEX', function ($text, $mark, $count) {
 	return ($text === null) ? null : implode($mark, array_slice(explode($mark, $text), min(0, $count), abs($count)));
 }, 3);
 $pdo->exec("CREATE TABLE ws_tasks (id INTEGER PRIMARY KEY, title TEXT, status TEXT, priority TEXT, start_date TEXT, due_date TEXT, estimate_minutes INTEGER DEFAULT 0,
@@ -196,8 +197,13 @@ function walk($options)
 PHP;
 
 	file_put_contents($file, "<?php\n" . $script . $body . "\necho json_encode(\$out);\n");
-	$output = array();
-	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' ' . escapeshellarg(PG_FUNCTIONS_DIR) . ' ' . ($stages ? '1' : '0') . ' 2>&1', $output);
+	// The due dates are laid out from today, and the views read it again.
+	$output = pg_test_in_one(PG_TEST_ONE_DAY, function () use ($file, $stages) {
+		$lines = array();
+		exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' ' . escapeshellarg(PG_FUNCTIONS_DIR) . ' ' . ($stages ? '1' : '0') . ' 2>&1', $lines);
+
+		return $lines;
+	});
 	@unlink($file);
 
 	$result = json_decode(implode("\n", $output), true);

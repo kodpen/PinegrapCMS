@@ -17,6 +17,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/explorer/recycle_names.php');
+
 // ── Recycle bin ─────────────────────────────────────────────────────────
 //
 // Deleting from the explorer moves items into a dedicated, private, archived

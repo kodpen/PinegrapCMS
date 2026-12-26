@@ -20,6 +20,36 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * Whether a member's save of the page leaves the account's address alone. A
+ * browser posts the domain of an e-mail box in its xn-- spelling, so another
+ * spelling of the stored one is no new address; another letter case is. An
+ * account without an address has none to keep. Pure.
+ *
+ * @param mixed $stored the account's address
+ * @param mixed $posted
+ * @return bool
+ */
+function pg_email_preferences_address_kept($stored, $posted)
+{
+    $stored = trim((string) $stored);
+
+    return ($stored !== '') && (pg_email_one_spelling($stored) === pg_email_one_spelling(trim((string) $posted)));
+}
+
+/**
+ * The type of the page's address box. In an e-mail box the browser holds
+ * every save back for a stored value that is not an address; the save checks
+ * what is typed. Pure.
+ *
+ * @param mixed $stored the address the page opens with
+ * @return string 'text' or 'email'
+ */
+function pg_email_preferences_box_type($stored)
+{
+    return ((trim((string) $stored) !== '') && !validate_email_address($stored)) ? 'text' : 'email';
+}
+
+/**
  * The lists some contacts are in, and whether mail of each still reaches one
  * of them: a member without a refusal (an opt_in row of 0) takes it. Pure.
  *

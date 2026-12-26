@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_import_erase.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_import_screen.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
 
 /**
  * Writes a run of three changes (records 11, 12, 13), a line left out and
@@ -120,7 +121,7 @@ function test_record_import_erase_in_the_middle_of_a_write()
 		}
 	}
 
-	pg_assert_contains("\$reason = !empty(\$entry['erased'])", pg_test_function_source('pg_record_import_write_part'), 'the write adds no such line');
+	pg_assert_contains("if (!empty(\$entry['erased'])) {", pg_test_function_source('pg_record_import_write_part'), 'the write adds no such line');
 }
 
 // No record left: the files go; the state stays for its days, so a copy

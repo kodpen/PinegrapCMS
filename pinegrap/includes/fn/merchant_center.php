@@ -546,9 +546,10 @@ function pg_merchant_product_key($language, $country, $offer_id)
 
 // The body of productInputs.insert for one feed item into the supplemental
 // data source: only the values that change between two daily fetches (price,
-// sale price, availability). The rest stays the feed's, and so does the
-// availability of a product on pre-order (preorder_date): the feed gives its
-// day, and a pushed value would outlive it.
+// sale price, availability), and what its options mean ('meanings',
+// pg_product_meanings_google()) as the feed says it. The rest stays the
+// feed's, and so does the availability of a product on pre-order
+// (preorder_date): the feed gives its day, and a pushed value would outlive it.
 function pg_merchant_product_input($item, $language, $country)
 {
     $attributes = array(
@@ -570,6 +571,12 @@ function pg_merchant_product_input($item, $language, $country)
 
     if (empty($item['preorder_date']) || ($item['availability'] === 'out_of_stock')) {
         $attributes['availability'] = pg_merchant_availability($item['availability']);
+    }
+
+    if (!empty($item['meanings'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_meanings.php');
+
+        $attributes += pg_product_meanings_merchant_api($item['meanings']);
     }
 
     return array(

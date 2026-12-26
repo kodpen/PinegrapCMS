@@ -45,4 +45,6 @@ function test_cf_private_expiry_rejects_bad_input()
 {
 	pg_assert_same('', pg_cf_private_expiry_date('not a date', 3), 'bad date');
 	pg_assert_same('', pg_cf_private_expiry_date('2026-11-05', 0), 'no days');
+	pg_assert_same('9999-12-30', pg_cf_private_expiry_date('9999-12-01', 30), 'never on the last day a date holds');
+	pg_assert_same('9999-12-30', pg_cf_private_expiry_date('2026-11-05', 4294967295), 'nor past it');
 }

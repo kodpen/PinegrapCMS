@@ -245,18 +245,21 @@ function test_contact_form_refuses_an_empty_contact()
 	pg_assert_same(array(), pg_contact_form_refusal_at(array('company' => 'Kodpen')), 'nothing to refuse');
 }
 
-// Create Contact opens with the opt-in switch off; a refused save comes
-// back with the position that was posted.
+// Create Contact asks for one of three; what was not answered is no refusal,
+// and a refused save comes back with the choice that was posted.
 function test_contact_form_new_opt_in()
 {
-	pg_assert_false(pg_contact_form_new_opt_in(array()), 'first visit: off');
-	pg_assert_true(pg_contact_form_new_opt_in(array('first_name' => '', 'opt_in' => '1')), 'refused with the switch on');
-	pg_assert_false(pg_contact_form_new_opt_in(array('first_name' => '')), 'refused with the switch off');
+	pg_assert_same('', pg_contact_form_new_opt_in(array()), 'first visit: not asked yet');
+	pg_assert_same('', pg_contact_form_new_opt_in(array('first_name' => '', 'opt_in' => '')), 'not asked yet');
+	pg_assert_same('1', pg_contact_form_new_opt_in(array('first_name' => '', 'opt_in' => '1')), 'agreed, also from the page with the switch');
+	pg_assert_same('0', pg_contact_form_new_opt_in(array('first_name' => '', 'opt_in' => '0')), 'refused');
+	pg_assert_same('', pg_contact_form_new_opt_in(array('first_name' => '')), 'the switch of an old page left off');
+	pg_assert_same('', pg_contact_form_new_opt_in(array('opt_in' => array('1'))), 'posted as a list');
+	pg_assert_same('', pg_contact_form_new_opt_in(array('opt_in' => 'no')), 'none of the three');
 
 	$add = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_contact.php');
-	pg_assert_contains('pg_contact_form_new_opt_in($sent)', $add, 'the screen asks the function');
-	pg_assert_false(strpos($add, 'name="opt_in" value="1" checked="checked"') !== false, 'no fixed checked switch');
-	pg_assert_contains("lang('Turn on only for a person who agreed to receive commercial messages.')", $add, 'the line under the switch');
+	pg_assert_contains('pg_contact_form_new_opt_in_field(pg_contact_form_new_opt_in($sent))', $add, 'the screen draws the choice posted');
+	pg_assert_false(strpos($add, 'name="opt_in"') !== false, 'no switch of its own');
 }
 
 // A refused save draws the form with what was posted over the stored
@@ -324,7 +327,7 @@ function test_contact_form_keeps_a_group()
 
 	$root = dirname(__DIR__) . '/pinegrap/';
 	pg_assert_contains('pg_contact_form_problem($user, $contact_groups, $_POST, 0)', file_get_contents($root . 'add_contact.php'), 'create checks');
-	pg_assert_contains('pg_contact_form_problem($user, pg_contact_form_all_groups(), $_POST, $id)', file_get_contents($root . 'edit_contact.php'), 'edit checks');
+	pg_assert_contains('pg_contact_form_problem($user, pg_contact_form_all_groups(), $_POST, $id, $untouched)', file_get_contents($root . 'edit_contact.php'), 'edit checks');
 }
 
 function test_contact_form_markup_fixes()
@@ -373,7 +376,7 @@ function test_contact_form_affiliate_code_taken_is_a_refusal()
 	pg_assert_same(array('TAKEN', 5), end($seen), 'the trimmed code, the contact itself left out');
 
 	$form = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/forms/contact_form.php');
-	pg_assert_contains('pg_contact_form_affiliate_code_refusal($post, $contact_id, AFFILIATE_PROGRAM == true)', $form, 'the save check asks it');
+	pg_assert_contains('pg_contact_form_affiliate_code_refusal($post, $contact_id, $check_code)', $form, 'the save check asks it');
 }
 
 // A User (role 3) who reaches a contact only through a group filled by
@@ -443,7 +446,7 @@ function test_contact_form_affiliate_code_with_commissions_stays()
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
 	$problem = substr($source, (int) strpos($source, 'function pg_contact_form_problem('), 2500);
-	pg_assert_contains('pg_contact_form_affiliate_code_change_refusal($post, $contact_id, AFFILIATE_PROGRAM == true)', $problem, 'the save asks it');
+	pg_assert_contains('pg_contact_form_affiliate_code_change_refusal($post, $contact_id, $check_code)', $problem, 'the save asks it');
 }
 
 // The code of an approved affiliate changed on Edit Contact got no key code:

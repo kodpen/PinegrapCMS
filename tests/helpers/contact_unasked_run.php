@@ -26,10 +26,10 @@ if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true
 	exit;
 }
 
-$pg_unasked_db = new PDO('sqlite::memory:');
-$pg_unasked_db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pg_unasked_db->sqliteCreateFunction('UNIX_TIMESTAMP', function () { return 500; }, 0);
-$pg_unasked_db->sqliteCreateFunction('IF', function ($is, $then, $else) { return $is ? $then : $else; }, 3);
+require_once(__DIR__ . '/sqlite.php');
+$pg_unasked_db = pg_test_sqlite();
+pg_test_sqlite_function($pg_unasked_db, 'UNIX_TIMESTAMP', function () { return 500; }, 0);
+pg_test_sqlite_function($pg_unasked_db, 'IF', function ($is, $then, $else) { return $is ? $then : $else; }, 3);
 $pg_unasked_db->exec('CREATE TABLE contacts (id INTEGER PRIMARY KEY, email_address TEXT, opt_in INT NOT NULL DEFAULT 1, user INT DEFAULT 0, timestamp INT DEFAULT 0'
 	. ', ' . implode(' TEXT, ', array('first_name', 'last_name', 'company', 'business_address_1', 'business_address_2', 'business_city', 'business_state', 'business_country', 'business_zip_code', 'business_phone', 'mobile_phone', 'description')) . ' TEXT'
 	. ($pg_unasked_input['ready'] ? ', opt_in_unasked INT NOT NULL DEFAULT 0' : '') . ')');
@@ -89,6 +89,8 @@ function api_current_app() { return array('name' => 'App', 'api_key' => 'k', 'ow
 function api_customer_create_group_or_fail($owner, $sent) { return ((int) $sent > 0) ? db_item("SELECT id, 'List' AS name, email_subscription FROM contact_groups WHERE id = " . (int) $sent) : null; }
 function api_customer_select() { return "SELECT * FROM contacts"; }
 function api_customer_present($row) { return $row; }
+function api_customer_exemptions_sent($params) { return null; }
+function api_customer_rows_exemptions(array $rows) { return $rows; }
 function api_dry_run_stop($verb, $object, $detail) { }
 function api_ok($data, $status = 200) { global $pg_unasked_answer; $pg_unasked_answer = $data; }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }

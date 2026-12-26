@@ -102,7 +102,7 @@ function pg_country_invoice_title($country, $doc_type, $tax, $number)
 {
     $country = strtoupper(trim((string) $country));
 
-    if (!in_array($country, array('AU', 'IN', 'SG', 'ZA'), true) || ((int) $tax === 0) || (trim((string) $number) === '')) {
+    if (!in_array($country, array('AE', 'AU', 'IN', 'SG', 'ZA'), true) || ((int) $tax === 0) || (trim((string) $number) === '')) {
         return '';
     }
 
@@ -111,6 +111,10 @@ function pg_country_invoice_title($country, $doc_type, $tax, $number)
     }
 
     if ($doc_type === 'return') {
+        if ($country === 'AE') {
+            return lang('TAX CREDIT NOTE');
+        }
+
         return ($country === 'AU') ? lang('ADJUSTMENT NOTE') : lang('CREDIT NOTE');
     }
 
@@ -299,11 +303,20 @@ function pg_design_starter_for_store($tree)
  * The same words for the visual editor's starters (regionData.country_words).
  *
  * @return array tax: the store's word, vat: whether that word is VAT,
- *               tax_office: whether an order asks the buyer's tax office
+ *               tax_office: whether an order asks the buyer's tax office,
+ *               tax_number: the tax number box as the page draws it, its
+ *               width and its hint ('' for the digits box of a Turkish store)
  */
 function pg_country_words_editor_config()
 {
     $word = pg_store_tax_word();
 
-    return array('tax' => $word, 'vat' => ($word === lang('VAT')), 'tax_office' => pg_vat_tax_boxes_offered(pg_address_default_country()));
+    $country = pg_address_default_country();
+
+    return array(
+        'tax'        => $word,
+        'vat'        => ($word === lang('VAT')),
+        'tax_office' => pg_vat_tax_boxes_offered($country),
+        'tax_number' => array('width' => pg_vat_tax_number_width($country), 'hint' => pg_vat_tax_number_box_hint($country)),
+    );
 }

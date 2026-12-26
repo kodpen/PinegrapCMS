@@ -91,7 +91,9 @@ function api_commission_present($row) {
 		'reference_code'       => (string)$row['reference_code'],
 		// pending, payable, ineligible or paid.
 		'status'               => (string)$row['status'],
-		'amount'               => api_money($row['amount']),
+		// One paid out before the shop moved to another base currency is kept
+		// in the old one and answered in the new.
+		'amount'               => api_money(pg_base_move_past_commission_base($row, pg_base_move_past())),
 		'affiliate_code'       => (string)$row['affiliate_code'],
 		// affiliate, or referral: a customer's reward for a friend's order,
 		// given as store credit and set by the order, never by hand.
@@ -574,6 +576,8 @@ function api_affiliate_schema() {
 // contact screen's own check does; approve_affiliate.php asks for the
 // contacts right, which customers:write stands for.
 function api_affiliates_approve($params) {
+
+	require_once(dirname(__FILE__) . '/customers.php');
 
 	$id = (int)$params['id'];
 

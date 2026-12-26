@@ -88,6 +88,7 @@ if (!$_POST) {
     <form action="edit_recurring_commission_profile.php" method="post">
         ' . get_token_field() . '
         ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'id', 'value'=>$id)) . '
+        <input type="hidden" name="enabled_was" value="' . (((int) $recurring_commission_profile['enabled'] === 1) ? '1' : '0') . '" autocomplete="off">
         ' . pg_commission_edit_layout('
                             <div class="card mb-7">
                                 <h2 class="card-header bg-reset border-0 pg-title-section">
@@ -112,19 +113,23 @@ if (!$_POST) {
     validate_token_field();
     
     // A hand edit is the operator's choice: it clears the mark the order's
-    // cancellation left, so restoring the order does not undo it.
-    $cancel_marker_sql = pg_schema_has('recurring_commission_profiles', 'disabled_by_cancel') ? "disabled_by_cancel = 0," : '';
+    // cancellation left, so restoring the order does not undo it. A switch
+    // left as it was drawn is no choice: the cancellation may have moved it
+    // while the screen was open.
+    $enabled_sql = pg_recurring_commission_enabled_sql(
+        $liveform->get_field_value('enabled'),
+        $_POST['enabled_was'] ?? null,
+        pg_schema_has('recurring_commission_profiles', 'disabled_by_cancel'));
 
     // update profile
     $query =
         "UPDATE recurring_commission_profiles
         SET
-            enabled = ?,
-            " . $cancel_marker_sql . "
+            " . $enabled_sql . "
             last_modified_user_id = ?,
             last_modified_timestamp = UNIX_TIMESTAMP()
         WHERE id = ?";
-    $result = db_q($query, array((string) $liveform->get_field_value('enabled'), (string) $user['id'], (string) $liveform->get_field_value('id'))) or output_error('Query failed.');
+    $result = db_q($query, array((string) $user['id'], (string) $liveform->get_field_value('id'))) or output_error('Query failed.');
     
     log_activity(lang(array('string'=>'recurring commission profile ({var:1}) was modified','vars'=>$recurring_commission_profile['id'])) , $_SESSION['sessionusername']);
     

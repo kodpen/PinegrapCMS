@@ -51,7 +51,8 @@ function test_products_import_reads_a_long_row_whole()
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_products.php');
 	pg_assert_same(0, substr_count($source, 'fgetcsv($handle, 100000'), 'no line limit in the importer');
-	pg_assert_same(2, substr_count($source, 'pg_products_import_read_row($handle, $separator)'), 'heading and rows read through the helper');
+	pg_assert_contains('$columns = pg_products_import_read_row($handle, $separator);', $source, 'the headings are read through the helper');
+	pg_assert_contains('while ($row = pg_products_import_read_row($handle, $separator)) {', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/product_import_run.php'), 'and the rows');
 }
 
 // A spreadsheet cell ending in a backslash (a Windows path, an escaped text)
@@ -129,7 +130,8 @@ function test_products_import_names_a_row_without_a_code()
 	pg_assert_same(false, pg_products_import_row_has_text(array(null)), 'an empty line');
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_products.php');
-	pg_assert_contains('} elseif (pg_products_import_row_has_text($row)) {', $source, 'the loop asks');
+	pg_assert_contains('if (pg_products_import_row_has_text(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/product_import_run.php'), 'the rows kept hold something');
+	pg_assert_contains('$rows_no_name[] = $row_number;', $source, 'and one without a code is listed');
 	pg_assert_contains('because their name (the product ID / SKU) is empty: {var:1}.', $source, 'the rows are named');
 }
 

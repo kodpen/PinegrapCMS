@@ -75,6 +75,8 @@ function pg_page_tree_json($page_id) { return $GLOBALS['run_trees'][(int) $page_
 function pg_recycle_page_binned($page_id) { return ($GLOBALS['run_pages'][(int) $page_id][1] ?? 0) === 7; }
 function pg_recycle_bin_folder_ids() { return array(7); }
 function pg_designer_not_binned_sql_for($ids, $column) { return ''; }
+function pg_page_off_site_folder_ids() { return array(7); }
+function pg_payment_is_return_mode($mode) { return $mode === 'stripe_return'; }
 function pg_preview_as_view_access($folder_id) { return check_view_access($folder_id); }
 function _pg_sw_open_widget_page_name($kind, $style_id = 0) { return ''; }
 
@@ -85,6 +87,11 @@ function pg_sw_tree_shared_ids($json)
 
 function db_items($sql)
 {
+	if (preg_match("/FROM aclfolder WHERE aclfolder_user = '(\d+)'/", $sql, $match)) {
+		return (($GLOBALS['who'] === 'member-in') && ($match[1] === '7'))
+			? array(array('aclfolder_folder' => '3', 'rights' => '1', 'expiration_date' => '0000-00-00')) : array();
+	}
+
 	$rows = array();
 
 	if (preg_match('/FROM shared_components WHERE id IN \(([\d, ]+)\)/', $sql, $match)) {
@@ -131,11 +138,6 @@ function db_item($sql)
 		return $open ? array('page_id' => (string) $id, 'page_name' => 'p' . $id, 'page_folder' => (string) $page[1], 'folder_archived' => $GLOBALS['run_folders'][$page[1]][3]) : null;
 	}
 
-	if (preg_match("/aclfolder_user = '7'.*aclfolder_folder = '(\d+)'/s", $sql, $match)) {
-		return (($GLOBALS['who'] === 'member-in') && ($match[1] === '3'))
-			? array('rights' => '1', 'expiration_date' => '0000-00-00', 'parent_folder_id' => '1') : null;
-	}
-
 	if (preg_match("/FROM contacts WHERE id = '(\d+)'/", $sql, $match)) {
 		$contacts = array(21 => array('M1', '0000-00-00'), 22 => array('M2', '2001-01-01'), 23 => array('', '0000-00-00'));
 
@@ -147,14 +149,16 @@ function db_item($sql)
 
 function db_value($sql)
 {
-	if (preg_match("/SELECT folder_parent .*folder_id = '(\d+)'/s", $sql, $match)) {
-		return (string) $GLOBALS['run_folders'][(int) $match[1]][1];
+	if (preg_match("/SELECT (page_id|page_style|page_folder|page_type) FROM page WHERE page_id = '(\d+)'/", $sql, $match)) {
+		$page = $GLOBALS['run_pages'][(int) $match[2]] ?? null;
+		$of = $page ? array('page_id' => $match[2], 'page_style' => '0', 'page_folder' => (string) $page[1], 'page_type' => $page[0]) : array();
+
+		return $of[$match[1]] ?? null;
 	}
 
-	if (preg_match("/SELECT (page_id|page_style|page_folder) FROM page WHERE page_id = '(\d+)'/", $sql, $match)) {
-		$page = $GLOBALS['run_pages'][(int) $match[2]] ?? null;
-
-		return !$page ? null : (($match[1] === 'page_id') ? $match[2] : (($match[1] === 'page_folder') ? (string) $page[1] : '0'));
+	// A style's code: no page here has regions in it.
+	if (strpos($sql, 'SELECT style.style_code') === 0) {
+		return '';
 	}
 
 	if (preg_match("/SELECT next_page_id FROM (\w+) WHERE page_id = '(\d+)'/", $sql, $match)) {
@@ -175,6 +179,7 @@ define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
 require_once(PG_FUNCTIONS_DIR . '/includes/authentication.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_next_page.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_entry.php');
 

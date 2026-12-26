@@ -70,7 +70,7 @@ function ws_kind_tags_said($text, $types, $names = null, $unknown = false)
         $name = ($names !== null) ? trim((string) $names($type, $id)) : '';
 
         if ($name === '') {
-            $out .= $kind['label'] . ' #' . $id;
+            $out .= $kind['label'] . (ws_change_decision_numbered($type) ? ' #' . $id : '');
             continue;
         }
 
@@ -111,7 +111,7 @@ function ws_answer_tags_said($text, $asker_id = 0, $channel_id = 0)
 
         // A kind that function does not name: whoever may change the record
         // reads its name, never a customer's.
-        if (($name === '') && !ws_change_decision_private($type) && ws_change_decision_named($viewer, $type, null, null) && ws_change_allowed($viewer, $type, $id)) {
+        if (($name === '') && !ws_change_decision_private($type) && !ws_change_decision_kept($type) && ws_change_allowed($viewer, $type, $id)) {
             $record = ws_change_record($type, $id);
             $name = is_array($record) ? ws_change_record_name($type, $record) : '';
         }

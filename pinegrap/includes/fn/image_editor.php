@@ -23,6 +23,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 // The labels and actions of the 3D drawings part.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_layer.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_things.php');
 
 /**
  * The parts of the editor that keep their own labels: the core, then each
@@ -34,7 +35,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_layer.php');
  */
 function pg_image_editor_parts()
 {
-    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'svgpictures', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'notes', 'shadow', 'drawing3d', 'light', 'style', 'menu');
+    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'svgpictures', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'notes', 'shadow', 'drawing3d', 'drawing3dhand', 'drawing3dloop', 'drawing3dturning', 'light', 'style', 'menu');
 }
 
 /**
@@ -48,6 +49,11 @@ function pg_image_editor_parts()
 function pg_image_editor_strings()
 {
     $strings = array();
+
+    // Loaded only where the editor is: every request loads this file.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_hand.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_turning.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_loop.php');
 
     foreach (pg_image_editor_parts() as $part) {
         $strings = array_merge($strings, call_user_func('pg_image_editor_strings_' . $part));
@@ -98,6 +104,8 @@ function pg_image_editor_strings_core()
         // Save leaves the canvas open: the line over the stage says it.
         'saved'          => lang('Saved'),
         'saveError'      => lang('The image could not be saved.'),
+        // A new canvas sent before anything was put on it.
+        'canvasEmpty'    => lang('The canvas is empty. Add something to it first.'),
         'done'           => lang('Done'),
         'cancel'         => lang('Cancel'),
         'fullscreen'     => lang('Full screen'),
@@ -1524,6 +1532,8 @@ function pg_image_editor_save($request, $user)
     // A copy keeps no document: its pictures live in its pixels only.
     if ($mode === 'replace') {
         $record = pg_image_editor_pictures_saved($record, $request, (int) $file['row']['folder'], $user);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_loop.php');
+        $record = pg_drawing_3d_loops_saved($record, $request, (int) $file['row']['folder'], $user);
     }
 
     if (($mode === 'replace') && $base && ($record[0]['status'] === 'success')) {
@@ -1818,6 +1828,10 @@ function pg_image_editor_api($body, $user)
     if ($action === 'save') {
         return pg_image_editor_save($request, $user);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_hand.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_turning.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_loop.php');
 
     // Any other action is a tool's, pg_image_editor_action_<name>($request,
     // $user) at the end of this file. The name is checked first, so a request
@@ -3960,10 +3974,17 @@ function pg_image_editor_picture_list($value)
  *
  * @param array $record   pg_image_editor_record()'s answer
  * @param array $request  the save request; its doc_object is changed
- * @return array $record, with pictures: layer id => {id, url}
+ * @return array $record, with pictures: layer id => {id, url}, and turns
+ *               when the save carried views (pg_drawing_3d_turns_saved())
  */
 function pg_image_editor_pictures_saved($record, &$request, $folder, $user)
 {
+    // The views of a turning object are kept as they came, by their own part.
+    if (isset($request['turns'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_turning.php');
+        $record = pg_drawing_3d_turns_saved($record, $request, $folder, $user);
+    }
+
     $list = pg_image_editor_picture_list(isset($request['pictures']) ? $request['pictures'] : null);
 
     if (($record[0]['status'] !== 'success') || !$list || !check_edit_access($folder) || pg_folder_binned($folder)) {
@@ -4424,6 +4445,10 @@ function pg_image_editor_save_canvas($request, $board, $mode, $user)
 
     $record = pg_image_editor_record(($mode === 'replace') ? 'replace' : 'new', $name, $folder, $kind, $row, $user);
     $record = pg_image_editor_pictures_saved($record, $request, $folder, $user);
+
+    // The loops of 3D drawings, for a page's pictures.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_loop.php');
+    $record = pg_drawing_3d_loops_saved($record, $request, $folder, $user);
 
     if ($record[0]['status'] === 'success') {
         $record[0]['mode'] = $mode;
@@ -9390,7 +9415,7 @@ function pg_image_editor_strings_starts()
         'startStoryTipsHead'      => lang('Did you know?'),
         'startStoryTipsLine'      => lang('Three things our customers love'),
         'startStoryTipsOne'       => lang('Free delivery on every order'),
-        'startStoryTipsTwo'       => lang('Returns within 30 days'),
+        'startStoryTipsTwo'       => lang('Easy returns'),
         'startStoryTipsThree'     => lang('Friendly help every day'),
         'startStoryTipsMore'      => lang('Swipe up to learn more'),
         'startBannerSaleSmall'    => lang('End of season'),
@@ -9657,6 +9682,17 @@ function pg_image_editor_strings_frames()
         'frameRemove'       => lang('Remove picture'),
         'frameError'        => lang('The picture could not be put in the frame.'),
         'frameFor'          => lang('Pick a picture to fill the frame.'),
+        // Asked before a save or an export that would show an empty frame.
+        'framesEmptyOne'     => lang('One picture frame is still empty'),
+        'framesEmptyMany'    => lang('{n} picture frames are still empty'),
+        'framesEmptyNote'    => lang('An empty frame comes out as a grey shape with the words “{words}”.'),
+        'framesEmptyWhere'   => lang('On: {list}'),
+        'framesEmptyMore'    => lang('and {n} more'),
+        'framesEmptyShow'    => lang('Go to the first one'),
+        'framesEmptyShowOne' => lang('Go to the frame'),
+        'framesEmptyDrop'    => lang('Take the empty ones out'),
+        'framesEmptyDropOne' => lang('Take it out'),
+        'framesEmptyKeep'    => lang('Go on as it is'),
     );
 }
 

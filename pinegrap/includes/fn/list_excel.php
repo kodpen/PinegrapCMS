@@ -109,9 +109,10 @@ function pg_list_excel_icon($class)
  * @param array  $types       Column type by heading text or zero-based index:
  *                            'number', 'money', 'date'; the rest are text
  * @param string $sheet_title
+ * @param bool   $stacked     pg_list_excel_table()
  * @return bool true when the export will be sent as Excel
  */
-function pg_list_excel_capture($types = array(), $sheet_title = '')
+function pg_list_excel_capture($types = array(), $sheet_title = '', $stacked = false)
 {
     if (!pg_list_excel_asked() || !class_exists('ZipArchive') || !empty($GLOBALS['pg_list_excel'])) {
         return false;
@@ -125,6 +126,7 @@ function pg_list_excel_capture($types = array(), $sheet_title = '')
 
     $GLOBALS['pg_list_excel'] = array(
         'types'  => (array) $types,
+        'stacked' => (bool) $stacked,
         'title'  => (string) $sheet_title,
         'buffer' => $buffer,
         'bytes'  => 0,
@@ -242,7 +244,7 @@ function pg_list_excel_finish()
     }
 
     if ($is_csv && !headers_sent()) {
-        $table = pg_list_excel_table($buffer, $state['types'], defined('DATE_FORMAT') ? DATE_FORMAT : 'month_day');
+        $table = pg_list_excel_table($buffer, $state['types'], defined('DATE_FORMAT') ? DATE_FORMAT : 'month_day', !empty($state['stacked']));
         $directory = PG_FUNCTIONS_DIR . '/data/temp';
         $path = (is_dir($directory) || @mkdir($directory, 0755, true)) ? @tempnam($directory, 'list_') : false;
         $title = ($state['title'] !== '') ? $state['title'] : pg_list_excel_file_name($disposition, 'export.csv');
@@ -436,9 +438,12 @@ function pg_list_excel_delimiter($line)
  * @param resource $handle      At the CSV's start (a byte order mark is skipped)
  * @param array    $types       Column type by heading text or zero-based index
  * @param string   $date_format DATE_FORMAT, for the day order of the panel's dates
+ * @param bool     $stacked     Below the heading stand the headings of indented
+ *                              rows (an order's recipients and lines); such a
+ *                              row takes its types from its own heading
  * @return array array('headings' => list, 'rows' => list of lists)
  */
-function pg_list_excel_table($handle, $types, $date_format)
+function pg_list_excel_table($handle, $types, $date_format, $stacked = false)
 {
     $start = ftell($handle);
 
@@ -453,6 +458,7 @@ function pg_list_excel_table($handle, $types, $date_format)
     $headings = array();
     $column_types = array();
     $rows = array();
+    $levels = array();
     // The exports double a quote and use no escape character (RFC 4180);
     // an empty escape reads them exactly, from PHP 7.4 on.
     $escape = pg_csv_escape_char();
@@ -473,15 +479,65 @@ function pg_list_excel_table($handle, $types, $date_format)
         }
 
         $row = array();
+        $row_types = $column_types;
+
+        if ($stacked && (count($cells) !== count($headings))) {
+            if (count($levels) === count($rows)) {
+                $levels[] = pg_list_excel_level($cells, $types);
+            }
+
+            $row_types = pg_list_excel_level_types($cells, $levels);
+        }
 
         foreach ($cells as $index => $cell) {
-            $row[] = pg_list_excel_cell((string) $cell, isset($column_types[$index]) ? $column_types[$index] : 'text', $delimiter, $date_format);
+            $row[] = pg_list_excel_cell((string) $cell, isset($row_types[$index]) ? $row_types[$index] : 'text', $delimiter, $date_format);
         }
 
         $rows[] = $row;
     }
 
     return array('headings' => $headings, 'rows' => $rows);
+}
+
+/**
+ * The heading of a file's indented rows. Pure.
+ *
+ * @param array $cells the heading's row
+ * @param array $types column type by heading text
+ * @return array indent (its first cells, which are empty), types (one a cell)
+ */
+function pg_list_excel_level(array $cells, array $types)
+{
+    $level = array('indent' => 0, 'types' => array());
+
+    foreach ($cells as $index => $heading) {
+        $level['indent'] += (((string) $heading === '') && ($level['indent'] === $index)) ? 1 : 0;
+        $level['types'][] = $types[(string) $heading] ?? 'text';
+    }
+
+    return $level;
+}
+
+/**
+ * The types of an indented row: of the heading with as many cells whose
+ * first column the row fills; none for a row of another kind (the answers to
+ * a product's form, whose heading comes with them). Pure.
+ *
+ * @param array $cells
+ * @param array $levels list of pg_list_excel_level()
+ * @return array
+ */
+function pg_list_excel_level_types(array $cells, array $levels)
+{
+    foreach ($levels as $level) {
+        if ((count($level['types']) === count($cells))
+            && (implode('', array_slice($cells, 0, $level['indent'])) === '')
+            && ((string) ($cells[$level['indent']] ?? '') !== '')) {
+            return $level['types'];
+        }
+    }
+
+    return array();
 }
 
 /**

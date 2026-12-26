@@ -632,6 +632,10 @@
         "button": 1,
         "tabs": 0
     },
+    "includes/fn/not_found_log_list.php": {
+        "button": 4,
+        "tabs": 0
+    },
     "includes/fn/offer_list_edit.php": {
         "button": 3,
         "tabs": 0
@@ -1007,7 +1011,7 @@
         "tabs": 0
     },
     "view_not_found_log.php": {
-        "button": 6,
+        "button": 2,
         "tabs": 0
     },
     "view_order.php": {

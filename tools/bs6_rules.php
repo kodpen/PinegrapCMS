@@ -796,7 +796,9 @@ function bs6_site_functions()
 	return array(
 		'includes/fn/booking_deposit_pay.php' => array('pg_booking_pay_html'),
 		'includes/fn/completed_order_line.php' => array('pg_completed_order_line_html'),
+		'includes/fn/course_blocks.php' => array('pg_course_standard_done', 'pg_course_standard_lessons', 'pg_course_standard_progress'),
 		'includes/fn/customer_order_cancel.php' => array('pg_customer_order_cancel_block', 'pg_customer_order_cancel_html'),
+		'includes/fn/confirm_address.php' => array('pg_confirm_address_block'),
 		'includes/fn/custom_form.php' => array('pg_cf_validation_script', 'pg_cf_article_suggest_script'),
 		'includes/fn/custom_form_steps.php' => array('_pg_cf_steps_progress_html', '_pg_cf_steps_nav_html', 'pg_cf_steps_script'),
 		'includes/fn/design_themes.php' => array('pg_design_looks'),
@@ -808,6 +810,7 @@ function bs6_site_functions()
 		'includes/fn/passkeys.php' => array('pg_passkey_account_section', 'pg_passkey_add_form_script'),
 		'includes/fn/payments.php' => array('pg_payment_box'),
 		'includes/fn/privacy.php' => array('pg_consent_sms_checkout_row'),
+		'includes/fn/renewal_words.php' => array('_pg_renewal_put', 'pg_renewal_notice_html', 'pg_renewal_place_product'),
 		'includes/fn/return_pieces.php' => array('pg_return_pieces_site_classes'),
 		'includes/fn/returns.php' => array('pg_return_actions_html', 'pg_return_badge_class', 'pg_return_form_html', 'pg_returns_list_html'),
 		'includes/fn/site_push_order.php' => array('pg_site_push_order_button_html'),
@@ -1191,9 +1194,10 @@ function bs6_scope_kind($path)
 		return 'site';
 	}
 
-	// The Legacy design converter writes Bootstrap 5.3.8 site markup only;
-	// the Assistant's browser check presses the controls of that markup.
-	if ($path === 'includes/fn/legacy_bootstrap.php' || $path === 'assets/js/designer_ai_check.js') {
+	// The Legacy design converter writes Bootstrap 5.3.8 site markup only, and
+	// a moved design's widget layouts the markup of the classic regions; the
+	// Assistant's browser check presses the controls of that markup.
+	if (in_array($path, array('includes/fn/legacy_bootstrap.php', 'includes/fn/legacy_region_starters.php', 'assets/js/designer_ai_check.js'), true)) {
 		return 'site';
 	}
 
@@ -1211,7 +1215,7 @@ function bs6_scope_kind($path)
 	$site_fn = array(
 		'consent.php', 'language_redirect.php', 'layout_convert.php', 'maintenance_mode.php', 'meta_tags.php',
 		'reviews.php', 'visitor_texts.php', 'site_datetime.php', 'subscriptions_account.php', 'subscription_address_account.php', 'booking_manage.php',
-		'store_credit_account.php', 'markets_site.php', 'data_view.php', 'record_video_update.php', 'cart_held.php',
+		'store_credit_account.php', 'my_account_newest.php', 'markets_site.php', 'data_view.php', 'record_video_update.php', 'cart_held.php',
 	);
 	if (strpos($path, 'includes/fn/') === 0 && (in_array($base, $site_fn, true) || preg_match('/^widgets(_[a-z0-9_]+)?\.php$/', $base))) {
 		return 'site';
@@ -1219,7 +1223,7 @@ function bs6_scope_kind($path)
 
 	$site_assets = array(
 		'assets/js/payment_hosted.js', 'assets/js/pg_ai_summary.js', 'assets/js/pg_carousel_calm.js', 'assets/js/pg_consent.js', 'assets/js/pg_lightbox.js',
-		'assets/js/pg_search_highlight.js', 'assets/js/pg_civ_variants.js', 'assets/js/pg_scroller.js', 'assets/js/pg_page_scroll.js',
+		'assets/js/pg_search_highlight.js', 'assets/js/pg_civ_variants.js', 'assets/js/pg_scroller.js', 'assets/js/pg_page_scroll.js', 'assets/js/pg_turning_object.js',
 		'assets/js/pg_theme_switcher.js', 'assets/js/pg_booking.js', 'assets/js/pg_map.js', 'assets/js/pg_course.js', 'assets/css/pg_carousel_layout.css', 'assets/css/pg_consent.css',
 		'assets/css/pg_lightbox.css', 'assets/css/pg_rtl.css', 'assets/css/pg_datetime_site.css', 'assets/css/site_print.css',
 		// The page built from a document's rows (the designer's starters).

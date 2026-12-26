@@ -354,7 +354,7 @@ function pg_comment_classic_item_shown($page_id, $item_type, $item_id)
             return false;
     }
 
-    return ((int) db_value($sql) > 0);
+    return ((int) db_page_value($sql) > 0);
 }
 
 /**
@@ -805,16 +805,20 @@ function _pg_comment_db_int($sql, array $params = array())
  * The form lists read number_of_comments and newest_comment_id from this row
  * (sorting by comment count, the ^^newest_comment^^ tokens, the newest
  * activity date), and so do the subjects of the comment e-mails, so the
- * callers rebuild it before they mail. number_of_views is kept as the highest
- * value of the existing rows, as the list readers take it with MAX(), and
- * duplicate rows for the pair collapse into one.
+ * callers rebuild it before they mail.
  *
- * The statements keep the legacy read, DELETE, INSERT shape without a lock on
- * purpose, like the other comment writers. A failed query is logged and
- * answers false: a failed read writes nothing, so the old counters stay. It
- * uses db_q() rather than db(), whose failure prints an HTML error
- * screen, also inside the API and MCP (the same choice as
- * pg_sfv_count_view()).
+ * The row is changed in place and number_of_views is never written, so
+ * neither a request cut off between two statements nor a visitor counted
+ * meanwhile (pg_sfv_count_view()) loses views. Only a record without a row,
+ * or with more than one (the table has no unique key), takes the view
+ * counter's named lock: two requests at once then add one row, and
+ * duplicates go one at a time, the lowest views first, by a statement that
+ * itself asks that another row is left.
+ *
+ * A failed query is logged and answers false: a failed read writes nothing,
+ * so the old counters stay. It uses db_q() rather than db(), whose failure
+ * prints an HTML error screen, also inside the API and MCP (the same choice
+ * as pg_sfv_count_view()).
  *
  * @param mixed $page_id   comments.page_id
  * @param mixed $item_type comments.item_type
@@ -837,10 +841,9 @@ function pg_comment_refresh_record_info($page_id, $item_type, $item_id)
     $published = "(page_id = ?) AND (item_id = ?) AND (item_type = 'submitted_form') AND (published = '1')";
     $published_values = array((string) $pid, (string) $rid);
 
-    $views = _pg_comment_db_int("SELECT MAX(number_of_views) FROM submitted_form_info WHERE " . $pair, $pair_values);
     $count = _pg_comment_db_int("SELECT COUNT(*) FROM comments WHERE " . $published, $published_values);
 
-    if (($views === null) || ($count === null)) {
+    if ($count === null) {
         return false;
     }
 
@@ -854,20 +857,58 @@ function pg_comment_refresh_record_info($page_id, $item_type, $item_id)
         }
     }
 
-    if (!db_q("DELETE FROM submitted_form_info WHERE " . $pair, $pair_values)) {
+    $update = "UPDATE submitted_form_info SET number_of_comments = ?, newest_comment_id = ? WHERE " . $pair;
+    $update_values = array_merge(array((string) $count, (string) $newest), $pair_values);
+    $rows_sql = "SELECT COUNT(*) FROM submitted_form_info WHERE " . $pair;
+
+    if (!db_q($update, $update_values)) {
         _pg_comment_db_failed();
         return false;
     }
 
-    $insert = "INSERT INTO submitted_form_info (submitted_form_id, page_id, number_of_views, number_of_comments, newest_comment_id)
-        VALUES (?, ?, ?, ?, ?)";
+    // Counted, not read from the affected rows: MySQL answers 0 there for a
+    // row that already held these values.
+    $rows = _pg_comment_db_int($rows_sql, $pair_values);
 
-    if (!db_q($insert, array((string) $rid, (string) $pid, (string) $views, (string) $count, (string) $newest))) {
-        _pg_comment_db_failed();
-        return false;
+    if (($rows === null) || ($rows === 1)) {
+        return ($rows === 1);
     }
 
-    return true;
+    // 1 taken, 0 timed out, -1 no lock service on this server.
+    $lock = array('pg_sfi_' . $rid . '_' . $pid);
+    $locked = _pg_comment_db_int("SELECT COALESCE(GET_LOCK(?, 1), -1)", $lock);
+
+    // Again: another request may have added or removed rows meanwhile.
+    $done = (bool) db_q($update, $update_values);
+    $rows = $done ? _pg_comment_db_int($rows_sql, $pair_values) : null;
+
+    if ($rows === null) {
+        $done = false;
+    } elseif ($rows === 0) {
+        // Without the lock's answer the row may be on its way from the
+        // request that holds it, so none is added beside it.
+        $done = ($locked !== 0) && db_q("INSERT INTO submitted_form_info (submitted_form_id, page_id, number_of_comments, newest_comment_id)
+            VALUES (?, ?, ?, ?)", array_merge($pair_values, array((string) $count, (string) $newest)));
+    } elseif ($locked === 1) {
+        // The derived table is read before the row is deleted.
+        $delete = "DELETE FROM submitted_form_info WHERE " . $pair . "
+            AND ((SELECT pair_rows.total FROM (SELECT COUNT(*) AS total FROM submitted_form_info WHERE " . $pair . ") AS pair_rows) > 1)
+            ORDER BY number_of_views LIMIT 1";
+
+        for (; $done && ($rows > 1); $rows--) {
+            $done = (bool) db_q($delete, array_merge($pair_values, $pair_values));
+        }
+    }
+
+    if (!$done) {
+        _pg_comment_db_failed();
+    }
+
+    if ($locked === 1) {
+        db_q("SELECT RELEASE_LOCK(?)", $lock);
+    }
+
+    return $done;
 }
 
 /**

@@ -28,6 +28,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL') && !defined('PG_INIT_LO
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
@@ -836,6 +838,11 @@ function erp_api_invoices_issue($params)
         api_fail_validation($refusal[0], $refusal[1]);
     }
 
+    if (empty($params['confirm_zero_price'])
+        && (($refusal = erp_zero_price_refusal($built['lines'], $currency, (string) $invoice['direction'])) !== '')) {
+        api_fail(409, 'zero_price', $refusal, 'confirm_zero_price');
+    }
+
     $grand_total_base = ($currency === $base) ? (int) $built['totals']['grand_total'] : erp_home_value((int) $built['totals']['grand_total'], $rate);
 
     if (((string) $invoice['direction'] === 'sales') && function_exists('erp_credit_refusal')
@@ -850,7 +857,7 @@ function erp_api_invoices_issue($params)
         'grand_total' => (int) $built['totals']['grand_total'],
     ));
 
-    $issued = erp_invoice_issue((int) $invoice['id'], erp_api_owner()['id']);
+    $issued = erp_invoice_issue((int) $invoice['id'], erp_api_owner()['id'], !empty($params['confirm_zero_price']));
 
     if (empty($issued['success'])) {
         // Another request issued it meanwhile: the same 409 as when it
@@ -860,6 +867,11 @@ function erp_api_invoices_issue($params)
             api_fail(409, 'invoice_not_draft', lang('Only a draft can be issued.'));
         }
 
+        // A line set to 0 between the check above and the issue.
+        if (!empty($issued['zero_price'])) {
+            api_fail(409, 'zero_price', (string) $issued['error'], 'confirm_zero_price');
+        }
+
         api_fail_validation((string) $issued['error']);
     }
 
@@ -867,6 +879,9 @@ function erp_api_invoices_issue($params)
         'string' => 'ERP invoice {var:1} was issued through the API.',
         'vars' => (string) $issued['full_number'],
     )));
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_measure.php');
+    erp_stock_measure_api_warn((int) $invoice['id']);
 
     erp_api_invoice_answer((int) $invoice['id']);
 }
@@ -928,6 +943,9 @@ function erp_api_invoices_cancel($params)
         'string' => 'ERP invoice {var:1} was cancelled through the API.',
         'vars' => (string) $invoice['full_number'],
     )));
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_measure.php');
+    erp_stock_measure_api_warn((int) $invoice['id']);
 
     erp_api_invoice_answer((int) $invoice['id']);
 }
@@ -1134,6 +1152,9 @@ function erp_api_invoices_return($params)
         'vars' => array((string) $returned['full_number'], (string) $invoice['full_number']),
     )));
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_measure.php');
+    erp_stock_measure_api_warn((int) $returned['invoice_id']);
+
     erp_api_invoice_answer((int) $returned['invoice_id'], 201);
 }
 
@@ -1246,6 +1267,7 @@ function erp_api_order_invoice_cards_gate($order_id, $total, $field)
 {
     if (pg_order_gift_cards_caller_closed()
         && ((int) db_value("SELECT " . pg_order_gift_card_redeemed_sql("'" . (int) $order_id . "'")) >= (int) $total)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/order_payment_refund.php');
         api_orders_payment_cards_gate((int) $order_id, $field);
     }
 }
@@ -1271,7 +1293,7 @@ function erp_api_order_invoice_check($order, $field = null)
         api_fail(409, 'order_invoiced_outside', erp_notice_sentence('order_invoiced_outside'));
     }
 
-    $items = (array) db_items("SELECT order_items.*, products.short_description,
+    $items = (array) db_items("SELECT order_items.*, " . pg_order_line_title_sql() . " AS short_description,
             products.tax_rate AS product_tax_rate, products.start AS product_start, products.selection_type AS product_selection_type
         FROM order_items
         LEFT JOIN products ON order_items.product_id = products.id
@@ -1489,6 +1511,14 @@ function erp_api_invoices_recurrence($params)
 
     $mode = ((string) ($params['mode'] ?? 'draft') === 'issue') ? 'issue' : 'draft';
 
+    if (($mode === 'issue') && empty($params['confirm_zero_price'])) {
+        $lines = (array) db_items("SELECT product_id, description, unit_price, line_total FROM erp_invoice_items WHERE invoice_id = '" . (int) $invoice['id'] . "' ORDER BY line_no ASC, id ASC");
+
+        if (($refusal = erp_zero_price_refusal($lines, (string) $invoice['currency'], 'sales')) !== '') {
+            api_fail(409, 'zero_price', $refusal, 'confirm_zero_price');
+        }
+    }
+
     api_dry_run_stop('created', 'erp_invoice_recurrence', array(
         'invoice_id' => (int) $invoice['id'],
         'every_months' => $every,
@@ -1502,6 +1532,7 @@ function erp_api_invoices_recurrence($params)
         'first_date' => $first,
         'end_date' => $end,
         'mode' => $mode,
+        'zero_price_ok' => !empty($params['confirm_zero_price']),
     ), erp_api_owner()['id']);
 
     if (empty($started['success'])) {
@@ -1572,8 +1603,9 @@ function erp_api_quote_answer($quote_id, $status = 200)
 {
     $quote = erp_api_quote_for_write($quote_id);
     $lines = erp_api_quote_lines(array($quote));
+    $answers = erp_quote_answers(array((int) $quote['id']));
 
-    api_ok(erp_api_quote_present($quote, $lines[(int) $quote['id']] ?? array(), erp_signature('quote', (int) $quote['id'])), $status);
+    api_ok(erp_api_quote_present($quote, $lines[(int) $quote['id']] ?? array(), erp_signature('quote', (int) $quote['id']), $answers[(int) $quote['id']] ?? array()), $status);
 }
 
 /**

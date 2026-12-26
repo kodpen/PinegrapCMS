@@ -119,10 +119,16 @@ function pg_order_bulk_left_texts($action, array $left)
             case 'refunded_in_box':
                 $text = lang(array('string' => '{var:1} order(s) have refunded units in a packed box and were skipped: mark them on the order', 'vars' => $vars));
                 break;
+            case 'proof':
+                $text = lang(array('string' => '{var:1} order(s) wait for the buyer to approve a proof and were skipped', 'vars' => $vars));
+                break;
             case 'shipped':
                 $text = ($action === 'cancel')
                     ? lang(array('string' => '{var:1} order(s) had already shipped and were skipped', 'vars' => $vars))
                     : lang(array('string' => '{var:1} order(s) already have a tracking number and were skipped', 'vars' => $vars));
+                break;
+            case 'changed':
+                $text = lang(array('string' => '{var:1} order(s) were changed after this list was opened and were skipped: check them and mark them again', 'vars' => $vars));
                 break;
             case 'busy':
                 $text = lang(array('string' => '{var:1} order(s) were being saved by somebody else at that moment and were skipped', 'vars' => $vars));

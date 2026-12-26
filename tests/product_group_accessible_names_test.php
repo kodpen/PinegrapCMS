@@ -37,25 +37,31 @@ function product_group_accessible_names_js_function($name)
 
 function test_product_group_accessible_names_move_buttons_are_named_buttons()
 {
-	foreach (array('init_product_attribute_options', 'init_product_group_attributes') as $function) {
+	// The icon beside each name is decoration: hidden, whichever icon it is.
+	$icons = array(
+		'init_product_attribute_options' => array('<i class="bi bi-arrow-up" aria-hidden="true"></i>', '<i class="bi bi-arrow-down" aria-hidden="true"></i>'),
+		'init_product_group_attributes' => array('<span class="material-icons" aria-hidden="true">north</span>', '<span class="material-icons" aria-hidden="true">south</span>'),
+	);
+
+	foreach ($icons as $function => $icon) {
 		$body = product_group_accessible_names_js_function($function);
 
 		pg_assert_false(strpos($body, '>north</a>') !== false, $function . ': move up is still an anchor named north');
 		pg_assert_false(strpos($body, '>south</a>') !== false, $function . ': move down is still an anchor named south');
-		pg_assert_contains('aria-label="\' + h(label[\'Move Up\']) + \'"><span class="material-icons" aria-hidden="true">north</span></button>', $body, $function);
-		pg_assert_contains('aria-label="\' + h(label[\'Move Down\']) + \'"><span class="material-icons" aria-hidden="true">south</span></button>', $body, $function);
+		pg_assert_contains('aria-label="\' + h(label[\'Move Up\']) + \'">' . $icon[0] . '</button>', $body, $function);
+		pg_assert_contains('aria-label="\' + h(label[\'Move Down\']) + \'">' . $icon[1] . '</button>', $body, $function);
 		pg_assert_contains(".prop('disabled', true)", $body, $function . ': real disabled property');
 	}
 
 	$options = product_group_accessible_names_js_function('init_product_attribute_options');
 	pg_assert_false(strpos($options, '>delete</a>') !== false, 'remove is still an anchor named delete');
-	pg_assert_contains('aria-label="\' + h(label[\'Remove\']) + \'"><span class="material-icons" aria-hidden="true">delete</span></button>', $options);
+	pg_assert_contains('aria-label="\' + h(label[\'Remove\']) + \'"><i class="bi bi-trash3" aria-hidden="true"></i></button>', $options);
 }
 
 function test_product_group_accessible_names_option_label_and_default_option()
 {
 	$options = product_group_accessible_names_js_function('init_product_attribute_options');
-	pg_assert_contains('class="option_label form-control flex-grow-1 w-auto" style="flex-basis:14rem; min-width:0;" aria-label="\' + h(label[\'Option\']) + \'"', $options);
+	pg_assert_contains('class="option_label pg-input flex-grow-1 w-auto" style="flex-basis:14rem; min-width:0;" aria-label="\' + h(label[\'Option\']) + \'"', $options);
 
 	$form = product_group_accessible_names_source('includes/forms/product_attribute_form.php');
 	pg_assert_contains('"Option":"\' . lang(\'Option\') . \'"', $form);

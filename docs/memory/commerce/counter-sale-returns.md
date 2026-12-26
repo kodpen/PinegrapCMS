@@ -10,7 +10,7 @@ module: returns
 - One piece of three may come back; a piece already in a return is refused, as on every order.
 
 ## Which lines are goods?
-- `pg_return_counter_goods()`: a shippable product, or one deleted since. With shipping switched off the product screen never asks, so every product is goods but a donation, a membership, folder access, a subscription and an event ticket (`pg_return_counter_no_goods_columns()`; SQL twin `pg_return_counter_goods_sql()`). Cash on delivery reads the same rule (`cash-on-delivery.md`).
+- `pg_return_counter_goods()`: a shippable product, or one deleted since. With shipping switched off the product screen never asks, so every product is goods but a donation, a membership, folder access, a subscription and an event ticket (staff return a ticket all the same: `order-returns-without-delivery.md`; `pg_return_counter_no_goods_columns()`; SQL twin `pg_return_counter_goods_sql()`). Cash on delivery reads the same rule (`cash-on-delivery.md`).
 - None left: "Nothing on this counter sale can be returned: …".
 
 ## Which steps does it go through?
@@ -20,12 +20,14 @@ module: returns
 ## How does the money go back?
 - As every return (`order-returns-refund.md`): given from the till or on the card terminal by hand, then recorded; no driver is offered.
 - With the ERP on, the refund opens the return invoice with the same lines, and View Order's "Record the refund" then opens Record a Payment: the operator picks the till, the date starts as today. The sale's own till is not preselected.
-- Never more than the receipts on the sale's invoice (`pg_return_counter_received()`). A Collect later sale has none: the card says to enter 0, and the return invoice takes the goods off what is owed. ERP off or no invoice: the sale counts as paid.
+- Never more than the receipts on the sale's invoice less what is still owed for the goods kept (`return-refund-part-paid.md`). A Collect later sale has none: the card says to enter 0, and the return invoice takes the goods off what is owed. ERP off, or a sale that never had an invoice: it counts as paid.
+- Its invoice was cancelled in the ERP: the receipts tied to the order are the most that goes back, 0 with none (`pg_return_counter_invoice_cancelled()`). Less what the goods kept come to (`return-refund-part-paid.md`). Invoiced again: that invoice's receipts alone count. Before, the card offered the whole total of a sale paid in part.
+- Paid in full at the till (`orders.paid_at`) with no receipt written, its invoice cancelled: it counts as paid, as a sale the ERP never took money for.
 - Store credit goes to the buyer's account (`pg_return_customer_id()`), never to `orders.user_id`, who is the operator; a walk-in customer has none.
 - Stock moves only when the form says where the goods go (`order-returns-goods-into-stock.md`).
 
 ## Who cannot record one?
-- The customer: My Account does not offer it, `order_return.php` is refused. An app: `POST /orders/{id}/returns` still answers 409 `no_shipping_address`; the GET routes list such a return.
+- The customer: My Account does not offer it, `order_return.php` is refused. An app may, for the shop: `order-returns-without-delivery.md`.
 
 Tests: `tests/returns_counter_sale_test.php`.
 

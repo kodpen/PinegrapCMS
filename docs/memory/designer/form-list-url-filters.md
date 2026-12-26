@@ -14,20 +14,20 @@ description: form_list_view filters valued from the page address: reserved names
 ## Which values?
 - `pg_sw_url_param_value()`: a string only (`?author[]=x` is none), trimmed, valid UTF-8 without `\p{Cc}\p{Cf}\p{Zl}\p{Zp}`, cut to 100 characters.
 - Size operators: numbers unquoted; a non-plain decimal (`1e400`, `.5`) adds `AND (TRUE = FALSE)`, checked after the `T` → space rewrite.
-- A number field under a size operator reads the site's marks first (`400.000` is 400000 where the decimal mark is a comma); no number lists nothing; canonical as asked (#19111). "Is equal to" compares the stored text.
+- A number field under a size operator reads the site's marks first (`400.000` is 400000 where the decimal mark is a comma); no number lists nothing; canonical as asked (#19111). "Is equal to" compares the stored text, an option's under each name it had (`form-option-renamed-lists.md`).
 
 ## Who passes the address?
-- `pg_sw_form_list_filter_sql($pid, $filters, $request = null)`. Only the list's render and feed pass `pg_sw_filter_request()` (`$_GET`; `array()` in e-mail, under `pg_seo_rendering()` or `UPDATE_SEARCH_INDEX`; the indexer's own `?x=` must not empty lists).
+- `pg_sw_form_list_filter_sql($pid, $filters, $request = null)`. Only the list's render and feed pass `pg_sw_filter_request()` (`$_GET`; `array()` in e-mail; only the drawn record's `r` under `pg_seo_rendering()` or `UPDATE_SEARCH_INDEX`; the indexer's own `?x=` must not empty lists).
 - `null` = no address: skipped, counted in `address`. Sitemap, search index, preview and record views pass none; a record view closes on `address > 0` (404).
 
 ## The page head?
 - Registry `pg_sw_url_filter_state()` (reset beside `pg_sw_item_missing(false)`): params, `inexact`, `empty`, title, `page_number`.
-- Several lists: `empty` only if all found nothing; `inexact`, title only from lists with records; a configured `filter_title` beats a bare value.
+- Several lists: `empty` if all found nothing; `inexact`, title only from lists with records; a configured `filter_title` beats a bare value.
 - Canonical: path + params sorted, RFC 3986 (`pg_sw_url_filter_query()`) + `page_number` > 1 (as asked, not searching; [[widget-list-paging]]); else bare. `query` dropped; `canonical_url` stays bare.
-- Title and og:title: `filter_title` (`{value}` replaced; text without it follows the value; empty = value alone), via `pg_tr_text(…, 'seo')`, only when every value was "is equal to" and a record holds it byte for byte: `=` ignores case/accents under `utf8mb4_unicode_ci`, so list and feed run the `exact` twin (`CAST(… AS BINARY)`); no row = `inexact`. Dates kept stored (`31.12.2024` → `2024-12-31`).
+- Title and og:title: `filter_title` (`{value}` replaced; text without it follows the value; empty = value alone), via `pg_tr_text(…, 'seo')`, only when every value was "is equal to" and a record holds it byte for byte: `=` ignores case/accents under `utf8mb4_unicode_ci`, so list and feed run the `exact` twin (`CAST(… AS BINARY)`); no row = `inexact`. Dates kept stored.
 - Robots: `noindex, follow` when nothing matched or inexact (`pg_sw_url_filter_noindex()`); status 200.
 - Autodiscovery, feed (`/tag?tag=x&rss=true`) and channel link keep the params; channel title as page title.
-- Search-sections JSON-LD title: `pg_search_sections_jsonld_json()` hex-escapes `< > &`.
+- JSON-LD title: `pg_search_sections_jsonld_json()` hex-escapes `< > &`.
 
 ## Token and flags?
 - `^^__filter_value^^` (Bind Data "Value from the page address"): the values joined by ", " under the title rule, escaped once, `^` as `&#94;` (`pg_sw_filter_value_html()`).
@@ -36,9 +36,9 @@ description: form_list_view filters valued from the page address: reserved names
 ## Cautions?
 - `submitter` compares the username; prefer `submitter_name` or an author field.
 - Check box + "is equal to" matches one exact value.
-- It works on any field the designer picked, office use only included: whoever knows a value finds its records. Search and sorting: [[classic-form-list-search-record-columns]].
+- It works on any field, office use only included: whoever knows a value finds its records. Search and sorting: [[classic-form-list-search-record-columns]].
 
 ## Deferred?
-- Per-filter tokens; per-value description/JSON-LD/sitemap; sample preview. Links: [[record-value-page-links]].
+- Per-filter tokens; per-value description, sitemap. Links: [[record-value-page-links]].
 
 Tests: `tests/designer_form_list_url_filter_test.php`.

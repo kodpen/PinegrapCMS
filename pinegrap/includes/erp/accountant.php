@@ -836,6 +836,7 @@ function erp_accountant_collect($from, $to, $options = array())
     $stock_value = 0;
     $stock_closed = 0;
     $closed_units = 0;
+    $supplier_rows = array();
 
     if (function_exists('erp_stock_ready') && erp_stock_ready()) {
         $stock_rows = array();
@@ -848,6 +849,14 @@ function erp_accountant_collect($from, $to, $options = array())
             $worth = erp_stock_worth($product);
             $stock_value += $worth['total'];
             $stock_closed += $worth['closed'];
+            $worth = erp_stock_worth_whole($worth, erp_home_unit());
+
+            // Not the shop's goods: on a sheet of their own, in no value.
+            if (!empty($product['supplier_held'])) {
+                $supplier_rows[] = array(erp_stock_product_label($product), (string) $product['product_sku'],
+                    $tracked ? (int) $product['inventory_quantity'] : '', (int) $product['avg_cost']);
+                continue;
+            }
 
             $stock_rows[] = array(
                 (trim((string) $product['product_name']) !== '') ? (string) $product['product_name'] : (string) $product['product_sku'],
@@ -865,6 +874,10 @@ function erp_accountant_collect($from, $to, $options = array())
             }
         }
 
+        $worth = erp_stock_worth_whole(array('total' => $stock_value, 'closed' => $stock_closed), erp_home_unit());
+        $stock_value = $worth['total'];
+        $stock_closed = $worth['closed'];
+
         $sheets['stock'] = array('title' => lang('Stock value'), 'columns' => array(
             array('label' => lang('Product'), 'type' => 'text', 'width' => 34),
             array('label' => lang('SKU'), 'type' => 'text', 'width' => 14),
@@ -880,6 +893,15 @@ function erp_accountant_collect($from, $to, $options = array())
                 array('label' => lang('Units closed to sale'), 'type' => 'int', 'width' => 12),
                 array('label' => lang('Value for sale'), 'type' => 'money', 'width' => 15),
                 array('label' => lang('Value closed to sale'), 'type' => 'money', 'width' => 15));
+        }
+
+        if (!empty($supplier_rows)) {
+            $sheets['stock_supplier'] = array('title' => lang('At the supplier'), 'columns' => array(
+                array('label' => lang('Product'), 'type' => 'text', 'width' => 34),
+                array('label' => lang('SKU'), 'type' => 'text', 'width' => 14),
+                array('label' => lang('Stock'), 'type' => 'int', 'width' => 9),
+                array('label' => lang('Average cost'), 'type' => 'money', 'width' => 14),
+            ), 'rows' => $supplier_rows);
         }
     }
 
@@ -979,6 +1001,11 @@ function erp_accountant_collect($from, $to, $options = array())
         if ($closed_units > 0) {
             $summary_rows[] = array(lang('Value for sale'), $money($stock_value - $stock_closed));
             $summary_rows[] = array(lang('Value closed to sale'), $money($stock_closed));
+        }
+
+        // The sheet "At the supplier" lists them.
+        if (!empty($supplier_rows)) {
+            $summary_rows[] = array(erp_stock_supplier_note(count($supplier_rows)) . ' (' . lang('At the supplier') . ')', array('v' => count($supplier_rows), 't' => 'int'));
         }
     }
 

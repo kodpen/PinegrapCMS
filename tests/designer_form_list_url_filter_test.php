@@ -134,6 +134,9 @@ function test_url_filter_request_none_in_email_or_seo()
 	$seo = pg_seo_rendering();
 	pg_seo_rendering(true);
 	pg_assert_same(array(), pg_sw_filter_request());
+	// The record the render draws stays: the page's record view reads it too.
+	$_GET['r'] = 'ABCDEFGHI1';
+	pg_assert_same(array('r' => 'ABCDEFGHI1'), pg_sw_filter_request());
 	pg_seo_rendering($seo);
 
 	$_GET = $saved_get;
@@ -147,7 +150,7 @@ function test_url_filter_request_none_in_search_index()
 {
 	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	pg_assert_true((bool) preg_match('/function pg_sw_filter_request\(\)\s*\{(.*?)\n\}/s', $src, $m), 'pg_sw_filter_request() is found');
-	pg_assert_true(strpos($m[1], "if (defined('UPDATE_SEARCH_INDEX') && UPDATE_SEARCH_INDEX === true) return array();") !== false, 'the indexer gets no address');
+	pg_assert_true(strpos($m[1], "if (defined('UPDATE_SEARCH_INDEX') && UPDATE_SEARCH_INDEX === true) return array_intersect_key(\$get, array('r' => true));") !== false, 'the indexer gets the record it draws and no address');
 }
 
 // -- the SQL -------------------------------------------------------------------
@@ -194,6 +197,32 @@ function test_url_filter_sql_exact_twin()
 	// The feed's clause carries it through.
 	$feed = pg_sw_list_record_filter_clause(12, array('filters' => array(_url_filter_row('author'))), array(), 0, array('author' => 'Jane'));
 	pg_assert_same(" AND (CAST(IFNULL(forms.reference_code, '') AS BINARY) = CAST('Jane' AS BINARY))", $feed['exact']);
+}
+
+// The account that sent a record is comparable, so an address may name one of
+// two members who share a name; its number is never printed as the value.
+function test_url_filter_sql_names_the_submitters_account()
+{
+	_url_filter_db_stub();
+	$rows = array(
+		_url_filter_row('member'),
+		array('field' => 'submitter_user_id', 'operator' => 'is equal to', 'value' => '', 'dynamic_value' => 'url parameter', 'dynamic_value_attribute' => 'member_id'),
+	);
+	$sql = pg_sw_form_list_filter_sql(12, $rows, array('member' => 'Emma Clarke', 'member_id' => '51'));
+	pg_assert_same(0, $sql['missing'], 'the account is a field of every record');
+	pg_assert_contains("(IFNULL(forms.user_id, '') = '51')", $sql['where']);
+	pg_assert_same(array('member' => 'Emma Clarke', 'member_id' => '51'), $sql['params'], 'both name the page');
+	pg_assert_same('Emma Clarke', pg_sw_url_filter_value($sql, 2), 'the name alone is printed');
+
+	$old = pg_sw_form_list_filter_sql(12, $rows, array('member' => 'Emma Clarke'));
+	pg_assert_true(strpos($old['where'], 'forms.user_id') === false, 'an address with the name alone still works');
+	$alone = pg_sw_form_list_filter_sql(12, $rows, array('member_id' => '51'));
+	pg_assert_same('', pg_sw_url_filter_value($alone, 2), 'a number alone prints nothing');
+	pg_assert_true(pg_sw_url_filter_found($alone, 2), 'and still names the records found');
+	pg_assert_false(pg_sw_url_filter_found($alone, 0));
+	pg_assert_false(pg_sw_url_filter_found(pg_sw_form_list_filter_sql(12, $rows, array()), 2));
+
+	pg_assert_contains("['submitter_user_id', _sdT('Submitter User ID'), '']", _url_filter_js(), 'the editor offers it');
 }
 
 // A date-and-time value compared with "is equal to" names the page in the

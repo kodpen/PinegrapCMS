@@ -18,6 +18,7 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_pages.php');
 
 $user = validate_user();
 validate_calendars_access($user);
@@ -90,12 +91,19 @@ while ($row = mysqli_fetch_assoc($result)) {
 // and searches them in the browser (browser mode) and keeps a heading's sort.
 $list_rows = array();
 
+// The pages of the site that show a calendar, read once for the whole list.
+$calendar_views = $calendars ? pg_calendar_view_pages() : array();
+$calendar_without_page = false;
+
 foreach ($calendars as $calendar) {
+    $calendar_pages = pg_calendar_views_of($calendar_views, array((int) $calendar['id']));
+    $calendar_without_page = $calendar_without_page || !$calendar_pages;
     $list_rows[] = array(
         'id' => (int) $calendar['id'],
         'cells' => array(
             // The name opens the calendar's events, as the Expand button did.
             'name' => pg_list_cell('<a href="calendars.php?calendar_id=' . (int) $calendar['id'] . '" data-pg-open>' . h($calendar['name']) . '</a>'),
+            'pages' => pg_list_cell(pg_calendar_pages_html($calendar_pages, 3)),
             'created' => pg_list_table_when_cell($calendar['created_timestamp'], (string) $calendar['created_username']),
             'last_modified' => pg_list_table_when_cell($calendar['last_modified_timestamp'], (string) $calendar['last_modified_username']),
         ),
@@ -106,6 +114,7 @@ $list = pg_list_table_printed(array(
     'list' => 'view_calendars',
     'columns' => array(
         'name' => array('heading' => lang('Name')),
+        'pages' => array('heading' => lang('Appears on these pages')),
         'created' => array('heading' => lang('Created'), 'kind' => 'date'),
         'last_modified' => array('heading' => lang('Last Modified'), 'kind' => 'date'),
     ),
@@ -134,6 +143,7 @@ pg_page_shell(
                 'search'  => array(pg_list_table_search_box('view_calendars'), pg_list_sort_menu('view_calendars.php', $sort_columns, $sort_levels, $sort_default)),
             )) . '
             ' . pg_list_table_html($list['source'], $list['page'], lang('Calendars')) . '
+            ' . ($calendar_without_page ? '<div class="form-text mt-3 mb-7">' . h(pg_calendar_pages_how()) . '</div>' : '') . '
         </div>
     </div>
 </main>

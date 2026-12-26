@@ -160,16 +160,21 @@ function pg_event_ticket_series_numbers($total, array $exceptions)
 /**
  * An event that gives series tickets, with its dates; read once a request.
  *
- * @param int $event_id
+ * @param int  $event_id
+ * @param bool $forget   whether to read it again (a date was removed or put back)
  * @return array|null event (get_calendar_event() of its first date), dates
  *                    (pg_event_ticket_series_numbers()); null when the
  *                    event gives no series tickets
  */
-function pg_event_ticket_series($event_id)
+function pg_event_ticket_series($event_id, $forget = false)
 {
     static $series = array();
 
     $event_id = (int) $event_id;
+
+    if ($forget) {
+        unset($series[$event_id]);
+    }
 
     // Without the entries' table a series ticket is read as before: on date 0.
     if (($event_id <= 0) || !function_exists('get_calendar_event') || !pg_event_ticket_checkins_ready()) {
@@ -225,19 +230,44 @@ function pg_event_ticket_series_range(array $first, $last)
 }
 
 /**
- * The event an order line reserved, for the cart, the checkout and the
- * order. A line of a series whose dates share their places is kept on date
- * 0 but holds a place on every date, so its date_and_time_range names the
- * first and the last one.
+ * A series as those who reserved it read it: its range names the first and
+ * the last date, and it starts and ends with the first one that takes
+ * place, which is a later one once the first was removed. Pure but for the
+ * site's date form.
  *
- * @param int $event_id
- * @param int $recurrence_number the line's
+ * @param array       $event get_calendar_event() of date 0
+ * @param array       $first get_calendar_event() of the first date left
+ * @param array|false $last  get_calendar_event() of the last date
+ * @return array $event with those three
+ */
+function pg_event_ticket_series_event(array $event, array $first, $last)
+{
+    foreach (array('start_date_and_time', 'end_date_and_time') as $key) {
+        if (isset($first[$key])) {
+            $event[$key] = $first[$key];
+        }
+    }
+
+    $event['date_and_time_range'] = pg_event_ticket_series_range($first, $last);
+
+    return $event;
+}
+
+/**
+ * The event an order line reserved, for the cart, the checkout, the order
+ * and the messages about it. A line of a series whose dates share their
+ * places is kept on date 0 but holds a place on every date
+ * (pg_event_ticket_series_event()).
+ *
+ * @param int  $event_id
+ * @param int  $recurrence_number the line's
+ * @param bool $forget            whether to read the series' dates again
  * @return array|false get_calendar_event()
  */
-function pg_calendar_event_reserved($event_id, $recurrence_number)
+function pg_calendar_event_reserved($event_id, $recurrence_number, $forget = false)
 {
     $event = get_calendar_event($event_id, $recurrence_number);
-    $series = (is_array($event) && ((int) $recurrence_number === 0)) ? pg_event_ticket_series((int) $event_id) : null;
+    $series = (is_array($event) && ((int) $recurrence_number === 0)) ? pg_event_ticket_series((int) $event_id, $forget) : null;
 
     if (($series === null) || !$series['dates']) {
         return $event;
@@ -245,11 +275,10 @@ function pg_calendar_event_reserved($event_id, $recurrence_number)
 
     $first = (int) reset($series['dates']);
 
-    $event['date_and_time_range'] = pg_event_ticket_series_range(
+    return pg_event_ticket_series_event(
+        $event,
         ($first === 0) ? $event : (array) get_calendar_event($event_id, $first),
         get_calendar_event($event_id, (int) end($series['dates'])));
-
-    return $event;
 }
 
 /**
@@ -756,15 +785,19 @@ function pg_event_tickets_return_voids($status)
 }
 
 /**
- * Which tickets of a returned line become void: as many as the return took,
- * from those not void yet; first the ones not checked in, highest unit
- * first, and a checked-in one only when no other is left. Pure.
+ * Which tickets of a returned line become void: as many as the refund took,
+ * from those not void yet. The ones the return names go first, checked in or
+ * not; what it leaves open is filled with the ones not checked in, highest
+ * unit first, then a checked-in one, and last the ones another return of the
+ * line names. Pure.
  *
  * @param array $tickets  the line's rows: id, unit, state
- * @param int   $quantity the units the return took of the line
+ * @param int   $quantity the units the refund took of the line
+ * @param int[] $named    the units that end first, in this order
+ * @param int[] $kept     the units another return names
  * @return array ticket ids, in the order picked
  */
-function pg_event_tickets_return_pick(array $tickets, $quantity)
+function pg_event_tickets_return_pick(array $tickets, $quantity, array $named = array(), array $kept = array())
 {
     $quantity = (int) $quantity;
 
@@ -772,37 +805,157 @@ function pg_event_tickets_return_pick(array $tickets, $quantity)
         return array();
     }
 
-    $valid = array();
-    $used = array();
+    $first = array();
+    $rest = array('valid' => array(), 'used' => array(), 'kept' => array());
+
+    usort($tickets, function ($a, $b) {
+        return (int) $b['unit'] - (int) $a['unit'];
+    });
+
+    foreach (array('valid', 'used') as $state) {
+        foreach ($tickets as $ticket) {
+            if ((string) ($ticket['state'] ?? '') !== $state) {
+                continue;
+            }
+
+            $place = array_search((int) $ticket['unit'], $named, true);
+
+            if ($place !== false) {
+                $first[$place] = (int) $ticket['id'];
+            } else {
+                $rest[in_array((int) $ticket['unit'], $kept, true) ? 'kept' : $state][] = (int) $ticket['id'];
+            }
+        }
+    }
+
+    ksort($first);
+
+    return array_slice(array_merge($first, $rest['valid'], $rest['used'], $rest['kept']), 0, $quantity);
+}
+
+/**
+ * The units of an order's lines its returns name (order_return_items.pieces;
+ * a piece's number is the ticket's unit), from the return lines. Pure.
+ *
+ * @param array $rows      return_id, order_item_id, pieces, and the return's
+ *                         status, shipped_at, received_at, refunded_at
+ * @param int   $return_id the return being refunded, 0 for none
+ * @return array order item id => own (that return's), refunded (those of
+ *               refunded returns), open (those of returns still open, goods
+ *               that are here before the others)
+ */
+function pg_event_tickets_named_of(array $rows, $return_id)
+{
+    $named = array();
+
+    foreach (array(true, false) as $received) {
+        foreach ($rows as $row) {
+            $pieces = pg_return_pieces_list($row['pieces'] ?? null);
+
+            if (!$pieces || (((int) $row['received_at'] > 0) !== $received)) {
+                continue;
+            }
+
+            if (((int) $return_id > 0) && ((int) $row['return_id'] === (int) $return_id)) {
+                $kind = 'own';
+            } elseif ((int) $row['refunded_at'] > 0) {
+                $kind = 'refunded';
+            } elseif (pg_return_holds_goods($row)) {
+                $kind = 'open';
+            } else {
+                continue;
+            }
+
+            $id = (int) $row['order_item_id'];
+            $named[$id] = $named[$id] ?? array('own' => array(), 'refunded' => array(), 'open' => array());
+            $named[$id][$kind] = array_values(array_unique(array_merge($named[$id][$kind], $pieces)));
+        }
+    }
+
+    return $named;
+}
+
+/**
+ * pg_event_tickets_named_of() for an order.
+ *
+ * @param int $order_id
+ * @param int $return_id
+ * @return array
+ */
+function pg_event_tickets_returns_named($order_id, $return_id = 0)
+{
+    if (!pg_returns_ready() || !pg_return_pieces_ready()) {
+        return array();
+    }
+
+    return pg_event_tickets_named_of((array) db_items(
+        "SELECT order_returns.id AS return_id, order_returns.status, order_returns.shipped_at, order_returns.received_at,
+            order_returns.refunded_at, order_return_items.order_item_id, order_return_items.pieces
+        FROM order_return_items
+        INNER JOIN order_returns ON order_returns.id = order_return_items.return_id
+        WHERE (order_returns.order_id = '" . (int) $order_id . "') AND (order_return_items.pieces IS NOT NULL)
+        ORDER BY order_returns.id, order_return_items.id"), $return_id);
+}
+
+/**
+ * The tickets that change places when a return names a ticket for a unit the
+ * order screen gave back before it: that refund ended another ticket. The
+ * named one ends and as many unnamed ones come back, so one unit stays one
+ * ticket and one place. Pure.
+ *
+ * @param array $tickets the line's rows: id, unit, state
+ * @param int[] $named   the units the return names
+ * @param int[] $taken   the units refunded returns name
+ * @return array ids to void, ids to give back: as many of each
+ */
+function pg_event_tickets_return_swap(array $tickets, array $named, array $taken)
+{
+    $end = array();
+    $back = array();
+
+    usort($tickets, function ($a, $b) {
+        return (int) $b['unit'] - (int) $a['unit'];
+    });
 
     foreach ($tickets as $ticket) {
-        $state = (string) ($ticket['state'] ?? '');
+        $unit = (int) $ticket['unit'];
+        $void = ((string) ($ticket['state'] ?? '') === 'void');
 
-        if ($state === 'valid') {
-            $valid[] = $ticket;
-        } elseif ($state === 'used') {
-            $used[] = $ticket;
+        if (in_array($unit, $named, true)) {
+            if (!$void) {
+                $end[] = (int) $ticket['id'];
+            }
+        } elseif ($void && !in_array($unit, $taken, true)) {
+            $back[] = (int) $ticket['id'];
         }
     }
 
-    $by_unit = function ($a, $b) {
-        return (int) $b['unit'] - (int) $a['unit'];
-    };
+    $count = min(count($end), count($back));
 
-    usort($valid, $by_unit);
-    usort($used, $by_unit);
+    return array(array_slice($end, 0, $count), array_slice($back, 0, $count));
+}
 
-    $ids = array();
+/**
+ * Which units end first and which come last when a restore voids the refunded
+ * units again. An open return's tickets are kept, but where the order screen
+ * refunded units of the line: that refund took them first. Pure.
+ *
+ * @param array $named  pg_event_tickets_named_of()
+ * @param array $counts order item id => screen, paid, recorded
+ * @return array named, kept (each order item id => int[])
+ */
+function pg_event_tickets_reapply_names(array $named, array $counts)
+{
+    $first = array();
+    $kept = array();
 
-    foreach (array_merge($valid, $used) as $ticket) {
-        if (count($ids) >= $quantity) {
-            break;
-        }
-
-        $ids[] = (int) $ticket['id'];
+    foreach ($named as $id => $units) {
+        $screen = ((int) ($counts[$id]['screen'] ?? 0) > 0);
+        $first[$id] = $screen ? array_values(array_unique(array_merge($units['refunded'], $units['open']))) : $units['refunded'];
+        $kept[$id] = $screen ? array() : $units['open'];
     }
 
-    return $ids;
+    return array($first, $kept);
 }
 
 /**
@@ -810,7 +963,7 @@ function pg_event_tickets_return_pick(array $tickets, $quantity)
  *
  * @param int $order_id
  * @param int $order_item_id
- * @return array rows: id, unit, state
+ * @return array rows: id, unit, state, used_at
  */
 function pg_event_tickets_line_read($order_id, $order_item_id)
 {
@@ -829,9 +982,11 @@ function pg_event_tickets_line_read($order_id, $order_item_id)
  * @param array         $quantities order item id => units returned
  * @param callable|null $query      pg_event_tickets_query() by default
  * @param callable|null $read       pg_event_tickets_line_read() by default
+ * @param array         $named      order item id => units that end first
+ * @param array         $kept       order item id => units another return names
  * @return int the tickets voided
  */
-function pg_event_tickets_lines_refunded($order_id, array $quantities, $query = null, $read = null)
+function pg_event_tickets_lines_refunded($order_id, array $quantities, $query = null, $read = null, array $named = array(), array $kept = array())
 {
     $order_id = (int) $order_id;
 
@@ -848,7 +1003,8 @@ function pg_event_tickets_lines_refunded($order_id, array $quantities, $query = 
             continue;
         }
 
-        $ids = pg_event_tickets_return_pick((array) call_user_func($read, $order_id, (int) $order_item_id), (int) $quantity);
+        $ids = pg_event_tickets_return_pick((array) call_user_func($read, $order_id, (int) $order_item_id), (int) $quantity,
+            $named[(int) $order_item_id] ?? array(), $kept[(int) $order_item_id] ?? array());
 
         if (!$ids) {
             continue;
@@ -864,6 +1020,47 @@ function pg_event_tickets_lines_refunded($order_id, array $quantities, $query = 
     }
 
     return $voided;
+}
+
+/**
+ * Writes pg_event_tickets_return_swap() for each line a refunded return
+ * names. A cancelled order gets no ticket back.
+ *
+ * @param int   $order_id
+ * @param array $named    pg_event_tickets_returns_named() with the return
+ */
+function pg_event_tickets_return_swapped($order_id, array $named)
+{
+    $order_id = (int) $order_id;
+
+    if (!pg_event_tickets_ready() || ((string) db_value("SELECT status FROM orders WHERE id = '" . $order_id . "'") === 'cancelled')) {
+        return;
+    }
+
+    foreach ($named as $order_item_id => $units) {
+        list($end, $back) = pg_event_tickets_return_swap(
+            $units['own'] ? pg_event_tickets_line_read($order_id, $order_item_id) : array(), $units['own'], $units['refunded']);
+
+        if (!$end) {
+            continue;
+        }
+
+        $marks = implode(', ', array_fill(0, count($end), '?'));
+        $ended = pg_event_tickets_query(
+            "UPDATE event_tickets
+            SET state = 'void', voided_at = UNIX_TIMESTAMP()
+            WHERE (order_id = ?) AND (id IN (" . $marks . ")) AND (state <> 'void')",
+            array_merge(array($order_id), $end));
+
+        // As many come back as ended just now.
+        if ($ended === count($end)) {
+            pg_event_tickets_query(
+                "UPDATE event_tickets
+                SET state = IF(used_at > 0, 'used', 'valid'), voided_at = 0
+                WHERE (order_id = ?) AND (id IN (" . $marks . ")) AND (state = 'void')",
+                array_merge(array($order_id), $back));
+        }
+    }
 }
 
 /**
@@ -1038,7 +1235,22 @@ function pg_event_tickets_return_refunded($order_id, array $quantities, $return 
         $quantities,
         $return);
 
-    $voided = pg_event_tickets_lines_refunded($order_id, $units);
+    // The tickets of the pieces the return names. A refund by lines names
+    // none itself: it takes the ones the order's open returns name first.
+    $named = pg_event_tickets_returns_named($order_id, is_array($return) ? (int) ($return['id'] ?? 0) : 0);
+    $first = array();
+    $kept = array();
+
+    foreach ($named as $id => $pieces) {
+        $first[$id] = is_array($return) ? $pieces['own'] : $pieces['open'];
+        $kept[$id] = is_array($return) ? $pieces['open'] : array();
+    }
+
+    $voided = pg_event_tickets_lines_refunded($order_id, $units, null, null, $first, $kept);
+
+    if (is_array($return)) {
+        pg_event_tickets_return_swapped($order_id, $named);
+    }
 
     pg_event_tickets_return_places($order_id, $units, $before);
 
@@ -1085,7 +1297,8 @@ function pg_event_tickets_places_left(array $lines, array $refunded)
 
 /**
  * After a restore gave every void ticket back, the units refunds took stay
- * void: as many per line as those refunds took, by the same pick.
+ * void: the ones refunded returns name, then as many more per line as those
+ * refunds took, by the same pick.
  *
  * @param int $order_id
  * @return int the tickets voided again
@@ -1094,7 +1307,13 @@ function pg_event_tickets_returns_reapply($order_id)
 {
     $units = pg_event_tickets_refunded_units($order_id);
 
-    return $units ? pg_event_tickets_lines_refunded($order_id, $units) : 0;
+    if (!$units) {
+        return 0;
+    }
+
+    list($named, $kept) = pg_event_tickets_reapply_names(pg_event_tickets_returns_named($order_id), pg_credit_points_lines_counted($order_id));
+
+    return pg_event_tickets_lines_refunded($order_id, $units, null, null, $named, $kept);
 }
 
 /**
@@ -1103,9 +1322,12 @@ function pg_event_tickets_returns_reapply($order_id)
  *
  * @param int    $order_id
  * @param string $key
+ * @param bool   $erased  the order is an erased person's
+ *                        (pg_privacy_order_erased()): the link made before
+ *                        opens it no more
  * @return string 64 hex characters, '' without an order or a key
  */
-function pg_event_tickets_link_token($order_id, $key)
+function pg_event_tickets_link_token($order_id, $key, $erased = false)
 {
     $order_id = (int) $order_id;
     $key = (string) $key;
@@ -1114,7 +1336,7 @@ function pg_event_tickets_link_token($order_id, $key)
         return '';
     }
 
-    return hash_hmac('sha256', 'event-tickets:' . $order_id, $key);
+    return hash_hmac('sha256', 'event-tickets:' . $order_id . ($erased ? ':erased' : ''), $key);
 }
 
 /**
@@ -1123,11 +1345,12 @@ function pg_event_tickets_link_token($order_id, $key)
  * @param int    $order_id
  * @param string $token
  * @param string $key
+ * @param bool   $erased  see pg_event_tickets_link_token()
  * @return bool
  */
-function pg_event_tickets_link_token_valid($order_id, $token, $key)
+function pg_event_tickets_link_token_valid($order_id, $token, $key, $erased = false)
 {
-    $expected = pg_event_tickets_link_token($order_id, $key);
+    $expected = pg_event_tickets_link_token($order_id, $key, $erased);
 
     return ($expected !== '') && is_string($token) && hash_equals($expected, $token);
 }
@@ -1140,7 +1363,8 @@ function pg_event_tickets_link_token_valid($order_id, $token, $key)
  */
 function pg_event_tickets_url($order_id)
 {
-    $token = pg_event_tickets_link_token($order_id, pg_event_tickets_key());
+    $order = db_item("SELECT billing_email_address, billing_first_name FROM orders WHERE id = '" . (int) $order_id . "'");
+    $token = pg_event_tickets_link_token($order_id, pg_event_tickets_key(), is_array($order) && pg_privacy_order_erased($order));
 
     if ($token === '') {
         return '';

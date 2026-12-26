@@ -157,7 +157,7 @@ function pg_chat_attachment_payload($row)
 // ── Attachment upload core ───────────────────────────────────────────────
 // Same transport as api.php's upload_file pattern: the file arrives base64
 // encoded in the JSON body (no multipart). The stored name is ENTIRELY
-// synthetic (chat-<time>-<random>): not a single character is carried over
+// synthetic (pg_chat_stored_name()): not a single character is carried over
 // from the visitor-supplied name — the IIS non-ASCII filename problem and
 // double-extension tricks become impossible by construction. The display
 // name is stored separately on the message. EVERYTHING outside the
@@ -236,6 +236,12 @@ function pg_chat_upload_kind($original_name)
     return '';
 }
 
+// The name an attachment is kept under, with 128 random bits.
+function pg_chat_stored_name($extension)
+{
+    return 'chat-' . time() . '-' . bin2hex(random_bytes(16)) . '.' . $extension;
+}
+
 function pg_chat_store_upload($original_name, $data, $allow_images, $allow_files, $allow_audio = false)
 {
     if (!pg_chat_attachments_ready()) {
@@ -268,7 +274,7 @@ function pg_chat_store_upload($original_name, $data, $allow_images, $allow_files
 
     // Synthetic, ASCII-guaranteed stored name + collision check.
     $stored_name = get_unique_name(array(
-        'name' => 'chat-' . time() . '-' . mt_rand(1000, 9999) . '.' . $extension,
+        'name' => pg_chat_stored_name($extension),
         'type' => 'file'
     ));
 

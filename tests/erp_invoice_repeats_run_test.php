@@ -66,6 +66,7 @@ function escape($value) { return (string) $value; }
 function prepare_form_data_for_output($value, $type) { return (string) $value; }
 function waf_table_has_column($table, $column) { return true; }
 function erp_base_currency() { return 'TRY'; }
+function erp_money_out_currency($kurus, $code) { return number_format($kurus / 100, 2) . ' ' . $code; }
 function erp_fx_rate_for($currency, $date) { return null; }
 function erp_lock_date() { return $GLOBALS['lock']; }
 function erp_lock_refusal($date) { return (($GLOBALS['lock'] !== '') && ($date <= $GLOBALS['lock'])) ? 'locked' : ''; }
@@ -74,6 +75,10 @@ function erp_account_due_date($account_id, $issue_date) { return date('Y-m-d', s
 function erp_lock_rows($table, array $ids) { return $GLOBALS['row_free']; }
 function erp_alert_invoice_repeat($id, $kind, $date) { $GLOBALS['told'][] = $GLOBALS['depth'] . ' #' . $id . ' ' . $kind . ' ' . $date; return 1; }
 function erp_stock_apply_pending() { $GLOBALS['stock'][] = $GLOBALS['depth']; return 0; }
+function erp_stock_ready() { return !empty($GLOBALS['moves']); }
+function erp_waybill_measure_units() { return array('MTK'); }
+function erp_waybill_unit_label($code) { return 'square metre'; }
+function erp_quantity_text($quantity) { return (string) (float) $quantity; }
 function log_activity($text, $user = '') { $GLOBALS['log'][] = $GLOBALS['depth'] . ' ' . $text; }
 
 function erp_tx_begin()
@@ -105,6 +110,7 @@ function invoice_write($data, $issue)
 		});
 	}
 
+	$GLOBALS['written'] = $data['lines'];
 	$error = call_user_func($GLOBALS['on_save'], $data);
 	if ($error !== '') {
 		// Its own transaction undone, as the real ones do.
@@ -143,6 +149,11 @@ function db_value($sql) { return $GLOBALS['source_status']; }
 function db_item($sql) { return repeats_where($sql) ? $GLOBALS['row'] : null; }
 function db_items($sql)
 {
+	if (strpos($sql, 'FROM erp_stock_moves') !== false) { return $GLOBALS['moves']; }
+	// One of each line, so its total is its price.
+	if (strpos($sql, 'FROM erp_invoice_items') !== false) {
+		return array_map(function ($line) { return $line + array('line_total' => $line['unit_price']); }, $GLOBALS['written']);
+	}
 	$rows = (($GLOBALS['row']['status'] === 'active') && ($GLOBALS['row']['next_date'] <= $GLOBALS['today']))
 		? array($GLOBALS['row'] + array('source_status' => $GLOBALS['source_status'])) : array();
 	call_user_func($GLOBALS['on_list']);
@@ -153,6 +164,7 @@ $GLOBALS['today'] = $today;
 /* setup */
 require PG_FUNCTIONS_DIR . '/includes/erp/expense_recurring.php';
 require PG_FUNCTIONS_DIR . '/includes/erp/invoice_recurring.php';
+require PG_FUNCTIONS_DIR . '/includes/erp/zero_price.php';
 
 // Registered in a shutdown function, so it runs after every one the run
 // registered. What a connection closed inside a transaction leaves behind.
@@ -456,4 +468,44 @@ function test_erp_invoice_repeats_run_held_elsewhere_tells_nothing()
 	}
 
 	pg_assert_same(array(), $run['told'], 'nobody is told');
+}
+
+// Nobody is at the screen when a repeat is issued: what its lines in a unit
+// of measure took from the stock is kept on the repeat, after the commit.
+function test_erp_invoice_repeats_run_names_a_line_in_square_metres()
+{
+	$moves = '$GLOBALS["moves"] = array(array("kind" => "sale", "direction" => "out", "product_id" => 4, "line_product_id" => 4, "product_name" => "Tile",
+		"product_sku" => "T", "line_description" => "Tile", "quantity" => "240.0000", "line_quantity" => "240.0000", "unit_code" => "MTK",
+		"stock_changed" => "-240", "inventory_quantity" => "60"));';
+
+	if (($run = erp_invoice_repeats_run(array('mode' => 'issue'), '2026-12-22', $moves)) === null) {
+		return;
+	}
+
+	pg_assert_same('Tile: 240 square metre on the document, −240 in the stock, which now holds 60.', $run['row']['last_error']);
+	pg_assert_same('2027-01-05', $run['row']['next_date'], 'the date moved on once');
+
+	$draft = erp_invoice_repeats_run(array('mode' => 'draft'), '2026-12-22', $moves);
+	pg_assert_same('', $draft['row']['last_error'], 'a draft took nothing from the stock');
+}
+
+// A repeat started before lines at 0 were asked about goes on issuing, and
+// says so where it is read; one somebody said yes to, and a draft, do not.
+function test_erp_invoice_repeats_run_names_the_lines_at_zero()
+{
+	$data = array('direction' => 'sales', 'account_id' => 3, 'currency' => 'TRY', 'series' => 'PGF', 'notes' => '',
+		'lines' => array(array('description' => 'Hosting', 'unit_price' => 10000), array('description' => 'Oak plank', 'unit_price' => 0)));
+
+	foreach (array(
+		array('issue', array(), 'Issued with lines at 0.00 TRY: "Oak plank".'),
+		array('issue', array('zero_price_ok' => true), ''),
+		array('draft', array(), ''),
+	) as $case) {
+		if (($run = erp_invoice_repeats_run(array('mode' => $case[0], 'form_data' => json_encode($data + $case[1])), '2026-12-22')) === null) {
+			return;
+		}
+
+		pg_assert_same(1, $run['result']['written'], $case[0] . ': written');
+		pg_assert_same($case[2], $run['row']['last_error'], $case[0] . ': what the repeat says');
+	}
 }

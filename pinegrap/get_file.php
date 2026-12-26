@@ -258,6 +258,7 @@ switch ($file_open['reason']) {
         break;
 
     case 'product_form':
+    case 'order_proof':
     case 'volunteer':
         header('Cache-Control: no-store');
 
@@ -1239,7 +1240,7 @@ function initialize_user()
         && (isset($_SESSION['sessionuserid']) == FALSE)
         && (pg_sign_in_cookie() !== '')
     ) {
-        $token_user_id = pg_auth_token_verify(pg_sign_in_cookie());
+        $token_user_id = pg_auth_token_verify(pg_sign_in_cookie(), $returned);
 
         // The refusals initialize_user() makes, from the same function: a
         // disabled account's or a blocked member's token signs nobody in and
@@ -1256,9 +1257,8 @@ function initialize_user()
             $user = pg_load_user_row($token_user_id);
 
             if (is_array($user) && isset($user['id'])) {
-                pg_session_sign_in($user['id'], $user['username']);
+                pg_session_sign_in($user['id'], $user['username'], $returned ? 'remembered' : 'same_return');
                 pg_session_bind_token(pg_sign_in_cookie_selector(), $user['id']);
-                log_activity(pg_log_lang(array('string' => 'user logged in')), $user['username']);
             } else {
                 $user = null;
             }

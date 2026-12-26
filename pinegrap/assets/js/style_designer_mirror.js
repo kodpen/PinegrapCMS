@@ -226,6 +226,9 @@ StyleDesigner.definePart('mirror', function (K) {
         // The canvas's <html> carries the colour mode and the language; its
         // zoom is the canvas's own.
         copyAttrs(src.documentElement, d.documentElement);
+        // Its frame runs no script; what the site's stylesheet opens for a
+        // visitor without scripts stays closed (assets/css/themes/base.css).
+        d.documentElement.setAttribute('data-pg-still', '');
         d.documentElement.style.zoom = '';
         if (!d.documentElement.getAttribute('style')) d.documentElement.removeAttribute('style');
         var head = src.head ? src.head.innerHTML : '';

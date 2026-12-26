@@ -6,8 +6,8 @@
  * a currency counted in thousandths: a product file and its market prices,
  * refunds, a minimum order, the Catalog Manager and Edit Products, a form's
  * fee, reward points, Workspace flows and scheduled actions, and a supplier
- * feed. Each takes 1.250, refuses 1.255 by name and leaves a currency with
- * two decimals or none as it was.
+ * feed. Each takes 1.250 and refuses 1.255 by name; a flow, a scheduled
+ * action and a feed leave a currency with two decimals or none as it was.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -71,9 +71,9 @@ $out = array(
 		pg_assert_same(pg_round_to_step(30, $step), $got['digits']['prices']['price'] ?? null, $base . ': the digits of a workbook are no third decimal');
 
 		if (!in_array($base, array('KWD', 'TND'), true)) {
-			pg_assert_same(array(pg_round_to_step(three_decimal_doors_rounded(), $step), pg_round_to_step(235, $step)), array_values($got['bad']['prices']), $base . ': rounded as before');
-			pg_assert_same(array(125000, 123400), array_values($got['comma']['prices']), $base . ': a file written with a comma, as before');
-			pg_assert_false(isset($got['bad']['fractions']), $base . ' is told nothing');
+			pg_assert_same(array(array(), true, 2), array($got['bad']['prices'], $got['bad']['refused'], count($got['bad']['fractions'] ?? array())), $base . ': the row stays out, each cell named');
+			pg_assert_same(array(1, 1), array(count($got['typed']['fractions'] ?? array()), count($got['comma_bad']['fractions'] ?? array())), $base);
+			pg_assert_same(array(pg_round_to_step(125, $step), 123400), array_values($got['comma']['prices']), $base . ': 1,250 beside 1.234 in a file written with a comma');
 			continue;
 		}
 
@@ -101,7 +101,7 @@ $out = array(
 
 	foreach ($shops as $base => $got) {
 		pg_assert_same(array(3 => 125, 5 => 125), $got['good'], $base);
-		pg_assert_same(array(array(), 1), array($got['none'], count($got['bad'])), $base . ': the euro price rounds');
+		pg_assert_same(array(array(), 1), array($got['none'], count($got['bad']) - 1), $base . ': the euro price is refused too');
 		pg_assert_contains('Gulf: ', $got['bad'][0], $base);
 		pg_assert_contains('BHD', $got['bad'][0], $base);
 		pg_assert_same(array(array(3 => 125), 1), array($got['comma'], $got['comma_bad']), $base);
@@ -145,6 +145,7 @@ $out = array("good" => $ask("1{$m}250"), "bad" => $ask("1{$m}255"), "percent" =>
 
 			$refusal = $got['bad'][$door][1];
 			pg_assert_same($dinar, strpos($refusal, three_decimal_doors_not($base)) !== false, $base . ': ' . $door . ' at 1.255: ' . $refusal);
+			pg_assert_true($refusal !== '', $base . ': ' . $door . ' refuses 1.255');
 		}
 	}
 
@@ -178,7 +179,7 @@ define("BASE_CURRENCY_CODE", ' . var_export($base, true) . ');
 define("ECOMMERCE", true);
 require ' . var_export(PG_FUNCTIONS_DIR . '/functions.php', true) . ';
 if (!class_exists("db")) { class db { public static $con; } }
-foreach (array("tasks", "changes", "change_measures", "templates", "flows", "flow_runs", "steps", "flow_conditions", "flow_values", "scheduled", "calc") as $name) { require_once PG_FUNCTIONS_DIR . "/includes/workspace/" . $name . ".php"; }
+require_once PG_FUNCTIONS_DIR . "/includes/workspace/bootstrap.php"; require_once PG_FUNCTIONS_DIR . "/includes/workspace/calc.php";
 $m = pg_number_separators()["decimal"];
 ' . $code . '
 echo "\n@@" . json_encode($out);');

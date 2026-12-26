@@ -1,7 +1,20 @@
 ---
 name: erp-profit-report-rows
-description: ERP profit and loss rows (#14519): no margin on a negative revenue, the By account row of an uninvoiced order, and costing a bundle line without a move or with a move of cost 0
+description: ERP profit and loss rows: the Excel workbook's first sheet says every row of the screen (#19897); no margin on a negative revenue, By account row of an uninvoiced order, costing a bundle line
 ---
+
+## What does the workbook's first sheet hold?
+- Every row the statement of `erp_profit.php` draws, in its order, words and figures, and none that the screen leaves out: `erp_profit_summary_rows()`. A row added to the statement is added there too; `tests/erp_profit_workbook_test.php` compares the two.
+- Rows drawn small on the screen (Gift cards sold, the parts of Goods lost, the expense categories) and the estimated part of the cost start with four spaces: they open the row above, outside the sum. The margins are the third column.
+- Only in the workbook: the period's dates, the counts of lines without a cost at the end, By month's Goods lost column when nothing was lost.
+- Gift cards sold is `pg_gift_card_sales_between()` for the report's days, as on the screen; a refund does not lower it. Until #19897 the workbook lacked it, and wrote rows of 0.00.
+- Print is the screen. `GET /erp/reports/profit` (MCP too) gives named figures, none for gift cards sold; the accountant pack has no profit and loss.
+
+## What does a unit refunded before sending cost?
+- Nothing, on an order without an invoice (#20748): `erp_profit_order_lines()` gives the quantity less `unsent` of `erp_order_profit_with_unsent()`, the reader of the order's Profit card and Profitability. The refund still comes off all lines by their share. By product counts the units left.
+- A line given back whole needs no cost and is no "no cost known" line. Before, the profit was too low by goods the shop still had.
+- An invoiced order goes by its documents: until a return invoice is made, the invoice's sale and cost both stand whole, so the report shows more than the Profit card, which reads the refund.
+- Speed: `pg_orders_units_refunded()` asks two queries for every 500 orders. A year of 5,000 such orders, 500 of them refunded, whole screen: 90 queries and 0.37 s without the units, 140 and 0.43 s with them, memory the same (24 MB). While it asked two for each refunded order: 1,140 and 0.62 s.
 
 ## When is no margin shown?
 - `erp_profit_margin()` gives none (a dash) when the revenue is zero or below: a month or row of returns alone divided a loss by a negative revenue into a positive margin, "Net profit -200, margin 40%" (#14519). The API's margins follow it (null).

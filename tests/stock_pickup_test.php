@@ -148,3 +148,12 @@ function test_stock_pickup_line_needs_bundle_without_backorder()
 		array('product_id' => 40, 'quantity' => 3, 'inventory' => '1', 'backorder' => '1', 'inventory_quantity' => 2, 'components' => $components),
 	)), 'a bundle that takes back orders needs none of them');
 }
+
+// A description that ends its sentence takes no "; " after it.
+function test_stock_pickup_description_after_a_full_stop()
+{
+	pg_assert_same('Collect it with an ID. Pickup at: Shop', pg_stock_pickup_description('Collect it with an ID.', 'Shop'));
+	pg_assert_same('Ready today! Pickup at: Shop', pg_stock_pickup_description('Ready today!', 'Shop'));
+	pg_assert_same('<b>With an ID.</b>&nbsp; Pickup at: A &amp; B', pg_stock_pickup_description('<b>With an ID.</b>&nbsp;', 'A & B', true), 'past a tag and a no-break space');
+	pg_assert_same('Kasadan (09:00); Pickup at: Shop', pg_stock_pickup_description('Kasadan (09:00)', 'Shop'), 'no end of a sentence');
+}

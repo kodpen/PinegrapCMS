@@ -26,6 +26,8 @@
  *      (one per catalog_item_view widget on the page — usually exactly one).
  *   2. On DOMContentLoaded we walk each blob, find the picker DOM, and
  *      attach change listeners.
+ *      Options no product has with those chosen before them are closed:
+ *      struck through, disabled, their name saying why (closeOptions()).
  *   3. When the visitor picks a complete combination → `applyVariant()`:
  *        - Find the matching product from preloaded data (instant).
  *        - Update every [data-pg-bind] element using the bound field map,
@@ -227,11 +229,97 @@
             });
         });
 
+        // The attributes in the order the page draws them; the data's keys
+        // are ids, which a browser sorts by number.
+        var drawnOrder = [];
+        Array.prototype.map.call(selects, function (s) {
+            return String(s.getAttribute('data-pg-civ-attr'));
+        }).concat(Object.keys(data.attrs)).forEach(function (aid) {
+            if (data.attrs[aid] && drawnOrder.indexOf(aid) === -1) drawnOrder.push(aid);
+        });
+
+        function optionName(aid, oid) {
+            var options = (data.attrs[aid] && data.attrs[aid].options) || {};
+            return (oid && options[oid] !== undefined) ? String(options[oid]) : '';
+        }
+
+        // Whether some product has every one of `pairs` ([attribute, option]).
+        function someHas(pairs) {
+            return data.products.some(function (p) {
+                return pairs.every(function (pair) {
+                    return !!p.attrs && String(p.attrs[pair[0]]) === String(pair[1]);
+                });
+            });
+        }
+
+        // Closes the options no product has with the options chosen in the
+        // attributes before their own, and opens the others. Only those
+        // before count: held against all of them, a color that comes in one
+        // size would keep the visitor from ever choosing another color. A
+        // choice that no longer fits stays chosen, closed, and is left out
+        // when the attributes after it are held.
+        function closeOptions() {
+            var held = [];
+            drawnOrder.forEach(function (aid) {
+                var chosenFits = true;
+                Object.keys(data.attrs[aid].options || {}).forEach(function (oid) {
+                    var pair = [aid, oid];
+                    var why = '';
+                    if (held.length && !someHas(held.concat([pair]))) {
+                        // One choice that rules it out by itself is named,
+                        // else all of them together.
+                        var alone = held.filter(function (h) { return !someHas([h, pair]); });
+                        var names = (alone.length ? [alone[0]] : held).map(function (h) { return optionName(h[0], h[1]); });
+                        why = label('not_available_with', 'Not available with {option}').replace('{option}', function () { return names.join(', '); });
+                        if (selection[aid] === oid) chosenFits = false;
+                    }
+                    closeOption(aid, oid, why);
+                });
+                if (selection[aid] && chosenFits) held.push([aid, selection[aid]]);
+            });
+        }
+
+        // Closes option `oid` of attribute `aid` wherever the design draws
+        // it, `why` said after its name; '' opens it.
+        function closeOption(aid, oid, why) {
+            scopeForm.querySelectorAll('.pg-civ-variant-attr-radio[data-pg-civ-attr-mirror="' + aid + '"]').forEach(function (r) {
+                if (r.value !== oid || (!why && !r.disabled)) return;
+                r.disabled = !!why;
+                var lbl = scopeForm.querySelector('label[for="' + r.id + '"]');
+                if (!lbl) return;
+                var byKind = lbl.classList.contains('pg-attr-option');
+                lbl.classList.toggle('pg-attr-closed', !!why);
+                // The other styles have no rule for the class.
+                if (!byKind) lbl.style.textDecoration = why ? 'line-through' : '';
+                var note = lbl.querySelector('.pg-attr-why');
+                if (!note && why) {
+                    note = document.createElement('span');
+                    note.className = byKind ? 'pg-attr-why' : 'pg-attr-why visually-hidden';
+                    lbl.appendChild(note);
+                }
+                if (note) note.textContent = why ? ' (' + why + ')' : '';
+                if (why) lbl.title = optionName(aid, oid) + ' (' + why + ')';
+                else if (lbl.querySelector('.pg-attr-mark')) lbl.title = optionName(aid, oid);
+                else lbl.removeAttribute('title');
+            });
+            scopeForm.querySelectorAll('select.pg-civ-variant-attr[data-pg-civ-attr="' + aid + '"]').forEach(function (s) {
+                if (s.classList.contains('d-none')) return;
+                Array.prototype.forEach.call(s.options || [], function (o) {
+                    if (o.value !== oid || (!why && !o.disabled)) return;
+                    o.disabled = !!why;
+                    o.textContent = optionName(aid, oid) + (why ? ' (' + why + ')' : '');
+                });
+            });
+        }
+
+        closeOptions();
+
         // Shows option `oid` of attribute `aid` ('' for none) in every place
-        // the design draws the attribute: the lists, the radios and the
-        // buttons' .active, which the server put on the option drawn first
-        // (a button stays lit by it, checked or not). Setting a value fires
-        // no change event, so one pick stays one pick.
+        // the design draws the attribute: the lists, the radios, the chosen
+        // option's name beside the title and the buttons' .active, which the
+        // server put on the option drawn first (a button stays lit by it,
+        // checked or not). Setting a value fires no change event, so one pick
+        // stays one pick.
         function showChoice(aid, oid) {
             scopeForm.querySelectorAll('select.pg-civ-variant-attr[data-pg-civ-attr="' + aid + '"]').forEach(function (s) {
                 if (s.value !== oid) s.value = oid;
@@ -240,6 +328,10 @@
                 r.checked = (r.value === oid);
                 var lbl = scopeForm.querySelector('label[for="' + r.id + '"]');
                 if (lbl && lbl.classList.contains('btn')) lbl.classList.toggle('active', r.checked);
+            });
+            scopeForm.querySelectorAll('[data-pg-civ-attr-chosen="' + aid + '"]').forEach(function (el) {
+                var name = optionName(aid, oid);
+                if (el.textContent !== name) el.textContent = name;
             });
         }
 
@@ -298,6 +390,7 @@
         }
 
         function onSelectionChanged() {
+            closeOptions();
             // Need every attribute chosen for a complete combination.
             var complete = true;
             chosenPid = '';

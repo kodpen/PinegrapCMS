@@ -14,7 +14,8 @@ description: Designer audit's tree rules for empty links/buttons, image alt, for
 
 ## When does an image lack alt (`img_alt`)?
 - When it carries no alt decision. Words are one; `alt=""` says decorative, as the server's SEO check reads it (`seo_structure.php`). So are a bound alt, `role="presentation"`/`"none"` and `aria-hidden="true"` on it or an ancestor.
-- No decision: no alt prop, or the palette placeholder: the palette image starts with alt `Image` (`CONTENT.image.defaultProps`, printed as is), so `Image` and `_sdT('Image')` (`Görsel`), trimmed, any case, are flagged. The test checks the default is still `Image`. A hand-written `Görsel` is flagged only in the Turkish editor.
+- No decision: no alt prop, as a picture just placed has (#21018), or the word earlier versions placed it with, `Image` or `_sdT('Image')` (`Görsel`), trimmed, any case. A hand-written `Görsel` is flagged only in the Turkish editor.
+- Never start a picture with a word for "picture", nor with `alt: ''`, which says decorative; a sample picture that names what it shows keeps its words (`tests/designer_new_picture_alt_test.php`).
 - HTML import (`includes/designer_import.php`) leaves the prop out for an `<img>` without the attribute and keeps `alt=""` as written.
 
 ## What is a submit control (`form_no_submit`)?
@@ -26,4 +27,4 @@ description: Designer audit's tree rules for empty links/buttons, image alt, for
 - A text (heading) node only when it prints as `h1`–`h6`: its `tag` in any case, or `h2` when the tag is missing or malformed (the renderer's fallback). Drawn as a button, span, div or `p` it is not one: the carousel's indicators and arrows and the toast's dismiss button gave 6 false "Empty heading" warnings. A semantic `h1`–`h6` is empty with no children, text or bound text.
 
 ## How was it checked?
-- Headless Chromium, every palette item (126 blocks, 29 components, 17 contents) built, audited and compared with the DOM (AX names, submit state, empty `h1`–`h6`): before, 120 findings on the blocks plus the 6 headings; now only the 13 forms. Hand-made trees through the PHP renderer (`_render_tree_node()`) agree with Chromium on every case.
+- Headless Chromium, every palette item built, audited and compared with the DOM (AX names, submit state, empty `h1`–`h6`): only the 13 forms were left (before #21018's pictures). Hand-made trees through the PHP renderer (`_render_tree_node()`) agree with Chromium on every case.

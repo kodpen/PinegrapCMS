@@ -319,3 +319,21 @@ function test_form_keeper_tells_the_answer_of_a_send_from_a_later_visit()
 		pg_assert_same(array(true, true, false, false), $got, 'at once, after a slow server, a visit later on, a mark without a time');
 	}
 }
+
+// A form nobody typed in (the Backup Manager's list) is held for the same
+// button alone; typed work goes once, whichever button sends it.
+function test_form_keeper_holds_the_same_button()
+{
+	$got = form_keeper_node('
+		var one = {}, two = {}, list = { until: 1000, pressed: one }, typed = { until: 1000, pressed: null };
+		console.log(JSON.stringify([
+			K.holds(list, one, 500), K.holds(list, two, 500), K.holds(list, null, 500), K.holds(list, one, 1000),
+			K.holds(typed, one, 500), K.holds(typed, two, 500), K.holds(typed, two, 1000)
+		]));');
+
+	if (!form_keeper_has_node()) {
+		return;
+	}
+
+	pg_assert_same(array(true, false, true, false, true, true, false), $got);
+}

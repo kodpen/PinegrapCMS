@@ -22,6 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_past.php');
+
 /**
  * Brings the commissions list's date range in the session into shape and
  * answers it: a month ago to today worked out on every request unless the
@@ -375,7 +377,7 @@ function pg_commission_edit_summary($record)
         $rows[lang('Reference Code')] = h((string) $record['reference_code']);
     }
 
-    $rows[lang('Amount')] = pg_format_money(((int) ($record['amount'] ?? 0)) / 100, BASE_CURRENCY_SYMBOL);
+    $rows[lang('Amount')] = h(pg_base_move_past_commission_text($record));
 
     $order = '';
     if (((int) ($record['order_id'] ?? 0) > 0) && ((string) ($record['order_number'] ?? '') !== '')) {
@@ -504,7 +506,7 @@ function pg_commission_list_row($commission)
         'affiliate_code' => pg_list_cell(h($commission['affiliate_code']) . pg_commission_list_referral_badge($commission['affiliate_code'])),
         'reference_code' => pg_list_cell(h($commission['reference_code'])),
         'status' => pg_list_cell('<span class="badge ' . ($badges[$status] ?? 'theme-secondary fw-light') . '">' . h(lang(ucwords($status))) . '</span>' . pg_commission_list_cancelled_badge($commission['order_status'] ?? null) . pg_commission_list_refunded_badge($commission)),
-        'amount' => pg_list_cell(pg_format_money($commission['amount'] / 100, BASE_CURRENCY_SYMBOL), 'align-middle text-end'),
+        'amount' => pg_list_cell(h(pg_base_move_past_commission_text($commission)), 'align-middle text-end'),
         'frequency' => pg_list_cell(h(pg_commission_list_periods()[(string) $commission['period']] ?? lang(ucwords((string) $commission['period'])))),
         'order_number' => pg_list_cell(h($commission['order_number'])),
         'product' => pg_list_cell(h($product)),
@@ -514,7 +516,7 @@ function pg_commission_list_row($commission)
 
     // What "Export this view to Excel" writes: the amount in the site's
     // currency and the moments, from the record.
-    $cells['amount'] = pg_list_cell_export($cells['amount'], 'money', (int) $commission['amount']);
+    $cells['amount'] = pg_list_cell_export($cells['amount'], 'money', pg_base_move_past_commission_base($commission, pg_base_move_past()));
     $cells['created'] = pg_list_cell_export($cells['created'], 'datetime', (int) $commission['created_timestamp'] ?: null);
     $cells['last_modified'] = pg_list_cell_export($cells['last_modified'], 'datetime', (int) $commission['last_modified_timestamp'] ?: null);
 
@@ -789,6 +791,50 @@ function pg_commission_status_event($row, $status)
 }
 
 /**
+ * What Edit Commission does with the posted status, given the one its form
+ * was drawn with: a status nobody chose there is never written, as the
+ * order's cancellation may have moved it meanwhile, and one chosen over a
+ * status that is no longer stored is asked again. Pure.
+ *
+ * @param string $status the posted status
+ * @param mixed  $was    the posted status_was, null from a form without it
+ * @param string $stored the status now
+ * @return string 'save', 'keep' or 'moved'
+ */
+function pg_commission_opened_step($status, $was, $stored)
+{
+    if (!is_string($was)) {
+        return 'save';
+    }
+
+    if ($status === $was) {
+        return 'keep';
+    }
+
+    return ($was === $stored) ? 'save' : 'moved';
+}
+
+/**
+ * The part of a recurring commission profile's save that writes its switch:
+ * '' when it stands as the form was drawn. Pure.
+ *
+ * @param mixed $enabled the posted switch
+ * @param mixed $was     the posted enabled_was, null from a form without it
+ * @param bool  $marked  the table has disabled_by_cancel
+ * @return string SQL, each assignment with its comma
+ */
+function pg_recurring_commission_enabled_sql($enabled, $was, $marked)
+{
+    $enabled = ((string) $enabled === '1') ? '1' : '0';
+
+    if (is_string($was) && ($was === $enabled)) {
+        return '';
+    }
+
+    return 'enabled = ' . $enabled . ',' . ($marked ? ' disabled_by_cancel = 0,' : '');
+}
+
+/**
  * Sets a commission's status, as edit_commission.php and the external API
  * (POST /commissions/{id}) do: only a stored status is written
  * (pg_commission_posted_status()), and the mark the order's cancellation
@@ -796,6 +842,11 @@ function pg_commission_status_event($row, $status)
  * choice. Announces commission.status_changed when the status moved; a
  * save that keeps the status writes the user and the time and announces
  * nothing.
+ *
+ * A commission paid out before the shop moved to another base currency
+ * (base_move_past.php) keeps the figure it was paid at only while it is
+ * Paid: the save that gives it any other status converts the amount at the
+ * rate of every move since and writes a Site Log line with both figures.
  *
  * The read, the write and the event's queueing run in one transaction with
  * the row locked (SELECT ... FOR UPDATE), so a second save waits for the
@@ -813,7 +864,8 @@ function pg_commission_status_event($row, $status)
  *                             (not a stored status), 'not_found', 'referral'
  *                             (a referral's row follows its order), 'query'
  *                             (a query failed) or 'changed' (other saves
- *                             kept moving the status: reload and retry);
+ *                             kept moving the status, or a move to another
+ *                             base currency is just opened: reload and retry);
  *                             '' on success
  * @return string|false the status before the save, or false
  */
@@ -840,7 +892,7 @@ function pg_commission_status_save($id, $status, $user_id, &$error = null)
     for ($attempt = 0; $attempt < 3; $attempt++) {
         db("START TRANSACTION");
 
-        $row = db_item("SELECT id, reference_code, affiliate_code, order_id, amount, status FROM commissions WHERE id = '" . (int) $id . "' FOR UPDATE");
+        $row = db_item("SELECT id, reference_code, affiliate_code, order_id, amount, status, created_timestamp, last_modified_timestamp FROM commissions WHERE id = '" . (int) $id . "' FOR UPDATE");
 
         // A referral's row follows its order (includes/fn/referral.php): its
         // status is never set by hand.
@@ -851,13 +903,47 @@ function pg_commission_status_save($id, $status, $user_id, &$error = null)
             return false;
         }
 
+        // Which moves the shop has been through, as the database stands: the
+        // request may have begun before the last one.
+        $move = pg_base_move_past_now();
+
+        if ($move === false) {
+            db("ROLLBACK");
+            pg_base_move_orphan_drop();
+
+            continue;
+        }
+
+        $past = pg_base_move_past_commission($row, $move);
+
+        // Saved again as paid, a commission paid out before a move to another
+        // base currency keeps its time: it says which base the figure is in.
+        if ($past && ($status === 'paid')) {
+            db("ROLLBACK");
+
+            return (string) $row['status'];
+        }
+
+        $written = $row;
+        $amount_sql = '';
+
+        if ($past) {
+            $written['amount'] = pg_base_move_past_commission_base($row, $move);
+            $amount_sql = "amount = '" . (int) $written['amount'] . "',";
+        }
+
+        // Later than the last move, also in its very second: an amount
+        // written now is in today's base.
+        $time_sql = ($move === null) ? 'UNIX_TIMESTAMP()' : 'GREATEST(UNIX_TIMESTAMP(), ' . ((int) $move['at'] + 1) . ')';
+
         $result = db_q(
             "UPDATE commissions
             SET
                 status = ?,
+                " . $amount_sql . "
                 " . $cancel_marker_sql . "
                 last_modified_user_id = ?,
-                last_modified_timestamp = UNIX_TIMESTAMP()
+                last_modified_timestamp = " . $time_sql . "
             WHERE id = ? AND status = ?",
             array($status, (string) (int) $user_id, (string) (int) $id, (string) $row['status']));
 
@@ -879,8 +965,12 @@ function pg_commission_status_save($id, $status, $user_id, &$error = null)
         if (mysqli_affected_rows(db::$con) > 0) {
             // Queued while the row is still locked: the next save's event
             // gets a later queue number.
-            pg_announce('commission.status_changed', pg_commission_status_event($row, $status));
+            pg_announce('commission.status_changed', pg_commission_status_event($written, $status));
             db("COMMIT");
+
+            if ($past) {
+                log_activity(pg_base_move_past_commission_log($row, $move), (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $user_id . "'"));
+            }
 
             return (string) $row['status'];
         }

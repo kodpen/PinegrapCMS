@@ -323,7 +323,7 @@ function test_list_view_export_screens_are_found()
 	// Screens calling pg_list_table_printed() themselves and through a
 	// module's function (All Countries through country_list_edit.php).
 	pg_assert_true(count($places) >= 60, 'the screens printing a list whole are found: ' . count($places));
-	pg_assert_true(isset($places['view_short_links.php']), 'All Short Links is found');
+	pg_assert_true(isset($places['view_menus.php']), 'All Menus is found');
 	pg_assert_true(isset($places['view_countries.php']), 'All Countries is found through its module');
 	pg_assert_true(isset($places['erp_account_sync.php']), 'the ERP account matching screen is found');
 }

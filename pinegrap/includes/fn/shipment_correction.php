@@ -55,9 +55,9 @@ function pg_shipment_correction_entered($row, $day)
  *
  * While a parcel of the address is still on its way, a new day that has come
  * is that parcel's arrival (pg_shipment_delivered() records it) and the ones
- * that arrived before keep theirs.
+ * that arrived before keep theirs. One that came back is not on its way.
  *
- * @param  array  $rows   the address's numbered parcels: id, status_at,
+ * @param  array  $rows   the address's numbered parcels: id, status, status_at,
  *                        delivered_at
  * @param  string $before the delivery date before the save
  * @param  string $after  the delivery date the save writes
@@ -76,7 +76,9 @@ function pg_shipment_correction_delivery($rows, $before, $after, $now)
     $arrived = ($after !== '') && ($after <= date('Y-m-d', (int) $now));
     $times = array();
 
-    foreach ((array) $rows as $row) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_returned.php');
+
+    foreach (pg_shipment_without_returned($rows) as $row) {
         if ($arrived && ((int) $row['delivered_at'] === 0)) {
             return array();
         }
@@ -254,7 +256,9 @@ function pg_shipment_correction_ship_time($before, $after, $now)
  */
 function pg_shipment_correction_shipped($rows, $before)
 {
-    $rows = (array) $rows;
+    // A parcel that came back left on the day it left; the date is the next one's.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_returned.php');
+    $rows = pg_shipment_without_returned($rows);
     $before = pg_shipment_date($before);
     $ids = array();
 

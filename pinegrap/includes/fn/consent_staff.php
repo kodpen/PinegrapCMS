@@ -38,7 +38,8 @@ function pg_consent_staff_source()
  * Whether an answer of staff adds a row: it differs from the last one
  * recorded for the address, or from the contact's own last one (a contact
  * that had another address before). A no is also new over a file's no, which
- * gives way to a later file where staff's does not. Pure.
+ * gives way to a later file where staff's does not, and after a confirmation
+ * mail that is not answered (pg_consent_log_mail_waits()). Pure.
  *
  * @param array[] $rows       consent_log rows of the address and the contact
  * @param string  $token      the address's token, '' for none
@@ -60,6 +61,10 @@ function pg_consent_staff_due(array $rows, $token, $contact_id, $answer)
     $of_contact = ((int) $contact_id > 0) ? $last('contact_id', (int) $contact_id) : null;
 
     if ((pg_consent_log_change($of_address, $answer) !== '') || (!$answer && ($of_address['source'] === 'import'))) {
+        return true;
+    }
+
+    if (!$answer && pg_consent_log_mail_waits(pg_consent_log_current($rows), $of_address)) {
         return true;
     }
 
@@ -111,7 +116,7 @@ function pg_consent_log_staff_many(array $people, $answer, array $options = arra
                 WHERE
                     (" . $column . " IN ('" . implode("', '", $values) . "'))
                     AND (channel = 'email')
-                    AND (purpose = 'marketing')") : array();
+                    AND ((purpose = 'marketing') OR (purpose LIKE 'group:%'))") : array();
 
             foreach (is_array($found) ? $found : array() as $row) {
                 $rows['person_token:' . $row['person_token']][(int) $row['id']] = $row;

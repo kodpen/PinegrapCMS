@@ -10,7 +10,7 @@ description: Census of what an assistant answer carries (each change card, a tas
 ## What does each place do?
 - `act` finished there; `link` a link or button opens where it is finished; `—` never carried there; `dead #n` nothing goes on, bug issue n; `fixed by #n` a dead end that PR closes.
 
-| Thing | Panel | Workspace talk | Channel | Studio | Canvas tab | Dashboard |
+| Thing | Panel | Workspace | Channel | Studio | Canvas tab | Dashboard |
 |---|---|---|---|---|---|---|
 | `record` | act | act | act | dead #17247 | act | link |
 | `bulk` | fixed by #17229 | fixed by #17229 | act | dead #17247 | fixed by #17229 | fixed by #17229 |
@@ -23,12 +23,13 @@ description: Census of what an assistant answer carries (each change card, a tas
 | `video` | act | act | — | dead #17247 | act | link |
 | `document` | act | act | — | dead #17247 | act | link |
 | `design` | act | act | link | dead #17247 | act | link |
+| `live_page` | act | act | act | dead #17247 | act | link |
 | `links` | link | link | link | dead #17247 | link | link |
 | `feedback` | act | act | — | dead #17247 | act | link |
 | `permission` | act | act | act | act | act | link |
 
 ## Why is each place so?
-- Panel, Workspace talk and Canvas tab draw the same `pgAssistantCards.under()`; a card decides through `assistant_talk_decide`, so they agree.
+- The panel's column, the Workspace included, and the Canvas tab draw the same `pgAssistantCards.under()`; a card decides through `assistant_talk_decide`, so they agree.
 - Channel: the Workspace's own card. Pictures, videos, documents and page design are talk tools only; a canvas is the channel's file line; tags are chips.
 - Studio: lines asked elsewhere get read-only cards (`pg_design_ai_tab_cards()`) and no pieces or links. Its own page's request is decided there.
 - Dashboard: only the newest line; "Open the talk" opens the column, so it is as good as the panel.

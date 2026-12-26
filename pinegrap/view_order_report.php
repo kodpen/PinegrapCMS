@@ -866,6 +866,7 @@ if (!$_POST) {
             orders.installment_charges,
             orders.total,
             " . (pg_order_charged_ready() ? 'orders.charged_currency, orders.charged_rate,' : '') . "
+            " . (pg_schema_has('orders', 'prices_include_tax') ? 'orders.prices_include_tax,' : '') . "
             orders.status
         FROM orders
         $join_order_items
@@ -982,8 +983,9 @@ if (!$_POST) {
             $report_view_levels[] = (string) $liveform->get_field_value('summarize_by_' . $level);
         }
 
-        // The line runs over the finest date level the report starts with.
-        list($report_view_groups, $report_view_names, $report_view_last) = pg_report_view_time_groups($results, $report_view_levels, 'update_summarize_by_name');
+        // The line runs over the finest date level the report starts with, the
+        // period's days without an order at zero up to today.
+        list($report_view_groups, $report_view_names, $report_view_last) = pg_report_view_time_groups($results, $report_view_levels, 'update_summarize_by_name', array($start_timestamp ?? 0, isset($stop_timestamp) ? min($stop_timestamp, $report_now) : 0));
         $report_view_label = (string) array_search($report_view_last, $summarize_by_options, true);
     } elseif ($report_view_kind !== 'none') {
         if ($report_view_kind === 'map') {
@@ -1835,6 +1837,9 @@ function update_summarize_by_name($summarize_by_name, $summarize_by) {
             $summarize_by_name = get_month_name_from_number($summarize_by_name);
             break;
             
+        case 'billing_email_address':
+            return pg_privacy_shown_address($summarize_by_name, 'words');
+
         // Named with the API's sales groups.
         case 'order_status':
         case 'currency_code':

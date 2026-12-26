@@ -5,7 +5,7 @@ module: order_completion
 ---
 
 ## Who asks for the row?
-- `pg_order_checkout_page_row($page_id)` (`includes/fn/order_completion.php`): the completion from a payment service's message, a subscription renewal's receipt, PayTR's `merchant_ok_url`, the receipt link of "Your order was received" (`pg_completed_order_next_page_id()`). `submit_order()` does not: the handler that was posted to (`express_order.php`, `order_preview.php`) already names the table.
+- `pg_order_checkout_page_row($page_id)` (`includes/fn/order_completion.php`): the completion from a payment service's message, a subscription renewal's receipt, PayTR's `merchant_ok_url`, the receipt link of "Your order was received" (`pg_completed_order_next_page_id()`). `submit_order()` does not: the handler that was posted to (`express_order.php`, `order_preview.php`) already names the table, and a page that is no checkout any more gives it no row (`checkout-page-no-longer.md`).
 
 ## Which table answers?
 - `pg_order_checkout_type_pick()` (pure), in this order: the table the page's own type names, the table of the checkout widget the page carries now, `express_order_pages`, `order_preview_pages`; always one that has a row of the page.

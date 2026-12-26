@@ -63,14 +63,25 @@ function test_mail_bounce_campaign_bounces_sql()
 
 function test_mail_bounce_contact_conditions()
 {
-	pg_assert_same(
-		'(EXISTS (SELECT 1 FROM mail_bounces WHERE (mail_bounces.address = contacts.email_address) AND (mail_bounces.suppressed = 1)))',
-		pg_mail_bounce_suppressed_sql('contacts.email_address')
-	);
-	pg_assert_same(
-		'(SELECT mail_bounces.kind FROM mail_bounces WHERE (mail_bounces.address = contacts.email_address) AND (mail_bounces.suppressed = 1) LIMIT 1)',
-		pg_mail_bounce_status_sql('contacts.email_address')
-	);
+	$address = "CONVERT(LOWER(COALESCE(contacts.email_address, '')) USING utf8mb4) COLLATE utf8mb4_bin";
+
+	pg_assert_same($address, pg_mail_bounce_column_sql('contacts.email_address'));
+	pg_assert_same('(' . $address . ' IN (SELECT mail_bounces.address FROM mail_bounces WHERE mail_bounces.suppressed = 1))',
+		pg_mail_bounce_suppressed_sql('contacts.email_address'));
+
+	$status = pg_mail_bounce_status_sql('contacts.email_address');
+
+	foreach (pg_mail_bounce_kinds() as $kind) {
+		pg_assert_contains('WHEN ' . $address . " IN (SELECT mail_bounces.address FROM mail_bounces WHERE (mail_bounces.suppressed = 1) AND (mail_bounces.kind = '" . $kind . "')) THEN '" . $kind . "'", $status);
+	}
+
+	// MariaDB remembers what a subquery that names the contact's column
+	// answered under that column's collation, which takes é for e.
+	foreach (array(pg_mail_bounce_suppressed_sql('contacts.email_address'), $status) as $sql) {
+		preg_match_all('/\(SELECT .*?suppressed = 1.*?\)/', $sql, $subqueries);
+		pg_assert_true(count($subqueries[0]) > 0);
+		pg_assert_false(strpos(implode(' ', $subqueries[0]), 'contacts.') !== false, 'no subquery names the outer column');
+	}
 }
 
 // The delivered count always, a badge only for a count above zero.

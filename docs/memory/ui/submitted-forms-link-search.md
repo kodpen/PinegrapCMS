@@ -11,6 +11,7 @@ module: list_link_search
 
 ## Which other filter does only a link set?
 - `date_type=submitted` (the dashboard's line for older submissions, `dashboard-older-waiting.md`): the period reads the submission date, not the last change. Chip "By submission date"; its press goes back to the last change. The default, last change, shows no chip.
+- `sender=visitors` (the dashboard's greeting and its "N new forms" chip): chip "Sent by visitors" (`greeting-forms-from-visitors.md`).
 
 ## Where do the chips stand?
 - On a line of their own under the toolbar, on both tabs. On a phone the toolbar's filters are one row that scrolls sideways, where a chip was out of sight.

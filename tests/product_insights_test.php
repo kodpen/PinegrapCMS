@@ -213,6 +213,9 @@ function test_product_insights_margin_fold()
 	// No product cost known, or no revenue: left out.
 	pg_assert_same(null, pg_product_insights_margin_fold(array(array('revenue' => 1000, 'net' => 1000, 'cost_product' => 0, 'state' => 'incomplete'))));
 	pg_assert_same(null, pg_product_insights_margin_fold(array()));
+
+	// A service without a cost: 0 is its cost.
+	pg_assert_same(array('margin' => 97.0, 'state' => 'final'), pg_product_insights_margin_fold(array(array('revenue' => 1000, 'net' => 970, 'cost_product' => 0, 'state' => 'final'))));
 }
 
 function test_product_insights_figures()
@@ -564,16 +567,28 @@ function test_product_insights_card_html_no_sales()
 	pg_assert_contains(lang('Carts and interest'), $html, 'interest still shown');
 }
 
-// The card's counts go through a closure ($count('{var:1} carts', ...)), so
+// One reads "1 cart", "1 unit", "1 person", "1 review".
+function test_product_insights_one_reads_right()
+{
+    $carts = array('left_carts' => 1, 'left_units' => 1, 'open_carts' => 2, 'open_units' => 2, 'saved_carts' => 1);
+    $interest = array('favourites' => 1, 'waiting' => 3, 'rating_count' => 1, 'rating_avg' => 4.0);
+    $html = pg_product_insights_interest_html(array('carts' => $carts, 'interest' => $interest), 'view_orders.php');
+
+    foreach (array('cart' => 1, 'carts' => 2, 'unit' => 1, 'person' => 1, 'people' => 3, 'review' => 1) as $word => $number) {
+        pg_assert_contains(h(lang(array('string' => '{var:1} ' . $word, 'vars' => array($number)))) . '<', $html);
+    }
+}
+
+// The card's counts go through a closure ($count('{var:1} cart', '{var:1} carts', ...)), so
 // the language check, which reads literal lang() calls, never sees them: a
 // phrase without its Turkish line showed "0 carts" on a Turkish panel.
 function test_product_insights_count_phrases_translated()
 {
     $source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/product_insights.php');
-    preg_match_all("/\\\$count\\('([^']+)'/", $source, $found);
-    $phrases = array_unique($found[1]);
+    preg_match_all("/\\\$count\\('([^']+)', '([^']+)'/", $source, $found);
+    $phrases = array_unique(array_merge($found[1], $found[2]));
 
-    pg_assert_true(count($phrases) >= 4, 'phrases found');
+    pg_assert_same(6, count($phrases), 'three phrases, each for one and for many');
 
     $tr = array();
     foreach (glob(PG_FUNCTIONS_DIR . '/includes/local/tr/*.json') as $shard) {

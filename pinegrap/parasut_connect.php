@@ -86,6 +86,8 @@ $warned = false;
 $fill = array();
 $status = array();
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+
 if (!function_exists('parasut_connect_with_code')) {
     $lines[] = lang('The Paraşüt client is not loaded on this installation.');
 } else {

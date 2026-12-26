@@ -16,8 +16,10 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_past.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 
 function get_order_receipt_in_plain_text($order_id)
@@ -216,9 +218,9 @@ function get_order_receipt_in_plain_text_content($order_id)
                     order_items.recurring_start_date,
                     order_items.calendar_event_id,
                     order_items.recurrence_number,
-                    products.short_description,
+                    " . pg_order_line_title_sql() . " AS short_description,
                     products.price as product_price,
-                    products.recurring,
+                    " . pg_order_line_recurring_sql('order_items') . " AS recurring,
                     products.recurring_schedule_editable_by_customer,
                     products.selection_type,
                     products.gift_card,
@@ -320,8 +322,8 @@ function get_order_receipt_in_plain_text_content($order_id)
                 // assume that we don't need to output a recurring schedule, until we find out otherwise
                 $output_recurring_schedule = '';
                 
-                // if the product is a recurring product and the recurring schedule is editable by the customer, then output recurring schedule
-                if (($recurring == 1) && ($recurring_schedule_editable_by_customer == 1)) {
+                // if the line's payment schedule is to be told, then output recurring schedule
+                if (pg_order_view_schedule_told($recurring, $recurring_schedule_editable_by_customer, $recurring_number_of_payments)) {
                     $output_recurring_number_of_payments = '';
 
                     // if the number of payments is not 0, then show the number of payments
@@ -702,8 +704,15 @@ function get_order_receipt_in_plain_text_content($order_id)
         
         $grand_total += $include_tax ? 0 : $grand_tax;
 
-        $output_grand_tax =
-            lang('Tax') . ': ' . pg_order_tax_words($include_tax, (int) round($grand_tax * 100), prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'plain_text', $show_code = TRUE, $show_html_entity_symbol = FALSE)) . "\n";
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+        $tax_text = function ($cents) use ($include_tax) {
+            return pg_order_tax_words($include_tax, $cents, prepare_price_for_output($cents, FALSE, '', 'plain_text', TRUE, FALSE));
+        };
+        $output_grand_tax = '';
+
+        foreach (pg_tax_rows(pg_order_tax_lines($order_id, (int) round($grand_tax * 100)), lang('Tax'), $tax_text((int) round($grand_tax * 100)), $tax_text) as $tax_row) {
+            $output_grand_tax .= $tax_row['label'] . ': ' . $tax_row['amount'] . "\n";
+        }
     }
 
     // if there was at least one shipping recipient for this order, output grand shipping total
@@ -738,8 +747,6 @@ function get_order_receipt_in_plain_text_content($order_id)
             $applied_gift_cards[] = $row;
         }
         
-        $output_gift_card_label = (count($applied_gift_cards) > 1) ? lang('Gift Cards') : lang('Gift Card');
-        
         // update the grand total
         $grand_total = $grand_total - $gift_card_discount;
         
@@ -750,9 +757,13 @@ function get_order_receipt_in_plain_text_content($order_id)
             $grand_total = 0;
         }
 
-        $output_gift_card_discount =
-            $output_gift_card_label . ': -' . prepare_price_for_output($gift_card_discount * 100, FALSE, $discounted_price = '', 'plain_text', $show_code = TRUE, $show_html_entity_symbol = FALSE) . "\n" .
-            "\n";
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+
+        foreach (pg_credit_order_totals_lines($order_id, $gift_card_discount * 100) as $totals_line) {
+            $output_gift_card_discount .= $totals_line['label'] . ': -' . prepare_price_for_output($totals_line['amount'], FALSE, $discounted_price = '', 'plain_text', $show_code = TRUE, $show_html_entity_symbol = FALSE) . "\n";
+        }
+
+        $output_gift_card_discount .= "\n";
     }
 
     $output_surcharge = '';
@@ -845,7 +856,7 @@ function get_order_receipt_in_plain_text_content($order_id)
     $billing_country = $row['billing_country'];
     $billing_phone_number = $row['billing_phone_number'];
     $billing_fax_number = $row['billing_fax_number'];
-    $billing_email_address = $row['billing_email_address'];
+    $billing_email_address = pg_privacy_shown_address($row['billing_email_address']);
     $custom_field_1 = $row['custom_field_1'];
     $custom_field_2 = $row['custom_field_2'];
     $po_number = $row['po_number'];
@@ -1032,7 +1043,7 @@ function get_order_receipt_in_plain_text_content($order_id)
     // this double check is not redundant, because there can be a situation where there is a discount with no gift cards if there was an error when the gift card transaction was submitted
     if (($gift_card_discount > 0)  && (count($applied_gift_cards) > 0)) {
         $output_applied_gift_cards .=
-            ((count($applied_gift_cards) > 1) ? lang('Applied Gift Cards') : lang('Applied Gift Card')) . ':' . "\n" .
+            pg_credit_applied_heading(pg_credit_applied_cards($order_id)) . ':' . "\n" .
             '-------------------------' . "\n";
         
         // loop through applied gift cards in order to prepare to output them
@@ -1042,7 +1053,7 @@ function get_order_receipt_in_plain_text_content($order_id)
         foreach ($applied_gift_cards as $applied_gift_card) {
             $protected_gift_card_code = pg_credit_applied_name($applied_gift_card, $store_credit_ids);
             
-            $output_applied_gift_cards .= '- ' . $protected_gift_card_code . ' (' . lang('Remaining Balance') . ': ' . prepare_price_for_output($applied_gift_card['new_balance'], FALSE, $discounted_price = '', 'plain_text', $show_code = TRUE, $show_html_entity_symbol = FALSE) . ')' . "\n";
+            $output_applied_gift_cards .= '- ' . $protected_gift_card_code . ' (' . lang('Remaining Balance') . ': ' . pg_base_move_past_card_text($order_id, $applied_gift_card['new_balance'], 'plain_text') . ')' . "\n";
         }
 
         $output_applied_gift_cards .= "\n";

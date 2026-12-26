@@ -815,7 +815,10 @@ function pg_customer_value_job_run($budget = PG_CUSTOMER_VALUE_TICK_SECONDS, $no
 
     $summary = pg_customer_value_summary();
 
-    if (!pg_customer_value_due($record, ($summary === null) ? null : (int) $summary['at'], $now)) {
+    // A summary written before it kept its top orders' ids is rebuilt at once.
+    $at = (($summary === null) || !array_key_exists('top_orders', $summary)) ? null : (int) $summary['at'];
+
+    if (!pg_customer_value_due($record, $at, $now)) {
         return null;
     }
 
@@ -884,7 +887,9 @@ function pg_customer_value_job_run($budget = PG_CUSTOMER_VALUE_TICK_SECONDS, $no
     $claimed = json_encode($lease);
 
     if ($finished) {
-        $saved = pg_config_text_save('customer_values', pg_customer_value_summary_encode(pg_customer_value_finish($state, $base)));
+        $summary = pg_customer_value_finish($state, $base);
+        $summary['top_orders'] = pg_customer_value_top_orders($summary);
+        $saved = pg_config_text_save('customer_values', pg_customer_value_summary_encode($summary));
         @unlink($path);
         // A summary too large for its text keeps the last one; the pass
         // ends all the same and is tried again after the interval.
@@ -1188,7 +1193,16 @@ function pg_customer_value_top_rows($top, $orders, $names)
  */
 function pg_customer_value_order_names($numbers)
 {
-    list($sql, $params) = pg_customer_value_order_names_query($numbers);
+    return pg_customer_value_order_names_from_rows((array) _pg_customer_value_order_rows(pg_customer_value_order_names_query($numbers)));
+}
+
+/**
+ * @param array $query array(sql, params); sql '' reads nothing
+ * @return array|null the rows; null when they could not be read
+ */
+function _pg_customer_value_order_rows($query)
+{
+    list($sql, $params) = $query;
 
     if ($sql === '') {
         return array();
@@ -1197,7 +1211,7 @@ function pg_customer_value_order_names($numbers)
     $result = db_q($sql, $params);
 
     if ($result === false) {
-        return array();
+        return null;
     }
 
     $rows = array();
@@ -1208,7 +1222,60 @@ function pg_customer_value_order_names($numbers)
 
     mysqli_free_result($result);
 
-    return pg_customer_value_order_names_from_rows($rows);
+    return $rows;
+}
+
+/**
+ * The order numbers a summary keeps its top customers by.
+ *
+ * @param array $summary
+ * @return int[]
+ */
+function pg_customer_value_top_numbers($summary)
+{
+    return array_map('intval', array_merge(
+        array_column((array) $summary['top']['all'], 0),
+        array_column((array) $summary['top']['year'], 0)
+    ));
+}
+
+/**
+ * The order each of the summary's top numbers stands for, looked up once at
+ * the end of the rebuild: orders.order_number has no index, so a number is
+ * found by reading every order of the shop. A number more than one order
+ * carries is left out, as pg_customer_value_order_names_from_rows() does.
+ *
+ * @param array $summary
+ * @return array|null order number => order id; null when it could not be read
+ */
+function pg_customer_value_top_orders($summary)
+{
+    $rows = _pg_customer_value_order_rows(pg_customer_value_order_names_query(pg_customer_value_top_numbers($summary)));
+
+    return ($rows === null) ? null : array_map(function ($order) {
+        return $order['id'];
+    }, pg_customer_value_order_names_from_rows($rows));
+}
+
+/**
+ * The names of a summary's top customers (pg_customer_value_order_names()),
+ * their orders read by id. A summary written before it kept the ids is read
+ * by the numbers until the next rebuild.
+ *
+ * @param array $summary
+ * @return array order number => array('id' => int, 'name' => string)
+ */
+function pg_customer_value_top_names($summary)
+{
+    $numbers = pg_customer_value_top_numbers($summary);
+
+    if (!isset($summary['top_orders'])) {
+        return pg_customer_value_order_names($numbers);
+    }
+
+    $rows = (array) _pg_customer_value_order_rows(pg_customer_value_order_names_query($summary['top_orders'], 'id'));
+
+    return array_intersect_key(pg_customer_value_order_names_from_rows($rows), array_flip($numbers));
 }
 
 /**
@@ -1216,10 +1283,11 @@ function pg_customer_value_order_names($numbers)
  * one of $numbers. Only a complete or exported order can be the one the
  * summary kept. Pure.
  *
- * @param array $numbers
+ * @param array  $numbers
+ * @param string $column  'order_number', or 'id' when $numbers are order ids
  * @return array array(sql, params); sql '' when no number is given
  */
-function pg_customer_value_order_names_query($numbers)
+function pg_customer_value_order_names_query($numbers, $column = 'order_number')
 {
     $numbers = array_values(array_unique(array_filter(array_map('intval', (array) $numbers))));
 
@@ -1228,8 +1296,8 @@ function pg_customer_value_order_names_query($numbers)
     }
 
     return array(
-        'SELECT id, order_number, billing_first_name, billing_last_name, billing_company FROM orders'
-            . " WHERE (status IN ('complete', 'exported')) AND (order_number IN (" . implode(', ', array_fill(0, count($numbers), '?')) . '))',
+        'SELECT id, order_number, billing_first_name, billing_last_name, billing_company, billing_country FROM orders'
+            . " WHERE (status IN ('complete', 'exported')) AND (" . (($column === 'id') ? 'id' : 'order_number') . ' IN (' . implode(', ', array_fill(0, count($numbers), '?')) . '))',
         $numbers,
     );
 }
@@ -1240,7 +1308,7 @@ function pg_customer_value_order_names_query($numbers)
  * the summary cannot say which buyer it kept, and another buyer's name must
  * not be shown in their place. Pure.
  *
- * @param array $rows id, order_number, billing_first_name, billing_last_name, billing_company
+ * @param array $rows id, order_number, billing_first_name, billing_last_name, billing_company, billing_country
  * @return array order number => array('id' => int, 'name' => string)
  */
 function pg_customer_value_order_names_from_rows($rows)

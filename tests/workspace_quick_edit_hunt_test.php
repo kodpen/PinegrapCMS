@@ -141,7 +141,7 @@ function test_workspace_quick_edit_says_what_the_writer_kept()
 	};
 	$save = $read('quick_edit.php');
 	pg_assert_contains('$warnings = array_merge($warnings, ws_change_notice_lines($done));', $save);
-	pg_assert_contains('$body .= $warnings ?', $save, 'the decision');
+	pg_assert_contains('$body .= ($warnings && $all_named) ?', $save, 'the decision, where its readers could open the record');
 	pg_assert_contains("'warnings' => \$warnings, 'decision_id'", $save, 'the answer');
 	pg_assert_contains("'warnings' => \$saved['warnings']", $read('actions.php'), 'the drawer');
 	pg_assert_same(2, substr_count($read('commands.php'), "'warnings' => \$saved['warnings']"), 'the product and the order commands');

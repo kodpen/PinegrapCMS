@@ -228,10 +228,10 @@ function ws_palette_cut($text, $at, $length)
  * @param int    $limit
  * @return array[] rows of ws_messages, each with _channel (the channel row)
  */
-function ws_palette_message_rows($viewer, $where, $channel_id, $limit)
+function ws_palette_message_rows($viewer, $where, $channel_id, $limit, $query = '')
 {
     // A few more than shown: some may be hidden from this person.
-    $visible = ws_message_readable_rows($viewer, $where . ws_channel_search_sql(ws_channel_search_ids($channel_id)), $limit * 2);
+    $visible = ws_message_readable_rows($viewer, $where . ws_channel_search_sql(ws_channel_search_ids($channel_id)), $limit * 2, $query);
 
     $hidden = ws_message_hidden_ids($viewer['id'], array_map(function ($row) { return (int) $row['id']; }, $visible));
     $out = array();
@@ -312,7 +312,7 @@ function ws_palette_message_items($viewer, $rows, $type, $query)
     $wheres = array();
     $out = array();
 
-    foreach ($rows as $row) {
+    foreach (ws_rows_as_read($viewer, $rows) as $row) {
         $channel = $row['_channel'];
         $link = $base . 'workspace.php?channel=' . (int) $channel['id'] . '&message=' . (int) $row['id'];
         $text = ws_plain_text($viewer, (string) $row['body']);
@@ -382,9 +382,9 @@ function ws_palette_channels($viewer, $query, $limit)
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
     $out = array();
 
-    $channels = array_merge(ws_channels_for($viewer), array_map(function ($channel) {
+    $channels = array_merge(ws_channels_for($viewer, false, WS_SIDE_UNREAD_CAP), array_map(function ($channel) {
         return array('_archived' => true) + $channel;
-    }, ws_channels_for($viewer, true)));
+    }, ws_channels_for($viewer, true, WS_SIDE_UNREAD_CAP)));
 
     foreach ($channels as $channel) {
         if (!ws_search_holds($channel['name'] . "\n" . $channel['topic'], $query)) {
@@ -713,7 +713,7 @@ function ws_palette_people($viewer, $query, $channel_id, $limit)
     $people = array();
 
     foreach (ws_team_members() as $person) {
-        if (($query === '') || ws_text_contains($person['name'], $query) || ws_text_contains($person['username'], $query)) {
+        if (($query === '') || pg_name_search_matches($person['name'], $query) || pg_name_search_matches($person['username'], $query)) {
             $people[] = $person;
         }
     }
@@ -979,8 +979,8 @@ function ws_palette_search($viewer, $q, $options = array())
 
     // The rows that hold the whole phrase, then the ones that hold its words.
     $messages = function ($where, $fields, $limit) use ($viewer, $query, $channel_id) {
-        return ws_search_phrase_first($query, $fields, $limit, function ($found, $limit) use ($viewer, $where, $channel_id) {
-            return ws_palette_message_rows($viewer, $where . ' AND ' . $found, $channel_id, $limit);
+        return ws_search_phrase_first($query, $fields, $limit, function ($found, $limit) use ($viewer, $where, $channel_id, $query) {
+            return ws_palette_message_rows($viewer, $where . ' AND ' . $found, $channel_id, $limit, $query);
         });
     };
 
