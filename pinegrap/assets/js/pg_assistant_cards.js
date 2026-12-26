@@ -456,6 +456,18 @@
             // Set aside or undone, it is no longer so.
             ((pending || data.status === "applied") ? notes : facts).push(line);
         });
+        // What the person sets as they press Apply, drawn and escaped by the
+        // server; on an applied card, what was chosen (change_choices.php).
+        var choices = null;
+        if (data.choices_html && pending) {
+            choices = el("div");
+            choices.innerHTML = data.choices_html;
+            notes.push(choices);
+        }
+        (data.chosen || []).forEach(function (line) {
+            notes.push(el("p", "pg-text-meta", line));
+        });
+
         // A leave stands for the job, and this one is asked all the same.
         if (data.asks && pending) {
             notes.unshift(el("p", "pg-text-meta pg-assistant-card-asks", data.asks));
@@ -537,14 +549,23 @@
 
         if (data.can_apply) {
             buttons.push({rank: "yes", text: words.apply, run: function () {
+                var missing = choices ? choices.querySelector("[data-ws-choice][required]:not(:checked)") : null;
+                if (missing) {
+                    missing.reportValidity();
+                    return;
+                }
+                var set = Array.prototype.map.call(choices ? choices.querySelectorAll("[data-ws-choice]:checked") : [], function (box) {
+                    return box.getAttribute("data-ws-choice");
+                });
+                var apply = "apply" + (set.length ? ":" + set.join(",") : "");
                 // A bulk change asks first, naming how many records.
                 if (!data.confirm) {
-                    act("apply", deciding());
+                    act(apply, deciding());
                     return;
                 }
                 askQuestion(data.confirm, words).then(function (yes) {
                     if (yes) {
-                        act("apply", deciding());
+                        act(apply, deciding());
                     }
                 });
             }});
@@ -1346,8 +1367,12 @@
 
     // The question before "Apply all": the look's confirm where the
     // panel has it.
-    function askApply(words, n) {
-        return askQuestion(String(words.apply_ask || "").replace("{n}", n), words);
+    // "Apply all" carries no choice, so one that is set on a card is said to
+    // stay behind.
+    function askApply(words, n, cards) {
+        var set = cards.querySelector("[data-ws-choice]:checked");
+
+        return askQuestion(String(words.apply_ask || "").replace("{n}", n) + (set ? " " + set.getAttribute("data-alone") : ""), words);
     }
 
     function askQuestion(question, words) {
@@ -1443,7 +1468,7 @@
 
             if (bulk.apply > 0) {
                 buttons.push({rank: "yes", text: String(words.apply_all || "").replace("{n}", bulk.apply), run: function () {
-                    askApply(words, bulk.apply).then(function (yes) {
+                    askApply(words, bulk.apply, list).then(function (yes) {
                         if (yes) {
                             run("apply");
                         }
