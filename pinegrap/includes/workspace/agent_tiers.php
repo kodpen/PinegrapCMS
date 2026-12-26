@@ -97,7 +97,7 @@ function ws_change_tier($type, $action, $fields = array(), $types = null)
 
     // An order marked as shipped mails the customer where the shop does; a
     // submission's reply mails its sender, and its contact has no way back.
-    if (in_array((string) $type, ws_change_tier3_types(), true) || in_array((string) $action, array('delete', 'invoice', 'ship', 'reply', 'contact'), true)) {
+    if (in_array((string) $type, ws_change_tier3_types(), true) || in_array((string) $action, array('delete', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv'), true)) {
         return WS_TIER_IRREVERSIBLE;
     }
 

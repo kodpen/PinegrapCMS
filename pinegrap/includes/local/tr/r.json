@@ -2347,6 +2347,7 @@
     "Return desk and time": "İade ofisi ve saati",
     "Return invoice": "İade faturası",
     "Return invoices": "İade faturaları",
+    "Return invoices were written against it, so it is not cancelled any more. A return invoice takes back the rest.": "Bu faturaya iade faturası kesilmiş, bu yüzden artık iptal edilmez. Kalanı bir iade faturası geri alır.",
     "Return it to any desk": "Herhangi bir ofise iade edin",
     "Return label": "İade etiketi",
     "Return label download URL": "İade etiketi indirme adresi",

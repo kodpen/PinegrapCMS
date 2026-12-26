@@ -337,10 +337,18 @@ function ws_change_types()
             'right'   => 'ecommerce',
             'tag'     => 'order',
             'table'   => 'orders',
-            'actions' => array('update', 'ship'),
-            // What an update of these fields ends: the refusal of a later
-            // step of a chain, by its key (ws_change_refusal_key()).
-            'lifts'   => array('update' => array('order_cancelled' => array('status', array('complete', 'exported')))),
+            // Those after "ship" write its documents, which asks for the
+            // ERP's right too (change_order_documents.php).
+            'actions' => array('update', 'ship', 'invoice', 'edocument', 'waybill', 'unbill', 'return_inv'),
+            // What an update of these fields, or the action itself (true),
+            // ends: the refusal of a later step of a chain, by its key
+            // (ws_change_refusal_key()).
+            'lifts'   => array(
+                'update'  => array('order_cancelled' => array('status', array('complete', 'exported')), 'order_open' => array('status', array('cancelled'))),
+                'invoice' => array('no_invoice' => true),
+                'waybill' => array('waybill_turn' => true),
+            ),
+            'marks'   => array('edocument' => array('provider')),
             'hangs'   => array('contact' => 'contact_id'),
             'names'   => array('order_number'),
             'fields'  => array(
@@ -1107,9 +1115,14 @@ function ws_change_fields_for($type, $action)
         return $type['members'] ?? array();
     }
 
-    // A sales quote turned into an invoice draft takes no field.
-    if ($action === 'invoice') {
+    // A sales quote turned into an invoice draft takes no field, nor does an
+    // order's document but the address of a delivery note.
+    if (in_array($action, array('invoice', 'edocument', 'unbill', 'return_inv'), true)) {
         return array();
+    }
+
+    if ($action === 'waybill') {
+        return array_intersect_key($type['ship'] ?? array(), array('address_id' => 1));
     }
 
     // An order marked as shipped, a submission answered or tied to a contact
@@ -3354,6 +3367,10 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 return function_exists('ws_order_ship_check') ? ws_order_ship_check($record, $values) : lang('Invalid request.');
             }
 
+            if (ws_order_document_is($type, $action)) {
+                return ws_order_documents_check($viewer, $action, $record, $values);
+            }
+
             // A status moves the way the external API moves it
             // (pg_order_status_move()): never to or from a basket, and out of
             // cancelled only to complete or exported, through the restore.
@@ -4189,13 +4206,13 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
 
             $snapshot = $record;
             unset($snapshot['content']);
-        } elseif ($action === 'invoice') {
-            // A sales quote turned into an invoice draft: the quote is the
-            // whole change, so no field is taken.
+        } elseif (in_array($action, array('invoice', 'edocument', 'unbill', 'return_inv'), true)) {
+            // A sales quote turned into an invoice draft, or an order's
+            // document: the record is the whole change, so no field is taken.
         } else {
             // An order marked as shipped may name nothing: its only address,
-            // no tracking number, today.
-            if (empty($fields) && ($action !== 'ship')) {
+            // no tracking number, today. So may its delivery note.
+            if (empty($fields) && !in_array($action, array('ship', 'waybill'), true)) {
                 return $refuse(lang('fields names at least one field and its new value.'));
             }
 
@@ -4413,6 +4430,11 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             }
 
             $list = $filled['list'];
+        }
+
+        // So is the address of a delivery note, where there are several.
+        if (($type === 'order') && ($action === 'waybill')) {
+            $list = ws_order_documents_fill($record, $list);
         }
 
         // The booking a cancelled order is the deposit of is on the card.
@@ -5291,6 +5313,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         // The one who asked may apply it only with a right to this very record
         // (a role only an administrator, a page only in a folder they edit).
         $may = $asker && $sees && ws_change_allowed($viewer, $type, (int) $row['record_id']);
+        $may = $may && (ws_order_documents_refused($viewer, $type, (string) $row['action']) === '');
         $fields = json_decode((string) $row['fields'], true);
         $fields = is_array($fields) ? $fields : array();
         $items = array();
@@ -5522,6 +5545,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 . (($row['status'] === 'pending') ? ' ' . ws_order_booking_warning($viewer, (int) $row['record_id']) : ''));
         } elseif ($sees && ($type === 'order') && ($action === 'ship') && function_exists('ws_order_ship_mail_warning')) {
             $warning = ws_order_ship_mail_warning((int) $row['record_id']);
+        } elseif ($sees && $pending && ws_order_document_is($type, $action)) {
+            $warning = ws_order_documents_warning($viewer, $action, (int) $row['record_id'], $values);
         } elseif ($sees && ($type === 'calendar_event') && ($action === 'update') && ($row['status'] === 'pending')) {
             $warning = ws_change_calendar_event_dates_warning((int) $row['record_id'], $values);
         } elseif ($sees && ($row['status'] === 'pending') && ws_pr_goes_on_sale($type, $action, $values)) {
@@ -5624,13 +5649,17 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             'contact' => lang('Tie to a contact'),
         );
 
+        if (ws_order_document_is($type, $action)) {
+            $action_labels = ws_order_document_labels();
+        }
+
         $out[(int) $row[$by]][] = array(
             'id'           => (int) $row['id'],
             'type'         => $type,
             'type_label'   => ($setting !== '') ? $setting : (($upkeep !== '') ? $upkeep : (($form_id > 0) ? (ws_change_form_known($form_id)['name'] ?: $types[$type]['label']) : $types[$type]['label'])),
             'icon'         => ($setting !== '') ? 'bi-gear' : '',
             'note'         => ($setting !== '') ? lang('Changes the whole site.') : ($sees ? $design['note'] : ''),
-            'alone'        => ($setting !== '') || ws_change_person_only($type, $types)
+            'alone'        => ($setting !== '') || ws_change_person_only($type, $types) || ws_order_document_is($type, $action)
                 || in_array('tick', array_column($types[$type]['choices'] ?? array(), 'form'), true) || $asks,
             // Asked every time: the card's two answers (ws_change_asks_words()).
             'asks'         => $asks,
@@ -6077,6 +6106,11 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         return $fail(lang('Only a person applies this change, with the button on its card.'));
     }
 
+    // Nor for an order's document, which keeps its number for good.
+    if (($by_kind !== '') && ws_order_document_is($type, $action)) {
+        return $fail(lang('Only a person applies this change, with the button on its card.'));
+    }
+
     // Nor for a completed, answered or tied submission, which reaches people.
     if (($by_kind !== '') && ($type === 'form')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
@@ -6182,6 +6216,9 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     // as a change on a task leaves no decision.
     $notice = (string) ($done['notice'] ?? '');
     $warnings = ws_change_notice_lines($done);
+
+    // What a document's step said names it, so only who applied it reads it.
+    $warnings = array_merge($warnings, (array) ($done['told'] ?? array()));
 
     // The bookings a leave falls on are told to who applied it alone
     // (ws_ai_pk_plan_bookings()).
@@ -6590,6 +6627,12 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
             $sentence = '{var:1} was changed on Claude\'s proposal. {var:2}';
     }
 
+    // An order's document is tagged: its number is for who may open the ERP.
+    if (ws_order_document_is($type, $action)) {
+        $lines = array('<#' . $done['made']['type'] . ':' . (int) $done['made']['id'] . '>');
+        $sentence = ws_order_document_sentence($action);
+    }
+
     $answer = ($action === 'create') ? ws_change_decision_answer($type, $values, implode(' · ', $lines)) : '';
 
     return array(
@@ -6728,7 +6771,7 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
 
     // A flow, a scheduled change and a bulk change write as a job: no person
     // pressed for this record.
-    if ($as_job && ws_change_person_only($type)) {
+    if (($as_job && ws_change_person_only($type)) || ($as_job && ws_order_document_is($type, $action))) {
         return array('ok' => false, 'error' => lang('Only a person applies this change, with the button on its card.'), 'id' => 0);
     }
 
@@ -7474,6 +7517,10 @@ function ws_change_write_order($viewer, $action, $record, $values)
     // Marked as shipped through View Order's own write (change_order_ship.php).
     if ($action === 'ship') {
         return function_exists('ws_order_ship_write') ? ws_order_ship_write($viewer, $record, $values) : array('ok' => false, 'error' => lang('Invalid request.'), 'id' => 0);
+    }
+
+    if (ws_order_document_is('order', $action)) {
+        return ws_order_documents_write($viewer, $action, $record, $values);
     }
 
     // An unfinished order somebody is paying keeps its billing details.

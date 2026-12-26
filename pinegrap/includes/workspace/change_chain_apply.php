@@ -76,7 +76,7 @@ function ws_change_chain_move($step, $from, $to, $person, $error = '', $record_i
 /**
  * Whether what a step does is done already, whoever did it: every value an
  * update sets is there, the parcel was marked as shipped, the quote has its
- * invoice. What cannot be read from the record is never taken for done.
+ * invoice, the order has the document. What cannot be read from the record is never taken for done.
  *
  * @param array $row ws_ai_changes
  * @return array|null type and id of the record it found, or null
@@ -109,6 +109,10 @@ function ws_change_chain_already($row)
         $now = ws_change_form_contact_now($record);
 
         return (($now > 0) && ($now === (int) pg_contact_merged_into($contact_id))) ? $same : null;
+    }
+
+    if (ws_order_document_is($type, $action)) {
+        return ws_order_documents_already(ws_change_viewer_for_id((int) $row['requested_by']), $action, (int) $record['id'], array_column($fields, 'to', 'name'));
     }
 
     if (($type === 'erp_quote') && ($action === 'invoice')) {
@@ -290,11 +294,11 @@ function ws_change_chain_run($viewer, $step, $steps, $choices)
         $found = array('type' => (string) $step['record_type'], 'id' => (int) $step['record_id']);
     }
 
-    if ($found) {
+    $close = function ($found, $from) use ($meta, $step, $steps, $viewer, $answer) {
         unset($meta['raw'], $meta['began']);
         ws_change_chain_meta_keep((int) $step['id'], array('already' => true, 'made' => $found) + $meta);
 
-        if (!ws_change_chain_move($step, array('pending'), 'applied', (int) $viewer['id'], '', (int) $step['record_id'])) {
+        if (!ws_change_chain_move($step, array($from), 'applied', (int) $viewer['id'], '', (int) $step['record_id'])) {
             return $answer(lang('Somebody has already decided about this proposal.'));
         }
 
@@ -302,6 +306,10 @@ function ws_change_chain_run($viewer, $step, $steps, $choices)
         ws_change_chain_logged($step, count($steps), lang('already done'));
 
         return $answer('');
+    };
+
+    if ($found) {
+        return $close($found, 'pending');
     }
 
     if (!$check['ok']) {
@@ -318,11 +326,18 @@ function ws_change_chain_run($viewer, $step, $steps, $choices)
     $done = ws_change_apply($viewer, (int) $step['id'], false, $choices, (int) $step['chain_id']);
     unset($meta['began']);
 
+    // An order's document somebody else wrote in the same moment is there.
+    if (!$done['ok'] && ws_order_document_is($step['record_type'], $step['action']) && ($found = ws_change_chain_already($step))) {
+        return $close($found, 'failed');
+    }
+
     if ($done['ok']) {
         unset($meta['raw']);
         $row = (array) db_item("SELECT record_type, action, record_id FROM ws_ai_changes WHERE id = '" . (int) $step['id'] . "'");
 
-        if (((string) $step['record_type'] === 'erp_quote') && ((int) ($done['done']['invoice_id'] ?? 0) > 0)) {
+        if (!empty($done['done']['made'])) {
+            $meta['made'] = $done['done']['made'];
+        } elseif (((string) $step['record_type'] === 'erp_quote') && ((int) ($done['done']['invoice_id'] ?? 0) > 0)) {
             $meta['made'] = array('type' => 'invoice', 'id' => (int) $done['done']['invoice_id']);
         } elseif (ws_change_chain_makes((string) $step['record_type'], (string) $step['action']) !== '') {
             $meta['made'] = array('type' => (string) $step['record_type'], 'id' => (int) ($row['record_id'] ?? 0));

@@ -1194,7 +1194,9 @@ function erp_order_flow_actions()
  * @param string $action   A key of erp_order_flow_actions(), with the record
  *                         it is about after a colon when the card named one
  * @param int    $user_id
- * @return array ['success' => bool, 'messages' => string[], 'error' => string]
+ * @return array ['success' => bool, 'messages' => string[], 'error' => string],
+ *               and of a document written or changed 'made' => its type
+ *               (invoice, waybill) and id
  */
 function erp_order_flow_run($order_id, $action, $user_id = 0)
 {
@@ -1202,6 +1204,14 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
 
     if ($state === null) {
         return array('success' => false, 'messages' => array(), 'error' => lang('Order not found.'), 'error_key' => erp_notice_key('order_missing'));
+    }
+
+    // The return invoice of everything still left, which the card leaves to
+    // the return form: offered where the card names that form.
+    if ($action === 'invoice_return') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow_returns.php');
+
+        return erp_order_flow_return_rest($state, (int) $user_id);
     }
 
     // Only what the screen offered: a stale page cannot run a step that has
@@ -1247,7 +1257,7 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
                 $messages[] = $written;
             }
 
-            return array('success' => true, 'error' => '', 'messages' => $messages);
+            return array('success' => true, 'error' => '', 'messages' => $messages, 'made' => array('type' => 'invoice', 'id' => (int) $result['invoice_id']));
 
         case 'invoice_outside':
         case 'invoice_outside_undo':
@@ -1289,10 +1299,11 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
             if ($written !== '') {
                 $messages[] = $written;
             }
-            return array('success' => true, 'error' => '', 'messages' => $messages);
+            return array('success' => true, 'error' => '', 'messages' => $messages, 'made' => array('type' => 'waybill', 'id' => (int) $result['waybill_id']));
 
         case 'ewaybill':
-            $result = erp_waybill_addresses_send(((int) $target_id > 0) ? (int) $target_id : (int) $state['waybill']['id'], (int) $user_id);
+            $target_id = ((int) $target_id > 0) ? (int) $target_id : (int) $state['waybill']['id'];
+            $result = erp_waybill_addresses_send($target_id, (int) $user_id);
             break;
 
         case 'invoice_cancel':
@@ -1350,7 +1361,7 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
                 return array('success' => false, 'messages' => array(), 'error' => (string) $result['error']);
             }
             log_activity(pg_log_lang(array('string' => 'erp invoice for cancelled order ({var:1}) was cancelled', 'vars' => (string) $state['order']['order_number'])));
-            return array('success' => true, 'error' => '', 'messages' => array_values(array_filter(array((string) $provider_cancel['message'], lang('The invoice has been cancelled.')))));
+            return array('success' => true, 'error' => '', 'messages' => array_values(array_filter(array((string) $provider_cancel['message'], lang('The invoice has been cancelled.')))), 'made' => array('type' => 'invoice', 'id' => $cancel_id));
 
         default:
             return array('success' => false, 'messages' => array(), 'error' => lang('This step is not available for the order any more; the screen has been refreshed.'));
@@ -1360,7 +1371,8 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
         return array('success' => false, 'messages' => array(), 'error' => (string) $result['error']);
     }
 
-    return array('success' => true, 'error' => '', 'messages' => array_filter(array((string) ($result['message'] ?? ''))));
+    return array('success' => true, 'error' => '', 'messages' => array_filter(array((string) ($result['message'] ?? ''))),
+        'made' => ($action === 'ewaybill') ? array('type' => 'waybill', 'id' => (int) $target_id) : array('type' => 'invoice', 'id' => $invoice_id));
 }
 
 /**

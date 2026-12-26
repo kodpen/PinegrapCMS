@@ -109,8 +109,10 @@ $GLOBALS["pdo"]->exec("CREATE TABLE orders (id INTEGER, status TEXT)");
 db("INSERT INTO orders VALUES (5, \'complete\')");
 function pg_order_status_move($from, $to) { return ($from === $to) ? "none" : (($to === "exported") ? "refuse" : "move"); }
 function erp_order_flow_state($id) { return array("steps" => array(
-	"invoice" => array("label" => "Invoice", "state" => "open", "action" => "invoice:sales", "reason" => ""),
-	"waybill" => array("label" => "Waybill", "state" => "wait", "action" => "", "reason" => "The invoice comes first."))); }
+	"invoice" => array("label" => "Invoice", "state" => "open", "action" => "invoice", "reason" => ""),
+	"waybill" => array("label" => "Waybill", "state" => "wait", "action" => "", "reason" => "The invoice comes first."),
+	"ewaybill" => array("label" => "e-Delivery Note", "state" => "ready", "action" => "ewaybill", "reason" => ""))); }
+function erp_order_flow_return_offered($state) { return false; }
 function erp_order_flow_actions() { return array("invoice" => array("Create the invoice")); }
 function ws_order_ship_addresses($id) { return array(array("id" => 1)); }
 function ws_order_ship_load() { }
@@ -137,12 +139,13 @@ return array(
 	pg_assert_same(array('now' => 'complete', 'may_become' => array('cancelled')), $whole['status']);
 	pg_assert_same(array('possible' => true, 'addresses_left' => 1), $whole['ship']);
 	pg_assert_same(array(
-		array('step' => 'invoice', 'label' => 'Invoice', 'state' => 'open', 'can' => 'Create the invoice'),
+		array('step' => 'invoice', 'label' => 'Invoice', 'state' => 'open', 'can' => 'Create the invoice', 'propose' => 'invoice'),
 		array('step' => 'waybill', 'label' => 'Waybill', 'state' => 'wait', 'why_not' => 'The invoice comes first.'),
+		array('step' => 'ewaybill', 'label' => 'e-Delivery Note', 'state' => 'ready', 'why_not' => 'No e-Delivery Note is sent from here: propose the paper delivery note.'),
 	), $whole['documents']);
 	pg_assert_false(isset($ran['out'][1]['documents']), 'an application without erp:read reads no document');
 	pg_assert_false(isset($ran['out'][2]['documents']), 'nor for a person without the ERP');
-	pg_assert_false(isset($ran['out'][3]['can']), 'whoever only reads the ERP is offered nothing');
+	pg_assert_false(isset($ran['out'][3]['can']) || isset($ran['out'][3]['propose']), 'whoever only reads the ERP is offered nothing');
 	pg_assert_same(array(array(), array(), array('id' => 5), array('error' => 'no')), array_slice($ran['out'], 4));
 }
 
