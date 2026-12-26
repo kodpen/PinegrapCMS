@@ -1,7 +1,7 @@
 ---
 name: account-existence-doors
 description: The setting "Do not say whether an address has an account": the one function that answers it, when its switch is drawn, the doors it covers by step
-module: account_existence
+module: account_existence, account_opening
 ---
 
 ## Which setting is it, and where is it?
