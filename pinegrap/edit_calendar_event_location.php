@@ -63,7 +63,7 @@ if (!$_POST) {
     $typed = $liveform->field_in_session('name');
 
     if (!$typed) {
-        pg_form_opened_fill($liveform, array('name' => $row['name']));
+        $liveform->assign_field_value('name', $row['name']);
     }
 
     // Summary rows of the status column: the events held at the location,
@@ -93,7 +93,7 @@ if (!$_POST) {
                 
                 <form name="form" action="edit_calendar_event_location.php" method="post"' . pg_record_form_attributes('event_location', $id, $typed) . '>
                     ' . get_token_field() . '
-                    ' . pg_form_opened_field($liveform->get_field_value('opened_values')) . '
+                    ' . pg_form_opened_fields(array('name' => (string) $row['name']), array(), $liveform->get_field_value('opened_values')) . '
                     <input type="hidden" name="id" value="' . h($id) . '" />
                     ' . pg_calendar_event_location_form_layout(
                         pg_calendar_event_location_form_cards($liveform, $output_status),
@@ -137,10 +137,9 @@ if (!$_POST) {
         
     // else calendar event location was not selected for delete
     } else {
-        $liveform->add_fields_to_session();
-
         // A name nobody changed here stays as it is stored now.
-        pg_form_opened_keep_liveform($liveform, array('name' => (string) db_value("SELECT name FROM calendar_event_locations WHERE id = '" . $id . "'")));
+        $_REQUEST = pg_form_opened_post($_POST, array('name' => (string) db_value("SELECT name FROM calendar_event_locations WHERE id = '" . $id . "'"))) + array_diff_key($_REQUEST, $_POST);
+        $liveform->add_fields_to_session();
 
         $liveform->validate_required_field('name', lang('Name is required.'));
         pg_calendar_form_check_lengths($liveform, array('name' => array(lang('Name'), 100)));

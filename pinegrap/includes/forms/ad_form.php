@@ -349,7 +349,7 @@ function pg_ad_form_stored(array $row)
     );
 }
 
-/** How the two texts of the editor compare: pg_form_opened_moved(). Pure. */
+/** The two texts of the editor: pg_form_opened_field_kinds(). Pure. */
 function pg_ad_form_opened_kinds()
 {
     return array('content' => 'html', 'caption' => 'html');

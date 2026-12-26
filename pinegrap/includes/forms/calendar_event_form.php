@@ -1003,6 +1003,15 @@ function pg_calendar_event_form_stored($calendar_event_id, array $choices)
         $fields[$name] = prepare_form_data_for_output($fields[$name], 'date and time', false);
     }
 
+    foreach (array_keys($fields) as $name) {
+        if (preg_match('/^(all_day|recurrence|recurrence_day_\w+|show_\w+|\w*reservations)$/', $name)) {
+            $fields[$name] = ((int) $fields[$name] === 1);
+        }
+    }
+
+    $fields['unpublish_days'] = (int) $fields['unpublish_days'];
+    $fields['number_of_initial_spots'] = (int) $fields['number_of_initial_spots'];
+
     // recurrence_number is the date the screen was opened for; the count of
     // an event that does not repeat is offered as 1.
     $fields['total_recurrence_number'] = ((int) $fields['recurrence_number'] === 0) ? '1' : $fields['recurrence_number'];
@@ -1022,7 +1031,7 @@ function pg_calendar_event_form_stored($calendar_event_id, array $choices)
 
         foreach ($choices[$list[1]] as $choice) {
             if (($list[1] !== 'calendars') || validate_calendar_access($choice['id'])) {
-                $fields[$list[0] . $choice['id']] = isset($chosen[(int) $choice['id']]) ? '1' : '';
+                $fields[$list[0] . $choice['id']] = isset($chosen[(int) $choice['id']]);
             }
         }
     }
@@ -1071,31 +1080,23 @@ function pg_calendar_event_form_compared(array $fields)
     return array_diff_key($fields, array_flip(array('product_id', 'kind_product', 'kind_places', 'kind_max', 'close_number', 'close_unit')));
 }
 
-/** How the compared fields compare: pg_form_opened_kind(). Pure. */
-function pg_calendar_event_form_opened_kinds(array $compared)
-{
-    $kinds = array();
-
-    foreach (array_keys($compared) as $name) {
-        $kinds[$name] = in_array($name, array('full_description', 'notes', 'no_remaining_spots_message'), true) ? 'html'
-            : (preg_match('/^(calendar_|recurrence$|recurrence_day_|show_|all_day$|reservations$|\w+_reservations$|unpublish_days$|number_of_)/', $name) ? 'number' : 'text');
-    }
-
-    return $kinds;
-}
-
 /**
  * What the Edit screen remembers of the event it opened with (the hidden
  * field opened_values). Pure.
  *
- * @param array $stored pg_calendar_event_form_stored()
- * @return string
+ * @param array $stored  pg_calendar_event_form_stored()
+ * @param mixed $carried what a refused save left
+ * @return string HTML
  */
-function pg_calendar_event_form_opened_text(array $stored)
+function pg_calendar_event_form_opened_field(array $stored, $carried = '')
 {
-    $compared = pg_calendar_event_form_compared($stored);
+    return pg_form_opened_fields(pg_calendar_event_form_compared($stored), pg_calendar_event_form_editor_fields(), $carried);
+}
 
-    return pg_form_opened_text($compared, pg_calendar_event_form_opened_kinds($compared));
+/** The texts of the rich text editor: pg_form_opened_field_kinds(). Pure. */
+function pg_calendar_event_form_editor_fields()
+{
+    return array('full_description' => 'html', 'notes' => 'html', 'no_remaining_spots_message' => 'html');
 }
 
 /**
@@ -1106,26 +1107,29 @@ function pg_calendar_event_form_opened_text(array $stored)
  * @param mixed $opened the posted opened_values
  * @param array $posted field => value
  * @param array $stored pg_calendar_event_form_stored()
- * @return array field => value, with opened_values for a form drawn again
+ * @return array field => value as the form posts it, null for a switch that
+ *               is off; with opened_values for a form drawn again
  */
 function pg_calendar_event_form_moved($opened, array $posted, array $stored)
 {
-    $compared = pg_calendar_event_form_compared($stored);
-    list($moved, $opened) = pg_form_opened_moved($opened, pg_calendar_event_form_compared($posted), $compared,
-        pg_calendar_event_form_opened_kinds($compared), array(pg_calendar_event_form_time_fields(), pg_calendar_event_form_repeat_fields()));
-    $fields = array('opened_values' => $opened);
+    $now = pg_calendar_event_form_compared($stored);
+    $values = pg_calendar_event_form_compared($posted);
+    $own = pg_calendar_event_form_editor_fields();
+    $groups = array(pg_calendar_event_form_time_fields(), pg_calendar_event_form_repeat_fields());
+    $drawn_again = pg_form_opened_post(array('opened_values' => $opened) + $values, $now, $own, $groups);
+    $fields = array('opened_values' => $drawn_again['opened_values']);
+    $parts = array('ticket_kinds' => array('product_id', 'kind_product', 'kind_places', 'kind_max'), 'close' => array('close_number', 'close_unit'));
 
     // The box of an all day event posts the day alone.
-    if ((string) $stored['all_day'] === '1') {
+    if ($stored['all_day']) {
         $stored['start_time'] = explode(' ', $stored['start_time'])[0];
         $stored['end_time'] = explode(' ', $stored['end_time'])[0];
     }
 
-    foreach ($moved as $name) {
-        $parts = array('ticket_kinds' => array('product_id', 'kind_product', 'kind_places', 'kind_max'), 'close' => array('close_number', 'close_unit'));
-
+    foreach (pg_form_opened_names($opened, $values, $now, $own, $groups) as $name) {
         foreach ($parts[$name] ?? array($name) as $field) {
-            $fields[$field] = $stored[$field] ?? null;
+            $value = $stored[$field] ?? null;
+            $fields[$field] = is_bool($value) ? ($value ? '1' : null) : $value;
         }
     }
 

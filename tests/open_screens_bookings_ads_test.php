@@ -27,56 +27,21 @@ require_once(PG_FUNCTIONS_DIR . '/includes/forms/ad_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/ad_region_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/auto_dialog_form.php');
 
-// Only what moved and was left alone, for a form drawn from $drawn.
-function open_bookings_ads_moved(array $drawn, array $posted, array $stored, array $kinds = array(), array $groups = array())
+// The names of what moved and was left alone, for a form drawn from $drawn.
+function open_bookings_ads_moved(array $drawn, array $typed, array $moved, array $own = array(), array $groups = array())
 {
-	$opened = pg_form_opened_text($drawn, $kinds + array_fill_keys(array_keys($drawn), 'text'));
+	$posted = $typed + array_filter($drawn, function ($value) { return $value !== false; });
 
-	return pg_form_opened_moved($opened, $posted + $drawn, $stored + $drawn, $kinds, $groups);
-}
-
-function test_open_bookings_ads_a_moved_value_nobody_typed_is_kept()
-{
-	list($moved) = open_bookings_ads_moved(array('name' => 'A', 'place' => 'X', 'note' => 'n'), array('note' => 'typed'), array('place' => 'Y', 'note' => 'theirs'));
-	pg_assert_same(array('place'), $moved, 'moved and left alone; the typed one is written, the other did not move');
-
-	pg_assert_same(array(array(), ''), pg_form_opened_moved(null, array('name' => 'A'), array('name' => 'B')), 'a form without the field is written as posted');
-
-	list($moved) = open_bookings_ads_moved(array('name' => 'A'), array(), array('calendar_9' => '1'));
-	pg_assert_same(array('calendar_9'), $moved, 'a box the form never had is not an unticked one');
-
-	list($moved) = open_bookings_ads_moved(array('a' => '1', 'b' => '2'), array('a' => '5'), array('b' => '3'), array(), array(array('a', 'b')));
-	pg_assert_same(array(), $moved, 'fields that mean something together are written together');
-}
-
-function test_open_bookings_ads_a_refused_save_starts_from_what_it_took()
-{
-	list(, $opened) = open_bookings_ads_moved(array('name' => 'A', 'place' => 'X'), array('name' => ''), array('place' => 'Y'));
-
-	// Drawn again with Y; it moves once more before the second save.
-	list($moved) = pg_form_opened_moved($opened, array('name' => 'B', 'place' => 'Y'), array('name' => 'A', 'place' => 'Z'));
-	pg_assert_same(array('place'), $moved);
-	list($moved) = pg_form_opened_moved($opened, array('name' => 'B', 'place' => 'X'), array('name' => 'A', 'place' => 'Z'));
-	pg_assert_same(array(), $moved, 'the old value put back by hand is typed');
-}
-
-function test_open_bookings_ads_the_editors_own_spelling_is_no_change()
-{
-	$stored = "<p>Don't miss it &ccedil;</p><p><img src=\"/a.png\"><b>x</b></p>";
-	$editor = "<p>Don&#39;t miss it \u{00E7}</p>\r\n\r\n<p><img src=\"/a.png\" /><b>x</b></p>\r\n";
-
-	pg_assert_same(pg_form_opened_digest($stored, 'html'), pg_form_opened_digest($editor, 'html'));
-	pg_assert_false(pg_form_opened_digest($stored, 'html') === pg_form_opened_digest(str_replace('miss', 'lose', $editor), 'html'), 'a word is');
-	pg_assert_false(pg_form_opened_digest($stored, 'text') === pg_form_opened_digest($editor, 'text'), 'and other columns compare as before');
+	return pg_form_opened_names(pg_form_opened_text($drawn, pg_form_opened_field_kinds($drawn, $own)), $posted, $moved + $drawn, $own, $groups);
 }
 
 function open_bookings_ads_event(array $changes = array())
 {
-	$fields = array('name' => 'Concert', 'unpublish_days' => '0', 'full_description' => '<p>a</p>', 'notes' => '', 'no_remaining_spots_message' => '',
-		'all_day' => '0', 'start_time' => '2027-03-10 10:00', 'end_time' => '2027-03-10 12:00', 'location' => 'Garden',
-		'recurrence' => '0', 'total_recurrence_number' => '1', 'recurrence_type' => '', 'recurrence_month_type' => 'day_of_the_month',
-		'reservations' => '1', 'product_id' => '5', 'close_number' => '', 'close_unit' => 'minutes',
-		'calendar_1' => '1', 'calendar_2' => '', 'calendar_event_location_1' => '1', 'calendar_event_location_2' => '');
+	$fields = array('name' => 'Concert', 'unpublish_days' => 0, 'full_description' => '<p>a</p>', 'notes' => '', 'no_remaining_spots_message' => '',
+		'all_day' => false, 'start_time' => '2027-03-10 10:00', 'end_time' => '2027-03-10 12:00', 'location' => 'Garden',
+		'recurrence' => false, 'total_recurrence_number' => '1', 'recurrence_type' => '', 'recurrence_month_type' => 'day_of_the_month',
+		'reservations' => true, 'product_id' => '5', 'close_number' => '', 'close_unit' => 'minutes',
+		'calendar_1' => true, 'calendar_2' => false, 'calendar_event_location_1' => true, 'calendar_event_location_2' => false);
 
 	return $changes + $fields;
 }
@@ -85,13 +50,19 @@ function open_bookings_ads_event(array $changes = array())
 // select on its first choice, the row of the one ticket kind.
 function open_bookings_ads_event_posted(array $changes = array())
 {
-	return $changes + open_bookings_ads_event(array('unpublish_days' => '', 'all_day' => null, 'recurrence' => null, 'recurrence_type' => 'day',
-		'calendar_2' => null, 'calendar_event_location_2' => null, 'kind_places' => array('1'), 'kind_max' => array('')));
+	return $changes + open_bookings_ads_event(array('unpublish_days' => '', 'all_day' => null, 'recurrence' => null, 'recurrence_type' => 'day', 'reservations' => '1',
+		'calendar_1' => '1', 'calendar_2' => null, 'calendar_event_location_1' => '1', 'calendar_event_location_2' => null, 'kind_places' => array('1'), 'kind_max' => array('')));
+}
+
+// The value of the hidden field the form carries.
+function open_bookings_ads_opened(array $event)
+{
+	return preg_match('/name="opened_values" value="([^"]+)"/', pg_calendar_event_form_opened_field($event), $found) ? $found[1] : '';
 }
 
 function open_bookings_ads_event_taken(array $posted, array $stored, array $drawn = array())
 {
-	$taken = pg_calendar_event_form_moved(pg_calendar_event_form_opened_text(open_bookings_ads_event($drawn)),
+	$taken = pg_calendar_event_form_moved(open_bookings_ads_opened(open_bookings_ads_event($drawn)),
 		open_bookings_ads_event_posted($posted), open_bookings_ads_event($stored));
 	unset($taken['opened_values']);
 
@@ -102,26 +73,37 @@ function test_open_event_moved_meanwhile_keeps_its_time_and_room()
 {
 	pg_assert_same(array(), open_bookings_ads_event_taken(array('name' => 'Concert B'), array()), 'nothing moved: written as posted');
 
-	$move = array('start_time' => '2027-04-01 15:00', 'end_time' => '2027-04-01 17:00', 'location' => 'Hall', 'calendar_event_location_1' => '', 'calendar_event_location_2' => '1', 'calendar_2' => '1');
+	$move = array('start_time' => '2027-04-01 15:00', 'end_time' => '2027-04-01 17:00', 'location' => 'Hall', 'calendar_event_location_1' => false, 'calendar_event_location_2' => true, 'calendar_2' => true);
 	$taken = open_bookings_ads_event_taken(array('name' => 'Concert B'), $move);
-	ksort($move);
+	$posts = array('calendar_event_location_1' => null, 'calendar_event_location_2' => '1', 'calendar_2' => '1') + $move;
+	ksort($posts);
 	ksort($taken);
-	pg_assert_same($move, $taken, 'the time, the room and the calendar it was put on');
+	pg_assert_same($posts, $taken, 'the time, the room and the calendar it was put on');
 
 	$taken = open_bookings_ads_event_taken(array('start_time' => '2027-03-10 11:00'), $move);
 	pg_assert_false(isset($taken['start_time']) || isset($taken['end_time']), 'a time typed here is written whole, not half of each');
 	pg_assert_same('1', $taken['calendar_event_location_2'], 'the room still follows');
 }
 
+function test_open_event_refused_save_starts_from_what_it_took()
+{
+	$first = pg_calendar_event_form_moved(open_bookings_ads_opened(open_bookings_ads_event()), open_bookings_ads_event_posted(array('name' => '')), open_bookings_ads_event(array('location' => 'Hall')));
+	$again = pg_calendar_event_form_moved($first['opened_values'], open_bookings_ads_event_posted(array('name' => 'B', 'location' => 'Hall')), open_bookings_ads_event(array('location' => 'Yard')));
+
+	pg_assert_same(array('Hall', 'Yard'), array($first['location'], $again['location']), 'a second move before the second save is kept too');
+	$bare = pg_calendar_event_form_moved(null, open_bookings_ads_event_posted(), open_bookings_ads_event(array('location' => 'Hall')));
+	pg_assert_same(array('opened_values'), array_keys($bare), 'a form without the field is written as posted');
+}
+
 function test_open_event_all_day_is_compared_by_the_day()
 {
-	$day = array('all_day' => '1', 'start_time' => '2027-03-12 00:00', 'end_time' => '2027-03-13 23:59');
+	$day = array('all_day' => true, 'start_time' => '2027-03-12 00:00', 'end_time' => '2027-03-13 23:59');
 	$posted = array('all_day' => '1', 'start_time' => '2027-03-12', 'end_time' => '2027-03-13');
 
 	pg_assert_same(array(), open_bookings_ads_event_taken($posted, $day, $day), 'the box posts the day alone');
 	pg_assert_same(array('start_time' => '2027-05-01', 'end_time' => '2027-05-02'),
-		open_bookings_ads_event_taken($posted, array('all_day' => '1', 'start_time' => '2027-05-01 00:00', 'end_time' => '2027-05-02 23:59'), $day), 'and takes the day alone');
-	pg_assert_same(array('start_time' => '2027-05-01 09:00', 'end_time' => '2027-05-01 10:00', 'all_day' => '0'),
+		open_bookings_ads_event_taken($posted, array('all_day' => true, 'start_time' => '2027-05-01 00:00', 'end_time' => '2027-05-02 23:59'), $day), 'and takes the day alone');
+	pg_assert_same(array('start_time' => '2027-05-01 09:00', 'end_time' => '2027-05-01 10:00', 'all_day' => null),
 		open_bookings_ads_event_taken($posted, array('start_time' => '2027-05-01 09:00', 'end_time' => '2027-05-01 10:00'), $day), 'one that is timed by now');
 }
 
@@ -168,24 +150,22 @@ function test_open_ad_moved_to_another_region_stays_there()
 	$drawn = pg_ad_form_stored($row);
 
 	pg_assert_same('', $drawn['sort_order'], 'random order is a blank box');
-	list($moved) = open_bookings_ads_moved($drawn, array('label' => 'New'), pg_ad_form_stored(array('ad_region_id' => '2', 'sort_order' => '4') + $row), pg_ad_form_opened_kinds());
+	$moved = open_bookings_ads_moved($drawn, array('label' => 'New'), pg_ad_form_stored(array('ad_region_id' => '2', 'sort_order' => '4') + $row), pg_ad_form_opened_kinds());
 	pg_assert_same(array('ad_region_id', 'sort_order'), $moved);
 
 	// The region decides who may edit the ad: the right is asked of the one it is written to.
 	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_ad.php');
-	$keep = strpos($screen, 'pg_form_opened_keep_liveform(');
-	pg_assert_true(($keep !== false) && ($keep < strpos($screen, 'pg_ad_form_validate($liveform, $user')));
+	$keep = strpos($screen, 'pg_form_opened_post($_POST, $stored');
+	pg_assert_true(($keep !== false) && ($keep < strpos($screen, '$liveform->add_fields_to_session();')) && ($keep < strpos($screen, 'pg_ad_form_validate($liveform, $user')));
 	pg_assert_contains("get_items_user_can_edit('ad_regions', \$user['id'])", pg_test_function_source('pg_ad_form_validate'));
 }
 
 function test_open_ad_region_and_dialog_keep_what_moved()
 {
 	$row = array('id' => '3', 'name' => 'banner', 'display_type' => 'dynamic', 'transition_type' => 'slide', 'transition_duration' => '0', 'slideshow' => '1', 'slideshow_interval' => '5', 'slideshow_continuous' => '0');
-	$kinds = pg_ad_region_form_opened_kinds();
-
 	pg_assert_false(array_key_exists('name', pg_ad_region_form_stored($row, false)), 'who may not rename a region posts no name');
-	list($moved) = open_bookings_ads_moved(pg_ad_region_form_stored($row, true), array('name' => 'top', 'slideshow_continuous' => null),
-		pg_ad_region_form_stored(array('display_type' => 'static', 'slideshow_interval' => '9') + $row, true), $kinds, array(array('slideshow', 'slideshow_interval')));
+	$moved = open_bookings_ads_moved(pg_ad_region_form_stored($row, true), array('name' => 'top'),
+		pg_ad_region_form_stored(array('display_type' => 'static', 'slideshow_interval' => '9') + $row, true), array(), array(array('slideshow', 'slideshow_interval')));
 	pg_assert_same(array('display_type', 'slideshow_interval'), $moved);
 
 	$row = array('name' => 'Popup', 'enabled' => '1', 'url' => '/a', 'page' => '', 'width' => '0', 'height' => '600', 'delay' => '5', 'frequency' => '0',
@@ -193,7 +173,7 @@ function test_open_ad_region_and_dialog_keep_what_moved()
 	$drawn = pg_auto_dialog_form_stored($row, true);
 	pg_assert_same(array('', '600', '', ''), array($drawn['width'], $drawn['height'], $drawn['frequency'], $drawn['component_id']), 'a number that is not set is a blank box');
 	pg_assert_false(array_key_exists('content', pg_auto_dialog_form_stored($row, false)), 'a form that does not ask what it shows');
-	list($moved) = open_bookings_ads_moved($drawn, array('url' => '/b'), pg_auto_dialog_form_stored(array('enabled' => '0', 'place' => 'top') + $row, true), array('enabled' => 'number'));
+	$moved = open_bookings_ads_moved($drawn, array('url' => '/b'), pg_auto_dialog_form_stored(array('enabled' => '0', 'place' => 'top') + $row, true));
 	pg_assert_same(array('enabled', 'place'), $moved, 'one switched off meanwhile is not switched on again');
 }
 
@@ -227,6 +207,23 @@ function test_open_bookings_ads_screens_joined()
 	}
 }
 
+// pg_form_opened_post() leaves a switch that is off by now out of the post, as
+// a browser does; what is taken from $_REQUEST must not bring it back.
+function test_open_bookings_ads_a_switch_turned_off_meanwhile_stays_off()
+{
+	$drawn = array('name' => 'A', 'enabled' => true);
+	$post = array('name' => 'B', 'enabled' => '1', 'opened_values' => pg_form_opened_text($drawn, pg_form_opened_field_kinds($drawn)));
+	$request = array('id' => '7') + $post;
+	$got = pg_form_opened_post($post, array('enabled' => false) + $drawn) + array_diff_key($request, $post);
+
+	pg_assert_same(array('B', '7', false), array($got['name'], $got['id'], isset($got['enabled'])));
+
+	foreach (array('edit_ad', 'edit_ad_region', 'edit_auto_dialog', 'edit_calendar', 'edit_calendar_event_location') as $file) {
+		$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file . '.php');
+		pg_assert_contains(' + array_diff_key($_REQUEST, $_POST);', $screen, $file);
+	}
+}
+
 function test_open_bookings_ads_saved_line_says_when_and_who()
 {
 	pg_assert_same('<span id="record_saved_0" data-pg-records-part="saved">&mdash;</span>', pg_record_saved_html(0, 'ann'));
@@ -237,14 +234,17 @@ function test_open_bookings_ads_saved_line_says_when_and_who()
 
 function test_open_agenda_is_exchanged_whole()
 {
-	$got = open_screen_follows_form(<<<'JS'
+	$first = <<<'JS'
 		function View(name, text) { this.name = name; this.textContent = text; this.id = ''; this.isConnected = true; var self = this; this.parentNode = {replaceChild: function (node) { drawn.push(node.textContent); self.isConnected = false; views = [node]; node.isConnected = true; node.parentNode = self.parentNode; }}; }
 		View.prototype = {cloneNode: function () { return this; }, querySelectorAll: function () { return []; }, contains: function () { return false; },
 			getAttribute: function (n) { return n === 'data-pg-records' ? 'booking' : this.name; }, hasAttribute: function (n) { return n === 'data-pg-records-view'; }};
 		var drawn = [], page = null, steps = [];
 		document.importNode = function (node) { return node; };
 		DOMParser = function () { this.parseFromString = function () { return {querySelector: function (what) { return page && (what === '[data-pg-records-view="' + page.name + '"]') ? page : null; }}; }; };
-		live = null; views = [new View('bookings', 'Ann 10:00')]; views[0].pgRecordSays = ':Ann10:00:';
+		live = null; views = [new View('bookings', 'Ann 10:00')];
+
+JS;
+	$got = open_screen_follows_form(<<<'JS'
 		var step = async function (records) { await tell(records); steps.push([fetched, drawn.length, said.length]); };
 		page = new View('bookings', 'Ann 11:00');
 		await step([{kind: 'order', id: 7}]);
@@ -254,7 +254,7 @@ function test_open_agenda_is_exchanged_whole()
 		page = null; await step([{kind: 'booking', id: 7, gone: true}]);
 		console.log(JSON.stringify({steps: steps, drawn: drawn}));
 JS
-	);
+	, $first);
 
 	if ($got === null) {
 		return;

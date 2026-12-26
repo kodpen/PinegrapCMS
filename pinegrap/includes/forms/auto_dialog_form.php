@@ -184,7 +184,7 @@ function pg_auto_dialog_form_whole_number($raw, $max)
  */
 function pg_auto_dialog_form_stored(array $row, $asked)
 {
-    $fields = array('name' => (string) $row['name'], 'enabled' => (string) $row['enabled'], 'url' => (string) $row['url'], 'page' => (string) $row['page']);
+    $fields = array('name' => (string) $row['name'], 'enabled' => !empty($row['enabled']), 'url' => (string) $row['url'], 'page' => (string) $row['page']);
 
     foreach (array_keys(pg_auto_dialog_form_number_limits()) as $field) {
         $fields[$field] = ((int) $row[$field] === 0) ? '' : (string) $row[$field];

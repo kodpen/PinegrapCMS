@@ -82,7 +82,9 @@ if (!$_POST) {
     $typed = $liveform->field_in_session('id');
 
     if (!$typed) {
-        pg_form_opened_fill($liveform, pg_ad_region_form_stored($row, $user['role'] <= 1), pg_ad_region_form_opened_kinds());
+        foreach (pg_ad_region_form_stored($row, $user['role'] <= 1) as $field => $value) {
+            $liveform->assign_field_value($field, is_bool($value) ? (int) $value : $value);
+        }
     }
 
     $output_name = h($name);
@@ -137,7 +139,7 @@ if (!$_POST) {
                 ' . $liveform->output_notices() . '
                 <form name="form" action="edit_ad_region.php" method="post"' . pg_record_form_attributes('ad_region', $id, $typed) . '>
                     ' . get_token_field() . '
-                    ' . pg_form_opened_field($liveform->get_field_value('opened_values')) . '
+                    ' . pg_form_opened_fields(pg_ad_region_form_stored($row, $user['role'] <= 1), array(), $liveform->get_field_value('opened_values')) . '
                     <input type="hidden" name="id" value="' . $id . '" />
                     <input type="hidden" name="send_to" value="' . h(is_string($_GET['send_to'] ?? null) ? $_GET['send_to'] : '') . '" />
                     ' . pg_ad_region_form_layout(
@@ -165,7 +167,12 @@ if (!$_POST) {
     // The form draws no list: a field posted as one is refused before it
     // reaches the session.
     pg_request_refuse_lists($liveform, 'edit_ad_region.php?id=' . $id . '&send_to=' . urlencode((string) ($_POST['send_to'] ?? '')));
-    
+
+    // What moved while the form stood open, and nobody changed on it, goes in
+    // as it is stored now, before the checks.
+    $stored = pg_ad_region_form_stored((array) db_item("SELECT * FROM ad_regions WHERE id = '" . $id . "'"), $user['role'] <= 1);
+    $_REQUEST = pg_form_opened_post($_POST, $stored, array(), array(array('slideshow', 'slideshow_interval'))) + array_diff_key($_REQUEST, $_POST);
+
     $liveform->add_fields_to_session();
     
     // if the user selected to delete the ad region
@@ -210,11 +217,6 @@ if (!$_POST) {
     // else the user selected to save the ad region
     } else {
         $name = '';
-
-        // What moved while the form stood open, and nobody changed on it,
-        // goes in as it is stored now, before the checks.
-        pg_form_opened_keep_liveform($liveform, pg_ad_region_form_stored((array) db_item("SELECT * FROM ad_regions WHERE id = '" . $id . "'"), $user['role'] <= 1),
-            pg_ad_region_form_opened_kinds(), array(array('slideshow', 'slideshow_interval')));
 
         // if the user is a designer or above, then validate name field and prepare to update it
         if ($user['role'] <= 1) {

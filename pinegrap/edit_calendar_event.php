@@ -86,17 +86,16 @@ if (!$_POST) {
     $typed = $liveform->field_in_session('name');
 
     // if edit calendar event screen has not been submitted already, pre-populate fields with data
-    if (!$typed) {
-        $stored = pg_calendar_event_form_stored($id, $choices);
+    $stored = pg_calendar_event_form_stored($id, $choices);
 
+    if (!$typed) {
         foreach ($stored as $field => $value) {
-            $liveform->assign_field_value($field, $value);
+            $liveform->assign_field_value($field, is_bool($value) ? (int) $value : $value);
         }
 
         $published = (string) db_value("SELECT published FROM calendar_events WHERE id = '" . $id . "'");
         $liveform->assign_field_value('published', $published);
         $liveform->assign_field_value('published_was', ($published === '1') ? '1' : '0');
-        $liveform->assign_field_value('opened_values', pg_calendar_event_form_opened_text($stored));
 
         // if the event repeats and reservations are separated for each recurring instance then prepare to look for remaining spots for this recurrence number
         if (($liveform->get_field_value('recurrence') == 1) && ($liveform->get_field_value('separate_reservations') == 1)) {
@@ -189,7 +188,7 @@ if (!$_POST) {
         ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'recurrence_number', 'value'=>$requested_recurrence_number)) . '
         ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'number_of_remaining_spots_was')) . '
         ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'published_was')) . '
-        ' . pg_form_opened_field($liveform->get_field_value('opened_values')) . '
+        ' . pg_calendar_event_form_opened_field($stored, $liveform->get_field_value('opened_values')) . '
         <div class="row">
             ' . pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_event_locations, $id) . '
             <div class="col-12 order-3 position-sticky" style="bottom:0; z-index:3;">

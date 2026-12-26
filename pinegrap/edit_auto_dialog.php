@@ -53,6 +53,8 @@ $auto_dialog = db_item(
     LEFT JOIN user ON auto_dialogs.last_modified_user_id = user.user_id
     WHERE auto_dialogs.id = '" . e($_REQUEST['id']) . "'");
 
+$stored = pg_auto_dialog_form_stored($auto_dialog, pg_auto_dialog_form_content_asked());
+
 // If the form has not been submitted, then output it.
 if (!$_POST) {
 
@@ -60,14 +62,16 @@ if (!$_POST) {
     $typed = $liveform->field_in_session('id');
 
     if (!$typed) {
-        pg_form_opened_fill($liveform, pg_auto_dialog_form_stored($auto_dialog, pg_auto_dialog_form_content_asked()), array('enabled' => 'number'));
+        foreach ($stored as $field => $value) {
+            $liveform->assign_field_value($field, is_bool($value) ? (int) $value : $value);
+        }
     }
 
     $screen = 'edit';
 
     // The form follows the stored dialog while it is open (includes/fn/assistant_panel.php).
     $record_form = pg_record_form_attributes('auto_dialog', $id, $typed);
-    $record_opened = pg_form_opened_field($liveform->get_field_value('opened_values'));
+    $record_opened = pg_form_opened_fields($stored, array(), $liveform->get_field_value('opened_values'));
     $record_saved = pg_record_saved_html($auto_dialog['last_modified_timestamp'], $auto_dialog['user_username']);
 
     // The last 30 days' counts the Summary shows (includes/fn/auto_dialog_counts.php).
@@ -106,7 +110,12 @@ if (!$_POST) {
     // The form draws no list: a field posted as one is refused before it
     // reaches the session.
     pg_request_refuse_lists($liveform, 'edit_auto_dialog.php?id=' . $id);
-    
+
+    // What moved while the form stood open, and nobody changed on it, goes in
+    // as it is stored now, before the checks. When it opens, and what it
+    // shows, are one choice each.
+    $_REQUEST = pg_form_opened_post($_POST, $stored, array(), array(array('open_on', 'open_scroll'), array('content', 'component_id'))) + array_diff_key($_REQUEST, $_POST);
+
     $liveform->add_fields_to_session();
 
     // If the user selected to delete this auto dialog, then delete it.
@@ -120,12 +129,6 @@ if (!$_POST) {
 
     // Otherwise the user selected to save the auto dialog, so save it.
     } else {
-        // What moved while the form stood open, and nobody changed on it,
-        // goes in as it is stored now, before the checks. When it opens, and
-        // what it shows, are one choice each.
-        pg_form_opened_keep_liveform($liveform, pg_auto_dialog_form_stored($auto_dialog, pg_auto_dialog_form_content_asked()), array('enabled' => 'number'),
-            array(array('open_on', 'open_scroll'), array('content', 'component_id')));
-
         pg_auto_dialog_form_validate($liveform, (string) $id, $auto_dialog);
 
         // If there is an error, forward user back to previous screen.

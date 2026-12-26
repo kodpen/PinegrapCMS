@@ -184,8 +184,9 @@ JS
 	pg_assert_same('changed', $got['lost'], 'no answer: the row does not pass for the new one');
 }
 
-// A page with one form in Node, the script run over it, then $script.
-function open_screen_follows_form($script)
+// A page with one form in Node, the script run over it, then $script; $first
+// runs before it.
+function open_screen_follows_form($script, $first = '')
 {
 	@exec('node --version 2>&1', $version, $status);
 	$file = ($status === 0) ? @tempnam(sys_get_temp_dir(), 'pgfollow') : false;
@@ -217,7 +218,7 @@ var window = {location: {pathname: '/edit_product.php', search: '?id=12', replac
 var wait = function (ms) { return new Promise(function (done) { setTimeout(done, ms); }); };
 
 JS
-		. "live = new Form([new Field('price', '1.234,50'), new Field('name', 'Mug'), new Field('price_was', '1234,50', {type: 'hidden'}), new Field('token', 'a', {type: 'hidden'})]);\nif (typeof before === 'function') { before(); }\n"
+		. "live = new Form([new Field('price', '1.234,50'), new Field('name', 'Mug'), new Field('price_was', '1234,50', {type: 'hidden'}), new Field('token', 'a', {type: 'hidden'})]);\nif (typeof before === 'function') { before(); }\n" . $first
 		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_record_follow.js') . "\n"
 		. "var tell = function (records) { window.pgRecordsChanged(records); return wait(260); };\n"
 		. "var out = function () { return {values: live.elements.map(function (el) { return el.value; }), put: put, fetched: fetched, said: said, lines: live.lines.map(function (bar) { return [bar.attrs.role, bar.attrs['data-pg-records-line'], bar.children.length]; }), heard: live.heard}; };\n"

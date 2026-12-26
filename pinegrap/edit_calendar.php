@@ -65,7 +65,7 @@ if (!$_POST) {
     $typed = !$liveform->prefill();
 
     if (!$typed) {
-        pg_form_opened_fill($liveform, array('name' => $row['name']));
+        $liveform->assign_field_value('name', $row['name']);
     }
     
     $output_delete_note = '';
@@ -119,7 +119,7 @@ if (!$_POST) {
                 
                 <form name="form" action="edit_calendar.php" method="post"' . pg_record_form_attributes('calendar', $id, $typed) . '>
                     ' . get_token_field() . '
-                    ' . pg_form_opened_field($liveform->get_field_value('opened_values')) . '
+                    ' . pg_form_opened_fields(array('name' => (string) $row['name']), array(), $liveform->get_field_value('opened_values')) . '
                     <input type="hidden" name="id" value="' . h($id) . '" />
                     ' . pg_calendar_form_layout(
                         pg_calendar_form_cards($liveform, $output_status),
@@ -186,10 +186,9 @@ if (!$_POST) {
         
     // else calendar was not selected for delete
     } else {
-        $liveform->add_fields_to_session();
-
         // A name nobody changed here stays as it is stored now.
-        pg_form_opened_keep_liveform($liveform, array('name' => (string) db_value("SELECT name FROM calendars WHERE id = '" . $id . "'")));
+        $_REQUEST = pg_form_opened_post($_POST, array('name' => (string) db_value("SELECT name FROM calendars WHERE id = '" . $id . "'"))) + array_diff_key($_REQUEST, $_POST);
+        $liveform->add_fields_to_session();
 
         pg_calendar_form_validate_name($liveform, $id);
         

@@ -451,17 +451,16 @@ function pg_ad_region_form_validate_behavior($liveform)
  */
 function pg_ad_region_form_stored(array $row, $may_name)
 {
-    $fields = array_map('strval', array_intersect_key($row, pg_ad_region_form_opened_kinds() + array('name' => 1)));
-    $fields['transition_duration'] = ((int) $row['transition_duration'] === 0) ? '' : $fields['transition_duration'];
+    $fields = array(
+        'display_type' => (string) $row['display_type'],
+        'transition_type' => (string) $row['transition_type'],
+        'transition_duration' => ((int) $row['transition_duration'] === 0) ? '' : (string) $row['transition_duration'],
+        'slideshow' => ((int) $row['slideshow'] === 1),
+        'slideshow_interval' => (string) $row['slideshow_interval'],
+        'slideshow_continuous' => ((int) $row['slideshow_continuous'] === 1),
+    );
 
-    return $may_name ? $fields : array_diff_key($fields, array('name' => 1));
-}
-
-/** How the region's fields compare: pg_form_opened_moved(). Pure. */
-function pg_ad_region_form_opened_kinds()
-{
-    return array('display_type' => 'text', 'transition_type' => 'text', 'transition_duration' => 'number', 'slideshow' => 'number',
-        'slideshow_interval' => 'number', 'slideshow_continuous' => 'number');
+    return $may_name ? array('name' => (string) $row['name']) + $fields : $fields;
 }
 
 /**

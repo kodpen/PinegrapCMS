@@ -88,7 +88,9 @@ if (!$_POST) {
     $typed = $liveform->field_in_session('id');
 
     if (!$typed) {
-        pg_form_opened_fill($liveform, pg_ad_form_stored($row), pg_ad_form_opened_kinds());
+        foreach (pg_ad_form_stored($row) as $field => $value) {
+            $liveform->assign_field_value($field, is_bool($value) ? (int) $value : $value);
+        }
     }
     
     print
@@ -110,7 +112,7 @@ if (!$_POST) {
                     
                     <form name="form" action="edit_ad.php" method="post"' . pg_record_form_attributes('ad', $id, $typed) . '>
                         ' . get_token_field() . '
-                        ' . pg_form_opened_field($liveform->get_field_value('opened_values')) . '
+                        ' . pg_form_opened_fields(pg_ad_form_stored($row), pg_ad_form_opened_kinds(), $liveform->get_field_value('opened_values')) . '
                         <input type="hidden" name="id" value="' . $id . '" />
                         <input type="hidden" name="send_to" value="' . h(is_string($_GET['send_to'] ?? null) ? $_GET['send_to'] : '') . '" />
                         ' . pg_ad_form_layout(
@@ -136,7 +138,13 @@ if (!$_POST) {
     // The form draws no list: a field posted as one is refused before it
     // reaches the session.
     pg_request_refuse_lists($liveform, 'edit_ad.php?id=' . $id . '&send_to=' . urlencode((string) ($_POST['send_to'] ?? '')));
-    
+
+    // What moved while the form stood open, and nobody changed on it, goes in
+    // as it is stored now, before the checks: a region of that ad the person
+    // may not write to is refused by them.
+    $stored = pg_ad_form_stored((array) db_item("SELECT name, content, caption, ad_region_id, label, sort_order FROM ads WHERE id = '" . $id . "'"));
+    $_REQUEST = pg_form_opened_post($_POST, $stored, pg_ad_form_opened_kinds()) + array_diff_key($_REQUEST, $_POST);
+
     $liveform->add_fields_to_session();
     
     // if the user selected to delete the ad
@@ -165,11 +173,6 @@ if (!$_POST) {
         
     // else the user selected to save the ad region
     } else {
-        // What moved while the form stood open, and nobody changed on it, goes
-        // in as it is stored now, before the checks: a region of that ad the
-        // person may not write to is refused by them.
-        pg_form_opened_keep_liveform($liveform, pg_ad_form_stored((array) db_item("SELECT name, content, caption, ad_region_id, label, sort_order FROM ads WHERE id = '" . $id . "'")), pg_ad_form_opened_kinds());
-
         pg_ad_form_validate($liveform, $user, (string) $id);
         
         // if there is an error, forward user back to edit ad screen

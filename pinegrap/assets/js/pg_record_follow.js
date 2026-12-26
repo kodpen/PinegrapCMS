@@ -475,23 +475,6 @@
         return node;
     };
 
-    // ------------------------------------- a view that is no list table
-
-    // An agenda or a month: nothing is typed in it, so it is exchanged whole.
-    function view(el) {
-        return page().then(function (fresh) {
-            var now = fresh ? fresh.querySelector('[data-pg-records-view="' + el.getAttribute('data-pg-records-view') + '"]') : null;
-            var said = now ? says(now) : '';
-
-            if (!now || (said === el.pgRecordSays) || !el.isConnected) {
-                return;
-            }
-
-            Form.prototype.exchange(el, now).pgRecordSays = said;
-            window.pgAnnounce(window.pgLang('This record has changed. The screen shows the new values.'));
-        });
-    }
-
     // -------------------------------------------------- the page, once more
 
     var reading = null;
@@ -517,6 +500,26 @@
         return reading;
     }
 
+    // ------------------------------------- a view that is no list table
+
+    // An agenda or a month: nothing is typed in it, so it is exchanged whole.
+    // It answers where a list table does.
+    function view(el, said) {
+        el.pgListTable = { again: function () {
+            return page().then(function (fresh) {
+                var now = fresh ? fresh.querySelector('[data-pg-records-view="' + el.getAttribute('data-pg-records-view') + '"]') : null;
+                var next = now ? says(now) : said;
+
+                if ((next === said) || !el.isConnected) {
+                    return;
+                }
+
+                view(Form.prototype.exchange(el, now), next);
+                window.pgAnnounce(window.pgLang('This record has changed. The screen shows the new values.'));
+            });
+        } };
+    }
+
     // -------------------------------------------------------- who listens
 
     var waiting = [];
@@ -539,9 +542,6 @@
                 }
                 if (el.pgListTable) {
                     return el.pgListTable.again(own.ids, own.gone);
-                }
-                if (el.hasAttribute('data-pg-records-view')) {
-                    return view(el);
                 }
 
                 var form = forms.filter(function (one) { return one.form === el; })[0];
@@ -582,11 +582,11 @@
     window.pgRecordFollow = { page: page, forms: forms, cleaned: cleaned, mine: mine, differ: differ };
 
     function start() {
+        Array.prototype.forEach.call(document.querySelectorAll('[data-pg-records-view]'), function (el) {
+            view(el, says(el));
+        });
         Array.prototype.forEach.call(document.querySelectorAll('form[data-pg-records]'), function (form) {
             forms.push(new Form(form));
-        });
-        Array.prototype.forEach.call(document.querySelectorAll('[data-pg-records-view]'), function (el) {
-            el.pgRecordSays = says(el);
         });
         document.addEventListener(EVENT, function (event) {
             hear(event.detail && event.detail.records);

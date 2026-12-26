@@ -28,7 +28,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * How a column compares: 'number', 'number_null' (NULL is not 0), 'date' or
- * 'text'. A form names 'html' itself for a text its editor holds. Pure.
+ * 'text'. Pure.
  *
  * @param string $type the column's type as SHOW COLUMNS tells it
  * @param bool   $null whether it takes NULL
@@ -70,8 +70,36 @@ function pg_form_opened_kinds($table)
  */
 function pg_form_opened_digest($value, $kind)
 {
-    // A field posted as a list compares by all of it.
-    $value = is_array($value) ? json_encode($value) : $value;
+    if (is_array($value)) {
+        $value = array_map(function ($one) {
+            return is_scalar($one) ? trim((string) $one) : '';
+        }, array_values($value));
+
+        // The ids of a picker, in whatever order they stand.
+        if ($kind === 'list') {
+            $value = array_unique($value);
+            sort($value, SORT_STRING);
+        }
+
+        $value = json_encode($value);
+    } elseif ($kind === 'switch') {
+        $value = empty($value) ? '0' : '1';
+    } elseif ($kind === 'amount') {
+        // As typed in the panel's separators.
+        $value = pg_normalize_amount($value);
+        $value = is_numeric($value) ? number_format((float) $value, 4, '.', '') : $value;
+    } elseif ($kind === 'html') {
+        // The rich text editor's own spacing, entities, closed tags and order
+        // of a tag's attributes.
+        $value = preg_replace_callback('/<(\/?[a-z][^<>]*?)\s*\/?>/i', function ($tag) {
+            preg_match_all('/[^\s"\'=<>]+(?:\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s"\'<>]+))?/', $tag[1], $parts);
+            sort($parts[0], SORT_STRING);
+
+            return '<' . implode(' ', $parts[0]) . '>';
+        }, (string) $value) ?? $value;
+        $value = preg_replace('/[\s\x{00A0}]+/u', '', html_entity_decode((string) $value, ENT_QUOTES, 'UTF-8')) ?? $value;
+    }
+
     $value = is_bool($value) ? ($value ? '1' : '0') : trim(str_replace(array("\r\n", "\r"), "\n", (string) $value));
 
     if (($kind === 'number') || (($kind === 'number_null') && ($value !== ''))) {
@@ -79,11 +107,6 @@ function pg_form_opened_digest($value, $kind)
     } elseif ($kind === 'date') {
         // To the minute, which is what the date and time boxes hold.
         $value = (strpos($value, '0000-00-00') === 0) ? '' : preg_replace('/ 00:00$/', '', substr($value, 0, 16));
-    } elseif ($kind === 'html') {
-        // The editor posts a text nobody touched with its own line breaks,
-        // entities and closed tags.
-        $value = preg_replace('/[\s\x{00A0}]+/u', '', html_entity_decode($value, ENT_QUOTES, 'UTF-8')) ?? $value;
-        $value = str_replace('/>', '>', $value);
     }
 
     return substr(md5($value), 0, 12);
@@ -162,116 +185,114 @@ function pg_form_opened_untouched($opened, array $values, array $kinds, array $g
     return array_values($untouched);
 }
 
-/**
- * The fields a save takes from the record as it is stored now: nobody
- * changed them on the form, and the record moved meanwhile. A field the form
- * was not drawn with (a calendar made since) is one of them. A field whose
- * record did not move stays as posted. Pure.
- *
- * @param mixed $opened the posted hidden field, drawn from the form's fields
- * @param array $posted field => value as posted
- * @param array $stored field => value the form would be drawn with now
- * @param array $kinds  field => pg_form_opened_kind(), 'text' for one left out
- * @param array $groups lists of fields that only mean something together
- * @return array array(field names, the hidden field for the form if this save
- *               is refused and drawn again)
+/*
+ * A form whose save reads the posted fields themselves: $now is what the
+ * form would show for the record as it is stored, field => value.
  */
-function pg_form_opened_moved($opened, array $posted, array $stored, array $kinds = array(), array $groups = array())
+
+/**
+ * The kinds of a form's fields, told by the values: true and false are a box
+ * that posts nothing while off, a list the choices of a picker, a whole
+ * number a number, else text. Pure.
+ *
+ * @param array $now
+ * @param array $own field => 'amount' (a money box), 'rows' (a list whose
+ *                   order counts) or 'html' (a rich text box)
+ * @return array field => kind
+ */
+function pg_form_opened_field_kinds(array $now, array $own = array())
 {
-    $kinds += array_fill_keys(array_keys($stored), 'text');
-    $drawn = array();
-
-    foreach (is_string($opened) ? explode(',', $opened) : array() as $part) {
-        $pair = explode(':', $part);
-
-        if (count($pair) === 2) {
-            $drawn[$pair[0]] = $pair[1];
-        }
-    }
-
-    if (!$drawn) {
-        return array(array(), is_string($opened) ? $opened : '');
-    }
-
-    $untouched = pg_form_opened_untouched($opened, $posted + array_fill_keys(array_keys($stored), ''), $kinds, $groups);
-    $moved = array();
-
-    foreach ($stored as $field => $value) {
-        $digest = pg_form_opened_digest($value, $kinds[$field]);
-
-        if (!isset($drawn[$field]) || (in_array($field, $untouched, true) && ($drawn[$field] !== $digest))) {
-            $moved[] = $field;
-            $drawn[$field] = $digest;
-        }
-    }
-
-    return array($moved, implode(',', array_map(function ($field) use ($drawn) {
-        return $field . ':' . $drawn[$field];
-    }, array_keys($drawn))));
+    return $own + array_map(function ($value) {
+        return is_bool($value) ? 'switch' : (is_array($value) ? 'list' : (is_int($value) ? 'number' : 'text'));
+    }, $now);
 }
 
 /**
- * The posted fields with what pg_form_opened_moved() finds in them, before
- * the checks run, so they see what the save will write. A field that was not
- * posted counts as empty (a switch turned off). Pure.
+ * The hidden field for such a form.
  *
- * @param array $post
- * @param array $stored field => value the form would be drawn with now
- * @param array $kinds  field => kind: the fields that are compared
- * @param array $groups
+ * @param array $now
+ * @param array $own
+ * @param mixed $carried the opened_values a refused save left in the session
+ *                       (pg_form_opened_post()'s), for a form drawn again
+ *                       from there; '' for one drawn from $now
+ * @return string HTML
+ */
+function pg_form_opened_fields(array $now, array $own = array(), $carried = '')
+{
+    return pg_form_opened_field((is_string($carried) && ($carried !== '')) ? $carried : pg_form_opened_text($now, pg_form_opened_field_kinds($now, $own)));
+}
+
+/**
+ * The fields of a save that take the value stored now: those nobody changed
+ * on the form while the record did, and those the form was not drawn with. An
+ * untouched field whose record did not change is not named: what the form
+ * posts for it is what is stored. Pure.
+ *
+ * @param mixed $opened the posted opened_values; without them no field is named
+ * @param array $values field => value the save would write; one left out was
+ *                      not posted
+ * @param array $now
+ * @param array $own
+ * @param array $groups pg_form_opened_untouched()
+ * @return array field names, all of them keys of $now
+ */
+function pg_form_opened_names($opened, array $values, array $now, array $own = array(), array $groups = array())
+{
+    if (!is_string($opened) || ($opened === '')) {
+        return array();
+    }
+
+    $kinds = pg_form_opened_field_kinds($now, $own);
+    $values = array_intersect_key($values, $kinds) + array_map(function ($kind) {
+        return in_array($kind, array('list', 'rows'), true) ? array() : '';
+    }, $kinds);
+    $untouched = pg_form_opened_untouched($opened, $values, $kinds, $groups);
+    $drawn = explode(',', $opened);
+    $names = array_map(function ($part) {
+        return explode(':', $part)[0];
+    }, $drawn);
+
+    return array_values(array_filter(array_keys($now), function ($field) use ($now, $kinds, $untouched, $drawn, $names) {
+        return !in_array($field, $names, true)
+            || (in_array($field, $untouched, true) && !in_array(pg_form_opened_text($now, array($field => $kinds[$field])), $drawn, true));
+    }));
+}
+
+/**
+ * The posted form, with every field of pg_form_opened_names() as the form
+ * would post it now, so its checks and its save run over the record as it is stored. Its
+ * opened values follow, for a form drawn again after a refusal. Without them
+ * it is returned as posted. Pure.
+ *
+ * @param array $post   $_POST
+ * @param array $now
+ * @param array $own
+ * @param array $groups pg_form_opened_untouched()
  * @return array
  */
-function pg_form_opened_keep(array $post, array $stored, array $kinds, array $groups = array())
+function pg_form_opened_post(array $post, array $now, array $own = array(), array $groups = array())
 {
-    $stored = array_intersect_key($stored, $kinds);
-    list($moved, $opened) = pg_form_opened_moved($post['opened_values'] ?? null, array_intersect_key($post, $stored), $stored, $kinds, $groups);
+    $opened = $post['opened_values'] ?? null;
 
-    foreach ($moved as $field) {
-        $post[$field] = $stored[$field];
-        $post['opened_values'] = $opened;
+    $taken = pg_form_opened_names($opened, $post, $now, $own, $groups);
+
+    foreach ($taken as $field) {
+        unset($post[$field]);
+
+        if (!is_bool($now[$field])) {
+            $post[$field] = is_array($now[$field]) ? array_map('strval', $now[$field]) : (string) $now[$field];
+        } elseif ($now[$field]) {
+            $post[$field] = '1';
+        }
+    }
+
+    // A field somebody typed in keeps the value it was drawn with, so one
+    // set back to that is untouched still.
+    if ($taken) {
+        $post['opened_values'] = implode(',', array_filter(explode(',', $opened), function ($part) use ($taken) {
+            return !in_array(explode(':', $part)[0], $taken, true);
+        })) . ',' . pg_form_opened_text($now, array_intersect_key(pg_form_opened_field_kinds($now, $own), array_flip($taken)));
     }
 
     return $post;
-}
-
-/**
- * pg_form_opened_keep() for a form held in a liveform.
- *
- * @param liveform $liveform the posted form
- * @param array    $stored   field => value the form would be drawn with now
- * @param array    $kinds    'text' for a field left out
- * @param array    $groups
- * @return void
- */
-function pg_form_opened_keep_liveform($liveform, array $stored, array $kinds = array(), array $groups = array())
-{
-    $post = array('opened_values' => $liveform->get_field_value('opened_values'));
-
-    foreach (array_keys($stored) as $field) {
-        $post[$field] = $liveform->get_field_value($field);
-    }
-
-    foreach (pg_form_opened_keep($post, $stored, $kinds + array_fill_keys(array_keys($stored), 'text'), $groups) as $field => $value) {
-        if ($value !== $post[$field]) {
-            $liveform->assign_field_value($field, $value);
-        }
-    }
-}
-
-/**
- * Fills a form with its stored values and the hidden field that remembers
- * them.
- *
- * @param liveform $liveform
- * @param array    $stored field => value
- * @param array    $kinds
- * @return void
- */
-function pg_form_opened_fill($liveform, array $stored, array $kinds = array())
-{
-    foreach ($stored as $field => $value) {
-        $liveform->assign_field_value($field, $value);
-    }
-
-    $liveform->assign_field_value('opened_values', pg_form_opened_text($stored, $kinds + array_fill_keys(array_keys($stored), 'text')));
 }
