@@ -1075,6 +1075,16 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-405.md: When do the add-on hooks come? (owner, 2026-12-26)
 - decisions-made-product-405.md: May an application write to people outside by an approval request? (architect, 2026-12-26)
 - decisions-made-product-405.md: Whose right does a campaign's page body ask? (architect, 2026-12-26)
+- decisions-made-product-406.md: May an agent vote in a poll? (owner, 2026-12-26, said to the architect)
+- decisions-made-product-406.md: What may an answer draw on that others read? (architect, 2026-12-26, rule only)
+- decisions-made-product-406.md: What does the reconciliation letter ask to be agreed where a deposit is held? (architect, 2026-12-26)
+- decisions-made-product-406.md: What does a form's Summary show for a number box? (architect, 2026-12-26, issue 19476)
+- decisions-made-product-406.md: How do sums count an order that follows a return? (architect, 2026-12-26)
+- decisions-made-product-406.md: What is kept of a change an assistant makes to a memory? (architect, 2026-12-26)
+- decisions-made-product-407.md: Are pages with forms kept in the page cache before the release?
+- decisions-made-product-407.md: Is anything built on a product's code field?
+- decisions-made-product-407.md: What is the next focus after the open steps?
+- decisions-made-product-407.md: How is an assistant's step tried with a real provider's answer?
 - decisions-made-product-41.md: How is scheduled work set up and listed now that scheduled actions are flows? (2026-11-09)
 - decisions-made-product-41.md: How does the new dashboard's System Status card look and behave? (2026-11-10)
 - decisions-made-product-42.md: How is a file or a page chosen across the software? (owner, 2026-11-10)
@@ -1382,6 +1392,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-128.md: Which steps of the open version carry these?
 - decisions-made-schema-129.md: Which columns do the three kinds of memory need? (architect, 2026-12-26, for `plans/assistant-memory-kinds.md`)
 - decisions-made-schema-129.md: How are they written into the migration? (owner, 2026-12-26)
+- decisions-made-schema-130.md: Where is an agent's vote kept? (architect, 2026-12-26, for the owner's word in `decisions-made-product-406.md`)
+- decisions-made-schema-131.md: Where does a task's note keep the connection it was written through? (architect, 2026-12-26)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -2128,6 +2140,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/preorder-limit.md: "How many may be pre-ordered" (products.preorder_limit): what counts as sold (unpaid and unsent orders too), how the last piece goes to one buyer, who asks what is left
 - commerce/product-attribute-several.md: The attributes no shopper chooses by (qualities, views) and the mark "A product can have several of these": which readers ask which question, what is refused, the lock
 - commerce/product-bundle-card-states.md: The Product screen's Bundle card: the empty-bundle notice, the discount field only under the summed price, a refused save's error page naming the refused product (issue #15086)
+- commerce/product-bundle-parts-forms.md: The product forms of a bundle's parts on an order line: how often each is asked, the column that keeps an answer with its part, the one reader, the three PRs, how far it is (#19159)
 - commerce/product-bundles-one-location.md: A bundle's stock is the most one location a web order can use can give (issue #19842): the one function, the places (pg_stock_web_places), what refreshes it, the Bundle card's line
 - commerce/product-fields-printed.md: Which of a product's four custom fields the buyer's papers print (packing slip, Print Order): the tick per field in Site Settings, its config_text row, who asks it and who does not
 - commerce/product-form-line-quantity-limit.md: A cart line of a "One Form per Quantity" product holds at most 100 pieces; every door refuses more with one sentence, and a placed order over it says how many pieces have no text (#19158)
@@ -2835,7 +2848,6 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/renamed-records-hunt.md: Bug hunt (2026-12-23) of a page, product, category, file, form, offer code or contact group renamed: what was fixed, read clean, left
 - platform/restore-files-placement.md: How a restore brings files/ and layouts/: copied beside the site's before the load, moved right after the swap while the site answers 503, counted, and only then the old side goes
 - platform/return-address-send-to.md: send_to of the Sign in, Forgot password, Sign up and Log out links: one return address, never a nested one (pg_visitor_return_url()); the 301 of old nested addresses of membership pages
-- platform/search-and-audits-screen.md: Search and audits screen (search_audits.php): engine cards, state, progress and failure sources, the job switch, Run now, where it is linked
 - platform/secure-mode-lockout-way-out.md: The loop guard's 500 page of a site locked out by Secure Mode behind an untrusted proxy points at test_secure_mode.php as the way out and never names a file constant
 - platform/secure-mode-proxy-offer.md: Turning Secure Mode on through a proxy not yet trusted: the Add this proxy to Trusted Proxies box, what the save lists and checks, the log line, what test_secure_mode.php reports.
 - platform/secure-mode-test-hunt.md: Bug hunt of test_secure_mode.php and the HTTPS decision (2026-12-18): joined headers, the header named, its language, the lockout release over plain HTTP; the loop guard page links the test page.

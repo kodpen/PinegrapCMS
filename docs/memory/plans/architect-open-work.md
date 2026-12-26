@@ -7,6 +7,10 @@ priority: 6
 ## Why does this file exist?
 - Owner (2026-12-26): what is left with the architect is written down, so it does not stay with one session. Each line is a task of its own; whoever takes one deletes its line in the PR that finishes it. The memory still to write: `architect-open-memory.md`.
 
+## What comes first?
+- The owner's focus of 2026-12-26: classic sites moved into the visual designer broke on his real sites (`workflow/decisions-made-product-407.md`). Gather the faults from one real site first, then write the plan; he was asked where to look.
+- The walks of assistants' real answers on the trial site after the next beta, by the lists in the PRs.
+
 ## Which plans are still to write?
 - Before the release unless the owner says otherwise (his word: nothing is put after the release unless he says so): classic page types converted without a change; a page with a form is kept at a conversion; a site's update carries its own languages; the shipping promise's markup; typed ERP documents take named taxes.
 - Older, each a plan of its own: scheduled prices; a unit price with selling by weight or measure; booking plans 2 and 3; a shipping method's week for seven days; the Swiss QR bill; licence keys and seats; a booking place per hours; "move columns out of config"; thousandths for three-decimal currencies; an ERP account with several linked people. Multi-warehouse comes after the launch, by his word.

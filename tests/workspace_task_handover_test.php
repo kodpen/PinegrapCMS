@@ -97,6 +97,7 @@ function workspace_task_handover_test_not_here()
 		'ws_api_task_labels_set'     => array('neither', 'labels'),
 		'ws_task_field_panel_action' => array('neither', 'a field\'s value'),
 		'ws_task_item_add'           => array('neither', 'a checklist item'),
+		'pg_feedback_followup_comment' => array('neither', 'a survey\'s later comment in the description'),
 
 		// No person's hand-over.
 		'ws_flow_step_task'   => array('job', 'a flow'),

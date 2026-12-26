@@ -1031,6 +1031,10 @@ $explorer_lang = array(
 // bubble is read aloud, and "the sliders beside it" names nothing to look for.
 $explorer_tour_key = ($explorer_area == 'catalog') ? 'explorer_catalog.4' : 'explorer_files.5';
 
+// The site's own days, as the bin's cleanup applies them (30 when unset).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_retention_overview.php');
+$explorer_bin_days = pg_recycle_days_applied(pg_schema_has('config', 'recycle_retention_days') ? db_value("SELECT recycle_retention_days FROM config") : 0);
+
 $explorer_tour = ($explorer_area == 'catalog')
     ? array(
         array(
@@ -1064,7 +1068,7 @@ $explorer_tour = ($explorer_area == 'catalog')
         array(
             'at' => 'bin',
             'title' => lang('The Recycle Bin'),
-            'text' => lang('A deleted group or product is switched off and waits here instead of disappearing, and a group brings everything under it along. Restoring puts it back the way it was. Anything still here after 30 days is removed for good.')),
+            'text' => lang(array('string' => 'A deleted group or product is switched off and waits here instead of disappearing, and a group brings everything under it along. Restoring puts it back the way it was. Anything still here after {var:1} day{suffix:1} is removed for good.', 'vars' => $explorer_bin_days, 'suffix' => ($explorer_bin_days === 1) ? '' : 's'))),
         array(
             'at' => 'more',
             'title' => lang('Everything else'),
@@ -1101,7 +1105,7 @@ $explorer_tour = ($explorer_area == 'catalog')
         array(
             'at' => 'bin',
             'title' => lang('The Recycle Bin'),
-            'text' => lang('Deleted folders, pages and files wait here instead of disappearing, and restoring one puts it back where it came from. Anything still here after 30 days is removed for good.')),
+            'text' => lang(array('string' => 'Deleted folders, pages and files wait here instead of disappearing, and restoring one puts it back where it came from. Anything still here after {var:1} day{suffix:1} is removed for good.', 'vars' => $explorer_bin_days, 'suffix' => ($explorer_bin_days === 1) ? '' : 's'))),
         array(
             'at' => 'more',
             'title' => lang('Everything else'),

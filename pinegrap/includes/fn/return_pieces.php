@@ -178,6 +178,7 @@ function pg_return_pieces_lines(array $lines, $except = 0)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
 
     $rows = array();
 
@@ -199,7 +200,7 @@ function pg_return_pieces_lines(array $lines, $except = 0)
         LEFT JOIN products ON products.id = order_items.product_id
         LEFT JOIN form_fields ON form_fields.id = form_data.form_field_id
         LEFT JOIN files ON (files.id = form_data.file_id) AND (form_data.file_id > 0)
-        WHERE form_data.order_item_id IN (" . $in . ")
+        WHERE form_data.order_item_id IN (" . $in . ")" . pg_form_data_part_sql(0) . "
         ORDER BY form_data.quantity_number, (form_fields.id IS NULL), form_fields.sort_order, form_data.id") as $row) {
         $rows[(int) $row['order_item_id']][] = $row;
     }
