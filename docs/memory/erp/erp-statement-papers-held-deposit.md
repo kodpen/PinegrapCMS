@@ -21,7 +21,7 @@ description: Which papers and files made from an ERP account's statement show a 
 ## What does an account without a deposit cost?
 - Nothing: whether it has one is read with the account (`has_deposit`, `erp_statement_pdf_account()`), no query more, and the PDF is the same bytes.
 - 30,000 movements (MariaDB, PHP 8.6, 2026-12-26): the figures take 0.18 s with deposits and 0.13 s before, the PDF 0.8 s, the peak 183 MB and 182 MB before.
-- 200 deposits on an account with 20,000 till rows: 2.6 s, as the letter takes. The time is in `erp_held_deposit_given_sql()`, which reads the account's till rows once for each deposit (`transfer_pair_id` has no index).
+- 20,000 till rows and 300 deposits: the deposits of the statement are read in about a quarter of a second (`erp-held-deposit-speed.md`).
 
 ## How does the total owed stay with the deposits at a page break?
 - `page-break-after: avoid` on that row in `statement_default.html`: dompdf keeps it for table rows, with `pdf_long_table.php` too. Tried with 15 to 70 rows before it; without the rule it stood alone at a page's foot at 22, 23, 55 and 56.

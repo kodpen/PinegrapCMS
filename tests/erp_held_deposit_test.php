@@ -34,7 +34,7 @@ define('PG_ERP_ENTRY', true);
 define('BASE_CURRENCY_CODE', $base);
 define('BASE_CURRENCY_SYMBOL', '£');
 define('ERP_FX_ENABLED', 1);
-define('ERP_FX_CURRENCIES', 'EUR');
+define('ERP_FX_CURRENCIES', 'EUR,USD');
 class db { public static $con = null; }
 // The books are read on one fixed day, whatever day the test runs on.
 define('TODAY', '2026-06-15');
@@ -52,7 +52,7 @@ $pdo->exec("CREATE TABLE erp_settlements (id INTEGER PRIMARY KEY, invoice_id INT
 $pdo->exec("CREATE TABLE erp_invoices (id INTEGER PRIMARY KEY, account_id INTEGER, account_title DEFAULT '', direction, doc_type DEFAULT 'invoice', full_number, currency, exchange_rate REAL, exchange_rate_date DEFAULT '', exchange_rate_source DEFAULT '', issue_date, due_date, payment_date DEFAULT '', grand_total INTEGER, grand_total_base INTEGER, paid_total INTEGER DEFAULT 0, status DEFAULT 'issued', order_id INTEGER DEFAULT 0, parent_invoice_id INTEGER DEFAULT 0, is_internet_sale DEFAULT 0, supplier_invoice_no DEFAULT '', updated_at)");
 $pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, order_number)");
 $pdo->exec("CREATE TABLE currencies (id INTEGER PRIMARY KEY, name, code, symbol, base DEFAULT 0, exchange_rate)");
-$pdo->exec("INSERT INTO currencies (name, code) VALUES ('Euro', 'EUR')");
+$pdo->exec("INSERT INTO currencies (name, code) VALUES ('Euro', 'EUR'), ('US Dollar', 'USD')");
 $pdo->exec("INSERT INTO erp_accounts (id, title) VALUES (3, 'Tenant'), (4, 'Without'), (5, 'Supplier')");
 $pdo->exec("INSERT INTO erp_cash_accounts (id, name, currency) VALUES (1, 'Bank', 'GBP'), (2, 'Euros', 'EUR')");
 function sql($sql) { return preg_replace(array('/ FOR UPDATE| (FORCE|USE) INDEX ?\([^)]*\)/', '/\bIF\(/', '/HAVING (?=held_left|left_amount)/'), array('', '"IF"(', 'GROUP BY t.id HAVING '), $sql); }
@@ -899,4 +899,63 @@ function test_erp_held_deposit_positions_in_any_order()
 	}
 
 	pg_assert_same(array(array(), true, true, 0), $run);
+}
+
+// The deposits read once give the figures of the SQL that asked for each of
+// them, on every day: deposits in two currencies and in home money, given back
+// in parts at other rates, set against an invoice with tax withheld, beside a
+// return and a cancelled give-back, for one account, for a list and for the
+// statement's days.
+function test_erp_held_deposit_read_once_gives_the_same_figures()
+{
+	foreach (array('GBP', 'JPY') as $base) {
+		$run = erp_held_deposit_test_answers(ERP_HELD_DEPOSIT_TEST_POSITIONS . 'require $pg_dir . "/../tests/helpers/held_deposit_old_sql.php";
+			$pdo->exec("INSERT INTO erp_cash_accounts (id, name, currency) VALUES (3, \'Dollars\', \'USD\')"); $pdo->exec("UPDATE erp_cash_accounts SET currency = \'" . BASE_CURRENCY_CODE . "\' WHERE id = 1"); $pdo->exec("UPDATE erp_accounts SET currency = \'" . BASE_CURRENCY_CODE . "\'");
+			$wrong = array(); $seen = 0; $parts = 0;
+			$same = function ($step) use (&$wrong, &$seen, &$parts) {
+				foreach (array(3, 4) as $account) { foreach (array("", day(55), day(33), day(27), day(19), day(14), day(9), day(4), day(0)) as $day) {
+					foreach (array("", "EUR", "USD", BASE_CURRENCY_CODE) as $currency) {
+						$old = (int) db_value("SELECT " . old_held_position_sql((string) $account, $currency, $day)); $new = erp_held_deposit_position($account, $currency, $day); $seen += ($old !== 0) ? 1 : 0;
+						if ($old !== $new) { $wrong[] = "$step, account $account, $currency on $day: $old, now $new"; } }
+					foreach (array("sales", "purchase") as $side) { $old = array_map("intval", array_column(db_items("SELECT t.amount - " . erp_held_deposit_free_sql("t", $day) . " - " . old_held_given_sql("t", $day) . " AS left_now FROM erp_account_transactions t WHERE t.account_id = $account AND t.held_deposit = 1
+							AND t.doc_type = \'" . (($side === "sales") ? "collection" : "payment") . "\'" . (($day !== "") ? " AND t.doc_date <= \'$day\'" : "") . " AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions c WHERE c.doc_type = \'cancel\' AND c.doc_id = t.doc_id" . (($day !== "") ? " AND c.doc_date <= \'$day\'" : "") . ") ORDER BY t.doc_date, t.id"), "left_now"));
+						$old = array_values(array_filter($old, function ($left) { return $left > 0; })); $new = array(); foreach (erp_held_deposit_rows(array(3, 4), $side, $day) as $row) { if ($row["account_id"] === $account) { $new[] = $row["left"]; } }
+						if ($old !== $new) { $wrong[] = "$step, held on $day: " . json_encode(array($old, $new)); } } } }
+				$list = db_items("SELECT id, " . erp_held_deposit_position_sql("erp_accounts.id") . " AS now, " . old_held_position_sql("erp_accounts.id") . " AS old FROM erp_accounts ORDER BY id");
+				foreach ($list as $row) { if ((int) $row["now"] !== (int) $row["old"]) { $wrong[] = "$step, list: " . json_encode($row); } }
+				$parts += count(erp_held_deposit_differences_by_account());
+			};
+			$dollars = array("currency" => "USD", "cash_account_id" => 3); $home = array("currency" => BASE_CURRENCY_CODE, "exchange_rate" => 1);
+			$one = $took(10000, 163.417, 58); $two = $took(7000, 41.33337, 50); $three = deposit(3, 9000, 45, array("exchange_rate" => 31.7717) + $dollars); $four = deposit(3, 25000, 44, $home); $same("taken");
+			$gave($one, 3333, 171.093, 36); $same("a part"); $gave($two, 7000, 39.1, 35); $same("a whole one");
+			// 100.00 less 20.00 of tax withheld, and 15.00 of it returned.
+			$rent(60, 8000, 160.2, 34); erp_tx_begin(); erp_account_post(array("account_id" => 3, "doc_date" => day(30), "kind" => "return", "direction" => "credit", "amount" => 1500, "currency" => "EUR", "exchange_rate" => 160.2, "amount_base" => 240300, "doc_type" => "return", "doc_id" => 61)); erp_tx_commit(); $same("a return");
+			$must(erp_held_deposit_set_against($one, 60, 2000)); $same("set against"); $gave($one, 4667, 158.309, 20); $same("all of it"); 
+			$GLOBALS["rate"] = 29.123; $back = back($three, 4000, array("cash_account_id" => 3, "doc_date" => day(18))); $rest = back($three, 5000, array("cash_account_id" => 3, "doc_date" => day(15))); $same("dollars");
+			$must(erp_receipt_cancel($rest["cash_id"], "wrong", 1)); $same("one cancelled"); $free($one, 60); $same("taken off again"); $GLOBALS["rate"] = 0; back($four, 10000, array("doc_date" => day(8))); $same("home money");
+			$settles = false; $pay(4500, 162, 2); $old(); $same("an old difference");
+			$answers = array($wrong, $seen > 100, $parts > 5);', $base);
+
+		if ($run === null) {
+			return;
+		}
+
+		pg_assert_same(array(array(), true, true), $run, $base);
+	}
+}
+
+// Whatever the number of deposits, their figure asks the same few questions.
+function test_erp_held_deposit_read_once_however_many()
+{
+	$run = erp_held_deposit_test_answers(ERP_HELD_DEPOSIT_TEST_POSITIONS . '
+		$count = function ($what) { $GLOBALS["asked"] = array(); $what(); return count($GLOBALS["asked"]); };
+		$readings = function () use ($count) { return array($count(function () { erp_held_deposit_position(3); }), $count(function () { erp_held_deposit_position_sql("erp_accounts.id"); }), $count(function () { erp_held_deposit_statement(erp_account_statement(3), 3); })); };
+		$gave($took(1000, 40, 50), 1000, 41, 49); $answers[] = $readings();
+		for ($n = 0; $n < 12; $n++) { $gave($took(1000, 40, 40 - $n), 1000, 42 + $n, 40 - $n); } $answers[] = $readings();');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same($run[0], $run[1]);
 }
