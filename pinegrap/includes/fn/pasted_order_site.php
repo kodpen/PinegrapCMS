@@ -211,11 +211,11 @@ function pg_pasted_site_rest(array $state, array $refused)
 function pg_pasted_site_post($page_id, $next_page_id)
 {
     $page_id = (int) $page_id;
-    $widget = pg_sw_page_widget($page_id, 'order_form', function ($cfg) {
-        return !empty($cfg['order_list']);
-    });
+    // The form names its widget, which may stand inside another component.
+    $widget_id = is_string($_POST['pg_widget_id'] ?? null) ? (int) $_POST['pg_widget_id'] : 0;
+    $cfg = pg_sw_widget_cfg($widget_id, 'order_form');
 
-    if (!$widget) {
+    if (empty($cfg['order_list'])) {
         pg_page_not_found();
     }
 
@@ -227,8 +227,8 @@ function pg_pasted_site_post($page_id, $next_page_id)
     // Cut only so that the session never holds more than the reader refuses.
     $text = mb_strcut(pg_pasted_list_clean($_POST['order_list'] ?? ''), 0, PG_PASTED_LIST_BYTES + 1, 'UTF-8');
     $kept = array('text' => $text, 'read' => false, 'error' => '', 'notice' => '', 'added' => false, 'last' => $last, 'ship_to' => $posted('ship_to'), 'add_name' => $posted('add_name'));
-    $back = function () use ($page_id, $widget) {
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($page_id)) . '#pg-order-list-' . (int) $widget['id']);
+    $back = function () use ($page_id, $widget_id) {
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($page_id)) . '#pg-order-list-' . $widget_id);
         exit();
     };
 
@@ -358,6 +358,7 @@ function pg_pasted_site_box_html($page_id, $widget_id, $text, $state, $error, $n
     $id = 'pg-order-list-' . (int) $widget_id;
     $html = '<form action="' . h(_pg_acct_software_path() . '/order_form.php') . '" method="post" class="pg-order-list mt-4">' . get_token_field()
         . '<input type="hidden" name="page_id" value="' . (int) $page_id . '"><input type="hidden" name="require_cookies" value="true">'
+        . '<input type="hidden" name="pg_widget_id" value="' . (int) $widget_id . '">'
         . '<div id="' . $id . '" tabindex="-1" style="outline:0">';
 
     if ($error !== '') {

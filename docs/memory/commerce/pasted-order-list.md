@@ -20,7 +20,7 @@ module: pasted_order_list, pasted_order_site
 - A first line without a digit whose code is unknown is a heading: left out, and said so. The same product twice is added up. At most 500 lines, 250 characters a line.
 
 ## What does the box of the Order Form widget do?
-- Setting `order_list` ("Order by a list of codes"), off when missing. It draws a form of its own under the widget, posts to `order_form.php`, works without scripts; the handler asks the switch again. A classic Order Form page has no such setting: that needs a column.
+- Setting `order_list` ("Order by a list of codes"), off when missing. It draws a form of its own under the widget, posts to `order_form.php`, works without scripts; the form names its widget (`pg_widget_id`) and the handler asks the switch again. A classic Order Form page has no such setting: that needs a column.
 - It finds every product the visitor may see in the shop, not only the widget's group. Switched off, in no group that is on, or closed to the visitor (`products-of-a-private-page.md`): the words of an unknown code.
 - "Check the list" reads back; "Add to cart" takes only what was read back (`order_list_key`), else the list is read again. The right lines go in, the wrong ones stay in the box. Pressed twice within 10 seconds: added once.
 - Refused as when added by hand: stock, a pre-order's limit, too many forms or gift cards on a line. Minimum and maximum are settled by the cart with its notice; product forms are asked there.

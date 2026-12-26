@@ -59,6 +59,7 @@ function test_pasted_site_box()
 	pg_assert_contains('name="submit_list_read"', $html);
 	pg_assert_same(false, strpos($html, 'submit_list_add'), 'nothing to add before the list is read');
 	pg_assert_contains('method="post"', $html);
+	pg_assert_contains('name="pg_widget_id" value="7"', $html);
 	pg_assert_contains('<label class="form-label" for="pg-order-list-7-text">', $html);
 	pg_assert_contains('aria-describedby="pg-order-list-7-help"', $html);
 
@@ -90,7 +91,8 @@ function test_pasted_site_is_off_unless_switched_on()
 	pg_assert_true($at > strpos($handler, 'validate_token_field();'), 'and the token');
 
 	$post = pg_test_function_source('pg_pasted_site_post');
-	pg_assert_contains("!empty(\$cfg['order_list'])", $post);
+	pg_assert_contains("empty(\$cfg['order_list'])", $post);
+	pg_assert_contains("pg_sw_widget_cfg(\$widget_id, 'order_form')", $post, 'also for a form inside another component');
 	pg_assert_same(false, strpos($post, '$_GET') || strpos($post, '$_REQUEST'));
 	pg_assert_true(strpos($post, 'pg_visitor_write_throttled(') < strpos($post, 'pg_pasted_site_read('), 'counted before it is read');
 }
