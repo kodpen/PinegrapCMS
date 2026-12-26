@@ -72,3 +72,42 @@ function pg_order_gave_sql($table = 'orders')
 {
     return pg_schema_has('orders', 'follows_kind') ? " AND (SUBSTR(" . $table . ".follows_kind, 1, 7) <> 'resend_')" : '';
 }
+
+/**
+ * Whether a refunded return only records a refund made elsewhere, in SQL: it
+ * gave no money back and its worth paid no exchange order. The order
+ * screen's refund by lines may name the units of such a return too; those of
+ * an exchanged one are its own.
+ *
+ * @param string $table order_returns' name or alias in the query
+ * @return string for a site that has order_returns.refund_amount
+ */
+function pg_return_only_recorded_sql($table = 'order_returns')
+{
+    return "(" . $table . ".refund_amount = 0" . (pg_schema_has('order_returns', 'exchange_order_id') ? " AND " . $table . ".exchange_order_id = 0" : '') . ")";
+}
+
+/**
+ * How a refund counts its units (pg_credit_points_units_taken()): 'screen'
+ * by lines on the order screen, 'recorded' for a return that only records a
+ * refund made elsewhere, 'paid' for one that gave money or was exchanged.
+ *
+ * @param array|null $return the return: id, amount (minor units); null for
+ *                           the order screen
+ * @return string
+ */
+function pg_return_refund_kind($return)
+{
+    if (!is_array($return)) {
+        return 'screen';
+    }
+
+    if ((int) ($return['amount'] ?? 0) > 0) {
+        return 'paid';
+    }
+
+    $id = (int) ($return['id'] ?? 0);
+
+    return (($id > 0) && pg_schema_has('order_returns', 'exchange_order_id')
+        && ((int) db_value("SELECT exchange_order_id FROM order_returns WHERE id = '" . $id . "'") > 0)) ? 'paid' : 'recorded';
+}

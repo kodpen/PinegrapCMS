@@ -1133,9 +1133,10 @@ function pg_credit_points_orders_counted(array $order_ids, $except_return_id = 0
             // Before the refund columns (11.0.34) a return's amount is unknown;
             // it counts as paid, which takes its points as before.
             $kept = pg_schema_has('order_returns', 'refund_amount');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
             $rows = db_items(
                 "SELECT order_returns.order_id, order_return_items.order_item_id, SUM(order_return_items.quantity) AS quantity, "
-                . ($kept ? "(order_returns.refund_amount = 0)" : "0") . " AS recorded
+                . ($kept ? pg_return_only_recorded_sql() : "0") . " AS recorded
                 FROM order_return_items
                 JOIN order_returns ON order_returns.id = order_return_items.return_id
                 WHERE order_returns.order_id IN (" . $in . ") AND order_returns.refunded_at > 0
@@ -1220,7 +1221,8 @@ function pg_credit_points_lines_refunded($order_id, array $quantities, $return =
         return $none;
     }
 
-    $kind = !is_array($return) ? 'screen' : (((int) ($return['amount'] ?? 0) > 0) ? 'paid' : 'recorded');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+    $kind = pg_return_refund_kind($return);
     $add = array();
 
     foreach ($quantities as $item_id => $quantity) {

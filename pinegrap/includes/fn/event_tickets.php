@@ -1123,7 +1123,7 @@ function pg_event_tickets_units_counted(array $lines, array $counts)
 
 /**
  * The units a refund gives back that no refund gave back before, and the
- * units refunded before it. Pure.
+ * units refunded before it.
  *
  * @param array      $lines      order_item_id, quantity
  * @param array      $counts     order item id => screen, paid, recorded: a
@@ -1137,7 +1137,8 @@ function pg_event_tickets_units_counted(array $lines, array $counts)
  */
 function pg_event_tickets_refund_units(array $lines, array $counts, array $quantities, $return = null)
 {
-    $kind = !is_array($return) ? 'screen' : (((int) ($return['amount'] ?? 0) > 0) ? 'paid' : 'recorded');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+    $kind = pg_return_refund_kind($return);
     $add = array();
 
     foreach ($quantities as $order_item_id => $quantity) {

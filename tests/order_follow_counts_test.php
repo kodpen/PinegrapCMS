@@ -203,3 +203,24 @@ function test_order_follow_counts_every_reader_asks()
 		}
 	}
 }
+
+// A return whose worth paid an exchange order gave no money back, yet its
+// units are its own, not those the order screen refunded by lines.
+function test_order_follow_counts_an_exchanged_return_counts_its_own_units()
+{
+	$run = pg_test_order_refund_rights();
+
+	if ($run === null) {
+		return;
+	}
+
+	$exchanged = $run['returned']['exchanged'];
+	$recorded = $run['returned']['recorded'];
+
+	pg_assert_same(array('paid' => 1, 'screen' => 1), $exchanged['counted']['12'], 'both units');
+	pg_assert_same(array('recorded' => 1, 'screen' => 1), $recorded['counted']['12'], 'the same unit named twice');
+	pg_assert_same(0, $exchanged['member'], 'both units\' days are taken back');
+	pg_assert_same(30, $recorded['member'], 'one unit\'s days are');
+	pg_assert_same(30, $recorded['lessons']);
+	pg_assert_true((int) $exchanged['lessons'] < 30, 'the folder closes with the second unit');
+}

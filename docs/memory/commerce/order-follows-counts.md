@@ -25,3 +25,6 @@ module: order_follow_counts
 - With 40,000 orders, 10,000 contacts and 78,000 lines no report, customer screen or product screen was slower, with no new index (measured 2026-12-26).
 
 Related: docs/memory/commerce/order-sent-again.md, docs/memory/commerce/offer-same-customer.md, docs/memory/commerce/customer-value-summary.md
+
+## Which units does an exchanged return count?
+- Its own (`pg_return_refund_kind()`, `pg_return_only_recorded_sql()`): `refund_amount` is 0 with `exchange_order_id` set, for its worth paid the new order. Without one a return of 0 only records the order screen's refund by lines, and both name the same units. Read otherwise, one unit refunded and one exchanged counted as one: points, membership days, tickets and stock of the second were never taken back.
