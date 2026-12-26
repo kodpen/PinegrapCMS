@@ -6872,6 +6872,10 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
             'css'       => $view['css'],
         );
 
+        if (pg_page_is_draft((int) $page['page_folder'])) {
+            $out['draft'] = true;
+        }
+
         // What page_details and design_details change, as it is now.
         if ($node === '') {
             $fields = pg_design_ai_page_fields($page);

@@ -1996,6 +1996,47 @@ function ws_cart_quote_ref($row, $now, $base)
 }
 
 /**
+ * The pages of a set that have a content change waiting for approval this
+ * person may read: any for who decides them (the designers), else one they
+ * made. An assistant reads them with its own tools (ai_draft_reads.php).
+ *
+ * @param array  $viewer
+ * @param string $in quoted page ids for an IN ()
+ * @return int[] page ids
+ */
+function ws_refs_pages_waiting($viewer, $in)
+{
+    if (!empty($viewer['of_request']) || ((int) ($viewer['id'] ?? 0) <= 0) || !pg_schema_has('design_proposals', 'agent')) {
+        return array();
+    }
+
+    return array_map('intval', (array) db_values("SELECT DISTINCT page_id FROM design_proposals WHERE page_id IN (" . $in . ") AND agent = 'editor' AND status = 'pending'"
+        . (((int) ($viewer['role'] ?? 3) <= 1) ? '' : " AND requested_by = '" . (int) $viewer['id'] . "'")));
+}
+
+/**
+ * The status on a page's tag for a person who may open the page: a change
+ * waits for approval, the page is a draft, or none. None for an assistant.
+ *
+ * @param array $viewer
+ * @param array $row     page_id, page_folder
+ * @param int[] $waiting ws_refs_pages_waiting()
+ * @return string
+ */
+function ws_refs_page_status($viewer, $row, $waiting)
+{
+    if (!empty($viewer['of_request'])) {
+        return '';
+    }
+
+    if (in_array((int) $row['page_id'], $waiting, true)) {
+        return lang('Waiting for approval');
+    }
+
+    return pg_page_is_draft((int) $row['page_folder']) ? lang('Draft') : '';
+}
+
+/**
  * What each tag in a set looks like to this reader.
  *
  * One query per type, however many messages the tags came from.
@@ -2242,9 +2283,12 @@ function ws_refs_resolve($viewer, $tokens)
     }
 
     if (!empty($ids['page'])) {
+        $waiting = ws_refs_pages_waiting($viewer, $in('page'));
+
         foreach ((array) db_items("SELECT page_id, page_name, page_folder FROM page WHERE page_id IN (" . $in('page') . ")") as $row) {
             if ($folder_open($row['page_folder'])) {
-                $put('page', $row['page_id'], pg_row_own_name($row['page_name'], $row['page_id']), OUTPUT_PATH . encode_url_path($row['page_name']), '', '', true, 'bi-window');
+                $put('page', $row['page_id'], pg_row_own_name($row['page_name'], $row['page_id']), OUTPUT_PATH . encode_url_path($row['page_name']), '',
+                    ws_refs_page_status($viewer, $row, $waiting), true, 'bi-window');
             } else {
                 $put('page', $row['page_id'], lang('Page'), '', '', '', false, 'bi-window');
             }

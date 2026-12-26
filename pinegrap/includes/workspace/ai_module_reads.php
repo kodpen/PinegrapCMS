@@ -549,7 +549,7 @@ function ws_ai_module_reads_memory($row, $asker, $args)
  *
  * @param array $row   ws_ai_requests row
  * @param array $asker ws_ai_viewer()
- * @param array $args  kind, id, of_id, search, status, from, to, language, limit, cursor
+ * @param array $args  kind, id, of_id, search, status, from, to, language, limit, cursor, drafts
  * @return array
  */
 function ws_ai_module_reads_read($row, $asker, $args)
@@ -640,9 +640,12 @@ function ws_ai_module_reads_read($row, $asker, $args)
 
     $route['path'] = $path['path'];
     $route['path_values'] = $path['values'];
-    $done = ws_ai_reads_run_fit(function ($query) use ($route, $effective) {
+    $run = function ($query) use ($route, $effective) {
         return ws_report_ai_route_run($route, $query, $effective);
-    }, $one ? array() : ws_ai_module_reads_query($kind, (array) $args, $params));
+    };
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_draft_reads.php');
+    $drafts = ws_ai_draft_reads_asked($row, $args);
+    $done = ws_ai_reads_run_fit($drafts ? ws_ai_draft_reads_run($run, $key, (array) $args, $asker) : $run, $one ? array() : ws_ai_module_reads_query($kind, (array) $args, $params));
 
     // A read of no record (the asker's meeting link) says the route's own
     // reason, such as not being booking staff.
@@ -660,7 +663,8 @@ function ws_ai_module_reads_read($row, $asker, $args)
 
     $body = ($key === 'booking_times') ? ws_booking_move_times_told((array) $done['body']) : (array) $done['body'];
 
-    return array('kind' => $key, 'read' => ws_ai_module_reads_answer($body));
+    return array('kind' => $key, 'read' => ws_ai_module_reads_answer($body))
+        + (($drafts || empty($args['drafts'])) ? array() : array('drafts_note' => WS_AI_DRAFT_READS_ELSEWHERE));
 }
 
 /**

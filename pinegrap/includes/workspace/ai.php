@@ -6004,6 +6004,9 @@ function ws_ai_tools($row)
     $tools = array_merge($tools, ws_ai_channel_tools($row, $tool));
     // How the everyday jobs are done whole (ai_job_recipes.php).
     $tools = ws_ai_job_recipes_told($tools, $asker);
+    // The word "drafts" on the reading tools (ai_draft_reads.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_draft_reads.php');
+    $tools = ws_ai_draft_reads_told($tools, $row);
 
     // The daily digest reads and writes its lines, nothing more
     // (digest_ai.php).

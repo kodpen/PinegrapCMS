@@ -108,6 +108,12 @@ function test_workspace_ai_reads_catalogue_matches_routes()
 			if ($kind[$field] !== '') {
 				pg_assert_true(in_array($kind[$field], $params, true), $key . ': ' . $kind[$field] . ' is a parameter of ' . $kind['list']);
 			}
+
+			// Words typed to search are refused by a parameter of true or false.
+			if (($field === 'search') && ($kind[$field] !== '')) {
+				$types = array_column($routes[$kind['list']]['params'], 'type', 'name');
+				pg_assert_true($types[$kind[$field]] !== 'bool', $key . ': ' . $kind[$field] . ' takes words');
+			}
 		}
 
 		pg_assert_same(!$paged, in_array($kind['list'], ws_ai_reads_unpaged(), true), $kind['list'] . ' is unpaged only when it takes no cursor');

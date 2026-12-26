@@ -710,6 +710,13 @@ function ws_talk_told_turns($asker, $channel, $before = 0)
         }
     }
 
+    // The Studio's proposals under those answers, for who may use it now.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_draft_reads.php');
+
+    foreach (ws_ai_draft_reads_proposals_told($asker, $answers, array_filter(array_map('intval', array_column($requests, 'reply_message_id', 'id')))) as $answer => $proposed) {
+        $cards[$answer] = array_merge($cards[$answer] ?? array(), $proposed);
+    }
+
     $turns = ws_talk_turns($rows, $person, $requests, $cards);
 
     return ((int) $before > 0) ? array_values(array_filter($turns, function ($turn) use ($before) {
