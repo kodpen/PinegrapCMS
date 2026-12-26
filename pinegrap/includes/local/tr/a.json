@@ -9955,6 +9955,7 @@
     "At least one tool is on.": "En az bir araç açık.",
     "At least six months on every used car, honoured in our own workshop.": "Her ikinci el araçta en az altı ay; kendi servisimizde karşılanır.",
     "At least six months, twelve on most cars, honoured in our own workshop. The car's page states it.": "En az altı ay, çoğu araçta on iki ay; kendi servisimizde karşılanır. Aracın sayfasında yazar.",
+    "At least {var:1}": "En az {var:1}",
     "At most": "En fazla",
     "At most 1 device per account": "Hesap başına en çok 1 cihaz",
     "At most 100 cards are created per order line, whatever the quantity.": "Adet ne olursa olsun sipariş satırı başına en fazla 100 kart üretilir.",

@@ -2450,6 +2450,7 @@ function get_system_status_checks()
         'Object Storage'           => 'Storage',
         'Detail Date Filters'      => 'Date filters',
         'Regions of Closed Pages'  => 'Closed pages',
+        'Workspace Memory'         => 'Memory',
         'Canvas Drawing'           => 'Canvas',
         'Unlisted Proxy'           => 'Proxy',
         'Payment Mode'             => 'Payments',
@@ -2507,6 +2508,7 @@ function get_system_status_checks()
         'Object Storage',
         'Detail Date Filters',
         'Regions of Closed Pages',
+        'Workspace Memory',
         'Unlisted Proxy',
         'Payment Mode',
         'Tax Zone',
@@ -5537,6 +5539,32 @@ function get_system_status_checks()
             '',
             $closed_regions['rows']
         );
+    }
+
+    // Workspace memory records that hold what memory does not keep
+    // (includes/fn/memory_secret_status.php)
+    //
+    // Reported, not scored, and only numbers: neither a record's title nor
+    // whose it is. Nothing here changes a record.
+    if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/memory_secret_status.php');
+
+        $memory_secrets = pg_memory_secret_status();
+
+        if ($memory_secrets !== null) {
+            $output .= $makeIcon(
+                'bi-journal-x',
+                'fg-warning',
+                'Workspace Memory',
+                'These memory records hold something that looks like a password, a key, a card number, or in a shared memory an e-mail address or a phone number. They stay readable, and the next change of their words is saved only without it. Take it out, and change a password that stood there.',
+                $memory_secrets['more']
+                    ? lang(array('string' => 'At least {var:1}', 'vars' => pg_format_number($memory_secrets['count'], 0)))
+                    : lang(array('string' => '{var:1} records', 'vars' => pg_format_number($memory_secrets['count'], 0))),
+                '',
+                $memory_secrets['rows']
+            );
+        }
     }
 
     // The fallback carrier, when the site names one.

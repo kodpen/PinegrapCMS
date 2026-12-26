@@ -8329,6 +8329,7 @@ function api_error_catalogue() {
 
 		'tables_unanswered'        => array(422, 'The account has Data tables the call does not hand over or delete, or deletes ones others use without tables_delete_used, or tables_to is nobody who may get them. errors names each table; nothing was deleted.'),
 		'validation_failed'        => array(422, 'A parameter is missing, the wrong type or out of range. The field is named in the answer.'),
+		'memory_not_kept'          => array(422, 'The memory entry holds something memory does not keep; kind says what: password, key, private_key, card, email or phone. Take it out and send the entry again. The value is never repeated.'),
 		'booking_staff'            => array(422, 'The booking cannot be with that staff member: they take no bookings, do not give its service, or the caller may not hand it over. GET /bookings/slots with booking lists who it may go to.'),
 		'limit_reached'            => array(422, 'The assistant job has made as many changes as its flow box allows. Propose nothing more.'),
 		'ship_to_required'         => array(422, 'The goods of the order go to several addresses and each takes delivery notes of its own. Send ship_to_id, one of the shipments of GET /orders/{id}.'),

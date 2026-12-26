@@ -36,7 +36,7 @@ function ws_memory_api_routes()
 {
     $id = array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true);
     $who = ' An application key or an OAuth connection writes as the application, a team devices session (POST /auth/login) as the person.';
-    $errors = ' A refused value answers 422 validation_failed naming the field; a channel the owner may not post in 403 forbidden; the database not updated yet 503 service_unavailable.';
+    $errors = ' A refused value answers 422 validation_failed naming the field; a password, a token or key, a card number, an e-mail address or a phone number in any field 422 memory_not_kept with kind (password, key, private_key, card, email, phone); a channel the owner may not post in 403 forbidden; the database not updated yet 503 service_unavailable.';
     $search = array(
         array('name' => 'search', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'Words that must all be in an entry\'s title, text or tags (a "quoted phrase" is one word). The hits come 50 a page, each with snippet, the text around its first word; page with next_cursor.'),
         array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor of the previous page of a search. Left out on the first call.'),
@@ -130,7 +130,7 @@ function ws_memory_api_routes()
             'status'      => 201,
             'returns'     => 'WorkspaceMemoryEntry',
             'summary'     => 'Write an entry into the general memory',
-            'description' => 'Adds an entry to the general memory the agent channels share, for an owner who may post in an agent channel: what every agent channel should keep knowing, filed under a project. Something only one channel needs goes into that channel\'s memory (POST /workspace/channels/{id}/memory). Keep one topic per entry and a title that says it. A refused value: 422 validation_failed naming the field; a channel the owner may not post in: 403; database not updated: 503.',
+            'description' => 'Adds an entry to the general memory the agent channels share, for an owner who may post in an agent channel: what every agent channel should keep knowing, filed under a project. Something only one channel needs goes into that channel\'s memory (POST /workspace/channels/{id}/memory). Keep one topic per entry and a title that says it. Memory keeps no password, token, key, card number, e-mail address or phone number: 422 memory_not_kept with kind (password, key, private_key, card, email, phone). Any other refused value: 422 validation_failed naming the field; a channel the owner may not post in: 403; database not updated: 503.',
             'details'     => trim($who . $errors),
             'params'      => array_map(function ($field) {
                 return ($field['name'] === 'title') ? $field + array('required' => true) : $field;
@@ -146,7 +146,7 @@ function ws_memory_api_routes()
             'dry_run'     => true,
             'returns'     => 'WorkspaceMemoryEntry',
             'summary'     => 'Move a channel\'s memory entry to the general memory',
-            'description' => 'Moves an entry of an agent channel\'s memory into the general memory the agent channels share, with its id, project, tags and text: every agent channel\'s brief then lists it. The owner must be able to post in the channel and in an agent channel. 422 validation_failed for an entry already general or of a channel that is no agent channel; 403 forbidden otherwise; 503 service_unavailable before the database update.',
+            'description' => 'Moves an entry of an agent channel\'s memory into the general memory the agent channels share, with its id, project, tags and text: every agent channel\'s brief then lists it. The owner must be able to post in the channel and in an agent channel. 422 validation_failed for an entry already general or of a channel that is no agent channel; 422 memory_not_kept with kind (password, key, private_key, card, email, phone) for one that holds what memory does not keep; 403 forbidden otherwise; 503 service_unavailable before the database update.',
             'details'     => trim($who),
             'params'      => array($id),
         ),
@@ -173,7 +173,7 @@ function ws_memory_api_routes()
             'status'      => 201,
             'returns'     => 'WorkspaceMemoryEntry',
             'summary'     => 'Write an entry into a channel\'s memory',
-            'description' => 'Adds an entry to the memory of a channel the owner of the application may post in: something the members and the agents of the channel should keep knowing, such as a rule of the channel, a fact, a link or a state of work. Keep one topic per entry and a title that says it: agents see only the titles and tags until they read an entry. A refused value: 422 validation_failed naming the field; a channel the owner may not post in: 403; database not updated: 503.',
+            'description' => 'Adds an entry to the memory of a channel the owner of the application may post in: something the members and the agents of the channel should keep knowing, such as a rule of the channel, a fact, a link or a state of work. Keep one topic per entry and a title that says it: agents see only the titles and tags until they read an entry. Memory keeps no password, token, key, card number, e-mail address or phone number: 422 memory_not_kept with kind (password, key, private_key, card, email, phone). Any other refused value: 422 validation_failed naming the field; a channel the owner may not post in: 403; database not updated: 503.',
             'details'     => trim($who . $errors),
             'params'      => array_merge(array($id), array_map(function ($field) {
                 return ($field['name'] === 'title') ? $field + array('required' => true) : $field;
@@ -393,10 +393,28 @@ function ws_api_memory_checked($viewer, $channel, $params, $current = null)
             api_fail(403, 'forbidden', $check['error']);
         }
 
+        ws_api_memory_secret_refused($check);
+
         api_fail(422, 'validation_failed', $check['error'], ($check['field'] !== '') ? $check['field'] : null);
     }
 
     return $check['values'];
+}
+
+/**
+ * Answers a write that holds what a memory does not keep: 422
+ * memory_not_kept with its kind, never the value. Returns for any other check.
+ *
+ * @param array $check ws_memory_check() or ws_memory_move_check()
+ * @return void
+ */
+function ws_api_memory_secret_refused($check)
+{
+    if ((string) ($check['secret'] ?? '') === '') {
+        return;
+    }
+
+    api_fail(422, 'memory_not_kept', $check['error'], (string) ($check['field'] ?? '') ?: 'id', null, null, array('kind' => $check['secret']));
 }
 
 function ws_api_memory_list($params)
@@ -536,6 +554,8 @@ function ws_api_memory_move_general($params)
         if ($check['unavailable']) {
             api_fail(503, 'service_unavailable', $check['error']);
         }
+
+        ws_api_memory_secret_refused($check);
 
         api_fail_validation($check['error'], 'id');
     }

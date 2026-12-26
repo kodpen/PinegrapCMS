@@ -5,7 +5,7 @@ description: A channel's memory (ws_channel_memory) and the decision mark by a p
 
 ## What holds a channel's memory?
 - `ws_channel_memory` (step 11.0.173, `upgrade_2026_11_0_ws_channel_memory()`): title (150), text (4000), tags (comma list, lower case, at most 10 of 32 characters: `ws_memory_tags()`), pinned, `expires_at` (0 never), `author_kind`/`author_id` and `updated_by_kind`/`updated_by_id` (`user` or `app`, the same pair as `ws_messages.sender_kind`/`sender_id`). Every channel has one, an agent channel or not; a discussion's rows go with it in `ws_threads_purge()`.
-- Read with `ws_memory_ready()` first. Checks: `ws_memory_check()` (panel and API share it; fields left out keep their value; an unchanged past expiry is not refused again) over the pure `ws_memory_entry_fault()`. Writes `ws_memory_save()`, `ws_memory_delete()`. Who may: `channel-memory-kinds.md`.
+- Read with `ws_memory_ready()` first. Checks: `ws_memory_check()` (panel and API share it; fields left out keep their value; an unchanged past expiry is not refused again) over the pure `ws_memory_entry_fault()`. What it never stores: `channel-memory-secrets.md`. Writes `ws_memory_save()`, `ws_memory_delete()`. Who may: `channel-memory-kinds.md`.
 - Architect (2026-11-26, agent channel request 3063): an update that changes nothing writes nothing; `updated_at`/`updated_by_*` stay and the route answers 200 with the entry as it stands, no "unchanged" field (`channel-memory-note.md`).
 - `ws_memory_sweep()` (`workspace_recurring_job.php`) deletes entries expired 30 days ago and those of gone channels.
 

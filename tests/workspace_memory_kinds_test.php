@@ -172,6 +172,8 @@ function test_workspace_memory_kinds_every_query_asks_whose()
 			$asked = (strpos($query, 'ws_memory_shared_sql(') !== false)
 				|| (strpos($query, "\$filter['sql']") !== false)
 				|| preg_match('/WHERE id (=|IN)/', $query)
+				// System Status counts everybody's records and shows numbers alone.
+				|| ((basename($file) === 'memory_secret_status.php') && (strpos($query, 'ws_channel_memory ORDER BY id DESC LIMIT') !== false))
 				// The sweep deletes by expiry and gone channel alone, and a
 				// deleted discussion's rows by its own channel id.
 				|| (strpos($query, 'm.expires_at <') !== false)

@@ -1076,12 +1076,13 @@ function ws_memory_write_refusal($kind)
  * @param array      $input   title, text, tags (a list or one text), pinned, expires_at (0 never), project
  * @param array|null $current the entry changed, null for a new one
  * @return array ok, error, field, forbidden, values (title, text, tags as text,
- *               pinned, expires_at, project; user_id too for a person's own)
+ *               pinned, expires_at, project; user_id too for a person's own),
+ *               secret (the kind of thing refused, ws_memory_secret_kind(), '' for none)
  */
 function ws_memory_check($viewer, $channel, $input, $current = null)
 {
-    $fail = function ($error, $field = '', $forbidden = false) {
-        return array('ok' => false, 'error' => $error, 'field' => $field, 'forbidden' => $forbidden, 'values' => array());
+    $fail = function ($error, $field = '', $forbidden = false, $secret = '') {
+        return array('ok' => false, 'error' => $error, 'field' => $field, 'forbidden' => $forbidden, 'values' => array(), 'secret' => $secret);
     };
 
     if (!ws_memory_ready()) {
@@ -1137,6 +1138,18 @@ function ws_memory_check($viewer, $channel, $input, $current = null)
         return $fail($fault['error'], $fault['field']);
     }
 
+    // Pinning an entry stored before this check, or giving it an expiry,
+    // writes none of its words anew.
+    if (!$current || ws_memory_words_changed($current, $entry)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/memory_secrets.php');
+
+        $secret = ws_memory_secret_fault($entry, $kind === 'person');
+
+        if ($secret) {
+            return $fail($secret['error'], $secret['field'], false, $secret['kind']);
+        }
+    }
+
     $entry['tags'] = implode(',', $entry['tags']);
     $entry['pinned'] = (int) (bool) $pick('pinned', 0);
 
@@ -1146,7 +1159,22 @@ function ws_memory_check($viewer, $channel, $input, $current = null)
         $entry['user_id'] = (int) $channel['user_id'];
     }
 
-    return array('ok' => true, 'error' => '', 'field' => '', 'forbidden' => false, 'values' => $entry);
+    return array('ok' => true, 'error' => '', 'field' => '', 'forbidden' => false, 'values' => $entry, 'secret' => '');
+}
+
+/**
+ * Whether a write changes an entry's title, text, tags or project. Pure.
+ *
+ * @param array $row   ws_channel_memory
+ * @param array $entry title, text, tags (ws_memory_tags() form), project
+ * @return bool
+ */
+function ws_memory_words_changed($row, $entry)
+{
+    return ((string) ($row['title'] ?? '') !== $entry['title'])
+        || (trim(str_replace("\r\n", "\n", (string) ($row['text'] ?? ''))) !== $entry['text'])
+        || (ws_memory_tags((string) ($row['tags'] ?? '')) !== $entry['tags'])
+        || (ws_memory_project($row['project'] ?? '') !== $entry['project']);
 }
 
 /**
@@ -1339,18 +1367,35 @@ function ws_memory_move_fault($row, $channel, $can_post, $can_general)
  *
  * @param array $viewer
  * @param array $row ws_channel_memory
- * @return array ok, error, forbidden, unavailable (the database not updated yet)
+ * @return array ok, error, forbidden, unavailable (the database not updated
+ *               yet), secret (as ws_memory_check())
  */
 function ws_memory_move_check($viewer, $row)
 {
     if (!ws_memory_project_ready() || !function_exists('ws_agent_channel_ready') || !ws_agent_channel_ready()) {
-        return array('ok' => false, 'error' => lang('The database has to be updated first.'), 'forbidden' => false, 'unavailable' => true);
+        return array('ok' => false, 'error' => lang('The database has to be updated first.'), 'forbidden' => false, 'unavailable' => true, 'secret' => '');
     }
 
     $channel = (ws_memory_kind($row) === 'channel') ? ws_channel($row['channel_id']) : null;
     $fault = ws_memory_move_fault($row, $channel, is_array($channel) && ws_can_post_channel($viewer, $channel), ws_memory_can_write($viewer, ws_memory_general_channel()));
 
-    return $fault ? array('ok' => false, 'unavailable' => false) + $fault : array('ok' => true, 'error' => '', 'forbidden' => false, 'unavailable' => false);
+    if ($fault) {
+        return array('ok' => false, 'unavailable' => false, 'secret' => '') + $fault;
+    }
+
+    // An entry stored before the check does not reach more readers with what
+    // no memory keeps.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/memory_secrets.php');
+
+    $secret = ws_memory_secret_fault($row, false);
+
+    return array(
+        'ok'          => !$secret,
+        'error'       => $secret ? $secret['error'] : '',
+        'forbidden'   => false,
+        'unavailable' => false,
+        'secret'      => $secret ? $secret['kind'] : '',
+    );
 }
 
 /**
