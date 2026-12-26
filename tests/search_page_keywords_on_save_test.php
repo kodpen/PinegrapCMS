@@ -5,7 +5,8 @@
  * Tests for the tag cloud rows a search results page that also searches the
  * shop keeps (includes/fn/seo.php): which keyword and membership rows a
  * build writes and in which order, what taking a page down leaves for the
- * other pages, and that the number of statements does not follow the number
+ * other pages, that a member is listed once however often a page is built
+ * and older repeats change nothing, and that the number of statements does not follow the number
  * of products. Every save of a product group runs both.
  *
  * @author      Erdal Güral (Kodpen)
@@ -63,6 +64,7 @@ function test_search_page_keywords_build_writes_each_item_once_in_order()
 		'100 product 13',
 		'100 product 14',
 		'100 product 15',
+		'100 product 0',
 	), $out['built']['members'], 'membership');
 }
 
@@ -74,9 +76,29 @@ function test_search_page_keywords_second_page_shares_the_keywords()
 
 	pg_assert_same($out['built']['keywords'], $out['second_page']['keywords'], 'no keyword is written twice');
 	pg_assert_same(
-		array('200 product_group 4', '200 product 12', '200 product 14', '200 product 15'),
-		array_slice($out['second_page']['members'], 6),
+		array('200 product_group 4', '200 product 12', '200 product 14', '200 product 15', '200 product 0'),
+		array_slice($out['second_page']['members'], 7),
 		'the second page has its own membership');
+}
+
+function test_search_page_keywords_a_second_build_repeats_nothing()
+{
+	if (!($out = search_page_keywords_on_save_test_run())) {
+		return;
+	}
+
+	pg_assert_same($out['second_page'], $out['built_again'], 'a page built twice in one save has each member once');
+}
+
+function test_search_page_keywords_repeats_of_earlier_saves_read_the_same()
+{
+	if (!($out = search_page_keywords_on_save_test_run())) {
+		return;
+	}
+
+	pg_assert_same('hat', (string) $out['cloud'][0]['keyword'], 'the word used most comes first');
+	pg_assert_same(2, (int) $out['cloud'][0]['count'], 'and is counted once for each item');
+	pg_assert_same($out['cloud'], $out['cloud_of_repeats'], 'repeated membership rows change no count');
 }
 
 function test_search_page_keywords_taking_down_leaves_what_another_page_lists()
@@ -94,7 +116,7 @@ function test_search_page_keywords_taking_down_leaves_what_another_page_lists()
 		'product 15 hat',
 		"product 15 it's",
 	), $out['first_down']['keywords'], 'only what the first page listed alone goes');
-	pg_assert_same(array_slice($out['second_page']['members'], 6), $out['first_down']['members'], 'the other page stays');
+	pg_assert_same(array_slice($out['second_page']['members'], 7), $out['first_down']['members'], 'the other page stays');
 	pg_assert_same(array('page 11 page word'), $out['both_down']['keywords'], 'the pages\' own keywords stay');
 	pg_assert_same(array(), $out['both_down']['members'], 'no membership is left');
 	pg_assert_same(array('statements' => 1, 'same' => true), $out['no_search_page'], 'a page without rows is one read');

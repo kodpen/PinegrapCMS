@@ -6475,12 +6475,20 @@ function update_tag_cloud_keywords_for_search_results_page_product_group($page_i
     while ($row = mysqli_fetch_assoc($result)) {
         $stored_keywords[$row['item_type'] . ' ' . $row['item_id']][] = $row['keyword'];
     }
+    // The page's members so far: a save may build a page more than once (for
+    // the group and for its parent), and an item is a member of it once.
     $listed_items = array();
+    $query = "SELECT DISTINCT item_id, item_type FROM tag_cloud_keywords_xref WHERE search_results_page_id = ?";
+    $result = db_q($query, array((string) $page_id)) or output_error(lang('Query failed.'));
+    while ($row = mysqli_fetch_assoc($result)) {
+        $listed_items[$row['item_type'] . ' ' . $row['item_id']] = true;
+    }
     $keyword_rows = array();
     $xref_rows = array();
     // loop through each item to add it's keywords to the tag cloud
     foreach ($items as $item) {
-        $item_key = $item['type'] . ' ' . $item['id'];
+        // a membership row whose product is gone has no id and is stored under 0
+        $item_key = $item['type'] . ' ' . (int) $item['id'];
         // trim the keywords and remove duplicates
         $item_keywords = array_unique(array_map('trim', explode(',', (string) $item['keywords'])));
         // A disabled product offers no keywords; its xref row below stays, so
@@ -6503,7 +6511,7 @@ function update_tag_cloud_keywords_for_search_results_page_product_group($page_i
         // a product listed in several groups has one membership row
         if (!isset($listed_items[$item_key])) {
             $listed_items[$item_key] = true;
-            $xref_rows[] = array($page_id, $item['id'], $item['type']);
+            $xref_rows[] = array($page_id, (int) $item['id'], $item['type']);
         }
     }
     pg_tag_cloud_insert_rows('tag_cloud_keywords', array('keyword', 'item_id', 'item_type'), $keyword_rows);
