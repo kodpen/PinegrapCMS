@@ -15428,6 +15428,9 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
 
     log_activity($cancel_line);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    pg_order_freed_return_log($order_id, $order_log_number);
+
     // ── Cancel the subscriptions the order started ─────────────────────
     // Before the payment is voided, so a slow payment service there cannot
     // keep the card from being let go. One that could not be cancelled (a

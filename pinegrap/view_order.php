@@ -2588,6 +2588,13 @@ if (!$_POST) {
                 <div>' . $restore_refused_note . '</div>
             </div>';
     }
+
+    // The return a cancelled exchange order was paid by is free again.
+    if ($status === 'cancelled') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+        $output_refund_banner .= pg_order_freed_return_html($id);
+    }
+
     if ($status != 'cancelled' && $status != 'incomplete') {
 
         // The decision process_order_cancellation() makes when this window

@@ -333,3 +333,59 @@ function pg_order_short_text(array $order, $text, $amount = null)
         ? lang(array('string' => 'Awaiting {var:1} (exchange difference)', 'vars' => array($money)))
         : lang(array('string' => 'Awaiting {var:1} (gift cards)', 'vars' => array($money)));
 }
+
+/**
+ * The return a cancelled exchange order set free: it still names the order,
+ * and can be refunded or exchanged again.
+ *
+ * @param int $order_id
+ * @return int the return's id, 0 when there is none
+ */
+function pg_order_freed_return($order_id)
+{
+    if (!pg_order_return_paid_ready() || !pg_schema_has('order_returns', 'exchange_order_id')) {
+        return 0;
+    }
+
+    return (int) db_value("SELECT r.id FROM order_returns r INNER JOIN orders o ON o.id = r.exchange_order_id
+        WHERE (o.id = '" . (int) $order_id . "') AND (o.status = 'cancelled') AND (o.follows_kind = 'exchange') LIMIT 1");
+}
+
+/**
+ * What a cancelled exchange order says of that return, with its link.
+ *
+ * @param int $order_id
+ * @return string HTML, '' when there is none
+ */
+function pg_order_freed_return_html($order_id)
+{
+    $return_id = pg_order_freed_return($order_id);
+
+    if ($return_id <= 0) {
+        return '';
+    }
+
+    return '<div class="alert theme-info d-flex align-items-center gap-3 pg-print-none" role="alert">
+                <i class="bi bi-info-circle" aria-hidden="true"></i>
+                <div>' . lang(array(
+                    'string' => 'Return {var:1} paid for this order. As the order is cancelled, that return can be refunded or exchanged again.',
+                    'vars'   => array('<a href="view_return.php?id=' . $return_id . '">#' . $return_id . '</a>'))) . '</div>
+            </div>';
+}
+
+/**
+ * The site log's line of it, written when the order is cancelled.
+ *
+ * @param int    $order_id
+ * @param string $number   pg_order_log_number()
+ */
+function pg_order_freed_return_log($order_id, $number)
+{
+    $return_id = pg_order_freed_return($order_id);
+
+    if ($return_id > 0) {
+        log_activity(pg_log_lang(array(
+            'string' => 'Return #{var:1} can be refunded or exchanged again: its exchange order (#{var:2}) was cancelled.',
+            'vars'   => array($return_id, $number))));
+    }
+}
