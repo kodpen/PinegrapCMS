@@ -66,10 +66,10 @@ function test_commerce_lists_names_shipping_marks_read_yes()
 
 function test_commerce_lists_names_orders_for_contact_view_button()
 {
-	$source = commerce_lists_names_source('view_orders_for_contact.php');
+	$source = commerce_lists_names_source('includes/fn/contact_order_list.php');
 
 	// The order number is the row's link to the order (no Edit button).
-	pg_assert_contains("<a href=\"view_order.php?id=' . \$order_id . '&amp;send_to=' . h(urlencode(REQUEST_URL)) . '\" data-pg-open>", $source);
+	pg_assert_contains("<a href=\"view_order.php?id=' . \$order_id . '&amp;send_to=' . h(urlencode(\$back)) . '\" data-pg-open>", $source);
 	pg_assert_true(strpos($source, "title=\"' . lang('Edit') . '\"") === false, 'row button titled Edit');
 }
 

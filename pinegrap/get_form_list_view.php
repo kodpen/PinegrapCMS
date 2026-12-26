@@ -3007,8 +3007,9 @@ function get_form_list_view($properties) {
         // prepare the limit clause
         $sql_limit = "LIMIT " . $start . ", " . $number_of_results_for_this_page;
         
-        // get submitted forms
-        $forms = db_items(
+        // get submitted forms; with none counted the same search is not run a
+        // second time, which reads every record when no LIMIT stops it early
+        $forms = ($number_of_results == 0) ? array() : db_items(
             "SELECT
                 " . $sql_select . "
             FROM forms
