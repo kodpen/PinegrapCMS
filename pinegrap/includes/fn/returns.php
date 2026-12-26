@@ -1742,6 +1742,24 @@ function pg_return_load($return_id)
 }
 
 /**
+ * Return rows with what their exchange orders say (pg_return_exchange_rows()),
+ * unread where none of them has one.
+ *
+ * @param array $returns order_returns rows
+ * @return array the rows, their keys kept
+ */
+function pg_return_rows_exchanged($returns)
+{
+    if (!array_filter(array_column((array) $returns, 'exchange_order_id'))) {
+        return $returns;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange_order.php');
+
+    return pg_return_exchange_rows($returns);
+}
+
+/**
  * The returns of an order, newest first, each with its lines.
  *
  * @param int $order_id
@@ -2643,7 +2661,7 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
     $order_open = pg_return_refund_order_open((string) ($order['status'] ?? ''));
     $payment = null;
 
-    foreach (pg_returns_of_order($order_id) as $return) {
+    foreach (pg_return_rows_exchanged(pg_returns_of_order($order_id)) as $return) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
         $return['items'] = pg_return_tickets_lines(pg_return_pieces_lines($return['items']), 0, false);
 
@@ -2673,6 +2691,11 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
             $state = pg_return_delivery_state($order_id, $return['ship_to_id']);
             $shipping = pg_return_shipping_of($return, $state ? $state['window'] : null);
             $shown['shipping'] = pg_return_shipping_text($shipping['payer'], $shipping['carrier']);
+        }
+
+        if ((int) ($return['exchange_order_id'] ?? 0) > 0) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_names.php');
+            $shown = pg_return_exchange_shown($shown, $return, $order);
         }
 
         // A cancelled order's money went back with the cancellation: no
@@ -3203,6 +3226,10 @@ function pg_returns_list_html($returns, $form)
             $html .= $detail(lang('Tracking number'), h((string) $return['tracking_number']));
         }
 
+        if ((string) ($return['exchange_html'] ?? '') !== '') {
+            $html .= '<div class="small mb-1">' . $return['exchange_html'] . '</div>';
+        }
+
         if ((string) $return['refund_deadline'] !== '') {
             $html .= $detail(lang('Refund due by'), h((string) $return['refund_deadline']));
         }
@@ -3694,7 +3721,7 @@ function pg_returns_panel_rows($statuses, $limit = PG_RETURN_PANEL_LIMIT)
         return array();
     }
 
-    $rows = pg_return_rows_waived($rows);
+    $rows = pg_return_rows_exchanged(pg_return_rows_waived($rows));
     $items = pg_return_items_of(array_map(function ($row) { return (int) $row['id']; }, $rows));
 
     foreach ($rows as $index => $row) {
@@ -3753,7 +3780,8 @@ function pg_return_time_text($stamp)
  * the money is. A return of an order that
  * is no longer complete or exported is never refunded (its money goes back
  * with the cancellation, pg_return_refund_order_open()), so nothing falls
- * due for it; neither does it for an order that took no money.
+ * due for it; neither does it for an order that took no money, nor for a
+ * return whose whole worth paid its exchange order.
  *
  * @param array       $return       a row of order_returns
  * @param string|null $order_status orders.status ('' when the order is
@@ -3777,6 +3805,14 @@ function pg_return_refund_due($return, $order_status = null, $order_money = null
 
     if (($order_money !== null) && ((int) $order_money <= 0)) {
         return '';
+    }
+
+    if ((int) ($return['exchange_order_id'] ?? 0) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange_order.php');
+
+        if (pg_return_exchange_settled($return)) {
+            return '';
+        }
     }
 
     $day = function ($stamp) { return ((int) $stamp > 0) ? date('Y-m-d', (int) $stamp) : ''; };
@@ -7385,7 +7421,7 @@ function pg_return_remind_refunds($today = '')
         LEFT JOIN orders ON orders.id = order_returns.order_id
         WHERE order_returns.status IN ('approved', 'shipped', 'received')");
 
-    foreach (pg_return_rows_waived($rows) as $row) {
+    foreach (pg_return_rows_exchanged(pg_return_rows_waived($rows)) as $row) {
         $stage = pg_return_reminder_stage(pg_return_refund_due($row, (string) $row['order_status'], $row['order_money']), $today);
         $column = pg_return_reminder_stamp_column($stage);
 

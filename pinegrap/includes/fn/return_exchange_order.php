@@ -118,21 +118,148 @@ function pg_return_exchange_delivery_charged()
  * The exchange order a return was made into. One that was cancelled, or never
  * completed, is none: the return is free again.
  *
- * @param array $return an order_returns row
- * @return array|null id, order_number, status, total, gift_card_short, charged_currency
+ * @param array $return an order_returns row; exchange_made is taken from it
+ *                      (pg_return_exchange_rows())
+ * @return array|null id, order_number, status, total, gift_card_short, charged_currency, user_id, type, contact_id, follows_kind, return_paid
  */
 function pg_return_exchange_order($return)
 {
+    if (array_key_exists('exchange_made', $return)) {
+        return $return['exchange_made'];
+    }
+
     $order_id = (int) ($return['exchange_order_id'] ?? 0);
 
     if (($order_id <= 0) || !pg_schema_has('orders', 'follows_order_id')) {
         return null;
     }
 
-    $order = db_item("SELECT id, order_number, status, total, gift_card_short, charged_currency FROM orders
+    $order = db_item("SELECT id, order_number, status, total, gift_card_short, charged_currency, user_id, type, contact_id, follows_kind, return_paid FROM orders
         WHERE (id = '" . $order_id . "') AND (follows_kind = 'exchange') AND (status NOT IN ('incomplete', 'cancelled'))");
 
     return $order ? $order : null;
+}
+
+/**
+ * Whether a return's worth went into its exchange order to the last cent, so
+ * that no money is left to give back.
+ *
+ * @param array $return order_returns row; exchange_settled is taken from it
+ *                      when the caller asked before
+ * @return bool
+ */
+function pg_return_exchange_settled($return)
+{
+    if (isset($return['exchange_settled'])) {
+        return (bool) $return['exchange_settled'];
+    }
+
+    if (pg_return_exchange_order($return) === null) {
+        return false;
+    }
+
+    $loaded = isset($return['items']) ? $return : pg_return_load((int) $return['id']);
+    $plan = $loaded ? pg_return_refund_plan($loaded) : null;
+
+    return ($plan !== null) && ($plan['exchanged'] > 0) && ($plan['rest'] <= 0);
+}
+
+/**
+ * Return rows with what their exchange orders say, read for all of them at
+ * once: exchange_made (pg_return_exchange_order()) and, for a return not
+ * refunded yet, exchange_settled (pg_return_exchange_settled()). The
+ * refund's own function works out what the goods are worth; a return whose figure needs more than the order's
+ * lines (parts of a set the buyer kept, an invoice, an order a move of the
+ * currency has not reached) is asked of its refund plan on its own.
+ *
+ * @param array $returns order_returns rows; the others are left as they are
+ * @return array the rows, their keys kept
+ */
+function pg_return_exchange_rows(array $returns)
+{
+    $list = function ($values) { return implode(',', array_unique(array_map('intval', $values))); };
+    $keyed = function ($rows) { return array_column((array) $rows, null, 'id'); };
+    $exchanged = array_filter($returns, function ($return) { return (int) ($return['exchange_order_id'] ?? 0) > 0; });
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+
+    if (!$exchanged || !pg_schema_has('orders', 'follows_order_id') || !pg_order_return_paid_ready()) {
+        return $returns;
+    }
+
+    $made = $keyed(db_items("SELECT id, order_number, status, total, gift_card_short, charged_currency, user_id, type, contact_id, follows_kind, return_paid FROM orders
+        WHERE (id IN (" . $list(array_column($exchanged, 'exchange_order_id')) . ")) AND (follows_kind = 'exchange') AND (status NOT IN ('incomplete', 'cancelled'))"));
+    $open = array();
+
+    foreach ($exchanged as $key => $return) {
+        $returns[$key]['exchange_made'] = $made[(int) $return['exchange_order_id']] ?? null;
+
+        if (($returns[$key]['exchange_made'] !== null) && ((int) ($return['refunded_at'] ?? 0) <= 0)) {
+            $open[$key] = $return;
+        }
+    }
+
+    if (!$open) {
+        return $returns;
+    }
+
+    $order_ids = $list(array_column($open, 'order_id'));
+    $orders = $keyed(db_items("SELECT id, discount, tax, charged_currency,
+        " . (pg_schema_has('orders', 'prices_include_tax') ? 'prices_include_tax' : '0 AS prices_include_tax') . ",
+        " . (pg_schema_has('orders', 'erp_invoice_id') ? 'erp_invoice_id' : '0 AS erp_invoice_id') . "
+        FROM orders WHERE id IN (" . $order_ids . ")"));
+    $lines = array();
+    $back = array();
+    $earlier = array();
+
+    foreach ((array) db_items("SELECT order_items.id, order_items.order_id, order_items.price, order_items.quantity, order_items.tax_total,
+            " . (pg_schema_has('order_items', 'tax_rate') ? 'order_items.tax_rate,' : '') . " (COALESCE(products.selection_type, '') = 'donation') AS donation
+        FROM order_items
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE (order_items.order_id IN (" . $order_ids . ")) AND (order_items.saved_for_later = 0)
+        ORDER BY order_items.id") as $line) {
+        $lines[(int) $line['order_id']][(int) $line['id']] = array('donation' => (bool) $line['donation']) + $line;
+    }
+
+    foreach ((array) db_items("SELECT order_returns.id, order_returns.order_id, order_returns.refunded_at, order_return_items.order_item_id, order_return_items.quantity
+        FROM order_returns
+        INNER JOIN order_return_items ON order_return_items.return_id = order_returns.id
+        WHERE order_returns.order_id IN (" . $order_ids . ")") as $item) {
+        $line = (int) $item['order_item_id'];
+
+        if ((int) $item['refunded_at'] > 0) {
+            $earlier[(int) $item['order_id']][$line] = ($earlier[(int) $item['order_id']][$line] ?? 0) + (int) $item['quantity'];
+        } else {
+            $back[(int) $item['id']][$line] = ($back[(int) $item['id']][$line] ?? 0) + (int) $item['quantity'];
+        }
+    }
+
+    $kept = pg_return_stock_part_rows(array_column($open, 'id'));
+    $erp = defined('ERP_ENABLED') && ERP_ENABLED;
+
+    foreach ($open as $key => $return) {
+        $order_id = (int) $return['order_id'];
+        $order = $orders[$order_id] ?? null;
+
+        if (($order === null) || (pg_order_open_move() !== null) || ($erp && ((int) $order['erp_invoice_id'] > 0))) {
+            continue;
+        }
+
+        $code = pg_order_currency_code($order['charged_currency']);
+        $paid = pg_order_return_paid($returns[$key]['exchange_made']);
+        $worth = pg_return_refund_estimate(pg_order_discount_order_lines($lines[$order_id] ?? array(), $order_id), $back[(int) $return['id']] ?? array(), (int) $order['discount'],
+            ($code === '') ? pg_shop_money_step() : pg_currency_minor_step($code), (int) $order['tax'], $earlier[$order_id] ?? array(), $order['prices_include_tax']);
+
+        // Kept parts only lower the figure: a worth all paid stays so.
+        if (($paid > 0) && ($worth <= $paid)) {
+            $returns[$key]['exchange_settled'] = true;
+        } elseif (($paid <= 0) || (!$erp && empty($kept[(int) $return['id']]))) {
+            $returns[$key]['exchange_settled'] = false;
+        }
+    }
+
+    return $returns;
 }
 
 /**

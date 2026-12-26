@@ -370,6 +370,7 @@
     "Paid by the bank": "Banka tarafından ödendi",
     "Paid by this return": "Bu iadenin ödediği",
     "Paid for by listeners first": "Önce dinleyicilerin desteğiyle",
+    "Paid for the difference: {var:1}.": "Fark için ödenen: {var:1}.",
     "Paid from": "Ödendiği hesap",
     "Paid in cash": "Nakit ödenen",
     "Paid in cash: {var:1} (rounded)": "Nakit ödenen: {var:1} (yuvarlandı)",

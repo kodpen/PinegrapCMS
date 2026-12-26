@@ -22682,7 +22682,7 @@ const StyleDesigner = (function () {
             __return_reason: _sdT('Wrong size'), __return_customer_note: _sdT('The shirt is too small.'),
             __return_customer_note_html: _sdT('The shirt is too small.'), __return_decision_note: _sdT('Please send it back within 14 days.'),
             __return_decision_note_html: _sdT('Please send it back within 14 days.'), __return_how: _sdT('By cargo, with the code below'),
-            __return_code: 'RT-4821', __return_tracking_number: 'TRK-000456', __return_refund_deadline: day,
+            __return_code: 'RT-4821', __return_tracking_number: 'TRK-000456', __return_exchanged: '', __return_exchange_html: '', __return_refund_deadline: day,
             __return_can_mark_sent: '1', __return_can_withdraw: '1', __return_label_url: '#', __return_has_label: '1',
             __return_line_name: _sdT('Linen Shirt'), __return_line_qty: '1',
             // A proof of one of its lines (order.proofs).
@@ -53126,7 +53126,7 @@ const StyleDesigner = (function () {
         '__filters_button', '__filters_offcanvas', '__filters_offcanvas_inner_html', '__clear_filters_button',
         '__comment_message_html', '__comment_seller_reply_html',
         '__field_value_html', '__field_info_html', '__gift_card_message_html',
-        '__return_customer_note_html', '__return_decision_note_html', '__return_actions_html',
+        '__return_customer_note_html', '__return_decision_note_html', '__return_exchange_html', '__return_actions_html',
         '__proof_note_html', '__proof_answer_note_html',
         '__volunteer_shift_actions_html', '__volunteer_offer_actions_html', '__volunteer_hours_form_html',
         '__volunteer_document_form_html', '__volunteer_calls_form_html', '__volunteer_moves_html',
@@ -59833,6 +59833,7 @@ const StyleDesigner = (function () {
                         _sdPartEl('strong', '', _sdT('Return code'), _sdPartValue('__return_code', '', 'not_empty'))
                     ]),
                     detail(_sdT('Tracking number'), '__return_tracking_number', ''),
+                    _sdPartEl('div', 'small mb-1', _sdT('Exchange'), Object.assign(_sdPartWhen('__return_exchanged', 'not_empty'), { text: '', _bindings: { text: '__return_exchange_html', show_if: '__return_exchanged' } })),
                     detail(_sdT('Refund due by'), '__return_refund_deadline', ''),
                     _sdPartEl('div', '', _sdT('The customer\'s moves'), {}, _sdPartOrderReturnMoves()),
                     _sdPartEl('div', 'mt-2', _sdT('Return label'), _sdPartWhen('__return_has_label', 'not_empty'), [
@@ -79558,6 +79559,8 @@ const StyleDesigner = (function () {
                 ['__return_how',                _sdT('How to send the goods back')],
                 ['__return_code',               _sdT('Return code')],
                 ['__return_tracking_number',    _sdT('Tracking number')],
+                ['__return_exchanged',          _sdT('The return was exchanged (1 or empty)')],
+                ['__return_exchange_html',      _sdT('What the return was exchanged for (HTML)')],
                 ['__return_refund_deadline',    _sdT('Refund due by')],
                 ['__return_actions_html',       _sdT('The customer\'s moves: sent, withdraw (HTML)')],
                 ['__return_can_mark_sent',      _sdT('The customer may say the parcel is sent (1 or empty)')],

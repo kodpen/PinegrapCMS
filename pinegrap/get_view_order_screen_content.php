@@ -91,7 +91,7 @@ function get_view_order_screen_body($properties)
     // the schema has it.
     $state_columns = '';
 
-    foreach (array('refunded_amount', 'refund_status', 'cancellation_reason', 'gift_card_short') as $state_column) {
+    foreach (array('refunded_amount', 'refund_status', 'cancellation_reason', 'gift_card_short', 'follows_order_id', 'follows_kind') as $state_column) {
         if (pg_schema_has('orders', $state_column)) {
             $state_columns .= 'orders.' . $state_column . ', ';
         }
@@ -211,6 +211,7 @@ function get_view_order_screen_body($properties)
     $figures = pg_order_page_figures($row, $_SESSION['ecommerce'] ?? array());
 
     $output_order_state = pg_order_page_state_html($row);
+    $order_followed = array_intersect_key($row, array('id' => 0, 'follows_order_id' => 0, 'follows_kind' => 0));
 
     // What stands under a line here, of what the receipt says there: a
     // bundle's contents as they were sold; the booking of a deposit joins
@@ -271,10 +272,13 @@ function get_view_order_screen_body($properties)
         $output_returns = pg_return_classic_block($order_id, REQUEST_URL, $return_sent);
     }
 
-    // The proofs of the order's lines, for the same reader as its returns.
+    // The proofs of the order's lines, for the same reader as its returns; so
+    // are the orders this one follows or is followed by.
     $output_proofs = '';
 
     if (pg_return_classic_visible(defined('USER_ID') ? USER_ID : 0, $order_user_id, !empty($render_context['email']))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_names.php');
+        $output_order_state .= pg_order_follow_buyer_html($order_followed, (int) USER_ID);
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs_buyer.php');
         $output_proofs = pg_order_proofs_classic_block(pg_order_proof_buyer_rows($order_id, !pg_shop_off()));
     }
