@@ -229,6 +229,12 @@ function ws_flow_anchor_rule($kind, $config)
 	return array('type' => $kind) + $config;
 }
 
+// No memory goes along (tests/assistant_memory_test.php).
+function ws_ai_test_site()
+{
+	return true;
+}
+
 function ws_ai_cards_load()
 {
 }

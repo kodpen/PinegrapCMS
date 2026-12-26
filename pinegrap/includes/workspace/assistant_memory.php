@@ -304,7 +304,9 @@ function ws_assistant_memory_parts($viewer, $place, $reader = '', $decide = true
  */
 function ws_assistant_memory_told($row, $asker, $claude = false)
 {
-    return ws_assistant_memory_parts($asker, ws_assistant_memory_place($row, $asker, $claude), $claude ? ('GET /workspace/claude/requests/' . (int) ($row['id'] ?? 0) . '/memory?entry=<number>') : 'read_memory', $claude);
+    $place = ws_assistant_memory_place($row, $asker, $claude);
+
+    return ($place === null) ? array() : ws_assistant_memory_parts($asker, $place, $claude ? ('GET /workspace/claude/requests/' . (int) ($row['id'] ?? 0) . '/memory?entry=<number>') : 'read_memory', $claude);
 }
 
 /* ---------------------------------------------------------------------------
@@ -444,11 +446,11 @@ function ws_assistant_memory_run($viewer, $place, $args, $claude = false)
             return array('error' => 'There is no memory record ' . $id . '.');
         }
 
-        // The moments in the site's time, as an answer tells them.
+        // The days, in the site's time.
         $record = array('memory' => ws_memory_kind($row)) + ws_memory_present($row);
 
         foreach (array('expires_at', 'created_at', 'updated_at') as $moment) {
-            $record[$moment] = ($record[$moment] > 0) ? date('Y-m-d H:i', $record[$moment]) : '';
+            $record[$moment] = ($record[$moment] > 0) ? date('Y-m-d', $record[$moment]) : '';
         }
 
         return $record;
