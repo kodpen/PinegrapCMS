@@ -7346,6 +7346,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         // Re-key into:
         //   $vproducts[pid] = ['name'=>…, 'fields'=>[…], 'attrs'=>[attr_id=>option_id]]
         //   $vattrs[attr_id] = ['label'=>…, 'options'=>[option_id=>label, …]]
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_screens.php');
+        $_civ_customer_quantity = pg_customer_quantity_labels(is_array($_civ_var_rows) ? array_column($_civ_var_rows, 'product_id') : array());
         $vproducts = array();
         $vattrs    = array();
         $_civ_looks = array();
@@ -7481,6 +7483,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                         'inventory'          => $_p_inv,
                         'inventory_quantity' => $_p_inv_qty,
                     ), $_civ_preorder_today) + array(
+                        // The most one customer can buy of this variant.
+                        'customer_quantity_label' => (string) ($_civ_customer_quantity[$_pid] ?? ''),
                         // How often this variant is charged; empty for one
                         // sold once.
                         'renewal_words'      => pg_renewal_product_words(array('price' => $_vr['product_price_cents']) + $_vr),
@@ -7786,6 +7790,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             '__preorder'             => '0',
             '__preorder_date'        => '',
             '__preorder_label'       => '',
+            '__customer_quantity_label' => '',
             '__renewal_words'        => '',
             '__sku'                  => '',
             '__mpn'                  => '',
@@ -8027,6 +8032,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         // again with cards linking to the same page.
         if ($variant_data && !$_civ_xsell_off) $variant_data['detail_page_id'] = $_civ_detail_pid();
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_screens.php');
         $values = array(
             // Basic
             '__id'                   => (string)$p_id,
@@ -8107,6 +8113,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             '__out_of_stock_message' => pg_civ_stock_note($oos_notice, $p['out_of_stock_message'], $oos_label),
             // __preorder, __preorder_date, __preorder_label (includes/fn/preorder.php).
         ) + pg_preorder_tokens($p, pg_preorder_today()) + array(
+            '__customer_quantity_label' => (string) (pg_customer_quantity_labels(array($p['id']))[(int) $p['id']] ?? ''),
             '__renewal_words'        => h(pg_renewal_product_words($p)),
 
             // Identity

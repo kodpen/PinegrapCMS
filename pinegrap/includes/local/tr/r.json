@@ -1617,6 +1617,7 @@
     "Renewal payment not settled": "Yenileme ödemesi sonuçlanmadı",
     "Renewal refused": "Yenileme reddedildi",
     "Renewals": "Uzatma",
+    "Renewals count to the maximum of this product for one customer. A renewal is never refused.": "Yenilemeler bu ürünün bir müşteri için maksimum miktarına sayılır. Yenileme hiçbir zaman reddedilmez.",
     "Renewed": "Yenilendi",
     "Renewed Monthly": "Her Ay Yenilenen",
     "Renewing Subscriptions": "Yenilenen Abonelikler",

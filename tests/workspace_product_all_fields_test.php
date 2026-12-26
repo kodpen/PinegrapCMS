@@ -31,7 +31,7 @@ function workspace_product_all_fields_names()
 	return array('barcode', 'hs_code', 'origin_country', 'preorder_date', 'stock_by_location', 'shelf',
 		'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items', 'gives_tickets', 'access_when_paid', 'proof_required', 'withdrawal_exempt',
 		'primary_weight_points', 'secondary_weight_points', 'container_required', 'preparation_time',
-		'selection_type', 'default_quantity', 'tax_class', 'on_behalf');
+		'selection_type', 'default_quantity', 'tax_class', 'on_behalf', 'maximum_quantity_scope', 'maximum_quantity_days');
 }
 
 function test_workspace_product_all_fields_are_in_the_catalogue()
@@ -60,7 +60,7 @@ function test_workspace_product_all_fields_tiers()
 {
 	$types = pg_test_ws_change_types();
 
-	foreach (array('hs_code', 'origin_country', 'gives_tickets', 'shelf', 'primary_weight_points', 'container_required', 'preparation_time', 'selection_type', 'default_quantity', 'tax_class') as $name) {
+	foreach (array('hs_code', 'origin_country', 'gives_tickets', 'shelf', 'primary_weight_points', 'container_required', 'preparation_time', 'selection_type', 'default_quantity', 'tax_class', 'maximum_quantity_scope', 'maximum_quantity_days') as $name) {
 		pg_assert_same(2, ws_change_tier('product', 'update', array($name), $types), $name . ' is reversible');
 	}
 
