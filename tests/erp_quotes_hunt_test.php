@@ -26,7 +26,7 @@ function erp_quotes_hunt_source($path)
 function test_erp_quote_mail_history_recipient_keeps_its_width()
 {
 	pg_assert_contains(
-		'<td class="text-break" style="min-width:14rem">\' . h((string) $mail[\'to_address\'])',
+		'<td class="text-break" style="min-width:14rem">\' . h(pg_privacy_shown_address($mail[\'to_address\'], \'words\'))',
 		erp_quotes_hunt_source('edit_erp_quote.php'),
 		'the recipient and its error are not squeezed to a few letters'
 	);

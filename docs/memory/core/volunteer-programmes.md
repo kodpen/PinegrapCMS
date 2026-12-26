@@ -14,8 +14,8 @@ module: volunteer_programmes, volunteer_programme_setup
 - The profile drawer shows a document's kind, dates and "Open file" (through `get_file.php`), never its number. Uploading: `core/volunteer-document-upload.md`.
 
 ## How does an application come in?
-- `custom_form.php`, after the contact is known, calls `pg_volunteer_application_record()` for a completed entry: each open programme on that form page gets a `volunteers` row `applied` with skills and free days from the fields named in Set-up. No contact (no e-mail mapped to the contact) means no application.
-- A contact keeps one profile in a programme: a second entry, or one from a volunteer who left, changes nothing.
+- `custom_form.php`, after the contact is known, calls `pg_volunteer_application_record()` for a completed entry: each open programme on that form page gets a `volunteers` row `applied` with skills and free days (Set-up fields). No contact, no application. With a fee: at the payment (`designer/custom-form-fee-gives.md`).
+- A contact keeps one profile a programme: a second entry, or one of a volunteer who left, changes nothing.
 - A free-days field's answers are matched by number 1-7, an English or site-language day name, or its first three letters; a chosen day is free all day (`00:00`-`24:00`); none chosen means no limit.
 
 ## What do Approve, Pause and Mark as left do?

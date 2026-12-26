@@ -145,9 +145,9 @@ if (isset($_POST['admin_context']) && $_POST['admin_context'] === 'view_orders')
 
     switch ($result['status']) {
         case 'success':
-            // The order screen's notices: the provider sentence only for
-            // payment money still owed (none for a transfer that never
-            // arrived), the gift card part told apart.
+            // The order screen's notices: the provider sentence only where
+            // the cancellation left the payment to staff (none for a
+            // transfer that never arrived), the gift card part told apart.
             $cancelled_order = (array) db_item("SELECT * FROM orders WHERE id = '" . e($order_id) . "'");
             $cancelled_owed  = pg_order_cancel_refund_owed($cancelled_order);
 
@@ -156,8 +156,7 @@ if (isset($_POST['admin_context']) && $_POST['admin_context'] === 'view_orders')
             );
             if ($result['refund_status'] === 'refunded') {
                 $liveform_view_orders->add_notice(lang('The payment has been refunded.'));
-            } elseif (($result['refund_status'] === 'manual_required' || $result['refund_status'] === 'failed')
-                && ($cancelled_owed['payment'] > 0 || $cancelled_owed['gift_card'] <= 0)) {
+            } elseif (!empty($result['payment_by_hand'])) {
                 $liveform_view_orders->add_notice(pg_order_refund_instruction($cancelled_order['payment_method'] ?? ''));
 
                 $cancelled_refusal = pg_order_refund_refusal_text(pg_payment_provider_name($cancelled_order), $result['refund_refusal'] ?? '');

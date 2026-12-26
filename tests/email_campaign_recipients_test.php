@@ -58,20 +58,6 @@ function test_email_campaign_recipients_transactional_query()
 	}
 }
 
-function test_email_campaign_recipients_count_query()
-{
-	$sql = email_campaign_recipients_test_squash(pg_email_campaign_group_count_query(true));
-	// A campaign has one recipient row per address (lower case), so an address
-	// held by two contacts of the group counts once.
-	pg_assert_contains('COUNT(DISTINCT LOWER(contacts.email_address)) AS total', $sql, 'total counts addresses');
-	pg_assert_contains('COUNT(DISTINCT CASE WHEN (contacts.opt_in = 1) AND ((opt_in.opt_in = 1) OR (opt_in.opt_in IS NULL)) THEN LOWER(contacts.email_address) END) AS opted_in', $sql, 'opted-in count follows the commercial rule, once per address');
-	pg_assert_contains("WHERE (contacts_contact_groups_xref.contact_group_id = ?) AND (contacts.email_address != '')", $sql, 'group and address');
-
-	$sql = email_campaign_recipients_test_squash(pg_email_campaign_group_count_query(false));
-	pg_assert_contains('COUNT(DISTINCT CASE WHEN (contacts.opt_in = 1) THEN LOWER(contacts.email_address) END) AS opted_in', $sql, 'global opt-in only');
-	pg_assert_false(strpos($sql, 'LEFT JOIN opt_in') !== false, 'no group join');
-}
-
 function test_email_campaign_recipients_group_label()
 {
 	pg_assert_same('Orders &amp; Co (' . lang(array('string' => '{var:1}, opted in {var:2}', 'vars' => array(pg_format_number(23, 0), pg_format_number(3, 0)))) . ')', pg_email_campaign_group_label('Orders & Co', 23, 3), 'both counts');
@@ -85,7 +71,7 @@ function test_email_campaign_recipients_used_by_create()
 	pg_assert_contains("pg_email_campaign_pick_recipients(\$user, \$_POST['purpose']", $src, 'the screen picks with the purpose');
 	pg_assert_contains("pg_email_campaign_recipient_query(\$purpose, \$email_subscription == 1)", $pick, 'recipients follow the purpose');
 	pg_assert_false(strpos($pick, 'AND (contacts.opt_in = 1)') !== false, 'no fixed opt-in filter in the pick');
-	pg_assert_contains('pg_email_campaign_group_count_query(', $src, 'group list counts both');
+	pg_assert_contains('pg_email_campaign_group_counts(', $src, 'group list counts both');
 	pg_assert_contains('pg_email_campaign_group_label(', $src, 'group label');
 	pg_assert_false(strpos($src, 'AND (contacts.opt_in = 1)') !== false, 'no fixed opt-in filter left');
 }
@@ -102,7 +88,6 @@ function test_email_campaign_recipients_one_placeholder()
 	foreach (array('commercial', 'transactional') as $purpose) {
 		foreach (array(true, false) as $subscription) {
 			pg_assert_same(1, substr_count(pg_email_campaign_recipient_query($purpose, $subscription), '?'), 'recipient query ' . $purpose);
-			pg_assert_same(1, substr_count(pg_email_campaign_group_count_query($subscription), '?'), 'count query');
 		}
 	}
 }

@@ -53,6 +53,7 @@ function pg_email_address_sql($column, $address) { return $column . " = '" . $ad
 function pg_contact_opt_in_columns($answered, $asked, $value) { return array('opt_in' => (string) $value); }
 function pg_audit_fetch($table, $id) { return array(); }
 function pg_audit_site_record($action, $table, $id) { Shop::$log[] = array('audit ' . $action . ' ' . $id); }
+function pg_contact_details_moved($id, array $before) {}
 function pg_announce_contact_created($id, $email) { Shop::$log[] = array('announce ' . $id . ' ' . $email); }
 function pg_audience_door_join($id, $group) { Shop::$log[] = array('join ' . $id . ' ' . $group); }
 

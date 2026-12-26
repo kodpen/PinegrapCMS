@@ -23,6 +23,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(__DIR__ . '/drawing_3d_test.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_layer.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_draw.php');
 
 // A context asking a stand-in that has $options.
 function drawing_3d_layer_test_context(array $options = array(), array $more = array())
@@ -229,7 +230,7 @@ function drawing_3d_layer_test_node($script)
 		. 'var later = setTimeout; global.setTimeout = function (fn, ms) { return later(fn, (ms || 0) / 200); };' . "\n"
 		. 'var M = require(' . json_encode($js . 'pg_image_editor_model.js') . '); window.PgImageEditorModel = M;' . "\n";
 
-	foreach (array('', '_layers', '_frames', '_shadow', '_drawing3d') as $part) {
+	foreach (array('', '_layers', '_frames', '_shadow', '_drawing3d', '_drawing3dhand', '_drawing3dturning') as $part) {
 		$head .= 'require(' . json_encode($js . 'pg_image_editor' . $part . '.js') . ');' . "\n";
 	}
 

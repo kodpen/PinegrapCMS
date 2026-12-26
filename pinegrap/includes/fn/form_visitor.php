@@ -4,8 +4,9 @@
  *
  * Whether a form record was sent by a visitor or a customer, or made by
  * staff: the installer's sample posts, a post staff write through a form, an
- * import. The dashboard's greeting counts by it and Submitted Forms filters
- * by it, so a sentence and the list it opens hold the same records.
+ * import. The dashboard's counts of what came in and a flow's count of new
+ * submissions ask it, and Submitted Forms filters by it, so a number and the
+ * list it opens hold the same records.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -44,14 +45,17 @@ function pg_form_visitor_sql($forms_alias = 'forms')
  *
  * @param int $since  unix time
  * @param int $recent unix time, at or after $since
- * @return string SQL: number, recent
+ * @param int $before unix time, the first one not counted; 0 for no end
+ * @return string SQL: number, recent, oldest (null with none)
  */
-function pg_form_visitor_count_sql($since, $recent)
+function pg_form_visitor_count_sql($since, $recent, $before = 0)
 {
     return "SELECT COUNT(*) AS number,
-            SUM(CASE WHEN forms.submitted_timestamp >= " . (int) $recent . " THEN 1 ELSE 0 END) AS recent
+            SUM(CASE WHEN forms.submitted_timestamp >= " . (int) $recent . " THEN 1 ELSE 0 END) AS recent,
+            MIN(forms.submitted_timestamp) AS oldest
         FROM forms
-        WHERE (forms.submitted_timestamp >= " . (int) $since . ") AND " . pg_form_visitor_sql();
+        WHERE (forms.submitted_timestamp >= " . (int) $since . ") AND "
+        . (((int) $before > 0) ? "(forms.submitted_timestamp < " . (int) $before . ") AND " : '') . pg_form_visitor_sql();
 }
 
 /**
@@ -60,28 +64,33 @@ function pg_form_visitor_count_sql($since, $recent)
  *
  * @param int $since  unix time
  * @param int $recent unix time, at or after $since; 0 counts none apart
- * @return array count, recent
+ * @param int $before unix time, the first one not counted; 0 for no end
+ * @return array count, recent, oldest (the first one's submitted time, 0 with none)
  */
-function pg_form_visitor_count($since, $recent = 0)
+function pg_form_visitor_count($since, $recent = 0, $before = 0)
 {
-    $row = db_item(pg_form_visitor_count_sql($since, ((int) $recent > 0) ? $recent : $since));
+    $row = db_item(pg_form_visitor_count_sql($since, ((int) $recent > 0) ? $recent : $since, $before));
 
     return array(
         'count'  => (int) ($row['number'] ?? 0),
         'recent' => (int) ($row['recent'] ?? 0),
+        'oldest' => (int) ($row['oldest'] ?? 0),
     );
 }
 
 /**
  * Submitted Forms opened on what pg_form_visitor_count() counted. The list
  * keeps its range, form, search, date type and other filters in the session,
- * so each is set here; one left there would hide counted records. Pure.
+ * so each is set here; one left there would hide counted records. The range
+ * is in whole days, so a count of the last 24 hours asks for that filter too.
+ * Pure.
  *
- * @param int $start
- * @param int $now
+ * @param int  $start
+ * @param int  $now
+ * @param bool $day   the count is of the last 24 hours
  * @return string a URL relative to the panel's directory
  */
-function pg_form_visitor_list_url($start, $now)
+function pg_form_visitor_list_url($start, $now, $day = false)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
 
@@ -93,7 +102,7 @@ function pg_form_visitor_list_url($start, $now)
         'unread'           => '0',
         'payment'          => 'any',
         'answered'         => 'any',
-        'recent'           => '0',
+        'recent'           => $day ? '1' : '0',
         'sender'           => 'visitors',
     ), (int) $start, (int) $now);
 }

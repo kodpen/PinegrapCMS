@@ -33,6 +33,6 @@ module: automation_contract
 
 ## What was left out, and why?
 - `workspace.message.created`: no route reads one message by its id; `/workspace/channels/{id}/messages` lists a channel.
-- `stock.low` has no list of low-stock products: its samples are `/products`. It fires only where `ECOMMERCE_LOW_STOCK_THRESHOLD` is set.
+- `stock.low` has no list of low-stock products: its samples are `/products`. It fires only where a low-stock line is set ([[low-stock-one-answer]]).
 
 Related: docs/memory/api/api-plugin-scopes.md, docs/memory/api/api-webhook-events.md

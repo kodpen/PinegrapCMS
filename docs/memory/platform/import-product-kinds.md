@@ -29,9 +29,10 @@ module: importers
 
 ## What does the report name as left out?
 - No stock count (a shop with several locations), one stock shared by all variations, files to download, a product hidden from the old catalog.
+- The customers marked Tax Exempt, by name: `import-tax-exempt.md`.
 
 ## What is still left out unsaid?
-- Shopify: cost, picture texts, metafields, Google columns, market prices; a customer's SMS answer and Tax Exempt. WooCommerce: shipping class, upsells, cross-sells, purchase note, sold individually. No order file of either is read.
+- Shopify: cost, picture texts, metafields, Google columns, market prices. WooCommerce: shipping class, upsells, cross-sells, purchase note, sold individually. No order file of either is read.
 
 Tests: `tests/import_shopify_test.php`, `tests/import_woocommerce_test.php`.
 

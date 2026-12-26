@@ -113,10 +113,25 @@ function erp_held_money_texts($rows, $direction = 'sales')
     }
 
     if ($texts) {
-        $texts[] = lang('Please let us know what this money is for.');
+        $texts[] = erp_held_money_request($direction);
     }
 
     return $texts;
+}
+
+/**
+ * What the account is asked to do about the money: a customer sent it and
+ * knows what it is for; a supplier was sent it by the shop, and knows only
+ * where they booked it. Pure.
+ *
+ * @param string $direction  'sales' or 'purchase'
+ * @return string  plain text
+ */
+function erp_held_money_request($direction)
+{
+    return ((string) $direction === 'purchase')
+        ? lang('Please let us know which of your invoices you have set this money against.')
+        : lang('Please let us know what this money is for.');
 }
 
 /**

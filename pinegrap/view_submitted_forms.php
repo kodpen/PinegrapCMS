@@ -774,6 +774,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         foreach (pg_submitted_form_list_field_boxes($checked_page_ids, pg_submitted_form_list_field_rows($checked_page_ids)) as $box) {
             $field_id = $box['id'];
             $field_label = pg_submitted_form_list_field_label($box['label'], $box['name']);
+            $field_label['text'] = pg_form_answers_label($field_label['text'], !empty($box['retired']));
 
             $output_form_fields .=
             '<div class="col-12 sm:col-6 md:col-12 my-1">
@@ -958,7 +959,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
                 }
             }
 
-            $mass_rows = pg_coll_rows_in_use() ? (array) pg_coll_rows_held_ids($mass_ids) : array();
+            $mass_rows = pg_coll_rows_in_use() ? (array) pg_coll_rows_held_ids($mass_ids, true) : array();
             $mass_rows_count = count($mass_rows);
             $mass_named_count = pg_coll_reference_named_count(array_merge($mass_target_ids, $mass_rows), $mass_ids);
         }
@@ -999,6 +1000,10 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         lang('Period')      => pg_list_period_heading($_SESSION['software']['forms']['view_submitted_forms'] ?? array()),
         lang('Custom Form') => $view_forms_name,
     ));
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/lone_box_people.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/lone_box_people_screen.php');
+    $output_ticked_consents = pg_lone_box_entry_html($user);
 
     $output .=
     pg_page_shell(
@@ -1050,6 +1055,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
                 ' . $liveform->output_errors() . '
                 ' . $liveform->get_warnings() . '
                 ' . $liveform->output_notices() . '
+                ' . $output_ticked_consents . '
                 ' . pg_screen_toolbar(array(
                     'primary'   => $output_create_button,
                     'secondary' => array(

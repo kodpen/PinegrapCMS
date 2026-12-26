@@ -41,18 +41,23 @@ define('WS_NOTE_HTML_MAX', 16777216);
 /**
  * The page's text as UTF-8: the character set its byte order mark or its
  * <meta> declares, else what ws_note_import_text() makes of it (UTF-8, else
- * the code page of the site's own language). The declaration is rewritten to UTF-8, so
- * the parser does not read the converted text in the old set again.
+ * the code page of the site's own language). A set the person picked wins over
+ * the declaration of a page that is not UTF-8. The declaration is rewritten to
+ * UTF-8, so the parser does not read the converted text in the old set again.
  *
- * @param string $bytes
- * @return string
+ * @param string     $bytes
+ * @param string     $encoding the character set a person picked, '' for none
+ * @param array|null $read     set to what was read (pg_csv_read_state())
+ * @return string|null null when the page cannot be in the set picked
  */
-function ws_note_html_decode($bytes)
+function ws_note_html_decode($bytes, $encoding = '', &$read = null)
 {
     $bytes = (string) $bytes;
     $bom = (strncmp($bytes, "\xEF\xBB\xBF", 3) === 0) || (strncmp($bytes, "\xFF\xFE", 2) === 0) || (strncmp($bytes, "\xFE\xFF", 2) === 0);
 
-    if (!$bom && preg_match('/<meta\b[^>]*?charset\s*=\s*["\']?\s*([A-Za-z0-9_.:-]{1,40})/i', substr($bytes, 0, 16384), $match)) {
+    $picked = ($encoding !== '') && !mb_check_encoding($bytes, 'UTF-8');
+
+    if (!$bom && !$picked && preg_match('/<meta\b[^>]*?charset\s*=\s*["\']?\s*([A-Za-z0-9_.:-]{1,40})/i', substr($bytes, 0, 16384), $match)) {
         $declared = strtolower($match[1]);
 
         // Browsers read Latin-1 and ASCII as Windows-1252.
@@ -75,9 +80,9 @@ function ws_note_html_decode($bytes)
         }
     }
 
-    $text = ws_note_import_text($bytes);
+    $text = ws_note_import_text($bytes, $encoding, $read);
 
-    return preg_replace_callback('/<meta\b[^>]*>/i', function ($meta) {
+    return ($text === null) ? null : preg_replace_callback('/<meta\b[^>]*>/i', function ($meta) {
         return preg_replace('/(charset\s*=\s*)(["\']?)[^"\'\s;>\/]*\2/i', '${1}${2}utf-8${2}', $meta[0]);
     }, $text);
 }
@@ -316,11 +321,13 @@ function ws_note_html_data_picture($source)
  * @param int|null $file_max  bytes one picture may have; null for ws_upload_max_bytes()
  * @param int|null $bytes_max bytes of pictures in all; null for WS_NOTE_IMPORT_FILES_BYTES
  * @param int|null $html_max  bytes the file may have; null for WS_NOTE_HTML_MAX
+ * @param string     $encoding the character set a person picked, '' for none
+ * @param array|null $set      set to what was read (pg_csv_read_state())
  * @return array ok, error, title, created, updated, body (Markdown, its
  *               pictures linked under attachments/1/), files (name, mime,
  *               bytes), source (the address it was saved from, '' if none)
  */
-function ws_note_html_read($bytes, $file_max = null, $bytes_max = null, $html_max = null)
+function ws_note_html_read($bytes, $file_max = null, $bytes_max = null, $html_max = null, $encoding = '', &$set = null)
 {
     $out = array('ok' => false, 'error' => '', 'title' => '', 'created' => 0, 'updated' => 0, 'body' => '', 'files' => array(), 'source' => '');
     $html_max = ($html_max !== null) ? (int) $html_max : WS_NOTE_HTML_MAX;
@@ -333,7 +340,15 @@ function ws_note_html_read($bytes, $file_max = null, $bytes_max = null, $html_ma
         return $out;
     }
 
-    $document = ws_note_html_document(ws_note_html_decode($bytes));
+    $text = ws_note_html_decode($bytes, $encoding, $set);
+
+    if ($text === null) {
+        $out['error'] = pg_csv_open_message($set['error'], $set);
+
+        return $out;
+    }
+
+    $document = ws_note_html_document($text);
     $empty = lang('The web page holds no text.');
 
     if (!$document) {
@@ -429,10 +444,12 @@ function ws_note_html_read($bytes, $file_max = null, $bytes_max = null, $html_ma
  * @param string $dir    the stage folder (its files/ is made here)
  * @param string $source the HTML file, moved into the stage
  * @param string $name   the name it was uploaded under, for a page without a title
+ * @param string $encoding the character set a person picked, '' for none
+ * @param array|null $set  set to what the page was read as (pg_csv_read_state())
  * @return array ok, error, entries (as ws_note_import_stage() keeps them; a
  *               picture's row carries a fifth value, 1: never read as a note)
  */
-function ws_note_html_stage($dir, $source, $name)
+function ws_note_html_stage($dir, $source, $name, $encoding = '', &$set = null)
 {
     $out = array('ok' => false, 'error' => '', 'entries' => array());
     $size = @filesize($source);
@@ -453,7 +470,7 @@ function ws_note_html_stage($dir, $source, $name)
         return $out;
     }
 
-    $read = ws_note_html_read($bytes);
+    $read = ws_note_html_read($bytes, null, null, null, $encoding, $set);
     unset($bytes);
 
     if (!$read['ok']) {

@@ -56,6 +56,7 @@ function order_preview_cutoff_press($shop)
 	// The shipping layer is the fake below; the module under test is the real one.
 	file_put_contents($dir . '/shipping.php', "<?php\n");
 	file_put_contents($dir . '/includes/fn/cart_restored_shipping.php', '<?php require_once $GLOBALS["argv"][3] . "/includes/fn/cart_restored_shipping.php";');
+	file_put_contents($dir . '/includes/fn/payment_current.php', '<?php require_once $GLOBALS["argv"][3] . "/includes/fn/payment_current.php";');
 
 	file_put_contents($dir . '/run.php', <<<'PHP'
 <?php
@@ -118,6 +119,8 @@ function pg_payment_posted_secret($name) { return ""; }
 function pg_payment_driver($key) { return null; }
 function pg_payment_is_return_mode($mode) { return $mode !== ""; }
 function pg_payment_return_method($mode) { return ""; }
+function pg_checkout_page_serves($type_value, $page_id) { return true; }
+function pg_checkout_back_page_id($type_value, $page_id) { return $page_id; }
 function pg_payment_return_gate($type_value, $mode) {}
 function pg_ship_to_active_sql() { return ""; }
 function pg_sw_cart_url() { return "/shop/cart"; }
@@ -158,6 +161,7 @@ PHP
 	unlink($dir . '/run.php');
 	unlink($dir . '/shipping.php');
 	unlink($dir . '/includes/fn/cart_restored_shipping.php');
+	unlink($dir . '/includes/fn/payment_current.php');
 	rmdir($dir . '/includes/fn');
 	rmdir($dir . '/includes');
 	rmdir($dir);

@@ -9,7 +9,7 @@ module: translate
 - Home, product, cart, checkout and an empty contact form as a visitor in `/de/` and `/ar/`; the Languages and Translation settings; the default language changed and changed back; a language switched off and on, removed and added again.
 
 ## What was fixed? (tests/language_added_later_test.php)
-- The software's own words in a widget (`lang()`: a search box's name, the payment table's titles) counted as missing translations, so a fully reviewed shop or product page stayed noindex: `pg_tr_render_software_text()` leaves them out (`translation-index-verdict.md`).
+- The software's own words in a widget (`lang()`: a search box's name, the payment table's titles) counted as missing translations, so a fully reviewed shop or product page stayed noindex: `pg_tr_render_software_text()` leaves them out (`translation-software-wording.md`).
 - While another language was the default, a language's saved prefix could be given to a third one; after the default was changed back one of the two could not be opened: `pg_tr_prefixes_posted()` (`language-address-prefix.md`).
 - A language served again kept the index answers from before edits made while no language was served: sitemap.xml offered an untranslated page. They are dropped (`translation-source-save.md`).
 - The open translation jobs of a language made the default went on to a paid engine: the save cancels them.

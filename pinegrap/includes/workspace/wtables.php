@@ -1286,7 +1286,7 @@ function ws_wtable_home_channel($channel_id, $also = array())
         return null;
     }
 
-    $generation = (int) ($GLOBALS['ws_membership_generation'] ?? 0) . ':';
+    $generation = (int) ($GLOBALS['ws_membership_generation'] ?? 0) . '.' . (int) ($GLOBALS['ws_person_asks'] ?? 0) . ':';
     $wanted = array();
 
     foreach (array_merge(array($channel_id), (array) $also) as $id) {
@@ -1397,19 +1397,20 @@ function ws_wtable_own_sql($user_id, $alias = '')
 }
 
 /**
- * The columns a list of tables reads, channel_id among them once it is
- * there.
+ * The columns a list of tables reads, channel_id and card_message_id among
+ * them once they are there.
  *
  * @return string
  */
 function ws_wtables_select_sql()
 {
-    return "id, user_id, " . (ws_wtable_home_ready() ? "channel_id, " : '') . "name, description, row_count, revision, created_at, updated_at";
+    return "id, user_id, " . (ws_wtable_home_ready() ? "channel_id, " : '') . (pg_schema_has('ws_wtables', 'card_message_id') ? "card_message_id, " : '') . "name, description, row_count, revision, created_at, updated_at";
 }
 
 /**
  * Is the owner of a table in the team still? Asked once a request per
- * owner: a list asks it for every table.
+ * owner: a list asks it for every table. For an assistant's request a
+ * disabled owner is not (ws_request_sharer_off()).
  *
  * @param int   $user_id
  * @param int[] $also    the other owners the caller is about to ask, read in
@@ -1419,12 +1420,19 @@ function ws_wtables_select_sql()
 function ws_wtable_owner_present($user_id, $also = array())
 {
     static $seen = array();
+    static $read_at = 0;
+
+    // Read anew after ws_person_ask_again().
+    if ($read_at !== (int) ($GLOBALS['ws_person_asks'] ?? 0)) {
+        $read_at = (int) ($GLOBALS['ws_person_asks'] ?? 0);
+        $seen = array();
+    }
 
     $user_id = (int) $user_id;
 
     $seen += ws_members_among(array_diff(array_map('intval', array_merge(array($user_id), (array) $also)), array_keys($seen)));
 
-    return !empty($seen[$user_id]);
+    return !empty($seen[$user_id]) && !ws_request_sharer_off($user_id);
 }
 
 /**

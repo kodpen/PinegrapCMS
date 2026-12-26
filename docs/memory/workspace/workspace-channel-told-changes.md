@@ -12,12 +12,12 @@ description: What a channel is told of a change, field by field (value, label al
 - In the person's own talk with an assistant (`ws_ai_pk_own_talk()`) the values stay.
 - Search, exports, notices, the Decision Timeline and webhooks read the message, so they say the same.
 
-## What of a kind nobody decided about?
-- Its kind, no value and no name. `ws_change_decision_kinds()` lists every kind the proposals know: `named` everywhere, `place` in the channel it is kept in, `own` in the person's own talk; a kind in none fails `test_workspace_change_names_every_kind_is_decided`.
+## Where is a record named and its values given?
+- Where every reader of the channel could open it: `channel-readers-open-record.md`, with the list each kind stands in. A kind in none is told by its kind, no value and no name.
 
-## What does the `place` list say elsewhere?
-- The kind and, for a change, which fields changed; no value. An e-mail answer (`mail_reply`): that one was drafted or sent (`ws_change_decision_answer()`). Its place is its conversation's channel (`ws_change_decision_place()`).
-- An e-mail conversation has no number in any text (`ws_change_decision_numbered()`); the lists of decisions and `/workspace/changes` give its id by the same rule. A refusal on a card (`error`) is read by the whole channel too.
+## What is said elsewhere?
+- The kind, its number and, for a change, which fields changed; no value. An e-mail answer (`mail_reply`): that one was drafted or sent (`ws_change_decision_answer()`).
+- An e-mail conversation has no number in any text (`ws_change_decision_numbered()`); the lists of decisions and `/workspace/changes` give its id by the same rule. A refusal on a card (`error`) is read by who reads the card's values; the others read "It could not be applied."
 
 ## Which settings read "changed"?
 - `ws_change_decision_unsaid()`: a user's E-mail; a product's two BCC addresses; a new form's E-mail to notify; a shipping method's Carrier tax number; every field of a verified shipping address; a submitted form's answers. The recipient an order is marked shipped for is not told at all (`ws_change_decision_left_out()`).
@@ -36,4 +36,4 @@ description: What a channel is told of a change, field by field (value, label al
 ## Where is it tested?
 - `tests/workspace_change_names_test.php`, `tests/workspace_scheduled_change_said_test.php`, `tests/workspace_flow_steps_test.php`.
 
-Related: workspace-change-names.md, workspace-flows-member-change.md, workspace-quick-edit-drawer.md
+Related: channel-readers-open-record.md, workspace-change-names.md, workspace-flows-member-change.md, workspace-quick-edit-drawer.md

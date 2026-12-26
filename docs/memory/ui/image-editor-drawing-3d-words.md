@@ -14,7 +14,7 @@ module: drawing_3d_layer
 - `M.drawing3dLay(layer, place, layout, hint)` / `pg_drawing_3d_lay()`: fits a layer that has `on` and `att`: the wrap with the largest letters, in the middle; a picture whole. False when the face cannot be measured.
 - `M.drawing3dKeepWords(before, layers, o)` / `pg_drawing_3d_keep_words()`: after a change of one scene's layers. The editor runs it inside `M.attachKeep()`, so every `change()` and an assistant's step on a closed scene have it; `replaceDoc()` and `M.resizeDoc()` too.
 - `editor.drawing3dWriteOn(id, item, n)`: "Write on it". `M.drawing3dPlaces(l, lang)`: the places with names.
-- The server's own edits of an agent's canvas (`ws_canvas_edit_apply()`) do not call the twin yet: there words go along by `att` alone.
+- The server's own edits of an agent's canvas: `ws_canvas_attach_keep()` runs the twin after each operation (`ws_canvas_drawing_words_keep()`), with this server's letters where it has the face; else the words are carried.
 
 ## How is a place read?
 - `width` and `height` are taken as percents of the picture's width and height along the place's own turned sides, `angle` in its pixels. `drawing3d.size` (the answer's `width`, `height`) tells a stretched drawing, on which the largest box inside the slanted face is taken.

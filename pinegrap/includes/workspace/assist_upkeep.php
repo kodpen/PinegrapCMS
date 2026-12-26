@@ -70,6 +70,10 @@ function ws_assist_up_types()
         'comment' => array(
             'label'   => lang('Comment'),
             'right'   => '',
+            // Read with the scope of GET /comments; proposed with the
+            // Workspace's own, since a person decides it.
+            'scope'   => 'comments:read',
+            'propose' => 'workspace:read',
             'tag'     => '',
             'table'   => 'comments',
             'actions' => array('update', 'delete'),
@@ -824,6 +828,8 @@ function ws_assist_up_page_name($page_id)
  */
 function ws_assist_up_sources($actor, $folders)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+
     ws_assist_up_load();
     $in = ws_assist_up_folders_sql('page_folder', $folders);
     $group = lang('Site upkeep');
@@ -1036,6 +1042,7 @@ function ws_assist_up_type_label($type, $fields, $status, $about)
 function ws_assist_up_change_label($row)
 {
     $type = (string) $row['record_type'];
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     $store = function_exists('ws_ai_store_card_type') ? ws_ai_store_card_type($type, (string) ($row['action'] ?? 'update')) : '';
 
     if ($store !== '') {
@@ -1091,6 +1098,8 @@ function ws_assist_up_record_label($type, $id)
     if ($type === 'redirect') {
         return '/' . (string) db_value("SELECT path FROM not_found_log WHERE id = '" . (int) $id . "'");
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
     if ($type === 'booking') {
         return ws_ai_agenda_booking_label((int) $id);

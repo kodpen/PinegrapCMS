@@ -22,8 +22,11 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_pack.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
 
 // How far back an address is looked for: order_date is indexed, paid_at
 // is not.
@@ -49,18 +52,15 @@ function pg_pick_waves_ready()
 
 /**
  * Whether a user may open the pick wave screens: Manager and up, the orders
- * right, or the "Packing only" right; the store must be on.
+ * right, or the "Packing only" right; the store must be on, or hold orders
+ * still to be packed from before it was switched off.
  *
  * @param array $user validate_user()'s row
  * @return bool
  */
 function pg_pick_user_can(array $user)
 {
-    if (!defined('ECOMMERCE') || ECOMMERCE !== true) {
-        return false;
-    }
-
-    return ((int) $user['role'] < 3) || !empty($user['manage_ecommerce']) || !empty($user['manage_packing']);
+    return (((int) $user['role'] < 3) || !empty($user['manage_ecommerce']) || !empty($user['manage_packing'])) && pg_shop_part_open('orders');
 }
 
 /**
@@ -168,6 +168,8 @@ function pg_pick_waiting_ship_by($ship_date, $payable_from, $preorder_from, $han
  *                                orders too), null for all
  * @return array rows: order_id, ship_to_id, status, paid, shipped, packed,
  *               in_wave, carrier, marketplace, location_id, ship_by, units.
+ *               proof: a line waits for the buyer to approve its proof (with
+ *               ids given; else such an address is left out);
  *               shipped: nothing is left to send; units: those to send, as
  *               they are picked; parcel: it has a tracking number or a
  *               shipped unit; one refunded whole before it was sent is left
@@ -225,6 +227,14 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
         }
     }
 
+    // An address with a line the buyer has not approved the proof of is
+    // neither picked nor packed.
+    $proof_waits = pg_order_proof_address_waits_sql();
+
+    if ($ship_to_ids === null) {
+        $where .= " AND NOT " . $proof_waits;
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
 
     $rows = db_items(
@@ -241,6 +251,7 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
             shipping_methods.handle_days,
             shipping_methods.carrier,
             " . $marketplace . " AS marketplace,
+            " . (($ship_to_ids === null) ? '0' : $proof_waits) . " AS proof,
             (SELECT COALESCE(SUM(" . pg_pick_units_sql('order_items', pg_schema_has('order_item_components')) . "), 0) FROM order_items
                 WHERE order_items.ship_to_id = ship_tos.id" . pg_order_item_active_sql() . ") AS units,
             (SELECT COALESCE(SUM(order_items.shipped_quantity), 0) FROM order_items
@@ -306,6 +317,7 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
             'shipped' => $to_send['done'],
             'parcel' => $parcel,
             'packed' => !empty($row['packed']),
+            'proof' => !empty($row['proof']),
             'in_wave' => !empty($row['in_wave']),
             'carrier' => (string) $row['carrier'],
             'marketplace' => ((int) $row['marketplace'] > 0) ? (string) (int) $row['marketplace'] : '',
@@ -316,6 +328,27 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
     }
 
     return $out;
+}
+
+/**
+ * The addresses among these with a line that waits for the buyer to approve
+ * its proof.
+ *
+ * @param int[] $ship_to_ids
+ * @return array ship_tos.id => true
+ */
+function pg_pick_proof_waits(array $ship_to_ids)
+{
+    $ids = array_unique(array_filter(array_map('intval', $ship_to_ids)));
+
+    if (!$ids || !pg_order_proofs_ready()) {
+        return array();
+    }
+
+    return array_fill_keys(array_map('intval', (array) db_values(
+        "SELECT ship_tos.id FROM ship_tos
+        INNER JOIN orders ON orders.id = ship_tos.order_id
+        WHERE ship_tos.id IN (" . implode(',', $ids) . ") AND " . pg_order_proof_address_waits_sql())), true);
 }
 
 /**
@@ -392,7 +425,8 @@ function pg_pick_wave_make(array $rule, $user_id, $ship_to_ids = null)
 
 /**
  * Marks the addresses whose order was cancelled, and those with nothing left
- * to send (sent in full, or refunded before it was sent), as gone from their
+ * to send (sent in full, or refunded before it was sent) or a line that waits
+ * for its proof (a new version was sent), as gone from their
  * open wave (removed_at), so the wave's lists leave them out and say so. A
  * wave with units refunded has its status worked out again too: the line
  * that held it open may be gone.
@@ -412,12 +446,13 @@ function pg_pick_waves_sync_leavers($wave_id = 0)
     $by_wave = array();
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
     $units = pg_pack_addresses_units(array_column($rows, 'ship_to_id'));
+    $proof = pg_pick_proof_waits(array_column($rows, 'ship_to_id'));
     $refunded = array();
     $sent = array();
 
     foreach ($rows as $row) {
         $of = $units[(int) $row['ship_to_id']] ?? null;
-        $row['done'] = $of && $of['done'];
+        $row['done'] = ($of && $of['done']) || isset($proof[(int) $row['ship_to_id']]);
 
         if ($of && $of['refunded'] > 0) {
             $refunded[(int) $row['wave_id']] = true;
@@ -491,6 +526,8 @@ function pg_pick_wave_status_sync($wave_id, $sent = false)
  */
 function pg_pick_wave_list($status = null, $before_id = 0, $limit = 500)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
+
     pg_pick_waves_sync_leavers();
 
     $where = array();
@@ -804,6 +841,7 @@ function pg_pick_wave_addresses($wave_id)
 
     $rows = pg_pick_wave_days_now($rows, $open ? array_column(pg_pick_waiting_addresses($open), 'ship_by', 'ship_to_id') : array());
     $units = pg_pack_addresses_units(array_column($rows, 'ship_to_id'));
+    $proof = pg_pick_proof_waits(array_column($rows, 'ship_to_id'));
 
     foreach ($rows as $i => $row) {
         $rows[$i]['recipient'] = pg_pick_recipient_name($row);
@@ -811,7 +849,7 @@ function pg_pick_wave_addresses($wave_id)
         $in_open = $of && ((int) $row['wave_status'] !== PG_WAVE_CLOSED) && ((int) $row['removed_at'] === 0);
         $rows[$i]['units'] = $in_open ? $of['want'] : (int) $row['units'];
         $rows[$i]['refunded'] = $in_open ? $of['refunded'] : 0;
-        $rows[$i]['left'] = pg_pick_wave_left_reason($row['order_status'], $of);
+        $rows[$i]['left'] = pg_pick_wave_left_reason($row['order_status'], $of, isset($proof[(int) $row['ship_to_id']]));
     }
 
     return $rows;
@@ -904,7 +942,7 @@ function pg_pick_wave_lines($wave_id, &$refunded = null)
         "SELECT
             order_items.id AS item_id, order_items.product_id, order_items.ship_to_id, order_items.quantity,
             order_items.product_name, orders.stock_location_id,
-            products.id AS catalog_id, products.name AS code, products.short_description, products.image_name
+            products.id AS catalog_id, products.name AS code, " . pg_order_line_title_sql() . " AS short_description, products.image_name
         FROM pick_wave_orders AS wave_row
         INNER JOIN order_items ON order_items.ship_to_id = wave_row.ship_to_id" . pg_order_item_active_sql() . "
         INNER JOIN orders ON orders.id = order_items.order_id
@@ -1058,6 +1096,8 @@ function pg_pick_wave_close($wave_id)
  */
 function pg_pick_wave_deletable($wave_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
+
     return !db_value(
         "SELECT 1 FROM pick_wave_orders AS wave_row
         INNER JOIN order_packs ON order_packs.ship_to_id = wave_row.ship_to_id AND order_packs.status <> '" . PG_PACK_OPEN . "'

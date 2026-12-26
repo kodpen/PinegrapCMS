@@ -193,10 +193,11 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
 
     if ((ECOMMERCE == true) && (($user['role'] < 3) || ($user['manage_ecommerce'] == true))) {
 
-        $sig['out_of_stock'] = (int) db_value("SELECT COUNT(*) FROM products WHERE out_of_stock = '1'" . pg_catalog_bin_live_sql('products'));
+        // What the products list's view shows: its own condition.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
+        $sig['out_of_stock'] = (int) db_value("SELECT COUNT(*) FROM products WHERE " . pg_product_out_of_stock_where() . pg_catalog_bin_live_sql('products'));
 
         // Products on sale that ship nowhere, by the products list's own rule.
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
         $sig['no_zone'] = pg_product_no_zone_on_sale();
 
         // The zones of goods on sale that no shipping method serves.
@@ -482,16 +483,13 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
         }
 
         // Running low but not out yet -- the out of stock count above already
-        // covers zero. Only where the shop has set a threshold of its own; a
-        // made-up line would call a shop that keeps two of everything short of
-        // stock every single day. Products sold on backorder never run out, and
-        // ones that do not track stock have no level to run low on.
-        if (defined('ECOMMERCE_LOW_STOCK_THRESHOLD') && ((int) ECOMMERCE_LOW_STOCK_THRESHOLD > 0)) {
-            $sig['low_stock'] = (int) db_value(
-                "SELECT COUNT(*) FROM products
-                 WHERE inventory = '1' AND backorder != '1'
-                 AND inventory_quantity BETWEEN 1 AND " . (int) ECOMMERCE_LOW_STOCK_THRESHOLD
-                 . pg_catalog_bin_live_sql('products'));
+        // covers zero. Only where the shop has set a threshold or a product has a
+        // minimum of its own; a made-up line would call a shop that keeps two of
+        // everything short of stock every single day.
+        $low_stock_where = pg_product_low_stock_site_where();
+
+        if ($low_stock_where !== '') {
+            $sig['low_stock'] = (int) db_value("SELECT COUNT(*) FROM products WHERE " . $low_stock_where . pg_catalog_bin_live_sql('products'));
         }
 
         // Offers that stop within the week. Switched off ones are left out: an
@@ -1507,10 +1505,13 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
     }
 
     if (((int) $sig['low_stock']) > 0) {
-        $greeting_plain[] = array('topic' => 'stock', 'text' => lang(array(
-            'string' => '{var:1} product{suffix:1} {suffix:2} down to the last few, though not out yet.',
-            'vars'   => pg_format_number($sig['low_stock'], 0),
-            'suffix' => array(($sig['low_stock'] == 1) ? '' : 's', ($sig['low_stock'] == 1) ? 'is' : 'are'))));
+        $low_stock_vars = pg_format_number($sig['low_stock'], 0);
+        $low_stock_suffix = array(($sig['low_stock'] == 1) ? '' : 's', ($sig['low_stock'] == 1) ? 'is' : 'are');
+
+        // A product at its own minimum may have many left, or none.
+        $greeting_plain[] = array('topic' => 'stock', 'text' => pg_product_stock_minimums_used()
+            ? lang(array('string' => '{var:1} product{suffix:1} {suffix:2} running low in stock.', 'vars' => $low_stock_vars, 'suffix' => $low_stock_suffix))
+            : lang(array('string' => '{var:1} product{suffix:1} {suffix:2} down to the last few, though not out yet.', 'vars' => $low_stock_vars, 'suffix' => $low_stock_suffix)));
     }
 
     if (((int) $sig['forms_today']) > 0) {

@@ -14,6 +14,7 @@
  */
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
 
 function workspace_flows_upkeep_test_source($name)
 {

@@ -2,25 +2,33 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * An import of a list (Import Contacts, Import Users) that can be cut off at
- * any place and goes on from the row it reached, writing no row twice.
+ * An import of a list (Import Contacts, Import Users, Import Key Codes,
+ * Import Submitted Forms, Import Products) that can be cut off at any place and goes on from
+ * the row it reached, writing no row twice.
  *
- * A run keeps three files in data/list_imports, which the server never hands
+ * A run keeps its files in data/list_imports, which the server never hands
  * out, under a name made of the screen, the person and the file's content:
  *
  *   json  what the run is: screen, person, file name, headings, choices
  *   rows  the file's rows, one JSON line each: the line number and the cells
  *         of the columns the import reads; no other column is kept
  *   log   what was written so far, one JSON line each, added as it happens
+ *   again json and rows of the same file sent again with other choices, until
+ *         the person has said whether to go on or begin again
  *
  * The log's lines are ["b", line] as a row begins, ["d"] as it is done, and
- * between them what the row changed in the result (pg_list_run_apply()).
+ * between them what the row changed in the result (pg_list_run_apply()). A
+ * row that is written whole or not at all (product_import_run.php) has its
+ * changes in the line that ends it: ["d", [change, …]].
  * Reading it again gives the totals of the whole file; a row begun and not
  * done is the one the run was cut off in, which the screen finishes with
- * what pg_list_run_was() and list_import_run_rows.php tell it.
+ * what pg_list_run_was(), list_import_run_rows.php (contacts, users),
+ * list_import_run_records.php (key codes, submitted forms) and
+ * product_import_run.php tell it.
  *
  * The files go when the run is done or given up, else a week after its last
- * row (pg_list_run_sweep()). An erasure of personal data reaches them
+ * row (pg_list_run_sweep()); an import of products pays what its rows are
+ * owed first. An erasure of personal data reaches them
  * (list_import_run_erase.php).
  *
  * @author      Erdal Güral (Kodpen)
@@ -86,7 +94,7 @@ function pg_list_run_path($token, $part)
  * The name of a file's run: the same person sending the same content to the
  * same screen finds the run they left. A file changed in between is another.
  *
- * @param string $kind    contacts or users
+ * @param string $kind    one of pg_list_run_screens()
  * @param int    $user_id
  * @param string $path    the CSV file as the screen reads it
  * @param string $escape  how its backslashes are read
@@ -220,6 +228,10 @@ function pg_list_run_read($path, array $totals = array())
             $read['tries'] = ($read['open'] === $entry[1]) ? $read['tries'] + 1 : 1;
             $read['open'] = $entry[1];
         } elseif ($entry[0] === 'd') {
+            foreach ($entry[1] ?? array() as $change) {
+                pg_list_run_apply($read['totals'], $change);
+            }
+
             $read['done']++;
             $read['open'] = 0;
             $read['tries'] = 0;
@@ -314,7 +326,12 @@ function pg_list_run_own($kind, $user_id)
  */
 function pg_list_run_delete($token)
 {
-    foreach (array('json', 'rows', 'log', 'rows.new', 'log.new', 'lock') as $part) {
+    if ((pg_list_run_head($token)['kind'] ?? '') === 'products') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_import_run.php');
+        pg_product_run_forget($token);
+    }
+
+    foreach (array('json', 'rows', 'log', 'again', 'rows.new', 'log.new', 'lock') as $part) {
         $path = pg_list_run_path($token, $part);
 
         if (($path !== '') && is_file($path)) {
@@ -350,6 +367,13 @@ function pg_list_run_sweep($now = null)
         $lock = pg_list_run_lock($token);
 
         if ($lock) {
+            $head = pg_list_run_head($token);
+
+            // The bundles and marketplaces must not stay behind the products.
+            if ($head && ($head['kind'] === 'products')) {
+                pg_list_run_leave(array('token' => $token, 'lock' => $lock, 'head' => $head));
+            }
+
             pg_list_run_delete($token);
             fclose($lock);
             $removed++;
@@ -489,6 +513,12 @@ function pg_list_run_begin(array &$run, $rows, array $keys, array $totals)
 
     if ($run['answer'] === 'again') {
         pg_list_run_leave($run);
+
+        if (!pg_list_run_take_again($token)) {
+            return $full;
+        }
+    } elseif ($run['resumed']) {
+        @unlink(pg_list_run_path($token, 'again'));
     }
 
     if ($run['resumed']) {
@@ -524,6 +554,91 @@ function pg_list_run_begin(array &$run, $rows, array $keys, array $totals)
 }
 
 /**
+ * Keeps the rows of a file whose import was cut off and which is sent again,
+ * as this time's choices read them: another character set or another form
+ * reads other cells than the ones the run keeps.
+ *
+ * @param array    $run  'token', 'head'
+ * @param iterable $rows line => cells
+ * @param array    $keys the columns that are read
+ * @return bool
+ */
+function pg_list_run_keep_again(array $run, $rows, array $keys)
+{
+    $path = pg_list_run_path($run['token'], 'again');
+    $handle = @fopen($path, 'wb');
+    $text = pg_list_run_line($run['head']);
+    $kept = $handle && ($text !== '') && pg_stream_write_all($handle, $text . "\n") && (pg_list_run_keep_rows($handle, $rows, $keys) !== false);
+
+    if ($handle) {
+        fclose($handle);
+    }
+
+    if (!$kept) {
+        @unlink($path);
+    }
+
+    return $kept;
+}
+
+/**
+ * What the file sent again was read as (pg_list_run_keep_again()).
+ *
+ * @param string $token
+ * @return array|null its head, 'total' counted
+ */
+function pg_list_run_again_head($token)
+{
+    $handle = @fopen(pg_list_run_path($token, 'again'), 'rb');
+    $head = $handle ? json_decode((string) fgets($handle), true) : null;
+
+    if (is_array($head)) {
+        while (fgets($handle) !== false) {
+            $head['total']++;
+        }
+    }
+
+    if ($handle) {
+        fclose($handle);
+    }
+
+    return is_array($head) ? $head : null;
+}
+
+/**
+ * Puts the rows of the file sent again in the place of the ones kept. The log
+ * is emptied first: cut off in here, nothing is left to go on with, and the
+ * file sent once more begins anew.
+ *
+ * @param string $token
+ * @return bool true too where the kept rows serve again
+ */
+function pg_list_run_take_again($token)
+{
+    $from = @fopen(pg_list_run_path($token, 'again'), 'rb');
+
+    if (!$from) {
+        return true;
+    }
+
+    fgets($from);
+    $to = pg_file_write_whole(pg_list_run_path($token, 'log'), '') ? @fopen(pg_list_run_path($token, 'rows'), 'wb') : false;
+    $taken = (bool) $to;
+
+    while ($taken && (($text = fgets($from)) !== false)) {
+        $taken = pg_stream_write_all($to, $text);
+    }
+
+    fclose($from);
+
+    if ($to) {
+        $taken = fclose($to) && $taken;
+    }
+
+    return $taken && @unlink(pg_list_run_path($token, 'again'));
+}
+
+/**
  * Ends what a run that was cut off has written, before its rows are given up
  * or begun again (pg_list_run_pay()).
  *
@@ -532,11 +647,24 @@ function pg_list_run_begin(array &$run, $rows, array $keys, array $totals)
  */
 function pg_list_run_leave(array $run)
 {
+    if ($run['head']['kind'] === 'products') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_import_run.php');
+        pg_product_run_leave($run);
+
+        return;
+    }
+
+    // Key codes and submitted forms owe their rows nothing.
+    if (!in_array($run['head']['kind'], array('contacts', 'users'), true)) {
+        return;
+    }
+
     $path = pg_list_run_path($run['token'], 'log');
     $read = pg_list_run_read($path, array('contacts' => array(), 'audit' => array(), 'joins' => array(), 'announced' => array()));
     $log = @fopen($path, 'r+b');
 
     if ($log && ftruncate($log, $read['size']) && (fseek($log, 0, SEEK_END) === 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_rows.php');
         $left = array('log' => $log, 'resumed' => true, 'left' => array(), 'totals' => $read['totals']) + $run;
         pg_list_run_pay($left);
         fclose($log);
@@ -575,14 +703,31 @@ function pg_list_run_stop(array &$run, $message)
 }
 
 /**
- * The screen of a kind of import.
+ * The imports that go on: each kind's form, and the screen that shows its
+ * result with the liveform that carries it there.
+ *
+ * @return array kind => form, list, liveform
+ */
+function pg_list_run_screens()
+{
+    return array(
+        'contacts'        => array('form' => 'import_contacts.php', 'list' => 'view_contacts.php', 'liveform' => 'view_contacts'),
+        'users'           => array('form' => 'import_users.php', 'list' => 'view_users.php', 'liveform' => 'view_users'),
+        'key_codes'       => array('form' => 'import_key_codes.php', 'list' => 'view_key_codes.php', 'liveform' => 'view_key_codes'),
+        'submitted_forms' => array('form' => 'import_submitted_forms.php', 'list' => 'import_submitted_forms.php', 'liveform' => 'import_submitted_forms'),
+        'products'        => array('form' => 'import_products.php', 'list' => 'view_products.php', 'liveform' => 'view_products'),
+    );
+}
+
+/**
+ * The form of a kind of import.
  *
  * @param string $kind
  * @return string
  */
 function pg_list_run_url($kind)
 {
-    return ($kind === 'users') ? 'import_users.php' : 'import_contacts.php';
+    return pg_list_run_screens()[$kind]['form'];
 }
 
 /**
@@ -676,7 +821,8 @@ function pg_list_run_next(array &$run)
  */
 function pg_list_run_row_done(array &$run)
 {
-    pg_list_run_write($run, pg_list_run_line(array('d')));
+    pg_list_run_write($run, pg_list_run_line(empty($run['row']) ? array('d') : array('d', $run['row'])));
+    $run['row'] = array();
     $run['done']++;
     $run['open'] = 0;
     $run['was'] = array();

@@ -28,5 +28,5 @@ description: Each order's cost rows and net profit (#10626): the three tables of
 - `delete_order.php` deletes the order's rows in both order tables. `erp_cost_rates` is left alone; a rate may outlive its method or account, harmless (architect, message 10292).
 
 ## What is not in it yet?
-- A sales return's goods coming back lower no cost: a refund lowers revenue only.
+- Return invoices: `erp-order-profit-returns.md`.
 - Profitability and rate settings: `erp-order-profit-profitability.md`; the rest: `erp-order-overview.md`.

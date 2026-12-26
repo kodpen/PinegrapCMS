@@ -4,7 +4,7 @@ description: Bug hunt of a disabled owner's flows on every start path and in ope
 ---
 
 ## What was decided?
-- Architect (2026-12-19, agent channel note 39): a flow whose owner's account is disabled (`user.user_disabled_at > 0`, `core/user-disabled.md`) runs on no start path; nothing runs in a disabled account's name. Stored flow state is not changed, so enabling the account brings the flows back.
+- Architect (2026-12-19, agent channel note 39): a flow whose owner's account is disabled (`user.user_disabled_at > 0`, `core/user-disabled.md`) runs on no start path; nothing runs in a disabled account's name. Stored flow state is not changed, so enabling the account brings the flows back, but for one a Manager took over meanwhile (`flow-owner-takeover.md`).
 
 ## Where is it asked?
 - `ws_flow_owner_disabled($owner_id)` (`includes/workspace/flow_member.php`) on `pg_user_id_is_disabled()`.

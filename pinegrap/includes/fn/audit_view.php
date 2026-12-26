@@ -637,7 +637,7 @@ function pg_audit_view_labels($kind)
             'store_credit' => lang('Store credit'),
             'booking'      => lang('Booking'),
             'application_program' => lang('Application programme'),
-            'application_entry'   => lang('Application'),
+            'application_entry'   => (lang(array('string' => 'Application (to a programme)', 'if_known' => true)) ?? lang('Application')),
             'file'         => lang('File'),
             'offer'        => lang('Offer'),
             'contact'      => lang('Contact'),
@@ -656,6 +656,7 @@ function pg_audit_view_labels($kind)
             'shared_component' => lang('Shared component'),
             'audit'        => lang('Audit trail'),
             'submitted_form' => lang('Submitted form'),
+            'ticked_consent' => lang('Ticked consent box'),
         ),
         'action' => array(
             'create'  => lang('Record created'),
@@ -698,6 +699,11 @@ function pg_audit_view_labels($kind)
             'next_round'      => lang('Next round started'),
             'reviewer_add'    => lang('Reviewer added'),
             'reviewer_remove' => lang('Reviewer removed'),
+            // People who ticked a lone consent box (includes/fn/lone_box_people.php).
+            'subscribe'       => lang('Subscribed by staff'),
+            'ask_by_mail'     => lang('Confirmation e-mail sent'),
+            'set_aside'       => lang('Taken off the list'),
+            'put_back'        => lang('Put back on the list'),
             'assign'          => lang('Reviews given out'),
             'juror_link'      => lang('Juror link sent'),
             'fix_link'        => lang('Correction link sent'),

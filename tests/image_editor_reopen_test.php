@@ -179,7 +179,8 @@ function test_image_editor_reopen_wired()
 	pg_assert_true(strpos($open, 'pg_image_editor_doc_media_fresh') < strpos($open, "'doc'       => \$made['doc']"), 'before the document is answered');
 
 	$render = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_render.js');
-	$send = substr($render, strpos($render, 'Editor.prototype.saveAnimationFile'), 1600);
+	$send = substr($render, strpos($render, 'Editor.prototype.saveAnimationFile'));
+	$send = substr($send, 0, strpos($send, "\n    };\n"));
 
 	pg_assert_true(strpos($send, 'M.animPictures(this.doc)') !== false && strpos($send, 'head.pictures = pictures') !== false, 'Save to Files sends the pictures');
 	pg_assert_true(strpos($send, 'M.picturesTaken(self.doc, r.pictures)') !== false, 'and takes the files back');

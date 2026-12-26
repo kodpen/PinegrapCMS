@@ -4,7 +4,7 @@ description: A failed box of a flow run tried again on its own (3d, PR #2275, re
 ---
 
 ## Which boxes?
-- A box with status `failed` (one that stopped half way too: `ws_flow_stale_action()` fails it; there is no `interrupted` status), of a run running, waiting or failed (`ws_flow_step_mend_refusal()`, pure). Done or cancelled runs: 422. A box the run did not reach: 404 (`node_id`). A box done on a routed `failed` outcome is not failed.
+- A box with status `failed` (one that stopped half way too: `ws_flow_stale_action()` fails it; there is no `interrupted` status), of a run running, waiting or failed (`ws_flow_step_mend_refusal()`, pure). Done or cancelled runs: 422. A box the run did not reach: 404 (`node_id`). A box done on a routed `failed` outcome is not failed. A run that stopped whole: `flow-message-ceiling.md`.
 
 ## What does each do?
 - Retry: the row back to `ready` (ready_at now, effect, wait_*, outcome, claimed_at, finished_at cleared), so the claim counts a new attempt; then `ws_flow_advance()` for the run, as a start does. A begun step may post or send again (the canvas asks first); a task box opens a new task: `ws_flow_step_task_find()` looks only from ready_at, so a cancelled task of an earlier try is not adopted.

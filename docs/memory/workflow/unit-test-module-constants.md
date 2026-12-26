@@ -1,6 +1,6 @@
 ---
 name: unit-test-module-constants
-description: ECOMMERCE, WORKSPACE_ENABLED, ERP_ENABLED in tools/test.php: set by whichever test file loads first, kept by static caches; a test green in the full run, red with a filter (#16864)
+description: ECOMMERCE, WORKSPACE_ENABLED, ERP_ENABLED in tools/test.php and static caches; a test green in the full run, red with a filter (#16864); what a test brings itself to run alone
 ---
 
 ## Are ECOMMERCE, WORKSPACE_ENABLED and ERP_ENABLED defined in a unit test run?
@@ -16,6 +16,11 @@ description: ECOMMERCE, WORKSPACE_ENABLED, ERP_ENABLED in tools/test.php: set by
 - Never compare a value a cached function gives with one built from the live constants (`pg_agent_guide_modules_on()` read in the test). Build the expectation from the same function (`pg_mcp_tool_guide_line()`), or accept each state the cache may hold and check the rest strictly.
 - A test that needs a module on or off passes the modules list itself (`pg_agent_guide_listed($registry, $routes, array('store'))`) instead of defining the constant: a `define()` in a test file changes every file after it.
 - A test that branches on `defined('ECOMMERCE') && ECOMMERCE` is fine: it reads the live state on both sides.
+
+## What does a test bring itself?
+- Every constant, stand-in function, class or global it reads, set only if it is not there yet (`if (!defined('X')) { define('X', …); }`) and with the value the other tests use, inside the test or in a helper each of the file's tests calls. A filter may run that one test alone: what another test's body defined is then missing, also when that test stands earlier in the same file.
+- What a test file defines at its top is there for every later file, filter or not (`unit-test-filter-speed.md`); what a test function defines is not.
+- Check a new test by its own name: `php tools/test.php test_<its name>`.
 
 ## Is it a fault in the product?
 - No: a request defines the constants in `init.php` before any MCP work and never changes them, so the cache always holds that request's modules.

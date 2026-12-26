@@ -6,7 +6,7 @@ module: base_move_balances
 
 ## What is converted?
 - `gift_cards` amount and balance (cards and store credit), `commissions.amount` not paid yet, `recurring_commission_profiles.amount`, with `pg_base_move_amount()`; rows older than the move's opening only (by id).
-- A referral's commission row is converted although it is `paid`: its amount is what a cancelled order takes back from the card or a restored one gives again. Any other paid one stays, also when set back to unpaid by hand later.
+- A referral's commission row is converted although it is `paid`: its amount is what a cancelled order takes back from the card or a restored one gives again. Any other paid one stays while it is Paid; the save that sets it back converts it: `commission-set-back-after-move.md`.
 - Not touched: a Givex card, the lines of past uses (`applied_gift_cards.amount`, `new_balance`): read by `base_move_past.php` (`base-currency-changed-hunt.md`). A card gets a line in `notes` with its old figures and the mark `[USD>EUR <time>]`.
 - A move whose amounts would not fit INT UNSIGNED at the rate is refused when it is opened.
 

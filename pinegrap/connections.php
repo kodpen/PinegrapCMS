@@ -67,6 +67,7 @@ $providers = array_filter(pg_connect_providers(), function ($provider) {
 // writes are refused.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_page.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
 
 $provider_categories = pg_connections_provider_categories($user);
 
@@ -96,6 +97,8 @@ function connections_check_account($account, $liveform) {
 // Details. $provider_key is the account's provider: only Google's errors
 // are read so.
 function connections_error_html($text, $provider_key = '') {
+
+	$text = pg_connect_error_text($text);
 
 	$disabled = pg_google_cloud_api_disabled($text);
 
@@ -2146,11 +2149,16 @@ function connections_ago($timestamp) {
 
 // An account's pill. An active row whose last error says the provider
 // refused the site's application (pg_connect_app_rejected()) stays active,
-// since connecting it again cannot help, but no longer reads Working.
+// since connecting it again cannot help, but no longer reads Working; nor
+// does one whose renewal the provider refused (pg_connect_renewal_refused()).
 function connections_status_badge($status, $last_error = '') {
 
 	if (($status === 'active') && pg_connect_app_rejected($last_error)) {
 		return '<span class="pg-pill pg-tone-amber">' . h(lang('Application rejected')) . '</span>';
+	}
+
+	if (connections_account_renewal_refused($status, $last_error)) {
+		return '<span class="pg-pill pg-tone-amber">' . h(lang('Renewal refused')) . '</span>';
 	}
 
 	if ($status === 'active') {
@@ -2162,6 +2170,21 @@ function connections_status_badge($status, $last_error = '') {
 	}
 
 	return '<span class="pg-pill pg-tone-gray">' . h(lang('Off')) . '</span>';
+
+}
+
+// Whether an active account's provider refused to renew it.
+function connections_account_renewal_refused($status, $last_error) {
+
+	return ($status === 'active') && pg_connect_renewal_refused($last_error);
+
+}
+
+// Whether an account is offered Connect again: it stopped, or its renewal
+// was refused.
+function connections_account_connects_again($account) {
+
+	return ($account['status'] === 'reauth') || connections_account_renewal_refused($account['status'], $account['last_error']);
 
 }
 
@@ -3036,7 +3059,7 @@ function connections_translate_page($page, $may_manage, $can_seal) {
 				<a class="pg-card-inner-row connections-row" href="' . h(pg_settings_link('languages', 'pgset-translation-engines')) . '">
 					<span class="connections-row-main">
 						<span class="connections-row-name">' . h(lang('Translating pages and texts')) . '</span>
-						<span class="pg-text-meta d-block">' . h(lang('Site Settings')) . ' › ' . h(lang('Languages and Translation')) . ' › ' . h(lang('Translation Engines')) . '</span>
+						<span class="pg-text-meta d-block">' . h(lang('Site Settings')) . ' › ' . h(lang('Languages and Translation')) . ' › ' . h(lang('Translation engines')) . '</span>
 						<span class="pg-text-meta d-block">' . h($languages ? implode(', ', $languages) : lang('No language is set to it yet.')) . '</span>
 					</span>
 					<span class="connections-row-side">' . connections_state_pill($stored ? 'connected' : 'not_connected') . '</span>
@@ -3305,6 +3328,20 @@ function connections_driver_webhook_help($definition, $webhook) {
 
 }
 
+/* What "Where it is used" says of a payment method: whether buyers see it at
+   checkout, which the switch alone does not tell (pg_payment_method_pages()).
+   The pages are read only when the answer hangs on them. */
+
+function connections_method_use_line($active, $connected, $method) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_method_pages.php');
+
+	$pages = ($active && $connected) ? pg_payment_method_pages($method) : array('drawn' => array(), 'left_out' => array());
+
+	return pg_payment_method_use_line($active, $connected, $pages, $method);
+
+}
+
 /* A payment driver's page (Stripe, PayPal, PayTR): "Connection details"
    holds the keys the Payment Methods card held (a secret never drawn back)
    with where to find them and the webhook address, for who may open Site
@@ -3425,7 +3462,7 @@ function connections_driver_page($page, $id, $may_manage) {
 		$use_line = $active ? lang('It takes the card payments now.') : lang('Another gateway, or none, takes the card payments now.');
 	} else {
 		$use_name = $definition['label'];
-		$use_line = $active ? lang('It is offered at checkout.') : lang('It is switched off on the card, so it is not offered at checkout.');
+		$use_line = connections_method_use_line($active, $connected, $definition['method']);
 	}
 
 	$page['uses'] = '
@@ -3520,7 +3557,7 @@ function connections_method_page($page, $id, $may_manage) {
 					<span class="connections-row-main">
 						<span class="connections-row-name">' . h(($id === 'givex') ? lang('Gift cards at checkout') : $definition['label']) . '</span>
 						<span class="pg-text-meta d-block">' . h(lang('Site Settings')) . ' › ' . h(lang('Ecommerce')) . ' › ' . h($card_name) . '</span>
-						<span class="pg-text-meta d-block">' . h($active ? lang('It is offered at checkout.') : lang('It is switched off on the card, so it is not offered at checkout.')) . '</span>
+						<span class="pg-text-meta d-block">' . h(connections_method_use_line($active, $connected, ($id === 'givex') ? 'Givex' : 'PayPal Express Checkout')) . '</span>
 					</span>
 					<span class="connections-row-side">' . connections_state_pill(($connected && $active) ? 'connected' : 'not_connected') . '</span>
 					<i class="bi bi-chevron-right connections-row-chevron" aria-hidden="true"></i>
@@ -4296,7 +4333,7 @@ function connections_grev_page($page, $may_manage, $can_seal) {
 				<a class="pg-card-inner-row connections-row" href="' . h(pg_settings_link('api', 'pgset-google-reviews')) . '">
 					<span class="connections-row-main">
 						<span class="connections-row-name">' . h(lang('The Google Reviews widget')) . '</span>
-						<span class="pg-text-meta d-block">' . h(lang('Site Settings')) . ' › ' . h(lang('Integrations')) . ' › ' . h(lang('Google Reviews')) . '</span>
+						<span class="pg-text-meta d-block">' . h(lang('Site Settings')) . ' › ' . h(lang('Integrations')) . ' › ' . h(lang('Google reviews')) . '</span>
 					</span>
 					<span class="connections-row-side">' . connections_state_pill($connected ? 'connected' : 'not_connected') . '</span>
 					<i class="bi bi-chevron-right connections-row-chevron" aria-hidden="true"></i>
@@ -5027,7 +5064,7 @@ function connections_account_items($provider_key, $accounts, $connect_purpose, $
 		);
 
 		$account_rows .= '
-			<li class="list-group-item px-0">
+			<li class="list-group-item px-0 py-4">
 				<div class="d-flex align-items-start gap-3">
 					<i class="bi bi-person-circle fs-lg opacity-75" aria-hidden="true"></i>
 					<div class="flex-grow-1 min-w-0">
@@ -5040,20 +5077,20 @@ function connections_account_items($provider_key, $accounts, $connect_purpose, $
 						' . (($account['last_error'] !== '')
 							? '<div class="alert theme-warning small py-3 mt-2 mb-0 text-break">' . connections_error_html($account['last_error'], $provider_key) . '</div>'
 							: '') . '
+						<div class="d-flex flex-wrap gap-3 mt-3">
+							' . (connections_account_connects_again($account)
+								? '<button type="button" class="pg-button pg-button-sm pg-button-quiet connections-connect"
+									data-provider="' . h($provider_key) . '" data-purpose="' . h($connect_purpose) . '" data-connection="' . $account['id'] . '"' . ($ready ? '' : ' disabled') . '>
+									<i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>' . h(lang('Connect again')) . '</button>'
+								: '<button type="button" class="pg-button pg-button-sm pg-button-quiet connections-action"
+									data-action="check" data-id="' . $account['id'] . '">
+									<i class="bi bi-activity me-1" aria-hidden="true"></i>' . h(lang('Check')) . '</button>') . '
+							<button type="button" class="pg-button pg-button-sm pg-button-danger connections-action"
+								data-action="disconnect" data-id="' . $account['id'] . '"
+								data-confirm="' . h(pg_mail_account_disconnect_confirm($account['label'], pg_mail_account_uses($account['id']))) . '">
+								<i class="bi bi-x-circle me-1" aria-hidden="true"></i>' . h(lang('Disconnect')) . '</button>
+						</div>
 					</div>
-				</div>
-				<div class="d-flex flex-wrap gap-3 mt-3 ms-7 ps-3">
-					' . (($account['status'] === 'reauth')
-						? '<button type="button" class="pg-button pg-button-sm pg-button-quiet connections-connect"
-							data-provider="' . h($provider_key) . '" data-purpose="' . h($connect_purpose) . '" data-connection="' . $account['id'] . '"' . ($ready ? '' : ' disabled') . '>
-							<i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>' . h(lang('Connect again')) . '</button>'
-						: '<button type="button" class="pg-button pg-button-sm pg-button-quiet connections-action"
-							data-action="check" data-id="' . $account['id'] . '">
-							<i class="bi bi-activity me-1" aria-hidden="true"></i>' . h(lang('Check')) . '</button>') . '
-					<button type="button" class="pg-button pg-button-sm pg-button-danger connections-action"
-						data-action="disconnect" data-id="' . $account['id'] . '"
-						data-confirm="' . h(pg_mail_account_disconnect_confirm($account['label'], pg_mail_account_uses($account['id']))) . '">
-						<i class="bi bi-x-circle me-1" aria-hidden="true"></i>' . h(lang('Disconnect')) . '</button>
 				</div>
 			</li>';
 
@@ -5180,7 +5217,7 @@ function connections_service_page($id, $service, $row, $tile, $facts, $providers
 			if ($account['user_id'] === 0) {
 				$buttons = '
 					<div class="d-flex flex-wrap gap-3 mt-3">
-						' . (($account['status'] === 'reauth')
+						' . (connections_account_connects_again($account)
 							? '<button type="button" class="pg-button pg-button-sm pg-button-quiet connections-connect" data-provider="' . h($provider_key) . '"
 								data-purpose="' . h($state['purpose']) . '" data-connection="' . $account['id'] . '"' . (($ready && $can_seal) ? '' : ' disabled') . '>
 								<i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>' . h(lang('Connect again')) . '</button>'
@@ -5557,15 +5594,16 @@ function connections_google_cloud_parts($registry, $rows) {
 
 }
 
-/* The attention block: every connected account that stopped working, the
-   site's own with Connect again, a person's own with who reconnects it. */
+/* The attention block: every connected account that stopped working or
+   whose renewal was refused, the site's own with Connect again, a person's
+   own with who reconnects it. */
 
 $attention_rows = '';
 $attention_ids = array();
 
 foreach ($facts['accounts'] as $account) {
 
-	if (($account['status'] !== 'reauth') || !isset($providers[$account['provider']])) {
+	if (!connections_account_connects_again($account) || !isset($providers[$account['provider']])) {
 		continue;
 	}
 
@@ -5590,12 +5628,16 @@ foreach ($facts['accounts'] as $account) {
 
 	$provider = $providers[$account['provider']];
 
+	$told = ($account['status'] === 'reauth')
+		? lang(array('string' => '{var:1} must be connected again', 'vars' => $account['label']))
+		: lang(array('string' => 'The renewal of {var:1} was refused', 'vars' => $account['label']));
+
 	$attention_rows .= '
 		<div class="pg-card-inner-row connections-row">
 			<span class="pg-icon-tile pg-icon-tile-lg pg-tone-amber" aria-hidden="true"><i class="bi ' . h($provider['icon']) . '"></i></span>
 			<div class="connections-row-main">
 				<div class="connections-row-name" lang="en">' . h($provider['label']) . '</div>
-				<div class="pg-text-2 text-break">' . pg_connections_screen_address_html(lang(array('string' => '{var:1} must be connected again', 'vars' => $account['label']))) . '</div>
+				<div class="pg-text-2 text-break">' . pg_connections_screen_address_html($told) . '</div>
 				<div class="pg-text-meta">' . h(implode(' · ', $meta)) . '</div>
 			</div>
 			<div class="connections-row-side">

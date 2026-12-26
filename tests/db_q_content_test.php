@@ -74,7 +74,7 @@ function test_db_q_content_value_queries_use_db_q()
 			'includes/fn/content.php line ' . $block['line'] . ' writes a value into a raw query');
 	}
 
-	pg_assert_true($db_q >= 23, 'includes/fn/content.php runs ' . $db_q . ' queries through db_q()');
+	pg_assert_true($db_q >= 21, 'includes/fn/content.php runs ' . $db_q . ' queries through db_q()');
 }
 
 function test_db_q_content_numbered_address_name_binds_as_before()

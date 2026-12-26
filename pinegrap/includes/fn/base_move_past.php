@@ -8,8 +8,11 @@
  * names a currency, so a reader asks here which base its figure is in
  * before it prints the figure under a symbol or adds it to others.
  *
- * Only the last move is known: a figure older than the one before it is
- * read as the last move's old base.
+ * The record of the last move keeps the moves before it ('earlier', oldest
+ * first; one made before the record did so is not known). A commission is
+ * read through every move since it was paid. A card's past use is read by the
+ * last move alone: one older than the move before it is read as the last
+ * move's old base.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -26,8 +29,48 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move.php');
 
 /**
+ * What the record of the next move keeps of the moves before it. A base
+ * changed without a move since the last one ends the list: nothing says what
+ * the older figures are worth in it. Pure.
+ *
+ * @param array|null $last  the record now, pg_base_move_decode()
+ * @param string     $base  the base the next move leaves
+ * @return array  oldest first: old, new, rate, at, done, finished
+ */
+function pg_base_move_past_kept($last, $base)
+{
+    if (($last === null) || ($last['new'] !== pg_order_currency_code($base))) {
+        return array();
+    }
+
+    return array_merge(
+        (array) ($last['earlier'] ?? array()),
+        array(array_intersect_key($last, array('old' => 1, 'new' => 1, 'rate' => 1, 'at' => 1, 'done' => 1, 'finished' => 1)))
+    );
+}
+
+/**
+ * The record as it stood before a move was opened. Pure.
+ *
+ * @param array $move
+ * @return array|null  null when none was kept
+ */
+function pg_base_move_past_before(array $move)
+{
+    $earlier = (array) ($move['earlier'] ?? array());
+    $last = array_pop($earlier);
+
+    if ($last === null) {
+        return null;
+    }
+
+    return pg_base_move_decode(pg_base_move_encode((($earlier === array()) ? array() : array('earlier' => $earlier)) + $last));
+}
+
+/**
  * The move that made a currency the base, open or through; null when there
- * is none or the base was changed again without one. Pure.
+ * is none or the base was changed again without one. While the next move is
+ * open and the base is still the one it leaves, the move before it. Pure.
  *
  * @param string|null $text  the record's stored text
  * @param string      $base  the base's code
@@ -35,9 +78,14 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move.php');
  */
 function pg_base_move_past_of($text, $base)
 {
+    $base = pg_order_currency_code($base);
     $move = pg_base_move_decode((string) $text);
 
-    return (($move !== null) && ($move['new'] === pg_order_currency_code($base))) ? $move : null;
+    if (pg_base_move_is_open($move) && ($move['old'] === $base)) {
+        $move = pg_base_move_past_before($move);
+    }
+
+    return (($move !== null) && ($move['new'] === $base)) ? $move : null;
 }
 
 /**
@@ -54,6 +102,37 @@ function pg_base_move_past()
     }
 
     return $move;
+}
+
+/**
+ * pg_base_move_past_of() as the database stands now, for a save that writes
+ * an amount by it and may have begun before a move.
+ *
+ * @return array|null|false  false while a move is opened and its base not
+ *                           written yet, or when the read failed: nothing
+ *                           says then which base a figure is in
+ */
+function pg_base_move_past_now()
+{
+    $text = pg_base_move_read();
+
+    if ($text === null) {
+        return false;
+    }
+
+    $move = pg_base_move_decode($text);
+
+    if ($move === null) {
+        return null;
+    }
+
+    $base = (string) db_value("SELECT code FROM currencies WHERE base = 1 ORDER BY id LIMIT 1");
+
+    if (pg_base_move_is_open($move) && (pg_base_move_ready($move, $base, time()) !== 'work')) {
+        return false;
+    }
+
+    return pg_base_move_past_of($text, $base);
 }
 
 /**
@@ -128,24 +207,57 @@ function pg_base_move_past_card_text($order_id, $left, $format = 'html')
 }
 
 /**
- * Whether a commission keeps its figure in the old base: paid out before the
- * move and not saved since. A referral's reward was converted though it is
- * paid (pg_base_move_balances_where()). Pure.
+ * The moves a commission's figure has not been through: those since it was
+ * paid out, by the time of its last save. The save that sets it back
+ * converts it and writes a later time, so it is never converted again. A
+ * referral's reward was converted though it is paid
+ * (pg_base_move_balances_where()). Pure.
  *
  * @param array      $row   status, affiliate_code, created_timestamp,
  *                          last_modified_timestamp
+ * @param array|null $move  pg_base_move_past()
+ * @return array  oldest first: the figure is in the old base of the first
+ */
+function pg_base_move_past_commission_moves(array $row, $move)
+{
+    if (($move === null) || ((string) ($row['status'] ?? '') !== 'paid') || pg_referral_code_shaped((string) ($row['affiliate_code'] ?? ''))) {
+        return array();
+    }
+
+    $paid = max((int) ($row['created_timestamp'] ?? 0), (int) ($row['last_modified_timestamp'] ?? 0));
+
+    return array_values(array_filter(pg_base_move_past_all($move), function ($one) use ($paid) {
+        return $paid <= (int) $one['at'];
+    }));
+}
+
+/**
+ * A move and the ones before it, oldest first. Pure.
+ *
+ * @param array $move
+ * @return array
+ */
+function pg_base_move_past_all(array $move)
+{
+    return array_merge((array) ($move['earlier'] ?? array()), array($move));
+}
+
+/**
+ * Whether a commission keeps its figure in an old base: paid out before a
+ * move and not saved since. Pure.
+ *
+ * @param array      $row   pg_base_move_past_commission_moves()
  * @param array|null $move
  * @return bool
  */
 function pg_base_move_past_commission(array $row, $move)
 {
-    return ($move !== null) && ((string) ($row['status'] ?? '') === 'paid')
-        && (max((int) ($row['created_timestamp'] ?? 0), (int) ($row['last_modified_timestamp'] ?? 0)) <= (int) $move['at'])
-        && !pg_referral_code_shaped((string) ($row['affiliate_code'] ?? ''));
+    return pg_base_move_past_commission_moves($row, $move) !== array();
 }
 
 /**
- * A commission's amount in today's base. Pure.
+ * A commission's amount in today's base: through each move since it was
+ * paid, in their order. Pure.
  *
  * @param array      $row   amount and what pg_base_move_past_commission() reads
  * @param array|null $move
@@ -153,7 +265,35 @@ function pg_base_move_past_commission(array $row, $move)
  */
 function pg_base_move_past_commission_base(array $row, $move)
 {
-    return pg_base_move_past_commission($row, $move) ? pg_base_move_amount($row['amount'], $move['rate'], $move['new']) : (int) $row['amount'];
+    $amount = (int) $row['amount'];
+
+    foreach (pg_base_move_past_commission_moves($row, $move) as $one) {
+        $amount = pg_base_move_amount($amount, $one['rate'], $one['new']);
+    }
+
+    return $amount;
+}
+
+/**
+ * The Site Log line of a commission set back after a move, both figures with
+ * their codes. Pure but for pg_log_lang().
+ *
+ * @param array $row   reference_code, amount and what
+ *                     pg_base_move_past_commission() reads, before the save
+ * @param array $move
+ * @return string
+ */
+function pg_base_move_past_commission_log(array $row, array $move)
+{
+    $money = function ($minor, $code) {
+        return number_format($minor / 100, pg_money_decimals($minor, $code), '.', '') . ' ' . $code;
+    };
+    $moves = pg_base_move_past_commission_moves($row, $move);
+
+    return pg_log_lang(array(
+        'string' => 'Commission ({var:1}) was paid before the shop moved to another base currency. It is not Paid any more, so its amount was converted from {var:2} to {var:3}.',
+        'vars' => array((string) $row['reference_code'], $money((int) $row['amount'], $moves[0]['old']), $money(pg_base_move_past_commission_base($row, $move), $move['new'])),
+    ));
 }
 
 /**
@@ -165,9 +305,9 @@ function pg_base_move_past_commission_base(array $row, $move)
  */
 function pg_base_move_past_commission_text(array $row)
 {
-    $move = pg_base_move_past();
+    $moves = pg_base_move_past_commission_moves($row, pg_base_move_past());
 
-    return pg_order_money(pg_base_move_past_commission($row, $move) ? array('charged_currency' => $move['old']) : array(), (int) ($row['amount'] ?? 0));
+    return pg_order_money(($moves !== array()) ? array('charged_currency' => $moves[0]['old']) : array(), (int) ($row['amount'] ?? 0));
 }
 
 /**
@@ -182,14 +322,26 @@ function pg_base_move_past_commission_sql($move)
         return 'commissions.amount';
     }
 
-    $step = pg_currency_minor_step($move['new']);
-    $rate = pg_store_currency_rate_text($move['rate']);
-    $amount = ($step > 1)
-        ? 'ROUND(commissions.amount * ' . $rate . ' / ' . $step . ') * ' . $step
-        : 'ROUND(commissions.amount * ' . $rate . ')';
+    $moves = pg_base_move_past_all($move);
+    $cases = '';
 
-    return "(CASE WHEN commissions.amount > 0 AND commissions.status = 'paid' AND commissions.created_timestamp <= " . (int) $move['at'] . "
-            AND commissions.last_modified_timestamp <= " . (int) $move['at'] . "
+    foreach ($moves as $index => $first) {
+        $amount = 'commissions.amount';
+
+        foreach (array_slice($moves, $index) as $one) {
+            $step = pg_currency_minor_step($one['new']);
+            $rate = pg_store_currency_rate_text($one['rate']);
+            $amount = 'GREATEST(' . $step . ', ' . (($step > 1)
+                ? 'ROUND(' . $amount . ' * ' . $rate . ' / ' . $step . ') * ' . $step
+                : 'ROUND(' . $amount . ' * ' . $rate . ')') . ')';
+        }
+
+        $cases .= "
+        WHEN commissions.amount > 0 AND commissions.status = 'paid' AND commissions.created_timestamp <= " . (int) $first['at'] . "
+            AND commissions.last_modified_timestamp <= " . (int) $first['at'] . "
             AND " . pg_referral_row_sql('commissions.affiliate_code', false) . "
-        THEN GREATEST(" . $step . ", " . $amount . ") ELSE commissions.amount END)";
+        THEN " . $amount;
+    }
+
+    return '(CASE' . $cases . ' ELSE commissions.amount END)';
 }

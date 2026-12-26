@@ -20,6 +20,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_claude.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/runs_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_sheet_ahead.php');
 
 /** The records of one kind a row names, the oldest first; the rest are counted. */
@@ -715,15 +718,18 @@ function ws_digest_sheet_order_conditions($now, $known)
  * The queries of the orders with a parcel not shipped for over two working
  * days, the longest wait first. A paid order waits from the later of its day
  * and its payment's: a transfer that came today has waited for no one. An
- * order whose money is still waited for is not paid and is left to the
- * payment rows, but for cash on delivery and an order on the ERP account,
- * which ship unpaid.
+ * advance order waits from the day its goods could be sent, as on the
+ * Operations Desk. An order whose money is still waited for is not paid and
+ * is left to the payment rows, but for cash on delivery and an order on the
+ * ERP account, which ship unpaid.
  *
  * @param string $kind  shipping (paid), cod (to be paid on delivery) or
  *                      account (on the customer's ERP account)
  * @param int    $now
  * @param array  $known ws_digest_sheet_order_conditions(), with a scope, and
- *                      day_off as for ws_digest_sheet_working_days()
+ *                      day_off as for ws_digest_sheet_working_days() and
+ *                      begins (pg_preorder_order_waiting_since_sql(); the
+ *                      order's day without it)
  * @return array ws_digest_sheet_list_sql(), each id, since
  */
 function ws_digest_sheet_shipping_sql($kind, $now, $known)
@@ -732,13 +738,15 @@ function ws_digest_sheet_shipping_sql($kind, $now, $known)
     $before = ws_digest_sheet_two_working_days($now, $known['day_off'] ?? null);
     // Before paid_at nothing is known to be unpaid.
     $awaiting = !empty($known['paid']) ? $is['awaiting'] : '(0 = 1)';
-    $since = !empty($known['paid']) ? 'CASE WHEN orders.paid_at > orders.order_date THEN orders.paid_at ELSE orders.order_date END' : 'orders.order_date';
+    $begins = (string) ($known['begins'] ?? 'orders.order_date');
+    $since = !empty($known['paid']) ? 'CASE WHEN orders.paid_at > ' . $begins . ' THEN orders.paid_at ELSE ' . $begins . ' END' : $begins;
 
     return ws_digest_sheet_list_sql(
         'orders.id, ' . $since . ' AS since',
         "FROM orders
         WHERE orders.order_date >= '" . (int) $known['scope']['since'] . "' AND orders.order_date < '" . (int) $before . "'"
-            . (!empty($known['paid']) ? " AND orders.paid_at < '" . (int) $before . "'" : '') . "
+            . (!empty($known['paid']) ? " AND orders.paid_at < '" . (int) $before . "'" : '')
+            . (($begins !== 'orders.order_date') ? ' AND ' . $begins . ' < ' . (int) $before : '') . "
             AND " . (in_array($kind, array('cod', 'account'), true) ? $awaiting . ' AND ' . $is[$kind] : 'NOT ' . $awaiting) . "
             AND " . $is['parcel'],
         'since ASC, orders.id ASC'
@@ -805,6 +813,10 @@ function ws_digest_sheet_orders($asker, $now)
         'scope'      => (defined('ECOMMERCE_SHIPPING') && ECOMMERCE_SHIPPING) ? pg_dashboard_ops_shipping_scope() : null,
     );
     $rows = array();
+
+    if ($known['scope']) {
+        $known['begins'] = pg_preorder_order_waiting_since_sql($known['scope']['window_days'], $now);
+    }
 
     foreach ($known['scope'] ? array('shipping', 'cod', 'account') : array() as $kind) {
         $found = ws_digest_sheet_read(ws_digest_sheet_shipping_sql($kind, $now, $known));

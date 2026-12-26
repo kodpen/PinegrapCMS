@@ -332,13 +332,54 @@ function pg_subscription_cancelled_ends_run($now, $limit = 200)
    The list
    --------------------------------------------------------------------------- */
 
+/** The most cancelled and ended subscriptions the my account section lists. */
+define('PG_SUBSCRIPTION_CUSTOMER_LIMIT', 50);
+
 /**
- * A customer's subscriptions, newest first, with the product's name and the
+ * The condition of a customer's subscriptions that can still charge them, or
+ * of the others (cancelled and ended ones).
+ *
+ * @param int  $user_id
+ * @param bool $charging
+ * @return string
+ */
+function pg_subscription_customer_where($user_id, $charging)
+{
+    return "(s.user_id = '" . (int) $user_id . "') AND (s.status " . ($charging ? '' : 'NOT ')
+        . "IN ('" . implode("', '", array_map('e', pg_subscription_renewal_charging_statuses())) . "'))";
+}
+
+/**
+ * The latest event of each of some subscriptions, by subscription id. One
+ * query for all.
+ *
+ * @param int[]  $ids
+ * @param string $kinds the condition on kind (SQL)
+ * @return array subscription id => kind, detail, created_at
+ */
+function pg_subscription_last_events(array $ids, $kinds)
+{
+    if (!$ids) {
+        return array();
+    }
+
+    return array_column((array) db_items("SELECT e.subscription_id, e.kind, e.detail, e.created_at
+        FROM subscription_events AS e
+        INNER JOIN (SELECT MAX(id) AS id FROM subscription_events
+            WHERE (subscription_id IN (" . implode(', ', array_map('intval', $ids)) . ")) AND (" . $kinds . ")
+            GROUP BY subscription_id) AS latest ON latest.id = e.id"), null, 'subscription_id');
+}
+
+/**
+ * A customer's subscriptions: every one that can still charge them, then the
+ * newest PG_SUBSCRIPTION_CUSTOMER_LIMIT of the cancelled and ended ones, each
+ * part newest first. With the product's name and the
  * latest event: kind, detail, created_at as last_kind, last_detail,
  * last_at; the latest renewal event as renewal_kind, renewal_detail; and
  * a price change told but not charged yet as price_pending
  * (pg_subscription_price_pending()), with vat_id when the VAT id is its reason.
  * A check of the VAT id is the shop's own matter and no last event.
+ * The number of queries does not grow with the rows.
  *
  * @param int $user_id
  * @return array
@@ -349,33 +390,57 @@ function pg_subscription_customer_rows($user_id)
         return array();
     }
 
-    $rows = (array) db_items("SELECT s.id, s.user_id, s.product_id, s.driver, s.status, s.period, s.amount, s.currency,
+    $select = "SELECT s.id, s.user_id, s.product_id, s.driver, s.status, s.period, s.amount, s.currency,
             s.next_charge_at, s.retry_count, s.card_last4, s.created_at, s.cancelled_at, s.ended_at,
             " . pg_subscription_product_name_sql() . " AS product_name
         FROM subscriptions AS s
         LEFT JOIN order_items AS oi ON oi.id = s.order_item_id
         LEFT JOIN products AS p ON p.id = s.product_id
-        WHERE s.user_id = '" . e((int) $user_id) . "'
-        ORDER BY s.id DESC
-        LIMIT 50");
+        WHERE ";
+    $rows = array_merge(
+        (array) db_items($select . pg_subscription_customer_where($user_id, true) . " ORDER BY s.id DESC"),
+        (array) db_items($select . pg_subscription_customer_where($user_id, false) . " ORDER BY s.id DESC LIMIT " . PG_SUBSCRIPTION_CUSTOMER_LIMIT));
+
+    if (!$rows) {
+        return array();
+    }
+
+    $ids = array_column($rows, 'id');
+    $last = pg_subscription_last_events($ids, "kind <> 'vat_check'");
+    $renewals = pg_subscription_last_events($ids, "kind IN ('renewed', 'renewal_failed', 'confirm_needed')");
+    $rows = pg_subscription_rows_price_pending($rows);
+    $checks = pg_subscription_last_events(array_column(array_filter($rows, function ($row) {
+        return !empty($row['price_pending']['reason']);
+    }), 'id'), "kind = 'vat_check'");
 
     foreach ($rows as $index => $row) {
-        $last = db_item("SELECT kind, detail, created_at FROM subscription_events
-            WHERE (subscription_id = '" . e((int) $row['id']) . "') AND (kind <> 'vat_check') ORDER BY id DESC LIMIT 1");
-        $renewal = db_item("SELECT kind, detail FROM subscription_events
-            WHERE (subscription_id = '" . e((int) $row['id']) . "') AND kind IN ('renewed', 'renewal_failed', 'confirm_needed')
-            ORDER BY id DESC LIMIT 1");
-        $rows[$index]['last_kind'] = $last ? (string) $last['kind'] : '';
-        $rows[$index]['last_at'] = $last ? (int) $last['created_at'] : 0;
-        $rows[$index]['renewal_kind'] = $renewal ? (string) $renewal['kind'] : '';
-        $rows[$index]['renewal_detail'] = $renewal ? (string) $renewal['detail'] : '';
-        $rows[$index]['price_pending'] = pg_subscription_price_pending($row);
-        $rows[$index]['vat_id'] = !empty($rows[$index]['price_pending']['reason'])
-            ? (string) (pg_subscription_vat_parts(pg_subscription_vat_last((int) $row['id']))['id'] ?? '')
-            : '';
+        $id = (int) $row['id'];
+        $rows[$index]['last_kind'] = (string) ($last[$id]['kind'] ?? '');
+        $rows[$index]['last_at'] = (int) ($last[$id]['created_at'] ?? 0);
+        $rows[$index]['renewal_kind'] = (string) ($renewals[$id]['kind'] ?? '');
+        $rows[$index]['renewal_detail'] = (string) ($renewals[$id]['detail'] ?? '');
+        $rows[$index]['vat_id'] = isset($checks[$id]) ? (string) (pg_subscription_vat_parts($checks[$id]['detail'])['id'] ?? '') : '';
     }
 
     return $rows;
+}
+
+/**
+ * How many cancelled and ended subscriptions of the customer the list holds,
+ * and how many there are: the others are all listed.
+ *
+ * @param int   $user_id
+ * @param array $rows pg_subscription_customer_rows(), or the rows made of them
+ * @return array listed, total
+ */
+function pg_subscription_customer_over_count($user_id, $rows)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_newest.php');
+
+    $listed = count(array_diff(array_column((array) $rows, 'status'), pg_subscription_renewal_charging_statuses()));
+
+    return array($listed, pg_acct_newest_total($listed, PG_SUBSCRIPTION_CUSTOMER_LIMIT,
+        "SELECT COUNT(*) FROM subscriptions AS s WHERE " . pg_subscription_customer_where($user_id, false)));
 }
 
 /**
@@ -581,7 +646,7 @@ function pg_subscription_customer_actions_html($row, $action_url, $send_to, $tok
                 . '<p class="small mb-2">' . h((((string) $row['status'] !== 'past_due')
                     && (((string) $row['status'] !== 'paused') || (pg_subscription_operator_next_charge($row) > 0)))
                     ? lang('No further charges will be made. The subscription runs until the end of the period already paid.')
-                    : lang('No further charges will be made and the subscription ends.')) . '</p>'
+                    : lang('No further charges will be made and the subscription ends.')) . ' ' . h(lang('This cannot be undone.')) . '</p>'
                 . '<button type="submit" class="btn btn-sm btn-danger">' . h(lang('Yes, cancel')) . '</button>'
                 . '</form></details>';
         } else {

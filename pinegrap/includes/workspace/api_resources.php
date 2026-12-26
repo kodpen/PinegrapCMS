@@ -36,7 +36,9 @@ function ws_api_viewer()
 
     if ($viewer === null) {
         $app = api_current_app();
-        $viewer = ws_viewer((array) ($app['owner'] ?? array()));
+        // Records are named by the application's scopes, not by its owner's
+        // rights alone (change_scopes.php).
+        $viewer = ws_api_reader(ws_viewer((array) ($app['owner'] ?? array())));
     }
 
     if (!$viewer['member']) {
@@ -44,6 +46,18 @@ function ws_api_viewer()
     }
 
     return $viewer;
+}
+
+/**
+ * A person as the application reads for them: their rights, and the names
+ * of records by the scopes it holds.
+ *
+ * @param array|null $viewer
+ * @return array|null
+ */
+function ws_api_reader($viewer)
+{
+    return ws_viewer_scoped($viewer, ws_change_reader_scopes());
 }
 
 /**
@@ -1213,7 +1227,13 @@ function ws_api_message_canvas_file_ids($rows)
  */
 function ws_api_message_made($viewer, $row)
 {
-    $made = (((string) $row['sender_kind'] === 'app') && ((int) $row['deleted_at'] <= 0)) && function_exists('ws_ai_made_map') ? (ws_ai_made_map($viewer, array($row['id']))[(int) $row['id']] ?? null) : null;
+    $made = null;
+
+    if (((string) $row['sender_kind'] === 'app') && ((int) $row['deleted_at'] <= 0)) {
+        ws_ai_cards_load();
+        $made = ws_ai_made_map($viewer, array($row['id']))[(int) $row['id']] ?? null;
+    }
+
     $out = array();
 
     foreach (array('pictures' => 'picture', 'videos' => 'video') as $list => $kind) {
@@ -1957,6 +1977,15 @@ function ws_api_message_forwards_map($viewer, $message_ids)
 
         $channel = $readable[$channel_id] ?: null;
         $words = ws_forward_words($answers, $row['source_message_id'], $row['source_sender_kind'], $row['source_sender_id'], $row['body'], $people);
+        // The copy of a change's decision names its record as the decision does.
+        $read = isset($viewer['record_scopes']) ? ws_message((int) $row['source_message_id']) : null;
+        $read = $read ? array($read['body'], ws_rows_as_read($viewer, array($read))[0]['body']) : array('', '');
+
+        if ($read[0] !== $read[1]) {
+            $words['text'] = $read[1];
+            $refs += ws_refs_resolve($viewer, ws_tokens($read[1]));
+        }
+
 
         $out[(int) $row['message_id']][] = ws_api_message_forward_item(
             $row,
@@ -2101,6 +2130,8 @@ function ws_api_poll_option_present($option)
         'recommended' => !empty($option['recommended']),
         'other'       => !empty($option['other']),
         'my_text'     => (string) ($option['my_text'] ?? ''),
+        // An anonymous poll's own words, with no voter.
+        'words'       => array_values(array_map('strval', (array) ($option['words'] ?? array()))),
     );
 }
 
@@ -2122,7 +2153,7 @@ function ws_api_poll_schema()
         'options'           => array(array('id' => 'integer', 'label' => 'string', 'count' => 'integer', 'mine' => 'boolean', 'leading' => 'boolean',
             'voters' => array(array('user_id' => 'integer?', 'name' => 'string', 'text' => 'string')),
             'description' => 'string', 'picture' => 'object?', 'links' => array(array('url' => 'string', 'label' => 'string')),
-            'recommended' => 'boolean', 'other' => 'boolean', 'my_text' => 'string')),
+            'recommended' => 'boolean', 'other' => 'boolean', 'my_text' => 'string', 'words' => array('string'))),
         'result_message_id' => 'integer?',
         'withdrawn'         => 'boolean',
         'withdrawn_at'      => 'datetime?',
@@ -5599,7 +5630,7 @@ function ws_api_approval_guest_present($guest, $staff)
     return array(
         'id'              => (int) $guest['id'],
         'name'            => (string) $guest['name'],
-        'email'           => $staff ? (string) $guest['email'] : null,
+        'email'           => $staff ? pg_privacy_shown_address($guest['email'], 'api') : null,
         'decision'        => (string) $guest['decision'],
         'note'            => ((string) $guest['note'] !== '') ? (string) $guest['note'] : null,
         'decided_at'      => api_time($guest['decided_at']),
@@ -6725,6 +6756,14 @@ function ws_api_tasks_update($params)
     $after['start_date'] = array_key_exists('start_date', $data) ? (ws_date_or_null($data['start_date']) ?: null) : $task['start_date'];
     $after['due_date'] = array_key_exists('due_date', $data) ? (ws_date_or_null($data['due_date']) ?: null) : $task['due_date'];
 
+    // The series that goes along with a copy whose dates are taken off gives
+    // it its day (ws_recurrence_moved()).
+    $following = ((string) ($params['series'] ?? '') === 'following');
+
+    if ($following && function_exists('ws_recurrence_moved_rule')) {
+        $after = ws_recurrence_task_after($after, ws_recurrence_moved_rule(ws_recurrence($task['recurrence_id'] ?? 0), $task, $after, true), $task);
+    }
+
     $people = array_key_exists('assignees', $data) ? $data['assignees'] : ws_task_assignee_ids($task['id']);
     $warnings = ws_api_task_check($viewer, $after, $people, !empty($params['force']));
 
@@ -6759,7 +6798,7 @@ function ws_api_tasks_update($params)
     // its day of the rule, or the newest copy takes the ones after it along
     // (series following), as a move on the board asks.
     if (function_exists('ws_recurrence_moved')) {
-        ws_recurrence_moved($viewer, $task, ws_task($task['id']), ((string) ($params['series'] ?? '') === 'following'));
+        ws_recurrence_moved($viewer, $task, ws_task($task['id']), $following);
     }
 
     if ($blocked_by !== null) {
@@ -6967,7 +7006,7 @@ function ws_api_task_notes_delete($params)
    Repeating tasks (includes/workspace/recurrence.php)
    --------------------------------------------------------------------------- */
 
-function ws_api_recurrence_present($series)
+function ws_api_recurrence_present($series, $warnings = array())
 {
     $shape = ws_recurrence_shape($series);
 
@@ -6985,6 +7024,7 @@ function ws_api_recurrence_present($series)
         'status'        => $shape['status'],
         'ended_reason'  => ($shape['ended_reason'] !== '') ? $shape['ended_reason'] : null,
         'label'         => $shape['label'],
+        'warnings'      => array_values($warnings),
     );
 }
 
@@ -7005,6 +7045,7 @@ function ws_api_recurrence_schema()
         'status'        => 'string',
         'ended_reason'  => 'string?',
         'label'         => 'string',
+        'warnings'      => array('string'),
     );
 }
 
@@ -7048,9 +7089,14 @@ function ws_api_task_recurrence_set($params)
     // meets the same refusals.
     $checked = ws_recurrence_save_check($viewer, $task, $rule);
 
-    if (!$checked['ok']) {
+    if (!$checked['ok'] && ($checked['field'] !== 'assignees')) {
         ws_api_task_refused($checked);
     }
+
+    // A repeat that gives the task its day is asked as a change of the task,
+    // which says who is away and when.
+    $after = ws_recurrence_task_after($task, $rule);
+    $warnings = ($after !== $task) ? ws_api_task_check($viewer, $after, ws_task_assignee_ids($task['id']), !empty($params['force'])) : array();
 
     $series = function_exists('ws_recurrence') ? ws_recurrence($task['recurrence_id'] ?? 0) : null;
     $active = $series && ((string) $series['status'] === 'active');
@@ -7059,6 +7105,7 @@ function ws_api_task_recurrence_set($params)
         'task_id'   => (int) $task['id'],
         'frequency' => (string) $checked['rule']['frequency'],
         'repeating' => $active,
+        'warnings'  => $warnings,
     ));
 
     $result = ws_recurrence_save($viewer, $task, $rule);
@@ -7067,7 +7114,7 @@ function ws_api_task_recurrence_set($params)
         ws_api_task_refused($result);
     }
 
-    api_ok(ws_api_recurrence_present(ws_api_recurrence_or_404(ws_task($task['id']))));
+    api_ok(ws_api_recurrence_present(ws_api_recurrence_or_404(ws_task($task['id'])), $warnings));
 }
 
 function ws_api_task_recurrence_end($params)
@@ -7800,10 +7847,11 @@ function ws_api_change_fields_present($row, $action, $entry = array())
 
         $shown = ws_api_change_field_present($type, $name, $field, $action, $item, (int) $row['record_id']);
 
-        // A channel, a file, a note or contact groups by the name the card
-        // gives this reader.
+        // A channel, a file, a note, contact groups or calendars by the name
+        // the card gives this reader.
         if ((ws_change_points_to($type, $name) !== '') || ws_change_reader_field($type, $name)) {
             $shown['to_shown'] = array_column((array) ($entry['fields'] ?? array()), 'to', 'name')[$name] ?? $shown['to_shown'];
+            $item['to'] = array_column((array) ($entry['fields'] ?? array()), 'ids', 'name')[$name] ?? ($item['to'] ?? null);
         }
 
         // New records it names that are not made yet (change_new.php), beside
@@ -8691,7 +8739,7 @@ function ws_api_assistant_requests_list($params)
     $people = ws_people(array_unique(array_filter($people_ids)));
     $out = array();
 
-    foreach ($rows as $row) {
+    foreach (function_exists('ws_agent_requests_with_agents') ? ws_agent_requests_with_agents($rows) : $rows as $row) {
         $out[] = ws_api_assistant_request_present($viewer, $row, $people);
     }
 

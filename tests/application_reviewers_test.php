@@ -149,8 +149,8 @@ function test_application_reviewers_tab_markup_follows_the_description()
 	pg_assert_same(2, substr_count($tab, 'pg-button-fill'), 'two fills: the view and the drawer');
 	pg_assert_contains("pg-button pg-button-fill\" data-pg-ap-drawer=\"aprog_reviewer_add\"><i class=\"bi bi-plus-circle\" aria-hidden=\"true\"></i>' . h(lang('Add reviewer'))", $tab, 'Add reviewer is the fill');
 
-	// "Give out entries" is quiet, with a confirm that says the counts.
-	pg_assert_contains("class=\"pg-button pg-button-quiet\" data-confirm-content=\"' . h(\$ap_assign_text) . '\"", $tab, 'Give out entries quiet with its confirm');
+	// "Give out applications" is quiet, with a confirm that says the counts.
+	pg_assert_contains("class=\"pg-button pg-button-quiet\" data-confirm-content=\"' . h(\$ap_assign_text) . '\"", $tab, 'Give out applications quiet with its confirm');
 
 	// The drawer: a panel user or a name and an e-mail, then the categories.
 	pg_assert_same(2, substr_count($tab, 'data-pg-ap-kind-choice="'), 'two kinds');

@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 $user = validate_user();
 validate_ecommerce_access($user);
 
@@ -165,7 +166,7 @@ if (!empty($_POST['orders'])) {
                 $contact_cells[$i_obj_2] = array(
                     'A' => (string) $customer_billing_name,     // FİRMA ADI MÜŞTERİ ÜNVANI*
                     'C' => 'M',                                 // MÜŞTERİ/TEDARİKÇİ*
-                    'D' => (string) $billing_email_address,     // E-POSTA
+                    'D' => pg_privacy_shown_address($billing_email_address), // E-POSTA
                     'E' => 'Pinegrap CMS',                      // KATEGORİ
                     'F' => (string) $billing_combined_address,  // ADRES
                     'G' => (string) $billing_city,              // İLÇE
@@ -200,6 +201,7 @@ if (!empty($_POST['orders'])) {
                     order_items.product_id as product_id,
                     order_items.price as price,
                     order_items.product_name as product_name,
+                    " . pg_order_line_name_sql() . " AS line_name,
                     order_items.quantity as quantity,
                     products.selection_type as selection_type
                 FROM order_items
@@ -226,17 +228,11 @@ if (!empty($_POST['orders'])) {
                     $line_discounts = pg_order_parasut_line_discounts((int) $row['discount'], $line_totals);
 
                     foreach ($order_items as $line_key => $order_item) {
-                        $order_item_product_id = $order_item['product_id'];
                         $price = (int) $order_item['price'];
-                        $product_name = $order_item['product_name'];
+                        $product_name = $order_item['line_name'];
                         $quantity = (int) $order_item['quantity'];
 
                         $product_discount = $line_discounts[$line_key] ?? 0;
-
-                        //if product name is not empty use it
-                        if(db("SELECT short_description FROM products WHERE id = '" . escape($order_item_product_id) . "'") != ''){
-                            $product_name = db("SELECT short_description FROM products WHERE id = '" . escape($order_item_product_id) . "'");
-                        }
 
                         //if tax_rate_included_for_parasut checked
                         if(($product_tax_rate_included == 1) || !empty($row['prices_include_tax'])){
@@ -542,6 +538,7 @@ if (!empty($_POST['orders'])) {
                     $bulk_cancelled_refunds[] = array(
                         'order'         => ((array) db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'")) + array('id' => (int) $order_id),
                         'refund_status' => (string) ($res['refund_status'] ?? ''),
+                        'payment_by_hand' => !empty($res['payment_by_hand']),
                     );
                     if (is_array($res['booking'] ?? null)) {
                         $bulk_bookings[] = $res['booking'];
@@ -605,7 +602,12 @@ if (!empty($_POST['orders'])) {
             if ($bulk_refunds['provider']) {
                 $liveform_view_orders->add_warning(lang(array(
                     'string' => 'Order(s) {var:1}: {var:2}',
-                    'vars'   => array($bulk_numbers($bulk_refunds['provider']), pg_order_refund_instruction('')))));
+                    'vars'   => array($bulk_numbers($bulk_refunds['provider']), pg_order_refund_instruction('Credit/Debit Card')))));
+            }
+            if ($bulk_refunds['counter']) {
+                $liveform_view_orders->add_warning(lang(array(
+                    'string' => 'Order(s) {var:1}: {var:2}',
+                    'vars'   => array($bulk_numbers($bulk_refunds['counter']), pg_order_refund_instruction('')))));
             }
             if ($bulk_refunds['gift_card']) {
                 $liveform_view_orders->add_warning(lang(array(
@@ -629,6 +631,7 @@ if (!empty($_POST['orders'])) {
 
         // Mark the selected orders shipped without a tracking number: every
         // address gets today's ship date and its lines are shipped in full,
+        // less what a pack closed short left out (pg_shipping_mark_items()),
         // and the customer gets the shipping e-mail, through update_order(),
         // the order screen's own save. No parcel is
         // recorded, so a marked order still counts as unshipped for the
@@ -642,8 +645,10 @@ if (!empty($_POST['orders'])) {
 
             $bulk_marked = 0;
             // The orders left as they are, by reason, each by its number.
-            $bulk_left = array('cancelled' => array(), 'incomplete' => array(), 'no_address' => array(), 'shipped' => array(), 'shipped_in_full' => array(), 'busy' => array(), 'gone' => array(), 'failed' => array());
+            $bulk_left = array('cancelled' => array(), 'incomplete' => array(), 'no_address' => array(), 'shipped' => array(), 'shipped_in_full' => array(), 'proof' => array(), 'busy' => array(), 'gone' => array(), 'failed' => array());
             $today = date('Y-m-d');
+            // When the list this was pressed on was read; 0 when it does not say.
+            $list_read_at = (int) ($_POST['list_read_at'] ?? 0);
 
             foreach ($_POST['orders'] as $order_id) {
 
@@ -652,7 +657,7 @@ if (!empty($_POST['orders'])) {
                 // Read, written and mailed as one step: the order may be being
                 // marked by somebody else at this moment.
                 $locked = pg_order_ship_mark_lock($order_id);
-                $bulk_order = db_item("SELECT id, order_number, status FROM orders WHERE id = '" . $order_id . "'");
+                $bulk_order = db_item("SELECT id, order_number, status, last_modified_timestamp FROM orders WHERE id = '" . $order_id . "'");
 
                 if (!$locked || !$bulk_order) {
                     if ($locked) {
@@ -672,20 +677,31 @@ if (!empty($_POST['orders'])) {
                 $items = array();
                 $boxes = array();
                 $left = false;
+                $rest = false;
 
-                foreach ($recipients as $recipient) {
-                    $items[$recipient['id']] = pg_pack_items_refunded((array) db_items(
+                foreach ($recipients as $index => $recipient) {
+                    $pack = pg_shipping_sent_pack($recipient['id']);
+                    $recipients[$index]['pack'] = $pack;
+                    $items[$recipient['id']] = pg_shipping_mark_lines((array) db_items(
                         "SELECT id, quantity, shipped_quantity FROM order_items
-                        WHERE ship_to_id = '" . (int) $recipient['id'] . "' AND order_id = '" . $order_id . "'"), $recipient['id']);
+                        WHERE ship_to_id = '" . (int) $recipient['id'] . "' AND order_id = '" . $order_id . "' ORDER BY id"), $recipient['id'], $pack);
                     $boxes[$recipient['id']] = pg_pack_box_refunded($recipient['id'])['units'];
 
                     $left = $left || pg_shipping_bulk_mark_left($items[$recipient['id']]);
+                    $rest = $rest || pg_shipping_mark_rest($items[$recipient['id']], $pack);
                 }
 
                 // A parcel only a carrier label put there told nobody, so it
                 // does not keep the order from being marked.
                 $skip = pg_shipping_bulk_mark_skip((string) $status, count($recipients), pg_order_ship_mark_has_told($order_id), $left);
                 $skip = pg_order_bulk_ship_refunded($skip, $items, $boxes);
+
+                // The rest of a pack closed short is marked only from a list
+                // read after its box was: a list opened before would mail the
+                // customer about the same box again.
+                if (($skip === '') && $rest && ((int) $bulk_order['last_modified_timestamp'] > $list_read_at)) {
+                    $skip = 'changed';
+                }
 
                 if ($skip !== '') {
                     pg_order_ship_mark_unlock($order_id);
@@ -703,7 +719,7 @@ if (!empty($_POST['orders'])) {
                 if (is_array($outcome) && (($outcome['status'] ?? '') === 'success')) {
                     $bulk_marked++;
                 } else {
-                    $bulk_left['failed'][] = pg_order_log_number($bulk_order);
+                    $bulk_left[(($outcome['code'] ?? '') === 'proof_waits') ? 'proof' : 'failed'][] = pg_order_log_number($bulk_order);
                 }
             }
 

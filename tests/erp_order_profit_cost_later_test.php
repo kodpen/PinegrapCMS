@@ -211,14 +211,14 @@ function test_erp_order_profit_cost_later_refunded_cancelled_and_zero()
 	pg_assert_same(0, $runs[2]['done']);
 }
 
-// The average went to nothing, the last price paid is still known: the
-// report takes it, and so does the order.
+// The last price paid is a hint for the next purchase and never a cost: the
+// order and the report both say that none is known.
 function test_erp_order_profit_cost_later_last_price()
 {
 	$runs = erp_cost_later_test_runs(array('run', 'INSERT INTO erp_product_costs (product_id, avg_cost, last_cost, updated_at) VALUES (1, 0, 1500, NOW)', 'run'));
 
 	if ($runs !== null) {
-		pg_assert_same(array('final', 1500, 1500), array($runs[1]['orders'][1]['state'], $runs[1]['orders'][1]['cost'], $runs[1]['report'][0]));
+		pg_assert_same(array('incomplete', 0, 0, 1), array($runs[1]['orders'][1]['state'], $runs[1]['orders'][1]['cost'], $runs[1]['report'][0], $runs[1]['report'][2]));
 	}
 }
 

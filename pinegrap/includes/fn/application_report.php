@@ -232,7 +232,7 @@ function pg_application_report_sheet(array $head, array $lines)
  * The report's three tables as the workbook's sheets: Reviewers, Scores
  * (each reviewer's mean per criterion, then a line per figure: weight,
  * scores, mean, lowest, highest, deviation)
- * and Entries. Pure.
+ * and Applications. Pure.
  *
  * @param array $report  pg_application_report()
  * @param array $choices category value => label
@@ -275,9 +275,9 @@ function pg_application_report_sheets(array $report, array $choices)
     }
 
     return array(
-        array('name' => lang('Reviewers'), 'rows' => pg_application_report_sheet(array(lang('Reviewer'), lang('Given'), lang('Started'), lang('Sent'), lang('Conflicts'), lang('Mean'), lang('Lowest'), lang('Highest')), $reviewers)),
+        array('name' => lang('Reviewers'), 'rows' => pg_application_report_sheet(array(lang('Reviewer'), lang('Given'), (lang(array('string' => 'Started (a review)', 'if_known' => true)) ?? lang('Started')), lang('Sent'), lang('Conflicts'), lang('Mean'), lang('Lowest'), lang('Highest')), $reviewers)),
         array('name' => lang('Scores'), 'rows' => pg_application_report_sheet($head, $scores)),
-        array('name' => lang('Entries'), 'rows' => pg_application_report_sheet(array(lang('Round'), lang('Category'), lang('Entries'), lang('Not eligible'), lang('Let in'), lang('Reviewed'), lang('Shortlisted'), lang('Accepted'), lang('Rejected'), lang('Waitlisted'), lang('Declined the place')), $states)),
+        array('name' => (lang(array('string' => 'Applications (to a programme)', 'if_known' => true)) ?? lang('Applications')), 'rows' => pg_application_report_sheet(array(lang('Round'), lang('Category'), (lang(array('string' => 'Applications (to a programme)', 'if_known' => true)) ?? lang('Applications')), lang('Not eligible'), lang('Let in'), lang('Reviewed'), lang('Shortlisted'), lang('Accepted'), lang('Rejected'), lang('Waitlisted'), lang('Declined the place')), $states)),
     );
 }
 

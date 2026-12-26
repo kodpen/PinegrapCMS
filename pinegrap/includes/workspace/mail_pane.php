@@ -269,6 +269,7 @@ function ws_mail_pane($viewer, $conversation_id)
     }
 
     $box = db_item("SELECT name, settings FROM ws_mail_boxes WHERE id = '" . (int) $conversation['box_id'] . "'");
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_request_address.php');
 
     return array(
         'conversation' => $conversation,
@@ -277,6 +278,7 @@ function ws_mail_pane($viewer, $conversation_id)
         'resolve_hours' => $box ? ws_mail_resolve_hours($box) : 0,
         'can_post'     => ws_mail_can_answer($viewer, $channel),
         'items'        => $items,
+        'addresses'    => pg_support_request_address_history($conversation),
         'last_id'      => $ids ? max($ids) : 0,
     );
 }
@@ -402,11 +404,35 @@ function ws_mail_pane_html($pane, $base, $tools = '', $channels = true)
             : lang(array('string' => 'The newest {var:1} e-mails are shown; the channel has them all.', 'vars' => WS_MAIL_PANE_MAX))) . '</p>';
     }
 
+    // Each line of a changed address stands where it happened.
+    $addresses = (array) ($pane['addresses'] ?? array());
+
     foreach ($pane['items'] as $item) {
+        $time = ((int) $item['sent_at'] > 0) ? (int) $item['sent_at'] : (int) $item['created_at'];
+
+        while ($addresses && ((int) $addresses[0]['created_at'] < $time)) {
+            $html .= ws_mail_pane_address_html(array_shift($addresses));
+        }
+
         $html .= ws_mail_pane_item_html($item, $base);
     }
 
-    return $html;
+    return $html . implode('', array_map('ws_mail_pane_address_html', $addresses));
+}
+
+/**
+ * The line between the mails that says the account's address changed, and
+ * when.
+ *
+ * @param array $line pg_support_request_address_history() entry
+ * @return string HTML
+ */
+function ws_mail_pane_address_html($line)
+{
+    return '<p class="ws-msg-system text-break">' . h(lang(array(
+        'string' => 'The account has another e-mail address now. It was {var:1} before.',
+        'vars'   => array((string) $line['address']),
+    ))) . '<span class="ms-3">' . h(ws_time_label((int) $line['created_at'])) . '</span></p>';
 }
 
 /**
@@ -704,10 +730,12 @@ function ws_mail_pane_tools($pane, $viewer)
         $members = ws_mail_holder_choices($members, ws_disabled_ids($ids), ws_team_ids());
 
         $box = ws_mail_box((int) $conversation['box_id']);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_request_address.php');
+        $conversation['customer_email'] = pg_support_request_address_now($conversation);
 
         if ($box) {
             $others = count(ws_mail_answer_others(ws_mail_reply_answered((int) $conversation['id']), (string) $conversation['customer_email'],
-                (string) $box['address'], ws_mail_answer_aliases($box)));
+                (string) $box['address'], array_merge(ws_mail_answer_aliases($box), pg_support_request_addresses($conversation))));
         }
     }
 

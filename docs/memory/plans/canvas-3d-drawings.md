@@ -34,7 +34,8 @@ priority: 6
 - TH10 (S) after TH6 and once the address is live: twelve drawings asked of Pinegrap AI.
 - TH11 (M) `free` after TH9: the switch "Turning object" of a drawing.
 - TH12 (M) `free` after TH11: the page component "Turning object".
-- TH13 (M) `free` after TH6 and TH9: short loops.
+- TH13a (M) after TH9: a short loop made by hand (#20806).
+- TH13b (S) after TH6, TH13a: one by an assistant.
 - TH14 (S) after all, by the architect: topic files written, this plan's files deleted.
 
 What each changes: `-steps.md` (TH1-TH3), `-steps-2.md` (TH4, TH5a, TH5b), `-steps-3.md` (TH6-TH8), `-steps-4.md` (TH9-TH11), `-steps-5.md` (TH12-TH14, what is left out, what is open).

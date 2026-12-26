@@ -4,7 +4,7 @@ description: Plan canvas-3d-drawings: what a 3D drawing is on a canvas: a pictur
 ---
 
 ## What is a drawing on a canvas?
-- A picture layer like any other, with one more field: `drawing3d` { `scene` (the recipe as drawn), `kind`, `id`, `items`, `free`, `beside` (the answer's places), `want` (the id of the full size still to come) }. The server's drawing (`pg_image_draw_known()`) and `ws_talk_canvas_check()` learn the field; both draw the picture as before.
+- A picture layer like any other, with one more field: `drawing3d` { `scene` (the recipe as drawn), `kind`, `id`, `items`, `free`, `beside` (the answer's places), `want` (the id of the full size still to come), `change` (changed by hand, not drawn yet) }. The server's drawing (`pg_image_draw_known()`) and `ws_talk_canvas_check()` learn the field; both draw the picture as before.
 - Its pixels are a free photo's: a data: picture until Save makes it a `files` row (`pg_image_editor_pictures_saved()`), on the server `pg_image_editor_keep_picture()`. So the document, versions, exports, the site's languages and a visitor's page need nothing new, and an older version of the software still shows the picture.
 - A recipe is 1 to 3 KB, at most 60; all of a document's together at most 300 KB (the document's own limit is 1 MB), past which no further drawing is added.
 
