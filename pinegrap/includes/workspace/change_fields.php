@@ -301,16 +301,17 @@ function ws_change_field_unknown($type, $action, $asked)
 /**
  * Why a change an assistant sends cannot name its fields so, '' when it can:
  * a key that reads as a field the record does not have is refused, and the
- * field it stands for named. An application's own key may still send it, as
- * GET /products gives it.
+ * field it stands for named. The steps of a chain are asked one by one and
+ * named as its other refusals name them ("chain[1]: ..."). An application's
+ * own key may still send it, as GET /products gives it.
  *
- * @param mixed $changes objects of {type, action, fields, bulk}
+ * @param mixed $changes objects of {type, action, fields, bulk} or {chain}
  * @return string
  */
 function ws_change_fields_misread($changes)
 {
-    foreach (is_array($changes) ? array_values($changes) : array() as $index => $change) {
-        $type = is_array($change) ? (string) ($change['type'] ?? '') : '';
+    foreach (ws_proposal_changes_flat($changes) as $at => $change) {
+        $type = (is_array($change) && is_scalar($change['type'] ?? '')) ? (string) ($change['type'] ?? '') : '';
         $renamed = ws_change_fields_renamed()[$type] ?? array();
 
         if (empty($renamed) || !isset(ws_change_types()[$type])) {
@@ -330,7 +331,7 @@ function ws_change_fields_misread($changes)
 
         foreach ($names as $name) {
             if (isset($renamed[$name])) {
-                return 'changes[' . $index . ']: ' . ws_change_field_unknown($type, (($change['action'] ?? '') === 'create') ? 'create' : 'update', (string) $name);
+                return $at . ': ' . ws_change_field_unknown($type, (($change['action'] ?? '') === 'create') ? 'create' : 'update', (string) $name);
             }
         }
     }
@@ -379,7 +380,8 @@ function ws_change_card_told($type, $action, $list, $record_id = 0)
 
         $row = array('field' => ws_change_field_called($type, $name), 'label' => (string) $field[2]);
 
-        if (($action === 'update') && ($field[3] !== '')) {
+        // A step on a record its chain has yet to make knows no old value.
+        if (($action === 'update') && ($field[3] !== '') && isset($item['from'])) {
             $row['from'] = ws_change_show($type, $name, $item['from'] ?? '', WS_CHANGE_TOLD_VALUE, (int) $record_id);
         }
 
@@ -481,6 +483,30 @@ function ws_change_cards_fields_told($rows)
     }
 
     return $out;
+}
+
+/**
+ * A row of a card as it is told in a later turn or read back: the field by
+ * its label, as the card names it, and so are the fields a rule for many
+ * records names.
+ *
+ * @param string $type
+ * @param string $name
+ * @param string $text the value
+ * @return string
+ */
+function ws_change_card_row_told($type, $name, $text)
+{
+    $kind = ws_change_types()[(string) $type] ?? array('fields' => array());
+    $label = function ($key) use ($kind) {
+        return (string) (ws_change_field($kind, $key)[2] ?? $key);
+    };
+
+    if (in_array((string) $name, array('field', 'only_empty'), true) && (ws_change_field($kind, (string) $name) === null)) {
+        $text = implode(', ', array_map($label, array_map('trim', explode(',', $text))));
+    }
+
+    return $label((string) $name) . ': ' . $text;
 }
 
 /**

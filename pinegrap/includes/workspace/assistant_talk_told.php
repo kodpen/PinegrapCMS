@@ -204,10 +204,12 @@ function ws_talk_cut($text, $max, $flat = false)
 function ws_talk_card($change)
 {
     $id = (int) ($change['record_id'] ?? 0);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
     $fields = json_decode((string) ($change['fields'] ?? ''), true);
     $rows = array();
 
-    // An amount is told with its currency, a field by its name (ai_money.php).
+    // An amount is told with its currency, a field by its label (ai_money.php,
+    // change_fields.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
 
     foreach (is_array($fields) ? ws_ai_money_card((string) ($change['record_type'] ?? ''), $fields) : array() as $field => $value) {
@@ -217,7 +219,7 @@ function ws_talk_card($change)
             $value = $value['to'];
         }
 
-        $rows[] = $field . ': ' . ws_talk_cut(is_scalar($value) ? (string) $value : (string) json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 160, true);
+        $rows[] = ws_change_card_row_told((string) ($change['record_type'] ?? ''), $field, ws_talk_cut(is_scalar($value) ? (string) $value : (string) json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 160, true));
     }
 
     return array(
