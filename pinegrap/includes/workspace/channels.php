@@ -1439,7 +1439,7 @@ function ws_channel_audit_open($viewer, $channel)
         return array('ok' => false, 'error' => lang('Access denied.'));
     }
 
-    if (ws_channel_membership($channel['id'], $viewer['id']) || ws_audit_open($channel['id'])) {
+    if (ws_channel_membership($channel['id'], $viewer['id']) || ws_audit_open($channel['id'], $viewer)) {
         return array('ok' => true, 'error' => '');
     }
 
@@ -1489,7 +1489,7 @@ function ws_private_channels_for_audit($viewer)
             'owner'    => ws_person_name($row['owner_user_id']),
             'members'  => (int) $row['member_count'],
             'archived' => ((int) $row['archived_at'] > 0),
-            'opened'   => ws_audit_open($row['id']),
+            'opened'   => ws_audit_open($row['id'], $viewer),
             // A member of staff is in it: listed, never opened.
             'locked'   => ws_channel_has_staff($row['id']),
         );

@@ -1474,7 +1474,9 @@ function ws_ai_kick($budget = WS_AI_BUDGET)
         // A line sent with "Think deeply" on: its calls carry the mark
         // (assistant_talk_think.php).
         ws_ai_thinking(ws_talk_think_of($row));
-        $step = ws_ai_step($row);
+        $step = ws_request_carry(function () use ($row) {
+            return ws_ai_step($row);
+        });
         ws_ai_thinking(false);
         ws_ai_usage_request(0);
 
@@ -2977,7 +2979,8 @@ function ws_ai_tool_message($call_id, $data, $note = '', $most = 12000)
 
 /**
  * The person who asked, as a reader. A disabled account is none, as one
- * that left the team: nothing is written in its name.
+ * that left the team: nothing is written in its name. The mark of_request
+ * keeps the inspections of a browser out of it (ws_audit_open()).
  *
  * @param int $user_id
  * @return array|null
@@ -2992,7 +2995,7 @@ function ws_ai_viewer($user_id)
 
     $viewer = ws_viewer($row);
 
-    return (!empty($viewer['member']) && !pg_user_id_is_disabled((int) $user_id)) ? $viewer : null;
+    return (!empty($viewer['member']) && !pg_user_id_is_disabled((int) $user_id)) ? array('of_request' => true) + $viewer : null;
 }
 
 /**
