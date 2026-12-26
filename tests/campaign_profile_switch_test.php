@@ -136,7 +136,7 @@ function test_campaign_profile_switch_followers_done()
 	pg_assert_same(array(), pg_profile_flow_followers_done($profiles, array(), array()), 'no chain switched');
 }
 
-// The file opens with an exit, holds the state as JSON, and anything else is
+// An earlier beta's file opens with an exit, holds the state as JSON, and anything else is
 // no state.
 function test_campaign_profile_switch_file_text()
 {
@@ -575,12 +575,12 @@ function test_campaign_profile_switch_marked_again()
 
 	$own = array('status' => 'running') + pg_profile_flow_switch_due(8, 1000);
 	pg_assert_same($mine, pg_profile_flow_switch_marked_again($mine, $own), 'the mark it began from');
-	pg_assert_same($mine, pg_profile_flow_switch_marked_again($mine, null), 'no file');
+	pg_assert_same($mine, pg_profile_flow_switch_marked_again($mine, null), 'none kept');
 
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
 	$tick = substr($source, strpos($source, 'function pg_profile_flow_switch_tick('));
 	$tick = substr($tick, 0, strpos($tick, "\n}\n"));
-	pg_assert_false(strpos($tick, 'pg_profile_flow_switch_write(') !== false, 'every write of the tick looks at the file first');
+	pg_assert_false(strpos($tick, 'pg_profile_flow_switch_write(') !== false, 'every write of the tick looks at the kept state first');
 	pg_assert_contains("empty(\$state['new_site'])", $tick, 'no bell line on a new site');
 }
 

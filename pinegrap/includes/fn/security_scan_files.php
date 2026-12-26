@@ -264,8 +264,9 @@ function pg_security_php_known_outside_reference($place)
  * The generated PHP data file a place is, '' for none: a file this software
  * writes with a .php name only so the web server never serves its content,
  * and whose content the scan checks. 'campaign_profile_flows' is the state
- * of the switch of e-mail campaign profiles to flows,
- * data/campaign_profile_flows_<md5>.php (pg_profile_flow_switch_file()).
+ * of the switch of e-mail campaign profiles to flows that earlier betas of
+ * 2026.11.0 left on a site, data/campaign_profile_flows_<md5>.php
+ * (pg_profile_flow_switch_file()).
  *
  * @param string $place
  * @return string

@@ -2194,14 +2194,12 @@ if (
 pg_job_part('campaign_profile_switch');
 try {
 // E-mail campaign profiles turned into flows (includes/fn/campaign_profile_switch.php):
-// the update marks the conversion due in a file of data/, and each tick
-// switches the chains it can within its budget, the Workspace on or off. With
-// nothing due, or the conversion done, it is one small file read.
+// the update marks the conversion due in config_text, and each tick switches
+// the chains it can within its budget, the Workspace on or off. With nothing
+// due, or the conversion done, it is one read by the table's key.
 require_once(dirname(__FILE__) . '/includes/fn/campaign_profile_switch.php');
 
-if (is_file(pg_profile_flow_switch_file())) {
-    pg_profile_flow_switch_tick(pg_cron_time_left(20));
-}
+pg_profile_flow_switch_tick(pg_cron_time_left(20));
 } catch (Throwable $pg_job_thrown) {
     pg_job_part_failed($pg_job_thrown);
 }
