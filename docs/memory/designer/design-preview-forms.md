@@ -1,6 +1,6 @@
 ---
 name: design-preview-forms
-description: The forms of a template's preview and tour: a press on Send, or Enter in a field, says that nothing is sent; fields for office use only are left out as on the site; what the preview still draws otherwise
+description: The forms of a template's preview and tour: Send, or Enter in a field, says that nothing is sent; office use only fields are left out as on the site; what is still drawn otherwise
 module: design_preview_forms
 ---
 
