@@ -1812,6 +1812,7 @@ function ws_bulk_generate($viewer, $spec, $ids)
         return null;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
     $types = ws_change_types();
     $type = $types[$spec['type']];
     $limits = array();
@@ -1823,7 +1824,7 @@ function ws_bulk_generate($viewer, $spec, $ids)
     }
 
     foreach ($ids as $id) {
-        $present = ws_ai_record_present($viewer, $spec['type'], (int) $id);
+        $present = ws_ai_money_record($spec['type'], ws_ai_record_present($viewer, $spec['type'], (int) $id));
 
         if (!empty($present['error'])) {
             continue;

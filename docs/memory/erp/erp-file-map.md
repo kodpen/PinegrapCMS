@@ -8,7 +8,7 @@ description: Where ERP work lives, part 1: the core (entry, money, ledger, accou
 |---|---|
 | Entry point, load order, gate `PG_ERP_ENTRY` | `bootstrap.php` |
 | Money, rounding | `money.php` |
-| Exchange rate, currency gate | `fx.php` |
+| Exchange rate, currency gate | `fx.php`; an account at zero with deposits `fx_positions.php` |
 | Ledger core (`erp_query`, `erp_tx_*`, account posting and balance cache) | `ledger.php` |
 | Tills, receipts, transfers (the only cash writer) | `cash.php` |
 | Paper of a receipt or payment, its e-mail | `receipt_paper.php`, `receipt_paper_screen.php`, `templates/receipt.html`, `get_erp_receipt_pdf.php` |
