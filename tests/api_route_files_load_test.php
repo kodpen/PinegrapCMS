@@ -138,6 +138,8 @@ function test_what_names_a_resources_function_loads_it_first()
 		'includes/fn/update.php pg_curl_run()',
 		'import_products_f.php pg_products_import_picture_row()',
 		'import_products_f.php pg_products_import_picture_after()',
+		'includes/fn/privacy_imports.php pg_import_item_erased()',
+		'includes/fn/privacy_imports.php pg_privacy_import_paths()',
 		// Loads them through a list of names, or behind a check of its own.
 		'includes/fn/supplier_feed_drafts.php pg_supplier_feed_draft_writers()',
 		'includes/fn/supplier_feed_sync.php pg_supplier_feed_writers()',
@@ -148,6 +150,9 @@ function test_what_names_a_resources_function_loads_it_first()
 		// reader of a form does without.
 		'includes/api/resources/forms.php api_form_field_upload()',
 		'includes/api/resources/forms.php api_form_upload_file_refusal()',
+		// Names in a list; whoever calls one loads the file before.
+		'includes/fn/privacy.php pg_privacy_erase_tables()',
+		'includes/fn/privacy_inventory.php pg_privacy_inventory()',
 		// Names in a list; the file stands beside each.
 		'includes/fn/list_table.php pg_list_table_definitions()',
 		'includes/workspace/assistant_windows.php ws_assistant_window_starters()',

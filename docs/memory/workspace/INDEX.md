@@ -685,6 +685,7 @@
 - record-drag-from-panel-lists.md: A panel list's row (products, orders, contacts, pages, submitted forms) carries its record's tag, drags into the Assistant column's field; its row menu offers "Ask the assistant" (PP17)
 - record-drag-into-assistant-column.md: The panel's Assistant column as a drop place for a dragged Workspace record and the target of "Ask the assistant" on panel screens (PP16b)
 - record-drag-into-talk.md: A Workspace record dragged into a channel box or a talk's field puts its tag at the caret; data-pg-ref, the drag type, the drop state, "Ask the assistant" (PP16a #17303)
+- record-drawer-first-opening.md: The Workspace button's drawer on record screens is read at its first opening (workspace_record_drawer.php): what the page keeps, rights asked, loading rows, Try again
 - record-name-inside-line.md: A long record name in a talk (tag, tag card, link button, proposal card) is cut at the line's end and never scrolls the talk sideways; whole in the title and on keyboard focus (#17620)
 - reply-box-channel.md: A channel reply's answered message drawn as a small box hooked to the reply (quoteBox() in workspace.js, .ws-msg-replyto), on the Decisions tab, the discussion panel and the guest page too [decision: here]
 - reply-quote-of-forward.md: What a reply quotes of a message forwarded without words: the first card that says something, one text written by the server (quote on a forward's card, forward.php) and read by quoteText()
@@ -721,7 +722,7 @@
 - support-forms-hunt.md: Bug hunt of a custom form that opens a support request (2026-12-18): files, an empty address field, office use only fields fixed; what read clean and what was left
 - support-request-follows-address.md: When an account's new address is proven, its support requests follow it from an address that had been proven too: which ones, when, the line kept, the reply box notice
 - support-request-page.md: A customer's own support requests (HC4): My Account section requests, support_request.php by a signed link in the automatic answer, the mails shown, the Reply box [decision: here]
-- support-requests-address-not-proven.md: My Account's support requests while the account's address is not proven: the row without its link, the subject shown, one sentence on where the answers go, pages opened into elements [decision: decisions-made-product-382.md]
+- support-requests-address-not-proven.md: My Account's support requests and the address each was made with: which open, the row without its link, the sentence on where the answers go, pages opened into elements, the line for staff [decision: decisions-made-product-382.md]
 - support-requests-hunt.md: Bug hunt of a customer's own support requests (2026-12-19): a blank Unicode answer, a double click sending twice, plain boxes crowding My Account fixed; what read clean and what was left
 - support-requests.md: Support requests (help centre) as a whole: a support-box mail conversation, its doors, what the customer sees, privacy, what was left out, which file holds each part [decision: here]
 - table-window-sheet-paste-quotes.md: The table window and the writing box read a sheet's quoted cells on paste (#16401); a shut item of a letter's or number's menu is dimmed (#16402)
@@ -738,7 +739,7 @@
 - task-links-hunt.md: Hunt of Workspace task links (#14354, 2026-12-08): stale "Start anyway?" after a drawer link change, a half-written blocked_by over the limit, the self-link text; what was left
 - task-page-hunt.md: Bug hunt of the Workspace task page and New task form (#15288): the five faults fixed, the two left (a reminder blocks clearing the due date, the Due picker's foot below its scroll), what read clean
 - task-reminders-hunt.md: Bug hunt of Workspace task reminders (reminders.php, PR #13614): the three faults it fixed and what read clean
-- task-run-read-scope.md: What an assistant's run on a task reads and may answer once the task's channel no longer lets it be asked (#12500): the task block stays empty, Claude's answer 403
+- task-run-read-scope.md: What a request on a task gives the assistant it is addressed to: the task block and the brief by one function, ws_task_run_given(), without tasks:read, while the request is open (#12500) [decision: here]
 - task-start-question.md: Where "Start work" asks "Start anyway?" for a Workspace task that waits for an open task, how each menu gets the open blockers, and the places that ask nothing (#17650, #17868)
 - task-time-subtasks-hunt.md: Bug hunt of Workspace task time logs and sub-tasks (task_time.php, subtasks.php, workspace_task_time.js), 2026-12-13, PR #15338: three faults fixed, issue #15341 opened, what read clean
 - task-timer-forgotten.md: A task timer left running (#19143, PR #19552): when it counts as forgotten, the question Stop asks, the entry kept not billable (billable = 2), who is told, the correction, what is left out [decision: here]
@@ -1127,6 +1128,7 @@
 - workspace-flows-assist-jobs.md: Jobs of the flow box "Complete with an assistant": start, gate, brief, tools, change limit, settling, outcomes, values, recheck
 - workspace-flows-assist-limits.md: Limits and approval tab of the assistant box: who decides, decision time, the limits and their stops, token budget, hours (gate line eight), Report with live and quiet card
 - workspace-flows-assist-list.md: Jobs of the flow box "Complete with an assistant" over a list: the source registry, the three filters, the cursor, skip by hash, one request a record, limits, Preview
+- workspace-flows-assist-never-owner.md: Whose record a change counts for in "Do not touch" of the assistant jobs: a change that publishes a page counts as a change of that page, a stock change as its product's (#21127)
 - workspace-flows-assist-notes.md: Working notes of the assistant job box: the report channel's entry, note_for_next_time and its cap, how jobs read it, a dismissal offered as a rule, "Add to memory"
 - workspace-flows-assist-outside-record.md: The job record's line of an outside read: "Source read", "Outside its permission" only for a read the job may not make, "Source not read" with its reason for the rest (#14512)
 - workspace-flows-assist-outside.md: Outside sources of the assistant job box: web addresses of a list, reading tools of chosen MCP servers, web search; the tool read_outside_source, its refusals, the line "Source read"
@@ -1163,6 +1165,7 @@
 - workspace-flows-canvas.md: The flow canvas (workspace_flows.php, workspace_flow.js): who sees it, panel actions, the editor from edge to edge with its floating parts, autosave, 409, focus, keys, outline, read-only
 - workspace-flows-catalogue.md: The box catalogue GET /workspace/flow-kinds (settings read from the normalizers) and GET /workspace/flows/{id}/validate (the publish check without publishing), flow_catalogue.php
 - workspace-flows-chain-box.md: The start a flow box (PR #2235, flow_runs.php): another live flow started by hand, started by a box with the owner's rights, depth 8, start key per box, {{source}}, what non-editors read
+- workspace-flows-change-box-held.md: Change a record on a record that is gone or already holds the values (#21097, #21098): the sentences, on every road: flow box, scheduled action, approval, Try this box
 - workspace-flows-change-box-value.md: The change box's record named by one value of its run, such as {{trigger.record_id}} (QS1b, PR #9223): setting, publish check without the record, the value read as the box runs, try, refusal
 - workspace-flows-change-box.md: The change box of a flow (F4b3, PR #1957): the scheduled change step as a box, its settings, rights, what it writes, and why its record and values reach only the flow's editors
 - workspace-flows-channel-run-card.md: Add › Start a flow in a channel's composer and the run's card there (C2, #3048): which flows are listed, the start, the system line tied by ws_refs, the card following the run [decision: here]

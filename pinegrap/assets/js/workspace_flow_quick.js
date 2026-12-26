@@ -1328,6 +1328,8 @@
         startItem.setAttribute('data-step', 'start');
         line.appendChild(startItem);
 
+        var graph = graphOf(state.quick, state.chosen, firstOut);
+
         rows(state.chosen.steps).forEach(function (row) {
             var step = row.step;
             var can = moves(state.chosen.steps, step.id, depth);
@@ -1363,7 +1365,7 @@
                 focusIn('.wsf-quick-step-head h3');
             }));
 
-            var item = summaryLine(kindTile(step.kind, 'pg-icon-tile-lg'), name, [boxMeta(step)].filter(Boolean), row.depth, tools);
+            var item = summaryLine(kindTile(step.kind, 'pg-icon-tile-lg'), name, [boxMeta(step, graph)].filter(Boolean), row.depth, tools);
 
             item.setAttribute('data-step', step.id);
             line.appendChild(item);
@@ -1537,11 +1539,12 @@
         });
     }
 
-    // What a step does in a few words, as the canvas's box says it.
-    function boxMeta(step) {
+    // What a step does in a few words, as the canvas's box says it; graph the
+    // one the steps make.
+    function boxMeta(step, graph) {
         var flow = window.PGWsFlow;
 
-        return (flow && flow.boxMeta) ? flow.boxMeta({ id: step.id, kind: step.kind, label: step.label, config: step.config }) : '';
+        return (flow && flow.boxMeta) ? flow.boxMeta({ id: step.id, kind: step.kind, label: step.label, config: step.config }, graph) : '';
     }
 
     // The flow's name and whether it starts working once made.

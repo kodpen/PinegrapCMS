@@ -64,6 +64,7 @@ function catalog_closed_blocks_test_run($expr)
 		. catalog_closed_blocks_test_function($source, '_sdCarouselSampleHtml') . "\n"
 		. catalog_closed_blocks_test_function($source, '_sdPriceBlockHtml') . "\n"
 		. catalog_closed_blocks_test_function($source, '_sdVariantAttrCfg') . "\n"
+		. catalog_closed_blocks_test_function($source, '_sdVariantOptionLabel') . "\n"
 		. catalog_closed_blocks_test_function($source, '_sdVariantAttrHtml') . "\n"
 		. 'console.log(JSON.stringify(' . $expr . '));';
 	$file = tempnam(sys_get_temp_dir(), 'pgcatblocks');

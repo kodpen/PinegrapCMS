@@ -63,24 +63,24 @@ function agent_guide_test_routes()
 // running every module.
 function agent_guide_test_listed_all()
 {
-	return pg_agent_guide_listed(pg_agent_guide_registry(), array_keys(agent_guide_test_routes()), array('store', 'workspace', 'erp'));
+	return pg_agent_guide_listed(pg_agent_guide_registry(), array_keys(agent_guide_test_routes()), array('store', 'workspace', 'erp', 'drawing_3d'));
 }
 
-function test_agent_guide_registry_names_the_eight_topics()
+function test_agent_guide_registry_names_the_nine_topics()
 {
 	$registry = pg_agent_guide_registry();
 
-	pg_assert_same(array('start', 'designer', 'content', 'forms', 'store', 'workspace', 'erp', 'panel'), array_keys($registry));
+	pg_assert_same(array('start', 'designer', '3d', 'content', 'forms', 'store', 'workspace', 'erp', 'panel'), array_keys($registry));
 
 	foreach ($registry as $id => $topic) {
-		pg_assert_same(1, preg_match('/^[a-z_]+$/', $id), $id . ': id');
+		pg_assert_same(1, preg_match('/^(3d|[a-z_]+)$/', $id), $id . ': id');
 		pg_assert_same(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide_' . $id . '.php', $topic['file'], $id . ': its own file');
 
 		foreach (array('title', 'when', 'module', 'tools') as $key) {
 			pg_assert_true(array_key_exists($key, $topic), $id . ': ' . $key);
 		}
 
-		pg_assert_true(in_array($topic['module'], array('', 'store', 'workspace', 'erp'), true), $id . ': a module the guide knows');
+		pg_assert_true(in_array($topic['module'], array('', 'store', 'workspace', 'erp', 'drawing_3d'), true), $id . ': a module the guide knows');
 	}
 
 	pg_assert_true(in_array('start', agent_guide_test_listed_all(), true), 'start has its file');
@@ -92,7 +92,7 @@ function test_agent_guide_sizes()
 	$sizes = pg_agent_guide_sizes();
 	$registry = pg_agent_guide_registry();
 	$listed = agent_guide_test_listed_all();
-	$modules = array('store', 'workspace', 'erp');
+	$modules = array('store', 'workspace', 'erp', 'drawing_3d');
 
 	$list = pg_agent_guide_answer($registry, $listed, $modules);
 

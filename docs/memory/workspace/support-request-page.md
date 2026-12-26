@@ -8,7 +8,7 @@ module: support_requests, widgets_support_requests
 - My Account: section `requests` and flag `has_requests` in `_pg_my_account_extras()` (signed in).
 - Rows: conversations with `user_id` = the member, of a support box answered by e-mail (`pg_support_request_box_shown()`: not WhatsApp or SMS, `support` not false; a switched-off box keeps showing them), last written first, at most 50; those and plain boxes are left out in SQL (`pg_support_request_account_where()`, `support-requests-hunt.md`).
 - Each row: subject, number `#T<id>`, "Last answer <date>" from `last_out_at` or "Not answered yet", a badge of the state. Site output in `includes/fn/widgets_support_requests.php` (Bootstrap 5.3.8); designer twin `_sdAccountRequestsHtml()` with two sample rows, section option "My requests". Opened: [[account-tickets-requests-open-blocks]].
-- `user_id` is set only when the intake vouched for the sender and the account's address is proven, or a form or chat tied it (`support-form-request.md`); moves with its record (`core/record-leaves-its-account-whole.md`); an account not proven: `core/account-speaks-for-proven-address.md`.
+- `user_id` is set only when the intake vouched for the sender and the account's address is proven, or a form or chat tied it (`support-form-request.md`); leaves with its record (`core/record-leaves-its-account-whole.md`); which of them open: `support-requests-address-not-proven.md`.
 
 ## What is the signed link?
 - `support_request.php?c=<conversation id>&t=<token>`: HMAC-SHA256 of `support-request:<id>:<created_at>` under `ENCRYPTION_KEY` (`pg_support_request_token()`), nothing stored, never expires. The creation time keeps it off a later row with that id.

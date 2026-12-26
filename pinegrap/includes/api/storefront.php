@@ -165,9 +165,9 @@ function api_storefront_routes() {
 				array('name' => 'suffix',         'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'company',        'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'title',          'in' => 'body', 'type' => 'string', 'max_length' => 50),
-				array('name' => 'home_phone',     'in' => 'body', 'type' => 'string', 'max_length' => 50),
-				array('name' => 'mobile_phone',   'in' => 'body', 'type' => 'string', 'max_length' => 50),
-				array('name' => 'business_phone', 'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'home_phone',     'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => '4 to 15 digits with spaces, + - . / ( ) between them; an extension may follow after x, ext or #.'),
+				array('name' => 'mobile_phone',   'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => '4 to 15 digits with spaces, + - . / ( ) between them; an extension may follow after x, ext or #.'),
+				array('name' => 'business_phone', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => '4 to 15 digits with spaces, + - . / ( ) between them; an extension may follow after x, ext or #.'),
 				array('name' => 'fax',            'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'address_1',      'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => '50 characters on a site whose address lines are not widened yet.'),
 				array('name' => 'address_2',      'in' => 'body', 'type' => 'string', 'max_length' => 255),
@@ -255,7 +255,7 @@ function api_storefront_routes() {
 				array('name' => 'state', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Required where the store lists the country\'s states.'),
 				array('name' => 'zip', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Required where the country asks for one.'),
 				array('name' => 'country', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'required' => true, 'description' => 'A country code of the store, as DE or TR.'),
-				array('name' => 'phone', 'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'phone', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => '4 to 15 digits with spaces, + - . / ( ) between them; an extension may follow after x, ext or #.'),
 				array('name' => 'address_type', 'in' => 'body', 'type' => 'enum', 'values' => array('residential', 'business'))
 			)
 		),
@@ -272,7 +272,7 @@ function api_storefront_routes() {
 			'dry_run' => true,
 			'returns' => 'StorefrontAddress',
 			'summary' => 'Change an address of the signed-in customer',
-			'description' => 'Only the fields you send are changed; an empty string clears one, but not a field the website\'s form requires. A new country asks for state and zip again where it needs them. The next deliveries of a subscription sent to this address go to the changed one. An address that is not in the customer\'s book is 404, whether or not it exists.',
+			'description' => 'Only the fields you send are changed; an empty string clears one, but not a field the website\'s form requires. A new country asks for state and zip again where it needs them. A phone kept from before that is no phone number is 422 on phone until a new one, or an empty string, is sent too. The next deliveries of a subscription sent to this address go to the changed one. An address that is not in the customer\'s book is 404, whether or not it exists.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'ship_to_name', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'The name the address is kept under, as Home; no two of one customer are the same.'),
@@ -286,7 +286,7 @@ function api_storefront_routes() {
 				array('name' => 'state', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Required where the store lists the country\'s states.'),
 				array('name' => 'zip', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Required where the country asks for one.'),
 				array('name' => 'country', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'A country code of the store, as DE or TR.'),
-				array('name' => 'phone', 'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'phone', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => '4 to 15 digits with spaces, + - . / ( ) between them; an extension may follow after x, ext or #.'),
 				array('name' => 'address_type', 'in' => 'body', 'type' => 'enum', 'values' => array('residential', 'business'))
 			)
 		),

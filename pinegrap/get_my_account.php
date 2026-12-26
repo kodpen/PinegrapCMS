@@ -273,6 +273,8 @@ function get_my_account($properties) {
         // A market's order keeps its total in the currency it was charged
         // in: the rows read that currency and print the total in it, as the
         // designer's order history does (pg_sw_list_account_order_total()).
+        // With id, status and order_date an order that a move of the base
+        // currency has not reached yet reads in the old one.
         $charged_sql = pg_order_charged_ready() ? ",
                 charged_currency" : "";
 
@@ -290,6 +292,7 @@ function get_my_account($properties) {
                 id,
                 order_number,
                 order_date,
+                status,
                 (total / 100) AS total" . $charged_sql . "
             FROM orders
             WHERE
@@ -302,6 +305,7 @@ function get_my_account($properties) {
                 id,
                 order_number,
                 order_date,
+                status,
                 (total / 100) AS total" . $charged_sql . "
             FROM orders
             WHERE

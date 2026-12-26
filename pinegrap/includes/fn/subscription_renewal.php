@@ -1394,7 +1394,8 @@ function pg_subscription_renewal_tax_columns($order)
         $columns['prices_include_tax'] = empty($order['prices_include_tax']) ? 0 : 1;
     }
 
-    if (array_key_exists('vat_id', $order)) {
+    // A number an erasure took is not handed on to another order.
+    if (array_key_exists('vat_id', $order) && !pg_vat_id_erased($order['vat_id'])) {
         $columns['vat_id'] = (string) $order['vat_id'];
         $columns['vat_checked_at'] = (int) ($order['vat_checked_at'] ?? 0);
         $columns['vat_request_id'] = (string) ($order['vat_request_id'] ?? '');

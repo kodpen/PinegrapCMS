@@ -48,7 +48,8 @@ if (($pg_fs_link !== null) && (pg_fs_group($pg_fs_link['g']) !== null)) {
         $pg_fs_link,
         $pg_fs_expected,
         time(),
-        ($pg_fs_expected !== '') && pg_fs_is_member($pg_fs_contact_id, $pg_fs_link['g']));
+        ($pg_fs_expected !== '') && pg_fs_is_member($pg_fs_contact_id, $pg_fs_link['g']),
+        ($pg_fs_expected !== '') && pg_fs_refused_since($pg_fs_contact_id, $pg_fs_link['g'], $pg_fs_email, $pg_fs_link['t']));
 }
 
 if ($pg_fs_post && ($pg_fs_state === 'confirm')) {

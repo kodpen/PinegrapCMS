@@ -1067,10 +1067,7 @@ function api_reports_customer_value($params) {
 
 	if (($summary !== null) && $names_shown) {
 
-		$names = pg_customer_value_order_names(array_merge(
-			array_column((array)$summary['top']['all'], 0),
-			array_column((array)$summary['top']['year'], 0)
-		));
+		$names = pg_customer_value_top_names($summary);
 
 	}
 

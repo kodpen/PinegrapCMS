@@ -61,7 +61,7 @@ function ws_claude_api_routes()
             'returns'     => array('list' => 'WorkspaceClaudeRequest'),
             'summary'     => 'The requests waiting for Claude',
             'description' => 'For the application chosen for Claude under Site Settings › Assistants and agents, and for the asker\'s own session through an OAuth connection: a connection lists only what its owner asked, and a request asked in a message waits two minutes for the asker\'s session while one is online (it called within two minutes) before the routine lists it. status open (the default) is what is waiting to be claimed, oldest first; all is the latest 50 of every state. message.text is the request with every tag spelled out.',
-            'details'     => 'Names of records come with the scope that reads them: design.page_name with pages:read, and what the task block says of the task beside its id and number with tasks:read; without it they are empty.',
+            'details'     => 'Names of records come with the scope that reads them: design.page_name with pages:read, empty without it. A request on a task gives the task itself in the task block, without tasks:read, while the request is open, the person who asked sees the task and its channel lets Claude be asked; else the block is empty.',
             'params'      => array(
                 array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('open', 'running', 'answered', 'failed', 'cancelled', 'all'), 'default' => 'open'),
                 array('name' => 'version', 'in' => 'query', 'type' => 'int', 'min' => 0, 'description' => 'The version of the prompt pasted into the routine, as the instructions say to send it. Left out, Site Settings › Assistants and agents says the routine still runs a prompt pasted before it read its instructions from the site.'),
@@ -93,7 +93,7 @@ function ws_claude_api_routes()
             'mcp'         => false,
             'returns'     => 'WorkspaceClaudeBrief',
             'summary'     => 'What a request is about, as the site briefs its own assistant',
-            'description' => 'text is the briefing Pinegrap AI is given for a request, written for Claude: who asked, now, the note, the task or the channel it came from (a discussion with the message it talks over, the message a reply answers), the people, the request and the language of the answer, then the rules. A request from the Visual Page Editor carries the page or the selected element, its CSS and the request; the daily digest\'s (summary true) carries the digest sheet, what the site found that needs somebody, and the rules of a line. What people wrote stands inside <<<name>>> and <<<end name>>> lines, a mark inside the text made harmless. Read as the person who asked reads it. 409 when the request can no longer be worked on there (the channel closed to Claude, the message that asked deleted).',
+            'description' => 'text is the briefing Pinegrap AI is given for a request, written for Claude: who asked, now, the note, the task or the channel it came from (a discussion with the message it talks over, the message a reply answers), the people, the request and the language of the answer, then the rules. A request from the Visual Page Editor carries the page or the selected element, its CSS and the request; the daily digest\'s (summary true) carries the digest sheet, what the site found that needs somebody, and the rules of a line. What people wrote stands inside <<<name>>> and <<<end name>>> lines, a mark inside the text made harmless. Read as the person who asked reads it. 409 when the request can no longer be worked on there (the channel closed to Claude, the message that asked deleted, a request on a task closed).',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -887,8 +887,8 @@ function ws_api_claude_request_schema()
  * The task block of a request: filled for a run on a task, empty otherwise.
  * The task is read with the rights of the person who asked; channel_id is
  * set only where Claude may be asked in the task's channel and that person
- * reads it. An application without tasks:read is given the task's number and
- * nothing it holds.
+ * reads it. The request is the caller's own, and gives it the task by
+ * ws_task_run_given(), as the brief does, whatever its scopes.
  *
  * @param array $row
  * @return array
@@ -911,13 +911,13 @@ function ws_api_claude_task_present($row)
         'earlier'     => array(),
     );
 
-    if (((int) ($row['task_id'] ?? 0) <= 0) || !function_exists('ws_task_delegation_context')) {
+    if ((int) ($row['task_id'] ?? 0) <= 0) {
         return $out;
     }
 
     // A disabled account stands for nobody: nothing of the task is read.
     $asker = pg_user_id_is_disabled((int) $row['requested_by']) ? null : ws_api_reader(ws_change_viewer_for_id((int) $row['requested_by']));
-    $context = $asker ? ws_task_delegation_context($asker, $row) : null;
+    $context = $asker ? ws_task_run_given($asker, $row)['context'] : null;
 
     if (!$context) {
         return $out;
@@ -925,27 +925,6 @@ function ws_api_claude_task_present($row)
 
     $task = $context['task'];
     $channel = ((int) $task['channel_id'] > 0) ? ws_channel($task['channel_id']) : null;
-    $agent = (string) ($row['agent'] ?? '');
-    $is_agent = function_exists('ws_assistant_is_agent') && ws_assistant_is_agent($agent);
-
-    // Nothing of the task once its channel no longer lets the assistant be
-    // asked: the hand-over checked it, but the channel may have changed
-    // since. Its answer is refused then too.
-    if (!ws_task_run_may_read($is_agent, $is_agent ? ws_agent_task_problem($agent, $task) : '', (bool) $channel, $channel && ws_api_claude_task_channel_allowed($row, $task, $channel))) {
-        return $out;
-    }
-
-    $place = array(
-        'id'          => (int) $task['id'],
-        'number'      => ws_task_number($task['id']),
-        'channel_id'  => ($channel && ws_api_claude_task_channel_allowed($row, $task, $channel) && ws_can_read_channel($asker, $channel)) ? (int) $channel['id'] : 0,
-        'handed_over' => (bool) $context['delegated'],
-    );
-
-    if (!ws_change_kind_read('task', $asker['record_scopes'] ?? null)) {
-        return array_merge($out, $place);
-    }
-
     $read = ws_ai_task_present($asker, $task);
     $earlier = array();
 
@@ -959,37 +938,21 @@ function ws_api_claude_task_present($row)
         );
     }
 
-    return array_merge($out, $place, array(
+    return array(
+        'id'          => (int) $task['id'],
+        'number'      => (string) $read['number'],
         'title'       => (string) $read['title'],
         'description' => (string) $read['description'],
         'status'      => (string) $read['status'],
         'priority'    => (string) $read['priority'],
         'start_date'  => $read['start_date'],
         'due_date'    => $read['due_date'],
+        'channel_id'  => ($channel && ws_can_read_channel($asker, $channel)) ? (int) $channel['id'] : 0,
+        'handed_over' => (bool) $context['delegated'],
         'assignees'   => array_values($read['assignees']),
         'notes'       => array_values($read['notes']),
         'earlier'     => $earlier,
-    ));
-}
-
-/**
- * Is the run's assistant allowed in the task's channel: a registry agent by
- * its channel row, any other by Claude's channel switch.
- *
- * @param array $row     ws_ai_requests
- * @param array $task
- * @param array $channel
- * @return bool
- */
-function ws_api_claude_task_channel_allowed($row, $task, $channel)
-{
-    $agent = (string) ($row['agent'] ?? '');
-
-    if (function_exists('ws_assistant_is_agent') && ws_assistant_is_agent($agent)) {
-        return ws_agent_task_problem($agent, $task) === '';
-    }
-
-    return ws_claude_channel_allowed($channel);
+    );
 }
 
 // What ws_api_claude_task_present() returns.

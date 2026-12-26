@@ -56,6 +56,8 @@ function api_route_files() {
 		'feedback.'                          => 'feedback',
 		'files.'                             => 'files',
 		'files.drawings.'                    => 'file_drawings',
+		'files.drawings.3d_drafts.'          => 'file_drawings_3d',
+		'files.drawings.3d_guide'            => 'file_drawings_3d',
 		'folders.'                           => 'folders',
 		'forms.'                             => 'forms',
 		'forms.application_entries'          => 'application_programs',
