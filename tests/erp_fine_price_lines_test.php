@@ -267,6 +267,13 @@ function test_erp_fine_price_lines_editor()
 	pg_assert_same('[[71655,false],[217,false],[217000,false],[0,true],[1700,false],[0,true],"1250,00","12,50",null,850,false]', $answer);
 }
 
+// The posted rows, kept packed in the session, took the template's place.
+function test_erp_fine_price_lines_template_fills_the_form()
+{
+	pg_assert_contains("\$liveform->assign_field_value('lines', \$display);\n            // The lines as they were posted (erp_invoice_form_take_packed())\n            // would take the template's place when the form is drawn.\n            \$liveform->assign_field_value('lines_packed', '');",
+		(string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_erp_quote.php'));
+}
+
 // Every write of a line and every copy of it takes both columns.
 function test_erp_fine_price_lines_every_door()
 {
