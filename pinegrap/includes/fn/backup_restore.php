@@ -1531,14 +1531,43 @@ function pg_restore_without_partitions($sql)
 }
 
 /**
+ * Why a statement cannot be sent: it is longer than the server takes at once.
+ *
+ * Asked before it is sent. The server answers such a statement by closing the
+ * connection, and then neither the loaded tables can be dropped nor the
+ * failure logged.
+ *
+ * No database access.
+ *
+ * @param int    $length the statement's bytes
+ * @param int    $packet the server's max_allowed_packet, 0 when unknown
+ * @param string $table
+ * @return string '' when it can be sent
+ */
+function pg_restore_packet_error($length, $packet, $table)
+{
+    // The command byte goes with the statement, and the server refuses a
+    // packet that is as long as its limit.
+    if (($packet <= 0) || ($length + 1 < $packet)) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => 'A row of the table {var:1} is too long for this database server: the backup sends {var:2} at once, and the server takes {var:3} at most. Raise max_allowed_packet in the settings of the database server above {var:2}, or ask your hosting provider to do it, then restore the backup again.',
+        'vars' => array($table, convert_bytes_to_string($length, 1), convert_bytes_to_string($packet, 1)),
+    ));
+}
+
+/**
  * Runs one statement of the dump against the restore's tables.
  *
  * @param array  $state            updated: tables, current table, sets, lock
  * @param string $sql
  * @param int    $statement_offset where the statement starts in the file
+ * @param int    $packet           the server's max_allowed_packet, 0 when unknown
  * @return true|array true, or the statement and the error
  */
-function pg_restore_run_statement(array &$state, $sql, $statement_offset)
+function pg_restore_run_statement(array &$state, $sql, $statement_offset, $packet = 0)
 {
     $classified = pg_restore_classify($sql);
 
@@ -1557,6 +1586,12 @@ function pg_restore_run_statement(array &$state, $sql, $statement_offset)
     }
 
     $run = trim(pg_restore_rename_statement($sql, $classified, pg_restore_prefix_new()));
+
+    $too_long = pg_restore_packet_error(strlen($run), $packet, $classified['table']);
+
+    if ($too_long !== '') {
+        return array('statement' => '', 'error' => $too_long);
+    }
 
     if ($classified['verb'] === 'create') {
         $state['table'] = $classified['table'];
@@ -2135,6 +2170,9 @@ function pg_restore_step(array &$state, $heartbeat = null)
         return $answer;
     }
 
+    $packet = @mysqli_query(db::$con, 'SELECT @@max_allowed_packet');
+    $packet = $packet ? (int) mysqli_fetch_row($packet)[0] : 0;
+
     $deadline = microtime(true) + (int) $state['step_seconds'];
     $next_beat = microtime(true) + 1;
     $statement_offset = (int) $state['offset'];
@@ -2159,7 +2197,7 @@ function pg_restore_step(array &$state, $heartbeat = null)
             continue;
         }
 
-        $result = pg_restore_run_statement($state, $query, $statement_offset);
+        $result = pg_restore_run_statement($state, $query, $statement_offset, $packet);
 
         if ($result !== true) {
             // Cut inside a text right behind a semicolon, the last line reads
