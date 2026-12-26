@@ -1,0 +1,24 @@
+---
+name: assistant-done-claim
+description: When Pinegrap AI's answer is refused as a claim of a change it never made (ws_ai_claims_done()): what the request asked for decides; what a refusal tells the model
+---
+
+## When is an answer refused as a claim of its own work?
+- Only when no change stands under it and the request may have asked for one. `ws_ai_done_asked()` in `includes/workspace/ai_done_claim.php` reads the request, a sentence at a time: `change`, `read` (a question, "show me", "listele") or `open` (neither: "Evet", "fiyat 120 olsun").
+- `read`: never refused, whatever words the answer has. "Durumu tamamlandı", "25 Aralık'ta oluşturuldu" tell a record, and were refused before (#21772).
+- `change`, or a proposal made or refused in this request: every word of the list refuses, but a state told as one ("Durumu tamamlandı") when the request did not ask for that state.
+- `open`: the same, and a sentence with a day or an hour, or a record's number beside its state, tells a record.
+- The assistant's own act ("güncelledim", "I have changed") is never read as a record's.
+- A state's name comes from the language files (`ws_ai_done_states()`), by its stem: the panel says "Tamamlanmış", a model writes "tamamlandı".
+
+## Why is the request read, and not more words of the answer?
+- "Sipariş oluşturuldu" is true of a record and false of the assistant's work in the same words; only what was asked tells them apart. The request's own list may be short: a sentence that is neither a question nor a read stays `open`, which still refuses.
+
+## What does a refused answer tell the model?
+- What to mend, and `ws_ai_refused_told()`: the person saw nothing of it, so the next answer never speaks of a previous one. Every refusal of `ws_ai_finish_answer()` ends with it.
+- A model is told once (`done_nudged`); the second answer goes out as it is.
+
+## Tests?
+- `tests/workspace_ai_done_claim_test.php`: tables of requests and answers in Turkish and English, both ways.
+
+Related: assistant-answer-counts.md, workspace-ai-read-site-orders.md
