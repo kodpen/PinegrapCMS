@@ -495,7 +495,6 @@
     "Lead sources": "Lead-Quellen",
     "Lead sources: every contact with a tied visit before its first act already has its row": "Lead-Quellen: Jeder Kontakt mit einem verknüpften Besuch vor seiner ersten Handlung hat bereits seine Zeile",
     "Lead sources: no contact with a tied visit lacks its lead or customer row": "Lead-Quellen: Keinem Kontakt mit verknüpftem Besuch fehlt seine Lead- oder Kundenzeile",
-    "Lead sources: reading the contacts' first acts, {var:1} up to id {var:2}": "Lead-Quellen: Erste Handlungen der Kontakte werden gelesen, {var:1} bis ID {var:2}",
     "Lead sources: writing the rows of the contacts passed over, up to contact {var:1}": "Lead-Quellen: Zeilen der übergangenen Kontakte werden geschrieben, bis Kontakt {var:1}",
     "Lead sources: {var:1} lead rows and {var:2} customer rows of contacts passed over written": "Lead-Quellen: {var:1} Lead-Zeilen und {var:2} Kundenzeilen übergangener Kontakte geschrieben",
     "Lead the design and technical drawings of a house or a workplace, and follow it on site.": "Leiten Sie Entwurf und Ausführungszeichnungen eines Hauses oder Arbeitsplatzes und begleiten Sie sie auf der Baustelle.",
