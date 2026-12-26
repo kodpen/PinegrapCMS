@@ -1682,6 +1682,7 @@
     "Money on the invoice came in inside the books locked up to {var:1} and cannot be taken off it, so the invoice cannot be cancelled; a return invoice takes it back.": "Faturadaki para {var:1} tarihine kadar kilitli defterler içinde gelmiştir ve faturadan ayrılamaz; bu yüzden fatura iptal edilemez, iade faturasıyla geri alınır.",
     "Money out": "Para çıkışı",
     "Money out today": "Bugün çıkan",
+    "Money paid for a customer and passed on, a fee or a duty: it is neither a sale nor a cost.": "Müşteri için ödenip ona yansıtılan para, bir harç ya da vergi: ne satıştır ne gider.",
     "Money received": "Tahsilat alındı",
     "Money refunded": "Ücret iade edildi",
     "Money stays local": "Para yerelde kalır",

@@ -3561,6 +3561,7 @@
     "A refund of {var:1} has no clear answer": "{var:1} tutarındaki iadenin net bir yanıtı yok",
     "A refund of {var:1} is being sent": "{var:1} tutarında bir iade gönderiliyor",
     "A refund that names no line is shared between the goods and the gift card by their amounts.": "Satır belirtilmeyen iade, mal ile hediye kartı arasında tutarlarına göre bölüştürülür.",
+    "A refund that names no line is shared between the goods and what is not a sale by their amounts.": "Satır belirtmeyen iade, mallar ile satış sayılmayan tutar arasında tutarlarına göre paylaştırılır.",
     "A refusal settles it at once. The result is written into the channel as a locked decision and lands on the Decision Timeline.": "Bir ret isteği hemen sonuçlandırır. Sonuç kanala kilitli bir karar olarak yazılır ve Karar Zaman Çizelgesi'ne düşer.",
     "A region element of the page has no region chosen. Choose one or remove the element, then save again.": "Sayfadaki bir bölge öğesinde bölge seçilmemiş. Bir bölge seçin ya da öğeyi kaldırın, sonra yeniden kaydedin.",
     "A region is a name such as us-east-1 or auto.": "Bölge, us-east-1 ya da auto gibi bir addır.",
