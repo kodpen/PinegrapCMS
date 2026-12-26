@@ -965,8 +965,11 @@ function pg_panel_get_unselected_products($request, $action)
         $limit = 100;
     }
 
+    // Edit Product Group asks the rows of members it listed without one.
+    $member_ids_sql = pg_product_group_form_ids_sql($request['member_ids'] ?? array());
+
     // Get IDs of products already in this group.
-    $selected_ids = db_values(
+    $selected_ids = ($member_ids_sql !== '') ? array() : db_values(
         "SELECT product FROM products_groups_xref WHERE product_group = '$product_group_id'"
     );
 
@@ -978,6 +981,11 @@ function pg_panel_get_unselected_products($request, $action)
     // Products in the Recycle Bin are not offered (edit_product_group.php).
     $exclude_sql .= pg_catalog_bin_live_sql('products');
     $exclude_sql .= $ids_sql;
+
+    if ($member_ids_sql !== '') {
+        $exclude_sql .= $member_ids_sql;
+        $offset = 0;
+    }
 
     $show_image = (bool) ECOMMERCE_SHOW_PRODUCT_IMAGES;
 

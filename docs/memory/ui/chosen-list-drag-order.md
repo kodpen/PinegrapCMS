@@ -11,6 +11,7 @@ description: A chosen list put in order by dragging or the arrow keys (ES12): Pr
 ## How does a move work?
 - `assets/js/pg_order_list.js` (`pgOrderList.attach()`): SortableJS on the tbody (handle `.pg-order-move`, items `.pg-order-row`), and Up/Left, Down/Right on the focused grip; focus stays, `pgAnnounce()` says "Position {position} of {total}". The grip is a button named "Move {name}", described by `#pg_order_hint`.
 - `pgOrderList.places()` renumbers the rows in their new order from the numbers they held, sorted, each at least one above the one before (1, 2, 3 stays 1, 2, 3; ties broken; empty reads 0; past 65535 from 1). So rows on other Featured pages keep their places.
+- A group of more than 100 members gives `attach()` a `renumber` and a `position`, so members without a row are numbered too (`commerce/product-group-members-in-parts.md`).
 - Featured: a row whose box was cleared is being taken off and is left out of the renumbering.
 
 ## What is posted?
