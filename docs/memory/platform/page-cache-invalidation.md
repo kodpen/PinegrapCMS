@@ -17,7 +17,7 @@ description: Which writes make every page the file cache keeps old (PR #1402): t
 - `mcp.php`: every tool call is a POST. The send hook of `pg_mcp_route_run()` (behind tool calls, resource reads and prompts) asks `pg_page_cache_mcp_dirties()`: the route's method writes, not a dry run, answer 2xx. Most API resources announce nothing, so the listener alone would miss them.
 - `pg_announce()` of `page.*`, `product.*`, `product_group.*`, `file.*` (`pg_page_cache_announce_dirties()`): reaches the Workspace and any other announcer.
 - `ws_change_write()`, a Workspace proposal applied: `pg_page_cache_ws_change_dirties()` lists the kinds pages show. Not drafts, new products, review dates, redirects, bookings, campaigns, commissions. Every `ws_change_write_*` in `includes/workspace/` must be sorted (the test reads them all).
-- A product that sells out in any sale (checkout, counter, marketplace), one a cancellation puts back on sale, a bundle turning either way (`commerce/sold-out-and-back-hunt.md`), a date, a pre-order or an offer used up, any cancellation or refund (`page-cache-customer-posts.md`); not every stock decrement, which would empty the cache with each sale.
+- A product that sells out in any sale, one a cancellation puts back on sale, a bundle turning either way (`commerce/sold-out-and-back-hunt.md`), a date, a pre-order or an offer used up, any cancellation or refund (`page-cache-customer-posts.md`); not every stock decrement, which would empty the cache with each sale.
 
 - The open offers' prices changed since the general job's last tick (`commerce/offer-prices-look.md`).
 
