@@ -112,16 +112,17 @@ if (isset($_POST['parasut_action'])) {
         // covers - blocking here left ordinary consumer orders with no way to be
         // invoiced at all. Only the e-shipment path needs the number: the
         // order's custom field when the Paraşüt settings name one for it, the
-        // linked contact's tax_number otherwise. An order already shipped
+        // number the order goes by (pg_order_tax()) otherwise. An order already shipped
         // goes on to parasut_create_shipment(), which refuses a second
         // shipment document in its own words; one whose last try got no
         // answer (the unsure mark) may write the document, so it is asked.
         if (($parasut_action === 'e_irsaliye')
             && (((string) ($parasut_order['parasut_shipment_id'] ?? '') === '') || parasut_order_shipment_unsure($parasut_order['parasut_shipment_id']))) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
             $parasut_identity_refusal = _parasut_shipment_identity_refusal(
                 defined('PARASUT_TC_IN_FIELD') ? PARASUT_TC_IN_FIELD : 'do not use',
                 $parasut_order,
-                (string) db_value("SELECT tax_number FROM contacts WHERE id = '" . e($parasut_contact_id) . "'")
+                pg_order_tax((int) $order_id, (int) $parasut_contact_id)['tax_number']
             );
             if ($parasut_identity_refusal !== '') {
                 $liveform->mark_error('_error', $parasut_identity_refusal);
