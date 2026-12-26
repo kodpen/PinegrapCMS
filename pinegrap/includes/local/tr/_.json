@@ -1752,6 +1752,7 @@
     "{var:1} highlight{suffix:1} removed.": "{var:1} vurgulama kaldırıldı.",
     "{var:1} holds at most {var:2} characters.": "{var:1} en fazla {var:2} karakter alır.",
     "{var:1} holds at most {var:2} lines.": "{var:1} en fazla {var:2} satır alır.",
+    "{var:1} holds characters that cannot be kept.": "{var:1} alanında saklanamayan karakterler var.",
     "{var:1} holds files you may not open, so it stays where it is.": "{var:1} açamadığınız dosyalar içeriyor, bu yüzden yerinde kalıyor.",
     "{var:1} holds files you may not open, so its access was not changed.": "{var:1} klasöründe açamayacağınız dosyalar var, bu yüzden erişimi değiştirilmedi.",
     "{var:1} holds more than the {var:2} items accepted in one request.": "{var:1}, tek istekte kabul edilen {var:2} kalemden fazlasını içeriyor.",

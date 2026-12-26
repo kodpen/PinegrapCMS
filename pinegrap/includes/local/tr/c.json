@@ -1060,6 +1060,7 @@
     "Cash Book": "Kasa Defteri",
     "Cash In Advance": "Taksit yok",
     "Cash and Bank": "Kasa ve Banka",
+    "Cash and Bank: a bank account can hold an account number in place of an IBAN, the bank's local code and its SWIFT code. A buyer who pays by transfer reads those that are filled in.": "Kasa ve Banka: bir banka hesabı IBAN yerine hesap numarası, bankanın yerel kodunu ve SWIFT kodunu tutabilir. Havaleyle ödeyen alıcı dolu olanları okur.",
     "Cash and bank balances, receipts and payments, and overdue receivables.": "Kasa ve banka bakiyeleri, tahsilat ve ödemeler, vadesi geçmiş alacaklar.",
     "Cash and bank balances, receipts and payments, overdue receivables and e-document failures.": "Kasa ve banka bakiyeleri, tahsilat ve ödemeler, vadesi geçen alacaklar ve e-belge hataları.",
     "Cash flow": "Kasa akışı",

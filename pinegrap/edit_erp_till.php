@@ -47,6 +47,9 @@ if (!$_POST) {
         $liveform->assign_field_value('is_active', ((int) $till['is_active'] === 1) ? '1' : '0');
         $liveform->assign_field_value('bank_name', $till['bank_name']);
         $liveform->assign_field_value('iban', $till['iban']);
+        $liveform->assign_field_value('number_kind', erp_till_number_choice($till['iban'], erp_default_country_code()));
+        $liveform->assign_field_value('routing_code', $till['routing_code'] ?? '');
+        $liveform->assign_field_value('swift_code', $till['swift_code'] ?? '');
         // A plain figure: the box already names the currency beside it. The
         // sign stays on: erp_kurus() reads a leading minus back, and an
         // opening balance shown without it would be saved as a positive figure.
@@ -168,7 +171,9 @@ if (!$_POST) {
     $output_paper_head = erp_statement_print_head($book_title, (string) $till['name'], array(
         lang('Type') => $kind_labels[(string) $till['kind']] ?? (string) $till['kind'],
         lang('Bank') => (string) $till['bank_name'],
-        lang('IBAN') => (string) $till['iban'],
+        pg_bank_number_label($till['iban']) => (string) $till['iban'],
+        pg_bank_country_rules(erp_default_country_code())['code'] => (string) ($till['routing_code'] ?? ''),
+        lang('SWIFT code') => (string) ($till['swift_code'] ?? ''),
         lang('Balance') => html_entity_decode($money($in_period ? $book['closing'] : $balance), ENT_QUOTES, 'UTF-8'),
         lang('Period') => erp_statement_print_period($movements, $period),
     ), (string) prepare_form_data_for_output(date('Y-m-d H:i:s'), 'date and time', false));
@@ -304,7 +309,7 @@ if (!$_POST) {
     // Every field of the form is one value. One posted as an array counts as
     // not given: (int) read an array id as 1, so Delete removed till 1 and
     // Save wrote over it; (string) wrote "Array" into the name, bank or IBAN.
-    pg_request_single_values(array('id', 'name', 'kind', 'currency', 'is_active', 'bank_name', 'iban', 'opening_balance', 'submit_delete', 'from', 'to'));
+    pg_request_single_values(array('id', 'name', 'kind', 'currency', 'is_active', 'bank_name', 'number_kind', 'iban', 'routing_code', 'swift_code', 'opening_balance', 'submit_delete', 'from', 'to'));
 
     $liveform->add_fields_to_session();
 
@@ -352,9 +357,7 @@ if (!$_POST) {
     if (($refusal = erp_till_opening_refusal($liveform->get_field_value('opening_balance'))) !== '') {
         $liveform->mark_error('opening_balance', $refusal);
     }
-    if (($refusal = erp_till_iban_refusal($liveform->get_field_value('iban'))) !== '') {
-        $liveform->mark_error('iban', $refusal);
-    }
+    erp_till_bank_check($liveform);
 
     // In the currency the till is saved with.
     $opening_currency = erp_fx_enabled() ? trim((string) $liveform->get_field_value('currency')) : '';
@@ -434,8 +437,7 @@ if (!$_POST) {
         name = '" . escape(trim((string) $liveform->get_field_value('name'))) . "',
         kind = '" . escape($kind) . "',
         " . $sql_currency . "
-        iban = '" . escape(erp_till_iban_normalise($liveform->get_field_value('iban'))) . "',
-        bank_name = '" . escape(trim((string) $liveform->get_field_value('bank_name'))) . "',
+        " . erp_till_bank_sql($liveform) . ",
         opening_balance = '" . erp_kurus($liveform->get_field_value('opening_balance'), $opening_currency) . "',
         is_active = '" . (($liveform->get_field_value('is_active') === '0') ? 0 : 1) . "',
         updated_at = '" . time() . "'
