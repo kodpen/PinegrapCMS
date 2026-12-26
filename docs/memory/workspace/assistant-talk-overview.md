@@ -1,6 +1,6 @@
 ---
 name: assistant-talk-overview
-description: Start file of the assistant talk: one private talk between a person and an assistant in every place that has one; the decisions, which file holds each part, what was left out
+description: Start file of the assistant talk: one private talk of a person with an assistant in every place; the decisions, which file holds each part, what was left out
 ---
 
 ## What is it?
@@ -21,13 +21,12 @@ description: Start file of the assistant talk: one private talk between a person
 - The panel's column: `ui/assistant-panel.md` (states and actions `-talk.md`, Context row and commands `-context.md`, cards and picker `-cards.md`, "Apply all" `-cards-all.md`, what a screen names `-screen.md`); the writing box: `ui/assistant-writing-box.md`; the dashboard's field: `ui/dashboard-v2-ai-card-ask.md`.
 - The Studio's tab: `designer/assistant-page-conversation.md`; a page's design asked in a talk: `designer/assistant-talk-page-design.md`.
 - The Artifact Canvas's tab: `ui/image-editor-assistant.md`, its steps `ui/image-editor-assistant-steps.md`; the outline and `change_canvas`: `assistant-talk-canvas.md`.
-- Leave for a job: `assistant-job-leave.md`. What it makes: a picture `assistant-picture-card.md`, a video and a document `assistant-result-cards.md`, a design and Download `assistant-design-card.md`; drawn in the background: `assistant-background-pieces.md`. In a channel: `assistant-channel-made-cards.md`; on a task: `assistant-task-made-cards.md`; from a note: `assistant-note-made-cards.md`. The Studio: `assistant-studio-records.md`.
+- Leave for a job: `assistant-job-leave.md`. What it makes: a picture `assistant-picture-card.md`, a video and a document `assistant-result-cards.md`, a design and Download `assistant-design-card.md`; drawn in the background: `assistant-background-pieces.md`. In a channel: `assistant-channel-made-cards.md`; on a task: `assistant-task-made-cards.md`; from a note: `assistant-note-made-cards.md`; a voice message: `workspace-voice-own-talk.md`. The Studio: `assistant-studio-records.md`.
 - On Design examples: `ui/look-design-examples-talk.md`.
 - The right: `core/assistant-right.md`; "Use by person": `assistant-use-by-person.md`. The drawing: `ui/assistant-talk-drawing.md`.
 
 ## What was left out?
-- An application agent, a talk of three, a video by Claude.
-- Link buttons in the Studio's tab; a question's options as buttons; an API route that opens a person's own talk to their session; a sweep of the request files under `data/assistant_talk/`.
+- An application agent, a talk of three, a video by Claude; link buttons in the Studio's tab; a question's options as buttons; an API route that opens a person's own talk to their session; a sweep of the request files under `data/assistant_talk/`.
 
 ## How is a part added?
 - Server: a file `includes/workspace/assistant_talk_<part>.php`, a tool offered only in a talk, what it makes named in the request's work file and given to the answer by `ws_talk_extras()`.

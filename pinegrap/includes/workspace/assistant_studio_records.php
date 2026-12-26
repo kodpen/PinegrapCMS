@@ -15,7 +15,8 @@
  * (ws_ai_changes.message_id), as any answer's of a talk. The tab draws those
  * cards apart from the page's card (pg_design_ai_tab_records()). What they
  * make, a canvas, a video, a document or a live page, is kept in that talk
- * and stands there too (ws_ai_studio_made()).
+ * and stands there too (ws_ai_studio_made()), as does a voice message the
+ * person asked for (voice_talk.php).
  *
  * Memory: docs/memory/workspace/assistant-studio-records.md,
  * assistant-studio-made-cards.md
@@ -181,7 +182,7 @@ function ws_ai_studio_loaded_told($loaded)
  * @param array[] $pieces ws_talk_pieces_read() of the person who asked
  * @param array   $file   ws_talk_work_file()
  * @param int     $now
- * @return array|null designs, pages, videos, documents, drawing, lines; null
+ * @return array|null designs, pages, videos, documents, voices, drawing, lines; null
  *                    when nothing was made or changed
  */
 function ws_ai_studio_made($row, $line, $pieces, $file, $now)
@@ -192,7 +193,7 @@ function ws_ai_studio_made($row, $line, $pieces, $file, $now)
     $lines = array();
     $changed = false;
 
-    foreach (array('designs', 'pages', 'videos', 'documents') as $kind) {
+    foreach (array('designs', 'pages', 'videos', 'documents', 'voices') as $kind) {
         $made[$kind] = array_values((array) ($line[$kind] ?? array()));
     }
 

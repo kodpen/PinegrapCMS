@@ -227,7 +227,8 @@ function ws_ai_parity_writes()
             'workspace.claude.requests.page'  => 'make_live_page',
         ),
         'voice' => array(
-            'workspace.messages.voice' => 'send_voice_message',
+            'workspace.messages.voice'        => 'send_voice_message',
+            'workspace.claude.requests.voice' => 'send_voice_message',
         ),
         'flows' => array(
             'workspace.flows.create'            => 'propose_flow',

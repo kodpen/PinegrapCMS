@@ -11585,6 +11585,8 @@
     "The words beside a file hold at most {var:1} characters.": "Dosyanın yanındaki metin en çok {var:1} karakter olabilir.",
     "The words could not be taken out. Please try again.": "Yazılar çıkarılamadı. Lütfen yeniden deneyin.",
     "The words name both.": "Yazılan sözcükler ikisini de anlatıyor.",
+    "The words of a voice message you ask for in your own talk with an assistant go there too.": "Asistanla kendi konuşmanızda istediğiniz sesli mesajın sözleri de oraya gider.",
+    "The words of a voice message you ask for in your own talk with an assistant go to it too, and nothing else of that talk: your own recordings stay on the site.": "Asistanla kendi konuşmanızda istediğiniz sesli mesajın sözleri de bu hizmete gider, o konuşmadan başka hiçbir şey gitmez: kendi kayıtlarınız sitede kalır.",
     "The words of the pages, or the facts I write them from": "Sayfaların metinleri ya da onları yazacağım bilgiler",
     "The words searched": "Aranan sözcükler",
     "The words typed beside the token are not shown: a bound element shows the bound value alone. Give them an element of their own.": "Token'ın yanına yazılan kelimeler gösterilmez: bağlı bir öğe yalnız bağlı değeri gösterir. O kelimelere kendi öğelerini verin.",

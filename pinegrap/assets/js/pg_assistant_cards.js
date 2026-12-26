@@ -58,7 +58,9 @@
  *   or a menu of them; data.post, ws_ai_posts_document_offer()) and "Open"
  *   (ghost, reads it in a window). Save, Send and the post open a window
  *   whose last button writes it (ws_note_save, ws_note_channel_write,
- *   ws_talk_post_draft); nothing is written before. A video's card
+ *   ws_talk_post_draft); nothing is written before. A voice message
+ *   the person asked for (line.voices, ws_voice_talk_cards()): its player,
+ *   what it says and "Download". A video's card
  *   also has "Download" (the file as drawn), a document's "Download as
  *   PDF" (written by the server).
  * - design(): a canvas the assistant drew in the talk (line.designs,
@@ -1332,16 +1334,57 @@
         return node;
     }
 
-    // The designs, videos and documents of an answer, under its pictures.
+    // A voice message the person asked for (line.voices, ws_voice_talk_cards()):
+    // its player and what it says, folded when it is long.
+    function voice(data, words) {
+        var node = el("div", "pg-card-inner pg-assistant-card pg-assistant-doc pg-assistant-voice");
+        var title = el("div", "pg-assistant-card-title");
+        var player = el("audio", "");
+
+        title.appendChild(icon("bi-mic"));
+        title.appendChild(el("span", "", words.voice));
+        node.appendChild(title);
+
+        player.preload = "metadata";
+        player.controls = true;
+        // Its own menu does not fit the narrowest column; Download stands below.
+        player.setAttribute("controlslist", "nodownload noplaybackrate");
+        player.src = data.url;
+        player.setAttribute("aria-label", words.voice);
+        node.appendChild(player);
+
+        if (data.text && (data.text.length <= 160)) {
+            node.appendChild(el("p", "pg-text-meta pg-assistant-voice-text", data.text));
+        } else if (data.text) {
+            var fold = el("details", "pg-text-meta");
+
+            fold.appendChild(el("summary", "", words.voice_text));
+            fold.appendChild(el("p", "pg-assistant-voice-text", data.text));
+            node.appendChild(fold);
+        }
+
+        var foot = el("div", "pg-assistant-card-foot");
+        var save = el("a", "pg-button pg-button-sm pg-button-quiet", words.download);
+
+        save.href = data.url;
+        save.download = data.name;
+        foot.appendChild(save);
+        node.appendChild(foot);
+
+        return node;
+    }
+
+    // The designs, videos, voice messages and documents of an answer, under its pictures.
     function results(item, words, job) {
         var designs = item.designs || [];
         var videos = item.videos || [];
         var documents = item.documents || [];
+        var voices = item.voices || [];
         // A task draws its live pages itself, with the channel's card.
         var pages = item.task ? [] : (item.pages || []);
         var pieces = window.pgAssistantPieces;
 
-        if (!designs.length && !videos.length && !documents.length && !pages.length) {
+        if (!designs.length && !videos.length && !documents.length && !pages.length && !voices.length) {
             return null;
         }
 
@@ -1355,6 +1398,9 @@
         });
         videos.forEach(function (one) {
             box.appendChild(video(one, words, job.again));
+        });
+        voices.forEach(function (one) {
+            box.appendChild(voice(one, words));
         });
         documents.forEach(function (one, index) {
             box.appendChild(documentCard(one, words, job.post, (pieces && pieces.documentPdf && (item.id || item.request) && (job.pdf !== false)) ? function () {
