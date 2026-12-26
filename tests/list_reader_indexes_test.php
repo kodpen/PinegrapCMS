@@ -6,8 +6,9 @@
  * that read a whole table (upgrade_2026_11_0_list_reader_indexes()): the seven
  * and nothing else, idx_item dropped only after the longer index is there, a
  * second run and a run after a cut, a missing table, a spent pass, and
- * baseline.sql in the same shape. The step runs in a child process on the real
- * runner, against a database layer answered from an array.
+ * baseline.sql in the same shape; the same for the later step of two
+ * (upgrade_2026_11_0_content_date_index()). A step runs in a child process on
+ * the real runner, against a database layer answered from an array.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -23,7 +24,7 @@ if (!defined('PG_TEST_RUNNER')) {
 // the pass has run a statement and used its budget before the step starts.
 // Answers the statements of each run, the skips the runner counted, whether
 // the run paused and the indexes left; null when PHP cannot be started again.
-function list_reader_indexes_test_run($tables, $spent = false)
+function list_reader_indexes_test_run($tables, $spent = false, $step = 'list_reader_indexes')
 {
 	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
 		return null;
@@ -97,7 +98,7 @@ foreach (array(1, 2) as $run) {
 	$before = (int) $install_runner['skipped'];
 	$paused = false;
 	try {
-		upgrade_2026_11_0_list_reader_indexes();
+		call_user_func('upgrade_2026_11_0_' . $step);
 	} catch (InstallPauseException $e) {
 		$paused = true;
 	}
@@ -110,7 +111,7 @@ $answer['tables'] = $GLOBALS['fake_tables'];
 echo json_encode($answer);
 PHP;
 
-	file_put_contents($file, "<?php\n\$pg_dir = " . var_export(PG_FUNCTIONS_DIR, true) . ";\n\$spent = " . var_export($spent, true) . ";\n\$GLOBALS['fake_tables'] = " . var_export($tables, true) . ";\n" . $script);
+	file_put_contents($file, "<?php\n\$pg_dir = " . var_export(PG_FUNCTIONS_DIR, true) . ";\n\$step = " . var_export($step, true) . ";\n\$spent = " . var_export($spent, true) . ";\n\$GLOBALS['fake_tables'] = " . var_export($tables, true) . ";\n" . $script);
 
 	$output = array();
 	@exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' 2>&1', $output);
@@ -216,4 +217,43 @@ function test_list_reader_indexes_are_in_the_baseline()
 		pg_assert_true(strpos($table[1], $key) !== false, $m[1] . ' has ' . $key);
 		pg_assert_false(strpos($table[1], '`idx_item`') !== false, $m[1] . ' has no idx_item');
 	}
+}
+
+function test_content_date_index_step_replaces_the_shorter_index()
+{
+	$tables = array('visitor_content_hourly' => array('idx_date_hour', 'idx_date_views'), 'page' => array('idx_page_style'));
+	$content = 'ALTER TABLE `visitor_content_hourly` ADD INDEX idx_date_content (stat_date, item_type, item_id, page_id, stat_hour, views)';
+	$page = 'ALTER TABLE `page` ADD INDEX idx_seo_stale (seo_analysis_current, page_timestamp)';
+	$drop = 'ALTER TABLE `visitor_content_hourly` DROP INDEX `idx_date_views`';
+	$answer = list_reader_indexes_test_run($tables, false, 'content_date_index');
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array(array($content, $page, $drop), array()), $answer['writes'], 'both indexes, the shorter one last, then nothing');
+	pg_assert_same(array(0, 3), $answer['skipped'], 'the second run counts all as done');
+
+	$tables['visitor_content_hourly'][] = 'idx_date_content';
+	$answer = list_reader_indexes_test_run($tables, false, 'content_date_index');
+	pg_assert_same(array(array($page, $drop), array()), $answer['writes'], 'a run that was cut off is finished');
+
+	unset($tables['visitor_content_hourly'][2]);
+	$answer = list_reader_indexes_test_run($tables, true, 'content_date_index');
+	pg_assert_same(array(array(array(), array()), array(true, true)), array($answer['writes'], $answer['paused']), 'no ALTER starts in a spent pass');
+
+	$answer = list_reader_indexes_test_run(array('page' => array()), false, 'content_date_index');
+	pg_assert_same(array(array($page), array()), $answer['writes'], 'a missing table is passed');
+}
+
+function test_content_date_index_is_in_the_baseline()
+{
+	$sql = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/install/baseline.sql');
+
+	preg_match('/CREATE TABLE `visitor_content_hourly` \((.*?)\n\) ENGINE/s', $sql, $views);
+	preg_match('/CREATE TABLE `page` \((.*?)\n\) ENGINE/s', $sql, $page);
+
+	pg_assert_contains('KEY `idx_date_content` (`stat_date`,`item_type`,`item_id`,`page_id`,`stat_hour`,`views`)', $views[1]);
+	pg_assert_false(strpos($views[1], 'idx_date_views') !== false, 'the index it replaces is gone');
+	pg_assert_contains('KEY `idx_seo_stale` (`seo_analysis_current`,`page_timestamp`)', $page[1]);
 }

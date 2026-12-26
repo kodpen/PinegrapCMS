@@ -535,10 +535,12 @@ function pg_llms_txt_page_views($days)
     }
 
     $result = db_q(
-        "SELECT page_id, SUM(views) AS views
+        // page_id + 0 keeps the servers from walking the index of the pages,
+        // which hands over each row from another place of the table.
+        "SELECT page_id + 0 AS viewed_page, SUM(views) AS total_views
          FROM visitor_content_hourly
          WHERE stat_date >= ?
-         GROUP BY page_id",
+         GROUP BY page_id + 0",
         array(date('Y-m-d', time() - (max(1, (int) $days) * 86400)))
     );
 
@@ -546,7 +548,7 @@ function pg_llms_txt_page_views($days)
 
     if ($result) {
         while ($row = @mysqli_fetch_assoc($result)) {
-            $views[(int) $row['page_id']] = (int) $row['views'];
+            $views[(int) $row['viewed_page']] = (int) $row['total_views'];
         }
     }
 
@@ -595,10 +597,11 @@ function pg_llms_txt_drop_pages($pages, $widget_ids)
  * cart, the order forms and the search results are left out; they are steps
  * of a visit, not content.
  *
- * @param int $limit
+ * @param int  $limit
+ * @param bool $by_views false: ranked without the views, by change alone
  * @return array title, url, description, home (bool) per page
  */
-function pg_llms_txt_pages($limit = 50)
+function pg_llms_txt_pages($limit = 50, $by_views = true)
 {
     $sql_noindex = pg_page_noindex_ready() ? "AND (page.noindex = '0')" : "";
 
@@ -669,7 +672,7 @@ function pg_llms_txt_pages($limit = 50)
     $site_url = URL_SCHEME . HOSTNAME_SETTING . PATH;
     $list = array();
 
-    foreach (pg_llms_txt_rank_pages($pages, pg_llms_txt_page_views(30), $limit) as $page) {
+    foreach (pg_llms_txt_rank_pages($pages, $by_views ? pg_llms_txt_page_views(30) : array(), $limit) as $page) {
         $title = pg_llms_txt_line($page['title']);
 
         // A page without a title of its own is shown with the site's browser
@@ -688,4 +691,88 @@ function pg_llms_txt_pages($limit = 50)
     }
 
     return $list;
+}
+
+// Seconds a kept page list of llms.txt is served before it is made again
+// anyway: the views it is ranked by move without a write to the site.
+define('PG_LLMS_TXT_KEPT_TTL', 3600);
+
+/**
+ * The kept page list as its file holds it, '' when it cannot be written.
+ *
+ * @param array $meta  created, generation, version
+ * @param array $pages pg_llms_txt_pages()
+ * @return string
+ */
+function pg_llms_txt_kept_pack(array $meta, array $pages)
+{
+    $raw = json_encode(array('meta' => array(
+        'created' => (int) $meta['created'],
+        'generation' => (int) $meta['generation'],
+        'version' => (string) $meta['version'],
+    ), 'pages' => $pages), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+    return is_string($raw) ? $raw : '';
+}
+
+/**
+ * The kept file read back; null for anything that is not one whole. Pure.
+ *
+ * @param string $raw
+ * @return array|null meta (created, generation, version), pages
+ */
+function pg_llms_txt_kept_unpack($raw)
+{
+    $entry = json_decode((string) $raw, true);
+
+    if (!is_array($entry) || !isset($entry['meta']['created'], $entry['meta']['generation'], $entry['meta']['version'])
+        || !isset($entry['pages']) || !is_array($entry['pages'])) {
+        return null;
+    }
+
+    foreach ($entry['pages'] as $page) {
+        if (!is_array($page) || !isset($page['title'], $page['url'], $page['description'], $page['home'])) {
+            return null;
+        }
+    }
+
+    return $entry;
+}
+
+/**
+ * pg_llms_txt_pages() through a copy kept in data/cache, under the same rules
+ * as sitemap.xml (pg_sitemap_cache_state()): made again after a write to the
+ * site, after PG_LLMS_TXT_KEPT_TTL and by another software version. The
+ * request that takes the lock makes it, the others get the old copy. With no
+ * copy to give, the others rank the pages by their last change instead of
+ * adding up the views a second time.
+ *
+ * @param string $file where the copy is kept
+ * @return array array('pages', 'cache' => hit, stale, miss or unranked)
+ */
+function pg_llms_txt_pages_kept($file = PG_FUNCTIONS_DIR . '/data/cache/llms-pages.txt')
+{
+    // Read before the list is made: a write meanwhile leaves the copy old.
+    $generation = pg_page_cache_generation();
+    $created = time();
+    $raw = is_file($file) ? @file_get_contents($file) : false;
+    $entry = is_string($raw) ? pg_llms_txt_kept_unpack($raw) : null;
+    $state = pg_sitemap_cache_state($entry, $generation, VERSION, $created, PG_LLMS_TXT_KEPT_TTL);
+
+    if ($state === 'fresh') {
+        return array('pages' => $entry['pages'], 'cache' => 'hit');
+    }
+
+    if (!pg_page_cache_lock($file)) {
+        return ($state === 'stale')
+            ? array('pages' => $entry['pages'], 'cache' => 'stale')
+            : array('pages' => pg_llms_txt_pages(50, false), 'cache' => 'unranked');
+    }
+
+    $pages = pg_llms_txt_pages();
+
+    pg_page_cache_write($file, pg_llms_txt_kept_pack(array('created' => $created, 'generation' => $generation, 'version' => VERSION), $pages));
+    pg_page_cache_unlock();
+
+    return array('pages' => $pages, 'cache' => 'miss');
 }

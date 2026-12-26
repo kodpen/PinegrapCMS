@@ -18,14 +18,19 @@ description: Visitors and Content review on a site with 50,000 pages and 6.5 mil
 - Sorted by views, offered only by the filters that read `content_review`, each page of the filter is asked through the index on the page. The list table driver takes that SELECT from the branch's `sorted` (`pg_list_table_branch_sql()`).
 
 ## What did it change?
-- Seconds of the page, MariaDB 10.11.14 / MySQL 8.4.6, 128 MB buffer pool, the indexes as before.
+- Seconds of the page, MariaDB 10.11.14 / MySQL 8.4.6, 128 MB buffer pool. After 1 has the old indexes, after 2 `idx_date_content`.
 
-| | Before | After |
-|---|---|---|
-| Visitors, 7 days | 10.7 / 4.3 | 2.8 / 4.4 |
-| Visitors, 30 days | 39 / 14.6 | 10.2 / 11.8 |
-| Visitors, last month | 16.8 / 8.7 | 3.7 / 6.9 |
-| Content review, All | 3.3 / 409 | 0.22 / 0.6 |
+| | Before | After 1 | After 2 |
+|---|---|---|---|
+| Visitors, 7 days | 10.7 / 4.3 | 2.8 / 5.3 | 2.2 / 2.8 |
+| Visitors, 30 days | 39 / 14.6 | 10.2 / 11.8 | not measured |
+| Content review, All | 3.3 / 409 | 0.22 / 0.76 | 0.25 / 0.51 |
+| Pages by Impact | - | 4.3 / 3.0 | 1.5 / 1.7 |
+
+## What does the index cost?
+- `idx_date_content` (`stat_date`, `item_type`, `item_id`, `page_id`, `stat_hour`, `views`) in place of `idx_date_views`: 176 / 196 MB for 139 / 155 at 6.5 M rows. The three-column (`stat_date`, `page_id`, `views`) was tried too: it serves the sum per page, not Visitors.
+- Eight writers at once, page views a second, median of 8 rounds, before and after: new rows 7,205 and 7,745 on MariaDB, 5,202 and 5,070 on MySQL; an hour already counted 10,065 and 10,873, 6,426 and 6,407. No difference beyond the spread.
+- Built in 8.9 / 6.4 s beside four writers: no write failed, the longest took 47 / 20 ms.
 
 Tests: `tests/visitor_content_reads_test.php`, `tests/content_review_traffic_test.php`.
 

@@ -406,6 +406,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_opt_in_confirmation();    // 11.0.417
 	upgrade_2026_11_0_contact_binding_text();   // 11.0.418
 	upgrade_2026_11_0_conversation_parts();     // 11.0.419
+	upgrade_2026_11_0_content_date_index();
 
 }
 
@@ -14587,5 +14588,48 @@ function upgrade_2026_11_0_conversation_parts() {
 	install_add_index('ws_channel_eras', 'idx_continues', 'INDEX idx_continues (continues_id)');
 
 	install_add_column('ws_channels', 'era_continues', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+}
+
+// The page views per hour and the pages with a stale SEO score, each read
+// through an index of its own. visitor_content_hourly.idx_date_content answers
+// the views of some days by page, record or product from the index alone. It
+// takes the place of idx_date_views, which no read picks: that one goes once
+// the longer index is there, so a run cut off between the two is finished by
+// the next one. page.idx_seo_stale is the twin of products.idx_seo_stale. No
+// column and no row is changed; each ALTER is one statement and waits for the
+// next pass once this one's budget is spent.
+function upgrade_2026_11_0_content_date_index() {
+
+	$indexes = array(
+		array('visitor_content_hourly', 'idx_date_content', 'INDEX idx_date_content (stat_date, item_type, item_id, page_id, stat_hour, views)'),
+		array('page', 'idx_seo_stale', 'INDEX idx_seo_stale (seo_analysis_current, page_timestamp)'),
+	);
+
+	foreach ($indexes as $index) {
+
+		if (!install_table_exists($index[0])) {
+
+			install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => $index[0])));
+
+			continue;
+
+		}
+
+		if (install_pass_spent() && !install_index_exists($index[0], $index[1])) {
+
+			install_pause(lang(array('string' => 'The index {var:1} follows in the next pass', 'vars' => $index[0] . '.' . $index[1])));
+
+		}
+
+		install_add_index($index[0], $index[1], $index[2]);
+
+	}
+
+	if (install_table_exists('visitor_content_hourly') && install_index_exists('visitor_content_hourly', 'idx_date_content')) {
+
+		install_drop_index('visitor_content_hourly', 'idx_date_views');
+
+	}
 
 }
