@@ -436,3 +436,33 @@ function pg_install_backup_version($sql_path, $max_lines = 20000)
 
     return $version;
 }
+
+// The buttons of a restore whose tables are in place and whose files are not. While it can be
+// finished there is nothing but finishing it. When files of the backup are gone, Discard asks
+// first ($asking): it deletes the site before the restore for good.
+function pg_install_ui_restore_closed(array $lost, $asking)
+{
+    if (!$lost) {
+        return '<div class="small mt-1">' . h(lang('Until it is finished, visitors are told that the site is temporarily unavailable.')) . '</div>';
+    }
+
+    $names = implode(', ', array_slice($lost, 0, 5)) . ((count($lost) > 5) ? ', ...' : '');
+    $body = '<div class="small mt-1 text-break">' . h(lang(array('string' => 'It cannot be finished: these files of the backup are no longer on the server: {var:1}', 'vars' => $names))) . '</div>';
+
+    if (!$asking) {
+        return $body . '<button type="submit" class="pg-button pg-button-quiet pg-button-sm mt-3" name="install_action" value="restore_discard" formnovalidate><i class="bi bi-trash" aria-hidden="true"></i>' . h(lang('Discard')) . '</button>';
+    }
+
+    $state = pg_restore_state_read();
+
+    return $body
+        . '<div class="small mt-3" id="pg_restore_discard_question"><b>' . h(lang('Discard this restore?')) . '</b> '
+        . h(lang('The tables and files of the site before the restore are deleted. This cannot be undone.')) . ' '
+        . h(lang('No copy of that site was made before the restore. Backups in data/backups are not touched.')) . ' '
+        . h(lang('The site stays closed to visitors until a backup is restored.')) . '</div>'
+        . '<input type="hidden" name="restore_discard_confirm" value="' . h($state['id']) . '">'
+        . '<div class="d-flex flex-wrap gap-3 mt-3">'
+        . '<a class="pg-button pg-button-sm" href="./">' . h(lang('Cancel')) . '</a>'
+        . '<button type="submit" class="pg-button pg-button-danger pg-button-sm" name="install_action" value="restore_discard" formnovalidate><i class="bi bi-trash" aria-hidden="true"></i>' . h(lang('Discard')) . '</button>'
+        . '</div>';
+}

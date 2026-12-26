@@ -340,7 +340,7 @@ function test_workspace_dates_site_format_places_read_in_source()
 	foreach (array(
 		'cart_quote.php'                      => 'pg_short_time_text($view[\'valid_until\'])',
 		'reorder.php'                         => 'pg_short_time_text((int) $ro_link[\'e\'])',
-		'order_invoice_print.php'             => 'pg_short_time_text($order_date_ts)',
+		'order_invoice_print.php'             => 'pg_short_time_text($time, $parts)',
 		'includes/fn/ops_alerts.php'          => 'pg_short_time_text((int) $known[\'ends\'], \'date\')',
 		'includes/migrations/runner.php'      => 'pg_install_short_time_text($last[\'time\'])',
 		'includes/workspace/reminders.php'    => 'pg_short_time_text($sent)',

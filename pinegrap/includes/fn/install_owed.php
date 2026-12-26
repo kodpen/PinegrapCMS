@@ -296,6 +296,9 @@ function pg_install_progress_done($contents)
 // 'key' => the design template note's key).
 function pg_install_owed_step($key, array $owed)
 {
+    // Most steps write what this module decides; a door that loads this file alone runs them too.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_first_day.php');
+
     $answer = array('line' => null, 'key' => '');
 
     $language = (string) $owed['language'];
@@ -320,7 +323,6 @@ function pg_install_owed_step($key, array $owed)
         // The texts, products and addresses of a new site are samples: search engines come in
         // with "Go live", which takes the rule away. Visitors are not kept out.
         case 'search_closed':
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_first_day.php');
             $answer['line'] = pg_install_search_closed_write();
             break;
 
@@ -337,7 +339,6 @@ function pg_install_owed_step($key, array $owed)
         // The settings a new site is safer with from its first day (pg_install_secure_settings()),
         // over whatever the starter's own row says; the versions added the firewall's columns.
         case 'secure_settings':
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_first_day.php');
             $written = true;
             foreach (pg_install_secure_settings() as $column => $value) {
                 if (install_column_exists('config', $column) && !db_q("UPDATE config SET " . $column . " = ?", array((string) $value))) {

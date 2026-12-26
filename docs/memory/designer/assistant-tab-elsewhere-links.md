@@ -8,7 +8,7 @@ module: designer_ai_talk
 - The tab draws such a line read only (`assistant-page-conversation.md`). Under its answer one quiet row (`lineAway()`, `designer_ai.js`; PR #17259, issue #17247):
 - "Decide it in the Workspace." when one of its cards waits (`waiting` from `pg_design_ai_tab_cards()`: a record, bulk, MCP call, flow or scheduled draft, or a page's design proposal).
 - The pieces the tab does not draw, by kind: "2 pictures · 1 document · 3 links" (pictures, videos, documents, designs, link buttons). Counted through `ws_talk_extras()`, as the Workspace talk reads them (`pg_design_ai_tab_piece_counts()`); worded by the pure `pg_design_ai_tab_pieces_text()`.
-- "Open in Workspace": `workspaceUrl` + the talk's assistant tag, `workspace.php?assistant=<tag>`, in a new tab; the same talk, where every card acts and every piece opens.
+- "Open in Workspace": `workspaceUrl` + the talk's assistant tag, `workspace.php?assistant=<tag>`, in a new tab, where the Assistant column opens on it; the same talk, where every card acts and every piece opens.
 - Nothing waiting and nothing made: no row.
 
 ## Why a link and not Apply/Dismiss in the tab?

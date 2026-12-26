@@ -1426,7 +1426,7 @@ function ws_claude_requests_map($message_ids)
 
     $rows = (array) db_items("SELECT * FROM ws_ai_requests WHERE message_id IN (" . implode(',', $message_ids) . ") ORDER BY id");
 
-    return function_exists('ws_agent_requests_by_message') ? ws_agent_requests_by_message($rows) : array();
+    return function_exists('ws_agent_requests_by_message') ? ws_agent_requests_by_message(ws_agent_requests_with_agents($rows)) : array();
 }
 
 /**

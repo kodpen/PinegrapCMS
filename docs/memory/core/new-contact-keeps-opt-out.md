@@ -25,8 +25,8 @@ module: email_address_moved, contact_unasked
 - Rows from before the column, and every row until the upgrade has added it (`pg_contact_unasked_ready()`): a 0 is a refusal.
 
 ## Does a refusal of the address reach the new contact?
-- Yes: `pg_email_keep_opt_out()` right after the INSERT, before `pg_announce_contact_created()`. A contact started at 0 unasked passes `$own_counts` false, for a site not upgraded yet.
-- Affiliate sign-up, Workspace, `POST /customers` ([[email-address-moved]]), a custom form (`pg_cf_new_contact_keep_opt_out()`), Import Contacts, Import Users.
+- Yes: `pg_email_keep_opt_out()` right after the INSERT, before `pg_announce_contact_created()`. One started at 0 unasked passes `$own_counts` false.
+- Edit User (`pg_user_contact_make()`), affiliate sign-up, Workspace, `POST /customers` ([[email-address-moved]]), a custom form (`pg_cf_new_contact_keep_opt_out()`), Import Contacts, Import Users.
 - Create Campaign and the shop import (`includes/import/write_contact.php`) add a contact only when no contact has the address.
 
 ## Does Edit Contact pass a new contact's 0 on?

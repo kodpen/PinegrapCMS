@@ -132,7 +132,7 @@ function test_site_other_time_zone_record_dates_follow_a_clock_change()
 // the day before, beside a list that has it on its own day.
 function test_site_other_time_zone_orders_figures_follow_a_clock_change()
 {
-	pg_assert_contains("pg_site_time_sql('f.order_date', \$spark_monthly ? '%Y-%m' : '%Y-%m-%d', \$period_start,", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_orders.php'));
+	pg_assert_contains("pg_site_time_sql('orders.order_date', \$spark_monthly ? '%Y-%m' : '%Y-%m-%d', \$period_start,", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_orders.php'));
 }
 
 // The daily counts of an accounting or ad service, over a change.
