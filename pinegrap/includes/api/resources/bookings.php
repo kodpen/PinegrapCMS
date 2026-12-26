@@ -344,7 +344,7 @@ function api_bookings_list_for($owner, $params) {
 
 	if (isset($params['resource_id'])) {
 
-		$where[] = pg_booking_row_took_sql($params['resource_id']);
+		$where[] = pg_booking_took_one_sql($params['resource_id']);
 
 	}
 

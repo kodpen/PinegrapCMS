@@ -77,7 +77,7 @@ function pg_booking_row_takes_sql()
  * @param int $resource_id
  * @return string SQL
  */
-function pg_booking_row_took_sql($resource_id)
+function pg_booking_took_one_sql($resource_id)
 {
     return pg_booking_resources_ready()
         ? "EXISTS (SELECT 1 FROM booking_resource_uses WHERE booking_resource_uses.booking_id = bookings.id AND booking_resource_uses.resource_id = '" . (int) $resource_id . "')"
