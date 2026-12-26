@@ -14,7 +14,7 @@ description: POST /design/proposals/{id}/apply: an application applies its own w
 - The owner must still be a full designer (`api_design_designer_or_fail()`, 403 `forbidden`).
 
 ## What does it answer when it refuses?
-- 404 for an unknown proposal. 409 `proposal_not_yours`, `proposal_not_words`, `proposal_closed`, `proposal_stale` (the operations no longer find their words on the page as it is now; the real call, not the dry run, marks the row stale through `pg_design_ai_mark_stale()`: before #13135 it stayed pending), `page_open_in_editor` (`api_design_page_free_or_fail()`).
+- 404 for an unknown proposal and for one the caller does not read (`design-proposals-reader.md`). 409 `proposal_not_yours`, `proposal_not_words`, `proposal_closed`, `proposal_stale` (the operations no longer find their words on the page as it is now; the real call, not the dry run, marks the row stale through `pg_design_ai_mark_stale()`: before #13135 it stayed pending), `page_open_in_editor` (`api_design_page_free_or_fail()`).
 - All 409s, so none is in `api_error_catalogue()` (`check_api_schema.php` exempts 409); the route's description names them.
 
 ## What does the dry run show?

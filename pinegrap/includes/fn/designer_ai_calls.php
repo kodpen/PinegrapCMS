@@ -155,12 +155,51 @@ function pg_design_ai_request_open($user, $id, $who)
  */
 function pg_design_ai_proposal_open($user, $row)
 {
-    if (((int) $row['request_id'] <= 0) || ((int) $row['requested_by'] === (int) $user['id'])
-        || (((int) ($user['app_id'] ?? 0) > 0) && ((int) $row['app_id'] === (int) $user['app_id']))) {
+    if (((int) $row['request_id'] <= 0) || ((int) $row['requested_by'] === (int) $user['id']) || pg_design_ai_made_by($user, $row)) {
         return true;
     }
 
     return pg_design_ai_left_in_channel($row, pg_design_ai_request((int) $row['request_id']));
+}
+
+/**
+ * Whether the application that asks made the proposal.
+ *
+ * @param array $user with app_id, for an application
+ * @param array $row  design_proposals
+ * @return bool
+ */
+function pg_design_ai_made_by($user, $row)
+{
+    return ((int) ($user['app_id'] ?? 0) > 0) && ((int) ($row['app_id'] ?? 0) === (int) $user['app_id']);
+}
+
+/**
+ * The proposals of a list that are open (pg_design_ai_proposal_open()), in
+ * their order. The proposals of one place are asked about once.
+ *
+ * @param array   $user
+ * @param array[] $rows design_proposals: request_id, requested_by, app_id, channel_id, message_id
+ * @return array[]
+ */
+function pg_design_ai_proposals_open($user, $rows)
+{
+    $asked = array();
+    $out = array();
+
+    foreach ($rows as $row) {
+        $place = implode('|', array((int) $row['request_id'], (int) $row['requested_by'], (int) $row['app_id'], (int) $row['channel_id'], (int) $row['message_id']));
+
+        if (!isset($asked[$place])) {
+            $asked[$place] = pg_design_ai_proposal_open($user, $row);
+        }
+
+        if ($asked[$place]) {
+            $out[] = $row;
+        }
+    }
+
+    return $out;
 }
 
 /**
@@ -186,7 +225,8 @@ function pg_design_ai_left_in_channel($row, $request)
 
 /**
  * Whether a person reads the words of the request behind a proposal: their
- * own, a public channel's, or those of another channel they read.
+ * own, a public channel's, or those of another channel they read; an
+ * application the ones of its own proposal.
  *
  * @param array      $user
  * @param array      $row     design_proposals
@@ -195,7 +235,7 @@ function pg_design_ai_left_in_channel($row, $request)
  */
 function pg_design_ai_words_open($user, $row, $request)
 {
-    if (((int) $row['request_id'] <= 0) || ((int) ($request ? $request['requested_by'] : $row['requested_by']) === (int) $user['id'])) {
+    if (((int) $row['request_id'] <= 0) || ((int) ($request ? $request['requested_by'] : $row['requested_by']) === (int) $user['id']) || pg_design_ai_made_by($user, $row)) {
         return true;
     }
 

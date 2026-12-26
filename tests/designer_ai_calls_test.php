@@ -32,7 +32,7 @@ function designer_ai_calls_load()
 	}
 
 	$loaded = true;
-	$copied = array('pg_design_ai_panel', 'pg_design_ai_call_ids', 'pg_design_ai_call_open', 'pg_design_ai_request_open', 'pg_design_ai_proposal_open',
+	$copied = array('pg_design_ai_panel', 'pg_design_ai_call_ids', 'pg_design_ai_call_open', 'pg_design_ai_request_open', 'pg_design_ai_proposal_open', 'pg_design_ai_made_by',
 		'pg_design_ai_left_in_channel', 'pg_design_ai_words_open', 'pg_design_ai_change_for', 'pg_design_ai_changes_for', 'pg_design_ai_card_change_only',
 		'pg_design_ai_picture_open', 'pg_design_ai_linked_request');
 	$ran = '$GLOBALS["calls"]["ran"][] = __FUNCTION__; ';
@@ -274,6 +274,9 @@ function test_designer_ai_calls_application()
 	pg_assert_true(calls_pg_design_ai_proposal_open(array('id' => 4, 'role' => 1, 'app_id' => 41), $GLOBALS['calls']['proposals'][11]));
 	pg_assert_false(calls_pg_design_ai_proposal_open(array('id' => 4, 'role' => 1, 'app_id' => 43), $GLOBALS['calls']['proposals'][11]));
 	pg_assert_false(calls_pg_design_ai_proposal_open(array('id' => 4, 'role' => 1, 'app_id' => 0), array('app_id' => 0) + $GLOBALS['calls']['proposals'][11]));
+	// The words of its own as well: it wrote them.
+	pg_assert_true(calls_pg_design_ai_words_open(array('id' => 4, 'role' => 1, 'app_id' => 47), $GLOBALS['calls']['proposals'][17], $GLOBALS['calls']['requests'][7]));
+	pg_assert_false(calls_pg_design_ai_words_open(array('id' => 4, 'role' => 1, 'app_id' => 43), $GLOBALS['calls']['proposals'][17], $GLOBALS['calls']['requests'][7]));
 }
 
 // The three places that name the tab's calls and the list with their ids
