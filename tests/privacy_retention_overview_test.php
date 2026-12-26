@@ -27,6 +27,7 @@ function privacy_retention_overview_test_facts()
 		'waf_rows'      => 20000,
 		'api_days'      => 30,
 		'booking_days'  => 400,
+		'whatsapp_years' => 2,
 		'rules'         => pg_privacy_rules_normalise(array()),
 	);
 }
@@ -46,7 +47,7 @@ function test_privacy_retention_overview_rows_in_order()
 {
 	$rows = privacy_retention_overview_test_rows(privacy_retention_overview_test_facts());
 
-	pg_assert_same(array('audit', 'consent', 'waf', 'api', 'bookings', 'chats', 'contacts', 'forms', 'carts', 'orders', 'requests'), array_keys($rows), 'every period, in the screen\'s order');
+	pg_assert_same(array('audit', 'consent', 'waf', 'api', 'bookings', 'whatsapp', 'chats', 'conversations', 'contacts', 'forms', 'carts', 'orders', 'requests'), array_keys($rows), 'every period, in the screen\'s order');
 
 	foreach ($rows as $key => $row) {
 		pg_assert_true(($row['name'] !== '') && ($row['line'] !== ''), $key . ': a name and a value');
@@ -65,7 +66,7 @@ function test_privacy_retention_overview_values_today()
 	pg_assert_same(lang(array('string' => 'Kept {var:1} day{suffix:1}', 'vars' => 30, 'suffix' => array('s'))), $rows['api']['line'], 'the API log');
 	pg_assert_same(lang(array('string' => 'Kept {var:1} day{suffix:1} after their last change: a fixed period, the agenda keeps the rest', 'vars' => 400, 'suffix' => array('s'))), $rows['bookings']['line'], 'cancelled bookings');
 
-	foreach (array('chats', 'contacts', 'forms', 'carts', 'orders', 'requests') as $key) {
+	foreach (array('chats', 'conversations', 'contacts', 'forms', 'carts', 'orders', 'requests') as $key) {
 		pg_assert_same(lang('Off: kept until deleted'), $rows[$key]['line'], $key . ': every rule is off by default');
 	}
 
@@ -94,11 +95,11 @@ function test_privacy_retention_overview_change_opens_its_card()
 	pg_assert_same(array('firewall', 'pgset-waf-logs'), array($rows['waf']['category'], $rows['waf']['card']), 'the firewall\'s Logs row');
 	pg_assert_same(array('api', 'pgset-api-storage'), array($rows['api']['category'], $rows['api']['card']), 'Uploads & Logs');
 
-	foreach (array('chats', 'contacts', 'forms', 'carts', 'orders', 'requests') as $key) {
+	foreach (array('chats', 'conversations', 'contacts', 'forms', 'carts', 'orders', 'requests') as $key) {
 		pg_assert_same('privacy_centre.php?view=rules#privacy-rules', $rows[$key]['url'], $key . ': the Privacy centre\'s Retention rules view');
 	}
 
-	foreach (array('consent', 'bookings') as $key) {
+	foreach (array('consent', 'bookings', 'whatsapp') as $key) {
 		pg_assert_same(array('', '', ''), array($rows[$key]['category'], $rows[$key]['card'], $rows[$key]['url']), $key . ': fixed, no Change');
 	}
 }
@@ -108,11 +109,13 @@ function test_privacy_retention_overview_leaves_out_what_the_site_lacks()
 	$facts = privacy_retention_overview_test_facts();
 	$facts['audit_years'] = null;
 	$facts['booking_days'] = null;
+	$facts['whatsapp_years'] = null;
 
 	$rows = privacy_retention_overview_test_rows($facts);
 
 	pg_assert_false(isset($rows['audit']), 'no audit row before its column exists');
 	pg_assert_false(isset($rows['bookings']), 'no bookings row without bookings');
+	pg_assert_false(isset($rows['whatsapp']), 'no WhatsApp row without its table');
 	pg_assert_true(isset($rows['consent']), 'the rest stays');
 }
 
@@ -126,6 +129,21 @@ function test_privacy_retention_overview_site_chats_and_fixed_rows()
 
 	pg_assert_same(lang(array('string' => 'Kept {var:1} day{suffix:1}', 'vars' => 60, 'suffix' => array('s'))), $rows['chats']['line'], 'site chats kept their days');
 	pg_assert_same(lang('Site chats'), $rows['chats']['name'], 'named as before');
+	pg_assert_same(lang(array('string' => 'Kept {var:1} year{suffix:1} after they arrived: a fixed period', 'vars' => 2, 'suffix' => array('s'))), $rows['whatsapp']['line'], 'the raw WhatsApp messages: fixed, no rule');
+}
+
+// Customer conversations name the kinds the rule takes beside its years.
+function test_privacy_retention_overview_customer_conversations_name_their_kinds()
+{
+	$facts = privacy_retention_overview_test_facts();
+	$facts['rules']['conversations'] = array('on' => true, 'period' => 2, 'approved_at' => 1700000000, 'approved_by' => 1, 'kinds' => array('mail', 'sms'));
+	$rows = privacy_retention_overview_test_rows($facts);
+
+	pg_assert_same(lang('Customer conversations'), $rows['conversations']['name']);
+	pg_assert_contains(lang(array('string' => 'Kept {var:1} year{suffix:1}', 'vars' => 2, 'suffix' => array('s'))), $rows['conversations']['line']);
+	pg_assert_contains(lang('E-mail'), $rows['conversations']['line']);
+	pg_assert_contains(lang('SMS'), $rows['conversations']['line']);
+	pg_assert_false(strpos($rows['conversations']['line'], lang('WhatsApp')) !== false, 'an unticked kind is not named');
 }
 
 // The keep periods set on other screens: a row each, only where the part is
@@ -145,7 +163,7 @@ function test_privacy_retention_overview_periods_of_other_parts()
 	);
 	$rows = privacy_retention_overview_test_rows($facts);
 
-	pg_assert_same(array('audit', 'consent', 'waf', 'api', 'journey', 'bookings', 'queue', 'chats', 'contacts', 'forms', 'carts', 'orders', 'requests', 'volunteers', 'amazon_orders', 'tiktok_shop_orders'), array_keys($rows), 'every period, in the screen\'s order');
+	pg_assert_same(array('audit', 'consent', 'waf', 'api', 'journey', 'bookings', 'queue', 'whatsapp', 'chats', 'conversations', 'contacts', 'forms', 'carts', 'orders', 'requests', 'volunteers', 'amazon_orders', 'tiktok_shop_orders'), array_keys($rows), 'every period, in the screen\'s order');
 	pg_assert_same(lang(array('string' => 'Kept {var:1} month{suffix:1}', 'vars' => 12, 'suffix' => array('s'))), $rows['journey']['line'], 'the journey\'s months');
 	pg_assert_same('lead_score_keep', $rows['journey']['goto'], 'to its field in the same pane');
 	pg_assert_contains('id="' . $rows['journey']['goto'] . '"', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/privacy.php'), 'which is there');

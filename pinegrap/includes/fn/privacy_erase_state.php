@@ -857,6 +857,15 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_notes.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_tables.php');
 
+            // Only a retention rule names conversations.
+            if ($key === 'ws_mail_conversations') {
+                if (empty($scope['mail_conversation_ids'])) {
+                    return;
+                }
+
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_mail_conversations.php');
+            }
+
             // Called with nothing to find too: an erasure ends the previews
             // that wait, whose new lines name no record.
             $files = function ($apply) use ($spec, $scope) {

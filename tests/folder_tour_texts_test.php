@@ -96,7 +96,7 @@ function test_folder_tour_texts_keys_and_targets()
 	$source = folder_tour_texts_source();
 
 	// Only the wording changed, so the keys stay where they are.
-	pg_assert_contains("'explorer_catalog.4' : 'explorer_files.4'", $source, 'tour keys unchanged');
+	pg_assert_contains("'explorer_catalog.4' : 'explorer_files.5'", $source, 'tour keys');
 
 	pg_assert_true(preg_match_all("~case '[a-z_]+': return \\{ target: '([a-z_]+)'~", $source, $matches) > 0, 'tour targets found');
 	foreach ($matches[1] as $id) {

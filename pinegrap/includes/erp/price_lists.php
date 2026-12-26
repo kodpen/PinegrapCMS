@@ -781,9 +781,9 @@ function erp_account_price_count($account_id)
 }
 
 /**
- * An account price as its input box shows it: every decimal it has, with the
- * decimal mark the box is read back by and no grouping (erp_price_input()),
- * and nothing for none.
+ * An account price as its input box shows it: every decimal it has, written
+ * the way the box writes itself out when it is left (erp_price_box_text()),
+ * so that a price left as it was is not saved again; nothing for none.
  *
  * @param int $kurus
  * @param int $fine  price_fine beside it
@@ -793,7 +793,13 @@ function erp_account_price_input($kurus, $fine = 0)
 {
     $price = erp_price_exact(array('price' => $kurus, 'price_fine' => $fine), 'price');
 
-    return ((float) $price > 0) ? erp_price_input($price, erp_base_currency()) : '';
+    if ((float) $price <= 0) {
+        return '';
+    }
+
+    require_once(__DIR__ . '/price_box.php');
+
+    return erp_price_box_text($price);
 }
 
 /**

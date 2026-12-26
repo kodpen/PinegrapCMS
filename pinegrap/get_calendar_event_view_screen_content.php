@@ -18,6 +18,7 @@
 
 function get_calendar_event_view_screen_content($properties)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_form.php');
 
     global $user;

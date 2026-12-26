@@ -26,7 +26,7 @@ module: widgets_comments
 
 ## How does the star rating input look?
 - Owner (2026-11-15): as review sites draw it: five stars side by side, no number, filled up to the chosen one, the rest in outline; channel 25 messages 4700, 4728, 4747.
-- `pg_comments_rating_input_html()`: a `role="radiogroup"` box (`data-pg-comment-stars`), btn-check radios named `rating` 1-5, ids `comment_rating_1..5`; each label holds a filled star (`data-pg-star-on`, `text-warning`) and an outline star (`data-pg-star-off`, `text-body-tertiary`), one of them `d-none`, and the words "N out of 5". No inline style, no stylesheet.
+- `pg_comments_rating_input_html()`: a `role="radiogroup"` box (`data-pg-comment-stars`), btn-check radios named `rating` 1-5, ids `comment_rating_1..5`; each label holds a filled star (`data-pg-star-on`, `text-warning`) and an outline star (`data-pg-star-off`, `text-body-tertiary`), one of them `d-none`, and the words "N out of 5". No inline style, no stylesheet. Start and rule: [[comment-star-required]].
 - `software.init_comment_forms()` (`frontend.src.js`, hand-patched `frontend.min.js`) swaps the stars on each change: click and arrow keys.
 
 ## What do the three settings-only slots draw?
@@ -37,4 +37,4 @@ module: widgets_comments
 - Nothing of the Comments widget's list. The CAPTCHA draws the sum question even where a provider widget (Security settings) replaces it on the site.
 
 ## How was it checked?
-- `tests/comments_widget_tree_slots_test.php`: the fragment, the tree printing the classic links in order, the first and a single page, the classic output kept byte for byte without a list, the stars, the editor's twins. Sandbox: the editor pictures; the stars clicked and keyed in Chromium (both JS twins).
+- `tests/comments_widget_tree_slots_test.php`: the fragment, the tree printing the classic links in order, the first and a single page, the classic output kept byte for byte without a list, the stars, the editor's twins. Sandbox: the stars clicked and keyed in Chromium.

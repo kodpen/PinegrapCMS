@@ -20,9 +20,8 @@ description: A toast never covers what the person presses next: in the Workspace
 - Seen in Chromium at 390 x 844 with an imitated visual viewport, never on a real phone.
 
 ## What else stands at the window's foot on a phone?
-- On the keyboard too: the @ and # lists (`pickerView()`), the agent questions' sheet (`--ws-qs-under`), New task and, from #21450, the picker of a task's value (`.ws-tr-pick`: people, day, "Add"), all by `--ws-tr-kb`. Before, that picker and its search field stood under the keyboard.
+- The @ and # lists (`pickerView()`) and the agent questions' sheet (`--ws-qs-under`) by their own measure; drawers, dialogs, sheets, the board's column menu, the call card and floating boxes by `--ws-kb` (`workspace/workspace-phone-keyboard.md`, which also names what is still measured by the window).
 - Follow their button instead: the writing box's menus and emoji list (`workspace/workspace-composer-menu-follow.md`).
-- Still measured by the window: a drawer's own foot (the New poll form's too), the column menu's sheet on the board (`.ws-cb-sheet-layer`, it holds the name field), the call's card (`.ws-call`), the emoji list opened from a message.
 
 ## Which screens have it?
 - Every Workspace screen that calls `toast()` or `uploadCard()`. Other panel screens' toasts (`pgToast()` with no `container`) keep their corner: `backend.src.js` is read on every load and does not measure.
