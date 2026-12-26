@@ -348,7 +348,7 @@ function test_workspace_dates_site_format_places_read_in_source()
 		'includes/workspace/refs.php'         => 'pg_short_time_text((int) $row[\'starts_at\'], \'date\')',
 		'workspace_wtables.php'               => 'pg_short_time_text((int) $row[\'expires_at\'], \'date\')',
 		'install/index.php'                   => 'pg_install_short_time_text((int) $install_unfinished_restore[\'updated\'])',
-		'view_orders.php'                     => 'pg_short_time_text($spark_time, \'day\')',
+		'includes/fn/order_list_figures.php'   => 'pg_short_time_text($time, \'day\')',
 		'includes/workspace/ai_design_kinds.php' => 'pg_short_time_text((int) $row[\'created_at\'])',
 	) as $file => $call) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
