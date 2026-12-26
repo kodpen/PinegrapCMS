@@ -51,6 +51,8 @@ function pg_design_ai_check_kinds()
  */
 function pg_design_ai_check_collect($tree)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+
     $out = array('links' => array(), 'files' => array(), 'data' => array(), 'components' => array(), 'texts' => array(), 'anchors' => array());
     $walk = function ($node) use (&$walk, &$out) {
         if (!is_array($node)) {

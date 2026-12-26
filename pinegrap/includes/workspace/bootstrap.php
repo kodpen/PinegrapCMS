@@ -113,6 +113,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/proposals.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/quick_edit.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_ship.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_documents.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_booking.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_draft.php');

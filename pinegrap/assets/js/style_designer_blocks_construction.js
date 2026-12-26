@@ -50,7 +50,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
 
     var _SD_BLOCK_CSS_NEEDS = {
         'construction-hero':     ['pg-cn-stripe', 'pg-cn-board'],
-        'construction-progress': ['pg-cn-stages'],
+        'construction-progress': ['pg-cn-stages', 'pg-progress-fill'],
         'construction-notice':   ['pg-cn-stripe', 'pg-cn-notice']
     };
 
@@ -142,7 +142,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 kit.h('span', _sdT('Work done')),
                 kit.h('span', '50%')
             ]),
-            kit.div('progress rounded-0 mb-4', _sdT('Progress Bar'), [
+            kit.div('progress pg-progress-fill rounded-0 mb-4', _sdT('Progress Bar'), [
                 kit.div('progress-bar w-50', _sdT('Progress'))
             ], [
                 { name: 'role', value: 'progressbar' },

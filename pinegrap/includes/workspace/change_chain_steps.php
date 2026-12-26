@@ -109,6 +109,8 @@ function ws_change_chain_kept_out($type, $action, $fields, $types)
  *
  * - order_cancelled: the order is cancelled, and nothing but that stands in
  *   the way.
+ * - order_open, no_invoice, waybill_turn: of an order's documents
+ *   (ws_order_document_plan()).
  *
  * @param array      $viewer the person who asked
  * @param string     $type
@@ -119,6 +121,10 @@ function ws_change_chain_kept_out($type, $action, $fields, $types)
  */
 function ws_change_refusal_key($viewer, $type, $action, $record, $values)
 {
+    if (is_array($record) && ws_order_document_is($type, $action)) {
+        return ws_order_documents_refusal_key($viewer, (string) $action, $record, $values);
+    }
+
     if (((string) $type !== 'order') || !is_array($record) || ((string) ($record['status'] ?? '') !== 'cancelled')) {
         return '';
     }
@@ -163,7 +169,7 @@ function ws_change_chain_lifts($kind, $row)
     $lifts = array();
 
     foreach ((array) ($kind['lifts'][(string) $row['action']] ?? array()) as $key => $when) {
-        if (in_array($values[$when[0]] ?? null, $when[1], true)) {
+        if (($when === true) || in_array($values[$when[0]] ?? null, $when[1], true)) {
             $lifts[] = (string) $key;
         }
     }
@@ -344,6 +350,12 @@ function ws_change_chain_later($asker, $type, $action, $fields, $kind, $named, $
     $refuse = function ($error) {
         return array('ok' => false, 'error' => $error, 'row' => array());
     };
+
+    // The card shows who a reply goes to, and a new submission takes its
+    // contact as it is made.
+    if (($type === 'form') && in_array($action, array('reply', 'contact'), true)) {
+        return $refuse(lang('Only a submission that is stored already is answered or tied to a contact.'));
+    }
 
     if (in_array($action, array('create', 'delete'), true) || !in_array($action, $kind['actions'], true)) {
         return $refuse(lang(array('string' => 'A {var:1} takes the actions {var:2}.', 'vars' => array($type, implode(', ', array_diff($kind['actions'], array('create', 'delete')))))));

@@ -451,6 +451,8 @@ function pg_assistant_panel_words()
         'leave_back'    => lang('Take it back'),
         'leave_taken'   => lang('Leave taken back for this job'),
         'go_on'         => lang('Go on'),
+        // Under an applied card (change_after_look.php).
+        'found_fix'     => lang('Fix what is found'),
         // Compare's window where the card is a list of records.
         'rows_title'    => lang('All rows'),
         // A picture's card (assistant_talk_picture.php).
@@ -766,6 +768,13 @@ function pg_assistant_talk_send($user, $request)
         }
     }
 
+    // What was found on the answer's applied cards goes with the line.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
+
+    if (($claim !== 0) && ws_after_look_open(ws_talk_work_file($continues))) {
+        $request['body'] = lang('Fix what is found');
+    }
+
     $sent = ws_handle_action('ws_send', array(
         'channel_id'   => $opened['channel_id'],
         // Notes on the canvas and no message: how many it carries.
@@ -791,7 +800,7 @@ function pg_assistant_talk_send($user, $request)
     $made = $sent['data'] ?? array();
 
     if ($claim !== 0) {
-        ws_talk_job_continue($talk, $continues, $first, (int) ($made['message_id'] ?? 0), $claim);
+        ws_after_look_carry($continues, ws_talk_job_continue($talk, $continues, $first, (int) ($made['message_id'] ?? 0), $claim));
     }
 
     ws_talk_canvas_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], $canvas['outline']);

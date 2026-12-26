@@ -218,7 +218,7 @@ function test_workspace_scheduled_change_said_asked_answers()
 		'city'  => array('id' => 2, 'type' => 'text box', 'label' => 'City', 'staff' => false)));
 	$asked = ws_change_asked_said($types, 'form', 'update', array('complete' => true, 'answers' => array('phone' => '0532', 'city' => 'Bursa')), $record, 12);
 
-	pg_assert_contains(lang('Complete') . ' → “' . ws_change_show('form', 'complete', true, 120) . '”, Phone', $asked['text']);
+	pg_assert_contains(lang('Status') . ' → “' . ws_change_show('form', 'complete', true, 120) . '”, Phone', $asked['text']);
 	pg_assert_false(strpos($asked['text'], '0532') !== false);
 	pg_assert_false(strpos($asked['text'], 'City') !== false);
 }
