@@ -901,6 +901,7 @@ function api_design_view_present($page, $tree, $view, $format) {
 		'root_id'      => (string)$view['root_id'],
 		'hash'         => pg_design_ai_hash($tree),
 		'css'          => (string)$view['css'],
+		'css_hash'     => (string)$view['css_hash'],
 		'islands'      => (int)$view['islands'],
 		'cut'          => (bool)$view['cut'],
 		'html'         => ($format === 'outline') ? '' : (string)$view['html'],
@@ -969,6 +970,7 @@ function api_design_view_schema() {
 		'root_id'      => 'string',
 		'hash'         => 'string',
 		'css'          => 'string',
+		'css_hash'     => 'string',
 		'islands'      => 'integer',
 		'cut'          => 'boolean',
 		'html'         => 'string',
@@ -1187,6 +1189,14 @@ function api_design_proposals_create($params) {
 		if ($base && !hash_equals(pg_design_ai_hash($base), (string)$params['hash'])) {
 
 			api_fail(409, 'design_page_changed', lang('The page has changed since it was read. Read it again and repeat the change.'), 'hash');
+
+		}
+
+		// Who sends the hash of the page as it is now read its CSS with it.
+		if ($base) {
+
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_css.php');
+			$params['ops'] = pg_design_ai_css_ops_read($params['ops'], $base);
 
 		}
 
@@ -1428,6 +1438,11 @@ function api_design_proposal_fail($check, $field) {
 			api_fail(422, 'design_text_not_found', $message, $field);
 			break;
 
+		// The page's CSS is not the one the css operation was written for.
+		case 'design_page_changed':
+			api_fail(409, 'design_page_changed', $message, $field);
+			break;
+
 		case 'design_op_invalid':
 			api_fail(422, 'design_op_invalid', $message, $field);
 			break;
@@ -1447,7 +1462,7 @@ function api_design_proposal_fail($check, $field) {
 // validation_failed for any other.
 function api_design_proposal_code($code) {
 
-	return in_array($code, array('design_node_unknown', 'design_keep_inside', 'design_text_not_found', 'design_op_invalid', 'design_page_invalid'), true) ? $code : 'validation_failed';
+	return in_array($code, array('design_node_unknown', 'design_keep_inside', 'design_text_not_found', 'design_op_invalid', 'design_page_invalid', 'design_page_changed'), true) ? $code : 'validation_failed';
 
 }
 
