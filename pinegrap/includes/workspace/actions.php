@@ -5457,7 +5457,8 @@ function ws_handle_action($action, $request)
         // A record change Claude proposed: applied by the person who asked,
         // with their own rights, or set aside.
         case 'ws_ai_change_apply':
-            $result = ws_change_apply($viewer, (int) ($request['change_id'] ?? 0));
+            // choices: what the person set on the card (change_choices.php).
+            $result = ws_change_apply($viewer, (int) ($request['change_id'] ?? 0), false, $request['choices'] ?? array());
 
             if (!$result['ok']) {
                 return ws_action_error($result['error']);
