@@ -432,6 +432,11 @@ function pg_assistant_panel_words()
         'apply_all'     => lang(array('string' => 'Apply all ({var:1})', 'vars' => '{n}')),
         'apply_ask'     => lang(array('string' => 'Apply {var:1} changes?', 'vars' => '{n}')),
         'dismiss_all'   => lang('Dismiss all'),
+        'bulk_title'    => lang(array('string' => '{var:1} changes are waiting', 'vars' => '{n}')),
+        'bulk_does'     => lang('Decides the cards above at once. A card that asks on its own stays.'),
+        'bulk_dismiss'  => lang('Dismisses the cards above at once.'),
+        // The arrow of a decided card (pg_assistant_ask.js).
+        'card_open'     => lang('Show the card'),
         'cancel'        => lang('Cancel'),
         'more_one'      => lang('1 more'),
         'more'          => lang(array('string' => '{var:1} more', 'vars' => '{n}')),
@@ -1145,7 +1150,7 @@ function pg_assistant_panel_lasts($viewer, $assistants)
 /**
  * assistant_talk_decide: Apply, Dismiss, Undo or Open as a flow on a proposal's card in
  * the column, for a change proposed in the person's own talk, through the
- * Workspace card's own actions (ws_talk_decide()); Take back on a design
+ * Workspace card's own actions (ws_talk_decide()); Undo on a design
  * proposal's card too (pg_design_ai_talk_decide()); "Open the task" or
  * Dismiss on a proposed task's card (ws_talk_task_decide()). With message_id and
  * all, "Apply all" or "Dismiss all" of that answer's waiting changes in the

@@ -389,6 +389,7 @@ function ws_ai_permission_card($request_id, $kept, $app, $groups, $may_give)
             'give'       => lang('Give the permission'),
             'question'   => ($kept['by'] ?? '') === 'claude' ? lang('Give Claude\'s application this permission?') : lang('Give Pinegrap AI\'s application this permission?'),
             'failed'     => lang('The permission could not be given.'),
+            'open'       => lang('Show the card'),
         ),
     );
 }

@@ -489,6 +489,101 @@ function ws_talk_link_buttons($reports, $tokens, $refs, $screens, $base, $named 
 }
 
 /**
+ * The line of a decided card: what was chosen, by whom and when, as far as
+ * they are known. Pure but for lang().
+ *
+ * @param string $what Applied | Dismissed | Undone | Opened as a flow
+ * @param string $by   the person's name, '' for none
+ * @param string $at   the time as the talk writes it, '' for none
+ * @return string
+ */
+function ws_talk_decided_line($what, $by, $at)
+{
+    // Named one by one, so that the translation check finds them.
+    $lines = array(
+        'Applied' => array(
+            lang('Applied'),
+            lang(array('string' => 'Applied · {var:1}', 'vars' => $at)),
+            lang(array('string' => 'Applied by {var:1}', 'vars' => $by)),
+            lang(array('string' => 'Applied by {var:1} · {var:2}', 'vars' => array($by, $at))),
+        ),
+        'Dismissed' => array(
+            lang('Dismissed'),
+            lang(array('string' => 'Dismissed · {var:1}', 'vars' => $at)),
+            lang(array('string' => 'Dismissed by {var:1}', 'vars' => $by)),
+            lang(array('string' => 'Dismissed by {var:1} · {var:2}', 'vars' => array($by, $at))),
+        ),
+        'Undone' => array(
+            lang('Undone'),
+            lang(array('string' => 'Undone · {var:1}', 'vars' => $at)),
+            lang(array('string' => 'Undone by {var:1}', 'vars' => $by)),
+            lang(array('string' => 'Undone by {var:1} · {var:2}', 'vars' => array($by, $at))),
+        ),
+        'Opened as a flow' => array(
+            lang('Opened as a flow'),
+            lang(array('string' => 'Opened as a flow · {var:1}', 'vars' => $at)),
+            lang(array('string' => 'Opened as a flow by {var:1}', 'vars' => $by)),
+            lang(array('string' => 'Opened as a flow by {var:1} · {var:2}', 'vars' => array($by, $at))),
+        ),
+    );
+
+    return $lines[$what][(($by !== '') ? 2 : 0) + (($at !== '') ? 1 : 0)];
+}
+
+/**
+ * One sentence on what a yes to a proposed change does; one that cannot be
+ * undone says so in it. Pure but for lang().
+ *
+ * @param array $change ws_changes_map() entry
+ * @return string
+ */
+function ws_talk_change_does($change)
+{
+    $type = (string) ($change['type'] ?? '');
+    $action = (string) ($change['action'] ?? 'update');
+    $bulk = ($action === 'bulk') && is_array($change['bulk'] ?? null) ? $change['bulk'] : null;
+
+    if (($action === 'draft') && in_array($type, array('scheduled', 'flow'), true)) {
+        return lang('Opens a new flow you can change before it runs.');
+    }
+
+    if ($type === 'mcp_call') {
+        return lang('Runs this call on the other service. This cannot be undone.');
+    }
+
+    if ($type === 'setting') {
+        return lang('Changes the whole site.');
+    }
+
+    // One act on many records (bulk_work.php): its rows say which.
+    if ($bulk && !empty($bulk['work'])) {
+        return lang(array('string' => 'Does this to {var:1} records at once.', 'vars' => (int) ($bulk['open'] ?? ($bulk['total'] ?? 0))));
+    }
+
+    if ($bulk) {
+        return lang(array(
+            'string' => !empty($bulk['delete']) ? 'Deletes these {var:1} records at once.' : (!empty($bulk['create']) ? 'Makes these {var:1} new records at once.' : 'Changes these {var:1} records at once.'),
+            'vars'   => (int) ($bulk['total'] ?? 0),
+        ));
+    }
+
+    // A deletion's own sentence says whether the Recycle Bin keeps it.
+    if ($action === 'delete') {
+        return ((string) ($change['warning'] ?? '') !== '') ? (string) $change['warning'] : lang('Deletes this record.');
+    }
+
+    if ($action === 'create') {
+        return !empty($change['lasting']) ? lang('Adds this new record. This cannot be undone.') : lang('Adds this new record.');
+    }
+
+    if ($action === 'update') {
+        return !empty($change['lasting']) ? lang('Writes the new values to this record. This cannot be undone.') : lang('Writes the new values to this record.');
+    }
+
+    return !empty($change['lasting']) ? lang('Does this to the record. This cannot be undone.') : lang('Does this to the record.');
+}
+
+/**
  * A proposed change as the panel's card draws it, from its entry of
  * ws_changes_map(): the title with the record kind's icon, at most
  * WS_TALK_CARD_ROWS rows and how many more, what the reader may do, the
@@ -532,17 +627,18 @@ function ws_talk_change_card($change, $icon)
 
     $name = ((string) ($change['record_label'] ?? '') !== '') ? (string) $change['record_label'] : '';
     $decided = (string) ($change['decided'] ?? '');
+    $by = (string) ($change['decided_by'] ?? '');
     $line = '';
 
     if (($status === 'applied') && $draft) {
-        $line = ($decided !== '') ? lang(array('string' => 'Opened as a flow · {var:1}', 'vars' => $decided)) : lang('Opened as a flow');
+        $line = ws_talk_decided_line('Opened as a flow', $by, $decided);
     } elseif ($status === 'applied') {
-        $line = ($decided !== '') ? lang(array('string' => 'Applied · {var:1}', 'vars' => $decided)) : lang('Applied');
+        $line = ws_talk_decided_line('Applied', $by, $decided);
     } elseif ($status === 'dismissed') {
         // Set aside for its corrected proposal, or closed unanswered.
-        $line = ((string) ($change['error'] ?? '') !== '') ? (string) $change['error'] : lang('Dismissed');
+        $line = ((string) ($change['error'] ?? '') !== '') ? (string) $change['error'] : ws_talk_decided_line('Dismissed', $by, $decided);
     } elseif ($status === 'undone') {
-        $line = ((string) ($change['undone'] ?? '') !== '') ? lang(array('string' => 'Undone · {var:1}', 'vars' => (string) $change['undone'])) : lang('Undone');
+        $line = ws_talk_decided_line('Undone', (string) ($change['undone_by'] ?? ''), (string) ($change['undone'] ?? ''));
     } elseif ($status === 'failed') {
         $line = ((string) ($change['error'] ?? '') !== '') ? (string) $change['error'] : lang('It could not be applied.');
     } elseif ($status === 'stale') {
@@ -643,6 +739,10 @@ function ws_talk_change_card($change, $icon)
 
     return array(
         'id'          => (int) ($change['id'] ?? 0),
+        // Its kind in the register of asking cards (pg_assistant_ask.js),
+        // and what a yes does.
+        'ask'         => $draft ? 'flow' : (((string) ($change['type'] ?? '') === 'setting') ? 'setting' : 'change'),
+        'does'        => ws_talk_change_does($change),
         // A flow draft has no record kind's tag: the Flows icon.
         'icon'        => ((string) ($change['icon'] ?? '') !== '') ? (string) $change['icon'] : (($icon !== '') ? $icon : ($mcp ? 'bi-plug' : ($draft ? 'bi-diagram-3' : 'bi-pencil-square'))),
         'kind'        => (string) ($change['type_label'] ?? ''),
@@ -665,6 +765,8 @@ function ws_talk_change_card($change, $icon)
         // A quiet line under the rows (a settings change: "Changes the whole
         // site."), and a card that is applied by itself, never with others.
         'note'        => $note,
+        // The note says what a bulk change came to.
+        'outcome'     => $bulk && ($status !== 'pending'),
         // A bulk change and an MCP call are each decided on their own card,
         // never by "Apply all".
         'alone'       => !empty($change['alone']) || $bulk || $mcp,
@@ -1517,13 +1619,15 @@ function ws_talk_task_card($draft)
         $line = lang('Being applied…');
     } elseif ($card_status === 'dismissed') {
         // By nobody: a later answer corrected it (change_new.php).
-        $line = ($by !== '') ? lang(array('string' => 'Set aside by {var:1}', 'vars' => $by)) : lang('Replaced');
+        $line = ($by !== '') ? ws_talk_decided_line('Dismissed', $by, '') : lang('Replaced');
     }
 
     $can = ($card_status === 'pending') && !empty($draft['can_decide']);
 
     return array(
         'id'          => WS_TALK_TASK_CARD . (int) ($draft['id'] ?? 0),
+        'ask'         => 'task',
+        'does'        => lang('Opens a task with what stands below.'),
         'icon'        => 'bi-check2-square',
         'kind'        => lang('Task'),
         'action'      => '',

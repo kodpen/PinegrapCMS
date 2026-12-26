@@ -6,7 +6,7 @@ module: assistant_panel
 
 ## What does a flow draft's card show?
 - A flow draft is a `ws_ai_changes` row (`propose_flow`, or a scheduled action drafted from a sentence), never applied. While it waits for its person (the entry's `draft`, so `can_open` in `ws_talk_change_card()`): "Open as a flow" (fill) and "Dismiss" (ghost), the Flows icon.
-- Opened: "Opened as a flow · 15:24 · Open the flow", the link to `workspace_flows.php?flow=` (`ws_talk_flow_url()`).
+- Opened: "Opened as a flow by Zehra · 15:24", an arrow that opens the card to read, and "Open the flow", the link to `workspace_flows.php?flow=` (`ws_talk_flow_url()`).
 
 ## What does Open as a flow do?
 - `assistant_talk_decide` with `decision=open`: `ws_talk_decide()` refuses a change not proposed in the person's own talk, then runs the Workspace's own `ws_flow_from_draft` (`ws_flow_draft_open()`) through `ws_handle_action()` (`ws_talk_decide_actions()`). The answer adds `flow_url`, `flow_id`, `notes` and `left`.

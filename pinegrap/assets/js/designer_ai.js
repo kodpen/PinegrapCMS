@@ -2777,7 +2777,12 @@
     }
 
     function placePermissions() {
-        var look = { card: 'sd-ai-ask', title: '', titleTag: 'b', foot: 'sd-ai-prop-btns', button: 'sd-ai-btn-primary', line: '', lineTag: 'small', error: 'sd-ai-note' };
+        var look = {
+            card: 'sd-ai-ask', decided: 'sd-ai-ask sd-ai-ask-decided', body: 'sd-ai-ask-body',
+            title: '', titleTag: 'b', does: '', why: '', foot: 'sd-ai-prop-btns',
+            yes: 'sd-ai-btn-primary', other: 'sd-ai-btn-ghost', no: 'sd-ai-quiet sd-ai-ask-no',
+            line: '', lineTag: 'small', way: 'sd-ai-quiet', arrow: 'sd-ai-ask-arrow', error: 'sd-ai-note'
+        };
 
         Array.prototype.forEach.call(el.list.querySelectorAll('[data-permission]'), function (place) {
             place.appendChild(window.pgAssistantPermission.card(permissions[place.getAttribute('data-permission')], null, load, look));
