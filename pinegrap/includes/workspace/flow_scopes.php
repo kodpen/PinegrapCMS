@@ -265,14 +265,15 @@ function ws_flow_value_counts($kind, $field)
  *
  * @param string   $text
  * @param string[] $scopes
+ * @param string[] $open   ws_flow_person_reads(), its records
  * @return bool
  */
-function ws_flow_text_tags_unread($text, $scopes)
+function ws_flow_text_tags_unread($text, $scopes, $open = array())
 {
-    preg_match_all('/<#([a-z_]+):\d+/', (string) $text, $tags);
+    preg_match_all('/<#([a-z_]+):(\d+)/', (string) $text, $tags, PREG_SET_ORDER);
 
-    foreach (array_unique($tags[1]) as $kind) {
-        if (!ws_change_kind_read($kind, $scopes)) {
+    foreach ($tags as $tag) {
+        if (!isset($open['tag ' . $tag[1] . ' ' . (int) $tag[2]]) && !ws_change_kind_read($tag[1], $scopes)) {
             return true;
         }
     }
@@ -287,9 +288,10 @@ function ws_flow_text_tags_unread($text, $scopes)
  *
  * @param array    $config
  * @param string[] $scopes
+ * @param string[] $open   ws_flow_person_reads(), its records
  * @return array boxes (array of node id, field), variables (names), run (bool), unsure (bool)
  */
-function ws_flow_config_refers($config, $scopes)
+function ws_flow_config_refers($config, $scopes, $open = array())
 {
     $refers = array('boxes' => array(), 'variables' => array(), 'run' => false, 'unsure' => false);
 
@@ -303,12 +305,12 @@ function ws_flow_config_refers($config, $scopes)
         $refers['boxes'][] = array($config['records'], '');
     }
 
-    array_walk_recursive($config, function ($text) use ($scopes, &$refers) {
+    array_walk_recursive($config, function ($text) use ($scopes, $open, &$refers) {
         if (!is_string($text) || (strpos($text, '<#') === false && strpos($text, '{{') === false)) {
             return;
         }
 
-        $refers['unsure'] = $refers['unsure'] || ws_flow_text_tags_unread($text, $scopes);
+        $refers['unsure'] = $refers['unsure'] || ws_flow_text_tags_unread($text, $scopes, $open);
         preg_match_all(WS_STEP_VALUE_PATTERN, $text, $values, PREG_SET_ORDER);
 
         foreach ($values as $value) {
@@ -415,9 +417,11 @@ function ws_flow_assist_unread($node_id, $steps, $scopes)
  * @param string[]   $scopes
  * @param array|null $run    ws_flow_runs row, null for the graph alone
  * @param array[]    $steps  the run's ws_flow_run_steps rows
+ * @param string[]   $open   the records a person sees among those the boxes
+ *                           name, "type id" => scope (ws_flow_person_reads())
  * @return array node id => kind of box
  */
-function ws_flow_boxes_unread($graph, $scopes, $run = null, $steps = array())
+function ws_flow_boxes_unread($graph, $scopes, $run = null, $steps = array(), $open = array())
 {
     $types = ws_change_types();
     $unread = array();
@@ -430,7 +434,7 @@ function ws_flow_boxes_unread($graph, $scopes, $run = null, $steps = array())
         $id = (string) $node['id'];
         $kind = (string) $node['kind'];
         $config = (array) ($node['config'] ?? array());
-        $boxes[$id] = array($kind, ws_flow_config_refers($config, $scopes), (string) ($config['name'] ?? ''));
+        $boxes[$id] = array($kind, ws_flow_config_refers($config, $scopes, $open), (string) ($config['name'] ?? ''));
         $reads = ws_flow_box_reads($kind, $config);
 
         // The title of a task opened in a contact's run ends with the name.
@@ -438,7 +442,11 @@ function ws_flow_boxes_unread($graph, $scopes, $run = null, $steps = array())
             $reads[] = 'contact';
         }
 
-        if (($reads === null) || !ws_flow_kinds_read($reads, $scopes) || (($kind === 'change') && ws_flow_change_unread($types, $config, $scopes))) {
+        // The one record the box names, where the person sees it.
+        $own = $open ? ($open[implode(' ', ws_flow_box_record($kind, $config))] ?? null) : null;
+        $read = ($own === null) ? $scopes : array_merge($scopes, array($own));
+
+        if (($reads === null) || !ws_flow_kinds_read($reads, $read) || (($kind === 'change') && ws_flow_change_unread($types, $config, $read))) {
             $unread[$id] = $kind;
         } elseif (($kind === 'assist') && ws_flow_assist_unread($id, $steps, $scopes)) {
             $held['boxes'][$id] = $kind;
@@ -465,6 +473,96 @@ function ws_flow_boxes_unread($graph, $scopes, $run = null, $steps = array())
     } while ($more);
 
     return $unread;
+}
+
+/**
+ * The one record a box names by its id in its settings.
+ *
+ * @param string $kind
+ * @param array  $config
+ * @return array type of ws_change_types() or 'task', id; 0 where a value
+ *               gives it, the box names none, or its fields name another
+ */
+function ws_flow_box_record($kind, $config)
+{
+    $named = ((string) $kind === 'condition') ? (array) ($config['rule'] ?? array()) : $config;
+
+    if ((string) $kind === 'contact_group') {
+        $named = array('record' => 'contact_group', 'id' => $config['group_id'] ?? 0);
+    } elseif (!in_array((string) $kind, array('condition', 'change', 'record_get'), true)) {
+        $named = array();
+    }
+
+    $type = (string) ($named['record'] ?? '');
+    $id = $named['id'] ?? 0;
+
+    foreach (array_merge(array((string) ($named['field'] ?? '')), array_keys((array) ($named['fields'] ?? array()))) as $field) {
+        if (ws_change_names_kind($type, (string) $field) !== '') {
+            return array($type, 0);
+        }
+    }
+
+    return array($type, (is_int($id) || (is_string($id) && ctype_digit($id))) ? (int) $id : 0);
+}
+
+/**
+ * What a person reads of the records the boxes of these graphs name, told as
+ * an application's scopes are (ws_flow_boxes_unread()): the scopes whose
+ * every kind they open whole, and the records named by id they may see, by
+ * the rule the title of a change request goes by (title_readers.php), a tag
+ * by the one it is drawn by. A kind that is neither is not theirs.
+ *
+ * @param array   $viewer
+ * @param array[] $graphs
+ * @return array whole (scopes), records ("type id" => scope, "tag type id" => '')
+ */
+function ws_flow_person_reads($viewer, $graphs)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/title_readers.php');
+    ws_change_open_load();
+    $viewer = ws_title_viewer($viewer);
+    $scopes = array('task' => 'tasks:read');
+    $whole = array();
+    $asked = array();
+    $records = array();
+
+    // The accounts' papers have no kind of change; a right opens them whole.
+    foreach (array('erp', 'erp_cash') as $right) {
+        $whole[$right . ':read'] = !empty($viewer[$right]);
+    }
+
+    foreach (ws_change_types() as $type => $kind) {
+        $scopes[$type] = $scopes[$type] ?? ws_change_own_scope($kind);
+        $whole[$scopes[$type]] = ($whole[$scopes[$type]] ?? true) && (ws_title_kind_open($viewer, $type) === true);
+    }
+
+    foreach ($graphs as $graph) {
+        foreach ((array) ($graph['nodes'] ?? array()) as $node) {
+            list($type, $id) = ws_flow_box_record($node['kind'], (array) ($node['config'] ?? array()));
+
+            if (($id > 0) && isset($scopes[$type]) && empty($whole[$scopes[$type]])) {
+                $asked[$type][$id] = $id;
+            }
+        }
+    }
+
+    foreach ($asked as $type => $ids) {
+        $open = ($type === 'task') ? array_filter($ids, function ($id) use ($viewer) {
+            return ws_can_see_task($viewer, ws_task($id));
+        }) : ws_title_records_open($viewer, $type, array_values($ids));
+
+        foreach ($open as $id) {
+            $records[$type . ' ' . $id] = $scopes[$type];
+        }
+    }
+
+    foreach (ws_refs_resolve($viewer, ws_tokens((string) json_encode($graphs, JSON_UNESCAPED_SLASHES))) as $tag => $ref) {
+        if (!empty($ref['known'])) {
+            $records['tag ' . str_replace(':', ' ', $tag)] = '';
+        }
+    }
+
+    return array('whole' => array_keys(array_filter($whole)), 'records' => $records);
 }
 
 /**

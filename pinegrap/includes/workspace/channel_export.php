@@ -871,7 +871,7 @@ function ws_channel_export_collect($viewer, $channel, &$range)
         $count += count($replies);
 
         if (!empty($replies)) {
-            $messages[$index]['discussion'] = array('title' => ws_app_text_as_read($thread['name'], $viewer['record_scopes'] ?? null), 'messages' => $replies);
+            $messages[$index]['discussion'] = array('title' => ws_titles_as_read($viewer, array($thread), 'name')[0]['name'], 'messages' => $replies);
         }
     }
 

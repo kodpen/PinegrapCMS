@@ -332,6 +332,12 @@ function ws_approval_create($viewer, $channel, $data, $app_id = 0, $strict = tru
         $record_type = ws_approval_record_of(ws_tokens($text), $record_id);
     }
 
+    // A change of a kind no tag names (ws_step_change_ask()).
+    if (($record_type === '') && !empty($data['change'][0]) && ((int) $data['change'][1] > 0)) {
+        list($record_type, $record_id) = $data['change'];
+    }
+
+    $record = ws_approval_record(array('title' => $title, 'record_type' => $record_type, 'record_id' => $record_id));
     $now = time();
 
     // A deadline less than a day away was just told to the people asked:
@@ -404,8 +410,8 @@ function ws_approval_create($viewer, $channel, $data, $app_id = 0, $strict = tru
                 return array('name' => (string) $guest['name']);
             }, $checked['guests']),
             'closes_at'   => (int) $checked['closes_at'],
-            'record_type' => $record_type,
-            'record_id'   => $record_id,
+            'record_type' => $record['record_type'],
+            'record_id'   => $record['record_id'],
             'created_by'  => (int) $viewer['id'],
             'app_id'      => (int) $app_id,
         ));
@@ -548,6 +554,71 @@ function ws_approval_input($viewer, $channel, $data, $strict = true, $app_id = 0
 }
 
 /**
+ * Rows with a stored text that may hold the title of a request to approve a
+ * change, that text as this reader is given it (ws_app_texts_as_read()).
+ * Taken before the text is cut short.
+ *
+ * @param array   $viewer
+ * @param array[] $rows
+ * @param string  $field
+ * @return array[]
+ */
+function ws_titles_as_read($viewer, $rows, $field = 'title')
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_titles.php');
+
+    // The message a text stands in: its request is known by it. A request's
+    // own row names its message, a message's row is one.
+    $places = array_map(function ($row) use ($field) {
+        return array((int) ($row[($field === 'title') ? 'message_id' : 'id'] ?? 0), (int) ($row['channel_id'] ?? 0));
+    }, in_array($field, array('title', 'body'), true) ? (array) $rows : array());
+
+    foreach (ws_app_texts_as_read(array_filter(array_map(function ($row) use ($field) {
+        return $row[$field] ?? null;
+    }, (array) $rows), 'is_string'), $viewer['record_scopes'] ?? null, $viewer, $places) as $key => $text) {
+        $rows[$key][$field] = $text;
+    }
+
+    return $rows;
+}
+
+/**
+ * The record a request tells of. One that asks for a change keeps the
+ * record of a kind no tag names too, for who may read its title
+ * (title_readers.php): that one is told to nobody.
+ *
+ * @param array $row ws_approvals row
+ * @return array record_type ('' for none), record_id
+ */
+function ws_approval_record($row)
+{
+    $type = (string) $row['record_type'];
+
+    if (($type !== '') && ($type !== 'task') && ($type !== 'plan')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_titles.php');
+
+        if (!in_array($type, ws_record_type_keys(), true) || ((ws_app_title_place((string) $row['title'])[0] ?? -1) === 0
+            && ((string) (ws_change_types()[$type]['tag'] ?? 'none') === ''))) {
+            $type = '';
+        }
+    }
+
+    return array('record_type' => $type, 'record_id' => ($type !== '') ? (int) $row['record_id'] : 0);
+}
+
+/**
+ * A request's row as its card is made from: with the record it tells of; one
+ * a scheduled action asks in keeps the action (ws_approval_scheduled()).
+ *
+ * @param array $row ws_approvals row
+ * @return array
+ */
+function ws_approval_shown_row($row)
+{
+    return (ws_approval_scheduled($row) ? array() : ws_approval_record($row)) + $row;
+}
+
+/**
  * The record a request is about, from the tags of its text: the first
  * record of the site; without one, the first task or plan item. Pure.
  *
@@ -600,7 +671,9 @@ function ws_approvals_map($message_ids, $viewer)
         return array();
     }
 
-    $rows = (array) db_items("SELECT * FROM ws_approvals WHERE message_id IN (" . implode(',', $message_ids) . ")");
+    $rows = ws_titles_as_read($viewer, array_map(function ($row) {
+        return ws_approval_shown_row($row);
+    }, (array) db_items("SELECT * FROM ws_approvals WHERE message_id IN (" . implode(',', $message_ids) . ")")));
 
     if (empty($rows)) {
         return array();
@@ -1443,8 +1516,8 @@ function ws_approval_settle($approval, $outcome, $actor_id = 0)
             'message_id'  => (int) $approval['message_id'],
             'title'       => $title,
             'status'      => (string) $outcome,
-            'record_type' => (string) $approval['record_type'],
-            'record_id'   => (int) $approval['record_id'],
+            'record_type' => ws_approval_record($approval)['record_type'],
+            'record_id'   => ws_approval_record($approval)['record_id'],
             'actor_id'    => (int) $actor_id,
         ));
     }
@@ -1662,7 +1735,7 @@ function ws_approvals_waiting($viewer, $limit = 5)
         return array();
     }
 
-    $rows = (array) db_items(ws_approvals_waiting_sql((int) $viewer['id'], time()));
+    $rows = ws_titles_as_read($viewer, (array) db_items(ws_approvals_waiting_sql((int) $viewer['id'], time())));
 
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace.php';
     $out = array();
@@ -1892,7 +1965,7 @@ function ws_approval_closed_error($approval, $viewer = null)
 function ws_approval_inbox_describe($viewer, $row, $actor, $base)
 {
     $approval = ws_approval_of_message((int) $row['message_id']);
-    $title = $approval ? (string) $approval['title'] : '';
+    $title = $approval ? (string) ws_titles_as_read($viewer, array($approval))[0]['title'] : '';
     $url = $base . 'workspace.php?channel=' . (int) $row['channel_id'] . '&message=' . (int) $row['message_id'];
 
     // Settled meanwhile: a request or its reminder says how it ended, below,

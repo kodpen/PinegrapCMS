@@ -222,19 +222,27 @@ function ws_timeline($viewer, $filters, $cursor = null, $limit = WS_TIMELINE_PAG
     $limit = max(1, min(200, (int) $limit));
 
     $rows = array();
-    $scoped = isset($viewer['record_scopes']) && ($filters['search'] !== '');
+    $scoped = ($filters['search'] !== '');
 
-    // Found by the stored words; an application keeps the ones its answer
-    // holds too, and the reading goes on until the page is full.
+    // Found by the stored words; the ones the reader's answer holds too are
+    // kept, and the reading goes on until the page is full.
     for ($after = ''; ; ) {
         $read = (array) db_items("SELECT *, " . WS_TIMELINE_MOMENT . " AS tl_at FROM ws_messages
             WHERE " . implode(' AND ', $where) . $after . "
             ORDER BY tl_at DESC, id DESC
             LIMIT " . ($limit + 1));
 
-        foreach ($read as $row) {
-            if ((count($rows) <= $limit) && (!$scoped || ws_change_scoped_found($viewer, $row, $filters['search']))) {
+        $given = $scoped ? ws_rows_as_read($viewer, $read) : $read;
+
+        foreach ($read as $index => $row) {
+            if (count($rows) > $limit) {
+                break;
+            }
+
+            if (($given[$index]['body'] === $row['body']) || ws_change_scoped_found($viewer, $row, $given[$index], $filters['search'])) {
                 $rows[] = $row;
+            } elseif (!empty($result['counts'][(int) $row['channel_id']])) {
+                $result['counts'][(int) $row['channel_id']]--;
             }
         }
 
@@ -253,6 +261,7 @@ function ws_timeline($viewer, $filters, $cursor = null, $limit = WS_TIMELINE_PAG
     }
 
     $result['rows'] = $rows;
+    $result['counts'] = array_filter($result['counts']);
 
     return $result;
 }

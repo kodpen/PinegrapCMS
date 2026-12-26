@@ -716,7 +716,7 @@ function ws_api_channel_export($params)
 
     $now = time();
     // A discussion goes by the words of its first message.
-    $name = ws_app_text_as_read($channel['name'], ws_change_reader_scopes());
+    $name = ws_titles_as_read($viewer, array($channel), 'name')[0]['name'];
     $head = array('channel' => $name, 'range' => ws_channel_export_range_label($range), 'by' => ws_person_name((int) $viewer['id']), 'at' => $now);
     $base = (defined('URL_SCHEME') && defined('HOSTNAME_SETTING')) ? URL_SCHEME . HOSTNAME_SETTING : '';
 
