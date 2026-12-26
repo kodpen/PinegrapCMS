@@ -12840,8 +12840,11 @@ function pgConfirmFocusAction(variant) {
         });
 
         // Required marker on associated label
+        // aria-required is for a box a form can hide: the server refuses it
+        // blank, and a hidden required box would hold back the whole form.
         var requiredFields = root.querySelectorAll(
-            'input[required], select[required], textarea[required]'
+            'input[required], select[required], textarea[required], '
+            + 'input[aria-required="true"], select[aria-required="true"], textarea[aria-required="true"]'
         );
         requiredFields.forEach(function (field) {
             // A radio's label names one option, not the question: a marker
