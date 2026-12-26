@@ -1509,9 +1509,6 @@ function pg_privacy_erase_tables()
         'ws_profiles'                  => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         // What an hour of theirs is billed at.
         'ws_time_rates'                => array('find' => $user, 'action' => 'delete', 'fields' => array()),
-        // Their own assistant memory: a channel's and the general one have
-        // no user_id.
-        'ws_channel_memory'            => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         // The notes nobody else reads (includes/fn/privacy_own_notes.php).
         'ws_notes'                     => array('files' => 'pg_privacy_own_notes_erase', 'find' => $user, 'action' => 'delete', 'fields' => array()),
         // The Data tables nobody else opens (includes/fn/privacy_own_tables.php),
@@ -1548,6 +1545,9 @@ function pg_privacy_erase_tables()
             'answers'     => null,
             'token_hash'  => null,
         )),
+        // Their own assistant memory: a channel's and the general one have
+        // no user_id.
+        'ws_channel_memory'            => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         // A volunteer goes whole: their shifts and hours, their documents
         // (whose files are in the scope's file_ids) and their profiles. A
         // place they held on a shift to come goes to the waitlist first
@@ -1863,7 +1863,6 @@ function pg_privacy_erase_labels()
         'ws_wtable_site_people'        => lang('Named on a data table\'s site access'),
         'ws_profiles'                  => lang('Workspace profile'),
         'ws_time_rates'                => lang('Hourly rates'),
-        'ws_channel_memory'            => lang('Own assistant memory'),
         'ws_notes'                     => lang('Own Workspace notes'),
         'ws_wtables'                   => lang('Own data tables'),
         'membership_activations'       => lang('Requests to activate a membership'),
@@ -1871,6 +1870,7 @@ function pg_privacy_erase_labels()
         'customer_rhythm'              => lang('Order rhythm'),
         'bookings'                     => lang('Appointment bookings'),
         'feedback_responses'           => lang('Satisfaction survey answers'),
+        'ws_channel_memory'            => lang('Own assistant memory'),
         'volunteer_signups'            => lang('Volunteer shifts and hours'),
         'volunteer_documents'          => lang('Volunteer documents'),
         'volunteers'                   => lang('Volunteer profiles'),

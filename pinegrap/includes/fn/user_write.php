@@ -662,8 +662,9 @@ function pg_user_ws_load()
  * sign-in and name it by its id: its application keys (left without an
  * owner, as "Owner unavailable" already shows them), its calendar address
  * and its browsers' notifications; and those that take the Workspace rows
- * only it had: its profile, its inbox, what it read, hid, chose and is
- * reminded of, its own assistant memory, its place in departments, what was shared with it and the
+ * only it had: its profile, its assistant memory, its inbox, what it read,
+ * hid, chose and is
+ * reminded of, its place in departments, what was shared with it and the
  * holiday calendars it subscribed to. None of them outlives the account.
  * Keyed by the table each needs. Pure.
  *
