@@ -8497,6 +8497,8 @@
     "Another sector": "Başka bir sektör",
     "Another send reaches {var:1} in the same hour.": "Aynı saatte başka bir gönderim de {var:1} grubuna ulaşıyor.",
     "Another server": "Başka bir sunucu",
+    "Another setting of the link changed": "Bağlantının başka bir ayarı değişti",
+    "Another setting of the text changed": "Metnin başka bir ayarı değişti",
     "Another sheet is already named {1}.": "Başka bir sayfanın adı zaten {1}.",
     "Another sheet is already named {var:1}.": "Başka bir sayfanın adı zaten {var:1}.",
     "Another sheet, a chart or a pivot table points to sheet {var:2}, so its rows and columns are not inserted or deleted here.": "Başka bir sayfa, bir grafik ya da bir pivot tablo {var:2} sayfasını gösteriyor; bu yüzden satırları ve sütunları burada eklenip silinmez.",

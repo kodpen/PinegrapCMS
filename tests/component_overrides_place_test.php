@@ -77,7 +77,8 @@ function component_overrides_place_node($code, $kit = '')
 {
 	$pre = "var StyleDesigner = { definePart: function (n, f) { part = f(kit); } }, part = null;\n"
 		. "var kit = { _sdT: function (k, v) { return v === undefined ? k : k.replace('{var}', v); }, esc: function (s) { return String(s); },\n"
-		. " getNodeLabel: function (n) { return n._id; }, sharedCache: {} };\n"
+		. " getNodeLabel: function (n) { return n._id; }, sharedCache: {},\n"
+		. " _sdIsContentLevel: function () { return false; }, _sdTextIsMarkup: function (n) { return n.type === 'content'; } };\n"
 		. $kit . "\n"
 		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_overrides.js') . "\n";
 	if (!function_exists('exec')) {
@@ -177,4 +178,45 @@ function test_component_overrides_place_escape_clears_the_refusal()
 	pg_assert_true($js['shown'], 'the refusal is shown');
 	pg_assert_same(array('text' => '', 'display' => '', 'invalid' => false, 'value' => '', 'kept' => true), $js['after'],
 		'Escape leaves no message behind and keeps nothing');
+}
+
+// A heading's text under "This place": somebody who edits content only sees
+// it without its codes, writes words, and the markup beside them stays; a
+// designer sees the markup, a plain text is shown and kept as typed.
+function test_component_overrides_place_words_without_codes()
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
+	$from = strpos($source, "\n    function _sdWordsOpen(");
+	pg_assert_true($from !== false, 'the core opens a text as words');
+	$open = substr($source, (int) $from, strpos($source, "\n    }\n", (int) $from) - $from + 7);
+
+	$code = "function _sdDecodeEntities(s) { return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'); }\n" . $open . "\n"
+		. "kit._sdWordsOpen = _sdWordsOpen; kit.saveState = function () {}; kit.render = function () {}; kit._sdSectHeadExtras = function (s) { return s.text; };\n"
+		. "function go(level, node, place, typed) {\n"
+		. " kit._sdIsContentLevel = function () { return level === 'content'; };\n"
+		. " node.props._open = [{id: 'of_t', kind: 'text', label: 'Text'}];\n"
+		. " kit.sharedCache = {5: {tree: {_id: 'c', type: 'root', props: {}, children: [node]}}};\n"
+		. " var ref = {_id: 'p', type: 'shared_ref', props: {sharedId: 5}, children: []}; if (place !== null) ref.props._place = {of_t: place};\n"
+		. " var html = '', on = {}, ctl = { value: '', type: 'textarea', tagName: 'TEXTAREA', hasAttribute: function () { return false; },\n"
+		. "  getAttribute: function (a) { return a === 'data-co-field' ? 'of_t' : null; }, classList: { add: function () {}, remove: function () {} } };\n"
+		. " var holder = { set innerHTML(v) { html = v; }, closest: function () { return null; }, addEventListener: function (t, f) { on[t] = f; }, querySelector: function (s) { return /data-co-field/.test(s) ? ctl : null; } };\n"
+		. " part.fillPlace(holder, ref, 5, {});\n"
+		. " var box = /placeholder=\"([^\"]*)\">([\\s\\S]*?)<\\/textarea>/.exec(html), ev = { target: ctl, stopPropagation: function () {} };\n"
+		. " typed.forEach(function (v) { ctl.value = v; ctl.selectionEnd = v.length; on.input(ev); }); if (typed.length) on.change(ev);\n"
+		. " return [box[1], box[2], ref.props._place ? ref.props._place.of_t : null];\n"
+		. "}\n"
+		. "var h = function () { return {_id: 'h', type: 'content', props: {contentType: 'heading', text: 'Q&amp;A'}, children: []}; };\n"
+		. "var li = function () { return {_id: 'l', type: 'semantic', props: {tag: 'li', text: 'R&D'}, children: []}; };\n"
+		. "out = [go('content', h(), 'A &amp; <b>B</b>', []), go('content', h(), 'A &amp; <b>B</b>', ['A & Bc', 'A & Bc<i>']), go('content', h(), null, ['<b>']), go('content', h(), 'x', ['Q&A']),\n"
+		. " go('full', h(), 'A &amp; <b>B</b>', ['A &amp; <i>B</i>']), go('content', li(), 'A & B', ['A & <b>'])];";
+	$js = component_overrides_place_node($code);
+	if ($js === null) {
+		return;
+	}
+	pg_assert_same(array('Q&A', 'A & B', 'A &amp; <b>B</b>'), $js[0], 'shown without codes, and kept as it is while nothing is typed');
+	pg_assert_same('A &amp; <b>Bc&lt;i&gt;</b>', $js[1][2], 'typed words are text, the bold word stays bold');
+	pg_assert_same('&lt;b&gt;', $js[2][2], 'a first text of the place too');
+	pg_assert_same(null, $js[3][2], 'the component\'s own words typed again are no change');
+	pg_assert_same(array('Q&A', 'A &amp; <b>B</b>', 'A &amp; <i>B</i>'), $js[4], 'a designer writes markup');
+	pg_assert_same(array('R&D', 'A & B', 'A & <b>'), $js[5], 'a plain text is kept as typed');
 }

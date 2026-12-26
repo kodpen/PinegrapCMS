@@ -23220,6 +23220,184 @@ const StyleDesigner = (function () {
         return _sdEntityBox.value;
     }
 
+    // A content element that keeps its text as markup (props.text printed as
+    // written); every other element's text is plain and printed escaped.
+    function _sdTextIsMarkup(node) {
+        return !!(node && node.type === 'content' && node.props && _SD_RICH_TEXT_CONTENT[node.props.contentType] === 1);
+    }
+
+    // An element's own text on one line, as a person reads it.
+    function _sdTextWords(node) {
+        var p = (node && node.props) || {};
+        var t = String(p.text || '').replace(/<[^>]*>/g, ' ');
+        return (_sdTextIsMarkup(node) ? _sdDecodeEntities(t) : t.replace(/&nbsp;/g, ' ')).replace(/\s+/g, ' ').trim();
+    }
+
+    // A markup text opened for somebody who writes words, not code:
+    //   shown()           the text as the page reads it: "Q&A" for
+    //                     "Q&amp;A", a line break for <br>, no tag
+    //   set(value, caret) the words as they are now (`caret`: where the
+    //                     writing stands in them); answers the markup to
+    //                     store. What was typed goes in as text: "<b>" is
+    //                     stored "&lt;b&gt;", Enter as <br>. The tags and the
+    //                     untouched words keep their bytes, and the words
+    //                     put back as they were give the first text back.
+    // One object serves one field while it is written in: an element emptied
+    // of its words waits there for new ones and is left out of the answer.
+    function _sdWordsOpen(text) {
+        text = String(text == null ? '' : text);
+        // Each unit: its markup and the characters it shows ('' for a tag).
+        // `safe`: how a bare "&" or "<" is written once the text changes,
+        // as new words beside it could make a code or a tag with it.
+        // `open` / `close` name an element's two ends; `keep`: it had no
+        // words from the start (an icon), so it is never taken for emptied.
+        var RE = /<!--[\s\S]*?-->|<(script|style|svg|math|template|textarea|select|iframe)\b[\s\S]*?<\/\1\s*>|<\/?[a-z](?:"[^"]*"|'[^']*'|[^'">])*>|&(?:#\d+|#x[\da-f]+|[a-z][a-z\d]*);?|[ \t\r\n\f]+|[\s\S]/gi;
+        var VOID = /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/;
+        var BLOCK = /^(?:p|div|ul|ol|li|h[1-6]|table|tr|dl|dt|dd|blockquote|pre|figure|figcaption)$/;
+        var units, first, at, stored;
+
+        function code(c) {
+            return c === '\n' ? '<br>' : c.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\u00a0/g, '&nbsp;');
+        }
+
+        function read() {
+            var m, u, last = '', gap = null;
+            units = [];
+            at = -1;
+            RE.lastIndex = 0;
+            while ((m = RE.exec(text)) !== null) {
+                u = { raw: m[0], shown: '' };
+                var tag = /^<(\/?)([a-z][^\s\/>]*)/i.exec(m[0]);
+                if (tag && m[0].length > 1 && !m[1]) {
+                    var name = tag[2].toLowerCase();
+                    if (name === 'br') u.shown = '\n';
+                    else if (tag[1]) u.close = name;
+                    else if (!VOID.test(name) && !/\/>$/.test(m[0])) u.open = name;
+                    // A block's two ends part its words from those beside it.
+                    if (!gap && (u.open || u.close) && BLOCK.test(name) && last !== '' && last !== '\n') gap = u;
+                } else if (!tag && m[0].indexOf('<!--') !== 0) {
+                    if (m[0].charAt(0) === '&') {
+                        var said = m[0].length > 1 ? _sdDecodeEntities(m[0]) : '&';
+                        if (said === m[0] && said !== '&') { RE.lastIndex -= m[0].length - 1; u.raw = said = '&'; }
+                        u.shown = said.replace(/\u00a0/g, ' ');
+                        if (u.raw.slice(-1) !== ';') u.safe = said.split('').map(code).join('');
+                    } else if (/^[ \t\r\n\f]/.test(m[0])) {
+                        // Space around a line break of the page draws nothing.
+                        u.shown = (/[\r\n]/.test(m[0]) && (last === '' || last === '\n' || gap || RE.lastIndex === text.length)) ? '' : ' ';
+                    } else {
+                        u.shown = m[0];
+                        if (m[0] === '<') u.safe = '&lt;';
+                    }
+                    if (gap && u.shown !== '') { gap.shown = '\n'; gap.stays = true; gap = null; }
+                }
+                units.push(u);
+                if (u.shown !== '') last = u.shown;
+            }
+            pairs(function (open) { open.keep = true; });
+            first = shown();
+            stored = text;
+        }
+
+        // The units without the elements that hold nothing; `found` is told
+        // each such element's opening tag and keeps it when it is given.
+        function pairs(found) {
+            var out = [];
+            units.forEach(function (u) {
+                var top = out[out.length - 1];
+                if (u.close && top && top.open === u.close && !top.keep) {
+                    if (found) found(top);
+                    else { out.pop(); return; }
+                }
+                out.push(u);
+            });
+            return out;
+        }
+
+        function shown() {
+            return units.map(function (u) { return u.shown; }).join('');
+        }
+
+        // Where words typed at `pos` go when nothing was taken out there:
+        // on from the character before them, at a line's start before the
+        // next one, and outside a link that ends or begins there.
+        function place(pos) {
+            var from = 0, n = 0, i, k;
+            for (i = 0; i < units.length && n < pos; i++) {
+                n += units[i].shown.length;
+                if (units[i].shown !== '') from = i + 1;
+            }
+            i = from;
+            var before = from > 0 ? units[from - 1] : null;
+            while (i < units.length && units[i].shown === '') i++;
+            if (before && before.shown !== '' && before.shown !== '\n') {
+                for (k = i - 1; k >= from; k--) if (units[k].close === 'a') return k + 1;
+                return from;
+            }
+            for (k = before && before.shown === '\n' ? from : 0; k < i; k++) if (units[k].open === 'a') return k;
+            return i;
+        }
+
+        function set(value, caret) {
+            value = String(value == null ? '' : value).replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ');
+            if (value === first) { read(); return text; }
+            var old = shown();
+            if (value === old) return stored;
+            // The part that changed: what stands after the caret is as it was.
+            var most = Math.min(old.length, value.length);
+            var room = (typeof caret === 'number' && caret >= 0) ? Math.min(most, Math.max(0, value.length - caret)) : most;
+            var end = 0, pre = 0;
+            while (end < room && old.charAt(old.length - 1 - end) === value.charAt(value.length - 1 - end)) end++;
+            while (pre < most - end && old.charAt(pre) === value.charAt(pre)) pre++;
+            var typed = value.slice(pre, value.length - end);
+            var to = old.length - end;
+            var spot = -1, n = 0, out = [];
+            var mark = typed.split('').map(function (c) { return { raw: code(c), shown: c }; });
+
+            // Several characters written as one code, cut where the change
+            // begins or ends, are written one by one.
+            if (units.some(function (u) { n += u.shown.length; return u.shown.length > 1; })) {
+                n = 0;
+                units.forEach(function (u) {
+                    var a = n;
+                    n += u.shown.length;
+                    if (!((a < pre && pre < n) || (a < to && to < n))) { out.push(u); return; }
+                    u.shown.split('').forEach(function (c) { out.push({ raw: code(c), shown: c }); });
+                    at = -1;
+                });
+                units = out;
+                out = [];
+            }
+            n = 0;
+
+            if (to === pre) {
+                // Writing goes on where the last words went.
+                if (at !== -1) {
+                    n = units.slice(0, at).reduce(function (sum, u) { return sum + u.shown.length; }, 0);
+                    if (n === pre) spot = at;
+                }
+                if (spot === -1) spot = place(pre);
+                out = units;
+            } else {
+                units.forEach(function (u) {
+                    var a = n, b = n + u.shown.length;
+                    n = b;
+                    if (u.shown === '' || b <= pre || a >= to) { out.push(u); return; }
+                    if (spot === -1) spot = out.length;
+                    // A paragraph's end stays; only its line break goes.
+                    if (u.stays) { u.shown = ''; u.stays = false; out.push(u); return; }
+                });
+            }
+            units = out.slice(0, spot).concat(mark, out.slice(spot));
+            at = spot + mark.length;
+
+            stored = pairs(null).map(function (u) { return u.safe || u.raw; }).join('');
+            return stored;
+        }
+
+        read();
+        return { shown: shown, set: set, stored: function () { return stored; } };
+    }
+
     // ── Address labels that follow the country ─────────────────────────
     // Twins of pg_address_label_key() / pg_address_label_swap() and of the
     // render stamp (pg_address_labels_tree_stamp()): a Turkish address is
@@ -35314,7 +35492,7 @@ const StyleDesigner = (function () {
                 return {
                     name: _sdPartTreeLabel(n, getNodeLabel(n)),
                     label: p._label ? String(p._label) : '',
-                    text: String(p.text || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(),
+                    text: _sdTextWords(n),
                     cls: p.cssClass ? String(p.cssClass) : '',
                     id: p.id ? String(p.id) : ''
                 };
@@ -41982,7 +42160,7 @@ const StyleDesigner = (function () {
     function _sdTreeRowHint(node, max) {
         function own(n) {
             var p = (n && n.props) || {};
-            var t = String(p.text || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ');
+            var t = _sdTextWords(n);
             // A sentence keeps the places of its child elements as {var:N}.
             if (p._sentence) t = t.replace(/\{var(:\d+)?\}/g, ' ');
             t = t.replace(/\s+/g, ' ').trim();
@@ -42713,32 +42891,12 @@ const StyleDesigner = (function () {
         buildTreeItems(ul, chain.next, depth, lvl + chain.hidden.length);
     }
 
-    // The icon of a node's row in the overview (and of its tree search result).
+    // The icon of a node's row in the overview (and of its tree search
+    // result): _sdIdIcon()'s, a placed component's in its colour.
     function _sdTreeIconHtml(node) {
-        var icon = '<span class="bi bi-box"></span>';
-        var cType = node.props && node.props.contentType ? node.props.contentType : node.type;
-        var cntDef = COMPONENTS[node.type] || CONTENT[cType];
-        if (cntDef && cntDef.icon) icon = '<span class="bi ' + cntDef.icon + '"></span>';
-        if (node.type === 'row' || node.type === 'col') icon = '<span class="bi bi-layout-split"></span>';
-        if (node.type === 'root') icon = '<span class="bi bi-filetype-html"></span>';
-        if (node.type === 'shared_ref') {
-            var _sid_tree = (node.props && node.props.sharedId) ? parseInt(node.props.sharedId, 10) : 0;
-            var _cachedTree = _sid_tree > 0 ? _sharedCache[_sid_tree] : null;
-            var _isSysWidgetTree = !!(_cachedTree && _cachedTree.system_region_config);
-            icon = _isSysWidgetTree
-                ? '<span class="bi bi-cpu" style="color:#6366f1"></span>'
-                : '<span class="bi bi-puzzle-fill" style="color:#22c55e"></span>';
-        }
-        if (node.type === 'semantic') {
-            var semTagIcons = { nav: 'bi-signpost-2', ul: 'bi-list-ul', ol: 'bi-list-ol', li: 'bi-dash-lg',
-                button: 'bi-hand-index', a: 'bi-link-45deg', form: 'bi-input-cursor-text',
-                header: 'bi-layout-text-window-reverse', footer: 'bi-layout-text-window',
-                section: 'bi-layers', article: 'bi-file-text', main: 'bi-body-text',
-                aside: 'bi-layout-sidebar-reverse', h1: 'bi-type-h1', h2: 'bi-type-h2', h3: 'bi-type-h3',
-                span: 'bi-fonts', p: 'bi-paragraph', div: 'bi-bounding-box' };
-            icon = '<span class="bi ' + (semTagIcons[node.props.tag] || 'bi-code-slash') + '"></span>';
-        }
-        return icon;
+        var icon = _sdIdIcon(node);
+        var color = node.type !== 'shared_ref' ? '' : (icon === 'bi-cpu' ? '#6366f1' : '#22c55e');
+        return '<span class="bi ' + icon + '"' + (color ? ' style="color:' + color + '"' : '') + '></span>';
     }
 
     // `depth` is where the row is drawn, `lvl` its level in the page (deeper
@@ -44971,25 +45129,29 @@ const StyleDesigner = (function () {
 
     // ── The identity row and the section heads of the single element's panel
 
-    // The identity row's icon: the one the Overview gives the element; a
-    // heading shows its own level's glyph (an H2 heading 'bi-type-h2').
+    // An element's icon, the same in the Overview, its search, "Move to" and
+    // the head of Options. A heading shows its own level's glyph (an H2
+    // heading 'bi-type-h2'), one drawn with another tag that tag's.
     function _sdIdIcon(node) {
         var p = node.props || {};
-        var lvl = /^h([1-6])$/.exec(String(p.tag || '').toLowerCase());
-        if (lvl && (p.contentType === 'heading' || node.type === 'semantic')) return 'bi-type-h' + lvl[1];
+        var heading = node.type === 'content' && p.contentType === 'heading';
+        var tag = String(p.tag || (heading ? 'h2' : '')).toLowerCase();
         if (node.type === 'root') return 'bi-filetype-html';
         if (node.type === 'row' || node.type === 'col') return 'bi-layout-split';
-        if (node.type === 'shared_ref') return 'bi-puzzle-fill';
-        if (node.type === 'semantic') {
-            var semTagIcons = { nav: 'bi-signpost-2', ul: 'bi-list-ul', ol: 'bi-list-ol', li: 'bi-dash-lg',
+        if (node.type === 'shared_ref') {
+            var placed = _sharedCache[parseInt(p.sharedId, 10) || 0];
+            return (placed && placed.system_region_config) ? 'bi-cpu' : 'bi-puzzle-fill';
+        }
+        if (heading || node.type === 'semantic') {
+            if (/^h[1-6]$/.test(tag)) return 'bi-type-' + tag;
+            return { nav: 'bi-signpost-2', ul: 'bi-list-ul', ol: 'bi-list-ol', li: 'bi-dash-lg',
                 button: 'bi-hand-index', a: 'bi-link-45deg', form: 'bi-input-cursor-text',
                 header: 'bi-layout-text-window-reverse', footer: 'bi-layout-text-window',
                 section: 'bi-layers', article: 'bi-file-text', main: 'bi-body-text',
-                aside: 'bi-layout-sidebar-reverse', h1: 'bi-type-h1', h2: 'bi-type-h2', h3: 'bi-type-h3',
-                span: 'bi-fonts', p: 'bi-paragraph', div: 'bi-bounding-box' };
-            return semTagIcons[p.tag] || 'bi-code-slash';
+                aside: 'bi-layout-sidebar-reverse',
+                span: 'bi-fonts', p: 'bi-paragraph', div: 'bi-bounding-box' }[tag] || (heading ? 'bi-fonts' : 'bi-code-slash');
         }
-        var def = COMPONENTS[node.type] || CONTENT[p.contentType || node.type];
+        var def = COMPONENTS[node.type === 'component' ? p.componentType : node.type] || CONTENT[p.contentType || node.type];
         return (def && def.icon) || 'bi-box';
     }
 
@@ -45780,6 +45942,10 @@ const StyleDesigner = (function () {
             // well: changing a sentence and leaving its translation behind
             // would put two different texts on the site.
             var _roTr = _roText ? _sdTrSection(selectedNode) : '';
+            // The words as the page reads them; a line break right after
+            // <textarea> is not read, so a leading one is written twice.
+            var _roWords = !_roText ? '' : (_sdTextIsMarkup(selectedNode)
+                ? _sdWordsOpen(selectedNode.props.text).shown() : String(selectedNode.props.text || ''));
             panel.innerHTML =
                 (_roTr ? '<div class="sd-tab-content">' + _roTr + '</div>' : '') +
                 '<div class="sd-props-readonly">' +
@@ -45796,8 +45962,9 @@ const StyleDesigner = (function () {
                     '</div>' +
                     (_roText
                         ? '<div class="sd-prop-row"><label class="sd-prop-label">' + esc(_sdT('Text')) + '</label>' +
-                          '<div class="sd-prop-control"><textarea class="form-control form-control-sm" data-prop="text" rows="3">' +
-                          esc(String(selectedNode.props.text || '')) + '</textarea></div></div>'
+                          '<div class="sd-prop-control"><textarea class="form-control form-control-sm" data-prop="text" rows="3"' +
+                          (_sdTextIsMarkup(selectedNode) ? ' data-sd-words' : '') + '>' +
+                          esc(_roWords.replace(/^\n/, '\n\n')) + '</textarea></div></div>'
                         : '') +
                     (_roImage
                         ? '<div class="sd-prop-row"><label class="sd-prop-label">' + esc(_sdT('Image')) + '</label>' +
@@ -70376,9 +70543,18 @@ const StyleDesigner = (function () {
         document.querySelectorAll('#sd-properties select[data-prop], #sd-properties input[data-prop], #sd-properties textarea[data-prop]').forEach(function (el) {
             var isCb = el.type === 'checkbox';
             var eventName = isCb ? 'change' : (el.tagName === 'SELECT' ? 'change' : 'input');
+            // The Text field of somebody who edits content holds words, not
+            // markup: they are written into the text it was opened with.
+            var words = null;
             el.addEventListener(eventName, function () {
                 if (!selectedNode) return;
                 var prop = this.dataset.prop;
+                var wordsText = null;
+                if (this.hasAttribute('data-sd-words')) {
+                    if (!words || words.stored() !== selectedNode.props.text) words = _sdWordsOpen(selectedNode.props.text);
+                    wordsText = words.set(this.value, this.selectionEnd);
+                    if (wordsText === selectedNode.props.text) return;
+                }
                 // A length of the Sizing rows: an invalid one is not written
                 // and says why under the field (D13).
                 var _lenKind = this.getAttribute('data-sd-len');
@@ -70396,7 +70572,9 @@ const StyleDesigner = (function () {
                 // into the edit made before it.
                 if (el.tagName === 'SELECT' || isCb) saveState();
                 else saveState(_sdEditRun('prop:' + prop));
-                if (this.type === 'checkbox') {
+                if (wordsText !== null) {
+                    selectedNode.props[prop] = wordsText;
+                } else if (this.type === 'checkbox') {
                     selectedNode.props[prop] = this.checked;
                 } else if (this.type === 'number') {
                     selectedNode.props[prop] = parseInt(this.value, 10) || 0;
@@ -114745,6 +114923,7 @@ const StyleDesigner = (function () {
             _sdFxSpec: _sdFxSpec,
             _sdFxTakes: _sdFxTakes,
             _sdImgInRatio: _sdImgInRatio,
+            _sdIsContentLevel: _sdIsContentLevel,
             _sdIsFormStepBreak: _sdIsFormStepBreak,
             _sdIsSentence: _sdIsSentence,
             _sdLegacyRegionForget: _sdLegacyRegionForget,
@@ -114803,6 +114982,7 @@ const StyleDesigner = (function () {
             _sdStateNode: _sdStateNode,
             _sdStateWrite: _sdStateWrite,
             _sdT: _sdT,
+            _sdTextIsMarkup: _sdTextIsMarkup,
             _sdTfOrigins: _sdTfOrigins,
             _sdThemeDrawerFromSettings: _sdThemeDrawerFromSettings,
             _sdThemeFind: _sdThemeFind,
@@ -114815,6 +114995,7 @@ const StyleDesigner = (function () {
             _sdUsesBootstrap: _sdUsesBootstrap,
             _sdWinKeep: _sdWinKeep,
             _sdWirePaletteItems: _sdWirePaletteItems,
+            _sdWordsOpen: _sdWordsOpen,
             _serializeInlineDecls: _serializeInlineDecls,
             _sharedCache: _sharedCache,
             _sharedDirty: _sharedDirty,
