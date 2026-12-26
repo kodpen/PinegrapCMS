@@ -1126,6 +1126,10 @@ if ($order_submitted == false) {
             unset($_SESSION['software']['update_contact']);
         }
 
+        // The order keeps the number typed for it, whatever the card below keeps.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
+        pg_order_tax_save_typed((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $liveform);
+
         // If the user is not logged in or is ghosting or if the user is logged in and wants
         // his/her contact info updated with billing info, then update contact.
         if (!USER_LOGGED_IN or $ghost or ((isset($_SESSION['software']['update_contact']) ? $_SESSION['software']['update_contact'] : null) !== false)) {
@@ -1206,8 +1210,8 @@ if ($order_submitted == false) {
         } else {
             if ($liveform->field_in_session('tax_number')) {
                 // The card is not updated from the billing block, but a card with no
-                // tax number still takes the one typed here: the order keeps none of
-                // its own, and the account its invoice goes to is opened from the card.
+                // tax number still takes the one typed here, for the customer's next
+                // order; this one keeps its own (pg_order_tax_save_typed()).
                 pg_checkout_fill_contact_tax((int) $contact_id, (string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('tax_office'), (string) $liveform->get_field_value('billing_country'), (int) $user_id, empty($new_contact_id));
             }
 

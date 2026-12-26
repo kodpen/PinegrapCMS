@@ -407,6 +407,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_contact_binding_text();   // 11.0.418
 	upgrade_2026_11_0_conversation_parts();     // 11.0.419
 	upgrade_2026_11_0_fediverse_addresses_exact(); // 11.0.420
+	upgrade_2026_11_0_order_tax_number_fill();  // 11.0.421
 
 }
 
@@ -14675,6 +14676,88 @@ function upgrade_2026_11_0_fediverse_addresses_exact() {
 			db("DELETE old FROM " . $table . " AS old INNER JOIN " . $table . " AS new ON " . $twin . " AND new.id <> old.id WHERE " . $capitals);
 
 		}
+
+	}
+
+}
+
+// 11.0.421 - The orders placed before 11.0.407 get, once, the tax number and
+// the tax office their screen shows today, the contact card's
+// (pg_order_tax_fill_range(), includes/fn/order_tax_number.php), so a card
+// changed later leaves them as they are. A cart takes its number when it is
+// placed. No schema change.
+//
+// Orders are walked by their primary key, 5,000 ids at a time. The config_text
+// row order_tax_number_fill keeps the last id done, so a pass or a request cut
+// short goes on from there, and 'done' at the end, so a rerun never copies a
+// card that changed since. The end is said from that row as it is read back,
+// not from what this request counted: another one may have filled the orders.
+function upgrade_2026_11_0_order_tax_number_fill() {
+
+	foreach (array('orders.tax_number', 'orders.tax_office', 'config_text.value') as $name) {
+
+		list($table, $column) = explode('.', $name);
+
+		if (!install_table_exists($table) || !install_column_exists($table, $column)) {
+
+			install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $name)));
+
+			return;
+
+		}
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
+
+	$place = function () {
+
+		return (string) db_value("SELECT value FROM config_text WHERE name = 'order_tax_number_fill'");
+
+	};
+
+	$keep = function ($value) {
+
+		return db_q("INSERT INTO config_text (name, value) VALUES ('order_tax_number_fill', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)", array((string) $value)) !== false;
+
+	};
+
+	if ($place() === 'done') {
+
+		install_skipped(lang('Orders: every order already keeps its own tax number'));
+
+		return;
+
+	}
+
+	$after = (int) $place();
+	$last = (int) db_value("SELECT MAX(id) FROM orders");
+	$read = false;
+
+	while ($after < $last) {
+
+		if ($read && (install_pass_seconds() >= install_pause_budget())) {
+
+			install_pause(lang(array('string' => 'Orders: the tax numbers are being copied from the contact cards, order {var:1} of {var:2}', 'vars' => array($after, $last))));
+
+		}
+
+		$to = min($last, $after + 5000);
+
+		if ((pg_order_tax_fill_range($after, $to) === false) || !$keep($to)) {
+
+			return;
+
+		}
+
+		$after = $to;
+		$read = true;
+
+	}
+
+	if ($keep('done') && ($place() === 'done')) {
+
+		install_ran(lang('Orders: every order placed until now keeps the tax number of its contact card'));
 
 	}
 

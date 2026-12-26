@@ -1216,6 +1216,10 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
             ip_address = IFNULL(INET_ATON('" . escape(pg_auth_request_address()) . "'), 0)
         WHERE id = '" . $order_id . "'");
 
+    // The number on the picked contact's card, before the invoice asks for it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
+    pg_order_tax_settle($order_id);
+
     // A counter sale is handed over at the till: the recipient the cart
     // writer opened ('myself', no address) is dropped, so the order screen
     // draws no empty shipping card, date or tracking fields.

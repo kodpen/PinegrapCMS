@@ -4723,11 +4723,12 @@ function _eo_prefill_billing_fields($lf, $order_id, $ghost)
     }
     _eo_prefill_offer_code($lf, $order);
     _eo_prefill_billing_boxes($lf, $order, $contact);
-    // Identity / tax number and tax office: kept on the contact, not on the
-    // order, so a member finds them filled in the next time.
-    foreach (array('tax_number', 'tax_office') as $f) {
+    // Identity / tax number and tax office: typed for this order, else a
+    // member's own from the contact.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
+    foreach (pg_order_tax_pair(pg_order_tax_own((int)$order_id), $contact) as $f => $value) {
         if ($lf->field_in_session($f)) continue;
-        if (!empty($contact[$f])) $lf->assign_field_value($f, (string)$contact[$f]);
+        if ($value !== '') $lf->assign_field_value($f, $value);
     }
     // "Billing address is the same as the shipping address" starts ticked on
     // an order that has no billing address yet and goes to the shopper: most
