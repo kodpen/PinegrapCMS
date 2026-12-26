@@ -18,6 +18,7 @@ description: Which papers and files made from an ERP account's statement show a 
 ## What happens past 400 movements?
 - The statement's PDF and the reconciliation letter fold by one rule, `erp_statement_fold()` (`includes/erp/statement_fold.php`): each part is cut by itself, the earliest payments go into the opening balance, the earliest deposits into the line "Deposits held before the movements below". The deposits take at most half of the room while the payments need it. The note under the table counts both.
 - Only the limit is each paper's own (`ERP_STATEMENT_PDF_MAX_ROWS`, `ERP_RECONCILIATION_MAX_ROWS`, both 400). A new paper of the same rows calls this function and `erp_statement_fold_sentence()`.
+- The Statement card of Edit Account cuts by a rule of its own on purpose (`erp_statement_card_cut()`): it keeps every deposit and reads the older rows when asked for them.
 
 ## What does an account without a deposit cost?
 - Nothing: whether it has one is read with the account (`has_deposit`, `erp_statement_pdf_account()`), no query more, and the PDF is the same bytes.
@@ -27,6 +28,6 @@ description: Which papers and files made from an ERP account's statement show a 
 ## How does the total owed stay with the deposits at a page break?
 - `page-break-after: avoid` on that row in `statement_default.html`: dompdf keeps it for table rows, with `pdf_long_table.php` too. Tried with 15 to 70 rows before it; without the rule it stood alone at a page's foot at 22, 23, 55 and 56.
 
-Test: `tests/erp_statement_pdf_test.php`.
+Tests: `tests/erp_statement_pdf_test.php`, `tests/erp_statement_fold_test.php`.
 
 Related: docs/memory/erp/erp-statement-pdf.md, docs/memory/erp/erp-held-deposit-readers.md, docs/memory/erp/erp-reconciliation-letter.md

@@ -72,7 +72,7 @@ function test_erp_statement_pdf_own_currency_rows()
 
 // The rows a sheet has room for: the total owed and the deposits' line stay,
 // whatever is left out on either side of them.
-function test_erp_statement_pdf_fold()
+function test_erp_statement_fold()
 {
 	$rows = function ($before, $deposits, $headings = 1) {
 		$rows = array();
@@ -82,7 +82,7 @@ function test_erp_statement_pdf_fold()
 		return $rows;
 	};
 	$fold = function (array $rows, $max) {
-		$fold = erp_statement_pdf_fold($rows, $max, 'running');
+		$fold = erp_statement_fold($rows, $max, 'running');
 		return array(implode(' ', array_map(function ($row) { return (!empty($row['heading']) ? 'h' : '') . $row['running']; }, $fold['rows'])), $fold['folded'], $fold['folded_deposits'], $fold['opening']);
 	};
 
