@@ -1121,6 +1121,7 @@
     "Registered by {var:1}": "{var:1} tarafından kaydedildi",
     "Registered company name of the carrier, printed on e-archive invoices for internet sales": "Taşıyıcının ticari unvanı; internet satışlarının e-arşiv faturalarına yazılır",
     "Registered for E-Invoice": "E-Fatura Mükellefi",
+    "Registered for a provincial sales tax? Add it to that province's zone: {var:1}.": "Bir eyaletin satış vergisine kayıtlıysanız o vergiyi eyaletin bölgesine ekleyiniz: {var:1}.",
     "Registered for e-Delivery notes as well.": "e-İrsaliye mükellefi de.",
     "Registered for public works": "Kamu işleri için kayıtlı",
     "Registered in three steps": "Üç adımda kayıt",

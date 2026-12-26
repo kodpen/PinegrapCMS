@@ -16117,6 +16117,7 @@
     "the 3D Secure verification could not be made": "3D Secure doğrulaması yapılamadı",
     "the Claude connection of the workspace was changed": "çalışma alanının Claude bağlantısı değiştirildi",
     "the Distance Sales Contract": "Mesafeli Satış Sözleşmesini",
+    "the GST or HST of each province": "her eyaletin GST ya da HST vergisi",
     "the GitHub repository {var:1} was linked to the channel #{var:2}": "{var:1} GitHub deposu #{var:2} kanalına bağlandı",
     "the HTML of {var:1} Page Design Studio pages was rebuilt": "{var:1} Sayfa Tasarım Stüdyosu sayfasının HTML'i yeniden oluşturuldu",
     "the Hostname fails the licence check": "Sunucu Adı lisans denetiminden geçmiyor",
