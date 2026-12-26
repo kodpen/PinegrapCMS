@@ -9942,6 +9942,8 @@ const StyleDesigner = (function () {
             }
         }
 
+        _sdDotsSoon();
+
         // 2. Toolbar button — even when called from the Themes panel or the
         //    canvas, the toolbar button's UI must follow the mode (so the
         //    user sees the same state from every surface).
@@ -32819,8 +32821,7 @@ const StyleDesigner = (function () {
         var swatch = '';
         Array.prototype.forEach.call(row.querySelectorAll('.sd-cp-option'), function (o) {
             if (o.getAttribute('data-val') !== v) return;
-            var d = o.querySelector('.sd-color-preview');
-            if (d) swatch = Array.prototype.filter.call(d.classList, function (c) { return c !== 'sd-color-preview'; }).join(' ');
+            swatch = _sdDotOf(o.querySelector('.sd-color-preview'));
         });
         return { text: String(text).replace(/\s+/g, ' ').trim(), mixed: false, swatch: swatch };
     }
@@ -32858,7 +32859,7 @@ const StyleDesigner = (function () {
             return '<button type="button" class="sd-quick-card" data-sd-quick="' + esc(q.key) + '" title="' + esc(q.label + ': ' + v.text) + '">' +
                 '<span class="sd-quick-cap">' + esc(q.label) + '</span>' +
                 '<b class="sd-quick-v' + (v.mixed ? ' sd-mixed' : '') + '">' +
-                    (v.swatch ? '<span class="sd-color-preview ' + esc(v.swatch) + '" aria-hidden="true"></span>' : '') +
+                    (v.swatch ? _sdDotHtml(v.swatch) : '') +
                     '<span class="sd-quick-t">' + esc(v.text) + '</span></b>' +
             '</button>';
         }).join('');
@@ -43292,15 +43293,12 @@ const StyleDesigner = (function () {
         }
         var cp = c.closest('.sd-cp');
         if (!cp) return;
-        var dots = info.present.slice(0, 2).map(function (v) {
-            var b = Array.prototype.filter.call(cp.querySelectorAll('.sd-cp-option'), function (x) { return x.getAttribute('data-val') === v; })[0];
-            var d = b ? b.querySelector('.sd-color-preview') : null;
-            return d ? Array.prototype.filter.call(d.classList, function (k) { return k !== 'sd-color-preview'; }).join(' ') : 'sd-color-preview-none';
-        });
         var sw = cp.querySelector('.sd-cp-trigger .sd-color-preview');
         if (sw) {
             sw.className = 'sd-color-preview sd-color-split';
-            sw.innerHTML = dots.map(function (d) { return '<span class="' + esc(d) + '"></span>'; }).join('');
+            sw.removeAttribute('data-sd-col');
+            sw.removeAttribute('style');
+            sw.innerHTML = info.present.slice(0, 2).map(function (v) { return _sdDotHtml(v, 'sd-color-half'); }).join('');
         }
         var lab = cp.querySelector('.sd-cp-label');
         if (lab) { lab.textContent = MIXED; lab.classList.add('sd-mixed'); }
@@ -43424,32 +43422,7 @@ const StyleDesigner = (function () {
             });
         });
 
-        // ── Color picker (sd-cp) — proxies clicks into the hidden data-stylegroup select ──
-        panel.querySelectorAll('.sd-cp').forEach(function(cpWrap) {
-            var trigger   = cpWrap.querySelector('.sd-cp-trigger');
-            var menu      = cpWrap.querySelector('.sd-cp-menu');
-            var hiddenSel = cpWrap.querySelector('.sd-cp-select');
-            if (!trigger || !menu || !hiddenSel) return;
-
-            trigger.addEventListener('click', function(e) {
-                e.stopPropagation();
-                var wasOpen = !menu.hidden;
-                panel.querySelectorAll('.sd-cp-menu').forEach(function(m) { m.hidden = true; });
-                if (!wasOpen) {
-                    menu.hidden = false;
-                    var active = menu.querySelector('.sd-cp-opt-active');
-                    if (active) active.scrollIntoView({ block: 'nearest' });
-                }
-            });
-
-            menu.querySelectorAll('.sd-cp-option').forEach(function(opt) {
-                opt.addEventListener('click', function(e) {
-                    e.stopPropagation();
-                    hiddenSel.value = this.getAttribute('data-val') || '';
-                    hiddenSel.dispatchEvent(new Event('change', { bubbles: true }));
-                });
-            });
-        });
+        _sdCpBind(panel);
 
         // ── Every control that writes: its value goes to every element. A
         //    length that is not valid is not written (_sdLenCheck()). ──
@@ -45214,7 +45187,7 @@ const StyleDesigner = (function () {
         return t.content;
     }
 
-    // A changed row's value for a summary: a colour's name and dot class,
+    // A changed row's value for a summary: a colour's name and class,
     // a select's chosen option, a field's text, a switch's own label;
     // `mixed` when its values differ across several elements (_sdMcMark()).
     function _sdChgRowOf(lbl) {
@@ -45227,7 +45200,7 @@ const StyleDesigner = (function () {
             var dot = cp.querySelector('.sd-cp-trigger .sd-color-preview');
             var lab = cp.querySelector('.sd-cp-label');
             out.text = lab ? lab.textContent : '';
-            out.swatch = dot ? Array.prototype.filter.call(dot.classList, function (c) { return c !== 'sd-color-preview'; }).join(' ') : '';
+            out.swatch = dot ? _sdDotOf(dot) : '';
             return out;
         }
         var ctrl = row.querySelector('select, input:not([type="hidden"]), textarea');
@@ -67659,6 +67632,203 @@ const StyleDesigner = (function () {
         _sdPartCall('variables', btn.hasAttribute('data-sd-var-detach') ? 'detach' : 'pick', [_sdVarsPickHost(ctl, selectedNode)]).catch(_sdPartFailed);
     }
 
+    // ── The colours the page takes ──
+    // A swatch names its utility class (data-sd-col) and gets its colour
+    // from the page's own document, so it follows the page's Bootstrap, the
+    // design's theme, the dark view and a block's own colour mode. The
+    // panel's stylesheet has classes of the same names with other colours.
+
+    // The colours of the utility classes `list` (text-*, bg-*, border-*) at
+    // the element `at` of a page, as { class: css colour }: '' for a class
+    // the page's stylesheets do not have. The classes are read together on
+    // one hidden element, taken out before the page draws again; it carries
+    // the drop zones' class, which the canvas observers skip.
+    function _sdPageColours(list, at) {
+        var out = {};
+        var doc = at ? at.ownerDocument : null;
+        var win = doc ? doc.defaultView : null;
+        if (!win || !list.length) return out;
+        // These elements hold no other element.
+        if (/^(img|input|textarea|select|br|hr|iframe|video|audio|canvas|svg|object|embed)$/i.test(at.tagName) && at.parentElement) at = at.parentElement;
+        var host = doc.createElement('div');
+        host.className = 'sd-dz';
+        host.setAttribute('aria-hidden', 'true');
+        host.style.setProperty('display', 'none', 'important');
+        // The colour a child without a class of its own inherits.
+        host.style.setProperty('color', 'rgb(1, 2, 3)', 'important');
+        [''].concat(list).forEach(function (c) {
+            var el = doc.createElement('div');
+            if (c) el.className = c;
+            host.appendChild(el);
+        });
+        at.appendChild(host);
+        try {
+            var read = function (el) {
+                var cs = win.getComputedStyle(el);
+                return { text: cs.color, bg: cs.backgroundColor, border: cs.borderTopColor };
+            };
+            var plain = read(host.children[0]);
+            list.forEach(function (c, i) {
+                var kind = c.split('-')[0];
+                var v = read(host.children[i + 1])[kind] || '';
+                out[c] = v === plain[kind] && c !== 'bg-transparent' ? '' : v;
+            });
+        } finally {
+            host.remove();
+            // An observer told of the removal finds no class to read.
+            host.textContent = '';
+        }
+        return out;
+    }
+
+    // Where the colours are read: the selected element, else the page's body.
+    function _sdDotPlace() {
+        return _selectedCanvasEl() || (canvasDoc ? canvasDoc.body : null);
+    }
+
+    // A swatch: `col` is a utility class; '' or 'none' draws the stripes.
+    // It is painted once the drawing it belongs to is in the panel.
+    function _sdDotHtml(col, cls) {
+        var none = !col || col === 'none';
+        if (!none) _sdDotsSoon();
+        return '<span class="' + (cls || 'sd-color-preview') + (none ? ' sd-color-preview-none' : '') + '"' +
+            (none ? '' : ' data-sd-col="' + esc(col) + '"') + ' aria-hidden="true"></span>';
+    }
+
+    // What _sdDotHtml() was given for the swatch `el`.
+    function _sdDotOf(el) {
+        return (el && el.getAttribute('data-sd-col')) || 'none';
+    }
+
+    // Paints the swatches with one read of the page; returns the colours.
+    function _sdDotsPaint(dots) {
+        dots = Array.prototype.slice.call(dots);
+        var list = dots.map(_sdDotOf).filter(function (c, i, all) { return all.indexOf(c) === i; });
+        var got = _sdPageColours(list, _sdDotPlace());
+        dots.forEach(function (d) {
+            var v = got[_sdDotOf(d)];
+            if (v === undefined) return;
+            d.style.setProperty('--sd-dot', v || 'transparent');
+        });
+        return got;
+    }
+
+    // The panel's swatches in sight, painted once after the running script:
+    // a shut list is painted when it opens.
+    var _sdDotsDue = false;
+    function _sdDotsSoon() {
+        if (_sdDotsDue) return;
+        _sdDotsDue = true;
+        Promise.resolve().then(function () {
+            _sdDotsDue = false;
+            var panel = document.getElementById('sd-properties');
+            if (!panel) return;
+            var dots = Array.prototype.filter.call(panel.querySelectorAll('[data-sd-col]'), function (d) { return !d.closest('.sd-cp-menu[hidden]'); });
+            if (dots.length) _sdDotsPaint(dots);
+        });
+    }
+    document.addEventListener('pg-design-theme-change', _sdDotsSoon);
+
+    // A colour's name in the list.
+    function _sdColourName(c) {
+        var names = {
+            'primary': _sdT('Primary'), 'secondary': _sdT('Secondary'), 'success': _sdT('Success'), 'danger': _sdT('Danger'),
+            'warning': _sdT('Warning'), 'info': _sdT('Info'), 'light': _sdT('Light'), 'dark': _sdT('Dark'),
+            'white': _sdT('White'), 'black': _sdT('Black color'), 'muted': _sdT('Muted color'), 'transparent': _sdT('Transparent'),
+            'body': _sdT('Body'), 'body-secondary': _sdT('Body Secondary'), 'body-tertiary': _sdT('Body Tertiary'), 'body-emphasis': _sdT('Body Emphasis'),
+            'primary-emphasis': _sdT('Primary Emphasis'), 'secondary-emphasis': _sdT('Secondary Emphasis'), 'success-emphasis': _sdT('Success Emphasis'),
+            'danger-emphasis': _sdT('Danger Emphasis'), 'warning-emphasis': _sdT('Warning Emphasis'), 'info-emphasis': _sdT('Info Emphasis'),
+            'light-emphasis': _sdT('Light Emphasis'), 'dark-emphasis': _sdT('Dark Emphasis'),
+            'primary-subtle': _sdT('Primary Subtle'), 'secondary-subtle': _sdT('Secondary Subtle'), 'success-subtle': _sdT('Success Subtle'),
+            'danger-subtle': _sdT('Danger Subtle'), 'warning-subtle': _sdT('Warning Subtle'), 'info-subtle': _sdT('Info Subtle'),
+            'light-subtle': _sdT('Light Subtle'), 'dark-subtle': _sdT('Dark Subtle')
+        };
+        return names[c] || c;
+    }
+
+    // The heading of the group whose first colour is `c`.
+    function _sdColourGroup(c) {
+        if (/^body/.test(c)) return _sdT('Body');
+        if (/-emphasis$/.test(c)) return _sdT('Emphasis');
+        if (/-subtle$/.test(c)) return _sdT('Subtle');
+        return _sdT('Core');
+    }
+
+    // Closes the colour lists of the panel.
+    function _sdCpShut() {
+        document.querySelectorAll('#sd-properties .sd-cp-menu:not([hidden])').forEach(function (m) {
+            m.hidden = true;
+            var t = m.parentNode.querySelector('.sd-cp-trigger');
+            if (t) t.setAttribute('aria-expanded', 'false');
+        });
+    }
+
+    // Opens a colour list: its swatches are read from the page together. A
+    // colour the page does not have is left out, unless it is the chosen one.
+    function _sdCpOpen(wrap) {
+        var menu = wrap.querySelector('.sd-cp-menu');
+        _sdCpShut();
+        var got = _sdDotsPaint(menu.querySelectorAll('[data-sd-col]'));
+        var any = Object.keys(got).some(function (c) { return got[c]; });
+        menu.querySelectorAll('.sd-cp-option').forEach(function (o) {
+            var v = o.getAttribute('data-val');
+            o.hidden = any && !!v && !got[v] && !o.classList.contains('sd-cp-opt-active');
+        });
+        menu.querySelectorAll('.sd-cp-grp').forEach(function (g) { g.hidden = !g.querySelector('.sd-cp-option:not([hidden])'); });
+        menu.hidden = false;
+        wrap.querySelector('.sd-cp-trigger').setAttribute('aria-expanded', 'true');
+        var on = menu.querySelector('.sd-cp-opt-active');
+        if (on) on.scrollIntoView({ block: 'nearest' });
+    }
+
+    // Binds the colour lists under `root`: the trigger opens and closes its
+    // list, a choice goes through the hidden select, which writes the class.
+    // The arrow keys, Home and End walk the list.
+    function _sdCpBind(root) {
+        if (!root) return;
+        root.querySelectorAll('.sd-cp').forEach(function (wrap) {
+            var trigger = wrap.querySelector('.sd-cp-trigger');
+            var menu = wrap.querySelector('.sd-cp-menu');
+            var sel = wrap.querySelector('.sd-cp-select');
+            if (!trigger || !menu || !sel) return;
+            function focusIn() {
+                var o = menu.querySelector('.sd-cp-opt-active') || menu.querySelector('.sd-cp-option');
+                if (o) o.focus();
+            }
+            trigger.addEventListener('click', function (e) {
+                e.stopPropagation();
+                if (!menu.hidden) { _sdCpShut(); return; }
+                _sdCpOpen(wrap);
+                // Enter or Space on the button: a click without a pointer.
+                if (e.detail === 0) focusIn();
+            });
+            trigger.addEventListener('keydown', function (e) {
+                if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+                e.preventDefault();
+                e.stopPropagation();
+                if (menu.hidden) _sdCpOpen(wrap);
+                focusIn();
+            });
+            menu.addEventListener('keydown', function (e) {
+                if (e.key === 'Tab') { _sdCpShut(); trigger.focus(); return; }
+                if (['ArrowDown', 'ArrowUp', 'Home', 'End'].indexOf(e.key) === -1) return;
+                e.preventDefault();
+                e.stopPropagation();
+                var all = Array.prototype.slice.call(menu.querySelectorAll('.sd-cp-option:not([hidden])'));
+                var i = all.indexOf(document.activeElement);
+                i = e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : Math.max(0, Math.min(all.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
+                if (all[i]) all[i].focus();
+            });
+            menu.querySelectorAll('.sd-cp-option').forEach(function (opt) {
+                opt.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    sel.value = opt.getAttribute('data-val') || '';
+                    sel.dispatchEvent(new Event('change', { bubbles: true }));
+                });
+            });
+        });
+    }
+
     /**
      * Color picker rendered as a custom dropdown (trigger + menu) so each option can show a
      * colored dot to the LEFT of the color name — something a native <select><option> can't do
@@ -67668,7 +67838,7 @@ const StyleDesigner = (function () {
      *  - A hidden <select data-stylegroup="..."> carries the existing change/mark/reset plumbing
      *    (see the handler at "Style Group Changes" — line ~6247). This way markModifiedProps,
      *    the reset-label click path, and data-stylegroup mutex cleanup keep working unchanged.
-     *  - The visible .sd-cp-trigger button mirrors .form-select-sm look (compact height, chevron).
+     *  - The visible .sd-cp-trigger button looks like the panel's selects (height, border, chevron).
      *  - The .sd-cp-menu is a positioned panel of .sd-cp-option buttons — each with a dot + name.
      *  - Clicking an option sets the hidden <select>'s value and dispatches 'change' — the stylegroup
      *    handler picks it up, mutates cssClass, and re-renders the panel (which destroys the menu).
@@ -67688,28 +67858,6 @@ const StyleDesigner = (function () {
         var current = cls.split(/\s+/).filter(function(c) { return _cpColorSet[c] === 1; }).pop() || '';
         var currentColor = current ? current.substring(prefix.length) : '';
 
-        // For contextual colors that have no direct bg-* utility, pick a visually close one for the preview.
-        var bgVisualMap = {
-            'muted'              : 'secondary',
-            'body-emphasis'      : 'dark',
-            'primary-emphasis'   : 'primary',
-            'secondary-emphasis' : 'secondary',
-            'success-emphasis'   : 'success',
-            'danger-emphasis'    : 'danger',
-            'warning-emphasis'   : 'warning',
-            'info-emphasis'      : 'info',
-            'light-emphasis'     : 'light',
-            'dark-emphasis'      : 'dark'
-        };
-
-        // Group labels per prefix — indexed by '|' position in the `colors` array.
-        var groupLabels = {
-            'text-'   : [_sdT('Core'), _sdT('Body'), _sdT('Emphasis')],
-            'bg-'     : [_sdT('Core'), _sdT('Body'), _sdT('Subtle')],
-            'border-' : [_sdT('Core'), _sdT('Subtle')]
-        };
-        var labels = groupLabels[prefix] || [_sdT('Colors')];
-
         // Split colors into groups at each '|'. First entry is typically '' (skipped; rendered as "None").
         var groups = [[]];
         colors.forEach(function(c) {
@@ -67721,50 +67869,42 @@ const StyleDesigner = (function () {
         var classes = [];
         colors.forEach(function(c) { if (c && c !== '|') classes.push(prefix + c); });
 
-        // Kebab → Title Case: 'primary-subtle' → 'Primary Subtle'.
-        function titleCase(s) {
-            return s.replace(/-/g, ' ').replace(/\b\w/g, function(ch) { return ch.toUpperCase(); });
-        }
-        // Preview dot class for a given bare color name (e.g. 'primary' → 'bg-primary').
-        function dotCls(color) {
-            if (!color) return 'sd-color-preview-none';
-            return 'bg-' + (bgVisualMap[color] || color);
-        }
-
-        var currentLabel = currentColor ? titleCase(currentColor) : esc(_sdT('None'));
+        var none = esc(_sdT('None'));
+        function nameOf(c) { return esc(_sdColourName(c)); }
 
         var h = '<div class="sd-cp">';
         // Hidden <select> — plumbs into all existing data-stylegroup handlers (change, mark, reset).
         h += '<select class="sd-cp-select d-none" data-stylegroup="' + classes.join(',') + '" tabindex="-1" aria-hidden="true">';
-        h += '<option value=""' + (current === '' ? ' selected' : '') + '>' + esc(_sdT('None')) + '</option>';
+        h += '<option value=""' + (current === '' ? ' selected' : '') + '>' + none + '</option>';
         groups.forEach(function(g) {
             g.filter(function(c) { return c; }).forEach(function(c) {
                 var val = prefix + c;
-                h += '<option value="' + val + '"' + (val === current ? ' selected' : '') + '>' + titleCase(c) + '</option>';
+                h += '<option value="' + val + '"' + (val === current ? ' selected' : '') + '>' + nameOf(c) + '</option>';
             });
         });
         h += '</select>';
 
         // Visible trigger — shows the current selection's dot + name.
-        h += '<button type="button" class="sd-cp-trigger form-control form-control-sm" aria-haspopup="listbox">';
-        h += '<span class="sd-color-preview ' + dotCls(currentColor) + '"></span>';
-        h += '<span class="sd-cp-label">' + currentLabel + '</span>';
+        h += '<button type="button" class="sd-cp-trigger form-control form-control-sm" aria-haspopup="listbox" aria-expanded="false">';
+        h += _sdDotHtml(current);
+        h += '<span class="sd-cp-label">' + (currentColor ? nameOf(currentColor) : none) + '</span>';
         h += '</button>';
 
         // Dropdown menu — each option: dot + name.
         h += '<div class="sd-cp-menu" role="listbox" hidden>';
-        h += '<button type="button" class="sd-cp-option' + (current === '' ? ' sd-cp-opt-active' : '') + '" data-val="" role="option">';
-        h += '<span class="sd-color-preview sd-color-preview-none"></span><span class="sd-cp-opt-lbl">' + esc(_sdT('None')) + '</span></button>';
-        groups.forEach(function(g, i) {
+        function option(val, name) {
+            var on = val === current;
+            return '<button type="button" class="sd-cp-option' + (on ? ' sd-cp-opt-active' : '') + '" data-val="' + val + '" role="option" aria-selected="' + on + '" tabindex="-1">' +
+                _sdDotHtml(val) + '<span class="sd-cp-opt-lbl">' + name + '</span></button>';
+        }
+        h += option('', none);
+        groups.forEach(function(g) {
             var items = g.filter(function(c) { return c; });
             if (!items.length) return;
-            h += '<div class="sd-cp-grp-lbl">' + (labels[i] || esc(_sdT('Other'))) + '</div>';
-            items.forEach(function(c) {
-                var val = prefix + c;
-                h += '<button type="button" class="sd-cp-option' + (val === current ? ' sd-cp-opt-active' : '') + '" data-val="' + val + '" role="option">';
-                h += '<span class="sd-color-preview ' + dotCls(c) + '"></span>';
-                h += '<span class="sd-cp-opt-lbl">' + titleCase(c) + '</span></button>';
-            });
+            h += '<div class="sd-cp-grp" role="group" aria-label="' + esc(_sdColourGroup(items[0])) + '">';
+            h += '<div class="sd-cp-grp-lbl" aria-hidden="true">' + esc(_sdColourGroup(items[0])) + '</div>';
+            items.forEach(function(c) { h += option(prefix + c, nameOf(c)); });
+            h += '</div>';
         });
         h += '</div>';
         h += '</div>';
@@ -70222,38 +70362,7 @@ const StyleDesigner = (function () {
             });
         });
 
-        // Color picker custom dropdown — trigger toggle + option select.
-        // The hidden <select data-stylegroup> does the real work (change handler above) — we just
-        // proxy clicks on the pretty menu into value-set + 'change' dispatch.
-        document.querySelectorAll('#sd-properties .sd-cp').forEach(function(wrap) {
-            var trigger = wrap.querySelector('.sd-cp-trigger');
-            var menu    = wrap.querySelector('.sd-cp-menu');
-            var sel     = wrap.querySelector('.sd-cp-select');
-            if (!trigger || !menu || !sel) return;
-
-            trigger.addEventListener('click', function(e) {
-                e.stopPropagation();
-                var wasOpen = !menu.hidden;
-                // Close every other open color menu first — only one can be open at a time.
-                document.querySelectorAll('#sd-properties .sd-cp-menu').forEach(function(m) { m.hidden = true; });
-                if (!wasOpen) {
-                    menu.hidden = false;
-                    // Bring the currently selected option into view for quick re-pick.
-                    var active = menu.querySelector('.sd-cp-opt-active');
-                    if (active) active.scrollIntoView({ block: 'nearest' });
-                }
-            });
-
-            menu.querySelectorAll('.sd-cp-option').forEach(function(opt) {
-                opt.addEventListener('click', function(e) {
-                    e.stopPropagation();
-                    sel.value = this.dataset.val;
-                    // data-stylegroup change handler will mutate cssClass and re-render — which
-                    // destroys this menu, so we don't need to close it manually.
-                    sel.dispatchEvent(new Event('change', { bubbles: true }));
-                });
-            });
-        });
+        _sdCpBind(document.getElementById('sd-properties'));
 
         // Alignment icon button group — proxy clicks to the hidden data-stylegroup select
         document.querySelectorAll('#sd-properties .sd-align-btn').forEach(function(btn) {
@@ -70271,15 +70380,13 @@ const StyleDesigner = (function () {
         // re-renders of bindPropEvents don't stack duplicate listeners).
         if (!document._sdCpOutsideBound) {
             document._sdCpOutsideBound = true;
-            document.addEventListener('click', function() {
-                document.querySelectorAll('#sd-properties .sd-cp-menu:not([hidden])').forEach(function(m) { m.hidden = true; });
-            });
+            document.addEventListener('click', function() { _sdCpShut(); });
             document.addEventListener('keydown', function(e) {
                 if (e.key !== 'Escape') return;
                 var open = document.querySelector('#sd-properties .sd-cp-menu:not([hidden])');
                 if (!open) return;
                 var trig = open.contains(document.activeElement) ? open.parentNode.querySelector('.sd-cp-trigger') : null;
-                open.hidden = true;
+                _sdCpShut();
                 if (trig) trig.focus();
                 e.stopPropagation();
             });
@@ -75077,7 +75184,7 @@ const StyleDesigner = (function () {
     }
 
     // A section's head from its rows, each { changed, text, swatch, mixed }
-    // (the swatch is a colour dot's class, '' for none; mixed when the
+    // (the swatch is what _sdDotHtml() draws, '' for no dot; mixed when the
     // selected elements hold different values): `count` its changed rows;
     // the summary is the first changed row's 'mixed', else its colour with
     // its name ('color'), else its value ('value'), 'none' when that value
@@ -75144,7 +75251,7 @@ const StyleDesigner = (function () {
             // A word of the panel given whole ("not bound", "multiple").
             inner = '<span class="sd-sect-sum-txt sd-sect-sum-whole">' + esc(sum.kind === 'mixed' ? _sdT('multiple') : sum.text) + '</span>';
         } else if (sum.kind === 'color') {
-            inner = '<span class="sd-color-preview ' + esc(sum.swatch) + '" aria-hidden="true"></span>' +
+            inner = _sdDotHtml(sum.swatch) +
                 '<span class="sd-sect-sum-txt">' + esc(sum.text) + '</span>';
         } else if (sum.kind === 'value') {
             inner = '<span class="sd-sect-sum-txt">' + esc(sum.text) + '</span>';
@@ -113592,6 +113699,7 @@ const StyleDesigner = (function () {
             _sdDecodeEntities: _sdDecodeEntities,
             _sdDocLang: _sdDocLang,
             _sdDockSetOpen: _sdDockSetOpen,
+            _sdDotHtml: _sdDotHtml,
             _sdEaseHtml: _sdEaseHtml,
             _sdEaseWire: _sdEaseWire,
             _sdEditRun: _sdEditRun,
