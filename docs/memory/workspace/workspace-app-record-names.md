@@ -9,7 +9,7 @@ description: An application reads a record's name in any Workspace answer (tags,
 
 ## How does a text follow it?
 - The reader carries the scopes: `ws_viewer_scoped($viewer, $scopes)` puts `record_scopes` on it, and `ws_refs_resolve()` ends by them, so every text made with that reader follows. A person's reader has no such key and nothing changes for them.
-- `ws_api_viewer()` is such a reader (confirmed 1, 2026-12-25). A person an API route reads for (the asker of a request, a channel's asker) goes through `ws_api_reader()`; an agent's brief through the key's scopes; a webhook (`workspace.app.mentioned`, `workspace.app.command`) and an agent's answered question through `ws_viewer_of_app()`.
+- `ws_api_viewer()` is such a reader (confirmed 2, 2026-12-26). A person an API route reads for (the asker of a request, a channel's asker) goes through `ws_api_reader()`; an agent's brief through the key's scopes; a webhook (`workspace.app.mentioned`, `workspace.app.command`) and an agent's answered question through `ws_viewer_of_app()`.
 - A new API read uses `ws_api_viewer()` or `ws_api_reader()`, never `ws_viewer()` alone.
 
 ## And a decision, which holds names as words?

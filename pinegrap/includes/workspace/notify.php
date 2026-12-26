@@ -837,12 +837,13 @@ function ws_inbox_describe($viewer, $row)
         case 'scheduled_notice':
             $notice = function_exists('ws_scheduled_notice') ? ws_scheduled_notice((int) ($row['id'] ?? 0)) : null;
             $readable = $notice && ((int) $notice['channel_id'] > 0) && ((int) $notice['message_id'] > 0) && ws_can_read_channel($viewer, ws_channel((int) $notice['channel_id']));
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notice_words.php');
 
             return array(
                 // A flow's box writes a notice of no action (its text names the
                 // flow).
                 'title' => $notice ? (($notice['name'] !== null) ? (string) $notice['name'] : lang('Flow')) : lang('Scheduled action'),
-                'body'  => $notice ? (string) $notice['text'] : '',
+                'body'  => $notice ? ws_notice_words($viewer, $notice['text']) : '',
                 // With the Workspace off a flow's notice says all it has to
                 // say in the bell and opens nothing: workspace.php is shut.
                 'url'   => !ws_enabled() ? '' : $base . ($readable ? 'workspace.php?channel=' . (int) $notice['channel_id'] . '&message=' . (int) $notice['message_id'] : 'workspace.php'),
@@ -856,7 +857,9 @@ function ws_inbox_describe($viewer, $row)
         case 'flow_finished':
             $notice = function_exists('ws_scheduled_notice') ? ws_scheduled_notice((int) ($row['id'] ?? 0)) : null;
 
-            return array('body' => $notice ? (string) $notice['text'] : '')
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notice_words.php');
+
+            return array('body' => $notice ? ws_notice_run_words($viewer, $notice['text']) : '')
                 + (ws_inbox_flow_missed((int) ($row['id'] ?? 0)) ? ws_inbox_flow_missed_line($base) : ws_inbox_flow_run_line(ws_inbox_flow_run((int) ($row['id'] ?? 0)), $base));
 
         // A flow was shared with the person (flow_shares.php): the sentence
