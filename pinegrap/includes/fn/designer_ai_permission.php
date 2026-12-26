@@ -217,7 +217,7 @@ function pg_design_ai_model_entry($agent, $row, $app)
     $problem = '';
 
     if (!$app) {
-        $problem = lang('It has no application to write through: choose one on its card.');
+        $problem = lang('It has no application to write through: open it in Site Settings and save it, and one is made.');
     } elseif ((string) $app['status'] !== 'active') {
         $problem = lang('The application it writes through is not active.');
     } elseif (!empty($lacking)) {

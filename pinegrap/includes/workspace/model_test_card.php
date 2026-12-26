@@ -25,9 +25,63 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_jobs.php');
 define('WS_MODEL_TEST_TOKENS', 30000);
 
 /**
+ * Every model assistant's monthly token limit and, where it has one, its
+ * tokens of this month: read once for a pane that draws all of them.
+ *
+ * @param array[] $agents ws_agents_list()
+ * @return array[] agent id => limit, tokens
+ */
+function ws_model_test_months($agents)
+{
+    $months = array();
+
+    foreach ($agents as $agent) {
+        if ($agent['kind'] === 'model') {
+            $months[(int) $agent['id']] = array('limit' => 0, 'tokens' => 0);
+        }
+    }
+
+    if (empty($months) || !ws_agent_token_limit_ready()) {
+        return $months;
+    }
+
+    $values = array();
+
+    foreach ((array) db_items("SELECT id, token_limit FROM ws_agents WHERE kind = 'model' AND token_limit > 0") as $row) {
+        if (isset($months[(int) $row['id']])) {
+            $months[(int) $row['id']]['limit'] = (int) $row['token_limit'];
+            $values[(int) $row['id']] = 'model:' . (int) $row['id'];
+        }
+    }
+
+    if (empty($values) || !ws_ai_tokens_ready()) {
+        return $months;
+    }
+
+    $start = ws_agent_month_start(time());
+    pg_config_text_ahead(array_map(function ($id) {
+        return 'ws_model_test_spent_' . $id;
+    }, array_keys($values)));
+
+    foreach (array_keys($values) as $id) {
+        $months[$id]['tokens'] = ws_agent_test_tokens(pg_config_text('ws_model_test_spent_' . $id), $start);
+    }
+
+    $rows = db_items("SELECT agent, SUM(tokens_in + tokens_out) AS tokens FROM ws_ai_requests
+        WHERE agent IN ('" . implode("','", $values) . "') AND created_at >= '" . $start . "' GROUP BY agent");
+
+    foreach ((array) $rows as $row) {
+        $months[(int) substr($row['agent'], 6)]['tokens'] += (int) $row['tokens'];
+    }
+
+    return $months;
+}
+
+/**
  * The card.
  *
- * @param array      $agent   the raw row or ws_agent_shape()
+ * @param array      $agent   the raw row or ws_agent_shape(); month: its part
+ *                            of ws_model_test_months(), read here without one
  * @param bool       $admin   may the person run it?
  * @param array|null $run     the run under way (ws_model_test_run_read())
  * @param string     $message why the last run ended without a result
@@ -80,6 +134,14 @@ function ws_model_test_card($agent, $admin, $run = null, $message = '')
         }
     } elseif (!$run && $changed) {
         $says[] = lang('Its service, model or address was changed after its test. Until the test is passed again it answers in channels alone.');
+    }
+
+    if (!$run && $admin && ws_agent_token_limit_ready()) {
+        $limit = $agent['month']['limit'] ?? ws_agent_token_limit((int) $agent['id']);
+
+        if (($limit > 0) && ws_agent_token_limit_reached($agent['month']['tokens'] ?? ws_agent_month_tokens((int) $agent['id']), $limit)) {
+            $says[] = lang('This month\'s token limit is reached: the test still runs, and what it spends is counted over it.');
+        }
     }
 
     if (!$admin) {
