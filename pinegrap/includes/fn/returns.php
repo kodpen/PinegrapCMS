@@ -5583,8 +5583,8 @@ function pg_return_refund_estimate_whole($lines, $quantities, $discount, $step, 
  *
  * @param int  $order_id
  * @param int  $return_id  the return left out, 0 for none
- * @param bool $paid       only the returns that paid money: one marked
- *                         refunded with 0 was paid back on the order screen,
+ * @param bool $paid       only the returns that paid money or an exchange
+ *                         order: another marked refunded with 0 was paid back on the order screen,
  *                         which keeps its own note of the lines
  * @return array order item id => quantity
  */
@@ -5596,13 +5596,15 @@ function pg_return_refunded_quantities($order_id, $return_id, $paid = false)
         return $given;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+
     foreach ((array) db_items(
         "SELECT order_return_items.order_item_id, SUM(order_return_items.quantity) AS quantity
         FROM order_returns
         JOIN order_return_items ON order_return_items.return_id = order_returns.id
         WHERE (order_returns.order_id = '" . (int) $order_id . "')
             AND (order_returns.id != '" . (int) $return_id . "')
-            AND (order_returns.refunded_at > 0)" . ($paid ? " AND (order_returns.refund_amount > 0)" : "") . "
+            AND (order_returns.refunded_at > 0)" . ($paid ? " AND NOT " . pg_return_only_recorded_sql() : "") . "
         GROUP BY order_return_items.order_item_id") as $row) {
         $given[(int) $row['order_item_id']] = (int) $row['quantity'];
     }

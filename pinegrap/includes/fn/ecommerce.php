@@ -7934,6 +7934,7 @@ function pg_offer_customer_conditions_met($offer_id)
     }
     $user_id = (!pg_offer_guest_view() && defined('USER_ID') && USER_ID) ? (int) USER_ID : 0;
     $met = true;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
     foreach ($conditions as $condition) {
         switch ($condition['type']) {
             case 'new customer':
@@ -7946,7 +7947,7 @@ function pg_offer_customer_conditions_met($offer_id)
 
                         " . $customer_orders . "
 
-                        AND (orders.status IN ('complete', 'exported'))
+                        AND (orders.status IN ('complete', 'exported'))" . pg_order_own_sale_sql() . "
 
                     LIMIT 1");
                 $registered_recently = false;
@@ -8022,7 +8023,8 @@ function pg_offer_usage_counts($offer_id)
     if (isset($answers[$key])) {
         return $answers[$key];
     }
-    $used = "(orders.status IN ('complete', 'exported'))
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+    $used = "(orders.status IN ('complete', 'exported'))" . pg_order_own_sale_sql() . "
 
         AND (
             (orders.discount_offer_id = '" . e($offer_id) . "')

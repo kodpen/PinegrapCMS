@@ -184,7 +184,8 @@ function pg_customer_quantity_lock(array $names)
 /**
  * The pieces of a product in a customer's placed orders. A cancelled order
  * does not count, and neither does a piece that came back or was refunded on
- * a return. A line an offer gave is not the customer's own.
+ * a return. A line an offer gave is not the customer's own, and goods sent
+ * again are the pieces of the first order.
  *
  * @param string $customer_sql pg_offer_customer_orders_sql(), '' for nobody
  *                             in particular, who has no earlier order
@@ -211,13 +212,15 @@ function pg_customer_quantity_taken($customer_sql, array $line, $days, $order_id
                 AND (order_returns.status NOT IN ('rejected', 'given_back'))), 0)";
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+
     return (int) db_value("SELECT SUM(GREATEST(0, CAST(order_items.quantity AS SIGNED) - CAST(" . $returned . " AS SIGNED)))
         FROM orders
         INNER JOIN order_items ON order_items.order_id = orders.id
         WHERE (order_items.product_id = '" . (int) $line['product_id'] . "')
             AND (orders.status IN ('complete', 'exported'))
             AND (orders.id != '" . (int) $order_id . "')
-            AND (order_items.added_by_offer = 0)" . pg_order_item_active_sql()
+            AND (order_items.added_by_offer = 0)" . pg_order_item_active_sql() . pg_order_gave_sql()
             . (($event_id > 0) ? " AND (order_items.calendar_event_id = '" . $event_id . "') AND (order_items.recurrence_number = '" . (int) ($line['recurrence_number'] ?? 0) . "')" : '')
             . (((int) $days > 0) ? " AND (orders.order_date >= '" . (time() - ((int) $days * 86400)) . "')" : '') . "
             AND " . $customer_sql);
