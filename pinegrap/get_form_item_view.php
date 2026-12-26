@@ -189,6 +189,9 @@ function get_form_item_view($properties) {
             }
         }
         
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_opening.php');
+        $submitted_form = is_array($submitted_form) ? pg_account_opening_record_shown($submitted_form) : $submitted_form;
+
         // assume that the visitor does not have edit access until we find out otherwise
         $edit_access = false;
         
@@ -1335,6 +1338,7 @@ function get_form_item_view($properties) {
                     pg_cf_new_account_link($submitted_form['id']),
                     pg_cf_new_account_for_submitter(),
                     pg_cf_new_account_link_mailed($submitted_form['id']));
+                $output_auto_registration .= pg_account_opening_block(pg_account_opening_form_told($submitted_form['id']), true);
                 
                 $output_buttons = '';
                 
@@ -1408,7 +1412,7 @@ function get_form_item_view($properties) {
                 $auto_registration_set_password_url = $auto_registration ? pg_cf_new_account_link($submitted_form['id']) : '';
                 $auto_registration_password = $auto_registration ? pg_cf_new_account_password_note($auto_registration_set_password_url, $auto_registration_for_submitter, pg_cf_new_account_link_mailed($submitted_form['id'])) : '';
 
-                $output = $output_application_result . render_layout(array(
+                $output = $output_application_result . pg_account_opening_alert(pg_account_opening_form_told($submitted_form['id'])) . render_layout(array(
                     'page_id' => $page_id,
                     'messages' => $liveform->get_messages(),
                     'content' => $output,

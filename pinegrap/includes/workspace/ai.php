@@ -1757,6 +1757,7 @@ function ws_ai_step($row)
     // Only the tools the request's words call for, and load_tools for the
     // rest: every tool's schema is read again at every step.
     $tools = ws_ai_tools_offered($row, $state);
+    $tools = ws_ai_answer_rest_told($tools);
 
     $response = ws_ai_http('POST', '/chat/completions', array(
         'model'       => $model,
@@ -2120,7 +2121,9 @@ function ws_ai_step($row)
             continue;
         }
 
-        // The 3D guide comes whole (WS_CANVAS_AI_GUIDE).
+        // A long answer is cut by its shape, what is left out said
+        // (ai_answer_shapes.php). The 3D guide comes whole (WS_CANVAS_AI_GUIDE).
+        $result = ws_ai_answer_shaped($name, $call['args'], $result);
         $state['messages'][] = ws_ai_tool_message($call['id'], $result, '', ($name === 'read_3d_guide') ? 20000 : 12000);
     }
 
@@ -4439,9 +4442,11 @@ function ws_ai_author_words($kind, $name, $detail = '')
  * @param array $channel
  * @param int   $limit  how many of the latest messages
  * @param string $more  how the reader reads the messages left out
+ * @param string|null $rest read_channel's own answer: '' or the part asked for
+ *                          (ws_ai_answer_channel()); null for a briefing
  * @return string
  */
-function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budget = 0, $more = 'read_channel reads them')
+function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budget = 0, $more = 'read_channel reads them', $rest = null)
 {
     $limit = max(1, min(100, (int) $limit));
     $per = max(100, (int) $per);
@@ -4512,7 +4517,7 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
         }
 
         $text = ws_ai_text($viewer, (string) $row['body'], $refs, $per);
-        $lines[] = $line . ' ' . (isset($heard[(int) $row['file_id']]) ? ws_voice_with_transcript($text, $heard[(int) $row['file_id']], $per) : $text);
+        $lines[(int) $row['id']] = $line . ' ' . (isset($heard[(int) $row['file_id']]) ? ws_voice_with_transcript($text, $heard[(int) $row['file_id']], $per) : $text);
     }
 
     // Within the budget: the newest messages that fit, the rest left to
@@ -4537,21 +4542,15 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
         $lines = array_reverse($kept);
     }
 
-    $out[] = 'Latest messages (oldest first):';
-
-    if ($left_out > 0) {
-        $out[] = '(' . $left_out . ' earlier messages are left out; ' . $more . '.)';
-    }
-
-    $out = array_merge($out, $lines);
-
     // Tasks need tasks:read, as in every other read of an application.
     $tasks = (isset($viewer['record_scopes']) && !ws_change_kind_read('task', $viewer['record_scopes']))
         ? array()
         : ws_tasks_list($viewer, array('scope' => 'channel', 'channel_id' => (int) $channel['id'], 'status' => 'open', 'limit' => ($budget > 0) ? 15 : 30));
 
+    $open = array();
+
     if (!empty($tasks)) {
-        $out[] = 'Open tasks of the channel:';
+        $open[] = 'Open tasks of the channel:';
 
         foreach ($tasks as $brief) {
             $people = array();
@@ -4560,13 +4559,27 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
                 $people[] = $person['name'] . ' <@user:' . (int) $person['id'] . '>';
             }
 
-            $out[] = '- <#task:' . (int) $brief['id'] . '> ' . $brief['number'] . ' "' . $brief['title'] . '" · ' . $brief['status']
+            $open[] = '- <#task:' . (int) $brief['id'] . '> ' . $brief['number'] . ' "' . $brief['title'] . '" · ' . $brief['status']
                 . (!empty($brief['due_date']) ? ' · due ' . $brief['due_date'] : '')
                 . (!empty($people) ? ' · ' . implode(', ', $people) : '');
         }
     }
 
-    return implode("\n", $out);
+    // A tool's answer holds only so much: the newest messages whole, and the
+    // way to the rest.
+    if ($rest !== null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_answer_shapes.php');
+
+        return ws_ai_answer_channel($out, $lines, $open, $rest);
+    }
+
+    $out[] = 'Latest messages (oldest first):';
+
+    if ($left_out > 0) {
+        $out[] = '(' . $left_out . ' earlier messages are left out; ' . $more . '.)';
+    }
+
+    return implode("\n", array_merge($out, $lines, $open));
 }
 
 /**
@@ -6072,6 +6085,9 @@ function ws_ai_tools($row)
     $tools = array_merge($tools, ws_ai_channel_tools($row, $tool));
     // How the everyday jobs are done whole (ai_job_recipes.php).
     $tools = ws_ai_job_recipes_told($tools, $asker);
+    // The word "drafts" on the reading tools (ai_draft_reads.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_draft_reads.php');
+    $tools = ws_ai_draft_reads_told($tools, $row);
 
     // The daily digest reads and writes its lines, nothing more
     // (digest_ai.php).
@@ -6694,7 +6710,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
                 return array('error' => 'A talk with an assistant is read with read_talk.');
             }
 
-            $context = ws_ai_channel_context($asker, $channel, (int) ($args['limit'] ?? 60));
+            $context = ws_ai_channel_context($asker, $channel, (int) ($args['limit'] ?? 60), 800, 0, '', ws_ai_answer_rest_of($args));
             ws_ai_seen_add($state, $context);
             ws_ai_tw_seen($state, $context);
 
@@ -7121,6 +7137,14 @@ function ws_ai_record_present($asker, $type, $id)
         }
 
         $out['lines'] = $lines;
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_answer_shapes.php');
+
+        // The first 100 of more: the count is said beside a cut answer.
+        if ((count($lines) === 100) && (ws_ai_answer_length($out) > WS_AI_ANSWER_ROOM)) {
+            $count = (int) db_value("SELECT COUNT(*) FROM order_items WHERE order_id = '" . (int) $id . "'");
+            $out['lines_note'] = 'The order has ' . $count . ' lines' . (($count > 100) ? '; the first 100 are read here, all of them with read_site (kind orders, this id).' : '.');
+        }
     }
 
     return $out;

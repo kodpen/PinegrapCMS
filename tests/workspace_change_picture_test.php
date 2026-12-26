@@ -183,8 +183,8 @@ function test_ws_change_picture_card_functions_have_their_own_names()
 	pg_assert_contains('fileChange(row.pictures)', $source, 'the row is drawn by the second');
 }
 
-// A step of a flow is applied with no card: it takes neither picture, and
-// its box offers neither.
+// What happens to the old file is read on the card: a step of a flow takes
+// neither picture, and its box offers neither.
 function test_ws_change_picture_no_flow_step_takes_it()
 {
 	$types = ws_change_types();
@@ -197,5 +197,46 @@ function test_ws_change_picture_no_flow_step_takes_it()
 	}
 
 	pg_assert_contains('ws_scheduled_change_fields($allowed)', pg_test_function_source('ws_scheduled_action_input'), 'the check');
-	pg_assert_contains("ws_scheduled_change_fields(\$info['fields'])", pg_test_function_source('ws_scheduled_js_config'), 'the box');
+	pg_assert_contains("ws_scheduled_change_fields(\$info['fields'], \$info['card']", pg_test_function_source('ws_scheduled_js_config'), 'the box');
+}
+
+// A visitor's upload the save deletes for good: a person is asked every
+// time. A library file stays on the site, so replacing it can be undone.
+function test_ws_change_picture_asks_a_person_where_an_upload_is_deleted()
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
+		return;
+	}
+
+	$row = function ($from, $status = 'pending', $name = 'files') {
+		return array('record_type' => 'form', 'action' => 'update', 'record_id' => 20, 'status' => $status, 'fields' => array(
+			array('name' => $name, 'from' => $from, 'to' => array('cover' => array('id' => 9, 'name' => 'b.jpg'))),
+		));
+	};
+	$rows = array(
+		'upload'  => $row(array('cover' => array('id' => 4, 'name' => 'a.jpg'))),
+		'library' => $row(array('cover' => array('id' => 7, 'name' => 'c.jpg'))),
+		'second'  => $row(array('cover' => array('id' => 7, 'name' => 'c.jpg'), 'pdf' => array('id' => 4, 'name' => 'a.jpg'))),
+		'empty'   => $row(array('cover' => array('id' => 0, 'name' => ''))),
+		'applied' => $row(array('cover' => array('id' => 4, 'name' => 'a.jpg')), 'applied'),
+		'notes'   => $row('old', 'pending', 'notes'),
+	);
+	$lines = array();
+	@exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/change_upload_deleted_run.php') . ' ' . escapeshellarg(base64_encode(json_encode($rows))) . ' 2>&1', $lines);
+	$out = json_decode(implode("\n", $lines), true);
+	pg_assert_true(is_array($out), 'it ran: ' . implode("\n", $lines));
+
+	$person = array('tier' => 3, 'at_once' => false, 'leave' => false, 'asked' => true);
+	$undone = array('tier' => 2, 'at_once' => true, 'leave' => true);
+
+	pg_assert_same($person, $out['upload'], 'an upload of this record alone');
+	pg_assert_same($person, $out['second'], 'one such file among several');
+	pg_assert_same($undone + array('asked' => true), $out['library'], 'a library file');
+	pg_assert_same($undone + array('asked' => false), $out['empty'], 'a field that held no file');
+	pg_assert_same(2, $out['applied']['tier'], 'an applied change keeps its tier');
+	pg_assert_same($undone + array('asked' => false), $out['notes'], 'another field reads no file');
+
+	foreach (array('ws_assist_apply_at_once', 'ws_assist_decide_close', 'ws_change_apply') as $name) {
+		pg_assert_contains('ws_change_deletes_upload($change)', pg_test_function_source($name), $name . ' asks it too');
+	}
 }

@@ -90,6 +90,7 @@ function ws_change_item_kept($type, $item, $record) { return $item; }
 function ws_changes_ready() { return true; }
 function ws_scheduled_change_skipped() { return array(); }
 function ws_change_fields_for($kind, $action) { return $kind['fields']; }
+function ws_change_fields_off_card($kind, $action) { return $kind['fields']; }
 function ws_change_field($kind, $name) { return $kind['fields'][$name] ?? null; }
 function ws_change_value($field, $value) { return is_scalar($value) ? trim((string) $value) : null; }
 function ws_change_value_refusal($field, $value, $label) { return $label . ' refused'; }

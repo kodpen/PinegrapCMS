@@ -293,7 +293,7 @@ function ws_quick_edit_fields($viewer, $type, $id)
     $record = $check['record'];
     $fields = array();
 
-    foreach (ws_change_fields_for($types[$type], 'update') as $name => $field) {
+    foreach (ws_change_fields_off_card($types[$type], 'update') as $name => $field) {
         // A product's pictures, options, prices by market and zones are lists
         // the drawer has no input for: the product screen and a change set
         // them, as they set the fields of product_reach_fields.php.
@@ -764,7 +764,7 @@ function ws_quick_create_form($type, $kind)
 {
     $out = array();
 
-    foreach (ws_change_fields_for($kind, 'create') as $name => $field) {
+    foreach (ws_change_fields_off_card($kind, 'create') as $name => $field) {
         if (in_array($name, ws_quick_create_left_out($type), true)) {
             continue;
         }

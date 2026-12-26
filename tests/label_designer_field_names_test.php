@@ -155,7 +155,7 @@ function test_label_designer_chips_read_the_same_list()
 {
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 
-	pg_assert_same(1, preg_match('/\nfunction editBarcodeTemplate\(opts\) \{.*?\n\}\n/s', $source, $match), 'the chips are built there');
+	pg_assert_same(1, preg_match('/\nfunction pgLabelTemplateForm\(root, opts, saved\) \{.*?\n\}\n/s', $source, $match), 'the chips are built there');
 	pg_assert_contains('window.PgBarcode.fieldName(f.key)', $match[0]);
 	pg_assert_false(strpos($match[0], "_L('Product Image')") !== false, 'no second list of names');
 }

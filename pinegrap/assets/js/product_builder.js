@@ -4108,7 +4108,7 @@
 
                 /* The default-option select is a second list of the same options. */
                 $card.find('.pg-pb-attr-default').append(
-                    $('<option>').attr('value', option.id).text(option.label));
+                    $('<option>').attr('value', option.id).text(option.text || option.label));
             }
 
             closeOptionAdd($wrap);

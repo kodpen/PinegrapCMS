@@ -24,7 +24,7 @@ description: An assistant gives a stored post (kinds form, record_new) or a stor
 ## When is a proposal stale, and what does undo do?
 - Only the fields it names count: another upload field or meta tag may change in between.
 - Undo puts the old value back, the `og:image:*` tags included, unless the old file is gone, renamed or in the bin.
-- Both kinds of change are tier 2 (reversible), on a live record too.
-- A change step of a flow does not take these fields (`ws_scheduled_change_fields()`): it is applied with no card, so nobody would read what happens to the old file. The drawer's quick edit has no input for them.
+- A change that replaces or takes off a visitor's upload the save deletes for good is asked of a person every time, and its card says it cannot be undone (`ws_change_deletes_upload()`, agent_tiers.php). A library file replaced can be undone.
+- A change step of a flow does not take these fields (`ws_scheduled_change_fields()`): what happens to the old file is read on the card. The drawer's quick edit has no input for them.
 
 Related: docs/memory/workspace/product-pictures-card.md, docs/memory/designer/designer-meta-tags.md, docs/memory/designer/record-media-field-share-image.md

@@ -208,8 +208,7 @@ function ws_change_rows_reached($viewer, $rows)
     $asked = array();
 
     foreach ($rows as $key => $row) {
-        if (((int) $row['record_id'] > 0) && ((string) ($row['action'] ?? '') !== 'bulk') && ((int) $row['requested_by'] !== (int) $viewer['id'])
-            && in_array((string) $row['record_type'], ws_change_asked_together(), true)) {
+        if (((int) $row['record_id'] > 0) && ((string) ($row['action'] ?? '') !== 'bulk') && in_array((string) $row['record_type'], ws_change_asked_together(), true)) {
             $asked[(string) $row['record_type']][$key] = (int) $row['record_id'];
         }
     }
@@ -238,12 +237,12 @@ function ws_change_rows_reached($viewer, $rows)
 
 /**
  * The calendars of an event's change its reader is told of: all of them for
- * the managers and for who asked, else the ones given to the reader. What is
+ * the managers and for who asked for a new event, else the ones given to the reader. What is
  * left out is not said to be there.
  *
  * @param array $viewer
  * @param mixed $ids   calendar ids
- * @param bool  $asker whether the reader asked for the change
+ * @param bool  $asker ws_change_asker_reads()
  * @return int[]
  */
 function ws_change_calendars_of($viewer, $ids, $asker)

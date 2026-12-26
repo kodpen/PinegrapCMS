@@ -13,7 +13,7 @@ Minor units, no currency beside them, unless said. Each is relabelled by a move 
 | 2 | `products.compare_at_price` | product form, import → reference price | [R] |
 | 3 | `products.extra_shipping_cost` | product form → checkout shipping | [R] |
 | 4 | `product_groups.variant_price_rules` JSON: base, deltas | variant sets → the variants' prices | multipliers are not money [R] |
-| 5 | `erp_account_prices.price` | Account prices → member's cart, invoice editor | [R] |
+| 5 | `erp_account_prices.price`, `price_fine` | Account prices → member's cart, invoice editor | [R] |
 | 6 | `market_prices.price` | "Prices by market" → that market | in the market's currency: stays right [R] |
 | 7 | `supplier_feeds.rules` JSON: fixed | Supplier feeds → feed price | in the feed's own `currency`: stays right [R] |
 | 8 | `supplier_feed_items` buy_price, held_price | feed pull → price rule, stock plan, order profit | own `currency`: stays right [R] |

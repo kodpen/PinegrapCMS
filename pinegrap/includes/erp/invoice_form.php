@@ -25,6 +25,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/price_box.php');
+
 /** Blank rows shown when there is nothing to show yet. */
 if (!defined('ERP_INVOICE_FORM_BLANK_ROWS')) {
     define('ERP_INVOICE_FORM_BLANK_ROWS', 4);
@@ -45,7 +47,7 @@ function erp_invoice_form_unit_codes()
  * One line of the form as a display row.
  *
  * Every value is a string ready for an input: what the operator typed, or the
- * stored figure written the way erp_kurus() and erp_fx_rate_in() read it back.
+ * stored figure written the way erp_price_typed() and erp_fx_rate_in() read it back.
  *
  * @param array $source  A posted lines[n] array or an erp_invoice_items row
  * @param bool  $stored  true when $source is a database row
@@ -76,7 +78,7 @@ function erp_invoice_form_line($source, $stored = false)
             'quantity' => $trim_number($source['quantity'] ?? 0, 4),
             'unit_code' => (string) ($source['unit_code'] ?? 'C62'),
             // '' is a price left to be typed, not one of 0.
-            'unit_price' => (($source['unit_price'] ?? 0) === '') ? '' : number_format(((int) ($source['unit_price'] ?? 0)) / 100, 2, '.', ''),
+            'unit_price' => (($source['unit_price'] ?? 0) === '') ? '' : erp_price_box_text(erp_price_exact($source, 'unit_price')),
             'offer_id' => (int) ($source['offer_id'] ?? 0),
             'offer_discount_rate' => ((float) ($source['offer_discount_rate'] ?? 0) > 0) ? $trim_number($source['offer_discount_rate'], 3) : '',
             'discount_rate' => ((float) ($source['discount_rate'] ?? 0) > 0) ? $trim_number($source['discount_rate'], 3) : '',
@@ -227,7 +229,7 @@ function erp_invoice_form_terms_discount($discount_rate, $terms)
 
     // An own price wins over a discount on the same row: the terms then put
     // nothing in the discount box.
-    if (($discount_rate === '') || !is_array($terms) || ((int) ($terms['price'] ?? 0) > 0)) {
+    if (($discount_rate === '') || !is_array($terms) || erp_account_terms_own_price($terms)) {
         return '';
     }
 
@@ -458,8 +460,8 @@ function erp_invoice_form_line_row($liveform, $index, $line, $withholding_shown 
                 <td>' . $liveform->output_field(array(
                     'type' => 'text', 'id' => $id('unit_price'), 'name' => $name('unit_price'),
                     'value' => $line['unit_price'],
-                    'class' => 'form-control form-control-sm text-end', 'maxlength' => '15', 'inputmode' => 'decimal', 'autocomplete' => 'off',
-                    'aria-label' => lang('Unit price'))) . '</td>
+                    'class' => 'form-control form-control-sm text-end', 'maxlength' => '24', 'inputmode' => 'decimal', 'autocomplete' => 'off',
+                    'aria-label' => lang('Unit price')) + erp_price_box_attributes()) . '</td>
                 <td' . ($campaign_shown ? '' : ' class="d-none"') . '>
                     <input type="hidden" name="' . h($name('offer_id')) . '" value="' . (int) $line['offer_id'] . '" data-erp-offer-id />
                     ' . $liveform->output_field(array(
@@ -776,6 +778,7 @@ function erp_invoice_form_cards($liveform, $options = array())
          data-text-repriced="' . h(lang('Lines repriced for the new account: {var:1}.')) . '"
          data-text-reprice-differing="' . h(lang('Lines that keep a price or discount other than the new account\'s terms: {var:1}.')) . '"
          data-decimal-mark="' . h(erp_number_separators()['decimal']) . '"
+         data-thousands-mark="' . h(erp_price_box_marks()['thousands']) . '"
          data-text-max-lines="' . lang(array('string' => 'An invoice can carry at most {var:1} lines.', 'vars' => ERP_MANUAL_MAX_LINES)) . '">' . ($columns
         // The columns split only from 2xl: the lines table needs about
         // 1,060px and scrolled sideways in an lg:col-8 at 1280px.
@@ -948,7 +951,7 @@ function erp_invoice_form_cards($liveform, $options = array())
     </div>
     <div class="col-12 order-3 position-sticky" style="bottom:0; z-index:3;">' . ((string) ($options['save_bar'] ?? '')) . '</div>' : '') . '
     </div>
-    <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_typed_amount.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_typed_amount.js') . '"></script>
+    ' . trim(erp_price_box_scripts()) . '
     <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/erp_invoice_editor.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/erp_invoice_editor.js') . '"></script>';
 }
 
@@ -1228,12 +1231,19 @@ function erp_invoice_form_read($liveform, $user, $stored = null)
             // One value per field: one posted as an array is not given,
             // rather than a line described as "Array".
             $line = pg_request_row_values($line);
-            // erp_kurus() drops letters, so 'abc' would save as a price of 0.
             if (!erp_typed_price_ok($line['unit_price'] ?? '')) {
                 return $fail('lines[' . $index . '][unit_price]', lang(array('string' => 'Line {var:1}: enter the unit price as a number.', 'vars' => $index + 1)));
             }
-            if (($refusal = erp_price_decimals_refusal(lang(array('string' => 'Line {var:1}: unit price', 'vars' => $index + 1)), $line['unit_price'] ?? '', $currency, true)) !== '') {
+            $price_label = lang(array('string' => 'Line {var:1}: unit price', 'vars' => $index + 1));
+            if (($refusal = erp_price_decimals_refusal($price_label, $line['unit_price'] ?? '', $currency, true, ERP_PRICE_DECIMALS)) !== '') {
                 return $fail('lines[' . $index . '][unit_price]', $refusal);
+            }
+            $price = erp_price_typed($line['unit_price'] ?? '');
+            $pair = erp_price_pair($price);
+            $fine = ($pair['fine'] !== 0) ? array('unit_price_fine' => $pair['fine']) : array();
+            // Until the site's update has run there is no column for it.
+            if ($fine && !erp_invoice_lines_have_fine_price()) {
+                return $fail('lines[' . $index . '][unit_price]', lang(array('string' => '{var:1}: {var:2} has more than two decimals. Enter the price of 100 or 1,000 and divide the quantity by it.', 'vars' => array($price_label, erp_price_text($price, '')))));
             }
             // Another product than the order's: a draft may wait for the
             // answer, an issue may not.
@@ -1246,7 +1256,7 @@ function erp_invoice_form_read($liveform, $user, $stored = null)
                 'description' => (string) ($line['description'] ?? ''),
                 'quantity' => $number($line['quantity'] ?? '', 'erp_quantity_in'),
                 'unit_code' => (string) ($line['unit_code'] ?? 'C62'),
-                'unit_price' => erp_kurus($line['unit_price'] ?? '', $currency),
+                'unit_price' => $pair['price'],
                 'offer_id' => (int) ($line['offer_id'] ?? 0),
                 'offer_discount_rate' => $number($line['offer_discount_rate'] ?? '', 'erp_fx_rate_in'),
                 'discount_rate' => $number($line['discount_rate'] ?? '', 'erp_fx_rate_in'),
@@ -1255,7 +1265,7 @@ function erp_invoice_form_read($liveform, $user, $stored = null)
                 'withholding_code' => trim((string) ($line['withholding_code'] ?? '')),
                 'withholding_rate' => $number($line['withholding_rate'] ?? '', 'erp_fx_rate_in'),
                 'source_line' => $tie['source_line'],
-            );
+            ) + $fine;
         }
     }
 

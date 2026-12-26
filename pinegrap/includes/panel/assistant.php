@@ -22,6 +22,7 @@
  *   pg_panel_assistant_talk_piece   a piece drawn in the background by this tab
  *   pg_panel_assistant_channel_sync  the reader's pieces waiting in a channel or on a task
  *   pg_panel_assistant_channel_again "Draw again" under an answer in a channel or a run on a task
+ *   pg_panel_assistant_setup        the assistants an @ list names that are not set up
  *   pg_panel_assistant_talk_download a design's, a presentation's or a document's download
  *
  * Every role with a seat in the Workspace may use them: they are exempt
@@ -262,4 +263,19 @@ function pg_panel_assistant_talk_command($request, $action)
     pg_panel_assistant_session();
     validate_token();
     respond(pg_assistant_talk_command(pg_panel_assistant_gate(), $request));
+}
+
+/**
+ * The assistants that are not set up, for the @ list of a channel
+ * (channel_id), a note, a task or a talk. Nothing is written: whether the
+ * reader may set one up is read from their account here.
+ */
+function pg_panel_assistant_setup($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    $user = pg_panel_assistant_gate();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_setup.php');
+
+    respond(array('status' => 'success', 'data' => ws_setup_payload(ws_viewer($user), (int) ($request['channel_id'] ?? 0))));
 }

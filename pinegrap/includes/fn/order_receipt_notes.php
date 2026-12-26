@@ -419,7 +419,8 @@ function pg_order_receipt_return_shipping($order_id)
 }
 
 /**
- * What an order's receipt adds to its lines.
+ * What an order's receipt adds to its lines. No member line where the receipt
+ * reads the same for every address (pg_account_opening_same_receipt()).
  *
  * @param int $order_id
  * @return array members (pg_order_receipt_member_lines()), no_renewal (bool),
@@ -448,7 +449,10 @@ function pg_order_receipt_notes($order_id)
         return !in_array($line['order_item_id'], $waiting);
     }));
 
-    if (pg_order_access_membership_units($lines) === 0) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_opening.php');
+
+    // An e-mail of its own says what the membership is and where it opens.
+    if ((pg_order_access_membership_units($lines) === 0) || pg_account_opening_same_receipt($order_id)) {
         return $notes;
     }
 

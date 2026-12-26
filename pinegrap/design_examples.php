@@ -110,6 +110,14 @@ pg_page_shell(array(
             });
             var talk = window.pgAssistantTalk.mount(host, own, {id: host.getAttribute("data-pg-look-talk-id"), here: "panel", send: sample});
             if (talk) talk.pause();
+            // The card of an assistant that is not set up, above the box.
+            var form = host.querySelector("form");
+            if (form && window.pgAssistantSetup && host.getAttribute("data-pg-look-talk") === "rest") {
+                var place = document.createElement("div");
+                place.className = "pg-assistant-setup";
+                place.appendChild(window.pgAssistantSetup.card(data.setup.row, data.setup.words, function () {}));
+                form.parentNode.insertBefore(place, form);
+            }
             // The talk at rest, watched: the two rows above its Context row.
             var context = host.querySelector(".pg-assistant-context");
             if (context && window.pgAssistantWatching && host.getAttribute("data-pg-look-talk") === "rest") {

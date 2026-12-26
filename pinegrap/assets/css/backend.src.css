@@ -6894,6 +6894,21 @@ body.toolbar {
 .pg-assistant-card-label {
   color: var(--pg-fg-2);
 }
+/* The card of an assistant that is not set up: its two facts under one
+   another, their values on one line down; it stands above a writing box. */
+[data-ask="setup"] > .pg-assistant-card-row {
+  display: flex;
+  gap: 12px;
+}
+[data-ask="setup"] > .pg-assistant-card-row > .pg-assistant-card-label {
+  flex: 0 0 5.5rem;
+}
+.pg-assistant-setup {
+  margin-bottom: 8px;
+}
+.pg-assistant-setup > .pg-assistant-card {
+  margin-top: 0;
+}
 /* A card of pictures for many products: a row with the button that takes
    it out, and the line that opens the folded rows. */
 .pg-assistant-card-take {
@@ -26745,11 +26760,11 @@ a.ws-tr-file-face:focus-visible {
     position: fixed;
     top: auto;
     right: 0;
-    bottom: 0;
+    bottom: var(--ws-tr-kb, 0px);
     left: 0;
     width: auto;
     max-width: none;
-    max-height: 80vh;
+    max-height: min(80vh, calc(100dvh - var(--ws-tr-kb, 0px) - 48px));
     padding: 16px;
     border-radius: 16px 16px 0 0;
   }
@@ -37428,6 +37443,10 @@ a.ws-tag-card-head:focus-visible span {
 }
 .ws-task-time-row .ws-task-time-rate {
     flex: 0 0 6rem;
+    width: 6rem;
+}
+.ws-agent-card-value .ws-person-card-rate {
+    display: inline-block;
     width: 6rem;
 }
 .ws-task-time-total {

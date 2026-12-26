@@ -1170,6 +1170,8 @@ function workspace_flows_parity_record_types()
 		throw new RuntimeException('ws_scheduled_record_types() is no longer the loop workspace_flows_parity_record_types() models (control flow "' . $flow . '", writes ' . implode(', ', $writes) . '): teach the reader what it does now.');
 	}
 
+	pg_assert_contains("array_filter(array_diff_key(\$info['fields'], array_flip(\$info['card'] ?? array())),", $source, 'what only a card sets is left out');
+
 	$skipped = workspace_flows_parity_list_after($source, 'in_array($type, ');
 	$out = array();
 
@@ -1180,7 +1182,7 @@ function workspace_flows_parity_record_types()
 
 		$out[$type] = array();
 
-		foreach ($info['fields'] as $name => $field) {
+		foreach (array_diff_key($info['fields'], array_flip($info['card'] ?? array())) as $name => $field) {
 			if (!in_array($field[0], $dropped, true)) {
 				$out[$type][$name] = $field;
 			}
@@ -1484,15 +1486,15 @@ function workspace_flows_parity_read_change_kinds()
 
 // The fields a change step can write that no condition looks at: of each
 // kind it updates (workspace_flows_parity_read_change_kinds()), the fields
-// ws_change_fields_for() gives an update, called on the change catalogue as
+// ws_change_fields_off_card() gives an update, called on the change catalogue as
 // written, but those of workspace_flows_parity_read_record_fields(), which
 // the change box writes as well: kind.field.
 function workspace_flows_parity_read_change_fields()
 {
 	$check = workspace_flows_parity_cases(workspace_flows_parity_source('ws_scheduled_action_input'))['change'];
 
-	if (substr_count($check, "ws_change_fields_for(\$types[\$record_type], 'update')") !== 1) {
-		throw new RuntimeException('The change step no longer takes its fields from ws_change_fields_for($types[$record_type], \'update\'): teach workspace_flows_parity_read_change_fields() where they come from.');
+	if (substr_count($check, "ws_change_fields_off_card(\$types[\$record_type], 'update')") !== 1) {
+		throw new RuntimeException('The change step no longer takes its fields from ws_change_fields_off_card($types[$record_type], \'update\'): teach workspace_flows_parity_read_change_fields() where they come from.');
 	}
 
 	$types = pg_test_ws_change_types();
@@ -1506,7 +1508,7 @@ function workspace_flows_parity_read_change_fields()
 			continue;
 		}
 
-		foreach (array_keys(ws_change_fields_for($types[$type], 'update')) as $field) {
+		foreach (array_keys(ws_change_fields_off_card($types[$type], 'update')) as $field) {
 			if (!in_array($type . '.' . $field, $conditions, true)) {
 				$out[] = $type . '.' . $field;
 			}
@@ -2217,7 +2219,7 @@ function workspace_flows_parity_groups()
 		'step_options'        => array('Steps', array(3), 'workspace_flows_parity_read_step_options', 'the $action keys of ws_scheduled_action_input(), ws_scheduled_do() and the functions they hand the action to'),
 		'step_option_values'  => array('Steps', array(3), 'workspace_flows_parity_read_step_option_values', 'the values a step option is compared with in the code of its step, where it is handed on by name, or the list that keeps it'),
 		'change_kinds'        => array('Steps', array(3), 'workspace_flows_parity_read_change_kinds', 'the change catalogue as written, minus ws_scheduled_change_skipped(), update and delete'),
-		'change_fields'       => array('Steps', array(3), 'workspace_flows_parity_read_change_fields', 'the update fields (ws_change_fields_for()) of the kinds a change step updates, but those a condition reads'),
+		'change_fields'       => array('Steps', array(3), 'workspace_flows_parity_read_change_fields', 'the update fields (ws_change_fields_off_card()) of the kinds a change step updates, but those a condition reads'),
 		'digest_filters'      => array('Steps', array(3), 'workspace_flows_parity_read_digest_filters', 'ws_scheduled_digest_filters()'),
 		'webhook_formats'     => array('Webhook body', array(3, 5), 'workspace_flows_parity_read_webhook_formats', 'ws_scheduled_webhook_formats()'),
 		'webhook_body'        => array('Webhook body', array(3, 5), 'workspace_flows_parity_read_webhook_body', 'the $payload of each format in ws_scheduled_webhook()'),
@@ -2445,7 +2447,7 @@ function workspace_flows_parity_table()
 			array(array('order.cancel_booking'), 3, 'change box: whether the booking an order is the deposit of is cancelled with it (no column of its own, so no condition reads it)'),
 			array(array('form.answers'), 3, 'change box: a submission\'s answers, a set of fields (no condition reads them)'),
 			array(array('form.remove_sender'), 'form', 'no step takes it (ws_scheduled_action_input() leaves it out): whether the account that sent a record goes on seeing it is asked of the person who changes the address'),
-			array(array('form.files', 'page.share_image'), 'form', 'no step takes them (ws_scheduled_change_fields()): the card of a picture says what happens to the old file and whether visitors see the new one, and a step has no card'),
+			array(array('form.files', 'page.share_image'), 'form', 'no step takes them (ws_scheduled_change_fields()): the card of a picture says what happens to the old file and whether visitors see the new one'),
 			array(array('product_group.images'), 3, 'change box: a product group\'s pictures, a list written whole (no condition reads it)'),
 			array(array('product.stock_by_location', 'product.shelf', 'product.bundle_items'), 3, 'change box: a product\'s stock and shelves by location and a bundle\'s products, sets of values (no condition reads them)'),
 			array(array('product.images', 'product.options', 'product.market_prices', 'product.zone_ids'), 3, 'change box: a product\'s pictures, options, prices by market and shipping zones, sets of values written whole (no condition reads them)'),

@@ -542,6 +542,21 @@ function ws_cp_form_write($viewer, $record, $files)
 }
 
 /**
+ * Whether taking these files off a record deletes one of them for good: an
+ * upload made for it that nothing else holds.
+ *
+ * @param int   $record_id forms.id
+ * @param array $files     field name => array(id), as the record holds them
+ * @return bool
+ */
+function ws_cp_deletes_upload($record_id, $files)
+{
+    $ids = array_filter(array_map('intval', array_column((array) $files, 'id')));
+
+    return ($record_id > 0) && $ids && (bool) pg_record_files_owned($ids, "(form_id = '" . (int) $record_id . "')");
+}
+
+/**
  * The files as the shared writers of a new record take uploads
  * (pg_submitted_form_create()).
  *
@@ -725,7 +740,7 @@ function ws_cp_file_notes($record_id, $from, $to)
     $old = (int) ($from['id'] ?? 0);
 
     if (($record_id > 0) && ($old > 0)) {
-        $goes = pg_record_files_owned(array($old), "(form_id = '" . (int) $record_id . "')");
+        $goes = ws_cp_deletes_upload($record_id, array($from));
         $rows[] = array('name' => 'old_file', 'label' => lang('Old file'), 'from' => '', 'to' => $goes
             ? lang(array('string' => '{var:1} was uploaded for this record: it is deleted, and cannot be put back.', 'vars' => (string) $from['name']))
             : lang(array('string' => '{var:1} stays on the site.', 'vars' => (string) $from['name'])), 'html' => '');

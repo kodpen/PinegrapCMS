@@ -586,8 +586,9 @@ function ws_scheduled_record_types()
 
         // A form's answers, a product's pictures, options, prices by market,
         // zones, stock and shelves by location, a bundle's contents and the
-        // values of its Submit Form are sets, not one value to wait on.
-        $fields = array_filter($info['fields'], function ($field) {
+        // values of its Submit Form are sets, not one value to wait on. What
+        // only a kind's card sets (`card`) is not offered either.
+        $fields = array_filter(array_diff_key($info['fields'], array_flip($info['card'] ?? array())), function ($field) {
             return !in_array($field[0], array('answers', 'images', 'options', 'market_prices', 'zones', 'stock_places', 'shelves', 'bundle_items', 'sale_values', 'record_files', 'page_picture'), true);
         });
 
@@ -1114,7 +1115,7 @@ function ws_scheduled_js_config($viewer, $flows = false)
             'label'   => $info['label'],
             'tag'     => $info['tag'],
             'actions' => array_values(array_intersect($info['actions'], array('update', 'delete'))),
-            'fields'  => $describe($type, ws_scheduled_change_fields($info['fields'])),
+            'fields'  => $describe($type, ws_scheduled_change_fields($info['fields'], $info['card'] ?? array())),
         );
     }
 
@@ -1150,16 +1151,18 @@ function ws_scheduled_js_config($viewer, $flows = false)
 // ─── Reading what was sent ──────────────────────────────────────────────
 
 /**
- * The fields a change step may write: not the picture of a post or a page
- * (change_picture.php). Its card says what happens to the old file and
- * whether visitors see the new one, and a step is applied with no card. Pure.
+ * The fields a flow or a scheduled action may look at and write: not those
+ * only the kind's card sets, nor the picture of a post or a page
+ * (change_picture.php): what happens to the old file and whether visitors
+ * see the new one is read on the card. Pure.
  *
- * @param array $fields ws_change_fields_for()
+ * @param array    $fields name => field
+ * @param string[] $card   the kind's `card`
  * @return array the same without them
  */
-function ws_scheduled_change_fields($fields)
+function ws_scheduled_change_fields($fields, $card = array())
 {
-    return array_filter((array) $fields, function ($field) {
+    return array_filter(array_diff_key((array) $fields, array_flip((array) $card)), function ($field) {
         return !in_array($field[0], array('record_files', 'page_picture'), true);
     });
 }
@@ -2270,7 +2273,7 @@ function ws_scheduled_action_input($viewer, $action, $channel_id = 0, $self_id =
             $fields = array();
 
             if ($verb === 'update') {
-                $allowed = ws_change_fields_for($types[$record_type], 'update');
+                $allowed = ws_change_fields_off_card($types[$record_type], 'update');
 
                 // Who goes on seeing a submitted form is a person's answer,
                 // given with the address they change.

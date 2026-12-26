@@ -28,7 +28,7 @@ description: Work given out or changed as one bulk card (AA5): task and plan_ite
 - Whoever applied it, for 7 days (`ws_agent_undo_open()`): the rows written, the last first, by `snapshot.undo`. One changed since in a part the card wrote stays and is counted. A leave applies the card when each row could be applied by it (`ws_bulk_work_leave_may()`).
 
 ## Who reads it?
-- The person who asked sees every row; another reader the first five, and of them those `ws_change_sees()` gives. The decision names counts and picked values, never words a person wrote.
+- The person who asked sees the rows `ws_change_sees()` gives them, a new one always (`workspace-change-asker.md`); another reader the first five, and of them those it gives. The decision names counts and picked values, never words a person wrote.
 
 ## Where is it tested?
 - `tests/workspace_bulk_work_test.php`. PR #20007.

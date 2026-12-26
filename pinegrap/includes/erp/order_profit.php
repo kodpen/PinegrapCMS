@@ -1680,6 +1680,24 @@ function erp_order_profit_mark_costed($time_left)
 }
 
 /**
+ * The read of one batch of the orders finished and never computed. A run's
+ * next batch starts after its last order: read from the first order again,
+ * each batch of a first fill walks past every order the fill has done.
+ *
+ * @param string $columns erp_order_profit_order_columns()
+ * @param int    $after   the last order of the run's batch before, 0 for the first
+ * @return string
+ */
+function erp_order_profit_new_sql($columns, $after)
+{
+    return "SELECT " . $columns . " FROM orders
+        LEFT JOIN erp_order_profit ON erp_order_profit.order_id = orders.id
+        WHERE " . erp_order_billable_sql('orders.status') . " AND erp_order_profit.order_id IS NULL
+            AND orders.id > " . (int) $after . "
+        ORDER BY orders.id LIMIT " . ERP_ORDER_PROFIT_BATCH;
+}
+
+/**
  * The profit pass: the orders whose missing cost, or the exchange rate their
  * supplier feed's price waited for, has come are marked, then
  * orders marked to compute again, then finished orders with
@@ -1726,20 +1744,17 @@ function erp_order_profit_run($time_left, $enabled = null)
         return array('reason' => $marked, 'done' => 0);
     }
 
-    $parts = array(
-        // Marked by a writer of a real cost, or because a missing cost came.
-        "SELECT " . $columns . " FROM erp_order_profit
-            INNER JOIN orders ON orders.id = erp_order_profit.order_id
-            WHERE erp_order_profit.stale = 1 ORDER BY erp_order_profit.order_id LIMIT " . ERP_ORDER_PROFIT_BATCH,
-        // Finished and never computed.
-        "SELECT " . $columns . " FROM orders
-            LEFT JOIN erp_order_profit ON erp_order_profit.order_id = orders.id
-            WHERE " . erp_order_billable_sql('orders.status') . " AND erp_order_profit.order_id IS NULL
-            ORDER BY orders.id LIMIT " . ERP_ORDER_PROFIT_BATCH,
-    );
+    // Marked by a writer of a real cost, or because a missing cost came: a
+    // batch done is marked no more, so the same read finds the next one.
+    $marked_sql = "SELECT " . $columns . " FROM erp_order_profit
+        INNER JOIN orders ON orders.id = erp_order_profit.order_id
+        WHERE erp_order_profit.stale = 1 ORDER BY erp_order_profit.order_id LIMIT " . ERP_ORDER_PROFIT_BATCH;
 
-    foreach ($parts as $sql) {
+    foreach (array('marked', 'new') as $part) {
+        $after = 0;
+
         while (true) {
+            $sql = ($part === 'marked') ? $marked_sql : erp_order_profit_new_sql($columns, $after);
             $orders = erp_order_profit_with_returns(erp_order_profit_with_unsent(erp_order_profit_with_charge_tax(erp_order_profit_with_gift_cards(erp_order_profit_with_costless(db_items($sql))))));
 
             if (empty($orders)) {
@@ -1752,6 +1767,7 @@ function erp_order_profit_run($time_left, $enabled = null)
                 }
 
                 $done++;
+                $after = (int) $order['id'];
 
                 if (call_user_func($time_left) <= 0) {
                     return array('reason' => 'more', 'done' => $done);

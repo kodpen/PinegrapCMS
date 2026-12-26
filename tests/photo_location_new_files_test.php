@@ -109,7 +109,7 @@ function photo_location_new_files_load()
 		function ws_canvas_pictures_point() {}
 		';
 
-	foreach (array('pg_file_store_upload', 'pg_explorer_upload_store', 'pg_document_start_store', 'pg_di_store_file', 'ws_store_file_bytes',
+	foreach (array('pg_file_store_upload', 'pg_explorer_upload_store', 'pg_document_start_store', 'pg_di_store_file', 'ws_store_file_bytes', 'ws_store_file_in',
 		'ws_note_file_store_bytes', 'erp_archive_store', 'pg_image_editor_pictures_saved', 'ws_canvas_pictures_keep', 'pg_image_editor_keep_picture') as $function) {
 		$code .= pg_test_function_source($function) . "\n";
 	}
