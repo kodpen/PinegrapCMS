@@ -417,6 +417,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_delivered_told();         // 11.0.428
 	upgrade_2026_11_0_product_pictures();       // 11.0.429
 	upgrade_2026_11_0_order_staff_note();       // 11.0.430
+	upgrade_2026_11_0_order_pack_parcels();     // 11.0.435
 
 }
 
@@ -4006,12 +4007,14 @@ function upgrade_2026_11_0_shipment_labels() {
 		order_return_id   INT UNSIGNED NOT NULL DEFAULT 0,
 		pickup_ref        VARCHAR(64) NOT NULL DEFAULT '',
 		pickup_at         INT UNSIGNED NOT NULL DEFAULT 0,
+		pack_id           INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		UNIQUE KEY uk_shipment_label_reference (driver, reference),
 		KEY idx_shipment_label_order (order_id),
 		KEY idx_shipment_label_parcel (ship_to_id, number),
 		KEY idx_shipment_label_state (state, driver),
-		KEY idx_shipment_label_return (order_return_id)
+		KEY idx_shipment_label_return (order_return_id),
+		KEY idx_shipment_label_pack (pack_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_note('Shipping labels: an order\'s address can get a label from a carrier label service switched on in the Shipping settings, printed again from the order; a label document is kept for 30 days after delivery or cancellation and 90 days at most.');
@@ -9286,7 +9289,9 @@ function upgrade_2026_11_0_pick_pack() {
 		id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		order_id     INT UNSIGNED NOT NULL DEFAULT 0,
 		ship_to_id   INT UNSIGNED NOT NULL DEFAULT 0,
+		parcel_no    SMALLINT UNSIGNED NOT NULL DEFAULT 1,
 		wave_id      INT UNSIGNED NOT NULL DEFAULT 0,
+		location_id  INT UNSIGNED NOT NULL DEFAULT 0,
 		status       TINYINT UNSIGNED NOT NULL DEFAULT 0,
 		packer_id    INT UNSIGNED NOT NULL DEFAULT 0,
 		started_at   INT UNSIGNED NOT NULL DEFAULT 0,
@@ -9298,7 +9303,7 @@ function upgrade_2026_11_0_pick_pack() {
 		scan_lines   TEXT NULL,
 		missing      TEXT NULL,
 		PRIMARY KEY (id),
-		UNIQUE KEY uniq_ship_to (ship_to_id),
+		UNIQUE KEY uniq_ship_to_parcel (ship_to_id, parcel_no),
 		KEY idx_order (order_id),
 		KEY idx_status_packed (status, packed_at),
 		KEY idx_packer_packed (packer_id, packed_at),
@@ -15472,5 +15477,62 @@ function upgrade_2026_11_0_order_staff_note() {
 		'staff_note'  => "TEXT NULL",
 		'return_paid' => "INT UNSIGNED NOT NULL DEFAULT 0",
 	));
+
+}
+
+// 11.0.435 - An address that leaves in several parcels has a pack for each:
+// order_packs.parcel_no, unique with the address, in place of one row an
+// address. A parcel's number is a name, not the order the parcels leave in.
+// order_packs.location_id is the stock location the parcel was packed at (0
+// the order's own), shipment_labels.pack_id the pack a label was made for (0
+// none). A label of before is tied only where its address has one pack.
+function upgrade_2026_11_0_order_pack_parcels() {
+
+	install_add_column('order_packs', 'parcel_no', "SMALLINT UNSIGNED NOT NULL DEFAULT 1 AFTER ship_to_id");
+	install_add_column('order_packs', 'location_id', "INT UNSIGNED NOT NULL DEFAULT 0 AFTER wave_id");
+
+	// The new key stands before the old one goes: an address is never without
+	// one that keeps two rows of one parcel apart.
+	install_add_index('order_packs', 'uniq_ship_to_parcel', 'UNIQUE KEY uniq_ship_to_parcel (ship_to_id, parcel_no)');
+	install_drop_index('order_packs', 'uniq_ship_to');
+
+	install_add_column('shipment_labels', 'pack_id', "INT UNSIGNED NOT NULL DEFAULT 0");
+	install_add_index('shipment_labels', 'idx_shipment_label_pack', 'INDEX idx_shipment_label_pack (pack_id)');
+
+	db("UPDATE order_packs
+		INNER JOIN pick_waves ON pick_waves.id = order_packs.wave_id
+		SET order_packs.location_id = pick_waves.location_id
+		WHERE (order_packs.location_id = 0) AND (pick_waves.location_id > 0)");
+
+	$placed = max(0, (int) db_value("SELECT ROW_COUNT()"));
+
+	// A label a marketplace made (its driver is the marketplace) and one that
+	// brings goods back belong to no pack, nor does the label of goods that
+	// left before the pack was begun ("apart", pg_pack_scan_lines_store()).
+	$marketplace = install_table_exists('marketplace_accounts')
+		? " AND NOT EXISTS (SELECT 1 FROM marketplace_accounts WHERE marketplace_accounts.provider = shipment_labels.driver)"
+		: '';
+
+	db("UPDATE shipment_labels
+		INNER JOIN (
+			SELECT ship_to_id, MIN(id) AS pack_id
+			FROM order_packs
+			GROUP BY ship_to_id
+			HAVING (COUNT(*) = 1) AND (MIN(parcel_no) = 1) AND (COALESCE(MAX(scan_lines), '') NOT LIKE '%\"apart\":%')
+		) AS packs ON packs.ship_to_id = shipment_labels.ship_to_id
+		SET shipment_labels.pack_id = packs.pack_id
+		WHERE (shipment_labels.pack_id = 0) AND (shipment_labels.is_return = 0)" . $marketplace);
+
+	$tied = max(0, (int) db_value("SELECT ROW_COUNT()"));
+
+	if (($placed + $tied) === 0) {
+
+		install_skipped('order_packs, shipment_labels: no earlier pack or label to complete');
+
+		return;
+
+	}
+
+	install_ran('order_packs, shipment_labels: ' . $placed . ' pack(s) got the location of their wave, ' . $tied . ' label(s) their pack');
 
 }
