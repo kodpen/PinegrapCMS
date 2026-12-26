@@ -1873,6 +1873,7 @@
     "Reports of imports from another platform": "Başka bir platformdan yapılan içe aktarmaların raporları",
     "Reports on cities and people around the world.": "Dünyanın dört bir yanındaki şehirlerden ve insanlardan haber yapıyor.",
     "Reports that write themselves": "Kendi kendini yazan raporlar",
+    "Reports: {var:1}": "Raporlar: {var:1}",
     "Repositories": "Depolar",
     "Repositories, issues and pull requests on GitHub, with a personal access token.": "Kişisel erişim jetonuyla GitHub'daki depolar, iş kayıtları ve çekme istekleri.",
     "Repository": "Depo",

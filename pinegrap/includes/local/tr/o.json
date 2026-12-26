@@ -2978,6 +2978,7 @@
     "Orders and makers": "Siparişler ve üreticiler",
     "Orders and payments stay as they are": "Siparişler ve ödemeler olduğu gibi kalır",
     "Orders and prices": "Siparişler ve fiyatlar",
+    "Orders and sales": "Siparişler ve satışlar",
     "Orders are behind last week's pace, {var:1} against {var:2}.": "Siparişler geçen haftanın gerisinde: {var:1} sipariş, geçen hafta {var:2}.",
     "Orders are cancelled from the admin panel, one by one or in bulk, with an email to the customer.": "Siparişler yönetim panelinden tek tek veya toplu iptal edilir, müşteriye e-posta gider.",
     "Orders are collected at the counter between 10:00 and 18:00 on the day you choose.": "Siparişler seçtiğiniz gün 10:00 ile 18:00 arasında tezgâhtan teslim alınır.",

@@ -2230,6 +2230,8 @@
     "in 7 days {var:1}": "7 günde {var:1}",
     "in every folder": "tüm klasörlerde",
     "in files": "dosyalarda",
+    "in no area of the Permissions tab": "İzinler sekmesinin hiçbir alanında değil",
+    "in no area of the Permissions tab: read with the rights of {var:1}": "İzinler sekmesinin hiçbir alanında değil: {var:1} adlı kişinin yetkileriyle okundu",
     "in place of its placeholder": "yer tutucu görselinin yerine",
     "in place of the 1 it has": "ürünün şimdiki 1 görselinin yerine",
     "in place of the {var:1} it has": "ürünün şimdiki {var:1} görselinin yerine",

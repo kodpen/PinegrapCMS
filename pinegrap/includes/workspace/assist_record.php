@@ -38,6 +38,7 @@ function ws_assist_record_tile($kind, $values)
         'started'     => array('bi-stars', 'violet'),
         'memory_read' => array('bi-bookmark', ''),
         'record_read' => array('bi-journal-text', ''),
+        'looked'      => array('bi-search', ''),
         'skipped'     => array('bi-skip-forward', ''),
         'proposed'    => array('bi-pencil', 'amber'),
         'rule'        => array('bi-bookmark-check', ''),
@@ -163,6 +164,12 @@ function ws_assist_record_sentence($line, $context)
 
             return array('text' => $place . lang('Record read'), 'detail' => array($title($values['record_type'] ?? '', $values['record_id'] ?? 0)));
 
+        // A report, an e-mail, a file... read by its own tool (assist_reading.php).
+        case 'looked':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
+
+            return array('text' => lang('Read'), 'detail' => ws_assist_reading_detail($values, (string) (($context['names'] ?? array())[(int) ($values['by'] ?? 0)] ?? '')));
+
         case 'skipped':
             return array('text' => $place . lang('Skipped'), 'detail' => array(lang('not changed since the last look')));
 
@@ -189,7 +196,13 @@ function ws_assist_record_sentence($line, $context)
 
         case 'refused':
             $action = (string) ($values['action'] ?? '');
-            $record = $title($values['record_type'] ?? '', $values['record_id'] ?? 0);
+            // A reading that is no record is named by what it reads.
+            if (isset($values['reading'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
+                $record = ws_assist_reading_label((string) ($values['tool'] ?? ''), (string) $values['reading']);
+            } else {
+                $record = $title($values['record_type'] ?? '', $values['record_id'] ?? 0);
+            }
 
             if ($action === 'other') {
                 $detail[] = lang('wanted to work on a record other than the one in hand');
@@ -850,7 +863,7 @@ function ws_assist_record_reader($viewer, $job, $edit)
             }
         }
 
-        if (in_array((string) $line['kind'], array('stopped', 'undone', 'approved', 'declined', 'edited', 'rule_added'), true) && ((int) ($line['values']['by'] ?? 0) > 0)) {
+        if (in_array((string) $line['kind'], array('stopped', 'undone', 'approved', 'declined', 'edited', 'rule_added', 'looked'), true) && ((int) ($line['values']['by'] ?? 0) > 0)) {
             $names[(int) $line['values']['by']] = ws_person_name((int) $line['values']['by']);
         }
     }

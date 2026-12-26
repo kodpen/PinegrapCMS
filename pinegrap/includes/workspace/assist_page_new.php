@@ -756,7 +756,7 @@ function ws_assist_pn_tool($changes)
             'form'        => array('type' => 'integer', 'description' => 'The page id of a form the page shows, such as one proposed with propose_form and made.'),
             'publish'     => array('type' => 'boolean', 'description' => 'Publish the page after the draft, only where the job may publish.'),
             'reason'      => array('type' => 'string', 'description' => 'One line on why.'),
-            'rule'        => array('type' => 'string', 'description' => 'The title of the memory entry whose rule this follows, when one does.'),
+            'rule'        => array('type' => 'string', 'description' => 'Title of the memory entry whose rule this follows.'),
         ), 'required' => array('title')),
     ));
 }
