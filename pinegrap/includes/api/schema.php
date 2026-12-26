@@ -4839,6 +4839,21 @@ function api_schema() {
 		),
 
 		array(
+			'id'      => 'users.own_contact',
+			'method'  => 'POST',
+			'path'    => '/users/{id}/own-contact',
+			'scope'   => 'users:write',
+			'handler' => 'api_users_own_contact',
+			'dry_run' => true,
+			'returns' => 'UserUpdated',
+			'summary' => 'Give an account a customer record of its own',
+			'description' => 'For an account whose customer record is another account\'s too, as "Give this account its own contact" on the user screen: a new customer record with the account\'s e-mail address is made and linked. The one it leaves stays with the other accounts, with its membership and every counter sale made to it. A marketing refusal of the address comes along; no consent is made up. 409 customer_not_shared when no other account has the record. The key also needs customers:write.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
 			'id'      => 'users.delete',
 			'method'  => 'DELETE',
 			'path'    => '/users/{id}',
