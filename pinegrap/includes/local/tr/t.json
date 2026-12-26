@@ -5462,6 +5462,7 @@
     "The figures count only visitors who accepted marketing cookies.": "Rakamlar yalnızca pazarlama çerezlerini kabul eden ziyaretçileri sayar.",
     "The figures downloaded so far are deleted and no new ones come. The site stays verified in Search Console.": "Şimdiye kadar indirilen veriler silinir ve yenileri gelmez. Site Search Console'da doğrulanmış olarak kalır.",
     "The figures have not been read yet.": "Rakamlar henüz okunmadı.",
+    "The figures of the page you opened before are still being read. Try again in a moment.": "Az önce açtığınız sayfanın rakamları hâlâ okunuyor. Biraz sonra yeniden deneyin.",
     "The figures were read {var:1}; they are read again every few hours.": "Rakamlar {var:1} okundu; birkaç saatte bir yeniden okunur.",
     "The figures you change are only for you to see and are not saved.": "Değiştirdiğiniz değerleri yalnız siz görürsünüz, kaydedilmez.",
     "The file \"{var:1}\" is in a folder you cannot edit, so it was not attached to the {var:2} field.": "\"{var:1}\" dosyası düzenleyemediğiniz bir klasörde, bu yüzden {var:2} alanına eklenmedi.",
