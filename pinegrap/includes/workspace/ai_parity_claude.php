@@ -62,6 +62,7 @@ function ws_ai_parity_tools()
         'bind_list'                => 'left_out:designer/studio-assistant-design-routes',
         'move_to_variables'        => 'left_out:designer/studio-assistant-design-routes',
         'read_recipe'              => 'left_out:designer/studio-assistant-design-routes',
+        'check_design'             => 'design.proposals.create',
         'add_site_part'            => 'left_out:designer/studio-assistant-design-routes',
         'add_form'                 => 'left_out:designer/studio-assistant-design-routes',
         'add_capability'           => 'left_out:designer/studio-assistant-design-routes',

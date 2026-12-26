@@ -2502,7 +2502,9 @@ Work through the queue:
       described there and in GET /openapi; a 422 names the operation to fix. Keep
       data-pg on every element you keep, leave it off new ones; styling that
       classes cannot express goes into one {"op": "css"} for the page. Never
-      write <script>, event handlers, frames or forms. The page is not changed
+      write <script>, event handlers, frames or forms. The answer's "look" says
+      what a check found ("warnings"): mend it at once, sending the page's whole
+      list of operations with "replaces": the proposal's id. The page is not changed
       until a designer previews and applies the proposal. Then answer as in c;
       a request from the editor is answered in one or two sentences on what you
       propose. When it also asks to change the site's records or for tasks (a

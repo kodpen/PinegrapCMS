@@ -190,6 +190,7 @@
     "Page cannot be found.": "Sayfa bulunamadı.",
     "Page change Claude proposes": "Claude'un önerdiği sayfa değişikliği",
     "Page change Pinegrap AI proposes": "Pinegrap AI'nın önerdiği sayfa değişikliği",
+    "Page change {1} proposes": "{1} adlı asistanın önerdiği sayfa değişikliği",
     "Page changed since": "Sayfa sonradan değişti",
     "Page colour": "Sayfa rengi",
     "Page content": "Sayfa içeriği",

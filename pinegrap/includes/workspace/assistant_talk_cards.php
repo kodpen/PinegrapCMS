@@ -163,7 +163,8 @@ function ws_talk_work_append($lines, $line)
 
 /**
  * The row a tool call leaves on the list of a talk's request, or null for
- * a call that is no step of the work (the answer, a refusal to go on).
+ * a call that is no step of the work (the answer, a refusal to go on) or
+ * whose lines are the look's own (check_design).
  * Pure.
  *
  * @param string $name   the tool
@@ -176,7 +177,7 @@ function ws_talk_work_line($name, $args, $result, $now)
 {
     $name = (string) $name;
 
-    if (($name === '') || in_array($name, array('answer', 'fail', 'load_tools'), true)) {
+    if (($name === '') || in_array($name, array('answer', 'fail', 'load_tools', 'check_design'), true)) {
         return null;
     }
 
@@ -217,7 +218,9 @@ function ws_talk_work_tool($row, $name, $args, $result)
     $channel_id = (int) ($row['channel_id'] ?? 0);
     $line = ws_talk_work_line($name, is_array($args) ? $args : array(), $result, time());
 
-    if (!$line || ($channel_id <= 0) || !function_exists('ws_channel_is_assistant_talk')) {
+    $looked = is_array($result) && isset($result['looked']);
+
+    if ((!$line && !$looked) || ($channel_id <= 0) || !function_exists('ws_channel_is_assistant_talk')) {
         return;
     }
 
@@ -227,12 +230,16 @@ function ws_talk_work_tool($row, $name, $args, $result)
         return;
     }
 
-    $lines = array($line);
+    $lines = $line ? array($line) : array();
 
     // The look the call took at what it made (ai_look_rounds.php).
-    if (is_array($result) && isset($result['looked'])) {
+    if ($looked) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_look_rounds.php');
         $lines = array_merge($lines, ws_look_lines_after((int) $row['id'], $result, time()));
+    }
+
+    if (!$lines) {
+        return;
     }
 
     ws_talk_work_file_change((int) $row['id'], function ($file) use ($lines) {

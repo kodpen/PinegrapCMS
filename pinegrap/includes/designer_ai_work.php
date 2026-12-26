@@ -194,6 +194,11 @@ function pg_design_ai_work_line_of($name, $args, $result, $where = '')
             $line['n'] = (isset($result['photos']) && is_array($result['photos'])) ? count($result['photos']) : 0;
             break;
 
+        // Its lines are the look's own (ai_look_rounds.php); only a call that
+        // could check nothing leaves none.
+        case 'check_design':
+            return null;
+
         case 'read_recipe':
             $line['kind'] = 'recipe';
             $line['where'] = '';
@@ -274,18 +279,18 @@ function pg_design_ai_work_tool($row, $name, $args, $result)
     $where = in_array($name, pg_design_ai_site_tool_names(), true) ? '' : pg_design_ai_work_where($row, $args);
     $line = pg_design_ai_work_line_of($name, $args, $result, $where);
 
-    if ($line) {
-        $lines = array($line);
+    $lines = $line ? array($line) : array();
 
-        // The look the call took at what it made (ai_look_rounds.php).
-        if (is_array($result) && isset($result['looked'])) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_look_rounds.php');
+    // The look the call took at what it made (ai_look_rounds.php).
+    if (is_array($result) && isset($result['looked'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_look_rounds.php');
 
-            foreach (ws_look_lines_after((int) $row['id'], $result, time()) as $look) {
-                $lines[] = array('kind' => 'talk', 'where' => '') + $look;
-            }
+        foreach (ws_look_lines_after((int) $row['id'], $result, time()) as $look) {
+            $lines[] = array('kind' => 'talk', 'where' => '') + $look;
         }
+    }
 
+    if ($lines) {
         pg_design_ai_work_change((int) $row['id'], function ($work) use ($lines) {
             foreach ($lines as $line) {
                 $work['lines'] = pg_design_ai_work_append($work['lines'], $line);
