@@ -155,10 +155,12 @@ function pg_pasted_list_keys($code)
  * SKU, MPN and GTIN: pg_product_search_whole_sql() for a list, in one query.
  *
  * @param string[]    $codes
- * @param string|null $charset null asks pg_list_search_connection_charset()
+ * @param string|null $charset  null asks pg_list_search_connection_charset()
+ * @param bool        $barcodes by the product's barcodes too: for staff, as
+ *                              they are the shop's own
  * @return string '(…)'
  */
-function pg_pasted_list_codes_sql(array $codes, $charset = null)
+function pg_pasted_list_codes_sql(array $codes, $charset = null, $barcodes = false)
 {
     $charset = ($charset === null) ? pg_list_search_connection_charset() : (string) $charset;
     $written = $bare = $long = array();
@@ -179,17 +181,21 @@ function pg_pasted_list_codes_sql(array $codes, $charset = null)
 
     $parts = array();
 
-    foreach ($written ? array('products.name', 'products.mpn', 'products.gtin') : array() as $column) {
+    foreach ($written ? array_merge(array('products.name', 'products.mpn', 'products.gtin'), $barcodes ? array('product_barcodes.barcode') : array()) : array() as $column) {
         $stored = pg_list_search_code_sql($column, $charset);
-        $parts[] = $column . ' IN (' . implode(', ', array_keys($written)) . ')';
+        $same = array($column . ' IN (' . implode(', ', array_keys($written)) . ')');
 
         if ($bare) {
-            $parts[] = $stored . ' IN (' . implode(', ', array_keys($bare)) . ')';
+            $same[] = $stored . ' IN (' . implode(', ', array_keys($bare)) . ')';
         }
 
-        if ($long && ($column === 'products.gtin')) {
-            $parts[] = '((CHAR_LENGTH(' . $stored . ') BETWEEN 11 AND 14) AND (LPAD(' . $stored . ", 14, '0') IN (" . implode(', ', array_keys($long)) . ')))';
+        if ($long && (($column === 'products.gtin') || ($column === 'product_barcodes.barcode'))) {
+            $same[] = '((CHAR_LENGTH(' . $stored . ') BETWEEN 11 AND 14) AND (LPAD(' . $stored . ", 14, '0') IN (" . implode(', ', array_keys($long)) . ')))';
         }
+
+        $parts[] = ($column === 'product_barcodes.barcode')
+            ? 'products.id IN (SELECT product_barcodes.product_id FROM product_barcodes WHERE ' . implode(' OR ', $same) . ')'
+            : implode(' OR ', $same);
     }
 
     return $parts ? '(' . implode(' OR ', $parts) . ')' : '(1 = 0)';
@@ -200,7 +206,8 @@ function pg_pasted_list_codes_sql(array $codes, $charset = null)
  * before one that differs in its signs. Pure.
  *
  * @param string[] $codes
- * @param array    $products product id => row with name, mpn, gtin
+ * @param array    $products product id => row with name, mpn, gtin and, where
+ *                           the door reads them, barcodes (a list)
  * @return array code => array(ids, written: whether they are written so)
  */
 function pg_pasted_list_match(array $codes, array $products)
@@ -211,11 +218,13 @@ function pg_pasted_list_match(array $codes, array $products)
     };
 
     foreach ($products as $id => $product) {
-        foreach (array('name', 'mpn', 'gtin') as $column) {
-            $keys = pg_pasted_list_keys($product[$column] ?? '');
+        $numbers = array_merge(array($product['gtin'] ?? ''), $product['barcodes'] ?? array());
+
+        foreach (array_merge(array($product['name'] ?? '', $product['mpn'] ?? ''), $numbers) as $at => $own) {
+            $keys = pg_pasted_list_keys($own);
 
             // Eleven digits are a UPC that lost its zero.
-            if (($column === 'gtin') && (strlen($keys['bare']) > 10)) {
+            if (($at > 1) && (strlen($keys['bare']) > 10)) {
                 $by['bare'][$long(str_pad($keys['bare'], 12, '0', STR_PAD_LEFT))][$id] = $id;
             }
 
@@ -359,6 +368,54 @@ function pg_pasted_list_read($text, $find, $separators = null)
     });
 
     return $read;
+}
+
+/**
+ * A read list parted into what may go in and what stays, once the door has
+ * held the products against its rules. Pure.
+ *
+ * @param array $read    pg_pasted_list_read()
+ * @param array $refused product id => why the door does not take it
+ * @return array items (product id => quantity that may go in), typed (product
+ *               id => its lines), left (lines that may not: text, product,
+ *               reason), heading ('' or the line left out as one)
+ */
+function pg_pasted_list_parted(array $read, array $refused)
+{
+    $state = array('items' => array_diff_key($read['items'], $refused), 'typed' => array(), 'left' => array(), 'heading' => '');
+
+    foreach ($read['lines'] as $line) {
+        $reason = pg_pasted_list_line_text($line, $read['products']);
+
+        if ($line['state'] === 'heading') {
+            $state['heading'] = trim($line['text']);
+        } elseif (($reason !== '') || isset($refused[$line['product']])) {
+            $state['left'][] = array('text' => $line['text'], 'product' => ($reason === '') ? $line['product'] : 0, 'reason' => ($reason !== '') ? $reason : $refused[$line['product']]);
+        } else {
+            $state['typed'][$line['product']][] = $line['text'];
+        }
+    }
+
+    return $state;
+}
+
+/**
+ * The lines that were not taken, as they were typed. Pure.
+ *
+ * @param array $state   pg_pasted_list_parted()
+ * @param array $refused product id => why, of its items that were refused
+ *                       as they were added
+ * @return string
+ */
+function pg_pasted_list_rest(array $state, array $refused)
+{
+    $rest = array_column($state['left'], 'text');
+
+    foreach (array_keys($refused) as $id) {
+        $rest = array_merge($rest, $state['typed'][$id]);
+    }
+
+    return implode("\n", $rest);
 }
 
 /**

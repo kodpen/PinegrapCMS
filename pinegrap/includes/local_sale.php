@@ -837,26 +837,14 @@ function local_sale_add_item($code, $product_id, $quantity)
 
     $order_id = local_sale_order_id();
     $in_cart = local_sale_cart_qty($order_id, $product['id']);
-    $stock_error = local_sale_add_qty_error($in_cart, $quantity);
-
-    // More pieces than a line has product forms for; a smaller stock speaks.
-    // The sentence names the product itself.
-    $form_error = ($stock_error === '')
-        ? (pg_product_form_quantity_refusals(array(array('product_id' => $product['id'], 'quantity' => $in_cart + $quantity)), 'staff')[0] ?? '')
-        : '';
-
-    if ($form_error !== '') {
-        $stock_error = $form_error;
-    } elseif ($stock_error === '') {
-        $stock_error = local_sale_stock_error($product, $in_cart + $quantity);
-    }
+    list($stock_error, $names_product) = local_sale_add_quantity_error($product, $in_cart, $quantity);
 
     if ($stock_error !== '') {
         $line_id = ($in_cart > 0) ? (int) db_value("SELECT id FROM order_items WHERE order_id = '" . $order_id . "' AND product_id = '" . (int) $product['id'] . "' AND added_by_offer = '0' ORDER BY id LIMIT 1") : 0;
 
         return ($line_id > 0)
             ? local_sale_fail($stock_error, array('line_errors' => array($line_id => $stock_error), 'line_id' => $line_id))
-            : local_sale_fail(($form_error !== '') ? $form_error : local_sale_product_label($product) . ': ' . $stock_error, array('field' => 'product'));
+            : local_sale_fail($names_product ? $stock_error : local_sale_product_label($product) . ': ' . $stock_error, array('field' => 'product'));
     }
 
     $added = local_sale_with_cart(function () use ($product, $quantity) {
@@ -888,6 +876,30 @@ function local_sale_add_item($code, $product_id, $quantity)
     $required = ($in_cart === 0) ? pg_counter_required_add($product, $line_id) : array();
 
     return local_sale_ok(lang(array('string' => '{var:1} added to the cart.', 'vars' => array(local_sale_product_label($product)))), array('line_id' => $line_id) + $required);
+}
+
+/**
+ * Why this many units of a product cannot join the cart: more than a line
+ * takes, than it has product forms for or than the stock allows, or '' when
+ * they can.
+ *
+ * @param array $product  local_sale_stock_error()'s keys, with id
+ * @param int   $in_cart  units of the product already in the cart
+ * @param int   $quantity units being added
+ * @return array the sentence, and whether it names the product itself
+ */
+function local_sale_add_quantity_error($product, $in_cart, $quantity)
+{
+    $error = local_sale_add_qty_error($in_cart, $quantity);
+
+    if ($error !== '') {
+        return array($error, false);
+    }
+
+    // More pieces than a line has product forms for; a smaller stock speaks.
+    $error = pg_product_form_quantity_refusals(array(array('product_id' => $product['id'], 'quantity' => $in_cart + $quantity)), 'staff')[0] ?? '';
+
+    return ($error !== '') ? array($error, true) : array(local_sale_stock_error($product, $in_cart + $quantity), false);
 }
 
 /**

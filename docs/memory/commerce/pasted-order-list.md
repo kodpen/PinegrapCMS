@@ -7,11 +7,11 @@ module: pasted_order_list, pasted_order_site
 ## What is a pasted order list?
 - One line for each part, its code and its quantity, typed or copied from a sheet into one box. The lines are read back with the product's name before anything enters the cart.
 - Owner (2026-12-26): the same box on the Order Form widget and in Create Order. Why: a repair workshop writes its order as a list; twenty parts could only be added one by one.
-- Built: the reader and the widget. Create Order is the next PR and asks the same reader.
+- Create Order's window is `counter-sale-pasted-list.md`; this file is the reader and the widget.
 
 ## Which function reads a list?
 - `pg_pasted_list_read($text, $find)` (`includes/fn/pasted_order_list.php`), for every door; `$find` gives the products the door may name, in one query for the whole list. The door then applies its own rules.
-- `pg_pasted_list_codes_sql()` is `pg_product_search_whole_sql()` for many codes: ID / SKU, MPN and GTIN, also without their signs, never the barcodes.
+- `pg_pasted_list_codes_sql()` is `pg_product_search_whole_sql()` for many codes: ID / SKU, MPN and GTIN, also without their signs; the barcodes for staff only. `pg_pasted_list_parted()` parts what may go in from what stays.
 
 ## How is a line parted?
 - A tab or a semicolon parts it for certain: first cell the code, last cell the quantity, what lies between (a name) is not read. A quantity left out is 1; the site's own separators read it (`cart-posted-quantity.md`), so "2,5", 0 and a minus are refused.
