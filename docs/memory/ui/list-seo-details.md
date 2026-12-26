@@ -19,6 +19,12 @@ module: list_table
 - Refresh score (`action=score`) and Analyze HTML (`action=structure`) recalculate as before, through `pg_seo_render_run_script()`, which the two list screens print; the fragment's `pg-details-loaded` event lets that script copy the fresh score into the row.
 - A record never scored shows the checklist's own "will be calculated" line.
 
+## What does the score say on hover, focus and to a screen reader?
+- One label, on the link: "SEO Score: 62/100. Click to see the analysis.", or "SEO score has not been calculated yet. Click to see the analysis." (`pg_seo_link_name()`); its accessible name and its tooltip are the same text. The bar inside carries no title of its own there (`pg_seo_render_bar($row, false)`): the panel makes a hover label of every `title`, and the bar's and the link's lay on each other so the score could not be read (#21757).
+- The worst findings, once in the bar's label, are read in the Details panel. The Content review list draws the bar without a link, so there it keeps its own title with them.
+- It is a tooltip (`data-bs-toggle="tooltip"`), which opens on the keyboard's focus too; the list driver binds it in rows that arrive later (`bindTooltips()`, `pg_list_table.js`) and hides it once the click has opened the panel.
+- A fresh score brings the label with it: `data-pg-seo-name` on the bar's template, put on the link by `pg_seo_apply_fresh()`.
+
 ## How wide are the list screens?
 - `pg-measure-list`, taken by every root list screen (`view_*.php` but the form designer, `erp_*.php` lists, `mail_queue.php`): as wide as its columns, 1700 px to the window (an open details panel added), centred, the name column taking the slack; the toolbar search is 300 px (`look-page-widths.md`). `tests/look_list_screens_test.php` pins both.
 
