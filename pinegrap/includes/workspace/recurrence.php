@@ -1494,7 +1494,7 @@ function ws_recurrence_spawn($series, $date)
         $channel = ws_channel($channel_id);
 
         if ($channel && ws_can_post_channel($actor, $channel)) {
-            $sent = ws_message_send($actor, $channel, '', array('kind' => 'task', 'task_id' => $task_id));
+            $sent = ws_message_send($actor, $channel, '', array('kind' => 'task', 'task_id' => $task_id, 'unattended' => true));
 
             if (!empty($sent['ok'])) {
                 db("UPDATE ws_tasks SET source_message_id = '" . (int) $sent['message_id'] . "' WHERE id = '" . $task_id . "'");

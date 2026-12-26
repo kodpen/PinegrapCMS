@@ -1932,6 +1932,71 @@ function ws_api_flow_step_outputs($kind, $stored, $edit)
 }
 
 /**
+ * The tasks whose own titles stand on the boxes of a run: box id => task id
+ * for each box whose title is written with values ({{record_title}},
+ * {{node.<id>.<field>}}) and which opened one task. A box carried out
+ * several times in a loop opened one a pass and keeps its written title.
+ * Pure.
+ *
+ * @param array[] $steps ws_flow_run_steps rows
+ * @param array   $graph the version the run follows
+ * @return array node id => task id
+ */
+function ws_api_flow_run_titled_tasks($steps, $graph)
+{
+    $tasks = array();
+    $passes = array();
+
+    foreach ((array) $steps as $step) {
+        $node_id = (string) $step['node_id'];
+        $task_id = ws_flow_effect_task_id((string) $step['effect']);
+        $node = ($task_id > 0) ? ws_flow_graph_node($graph, $node_id) : null;
+        $passes[$node_id] = ($passes[$node_id] ?? 0) + 1;
+
+        if ($node && (strpos(ws_flow_box_raw_title($node), '{{') !== false)) {
+            $tasks[$node_id] = $task_id;
+        }
+    }
+
+    return array_filter($tasks, function ($node_id) use ($passes) {
+        return $passes[$node_id] === 1;
+    }, ARRAY_FILTER_USE_KEY);
+}
+
+/**
+ * The filled titles of a run's boxes: the title of the task each opened,
+ * where the reader may see that task (ws_api_flow_run_titled_tasks()).
+ *
+ * @param array   $viewer
+ * @param array[] $steps ws_flow_run_steps rows
+ * @param array   $graph the version the run follows
+ * @return array node id => title
+ */
+function ws_api_flow_run_titles($viewer, $steps, $graph)
+{
+    $wanted = ws_api_flow_run_titled_tasks($steps, $graph);
+
+    if (empty($wanted)) {
+        return array();
+    }
+
+    $tasks = array();
+    $people = ws_task_assignees_map(array_values($wanted));
+
+    foreach ((array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', array_map('intval', $wanted)) . ") AND " . ws_task_live_sql()) as $task) {
+        if (ws_can_see_task($viewer, $task, $people[(int) $task['id']] ?? array())) {
+            $tasks[(int) $task['id']] = (string) $task['title'];
+        }
+    }
+
+    return array_intersect_key(array_map(function ($task_id) use ($tasks) {
+        return $tasks[$task_id] ?? '';
+    }, $wanted), array_filter($wanted, function ($task_id) use ($tasks) {
+        return ($tasks[$task_id] ?? '') !== '';
+    }));
+}
+
+/**
  * One box of a run as the API hands it out: which box and its pass (the
  * item of a For each loop, from 1; 0 outside the loops), how it stands, the
  * task it opened, its times, the arrows into it as the run took them, the
@@ -1945,9 +2010,10 @@ function ws_api_flow_step_outputs($kind, $stored, $edit)
  *                           threads_in (none: every arrow untaken)
  * @param array      $jobs   ws_assist_api_run_jobs() of the run, for the
  *                           job of an assist box
+ * @param array      $titles ws_api_flow_run_titles() of the run
  * @return array
  */
-function ws_api_flow_run_step_present($step, $graph, $edit = false, $states = null, $jobs = array())
+function ws_api_flow_run_step_present($step, $graph, $edit = false, $states = null, $jobs = array(), $titles = array())
 {
     $node = ws_flow_graph_node($graph, $step['node_id']);
     $kind = $node ? (string) $node['kind'] : '';
@@ -1958,6 +2024,7 @@ function ws_api_flow_run_step_present($step, $graph, $edit = false, $states = nu
         'pass'        => (int) ($step['pass'] ?? 0),
         'kind'        => $kind,
         'name'        => $node ? ws_flow_graph_box_name($graph, $node) : (string) $step['node_id'],
+        'title'       => $titles[(string) $step['node_id']] ?? null,
         'status'      => (string) $step['status'],
         'outcome'     => ((string) $step['outcome'] !== '') ? (string) $step['outcome'] : null,
         'task_id'     => ($task_id > 0) ? $task_id : null,
@@ -1983,6 +2050,7 @@ function ws_api_flow_run_step_schema()
         'pass'        => 'integer',
         'kind'        => 'string',
         'name'        => 'string',
+        'title'       => 'string?',
         'status'      => 'string',
         'outcome'     => 'string?',
         'task_id'     => 'integer?',
@@ -2036,6 +2104,7 @@ function ws_api_flow_run_present($viewer, $run, $n, $steps = null, $graph = null
     $full = ($steps !== null) && ($graph !== null);
     $edit = ((string) $run['access'] === 'edit');
     $states = $full ? ws_flow_step_states($steps) : array();
+    $titles = $full ? ws_api_flow_run_titles($viewer, $steps, $graph) : array();
     $jobs = ($full && function_exists('ws_assist_api_run_jobs')) ? ws_assist_api_run_jobs((int) $run['id']) : array();
 
     if ($result === null) {
@@ -2050,7 +2119,8 @@ function ws_api_flow_run_present($viewer, $run, $n, $steps = null, $graph = null
         'status'      => (string) $run['status'],
         'access'      => (string) $run['access'],
         'can_cancel'  => ws_flow_run_open($run['status']) && ws_flow_run_cancel_allowed((string) $run['access'], $starter),
-        'started_by'  => (int) $run['started_by'],
+        // 0 for a run nobody pressed; the column keeps the owner there.
+        'started_by'  => ws_flow_run_starter($run),
         'actor_id'    => (int) $run['actor_id'],
         'channel_id'  => (ws_flow_run_channel_id($run) > 0) ? ws_flow_run_channel_id($run) : null,
         'contact_id'  => ws_api_flow_run_contact_id($run),
@@ -2059,8 +2129,8 @@ function ws_api_flow_run_present($viewer, $run, $n, $steps = null, $graph = null
         'updated_at'  => ws_flow_time($run['updated_at']),
         'finished_at' => ws_flow_time($run['finished_at']),
         'result'      => (string) $result,
-        'steps'       => $full ? array_map(function ($step) use ($graph, $edit, $states, $jobs) {
-            return ws_api_flow_run_step_present($step, $graph, $edit, $states, $jobs);
+        'steps'       => $full ? array_map(function ($step) use ($graph, $edit, $states, $jobs, $titles) {
+            return ws_api_flow_run_step_present($step, $graph, $edit, $states, $jobs, $titles);
         }, $steps) : null,
         'graph'       => $full ? ws_api_flow_graph_present($graph, $edit) : null,
     );

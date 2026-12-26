@@ -218,9 +218,9 @@ function pg_settings_categories()
             'icon'  => 'bi-globe',
             'description' => lang('The language the pages are written in, the languages they are served in, and the engines that translate them.'),
             'sections' => array(
-                'pgset-languages' => lang('Site Languages'),
-                'pgset-language-redirect' => lang('Automatic Language Redirect'),
-                'pgset-translation-engines' => lang('Translation Engines'),
+                'pgset-languages' => lang('Site languages'),
+                'pgset-language-redirect' => lang('Automatic language redirect'),
+                'pgset-translation-engines' => lang('Translation engines'),
             ),
             'keywords' => array(
                 'pgset-languages' => pg_settings_keywords(lang('language, languages, translation, translate, multilingual, prefix, hreflang, locale, source language') . ', ' . lang('currency sign, currency symbol, price format')),
@@ -450,8 +450,8 @@ function pg_settings_categories()
             'description' => lang('The application API, its uploads and logs, Google reviews, and the screens that connect the site to other services.'),
             'sections' => array(
                 'pgset-api'         => lang('Application API'),
-                'pgset-api-storage' => lang('Uploads & Logs'),
-                'pgset-google-reviews' => lang('Google Reviews'),
+                'pgset-api-storage' => lang('Uploads and logs'),
+                'pgset-google-reviews' => lang('Google reviews'),
                 'pgset-integration-links' => lang('Related screens'),
             ),
             'keywords' => array(
