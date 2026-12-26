@@ -3695,7 +3695,6 @@
     "The change was approved": "Die Änderung wurde freigegeben",
     "The change was dismissed": "Die Änderung wurde verworfen",
     "The change was dismissed.": "Die Änderung wurde verworfen.",
-    "The change was made.": "Die Änderung wurde vorgenommen.",
     "The change was not made: the approval request is gone.": "Die Änderung wurde nicht vorgenommen: Die Freigabeanfrage ist nicht mehr vorhanden.",
     "The change was not made: the approval request “{var:1}” expired without a decision.": "Die Änderung wurde nicht vorgenommen: Die Freigabeanfrage „{var:1}“ ist ohne Entscheidung abgelaufen.",
     "The change was not made: the approval request “{var:1}” was closed without a decision.": "Die Änderung wurde nicht vorgenommen: Die Freigabeanfrage „{var:1}“ wurde ohne Entscheidung geschlossen.",
