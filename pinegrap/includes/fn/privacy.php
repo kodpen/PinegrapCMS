@@ -856,12 +856,11 @@ function pg_consent_checkout_sms_answers($shown, $ghost, $phone, $posted, $count
 
 /**
  * Record the e-mail marketing answer a checkout has just written to the
- * contact (billing_information.php, express_order.php, submit_order()). The
- * handlers call it right after the UPDATE contacts that carries opt_in, in
- * the branch that runs only when the contact is updated, so the log holds
- * what the contact holds: a submit refused or never paid afterwards keeps its
- * row, and a signed-in buyer whose card is not updated adds none. A repeated
- * answer writes nothing (pg_consent_log_answers()).
+ * contact (billing_information.php, express_order.php, submit_order()). It is
+ * called right after the write that carries opt_in, by the handlers where the
+ * contact is updated and by pg_checkout_opt_in_alone() where it is not, so the
+ * log holds what the contact holds: a submit refused or never paid afterwards
+ * keeps its row. A repeated answer writes nothing (pg_consent_log_answers()).
  *
  * @param mixed $email             the billing e-mail address written to the contact
  * @param mixed $user_id           the buyer's account, empty for a guest
@@ -1498,6 +1497,8 @@ function pg_privacy_erase_tables()
         'ws_wtable_site_people'        => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         // The mail signature, the meeting address, the working hours.
         'ws_profiles'                  => array('find' => $user, 'action' => 'delete', 'fields' => array()),
+        // What an hour of theirs is billed at.
+        'ws_time_rates'                => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         // The notes nobody else reads (includes/fn/privacy_own_notes.php).
         'ws_notes'                     => array('files' => 'pg_privacy_own_notes_erase', 'find' => $user, 'action' => 'delete', 'fields' => array()),
         // The Data tables nobody else opens (includes/fn/privacy_own_tables.php),
@@ -1843,6 +1844,7 @@ function pg_privacy_erase_labels()
         'comment_likes'                => lang('Comment likes'),
         'ws_wtable_site_people'        => lang('Named on a data table\'s site access'),
         'ws_profiles'                  => lang('Workspace profile'),
+        'ws_time_rates'                => lang('Hourly rates'),
         'ws_notes'                     => lang('Own Workspace notes'),
         'ws_wtables'                   => lang('Own data tables'),
         'membership_activations'       => lang('Requests to activate a membership'),

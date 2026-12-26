@@ -2278,7 +2278,7 @@ function ws_api_flow_runs_list($params)
 function ws_api_flow_runs_page($viewer, $page, $limit)
 {
     $numbers = ws_api_flow_version_numbers($page['rows']);
-    $results = ws_flow_runs_results($page['rows']);
+    $results = ws_flow_runs_results($viewer, $page['rows']);
     $out = array();
 
     foreach ($page['rows'] as $run) {

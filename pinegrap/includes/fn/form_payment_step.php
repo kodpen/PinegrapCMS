@@ -1024,6 +1024,23 @@ function pg_form_payment_earlier($order, $key, $pending)
 }
 
 /**
+ * Where the return address of a payment that is finished leads: the paid
+ * form's confirmation, for the service that took the payment. Pure.
+ *
+ * @param array|null $paid $_SESSION['software']['form_payment_paid'][page]
+ * @param mixed      $mode the return mode of the request
+ * @return string '' when no payment of this visit was finished by that service
+ */
+function pg_form_payment_paid_url($paid, $mode)
+{
+    if (!is_array($paid) || !is_string($mode) || ($mode === '') || ((string) ($paid['mode'] ?? '') !== $mode)) {
+        return '';
+    }
+
+    return (string) ($paid['url'] ?? '');
+}
+
+/**
  * The visitor is back from a driver's 3-D Secure or hosted page
  * (custom_form.php?mode=<return mode>&page_id=): the driver finishes the
  * payment, and the visitor goes to the form's confirmation, or back to the
@@ -1035,6 +1052,16 @@ function pg_form_payment_return($page_id)
 {
     $pending = pg_form_payment_pending($page_id);
     $key = ($pending !== null) ? (string) $pending['driver'] : '';
+
+    // Paid already: a service can send the visitor back twice.
+    if ($pending === null) {
+        $paid_url = pg_form_payment_paid_url($_SESSION['software']['form_payment_paid'][(int) $page_id] ?? null, $_GET['mode'] ?? '');
+
+        if ($paid_url !== '') {
+            header('Location: ' . $paid_url);
+            exit();
+        }
+    }
 
     if ($pending !== null) {
         pg_payment_order_lock($pending['order_id']);
@@ -1177,7 +1204,13 @@ function pg_form_payment_respond($page_id, $outcome, $confirm)
             return;
         }
 
-        header('Location: ' . pg_form_payment_confirmation_url($page_id, $send_to, ($pending !== null) ? $pending['reference_code'] : ''));
+        $url = pg_form_payment_confirmation_url($page_id, $send_to, ($pending !== null) ? $pending['reference_code'] : '');
+        $key = ($pending !== null) ? (string) ($pending['driver'] ?? '') : '';
+        $_SESSION['software']['form_payment_paid'][(int) $page_id] = array(
+            'mode' => ($key !== '') ? pg_payment_return_mode($key) : '',
+            'url'  => $url);
+
+        header('Location: ' . $url);
         exit();
     }
 

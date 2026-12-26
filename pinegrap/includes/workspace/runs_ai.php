@@ -356,7 +356,7 @@ function ws_runs_ai_read_flow_runs($asker, &$state, $args)
         return ws_runs_ai_run_reached($run);
     });
     $rows = (array) $page['rows'];
-    $results = ws_flow_runs_results($rows);
+    $results = ws_flow_runs_results($asker, $rows);
     $failed = ws_runs_ai_failed_boxes($rows);
     $statuses = ws_flow_run_statuses();
     $runs = array();

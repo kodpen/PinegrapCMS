@@ -308,6 +308,9 @@ function pg_base_move_copy_writes($table, array $about, array $rows, array $now,
             continue;
         }
 
+        // A copy taken before an update added a column lacks its last amount,
+        // which was 0 then: a new column starts empty.
+        $row = array_pad($row, count($columns), '0');
         $what = call_user_func($values, $table, $now[$id . '|' . $by], array_combine($columns, $row));
 
         if ($what['set'] !== array()) {

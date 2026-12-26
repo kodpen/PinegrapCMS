@@ -404,6 +404,8 @@ function pg_privacy_inventory()
             'purpose' => 'Members named on a data table\'s site access', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $user),
         'ws_profiles' => array('categories' => array('identity', 'contact'), 'subjects' => array('staff'),
             'purpose' => 'Workspace profiles of the team', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $user),
+        'ws_time_rates' => array('categories' => array('identity'), 'subjects' => array('staff'),
+            'purpose' => 'Hourly rates of the team', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $user),
         'ws_notes' => array('categories' => array('messages', 'uploads'), 'subjects' => array('staff'),
             'purpose' => 'Notes in the Workspace', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $user),
         'ws_wtables' => array('categories' => array('messages'), 'subjects' => array('staff'),

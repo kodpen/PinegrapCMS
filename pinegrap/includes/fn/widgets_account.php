@@ -2206,6 +2206,8 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
     if ($split['loop_children'] !== null) {
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/hours_list.php');
         $with_hours = erp_hours_list_among(array_column($documents, 'id'));
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/india_papers.php');
+        $goods_titles = erp_india_invoice_titles(array_column($documents, 'id'));
         $row_tree = array('type' => 'root', 'props' => array(), 'children' => $split['loop_children']);
         foreach ($documents as $d) {
             $state     = (string)$d['state'];
@@ -2228,7 +2230,7 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
             foreach ($t['children'] as $child) $html .= _render_tree_node($child, 0, 0);
             $html = _pg_sw_fill_tokens($html, pg_sw_escape_token_values(array(
                 '__invoice_number'       => (string)$d['full_number'],
-                '__invoice_kind'         => $is_return ? lang('Return') : lang('Invoice'),
+                '__invoice_kind'         => $is_return ? lang('Return') : (isset($goods_titles[(int)$d['id']]) ? erp_india_title_name($goods_titles[(int)$d['id']]) : lang('Invoice')),
                 '__invoice_date'         => erp_document_date((string)$d['issue_date']),
                 '__invoice_due_date'     => $is_return ? '' : erp_document_date((string)$d['effective_due']),
                 '__invoice_total'        => erp_money_out_currency((int)$d['grand_total'], (string)$d['currency']),

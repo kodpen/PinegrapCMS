@@ -97,7 +97,18 @@ function pg_test_sql($sql, $params = array())
 }
 function db($sql) { return pg_test_sql($sql); }
 function db_q($sql, $params = array()) { return pg_test_sql($sql, $params); }
-function db_items($sql) { return (strpos($sql, 'SHOW COLUMNS') === 0) ? array(array('Type' => "enum('average','supplier')")) : pg_test_sql($sql)->fetchAll(PDO::FETCH_ASSOC); }
+// Where each read of the orders never computed starts.
+$new_reads = array();
+function db_items($sql)
+{
+    global $new_reads;
+
+    if (strpos($sql, 'erp_order_profit.order_id IS NULL') !== false && strpos($sql, 'LIMIT') !== false) {
+        $new_reads[] = preg_match('/orders\.id > (\d+)/', $sql, $found) ? (int) $found[1] : -1;
+    }
+
+    return (strpos($sql, 'SHOW COLUMNS') === 0) ? array(array('Type' => "enum('average','supplier')")) : pg_test_sql($sql)->fetchAll(PDO::FETCH_ASSOC);
+}
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : ''; }
 function db_value($sql) { $row = pg_test_sql($sql)->fetch(PDO::FETCH_NUM); return $row ? $row[0] : ''; }
 function db_values($sql) { return pg_test_sql($sql)->fetchAll(PDO::FETCH_COLUMN); }
@@ -143,6 +154,7 @@ foreach ($shop['steps'] as $step) {
         continue;
     }
 
+    $new_reads = array();
     $run = erp_order_profit_run(function () use ($shop) { return $shop['seconds'] ?? 60; });
     $report = erp_profit_report('2026-01-01', '2026-12-31', array('orders' => true));
     $orders = array();
@@ -154,7 +166,7 @@ foreach ($shop['steps'] as $step) {
     }
 
     $groups = erp_profitability_report('2026-01-01', '2026-12-31')['groups'];
-    $out[] = array('done' => (int) $run['done'], 'reason' => (string) $run['reason'], 'orders' => $orders,
+    $out[] = array('done' => (int) $run['done'], 'reason' => (string) $run['reason'], 'orders' => $orders, 'new_reads' => $new_reads,
         'report' => array((int) $report['totals']['cogs'], (int) $report['totals']['net'], (int) $report['uncosted_lines']),
         'zero_cost' => (int) ($report['zero_cost_lines'] ?? 0),
         'incomplete' => array_column($groups, 'incomplete', 'product_id'),

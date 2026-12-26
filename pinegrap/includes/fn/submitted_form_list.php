@@ -1014,6 +1014,14 @@ function pg_submitted_form_list_filter($user)
         $conditions[] = $payment_condition;
     }
 
+    // The records of cancelled orders or of tickets given back
+    // (includes/fn/order_made_state.php), in both views.
+    $ticket_state = pg_submitted_form_list_ticket_state($state);
+
+    if ($ticket_state !== '') {
+        $conditions[] = pg_order_made_state_sql($ticket_state, (array) pg_submitted_form_list_narrowed_forms($state));
+    }
+
     // The Unread filter (the main menu's Forms count): the submissions whose
     // bell row the viewer has not read, in the simple and the advanced view.
     if (pg_submitted_form_list_value($state, 'unread') === '1') {
@@ -1113,6 +1121,84 @@ function pg_submitted_form_list_filter($user)
         'sort_levels' => $sort_levels,
         'date_type_column' => $date_type_column,
         'start_timestamp' => $start_timestamp,
+    );
+}
+
+/**
+ * The list's ticket filter: the state asked for, '' for every record.
+ *
+ * @param array $state the list's session filters
+ * @return string a code of pg_order_made_state_list()
+ */
+function pg_submitted_form_list_ticket_state($state)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+
+    $value = pg_submitted_form_list_value($state, 'ticket_state');
+
+    return isset(pg_order_made_state_list()[$value]) ? $value : '';
+}
+
+/**
+ * The list's filter as the Summary and the exports count by it: without the
+ * records of cancelled orders and of tickets given back, unless the ticket
+ * filter asks for them or "With cancelled tickets" is on. The list and
+ * Delete All Forms keep the filter itself.
+ *
+ * @param array $filter pg_submitted_form_list_filter()'s answer
+ * @param array $state  the list's session filters
+ * @return array the filter, 'left_out' true when such records are left out
+ */
+function pg_submitted_form_list_attendees($filter, $state)
+{
+    $filter['left_out'] = false;
+
+    if ((pg_submitted_form_list_ticket_state($state) !== '') || (pg_submitted_form_list_value($state, 'cancelled_tickets') === '1')) {
+        return $filter;
+    }
+
+    $sql = pg_order_made_state_sql('standing', (array) pg_submitted_form_list_narrowed_forms($state));
+
+    if ($sql !== '') {
+        $filter['condition'] .= ' AND ' . $sql;
+        $filter['where'] .= ' AND ' . $sql;
+        $filter['left_out'] = true;
+    }
+
+    return $filter;
+}
+
+/**
+ * The toolbar's ticket filter and the switch "With cancelled tickets", both
+ * '' while no order made a record of the forms listed and neither is set.
+ *
+ * @param array  $state the list's session filters
+ * @param string $query what the toolbar's links carry
+ * @return array select, switch (HTML)
+ */
+function pg_submitted_form_list_ticket_tools($state, $query)
+{
+    $picked = pg_submitted_form_list_ticket_state($state);
+    $with = (pg_submitted_form_list_value($state, 'cancelled_tickets') === '1');
+
+    if (($picked === '') && !$with && !pg_order_made_state_used((array) pg_submitted_form_list_narrowed_forms($state))) {
+        return array('select' => '', 'switch' => '');
+    }
+
+    $options = '<option value="">[' . h(lang('All tickets')) . ']</option>';
+
+    foreach (pg_order_made_state_list() as $code => $words) {
+        $options .= '<option value="' . $code . '"' . (($code === $picked) ? ' selected="selected"' : '') . '>' . h($words[0]) . '</option>';
+    }
+
+    return array(
+        'select' => '<div class="input-group input-group-sm w-auto">
+            <label class="input-group-text" for="ticket_state" title="' . h(lang('Ticket')) . '"><i class="bi bi-ticket-perforated" aria-hidden="true"></i></label>
+            <select id="ticket_state" aria-label="' . h(lang('Ticket')) . '" name="ticket_state" class="form-control" title="' . h(lang('Ticket')) . '" onchange="submit_form(\'advanced_filters_form\')">' . $options . '</select>
+        </div>',
+        'switch' => '<a class="pg-button pg-button-quiet pg-button-sm' . ($with ? ' active' : '') . '" role="button" aria-pressed="' . ($with ? 'true' : 'false') . '" title="'
+            . h(lang('Count the records of cancelled orders and given back tickets in the Summary and the exports too')) . '" href="view_submitted_forms.php?cancelled_tickets=' . ($with ? '0' : '1') . h($query) . '">'
+            . '<i class="bi bi-ticket-perforated" aria-hidden="true"></i>' . h(lang('With cancelled tickets')) . '</a>',
     );
 }
 
@@ -1873,13 +1959,17 @@ function pg_submitted_form_list_selected_ids($user, $selection)
  */
 function pg_submitted_form_list_rows($user, $records, array $quick_edit = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+
     $contacts_access = (validate_contacts_access($user, true) == true);
+    $tickets = pg_order_made_states(array_column($records, 'id'));
     $rows = array();
 
     // edit_contact.php also wants a role-3 viewer's contact in one of their
     // contact groups, so each row asks for its own contact.
     foreach ($records as $record) {
         $record['contact_name'] = pg_person_name($record['contact_first_name'], $record['contact_last_name'], $record['contact_country']);
+        $record['ticket'] = pg_order_made_state_pill($tickets[(int) $record['id']] ?? null);
         $row = pg_submitted_form_list_row($record, $contacts_access && pg_can_open_contact($user, $record['contact_id'], $contacts_access));
         $rows[] = $quick_edit ? pg_submitted_form_quick_cells($row, $record, $quick_edit) : $row;
     }
@@ -1888,19 +1978,25 @@ function pg_submitted_form_list_rows($user, $records, array $quick_edit = array(
 }
 
 /**
- * The Status cell's pills: Complete or Incomplete, and Answered
+ * The Status cell's pills: Complete or Incomplete, how the ticket behind
+ * the record stands (pg_order_made_state_pill()), and Answered
  * (pg_form_answered_sql(): a reply from the panel or a staff comment in the
  * conversation on the site). Pure but for lang().
  *
- * @param bool $complete
- * @param bool $answered
+ * @param bool   $complete
+ * @param bool   $answered
+ * @param string $ticket   the ticket's pill, '' for none
  * @return string HTML
  */
-function pg_submitted_form_list_status_html($complete, $answered)
+function pg_submitted_form_list_status_html($complete, $answered, $ticket = '')
 {
     $status = $complete
         ? '<span class="pg-pill pg-tone-teal">' . h(lang('Complete')) . '</span>'
         : '<span class="pg-pill pg-tone-amber">' . h(lang('Incomplete')) . '</span>';
+
+    if ($ticket !== '') {
+        $status .= ' ' . $ticket;
+    }
 
     if ($answered) {
         $status .= ' <span class="pg-pill pg-tone-blue">' . h(lang('Answered')) . '</span>';
@@ -1921,7 +2017,7 @@ function pg_submitted_form_list_status_html($complete, $answered)
 function pg_submitted_form_list_row($row, $contacts_access)
 {
     $id = (int) $row['id'];
-    $status = pg_submitted_form_list_status_html(!empty($row['complete']), !empty($row['answered']));
+    $status = pg_submitted_form_list_status_html(!empty($row['complete']), !empty($row['answered']), (string) ($row['ticket'] ?? ''));
 
     $contact_name = '';
 

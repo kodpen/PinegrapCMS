@@ -409,6 +409,41 @@
         box.appendChild(part);
     }
 
+    // "Save what it makes in" and "Made things a run": where the pictures and
+    // designs of a run go and how many it may make (assist_making.php).
+    function madeFields(node, h) {
+        var K = h.K;
+        var t = K.t;
+        var config = node.config;
+        var now = config.made_folder_id ? String(config.made_folder_id) : '';
+        var options = [['', t('fl_assist_made_folder_none')]].concat((h.made_folders || []).map(function (folder) { return [String(folder.id), folder.label]; }));
+        var grid = K.el('div', 'wsf-assist-limits mt-4 mb-4');
+
+        // A chosen folder that is not offered any more stays named, so the
+        // tab does not change it unseen.
+        if (now && !options.some(function (option) { return option[0] === now; })) {
+            options.push([now, '#' + now]);
+        }
+
+        var folder = K.select(options, now, true);
+
+        folder.addEventListener('change', function () {
+            config.made_folder_id = parseInt(folder.value, 10) || 0;
+            h.changed();
+        });
+        var wide = field(h, 'assist-made-folder-' + node.id, t('fl_assist_made_folder'), folder, t('fl_assist_made_folder_help'));
+
+        wide.classList.add('wsf-assist-limit-wide');
+        grid.appendChild(wide);
+        var most = field(h, 'assist-made-max-' + node.id, t('fl_assist_made_max'),
+            number(h, config.made_max || h.bounds.made || 5, 1, h.bounds.made_max || 20, h.bounds.made || 5, function (value) { config.made_max = value; }), t('fl_assist_made_max_help'));
+
+        most.classList.add('wsf-assist-limit-wide');
+        grid.appendChild(most);
+
+        return grid;
+    }
+
     // "Report": the channel the card goes to, then its two switches.
     function drawReport(box, node, h) {
         var K = h.K;
@@ -432,6 +467,7 @@
         report.disabled = !h.edit;
         part.appendChild((h.channelNone && h.channelNone(t('fl_assist_report'), config)) || report);
         part.appendChild(K.el('div', 'pg-field-help mb-2', t('fl_assist_report_help')));
+        part.appendChild(madeFields(node, h));
 
         [['live', 'fl_assist_live', true], ['quiet_nothing', 'fl_assist_quiet', false]].forEach(function (row) {
             var on = (typeof config[row[0]] === 'boolean') ? config[row[0]] : row[2];

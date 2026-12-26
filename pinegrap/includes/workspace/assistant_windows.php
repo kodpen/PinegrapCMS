@@ -176,7 +176,10 @@ function ws_assistant_window_kinds()
             'look_picture' => 'left_out: a note stands in no channel whose older pictures could be looked at',
         ),
         // A flow's assistant job (assist_jobs.php): it reads what a window
-        // reads, inside its box's areas (assist_reading.php).
+        // reads, inside its box's areas (assist_reading.php), and makes
+        // pictures and designs (assist_making.php). Claude has no route for
+        // these in a job (ws_assistant_claude_routes()): the job's ways are
+        // Pinegrap AI's and a model assistant's.
         'job'     => $studio + $canvas + array(
             'task_read'    => 'left_out: no task stands behind a job; a task is a record it reads with read_record',
             'channel_read' => 'left_out: no channel stands behind a job; it finds messages with search_messages',
@@ -198,10 +201,7 @@ function ws_assistant_window_kinds()
             'page_start'   => 'owed: a job cannot start a page\'s design yet',
             'design'       => 'owed: a job cannot work on a page\'s design yet',
             'live_page'    => 'owed: a job cannot make or change a live page yet',
-            'canvas'       => 'owed: a job cannot draw or change a canvas yet',
-            'photos'       => 'owed: a job cannot look for photos yet',
             'drawing3d'    => 'owed: a job cannot make a 3D drawing yet',
-            'picture'      => 'owed: a job cannot draw a picture yet',
             'video'        => 'left_out: a video is drawn in a person\'s open tab, and none stands behind a job',
             'document'     => 'owed: a job cannot write a document yet',
         ),
@@ -260,6 +260,7 @@ function ws_assistant_claude_routes()
         // A channel's request reads the asker's talk where they chose "Remember".
         'workspace.claude.requests.talk'          => array('ability' => 'talk_read', 'kinds' => array('talk', 'canvas', 'studio')),
         'workspace.claude.requests.talk.card'     => array('ability' => 'talk_read', 'kinds' => array('talk', 'canvas', 'studio')),
+        'workspace.claude.requests.drafts'        => array('ability' => 'talk_read', 'kinds' => array('talk', 'canvas', 'studio')),
         'workspace.claude.requests.drawing_guide' => array('ability' => 'drawing3d', 'kinds' => array('talk', 'canvas', 'channel')),
         'workspace.claude.requests.drawing_draft' => array('ability' => 'drawing3d', 'kinds' => array('talk', 'canvas', 'channel')),
         'workspace.claude.requests.drawing_picture' => array('ability' => 'drawing3d', 'kinds' => array('talk', 'canvas', 'channel')),

@@ -181,8 +181,9 @@ function ws_proposal_scopes($changes, $types)
             $out[] = (string) ($types[$type]['propose'] ?? ws_change_own_scope($types[$type]));
         }
 
-        // The card's answer names the customer of a new submission.
-        if (($type === 'form') && is_array($change['fields'] ?? null) && isset($change['fields']['contact_id'])) {
+        // The card's answer names the customer of a new submission, and an
+        // ERP account's contact, whose card fills a new one.
+        if ((($type === 'form') || ($type === 'erp_account')) && is_array($change['fields'] ?? null) && isset($change['fields']['contact_id'])) {
             $out[] = ws_ai_type_scope('contact');
         }
     }
