@@ -747,7 +747,7 @@ if ((string) $statement['status'] === 'mapping') {
     }
 
     if ($output_rows === '') {
-        $output_rows = '<tr data-pg-sort-fixed><td colspan="5" class="text-center fg-secondary py-7">' . lang('The statement has no new lines.') . '</td></tr>';
+        $output_rows = pg_table_empty_row(5, lang('The statement has no new lines.'));
     }
 
     $output_body = $output_bank_quick . '

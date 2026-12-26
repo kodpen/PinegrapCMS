@@ -35,7 +35,7 @@ function test_table_empty_row_box_is_as_wide_as_what_is_seen()
 
 function test_table_empty_row_is_what_the_erp_lists_use()
 {
-	$files = array('edit_erp_till.php' => 1, 'erp_audit.php' => 1, 'erp_bank_statements.php' => 1, 'erp_cheques.php' => 1, 'erp_expenses.php' => 1, 'erp_profit.php' => 2,
+	$files = array('edit_erp_till.php' => 1, 'erp_audit.php' => 1, 'erp_bank_statement.php' => 1, 'erp_bank_statements.php' => 1, 'erp_cheques.php' => 1, 'erp_expenses.php' => 1, 'erp_profit.php' => 2,
 		'erp_profitability.php' => 2, 'erp_purchase_orders.php' => 1, 'erp_receipt.php' => 1, 'erp_stock.php' => 1, 'erp_stock_count.php' => 1, 'erp_vat_report.php' => 2);
 
 	foreach ($files as $file => $count) {

@@ -29,7 +29,6 @@ description: How the column screen of an ERP bank statement comes with its colum
 
 ## What does the preview show?
 - Under the choices, the first six lines as they would be taken in and how many of the whole file are read and left out. A changed choice posts `erp_action=preview`, which writes nothing; the build and the preview share `erp_bank_line_read()`.
-- "Lines" in the Statement card leaves the heading row out, and follows "The first line is the column names" as it is ticked (#21505).
 - 3,000 lines of eight columns: guess 40 ms, preview 50 ms (PHP 8.3, 2026-12-26).
 
 Related: docs/memory/erp/erp-bank-statements.md, docs/memory/erp/erp-bank-statement-lines.md
