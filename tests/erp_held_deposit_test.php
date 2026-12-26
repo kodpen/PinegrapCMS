@@ -48,7 +48,7 @@ $pdo->exec("CREATE TABLE erp_accounts (id INTEGER PRIMARY KEY, title, currency D
 $pdo->exec("CREATE TABLE erp_cash_accounts (id INTEGER PRIMARY KEY, name, currency, is_active DEFAULT 1, kind DEFAULT 'bank', balance INTEGER DEFAULT 0, opening_balance INTEGER DEFAULT 0, updated_at)");
 $pdo->exec("CREATE TABLE erp_cash_transactions (id INTEGER PRIMARY KEY, cash_account_id INTEGER, doc_date, direction, amount INTEGER, currency, exchange_rate, exchange_rate_date, exchange_rate_source, amount_base INTEGER, account_id INTEGER, doc_type, doc_id INTEGER, payment_method, transfer_pair_id INTEGER, description, created_by, created_at, order_id INTEGER DEFAULT 0, account_title DEFAULT '', account_tax_number DEFAULT '')");
 $pdo->exec("CREATE TABLE erp_account_transactions (id INTEGER PRIMARY KEY, account_id INTEGER, doc_date, kind, direction, amount INTEGER, currency, exchange_rate REAL, exchange_rate_date, exchange_rate_source, amount_base INTEGER, doc_type, doc_id INTEGER, description, created_by, created_at, held_deposit INTEGER NOT NULL DEFAULT 0)");
-$pdo->exec("CREATE TABLE erp_settlements (id INTEGER PRIMARY KEY, invoice_id INTEGER, account_txn_id INTEGER, account_id INTEGER, doc_date, amount INTEGER, amount_base INTEGER, created_by, created_at, UNIQUE (invoice_id, account_txn_id))");
+$pdo->exec("CREATE TABLE erp_settlements (id INTEGER PRIMARY KEY, invoice_id INTEGER, account_txn_id INTEGER, account_id INTEGER, doc_date, changed_on DEFAULT '0000-00-00', amount INTEGER, amount_base INTEGER, created_by, created_at, UNIQUE (invoice_id, account_txn_id, changed_on))");
 $pdo->exec("CREATE TABLE erp_invoices (id INTEGER PRIMARY KEY, account_id INTEGER, account_title DEFAULT '', direction, doc_type DEFAULT 'invoice', full_number, currency, exchange_rate REAL, exchange_rate_date DEFAULT '', exchange_rate_source DEFAULT '', issue_date, due_date, payment_date DEFAULT '', grand_total INTEGER, grand_total_base INTEGER, paid_total INTEGER DEFAULT 0, status DEFAULT 'issued', order_id INTEGER DEFAULT 0, parent_invoice_id INTEGER DEFAULT 0, is_internet_sale DEFAULT 0, supplier_invoice_no DEFAULT '', updated_at)");
 $pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, order_number)");
 $pdo->exec("CREATE TABLE currencies (id INTEGER PRIMARY KEY, name, code, symbol, base DEFAULT 0, exchange_rate)");
@@ -63,7 +63,7 @@ function erp_query($sql)
 {
 	if (preg_match('/^INSERT INTO (\w+) SET(.*?)(ON DUPLICATE KEY UPDATE(.*))?$/s', $sql, $m)) {
 		preg_match_all("/(\w+) = '((?:[^']|'')*)'/", $m[2], $set);
-		$sql = 'INSERT INTO ' . $m[1] . ' (' . implode(',', $set[1]) . ") VALUES ('" . implode("','", $set[2]) . "') ON CONFLICT (invoice_id, account_txn_id) DO UPDATE SET " . $m[4];
+		$sql = 'INSERT INTO ' . $m[1] . ' (' . implode(',', $set[1]) . ") VALUES ('" . implode("','", $set[2]) . "')" . (isset($m[4]) ? ' ON CONFLICT DO UPDATE SET ' . $m[4] : '');
 	}
 	return $GLOBALS['pdo']->exec(sql($sql));
 }
@@ -74,13 +74,15 @@ function pg_log_lang($text) { return lang($text); }
 function log_activity($text) { $GLOBALS['log'][] = $text; }
 function prepare_form_data_for_output($value, $type = '') { return (string) $value; }
 function pg_schema_has($table, $column = '') { return true; }
-function waf_table_has_column($table, $column) { return true; }
+// The receipts stay unnumbered: their numbers have a test of their own.
+function waf_table_has_column($table, $column) { return !in_array($column, array('series', 'issue_year'), true); }
 function pg_config_text($name) { return ''; }
 function pg_erp_store_country() { return 'GB'; }
 function pg_order_cod_on_road_sql($alias, $day) { return ''; }
 function pg_erp_returns_join_sql($day) { return "LEFT JOIN (SELECT 0 AS id, 0 AS returned, 0 AS returned_base, '' AS last_return) ret ON ret.id = i.id"; }
 $locked = '';
 function erp_lock_refusal($date) { return (($GLOBALS['locked'] !== '') && ($date <= $GLOBALS['locked'])) ? 'locked' : ''; }
+function erp_locked($date) { return erp_lock_refusal($date) !== ''; }
 function erp_lock_refused($refusal) {}
 function erp_db_error() { return ''; }
 // A step inside another's transaction joins it, as the module's do.
