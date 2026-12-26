@@ -197,8 +197,9 @@ function file_loads_file($file)
 // The callers of the $apart files' functions, constants and classes that do not
 // load the file first: array(how many names were looked at, what is missing).
 // $loads_for: a function => the file it has loaded before; $groups: a file that
-// loads a group => what it reaches.
-function file_loads_missing($apart, $loads_for = array(), $groups = array())
+// loads a group => what it reaches; $alone: the files somebody loads by a name
+// put together, so nothing of what their other loaders have is there.
+function file_loads_missing($apart, $loads_for = array(), $groups = array(), $alone = array())
 {
 	$root = dirname(__DIR__, 2) . '/pinegrap/';
 	$home = array();
@@ -262,7 +263,7 @@ function file_loads_missing($apart, $loads_for = array(), $groups = array())
 		$beside = file_loads_reach($file) + ($inside[$file] ?? array());
 
 		// A file only others load stands beside what each of them has.
-		if (!empty($loaded_by[$file])) {
+		if (!empty($loaded_by[$file]) && !isset($alone[$file])) {
 			$with = array_map('file_loads_reach', array_keys($loaded_by[$file]));
 			$beside += (count($with) > 1) ? call_user_func_array('array_intersect_key', $with) : $with[0];
 		}

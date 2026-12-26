@@ -121,7 +121,14 @@ function test_what_names_a_resources_function_loads_it_first()
 		'includes/workspace/ai.php ws_ai_save()',
 		'includes/workspace/ai_files.php ws_ai_file_parts_flush()',
 	);
-	list($seen, $missing) = file_loads_missing($apart);
+	// A route loads its file by the name in the list, with nothing beside it.
+	$alone = array();
+
+	foreach (glob(dirname(__DIR__) . '/pinegrap/includes/api/resources/*.php') as $path) {
+		$alone['includes/api/resources/' . basename($path)] = true;
+	}
+
+	list($seen, $missing) = file_loads_missing($apart, array(), array(), $alone);
 	$left = array_values(array_filter($missing, function ($line) use ($known) {
 		// The import's files are loaded by importers.php, the connectors by base.php.
 		return !in_array(substr($line, 0, (int) strpos($line, ' names ')), $known, true)
