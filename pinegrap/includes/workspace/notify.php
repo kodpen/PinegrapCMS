@@ -706,7 +706,7 @@ function ws_inbox_describe($viewer, $row)
                 'title' => $place['thread']
                     ? lang(array('string' => '{var:1} mentioned you in a discussion in {var:2}', 'vars' => array($actor, $channel_name)))
                     : lang(array('string' => '{var:1} mentioned you in {var:2}', 'vars' => array($actor, $channel_name))),
-                'body'  => $message ? ws_voice_excerpt($viewer, $message, 140) : '',
+                'body'  => $message ? ws_voice_excerpt($viewer, ws_rows_as_read($viewer, array($message))[0], 140) : '',
                 'url'   => $base . 'workspace.php?channel=' . (int) $row['channel_id'] . '&message=' . (int) $row['message_id'],
                 'icon'  => 'bi-at',
                 'who'   => $actor,
@@ -839,12 +839,13 @@ function ws_inbox_describe($viewer, $row)
         case 'scheduled_notice':
             $notice = function_exists('ws_scheduled_notice') ? ws_scheduled_notice((int) ($row['id'] ?? 0)) : null;
             $readable = $notice && ((int) $notice['channel_id'] > 0) && ((int) $notice['message_id'] > 0) && ws_can_read_channel($viewer, ws_channel((int) $notice['channel_id']));
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notice_words.php');
 
             return array(
                 // A flow's box writes a notice of no action (its text names the
                 // flow).
                 'title' => $notice ? (($notice['name'] !== null) ? (string) $notice['name'] : lang('Flow')) : lang('Scheduled action'),
-                'body'  => $notice ? (string) $notice['text'] : '',
+                'body'  => $notice ? ws_notice_words($viewer, $notice['text']) : '',
                 // With the Workspace off a flow's notice says all it has to
                 // say in the bell and opens nothing: workspace.php is shut.
                 'url'   => !ws_enabled() ? '' : $base . ($readable ? 'workspace.php?channel=' . (int) $notice['channel_id'] . '&message=' . (int) $notice['message_id'] : 'workspace.php'),
@@ -858,7 +859,9 @@ function ws_inbox_describe($viewer, $row)
         case 'flow_finished':
             $notice = function_exists('ws_scheduled_notice') ? ws_scheduled_notice((int) ($row['id'] ?? 0)) : null;
 
-            return array('body' => $notice ? (string) $notice['text'] : '')
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notice_words.php');
+
+            return array('body' => $notice ? ws_notice_run_words($viewer, $notice['text']) : '')
                 + (ws_inbox_flow_missed((int) ($row['id'] ?? 0)) ? ws_inbox_flow_missed_line($base) : ws_inbox_flow_run_line(ws_inbox_flow_run((int) ($row['id'] ?? 0)), $base));
 
         // A flow was shared with the person (flow_shares.php): the sentence
@@ -1007,7 +1010,7 @@ function ws_inbox_describe($viewer, $row)
 
             return array(
                 'title' => lang(array('string' => '{var:1} asks you in {var:2}', 'vars' => array($asker, $channel_name))),
-                'body'  => $message ? ws_voice_excerpt($viewer, $message, 140) : '',
+                'body'  => $message ? ws_voice_excerpt($viewer, ws_rows_as_read($viewer, array($message))[0], 140) : '',
                 'url'   => $base . 'workspace.php?channel=' . (int) $row['channel_id'] . '&message=' . (int) $row['message_id'],
                 'icon'  => 'bi-ui-checks',
                 'who'   => $asker,
@@ -1117,7 +1120,7 @@ function ws_inbox_describe($viewer, $row)
                 'title' => $place['thread']
                     ? lang(array('string' => '{var:1} asked you to say you read a message in a discussion in {var:2}', 'vars' => array($actor, $channel_name)))
                     : lang(array('string' => '{var:1} asked you to say you read a message in {var:2}', 'vars' => array($actor, $channel_name))),
-                'body'  => $message ? ws_voice_excerpt($viewer, $message, 140) : '',
+                'body'  => $message ? ws_voice_excerpt($viewer, ws_rows_as_read($viewer, array($message))[0], 140) : '',
                 'url'   => $base . 'workspace.php?channel=' . (int) $row['channel_id'] . '&message=' . (int) $row['message_id'],
                 'icon'  => 'bi-eye',
                 'who'   => $actor,
@@ -2152,16 +2155,21 @@ function ws_bell_reader($user_id)
 }
 
 /**
- * The same account as a viewer (ws_viewer()).
+ * The same account as a viewer (ws_viewer()). What an application reads
+ * names a record only with the scope that reads it.
  *
- * @param int $user_id
+ * @param int              $user_id
+ * @param array|null|false $user ws_bell_reader() when the caller has it
  * @return array
  */
-function ws_bell_viewer($user_id)
+function ws_bell_viewer($user_id, $user = false)
 {
-    $user = ws_bell_reader($user_id);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
 
-    return $user ? ws_viewer($user) : ws_rights_for_id($user_id) + array('ecommerce' => false, 'contacts' => false, 'erp' => false);
+    $user = ($user === false) ? ws_bell_reader($user_id) : $user;
+
+    return ws_viewer_scoped($user ? ws_viewer($user) : ws_rights_for_id($user_id) + array('ecommerce' => false, 'contacts' => false, 'erp' => false),
+        ws_change_reader_scopes());
 }
 
 /**
@@ -2184,7 +2192,7 @@ function ws_bell_lines_ahead($user_id, $inbox_ids, $describe = false)
         $rows[(int) $row['id']] = $row;
     }
 
-    if (!ws_inbox_rows_ahead($reader ? ws_viewer($reader) : ws_rights_for_id($user_id), $rows, $describe)) {
+    if (!ws_inbox_rows_ahead(ws_bell_viewer($user_id, $reader), $rows, $describe)) {
         return false;
     }
 

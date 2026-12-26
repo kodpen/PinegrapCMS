@@ -3864,7 +3864,31 @@ function ws_step_change_asked_whole($viewer, $approval)
     $config = ws_step_change_config_now($run, $step, $node, $graph, $viewer);
     $check = ((int) $config['id'] > 0) ? ws_step_change_reach_check($viewer, 'change', $config) : array('ok' => false);
 
-    return $check['ok'] ? ws_scheduled_action_text($viewer, $check['action']) : '';
+    return ($check['ok'] && ws_step_change_asked_read($viewer, $check['action'])) ? ws_scheduled_action_text($viewer, $check['action']) : '';
+}
+
+/**
+ * May this reader be given the record and the values a change names? What an
+ * application reads names a record only with the scope that reads it.
+ *
+ * @param array $viewer
+ * @param array $action a checked change: record, action, fields
+ * @return bool
+ */
+function ws_step_change_asked_read($viewer, $action)
+{
+    if (!isset($viewer['record_scopes'])) {
+        return true;
+    }
+
+    $fields = array();
+
+    foreach ((array) ($action['fields'] ?? array()) as $name => $value) {
+        $fields[] = array('name' => (string) $name, 'to' => $value);
+    }
+
+    return !ws_change_scopes_lack(ws_change_types(), array('record_type' => (string) $action['record'],
+        'action' => (string) $action['action'], 'fields' => json_encode($fields)), $viewer['record_scopes']);
 }
 
 /**
