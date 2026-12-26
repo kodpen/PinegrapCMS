@@ -1487,6 +1487,12 @@
                 throw error;
             }
 
+            // The records a decision wrote: the lists and forms of the
+            // person's other tabs read them again (pg_record_follow.js).
+            if (json.data && json.data.changed && json.data.changed.length && window.pgRecordsChanged) {
+                window.pgRecordsChanged(json.data.changed);
+            }
+
             return json.data || {};
         });
     }

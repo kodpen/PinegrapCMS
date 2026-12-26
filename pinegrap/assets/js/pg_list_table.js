@@ -3043,6 +3043,192 @@
         this.fillLazy();
     };
 
+    /** What a row says, to know whether it says something else when drawn again. */
+    function rowSays(row) {
+        return Array.prototype.map.call(row.cells, function (cell) {
+            var box = cell;
+
+            if (cell.hasAttribute('data-pg-card-more') || cell.hasAttribute('data-pg-wait')) {
+                return '';
+            }
+            if (typeof cell.pgQuickHtml === 'string') {
+                box = document.createElement('div');
+                box.innerHTML = cell.pgQuickHtml;
+            }
+
+            return cell.getAttribute('data-pg-col') + ':' + box.textContent.replace(/\s+/g, ' ').trim();
+        }).sort().join('\n');
+    }
+
+    /**
+     * A mark beside the record's name until the list is loaded again: its
+     * record changed and the list no longer holds it, or it was deleted.
+     */
+    Driver.prototype.markRow = function (row, gone) {
+        var old = row.querySelector('[data-pg-row-told]');
+        var pill = document.createElement('span');
+
+        if (old && (old.getAttribute('data-pg-row-told') === (gone ? 'gone' : 'changed'))) {
+            return false;
+        }
+
+        if (old) {
+            old.parentNode.removeChild(old);
+        }
+
+        pill.className = 'pg-pill ' + (gone ? 'pg-tone-rose' : 'pg-tone-amber') + ' ms-2';
+        pill.setAttribute('data-pg-row-told', gone ? 'gone' : 'changed');
+        pill.title = (gone ? this.texts.goneHint : this.texts.changedHint) || '';
+        pill.textContent = (gone ? this.texts.gone : this.texts.changed) || '';
+        row.cells[0].appendChild(pill);
+
+        return true;
+    };
+
+    /** The rows' data as the server has them now: null when they did not come. */
+    Driver.prototype.rowsAgain = function (ids) {
+        var name = this.name;
+        var body = { action: 'list_table_rows', list: name, params: this.params, ids: ids, whole: 1 };
+        var shown = lazyShown(this.columns);
+        var follow = window.pgRecordFollow;
+
+        // A list printed whole has no rows action: its screen is read again.
+        if (this.browser) {
+            return follow ? follow.page().then(function (page) {
+                var root = page && page.querySelector('.pg-list-table[data-pg-list-table="' + name + '"]');
+
+                return root ? Array.prototype.filter.call(root.querySelectorAll('tbody tr[data-pg-id]'), function (row) {
+                    return ids.indexOf(row.getAttribute('data-pg-id')) >= 0;
+                }) : null;
+            }) : Promise.resolve(null);
+        }
+
+        if (shown.length) {
+            body.shown = shown;
+        }
+
+        return window.pgTokenFetch(body).then(function (answer) {
+            return (answer && (answer.status === 'success')) ? answer.rows : null;
+        }, function () {
+            return null;
+        });
+    };
+
+    /**
+     * Draws the rows of these records again in place, after they changed
+     * elsewhere (pg_record_follow.js): the sort, the search, the selection,
+     * the shown row and the scroll stay. One request for up to 500 rows, none
+     * when no row of theirs is drawn. A row the answer lacks stays and is
+     * marked, and so is one the person is typing in. Resolves to how many
+     * rows say something else now, which is told once.
+     *
+     * @param {string[]} ids  record ids
+     * @param {string[]} gone those of them that were deleted
+     */
+    Driver.prototype.again = function (ids, gone) {
+        var self = this;
+        var count = 0;
+        var find = function (id) {
+            return Array.prototype.filter.call(self.tbody.rows, function (row) {
+                return row.getAttribute('data-pg-id') === id;
+            })[0];
+        };
+        var asked = ids.filter(function (id) {
+            var row = find(id);
+
+            if (row && (gone.indexOf(id) >= 0)) {
+                count += self.markRow(row, true) ? 1 : 0;
+                return false;
+            }
+
+            return !!row;
+        });
+        var batches = [];
+
+        for (var from = 0; from < asked.length; from += 500) {
+            batches.push(asked.slice(from, from + 500));
+        }
+
+        return batches.reduce(function (before, batch) {
+            return before.then(function () {
+                return self.rowsAgain(batch);
+            }).then(function (rows) {
+                var came = {};
+
+                (rows || []).forEach(function (data) {
+                    came[data.id || data.getAttribute('data-pg-id')] = data;
+                });
+                batch.forEach(function (id) {
+                    var row = find(id);
+
+                    if (!row) {
+                        return;
+                    }
+
+                    var typing = row.contains(document.activeElement) && /^(input|select|textarea)$/i.test(document.activeElement.tagName);
+
+                    if (!came[id] || typing) {
+                        count += self.markRow(row, false) ? 1 : 0;
+                    } else {
+                        count += self.redraw(row, came[id]) ? 1 : 0;
+                    }
+                });
+            });
+        }, Promise.resolve()).then(function () {
+            if (count) {
+                self.paint();
+                self.showDetails();
+                self.say((count === 1) ? self.texts.rowOne : text(self.texts.rowMany, count));
+            }
+
+            return count;
+        });
+    };
+
+    /** A row in the place of its older self; true when it says something else. */
+    Driver.prototype.redraw = function (old, data) {
+        var row = data.cells && !data.tagName ? this.row(data) : document.importNode(data, true);
+        var held = old.contains(document.activeElement);
+        var said = rowSays(old);
+
+        if (data.tagName) {
+            var labels = {};
+
+            this.columns.forEach(function (column) { labels[column.key] = column.heading; });
+            this.arrange(row, labels);
+        }
+
+        var differs = said !== rowSays(row);
+
+        row.tabIndex = old.tabIndex;
+        old.parentNode.replaceChild(row, old);
+        this.lookButtons(row);
+        this.watchThumbs(row);
+
+        if ((typeof window.pgInitInjected === 'function') && window.jQuery) {
+            window.pgInitInjected(window.jQuery(row));
+        }
+
+        if (this.quickRows) {
+            this.quickRows([row]);
+        }
+
+        this.markEmpty([row]);
+        this.markCard([row]);
+        row.classList.toggle('pg-list-table-selected', this.selection.has(row.getAttribute('data-pg-id')));
+
+        // What the details panel loaded for it is of before.
+        if (this.loaded && (this.loaded.id === row.getAttribute('data-pg-id'))) {
+            this.loaded = null;
+        }
+
+        if (held) {
+            row.focus({ preventScroll: true });
+        }
+
+        return differs;
+    };
+
     /** A heading click: the server sorts, or the browser for a list printed whole. */
     Driver.prototype.sortBy = function (key, add) {
         this.setLevels(sortAfterClick(this.levels, key, add));

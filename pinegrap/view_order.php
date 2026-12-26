@@ -3254,6 +3254,7 @@ if (!$_POST) {
     $output_returns_card = pg_returns_panel_card($id);
 
     $output_head = pg_record_head(array(
+        'part' => true,
         'title' => pg_order_view_head_title($order_number, $id),
         'copy' => (string) $order_number,
         'copy_label' => lang('Copy the order number'),
@@ -3314,13 +3315,13 @@ if (!$_POST) {
                 ' . $output_refund_attempt . $output_refund_banner . '
                 ' . pg_order_access_waiting_html(pg_order_access_waiting($id)) . '
                 ' . $output_head . '
-                <form method="post">
+                <form method="post"' . pg_record_form_attributes('order', $id, (bool) $liveform->check_form_errors()) . '>
                     ' . get_token_field() . '
                     ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'id', 'value'=>$id)) . '
                     ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'send_to', 'value'=>($_GET['send_to'] ?? ''))) . '
                     ' . ($ship_mark_shown ? '<button type="submit" class="d-none" tabindex="-1" aria-hidden="true"></button>' : '') . '
 
-                    <div class="row g-7">
+                    <div class="row g-7" data-pg-records-part="order">
                         <!-- The form column in the order of the drawing, on every width:
                              the shipments, "Items not shipped", Payment across the
                              whole column (its two halves side by side when there is

@@ -2985,6 +2985,7 @@
     "{var:1} rows skipped: the data of the people in them was erased.": "{var:1} satır atlandı: bu satırlardaki kişilerin verileri silindi.",
     "{var:1} rows were imported.": "{var:1} satır içe aktarıldı.",
     "{var:1} rows were refused (the header is row 1):": "{var:1} satır reddedildi (başlık 1. satırdır):",
+    "{var:1} rows were updated.": "{var:1} satır güncellendi.",
     "{var:1} rows, {var:2}": "{var:1} satır, {var:2}",
     "{var:1} rows, {var:2} — too wide for InnoDB ({var:3} / {var:4} bytes)": "{var:1} satır, {var:2} — InnoDB için fazla geniş ({var:3} / {var:4} bayt)",
     "{var:1} row{suffix:1}": "{var:1} satır",
