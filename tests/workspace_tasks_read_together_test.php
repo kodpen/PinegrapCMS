@@ -71,7 +71,7 @@ function ws_task_app_ready() { return false; }
 function ws_task_made_by_sql() { return ''; }
 function ws_direct_can_read($rights, $channel) { return (bool) ws_channel_membership($channel['id'], $rights['id']); }
 function ws_talk_can_read($rights, $channel) { return (bool) ws_channel_membership($channel['id'], $rights['id']); }
-function ws_audit_open($id) { return $id === $GLOBALS['inspected']; }
+function ws_audit_open($id) { return (int) $id === $GLOBALS['inspected']; }
 function ws_task_live_sql($alias = '') { return ($alias ? $alias . '.' : '') . 'deleted_at = 0'; }
 function ws_lead_task_departments($id) { return ($id === 5) ? array(6) : array(); }
 function ws_tasks_filters_sql($filters) { return array('join' => '', 'where' => array()); }
