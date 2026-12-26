@@ -70,7 +70,10 @@ function pg_base_move_erp_tables()
         'erp_edoc_inbox' => array('code' => true, 'settings' => true),
         'erp_product_costs' => array('key' => 'product_id', 'unit' => array('avg_cost', 'last_cost')),
         'erp_stock_moves' => array('unit' => array('cost_total', 'unit_cost')),
-        // What the parts of a set cost when it was sold.
+        // What the parts of a set cost when it was sold. Their unit_price,
+        // and the kept_amount of a returned set's part
+        // (order_return_item_parts), are in the order's own currency as its
+        // lines are, and the move leaves an order's amounts as they are.
         'order_item_components' => array('unit' => array('unit_cost')),
         'erp_reconciliation_log' => array('unit' => array('balance_base')),
         'erp_accounts' => array('code' => true),
