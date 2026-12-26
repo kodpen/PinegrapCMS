@@ -595,6 +595,92 @@ function api_file_drawing_3d_ground($id, $app, $context = array()) {
 
 }
 
+// The draft beneath a picture made for Files and what operations lay on its
+// things, by the functions of a channel's canvas (api_canvas_drawing3d.php).
+// Here an operation is an add with on: what stands free is a layer. $file is
+// ws_canvas_write_file_resolver()'s, $context['layout'] measures letters in
+// a test.
+//
+// Answers doc (objects) and laid, or error and field.
+function api_file_drawing_3d_laid($doc, $id, $operations, $app, $file = null, $context = array()) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvas_drawing3d.php');
+
+	$operations = array_values((array)$operations);
+
+	foreach ($operations as $i => $op) {
+
+		if (!is_array($op) || (($op['op'] ?? '') !== 'add') || !isset($op['on'])) {
+
+			return array('error' => lang(array(
+				'string' => 'Operation {var:1}: here an operation is an add with on, a text or a picture on a thing of the drawing. What stands free is one of layers.',
+				'vars'   => array($i)
+			)), 'field' => 'operations');
+
+		}
+
+	}
+
+	$drafts = ws_api_canvas_drawing_drafts(ws_api_canvas_drawing_names($id, $operations), $id, $app, $context);
+
+	if (isset($drafts['error'])) {
+
+		return $drafts;
+
+	}
+
+	$made = ws_canvas_design3d_over(json_decode((string)json_encode($doc), true), $id, array(), $operations,
+		array('drawn' => $drafts['drawn'], 'placed' => 0, 'layout' => $context['layout'] ?? ws_canvas_drawing_layout()), null, $file);
+
+	if ($made['error'] !== '') {
+
+		return array('error' => ws_api_canvas_drawing_said($made['error'], 0), 'field' => 'operations');
+
+	}
+
+	return array('doc' => $made['doc'], 'laid' => api_file_drawing_3d_laid_told($made['doc'], $operations));
+
+}
+
+// What stands on which thing, and where in pixels of the picture, in the
+// order of the operations that laid it. inside is false where the picture's
+// edge cuts it: a board of another shape than the drawing's cuts the drawing.
+// A turned box is taken as it lies unturned. Pure.
+function api_file_drawing_3d_laid_told($doc, $operations) {
+
+	$laid = array();
+
+	foreach ($doc->layers as $layer) {
+
+		if (!isset($layer->on)) {
+
+			continue;
+
+		}
+
+		$op = $operations[count($laid)];
+
+		$laid[] = array(
+			'item' => (string)$layer->on->item,
+			'n'    => (int)$layer->on->n,
+			'type' => (string)$op['type'],
+			'text' => (string)($op['text'] ?? ''),
+			'file' => (string)($op['file'] ?? $op['file_id'] ?? ''),
+			'x'    => round($layer->x, 2),
+			'y'    => round($layer->y, 2),
+			'w'    => round($layer->w, 2),
+			'h'    => round($layer->h, 2),
+			'rot'  => round($layer->rot ?? 0, 2),
+			'inside' => ($layer->x >= 0) && ($layer->y >= 0)
+				&& ($layer->x + $layer->w <= $doc->artboard->width) && ($layer->y + $layer->h <= $doc->artboard->height)
+		);
+
+	}
+
+	return $laid;
+
+}
+
 // The look of an answer's draft, for the model a tool answers: its path, ''
 // for an answer without one.
 function api_file_drawing_3d_look($body) {

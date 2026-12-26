@@ -41,7 +41,7 @@ function pg_agent_guide_3d_sections() {
 				'2. {tool:files.drawings.3d_drafts.create} with scene, the recipe as a JSON text. size in it is the picture\'s size in pixels.',
 				'3. Look at it: over MCP the picture comes with the answer, else {tool:files.drawings.3d_drafts.picture}. Read its notes. While state is running, ask {tool:files.drawings.3d_drafts.get} again.',
 				'4. Mend it at most twice: {tool:files.drawings.3d_drafts.create} with from (its id) and change, only what is new.',
-				'5. {tool:files.drawings.create} with drawing (its id) and layers or svg: a file whose words stay texts. The full size is drawn by itself.'
+				'5. {tool:files.drawings.create} with drawing (its id) and layers or svg: a file whose words stay texts. The full size is drawn by itself. What stands on a thing, a price on its tag, goes into operations: {"op":"add","type":"text","text":"-20 %","on":{"drawing":"<id>","item":"tag"}}; dry_run answers in laid where it would stand. Such a thing has "blank": true in the recipe.'
 			)
 		),
 
@@ -49,7 +49,7 @@ function pg_agent_guide_3d_sections() {
 			'id'      => 'channel',
 			'heading' => 'On a channel\'s canvas',
 			'lines'   => array(
-				array('text' => 'New: {tool:workspace.channels.canvases.create} with drawing, an svg over it if you like, and operations for what stands on a thing: {"op":"add","type":"text","text":"-20 %","on":{"drawing":"<id>","item":"tag"}}. Such a thing has "blank": true in the recipe.', 'module' => 'workspace'),
+				array('text' => 'New: {tool:workspace.channels.canvases.create} with drawing, an svg over it if you like, and operations for what stands on a thing, written as for a file.', 'module' => 'workspace'),
 				array('text' => 'Changed ("make the box green"): {tool:files.drawings.3d_drafts.create} with message_id, from (the layer) and a small change, then {tool:workspace.messages.canvas.edit} with {"op":"redraw","layer":"<layer>","drawing":"<id>"}: its place and the words on it stay.', 'module' => 'workspace')
 			)
 		),

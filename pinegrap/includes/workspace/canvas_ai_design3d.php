@@ -863,7 +863,7 @@ function ws_canvas_design3d_made($args, $drawings, $resolve = null, $file = null
 
     $doc = json_decode((string) json_encode($blank['doc']), true);
     $doc['layers'] = array();
-    $operations = array(array('op' => 'add', 'type' => 'drawing3d', 'drawing' => $name, 'cover' => true));
+    $over = array();
 
     if ($svg !== '') {
         $mode = ws_canvas_split_mode($args['layers'] ?? 'words');
@@ -877,15 +877,36 @@ function ws_canvas_design3d_made($args, $drawings, $resolve = null, $file = null
             return $fail(ws_canvas_design3d_hidden_text());
         }
 
-        $operations[] = array('op' => 'add', 'svg' => $svg, 'layers' => $mode) + ws_canvas_edit_scene_box($drawn['doc']->artboard->width, $drawn['doc']->artboard->height, array('width' => $board['w'], 'height' => $board['h']));
+        $over[] = array('op' => 'add', 'svg' => $svg, 'layers' => $mode) + ws_canvas_edit_scene_box($drawn['doc']->artboard->width, $drawn['doc']->artboard->height, array('width' => $board['w'], 'height' => $board['h']));
     }
 
+    return ws_canvas_design3d_over($doc, $name, $over, $more, $drawings, $resolve, $file);
+}
+
+/**
+ * A drawing beneath a document, and a caller's operations made on both: a new
+ * canvas's, and those of a picture made for Files
+ * (api_file_drawing_3d_laid()).
+ *
+ * @param array         $doc      decoded as arrays
+ * @param string        $name     the draft's
+ * @param array[]       $over     operations of our own before the caller's
+ * @param array[]       $more     the caller's, named by their number in a
+ *                                refusal
+ * @param array         $drawings ws_canvas_design3d_known()
+ * @param callable|null $resolve  ws_canvas_edit_apply()'s
+ * @param callable|null $file     ws_canvas_edit_apply()'s
+ * @return array error; doc (decoded as objects), words
+ */
+function ws_canvas_design3d_over($doc, $name, $over, $more, $drawings, $resolve = null, $file = null)
+{
+    $operations = array_merge(array(array('op' => 'add', 'type' => 'drawing3d', 'drawing' => $name, 'cover' => true)), $over);
     $edited = ws_canvas_edit_apply($doc, array_merge($operations, $more), $resolve, $file, '', null, $drawings);
 
     if ($edited['error'] !== '') {
         $at = $edited['index'] - count($operations);
 
-        return $fail((($at >= 0) ? 'Operation ' . $at . ': ' : '') . ws_canvas_edit_error_text($edited['error']));
+        return array('error' => (($at >= 0) ? 'Operation ' . $at . ': ' : '') . ws_canvas_edit_error_text($edited['error']), 'doc' => null);
     }
 
     return array('error' => '', 'doc' => ws_canvas_edit_doc_object($edited['doc'])) + array_intersect_key($edited, array('words' => 1));
