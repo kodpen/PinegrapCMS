@@ -305,12 +305,12 @@ function test_maintenance_scan_schedule_says_nothing_scans()
 {
 	$now = mktime(12, 0, 0, 3, 10, 2027);
 
-	pg_assert_same('', pg_maintenance_scan_unkept_line(array('state' => 'ok', 'last' => 0), $now), 'kept: nothing to say');
-	$off = pg_maintenance_scan_unkept_line(array('state' => 'off', 'last' => 0), $now);
+	pg_assert_same('', pg_maintenance_scan_unkept_line(array('state' => 'ok', 'last' => 0), $now, 'H:i', 'j/n'), 'kept: nothing to say');
+	$off = pg_maintenance_scan_unkept_line(array('state' => 'off', 'last' => 0), $now, 'H:i', 'j/n');
 	pg_assert_same(lang('Nothing scans: the "Maintenance scan" job is off'), $off, 'the job is off');
-	pg_assert_same(lang('Nothing scans: the general job is not running'), pg_maintenance_scan_unkept_line(array('state' => 'general', 'last' => 0), $now), 'the general job');
-	pg_assert_same(lang('Nothing scans: no server task runs the "Maintenance scan" job'), pg_maintenance_scan_unkept_line(array('state' => 'task', 'last' => 0), $now), 'no task of its own');
-	pg_assert_same(lang(array('string' => 'The "Maintenance scan" job is off; it last ran {var:1}', 'vars' => '11:30')), pg_maintenance_scan_unkept_line(array('state' => 'aside', 'last' => $now - 1800), $now), 'off, with its last run');
+	pg_assert_same(lang('Nothing scans: the general job is not running'), pg_maintenance_scan_unkept_line(array('state' => 'general', 'last' => 0), $now, 'H:i', 'j/n'), 'the general job');
+	pg_assert_same(lang('Nothing scans: no server task runs the "Maintenance scan" job'), pg_maintenance_scan_unkept_line(array('state' => 'task', 'last' => 0), $now, 'H:i', 'j/n'), 'no task of its own');
+	pg_assert_same(lang(array('string' => 'The "Maintenance scan" job is off; it last ran {var:1}', 'vars' => '11:30')), pg_maintenance_scan_unkept_line(array('state' => 'aside', 'last' => $now - 1800), $now, 'H:i', 'j/n'), 'off, with its last run');
 
 	$face = pg_maintenance_scan_fold_schedule('daily', 0, $now, $off);
 	pg_assert_same($off, $face['line'], 'the row does not say every day');

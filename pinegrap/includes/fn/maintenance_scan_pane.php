@@ -704,7 +704,7 @@ function pg_maintenance_scan_kept_html(array $kept)
  * @param string $date_code pg_maintenance_fold_time()
  * @return string
  */
-function pg_maintenance_scan_unkept_line(array $standing, $now, $time_code = 'H:i', $date_code = 'j/n')
+function pg_maintenance_scan_unkept_line(array $standing, $now, $time_code, $date_code)
 {
     switch ($standing['state']) {
         case 'off':
