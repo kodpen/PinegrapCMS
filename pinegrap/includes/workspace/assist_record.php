@@ -767,13 +767,14 @@ function ws_assist_records_of_run($viewer, $run, $graph)
         return array();
     }
 
+    // A box tried again has a job for each try, oldest first.
     $jobs = array();
+    $ids = array();
 
     foreach ((array) db_items("SELECT * FROM ws_assist_jobs WHERE run_id = '" . (int) $run['id'] . "' ORDER BY id") as $job) {
-        $jobs[(int) $job['step_id']] = $job;
+        $jobs[(int) $job['step_id']][] = $job;
+        $ids[] = (int) $job['id'];
     }
-
-    $ids = array_map('intval', array_column($jobs, 'id'));
     $items = array();
     $changes = array();
     $tokens = array();
@@ -806,9 +807,7 @@ function ws_assist_records_of_run($viewer, $run, $graph)
     $out = array();
 
     foreach ($steps as $step_id => $step) {
-        $job = $jobs[$step_id] ?? null;
-
-        if (!$job) {
+        if (empty($jobs[$step_id])) {
             $record = ws_assist_record_none($step, $edit);
 
             if ($record) {
@@ -818,21 +817,25 @@ function ws_assist_records_of_run($viewer, $run, $graph)
             continue;
         }
 
-        $reader = ws_assist_record_reader($viewer, $job, $edit);
-        $reader['sees'] = $sees;
-        // Alike for every job that runs for the reader, and for every other.
-        $mine = (int) ((int) $job['actor_id'] === (int) $viewer['id']);
-        $closed[$mine] = $closed[$mine] ?? ws_assist_card_closed($viewer, $job, $worked);
-        $reader['closed'] = $closed[$mine];
+        foreach ($jobs[$step_id] as $index => $job) {
+            $reader = ws_assist_record_reader($viewer, $job, $edit);
+            $reader['sees'] = $sees;
+            // Alike for every job that runs for the reader, and for every other.
+            $mine = (int) ((int) $job['actor_id'] === (int) $viewer['id']);
+            $closed[$mine] = $closed[$mine] ?? ws_assist_card_closed($viewer, $job, $worked);
+            $reader['closed'] = $closed[$mine];
 
-        $reader['tokens'] = in_array((string) $job['status'], array('queued', 'running', 'waiting'), true) && isset($tokens[(int) $job['id']])
-            ? $tokens[(int) $job['id']] : null;
+            $reader['tokens'] = in_array((string) $job['status'], array('queued', 'running', 'waiting'), true) && isset($tokens[(int) $job['id']])
+                ? $tokens[(int) $job['id']] : null;
 
-        $out[] = array(
-            'node_id' => (string) $step['node_id'],
-            'pass'    => (int) ($step['pass'] ?? 0),
-            'record'  => ws_assist_record_data($job, $items[(int) $job['id']] ?? array(), $changes[(int) $job['id']] ?? array(), $reader, $now),
-        );
+            $out[] = array(
+                'node_id' => (string) $step['node_id'],
+                'pass'    => (int) ($step['pass'] ?? 0),
+                // Which job of the box this is, 0 for its only one.
+                'job'     => (count($jobs[$step_id]) > 1) ? $index + 1 : 0,
+                'record'  => ws_assist_record_data($job, $items[(int) $job['id']] ?? array(), $changes[(int) $job['id']] ?? array(), $reader, $now),
+            );
+        }
     }
 
     return $out;

@@ -752,7 +752,8 @@ function ws_step_post_box_claim($step)
     $key = ws_step_ai_key($step['id']);
 
     db("UPDATE ws_flow_run_steps SET effect = '" . e(WS_STEP_BEGAN . 'write_post') . "', wake_at = '" . (time() + WS_FLOW_LOCK) . "'
-        WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting' AND wait_key = '" . e($key) . "' AND effect = '" . e($key) . "'");
+        WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting' AND wait_key = '" . e($key) . "' AND effect = '" . e($key) . "'
+            AND attempt = '" . (int) $step['attempt'] . "'");
 
     return (int) mysqli_affected_rows(db::$con) === 1;
 }
@@ -848,11 +849,18 @@ function ws_step_post_box_call($step, $run, $node)
 
     $tries = ws_step_ai_tries((string) ($step['result'] ?? ''));
     $config = ws_step_post_box_normalize($node['config'] ?? array());
-    $end = function ($ok, $text, $data = array()) use ($step, $run, $config, $tries) {
-        $settled = ws_step_settlement($ok, ws_flow_outcome_routed(ws_flow_run_graph($run), $step['node_id'], 'failed'));
+    // A failure is tried again where nothing was written; $again as
+    // ws_flow_step_fail() takes it.
+    $end = function ($ok, $text, $data = array(), $again = '') use ($step, $config, $tries) {
+        $data = ws_step_result_data('write_post', $config, array('data' => $data)) + (!empty($tries) ? array('tries' => $tries) : array());
 
-        return ws_flow_step_settle($step, 'waiting', $settled['status'], $settled['outcome'], $text,
-            ws_step_result_data('write_post', $config, array('data' => $data)) + (!empty($tries) ? array('tries' => $tries) : array()));
+        if (!$ok) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
+
+            return ws_flow_step_fail($step, 'waiting', $text, $data, $again);
+        }
+
+        return ws_flow_step_settle($step, 'waiting', 'done', 'done', $text, $data);
     };
 
     $ready = ws_step_post_box_ready($run, $node);
@@ -904,7 +912,7 @@ function ws_step_post_box_call($step, $run, $node)
 
     if (!empty($written['error'])) {
         if (!empty($written['unsure'])) {
-            return $end(false, lang('The box stopped half way and may have done its work, so it was not tried again.'));
+            return $end(false, lang('The box stopped half way and may have done its work, so it was not tried again.'), array(), null);
         }
 
         // Nothing was written: the model is told why and asked once more.
@@ -916,7 +924,10 @@ function ws_step_post_box_call($step, $run, $node)
 
     $done = ws_step_post_box_settlement($written, $config['publish']);
 
-    if ($end($done['ok'], $done['text'], $done['data'])) {
+    // One that stayed a draft is there: a second try would write another.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
+
+    if ($end($done['ok'], $done['text'], $done['data'], ws_flow_again_sentence('changed'))) {
         return true;
     }
 

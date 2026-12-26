@@ -5247,7 +5247,7 @@ JS
 function test_workspace_flows_canvas_run_draws_the_job_record()
 {
 	$result = ws_flows_canvas_test_node(
-		array('nodeById', 'stepOf', 'assistRecord', 'applyRun', 'runOpen', 'stopPoll'),
+		array('nodeById', 'stepOf', 'assistJobs', 'assistRecords', 'assistRecord', 'applyRun', 'runOpen', 'stopPoll'),
 		<<<'JS'
 function rememberRun() {}
 var CFG = {};
@@ -5273,6 +5273,9 @@ never.figures = []; never.lines = []; never.empty = 'This run started no job.'; 
 state.run.assist = [{ node_id: 'assist_1', pass: 0, record: never }];
 var empty = assistRecord(nodeById('assist_1'), stepOf('assist_1'));
 var otherPass = assistRecord(nodeById('assist_1'), { node_id: 'assist_1', pass: 2 });
+state.run.assist = [{ node_id: 'assist_1', pass: 0, job: 1, record: never }, { node_id: 'assist_1', pass: 0, job: 2, record: record }];
+var tries = assistRecords(nodeById('assist_1'), stepOf('assist_1')).map(function (one) { return textOf(one).split(' ').slice(0, 2).join(' '); });
+state.run.assist = [{ node_id: 'assist_1', pass: 0, record: never }];
 var before = state.run;
 var moved = JSON.parse(JSON.stringify(before));
 moved.assist[0].record.empty = 'The job has not started yet.';
@@ -5286,7 +5289,8 @@ console.log(JSON.stringify({
     link: card.children[3].children[0].href,
     empty: [textOf(empty), empty.children.map(function (child) { return child.className; })],
     none: [assistRecord(nodeById('post_1'), stepOf('post_1')), otherPass],
-    changed: [changed, drawn]
+    changed: [changed, drawn],
+    tries: tries
 }));
 JS
 	);
@@ -5295,6 +5299,7 @@ JS
 		return;
 	}
 
+	pg_assert_same(array('fl_assist_record_try 2', 'fl_assist_record_try 1'), $result['tries'], 'a box tried again shows each try\'s job, the latest first');
 	pg_assert_same('fl_assist_record_head Dec 3, 09:00 4 Pinegrap AI 5 changes applied 1 looked 1 skipped 1 applied 1 rejected 1 tokens 1 duration '
 		. '09:00:02 Job started · Pinegrap AI · One job 09:01:44 Outside its permission · not done 09:02:30 21 records read or skipped, folded 1,240 fl_assist_record_card', $result['text']);
 	pg_assert_same(array('wsf-assist-record-head', 'pg-figure-grid wsf-assist-figures', 'wsf-assist-log', 'wsf-assist-record-foot'), array_slice($result['classes'], 0, 4));
