@@ -237,8 +237,8 @@ function test_erp_held_money_rows_name_each_currency()
 	};
 
 	pg_assert_same(array(
-		array('currency' => 'GBP', 'held' => 30000, 'open' => 80000, 'left' => 50000),
-		array('currency' => 'EUR', 'held' => 9000, 'open' => 0, 'left' => 0),
+		array('currency' => 'GBP', 'held' => 30000, 'own' => 0, 'later' => 0, 'open' => 80000, 'left' => 50000),
+		array('currency' => 'EUR', 'held' => 9000, 'own' => 0, 'later' => 0, 'open' => 0, 'left' => 0),
 	), erp_held_money_rows(
 		array($doc(50000, 'GBP'), $doc(30000, 'GBP'), $doc(70000, 'GBP', 'purchase')),
 		array(7 => array('GBP' => array('amount' => 30000), 'EUR' => array('amount' => 9000)), 8 => array('GBP' => array('amount' => 1))),

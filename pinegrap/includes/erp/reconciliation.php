@@ -234,11 +234,33 @@ function erp_reconciliation_held_sentence($account_id, $as_of, $sums)
     $texts = array();
 
     foreach (array('sales', 'purchase') as $direction) {
-        $texts = array_merge($texts, erp_held_money_texts(erp_held_money($account_id, $as_of, $direction, $open_rows), $direction),
+        $held = erp_held_money($account_id, $as_of, $direction, $open_rows);
+        $texts = array_merge($texts, erp_held_money_texts($held, $direction), erp_reconciliation_later_texts($held),
             erp_held_deposit_texts(erp_reconciliation_sums_held($sums, $direction), $direction));
     }
 
     return implode(' ', $texts);
+}
+
+/**
+ * What the balance has taken off beside the firm's due debt: its invoices that
+ * are not due yet. With it the figures of the letter add up: the open invoices
+ * less the money held, less what is due and less this is the balance. Pure.
+ *
+ * @param array $rows  erp_held_money()
+ * @return string[]  plain text
+ */
+function erp_reconciliation_later_texts($rows)
+{
+    $texts = array();
+
+    foreach ($rows as $row) {
+        if (((int) $row['own'] > 0) && ((int) $row['later'] > 0)) {
+            $texts[] = lang(array('string' => 'The balance also counts {var:1} we owe you on invoices that are not due yet.', 'vars' => erp_money_out_currency((int) $row['later'], (string) $row['currency'], false)));
+        }
+    }
+
+    return $texts;
 }
 
 /**

@@ -3155,6 +3155,7 @@
     "The bakes of the season, new baking classes and open places before anyone else, once or twice a month.": "Mevsimin ürünleri, yeni pişirme atölyeleri ve boş yerler herkesten önce, ayda bir ya da iki kez.",
     "The bakes of the season, the week they come out of the oven": "Mevsimin ürünleri, fırından çıktıkları hafta",
     "The baking class is published.": "Fırın atölyesi yayımlandı.",
+    "The balance also counts {var:1} we owe you on invoices that are not due yet.": "Bakiyede vadesi henüz gelmemiş faturalarınızdan size olan {var:1} borcumuz da sayılıdır.",
     "The balance and the movements are read as of this date; later postings are left out.": "Bakiye ve hareketler bu tarih itibarıyla okunur; sonraki kayıtlar dışarıda kalır.",
     "The balance in {var:1} is zero, but the exchange rates left {var:2} ({var:3}).": "{var:1} bakiyesi sıfır, ama kurlardan {var:2} kaldı ({var:3}).",
     "The balance in {var:1} without the deposits is zero, but the exchange rates left {var:2} ({var:3}).": "Depozitolar dışındaki {var:1} bakiyesi sıfır, ama kurlardan {var:2} kaldı ({var:3}).",

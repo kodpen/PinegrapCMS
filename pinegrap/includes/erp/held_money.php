@@ -21,6 +21,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(__DIR__ . '/own_debt.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
 
 /**
@@ -33,10 +35,13 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
  * @param string $direction    'sales' or 'purchase'
  * @param string $base         erp_base_currency()
  * @param bool   $fx_on        erp_fx_enabled()
- * @return array  [['currency' => string, 'held' => kurus, 'open' => kurus
- *                (every open document of that currency), 'left' => kurus], ...]
+ * @param array  $own          erp_own_debt() of the account, for its sales side
+ * @return array  [['currency' => string, 'held' => kurus, 'own' => kurus the
+ *                firm owes it on due invoices, 'later' => kurus on those not
+ *                due yet, 'open' => kurus (every open document of that
+ *                currency), 'left' => kurus after both], ...]
  */
-function erp_held_money_rows($open_rows, $unallocated, $account_id, $direction, $base, $fx_on)
+function erp_held_money_rows($open_rows, $unallocated, $account_id, $direction, $base, $fx_on, $own = array())
 {
     $open = array();
 
@@ -49,13 +54,21 @@ function erp_held_money_rows($open_rows, $unallocated, $account_id, $direction, 
     }
 
     $rows = array();
+    $held = $unallocated[(int) $account_id] ?? array();
+    // The firm's debt covers what is open, so it is no news in a currency
+    // nothing is open in.
+    $own = array_intersect_key($own, $open);
 
-    foreach (($unallocated[(int) $account_id] ?? array()) as $code => $money) {
+    foreach (array_keys($held + $own) as $code) {
+        $money = (int) ($held[$code]['amount'] ?? 0);
+        $debt = (int) ($own[$code]['amount'] ?? 0);
         $rows[] = array(
             'currency' => (string) $code,
-            'held' => (int) $money['amount'],
+            'held' => $money,
+            'own' => $debt,
+            'later' => (int) ($own[$code]['later'] ?? 0),
             'open' => (int) ($open[$code] ?? 0),
-            'left' => max(0, (int) ($open[$code] ?? 0) - (int) $money['amount']),
+            'left' => max(0, (int) ($open[$code] ?? 0) - $money - $debt),
         );
     }
 
@@ -78,13 +91,16 @@ function erp_held_money($account_id, $as_of, $direction = 'sales', $open_rows = 
         $open_rows = erp_aging_invoices('', $as_of, array('account_id' => (int) $account_id));
     }
 
-    return erp_held_money_rows($open_rows, erp_aging_unallocated($open_rows, $direction, $as_of), $account_id, $direction, erp_base_currency(), erp_fx_enabled());
+    $own = ((string) $direction === 'sales') ? (erp_own_debt($open_rows, $as_of)[(int) $account_id] ?? array()) : array();
+
+    return erp_held_money_rows($open_rows, erp_aging_unallocated($open_rows, $direction, $as_of), $account_id, $direction, erp_base_currency(), erp_fx_enabled(), $own);
 }
 
 /**
  * The money as the account reads it: one text per currency with the amount
  * held, what its open documents of that currency come to and what is left of
- * them after the money; then, once, what the account can do.
+ * them after the money and after what the firm owes the account on due invoices
+ * (own_debt.php); then, once, what the account can do about the money.
  *
  * @param array  $rows       erp_held_money()
  * @param string $direction  'sales' (a customer reads it) or 'purchase' (a supplier)
@@ -93,10 +109,17 @@ function erp_held_money($account_id, $as_of, $direction = 'sales', $open_rows = 
 function erp_held_money_texts($rows, $direction = 'sales')
 {
     $texts = array();
+    $asks = false;
 
     foreach ($rows as $row) {
         $supplier = ((string) $direction === 'purchase');
         $amounts = array();
+        $asks = $asks || ((int) $row['held'] > 0);
+
+        if ((int) ($row['own'] ?? 0) > 0) {
+            $texts[] = erp_held_money_own_text($row);
+            continue;
+        }
 
         foreach (array('held', 'open', 'left') as $key) {
             $amounts[] = erp_money_out_currency((int) $row[$key], (string) $row['currency'], false);
@@ -114,11 +137,29 @@ function erp_held_money_texts($rows, $direction = 'sales')
             : lang(array('string' => 'Your account holds {var:1} that is not yet matched to an invoice. Your open invoices come to {var:2}; after this money {var:3} is left to pay.', 'vars' => $amounts));
     }
 
-    if ($texts) {
+    if ($asks) {
         $texts[] = erp_held_money_request($direction);
     }
 
     return $texts;
+}
+
+/**
+ * A row in which the firm owes the account something due, as a customer reads
+ * it: the sum alone, as their own books name the invoices. Pure.
+ *
+ * @param array $row  one of erp_held_money()
+ * @return string  plain text
+ */
+function erp_held_money_own_text($row)
+{
+    $amount = function ($key) use ($row) {
+        return erp_money_out_currency((int) $row[$key], (string) $row['currency'], false);
+    };
+
+    return ((int) $row['held'] > 0)
+        ? lang(array('string' => 'Your account holds {var:1} that is not yet matched to an invoice, and we owe you {var:2} on your invoices that are due. Your open invoices come to {var:3}; after both {var:4} is left to pay.', 'vars' => array($amount('held'), $amount('own'), $amount('open'), $amount('left'))))
+        : lang(array('string' => 'We owe you {var:1} on your invoices that are due. Your open invoices come to {var:2}; after our debt {var:3} is left to pay.', 'vars' => array($amount('own'), $amount('open'), $amount('left'))));
 }
 
 /**
@@ -152,6 +193,24 @@ function erp_held_money_request($direction)
  */
 function erp_held_money_days($moves, $docs, $credits, $base, $fx_on)
 {
+    return erp_held_money_day_sums($moves, $docs, $credits, $base, $fx_on)['held'];
+}
+
+/**
+ * erp_held_money_days(), and beside it what the firm owed the account on due
+ * purchase invoices at the end of each day (own_debt.php). Pure.
+ *
+ * @param array  $moves
+ * @param array  $docs     a purchase with effective_due counts as the firm's
+ *                         debt from that day; direction 'gone' is a cancelled
+ *                         one, which is in no other sum
+ * @param array  $credits
+ * @param string $base
+ * @param bool   $fx_on
+ * @return array  held and own, each as erp_held_money_days()
+ */
+function erp_held_money_day_sums($moves, $docs, $credits, $base, $fx_on)
+{
     $code_of = function ($row) use ($base, $fx_on) {
         $code = erp_fx_money_currency($row, $fx_on);
 
@@ -163,8 +222,13 @@ function erp_held_money_days($moves, $docs, $credits, $base, $fx_on)
 
     foreach ($docs as $doc) {
         $id = (int) $doc['id'];
-        $kinds[$id] = array($code_of($doc), ((string) $doc['direction'] === 'purchase') ? 'purchase' : 'sales', (string) $doc['issue_date']);
+        $side = in_array((string) $doc['direction'], array('purchase', 'gone'), true) ? (string) $doc['direction'] : 'sales';
+        $kinds[$id] = array($code_of($doc), $side, (string) $doc['issue_date']);
         $steps[$kinds[$id][2]]['open'][] = array($id, (int) $doc['grand_total']);
+
+        if (($side !== 'sales') && !empty($doc['effective_due'])) {
+            $steps[max((string) $doc['effective_due'], $kinds[$id][2])]['due'][] = $id;
+        }
     }
 
     foreach ($credits as $credit) {
@@ -187,8 +251,15 @@ function erp_held_money_days($moves, $docs, $credits, $base, $fx_on)
     $sums = array();
     $last = array();
     $days = array();
+    $due = array();
+    $own_last = array();
+    $own_days = array();
 
     foreach ($steps as $day => $step) {
+        foreach (($step['due'] ?? array()) as $id) {
+            $due[$id] = $kinds[$id][0];
+        }
+
         foreach (($step['money'] ?? array()) as $part) {
             $sums[$part[0]]['position'] = ($sums[$part[0]]['position'] ?? 0) + $part[1];
         }
@@ -217,9 +288,29 @@ function erp_held_money_days($moves, $docs, $credits, $base, $fx_on)
             $days[$day] = $held;
             $last = $held;
         }
+
+        $own = array();
+
+        foreach ($due as $id => $code) {
+            $own[$code] = ($own[$code] ?? 0) + max(0, $left[$id] ?? 0);
+        }
+
+        // What the firm had paid ahead is no debt.
+        foreach ($own as $code => $amount) {
+            $sum = $sums[$code] ?? array();
+            $ahead = isset($sum['position']) ? erp_open_deposit_credit($sum['position'], $sum['sales'] ?? 0, $sum['purchase'] ?? 0, false) : 0;
+            $own[$code] = max(0, $amount - $ahead);
+        }
+
+        $own = array_filter($own);
+
+        if ($own != $own_last) {
+            $own_days[$day] = $own;
+            $own_last = $own;
+        }
     }
 
-    return $days;
+    return array('held' => $days, 'own' => $own_days);
 }
 
 /**
@@ -273,6 +364,20 @@ function erp_held_money_paid_credits($docs, $orders, $as_of)
  */
 function erp_held_money_history($account_id, $as_of)
 {
+    return erp_held_money_histories($account_id, $as_of)['held'];
+}
+
+/**
+ * erp_held_money_history(), and the firm's own due debt on the same days. A
+ * purchase invoice cancelled later was owed until then
+ * (erp_own_debt_cancelled()).
+ *
+ * @param int    $account_id
+ * @param string $as_of  Y-m-d
+ * @return array  erp_held_money_day_sums()
+ */
+function erp_held_money_histories($account_id, $as_of)
+{
     $account_id = (int) $account_id;
     $day = escape($as_of);
 
@@ -312,11 +417,16 @@ function erp_held_money_history($account_id, $as_of)
             GROUP BY r.parent_invoice_id, r.issue_date")
     );
 
-    $documents = (array) db_items("SELECT i.id, i.direction, i.currency, i.exchange_rate, i.issue_date, i.grand_total, i.order_id " . $docs);
+    $documents = (array) db_items("SELECT i.id, i.direction, i.currency, i.exchange_rate, i.issue_date, i.grand_total, i.order_id, " . erp_aging_due_sql('i') . " AS effective_due " . $docs);
+    $gone = erp_own_debt_cancelled($account_id, $as_of);
 
-    return erp_held_money_days(
+    foreach ($gone as $doc) {
+        $credits[] = array('invoice_id' => $doc['id'], 'day' => $doc['gone_on'], 'amount' => $doc['grand_total']);
+    }
+
+    return erp_held_money_day_sums(
         $moves,
-        $documents,
+        array_merge($documents, $gone),
         array_merge($credits, erp_held_money_paid_credits($documents, erp_overdue_orders($documents), $as_of)),
         erp_base_currency(),
         erp_fx_enabled()

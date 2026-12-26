@@ -229,7 +229,7 @@ $output_top = '';
 foreach (erp_aging_labelled($receivables['top']) as $account) {
     // Under the name, as the amount's column is too narrow for a line of words.
     $held = '';
-    foreach (array('Unallocated: {var:1}' => (int) $account['unallocated'], 'Deposit held: {var:1}' => (int) $account['held_deposit']) as $words => $amount) {
+    foreach (array('Unallocated: {var:1}' => (int) $account['unallocated'], 'Deposit held: {var:1}' => (int) $account['held_deposit'], 'We owe, due: {var:1}' => (int) $account['own_debt']) as $words => $amount) {
         $held .= ($amount > 0) ? '<div class="pg-text-meta fg-secondary fw-normal text-wrap">' . h(lang(array('string' => $words, 'vars' => erp_money_out($amount)))) . '</div>' : '';
     }
 

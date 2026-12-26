@@ -36,6 +36,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(__DIR__ . '/own_debt.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
 
 // pg_order_is_counter_sale().
@@ -428,12 +430,13 @@ function erp_overdue_notify_candidates($now = 0, $account_id = 0)
         $documents[] = $row;
     }
 
-    return erp_overdue_notify_sort($documents, erp_aging_unallocated($open_rows, 'sales', $today));
+    return erp_overdue_notify_sort($documents, erp_aging_unallocated($open_rows, 'sales', $today), erp_own_debt($open_rows, $today));
 }
 
 /**
  * The documents past their threshold, by what the digest does with them,
- * once the money standing on their accounts is weighed. Pure.
+ * once the money standing on their accounts is weighed, and after it what the
+ * firm owes them on due invoices of theirs (own_debt.php). Pure.
  *
  * The money is set against the oldest document first, one put off or
  * announced before included; those under the threshold fell due later. When
@@ -442,16 +445,19 @@ function erp_overdue_notify_candidates($now = 0, $account_id = 0)
  * what is held and what is left. Each currency is weighed alone: a receipt
  * closes only a document in its own.
  *
- * Added to each row: 'money_left' (what is left of it after the money),
- * 'money_held' (all the account holds in its currency) and
- * 'money_on_account' (currency => kurus, all the account holds).
+ * Added to each row: 'money_left' (what is left of it after both),
+ * 'money_held' (all the account holds in its currency), 'money_on_account'
+ * (currency => kurus, all the account holds), 'own_debt' (all the firm owes in
+ * its currency), 'own_debts' (erp_own_debt() of the account), 'money_used' and
+ * 'covered_by' (what of the money and which purchase invoices cover it).
  *
  * @param array $documents    rows with a 'phase' (new, second, known or
  *                            snoozed), the oldest due first
  * @param array $unallocated  erp_aging_unallocated()
+ * @param array $own          erp_own_debt()
  * @return array  erp_overdue_notify_candidates()
  */
-function erp_overdue_notify_sort($documents, $unallocated)
+function erp_overdue_notify_sort($documents, $unallocated, $own = array())
 {
     $result = array('new' => array(), 'second' => array(), 'known' => array(), 'snoozed' => array(), 'covered' => array());
     $rest = array();
@@ -464,13 +470,19 @@ function erp_overdue_notify_sort($documents, $unallocated)
             return (int) $held['amount'];
         }, $unallocated[$account_id] ?? array());
 
-        $free = $rest[$account_id][$code] ?? ($money[$code] ?? 0);
-        $paid = min($free, (int) $row['open']);
-        $rest[$account_id][$code] = $free - $paid;
+        if (!isset($rest[$account_id][$code])) {
+            $rest[$account_id][$code] = array('money' => $money[$code] ?? 0, 'invoices' => $own[$account_id][$code]['invoices'] ?? array());
+        }
 
-        $row['money_left'] = (int) $row['open'] - $paid;
+        $taken = erp_own_debt_take((int) $row['open'], $rest[$account_id][$code]);
+
+        $row['money_left'] = $taken['left'];
+        $row['money_used'] = $taken['money'];
+        $row['covered_by'] = $taken['invoices'];
         $row['money_held'] = $money[$code] ?? 0;
         $row['money_on_account'] = $money;
+        $row['own_debt'] = (int) ($own[$account_id][$code]['amount'] ?? 0);
+        $row['own_debts'] = $own[$account_id] ?? array();
         $documents[$index] = $row;
 
         if (in_array($row['phase'], array('new', 'second'), true)) {
@@ -515,28 +527,51 @@ function erp_overdue_money_owed($rows)
 }
 
 /**
- * What a customer's mail says of the money their account holds: one line per
- * currency of the documents it lists, with what is left of those. Pure.
+ * What a customer's mail says of the money their account holds and of what the
+ * firm owes them: one line per currency of the documents it lists, with what
+ * is left of those. Pure.
  *
  * @param array $rows  one account's documents, from erp_overdue_notify_sort()
- * @return array  [['currency' => string, 'held' => kurus, 'left' => kurus]]
+ * @return array  [['currency' => string, 'held' => kurus, 'own' => kurus, 'left' => kurus]]
  */
 function erp_overdue_money_lines($rows)
 {
     $lines = array();
 
     foreach ($rows as $row) {
-        if ((int) ($row['money_held'] ?? 0) > 0) {
+        if (((int) ($row['money_held'] ?? 0) > 0) || ((int) ($row['own_debt'] ?? 0) > 0)) {
             $code = erp_fx_money_currency($row);
             $lines[$code] = array(
                 'currency' => $code,
                 'held' => (int) $row['money_held'],
+                'own' => (int) ($row['own_debt'] ?? 0),
                 'left' => ($lines[$code]['left'] ?? 0) + (int) $row['money_left'],
             );
         }
     }
 
     return array_values($lines);
+}
+
+/**
+ * One of those lines in words, as the customer reads it. Pure.
+ *
+ * @param array $line  from erp_overdue_money_lines()
+ * @return string  plain text
+ */
+function erp_overdue_money_line_text($line)
+{
+    $held = erp_money_out_currency($line['held'], $line['currency'], false);
+    $own = erp_money_out_currency($line['own'], $line['currency'], false);
+    $left = erp_money_out_currency($line['left'], $line['currency'], false);
+
+    if ($line['own'] <= 0) {
+        return lang(array('string' => 'Your account holds {var:1} that is not yet matched to a document. Set against the oldest document first, it leaves {var:2} to pay on the documents above.', 'vars' => array($held, $left)));
+    }
+
+    return ($line['held'] > 0)
+        ? lang(array('string' => 'Your account holds {var:1} that is not yet matched to a document, and we owe you {var:2} on your invoices that are due. Set against the oldest document first, the two leave {var:3} to pay on the documents above.', 'vars' => array($held, $own, $left)))
+        : lang(array('string' => 'We owe you {var:1} on your invoices that are due. Set against the oldest document first, that leaves {var:2} to pay on the documents above.', 'vars' => array($own, $left)));
 }
 
 /**
@@ -594,7 +629,7 @@ function erp_overdue_accounts(array $account_ids)
     $today = date('Y-m-d');
     $open_rows = erp_aging_invoices('', $today, array('account_ids' => $account_ids));
 
-    return erp_overdue_accounts_of($open_rows, erp_overdue_orders($open_rows), erp_aging_unallocated($open_rows, 'sales', $today));
+    return erp_overdue_accounts_of($open_rows, erp_overdue_orders($open_rows), erp_aging_unallocated($open_rows, 'sales', $today), erp_own_debt($open_rows, $today));
 }
 
 /**
@@ -606,9 +641,10 @@ function erp_overdue_accounts(array $account_ids)
  * @param array $open_rows    erp_aging_invoices(), both directions
  * @param array $orders       erp_overdue_orders()
  * @param array $unallocated  erp_aging_unallocated()
+ * @param array $own          erp_own_debt()
  * @return array  account id => rows
  */
-function erp_overdue_accounts_of($open_rows, $orders, $unallocated)
+function erp_overdue_accounts_of($open_rows, $orders, $unallocated, $own = array())
 {
     $late = array();
 
@@ -620,7 +656,7 @@ function erp_overdue_accounts_of($open_rows, $orders, $unallocated)
 
     $accounts = array();
 
-    foreach (erp_overdue_notify_sort($late, $unallocated)['new'] as $row) {
+    foreach (erp_overdue_notify_sort($late, $unallocated, $own)['new'] as $row) {
         $accounts[(int) $row['account_id']][] = $row;
     }
 
@@ -777,7 +813,9 @@ function erp_overdue_notify_digest_html($new, $second, $known, $customers = 0, $
 
     if ($covered) {
         $output_money = '
-        <p style="' . $paragraph . ' color: #555555;">' . h(lang(array('string' => 'No reminder for {var:1} overdue document(s): the unallocated money on the account covers them.', 'vars' => count($covered)))) . '</p>';
+        <p style="' . $paragraph . ' color: #555555;">' . h(lang(array('string' => array_filter(array_column($covered, 'covered_by'))
+            ? 'No reminder for {var:1} overdue document(s): the unallocated money on the account or what you owe it yourself covers them.'
+            : 'No reminder for {var:1} overdue document(s): the unallocated money on the account covers them.', 'vars' => count($covered)))) . '</p>';
     }
 
     foreach (erp_overdue_money_accounts(array_merge($new, $second, $covered)) as $account) {
@@ -789,6 +827,16 @@ function erp_overdue_notify_digest_html($new, $second, $known, $customers = 0, $
 
         $output_money .= '
         <p style="' . $paragraph . ' margin: 0 0 4px 0;">' . h(lang(array('string' => '{var:1}: {var:2} on the account is matched to no document.', 'vars' => array($account['title'], implode(', ', $amounts))))) . '</p>';
+    }
+
+    $told = array();
+
+    foreach (array_merge($new, $second, $covered) as $row) {
+        if (!empty($row['own_debts']) && !isset($told[(int) $row['account_id']])) {
+            $told[(int) $row['account_id']] = true;
+            $output_money .= '
+        <p style="' . $paragraph . ' margin: 0 0 4px 0;">' . h($row['title'] . ': ' . implode(' ', erp_own_debt_staff_texts($row['own_debts']))) . '</p>';
+        }
     }
 
     // A deposit is no reason to leave a reminder out; it is named beside it.
@@ -869,9 +917,7 @@ function erp_overdue_customer_mail_html($account_title, $rows, $has_second, $pho
 
     foreach (erp_overdue_money_lines($rows) as $line) {
         $output_money .= '
-        <p style="' . $paragraph . '">' . h(lang(array(
-            'string' => 'Your account holds {var:1} that is not yet matched to a document. Set against the oldest document first, it leaves {var:2} to pay on the documents above.',
-            'vars'   => array(erp_money_out_currency($line['held'], $line['currency'], false), erp_money_out_currency($line['left'], $line['currency'], false))))) . '</p>';
+        <p style="' . $paragraph . '">' . h(erp_overdue_money_line_text($line)) . '</p>';
     }
 
     $first = reset($rows);
@@ -1393,7 +1439,8 @@ function erp_overdue_phase_with_money($phase, $invoice_id, $candidates)
  * @return array  phase: 'off' (reminders off, or not a claim that can be late),
  *                'not_due', 'below' (late, under the threshold), 'snoozed',
  *                'pending' (in the next digest), 'pending_second', 'covered'
- *                (would be, but the money on the account covers it), 'on_road'
+ *                (would be, but the money on the account or the firm's own due debt
+ *                covers it: money_used and covered_by say which), 'on_road'
  *                (its order is paid at the door and still on its way),
  *                'counter_paid' (paid at the till, its money to be recorded),
  *                'announced' (nothing more will be said); plus threshold, days, the four
@@ -1413,6 +1460,8 @@ function erp_overdue_invoice_state($invoice, $now = 0)
         'customer_notified_at' => (int) (isset($invoice['customer_notified_at']) ? $invoice['customer_notified_at'] : 0),
         'customer_wanted'      => true,
         'customer_address'     => '',
+        'money_used'           => 0,
+        'covered_by'           => array(),
     );
 
     // Only what the digest would list: open today. A full return leaves the
@@ -1467,7 +1516,15 @@ function erp_overdue_invoice_state($invoice, $now = 0)
     }
 
     if (in_array($state['phase'], array('pending', 'pending_second'), true) && ((int) $invoice['account_id'] > 0)) {
-        $state['phase'] = erp_overdue_phase_with_money($state['phase'], (int) $invoice['id'], erp_overdue_notify_candidates($now, (int) $invoice['account_id']));
+        $candidates = erp_overdue_notify_candidates($now, (int) $invoice['account_id']);
+        $state['phase'] = erp_overdue_phase_with_money($state['phase'], (int) $invoice['id'], $candidates);
+
+        foreach (($state['phase'] === 'covered') ? $candidates['covered'] : array() as $row) {
+            if ((int) $row['id'] === (int) $invoice['id']) {
+                $state['money_used'] = (int) $row['money_used'];
+                $state['covered_by'] = $row['covered_by'];
+            }
+        }
     }
 
     return $state;
