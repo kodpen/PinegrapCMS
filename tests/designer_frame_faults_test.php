@@ -51,7 +51,7 @@ function test_designer_autosave_asks_in_the_panel_dialog()
 	$from = strpos($js, "panel.querySelectorAll('.sd-snap-load:not(.sd-rev-compare)");
 	$part = ($from !== false) ? substr($js, $from, strpos($js, 'loadRevisions(0);', $from) - $from) : '';
 
-	pg_assert_contains("title: id === '__autosave__' ? _sdT('Load the autosave?') : _sdT('Load the snapshot?'),", $part);
+	pg_assert_contains("title: isAutosave ? _sdT('Load the autosave?') : _sdT('Load the snapshot?'),", $part);
 	pg_assert_contains("window.pgConfirm({ title: _sdT('Delete the autosave?')", $part);
 	pg_assert_same(2, substr_count($part, "if (typeof window.pgConfirm !== 'function') {"), 'the browser asks only where the panel cannot');
 	pg_assert_contains("if (ev.target.closest && ev.target.closest('dialog')) return;", $js, 'a press in the question leaves the History panel open');

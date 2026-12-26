@@ -139,6 +139,10 @@ function pg_designer_screen_render($ctx)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_variables.php');
     $sd_start_vars = pg_design_variables_start_editor(isset($ctx['start_variables']) ? $ctx['start_variables'] : null);
 
+    // The version of the design's settings the window starts from.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_base_version.php');
+    $sd_style_base = ($mode === 'edit' && $style_id > 0) ? pg_design_base_text(pg_design_base_stored($style_id)) : '';
+
     // The design's framework; a style from before 2026.4.5 is Bootstrap 5.
     $sd_framework = pg_design_framework(isset($style['framework']) ? $style['framework'] : '');
 
@@ -722,6 +726,10 @@ function pg_designer_screen_render($ctx)
                 <input type="hidden" name="style_custom_css" id="sd-custom-css-field" value="' . h($style['style_custom_css']) . '">
                 <input type="hidden" name="style_custom_js" id="sd-custom-js-field" value="' . h($style['style_custom_js']) . '">
                 <input type="hidden" name="style_custom_fonts" id="sd-custom-fonts-field" value="' . h($style['style_custom_fonts']) . '">
+                <!-- The version of these settings this window starts from, and what
+                     it changed since (includes/fn/design_base_version.php). -->
+                <input type="hidden" name="style_base" id="sd-style-base" value="' . h($sd_style_base) . '">
+                <input type="hidden" name="style_was" id="sd-style-was" value="">
                 <!-- Fixed when the design is created; the save of a new design
                      writes them, an update leaves the stored ones alone. -->
                 <input type="hidden" name="style_framework" value="' . h($sd_framework['key']) . '">
@@ -3956,13 +3964,46 @@ function pg_designer_screen_post($ctx)
         $fail(array(lang('No page data was received. Refresh the editor and try again.')));
     }
 
+    // ── The design's settings changed elsewhere meanwhile ─────────────────
+    // Posted with every save, also when nobody touched them. The window
+    // sends the base it started from and what it changed since
+    // (includes/fn/design_base_version.php); what changed only elsewhere
+    // keeps its stored value. The same thing changed on both sides is asked
+    // about below, before anything is written.
+    require_once(dirname(__FILE__) . '/designer_access.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_base_version.php');
+    $design_posted = array();
+    foreach (pg_design_base_fields() as $field => $kind) {
+        if ($kind !== 'text' || strncmp($field, 'style_', 6) === 0) {
+            if (isset($_POST[$field])) $design_posted[$field] = (string)$_POST[$field];
+        } else {
+            $value = $liveform->get_field_value($field);
+            if ($value !== null) $design_posted[$field] = (string)$value;
+        }
+    }
+    $design_merge  = null;
+    $design_stored = array();
+    $design_was = isset($_POST['style_was']) ? json_decode((string)$_POST['style_was'], true) : null;
+    if ($mode === 'edit' && $style_id > 0 && !empty($_POST['style_base']) && is_array($design_was) && pg_designer_is_full($user)) {
+        $design_stored = pg_design_base_stored($style_id);
+        // The answer counts for the settings it was given on.
+        $design_choice = (isset($_POST['design_choice'], $_POST['design_seen'])
+            && in_array($_POST['design_choice'], array('mine', 'theirs'), true)
+            && $_POST['design_seen'] === pg_design_base_text($design_stored)) ? (string)$_POST['design_choice'] : '';
+        $design_merge  = pg_design_base_merge($design_posted, (string)$_POST['style_base'], $design_was, $design_stored, $design_choice);
+        $design_posted = $design_merge['values'];
+    }
+    $design_value = function ($field) use ($design_posted) {
+        return isset($design_posted[$field]) ? $design_posted[$field] : null;
+    };
+
     // ── Style name ────────────────────────────────────────────────────────
     // Defaults to the first page's name so the styles list never shows a
     // blank row; the operator can rename it in Settings → General.
     // Both cut to the column's 100 characters before they are checked: the
     // database cuts a longer value without an error, and the name stored
     // would then be one nobody checked (pg_design_name_variant()).
-    $style_name  = pg_design_name_variant((string)$liveform->get_field_value('name'), 1);
+    $style_name  = pg_design_name_variant((string)$design_value('name'), 1);
     $name_is_own = ($style_name !== '');
     if ($style_name === '') {
         $style_name = pg_design_name_variant((string)(isset($pages[0]['page_name']) ? $pages[0]['page_name'] : ''), 1);
@@ -4146,6 +4187,11 @@ function pg_designer_screen_post($ctx)
     if ($style_name === '' && empty($errors)) $errors[] = lang('Name is required.');
     if (!empty($errors)) $fail($errors);
 
+    if ($design_merge && $design_merge['conflicts']) {
+        $design_refusal = pg_design_base_refusal($style_id, $design_merge['conflicts'], $design_stored);
+        $fail(array($design_refusal['message']), $design_refusal);
+    }
+
     // ── Questions with answers this save would delete ─────────────────────
     // Asked before anything is written: the editor sends the save again with
     // the fields' ids once the person said what happens to the answers
@@ -4173,6 +4219,15 @@ function pg_designer_screen_post($ctx)
         require_once(dirname(__FILE__) . '/designer_access.php');
         if (pg_designer_is_full($user)) pg_design_template_relink_rows($pages, $tpl_link_id, $tpl_link_map);
     }
+
+    // The shared components this window holds as they are stored: a save
+    // may write into their trees below (a form's field ids, a new page's id).
+    $shared_held = json_decode(isset($_POST['shared_bases']) ? (string)$_POST['shared_bases'] : '', true);
+    $shared_held = is_array($shared_held) ? $shared_held : array();
+    // One whose version the window does not know is answered to a designer
+    // alone: a content editor may name one that is not theirs to read.
+    if (!pg_designer_is_full($user)) $shared_held = array_filter($shared_held);
+    $shared_before = pg_shared_component_bases(array_keys($shared_held));
 
     // ── Write: style first (pages need its id and body classes) ───────────
     //
@@ -4209,37 +4264,37 @@ function pg_designer_screen_post($ctx)
     $style_data = array(
         'style_id'                          => $style_id,
         'name'                              => $style_name,
-        'theme_id'                          => $liveform->get_field_value('theme_id'),
+        'theme_id'                          => $design_value('theme_id'),
         'additional_body_classes'           => $liveform->get_field_value('additional_body_classes'),
-        'collection'                        => $liveform->get_field_value('collection'),
-        'social_networking_position'        => $liveform->get_field_value('social_networking_position'),
-        'style_head'                        => $liveform->get_field_value('style_head'),
+        'collection'                        => $design_value('collection'),
+        'social_networking_position'        => $design_value('social_networking_position'),
+        'style_head'                        => $design_value('style_head'),
         'style_empty_cell_width_percentage' => $liveform->get_field_value('style_empty_cell_width_percentage'),
         'user_id'                           => $user['id'],
         // Hidden inputs the assets panel writes to are not registered with
         // liveform, so they are read straight from POST.
-        'style_custom_css'                  => isset($_POST['style_custom_css'])   ? (string)$_POST['style_custom_css']   : '',
-        'style_custom_js'                   => isset($_POST['style_custom_js'])    ? (string)$_POST['style_custom_js']    : '',
-        'style_custom_fonts'                => isset($_POST['style_custom_fonts']) ? (string)$_POST['style_custom_fonts'] : '',
+        'style_custom_css'                  => $design_value('style_custom_css'),
+        'style_custom_js'                   => $design_value('style_custom_js'),
+        'style_custom_fonts'                => $design_value('style_custom_fonts'),
         // Written for a new design only (save_system_style()). The template
         // has to be one this installation ships.
         'framework'                         => isset($_POST['style_framework']) ? (string)$_POST['style_framework'] : '',
         'template'                          => (isset($_POST['style_template']) && pg_design_template((string)$_POST['style_template'])) ? (string)$_POST['style_template'] : '',
         'template_version'                  => isset($_POST['style_template_version']) ? (string)$_POST['style_template_version'] : '',
         // Hidden inputs of the Theme settings; validated by save_system_style().
-        'look'                              => isset($_POST['style_look']) ? (string)$_POST['style_look'] : '',
-        'palette'                           => isset($_POST['style_palette']) ? (string)$_POST['style_palette'] : '',
+        'look'                              => $design_value('style_look'),
+        'palette'                           => $design_value('style_palette'),
     );
     // The colour mode: an editor loaded before the column existed posts
     // none, and save_system_style() then leaves the stored mode alone.
     if (isset($_POST['style_color_mode'])) {
-        $style_data['color_mode'] = (string)$_POST['style_color_mode'];
+        $style_data['color_mode'] = $design_value('style_color_mode');
     }
     // The design's meta tags: the hidden input exists only where the column
     // does (pg_designer_meta_tags_group()), and save_system_style() leaves
     // the stored list alone when the key is missing.
     if (isset($_POST['style_meta_tags'])) {
-        $style_data['style_meta_tags'] = (string)$_POST['style_meta_tags'];
+        $style_data['style_meta_tags'] = $design_value('style_meta_tags');
     }
     // On an un-migrated database the style still carries the tree; keep the
     // first page's so the old readers see something.
@@ -4266,7 +4321,7 @@ function pg_designer_screen_post($ctx)
         // The design's variables (Settings, Theme, Variables): the model the
         // tab posts, or, when the tab was not used, the stored one carried
         // over to the look and palette just saved. No file, no change.
-        $sd_vars_post = isset($_POST['style_variables']) ? trim((string)$_POST['style_variables']) : '';
+        $sd_vars_post = trim((string)$design_value('style_variables'));
         $sd_vars_model = ($sd_vars_post !== '') ? json_decode($sd_vars_post, true) : null;
         $sd_vars_saved = pg_design_variables_save($style_id, is_array($sd_vars_model) ? $sd_vars_model : null,
             $style_data['look'], $style_data['palette'], $user['id']);
@@ -4620,6 +4675,24 @@ function pg_designer_screen_post($ctx)
             }
         }
         unset($stored_now);
+        // The same for the shared components it held as stored, and for the
+        // design's settings, with the values that came from elsewhere.
+        $shared_bases = array();
+        foreach ($shared_before ? pg_shared_component_bases(array_keys($shared_before)) : array() as $sc_id => $sc_base) {
+            if ($shared_held[$sc_id] === '' || $shared_held[$sc_id] === $shared_before[$sc_id]) $shared_bases[$sc_id] = $sc_base;
+        }
+        $design_now = null;
+        if ($can_write_design) {
+            $design_stored = pg_design_base_stored($style_id);
+            $design_now = array('base' => pg_design_base_text($design_stored), 'values' => new stdClass(), 'variables' => '');
+            if ($design_merge && $design_merge['kept']) {
+                $design_stored['style_variables'] = '';
+                $design_now['values'] = array_intersect_key($design_stored, array_flip($design_merge['kept']));
+                $design_now['variables'] = (string)pg_design_variables_url($style_id);
+                $notes[] = lang(array('string' => 'The design was changed elsewhere after you opened it. What was changed there stays and is shown here now: {var:1}.',
+                                      'vars' => implode(', ', pg_design_base_labels($design_merge['kept']))));
+            }
+        }
         $reply = array(
             'status'     => 'success',
             'message'    => $notice,
@@ -4628,6 +4701,8 @@ function pg_designer_screen_post($ctx)
             'style_id'   => $style_id,
             'pages'      => $id_map,
             'forms'      => $forms_now,
+            'design'     => $design_now,
+            'shared_bases' => (object)$shared_bases,
             // The collection switches written for forms shown by list and
             // detail widgets (form page id => 1 or 0); an object, never a list.
             'form_collections' => (object)$coll_written,
