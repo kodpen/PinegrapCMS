@@ -1053,11 +1053,8 @@ function pg_short_link_form_save($liveform, $id, $name, $page_id, $answer, $user
  */
 function pg_short_link_form_opened_kinds()
 {
-    return array(
-        'name' => 'text', 'tracking_code' => 'text', 'redirect_code' => 'number',
-        'destination_type' => 'text', 'page_id' => 'number', 'catalog_page_id' => 'number', 'catalog_detail_page_id' => 'number',
-        'product_group_id' => 'number', 'product_id' => 'number', 'url' => 'text', 'file' => 'number',
-    );
+    return array_fill_keys(array('name', 'tracking_code', 'destination_type', 'url'), 'text')
+        + array_fill_keys(array('redirect_code', 'page_id', 'catalog_page_id', 'catalog_detail_page_id', 'product_group_id', 'product_id', 'file'), 'number');
 }
 
 /**

@@ -422,8 +422,8 @@ function pg_contact_group_rules_scripts()
  */
 function pg_contact_group_form_opened_kinds()
 {
-    return array('name' => 'text', 'description' => 'text', 'email_subscription' => 'number', 'email_subscription_type' => 'text',
-        'kind' => 'text', 'rules' => 'text', 'minimum_order' => 'text');
+    return array_fill_keys(array('name', 'description', 'email_subscription_type', 'kind', 'rules', 'minimum_order'), 'text')
+        + array('email_subscription' => 'number');
 }
 
 /**
