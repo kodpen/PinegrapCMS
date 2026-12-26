@@ -386,6 +386,9 @@ function api_order_proof_refusal($code) {
 		'answered'  => array(409, 'proof_answered', null),
 		'often'     => array(409, 'proof_answered_often', null),
 		'file'      => array(422, 'validation_failed', 'file_id'),
+		'answer'    => array(422, 'validation_failed', 'answer'),
+		'name'      => array(422, 'validation_failed', 'name'),
+		'words'     => array(422, 'validation_failed', 'note'),
 		'long'      => array(422, 'validation_failed', 'note'),
 		'note'      => array(422, 'validation_failed', 'note')
 	);
