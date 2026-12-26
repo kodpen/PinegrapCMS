@@ -5454,6 +5454,8 @@ function pg_pb_render_bundle_card($mode, $product_id, $values)
     $ships_from = pg_preorder_active_date(pg_preorder_product_row($product_id), $today);
 
     $items = pg_bundle_items($product_id);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+    pg_event_ticket_only(array_column($items, 'product_id'));
 
     // Sets the stock locations hold and the shop does not sell.
     $apart = pg_bundle_parts_apart_note($items);
@@ -5472,6 +5474,11 @@ function pg_pb_render_bundle_card($mode, $product_id, $values)
             $refused .= '<div class="alert theme-warning" role="alert">' . h($label) . ': ' . lang($problem) . ' ' . lang('Take it out of the bundle before saving.') . '</div>';
         } elseif (($gift_note = pg_bundle_part_gift_note($item)) !== '') {
             $refused .= '<div class="alert theme-warning" role="alert">' . $gift_note . '</div>';
+        }
+
+        // A ticket of an event keeps the set out of every cart.
+        if (($ticket_note = pg_event_ticket_part_note($item['product_id'])) !== '') {
+            $refused .= '<div class="alert theme-warning" role="alert">' . h($label) . ': ' . h($ticket_note) . '</div>';
         }
 
         // The product the bundle waits for.

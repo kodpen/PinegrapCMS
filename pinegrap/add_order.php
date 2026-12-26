@@ -129,6 +129,8 @@ if ($request === 'search_products') {
             'refusal' => local_sale_product_refusal($row),
             // Why the Bundle card cannot add it, '' when it can.
             'component_refusal' => (($component = pg_bundle_component_problem($row)) !== '') ? lang($component) : '',
+            // What the Bundle card says of a ticket it can add.
+            'component_note' => pg_event_ticket_part_note($row['id']),
         );
     }
     add_order_json(array('results' => $results));
