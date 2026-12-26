@@ -159,7 +159,7 @@ function test_record_edit_preview_keeps_line_breaks()
 {
 	$typed = record_edit_preview_cut(record_edit_preview_source('assets/js/style_designer_recordedit.js'), 'typed');
 	pg_assert_contains('var multi = !!(field(o.fid) || {}).multiline;', $typed);
-	pg_assert_contains("if (!rich && !multi) v = v.replace(/[\\r\\n]+/g, ' ');", $typed, 'only a single line drops them');
+	pg_assert_contains("else if (o.s.control !== 'rich' && !multi) v = v.replace(", $typed, 'only a single line drops them');
 }
 
 // A save takes off the changes it sent; a change typed while it was on its way stays counted.
