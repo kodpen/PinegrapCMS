@@ -17,10 +17,10 @@ module: units_left
 
 ## When is it written?
 - Once: when the address had no parcel that left (`pg_units_address_left()`) and this write makes one leave. A typed quantity is never overwritten.
-- Doors: a number saved on View Order (`update_order()` with source `panel`, the Workspace too), a delivery date saved on an address with a bought label, the carrier's news (`pg_shipment_tracking_apply()`, job and webhook).
+- Doors: a number saved on View Order (`update_order()` with source `panel`, so a Workspace change of an order's tracking numbers too), a delivery date saved on an address with a bought label, the carrier's news (`pg_shipment_tracking_apply()`, job and webhook).
 
 ## Which doors do not?
-- The tracking number file, "Mark as shipped", "Mark Shipped Selected", the API and ShipWorks count every line in full, by the owner's words (`decisions-made-product-123.md`, `decisions-made-product-164.md`). A poll to him is open; one call of `pg_units_left_record()` or `pg_units_parcel_short()` each would do it.
+- The tracking number file, "Mark as shipped", "Mark Shipped Selected", the Workspace's ship action, the API and ShipWorks count every line in full, by the owner's words (`decisions-made-product-123.md`, `decisions-made-product-164.md`). A poll to him is open; one call of `pg_units_left_record()` or `pg_units_parcel_short()` each would do it.
 - Unchanged: a marketplace's order, cash on delivery, a counter sale, an untracked product, a line with no stock record, orders already sent.
 
 ## What are its limits?
