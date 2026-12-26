@@ -5597,6 +5597,10 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         $parts = ws_ai_briefing_order(array('standing' => $standing, 'told' => $told, 'changing' => $changing, 'request' => $asked));
     }
 
+    // What was found on the cards it mends (change_after_look.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
+    $parts = array_merge($parts, ws_after_look_brief_parts($row));
+
     // A talk's parts say it themselves, the Studio's too (assistant_talk_told.php).
     $where = (((int) ($row['note_id'] ?? 0) <= 0) && ((int) ($row['task_id'] ?? 0) <= 0)) ? ws_channel((int) ($row['channel_id'] ?? 0)) : null;
 

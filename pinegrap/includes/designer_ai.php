@@ -4077,6 +4077,13 @@ function pg_design_ai_ask($user, $args, $line = null)
         $node_id = PG_DESIGN_AI_SITE;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
+    $mends = (int) ($args['mends'] ?? 0);
+
+    if (($mends > 0) && !ws_after_look_may_fix((int) $user['id'], db_item("SELECT * FROM ws_ai_requests WHERE id = '" . $mends . "'"))) {
+        return $fail(lang('This answer cannot be taken up again.'));
+    }
+
     $limit = ($agent === 'claude') ? (defined('WS_CLAUDE_PER_PERSON') ? WS_CLAUDE_PER_PERSON : 5) : (defined('WS_AI_PER_PERSON') ? WS_AI_PER_PERSON : 5);
     $waiting = (int) db_value("SELECT COUNT(*) FROM ws_ai_requests
         WHERE requested_by = '" . (int) $user['id'] . "' AND agent = '" . e($agent) . "' AND status IN ('queued', 'sent', 'running')");
@@ -4110,6 +4117,11 @@ function pg_design_ai_ask($user, $args, $line = null)
 
     if ($continues > 0) {
         pg_design_ai_work_take_up($id, $continues, $mode);
+    }
+
+    // "Fix what is found" on an applied card: its findings go along.
+    if ($mends > 0) {
+        ws_after_look_take_up($mends, $id);
     }
 
     // "Read my plans" is on, or it is told what a plan of the person says:
@@ -5226,6 +5238,8 @@ function pg_design_ai_apply_to_page($user, $id)
     db("UPDATE design_proposals SET status = 'applied', applied_to = 'page', before_tree = '" . e(pg_designer_tree_encode($plan['before'])) . "',
             after_hash = '" . e($written['hash']) . "', decided_by = '" . (int) $user['id'] . "', decided_at = '" . time() . "', error = ''
         WHERE id = '" . (int) $row['id'] . "'");
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
+    ws_after_look_design($row, $page, $plan['before'], $plan['tree']);
 
     return array('ok' => true, 'error' => '', 'code' => 'applied', 'proposal' => pg_design_ai_proposal_present(pg_design_ai_proposal($row['id'])));
 }
@@ -5626,6 +5640,8 @@ function pg_design_ai_proposals_map($viewer, $message_ids)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
+
     $out = array();
     $designer = pg_design_ai_user_may($viewer);
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
@@ -5648,6 +5664,8 @@ function pg_design_ai_proposals_map($viewer, $message_ids)
         $item['can_revert'] = !$item['gone'] && $designer && ($item['status'] === 'applied') && ($item['applied_to'] === 'page') && ((int) $row['decided_by'] === (int) $viewer['id']);
         $item['edit_url'] = ($item['edit_url'] !== '') ? $base . $item['edit_url'] : '';
         $item['compare_url'] = pg_design_ai_ws_compare_url($item);
+        $card = 'design:' . (int) $row['id'];
+        $item['found'] = ($item['status'] === 'applied') ? (ws_after_look_found((int) $viewer['id'], array($card => (int) $row['request_id']))[$card] ?? null) : null;
 
         $out[(int) $row['message_id']][] = $item;
     }
@@ -5932,6 +5950,8 @@ function pg_design_ai_panel($sub, $request, $user)
                 'tree_json' => (string) ($request['tree_json'] ?? ''),
                 'continues' => (int) ($request['continues'] ?? 0),
                 'mode'      => (string) ($request['mode'] ?? ''),
+                // The answered request whose applied cards are mended.
+                'mends'     => (int) ($request['mends'] ?? 0),
                 'attachments' => (isset($request['attachments']) && is_array($request['attachments'])) ? $request['attachments'] : array(),
                 'console_json' => (string) ($request['console_json'] ?? ''),
                 // "Fix what is found": the Studio's findings and the size.
@@ -6607,6 +6627,9 @@ function pg_design_ai_start($row, $asker)
     $asked_by = function_exists('ws_person_name') ? ws_person_name($asker['id']) : '';
     $drawing = pg_design_ai_photo_start_line($asker);
     $drawing = ($drawing !== '') ? "\n" . $drawing : '';
+    // What the page's last requests did, and what was found on applied cards.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
+    $before = array_merge(pg_design_ai_work_brief($row), ws_after_look_brief_parts($row));
 
     // A request for the whole site starts from the request alone: the
     // agent finds the places and reads only the pages that matter.
@@ -6616,7 +6639,7 @@ function pg_design_ai_start($row, $asker)
         return array('ok' => true, 'error' => '', 'state' => array(
             'messages'   => array(
                 array('role' => 'system', 'content' => pg_design_ai_system_prompt($row, $asker, $page)),
-                array('role' => 'user', 'content' => implode("\n", array_merge(pg_design_ai_work_brief($row), array(pg_design_ai_site_brief($page, (string) $row['note_text'], $language, pg_design_ai_asked_line($row, $asked_by, $page) . $drawing))))),
+                array('role' => 'user', 'content' => implode("\n", array_merge($before, array(pg_design_ai_site_brief($page, (string) $row['note_text'], $language, pg_design_ai_asked_line($row, $asked_by, $page) . $drawing))))),
             ),
             'proposals'  => array('tasks' => array(), 'changes' => array(), 'pages' => array()),
             'seen'       => array(),
@@ -6637,7 +6660,7 @@ function pg_design_ai_start($row, $asker)
     return array('ok' => true, 'error' => '', 'state' => array(
         'messages'  => array(
             array('role' => 'system', 'content' => pg_design_ai_system_prompt($row, $asker, $page)),
-            array('role' => 'user', 'content' => implode("\n", array_merge(pg_design_ai_work_brief($row), array(pg_design_ai_brief($view, $node, (string) $row['note_text'], $language, pg_design_ai_asked_line($row, $asked_by, $page) . $drawing))))),
+            array('role' => 'user', 'content' => implode("\n", array_merge($before, array(pg_design_ai_brief($view, $node, (string) $row['note_text'], $language, pg_design_ai_asked_line($row, $asked_by, $page) . $drawing))))),
         ),
         'proposals' => array('tasks' => array(), 'changes' => array(), 'pages' => array()),
         'seen'      => array(),

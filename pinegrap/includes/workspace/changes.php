@@ -5462,7 +5462,9 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         );
     }
 
-    return ws_change_cards_told($rows, $out);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
+
+    return ws_after_look_told((int) $viewer['id'], $rows, ws_change_cards_told($rows, $out));
 }
 
 /**
@@ -5985,10 +5987,13 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         $warnings = array_merge($warnings, $set ? $chosen : array());
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
+
     if ($channel === null) {
         db("UPDATE ws_ai_changes SET status = 'applied', error = '', record_id = '" . $record_id . "',
                 decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'
             WHERE id = '" . (int) $change['id'] . "'");
+        ws_after_look_change($change, $record_id, $values);
         ws_change_told_job($change);
         ws_change_new_decided('change:' . (int) $change['id'], 0);
 
@@ -6062,6 +6067,8 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
             decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'" . (($by_kind !== '') ? ", applied_by_kind = '" . $by_kind . "'" : '') . "
         WHERE id = '" . (int) $change['id'] . "'");
 
+    // What it made is looked at before the card is drawn again.
+    ws_after_look_change($change, $record_id, $values);
     ws_message_touch($change['message_id']);
     ws_change_told_job($change);
     ws_change_new_decided('change:' . (int) $change['id'], (int) $change['message_id']);

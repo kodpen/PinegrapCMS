@@ -2991,7 +2991,9 @@
                 return decideRecord(requestById(id) || req, { change_id: changeId, decision: decision });
             }, function (answer, decision) {
                 return decideRecord(requestById(id) || req, { all: 1, decision: decision });
-            }, { post: window.pgAssistantCards.post, again: askAgain }));
+            }, { post: window.pgAssistantCards.post, again: askAgain, mend: function (answered) {
+                mendFound(requestById(id) || req, answered);
+            } }));
             // What waits to be drawn, and what was given up.
             (item.lines || []).forEach(function (line) {
                 var p = document.createElement('p');
@@ -3667,6 +3669,22 @@
             prompt: req.prompt,
             continues: req.id,
             mode: mode
+        }, false);
+    }
+
+    // "Fix what is found" on an applied card: the same assistant is asked,
+    // and the server hands it what was found.
+    function mendFound(req, answered) {
+        if (state.sending) {
+            return;
+        }
+
+        ask({
+            scope: req.scope === 'site' ? 'site' : 'page',
+            node_id: '',
+            agent: req.agent,
+            prompt: cfg.cardWords.found_fix,
+            mends: answered
         }, false);
     }
 

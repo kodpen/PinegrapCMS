@@ -849,6 +849,8 @@ function ws_talk_change_card($change, $icon)
         'step'        => $bulk && ($status === 'applying') && !empty($bulk['mine']),
         'status'      => $status,
         'line'        => $line,
+        // What was found on it once it was applied (change_after_look.php).
+        'found'       => ($status === 'applied') ? ($change['found'] ?? null) : null,
         'can_apply'   => $here && !empty($change['can_apply']),
         'can_dismiss' => ($here || $draft) && !empty($change['can_dismiss']),
         'can_undo'    => $here && !empty($change['can_undo']) && ($status === 'applied'),

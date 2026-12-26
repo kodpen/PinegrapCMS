@@ -2624,6 +2624,7 @@ function ws_claude_js_strings()
         'change_dismissed'      => ws_js_template('Set aside by {var:1}', 1),
         'change_applied_agent'  => ws_js_template('Applied at once by {var:1} · {var:2}', 2),
         'change_undo'           => lang('Undo'),
+        'change_found_fix'      => lang('Fix what is found'),
         'change_undo_ask'       => lang('Put the record back as it was before this change?'),
         'change_undone'         => ws_js_template('Undone by {var:1} · {var:2}', 2),
         'change_undo_done'      => lang('The change was undone.'),
