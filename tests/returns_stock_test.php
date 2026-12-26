@@ -199,6 +199,13 @@ function test_returns_stock_who_is_not_asked()
 	pg_assert_same('ask', returns_stock_test_lines(array('order' => array('stock_returned' => 1), 'item' => array('fit_quantity' => 1, 'fit_location_id' => 1)))[50]['state'], 'said before the cancel: it can be put right');
 	pg_assert_same('final', returns_stock_test_lines(array('set' => array('fit_quantity' => 1), 'kept' => false, 'default' => 0))[51]['state']);
 
+	// Three sold, one sent: the cancel gave two back, the sent one is still
+	// out and may come back by its return.
+	pg_assert_false(pg_return_stock_cancelled(2, 1, 1), 'the sent unit is asked for');
+	pg_assert_true(pg_return_stock_cancelled(2, 1, 2), 'one of the two is back already');
+	pg_assert_true(pg_return_stock_cancelled(3, 0, 1), 'the cancel gave all');
+	pg_assert_false(pg_return_stock_cancelled(null, 3, 1), 'not cancelled');
+
 	foreach (array('bundle' => array('no_contents' => true), 'cancelled' => array('order' => array('stock_returned' => 3))) as $state => $changes) {
 		$lines = returns_stock_test_lines($changes);
 		$id = ($state === 'bundle') ? 51 : 50;

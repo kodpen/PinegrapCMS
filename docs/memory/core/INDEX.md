@@ -584,6 +584,7 @@
 - volunteer-link-session.md: What a volunteer's signed link opened in a browser lets that session do, and how a new "Send sign-up link" ends it (#13882)
 - volunteer-messages.md: Volunteer passes of the general job (VS5): unfilled-shift call, day-before reminder, document notices; channels, 09-20 hours, SMS kind volunteer, Shift calls switch
 - volunteer-overview.md: Start file of the volunteer cluster: what volunteer shifts are, which decisions bind them, which memory file holds each part, how a new part is added
+- volunteer-past-shift.md: Add shift on a volunteer programme with a day that is past: it is saved and a warning says so; a weekly series says how many
 - volunteer-programmes.md: Contacts › Volunteers (VS2): the programmes list, a programme's Set-up rows, applications from its form with Approve, the Volunteers tab and the profile drawer; who sees what
 - volunteer-report.md: A volunteer programme's Report tab (VS7): periods, places filled of needed and late cancels by week, approved hours by role and volunteer, active and left volunteers, the Excel workbook
 - volunteer-role-trainings.md: A volunteer role's "Trainings needed" are course ids; reads cut them to the courses that still exist, so a deleted course is asked of nobody (#16090)

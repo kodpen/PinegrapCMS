@@ -11,7 +11,8 @@
  * Usage: php support_request_address_run.php <json: list of steps, each
  *        ["change", account, address], ["prove", account],
  *        ["unproven", account], ["begin", conversation, address],
- *        ["status", conversation, status] or ["user", conversation, account]>
+ *        ["status", conversation, status], ["user", conversation, account] or
+ *        ["form", conversation]: it was sent from the site's form 50>
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -46,6 +47,20 @@ function pg_staff_lang($build) { return $build(); }
 // The product's is MySQL's own spelling of the same comparison (address_compared_exactly_test.php).
 function pg_email_address_sql($column, $address) { return 'LOWER(' . $column . ") = '" . escape(mb_strtolower(pg_email_one_spelling($address))) . "'"; }
 
+function pg_email_addresses_sql($column, array $addresses)
+{
+	return $addresses ? '(' . implode(' OR ', array_map(function ($address) use ($column) { return pg_email_address_sql($column, $address); }, $addresses)) . ')' : '(1 = 0)';
+}
+
+function pg_proven_email_address($user_id, $email) { return pg_email_account_proven($user_id) ? trim((string) $email) : ''; }
+function pg_support_request_ready() { return true; }
+function pg_record_sender_fee($sender) { return null; }
+function ws_mail_plain_box_ids() { return array(); }
+
+// Named as a string by array_filter(), so read outside the namespace.
+eval('function pg_support_request_box_shown($row) { return true; }');
+define('PG_SUPPORT_REQUEST_ACCOUNT_LIMIT', 50);
+
 function lang($text)
 {
 	return is_array($text) ? str_replace(array('{var:1}', '{var:2}'), $text['vars'] + array('', ''), $text['string']) : $text;
@@ -55,7 +70,10 @@ $wanted = array(
 	'includes/authentication.php' => array('pg_email_idn_ready', 'pg_email_domain_ascii', 'pg_email_one_spelling', 'pg_email_address_matches'),
 	'includes/fn/email_preference_lists.php' => array('pg_email_account_proven'),
 	'includes/fn/auth.php' => array('pg_user_email_verified_stamp'),
-	'includes/fn/support_requests.php' => array('pg_support_request_items_where', 'pg_support_request_item_visible', 'pg_support_request_item_of'),
+	'includes/fn/support_requests.php' => array('pg_support_request_items_where', 'pg_support_request_item_visible', 'pg_support_request_item_of',
+		'pg_support_request_own_sources', 'pg_support_request_account_addresses', 'pg_support_request_address_proven', 'pg_support_request_sender_unproven',
+		'pg_support_request_account_where', 'pg_support_request_account_rows'),
+	'includes/fn/record_sender_leave.php' => array('pg_record_sender_effects', 'pg_record_sender_request_goes'),
 	'includes/fn/support_request_address.php' => null,
 );
 
@@ -77,6 +95,7 @@ $functions = array(
 	'LOCATE'         => function ($needle, $text) { $at = strpos((string) $text, (string) $needle); return ($at === false) ? 0 : $at + 1; },
 	'CONCAT'         => function () { return implode('', func_get_args()); },
 	'UNIX_TIMESTAMP' => function () { return 1700000000; },
+	'GREATEST'       => function () { return max(func_get_args()); },
 	'LAST_INSERT_ID' => function () { return (int) state::$pdo->lastInsertId(); },
 );
 
@@ -107,6 +126,18 @@ foreach (array(
 	db("INSERT INTO ws_messages (id, channel_id, parent_id, sender_kind, sender_id, kind, body, created_at) VALUES (" . (100 + $row[0]) . ", 7, 0, 'mail', 0, 'text', 'card', 1)");
 	db("INSERT INTO ws_mail_conversations VALUES (" . $row[0] . ', 7, ' . (100 + $row[0]) . ", '" . $row[1] . "', " . $row[2] . ', ' . $row[3] . ", '" . $row[4] . "')");
 }
+
+// Every request came by mail but 12, which the site's form 50 sent.
+db('CREATE TABLE ws_mail_boxes (id INT, transport TEXT, settings TEXT)');
+db("INSERT INTO ws_mail_boxes VALUES (1, 'imap', '')");
+db('CREATE TABLE watchers (item_type TEXT, item_id INT, user_id INT, email_address TEXT)');
+
+foreach (array("source TEXT DEFAULT 'mail'", 'source_id INT DEFAULT 0', 'box_id INT DEFAULT 1', "subject TEXT DEFAULT ''",
+	'created_at INT DEFAULT 1', 'last_in_at INT DEFAULT 1', 'last_out_at INT DEFAULT 0') as $column) {
+	db('ALTER TABLE ws_mail_conversations ADD COLUMN ' . $column);
+}
+
+db("UPDATE ws_mail_conversations SET source = 'form', source_id = 50 WHERE id = 12");
 
 // Mails of request 1: ana's and the answer, a supplier's and the answer to
 // them alone, and one of each at the later addresses.
@@ -139,6 +170,8 @@ foreach ((array) json_decode((string) $argv[1], true) as $step) {
 	} elseif ($step[0] === 'status') {
 		db("UPDATE ws_mail_conversations SET status = '" . escape($step[2]) . "' WHERE id = " . (int) $step[1]);
 		pg_support_request_address_follow((int) $step[1]);
+	} elseif ($step[0] === 'form') {
+		db("UPDATE ws_mail_conversations SET source = 'form', source_id = 50 WHERE id = " . (int) $step[1]);
 	} elseif ($step[0] === 'user') {
 		db('UPDATE ws_mail_conversations SET user_id = ' . (int) $step[2] . ' WHERE id = ' . (int) $step[1]);
 	}
@@ -150,6 +183,26 @@ foreach (array(1, 2, 3, 4, 5, 6, 12) as $id) {
 	$out['answered'][$id] = pg_support_request_address_now($row);
 	$out['notice'][$id] = pg_support_request_address_notice($row);
 	$out['lines'][$id] = array_column(pg_support_request_address_history($row), 'address');
+}
+
+// My Account of both, what staff read at the reply box, and whom each request
+// of form 50 belongs to when its record passes from account 1 to account 2.
+foreach (array(1, 2) as $account) {
+	$out['opens'][$account] = array_column(pg_support_request_account_rows($account), 'proven', 'id');
+	ksort($out['opens'][$account]);
+}
+
+foreach (array(1, 2, 3, 4, 5, 6, 12) as $id) {
+	$out['unproven'][$id] = pg_support_request_sender_unproven(conversation($id));
+}
+
+$account = db_item('SELECT * FROM user WHERE user_id = 1');
+$other = db_item('SELECT * FROM user WHERE user_id = 2');
+$effects = pg_record_sender_effects(array('id' => 50, 'user_id' => 1, 'user_email' => $account['user_email'], 'contact_id' => 41, 'user_contact' => 41, 'ip_address' => 0));
+
+foreach ($effects['requests'] as $request) {
+	$goes = pg_record_sender_request_goes($request, array('user_id' => 2, 'contact_id' => 42, 'address' => $other['user_email']));
+	$out['goes'][(int) $request['id']] = ($goes === null) ? null : (int) $goes['user_id'];
 }
 
 $addresses = pg_support_request_addresses(conversation(1));

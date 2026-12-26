@@ -791,6 +791,7 @@
     "Scheduled actions": "Actions planifiées",
     "Scheduled actions Pinegrap AI drafts": "Actions planifiées ébauchées par Pinegrap AI",
     "Scheduled flow": "Scénario planifié",
+    "Scheduled for": "Prévu pour",
     "Scheduled for {var:1}. Only you see it until then.": "Planifié pour {var:1}. Vous seul le voyez d’ici là.",
     "Scheduled for {var:1}: “{var:2}”. Only you see it until it is posted.": "Planifié pour {var:1} : « {var:2} ». Vous seul le voyez jusqu’à sa publication.",
     "Scheduled job": "Tâche planifiée",
