@@ -34,6 +34,7 @@ require_once(dirname(dirname(__FILE__)) . '/outbound/webhooks.php');
 require_once(dirname(dirname(__FILE__)) . '/list_order.php');
 require_once(dirname(dirname(__FILE__)) . '/product_fields.php');
 require_once(dirname(dirname(__FILE__)) . '/product_measures.php');
+require_once(dirname(dirname(__FILE__)) . '/sale_flag_gate.php');
 require_once(dirname(dirname(dirname(__FILE__))) . '/fn/product_parts.php');
 require_once(dirname(dirname(dirname(__FILE__))) . '/fn/product_picture_fetch.php');
 require_once(dirname(dirname(dirname(__FILE__))) . '/fn/product_own_picture.php');
@@ -622,6 +623,8 @@ function api_products_create_defaults($owner_id) {
 //   the posted custom-form rows out of $_POST by default, and this request has
 //   no form behind it.
 function api_products_create($params) {
+
+	api_sale_flag_stop($params, true);
 
 	require_once(dirname(dirname(dirname(dirname(__FILE__)))) . '/product_builder.php');
 
@@ -1592,6 +1595,8 @@ function api_products_rescore($product_id) {
 }
 
 function api_products_update($params) {
+
+	api_sale_flag_stop($params);
 
 	$id = (int)$params['id'];
 

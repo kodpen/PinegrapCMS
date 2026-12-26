@@ -11,7 +11,7 @@ module: assistant_panel
 - The callers keep what a press does: `pg_assistant_cards.js`, `pg_assistant_permission.js`, `pg_assistant_feedback.js`, `pg_assistant_fill.js`. The Studio hands in its own classes as `look` (`placePermissions()` in `designer_ai.js`).
 
 ## Which words do the buttons have?
-- Apply, Dismiss, Undo wherever they mean the same; "Open as a flow" and "Open the task" where the yes opens something; "Give the permission"; "For this job", "This time", "No". A page design's "Take back" is "Undo".
+- Apply, Dismiss, Undo wherever they mean the same; "Open as a flow" and "Open the task" where the yes opens something; "Give the permission"; "For this job", "This time", "No"; "Allow", "No" (`sale-flags-ask-a-person.md`). A page design's "Take back" is "Undo".
 - The sentence comes from the server: `ws_talk_change_does()` for a change, a literal in the other shapers. A yes that cannot be undone says so there.
 
 ## What is left of a decided card?

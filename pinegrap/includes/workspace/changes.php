@@ -170,6 +170,8 @@ function ws_change_types()
             'actions'  => array('update', 'create', 'delete'),
             'required' => array('name'),
             'names'    => array('short_description', 'name'),
+            // Asked of a person every time (ws_change_asks_always()).
+            'asks'     => array('enabled'),
             // Limits are the columns' own.
             'fields'   => array(
                 // Named as the product screen names them: the merchant's code, and
@@ -463,6 +465,7 @@ function ws_change_types()
             'actions'  => array('update', 'create', 'delete', 'add', 'remove'),
             'required' => array('name'),
             'names'    => array('short_description', 'name'),
+            'asks'     => array('enabled'),
             'fields'   => array(
                 'name'              => array('text', 100, lang('Name'), 'name'),
                 'title'             => array('text', 255, lang('Title'), 'title'),
@@ -499,6 +502,7 @@ function ws_change_types()
             'guide'    => 'An update takes, with the id of the set\'s product group, only these: variants (the ones to add, as for a new one; one is enough; at most 100 a change, 250 in a set), axes (options to add to an attribute the set varies on: {name, options}), remove (list of product ids to take out of the set: the product, its stock, orders and listings stay), and weight, length, width, height of the variants added. A variant added has one option of every attribute the set varies on; an option the shop lacks is made with it, so axes is only for an option no variant has yet. It takes over what the set\'s variants have alike; its price may be left out only where the set keeps price rules. Give variants before remove. Its name, texts, pictures and sale are changed as product_group, a variant\'s price or stock as product and stock',
             'required' => array('name'),
             'names'    => array('short_description', 'name'),
+            'asks'     => array('enabled'),
             'fields'   => array(
                 'name'              => array('text', 100, lang('Name'), 'name'),
                 'short_description' => array('long', 100, lang('Short description'), 'short_description'),
@@ -652,6 +656,7 @@ function ws_change_types()
             'actions'  => array('update', 'delete', 'create'),
             'required' => array('code'),
             'names'    => array('code'),
+            'asks'     => array('status'),
             'fields'   => array(
                 'status'      => array('enum', array('enabled', 'disabled'), lang('Status'), 'status'),
                 'description' => array('text', 255, lang('Description'), 'description'),
@@ -4967,6 +4972,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             // (bulk_variant_sets.php).
             $sets = ws_bulk_sets_is($spec);
             $may = $asker && $sees && ws_change_allowed($viewer, $type, 0);
+            $asks = $pending && ws_change_row_asks_always($row, $types);
             $items = array();
 
             foreach ($sees ? $bulk['sample'] : array() as $sample) {
@@ -4988,6 +4994,10 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 'hidden'       => !$sees,
                 'reason'       => $sees ? ws_plain_text($viewer, (string) $row['reason'], $refs) : '',
                 'warning'      => '',
+                // Asked every time: the card's two answers.
+                'words'        => $asks ? ws_change_asks_words() : null,
+                // Allowed by a person, it has no Undo (ws_agent_undo_asked()).
+                'note'         => $asks ? lang('This cannot be undone.') : '',
                 'picture'      => ($pending && $sees) ? ws_picture_line_bulk($spec, $viewer) : null,
                 'off_sale'     => $sees ? ws_off_sale_line_bulk($spec, $row, $viewer) : null,
                 'bulk'         => array(
@@ -5261,8 +5271,9 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         // Applied at once within the tier the channel allows the agent, or
         // by an assistant's job (agent_tiers.php), or a kind undone whoever
         // applied it: a member who may change the record may undo it.
+        $asks = $pending && ws_change_row_asks_always($row, $types);
         $by_agent = in_array((string) ($row['applied_by_kind'] ?? 'user'), ws_agent_undo_kinds(), true);
-        $can_undo = !empty($can_post[$place]) && $sees && ws_agent_undo_open($row, time())
+        $can_undo = !empty($can_post[$place]) && $sees && ws_agent_undo_open($row, time(), $types)
             && (ws_agent_undo_reverse($row, $types) !== null) && ws_change_allowed($viewer, $type, (int) $row['record_id']);
 
         if (((int) $row['record_id'] > 0) && !(($action === 'delete') && ($row['status'] === 'applied'))) {
@@ -5317,7 +5328,12 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             'icon'         => ($setting !== '') ? 'bi-gear' : '',
             'note'         => ($setting !== '') ? lang('Changes the whole site.') : ($sees ? $design['note'] : ''),
             'alone'        => ($setting !== '') || ws_change_person_only($type, $types)
-                || in_array('tick', array_column($types[$type]['choices'] ?? array(), 'form'), true),
+                || in_array('tick', array_column($types[$type]['choices'] ?? array(), 'form'), true) || $asks,
+            // Asked every time: the card's two answers (ws_change_asks_words()).
+            'asks'         => $asks,
+            'words'        => $asks ? ws_change_asks_words() : null,
+            // ... and whether a yes can be taken back for 7 days.
+            'takes_back'   => $asks && ws_agent_undo_asked($row, $types) && (ws_agent_undo_reverse($row, $types) !== null),
             'action'       => $action,
             'action_label' => $said ? '' : (($design['action'] !== '') ? $design['action'] : ($action_labels[$action] ?? '')),
             'record_html'  => $record_html,
@@ -5690,6 +5706,11 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     $type = (string) $change['record_type'];
     $action = (string) ($change['action'] ?? 'update');
 
+    // A field asked every time is applied by a person's press alone.
+    if (($by_kind !== '') && ws_change_row_asks_always($change, $types)) {
+        return $fail(lang('Only a person applies this change, with the button on its card.'));
+    }
+
     // Applied at once by an agent's tier, a leave or a job: never for a kind
     // a person presses every time.
     if (($by_kind !== '') && ws_change_person_only($type, $types)) {
@@ -5895,6 +5916,8 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         $body .= ' ' . ($undoable
             ? lang('Applied at once under the leave given for this job; it may be undone on its card for 7 days.')
             : lang('Applied at once under the leave given for this job.'));
+    } elseif (ws_agent_undo_asked($change, $types) && (ws_agent_undo_reverse(array_merge($change, array('record_id' => $record_id)), $types) !== null)) {
+        $body .= ' ' . lang('It may be undone on its card for 7 days.');
     }
 
     $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $change['message_id']));
@@ -5918,6 +5941,17 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     ws_change_new_decided('change:' . (int) $change['id'], (int) $change['message_id']);
 
     return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => $decision_id, 'warnings' => $warnings, 'bookings' => $bookings);
+}
+
+/**
+ * The two answers on the card of a change that is asked every time
+ * (ws_change_asks_always()). Pure but for lang().
+ *
+ * @return array apply, dismiss
+ */
+function ws_change_asks_words()
+{
+    return array('apply' => lang('Allow'), 'dismiss' => lang('No'));
 }
 
 /**

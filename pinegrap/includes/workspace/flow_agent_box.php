@@ -748,6 +748,236 @@ function ws_flow_graph_tier($graph, $types = null)
 }
 
 /**
+ * Whether a flow holds a change box that writes a field asked of a person
+ * every time (ws_change_asks_always()), in itself or in a flow or a
+ * scheduled action one of its boxes starts.
+ *
+ * @param array      $graph nodes
+ * @param array|null $types ws_change_types()
+ * @param array      $seen  what the walk has passed, as keys
+ * @return bool
+ */
+function ws_flow_graph_asks($graph, $types = null, $seen = array())
+{
+    $types = ($types === null) ? ws_change_types() : $types;
+
+    foreach ((array) ($graph['nodes'] ?? array()) as $node) {
+        $config = is_array($node['config'] ?? null) ? $node['config'] : array();
+        $kind = (string) ($node['kind'] ?? '');
+
+        if (($kind === 'change') && ws_flow_box_change_asks($config, $types)) {
+            return true;
+        }
+
+        if (($kind === 'start_flow') && ws_flow_asks((int) ($config['flow_id'] ?? 0), $types, $seen)) {
+            return true;
+        }
+
+        if (($kind === 'start_action') && ws_flow_action_asks((int) ($config['target_id'] ?? 0), $types, $seen)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether a change step (a box's settings, a scheduled action) writes a
+ * field asked every time. Pure but for the catalogue.
+ *
+ * @param array $config record, action, fields
+ * @param array $types
+ * @return bool
+ */
+function ws_flow_box_change_asks($config, $types)
+{
+    return ws_change_asks_always((string) ($config['record'] ?? ''), (($config['action'] ?? '') === 'delete') ? 'delete' : 'update',
+        array_keys(is_array($config['fields'] ?? null) ? $config['fields'] : array()), $types);
+}
+
+/**
+ * ws_flow_graph_asks() of a flow's live version; one that is not live
+ * starts nothing.
+ *
+ * @param int        $flow_id
+ * @param array|null $types
+ * @param array      $seen
+ * @return bool
+ */
+function ws_flow_asks($flow_id, $types = null, $seen = array())
+{
+    if (isset($seen['flow' . (int) $flow_id])) {
+        return false;
+    }
+
+    $flow = ws_flow($flow_id);
+    $version = $flow ? ws_flow_version((int) $flow['version_id']) : null;
+
+    return $version && ws_flow_graph_asks(ws_flow_graph_of($version), $types, $seen + array('flow' . (int) $flow_id => true));
+}
+
+/**
+ * Whether a scheduled action, or one it starts, writes a field asked every
+ * time.
+ *
+ * @param int   $id
+ * @param array $types
+ * @param array $seen
+ * @return bool
+ */
+function ws_flow_action_asks($id, $types, $seen)
+{
+    $row = isset($seen['action' . (int) $id]) ? null : ws_scheduled_action($id);
+
+    if (!$row) {
+        return false;
+    }
+
+    $seen['action' . (int) $id] = true;
+    $steps = array($row['action'] ?? null, $row['then_action'] ?? null);
+
+    foreach ((array) ($row['follow'] ?? array()) as $follow) {
+        $steps[] = $follow['do'] ?? null;
+    }
+
+    foreach ($steps as $step) {
+        $type = is_array($step) ? (string) ($step['type'] ?? '') : '';
+
+        if ((($type === 'change') && ws_flow_box_change_asks($step, $types))
+            || (($type === 'trigger') && ws_flow_action_asks((int) ($step['target_id'] ?? 0), $types, $seen))) {
+            return true;
+        }
+    }
+
+    // One kept as a flow runs that flow.
+    return ((int) ($row['flow_id'] ?? 0) > 0) && ws_flow_asks((int) $row['flow_id'], $types, $seen);
+}
+
+/**
+ * Whether the number of the record a change box changes is known to come
+ * from a person's typing or from the event that started the run: a number,
+ * a value of an event's start, or a value of a box that only hands on such
+ * numbers, read back through every box before it. Anything else, a box an
+ * assistant answers in, an outside answer, a table's cell, a variable, is not
+ * known. Pure.
+ *
+ * @param array $graph nodes
+ * @param mixed $text  the box's id setting (ws_step_change_id_setting())
+ * @param array $seen  the boxes passed, as keys
+ * @return bool
+ */
+function ws_flow_change_id_known($graph, $text, $seen = array())
+{
+    if (is_int($text) || (is_string($text) && (preg_match('/^\s*\d+\s*$/', $text) === 1))) {
+        return true;
+    }
+
+    if (!is_string($text) || (strpos($text, '{{') === false)) {
+        return false;
+    }
+
+    // The values of each kind of box that hand a number on; '*' for all.
+    $gives = array(
+        'record_get'   => array('record_id', 'contact_id'),
+        'records_find' => array('list'),
+        'list_records' => array('records'),
+        'for_each'     => array('record_id', 'id', 'contact_id', 'item', 'index', 'count'),
+        'for_each_end' => array('list'),
+        'change'       => array('record_id'),
+        'constants'    => '*',
+        'value'        => '*',
+    );
+    $boxes = array_column((array) ($graph['nodes'] ?? array()), null, 'id');
+
+    preg_match_all(WS_STEP_VALUE_PATTERN, $text, $values, PREG_SET_ORDER);
+
+    foreach ($values as $value) {
+        $id = (string) ($value[1] ?? '');
+        $field = (string) $value[2];
+
+        if ($id === '') {
+            $starts = array_intersect(array_column($boxes, 'kind'), array_keys(array_filter(ws_flow_kinds(), function ($kind) {
+                return !empty($kind['trigger']);
+            })));
+
+            // A task's own fields hold what anybody wrote in them.
+            if (!$starts || array_diff($starts, array('event', 'join', 'no_order')) || (strpos($field, 'task_field_') === 0)) {
+                return false;
+            }
+
+            continue;
+        }
+
+        $kind = (string) ($boxes[$id]['kind'] ?? '');
+
+        if (isset($seen[$id]) || !isset($gives[$kind]) || (($gives[$kind] !== '*') && !in_array($field, $gives[$kind], true))) {
+            return false;
+        }
+
+        foreach (ws_flow_node_texts($boxes[$id]) as $read) {
+            // Its other settings may be plain words; the values in them count.
+            if ((strpos($read, '{{') !== false) && !ws_flow_change_id_known($graph, $read, $seen + array($id => true))) {
+                return false;
+            }
+        }
+    }
+
+    // The day and the hour are nobody's; any other word is not known.
+    $left = str_replace(array('{{date}}', '{{time}}', '{{weekday}}'), '', (string) preg_replace(WS_STEP_VALUE_PATTERN, '', $text));
+
+    return strpos($left, '{{') === false;
+}
+
+/**
+ * Whether the application that starts a run is an agent's: one of the
+ * registry in any status, or an assistant's (ws_api_is_assistant()).
+ *
+ * @param int $app_id
+ * @return bool
+ */
+function ws_flow_run_agent_app($app_id)
+{
+    if (!function_exists('ws_api_is_assistant') || !function_exists('ws_agents_ready') || !ws_agents_ready() || ws_api_is_assistant()) {
+        return true;
+    }
+
+    return (int) db_value("SELECT COUNT(*) FROM ws_agents WHERE app_id = '" . (int) $app_id . "'") > 0;
+}
+
+/**
+ * Whether an application's agent started a run, from the context it keeps.
+ * One an application started without the mark cannot be told, so it counts
+ * as an agent's. Pure.
+ *
+ * @param array $context ws_flow_run_context()
+ * @return bool
+ */
+function ws_flow_run_by_agent($context)
+{
+    return ((int) ($context['app_id'] ?? 0) > 0) && !empty($context['agent'] ?? true);
+}
+
+/**
+ * Whether a change box waits for a person before it writes: it writes a
+ * field asked every time, and an agent started the run or the record's
+ * number is not known to come from a person or an event. Pure but for the
+ * catalogue.
+ *
+ * @param array $graph
+ * @param array $node
+ * @param bool  $by_agent ws_flow_run_by_agent()
+ * @param array $types    ws_change_types()
+ * @return bool
+ */
+function ws_flow_box_asks_person($graph, $node, $by_agent, $types)
+{
+    $config = is_array($node['config'] ?? null) ? $node['config'] : array();
+
+    return ((string) ($node['kind'] ?? '') === 'change') && ws_flow_box_change_asks($config, $types)
+        && ($by_agent || !ws_flow_change_id_known($graph, $config['id'] ?? null));
+}
+
+/**
  * Why an agent may not start a run, '' when it may: it must be allowed in
  * the channel the run is in, and the flow's tier within the one it is
  * allowed there. Pure.
