@@ -194,7 +194,7 @@ function test_workspace_flow_assist_card_waiting()
 
 	pg_assert_same('waiting', $card['state']);
 	pg_assert_same('3 proposals · 1 question', $card['pill']['label']);
-	pg_assert_same('Looked at 20 records: 3 changes wait for a yes, 16 are up to date.', $card['line']);
+	pg_assert_same('Looked at 20 records: 3 waiting for a yes, 16 up to date.', $card['line']);
 	pg_assert_same(3, count($card['rows']), 'a row a proposal, the unchanged ones in the sentence');
 	pg_assert_same(array('diff', 'apply', 'dismiss'), $card['rows'][0]['buttons']);
 	pg_assert_same(array('diff', 'dismiss'), $card['rows'][2]['buttons'], 'only what the reader may do');

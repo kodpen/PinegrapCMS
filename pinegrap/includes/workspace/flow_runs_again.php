@@ -196,7 +196,7 @@ function ws_flow_runs_again_said($check, $done = false)
     }
 
     if ($minutes > 0) {
-        $said[] = lang(array('string' => 'They go out {var:1} a minute, the last ones in about {var:2} minutes.', 'vars' => array(WS_FLOW_AGAIN_PORTION, $minutes)));
+        $said[] = lang(array('string' => 'They go out {var:1} a minute, the last ones in about {var:2} minute{suffix:2}.', 'vars' => array(WS_FLOW_AGAIN_PORTION, $minutes), 'suffix' => array('', ((int) $minutes === 1) ? '' : 's')));
     }
 
     if ((int) $check['left'] > 0) {
@@ -334,7 +334,7 @@ function ws_flow_runs_again($viewer, $flow, $data)
         return ws_flow_refusal(lang('The box was tried again or skipped at this moment already.'), 409);
     }
 
-    log_activity(lang(array('string' => 'workspace flow ({var:1}): the box {var:2} is tried again in {var:3} failed runs', 'vars' => array($flow['name'], $check['box'], count($taken)))), (string) ($_SESSION['sessionusername'] ?? ''));
+    log_activity(lang(array('string' => 'workspace flow ({var:1}): the box {var:2} is tried again in {var:3} failed run{suffix:3}', 'vars' => array($flow['name'], $check['box'], count($taken)), 'suffix' => array('', '', (count($taken) === 1) ? '' : 's'))), (string) ($_SESSION['sessionusername'] ?? ''));
 
     return array('runs' => count($taken), 'boxes' => $boxes, 'minutes' => (int) (ws_flow_again_turn(0, $boxes - 1) / 60)) + $check;
 }

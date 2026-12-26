@@ -609,7 +609,7 @@ function ws_assist_pt_diff_tabs($fields, $type = 'page_text')
             'label'    => lang('Page text'),
             'diff'     => ws_assist_diff_words(implode("\n\n", $sides['from']), implode("\n\n", $sides['to'])),
             'count'    => count($to),
-            'counted'  => lang(array('string' => '{var:1} changes', 'vars' => count($to))),
+            'counted'  => lang(array('string' => '{var:1} change{suffix:1}', 'vars' => count($to), 'suffix' => (count($to) === 1) ? '' : 's')),
             'editable' => false,
             'raw'      => '',
             'long'     => true,

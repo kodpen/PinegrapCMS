@@ -127,7 +127,7 @@ function ws_assist_record_sentence($line, $context)
 
             if ((string) ($values['mode'] ?? '') === 'list') {
                 $taken = (int) ($values['taken'] ?? 0);
-                $detail[] = lang(array('string' => '{var:1} of {var:2} records in line', 'vars' => array($taken, $taken + (int) ($values['left_over'] ?? 0))));
+                $detail[] = lang(array('string' => '{var:1} of {var:2} record{suffix:2} in line', 'vars' => array($taken, $taken + (int) ($values['left_over'] ?? 0)), 'suffix' => array('', ((int) ($taken + (int) ($values['left_over'] ?? 0)) === 1) ? '' : 's')));
 
                 if (!empty($values['again'])) {
                     $detail[] = lang('from the start of the list');

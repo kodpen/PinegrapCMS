@@ -525,7 +525,7 @@
     "Give your name or order number at the counter during the pickup window.": "Dé su nombre o el número de pedido en el mostrador durante el horario de recogida.",
     "Give your time in the field, at events, in the office or with your profession: tell us how you would like to help.": "Dé su tiempo sobre el terreno, en eventos, en la oficina o con su profesión: díganos cómo le gustaría ayudar.",
     "Give your time where it helps most. Tell us how you would like to help; we answer everyone within a week.": "Dé su tiempo donde más ayuda. Díganos cómo le gustaría ayudar; respondemos a todos en una semana.",
-    "Give {var:1} access on “{var:2}”? It reaches {var:3} groups inside it and {var:4} channels ({var:5} of them private): {var:6} new memberships. Channels moved into these groups later are opened to them too.": "¿Dar a {var:1} acceso a “{var:2}”? Alcanza {var:3} grupos que hay dentro y {var:4} canales ({var:5} de ellos privados): {var:6} membresías nuevas. Los canales que se muevan después a estos grupos también se les abren.",
+    "Give {var:1} access on “{var:2}”? It reaches {var:3} group{suffix:3} inside it and {var:4} channel{suffix:4} ({var:5} of them private): {var:6} new membership{suffix:6}. Channels moved into these groups later are opened to them too.": "¿Dar a {var:1} acceso a “{var:2}”? Alcanza {var:3} grupos que hay dentro y {var:4} canales ({var:5} de ellos privados): {var:6} membresías nuevas. Los canales que se muevan después a estos grupos también se les abren.",
     "Give {var:1} conversations to {var:2}": "Dar {var:1} conversaciones a {var:2}",
     "Give {var}": "Donar {var}",
     "Given": "Dado",

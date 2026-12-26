@@ -8464,7 +8464,7 @@
         };
 
         fact(t('fl_side_start'), start ? t(kindOf(start).name) : t('fl_side_start_none'));
-        fact(t('fl_side_size'), t('fl_side_counts', state.graph.nodes.length, state.graph.edges.length));
+        fact(t('fl_side_size'), t((state.graph.nodes.length === 1) ? 'fl_side_counts_one' : 'fl_side_counts', state.graph.nodes.length, state.graph.edges.length));
 
         if (last) {
             var flag = el('dd', '');
@@ -8871,7 +8871,7 @@
             on.appendChild(el('span', 'fg-secondary', t('fl_side_after')));
 
             if (links.after.length > 1) {
-                on.appendChild(el('span', '', t('fl_side_boxes', links.after.length)));
+                on.appendChild(el('span', '', (links.after.length === 1) ? t('fl_side_boxes_one') : t('fl_side_boxes', links.after.length)));
             } else {
                 on.appendChild(nameText(next));
             }
@@ -9251,7 +9251,7 @@
         });
         head.appendChild(fold);
         head.appendChild(name);
-        head.appendChild(el('span', 'pg-text-meta wsf-frame-count', t('fl_boxes_count', count)));
+        head.appendChild(el('span', 'pg-text-meta wsf-frame-count', (count === 1) ? t('fl_boxes_count_one') : t('fl_boxes_count', count)));
 
         if (addable()) {
             var remove = K.button('pg-icon-button pg-icon-button-sm wsf-frame-remove', '', 'bi-x-lg', t('fl_frame_remove'));
@@ -9649,7 +9649,7 @@
             ui.several.appendChild(button);
         };
 
-        ui.several.appendChild(el('span', 'pg-text-meta wsf-several-count', t('fl_boxes_count', nodes.length)));
+        ui.several.appendChild(el('span', 'pg-text-meta wsf-several-count', (nodes.length === 1) ? t('fl_boxes_count_one') : t('fl_boxes_count', nodes.length)));
 
         if (addable()) {
             tool('fl_duplicate', 'bi-copy', duplicateBoxes);
@@ -9707,7 +9707,7 @@
             ui.viewport.focus({ preventScroll: true });
         }
 
-        announce(t(done, made.nodes.length));
+        announce((made.nodes.length === 1) ? t(done[0]) : t(done[1], made.nodes.length));
     }
 
     // Duplicate (Ctrl+D): the boxes chosen with the arrows and threads
@@ -9727,7 +9727,7 @@
         var clip = clipOf(state.graph.nodes, state.graph.edges, ids);
         var xs = clip.nodes.map(function (node) { return node.x; });
 
-        addClip(clip, Math.max.apply(null, xs) + BOX_W + GRID * 2 - Math.min.apply(null, xs), true, 'fl_duplicated_boxes');
+        addClip(clip, Math.max.apply(null, xs) + BOX_W + GRID * 2 - Math.min.apply(null, xs), true, ['fl_duplicated_boxes_one', 'fl_duplicated_boxes']);
     }
 
     // Copy (Ctrl+C): the boxes chosen kept in the browser, with the flow
@@ -9750,8 +9750,10 @@
             return true;
         }
 
-        K.toast(t('fl_copied', ids.length), 'secondary');
-        announce(t('fl_copied', ids.length));
+        var copied = (ids.length === 1) ? t('fl_copied_one') : t('fl_copied', ids.length);
+
+        K.toast(copied, 'secondary');
+        announce(copied);
 
         return true;
     }
@@ -9771,7 +9773,7 @@
             return false;
         }
 
-        addClip(clip, 0, clip.flow === state.flow.id, 'fl_pasted');
+        addClip(clip, 0, clip.flow === state.flow.id, ['fl_pasted_one', 'fl_pasted']);
 
         return true;
     }
@@ -9792,7 +9794,7 @@
         state.selected = null;
         canvas.choose([]);
         changed(true);
-        announce(t('fl_removed_boxes', ids.length));
+        announce((ids.length === 1) ? t('fl_removed_boxes_one') : t('fl_removed_boxes', ids.length));
         ui.viewport.focus({ preventScroll: true });
     }
 
@@ -21911,6 +21913,8 @@
 
             Array.prototype.slice.call(arguments, 1).forEach(function (value, index) {
                 text = text.split('{' + (index + 1) + '}').join(String(value));
+                // {s1}: the English plural's ending beside the count {1}.
+                text = text.split('{s' + (index + 1) + '}').join((String(value) === '1') ? '' : 's');
             });
 
             return text;

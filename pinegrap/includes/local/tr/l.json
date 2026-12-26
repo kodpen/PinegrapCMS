@@ -1927,7 +1927,7 @@
     "Lookbook Link": "Lookbook Bağlantısı",
     "Looked after by people": "İnsanların özen gösterdiği bir yer",
     "Looked at every hour: each customer whose last order is this many days old starts one run, as the flow's owner, with the customer's values. A new order starts the count again; customers who never ordered start nothing.": "Her saat bakılır: son siparişinin üzerinden bu kadar gün geçen her müşteri, akışın sahibi olarak ve müşterinin değerleriyle bir çalıştırma başlatır. Yeni bir sipariş sayımı baştan başlatır; hiç sipariş vermemiş müşteriler bir şey başlatmaz.",
-    "Looked at {var:1} records: {var:2} changes wait for a yes, {var:3} are up to date.": "{var:1} kayda baktı: {var:2} değişiklik onay bekliyor, {var:3} kayıt güncel.",
+    "Looked at {var:1} record{suffix:1}: {var:2} waiting for a yes, {var:3} up to date.": "{var:1} kayda baktı: {var:2} değişiklik onay bekliyor, {var:3} kayıt güncel.",
     "Looked at, up to date": "Bakıldı, güncel",
     "Looked for collections": "Koleksiyonlara baktı",
     "Looked for collections: “{var:1}”": "Koleksiyonlara baktı: “{var:1}”",

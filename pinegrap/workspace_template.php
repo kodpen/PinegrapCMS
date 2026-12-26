@@ -245,7 +245,7 @@ if (!empty($column_rows)) {
 ';
 }
 
-$counts = lang(array('string' => '{var:1} tasks · {var:2} notes', 'vars' => array(count($template['body']['tasks']), count($template['body']['notes']))));
+$counts = lang(array('string' => '{var:1} task{suffix:1} · {var:2} note{suffix:2}', 'vars' => array(count($template['body']['tasks']), count($template['body']['notes'])), 'suffix' => array((count($template['body']['tasks']) === 1) ? '' : 's', (count($template['body']['notes']) === 1) ? '' : 's')));
 $icon = ($template['icon'] !== '') ? $template['icon'] : 'bi-layout-text-window';
 $hex = ws_palette_hex($template['color']);
 
@@ -366,7 +366,7 @@ pg_page_shell([
                                 <div class="small fg-secondary">' . h($counts) . '</div>
                             </div>
                         </div>
-                        ' . (!$is_new ? '<hr><div class="small fg-secondary">' . h(lang(array('string' => 'used {var:1} times', 'vars' => (int) $template['uses']))) . '</div>' : '') . '
+                        ' . (!$is_new ? '<hr><div class="small fg-secondary">' . h(lang(array('string' => 'used {var:1} time{suffix:1}', 'vars' => (int) $template['uses'], 'suffix' => ((int) $template['uses'] === 1) ? '' : 's'))) . '</div>' : '') . '
                         ' . (!empty($template['archived']) ? '<div class="mt-3"><span class="badge theme-secondary">' . h(lang('In the archive')) . '</span></div>' : '') . '
                     </div>
                 </div>

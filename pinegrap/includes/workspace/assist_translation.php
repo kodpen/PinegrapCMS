@@ -909,7 +909,7 @@ function ws_assist_tr_pane_html($tab, $id, $hidden)
         if ($tab['more'] > 0) {
             $html .= '<p class="pg-text-meta ws-diff-line">' . h($mark
                 ? lang(array('string' => '… {var:1} more', 'vars' => (int) $tab['more']))
-                : lang(array('string' => '… {var:1} more texts', 'vars' => (int) $tab['more']))) . '</p>';
+                : lang(array('string' => '… {var:1} more text{suffix:1}', 'vars' => (int) $tab['more'], 'suffix' => ((int) $tab['more'] === 1) ? '' : 's'))) . '</p>';
         }
 
         return $html;

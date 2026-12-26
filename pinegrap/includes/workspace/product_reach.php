@@ -558,7 +558,7 @@ function ws_pr_show($field, $value, $limit = 300)
     switch ($field[0]) {
         case 'images':
             $names = array_values(array_map('strval', (array) $value));
-            $parts = $names ? array(lang(array('string' => '{var:1} pictures', 'vars' => count($names))) . ': ' . implode(', ', $names)) : array();
+            $parts = $names ? array(lang(array('string' => '{var:1} picture{suffix:1}', 'vars' => count($names), 'suffix' => (count($names) === 1) ? '' : 's')) . ': ' . implode(', ', $names)) : array();
             break;
 
         case 'options':

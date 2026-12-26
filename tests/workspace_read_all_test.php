@@ -125,7 +125,7 @@ function test_workspace_read_all_asks_about_conversations()
 {
 	$strings = ws_side_js_strings();
 
-	pg_assert_same(lang(array('string' => 'Mark {var:1} conversations as read?', 'vars' => '{1}')), $strings['side_read_ask'] ?? '');
+	pg_assert_same(ws_js_template('Mark {var:1} conversation{suffix:1} as read?', 1), $strings['side_read_ask'] ?? '');
 }
 
 // Over the API the route is the person's own session only, and it opens the

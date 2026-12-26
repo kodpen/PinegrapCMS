@@ -1626,10 +1626,10 @@ function ws_task_time_held($row, $invoice, $lineless = array())
  */
 function ws_task_time_held_note($entries, $minutes)
 {
-    return ($entries > 0) ? lang(array(
+    return ($entries > 0) ? (((int) $entries === 1) ? lang(array('string' => 'Not offered here, as an invoice still holds it without billing it: 1 time entry, {var:1}. Undo its tie to the invoice first.', 'vars' => ws_task_time_label($minutes))) : lang(array(
         'string' => 'Not offered here, as an invoice still holds it without billing it: {var:1} time entries, {var:2}. Undo its tie to the invoice first.',
         'vars'   => array((int) $entries, ws_task_time_label($minutes)),
-    )) : '';
+    ))) : '';
 }
 
 /**
@@ -1925,9 +1925,9 @@ function ws_task_time_invoice($viewer, $user, $channel, $data)
 
     // In the same transaction: ws_task_time_deleted_makers() reads the maker
     // from here once the draft is deleted.
-    ws_task_time_audit($invoice_id, lang(array('string' => 'Invoice draft #{var:1} was made from {var:2} time entries, {var:3}', 'vars' => array(
+    ws_task_time_audit($invoice_id, ((count($entry_ids) === 1) ? lang(array('string' => 'Invoice draft #{var:1} was made from 1 time entry, {var:2}', 'vars' => array($invoice_id, ws_task_time_label($minutes)))) : lang(array('string' => 'Invoice draft #{var:1} was made from {var:2} time entries, {var:3}', 'vars' => array(
         $invoice_id, count($entry_ids), ws_task_time_label($minutes),
-    ))), array('hours_draft_by' => (int) $viewer['id'], 'entries' => count($entry_ids), 'minutes' => $minutes));
+    )))), array('hours_draft_by' => (int) $viewer['id'], 'entries' => count($entry_ids), 'minutes' => $minutes));
 
     if (!erp_tx_commit()) {
         erp_tx_rollback();
@@ -1937,12 +1937,15 @@ function ws_task_time_invoice($viewer, $user, $channel, $data)
 
     log_activity(lang(array('string' => 'erp invoice draft ({var:1}) was saved', 'vars' => $invoice_id)), $_SESSION['sessionusername'] ?? '');
 
-    $body = lang(array('string' => '{var:1} time entries, {var:2} hours → invoice draft {var:3}', 'vars' => array(
+    $body = ((count($entry_ids) === 1) ? lang(array('string' => '1 time entry, {var:1} hours → invoice draft {var:2}', 'vars' => array(
+        function_exists('erp_quantity_text') ? erp_quantity_text(round($minutes / 60, 2)) : (string) round($minutes / 60, 2),
+        '<#invoice:' . $invoice_id . '>',
+    ))) : lang(array('string' => '{var:1} time entries, {var:2} hours → invoice draft {var:3}', 'vars' => array(
         count($entry_ids),
         // Two places here: a line for people to read, not the bill's quantity.
         function_exists('erp_quantity_text') ? erp_quantity_text(round($minutes / 60, 2)) : (string) round($minutes / 60, 2),
         '<#invoice:' . $invoice_id . '>',
-    )));
+    ))));
 
     $sent = ws_message_send($viewer, $channel, $body, array('kind' => 'decision'));
 
@@ -2000,9 +2003,9 @@ function ws_task_time_unlink($viewer, $channel, $invoice_id)
     $entries = (int) mysqli_affected_rows(db::$con);
 
     if ($entries > 0) {
-        ws_task_time_audit($invoice_id, lang(array('string' => 'The tie of {var:1} time entries, {var:2}, to invoice #{var:3} was undone', 'vars' => array(
+        ws_task_time_audit($invoice_id, (($entries === 1) ? lang(array('string' => 'The tie of 1 time entry, {var:1}, to invoice #{var:2} was undone', 'vars' => array(ws_task_time_label($minutes), $invoice_id))) : lang(array('string' => 'The tie of {var:1} time entries, {var:2}, to invoice #{var:3} was undone', 'vars' => array(
             $entries, ws_task_time_label($minutes), $invoice_id,
-        ))), array('hours_untied' => $entries, 'minutes' => $minutes));
+        )))), array('hours_untied' => $entries, 'minutes' => $minutes));
     }
 
     return array('ok' => true, 'error' => '', 'entries' => $entries);
@@ -2381,6 +2384,7 @@ function ws_task_time_js_strings()
         'tt_to'              => lang('Last day'),
         'tt_rate'            => ws_js_template('Hourly rate ({var:1})', 1),
         'tt_invoiced'        => ws_js_template('Invoice draft #{var:1} was created: {var:2} time entries.', 2),
+        'tt_invoiced_one' => ws_js_template('Invoice draft #{var:1} was created: 1 time entry.', 1),
         'tt_open_draft'      => lang('Open the draft'),
         'tt_my_time'         => lang('My time'),
         'tt_my_time_empty'   => lang('You have not written any time in these weeks.'),

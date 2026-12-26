@@ -1011,7 +1011,7 @@ function ws_assist_up_type_label($type, $fields, $status, $about)
     if ($type === 'redirect') {
         $to = ((string) ($about['to'] ?? '') !== '') ? ' → ' . (string) $about['to'] : '';
 
-        return lang('Redirection') . $to . ' · ' . lang(array('string' => 'asked for {var:1} times', 'vars' => (int) ($about['hits'] ?? 0)));
+        return lang('Redirection') . $to . ' · ' . lang(array('string' => 'asked for {var:1} time{suffix:1}', 'vars' => (int) ($about['hits'] ?? 0), 'suffix' => ((int) ($about['hits'] ?? 0) === 1) ? '' : 's'));
     }
 
     if (($type === 'page') && !empty($by) && (array_diff(array_keys($by), array('title', 'meta_description')) === array())) {
@@ -1019,7 +1019,7 @@ function ws_assist_up_type_label($type, $fields, $status, $about)
 
         foreach (array('title' => lang('title'), 'meta_description' => lang('description')) as $name => $word) {
             if (isset($by[$name])) {
-                $parts[] = $word . ' ' . mb_strlen((string) ($by[$name]['from'] ?? '')) . ' → ' . lang(array('string' => '{var:1} characters', 'vars' => mb_strlen((string) ($by[$name]['to'] ?? ''))));
+                $parts[] = $word . ' ' . mb_strlen((string) ($by[$name]['from'] ?? '')) . ' → ' . lang(array('string' => '{var:1} character{suffix:1}', 'vars' => mb_strlen((string) ($by[$name]['to'] ?? '')), 'suffix' => (mb_strlen((string) ($by[$name]['to'] ?? '')) === 1) ? '' : 's'));
             }
         }
 
@@ -1166,5 +1166,5 @@ function ws_assist_up_diff_notes($type, $record)
         return array(array(lang('Comment:'), '"' . trim((string) $record['message']) . '" · ' . pg_comment_display_name((string) $record['name']), ''));
     }
 
-    return ($type === 'redirect') ? array(array(lang('Asked for:'), lang(array('string' => '{var:1} times', 'vars' => (int) $record['hit_count'])), '')) : array();
+    return ($type === 'redirect') ? array(array(lang('Asked for:'), lang(array('string' => '{var:1} time{suffix:1}', 'vars' => (int) $record['hit_count'], 'suffix' => ((int) $record['hit_count'] === 1) ? '' : 's')), '')) : array();
 }

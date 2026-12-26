@@ -2745,7 +2745,7 @@ function ws_scheduled_rule_text($viewer, $rule)
             if (in_array($rule['op'], array('empty', 'not_empty', 'overdue'), true)) {
                 $value = '';
             } elseif ($rule['op'] === 'within') {
-                $value = ' ' . lang(array('string' => '({var:1} days)', 'vars' => (int) $rule['value']));
+                $value = ' ' . lang(array('string' => '({var:1} day{suffix:1})', 'vars' => (int) $rule['value'], 'suffix' => ((int) $rule['value'] === 1) ? '' : 's'));
             } else {
                 $value = ' “' . ws_scheduled_value_label($rule['record'], $rule['field'], $rule['value']) . '”';
             }
@@ -2922,7 +2922,7 @@ function ws_scheduled_action_text($viewer, $action)
 
         case 'web_check':
             if (($action['mode'] ?? '') === 'ssl') {
-                return lang(array('string' => 'Check that the certificate of {var:1} has at least {var:2} days left', 'vars' => array(ws_scheduled_host($action['url']), (int) $action['days'])));
+                return lang(array('string' => 'Check that the certificate of {var:1} has at least {var:2} day{suffix:2} left', 'vars' => array(ws_scheduled_host($action['url']), (int) $action['days']), 'suffix' => array('', ((int) $action['days'] === 1) ? '' : 's')));
             }
 
             return lang(array('string' => 'Check that {var:1} answers', 'vars' => $action['url']))
@@ -2966,7 +2966,7 @@ function ws_scheduled_action_text($viewer, $action)
 
         case 'trigger':
             return ((int) ($action['delay'] ?? 0) > 0)
-                ? lang(array('string' => 'Start {var:1} {var:2} minutes later', 'vars' => array(ws_scheduled_name($action['target_id']), (int) $action['delay'])))
+                ? lang(array('string' => 'Start {var:1} {var:2} minute{suffix:2} later', 'vars' => array(ws_scheduled_name($action['target_id']), (int) $action['delay']), 'suffix' => array('', ((int) $action['delay'] === 1) ? '' : 's')))
                 : lang(array('string' => 'Start {var:1}', 'vars' => ws_scheduled_name($action['target_id'])));
 
         case 'change':
@@ -5280,7 +5280,7 @@ function ws_scheduled_task_digest($viewer, $row, $action, $context)
         return array('ok' => false, 'text' => lang('The task e-mail could not be sent.'), 'message_id' => 0, 'data' => $data);
     }
 
-    return array('ok' => true, 'text' => lang(array('string' => 'task e-mail sent to {var:1} people ({var:2} tasks listed)', 'vars' => array($sent, $listed))), 'message_id' => 0, 'data' => $data);
+    return array('ok' => true, 'text' => (((int) $sent === 1) ? lang(array('string' => 'task e-mail sent to 1 person ({var:1} task{suffix:1} listed)', 'vars' => $listed, 'suffix' => ((int) $listed === 1) ? '' : 's')) : lang(array('string' => 'task e-mail sent to {var:1} people ({var:2} task{suffix:2} listed)', 'vars' => array($sent, $listed), 'suffix' => array('', ((int) $listed === 1) ? '' : 's')))), 'message_id' => 0, 'data' => $data);
 }
 
 /**
@@ -5682,10 +5682,10 @@ function ws_scheduled_ssl_check($action)
     }
 
     if ($left < (int) $action['days']) {
-        return $fail(lang(array('string' => 'The certificate of {var:1} ends in {var:2} days ({var:3})', 'vars' => array($host, $left, pg_short_time_text($ends, 'date'))))) + array('data' => $data);
+        return $fail(lang(array('string' => 'The certificate of {var:1} ends in {var:2} day{suffix:2} ({var:3})', 'vars' => array($host, $left, pg_short_time_text($ends, 'date')), 'suffix' => array('', ((int) $left === 1) ? '' : 's')))) + array('data' => $data);
     }
 
-    return array('ok' => true, 'text' => lang(array('string' => 'the certificate of {var:1} has {var:2} days left ({var:3})', 'vars' => array($host, $left, pg_short_time_text($ends, 'date')))), 'message_id' => 0, 'data' => $data);
+    return array('ok' => true, 'text' => lang(array('string' => 'the certificate of {var:1} has {var:2} day{suffix:2} left ({var:3})', 'vars' => array($host, $left, pg_short_time_text($ends, 'date')), 'suffix' => array('', ((int) $left === 1) ? '' : 's'))), 'message_id' => 0, 'data' => $data);
 }
 
 /**

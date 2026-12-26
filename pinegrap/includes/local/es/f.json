@@ -2975,7 +2975,7 @@
     "flow run {var:1} finished": "la ejecución de flujo {var:1} terminó",
     "flow run {var:1} left the flow": "la ejecución {var:1} salió del flujo",
     "flow run {var:1} was cancelled": "se canceló la ejecución de flujo {var:1}",
-    "flow “{var:1}” started for {var:2} customers": "el flujo “{var:1}” comenzó para {var:2} clientes",
+    "flow “{var:1}” started for {var:2} customer{suffix:2}": "el flujo “{var:1}” comenzó para {var:2} cliente{suffix:2}",
     "flow “{var:1}” started, run {var:2}": "el flujo “{var:1}” comenzó, ejecución {var:2}",
     "flower subscription, renewing, weekly flowers, monthly flowers": "suscripción de flores, renovable, flores semanales, flores mensuales",
     "flower subscription, weekly flowers, prepaid, gift": "suscripción de flores, flores semanales, prepago, regalo",

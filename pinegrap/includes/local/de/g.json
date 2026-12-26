@@ -525,7 +525,7 @@
     "Give your name or order number at the counter during the pickup window.": "Nennen Sie im Abholzeitraum an der Theke Ihren Namen oder Ihre Bestellnummer.",
     "Give your time in the field, at events, in the office or with your profession: tell us how you would like to help.": "Schenken Sie Ihre Zeit vor Ort, bei Veranstaltungen, im Büro oder mit Ihrem Beruf: Sagen Sie uns, wie Sie helfen möchten.",
     "Give your time where it helps most. Tell us how you would like to help; we answer everyone within a week.": "Schenken Sie Ihre Zeit dort, wo sie am meisten hilft. Sagen Sie uns, wie Sie helfen möchten; wir antworten allen innerhalb einer Woche.",
-    "Give {var:1} access on “{var:2}”? It reaches {var:3} groups inside it and {var:4} channels ({var:5} of them private): {var:6} new memberships. Channels moved into these groups later are opened to them too.": "{var:1} Zugriff auf „{var:2}“ geben? Das erreicht {var:3} Gruppen darin und {var:4} Kanäle ({var:5} davon privat): {var:6} neue Mitgliedschaften. Kanäle, die später in diese Gruppen verschoben werden, werden ihnen ebenfalls geöffnet.",
+    "Give {var:1} access on “{var:2}”? It reaches {var:3} group{suffix:3} inside it and {var:4} channel{suffix:4} ({var:5} of them private): {var:6} new membership{suffix:6}. Channels moved into these groups later are opened to them too.": "{var:1} Zugriff auf „{var:2}“ geben? Das erreicht {var:3} Gruppen darin und {var:4} Kanäle ({var:5} davon privat): {var:6} neue Mitgliedschaften. Kanäle, die später in diese Gruppen verschoben werden, werden ihnen ebenfalls geöffnet.",
     "Give {var:1} conversations to {var:2}": "{var:1} Unterhaltungen an {var:2} geben",
     "Give {var}": "{var} spenden",
     "Given": "Vergeben",

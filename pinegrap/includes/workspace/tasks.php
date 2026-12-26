@@ -2435,7 +2435,7 @@ function ws_task_card_html($viewer, $task, $assignees)
 
     if ($brief['progress'] !== null) {
         $share = $brief['progress'];
-        $share_label = lang(array('string' => '{var:1} of {var:2} items done', 'vars' => array($share['done'], $share['total'])));
+        $share_label = lang(array('string' => '{var:1} of {var:2} item{suffix:2} done', 'vars' => array($share['done'], $share['total']), 'suffix' => array('', ((int) $share['total'] === 1) ? '' : 's')));
 
         // The bar is named with the sentence; the wrapper's title only
         // serves the mouse.
@@ -2450,7 +2450,7 @@ function ws_task_card_html($viewer, $task, $assignees)
     }
 
     if ((int) ($task['notes_count'] ?? 0) > 0) {
-        $progress .= '<div class="ws-task-card-notes"><i class="bi bi-journal-text me-1"></i>' . h(lang(array('string' => '{var:1} notes', 'vars' => (int) $task['notes_count']))) . '</div>';
+        $progress .= '<div class="ws-task-card-notes"><i class="bi bi-journal-text me-1"></i>' . h(lang(array('string' => '{var:1} note{suffix:1}', 'vars' => (int) $task['notes_count'], 'suffix' => ((int) $task['notes_count'] === 1) ? '' : 's'))) . '</div>';
     }
 
     // Waiting for open tasks (task_links.php): said on the card, and asked

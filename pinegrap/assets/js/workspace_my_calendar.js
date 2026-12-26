@@ -956,7 +956,7 @@
             }));
 
             if (/^\d+$/.test(remindValue) && !Object.prototype.hasOwnProperty.call(S.remind_options || {}, remindValue)) {
-                remindOptions.push([remindValue, s('plan_remind_minutes').replace('{1}', remindValue)]);
+                remindOptions.push([remindValue, s('plan_remind_minutes').replace('{1}', remindValue).replace('{s1}', (remindValue === '1') ? '' : 's')]);
             }
 
             var remind = part.select(remindOptions, /^\d*$/.test(remindValue) ? remindValue : '');
