@@ -315,7 +315,9 @@ function pg_privacy_ws_names_left_kinds(array $scope)
         'ws_mcp' => array('label' => lang('Calls of MCP tools'), 'table' => 'ws_mcp_calls', 'texts' => array('arguments')) + $channel,
         'ws_tasks' => array('label' => lang('Tasks'), 'table' => 'ws_tasks', 'texts' => array('title', 'description', 'fields'), 'ref' => 'id') + $task,
         'ws_task_notes' => array('label' => lang('Notes of tasks'), 'table' => 'ws_task_notes', 'texts' => array('body'), 'ref' => 'task_id') + $task,
-        'ws_memory' => array('label' => lang('Channel memory'), 'table' => 'ws_channel_memory', 'texts' => array('title', 'text', 'tags'), 'url' => 'workspace.php?view=home&panel=memory') + $list,
+        'ws_memory' => array('label' => lang('Channel memory'), 'table' => 'ws_channel_memory', 'texts' => array('title', 'text', 'tags'),
+            // A person's own records are nobody else's to list.
+            'where' => pg_schema_has('ws_channel_memory', 'user_id') ? 'user_id = 0' : '1 = 1', 'url' => 'workspace.php?view=home&panel=memory') + $list,
         // The block goes on working, so the address stays.
         'ws_mail_blocks' => array('label' => lang('Blocked senders'), 'table' => 'ws_mail_blocks', 'texts' => array('value'),
             'also' => array('emails' => $scope['plain_emails'] ?? array(), 'usernames' => array(), 'column' => 'value', 'cleaned' => array()), 'url' => 'workspace_settings.php#ws-mail') + $list,

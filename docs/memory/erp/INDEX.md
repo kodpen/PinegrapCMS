@@ -43,7 +43,7 @@
 - erp-api-reports-hunt.md: The bug hunt of the ERP reports through the API (2026-12-10): profit, cash flow, cash forecast, late fee and dashboard routes; what it fixed, read clean and left
 - erp-api-seam.md: ERP's only door into the external API, includes/erp/api.php: five hooks, load chain, name clashes, schema pairs, paging, scope groups, owner ceiling, error codes, drafts, wire rules.
 - erp-api-stock-levels.md: GET /erp/stock/levels and POST /erp/stock/minimums: what low means (on sale, minimum set, count at or under it), the Recycle Bin left out, the one rule the Minimum stock screen shares (#14008) [decision: decisions-made-product-179.md, decisions-made-product-384.md]
-- erp-audit-erased-address-titles.md: Personal data erasure and the ERP audit trail, second part: the e-mail address in the 7 "was e-mailed to" log lines, the account's earlier titles, what the erase screen says was not cleaned
+- erp-audit-erased-address-titles.md: Personal data erasure and the ERP audit trail, second part: the e-mail address in the "was e-mailed to" log lines, the account's earlier titles, what the erase screen says was not cleaned
 - erp-audit-erased-own-address.md: Personal data erasure and the ERP audit trail: the person's own e-mail address leaves every "was e-mailed to" line; which addresses are known, when a shared one stays and is counted [decision: decisions-made-product-295.md, decisions-made-product-304.md]
 - erp-audit-erased-person.md: What a personal data erasure changes in the ERP audit trail (erp_audit_log): the name goes, the row stays; which events carry a name, how log lines are found, what is left (#17734) [decision: decisions-made-product-284.md, decisions-made-product-287.md]
 - erp-audit-trail-export.md: ERP Audit trail, Download as CSV and Export to Excel hold every line of the filter (the file stopped at 50,000 lines without saying so); slices, time limit, the sheet's row limit
@@ -254,6 +254,7 @@
 - erp-overdue-reminders.md: ERP overdue receivable reminders (erp_overdue_check): thresholds, one summary per period, delivery channels, scheduling, recipients, Workspace collection follow-up.
 - erp-overdue-second-notice.md: ERP overdue round 2 (migration 4.56): candidate states, second notice at threshold+30, snooze, bell/menu badge, customer e-mail switches and stamps. [decision: decisions-made-product-325.md]
 - erp-paged-account-list.md: ERP > Accounts reads 100 rows a batch from the server (#17940): the source and its gate, how amounts, credit limit and e-document notes are searched, the figures over the list, the collation trap
+- erp-paper-receipt-api.md: "The paper of a receipt or payment over the Site API and MCP: erp.receipts.document and erp.receipts.email, who may call them, which movement answers 404 or 409, the dry run, what a send writes"
 - erp-papers-recipient.md: Which address of an ERP account a paper is e-mailed to: an invoice the invoice address first, a quote, purchase order and reconciliation letter the main address first; reminders the main one alone [decision: decisions-made-product-373.md]
 - erp-parasut-accounts.md: Paraşüt's customer and supplier cards in ERP › Account sync (accounts capability): the lists a read pages through, archived and unlisted cards, card shape, writing a card, the linked card on invoices
 - erp-parasut-buyer-card-fill.md: A reused Paraşüt buyer card gets the order's details only in the fields it holds empty, in one PUT of the whole card; a refused user stops, any other refusal keeps the card (#12013, decision #2441)
@@ -310,7 +311,9 @@
 - erp-profit-exchange-difference.md: The line "Exchange difference (realised)" of ERP Profit and loss: which rows it holds, its sign, the month a cancelled one counts in, when it is shown, which other figures carry it [decision: here]
 - erp-profit-gift-card.md: A sold gift card in Profit and loss, Profitability and an order's Profit card is no sale, cost or profit; the order paid with it counts in full; which lines are a card's [decision: decisions-made-product-331.md]
 - erp-profit-goods-lost.md: Goods lost in Profit and loss (includes/erp/profit_goods_lost.php): unfit returned goods, stock count differences and short picks, what is never counted twice, which stock moves stay out and why [decision: here]
+- erp-profit-goods-sent-again.md: Goods sent again in Profit and loss (includes/erp/profit_goods_sent_again.php): the cost of an order sent again at no price, in a line of its own, counted once [decision: here]
 - erp-profit-hunt.md: The bug hunt of the ERP Profit and loss screen (2026-12-08): what it fixed, what it read clean, what was left
+- erp-profit-overview.md: Start file of the ERP Profit and loss notes: what the report is, its rows in order, which file and note hold each, where a new row goes
 - erp-profit-report-returns-rest.md: A foreign invoice given back in parts cancels out in ERP profit and loss, in the totals and on each By product row; each document's net is the VAT report's; where the rounding rest sits and why
 - erp-profit-report-rows.md: ERP profit and loss rows: the Excel workbook's first sheet says every row of the screen (#19897); no margin on a negative revenue, By account row of an uninvoiced order, costing a bundle line
 - erp-profit-report.md: ERP profit and loss (includes/erp/profit.php): what counts as revenue and cost, the optional uninvoiced orders, the negative margin text, and where a new cost or revenue source goes. [decision: decisions-made-product-386.md]
@@ -367,7 +370,7 @@
 - erp-return-screen.md: Which invoice the return screen opens for (erp_return_refusal(): issued invoices only) and how it writes quantities and fits a phone (PR #5708).
 - erp-return-store-credit.md: A return given back as store credit on the ERP account, its opposite entries, when they are written, what a cancel reverses, an old record corrected by hand (#18436)
 - erp-screen-status-column-pattern.md: Owner decision on ERP screen width: form column plus sticky status column and sticky save bar, modeled on product_builder.php.
-- erp-screens-speed-census.md: Speed census of the ERP screens (2026-12-25): queries, CPU and time with one row and a year of rows, what grows, in which function, the cut and its size, worst first [decision: decisions-made-product-351.md, decisions-made-product-357.md, decisions-made-product-365.md]
+- erp-screens-speed-census.md: Speed census of the ERP screens, measured again 2026-12-26: which are cured and by which cut, what is still slow, the figures with a year of rows and how they were measured
 - erp-series-clash.md: Why Settings refuses an invoice series that returns or invoices already hold numbers in (PGF to PGFI and back), and what a wait for the series row says (#17626)
 - erp-settings-cards.md: ERP settings cards from includes/erp/settings_cards.php: Accounting pane for role < 3, erp_settings.php for role 3 only; how each saves; why the template editor stays. [decision: decisions-made-product-12.md]
 - erp-settlement-allocation-refusals.md: What an allocation of money to an invoice refuses beyond the amounts: a receipt cancelled meanwhile (till row lock) and a draft invoice (no open amount).
@@ -377,6 +380,7 @@
 - erp-shipment-date-follows-order.md: A corrected Ship Date of an order reaches its unsent ERP invoice (Shipment Date); when it is kept, what the invoice, View Order and the delivery note say, "Use the order's date"
 - erp-shipment-date-from-facts.md: Which day an ERP invoice, delivery note or e-document states as the day of dispatch: only an address whose goods left has one; an unsent order's estimate is never taken
 - erp-start-mid-year-hunt.md: "Starting the ERP in the middle of the year: opening balances of accounts opened from contacts, opening rate and stock cost, the aging note, orders older than the opening"
+- erp-statement-card-latest.md: An account's card (edit_erp_account.php) opens with its latest 200 movements and the balance carried forward; Show older, Show all, why the printed sheet stays whole, seconds before and after
 - erp-statement-on-paper.md: Ctrl+P on ERP Edit Account prints the Statement alone, and on Edit Till the Cash Book alone: the printed head, the print rule block, what it hides, how another edit screen takes it
 - erp-statement-papers-held-deposit.md: Which papers and files made from an ERP account's statement show a held deposit apart from what is owed, as the Statement of Edit Account does, and what each one says of it
 - erp-statement-pdf.md: An account's statement for a period as a PDF: function and file, the door and the button on Edit Account, period rules, own-currency accounts, the 400-row limit, the address an assistant hands over
@@ -387,6 +391,7 @@
 - erp-stock-count-value.md: The Value column of a stock count and its missing, more and net totals: at which cost, how a product without a cost is named, in which currency and decimals, who sees it [decision: here]
 - erp-stock-count.md: ERP stock count (4.100): scanning and corrections, applying it to products in one transaction, why it writes no stock move and carries no cost, what is kept, the event and the marketplace hook. [decision: decisions-made-schema-65.md]
 - erp-stock-days.md: Daily stock record behind Stock Planning (erp_stock_days, 11.0.249): which sales count, bundles as components, sparse rows, night pass, 14-day recount, 420-day fill
+- erp-stock-list-paging.md: ERP > Stock and cost reads its products a page at a time; the total value under the list stays over every product of the view: source, figures, sort, search, seconds before and after
 - erp-stock-measure-notice.md: A document line in square metres, kilograms or another measure moves a stock counted in pieces one for one; what the document says of it after it is issued, returned or cancelled, and where (#20743) [decision: decisions-made-product-379.md]
 - erp-stock-minimums-hunt.md: Bug hunt of ERP Minimum stock (erp_stock_minimums.php, 2026-12-06, PR #14000): the two faults fixed (Recycle Bin, Low badge off sale), the API issue opened, what read clean [decision: decisions-made-product-179.md]
 - erp-stock-moves-and-cost.md: ERP stock and cost from documents (4.77): which invoices change the count, stock_wanted, moves written in the transaction and applied after commit, idempotent moves, the average cost rules.

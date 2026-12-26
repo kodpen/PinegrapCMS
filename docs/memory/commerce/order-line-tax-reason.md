@@ -31,7 +31,7 @@ module: order_tax_reason
 ## Who writes it?
 - `update_order_item_taxes()`, in the UPDATE that writes the line's tax: classic and express checkout, split shipping, a line saved for later. A line taxed again loses its code there.
 - `pg_local_order_complete()`: the counter sale and `POST /orders`, on the store's own zone.
-- The renewal order, taken anew for its day like `tax_country`; an amount kept without tax that nothing explains that day stays empty.
+- The renewal order and an exchange order (`pg_order_follow_write()`), taken anew for their day like `tax_country`; an amount kept without tax that nothing explains that day stays empty.
 - Switching Tax off empties it on the open carts (`open-cart-tax-switches.md`).
 - An exchange or a return writes no order line. An order placed again goes through the cart.
 - New code that writes `order_items.tax_rate` writes the reason in the same statement. A line whose tax is unchanged is not written, so the reason stands in that comparison (`pg_order_line_tax_held()`).

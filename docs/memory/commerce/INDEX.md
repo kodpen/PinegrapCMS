@@ -424,7 +424,7 @@
 - event-ticket-guest-name.md: Whose name a ticket, the check-in list and its file show when one buyer orders for many: which product form fields are read as first, last or whole name, by their Field Name
 - event-ticket-kinds-site.md: How the site sells an event's kinds of ticket: the reserve form with a quantity a kind, what refuses it, a press sent twice, the waiting list by kind, the ticket and mails that name the kind
 - event-ticket-kinds.md: Ticket kinds of a calendar event (Edit Event, "Ticket kinds"): several products sharing a date's places, "Places per piece", "Most per date", "Bookings close", the function that answers them
-- event-ticket-only-by-date.md: A product that is only an event's ticket is not sold without its date: which products that is, the one function that answers, where the refusal is made, what an open cart and the pages say [decision: here]
+- event-ticket-only-by-date.md: A product that is only an event's ticket, or a set with one in it, is not sold without its date: the one function that answers, where it is refused, what a cart and the pages say [decision: here]
 - event-tickets-api.md: Event tickets (TK5): GET /calendars/events/{id}/tickets (orders:read), ticket.checked_in, the product's "Gives tickets" switch, the personal data export's tickets [decision: here]
 - event-tickets-check-in.md: Event ticket check-in at the door (TK3): event_check_in.php, the pick, the camera or the typed code, one conditional UPDATE, the answers, rights, counts, undo
 - event-tickets-hunt-3.md: Third bug hunt of event tickets and check-in (2026-12-18, #16179): six faults of the door screen fixed, what read clean on a sandbox with real orders, what was left
@@ -725,6 +725,7 @@
 - order-emails-hunt.md: The bug hunt of the e-mails an order sends its customer (2026-12-02, PR #12964): eight faults fixed, the e-mails rendered on a sandbox at 600 and 390 px, what read clean, what was left
 - order-event-names-day.md: Where the customer reads which event, day and hour an order's line reserved: the design templates' order page and receipt e-mail, one helper for both, the classic papers (#19348)
 - order-exchange-made.md: What an exchange order's lines cost (pg_return_exchange_order_price()): what was paid for the returned piece plus or less the variants' difference, its discount and its tax, to the cent
+- order-exchange-press.md: The Exchange card on a return and "Make the exchange order": what is checked, what the return pays (orders.return_paid), what a cancel frees, how the ERP side is closed
 - order-export-filter-joins.md: The order exports read their order ids with DISTINCT while a product name or shipping filter joins order_items or ship_tos, so no row is written twice (PR #5210)
 - order-files-download.md: How a customer's files of an order download: name from order number and field, one zip from View Order, the customer's own file name, why an order and its form record are not linked
 - order-follow.md: An order that follows another (orders.follows_order_id, follows_kind) as includes/fn/order_follow.php writes, ships, completes and takes it back; what its completion leaves out per kind
@@ -821,7 +822,7 @@
 - order-returns-refund-columns.md: The refund kept on a return (order_returns.refund_*, step 11.0.34, owner 2026-10-24): columns, the one writer, the backfill from audit trail and order_refunds, OrderReturn.refund, panel [decision: here]
 - order-returns-refund.md: Refund of a received return (PR #936): driver or recorded, suggested amount, the lock, revert on refusal, what is written, the hand-off, the mail
 - order-returns-reminders.md: Daily refund reminder of customer returns (return_reminder_job.php): the two stages, the once-only stamps on order_returns (step 11.0.25), how the job is scheduled
-- order-returns-scope.md: What customer returns cover and leave out (an exchange is only a wish; any quantity per line), the Turkish rules they follow, who decided what, and the PRs of the finished returns plan [decision: here]
+- order-returns-scope.md: What customer returns cover and leave out (staff make an exchange's order; any quantity per line), the Turkish rules they follow, who decided what, and the PRs of the finished returns plan [decision: here]
 - order-returns-send-address.md: Send it to: the address a buyer of an approved return without a return code reads, the approval form sentence, the note asked for when the site has no address [decision: here]
 - order-returns-set-kept-amount.md: What a set's part the buyer kept takes off the suggested refund and the return invoice (order_return_item_parts.kept_amount): the share, who writes and reads it, the last return, points, profit
 - order-returns-set-parts.md: What came back of a returned set, part by part: units, "Kept by the buyer" and fit for sale (order_return_item_parts), who writes and reads the rows, a part's price at the sale
@@ -848,6 +849,7 @@
 - order-several-addresses-hunt.md: Bug hunt of one order sent to several recipients (2026-12-23, PR #18493), from the cart to the invoice, delivery note, labels, reports and Site API; the faults fixed, what read clean, what was left
 - order-ship-date-shipping-day.md: On which day an order with a Requested Arrival Date ships: the last day the shipping method ships on (its Shipping Days, no excluded date) that still arrives in time; one rule with arrival at once
 - order-ship-mark-hunt.md: Bug hunt of View Order's "Mark as shipped" for one address (#16440): label parcel and second address fixed, carrier select kept, numbers once; what read clean, what was left [decision: decisions-made-product-7.md]
+- order-ship-marks-read-once.md: View Order reads the order once for the ship marks and "Mark as delivered" cards of all its addresses; a mark that is written reads again
 - order-shipped-from-facts.md: When an order reads Shipped, Partially shipped or Delivered, or is To ship: parcels, shipped quantities, refunds by lines, several addresses, never a date; who reads the rule [decision: decisions-made-product-325.md, decisions-made-product-398.md]
 - order-staff-note.md: The note the staff keep on an order (orders.staff_note, never the buyer's orders.notes): where it is read and written, who may, how two savers are kept apart, and every place that must not show it [decision: here]
 - order-status-moves.md: pg_order_status_move(), the one order status rule the API and the Workspace follow; cancel only through process_order_cancellation(), restore only through its helper; full refund cancels (PR #1500)
@@ -962,6 +964,7 @@
 - pick-pack-notes.md: The Pack screen shows the order's note and the form answers above the lines, a product form's in its line; no e-mail address for the packing right alone; a wave marks orders with a note [decision: here]
 - pick-pack-nothing-here.md: A pick list line with nothing in the shop asks for no tick and does not hold the wave from "All picked"; when it is judged, goods that arrive meanwhile, the printed list, the API [decision: here]
 - pick-pack-pack.md: Orders › Pack (pack.php): access, the order code and the address list, a scan's verdict and its words, the checked pack's label, marketplace accept, audit line and order.packed [decision: decisions-made-product-311.md]
+- pick-pack-parcels.md: An address that leaves in several parcels has a pack row, a label and a count for each: when a pack with units missing is checked, when the next starts, what each label declares and marks as sent
 - pick-pack-recipient.md: How a pick wave's Addresses, the printed pick list and Pack name an address: the person and the firm on one line, their order by country, the "Ship to" name, right-to-left names
 - pick-pack-refunded.md: Units refunded before sending, in pick waves, Pack, the packing slip, labels and shipment marks: not picked, not packed, not counted as sent; an address packed already is marked [decision: here]
 - pick-pack-rules.md: Pick and pack's pure rules (includes/fn/pick_pack.php): shelf address sort, wave rule filter and ship-by day, who leaves a wave, pick list totals, scan verdict codes, pack state
@@ -1018,6 +1021,7 @@
 - product-bundle-card-states.md: The Product screen's Bundle card: the empty-bundle notice, the discount field only under the summed price, a refused save's error page naming the refused product (issue #15086) [decision: here]
 - product-bundle-life-hunt.md: Bug hunt of a product bundle from its first sale to its end (2026-12-24, PR #19827): what each place says of one bundle after it was changed or deleted; what was right, fixed and left open [decision: decisions-made-schema-125.md]
 - product-bundle-part-switched.md: A product a bundle holds cannot be switched to a gift card, a recurring payment, a donation or private access; which screens, lists and files refuse it and with which sentence
+- product-bundle-parts-forms.md: The product forms of a bundle's parts on an order line: how often each is asked, the column that keeps an answer with its part, the one reader, the three PRs, how far it is (#19159) [decision: here]
 - product-bundle-parts-told.md: What a bundle does with a part that gives something when sold, a part on pre-order and a part with a price of its own in a market or for an account, and where the buyer reads what the bundle held [decision: decisions-made-schema-107.md]
 - product-bundles-backorder.md: A bundle's back order: the merchant's choice in products.bundle_backorder (11.0.176) and products.backorder as a cache of choice and components; what the screen, the refresh and a copy do
 - product-bundles-hunt.md: The product bundles bug hunts (2026-12-11 PR #15079, 2026-12-18 PR #16203): faults fixed, what read clean, what was left
@@ -1258,6 +1262,7 @@
 - short-link-list-paging.md: The Short Links list is read by the server 100 rows at a time (list_table_rows): its source, what the search finds in SQL, how each column sorts, what still covers every link
 - short-link-recycle-bin.md: How short links treat a product, product group, page or file in the Recycle Bin (lists, save checks on every entry point), where a deleted short link goes, and posted lists on the short link screens.
 - sign-in-half-way-hunt.md: A guest who signs in or registers half way: what the session keeps, when the cart joins the account and is priced for it, whose draft a form in steps shows
+- site-log-money-sign.md: How a Site Log line writes an amount: pg_order_log_money() (minor units, base currency) or another plain-text printer, never prepare_amount(); the packages text kept on an address; the guard test
 - site-units-hunt.md: Bug hunt of 2026-12-02 on the site's Units choice (UN1, UN2): what it fixed (the product lists' Weight and Dim cells and quick edit) and what read clean
 - ski-resort-winter-hunt.md: Bug hunt of a ski resort's winter (2026-12-25, #20495): season passes, family day passes, ski hire, lessons, closed days, gift cards, the end sale; fixed, read clean, left
 - small-electronics-maker-hunt.md: Bug hunt (2026-12-25) of a small maker of electronics with serial numbers, from the batch bought in parts to the firmware file, the unit replaced under guarantee and the order abroad

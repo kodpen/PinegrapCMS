@@ -280,7 +280,8 @@ function ws_assist_memory_text($entries, $max)
 /**
  * The memory entries a job's memory choice names that the actor may read,
  * live ones only: the general memory, the entries chosen in their order,
- * or those of a tag, each pinned first and then the newest.
+ * or those of a tag, each pinned first and then the newest. Never a person's
+ * own entry, the actor's neither: what the job writes others read.
  *
  * @param array $actor
  * @param array $memory ws_step_assist_normalize() memory
@@ -297,10 +298,10 @@ function ws_assist_memory_entries($actor, $memory)
     $live = "(expires_at = 0 OR expires_at > '" . time() . "')";
 
     if ($kind === 'general') {
-        $rows = (array) db_items("SELECT * FROM ws_channel_memory WHERE channel_id = 0 AND " . $live . " ORDER BY pinned DESC, updated_at DESC, id DESC LIMIT 200");
+        $rows = (array) db_items("SELECT * FROM ws_channel_memory WHERE channel_id = 0 AND " . ws_memory_shared_sql() . " AND " . $live . " ORDER BY pinned DESC, updated_at DESC, id DESC LIMIT 200");
     } elseif ($kind === 'tag') {
         $tag = (string) ($memory['tag'] ?? '');
-        $rows = array_filter((array) db_items("SELECT * FROM ws_channel_memory WHERE FIND_IN_SET('" . e($tag) . "', REPLACE(tags, ' ', '')) AND " . $live . "
+        $rows = array_filter((array) db_items("SELECT * FROM ws_channel_memory WHERE FIND_IN_SET('" . e($tag) . "', REPLACE(tags, ' ', '')) AND " . ws_memory_shared_sql() . " AND " . $live . "
             ORDER BY (channel_id = 0) DESC, pinned DESC, updated_at DESC, id DESC LIMIT 200"), function ($row) use ($tag) {
             return in_array($tag, ws_memory_tags((string) $row['tags']), true);
         });
@@ -319,7 +320,7 @@ function ws_assist_memory_entries($actor, $memory)
     $out = array();
 
     foreach ($rows as $row) {
-        if (ws_memory_can_read($actor, $row)) {
+        if ((ws_memory_kind($row) !== 'person') && ws_memory_can_read($actor, $row)) {
             $out[] = array('id' => (int) $row['id'], 'title' => (string) $row['title'], 'text' => (string) $row['text']);
         }
     }

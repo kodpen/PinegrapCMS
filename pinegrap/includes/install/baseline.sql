@@ -3536,6 +3536,7 @@ CREATE TABLE `form_data` (
   `name` varchar(100) NOT NULL DEFAULT '',
   `type` enum('standard','date','date and time','html','time') NOT NULL DEFAULT 'standard',
   `ship_to_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `part_product_id` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `form_id` (`form_id`),
   KEY `form_field_id` (`form_field_id`),
@@ -4455,6 +4456,7 @@ CREATE TABLE `order_item_components` (
   `stock_taken` int(10) unsigned DEFAULT NULL,
   `stock_returned` int(10) unsigned DEFAULT NULL,
   `unit_price` bigint(20) NOT NULL DEFAULT 0,
+  `product_title` varchar(255) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`),
   KEY `idx_order_item` (`order_item_id`),
   KEY `idx_order` (`order_id`)
@@ -4547,7 +4549,9 @@ CREATE TABLE `order_packs` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `order_id` int(10) unsigned NOT NULL DEFAULT 0,
   `ship_to_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `parcel_no` smallint(5) unsigned NOT NULL DEFAULT 1,
   `wave_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `location_id` int(10) unsigned NOT NULL DEFAULT 0,
   `status` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `packer_id` int(10) unsigned NOT NULL DEFAULT 0,
   `started_at` int(10) unsigned NOT NULL DEFAULT 0,
@@ -4559,7 +4563,7 @@ CREATE TABLE `order_packs` (
   `scan_lines` text DEFAULT NULL,
   `missing` text DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uniq_ship_to` (`ship_to_id`),
+  UNIQUE KEY `uniq_ship_to_parcel` (`ship_to_id`,`parcel_no`),
   KEY `idx_order` (`order_id`),
   KEY `idx_status_packed` (`status`,`packed_at`),
   KEY `idx_packer_packed` (`packer_id`,`packed_at`),
@@ -5889,12 +5893,14 @@ CREATE TABLE `shipment_labels` (
   `order_return_id` int(10) unsigned NOT NULL DEFAULT 0,
   `pickup_ref` varchar(64) NOT NULL DEFAULT '',
   `pickup_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `pack_id` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_shipment_label_reference` (`driver`,`reference`),
   KEY `idx_shipment_label_order` (`order_id`),
   KEY `idx_shipment_label_parcel` (`ship_to_id`,`number`),
   KEY `idx_shipment_label_state` (`state`,`driver`),
-  KEY `idx_shipment_label_return` (`order_return_id`)
+  KEY `idx_shipment_label_return` (`order_return_id`),
+  KEY `idx_shipment_label_pack` (`pack_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `shipment_problems` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -7804,6 +7810,7 @@ CREATE TABLE `ws_channel_members` (
 CREATE TABLE `ws_channel_memory` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `channel_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `user_id` int(10) unsigned NOT NULL DEFAULT 0,
   `project` varchar(80) NOT NULL DEFAULT '',
   `title` varchar(150) NOT NULL DEFAULT '',
   `text` text DEFAULT NULL,
@@ -7814,11 +7821,13 @@ CREATE TABLE `ws_channel_memory` (
   `author_id` int(10) unsigned NOT NULL DEFAULT 0,
   `updated_by_kind` enum('user','app') NOT NULL DEFAULT 'user',
   `updated_by_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `written_via` varchar(16) NOT NULL DEFAULT '',
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_channel` (`channel_id`,`pinned`,`updated_at`),
-  KEY `idx_expires` (`expires_at`)
+  KEY `idx_expires` (`expires_at`),
+  KEY `idx_user` (`user_id`,`pinned`,`updated_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `ws_channel_stages` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -8684,6 +8693,7 @@ CREATE TABLE `ws_profiles` (
   `meeting_url` varchar(500) DEFAULT NULL,
   `mail_pinned` tinyint(1) NOT NULL DEFAULT 0,
   `status` text DEFAULT NULL,
+  `assistant_memory` tinyint(3) unsigned NOT NULL DEFAULT 1,
   PRIMARY KEY (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `ws_reactions` (

@@ -1031,6 +1031,10 @@ $explorer_lang = array(
 // bubble is read aloud, and "the sliders beside it" names nothing to look for.
 $explorer_tour_key = ($explorer_area == 'catalog') ? 'explorer_catalog.4' : 'explorer_files.5';
 
+// The site's own days, as the bin's cleanup applies them (30 when unset).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_retention_overview.php');
+$explorer_bin_days = pg_recycle_days_applied(pg_schema_has('config', 'recycle_retention_days') ? db_value("SELECT recycle_retention_days FROM config") : 0);
+
 $explorer_tour = ($explorer_area == 'catalog')
     ? array(
         array(
@@ -1064,7 +1068,7 @@ $explorer_tour = ($explorer_area == 'catalog')
         array(
             'at' => 'bin',
             'title' => lang('The Recycle Bin'),
-            'text' => lang('A deleted group or product is switched off and waits here instead of disappearing, and a group brings everything under it along. Restoring puts it back the way it was. Anything still here after 30 days is removed for good.')),
+            'text' => lang(array('string' => 'A deleted group or product is switched off and waits here instead of disappearing, and a group brings everything under it along. Restoring puts it back the way it was. Anything still here after {var:1} day{suffix:1} is removed for good.', 'vars' => $explorer_bin_days, 'suffix' => ($explorer_bin_days === 1) ? '' : 's'))),
         array(
             'at' => 'more',
             'title' => lang('Everything else'),
@@ -1101,7 +1105,7 @@ $explorer_tour = ($explorer_area == 'catalog')
         array(
             'at' => 'bin',
             'title' => lang('The Recycle Bin'),
-            'text' => lang('Deleted folders, pages and files wait here instead of disappearing, and restoring one puts it back where it came from. Anything still here after 30 days is removed for good.')),
+            'text' => lang(array('string' => 'Deleted folders, pages and files wait here instead of disappearing, and restoring one puts it back where it came from. Anything still here after {var:1} day{suffix:1} is removed for good.', 'vars' => $explorer_bin_days, 'suffix' => ($explorer_bin_days === 1) ? '' : 's'))),
         array(
             'at' => 'more',
             'title' => lang('Everything else'),
@@ -11579,11 +11583,14 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // renaming it: the moment somebody knows what to call a link is the moment
     // they have just said where it points.
 
-    function shortLinkSelectHtml(id, label, list, note) {
+    // source: the address the choices are searched at while typing; the list
+    // then holds only the link's own.
+    function shortLinkSelectHtml(id, label, list, note, source) {
 
         var html = '<div class="mb-5">' +
             '<label class="form-label" for="' + id + '">' + esc(label) + '</label>' +
-            '<select class="form-control" id="' + id + '">' +
+            '<select class="form-control" id="' + id + '"' +
+                (source ? ' data-pg-combobox data-pg-min-length="1" data-pg-source="' + esc(source) + '"' : '') + '>' +
             '<option value="">- ' + esc(L.select_one) + ' -</option>';
 
         (list || []).forEach(function (option) {
@@ -11638,7 +11645,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
             case 'product':
                 html = shortLinkPageHtml('catalog_detail_page', L.catalog_detail_page) +
-                    shortLinkSelectHtml('sl_product', L.product, options.product);
+                    shortLinkSelectHtml('sl_product', L.product, options.product, '', options.product_source);
                 break;
 
             case 'url':
@@ -11925,6 +11932,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             lists.file_field = response.file_field || '';
             lists.url_note = response.url_note || '';
             lists.page_fields = response.page_fields || {};
+            lists.product_source = response.product_source || '';
 
             if (!response.kept) { shortLinkOptions = lists; }
 
@@ -12073,7 +12081,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
                 var focus = document.getElementById(fieldMap[response.field] || '');
 
-                if (focus) { focus.focus(); }
+                // A drawn combobox is reached at its toggle.
+                if (focus) { (focus.pgComboboxToggle || focus).focus(); }
 
                 return;
             }

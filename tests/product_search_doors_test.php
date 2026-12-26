@@ -25,6 +25,7 @@ function product_search_doors()
 	return array(
 		'add_order.php' => array("if (\$request === 'search_products') {", 'pg_product_search_sql('),
 		'add_cart_quote.php' => array("if (\$request === 'products') {", 'pg_product_search_sql('),
+		'includes/fn/product_choice_search.php' => array('function pg_product_choice_ids(', 'pg_product_search_sql('),
 		'includes/local_sale.php' => array('function local_sale_find_product(', 'pg_product_search_whole_sql('),
 		'includes/panel/search.php' => array("\$rows = \$find('product'", 'pg_product_search_rank_sql('),
 		'includes/erp/products.php' => array('function erp_product_search(', 'pg_product_search_sql('),

@@ -148,6 +148,7 @@
 - assistant-3d-loops.md: An assistant makes a 3D drawing move: seconds of draw_3d, the way address of a talk's pieces, what lands on the open canvas and on a talk's design, where no loop can be made, a redraw
 - assistant-answer-census.md: Census of what an assistant answer carries (each change card, a task, a picture, a link button) on each place it is drawn: finished there, a link on, or a dead end with its bug issue [decision: here]
 - assistant-answer-counts.md: Pinegrap AI's answer held against the proposals that are kept (AA1): which new record a call goes on, one card for a repeated one, what is left out, told once, the server's line under it
+- assistant-answer-inner.md: What is taken out of an assistant's answer before it is read (AT5): a card's id (c33), a bare record id, a half sentence taken back, a UTC time; what stays; where the filter runs
 - assistant-asking-cards.md: The one builder of every card on which an assistant asks for a yes (pgAssistantAsk.card): the order of its parts, the button words and ranks, the decided line with its arrow, how a new card kind joins
 - assistant-background-pieces.md: A talk's pieces drawn in the background (AC6): make_video, the server's frame runs and ffmpeg, else the asker's open panel tab; the progress lines, the day a piece waits [decision: here]
 - assistant-board-writes.md: Pinegrap AI proposes a board's columns, its task fields and a Trello board brought in (PP5f): kinds, who may, what a deletion takes, late cards, how an import goes on
@@ -188,6 +189,7 @@
 - assistant-new-records.md: Several new records in one answer (AA1): the name each has (new), a change that names one before it exists (new:a), what a refused, dismissed or later record does to it, replaces
 - assistant-note-made-cards.md: What an assistant draws when asked in a note (picture, canvas, video, document, live page): kept in the asker's own talk, whose right it needs, what ends it, the note's link line
 - assistant-note-writes.md: Pinegrap AI proposes a note kept in a group, moved, shared to change, deleted or copied; a channel note; a Word file in a channel; note groups (PP5g notes part); the lock; permissions; Claude's routes
+- assistant-one-job-one-card.md: One job, one card (AT4): which proposals are the same, the newer in the older one's place, "Done by another card", a bulk card losing a row, a bulk change of one record refused
 - assistant-own-plan-writes.md: Pinegrap AI drafts a person's own plan (kind own_plan: days, times, repeat, roadmap steps) only in their own talk with "Read my plans" on; its gate, card and Undo [decision: here]
 - assistant-own-plans.md: "Read my plans": Pinegrap AI reads a person's own plans only in their own talk while their switch is on; the switch, the request's mark, read_my_plans, what keeps a plan's words out of channels [decision: here]
 - assistant-page-proposal-place.md: A page change asked for on a task or in a note: the page tools run there, the proposal stands in the asker's own talk, one link line leads to it; whose right, what ends it
@@ -382,6 +384,7 @@
 - channel-memory-brief-projects.md: An agent's brief tells a memory of more than 40 live records by its pinned records and its projects with their counts (MS2, #11866): headings, the reads it names, the size bound
 - channel-memory-general.md: A memory record's project (ws_channel_memory.project) and the general memory (channel_id 0) the agent channels share: who keeps it, the checks, the routes, the sweep [decision: decisions-made-schema-27.md, decisions-made-workspace-39.md]
 - channel-memory-hunt.md: Bug hunt of the Workspace channel memory (#16631): the two faults fixed (pinned lines in the brief, the Memory tab's expiry), what read clean, what was left
+- channel-memory-kinds.md: The three kinds of memory in ws_channel_memory (a channel's, a person's own, the general one): how they are told apart, who reads and writes each, which readers leave a person's out
 - channel-memory-mark.md: The decision mark on a message by a person or an agent (ws_messages.marked_by_kind): who marks, what is markable, naming the marker
 - channel-memory-note.md: The system note when a channel's or the general memory changes (#10546): text, writer, the burst rule, the write path, no agent woken [decision: here]
 - channel-memory-search.md: Memory search (search= on the two memory lists) and GET /workspace/memory/projects: word match, page, snippet, the measure that kept it without an index
@@ -1380,12 +1383,14 @@
 - workspace-flows-template-last-day.md: The forms, orders and chain flow templates (R1b, #2787): counts since the last run once a day, the orders webhook, chain a manual start a "Start a flow" box starts
 - workspace-flows-template-post-digest.md: Flow template post_digest, "Digest of new posts" (post-digest DG4): its five boxes, when it is offered, what its setup asks, the setting types page, group, subject and day
 - workspace-flows-template-post-place.md: Setting type "place" of the flow templates' setup panel, "Where the post goes": when it is asked, which places it offers, how the server and the API check it
+- workspace-flows-template-quote-change.md: Flow template "A quote asks for a change" (quote_two_ways): an approval, then a task to rework the quote or an e-mail to its customer; what the customer reads and why
 - workspace-flows-template-roles.md: The flow template setting "Which column is which" (type roles): a role to a column of the chosen table or to a choice of its status column; how a template uses it, its checks, the panel
 - workspace-flows-template-saved.md: Flow templates saved on the site (G3a #3146, G3b #3242): ws_flow_templates, what a save keeps, settings, rights, panel actions, the editor's Save as template, the gallery's saved cards
 - workspace-flows-template-setup.md: Placing a flow template (G2): motion schedule from ws_flow_template_motion(), drawn threads, reduced motion, the setup panel, ws_flow_template_setup action, answers checked on the server
 - workspace-flows-template-table.md: Saved flow templates ask the table of a row box (PR #3597): the table setting, the setup panel's picker, the reach refused at Use, the fields a changed table clears
 - workspace-flows-template-two-ways.md: Eleven flow templates with two ways out or a later second look: win-back, product launch, first week, checked daily job, returns, scores, shifts, events, credit, courses
 - workspace-flows-template-unusable.md: A flow template this site cannot run stays in the gallery and the API list, dimmed, with one sentence on what to turn on; Use and POST /workspace/flows refuse it with that sentence (#16782 option B) [decision: here]
+- workspace-flows-template-weekly-round.md: Flow template "The shop's weekly round" (weekly_round): what it gathers with Find records each Monday, how its report is put together and sent, why its boxes stand in one chain
 - workspace-flows-thread-binding.md: Drawing a data thread into a field on the Flows canvas (T2, PR #2540): live dots, drag, two taps or Fork, the lit fields, bindValue(), the keyboard's Pass to a field
 - workspace-flows-thread-drawing.md: Data threads on the Flows canvas (T1, V6, FE4): read from the fields, the row within the box's width, upright ends, tones, outline lines; which are drawn: thread-focus
 - workspace-flows-thread-focus.md: Flows canvas data threads drawn only for the box in hand (FE4): threadFocus(), the N values mark, pointing, the strip's Data threads drawing all, run view and read-only card

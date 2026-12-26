@@ -1368,6 +1368,24 @@
             return true;
         }
 
+        // The answers whose cards a decision closed beside its own, since
+        // they would have done the same: drawn where they stand.
+        function others(list) {
+            (list || []).forEach(function (one) {
+                lines.forEach(function (item) {
+                    if (item.id !== one.id) {
+                        return;
+                    }
+                    item.cards = one.cards;
+                    item.bulk = one.bulk || null;
+                    var node = log.querySelector('[data-id="' + one.id + '"]');
+                    if (node && node.parentNode) {
+                        node.parentNode.replaceChild(lineRow(item), node);
+                    }
+                });
+            });
+        }
+
         // Apply, Dismiss, Undo or Open as a flow on a card: the card as it stands after
         // is kept on its line, so a redraw shows it decided.
         function decide(id, decision) {
@@ -1388,6 +1406,9 @@
                         after.flow = answer.data.flow_id ? {id: answer.data.flow_id, notes: answer.data.notes || []} : null;
                     }
 
+                    if (cards) {
+                        cards.told(cards.cardsOf(lines), answer.data.cards || [after]);
+                    }
                     lines.forEach(function (item) {
                         (item.cards || []).forEach(function (one, index) {
                             if (one.id === id) {
@@ -1405,6 +1426,7 @@
                         });
                     });
                     resolve(after);
+                    others(answer.data.others);
                     jobMarks(answer.data.job);
                     if (answer.data.cards) {
                         window.setTimeout(function () {
@@ -1460,6 +1482,9 @@
                         return;
                     }
 
+                    if (cards) {
+                        cards.told(cards.cardsOf(lines), cards.cardsOf(got.lines));
+                    }
                     lines = merge(got.lines || [], lines);
                     draw(false);
                     resolve();
@@ -1484,12 +1509,16 @@
                         return;
                     }
 
+                    if (cards) {
+                        cards.told(cards.cardsOf(lines), data.cards);
+                    }
                     lines.forEach(function (item) {
                         if (item.id === messageId) {
                             item.cards = data.cards;
                             item.bulk = data.bulk || null;
                         }
                     });
+                    others(data.others);
                     data.goes = jobMarks(data.job);
                     resolve(data);
                 }).fail(function () {
@@ -2212,6 +2241,10 @@
 
                 var pending = work.length;
 
+                // Applied as the answer came, under a leave given before.
+                if (cards) {
+                    cards.told(cards.cardsOf(lines), cards.cardsOf(fresh));
+                }
                 lines = merge(lines, got.lines || []);
                 running = !!got.running;
                 resting = !!got.resting;
@@ -2293,6 +2326,9 @@
                 held = got.held || "";
 
                 takeQuestions(got);
+                if (cards) {
+                    cards.told(cards.cardsOf(lines), cards.cardsOf(after));
+                }
                 // Nothing new: the drawn cards keep the lines they hold.
                 if (running || got.questions || (JSON.stringify(after) !== before)) {
                     lines = after;

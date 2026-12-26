@@ -37,6 +37,7 @@ function _explorer_artifacts_run($ready, $rows, $answer)
 		foreach (' . var_export($rows, true) . ' as $row) { $pdo->prepare("INSERT INTO file_versions VALUES (?, ?, ?, ?, ?)")->execute($row); }
 		$queries = 0;
 		function pg_schema_has($table, $column) { return ' . var_export($ready, true) . ' && ($table . "." . $column === "file_versions.artifact"); }
+		function escape($value) { return str_replace("\'", "\'\'", (string) $value); }
 		function db_items($sql) { $GLOBALS["queries"]++; return $GLOBALS["pdo"]->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 		require($pg_dir . "/includes/fn/explorer_artifacts.php");
 		' . $answer);
@@ -96,16 +97,42 @@ function test_explorer_artifacts_newest_version_decides()
 	), $found, 'the newest marked 1 is an artifact, a newer unmarked one ends it, 2 is no mark; one query for every file');
 }
 
-function test_explorer_artifacts_without_the_column()
+// One kind of a list, and the kinds of the files of one page.
+function test_explorer_artifacts_one_kind_and_one_page()
 {
-	$found = _explorer_artifacts_run(false, _explorer_artifacts_rows(), '
-		echo json_encode(array(pg_artifacts_where_sql(), pg_artifact_of(1), $queries));');
+	$found = _explorer_artifacts_run(true, array_merge(_explorer_artifacts_rows(), array(array(6, 1, 'webp', 'animation', 1))), '
+		$ids = array();
+		foreach (array("picture", "animation", "video", "presentation", "poster") as $kind) {
+			$ids[$kind] = array();
+			foreach (db_items("SELECT files.id FROM files WHERE " . pg_artifacts_where_sql("files.id", $kind) . " ORDER BY files.id") as $row) { $ids[$kind][] = (int) $row["id"]; }
+		}
+		$queries = 0;
+		$kinds = pg_artifact_kinds_of(array(1, "2", 3, 4, 4, 0, 6));
+		$asked = $queries;
+		pg_artifact_kinds_of(array());
+		echo json_encode(array("ids" => $ids, "kinds" => $kinds, "queries" => array($asked, $queries)));');
 
 	if ($found === null) {
 		return;
 	}
 
-	pg_assert_same(array('0 = 1', array('kind' => '', 'versions' => 0), 0), $found, 'no file is one and nothing is asked');
+	pg_assert_same(array(
+		'ids' => array('picture' => array(1), 'animation' => array(6), 'video' => array(), 'presentation' => array(4), 'poster' => array()),
+		'kinds' => array(1 => 'picture', 4 => 'presentation', 6 => 'animation'),
+		'queries' => array(1, 1),
+	), $found, 'the newest version alone says the kind; one query a page, none for an empty one');
+}
+
+function test_explorer_artifacts_without_the_column()
+{
+	$found = _explorer_artifacts_run(false, _explorer_artifacts_rows(), '
+		echo json_encode(array(pg_artifacts_where_sql(), pg_artifact_of(1), pg_artifacts_where_sql("files.id", "picture"), pg_artifact_kinds_of(array(1)), $queries));');
+
+	if ($found === null) {
+		return;
+	}
+
+	pg_assert_same(array('0 = 1', array('kind' => '', 'versions' => 0), '0 = 1', array(), 0), $found, 'no file is one and nothing is asked');
 }
 
 function test_explorer_artifacts_the_list_keeps_the_persons_rows()

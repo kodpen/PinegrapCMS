@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Products that are sold only through a date of a calendar event: a ticket
- * put into a cart without its date would be paid for and hold no place. One
+ * put into a cart without its date would be paid for and hold no place. A set
+ * with such a product in it is held to the same rule. One
  * function answers which products those are (pg_event_ticket_only()), and
  * every door that writes a cart line asks it; add_order_item() refuses the
  * line itself.
@@ -63,6 +64,61 @@ function pg_event_ticket_open_occurrence(array $event, array $exceptions, $now)
 }
 
 /**
+ * Whether any event of the site takes reservations at all: a shop without one
+ * is asked this once a request and nothing else.
+ *
+ * @param bool $forget true asks again
+ * @return bool
+ */
+function pg_event_ticket_any($forget = false)
+{
+    static $any = null;
+
+    if ($forget || ($any === null)) {
+        $any = defined('CALENDARS') && (CALENDARS == true)
+            && (bool) db_values("SELECT id FROM calendar_events WHERE (published = 1) AND (reservations = 1) LIMIT 1");
+    }
+
+    return $any;
+}
+
+/**
+ * The parts of the sets among some products, in the sets' order. Read for all
+ * at once and kept for the request.
+ *
+ * @param int[] $product_ids
+ * @param bool  $forget true empties what was read
+ * @return array set id => part id => the part's name; no key for a product
+ *               that is no set
+ */
+function pg_event_ticket_set_parts(array $product_ids, $forget = false)
+{
+    static $read = array();
+
+    if ($forget) {
+        $read = array();
+    }
+
+    $wanted = array_diff($product_ids, array_keys($read));
+
+    if ($wanted) {
+        $read += array_fill_keys($wanted, array());
+
+        foreach (pg_bundles_ready() ? (array) db_items(
+            "SELECT product_bundle_items.bundle_id, product_bundle_items.product_id, products.name, products.short_description
+            FROM product_bundle_items
+            INNER JOIN products ON products.id = product_bundle_items.product_id
+            INNER JOIN products AS sets ON (sets.id = product_bundle_items.bundle_id) AND (sets.bundle = 1)
+            WHERE product_bundle_items.bundle_id IN (" . implode(',', $wanted) . ")
+            ORDER BY product_bundle_items.sort_order, product_bundle_items.id") : array() as $row) {
+            $read[(int) $row['bundle_id']][(int) $row['product_id']] = (string) pg_product_store_name($row['short_description'], $row['name']);
+        }
+    }
+
+    return array_filter(array_intersect_key($read, array_flip($product_ids)));
+}
+
+/**
  * The event that sells each product now: published, with "Accept
  * Reservations" on and a date that has not ended, whether or not that date is
  * full or closed. Any kind of the event counts (event_ticket_kinds.php). An
@@ -82,11 +138,13 @@ function pg_event_ticket_sold_by(array $product_ids, $now = null, $forget = fals
 
     if ($forget) {
         $read = array();
+        pg_event_ticket_any(true);
+        pg_event_ticket_set_parts(array(), true);
     }
 
     $product_ids = array_values(array_unique(array_filter(array_map('intval', $product_ids))));
 
-    if (!$product_ids || !defined('CALENDARS') || (CALENDARS != true)) {
+    if (!$product_ids || !pg_event_ticket_any()) {
         return array();
     }
 
@@ -160,20 +218,50 @@ function pg_event_ticket_sold_by(array $product_ids, $now = null, $forget = fals
 /**
  * Which of these products are sold only through a date of an event: nothing
  * but a ticket (pg_event_ticket_nothing_else_sql()) and sold by an event now
- * (pg_event_ticket_sold_by()). The one answer to that question.
+ * (pg_event_ticket_sold_by()), or a set with such a product among its parts.
+ * The one answer to that question.
  *
  * @param array $product_ids
- * @return array product id => event_id, name, occurrence, only
+ * @return array product id => event_id, name, occurrence, only and, for a
+ *               set, part_id and part, the name of its first such part
  */
 function pg_event_ticket_only(array $product_ids)
 {
-    return array_filter(pg_event_ticket_sold_by($product_ids), function ($event) {
-        return $event['only'];
-    });
+    $product_ids = array_values(array_unique(array_filter(array_map('intval', $product_ids))));
+
+    if (!$product_ids || !pg_event_ticket_any()) {
+        return array();
+    }
+
+    $parts = pg_event_ticket_set_parts($product_ids);
+    $ask = $product_ids;
+
+    foreach ($parts as $of_set) {
+        $ask = array_merge($ask, array_keys($of_set));
+    }
+
+    $sold = pg_event_ticket_sold_by($ask);
+    $only = array();
+
+    foreach ($product_ids as $product_id) {
+        if (!empty($sold[$product_id]['only'])) {
+            $only[$product_id] = $sold[$product_id];
+        }
+
+        foreach ($parts[$product_id] ?? array() as $part_id => $part) {
+            if (!empty($sold[$part_id]['only'])) {
+                $only[$product_id] = $sold[$part_id] + array('part_id' => $part_id, 'part' => $part);
+                break;
+            }
+        }
+    }
+
+    return $only;
 }
 
 /**
- * Why a product cannot be sold without a date, '' when it can. Plain text.
+ * Why a product cannot be sold without a date, '' when it can; a set's names
+ * the part. Plain text.
  *
  * @param int    $product_id
  * @param string $name the product as the reader knows it, '' reads it
@@ -195,7 +283,9 @@ function pg_event_ticket_only_refusal($product_id, $name = '')
         $name = (string) pg_product_store_name($product['short_description'] ?? '', $product['name'] ?? '');
     }
 
-    $text = lang(array('string' => '{var:1} is a ticket of the event {var:2}: choose its date on the event\'s page.', 'vars' => array($name, $event['name'])));
+    $text = isset($event['part'])
+        ? lang(array('string' => '{var:1} holds {var:2}, a ticket of the event {var:3}: choose the date of {var:2} on the event\'s page.', 'vars' => array($name, $event['part'], $event['name'])))
+        : lang(array('string' => '{var:1} is a ticket of the event {var:2}: choose its date on the event\'s page.', 'vars' => array($name, $event['name'])));
     pg_event_ticket_only_told($text, $event);
 
     return $text;
@@ -211,10 +301,23 @@ function pg_event_ticket_only_refusal($product_id, $name = '')
 function pg_event_ticket_only_reason($product_id)
 {
     foreach (pg_event_ticket_only(array($product_id)) as $event) {
-        return lang(array('string' => 'It is a ticket of the event {var:1}: choose its date on the event\'s page.', 'vars' => array($event['name'])));
+        return pg_event_ticket_only_reason_of($event);
     }
 
     return '';
+}
+
+/**
+ * The reason of one of pg_event_ticket_only(). Plain text.
+ *
+ * @param array $event
+ * @return string
+ */
+function pg_event_ticket_only_reason_of(array $event)
+{
+    return isset($event['part'])
+        ? lang(array('string' => 'It holds {var:1}, a ticket of the event {var:2}: choose the date of {var:1} on the event\'s page.', 'vars' => array($event['part'], $event['name'])))
+        : lang(array('string' => 'It is a ticket of the event {var:1}: choose its date on the event\'s page.', 'vars' => array($event['name'])));
 }
 
 /**
@@ -303,11 +406,16 @@ function pg_event_ticket_only_rows(array $rows, $linked = true)
         if (isset($only[(int) $row['id']])) {
             $event = $only[(int) $row['id']];
             $link = $linked ? pg_event_ticket_only_link($event) : '';
+            // A set's page says which part needs the date, since the set is
+            // not what the event's page sells.
+            $words = !isset($event['part']) ? lang('Choose its date on the event\'s page.')
+                : ($linked ? pg_event_ticket_only_reason_of($event) : lang('It holds a ticket that needs its date.'));
+            $words = (($link === '') || isset($event['part'])) ? h($words) : '';
             $rows[$key] = array(
                 'inventory'            => 1,
                 'inventory_quantity'   => 0,
                 'backorder'            => 0,
-                'out_of_stock_message' => '<p>' . (($link !== '') ? $link : h(lang('Choose its date on the event\'s page.'))) . '</p>') + $row;
+                'out_of_stock_message' => '<p>' . trim($words . ' ' . $link) . '</p>') + $row;
         }
     }
 
@@ -316,8 +424,8 @@ function pg_event_ticket_only_rows(array $rows, $linked = true)
 
 /**
  * A product page's add buttons turned into the link to the event's page, or
- * taken off when no page shows the event. The quantity box goes with them,
- * and its label.
+ * taken off when no page shows the event; a set's says why before it. The
+ * quantity box goes with them, and its label.
  *
  * @param string $html
  * @param array  $event  one of pg_event_ticket_only()
@@ -329,7 +437,9 @@ function pg_event_ticket_only_buttons($html, array $event, $marker)
     $out = preg_replace_callback('/<button\b[^>]*\b' . preg_quote($marker, '/') . '[^>]*>.*?<\/button>/is', function ($button) use ($event) {
         $class = preg_match('/\sclass="([^"]*)"/i', substr($button[0], 0, (int) strpos($button[0], '>') + 1), $found) ? html_entity_decode($found[1], ENT_QUOTES, 'UTF-8') : '';
 
-        return pg_event_ticket_only_link($event, $class);
+        return isset($event['part'])
+            ? '<span>' . h(pg_event_ticket_only_reason_of($event)) . '</span> ' . pg_event_ticket_only_link($event, trim($class . ' text-nowrap'))
+            : pg_event_ticket_only_link($event, $class);
     }, (string) $html);
     $out = ($out === null) ? (string) $html : $out;
 
@@ -357,7 +467,7 @@ function pg_event_ticket_only_buttons($html, array $event, $marker)
  */
 function pg_event_ticket_only_cart_check($liveform, $order_id)
 {
-    if ((int) $order_id <= 0) {
+    if (((int) $order_id <= 0) || !pg_event_ticket_any()) {
         return;
     }
 
@@ -367,7 +477,7 @@ function pg_event_ticket_only_cart_check($liveform, $order_id)
         FROM order_items
         INNER JOIN products ON products.id = order_items.product_id
         WHERE (order_items.order_id = '" . (int) $order_id . "') AND (order_items.calendar_event_id = 0)" . pg_order_item_active_sql() . "
-            AND " . pg_event_ticket_nothing_else_sql() . "
+            AND ((" . pg_event_ticket_nothing_else_sql() . ")" . (pg_schema_has('products', 'bundle') ? " OR (products.bundle = 1)" : '') . ")
         ORDER BY order_items.id");
     $only = $lines ? pg_event_ticket_only(array_column($lines, 'product_id')) : array();
 
@@ -376,7 +486,10 @@ function pg_event_ticket_only_cart_check($liveform, $order_id)
             $event = $only[(int) $line['product_id']];
             $name = pg_product_store_name($line['short_description'], $line['name']);
             remove_order_item($line['id']);
-            $liveform->add_notice(trim(h(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order: it is a ticket of the event {var:2}, so choose its date on the event\'s page.', 'vars' => array($name, $event['name'])))) . ' ' . pg_event_ticket_only_link($event)));
+            $text = isset($event['part'])
+                ? lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order: it holds {var:2}, a ticket of the event {var:3}, so choose the date of {var:2} on the event\'s page.', 'vars' => array($name, $event['part'], $event['name'])))
+                : lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order: it is a ticket of the event {var:2}, so choose its date on the event\'s page.', 'vars' => array($name, $event['name'])));
+            $liveform->add_notice(trim(h($text) . ' ' . pg_event_ticket_only_link($event)));
         }
     }
 }
@@ -403,37 +516,101 @@ function pg_event_ticket_only_gift_sql($alias)
 }
 
 /**
- * What the product screen says of a product an event sells, '' for any other:
- * that it is sold only with a date, also without one because it is a thing of
- * its own, or without one again because its event's last date is over. Plain
- * text.
+ * The event whose last date is over that names one of some products, the
+ * latest, among those that are nothing but a ticket: such a product is sold
+ * without a date again.
+ *
+ * @param int[] $product_ids none of them sold by an event now
+ * @return array|null product_id, name (the event's)
+ */
+function pg_event_ticket_over(array $product_ids)
+{
+    if (!$product_ids || !pg_event_ticket_any()) {
+        return null;
+    }
+
+    $in = implode(',', array_map('intval', $product_ids));
+    $row = db_item(
+        "SELECT products.id AS product_id, calendar_events.name
+        FROM (SELECT id AS event_id, product_id FROM calendar_events WHERE product_id IN (" . $in . ")"
+            . (pg_schema_has('calendar_event_products', 'product_id') ? " UNION SELECT calendar_event_id, product_id FROM calendar_event_products WHERE product_id IN (" . $in . ")" : '') . ") AS sells
+        INNER JOIN calendar_events ON calendar_events.id = sells.event_id
+        INNER JOIN products ON products.id = sells.product_id
+        WHERE (calendar_events.published = 1) AND (calendar_events.reservations = 1) AND " . pg_event_ticket_nothing_else_sql() . "
+        ORDER BY calendar_events.start_time DESC, calendar_events.id DESC
+        LIMIT 1");
+
+    return $row ? array('product_id' => (int) $row['product_id'], 'name' => (string) $row['name']) : null;
+}
+
+/**
+ * What the product screen says of a product an event sells or a set with such
+ * a product in it, '' for any other: that it is sold only with a date, also
+ * without one because it is a thing of its own, or without one again because
+ * its event's last date is over. A ticket names the sets it holds back too.
+ * Plain text.
  *
  * @param int $product_id
  * @return string
  */
 function pg_event_ticket_product_note($product_id)
 {
-    $sold = pg_event_ticket_sold_by(array($product_id));
+    $product_id = (int) $product_id;
+    $event = pg_event_ticket_only(array($product_id))[$product_id] ?? null;
 
-    if (!$sold) {
-        // An event that still takes reservations has no date left here, or it
-        // would sell the product. A thing of its own was never held back.
-        $over = (defined('CALENDARS') && (CALENDARS == true)) ? db_item(
-            "SELECT calendar_events.name
-            FROM calendar_events
-            INNER JOIN products ON products.id = '" . (int) $product_id . "'
-            WHERE (calendar_events.published = 1) AND (calendar_events.reservations = 1) AND " . pg_event_ticket_nothing_else_sql() . "
-                AND ((calendar_events.product_id = products.id)" . (pg_schema_has('calendar_event_products', 'product_id')
-                    ? " OR (calendar_events.id IN (SELECT calendar_event_id FROM calendar_event_products WHERE product_id = '" . (int) $product_id . "'))" : '') . ")
-            ORDER BY calendar_events.start_time DESC, calendar_events.id DESC
-            LIMIT 1") : false;
-
-        return $over ? lang(array('string' => 'The last date of the event {var:1} is over, so it is sold without a date again.', 'vars' => array($over['name']))) : '';
+    if (isset($event['part'])) {
+        return lang(array('string' => 'It cannot be put into a cart now: it holds {var:1}, which is sold only with a date of the event {var:2}.', 'vars' => array($event['part'], $event['name'])));
     }
 
-    $event = $sold[(int) $product_id];
+    if ($event) {
+        $sets = array();
 
-    return $event['only']
-        ? lang(array('string' => 'Sold only with a date of the event {var:1}: it cannot be put into a cart anywhere else.', 'vars' => array($event['name'])))
-        : lang(array('string' => 'Also sold without a date: the event {var:1} sells it, and it is a product of its own too.', 'vars' => array($event['name'])));
+        foreach (pg_bundles_ready() ? (array) db_items(
+            "SELECT products.name, products.short_description
+            FROM product_bundle_items
+            INNER JOIN products ON products.id = product_bundle_items.bundle_id
+            WHERE (product_bundle_items.product_id = '" . $product_id . "') AND (products.bundle = 1)
+            ORDER BY products.short_description, products.name, products.id") : array() as $set) {
+            $sets[] = pg_product_store_name($set['short_description'], $set['name']);
+        }
+
+        return lang(array('string' => 'Sold only with a date of the event {var:1}: it cannot be put into a cart anywhere else.', 'vars' => array($event['name'])))
+            . ($sets ? ' ' . lang(array('string' => 'The bundles that hold it cannot be sold either: {var:1}.', 'vars' => array(pg_bundle_names_cut($sets)))) : '');
+    }
+
+    $sold = pg_event_ticket_sold_by(array($product_id));
+
+    if ($sold) {
+        return lang(array('string' => 'Also sold without a date: the event {var:1} sells it, and it is a product of its own too.', 'vars' => array($sold[$product_id]['name'])));
+    }
+
+    // An event that still takes reservations has no date left here, or it
+    // would sell the product. A thing of its own was never held back.
+    $parts = pg_event_ticket_any() ? (pg_event_ticket_set_parts(array($product_id))[$product_id] ?? array()) : array();
+    $over = pg_event_ticket_over(array_merge(array($product_id), array_keys($parts)));
+
+    if (!$over) {
+        return '';
+    }
+
+    return isset($parts[$over['product_id']])
+        ? lang(array('string' => 'The last date of the event {var:1} is over, so it is sold again with {var:2} in it, without a date.', 'vars' => array($over['name'], $parts[$over['product_id']])))
+        : lang(array('string' => 'The last date of the event {var:1} is over, so it is sold without a date again.', 'vars' => array($over['name'])));
+}
+
+/**
+ * What staff read of a ticket where they put it into a set, '' for a product
+ * that holds no set back. Plain text.
+ *
+ * @param int $product_id the part
+ * @return string
+ */
+function pg_event_ticket_part_note($product_id)
+{
+    foreach (pg_event_ticket_only(array($product_id)) as $event) {
+        // No set goes into a set, so its own reason is not a part's.
+        return isset($event['part']) ? '' : lang(array('string' => 'This is a ticket of the event {var:1}: a bundle that holds it cannot be sold until the event\'s last date is over.', 'vars' => array($event['name'])));
+    }
+
+    return '';
 }

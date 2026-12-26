@@ -26,19 +26,8 @@ include('init.php');
 // The product lists' search (data-pg-source) answers in JSON, a refusal too,
 // to whoever may open the screen (validate_ecommerce_access()).
 if (($_GET['request'] ?? '') === 'products') {
-    header('Content-Type: application/json; charset=utf-8');
-    header('Cache-Control: private, no-store');
-    header('X-Robots-Tag: noindex');
-
-    if (!USER_LOGGED_IN || !defined('USER_MANAGE_ECOMMERCE') || (USER_MANAGE_ECOMMERCE !== true)) {
-        http_response_code(403);
-        echo json_encode(array('error' => USER_LOGGED_IN ? lang('Access denied') : lang('Your session has expired. Reload the page and sign in again.'), 'results' => array()), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE);
-        exit();
-    }
-
     require_once('edit_offer_f.php');
-    echo json_encode(array('results' => _pg_offer_product_search($_GET['q'] ?? '')), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE);
-    exit();
+    pg_product_choice_answer(defined('USER_MANAGE_ECOMMERCE') && (USER_MANAGE_ECOMMERCE === true), '_pg_offer_product_search');
 }
 
 $user = validate_user();

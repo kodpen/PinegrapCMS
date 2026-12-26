@@ -1547,10 +1547,11 @@ function erp_open_invoices($account_id, $limit = 200, $direction = 'sales')
         LIMIT " . (int) $limit);
 
     $open = array();
+    $returned = erp_invoices_returned_totals($rows);
 
     foreach ($rows as $row) {
         // A returned invoice can still read as unpaid; it is not outstanding.
-        $row['open_amount'] = erp_invoice_open_amount($row);
+        $row['open_amount'] = erp_invoice_open_amount($row, $returned[(int) $row['id']] ?? 0);
 
         if ($row['open_amount'] > 0) {
             $open[] = $row;
@@ -2048,10 +2049,11 @@ function erp_settlement_allocate($data)
  * changes before saving, so the allocation stays their decision; this only
  * saves the typing when the obvious answer is the right one.
  *
- * @param int $account_txn_id
+ * @param int        $account_txn_id
+ * @param array|null $open_invoices  erp_open_invoices() of the receipt's account and side; null reads them
  * @return array  invoice_id => amount (kurus) for every open invoice in the receipt's currency, 0 where nothing is left
  */
-function erp_settlement_suggest($account_txn_id)
+function erp_settlement_suggest($account_txn_id, $open_invoices = null)
 {
     $txn = db_item("SELECT account_id, doc_type, currency, exchange_rate FROM erp_account_transactions
         WHERE id = '" . (int) $account_txn_id . "' LIMIT 1");
@@ -2064,7 +2066,11 @@ function erp_settlement_suggest($account_txn_id)
     $currency = erp_fx_money_currency($txn);
     $suggestion = array();
 
-    foreach (erp_open_invoices((int) $txn['account_id'], 200, ((string) $txn['doc_type'] === 'collection') ? 'sales' : 'purchase') as $invoice) {
+    if ($open_invoices === null) {
+        $open_invoices = erp_open_invoices((int) $txn['account_id'], 200, ((string) $txn['doc_type'] === 'collection') ? 'sales' : 'purchase');
+    }
+
+    foreach ($open_invoices as $invoice) {
         if (erp_fx_money_currency($invoice) !== $currency) {
             continue;
         }

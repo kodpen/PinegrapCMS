@@ -1,22 +1,14 @@
 ---
 name: settings-tidy-census
-description: Survey of the Site Settings categories (owner 2026-11-21: tidy every settings screen): the contradictions and scattered settings still open, with the plan that takes each
+description: Settings tidy (Site Settings and the settings kept outside it): the two lines still open, the image code template with no control and a person's own settings with no one home
 ---
 
 ## What is this?
-- Owner (2026-11-21): find and fix the settings screens' contradictions, gather settings spread over several places, make old screens modern. Architect (2026-11-21, message 11313): one category a plan, each asking the architect only for the parts it truly lacks.
-- Owner (2026-12-25, agent channel): a second round that gathers scattered settings. Its other two parts are written at the same time in `settings-tidy-census-since-november.md` and `settings-tidy-census-modules.md`; this file keeps the lines the first round left open.
-- Read on development 1c77838b32; paths under `pinegrap/`. What was fixed is in each category's `ui/settings-<category>.md`; only the open lines stay here, and the plan that takes a line deletes it. The categories' order: `settings-tidy-census-order.md`.
+- Owner (2026-11-21, 2026-12-25): the settings screens' contradictions mended, scattered settings gathered, old screens made modern. Every category is done; how each stands is in its `ui/settings-<category>.md`, what stays where it is and why in `ui/settings-what-stays.md`.
+- Only what is still open stands here; the PR that takes a line deletes it, and the last one the file.
 
-## Which contradictions are still open?
-- None. K2, the sales watch hidden in Operations alerts, is a card of its own since #11876 (`ui/settings-maintenance.md`).
+## What is still open?
+- Image code template: `config.product_image_code_template` has no control. Each product save (`product_builder.php`) and each new group whose code holds the image loop (`add_product_group.php`) writes its own code over it, and the next new product or group starts from it, so one record's change becomes the site's default unseen. A box of its own changes what a save does: the architect's to decide.
+- A person's own settings have no one home: signature and away (E-mails), Quiet hours (Channel info, decided), My meeting link, Calendar subscription, My MCP connections. No plan takes it.
 
-## Which settings are still spread?
-- Each waits for the architect; no plan takes it yet. The values, their readers and the ways to join them are in the file named.
-- Deleting many at once, in Accounts and sign-in, and Bulk changes, in Assistants and agents: `settings-tidy-census-open-lines.md`. Recommended: both switches in one row, each with its own value.
-
-## What became of the scan's Updates and maintenance line?
-- Settled, opened again on 2026-12-25 at 1440 and 390 px. The value bubble always shown over "Free disk space below %" is how a slider says its value (`ui/range-value-bubble.md`). The mini map went with the command's code editor (#11891, `ui/settings-maintenance-cron.md`).
-- "A missing line" named no place. Every closed row has its line of state. In Operations alerts one hairline stands, above Alert recipients, as the shared card style draws it over a field that follows another line; switches get none.
-
-Related: docs/memory/plans/settings-tidy-census-order.md, docs/memory/plans/settings-tidy-census-open-lines.md
+Related: docs/memory/ui/settings-what-stays.md

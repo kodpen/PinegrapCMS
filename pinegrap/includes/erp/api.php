@@ -924,6 +924,40 @@ function erp_api_routes()
         ),
 
         array(
+            'id' => 'erp.receipts.document',
+            'method' => 'GET',
+            'path' => '/erp/receipts/{id}/document',
+            'scope' => 'erp_cash:read',
+            'handler' => 'erp_api_receipts_document',
+            'returns' => 'ErpDocument',
+            'summary' => 'The paper of a receipt or a payment as a PDF',
+            'description' => 'The same paper the receipt screen prints and e-mails, base64 encoded inside the JSON answer: a receipt for money taken in, a payment voucher for money paid out, with the documents the money was set against and what is left to pay on each. It is drawn from the books at every call and says as of which day, so it changes when the allocations do. The movement that sends a bounced cheque back pays nobody and answers 404. warnings names the parts whose letters (Japanese, Thai) the PDF shows as empty boxes.',
+            'details' => 'A cancelled receipt keeps its paper, which says that it was cancelled and on which day. The paper of a bounced cheque says that the cheque was returned unpaid. A deposit to be given back says how much of it is still held.',
+            'params' => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+            ),
+        ),
+
+        array(
+            'id' => 'erp.receipts.email',
+            'method' => 'POST',
+            'path' => '/erp/receipts/{id}/email',
+            'scope' => 'erp_cash:write',
+            'handler' => 'erp_api_receipts_email',
+            'dry_run' => true,
+            'returns' => array('receipt_id' => 'integer', 'to' => 'string[]'),
+            'summary' => 'E-mail the paper of a receipt or a payment',
+            'description' => 'Sends the paper to the customer or the supplier as a PDF, from the store\'s address, and records it with the receipt the way the panel does. No till moves. A cancelled receipt answers 409 receipt_not_sendable. An e-mail cannot be called back: try it with X-Dry-Run first, whose detail names the addresses. A send the mail server refuses answers 503 and is recorded as failed. The application owner must hold the ERP cash right. warnings names the parts whose letters (Japanese, Thai) the PDF shows as empty boxes.',
+            'details' => 'The movement that sends a bounced cheque back has no paper and answers 404; the one it undoes is sent, and says that the cheque was returned unpaid. Send an Idempotency-Key so a retried call does not write to the customer twice.',
+            'params' => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'to', 'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'Addresses, separated by commas. The account\'s main address, or its invoice address when it has no other, when left out.'),
+                array('name' => 'subject', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'The store\'s default subject when left out.'),
+                array('name' => 'message', 'in' => 'body', 'type' => 'string', 'max_length' => 5000, 'description' => 'The covering text. A line that says the money was received or paid when left out.'),
+            ),
+        ),
+
+        array(
             'id' => 'erp.receipts.create',
             'method' => 'POST',
             'path' => '/erp/receipts',
@@ -2027,14 +2061,14 @@ function erp_api_routes()
             'handler' => 'erp_api_reports_profit',
             'returns' => 'ErpProfitReport',
             'summary' => 'Profit and loss of a period',
-            'description' => 'The panel\'s profit report: sales (issued sales invoices less returns issued in the period), cost of goods (from the stock moves; a line with no move at today\'s average cost, in cogs_estimated), goods_lost, purchase invoice costs without a product, expenses, the realised exchange difference (exchange_difference, a loss below 0), and what is left, by month, product and account. In the store currency without VAT. Margins are percentages, null without revenue. Name a month, or from and to; the current month when neither is sent; at most two years.',
-            'details' => 'Rows are listed highest profit first. Not the accountant\'s books. goods_lost is goods gone without a sale, at today\'s average cost, below 0 when more was found than lost. goods_lost_parts splits it: units of returns not fit for sale (returns), less returns_in_cogs, whose cost no return invoice has taken back and cogs still holds; units refunded without coming back (without_goods), less without_goods_in_cogs the same way; the differences of applied stock counts; shelves counted at a short pick. gross and net are after goods_lost; product and account rows leave it out. uncosted_lines are lines of goods with no cost known, their profit overstated; zero_cost_lines are lines of services and digital products (neither shipped nor stock tracked) without a cost, counted as costing 0. on_behalf is what was paid on the customer\'s behalf, in none of the other figures: invoiced, paid_on with its tax, and still_to_pay_on, below 0 when more was paid than invoiced.',
+            'description' => 'The panel\'s profit report: sales (issued sales invoices less returns issued in the period), cost of goods (from the stock moves; a line with no move at today\'s average cost, in cogs_estimated), goods_lost, goods_sent_again, purchase invoice costs without a product, expenses, exchange_difference (realised, a loss below 0), and what is left, by month, product and account. In the store currency without VAT. Margins are percentages, null without revenue. Name a month, or from and to; the current month when neither is sent; at most two years.',
+            'details' => 'Rows are listed highest profit first. Not the accountant\'s books. goods_lost is goods gone without a sale, at today\'s average cost, below 0 when more was found than lost. goods_lost_parts splits it: units of returns not fit for sale (returns), less returns_in_cogs, whose cost no return invoice has taken back and cogs still holds; units refunded without coming back (without_goods), less without_goods_in_cogs the same way; the differences of applied stock counts; shelves counted at a short pick. goods_sent_again is what orders made at no price (the goods of another order sent again) cost, in the month the goods left the stock, less units back for sale; goods whose stock is not tracked count by the order\'s lines and date; it counts whatever orders says, until such an order is invoiced and cogs holds it. goods_sent_again_orders names them. gross and net are after goods_lost and goods_sent_again; product and account rows leave both out. uncosted_lines are lines of goods with no cost known, their profit overstated; zero_cost_lines are lines of services and digital products (neither shipped nor stock tracked) without a cost, counted as costing 0. on_behalf is what was paid on the customer\'s behalf, in none of the other figures: invoiced, paid_on with its tax, and still_to_pay_on, below 0 when more was paid than invoiced.',
             'params' => array(
                 array('name' => 'month', 'in' => 'query', 'type' => 'string', 'max_length' => 7, 'description' => 'YYYY-MM.'),
                 array('name' => 'from', 'in' => 'query', 'type' => 'datetime', 'description' => 'The first day of the period, with to.'),
                 array('name' => 'to', 'in' => 'query', 'type' => 'datetime', 'description' => 'The last day of the period, with from.'),
                 array('name' => 'orders', 'in' => 'query', 'type' => 'bool', 'description' => 'Also count the completed orders no invoice has been raised for yet, by their order date, the goods at today\'s average cost; those placed before the day the books start are left out and counted in before_books_count. Off when left out.'),
-                array('name' => 'limit', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 500, 'default' => 50, 'description' => 'How many product and account rows to list; products_count and accounts_count say how many there are.'),
+                array('name' => 'limit', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 500, 'default' => 50, 'description' => 'How many product, account and goods_sent_again_orders rows to list; products_count, accounts_count and goods_sent_again_orders_count say how many there are.'),
             ),
         ),
 

@@ -1259,7 +1259,7 @@ function erp_order_profit_order_columns()
 {
     return "orders.id, orders.status, orders.order_date, orders.total, orders.gift_card_discount, orders.tax,
         orders.refunded_amount, orders.shipping, orders.surcharge, orders.installment_charges, orders.payment_method, orders.erp_invoice_id"
-        . pg_order_card_rate_select_sql();
+        . (pg_schema_has('orders', 'follows_kind') ? ', orders.follows_kind' : '') . pg_order_card_rate_select_sql();
 }
 
 /**
@@ -1372,7 +1372,8 @@ function erp_order_profit_with_charge_tax($orders, $taxed = null)
 /**
  * A batch of orders with unsent on each: the units of its lines that were
  * given back before they were sent, as pg_orders_units_to_send() counts them.
- * Only an order money went back on is asked about.
+ * Only an order money went back on is asked about, and one whose goods were
+ * sent again at no price: a return of it gives no money back.
  *
  * @param array         $orders  orders rows
  * @param callable|null $reader  order ids => pg_orders_units_to_send(); null for that one
@@ -1384,7 +1385,7 @@ function erp_order_profit_with_unsent($orders, $reader = null)
     $ids = array();
 
     foreach ($orders as $order) {
-        if ((int) ($order['refunded_amount'] ?? 0) > 0) {
+        if (((int) ($order['refunded_amount'] ?? 0) > 0) || (strpos((string) ($order['follows_kind'] ?? ''), 'resend_') === 0)) {
             $ids[] = (int) $order['id'];
         }
     }
