@@ -717,6 +717,10 @@ function ws_step_row_kinds() { return array(); }
 function ws_step_url_refusal() { return ''; }
 function ws_scheduled_action_text() { return 'Writes there.'; }
 function ws_flow_hours_try($answer) { return $answer; }
+function ws_step_person_check($check, $owner, $graph, $node, $by_agent, $channel_id) { return $check; }
+function ws_flow_run_by_agent($context) { return false; }
+function ws_flow_run_context($run) { return array(); }
+function ws_flow_run_channel_id($run) { return 0; }
 $flow = function ($home) { return array('id' => 40, 'owner_id' => 4, 'channel_id' => $home, 'draft_rev' => 1, 'access' => 'edit', 'graph' => array('nodes' => array(array('id' => 'm', 'kind' => 'message', 'config' => array())))); };
 $_SESSION = array('sessionuserid' => 4, 'software' => array('ws_audit' => array(13 => 1)));
 $ask = function () use ($flow) {
