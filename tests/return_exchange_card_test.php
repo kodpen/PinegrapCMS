@@ -1,0 +1,131 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the Exchange card of View Return (includes/fn/
+ * return_exchange_order.php): what staff choose for each line, why no order
+ * can be made, and the sums the card shows and the press compares.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange_order.php');
+
+// Two lines of 20.00 and 9.00, taxed 10% on top; the first has a variant at
+// the same price (2), a dearer one (3) and one whose price is not known (4).
+function return_exchange_card_read(array $change = array())
+{
+	return $change + array(
+		'lines' => array(
+			11 => array('id' => 11, 'name' => 'Shirt', 'quantity' => 1, 'wish' => 2, 'exchanges' => array(
+				2 => array('difference' => 0, 'rate' => 10.0),
+				3 => array('difference' => 500, 'rate' => 10.0),
+				4 => array('difference' => null, 'rate' => 10.0),
+			)),
+			12 => array('id' => 12, 'name' => 'Mug', 'quantity' => 1, 'wish' => 0, 'exchanges' => array()),
+		),
+		'sale' => array(
+			'lines' => array(
+				11 => array('price' => 2000, 'quantity' => 1, 'tax_total' => 200, 'tax_rate' => 10.0, 'donation' => false),
+				12 => array('price' => 900, 'quantity' => 1, 'tax_total' => 90, 'tax_rate' => 10.0, 'donation' => false),
+			),
+			'discount' => 0,
+			'tax' => 290,
+			'include' => 0,
+			'step' => 1,
+		),
+		'earlier' => array(),
+		'worth' => 3190,
+	);
+}
+
+function test_return_exchange_card_choice_starts_from_the_wish_while_it_is_sold()
+{
+	$lines = return_exchange_card_read()['lines'];
+
+	pg_assert_same(array(11 => 2, 12 => 0), pg_return_exchange_order_choice($lines, null));
+
+	$lines[11]['wish'] = 9;
+	pg_assert_same(array(11 => 0, 12 => 0), pg_return_exchange_order_choice($lines, null));
+}
+
+function test_return_exchange_card_choice_takes_what_was_posted()
+{
+	$lines = return_exchange_card_read()['lines'];
+
+	pg_assert_same(array(11 => 3, 12 => 0), pg_return_exchange_order_choice($lines, array('exchange_to_11' => '3')));
+	pg_assert_same(array(11 => 0, 12 => 0), pg_return_exchange_order_choice($lines, array('exchange_to_11' => '')));
+	pg_assert_same(array(11 => 0, 12 => 0), pg_return_exchange_order_choice($lines, array('exchange_to_11' => '3 or 1')));
+	// An array is no answer: the wish stands.
+	pg_assert_same(array(11 => 2, 12 => 0), pg_return_exchange_order_choice($lines, array('exchange_to_11' => array('3'))));
+}
+
+function test_return_exchange_card_sums_to_the_cent()
+{
+	$read = return_exchange_card_read();
+
+	// One line exchanged at the same price; the mug's money goes back.
+	$same = pg_return_exchange_order_sums($read, array(11 => 2, 12 => 0), 0);
+	pg_assert_same(array(2200, 2200, 0, 990), array($same['total'], $same['paid'], $same['due'], $same['back']));
+
+	// The dearer one alone in the return: 5.00 and its tax are asked.
+	$dearer = pg_return_exchange_order_sums(array('worth' => 2200) + $read, array(11 => 3, 12 => 0), 0);
+	pg_assert_same(array(2750, 2200, 550, 0), array($dearer['total'], $dearer['paid'], $dearer['due'], $dearer['back']));
+
+	// A delivery that is charged is part of what is owed.
+	$shipped = pg_return_exchange_order_sums(array('worth' => 2200) + $read, array(11 => 2, 12 => 0), 750);
+	pg_assert_same(array(2200, 2950, 750), array($shipped['goods'], $shipped['total'], $shipped['due']));
+}
+
+function test_return_exchange_card_seen_changes_with_the_sums()
+{
+	$read = return_exchange_card_read();
+	$seen = pg_return_exchange_order_seen(pg_return_exchange_order_sums($read, array(11 => 2, 12 => 0), 0));
+
+	pg_assert_same('2200:0:990', $seen);
+	pg_assert_true($seen !== pg_return_exchange_order_seen(pg_return_exchange_order_sums($read, array(11 => 3, 12 => 0), 0)));
+	pg_assert_same('', pg_return_exchange_order_seen(pg_return_exchange_order_sums($read, array(11 => 2, 12 => 0), null)));
+}
+
+function test_return_exchange_card_difference_without_the_tax_an_untaxed_buyer_does_not_pay()
+{
+	// 24.00 with 20% in it is 20.00 for a buyer who pays no tax.
+	pg_assert_same(2000, pg_return_exchange_difference_charged(2400, true, 0.0, 20.0, 1));
+	pg_assert_same(-2000, pg_return_exchange_difference_charged(-2400, true, 0.0, 20.0, 1));
+	pg_assert_same(2400, pg_return_exchange_difference_charged(2400, true, 20.0, 20.0, 1));
+	pg_assert_same(2400, pg_return_exchange_difference_charged(2400, false, 0.0, 20.0, 1));
+	pg_assert_same(null, pg_return_exchange_difference_charged(null, true, 0.0, 20.0, 1));
+}
+
+function test_return_exchange_card_says_why_no_order_can_be_made()
+{
+	$return = array('status' => 'approved', 'refunded_at' => 0);
+	$plan = array('order' => array('status' => 'complete'), 'payment_waiting' => false, 'estimate' => 3190, 'credit_remaining' => 3190);
+	$lines = return_exchange_card_read()['lines'];
+	$say = function (array $on_return, array $on_plan = array(), $moving = false, $on_lines = null) use ($return, $plan, $lines) {
+		return pg_return_exchange_order_refusal($on_return + $return, $on_plan + $plan, $on_lines ?? $lines, $moving);
+	};
+
+	foreach (array('approved', 'shipped', 'received') as $status) {
+		pg_assert_same('', $say(array('status' => $status)), $status);
+	}
+
+	foreach (array('requested', 'rejected', 'closed', 'refunded') as $status) {
+		pg_assert_contains('approved and not refunded', $say(array('status' => $status)), $status);
+	}
+
+	pg_assert_contains('approved and not refunded', $say(array('status' => 'received', 'refunded_at' => 1)));
+	pg_assert_contains('was cancelled', $say(array(), array('order' => array('status' => 'cancelled'))));
+	pg_assert_contains('base currency', $say(array(), array(), true));
+	pg_assert_contains('has not arrived', $say(array(), array('payment_waiting' => true)));
+	pg_assert_contains('went back already', $say(array(), array('credit_remaining' => 0)));
+	pg_assert_same('', $say(array(), array('estimate' => 0, 'credit_remaining' => 0)));
+	pg_assert_contains('another size or colour', $say(array(), array(), false, array(12 => $lines[12])));
+}

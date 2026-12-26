@@ -2714,6 +2714,7 @@
     "Exchange difference (realised)": "Kur farkı (gerçekleşen)",
     "Exchange difference on {var:1}": "{var:1} kur farkı",
     "Exchange difference, the balance in {var:1} is zero": "Kur farkı, {var:1} bakiyesi sıfır",
+    "Exchange for": "Şununla değiştir",
     "Exchange rate": "Kur",
     "Exchange rate date": "Kur tarihi",
     "Exchange rate note": "Döviz kuru notu",
