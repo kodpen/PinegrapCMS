@@ -320,6 +320,7 @@
     "Read the records of a list": "Bir listenin kayıtlarını oku",
     "Read the rental terms": "Kiralama koşullarını okuyun",
     "Read the reviews": "Yorumları okuyun",
+    "Read the risk warning, tick I understand and want to continue, then press Create as a plugin.": "Risk uyarısını okuyun, I understand and want to continue kutusunu işaretleyin, sonra Create as a plugin'e basın.",
     "Read the row #{var:1} of the table “{var:2}”.": "“{var:2}” tablosunun #{var:1} satırı okundu.",
     "Read the row {var:1} of the table “{var:2}”.": "“{var:2}” tablosunun {var:1} numaralı satırı okundu.",
     "Read the service book: regular stamps from a workshop tell you more than a fresh coat of polish.": "Servis defterini okuyun: bir servisten düzenli damgalar, yeni bir cila katmanından fazlasını anlatır.",
