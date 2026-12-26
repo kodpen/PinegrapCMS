@@ -78,14 +78,16 @@ function test_ws_api_note_groups_routes()
 	pg_assert_same(array('PATCH'), $routes['workspace.note_groups.update']['also_accepts'] ?? null);
 	pg_assert_same($routes['workspace.note_groups.delete']['handler'], $routes['workspace.note_groups.delete_post']['handler']);
 
-	// As for notes: reading, writing and placing are tools; a delete is not.
+	// Every one is a tool, the second address of the delete apart.
 	foreach ($routes as $id => $route) {
-		if (strpos($id, '.delete') !== false) {
-			pg_assert_false(pg_mcp_route_is_offered($route), $id . ' is no tool');
-		} else {
-			pg_assert_true(pg_mcp_route_is_offered($route), $id . ' is a tool');
-		}
+		pg_assert_same($id !== 'workspace.note_groups.delete_post', pg_mcp_route_is_offered($route), $id . ' as a tool');
 	}
+
+	// What becomes of the notes is said, before the delete and after it.
+	$delete = ws_api_note_groups_test_source('ws_api_note_groups_delete');
+	pg_assert_same(2, substr_count($delete, "'notes_kept' => \$kept"), 'in the rehearsal and in the answer');
+	pg_assert_true(strpos($delete, "['note_count']") < strpos($delete, 'ws_note_group_delete('), 'counted while the group is there');
+	pg_assert_contains('none is deleted', $routes['workspace.note_groups.delete']['description']);
 
 	// Sharing stays on the screen.
 	foreach (ws_api_routes() as $route) {

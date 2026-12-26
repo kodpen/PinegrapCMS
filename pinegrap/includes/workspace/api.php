@@ -398,6 +398,7 @@ function ws_openapi_objects()
         'WorkspaceNote'           => 'ws_api_note_schema',
         'WorkspaceNoteRemoval'    => 'ws_api_note_removal_schema',
         'WorkspaceNoteGroup'      => 'ws_api_note_group_schema',
+        'WorkspaceNoteGroupRemoval' => 'ws_api_note_group_removal_schema',
         'WorkspaceTemplate'        => 'ws_api_template_schema',
         'WorkspaceTemplateApplied' => 'ws_api_template_applied_schema',
         'WorkspaceCommand'         => 'ws_api_command_schema',
