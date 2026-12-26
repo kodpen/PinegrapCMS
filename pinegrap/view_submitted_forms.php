@@ -536,6 +536,8 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
 
         $liveform->add_notice( lang(array('string'=>'{var:1} form(s) were deleted','vars'=>pg_format_number($number_of_forms, 0))) );
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_fee_delete.php');
+
         // What became of their fee orders.
         foreach (pg_form_fee_delete_notices(pg_form_fee_delete_results(), true, ($user['role'] < 3) || $user['manage_ecommerce']) as $fee_notice) {
             $liveform->{$fee_notice['warning'] ? 'add_warning' : 'add_notice'}($fee_notice['html']);
@@ -634,8 +636,14 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         output_error(lang('Access denied'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+
     // The Summary tab draws no row: its cards come on their own request.
     $list_page = $summary_view ? array() : pg_list_table_page($list_source, array(), null);
+
+    if (isset($list_source['columns']['seo'])) {
+        require_once(PG_FUNCTIONS_DIR . '/seo.php');
+    }
 
     if ($list_page === false) {
         output_error(lang('Query failed.'));
@@ -782,6 +790,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         foreach (pg_submitted_form_list_field_boxes($checked_page_ids, pg_submitted_form_list_field_rows($checked_page_ids)) as $box) {
             $field_id = $box['id'];
             $field_label = pg_submitted_form_list_field_label($box['label'], $box['name']);
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
             $field_label['text'] = pg_form_answers_label($field_label['text'], !empty($box['retired']));
 
             $output_form_fields .=

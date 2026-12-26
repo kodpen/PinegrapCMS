@@ -339,6 +339,9 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
         return array('error' => 'A canvas cannot be drawn or changed for this request.');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_loop3d.php');
+
     $task = ((int) ($row['task_id'] ?? 0) > 0);
     // Claude's own turns are not made here: no picture reaches them.
     $sees = ($by === null) && ws_ai_vision();
@@ -372,7 +375,6 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
         }
 
         if (($args['drawing'] ?? '') !== '') {
-            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
             $three = ws_canvas_design3d_known((int) $row['id'], array(array('op' => 'redraw')));
             $made = ws_canvas_design3d_made($args, $three, ws_canvas_split_resolver((int) $channel['id'], false), ws_canvas_write_file_resolver((int) $channel['id'], false));
 
@@ -409,7 +411,6 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
         $loops = array('ids' => array(), 'told' => '');
 
         if ($placing > 0) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_loop3d.php');
             $loops = ws_canvas_loop3d_order($doc);
         }
 
@@ -509,7 +510,6 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
     }
 
     if (ws_canvas_ai_drawing_near((int) $row['id'], $operations)) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
         $three = ws_canvas_design3d_known((int) $row['id'], $operations);
         $placing = ws_canvas_design3d_count($operations);
     }
@@ -590,7 +590,6 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
             return array('error' => $refused);
         }
 
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_loop3d.php');
         $loops = ws_canvas_loop3d_order($doc, array(), $target['doc']);
     }
 

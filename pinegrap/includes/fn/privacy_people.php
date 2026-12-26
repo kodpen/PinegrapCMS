@@ -799,6 +799,10 @@ function pg_privacy_people_fields(array $people, $ticked, $address_only, $id = '
 
     $kept = $people['kept'] ?? null;
     $number = $people['number'] ?? null;
+    if (is_array($number)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_numbers.php');
+    }
+
     $number_row = !is_array($number) ? '' : $row('number_only', '1', $number['ticked'], lang('Also the records that carry only the phone number'), pg_privacy_number_text($number))
         . '<input type="hidden" name="number_shown" value="1">';
 

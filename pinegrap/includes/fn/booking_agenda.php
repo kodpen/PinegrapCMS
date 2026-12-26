@@ -1216,6 +1216,7 @@ function pg_booking_agenda_status_write($booking, $status, $customer, $now)
     if (((string) $status === 'confirmed') && ((string) $booking['status'] === 'requested') && !isset($booking['slot_at'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
         $answer = pg_booking_row_write($booking['id'], $write, function ($write) use ($booking, $now) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resource_take.php');
             return pg_booking_resource_own_write($booking['id'], $now, false, $write);
         });
     } else {

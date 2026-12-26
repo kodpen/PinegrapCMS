@@ -314,6 +314,10 @@ function erp_document_in_base($document, $carried = null)
         return true;
     }
 
+    if ($carried === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_erp.php');
+    }
+
     return !(($carried === null) ? pg_base_move_erp_carried(erp_base_currency()) : $carried);
 }
 

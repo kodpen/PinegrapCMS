@@ -319,6 +319,7 @@ function api_file_drawing_read($params) {
 
 	if ($svg !== '') {
 
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 		$made = ws_canvas_from_svg(pg_picture_drawing_svg($svg, $width, $height), $background, 'words', ws_canvas_split_resolver(0, true));
 
 		if ($made['error'] !== '') {
@@ -334,6 +335,10 @@ function api_file_drawing_read($params) {
 		$doc = $made['doc'];
 
 		$words = $made['words'];
+
+		if ($ground) {
+			require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
+		}
 
 		if ($ground && ws_canvas_design3d_hidden($svg, $doc->artboard)) {
 

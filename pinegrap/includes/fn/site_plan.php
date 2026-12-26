@@ -481,6 +481,7 @@ function pg_site_plan_request($request, $user)
         return $fail($in['error']);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/translate/engine_ai.php');
     $state = pg_ai_state();
 
     if (!$state['ready']) {

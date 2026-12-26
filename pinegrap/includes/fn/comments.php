@@ -3829,6 +3829,7 @@ function pg_comments_rows($page_id, $thread, $viewer, $options = array(), $fetch
         ORDER BY " . $order . ($left ? ', comments.id ASC' : ''));
 
     if ($left) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_record_threads.php');
         $rows = pg_comment_record_rows_once((array) $rows, (int) $page_id);
         $featured = array_values(array_filter($rows, function ($row) {
             return (string) $row['featured'] === '1';

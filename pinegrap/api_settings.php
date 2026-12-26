@@ -1613,6 +1613,10 @@ $mcp_compact = pg_oauth_mcp_compact_addresses();
 // text; true for an administrator, who gets the AI agent tab.
 $agent_ready = api_app_agent_ready($user);
 
+if ($agent_ready) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+}
+
 $guides = api_app_guides(array(
 	'site'        => $site_address,
 	'api'         => $api_base_url,

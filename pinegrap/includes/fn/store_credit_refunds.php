@@ -446,6 +446,7 @@ function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail, $s
 
     $release = function () use ($order, $erp_lock) {
         if ($erp_lock === 1) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
             erp_order_invoice_lock((int) $order['id'], false);
         }
     };

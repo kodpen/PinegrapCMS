@@ -382,6 +382,7 @@ function pg_record_sender_fee_end(array $sender, array $fee, $actor_id, &$result
     }
 
     if ($fee['kind'] !== 'ended') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_fee_delete.php');
         $ended = pg_form_fee_delete_one($fee['order_id'], $reference_code, array(
             'service' => true,
             'of_form' => $form_id,

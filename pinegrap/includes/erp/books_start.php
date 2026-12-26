@@ -164,6 +164,8 @@ function erp_order_kept_out($order, $start_time)
  */
 function erp_order_to_invoice($order, $start_time)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_bridge.php');
+
     return in_array((string) ($order['status'] ?? ''), erp_order_billable_statuses(), true)
         && ((int) ($order['erp_invoice_id'] ?? 0) === 0)
         && (erp_order_kept_out($order, $start_time) === '');

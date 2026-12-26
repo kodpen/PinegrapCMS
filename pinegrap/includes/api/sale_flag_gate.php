@@ -36,7 +36,7 @@ function api_sale_flag_assistant() {
 
 	}
 
-	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 
 	return ws_api_is_assistant();
 

@@ -1922,6 +1922,7 @@ function ws_erp_quotes_readable()
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/quotes.php');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     return erp_quotes_ready();
 }
 
@@ -2474,6 +2475,10 @@ function ws_refs_resolve($viewer, $tokens)
                 LEFT JOIN erp_invoices i ON i.id = q.invoice_id
                 WHERE q.id IN (" . $in('erp_quote') . ")")
             : array();
+
+        if ($rows) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+        }
 
         $statuses = $rows ? erp_quote_statuses() : array();
 
@@ -3127,6 +3132,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
         case 'erp_quote':
             // Found by what the list of quotes finds them by.
             if (ws_erp_quotes_readable()) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
                 $where = erp_quote_search_sql($query, pg_list_search_connection_charset());
 
                 $found = db_values("SELECT q.id FROM erp_quotes q

@@ -1696,6 +1696,7 @@ function erp_profit_order_lines($from, $to, $ids = null)
                     $read_items[$at]['gift_card'] = isset($so_far[(int) $item['id']]);
                 }
 
+                require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_profit_returns.php');
                 $goods = erp_order_profit_given_back($order, erp_order_profit_card_refunds_read($order, $read_items), $charge_tax, array_sum($so_far_nets))['amount'];
                 $part = max(0, min(array_sum($aside[$kind]), $refunded - $goods - $taken));
 

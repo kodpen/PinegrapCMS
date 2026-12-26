@@ -1770,8 +1770,12 @@ function ws_ai_step($row)
     // A call waiting for the person's browser (a Studio's Console line,
     // designer_ai_console.php): the request is held again and the loop
     // goes on to the next one; never 'held', which stops the whole queue.
-    if (function_exists('pg_design_ai_wait_step') && (pg_design_ai_wait_step($row, $state) === 'held')) {
-        return 'step';
+    if (!empty($state['browser_wait'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+
+        if (pg_design_ai_wait_step($row, $state) === 'held') {
+            return 'step';
+        }
     }
 
     $most = ws_ai_request_turns($row, $state);
@@ -3490,6 +3494,7 @@ function ws_ai_deliver($row, $text, $proposals)
     // Another run took the request while this one waited (run_lock.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/run_lock.php');
     if (!ws_run_lock_kept($asked)) {
         return array('ok' => true, 'error' => '');
     }

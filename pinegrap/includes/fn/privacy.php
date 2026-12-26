@@ -4263,6 +4263,7 @@ function _pg_privacy_erase_erp_audit_changes(array $scope, $name)
     }
 
     $emails = _pg_privacy_erase_known_emails($scope);
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     $trail = erp_audit_erase_changes($scope['account_ids'], pg_privacy_erase_erp_audit_fields(), $name, 'pg_privacy_erase_token', $emails, _pg_privacy_erase_shared_emails($emails, $scope));
 
     // A receipt's line repeats the words its movement took from the bank.
@@ -4367,6 +4368,7 @@ function _pg_privacy_erase_shared_emails(array $emails, array $scope)
  */
 function _pg_privacy_erase_apply_erp_audit_log($where, array $fields, array $scope, $name)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     erp_audit_erase_write(_pg_privacy_erase_erp_audit_changes($scope, $name)['changes']);
 }
 

@@ -2594,6 +2594,10 @@ function pg_shipment_label_bulk_create($order_ids, $user_id, $limit = 20)
     };
 
     $create = function ($ship_to_id) use (&$marketplaces, $user_id) {
+        if (!empty($marketplaces[$ship_to_id])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/labels.php');
+        }
+
         return !empty($marketplaces[$ship_to_id])
             ? mp_label_create_for_ship_to((int) $ship_to_id, 1, $user_id, false)
             : pg_shipment_label_create((int) $ship_to_id, $user_id);

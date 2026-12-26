@@ -41,6 +41,8 @@ function ws_canvas_look($row, &$state, $message, $doc, $version, $drawn, $asker,
     // A picture shown before is of an older version from here on, whether
     // this one is shown or not.
     $state['drawn_now'][(int) $message['file_id']] = (int) $version;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
+
     // Its words go to the model as text of this request: the asker's right
     // to the message is asked now, and again when the picture is read.
     $can = $drawn && $sees && ws_ai_image_can_open($asker, $picture, (int) (ws_report_ai_request_channel($row)['id'] ?? 0));

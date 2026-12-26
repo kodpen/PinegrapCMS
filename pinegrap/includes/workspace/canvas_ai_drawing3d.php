@@ -827,6 +827,8 @@ function ws_canvas_ai_drawing_draw($row, &$state, $args, $file, array $context)
         return array('error' => 'The draft was drawn but could not be kept for this answer. Tell the person that it did not work.', 'code' => 'failed');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
+
     if ($sum !== '') {
         ws_canvas_design3d_made_from((int) $row['id'], $name, $sum);
     }
@@ -913,6 +915,8 @@ function ws_canvas_ai_drawing_keep($request_id, $id, $as, $turning = false)
  */
 function ws_canvas_ai_drawing_look($id, $result, array $context)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_images.php');
+
     foreach (($context['sees'] ?? ws_ai_vision()) && is_array($result->files ?? null) ? $result->files : array() as $file) {
         if (($file instanceof stdClass) && (($file->what ?? '') === 'look')) {
             return pg_drawing_3d_file($id, $file, $context)['result'] === 'ok';

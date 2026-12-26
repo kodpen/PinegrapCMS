@@ -909,6 +909,7 @@ function ws_direct_event_quiet($event, $payload)
         return false;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/groups.php');
     $channel_id = ws_webhook_event_channel_id((array) $payload);
 
     if ($channel_id <= 0) {

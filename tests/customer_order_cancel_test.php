@@ -282,6 +282,7 @@ function _coc_run($is_admin, $ask, $reason)
 	@mkdir($dir . '/includes/fn', 0777, true);
 	// The module itself is stood in for below.
 	file_put_contents($dir . '/includes/fn/customer_order_cancel.php', '');
+	file_put_contents($dir . '/includes/fn/refund_money_elsewhere.php', '');
 	$code = "define('PG_FUNCTIONS_DIR', " . var_export($dir, true) . ");\n"
 		. "function lang(\$t) { return is_array(\$t) ? \$t['string'] : \$t; }\nfunction e(\$t) { return \$t; }\nfunction pg_staff_lang(\$f) { return \$f(); }\n"
 		. "function pg_order_cancel_reason_text(\$r) { return \$r; }\nfunction pg_schema_has() { return true; }\nfunction pg_order_cancel_received() { return null; }\nfunction pg_payment_provider_select() { return ''; }\n"
@@ -298,6 +299,7 @@ function _coc_run($is_admin, $ask, $reason)
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' 2>&1', $out);
 	unlink($file);
 	unlink($dir . '/includes/fn/customer_order_cancel.php');
+	unlink($dir . '/includes/fn/refund_money_elsewhere.php');
 	rmdir($dir . '/includes/fn');
 	rmdir($dir . '/includes');
 	rmdir($dir);

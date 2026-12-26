@@ -6412,6 +6412,10 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
             $fixed[] = pg_comments_watcher_label('', $submitter_email, $shown($submitter_email));
         }
 
+        if ($record !== null) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_record_threads.php');
+        }
+
         $listed = ($record !== null) ? pg_comment_record_watchers_listed($page_id, $record['form']) : db_items(
             "SELECT
                 watchers.id,

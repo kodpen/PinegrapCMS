@@ -245,6 +245,7 @@ function ws_agents_settings_check($viewer, $id, $input)
 function ws_agents_settings_write($viewer, $checked)
 {
     if (!empty($checked['app_scopes'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_setup.php');
         $checked['values']['app_id'] = ws_model_setup_app_make(validate_user(), $checked['values']['name'], $checked['app_scopes']);
 
         if ($checked['values']['app_id'] === 0) {
@@ -923,6 +924,10 @@ function ws_agents_settings_card($viewer, $form, &$all = null, $added = 0)
 
     // A key of its own: "Agents" is the real-estate template's estate agents,
     // worded "Danışmanlar" in Turkish.
+    if (isset($rows[$added])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_setup.php');
+    }
+
     return '
     <div id="pgset-ws-agents" class="pg-set-card">
         <div class="card">
@@ -965,6 +970,8 @@ function ws_settings_agent_drawer($agent, $viewer, $apps, $counts, $form, $in_di
     if (!$agent) {
         // The title follows the kind (ws_model_setup_script()).
         $title = '<span data-ws-agent-title-app="' . h(lang('Add an agent')) . '" data-ws-agent-title-model="' . h(lang('Add an assistant')) . '">' . h(lang('Add an agent')) . '</span>';
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_setup.php');
 
         return pg_settings_drawer('pgset-ws-agent-0', $title, ws_agents_settings_form(null, $apps, $admin, $form) . ($admin ? ws_model_setup_script() : ''), $in_dialog, $foot);
     }

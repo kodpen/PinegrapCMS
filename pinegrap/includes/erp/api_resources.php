@@ -1120,6 +1120,10 @@ function erp_api_invoice_present($row, $lines)
     $open = ((string) $row['status'] === 'draft') ? 0 : erp_invoice_open_amount($row);
     $named = array_column($lines, 'tax_lines');
 
+    if (array_filter($named)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+    }
+
     return array(
         'id' => (int) $row['id'],
         'number' => (string) $row['full_number'],

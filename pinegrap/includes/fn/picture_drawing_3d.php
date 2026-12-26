@@ -37,6 +37,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
  */
 function pg_picture_drawing_3d_op($name, $drawn)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     $op = ws_canvas_ai_drawing_op(array('op' => 'add', 'type' => 'drawing3d', 'drawing' => (string) $name, 'cover' => true), array('drawn' => $drawn), array());
 
     if (is_string($op)) {

@@ -23,6 +23,7 @@ if (!defined('PG_DASHBOARD_V2')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/blog_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards.php');
 
 /**
  * The gates a figure, chip or shortcut may name: every card gate and the
@@ -359,6 +360,10 @@ function pg_dashboard_v2_ws_signals($user)
 
     if (!isset($signals[$id])) {
         $rights = pg_dashboard_v2_gate('workspace', $user) ? pg_dashboard_workspace_rights($user, 'dashboard') : null;
+        if ($rights !== null) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+        }
+
         $signals[$id] = ($rights !== null) ? ws_dashboard_signals($rights) : array();
     }
 

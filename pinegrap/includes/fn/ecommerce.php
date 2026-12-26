@@ -15344,6 +15344,7 @@ function pg_order_cancel_reason_text($reason)
 // process_order_cancellation() calls it.
 function process_order_cancellation_locked($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null, $cancel_subscriptions = null, $money_elsewhere = null, $cancel_booking = null, $ask = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
     $order_id = (int) $order_id;
     if ($order_id <= 0) {
         return array('status' => 'error', 'message' => lang('Order id is missing.'), 'refund_status' => '', 'order_id' => 0);

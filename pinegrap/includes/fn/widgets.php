@@ -5187,6 +5187,7 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
     _pg_member_drop_empty_links($tree_decoded, $extras['links']);
     if ($extras['requests_note'] !== '') pg_support_request_account_unlink($tree_decoded, $extras['requests_note'], $extras['requests_confirm']);
     foreach (array('orders' => 'order_history', 'subscriptions' => 'subscriptions', 'tickets' => 'tickets') as $kind => $section) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_newest.php');
         if ($extras['notes']['__' . $kind . '_note'] !== '') $tree_decoded = pg_acct_newest_place($tree_decoded, $kind, $section);
     }
     // Before the sections: an order history without rows leaves the tree.

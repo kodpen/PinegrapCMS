@@ -463,6 +463,8 @@ function ws_change_write_glossary_term($viewer, $action, $record, $values)
         return array('ok' => false, 'error' => $refusal, 'id' => $id);
     }
 
+    pg_tr_load();
+
     if ($action === 'delete') {
         pg_tr_glossary_delete($id);
         ws_change_log(pg_tr_glossary_log_text($record, true));
@@ -501,6 +503,7 @@ function ws_change_write_translation_update($viewer, $action, $record, $values)
         return array('ok' => false, 'error' => $refusal, 'id' => 0);
     }
 
+    pg_tr_load();
     $started = pg_tr_update((string) $values['language'], ws_ai_cm_update_scope($values), (int) $viewer['id']);
 
     if (!$started['ok'] || empty($started['job_id'])) {

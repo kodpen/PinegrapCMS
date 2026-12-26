@@ -82,6 +82,7 @@ function pg_site_banner_state($user)
 
     if ($ai === '') {
         pg_picture_load();
+        require_once(PG_FUNCTIONS_DIR . '/includes/translate/engine_ai.php');
         $ready = pg_ai_state();
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_svg.php');
@@ -253,6 +254,7 @@ function pg_site_banner_request($request, $user)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_guide.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/translate/engine_ai.php');
     $reply = pg_ai_chat(pg_site_banner_messages($in, ws_canvas_guide_text()), array('temperature' => 0.6, 'max_tokens' => 8000));
 
     if (!$reply['ok']) {
@@ -290,6 +292,7 @@ function pg_site_banner_request($request, $user)
 function pg_site_banner_keep($svg, $name, $user)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_svg.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     $made = ws_canvas_from_svg($svg, '', false);
     $png = '';
 

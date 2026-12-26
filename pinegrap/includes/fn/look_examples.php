@@ -882,6 +882,7 @@ function pg_look_examples_talk_samples($now)
     $answer['leave'] = array('state' => ws_talk_leave_state(null, count($cards), false, count($cards)), 'request' => 1, 'once' => true);
     $answer['pictures'] = array(ws_talk_picture_card(array('file_id' => 1, 'width' => 1200, 'height' => 1200), 'pinegrap-mascot-still.webp', $base, $images));
     $answer['designs'] = array(ws_talk_design_card(array('file_id' => 2, 'message_id' => 2), 'pinegrap-mascot.svg', array('artboard' => array('width' => 1920, 'height' => 1080), 'scenes' => array(array(), array(), array(), array())), 1, $base, $images));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_look_rounds.php');
     $answer['designs'][0]['left'] = ws_look_said('canvas', array(array('kind' => 'tall', 'layer' => 'l1', 'name' => lang('Headline'), 'words' => '', 'scene' => null, 'other' => '', 'other_name' => '', 'by' => 12)), 1);
     $answer['videos'] = array(ws_talk_video_card(array('file_id' => 3, 'width' => 640, 'height' => 640, 'ms' => 12000, 'size' => 1572864, 'format' => 'mp4', 'source' => 2), 'pinegrap-mascot-loop.mp4', true, $base, $images));
     $answer['documents'] = array(ws_talk_document_card(ws_talk_document_clean(array('title' => lang('Winter campaign plan'), 'text' => '# ' . lang('Winter campaign plan') . "\n\n" . lang('Two weeks from the first of December: the mug at a winter price, the banner on the home page and the video in the newsletter.'))), $render, $base));

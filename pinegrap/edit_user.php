@@ -1481,6 +1481,7 @@ if (!$_POST) {
             }
 
             if ($cancelled['cancelled'] > 0) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
                 $liveform_view_users->add_notice(h(pg_user_cancelled_text($cancelled['cancelled'])));
             }
 

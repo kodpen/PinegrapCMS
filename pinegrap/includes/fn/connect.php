@@ -2217,6 +2217,7 @@ function pg_connect_finish($query, $user)
                 'vars'   => array($provider['label'], $problem))), $return);
         }
     } elseif (pg_connect_endpoint($provider, $app, 'userinfo_url') !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/http.php');
         $info = api_http_request('GET', pg_connect_endpoint($provider, $app, 'userinfo_url'), array(
             'headers'  => array('Authorization: Bearer ' . $tokens['access_token'], 'Accept: application/json'),
             'timeout'  => 15,

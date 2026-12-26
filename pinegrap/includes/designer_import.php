@@ -989,6 +989,10 @@ function pg_di_node($node, $ctx)
     $id    = trim((string)$node->getAttribute('id'));
     $attrs = pg_di_attrs($node, $ctx, array('class', 'id'));
 
+    if (!empty($ctx->lifted)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/designer_region_import.php');
+    }
+
     // An element holding a lifted block is built from nodes: as rich text
     // the placeholder would stay a bare tag inside the text.
     $holds = !empty($ctx->lifted) && pg_di_holds_lifted($node);

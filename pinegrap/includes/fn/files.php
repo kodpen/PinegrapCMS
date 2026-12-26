@@ -2251,6 +2251,7 @@ function pg_zip_entry_uri($archive, $entry, $limit)
         $registered = in_array('pg_zip_cap.*', stream_get_filters(), true) || stream_filter_register('pg_zip_cap.*', 'pg_zip_stream_cap');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/zip_stream_cap.php');
     pg_zip_stream_cap::$overran = false;
 
     return 'php://filter/read=pg_zip_cap.' . max(0, (int) $limit) . '/resource=zip://' . $archive . '#' . $entry;

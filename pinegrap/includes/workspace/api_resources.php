@@ -67,7 +67,8 @@ function ws_api_reader($viewer)
  */
 function ws_api_app_id()
 {
-    $app = api_current_app();
+    // A panel's request may have this file without the API's sign-in.
+    $app = function_exists('api_current_app') ? api_current_app() : null;
 
     return (int) ($app['id'] ?? 0);
 }

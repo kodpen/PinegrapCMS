@@ -159,6 +159,7 @@ function ws_flow_resume($viewer, $flow, $data = array())
         return $check + array('n' => 0);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_web_known.php');
     $answered = ws_flow_web_answer_write($viewer, $flow, $check['graph'], $data['web_address'] ?? '');
 
     if (!$answered['ok']) {

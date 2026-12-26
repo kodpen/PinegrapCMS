@@ -8324,6 +8324,7 @@ xhtml|link::after {
 // score number or a dash, and the 'SEO Detail' title becomes a popover.
 function pg_seo_link_name($row)
 {
+    require_once(PG_FUNCTIONS_DIR . '/seo.php');
     if (!pg_seo_row_scored($row)) {
         return lang('SEO score has not been calculated yet.');
     }

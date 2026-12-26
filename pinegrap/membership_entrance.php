@@ -283,6 +283,7 @@ if (!$_POST) {
         // Active at once: a sign-in provider vouched for the address on file.
         if ($activated['ok']) {
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership_activation.php');
             header('Location: ' . URL_SCHEME . HOSTNAME . pg_membership_activation_done($activated, $liveform, $activate_opts));
             exit();
 

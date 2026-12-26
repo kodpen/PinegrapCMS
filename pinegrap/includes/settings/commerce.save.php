@@ -591,6 +591,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 
     // Stock locations, checked above.
     if ($stock_locations_plan !== null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_moves.php');
         if (!pg_stock_locations_save($stock_locations_plan)) {
             $liveform->add_warning(lang('The stock locations could not all be saved.'));
         }

@@ -244,6 +244,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $liveform_return = new liveform('add_erp_return');
             $liveform_return->add_notice(h($done) . ' ' . h(lang('Issue the return invoice for the same lines to finish.')));
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
             go(PATH . SOFTWARE_DIRECTORY . '/add_erp_return.php?' . http_build_query(array(
                 'invoice_id' => (int) $erp['invoice_id'],
                 'back_order' => (int) $return['order_id'],

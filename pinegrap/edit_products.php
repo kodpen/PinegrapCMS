@@ -781,6 +781,7 @@ if (!$_POST) {
                 }
 
                 // The subscriptions that go on renewing the deleted products.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
                 $off_sale_warning = pg_product_off_sale_sentence(pg_product_off_sale_facts_named($deleted_ids));
 
                 if ($off_sale_warning !== '') {

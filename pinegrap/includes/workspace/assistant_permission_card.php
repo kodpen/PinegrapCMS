@@ -349,6 +349,9 @@ function ws_ai_permission_sentence($state, $kept = array())
  */
 function ws_ai_permission_want($scopes, $groups)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_gate.php');
+    pg_api_panel_require('missing_permission');
+
     $read = true;
 
     foreach ((array) $scopes as $scope) {

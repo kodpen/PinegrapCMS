@@ -863,6 +863,7 @@ function mp_listing_variant_clash($definitions, $items) {
 // of a width 40 and a size 40, a "Beden" takes the size.
 function mp_listing_variant_value($definition, $own) {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/matching.php');
 	$named = mp_match_text_pick(array_column((array)$own, 'name'), $definition['name']);
 
 	if ($named !== null) {
@@ -933,6 +934,7 @@ function mp_listing_value($definition, $text, $by_id = true) {
 
 	if ($at === false) {
 
+		require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/matching.php');
 		$at = mp_match_text_pick(array_column($values, 'value'), $text);
 
 	}

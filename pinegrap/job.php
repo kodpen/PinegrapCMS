@@ -2082,6 +2082,7 @@ pg_job_part('whatsapp_templates');
 try {
 // The account's templates read from Meta again every six hours, and at once
 // after its card was saved (pg_whatsapp_templates_job()).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
 pg_whatsapp_templates_job();
 } catch (Throwable $pg_job_thrown) {
     pg_job_part_failed($pg_job_thrown);

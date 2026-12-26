@@ -3676,6 +3676,7 @@ function pg_design_ai_agents($all = false, $viewer = null)
         } elseif (!$workspace) {
             $problem = lang('The assistants are connected in the Workspace, which is switched off.');
         } else {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
             $missing = ($agent === 'claude') ? ws_claude_missing() : ws_ai_missing();
 
             if (!empty($missing)) {
@@ -4115,6 +4116,7 @@ function pg_design_ai_ask($user, $args, $line = null)
     // "Read my plans" is on, or it is told what a plan of the person says:
     // that is not proposed into a channel (ai_own_plans.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     ws_ai_own_plans_keep((int) $line['message_id'], (int) $user['id'], ($mode === 'go_on') ? $continues : 0);
 
     // The Console's rows as the Studio shows them now, for console_read.
@@ -7167,6 +7169,7 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
             pg_design_ai_picture_forget($drawn);
 
             if (!empty($drawn['laid'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
                 ws_canvas_design3d_placed((int) $row['id'], -1);
             }
         }

@@ -467,6 +467,7 @@ function ws_ai_module_reads_plan($asker, $args, $scopes)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_day.php');
     $contacts = array();
 
     if ($ids && ws_event_contacts_ready()) {
@@ -519,6 +520,8 @@ function ws_ai_module_reads_memory($row, $asker, $args)
     if (!$channel || !ws_can_read_channel($asker, $channel) || !ws_ai_loop_channel_told($channel, (int) ($here['id'] ?? 0))) {
         return array('error' => ($id > 0) ? 'There is no memory entry ' . $id . ' the person who asked may read.' : 'Name a channel the person who asked may read, with of_id.');
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_memory.php');
 
     if ($entry) {
         return ws_api_memory_present($entry);

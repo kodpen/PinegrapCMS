@@ -1140,6 +1140,7 @@ function api_design_proposals_create($params) {
 	// Asked on a task or in a note: its proposal needs the asker's talk.
 	if ($request) {
 
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 		ws_ai_cards_load();
 		$refused = ws_ai_page_propose_refusal($request);
 

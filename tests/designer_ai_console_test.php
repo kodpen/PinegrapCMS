@@ -267,7 +267,7 @@ function test_designer_ai_console_loop_hooks()
 	$ai = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 	$step = substr($ai, strpos($ai, 'function ws_ai_step('), 12000);
 
-	pg_assert_contains("if (function_exists('pg_design_ai_wait_step') && (pg_design_ai_wait_step(\$row, \$state) === 'held')) {\n        return 'step';", $step, 'a held step goes on to the next request, never held for the queue');
+	pg_assert_contains("if (pg_design_ai_wait_step(\$row, \$state) === 'held') {\n            return 'step';", $step, 'a held step goes on to the next request, never held for the queue');
 	pg_assert_true(strpos($step, 'pg_design_ai_wait_step') < strpos($step, 'ai_attempts = ai_attempts + 1'), 'a wait costs no attempt');
 	pg_assert_contains('$state = pg_design_ai_wait_start($state, $call[\'id\'], $result[\'wait\'], time());', $ai, 'a wait begins on the call');
 	pg_assert_contains('pg_design_ai_wait_hold($row, $state);', $ai, 'and holds the request');

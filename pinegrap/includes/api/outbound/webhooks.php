@@ -714,6 +714,7 @@ function api_webhook_enqueue($event, $payload, $recorded = false) {
 
 			require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_scopes.php');
 
+			require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 			$read = ws_flow_event_as_read($read, api_webhook_app_scopes(api_webhook_hook_app($hook)));
 
 		}

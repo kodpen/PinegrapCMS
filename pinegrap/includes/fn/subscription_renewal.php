@@ -171,6 +171,7 @@ function pg_subscription_renewal_keys_missing($driver)
     }
 
     if ((string) $driver === 'iyzico') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/payments/iyzico.php');
         $settings = pg_payment_iyzico_settings();
 
         return (trim($settings['api_key']) === '') || (trim($settings['secret_key']) === '');

@@ -293,6 +293,7 @@ function ws_ai_permission_tools_with($tools, $reach, $app)
 function ws_ai_request_tools($row)
 {
     if (ws_ai_test_site($row)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_jobs.php');
         return ws_model_test_tools();
     }
 

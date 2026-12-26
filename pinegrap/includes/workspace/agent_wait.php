@@ -95,6 +95,10 @@ function ws_agent_call_by_person()
         return false;
     }
 
+    if (function_exists('api_current_app') && api_current_app()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+    }
+
     return !function_exists('api_current_app') || !api_current_app() || (ws_api_writer_app_id() === 0);
 }
 

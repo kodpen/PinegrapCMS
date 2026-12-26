@@ -292,6 +292,10 @@ function connections_maintenance_may_manage($user) {
 // answer; $ws_viewer the Workspace viewer, read for GitHub's page only.
 function connections_page_can($page_id, $user, $is_manager, $app_provider, $ws_viewer) {
 
+	if (is_array($ws_viewer)) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+	}
+
 	return array(
 		'manager'      => $is_manager,
 		'repositories' => is_array($ws_viewer) && ws_github_links_ready() && ws_github_links_can_manage($ws_viewer),
@@ -459,6 +463,10 @@ if ($_POST) {
 	if (in_array($ws_action, array('github_link_save', 'github_link_remove'), true)) {
 
 		$ws_viewer = connections_workspace_viewer($user);
+
+		if (is_array($ws_viewer)) {
+			require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+		}
 
 		if (is_array($ws_viewer) && ws_github_links_ready() && ws_github_links_can_manage($ws_viewer)) {
 			ws_github_links_settings_post($ws_viewer, $ws_action, $liveform);
@@ -4377,6 +4385,8 @@ function connections_claude_page($page, $may_manage) {
 	$config = function_exists('ws_claude_config') ? ws_claude_config(true) : array('routine_url' => '', 'token_set' => false);
 
 	if ($may_manage && in_array('details', $page['cards'], true)) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/claude.php');
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/claude_setup.php');
 		$page['details'] = ws_claude_connection_card_html(array(
 			'routine_url' => (string) $config['routine_url'],
 			'token_set'   => !empty($config['token_set']),
@@ -4413,12 +4423,19 @@ function connections_mcp_page($page, $page_id, $may_manage, $kept) {
 	$server = null;
 
 	if (function_exists('ws_mcp_ready') && ws_mcp_ready()) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mcp_catalogue.php');
 		$added = ws_mcp_catalogue_added(ws_mcp_servers());
 		$server = isset($added[$key]) ? $added[$key] : null;
 	}
 
 	if ($may_manage && in_array('details', $page['cards'], true)) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mcp.php');
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mcp_catalogue.php');
 		$page['details'] = ws_mcp_connection_card_html($key, $server, is_array($kept) ? $kept : ws_mcp_settings_kept(null), pg_connections_screen_page_url($page_id));
+	}
+
+	if ($server) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mcp.php');
 	}
 
 	$state = $server ? ws_mcp_settings_state_badge(ws_mcp_server_state($server)['state']) : null;
@@ -6266,6 +6283,8 @@ if ($provider_page !== '') {
 	}
 
 	if (in_array('repositories', $page['cards'], true)) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/github_links.php');
 		$page['own'] = ws_github_links_page_card(pg_connections_screen_page_url($page_id), $ws_viewer);
 	}
 

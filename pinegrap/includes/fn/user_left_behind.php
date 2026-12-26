@@ -63,6 +63,10 @@ function pg_user_left_behind_queries($user_id, $workspace)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_notes.php');
     $id = (int) $user_id;
 
+    if ($workspace) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    }
+
     return array(
         'bookings' => array('booking_staff', 'user_id', "FROM bookings INNER JOIN booking_staff ON booking_staff.id = bookings.staff_id
             WHERE booking_staff.user_id = '" . $id . "' AND bookings.status IN ('requested', 'confirmed') AND bookings.end_at > '" . time() . "'"),

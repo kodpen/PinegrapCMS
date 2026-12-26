@@ -104,7 +104,12 @@ function ws_api_claude_drawing_routed($text, $request_id, $place = '')
         return pg_picture_drawing_3d_routed($text, $request_id);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_drawing3d.php');
     $text = ws_canvas_ai_drawing_routed($text, $request_id);
+
+    if ($place === 'channel') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvas_drawing3d.php');
+    }
 
     return ($place === 'channel') ? ws_api_canvas_drawing_in_channel($text, $request_id) : $text;
 }

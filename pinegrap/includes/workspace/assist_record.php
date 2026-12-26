@@ -540,6 +540,10 @@ function ws_assist_record_rows($lines, $items, $total, $context, $reader)
         }
 
         if (!ws_assist_record_open($reader, $type, $id)) {
+            if (!empty($reader['numbered']) && ($id > 0)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
+            }
+
             return (!empty($reader['numbered']) && ($id > 0)) ? ws_assist_record_numbered($type, $id) : lang('A record');
         }
 

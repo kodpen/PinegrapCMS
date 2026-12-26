@@ -1746,6 +1746,10 @@ function ws_talk_canvas_ops_keep($request_id, $operations, $photos)
             $refused = ws_canvas_ai_photo_room((int) ($file['photos'] ?? 0), $photos);
         }
 
+        if (in_array('drawing3d', array_column($operations, 'type'), true)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_drawing3d.php');
+        }
+
         // Calls sent at once are each checked against the file before the other.
         if (($refused === '') && in_array('drawing3d', array_column($operations, 'type'), true)
             && (count(array_keys(array_column(array_merge($ops, $operations), 'type'), 'drawing3d', true)) > WS_CANVAS_AI_DRAWINGS)) {

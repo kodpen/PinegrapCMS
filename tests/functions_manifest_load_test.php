@@ -2,9 +2,10 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * functions.php loads the modules most requests need. A module that is not in
- * its list is loaded by what names it, before that line: a missing load is an
- * undefined function on the one entry that has nothing else loading it, and a
+ * functions.php loads the modules most requests need. Every other file, of
+ * includes/fn/ and of the ERP, the Workspace, the API and their drivers, is
+ * loaded by what names it, before that line: a missing load is an undefined
+ * function on the one entry that has nothing else loading it, and a
  * function_exists() that finds nothing leaves its check out without a word.
  *
  * To take a module out: remove its line in functions.php, name it in
@@ -21,7 +22,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-require_once __DIR__ . '/helpers/file_loads.php';
+require_once __DIR__ . '/helpers/file_loads_all.php';
 
 // The modules taken out of functions.php. Every place that names one has it
 // loaded on the way it stands on, not only in another branch.
@@ -63,29 +64,19 @@ function functions_manifest_load_test_known()
 		'get_page_content.php get_page_content() -> seo_draft.php',
 		'includes/api/resources/file_drawings.php api_file_drawings_create() -> picture_drawing_3d.php',
 		'includes/designer_screen.php pg_designer_screen_render() -> classic_style_design.php',
-		'includes/fn/base_move_sale.php pg_base_move_form_behind() -> base_move_in_flight.php',
-		'includes/fn/base_move_sale.php pg_base_move_payment_step() -> base_move_in_flight.php',
 		'includes/fn/campaign_hold.php pg_sms_campaign_hold_counts() -> sms_campaigns.php',
-		'includes/fn/customer_rhythm.php pg_customer_rhythm_counted() -> shop_closed_periods.php',
 		'includes/fn/list_excel.php pg_list_excel_finish() -> export_hold.php',
-		'includes/fn/order_export.php pg_order_export_multiple() -> tax_parts_lines.php',
-		'includes/fn/order_export.php pg_order_export_single() -> tax_parts_lines.php',
 		'includes/fn/order_export.php pg_order_export_tax_cell() -> tax_parts_lines.php',
-		'includes/fn/returns.php pg_return_check_lines() -> return_sent.php',
 		'includes/fn/returns_stock.php pg_return_stock_texts() -> stock_waiting.php',
 		'includes/fn/widgets.php _render_system_widget_my_account() -> widgets_support_requests.php',
 		'includes/fn/widgets.php pg_sw_form_list_field_order() -> form_option_answers.php',
 		'includes/fn/widgets.php pg_sw_form_list_field_order() -> widgets_list_search.php',
-		'includes/fn/widgets_cart.php pg_express_order_live_tax_answer() -> tax_parts_lines.php',
 		'includes/fn/widgets_lists_tree_reach.php _pg_sw_tree_reach_open() -> form_option_answers.php',
 		'includes/templates/order_receipt.php () -> order_page_facts.php',
 		'includes/templates/view_order.php () -> order_note.php',
 		'includes/workspace/ai_store_setting_kinds.php ws_ai_setting_save() -> base_move_door.php',
-		'includes/workspace/assist_page_new.php ws_assist_pn_draft_fields() -> collection_pages.php',
 		'includes/workspace/mail_phone.php ws_mail_phone_reply_file() -> whatsapp_reply.php',
-		'includes/workspace/mail_phone.php ws_mail_phone_resend_send() -> whatsapp_reply.php',
 		'submit_order.php submit_order() -> cart_restored_shipping.php',
-		'view_order.php () -> order_state_mails.php',
 		// What the call asks holds only where the branch that loads the file ran, by a
 		// second variable or one a function fills.
 		'get_page_content.php get_page_content() -> cart_header_late.php',
@@ -95,10 +86,8 @@ function functions_manifest_load_test_known()
 		'includes/explorer/recycle_pages_styles.php pg_recycle_style() -> design_leftovers.php',
 		'includes/fn/calendar.php get_calendar() -> calendar_month.php',
 		'includes/fn/designer.php pg_designer_delete_design() -> design_leftovers.php',
-		'includes/fn/mail.php send_comment_email_to_watchers() -> comment_record_threads.php',
 		'includes/fn/submitted_form_contacts.php pg_submitted_form_contacts_delete() -> user_write.php',
 		'includes/fn/widgets.php _render_system_widget_calendar_view() -> widgets_calendar_day.php',
-		'includes/fn/widgets.php _render_system_widget_form_item_view() -> account_opening.php',
 		'includes/fn/widgets.php _render_system_widget_form_list() -> widgets_list_search.php',
 		'includes/panel/software.php pg_panel_software_backup() -> backup_full_disk.php',
 		// Loaded by who hands over what it works on.
@@ -109,23 +98,18 @@ function functions_manifest_load_test_known()
 		'includes/fn/designer_ai_picture.php pg_design_ai_picture_forget() -> picture_drawing_3d.php',
 		'includes/fn/output.php pg_account_menu() -> assistant_panel.php',
 		'includes/fn/privacy_imports.php pg_privacy_import_paths() -> importers.php',
-		'includes/fn/record_moved_address.php pg_record_moved_live_pages() -> activitypub_outbox.php',
 		'includes/fn/subscription_customer_price.php pg_subscription_price_hint_html() -> product_off_sale.php',
 		'includes/settings/contact.php () -> user_picker.php',
 		// Loaded with the fee, the link or the picture there is something to say of;
 		// without it there is nothing to say.
 		'includes/api/resources/forms.php api_form_sender_left_present() -> form_fee_delete.php',
-		'includes/dashboard/v2/cards/shop.php pg_dashboard_v2_shop_stock() -> stock_closed_report.php',
 		'includes/fn/data_site.php pg_data_site_people_named() -> user_picker.php',
 		'includes/fn/file_open.php pg_file_open_answer() -> order_proofs_buyer.php',
 		'includes/fn/file_open.php pg_file_open_answer() -> product_form_uploads.php',
 		'includes/fn/list_table_edit.php pg_list_table_record_row() -> list_table.php',
 		'includes/fn/record_sender.php pg_record_sender_fee_notices() -> form_fee_delete.php',
 		'includes/fn/record_sender_leave.php pg_record_sender_fee_line() -> form_fee_delete.php',
-		'includes/shipping/kargonomi.php pg_label_kargonomi_webhook_register() -> carrier_webhook.php',
-		'includes/shipping/kargonomi.php pg_label_kargonomi_webhook_remove() -> carrier_webhook.php',
 		// A name in a list; whoever calls it loads the file before.
-		'includes/erp/edoc/registry.php erp_edoc_supports() -> erp_notice_texts.php',
 		'includes/fn/connections_registry.php pg_connections_registry() -> activitypub.php',
 		'includes/fn/encryption_key.php pg_encryption_key_link_kinds() -> application_jurors.php',
 		'includes/fn/privacy.php pg_privacy_erase_tables() -> list_import_run_erase.php',
@@ -141,59 +125,37 @@ function functions_manifest_load_test_known()
 		'includes/fn/privacy_inventory.php pg_privacy_inventory() -> list_import_run_erase.php',
 		'includes/fn/privacy_inventory.php pg_privacy_inventory() -> privacy_imports.php',
 		'includes/fn/privacy_inventory.php pg_privacy_inventory() -> record_import_erase.php',
-		'includes/fn/site_capability.php pg_site_capability_cannot() -> site_plan.php',
-		'includes/fn/site_capability.php pg_site_capability_cannot() -> sketch_ai.php',
-		// Loaded by the one that asks it: the installer, the assistant's job.
-		'includes/install/regions/ae.php () -> install_region.php',
-		'includes/install/regions/cz.php () -> install_region.php',
-		'includes/install/regions/gr.php () -> install_region.php',
-		'includes/install/regions/mx.php () -> install_region.php',
-		'includes/install/regions/pl.php () -> install_region.php',
-		'includes/install/regions/ro.php () -> install_region.php',
-		'includes/workspace/ai_agenda_kinds.php ws_ai_agenda_booking_create_refusal() -> booking_agenda.php',
-		'includes/workspace/ai_agenda_kinds.php ws_ai_agenda_form_customer() -> submission_customer.php',
-		'includes/workspace/ai_agenda_kinds.php ws_ai_agenda_services() -> booking_agenda.php',
-		'includes/workspace/ai_files.php ws_ai_file_parts_flush() -> designer_ai_console.php',
-		'includes/workspace/ai_screen_fill.php ws_ai_fill_line_keep() -> assistant_panel.php',
-		'includes/workspace/ai_screen_outside.php ws_ai_outside_act() -> assistant_panel.php',
 	);
 }
 
-// The modules functions.php does not load, itself or through another file.
-function functions_manifest_load_test_apart()
+// 'file function() -> module' => what it names there: every place of the
+// product that names something whose file may not be there. Read once.
+function functions_manifest_load_test_all()
 {
-	$apart = array();
+	static $all = null;
 
-	foreach (glob(dirname(__DIR__) . '/pinegrap/includes/fn/*.php') as $path) {
-		$apart['includes/fn/' . basename($path)] = true;
-	}
+	if ($all === null) {
+		list($seen, $missing) = file_loads_all_missing();
+		$pairs = array();
 
-	return array_diff_key($apart, file_loads_reach('functions.php'));
-}
-
-// 'file function() -> module' => what it names there and how it is reached.
-function functions_manifest_load_test_pairs($missing)
-{
-	$pairs = array();
-
-	foreach ($missing as $line) {
-		if (preg_match('~^(.*) names (\S+) of (\S+)$~', $line, $part)) {
-			$pairs[$part[1] . ' -> ' . $part[3]][] = $part[2] . ($GLOBALS['file_loads']['way'][$line] ?? '');
+		foreach ($missing as $pair => $names) {
+			list($where, $home) = explode(' -> ', $pair);
+			$pairs[$where . ' -> ' . basename($home)] = $home . ': ' . implode(', ', array_slice(array_keys($names), 0, 3));
 		}
+
+		$all = array($seen, $pairs);
 	}
 
-	return array_map(function ($names) {
-		return implode(', ', array_slice($names, 0, 3));
-	}, $pairs);
+	return $all;
 }
 
 // The reader on a product of a few files: array(path => code after <?php).
-function functions_manifest_load_test_product($files, $apart, $strict = false)
+function functions_manifest_load_test_product($files, $apart)
 {
 	$kept = $GLOBALS['file_loads'] ?? null;
 	$folder = sys_get_temp_dir() . '/pg_manifest_' . uniqid('', true);
 	mkdir($folder);
-	$GLOBALS['file_loads'] = array('files' => array_keys($files), 'read' => array(), 'strict' => $strict);
+	$GLOBALS['file_loads'] = array('files' => array_keys($files), 'read' => array());
 
 	foreach ($files as $file => $code) {
 		$path = $folder . '/' . str_replace('/', '-', $file);
@@ -203,24 +165,28 @@ function functions_manifest_load_test_product($files, $apart, $strict = false)
 	}
 
 	rmdir($folder);
-	list(, $missing) = file_loads_missing(array($apart => true));
+	list(, $missing) = file_loads_all_missing();
 	$GLOBALS['file_loads'] = $kept;
+	$said = array();
 
-	return $missing;
+	foreach ($missing as $pair => $names) {
+		list($where, $home) = explode(' -> ', $pair);
+
+		foreach (($home === $apart) ? array_keys($names) : array() as $name) {
+			$said[] = $where . ' names ' . $name . ' of ' . basename($home);
+		}
+	}
+
+	return $said;
 }
 
-function test_a_module_apart_is_loaded_by_what_names_it()
+function test_every_file_is_loaded_by_what_names_it()
 {
-	$apart = functions_manifest_load_test_apart();
-
-	pg_assert_true(count($apart) > 600, 'the modules apart are found: ' . count($apart));
-
-	list($seen, $missing) = file_loads_missing($apart);
-	$pairs = functions_manifest_load_test_pairs($missing);
+	list($seen, $pairs) = functions_manifest_load_test_all();
 	$known = array_flip(functions_manifest_load_test_known());
 
-	pg_assert_true($seen > 10000, 'the callers are found: ' . $seen);
-	pg_assert_same(array(), array_diff_key($pairs, $known), 'add require_once(PG_FUNCTIONS_DIR . \'/includes/fn/<module>\') before the line that names it, in its branch or above it: a load in another branch leaves this one without the function');
+	pg_assert_true($seen > 200000, 'the callers are found: ' . $seen);
+	pg_assert_same(array(), array_diff_key($pairs, $known), 'add require_once(PG_FUNCTIONS_DIR . \'/includes/...\') before the line that names it, in its branch or above it (of the ERP and the Workspace their bootstrap.php): a load in another branch leaves this one without the function');
 	pg_assert_same(array(), array_keys(array_diff_key($known, $pairs)), 'loaded now: take these off functions_manifest_load_test_known()');
 }
 
@@ -235,27 +201,9 @@ function test_a_module_taken_out_is_loaded_on_every_way_to_it()
 
 	pg_assert_same(array(), array_keys(array_intersect_key($out, file_loads_reach('functions.php'))), 'functions.php loads none of them, nor does a file it loads');
 
-	file_loads_strict(true);
-	list($seen, $missing) = file_loads_missing($out);
-	file_loads_strict(false);
-
-	pg_assert_true($seen > 50, 'the callers are found: ' . $seen);
-	pg_assert_same(array(), functions_manifest_load_test_pairs($missing), 'add require_once(PG_FUNCTIONS_DIR . \'/includes/fn/<module>\') before the line that names it, outside the branches it does not stand in');
-}
-
-// The product as it is, with one line of functions.php taken out.
-function test_a_line_taken_out_of_functions_php_is_seen()
-{
-	$module = 'includes/fn/update.php';
-
-	pg_assert_true(isset(file_loads_reach('functions.php')[$module]), 'functions.php loads it');
-
-	file_loads_take_out('functions.php', $module);
-	list(, $missing) = file_loads_missing(array($module => true));
-	file_loads_take_out('functions.php');
-
-	pg_assert_true(count($missing) > 50, 'its callers are named: ' . count($missing));
-	pg_assert_true(isset(file_loads_reach('functions.php')[$module]), 'the line is back');
+	foreach (functions_manifest_load_test_known() as $place) {
+		pg_assert_true(!isset($out['includes/fn/' . substr($place, strpos($place, ' -> ') + 4)]), $place . ': a module taken out has no place read and found right');
+	}
 }
 
 // Every way of naming, from a file functions.php loads and from one beside it.
@@ -354,28 +302,94 @@ function test_a_load_in_a_branch_counts_where_the_same_is_asked()
 }
 
 // What a called function loads is there for the lines after it, unless it may
-// have returned before that: only the strict reading asks.
+// have returned before that.
 function test_a_load_after_a_return_is_not_there_for_the_caller()
 {
-	$product = function ($loader, $strict) {
-		$files = array(
+	$product = function ($loader) {
+		return functions_manifest_load_test_product(array(
 			'init.php' => 'require_once(PG_FUNCTIONS_DIR . "/functions.php");',
 			'functions.php' => 'function pg_kept_work() { pg_kept_told(); pg_apart_door(); } ' . $loader,
 			'includes/fn/pg_apart.php' => 'function pg_apart_door() {}',
 			'pg_screen.php' => 'include("init.php"); pg_kept_work();',
-		);
-
-		return functions_manifest_load_test_product($files, 'includes/fn/pg_apart.php', $strict);
+		), 'includes/fn/pg_apart.php');
 	};
 	$load = 'require_once(PG_FUNCTIONS_DIR . "/includes/fn/pg_apart.php"); }';
 	$says = array('functions.php pg_kept_work() names pg_apart_door of pg_apart.php');
-	$returns = 'function pg_kept_told() { if ($GLOBALS["other"]) { return; } ' . $load;
 
-	pg_assert_same(array(), $product($returns, false), 'the plain reading counts it');
-	pg_assert_same($says, $product($returns, true), 'the strict one does not');
-	pg_assert_same(array(), $product('function pg_kept_told() { ' . $load, true), 'a load at once');
-	pg_assert_same(array(), $product('function pg_kept_told() { $one = function () { return 1; }; ' . $load, true), 'what an inner function returns');
-	pg_assert_same(array(), $product('function pg_kept_told() { static $ran = false; if ($ran) { return; } $ran = true; ' . $load, true), 'a loader that ran before');
+	pg_assert_same($says, $product('function pg_kept_told() { if ($GLOBALS["other"]) { return; } ' . $load), 'a return before it');
+	pg_assert_same(array(), $product('function pg_kept_told() { ' . $load), 'a load at once');
+	pg_assert_same(array(), $product('function pg_kept_told() { $one = function () { return 1; }; ' . $load), 'what an inner function returns');
+	pg_assert_same(array(), $product('function pg_kept_told() { static $ran = false; if ($ran) { return; } $ran = true; ' . $load), 'a loader that ran before');
+}
+
+// A question that loads before it says yes: "is the ERP on". What stands
+// after it has the file only where the answer was asked and was a yes.
+function test_a_loader_behind_a_question_counts_where_it_said_yes()
+{
+	$product = function ($work, $asked = null) {
+		return functions_manifest_load_test_product(array(
+			'init.php' => 'require_once(PG_FUNCTIONS_DIR . "/functions.php");',
+			'functions.php' => $asked ?? 'function pg_apart_on() { if (!defined("PG_ON")) { return false; } require_once(PG_FUNCTIONS_DIR . "/includes/erp/pg_apart.php"); return pg_kept_other(); } function pg_kept_other() { return true; }',
+			'includes/erp/pg_apart.php' => 'function pg_apart_door() {}',
+			'pg_screen.php' => 'include("init.php"); function pg_work($one, $rows) { ' . $work . ' } pg_work(1, array());',
+		), 'includes/erp/pg_apart.php');
+	};
+	$says = array('pg_screen.php pg_work() names pg_apart_door of pg_apart.php');
+	$right = array(
+		'in its if' => 'if ($one && pg_apart_on()) { pg_apart_door(); }',
+		'after leaving' => 'if (!pg_apart_on()) { return; } pg_apart_door();',
+		'after leaving for either' => 'if (!$one || !pg_apart_on()) { return 1; } pg_apart_door();',
+		'in the line' => '$told = pg_apart_on() && pg_apart_door();',
+		'after an or' => '$told = !pg_apart_on() || pg_apart_door();',
+		'held in a variable' => '$on = pg_apart_on(); if ($on) { pg_apart_door(); }',
+		'held, and left without' => '$on = $one ? pg_apart_on() : null; if ($on === null) { return; } pg_apart_door();',
+		'in the else' => 'if (!pg_apart_on()) { $one = 2; } else { pg_apart_door(); }',
+		'a guard' => 'if (!function_exists("pg_apart_door")) { return; } pg_apart_door();',
+	);
+	$wrong = array(
+		'asked and not heard' => 'pg_apart_on(); pg_apart_door();',
+		'in the other branch' => 'if (pg_apart_on()) { $one = 2; } else { pg_apart_door(); }',
+		'either of two' => 'if ($one || pg_apart_on()) { pg_apart_door(); }',
+		'left for both only' => 'if (!$one && !pg_apart_on()) { return; } pg_apart_door();',
+		'not left' => 'if (!pg_apart_on()) { $one = 2; } pg_apart_door();',
+		'held and not asked' => '$on = pg_apart_on(); pg_apart_door();',
+		'before it is asked' => 'pg_apart_door(); if (!pg_apart_on()) { return; }',
+		'a list that is asked instead' => 'if ($rows) { pg_apart_door(); }',
+	);
+
+	foreach ($right as $name => $work) {
+		pg_assert_same(array(), $product($work), $name);
+	}
+
+	foreach ($wrong as $name => $work) {
+		pg_assert_same($says, $product($work), $name);
+	}
+
+	pg_assert_same($says, $product('if (pg_apart_on()) { pg_apart_door(); }', 'function pg_apart_on() { if (defined("PG_ON")) { return true; } require_once(PG_FUNCTIONS_DIR . "/includes/erp/pg_apart.php"); return true; }'), 'a yes before its load');
+	pg_assert_same(array(), $product('if (pg_apart_on()) { pg_apart_door(); }', 'function pg_apart_on() { static $on = null; if ($on === null) { $on = defined("PG_ON"); if ($on) { require_once(PG_FUNCTIONS_DIR . "/includes/erp/pg_apart.php"); } } return $on; }'), 'an answer kept in a static');
+	pg_assert_same(array(), $product('if (pg_apart_on()) { pg_apart_door(); }', 'function pg_apart_on() { if (defined("PG_ON")) { require_once(PG_FUNCTIONS_DIR . "/includes/erp/pg_apart.php"); } else { require_once(PG_FUNCTIONS_DIR . "/includes/erp/pg_apart.php"); } return true; }'), 'both branches load it');
+}
+
+// A caller nobody expects: one of two lacks the file, whatever the other has.
+function test_a_function_is_read_from_every_place_that_calls_it()
+{
+	$product = function ($second) {
+		return functions_manifest_load_test_product(array(
+			'init.php' => 'require_once(PG_FUNCTIONS_DIR . "/functions.php");',
+			'functions.php' => 'function pg_kept_work() { pg_apart_door(); } function pg_kept_table() { return array("one" => array("handler" => "pg_kept_work")); }',
+			'includes/erp/pg_apart.php' => 'function pg_apart_door() {}',
+			'pg_screen.php' => 'include("init.php"); require_once(PG_FUNCTIONS_DIR . "/includes/erp/pg_apart.php"); pg_kept_work();',
+			'pg_other.php' => 'include("init.php"); ' . $second,
+		), 'includes/erp/pg_apart.php');
+	};
+	$says = array('functions.php pg_kept_work() names pg_apart_door of pg_apart.php');
+
+	pg_assert_same(array(), $product(''), 'the one that has it');
+	pg_assert_same($says, $product('pg_kept_work();'), 'a call');
+	pg_assert_same($says, $product('call_user_func("pg_kept_work");'), 'a call by its name');
+	pg_assert_same($says, $product('pg_kept_table();'), 'a name in a table');
+	pg_assert_same(array(), $product('$kind = array("pg_kept_work", "other"); if ($kind === "pg_kept_work") {}'), 'a mere word');
+	pg_assert_same($says, $product('pg_kept_work(); require_once(PG_FUNCTIONS_DIR . "/includes/erp/pg_apart.php");'), 'loaded after the call');
 }
 
 // A driver is loaded by the name in a list, with nothing of the module beside

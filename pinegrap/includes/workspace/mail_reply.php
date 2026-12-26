@@ -892,6 +892,7 @@ function ws_mail_answer_form($viewer, $conversation_id)
     $conversation = $target['conversation'];
     $box = $target['box'];
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_request_address.php');
     return array(
         'ok'     => true,
         'error'  => '',

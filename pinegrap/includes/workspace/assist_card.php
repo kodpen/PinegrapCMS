@@ -717,6 +717,7 @@ function ws_assist_card_html($card)
 
     // The pictures and designs it made (assist_making.php).
     if (!empty($card['made'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
         $html .= ws_assist_made_html($card['made'], (string) ($card['base'] ?? ''));
     }
 
@@ -927,6 +928,10 @@ function ws_assist_cards_map($viewer, $ids, $changes)
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
             $made[(int) $job['id']] = json_decode((string) $job['config'], true);
         }
+    }
+
+    if ($made) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
     }
 
     $made = $made ? ws_assist_made_rows($viewer, $made) : array();

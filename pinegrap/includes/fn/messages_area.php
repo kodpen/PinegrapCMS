@@ -414,6 +414,7 @@ function pg_messages_place_rows($heading, $rows)
         $tone = !empty($row['tone']) ? (string) $row['tone'] : 'gray';
         $text = isset($row['text']) ? (string) $row['text'] : '';
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/file_access_ended.php');
         $html .= '<div class="pg-list-row">'
             . '<span class="pg-icon-tile pg-tone-' . h($tone) . '" aria-hidden="true"><span class="bi ' . h($icon) . '"></span></span>'
             . '<div class="pg-list-row-main">'

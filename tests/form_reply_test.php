@@ -688,7 +688,7 @@ function ws_mail_message_write($channel, $parent, $item, $body, $file, $name, $n
 function ws_mail_notice_answered($conversation) {}
 function ws_message_touch($id) {}
 $source = file_get_contents($pg_dir . '/includes/fn/form_reply.php');
-eval('?>' . str_replace('mysqli_insert_id(db::$con)', 'mysqli_insert_id_stub()', $source));
+eval('?>' . str_replace(array('mysqli_insert_id(db::$con)', "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');"), array('mysqli_insert_id_stub()', ''), $source));
 $request = array('conversation' => array('id' => 4, 'box_id' => 2, 'channel_id' => 3, 'message_id' => 9), 'box' => null, 'reply_to' => '');
 $thread = array('message_id' => 'pg.f1.a@example.co.uk', 'answered' => null, 'headers' => array());
 $out = array('id' => pg_form_reply_request_write($request, $thread, 5, 'a@example.com', 'Re: Contact [#T4]', 'Hello'));

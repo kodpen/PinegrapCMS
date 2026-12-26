@@ -159,21 +159,38 @@ function test_every_widget_family_asked_for_is_in_the_list()
 	pg_assert_same(array(), array_keys(array_diff_key($families, $asked)), 'and each of the list is asked for');
 }
 
-// With their files out of functions.php the design templates would still find
-// what they name: the one place that reads a template loads it.
+// The one place that reads a template loads the family 'template' first, and
+// that family has every widget file the templates name.
 function test_the_design_templates_have_their_widget_files()
 {
-	$out = array_fill_keys(widget_load_test_families()['template'], true);
+	$families = widget_load_test_families();
+	$family = array_fill_keys($families['template'], true);
+	$homes = array();
+	$seen = 0;
+	$missing = array();
 
-	foreach ($out as $file => $true) {
-		file_loads_take_out('functions.php', $file);
+	foreach ($families as $files) {
+		foreach ($files as $file) {
+			$homes += array_fill_keys(array_keys(file_loads_file($file)['declared']), $file);
+		}
 	}
 
-	file_loads_strict(true);
-	list($seen, $missing) = file_loads_missing($out);
-	file_loads_take_out('functions.php');
-	file_loads_strict(false);
+	foreach (file_loads_files() as $file) {
+		foreach ((strpos($file, 'includes/design_templates/') === 0) ? file_loads_file($file)['names'] : array() as $names) {
+			foreach ($names as $named) {
+				$home = $homes[$named[0]] ?? null;
+				$seen += ($home !== null) ? 1 : 0;
 
+				if (($home !== null) && !isset($family[$home])) {
+					$missing[] = $file . ' names ' . $named[0] . ' of ' . basename($home);
+				}
+			}
+		}
+	}
+
+	$door = array_column(file_loads_file('includes/fn/designer.php')['names']['_pg_tpl_include'] ?? array(), 0);
+
+	pg_assert_true(in_array('pg_widget_load:template', $door, true), '_pg_tpl_include() loads the family');
 	pg_assert_true($seen > 100, 'the templates are among the callers: ' . $seen);
-	pg_assert_same(array(), array_values(preg_grep('~^includes/design_templates/~', $missing)), 'pg_widget_load(\'template\') brings all they name');
+	pg_assert_same(array(), array_values(array_unique($missing)), 'pg_widget_load(\'template\') brings all they name');
 }

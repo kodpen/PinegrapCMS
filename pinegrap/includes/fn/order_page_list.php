@@ -378,6 +378,8 @@ function pg_order_page_list_filter(array $state, $user)
     }
 
     if ($filter['profit_on']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_profit_view.php');
         $filter['type'] .= ' ' . erp_order_profit_filter_sql((string) ($state['profit'] ?? ''));
     }
 
@@ -783,6 +785,11 @@ function pg_order_page_list_rows(array $records, array $filter, array $quick_edi
 {
     $ids = array_column($records, 'id');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+    if ($filter['profit_on']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_profit_view.php');
+    }
+
     $context = array(
         'proofs' => pg_order_proofs_waiting($ids),
         'cart_totals' => pg_order_list_cart_totals($records),
@@ -885,6 +892,9 @@ function pg_order_page_list_row(array $row, array $context)
     }
 
     if ($context['profit_on']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_profit_view.php');
+
         // The profit is counted in the base currency whatever the order's.
         $cells['profit'] = pg_list_cell(erp_order_profit_list_cell($context['profits'][$id] ?? null));
 

@@ -58,6 +58,10 @@ function pg_return_goods_figures($from, $costs, $where = '', $to = 0)
         . (((int) $to > 0) ? ' AND (order_returns.received_at <= ' . (int) $to . ')' : '')
         . (($where !== '') ? ' AND (' . $where . ')' : '');
     $live = "(products.inventory = '1')" . pg_catalog_bin_live_sql('products') . ($sets ? " AND (products.bundle <> '1')" : '');
+    if ($costs) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+    }
+
     $costs = $costs && erp_stock_ready();
     $cost = $costs ? 'COALESCE(' . pg_stock_cost_sql('avg_cost', 'erp_product_costs') . ', 0)' : '0';
     $cost_join = $costs ? " LEFT JOIN erp_product_costs ON erp_product_costs.product_id = products.id" : '';
@@ -150,6 +154,10 @@ function pg_return_goods_not_back($from, $costs, $where = '', $to = 0)
     }
 
     $sets = pg_bundles_ready();
+    if ($costs) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+    }
+
     $cost = ($costs && erp_stock_ready()) ? 'COALESCE(' . pg_stock_cost_sql('avg_cost', 'erp_product_costs') . ', 0)' : '0';
     $join = ($cost !== '0') ? " LEFT JOIN erp_product_costs ON erp_product_costs.product_id = products.id" : '';
     $head = "SELECT order_returns.id AS return_id, order_returns.order_id, order_returns.refunded_at AS received_at, products.id AS product_id, ";

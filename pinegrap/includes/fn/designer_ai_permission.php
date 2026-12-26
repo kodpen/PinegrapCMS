@@ -189,6 +189,8 @@ function pg_design_ai_model_agents($viewer = null)
  */
 function pg_design_ai_model_entry($agent, $row, $app, $viewer = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
     $lacking = $app ? pg_design_ai_lacking(ws_claude_scopes_of($app['scopes'])) : array();
     $problem = '';
 

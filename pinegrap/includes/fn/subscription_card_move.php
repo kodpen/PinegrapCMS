@@ -256,6 +256,7 @@ function pg_subscription_card_service_takes($driver, $currency)
     $listed = pg_payment_driver_currencies($driver);
 
     if ((string) $driver === 'iyzico') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/payments/iyzico.php');
         $money = pg_payment_iyzico_renewal_money(100, $currency, pg_payment_iyzico_settings(true));
         $currency = ($money === null) ? '' : $money[1];
     }

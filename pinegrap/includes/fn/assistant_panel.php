@@ -347,6 +347,10 @@ function pg_assistant_panel_assistants($assistants)
 
     foreach (ws_talk_assistants() as $key) {
         if (isset($assistants[$key])) {
+            if (ws_talk_model_id($key)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test.php');
+            }
+
             $out[] = array(
                 'key'    => $key,
                 'name'   => ws_talk_assistant_name($key),

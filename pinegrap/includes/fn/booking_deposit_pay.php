@@ -301,6 +301,7 @@ function pg_booking_pay_keep_hold($booking_id, $now)
             return ($result && ((mysqli_affected_rows(db::$con) === 1)
                 || ((int) db_value("SELECT COUNT(*) FROM bookings WHERE id = '" . (int) $booking_id . "' AND status = 'held' AND hold_until = '" . $until . "'") === 1))) ? 'ok' : 'changed';
         }, function ($write) use ($booking_id, $row, $now) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resource_take.php');
             return pg_booking_resource_write(pg_booking_resource_claim_own($booking_id, $now, (int) $row['hold_until'] >= (int) $now), $write);
         }) === 'ok';
     }

@@ -489,6 +489,7 @@ function _pg_privacy_erase_apply_ws_assist_items($where, array $fields, array $s
 
     // Once every title is written: a job that ends tells them all.
     foreach ($workspace ? $jobs : array() as $job) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
         ws_assist_card_touch($job);
         ws_assist_job_settle($job);
     }
@@ -583,6 +584,7 @@ function _pg_privacy_ws_change_write(array $row, array $new, array $ids, array $
         return;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     ws_message_touch((int) $row['message_id']);
 
     if ($aside) {
@@ -607,6 +609,8 @@ function _pg_privacy_ws_decisions_write(array $row, array $ids, $whole)
         WHERE (id = '" . (int) $row['decision_message_id'] . "' OR (parent_id > 0 AND parent_id = '" . (int) $row['message_id'] . "'))
             AND kind = 'decision' AND locked = 1 AND deleted_at = 0
         ORDER BY id");
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
     // A kind the site turned off since is still named.
     $types = ws_change_types() + array('erp_account' => array('label' => lang('Current account'), 'tag' => 'erp_account', 'fields' => array()));
 
@@ -649,6 +653,7 @@ function _pg_privacy_ws_message_write(array $message, $body)
     $id = (int) $message['id'];
 
     db("UPDATE ws_messages SET body = '" . e($body) . "' WHERE id = '" . $id . "'");
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     ws_refs_store('message', $id, (int) $message['channel_id'], ws_tokens($body));
     ws_highlights_remap(array('id' => 0), $message, (string) $message['body'], $body);
     ws_message_touch($id);

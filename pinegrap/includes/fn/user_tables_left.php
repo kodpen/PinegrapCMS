@@ -341,6 +341,7 @@ function pg_user_tables_refusal(array $answer, array $tables)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_takeover.php');
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     return ws_wtable_take_room($answer['to'], count($answer['hand_over'])) ? '' : lang('The new owner has no room for that many tables. Choose somebody else.');
 }
 
@@ -397,6 +398,7 @@ function pg_user_tables_delete(array $answer, array $tables, $log_as, $owner_id 
     foreach ($answer['delete'] as $id) {
         $table = $tables[$id];
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
         if ((($owner_id !== null) && ((int) $owner_id !== $table['user_id']))
             || ((int) db_value("SELECT COUNT(*) FROM ws_wtables WHERE id = '" . (int) $id . "' AND " . ws_wtable_own_sql($table['user_id'])) !== 1)) {
             continue;

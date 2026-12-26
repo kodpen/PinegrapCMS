@@ -1323,6 +1323,7 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     // rules build too: it looks through the whole trail.
     $trail = _pg_privacy_erase_erp_audit_changes($scope, lang('Deleted customer'));
     $scope['erp_audit_ids'] = array_keys($trail['changes']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_copied_texts.php');
     $scope = pg_privacy_copied_scope($scope, $found, $trail);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_imports.php');
     $scope = pg_privacy_import_scope($scope);

@@ -1560,6 +1560,7 @@ function ws_customer_sales_quote_rows($identity, $limit)
     $rows = array();
 
     foreach ($ids as $account_id) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
         $count += erp_quote_open_count($account_id);
         $rows = array_merge($rows, erp_quote_rows(array('state' => 'open', 'account_id' => $account_id, 'limit' => $limit)));
     }

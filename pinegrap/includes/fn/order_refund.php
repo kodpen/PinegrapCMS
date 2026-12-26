@@ -160,6 +160,11 @@ function pg_order_refund_plan($order_id, array $ask)
         // Worked out here, never taken from the caller, by the function the
         // return invoice uses, on the lines as they stand now.
         $plan['source'] = pg_order_refund_source($order_id, (array) ($ask['user'] ?? array()));
+        if (is_array($plan['source'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
+        }
+
         $plan['by_lines'] = is_array($plan['source'])
             ? erp_order_refund_amount($plan['source'], $ask['quantities'])
             : array('error' => lang('Order not found.'));
@@ -366,6 +371,8 @@ function pg_order_refund_book(array $plan, $reference, array $how, $log_user = '
         $quantities = (array) $plan['by_lines']['quantities'];
         $points_lines = $plan['units'];
         $points = $stays ? pg_credit_points_lines_refunded($order_id, $points_lines) : array('total' => 0);
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
         $note = trim(trim(pg_credit_points_marker($points['total']) . ' ' . pg_order_refund_cards_marker($plan['cards'] ?? array())) . ' '
             . ((($plan['source']['source'] ?? '') === 'order')
                 ? erp_order_refund_lines_note($quantities)

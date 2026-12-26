@@ -1546,6 +1546,7 @@ function pg_whatsapp_queue_run($limit = 10, $seconds = 15)
                 // file (includes/fn/whatsapp_reply.php); everything else a
                 // template.
                 $type = (is_array($payload) && isset($payload['type']) && is_string($payload['type'])) ? $payload['type'] : '';
+                require_once(PG_FUNCTIONS_DIR . '/includes/whatsapp/cloud_api.php');
 
                 if ($type === 'text') {
                     $send = pg_whatsapp_cloud_send_text($app, $row['recipient'], (string) ($payload['text'] ?? ''));

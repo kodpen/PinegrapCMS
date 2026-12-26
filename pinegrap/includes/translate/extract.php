@@ -985,6 +985,7 @@ function pg_tr_uses_prune($page_ids)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/translate/calendar_events.php');
     return $removed + pg_tr_product_pictures_prune() + pg_tr_calendar_events_prune($page_ids);
 }
 
@@ -1004,6 +1005,7 @@ function pg_tr_extract_group($group)
         case 'services':
             return pg_tr_extract_named_rows('booking_service');
         case 'events':
+            require_once(PG_FUNCTIONS_DIR . '/includes/translate/calendar_events.php');
             return pg_tr_extract_calendar_events();
         case 'shipping':
             return pg_tr_extract_named_rows('shipping_method');

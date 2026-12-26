@@ -1187,6 +1187,10 @@ if (((string) $invoice['direction'] === 'sales')
         ? ' <span class="badge theme-warning">' . h((string) $edoc_environment['label']) . '</span>'
         : '';
     $empty = '<span class="fg-secondary">&mdash;</span>';
+    if ($edoc_carrier === 'parasut') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/parasut.php');
+    }
+
     $edoc_left_text = ($edoc_carrier === 'parasut')
         ? erp_edoc_parasut_left_text((int) $invoice['grand_total'], erp_edoc_parasut_invoice_left($invoice, $lines), (string) $invoice['currency'])
         : '';

@@ -382,6 +382,7 @@ function pg_payment_return_hold($type_value, $mode)
     if ($express) {
         $order_id = pg_payment_express_return_order_id($shop, $token);
     } elseif ($key === 'iyzico') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/payments/iyzico.php');
         $row = pg_payment_iyzico_threeds_find((string) $_POST['conversationId']);
         $order_id = is_array($row) ? (int) $row['order_id'] : 0;
 

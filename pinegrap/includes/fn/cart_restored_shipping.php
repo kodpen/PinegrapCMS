@@ -248,6 +248,7 @@ function pg_cart_shipping_change($ship_to, $problem, $product_ids)
         $change['method'] = (string) db_value("SELECT name FROM shipping_methods WHERE id = '" . (int) $ship_to['shipping_method_id'] . "'");
 
         if (!in_array((string) $ship_to['arrival_date'], array('', '0000-00-00'), true)) {
+            require_once(PG_FUNCTIONS_DIR . '/shipping.php');
             $check = check_shipping_method(array('shipping_method_id' => $ship_to['shipping_method_id'], 'ship_to_id' => $ship_to['id'],
                 'address_1' => $ship_to['address_1'], 'state' => $ship_to['state'], 'zip_code' => $ship_to['zip_code'],
                 'country' => $ship_to['country'], 'arrival_date' => ''));

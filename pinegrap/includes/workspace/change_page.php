@@ -426,6 +426,7 @@ function ws_page_reach_after($viewer, $record, $values)
     $page_id = (int) $record['page_id'];
 
     if (array_key_exists('folder_id', $values)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/forms/page_form.php');
         $write = pg_page_form_folder_write((int) $values['folder_id'], (int) $record['page_folder'], (int) pg_page_draft_folder_id(false));
 
         if ($write['draft_folder'] !== null) {

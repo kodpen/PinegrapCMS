@@ -2177,6 +2177,7 @@ function pg_backup_s3_fetch(array $row)
     }
 
     if (!$moved) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
         $full = pg_backup_full_disk_text($size, lang('The archive was not brought to this server.'));
         $error = ($full !== '') ? $full : lang('The data/temp or data/backups folder cannot be written.');
     }

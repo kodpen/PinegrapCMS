@@ -836,6 +836,8 @@ function ws_ai_agenda_form_write($viewer, $action, $record, $values)
             return array('ok' => false, 'error' => lang('The submission could not be deleted.'), 'id' => $id);
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_fee_delete.php');
+
         // Its unpaid fee order went with it; nobody asked for an e-mail.
         pg_form_fee_delete_results();
         ws_change_log(lang(array('string' => 'The submitted form ({var:1}) was deleted in the Workspace.', 'vars' => (string) $record['reference_code'])));

@@ -307,6 +307,7 @@ function pg_design_ai_work_tool($row, $name, $args, $result)
     if (is_array($result) && isset($result['looked'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_look_rounds.php');
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
         foreach (ws_look_lines_after((int) $row['id'], $result, time()) as $look) {
             $lines[] = array('kind' => 'talk', 'where' => '') + $look;
         }
@@ -721,6 +722,7 @@ function pg_design_ai_work_present($lines, $status = '')
                 break;
 
             case 'talk':
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
                 $row = ws_talk_work_rows(array($line))[0];
                 $what = $row['text'];
                 $result = (string) ($row['note'] ?? '');

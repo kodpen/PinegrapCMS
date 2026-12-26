@@ -68,4 +68,5 @@ if (!is_array($file)) {
     exit();
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/archive.php');
 erp_archive_send($file, 'invoice-' . (string) $invoice['full_number'] . '.pdf');

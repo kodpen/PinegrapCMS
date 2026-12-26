@@ -6102,6 +6102,9 @@ function pg_return_refund_plan($return)
                 $pieces[$item_id] = array_merge($pieces[$item_id] ?? array(), $own);
             }
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
             $value = erp_order_refund_value($source, $map, $back, $pieces);
 
             if ($value === null) {
@@ -6371,6 +6374,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
 
     $release = function () use ($lock, $payment_lock, $return, &$erp_lock) {
         if ($erp_lock === 1) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
             erp_order_invoice_lock((int) $return['order_id'], false);
         }
 
@@ -6814,6 +6818,10 @@ function pg_return_refund_book(array $c)
 
             return array('unclear' => true, 'attempt' => (int) $attempt['id']) + $fail(lang('The refund was made, but it could not be recorded.') . ' ' . pg_refund_attempt_held_text($plan['order'], $attempt), 'unclear');
         }
+    }
+
+    if ($erp_on) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     }
 
     if ($erp_on && !erp_tx_commit()) {

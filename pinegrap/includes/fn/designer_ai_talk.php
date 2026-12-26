@@ -242,6 +242,7 @@ function pg_design_ai_tab_lines($rows, $person_id, $here, $floor, $requests, $me
  */
 function pg_design_ai_tab_marks($channel_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     if (!ws_eras_ready()) {
         return array();
     }
@@ -272,6 +273,7 @@ function pg_design_ai_tab_extras($viewer, $rows, $answers)
         $lines[] = array('id' => (int) $id, 'mine' => false, 'quiet' => false);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     return array_column(ws_talk_extras($viewer, $rows, ws_changes_map($viewer, $answers), $lines), null, 'id');
 }
 
@@ -344,6 +346,7 @@ function pg_design_ai_tab_records($row, $viewer_id, $line = null)
     }));
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     $made = ws_ai_studio_made($row, $line, ws_talk_pieces_read((int) $viewer_id), ws_talk_work_file((int) $row['id']), time());
 
     return ($cards || !empty($line['feedback']) || $made)
@@ -366,6 +369,7 @@ function pg_design_ai_tab_words($viewer, $text, $refs = null, $limit = 0)
     $tag = '/ ?<[@#][a-z_]+:[0-9]{1,10}>/';
 
     if ($viewer && (($limit > 0) || preg_match($tag, $text))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
         $text = ws_ai_text($viewer, $text, $refs, $limit);
     }
 
@@ -459,6 +463,7 @@ function pg_design_ai_tab_pieces_text($counts)
 function pg_design_ai_tab_page($viewer, $talk, $page_id, $before = 0, $past = false)
 {
     $channel_id = (int) $talk['id'];
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     $floor = ws_channel_floor($channel_id);
     $rows = (array) db_items("SELECT id, sender_kind, sender_id, body, file_name, parent_id, asked_place, created_at FROM ws_messages
         WHERE channel_id = '" . $channel_id . "' AND deleted_at = 0 AND id " . ($past ? '<=' : '>') . " '" . $floor . "'"
@@ -578,6 +583,7 @@ function pg_design_ai_tab_plans($viewer, $agent)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     return ws_ai_own_plans_view($agent);
 }
 
@@ -597,6 +603,10 @@ function pg_design_ai_tab_plans($viewer, $agent)
 function pg_design_ai_tab_head($viewer, $talk, $agent, $page_id)
 {
     $here = pg_design_ai_tab_place($page_id);
+    if ($talk) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    }
+
     $floor = $talk ? ws_channel_floor((int) $talk['id']) : 0;
 
     return array(
@@ -654,6 +664,7 @@ function pg_design_ai_tab_act($user, $agent, $act)
         return array('ok' => false, 'error' => lang('Nothing was asked of this assistant yet.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     $done = ($act === 'new') ? ws_talk_new($viewer, $talk) : ws_talk_compress($viewer, $talk);
 
     return array('ok' => $done['ok'], 'error' => $done['error']);

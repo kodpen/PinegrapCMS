@@ -1133,6 +1133,10 @@ function ws_api_wtable_refused($result, $what)
         api_fail_validation(lang(array('string' => 'These cells were refused: {var:1}.', 'vars' => implode(', ', $parts))), 'cells.' . key($result['errors']));
     }
 
+    if (!empty($result['kinds'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_kinds.php');
+    }
+
     // Names that are no record kind, with the kinds there are, by their keys.
     api_fail_validation(ws_api_wtable_message($code) . (empty($result['kinds']) ? '' : ' ' . ws_wtable_kinds_refusal_text($result)), $field);
 }

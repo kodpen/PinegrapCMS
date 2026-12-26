@@ -11296,6 +11296,7 @@ function pg_design_template_install($template_id, $user, $opts = array())
         if (empty($w['starter'])) continue;
         $cfg  = json_decode((string)$w['system_region_config'], true);
         $kind = pg_sw_widget_kind($cfg);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_publish.php');
         $tree = ($kind !== '' && isset($starters[$kind]))
             ? _pg_tpl_clean_starter(pg_design_template_starter_add(pg_design_starter_for_store($starters[$kind]), isset($w['starter_add']) ? $w['starter_add'] : null), 'tpl_' . substr(md5(uniqid('', true)), 0, 6) . '_')
             : null;

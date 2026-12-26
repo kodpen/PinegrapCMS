@@ -934,6 +934,7 @@ function ws_mail_phone_reply_send($viewer, $conversation_id, $request, $files = 
         $send['sms'] = true;
     } elseif ($key !== '') {
         list($name, $language) = array_pad(explode('|', $key, 2), 2, '');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
         $template = pg_whatsapp_template_find($name, $language);
 
         if (!$template) {
@@ -944,6 +945,7 @@ function ws_mail_phone_reply_send($viewer, $conversation_id, $request, $files = 
 
         $values = $request['values'] ?? array();
         $values = is_string($values) ? json_decode($values, true) : $values;
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_reply.php');
         $filled = pg_whatsapp_reply_template_fill($template, is_array($values) ? $values : array());
 
         if (!$filled['ok']) {
@@ -985,6 +987,8 @@ function ws_mail_phone_reply_send($viewer, $conversation_id, $request, $files = 
         }
 
         $file = $picked['file'];
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_reply.php');
+
         // The row is checked with a stand-in id: the file is kept only once it may go.
         $checked = pg_whatsapp_reply_row($number, $text, array('window_ends' => $now + $target['seconds'],
             'file' => $file ? array('id' => 1, 'name' => $file['name'], 'type' => $file['type']) : null), $now);
@@ -1239,6 +1243,14 @@ function ws_mail_phone_reply_form($viewer, $conversation_id, $transport = 'whats
 
     if (!$target['ok']) {
         return array('ok' => false, 'error' => $target['error']);
+    }
+
+    if (!$sms) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_reply.php');
+    }
+
+    if ($sms) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_reply.php');
     }
 
     return array(

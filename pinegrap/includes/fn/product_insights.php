@@ -760,6 +760,10 @@ function pg_product_insights_margin($product_id, $window)
         return null;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_profit.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/profitability.php');
+
     $rows = array();
 
     foreach (array_chunk(array_map('intval', $order_ids), 500) as $chunk) {
@@ -838,6 +842,9 @@ function pg_product_insights_margin_fold($rows)
     if (($revenue === 0) || (($cost === 0) && ($state === 'incomplete'))) {
         return null;
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_profit.php');
 
     return array('margin' => erp_order_profit_margin($net, $revenue), 'state' => $state);
 }

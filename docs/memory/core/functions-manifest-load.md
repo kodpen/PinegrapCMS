@@ -5,18 +5,16 @@ description: What functions.php must load and what a caller loads itself: the te
 
 ## How is a module taken out of functions.php?
 - Remove its line in `functions.php` and add its name to `functions_manifest_load_test_out()` in `tests/functions_manifest_load_test.php`, the one place that names them.
-- Run `php tools/test.php functions_manifest_load`: it lists every function that names the module without having it. Each gets `require_once(PG_FUNCTIONS_DIR . '/includes/fn/<module>.php');` before that line, outside a branch the line does not stand in; a screen loads it once at its top.
+- Run `php tools/test.php functions_manifest_load`: it lists every function that names the module without having it (28 s). Each gets `require_once(PG_FUNCTIONS_DIR . '/includes/fn/<module>.php');` before that line, outside a branch the line does not stand in; a screen loads it once at its top.
 - In a function many requests run, load it only where it is needed: `pg_order_list_status_html()` loads `parasut.php` only for an order that has a Paraşüt invoice.
 - Then measure (`platform/request-memory-limit.md`) and set a ceiling in `tools/load_peaks.php` lower where its rule gives less; none goes up.
 - Taken out so far: `parasut.php` (0.7 MB in every load), the 15 office files (2.7 to 3 MB, `office-files-load.md`), the 14 picture files (2.8 to 3.1 MB, `picture-files-load.md`), eleven widget families (0.7 MB, `widget-files-load.md`).
 - A family that calls itself gets one loader function in a small module that stays in the list (`pg_office_load()`, `pg_picture_load()`; `pg_widget_load('<family>')` takes the family's name); the test follows it.
 
 ## What does the test say?
-- A module never in the list or taken out: a call, constant, class, a callback's name in a string or a `function_exists()` that has no load before it. A guard that finds nothing leaves its check out without an error: take it out and load the file.
-- For a module taken out, a called function that may return before its load leaves nothing loaded (`file_loads_strict()`); for the others it still counts as loading.
-- For a module taken out the load has to stand on the same way; for the others too, or under an `if` the call asks again (`function-file-every-path.md`).
-- `functions_manifest_load_test_known()` holds the places read and found right, with the reason. A line there that is loaded now fails too: take it off.
-- A driver loaded by a name put together (`includes/erp/edoc/parasut.php`) counts as having nothing but its own loads.
+- Every file outside the general load, taken out or never in it: a call, constant, class or a callback's name in a string that has no load before it on some path (`function-file-reader.md`).
+- Of a module of `includes/fn/` a `function_exists()` too: a guard that finds nothing leaves its check out without an error. Take the guard out and load the file. Of the ERP, the Workspace or the API it asks whether the module is there, and may stand.
+- `functions_manifest_load_test_known()` holds the places read and found right, with the reason. It takes no new line, and a line there that is loaded now fails too. A module taken out has none.
 
 ## What does it not see?
 - A name put together at run time from parts without a shared beginning, a name kept in the database, and code in `data/`, `vendor/` or a site's own files.

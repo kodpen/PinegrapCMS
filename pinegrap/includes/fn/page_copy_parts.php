@@ -488,6 +488,7 @@ function pg_page_copy_region_texts($from_page_id, $to_page_id, $user_id, $keywor
 {
     foreach ((array) db_items("SELECT pregion_content, pregion_order, collection FROM pregion WHERE pregion_page = '" . (int) $from_page_id . "' ORDER BY pregion_order") as $region) {
         if ($keywords) {
+            require_once(PG_FUNCTIONS_DIR . '/find_replace.php');
             $region['pregion_content'] = find_replace(array(
                 'content' => $region['pregion_content'],
                 'keywords' => $keywords));

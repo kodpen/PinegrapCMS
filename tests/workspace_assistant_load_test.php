@@ -45,35 +45,6 @@ function test_the_assistants_files_are_not_in_the_general_load()
 	pg_assert_true(isset($apart['includes/fn/image_draw.php']), 'the drawing engine is loaded by what draws');
 }
 
-function test_what_names_the_assistants_files_loads_them_first()
-{
-	$apart = workspace_assistant_load_test_apart();
-
-	// What each has loaded before it calls the other, or asks for itself.
-	$loads_for = array(
-		'pg_image_draw_film_frame'     => 'includes/fn/picture_motion.php',
-		'pg_image_draw_film_clip'      => 'includes/fn/picture_motion.php',
-		'pg_site_photos_find'          => 'includes/workspace/canvas_photos.php',
-		'pg_site_photos_file'          => 'includes/workspace/canvas_photos.php',
-		'pg_design_ai_photo_filled'    => 'includes/workspace/canvas_photos.php',
-		'pg_design_ai_photo_ready'     => 'includes/workspace/canvas_photos.php',
-		'ws_canvas_ai_photo_load'      => 'includes/workspace/canvas_photos.php',
-		'ws_canvas_ai_photo_page_max'  => 'includes/workspace/canvas_photos.php',
-		'ws_canvas_ai_photo_find_all'  => 'includes/workspace/canvas_photos.php',
-		'ws_canvas_ai_photo_step'      => 'includes/workspace/canvas_photos.php',
-		'ws_canvas_ai_photo_pictures'  => 'includes/workspace/canvas_photos.php',
-		'ws_canvas_ai_photo_search'    => 'includes/workspace/canvas_photos.php',
-	);
-	$groups = array(
-		'includes/workspace/ai_kind_files.php' => file_loads_reach('includes/workspace/ai_kind_files.php'),
-		'includes/workspace/ai_tool_files.php' => file_loads_reach('includes/workspace/ai_tool_files.php'),
-	);
-	list($seen, $missing) = file_loads_missing($apart, $loads_for, $groups);
-
-	pg_assert_true($seen > 200, 'the callers are found: ' . $seen);
-	pg_assert_same(array(), $missing, 'every caller loads the file before it names it');
-}
-
 // ws_change_write() puts the writer's name together, so no search of names
 // finds that call.
 function test_every_kinds_writer_is_loaded_where_it_is_called()
