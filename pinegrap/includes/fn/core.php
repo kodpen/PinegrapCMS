@@ -3753,6 +3753,147 @@ function get_relative_time($properties)
         return '<time datetime="' . $datetime . '" title="' . h($title) . '">' . $relative_time . '</time>';
     }
 }
+
+/**
+ * The English month and day names date() writes => the names in the language
+ * lang() speaks now, for strtr(). An export writes a date on every line, so the
+ * map of the software language is kept for the request; that of a page or a held
+ * language is made each time.
+ *
+ * @param bool $long whether the date takes the long month names
+ * @return array
+ */
+function pg_date_names($long)
+{
+    static $kept = array();
+
+    $key = (pg_lang_frontend_language() === '') ? pg_software_language_spoken() . ($long ? '|long' : '|short') : '';
+
+    if (($key !== '') && isset($kept[$key])) {
+        return $kept[$key];
+    }
+
+    $search = array(
+        'January',
+        'February',
+        'March',
+        'April',
+        'May',
+        'June',
+        'July',
+        'August',
+        'September',
+        'October',
+        'November',
+        'December',
+        'Sunday',
+        'Monday',
+        'Tuesday',
+        'Wednesday',
+        'Thursday',
+        'Friday',
+        'Saturday',
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'May',
+        'Jun',
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec',
+        'Sat',
+        'Su',
+        'Mo',
+        'Tu',
+        'We',
+        'Th',
+        'Fr',
+        'Sa',
+        'Sun',
+        'Mon',
+        'Tue',
+        'Wed',
+        'Thu',
+        'Fri',
+    );
+    $replace = array(
+        lang('January'),
+        lang('February'),
+        lang('March'),
+        lang('April'),
+        lang('May'),
+        lang('June'),
+        lang('July'),
+        lang('August'),
+        lang('September'),
+        lang('October'),
+        lang('November'),
+        lang('December'),
+        lang('Sunday'),
+        lang('Monday'),
+        lang('Tuesday'),
+        lang('Wednesday'),
+        lang('Thursday'),
+        lang('Friday'),
+        lang('Saturday'),
+        lang('Jan'),
+        lang('Feb'),
+        lang('Mar'),
+        lang('Apr'),
+        lang('May'),
+        lang('Jun'),
+        lang('Jul'),
+        lang('Aug'),
+        lang('Sep'),
+        lang('Oct'),
+        lang('Nov'),
+        lang('Dec'),
+        lang('Sat'),
+        lang('Su'),
+        lang('Mo'),
+        lang('Tu'),
+        lang('We'),
+        lang('Th'),
+        lang('Fr'),
+        lang('Sa'),
+        lang('Sun'),
+        lang('Mon'),
+        lang('Tue'),
+        lang('Wed'),
+        lang('Thu'),
+        lang('Fri'),
+
+    );
+    // strtr(), not str_replace().
+    //
+    // str_replace() with two arrays walks the pairs one after another over the
+    // result of the last one, so a short name eats a long one and a finished
+    // translation gets translated again. Both happened here: 'Mo' ran before
+    // 'Mon', turning "Mon" into "Pt" plus a stray "n" -> "Ptn"; 'Sa' then found
+    // the "Sa" inside "Salı" and made it "Ctlı"; and 'May' matched the "May" it
+    // had just written into "Mayıs", giving "Mayısıs".
+    //
+    // strtr() with one map takes the longest key that fits at each position and
+    // never looks at what it has written, which is exactly the rule a name
+    // table needs.
+    $names = array_combine($search, $replace);
+    // 'May' is in both halves of the table; a short date ('M') takes the
+    // short name, a long one ('F') the long name.
+    if (!$long) {
+        $names = array_merge($names, pg_short_month_names());
+    }
+
+    if ($key !== '') {
+        $kept[$key] = $names;
+    }
+
+    return $names;
+}
+
 // Create function that will allow us to get an absolute time (e.g. Mon Feb 3 2020 12:00 PM CST).
 // Properties:
 // timestamp: The Unix timestamp for the absolute time.
@@ -3875,120 +4016,7 @@ function get_absolute_time($properties)
         }
     }
 
-    $search = array(
-        'January',
-        'February',
-        'March',
-        'April',
-        'May',
-        'June',
-        'July',
-        'August',
-        'September',
-        'October',
-        'November',
-        'December',
-        'Sunday',
-        'Monday',
-        'Tuesday',
-        'Wednesday',
-        'Thursday',
-        'Friday',
-        'Saturday',
-        'Jan',
-        'Feb',
-        'Mar',
-        'Apr',
-        'May',
-        'Jun',
-        'Jul',
-        'Aug',
-        'Sep',
-        'Oct',
-        'Nov',
-        'Dec',
-        'Sat',
-        'Su',
-        'Mo',
-        'Tu',
-        'We',
-        'Th',
-        'Fr',
-        'Sa',
-        'Sun',
-        'Mon',
-        'Tue',
-        'Wed',
-        'Thu',
-        'Fri',
-    );
-    $replace = array(
-        lang('January'),
-        lang('February'),
-        lang('March'),
-        lang('April'),
-        lang('May'),
-        lang('June'),
-        lang('July'),
-        lang('August'),
-        lang('September'),
-        lang('October'),
-        lang('November'),
-        lang('December'),
-        lang('Sunday'),
-        lang('Monday'),
-        lang('Tuesday'),
-        lang('Wednesday'),
-        lang('Thursday'),
-        lang('Friday'),
-        lang('Saturday'),
-        lang('Jan'),
-        lang('Feb'),
-        lang('Mar'),
-        lang('Apr'),
-        lang('May'),
-        lang('Jun'),
-        lang('Jul'),
-        lang('Aug'),
-        lang('Sep'),
-        lang('Oct'),
-        lang('Nov'),
-        lang('Dec'),
-        lang('Sat'),
-        lang('Su'),
-        lang('Mo'),
-        lang('Tu'),
-        lang('We'),
-        lang('Th'),
-        lang('Fr'),
-        lang('Sa'),
-        lang('Sun'),
-        lang('Mon'),
-        lang('Tue'),
-        lang('Wed'),
-        lang('Thu'),
-        lang('Fri'),
-
-    );
-    // strtr(), not str_replace().
-    //
-    // str_replace() with two arrays walks the pairs one after another over the
-    // result of the last one, so a short name eats a long one and a finished
-    // translation gets translated again. Both happened here: 'Mo' ran before
-    // 'Mon', turning "Mon" into "Pt" plus a stray "n" -> "Ptn"; 'Sa' then found
-    // the "Sa" inside "Salı" and made it "Ctlı"; and 'May' matched the "May" it
-    // had just written into "Mayıs", giving "Mayısıs".
-    //
-    // strtr() with one map takes the longest key that fits at each position and
-    // never looks at what it has written, which is exactly the rule a name
-    // table needs.
-    $names = array_combine($search, $replace);
-    // 'May' is in both halves of the table; a short date ('M') takes the
-    // short name, a long one ('F') the long name.
-    if ($size != 'long') {
-        $names = array_merge($names, pg_short_month_names());
-    }
-    $absolute_time = strtr($absolute_time, $names);
+    $absolute_time = strtr($absolute_time, pg_date_names($size == 'long'));
 
     // The long date and time: the translated date, then the time, joined in
     // the language's words ("Saturday, 31 October 2026 at 16:12 +03"). The

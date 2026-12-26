@@ -875,7 +875,9 @@ function api_reports_vitals($params) {
 
 	$days = array();
 
-	foreach (pg_vitals_trend($window['first'], $window['last'], $device) as $day) {
+	$figures = pg_vitals_site_and_days($window['first'], $window['last'], $device);
+
+	foreach ($figures['days'] as $day) {
 
 		$days[] = array('day' => $day['day']) + api_vitals_figures_present($day);
 
@@ -897,7 +899,7 @@ function api_reports_vitals($params) {
 		'to'     => $window['last'],
 		'device' => ($device !== '') ? $device : null,
 		'order'  => $order,
-		'site'   => api_vitals_figures_present(pg_vitals_site($window['first'], $window['last'], $device)),
+		'site'   => api_vitals_figures_present($figures['site']),
 		'days'   => $days,
 		'pages'  => $pages
 	));
