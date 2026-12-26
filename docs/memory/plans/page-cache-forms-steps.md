@@ -1,10 +1,10 @@
 ---
 name: page-cache-forms-steps
-description: Steps of the plan page-cache-forms (not before the 2026.11.0 release), claim as [plan:page-cache-forms] FC1: size in product lines, After, files, tests, measurement, what a visitor notices
+description: Steps of the plan page-cache-forms (all hold the 2026.11.0 release), claim as [plan:page-cache-forms] FC1: size in product lines, After, files, tests, measurement, what a visitor notices
 ---
 
 ## Which steps are there?
-Red tests first. Every step but FC1 is off until the setting is on; it is measured with it on, and with it off the figure stays 1,155.
+All hold the 2026.11.0 release. FC1 and FC2 stand whole in `page-cache-forms-cart.md`. Red tests first. Every step but FC1 is off until the setting is on; it is measured with it on, and with it off the figure stays 1,155.
 
 - FC1 (M, ~700) The ground; no form is marked. `form_values.php`, `includes/fn/page_cache_forms.php` (marks, taking the values out, the way without scripts), `assets/js/pg_form_values.js`, the setting, the bucket in `waf.php`, the three changes of the gate.
   - Tests: the marked form blanked and an unmarked token still refused; two reasons kept; the session rule; another site's request, a GET and the 241st call refused; the script under Node (hold, 3 seconds, 10 minutes, Back). Measured: 1,155, setting on and off. A visitor notices nothing.

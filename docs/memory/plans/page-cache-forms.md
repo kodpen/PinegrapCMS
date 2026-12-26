@@ -1,6 +1,6 @@
 ---
 name: page-cache-forms
-description: Plan (architect 2026-12-25, not before the 2026.11.0 release): a page with a form is kept by the page cache, its token and CAPTCHA fetched when the form is touched; steps FC1-FC10
+description: Plan (architect 2026-12-25; every step holds the 2026.11.0 release): a page with a form is kept by the page cache, its token and CAPTCHA fetched when the form is touched; steps FC1-FC10
 module: page_cache, captcha
 ---
 
@@ -9,6 +9,7 @@ module: page_cache, captcha
 - With the three parts below 2,175 are kept (99%), measured by a trial: `page-cache-forms-figures.md`.
 
 ## What is decided? (architect, 2026-12-25)
+- All steps come before the 2026.11.0 release and hold it: the owner's answer of 2026-12-26, passed on by the coordinator.
 - No token and no CAPTCHA state in a kept copy. The site's own `no-store` address hands them out, answers only the page's own request and starts the session there. The server's checks do not change.
 - A press before they arrive waits, then sends. Values that cannot be fetched draw the page fresh with what was typed.
 - One setting keeps today's gate while the steps land: the `config_text` row `page_cache_forms`; empty is today's gate. No new column.
@@ -19,6 +20,7 @@ module: page_cache, captcha
 - A page is drawn as today, values included. A renderer this plan names marks its form (`data-pg-values`). Only when everything else lets the page through does the gate take the values out of the marked forms and add the script. It then counts the token again: one left anywhere keeps the page out, as today. A page drawn for a visitor with a session of their own is sent as it was drawn.
 
 ## Which file says what?
+- The first part whole, the ground and Add to Cart: `page-cache-forms-cart.md`.
 - The address, the moment it is asked, a visitor without scripts, Back, a second tab, accessibility: `page-cache-forms-rules.md`.
 - What else in a page is one visitor's, and what makes a copy old: `page-cache-forms-visitor.md`.
 - Every place that prints a token on a public page, with its step: `page-cache-forms-tokens.md`.
