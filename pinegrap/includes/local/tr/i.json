@@ -1745,6 +1745,7 @@
     "It can still be issued.": "Yine de kesilebilir.",
     "It can then be edited and translated.": "Böylece düzenlenebilir ve çevrilebilir.",
     "It cannot be brought back.": "Geri getirilemez.",
+    "It cannot be finished: these files of the backup are no longer on the server: {var:1}": "Tamamlanamıyor: yedeğin şu dosyaları artık sunucuda yok: {var:1}",
     "It cannot be issued until a payment comes in or the limit is raised.": "Tahsilat gelene ya da limit yükseltilene kadar kesilemez.",
     "It cannot be moved to InnoDB as it is: its rows are too wide for an InnoDB page.": "Bu hâliyle InnoDB'ye taşınamıyor: satırları bir InnoDB sayfasına sığmayacak kadar geniş.",
     "It cannot be moved to InnoDB on this server: {var:1}.": "Bu sunucuda InnoDB'ye taşınamıyor: {var:1}.",

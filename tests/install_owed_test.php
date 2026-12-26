@@ -125,7 +125,7 @@ function test_install_owed_restore_takes_the_fixed_id()
 {
 	$source = install_owed_test_source('includes/fn/backup_restore.php');
 
-	pg_assert_contains("function pg_restore_begin(\$folder, \$database, \$host, \$id = '')", $source, 'the restore can begin with the id the installation fixed');
+	pg_assert_contains("function pg_restore_begin(\$folder, \$database, \$host, \$id = '', \$fresh = false)", $source, 'the restore can begin with the id the installation fixed');
 	pg_assert_contains("(preg_match('/^[a-f0-9]{16}$/', \$id) === 1)) ? \$id : bin2hex(random_bytes(8))", $source, 'only a well-formed id is taken');
 }
 

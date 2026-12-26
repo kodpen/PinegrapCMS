@@ -305,5 +305,8 @@ function test_restore_cut_off_swapped_restore_is_unfinished()
 	pg_assert_same(null, $older, 'a record an earlier version left is not offered: the site has moved on');
 	pg_assert_same(null, $upgrade, 'the versions have a door of their own');
 	pg_assert_same(false, strpos(pg_restore_progress_text($state), '100'), 'not "100 %"');
-	pg_assert_contains('replaced', pg_install_unfinished_restore_hint(false, true), 'says what finishing it does to the files');
+	// Its files are in place by now: until they are, the site is closed, and
+	// Discard is not offered as harmless (pg_install_ui_restore_closed()).
+	pg_assert_contains('leaves the site as it is now', pg_install_unfinished_restore_hint(false, true), 'only the last steps are left');
+	pg_assert_same(false, strpos(pg_install_unfinished_restore_hint(false, true, true), 'leaves the site as it is now'), 'not while the site is closed');
 }
