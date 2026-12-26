@@ -5,7 +5,7 @@ description: The Value column of a stock count and its missing, more and net tot
 
 ## What does the count's screen show?
 - Each line's difference at the product's average cost (the Value column of `erp_stock_count.php`), and in the Summary card the value missing, the value more and the net. `includes/erp/stock_count_value.php` works them out.
-- The formula is the stock screen's (`erp_stock.php`) and the accountant's pack's: `avg_cost * pieces`, with `erp_stock_cost()`; here each line is rounded and the lines add up, there the exact sum is rounded once.
+- The formula is the stock screen's (`erp_stock.php`) and the accountant's pack's: the exact average times the pieces, rounded once a product (`erp-fine-stock-cost.md`).
 - Open count: the difference the apply would make. Applied count: the difference it made, as the Difference column shows it.
 
 ## How does a line look on a phone?

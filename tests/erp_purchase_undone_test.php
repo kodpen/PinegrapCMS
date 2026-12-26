@@ -286,13 +286,13 @@ function test_erp_purchase_in_parts_undone_gives_the_average_from_before()
 	$opening = erp_purchase_undone_opening(20000);
 	$buy = array('buy', 1, array(10 => array(1, 24.35, 511350)));
 
-	// 199.99 is 200.00 through an average kept in hundredths (203.784 is kept as 203.78).
+	// The average is kept finer than a hundredth (203.784), so the typed 200.00 comes back whole.
 	foreach (array('two sold' => 2, 'all sold' => 40, 'counted in since' => -24, 'more sold than was there' => 45) as $case => $units) {
 		$out = erp_purchase_undone_averages(40, array($opening, $buy, erp_purchase_undone_sold($units), array('cancel', 1)));
-		pg_assert_same(array(20378, 19999), array($out[1], $out[3]), $case . ': cancelled');
+		pg_assert_same(array(20378, 20000), array($out[1], $out[3]), $case . ': cancelled');
 
 		$out = erp_purchase_undone_averages(40, array($opening, $buy, erp_purchase_undone_sold($units), array('give back', 2, array(10 => 24.35)), array('cancel', 2)));
-		pg_assert_same(array(19999, 20378), array($out[3], $out[4]), $case . ': returned whole, and the return cancelled');
+		pg_assert_same(array(20000, 20378), array($out[3], $out[4]), $case . ': returned whole, and the return cancelled');
 
 		$out = erp_purchase_undone_averages(40, array($opening, $buy, erp_purchase_undone_sold($units), array('give back', 2, array(10 => 4.35)), array('give back', 3, array(10 => 20))));
 		pg_assert_same(array(20333, 20000), array($out[3], $out[4]), $case . ': returned in two parts');
@@ -302,7 +302,7 @@ function test_erp_purchase_in_parts_undone_gives_the_average_from_before()
 	pg_assert_same(array(12432, 20000), array($out[1], $out[3]), 'goods that cost nothing');
 
 	$out = erp_purchase_undone_averages(40, array($opening, array('buy', 1, array(10 => array(1, 24.35, 14793)), array('currency' => 'USD', 'rate' => 34.5678)), erp_purchase_undone_sold(2), array('cancel', 1)));
-	pg_assert_same(array(20379, 20001), array($out[1], $out[3]), 'bought in another currency, 5,113.61 at its rate');
+	pg_assert_same(array(20379, 20000), array($out[1], $out[3]), 'bought in another currency, 5,113.61 at its rate');
 }
 
 function test_erp_purchase_in_parts_undone_beside_another()

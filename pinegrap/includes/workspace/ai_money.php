@@ -50,7 +50,7 @@ function ws_ai_money_names()
         'price', 'compare_at_price', 'extra_shipping_cost', 'subtotal', 'discount', 'tax', 'shipping', 'surcharge', 'gift_card',
         'gift_card_discount', 'installment_charges', 'refunded_amount', 'parasut_invoice_total', 'new_amount', 'old_balance', 'new_balance',
         'base_rate', 'primary_weight_rate', 'secondary_weight_rate', 'item_rate', 'from_subtotal', 'min_subtotal', 'trigger_subtotal',
-        'deposit_refunded',
+        'deposit_refunded', 'refund_suggested', 'kept_amount',
         // Accounting documents, accounts and tills.
         'amounts', 'amount_base', 'balance', 'balance_fc', 'credit_limit', 'credit_owed', 'unit_price', 'discount_amount', 'tax_total', 'tax2',
         'tax2_amount', 'withholding', 'withholding_amount', 'line_total', 'grand_total', 'grand_total_base', 'paid', 'over_allocated',
@@ -95,8 +95,8 @@ function ws_ai_money_written($kind, $name)
     $written = array(
         'products'         => array('price', 'compare_at_price', 'extra_shipping_cost'),
         'orders'           => $orders,
-        'returns'          => array('amount'),
-        'return'           => array('amount'),
+        'returns'          => array('amount', 'refund_suggested'),
+        'return'           => array('amount', 'refund_suggested'),
         'offers'           => array('amount', 'min_subtotal', 'trigger_subtotal'),
         'gift_cards'       => array('amount', 'balance'),
         'gift_card'        => array('amount', 'balance'),
