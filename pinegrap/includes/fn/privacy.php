@@ -856,12 +856,11 @@ function pg_consent_checkout_sms_answers($shown, $ghost, $phone, $posted, $count
 
 /**
  * Record the e-mail marketing answer a checkout has just written to the
- * contact (billing_information.php, express_order.php, submit_order()). The
- * handlers call it right after the UPDATE contacts that carries opt_in, in
- * the branch that runs only when the contact is updated, so the log holds
- * what the contact holds: a submit refused or never paid afterwards keeps its
- * row, and a signed-in buyer whose card is not updated adds none. A repeated
- * answer writes nothing (pg_consent_log_answers()).
+ * contact (billing_information.php, express_order.php, submit_order()). It is
+ * called right after the write that carries opt_in, by the handlers where the
+ * contact is updated and by pg_checkout_opt_in_alone() where it is not, so the
+ * log holds what the contact holds: a submit refused or never paid afterwards
+ * keeps its row. A repeated answer writes nothing (pg_consent_log_answers()).
  *
  * @param mixed $email             the billing e-mail address written to the contact
  * @param mixed $user_id           the buyer's account, empty for a guest
