@@ -21,6 +21,7 @@ description: Update screen notes the schema batch of 2026.11.0 (#21213) left out
 - #21157: "Orders: each order line keeps why it was sold without tax. The lines of earlier orders stay as they are."
 - #21172: "Orders: a refund is written down before the payment service is asked, so none is sent twice after a lost answer. The refunds you already have stay as they are."
 - #21254: "Each option of a gender or an age group can say which of Google's values it is. The options already there go out as before."
+- #20879: "Fediverse accounts whose addresses differ only in a letter's case or accent are now told apart among followers, reactions, comments, blocks and deliveries."
 
 ## Who brings them back?
 - One last step before the version is cut writes the notes of the features that are in. A job keeps no step for its note alone.
