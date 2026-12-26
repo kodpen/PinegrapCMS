@@ -229,7 +229,7 @@ function erp_invoice_form_terms_discount($discount_rate, $terms)
 
     // An own price wins over a discount on the same row: the terms then put
     // nothing in the discount box.
-    if (($discount_rate === '') || !is_array($terms) || ((int) ($terms['price'] ?? 0) > 0)) {
+    if (($discount_rate === '') || !is_array($terms) || erp_account_terms_own_price($terms)) {
         return '';
     }
 

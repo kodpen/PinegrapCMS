@@ -124,7 +124,7 @@ function test_workspace_ai_runs_tools_flow_reach()
 
 	pg_assert_contains('ws_flow_runs_list($asker, $flow,', $read, 'each run with its own access, as the API lists them');
 	pg_assert_contains('ws_runs_ai_run_reached($run)', $read, 'a run of a closed channel is passed over');
-	pg_assert_contains('ws_flow_runs_results($rows)', $read, 'the run\'s sentence as the list shows it');
+	pg_assert_contains('ws_flow_runs_results($asker, $rows)', $read, 'the run\'s sentence as the list shows it');
 
 	$reached = workspace_ai_runs_tools_source('includes/workspace/runs_ai.php', 'ws_runs_ai_run_reached');
 

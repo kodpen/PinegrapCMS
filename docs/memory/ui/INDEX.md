@@ -442,6 +442,7 @@
 - explorer-list-headings.md: File manager list view (view_folders.php): headings sort from a button and carry aria-sort; column edges resize by keyboard, any pointer, double-click fit and a menu reset
 - explorer-live-theme-refusal.md: The File Manager refuses to delete the site's live theme (desktop or mobile): bin, permanent delete, a folder holding it; which paths ask [decision: decisions-made-product-281.md, decisions-made-product-282.md, decisions-made-product-294.md]
 - explorer-locale-order.md: File and Catalog Manager sort with the panel language's Intl.Collator; searches use searchFold() (İ/I/ı/i alike, ü as u), bulk-rename find foldText(); Shared groups by label
+- explorer-long-list-answer.md: What the File Manager sends for a long listing: rows by column, the visits (Impact) asked apart, what is read once for a list, the figures (#21390, #21391)
 - explorer-menu-tree-touch.md: The File Manager's and Catalog Manager's tree in the main menu on a touch screen: rows of 44 px and branch arrows of 32 px under (pointer: coarse), why (a tap on the 15 px arrow left the page)
 - explorer-menu-tree.md: The File Manager's and the Catalog Manager's tree in their main menu panels: moved in on the explorer's own screen, links elsewhere (explorer_side.js, the explorer_side action), gates, per-area keys [decision: decisions-made-files.md, decisions-made-panel.md, decisions-made-workspace-6.md]
 - explorer-narrow-screens.md: File Manager and Catalogue Manager below 1024 px: the details sheet, no keyboard hint on touch, breadcrumb folding under "...", the toolbar's two phone rows, the Files view's one-row bar from 768 px [decision: decisions-made-product-288.md]
@@ -830,7 +831,7 @@
 - list-table-search-text.md: What the list table driver's browser search reads in a row (searchText()): icon marks as their label, never their ligature word; fields as their value, choice lists as their choice
 - list-table-select-all.md: Select all (Ctrl+A) in a list table driver list stands for the rows counted: as_of is the moment of the count, up_to the highest id where a list has no creation time
 - list-table-settings-lists.md: Countries, states, zones, tax zones, currencies, referral sources, contact groups, calendars, event locations and auto dialogs on the list table driver (TD11): printed whole in browser mode
-- list-table-shipping-lists.md: Arrival dates, ship date adjustments, verified shipping addresses, order reports and duplicate products on the list table driver (TD10b); the shipping report as a plain report table
+- list-table-shipping-lists.md: Arrival dates, ship date adjustments and order reports printed whole on the list table driver (TD10b); verified addresses and duplicate products paged; the shipping report a plain table
 - list-table-variant-sets.md: The Variant Sets list (product_builder.php's pg_pb_variant_sets_screen()) on the list table driver, printed whole: columns, cells, bulk buttons, sort key, filters
 - list-table-zero-date-cursor.md: Why the list table driver asks NULL of a sort value with <=> and never with IS NULL: MariaDB's IS NULL is true for a zero date, and the next batch repeated its rows
 - list-view-excel-export.md: "Export this view to Excel" on every panel list as a whole: what the file holds, limits and refusals, typed cells, what checks a new list, where each part is written up [decision: decisions-made-product-186.md]
@@ -949,6 +950,7 @@
 - main-menu-settings-row.md: The retired Site Settings row of the main menu (slot 20): what replaced it, where Translations went, which screens it marked, what is left of data-pg-settings-page [decision: decisions-made-panel-2.md]
 - main-menu-states.md: Main menu on wide screens: expanded / mini / hidden, the one bar button (#menu_mode_toggle) that walks them (the drawer on phones), the cookie, server-drawn classes, Ctrl+D
 - main-menu-system-tools-row.md: Main menu row 25, System tools: its slot and gate, its panel as one list of every tool under group headings (pg_menu_tools_markup()), the screens that light it [decision: decisions-made-panel-17.md]
+- main-menu-to-ship-after-page.md: No panel page waits for the menu's To ship count: the page draws the last kept number, a request after it counts and fills the pill, the entry and the dashboard's older line; who may ask, what it cost
 - main-menu-widening.md: The main menu goes between rail, open and hidden and opens a panel without a stutter: no animated grid column (.pg-menu-grows), rows at the open width, icon moves held [decision: decisions-made-panel-19.md]
 - maintenance-cron-list-hunt.md: Bug hunt of Site Settings › Updates and maintenance, the Scheduled jobs row (2026-12-06): the job rows, the steps drawers, the command; four faults fixed, what read clean
 - maintenance-scan-hunt.md: Bug hunt of Site Settings › Maintenance scan (2026-12-15): the PHP error_log line, the daily alert held a day, a schedule lost to Fix the selected; what read clean and what was left
@@ -995,7 +997,7 @@
 - no-side-stripe.md: No coloured bar on a left edge: the looks that replace it (Chosen item, Card of a kind, State badge on Design examples) and the quotation line that stays [decision: decisions-made-product-197.md]
 - no-zone-said-early.md: Products that ship nowhere are said by the dashboard's greeting line, the set-up step "Taxes and shipping" and the without_zone filter of GET /products: who reads it, which comes first
 - notice-button-names.md: A notice, hint or dialog names the control it means by its label, never "OK", "the button", a colour or a direction
-- notice-never-covers-controls.md: A toast never covers what the person presses next: in the Workspace it stands above the message box and above an open drawer's or dialog's foot; toastLift(), the watch, a drawer's close button
+- notice-never-covers-controls.md: A toast never covers what the person presses next: in the Workspace it stands above the message box, an open drawer's or dialog's foot and a phone's keyboard; toastLift(), toastHidden(), the watch
 - notification-links.md: Bell, banner and System Status link only to screens the reader may use: Repair Software for role 0 off hosting; form submissions for the folder's editors
 - notifications-menu.md: The bell's drawer #notifications at the right edge: opened by the bell, Ctrl+Q, pgBellOpen(); head, events, focus; only the list scrolls; the poll redraws when the count moves [decision: decisions-made-panel-4.md]
 - notifications-one-inbox.md: The bell as the one inbox (#3817): filters in bell-filters.md, a flow's runs folded, pgBellOpen(), the bell's count and the menu's Workspace count [decision: decisions-made-panel-4.md, decisions-made-workspace-5.md]
@@ -1272,7 +1274,7 @@
 - settings-drawer-card-form.md: A settings drawer that edits a record (a department): fields and a named button joined to the settings form by its id, saved by the pane's Save
 - settings-ecommerce-giftcards-rewards.md: Site Settings › Ecommerce, the Gift cards, Rewards and Reference price rows opened (EC4): groups, the radio rows helper, the labels and help lines
 - settings-ecommerce-hunt.md: Bug hunt of Site Settings › Ecommerce folded rows (2026-12-18): Address autocomplete and Product feeds rows now say a broken state; what read clean, what was left
-- settings-ecommerce-lines-to-homes.md: Site Settings › Ecommerce, the lines that lead to what the shop sets on another screen: Closed periods and Rhythm settings (Customers Report), Delivery problem settings; who sees them, where they land [decision: here]
+- settings-ecommerce-lines-to-homes.md: Site Settings › Ecommerce, the lines that lead to what the shop sets on another screen (Closed periods, Rhythm and Delivery problem settings) and the barcode label template's drawer [decision: here]
 - settings-ecommerce-programmes-feeds.md: Ecommerce settings, Affiliate, Referral and Product feeds rows opened (EC5): groups, the ticked group list and its filter, New address in a drawer, the two seller identities
 - settings-ecommerce-row-lines.md: Site Settings › Ecommerce, what each folded row says while closed: its line, its pill and when it asks for attention (Payment methods "None", "Connect … in Connections", Product feeds' last build)
 - settings-ecommerce-shipping-stock.md: Site Settings › Ecommerce, the Shipping, Address autocomplete and Stock locations rows opened (EC3): groups, the carriers' and label services' drawing, Add a location, the default as a list
@@ -1529,6 +1531,7 @@
 - voice-text-keyboard.md: Convert to text under a voice message from the keyboard (pg_voice_text.js): where focus goes while it works, after success and after a failure; the progress meter's name
 - waf-log-paging.md: The firewall log's events (view_waf_log.php) on the list table driver, sorted and searched on the server; period, category and search filters stay in the address and drive the summary
 - waf-log-unread.md: Firewall Log (view_waf_log.php): a read the database failed or cut off shows a notice and dashes, never zeros, an empty period or an all-clear
+- waybills-addresses-duplicate-paged-lists.md: Delivery Notes, All Verified Shipping Addresses and Duplicate Products are read by the server 100 rows at a time: sources, search, sorts, how the products chosen to copy are kept
 - whole-number-input-mask.md: Panel boxes of whole-number columns take Inputmask's integer alias, never decimal, so a Turkish 1.000 is a thousand; the auto dialog boxes take none
 - workspace-avatar-faces.md: A face from avatar() in the Workspace scripts keeps Bootstrap's .avatar (classList.add, never className =) and is sized by --bs-avatar-size; why a check-in answer's photo once covered the channel
 - workspace-screen-bar-calendars-board-timeline.md: The one-line bar and empty screens of Work Calendar, My calendar, Planning Board and Decision Timeline: barSteps(), pressed segments, Clashes count, inline filters

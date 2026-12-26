@@ -23,6 +23,9 @@ require_once(__DIR__ . '/helpers/list_view_export_rows.php');
 function list_view_export_values_all_stay_text()
 {
 	return array(
+		'duplicate_products' => array(
+			'weight' => 'the weight is shown with the unit of the site, kg or lb; a bare number would drop it',
+		),
 		'marketplace_repricing' => array(
 			'change' => 'the last change holds both prices and the reason beside its moment; a date would drop them',
 		),

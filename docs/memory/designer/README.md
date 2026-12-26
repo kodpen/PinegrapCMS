@@ -80,7 +80,7 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `site-plan-*`: 7 files.
 - `site-run-*`: 7 files; start at `site-run.md`.
 - `site-search-*`: 9 files.
-- `studio-assistant-*`: 13 files; start at `studio-assistant-overview.md`.
+- `studio-assistant-*`: 14 files; start at `studio-assistant-overview.md`.
 - `system-widget-*`: 9 files.
 - `theme-picker-*`: 10 files; start at `theme-picker.md`.
 - `widget-default-*`: 14 files; start at `widget-default-overview.md`.

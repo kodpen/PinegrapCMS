@@ -409,7 +409,7 @@ foreach (erp_txn_settlements($ledger_id, true) as $settlement) {
 }
 
 if ($output_allocation_rows === '') {
-    $output_allocation_rows = '<tr data-pg-sort-fixed><td colspan="5" class="text-center fg-secondary py-5">' . ($is_collection ? lang('This receipt has not been allocated to any invoice.') : lang('This payment has not been allocated to any invoice.')) . '</td></tr>';
+    $output_allocation_rows = pg_table_empty_row(5, $is_collection ? lang('This receipt has not been allocated to any invoice.') : lang('This payment has not been allocated to any invoice.'));
 }
 
 // What a return left on one of the invoices, more than it asks for.
@@ -559,7 +559,7 @@ if (!$readonly && !$no_allocation && ($unallocated > 0)) {
                                     <td class="text-nowrap" data-sort="' . h(str_replace('-', '', (string) $invoice['issue_date'])) . '">' . h(prepare_form_data_for_output($invoice['issue_date'], 'date')) . '</td>
                                     <td class="text-end" data-sort="' . (int) $invoice['open_amount'] . '">' . $money((int) $invoice['open_amount']) . '</td>
                                     <td class="text-end" style="width:12rem; min-width:7rem">
-                                        <input type="text" name="allocate[' . $invoice_id . ']" id="allocate_' . $invoice_id . '" aria-label="' . h(lang(array('string' => 'Allocate to {var:1}', 'vars' => $invoice['full_number']))) . '" class="form-control form-control-sm text-end" inputmode="decimal" autocomplete="off" value="' . (($proposed > 0) ? h(number_format($proposed / 100, 2, '.', '')) : '') . '" />
+                                        <input type="text" name="allocate[' . $invoice_id . ']" id="allocate_' . $invoice_id . '" aria-label="' . h(lang(array('string' => 'Allocate to {var:1}', 'vars' => $invoice['full_number']))) . '" class="form-control form-control-sm text-end" inputmode="decimal" autocomplete="off" value="' . (($proposed > 0) ? h(erp_money_input($proposed, (string) $receipt['currency'])) : '') . '" />
                                     </td>
                                 </tr>';
     }

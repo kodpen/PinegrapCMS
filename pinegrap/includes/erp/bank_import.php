@@ -480,9 +480,16 @@ function erp_bank_cells_are_movement($cells)
 {
     $dated = false;
     $amount = false;
+    $compact = 0;
 
     foreach ((array) $cells as $cell) {
         $cell = trim((string) $cell);
+
+        // 20260923 is a date where the row has no other, else a number.
+        if ((preg_match('/^\d{8}$/', $cell) === 1) && (erp_bank_date($cell) !== '')) {
+            $compact++;
+            continue;
+        }
 
         if ((erp_bank_date($cell) !== '') || (erp_bank_date($cell, 'mdy') !== '')) {
             if (strpbrk($cell, ";\t|") === false) {
@@ -497,16 +504,18 @@ function erp_bank_cells_are_movement($cells)
         }
     }
 
-    return $dated && $amount;
+    return $dated ? ($amount || ($compact > 0)) : ($amount && ($compact > 0));
 }
 
 /**
  * A date as a bank writes it: 23.09.2026, 23/09/2026, 2026-09-23, with or
- * without a time after it. A day-first date is read month-first when the
- * bank writes them that way (US banks).
+ * without a time after it, 20260923, or with a month's name (23 Sep 2026,
+ * erp_bank_date_worded()). A day-first date is read month-first when the
+ * bank writes them that way (US banks), and 26/09/23 year-first when it
+ * writes those.
  *
  * @param string $text
- * @param string $order  dmy | mdy
+ * @param string $order  dmy | mdy | ymd (a two-digit year in front)
  * @return string  Y-m-d, or '' when it is not a date
  */
 function erp_bank_date($text, $order = 'dmy')
@@ -517,13 +526,23 @@ function erp_bank_date($text, $order = 'dmy')
         return checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? sprintf('%04d-%02d-%02d', $m[1], $m[2], $m[3]) : '';
     }
 
-    if (preg_match('/^(\d{1,2})[-.\/](\d{1,2})[-.\/](\d{2,4})/', $text, $m)) {
-        $year = (int) $m[3];
-        $year = ($year < 100) ? 2000 + $year : $year;
+    if (preg_match('/^(\d{1,2})[-.\/](\d{1,2})[-.\/](\d{4}|\d{2}(?!\d))/', $text, $m)) {
+        if (($order === 'ymd') && (strlen($m[3]) === 2)) {
+            $m = array($m[0], $m[3], $m[2], $m[1]);
+        }
+
+        $year = (strlen($m[3]) < 4) ? 2000 + (int) $m[3] : (int) $m[3];
         $day = ($order === 'mdy') ? (int) $m[2] : (int) $m[1];
         $month = ($order === 'mdy') ? (int) $m[1] : (int) $m[2];
 
         return checkdate($month, $day, $year) ? sprintf('%04d-%02d-%02d', $year, $month, $day) : '';
+    }
+
+    // Eight digits, or a number and a name in either order.
+    if (preg_match('/^(?:(?:19|20)\d{6}(?!\d)|\d{1,4}\D{0,12}\p{L}|\p{L}{2,}\D{0,3}\d)/u', $text) === 1) {
+        require_once(__DIR__ . '/bank_dates.php');
+
+        return erp_bank_date_worded($text);
     }
 
     return '';
@@ -673,7 +692,7 @@ function erp_bank_statement_rows($raw_rows, $separator_key)
  */
 function erp_bank_default_mapping()
 {
-    return array('header' => true, 'date' => -1, 'description' => -1, 'amount' => -1, 'debit' => -1, 'credit' => -1, 'date_order' => 'dmy', 'separator' => 'auto');
+    return array('header' => true, 'date' => -1, 'description' => -1, 'amount' => -1, 'debit' => -1, 'credit' => -1, 'direction' => -1, 'balance' => -1, 'date_order' => '', 'separator' => 'auto');
 }
 
 /**
@@ -930,10 +949,14 @@ function erp_bank_statement($id)
  * One row of a statement as the chosen columns read it: what the build
  * stores and what the column screen's preview shows. Pure.
  *
+ * A single amount column is signed by its Direction column where one is
+ * chosen, else by what a plus means in it.
+ *
  * @param array $cells
  * @param array $mapping  erp_bank_statement_build()'s
  * @return array|null  ['date' => Y-m-d, 'amount' => kurus, signed, 'description' => string];
- *                     null for a row without a date or an amount
+ *                     null for a row without a date or an amount, or
+ *                     with a direction that was given no side
  */
 function erp_bank_line_read($cells, $mapping)
 {
@@ -944,7 +967,7 @@ function erp_bank_line_read($cells, $mapping)
         return ($at >= 0) ? (string) ($cells[$at] ?? '') : '';
     };
 
-    $date = erp_bank_date($cell('date'), ((string) ($mapping['date_order'] ?? 'dmy') === 'mdy') ? 'mdy' : 'dmy');
+    $date = erp_bank_date($cell('date'), (string) ($mapping['date_order'] ?? ''));
 
     if ($date === '') {
         return null;
@@ -954,6 +977,15 @@ function erp_bank_line_read($cells, $mapping)
 
     if ((int) ($mapping['amount'] ?? -1) >= 0) {
         $amount = erp_bank_amount($cell('amount'), $decimal);
+
+        if (($amount !== null) && ((int) ($mapping['direction'] ?? -1) >= 0)) {
+            require_once(__DIR__ . '/bank_side.php');
+            $side = erp_bank_direction_side($cells, $mapping);
+            $turned = ($amount < 0) && ((string) ($mapping['minus'] ?? '') === 'turn');
+            $amount = ($side === '') ? null : ((($side === 'out') !== $turned) ? -abs($amount) : abs($amount));
+        } elseif (($amount !== null) && ((string) ($mapping['sign'] ?? '') === 'plus_out')) {
+            $amount = -$amount;
+        }
     } else {
         $debit = erp_bank_amount($cell('debit'), $decimal);
         $credit = erp_bank_amount($cell('credit'), $decimal);
@@ -972,8 +1004,12 @@ function erp_bank_line_read($cells, $mapping)
  * the till where the till already has it.
  *
  * @param int   $statement_id
- * @param array $mapping  header (bool), date_order (dmy | mdy), date, description,
- *                        amount | debit + credit (column numbers, -1 for none),
+ * @param array $mapping  header (bool), date_order (dmy | mdy | ymd, '' when no date
+ *                        needs it), date, description, amount | debit + credit,
+ *                        balance (column numbers, -1 for none); beside an amount
+ *                        sign (plus_in | plus_out), or direction (a column) with
+ *                        directions (value => in | out) and minus (repeat | turn,
+ *                        '' when no amount has one),
  *                        decimal (comma | point, '' when no amount needs it),
  *                        separator (a name from erp_bank_csv_separators(), for a CSV)
  * @return array ['success' => bool, 'added' => int, 'skipped' => int, 'matched' => int, 'error' => string]
@@ -996,6 +1032,12 @@ function erp_bank_statement_build($statement_id, $mapping)
 
     if (($column('date') < 0) || (($column('amount') < 0) && ($column('debit') < 0) && ($column('credit') < 0))) {
         return $fail(lang('Choose the date column and the amount column (or the debit and credit columns).'));
+    }
+
+    // Which way the money went is never assumed: a purchase would be booked
+    // as a collection.
+    if (($column('amount') >= 0) && ($column('direction') < 0) && !in_array($mapping['sign'] ?? '', array('plus_in', 'plus_out'), true)) {
+        return $fail(lang('Choose what a plus in the amount column means.'));
     }
 
     $mapping['separator'] = erp_bank_csv_separator_key($mapping['separator'] ?? 'auto');
@@ -1036,6 +1078,13 @@ function erp_bank_statement_build($statement_id, $mapping)
         $line = erp_bank_line_read($cells, $mapping);
 
         if ($line === null) {
+            // A dated amount whose direction was given no side is not left
+            // out in silence.
+            if (($column('amount') >= 0) && ($column('direction') >= 0) && (erp_bank_line_read($cells, array('direction' => -1) + $mapping) !== null)) {
+                erp_tx_rollback();
+                return $fail(lang('Choose for every value of the direction column whether it is money in or money out.'));
+            }
+
             $skipped++;
             continue;
         }

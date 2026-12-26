@@ -414,6 +414,11 @@ function ws_change_bulk_values_said($type, $names = array(), $named = false)
  */
 function ws_change_reader_field($type, $name)
 {
+    // An ERP account's contact and whose prices it uses (ws_change_ea_entry()).
+    if (((string) $type === 'erp_account') && in_array((string) $name, array('contact_id', 'price_account_id'), true)) {
+        return true;
+    }
+
     if (((string) $type === 'product') && ((string) $name === 'contact_group_id')) {
         return true;
     }
@@ -674,9 +679,87 @@ function ws_change_channel_read()
 }
 
 /**
+ * Whether a reader reads a change's values for having asked for it: while
+ * its record is not made yet there is none to ask about; after that the
+ * record's right decides, at each read, whatever the reader's role. Pure.
+ *
+ * @param array $viewer
+ * @param array $row    ws_ai_changes
+ * @return bool
+ */
+function ws_change_asker_reads($viewer, $row)
+{
+    return ((int) ($row['requested_by'] ?? 0) === (int) $viewer['id']) && ((int) ($row['record_id'] ?? 0) <= 0);
+}
+
+/**
+ * Whether what a deleted record held stays on its change's card for this
+ * reader: where a right alone opens it, a narrowed one and the redirects to
+ * the managers; not where the card asks the record, which is gone then. Pure.
+ *
+ * @param array  $viewer
+ * @param string $type
+ * @param string $right the kind's right (ws_change_types())
+ * @return bool
+ */
+function ws_change_deleted_kept($viewer, $type, $right)
+{
+    if (in_array((string) $type, array_merge(array('redirect'), ws_change_right_narrowed()), true)) {
+        return (int) ($viewer['role'] ?? 9) < 3;
+    }
+
+    return ((string) $right !== '') || ((string) $type === 'plan_item');
+}
+
+/**
+ * Whether a person reads what a stored change proposes, for the places that
+ * tell it without its card: the card's rule, of a change of many for every
+ * record it is on. What is not a kind of record keeps its own rule.
+ *
+ * @param array $viewer
+ * @param array $row    ws_ai_changes
+ * @return bool
+ */
+function ws_change_values_read($viewer, $row)
+{
+    $type = (string) ($row['record_type'] ?? '');
+    $kind = ws_change_types()[$type] ?? null;
+
+    if ($kind === null) {
+        return true;
+    }
+
+    if ((string) ($row['action'] ?? '') !== 'bulk') {
+        return ws_change_sees($viewer, $type, $kind['right'], $row);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+    $spec = json_decode((string) ($row['fields'] ?? ''), true);
+
+    if (ws_ai_mk_is($spec)) {
+        $sample = (array) (json_decode((string) ($row['snapshot'] ?? ''), true)['sample'] ?? array());
+
+        return count(ws_ai_mk_sample_for($viewer, $sample)) === count($sample);
+    }
+
+    if (ws_bulk_work_is($spec)) {
+        foreach ((array) ($spec['rows'] ?? array()) as $one) {
+            if (!ws_change_sees($viewer, $type, $kind['right'], ws_bulk_work_single($row, $spec, $one))) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    return ws_change_sees_many($viewer, $type, $kind['right'], $row);
+}
+
+/**
  * Whether a reader sees a proposed change's values: they hold the kind's
  * right, or, for a kind that has none, may open the record the change is on
- * or reach the place it is made in.
+ * or reach the place it is made in; the person who asked too, once there is a
+ * record (ws_change_asker_reads()).
  * A record not made yet is seen by the person who asked and by whoever
  * reaches the place it will lie in, as the record itself once made; a booking
  * by whoever reaches every booking, a table row by whoever reaches its table.
@@ -693,9 +776,11 @@ function ws_change_sees($viewer, $type, $right, $row)
         return false;
     }
 
-    // A person's own plan: the person it was drafted for, nobody else.
+    // A person's own plan: the person it was drafted for, nobody else, and
+    // once made while they may see it.
     if ((string) $type === 'own_plan') {
-        return ((int) ($viewer['id'] ?? 0) > 0) && ((int) ($row['requested_by'] ?? 0) === (int) $viewer['id']);
+        return ((int) ($viewer['id'] ?? 0) > 0) && ((int) ($row['requested_by'] ?? 0) === (int) $viewer['id'])
+            && (ws_change_asker_reads($viewer, $row) || (ws_change_reader_record($viewer, $type, (int) $row['record_id']) !== null));
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
@@ -705,7 +790,7 @@ function ws_change_sees($viewer, $type, $right, $row)
         return ws_ai_mk_sees($viewer, (int) $row['record_id']);
     }
 
-    $asker = ((int) $row['requested_by'] === (int) $viewer['id']);
+    $asker = ws_change_asker_reads($viewer, $row);
 
     if ((string) $type === 'booking') {
         return ((int) $row['record_id'] > 0)
@@ -734,8 +819,9 @@ function ws_change_sees($viewer, $type, $right, $row)
         return ws_change_place_reached($viewer, $type, $row);
     }
 
+    // A kind that is closed has no record's right to ask.
     if (!in_array((string) $type, ws_change_record_gated(), true)) {
-        return false;
+        return (int) $row['requested_by'] === (int) $viewer['id'];
     }
 
     if ((int) $row['record_id'] > 0) {
@@ -757,7 +843,8 @@ function ws_change_sees($viewer, $type, $right, $row)
  * of a change of many: they hold the kind's right and, for pages, files and
  * the kinds of ws_change_right_narrowed(), open every record it is on. E-mail
  * conversations, tasks and plan items are kept to the rows a reader sees
- * instead (ws_changes_map()).
+ * instead (ws_changes_map()). The person who asked reads new records and a
+ * closed kind as well.
  *
  * @param array  $viewer
  * @param string $type
@@ -771,12 +858,14 @@ function ws_change_sees_many($viewer, $type, $right, $row)
         return false;
     }
 
-    if ((int) $row['requested_by'] === (int) $viewer['id']) {
+    $asker = ((int) $row['requested_by'] === (int) $viewer['id']);
+
+    if ($asker && ((string) (json_decode((string) $row['fields'], true)['action'] ?? '') === 'create')) {
         return true;
     }
 
     if (!in_array((string) $type, array_merge(array('page', 'file'), ws_change_right_narrowed()), true)) {
-        return ((string) $right !== '');
+        return $asker || ((string) $right !== '');
     }
 
     ws_change_open_load();

@@ -17,7 +17,7 @@ description: A proposal's After tree without writing (#15369): pg_design_ai_appl
 - Refused: `status` success, `outcome` the code, `message` Apply's own sentence.
 
 ## Which refusals, in which order?
-- Both: not a full designer (`refused`), no proposal (`closed`).
+- Both: not a full designer (`refused`), no proposal (`closed`). The panel's calls answer a proposal that is not there, or not open to the person, before the plan (`studio-assistant-calls.md`).
 - Editor: closed, or applied to the page (`closed`); a shared component's change (`refused`); the tab's tree unreadable (`failed`); operations no longer fit (`stale`, with the operation's error in brackets; the row stays pending).
 - Page: not the person who asked (`refused`), not pending (`closed`), page or component gone (`gone`), unreadable (`failed`), design details or a block to place (`refused`), a whole-page rewrite on a changed page (`stale`, kept as "page changed"), operations no longer fit (`stale`), somebody has the page open (`held`), a shared component that would hold itself (`refused`).
 

@@ -185,14 +185,14 @@ function test_erp_waybill_account_title_is_the_copy_or_the_live_one()
 // A read of w.* that calls the live name account_title hides the copy.
 function test_erp_waybill_reads_do_not_hide_the_copy()
 {
-	foreach (array('includes/erp/waybills.php', 'includes/erp/api_resources.php', 'includes/erp/files.php', 'erp_waybills.php') as $file) {
+	foreach (array('includes/erp/waybills.php', 'includes/erp/api_resources.php', 'includes/erp/files.php', 'includes/fn/erp_waybill_list.php') as $file) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_true(preg_match('/SELECT w\.\*[^;]*a\.title AS account_title/', $source) === 0, $file);
 		pg_assert_contains('a.title AS live_account_title', $source, $file);
 	}
 
-	foreach (array('includes/erp/api_resources.php', 'includes/erp/files.php', 'includes/erp/drawer.php', 'erp_waybills.php', 'edit_erp_waybill.php') as $file) {
+	foreach (array('includes/erp/api_resources.php', 'includes/erp/files.php', 'includes/erp/drawer.php', 'includes/fn/erp_waybill_list.php', 'edit_erp_waybill.php') as $file) {
 		pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), 'erp_waybill_account_title($') !== false, $file);
 	}
 }
