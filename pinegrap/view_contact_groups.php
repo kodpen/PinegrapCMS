@@ -31,7 +31,7 @@ $liveform = new liveform('view_contact_groups');
 
 // if user has access to manage contact groups, then prepare to output add contact group button
 if ($user['role'] < 3) {
-    $output_add_contact_group_button = '<a class="btn btn-sm btn-solid theme-primary m-1 " href="add_contact_group.php"><span class="bi bi-plus-circle me-3"></span>' . lang(array('string'=>'Create') ) . '</a>';
+    $output_add_contact_group_button = '<a class="pg-button pg-button-fill" href="add_contact_group.php"><span class="bi bi-plus-circle" aria-hidden="true"></span>' . lang(array('string'=>'Create') ) . '</a>';
 
 // else user does not have access to manage contact groups, so prepare to not output buttons for contact groups
 } else {
