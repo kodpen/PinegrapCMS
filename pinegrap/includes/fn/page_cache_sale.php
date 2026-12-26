@@ -143,10 +143,9 @@ function pg_page_cache_sale_ends_offer($order_id)
         }
 
         foreach (pg_offer_conditions($offer['id']) as $condition) {
-            // Counted anew: pg_offer_usage_counts() keeps what it read
-            // before the payment.
+            // Counted anew: this request read the count before the payment.
             if (($condition['type'] == 'usage limit') && ((int) $condition['int_value'] > 0)
-                && ((int) db_value("SELECT COUNT(DISTINCT orders.id) FROM orders WHERE " . pg_offer_used_orders_sql($offer['id'])) >= (int) $condition['int_value'])) {
+                && (pg_offer_usage_counts($offer['id'], true)['total'] >= (int) $condition['int_value'])) {
                 return true;
             }
         }

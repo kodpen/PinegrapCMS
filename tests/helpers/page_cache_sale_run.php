@@ -92,6 +92,7 @@ $GLOBALS['offers'] = array();
 $GLOBALS['conditions'] = array();
 $GLOBALS['left'] = array();
 function pg_order_used_offers($order_id) { return $GLOBALS['offers']; }
+function pg_offer_current_customer_orders_sql() { return ''; }
 function pg_offer_conditions($offer_id) { return $GLOBALS['conditions']; }
 function pg_preorder_draws($product_ids) { return array_fill_keys($product_ids, $GLOBALS['left']); }
 function pg_preorder_draws_left(array $draws, $order_id) { return $GLOBALS['left']; }
@@ -116,7 +117,7 @@ foreach (array(
 	'includes/fn/stock_sales.php' => array('pg_stock_taken_ready', 'pg_stock_taken_record', 'pg_stock_returned_ready', 'pg_stock_put_back_record', 'pg_stock_sale_amount',
 		'pg_stock_order_take_sql', 'pg_stock_order_take', 'pg_stock_put_back_units'),
 	'includes/fn/order_completion.php' => array('pg_order_complete_line_stock'),
-	'includes/fn/ecommerce.php' => array('pg_offer_used_orders_sql'),
+	'includes/fn/ecommerce.php' => array('pg_offer_usage_counts'),
 ) as $file => $functions) {
 	foreach ($functions as $function) {
 		take_in(\pg_test_function_text($file, $function));

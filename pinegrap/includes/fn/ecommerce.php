@@ -8006,17 +8006,26 @@ function pg_offer_customer_conditions_met($offer_id)
 // The shopper's orders are pg_offer_current_customer_orders_sql(); a visitor
 // who is neither signed in nor has given an address yet cannot be recognised,
 // and the per-customer limit does not hold them back.
-// Finished orders do not change while a request runs, so this is read once.
-function pg_offer_usage_counts($offer_id)
+// Finished orders do not change while a request runs, so this is read once;
+// $anew counts again, for the request that finished one itself.
+function pg_offer_usage_counts($offer_id, $anew = false)
 {
     static $answers = array();
     $offer_id = (int) $offer_id;
     $who = pg_offer_current_customer_orders_sql();
     $key = $offer_id . ':' . $who;
-    if (isset($answers[$key])) {
+    if (!$anew && isset($answers[$key])) {
         return $answers[$key];
     }
-    $used = pg_offer_used_orders_sql($offer_id);
+    $used = "(orders.status IN ('complete', 'exported'))
+
+        AND (
+            (orders.discount_offer_id = '" . e($offer_id) . "')
+
+            OR (orders.id IN (SELECT order_id FROM order_items WHERE offer_id = '" . e($offer_id) . "'" . pg_order_item_active_sql() . "))
+
+            OR (orders.id IN (SELECT order_id FROM ship_tos WHERE offer_id = '" . e($offer_id) . "'))
+        )";
 
     $counts = array('total' => 0, 'customer' => 0);
     $counts['total'] = (int) db_value("SELECT COUNT(DISTINCT orders.id) FROM orders WHERE " . $used);
@@ -8026,22 +8035,6 @@ function pg_offer_usage_counts($offer_id)
     }
     $answers[$key] = $counts;
     return $counts;
-}
-
-// The finished orders an offer has discounted, as SQL over orders
-// (pg_offer_usage_counts()).
-function pg_offer_used_orders_sql($offer_id)
-{
-    $offer_id = e((int) $offer_id);
-    return "(orders.status IN ('complete', 'exported'))
-
-        AND (
-            (orders.discount_offer_id = '" . $offer_id . "')
-
-            OR (orders.id IN (SELECT order_id FROM order_items WHERE offer_id = '" . $offer_id . "'" . pg_order_item_active_sql() . "))
-
-            OR (orders.id IN (SELECT order_id FROM ship_tos WHERE offer_id = '" . $offer_id . "'))
-        )";
 }
 
 /**
