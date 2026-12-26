@@ -431,29 +431,40 @@ function ws_agent_question_away_time($time, $now, $zone)
  * @param int[] $asked_ids ws_agent_question_asked()
  * @param array $viewer
  * @param int   $now
+ * @param array $held      kept by the caller for one page of questions: each
+ *                         person's quiet hours and the reader's zone are read
+ *                         once for it, and all its lines speak of one moment
  * @return string
  */
-function ws_agent_question_away_for($asked_ids, $viewer, $now)
+function ws_agent_question_away_for($asked_ids, $viewer, $now, &$held = array())
 {
     if (!$asked_ids || ((int) ($viewer['guest_id'] ?? 0) > 0) || !ws_person_status_ready()) {
         return '';
     }
 
+    $now = $held['away_now'] ?? ($held['away_now'] = $now);
     $people = ws_people($asked_ids);
     $asked = array();
 
     foreach ($asked_ids as $id) {
+        if (!isset($held['quiet_left'][$id])) {
+            $held['quiet_left'][$id] = ws_quiet_hours_delay($id, $now);
+        }
+
         $asked[] = array(
             'name'       => (string) ($people[$id]['name'] ?? ws_person_name($id)),
             'status'     => $people[$id]['status'] ?? null,
-            'quiet_left' => ws_quiet_hours_delay($id, $now),
+            'quiet_left' => $held['quiet_left'][$id],
         );
     }
 
     // The times are the reader's: their own zone (user.timezone), else the
     // site's.
     $viewer_id = (int) ($viewer['id'] ?? 0);
-    $zone = ws_person_status_zone_name(($viewer_id > 0) ? (string) db_value("SELECT timezone FROM user WHERE user_id = '" . $viewer_id . "'") : '');
 
-    return ws_agent_question_away_line($asked, $now, $zone);
+    if (!isset($held['away_zone'][$viewer_id])) {
+        $held['away_zone'][$viewer_id] = ws_person_status_zone_name(($viewer_id > 0) ? (string) db_value("SELECT timezone FROM user WHERE user_id = '" . $viewer_id . "'") : '');
+    }
+
+    return ws_agent_question_away_line($asked, $now, $held['away_zone'][$viewer_id]);
 }

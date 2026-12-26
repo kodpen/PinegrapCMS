@@ -95,6 +95,16 @@ function ws_person_name($id)
 	return 'Ada';
 }
 
+function pg_user_is_disabled($row)
+{
+	return (int) ($row['user_disabled_at'] ?? 0) > 0;
+}
+
+function ws_calc_plain($text)
+{
+	return $text;
+}
+
 function ws_ai_schema_ready()
 {
 	return true;
@@ -134,9 +144,14 @@ function ws_change_viewer_for_id($id)
 	return ws_ai_viewer($id);
 }
 
+function ws_change_viewer_from_row($row)
+{
+	return ws_ai_viewer($row['user_id']);
+}
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ws_task_bin.php');
 
-foreach (array('flow_assist_box', 'assist_site', 'assist_areas', 'assist_list', 'assist_outside', 'api_resources', 'api_claude', 'api_assist_jobs', 'assist_jobs', 'assist_record', 'assist_card', 'assist_deciders', 'assist_answers', 'assist_second', 'assist_notes', 'assist_diff', 'delegation', 'tasks', 'task_work', 'claude', 'personal_plan_mail', 'agent_tiers') as $file) {
+foreach (array('rows_ahead', 'flow_assist_box', 'assist_site', 'assist_areas', 'assist_list', 'assist_outside', 'api_resources', 'api_claude', 'api_assist_jobs', 'assist_jobs', 'assist_record', 'assist_card', 'assist_deciders', 'assist_answers', 'assist_second', 'assist_notes', 'assist_diff', 'delegation', 'tasks', 'task_work', 'claude', 'personal_plan_mail', 'agent_tiers') as $file) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php');
 }
 

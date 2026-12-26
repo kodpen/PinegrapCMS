@@ -3025,6 +3025,32 @@ function ws_ai_viewer($user_id)
 }
 
 /**
+ * Several people at once, each as ws_ai_viewer() gives them alone.
+ *
+ * @param int[] $user_ids
+ * @return array user id => viewer or null
+ */
+function ws_ai_viewers($user_ids)
+{
+    $ids = array_values(array_unique(array_map('intval', (array) $user_ids)));
+    $out = array_fill_keys($ids, null);
+    $rows = pg_load_user_rows($ids);
+
+    // What ws_viewer() asks of each is read here for all.
+    ws_rights_for_ids(array_keys($rows));
+    $disabled = ($rows && pg_user_has_disabled_at())
+        ? array_map('intval', (array) db_values("SELECT user_id FROM user WHERE user_id IN (" . implode(',', array_keys($rows)) . ") AND user_disabled_at > 0"))
+        : array();
+
+    foreach ($rows as $id => $row) {
+        $viewer = ws_viewer($row);
+        $out[$id] = (!empty($viewer['member']) && !in_array($id, $disabled, true)) ? array('of_request' => true) + $viewer : null;
+    }
+
+    return $out;
+}
+
+/**
  * The owner of the application, through whom the answers are posted where
  * they may write; elsewhere through the person who asked, as Claude's are
  * (ws_assistant_writer()).

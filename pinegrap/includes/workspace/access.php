@@ -531,18 +531,19 @@ function ws_channels_by_ids($channel_ids)
 }
 
 /**
- * Reads the channels a screen is about to ask one by one, and the account's
- * membership in each, in two queries: ws_channel() and
+ * Reads the channels a screen is about to ask one by one, and the
+ * membership of the account (or of several) in each, in two queries: ws_channel() and
  * ws_channel_membership() then answer from them. Only for a request that
  * changes no channel, since a held row is not read again.
  *
- * @param int[] $channel_ids
- * @param int   $user_id
+ * @param int[]     $channel_ids
+ * @param int|int[] $user_ids
  * @return void
  */
-function ws_channels_hold($channel_ids, $user_id)
+function ws_channels_hold($channel_ids, $user_ids)
 {
-    $rows = ws_channels_by_ids($channel_ids);
+    $user_ids = array_map('intval', (array) $user_ids);
+    $rows = $user_ids ? ws_channels_by_ids($channel_ids) : array();
 
     if (!$rows) {
         return;
@@ -555,13 +556,15 @@ function ws_channels_hold($channel_ids, $user_id)
     $prefix = (int) ($GLOBALS['ws_membership_generation'] ?? 0) . ':';
 
     // A channel the account is not in has no row: held as none.
-    foreach (array_keys($rows) as $channel_id) {
-        $members[$prefix . $channel_id . ':' . ws_person_key($user_id)] = null;
+    foreach ($user_ids as $user_id) {
+        foreach (array_keys($rows) as $channel_id) {
+            $members[$prefix . $channel_id . ':' . ws_person_key($user_id)] = null;
+        }
     }
 
     foreach ((array) db_items("SELECT * FROM ws_channel_members
-        WHERE user_id = '" . (int) $user_id . "' AND channel_id IN (" . implode(',', array_keys($rows)) . ")") as $row) {
-        $members[$prefix . (int) $row['channel_id'] . ':' . ws_person_key($user_id)] = $row;
+        WHERE user_id IN (" . implode(',', $user_ids) . ") AND channel_id IN (" . implode(',', array_keys($rows)) . ")") as $row) {
+        $members[$prefix . (int) $row['channel_id'] . ':' . ws_person_key($row['user_id'])] = $row;
     }
 }
 
