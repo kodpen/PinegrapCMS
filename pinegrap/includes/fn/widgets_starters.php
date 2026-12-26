@@ -457,6 +457,23 @@ function _pg_st_product_price($class)
     ));
 }
 
+// What a bundle holds, a quantity and a linked name each: drawn for a bundle
+// alone, and gone with its heading when no part can be listed.
+function _pg_st_product_bundle()
+{
+    return _pg_st_el('div', 'pg-hide-if-empty mb-4', lang('Contents of the bundle'), array(
+        _pg_st_heading('h2', 'h6 mb-2', lang('Contents of the bundle')),
+        _pg_st_el('ul', 'pg-field-value list-unstyled mb-0', lang('Contents of the bundle'), array(
+            array('type' => 'loop_area', 'props' => array('source' => 'product.bundle_items'), 'children' => array(
+                _pg_st_el('li', 'd-flex gap-2 align-items-baseline mb-1', lang('Bundle product'), array(
+                    _pg_st_text('span', 'badge text-bg-light border', lang('Quantity in the bundle'), '1', array('text' => '__bundle_item_quantity')),
+                    _pg_st_link(lang('Product name'), 'link-body-emphasis text-break', lang('Product name'), array('href' => '__bundle_item_url', 'text' => '__bundle_item_short_description')),
+                )),
+            )),
+        )),
+    ), array('_bindings' => array('eo_visible_if' => 'is_bundle')));
+}
+
 // What the visitor buys with: the stock note, the variant pickers, the
 // recipient, quantity with Add to Cart and the favourite heart, and the
 // back-in-stock form, the pickers and forms as the default layout draws them.
@@ -510,7 +527,7 @@ function _pg_st_catalog_item_view()
             _pg_st_el('div', 'col-12 col-lg-7', lang('Pictures'), array(_pg_st_keep('content:carousel'))),
             _pg_st_el('div', 'col-12 col-lg-5', lang('Buying'), array_merge(
                 _pg_st_product_head('h2 mb-2'),
-                array(_pg_st_product_price('fs-3 fw-bold mb-0')),
+                array(_pg_st_product_price('fs-3 fw-bold mb-0'), _pg_st_product_bundle()),
                 _pg_st_product_buy()
             )),
         ))),
@@ -533,7 +550,7 @@ function _pg_st_catalog_item_view()
                     _pg_st_el('div', 'mb-4', lang('Pictures'), array(_pg_st_keep('content:carousel'))),
                 ),
                 _pg_st_product_head('h3 mb-2'),
-                array(_pg_st_product_price('fs-4 fw-bold mb-0')),
+                array(_pg_st_product_price('fs-4 fw-bold mb-0'), _pg_st_product_bundle()),
                 _pg_st_product_buy(),
                 array(
                     _pg_st_el('div', 'mt-4 border-top', lang('More about the product'), array(

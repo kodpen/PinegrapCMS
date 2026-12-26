@@ -419,7 +419,7 @@ JS
 	}
 
 	pg_assert_same(array('start', 'message', 'people', 'assist', 'logic', 'records', 'system', 'end', 'values'), $result['order'], 'groups in the order a flow is built');
-	pg_assert_same(array('records:change,row_add,row_set,row_get,rows_get,record_get,list_records,contact_group', 'system:webhook,web_check,start_flow,mcp,ai,agent'), $result['records'], 'the boxes on records and table rows have a group of their own, out of System');
+	pg_assert_same(array('records:change,row_add,row_set,row_get,rows_get,record_get,records_find,list_records,contact_group', 'system:webhook,web_check,start_flow,mcp,ai,agent'), $result['records'], 'the boxes on records and table rows have a group of their own, out of System');
 	pg_assert_same(array(true, true, true, false, false, false, false, true, false), $result['open'], 'at first Message and People are open, Assistant, Logic, Records and tables, System and Values folded');
 	pg_assert_same(true, $result['openSearched'], 'a search unfolds the groups');
 	pg_assert_same(array(false, true, false), $result['openChosen'], 'a group stays as the person folded it');
@@ -2998,7 +2998,7 @@ function ws_flows_canvas_test_groups()
 		'people' => array('#b49cff', array('task', 'task_open', 'checkin', 'approval', 'task_digest', 'lead')),
 		'assist' => array('#d29cff', array('write_post', 'assist')),
 		'message' => array('#6ea8ff', array('post', 'email', 'sms', 'whatsapp', 'notify', 'report')),
-		'system' => array('#45c4d6', array('web_check', 'webhook', 'change', 'start_flow', 'start_action', 'mcp', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'list_records', 'contact_group', 'ai', 'agent'))
+		'system' => array('#45c4d6', array('web_check', 'webhook', 'change', 'start_flow', 'start_action', 'mcp', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'records_find', 'list_records', 'contact_group', 'ai', 'agent'))
 	);
 }
 

@@ -2,7 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Workspace - the daily digest written by Pinegrap AI. Once a day after the
+ * Workspace - the daily digest written by Pinegrap AI, or by a model
+ * assistant a person can talk with (ws_talk_assistants()), which runs the
+ * same way with its own application and provider. Once a day after the
  * digest's hour, ws_ai_tick() queues one ws_ai_requests row in the digest's
  * channel, carrying the daily summary mark and asked in the name of the
  * administrator who switched the digest on, so every tool answers only what
@@ -31,11 +33,11 @@ define('WS_DIGEST_AI_LINES', 5);
 
 /**
  * In whose name the digest is asked: the administrator who switched it on,
- * or for a digest switched on before that was kept, the owner of Pinegrap
- * AI's application. Pure.
+ * or for a digest switched on before that was kept, the owner of its
+ * writer's application. Pure.
  *
  * @param array $digest   ws_digest_config()
- * @param int   $owner_id the owner of Pinegrap AI's application
+ * @param int   $owner_id the owner of the writer's application
  * @return int 0 for nobody
  */
 function ws_digest_ai_asker_id($digest, $owner_id)
@@ -225,13 +227,13 @@ function ws_digest_queue_once($queue, $lock = null, $release = null)
  */
 function ws_digest_ai_queue($now)
 {
-    if (!ws_ai_schema_ready() || !ws_ai_config()['enabled']) {
+    if (!ws_ai_schema_ready()) {
         return false;
     }
 
     // Checked before anything else is asked: off, or written by Claude, on
     // every screen that opens.
-    if (!ws_digest_ai_due(ws_digest_config(), 23, false) || !ws_ai_ready() || !ws_digest_ai_wanted(ws_digest_config(), $now)) {
+    if (!ws_digest_ai_due(ws_digest_config(), 23, false) || !ws_digest_writer_ready(ws_digest_config()['writer']) || !ws_digest_ai_wanted(ws_digest_config(), $now)) {
         return false;
     }
 
@@ -252,7 +254,7 @@ function ws_digest_ai_wanted($digest, $now)
 {
     $midnight = strtotime(date('Y-m-d', (int) $now));
     $asked = (int) db_value("SELECT COUNT(*) FROM ws_ai_requests
-        WHERE message_id = 0 AND note_text = '" . e(WS_CLAUDE_SUMMARY_MARK) . "' AND created_at >= '" . (int) $midnight . "'" . ws_ai_agent_where('ai')) > 0;
+        WHERE message_id = 0 AND note_text = '" . e(WS_CLAUDE_SUMMARY_MARK) . "' AND created_at >= '" . (int) $midnight . "'" . ws_ai_agent_where((string) ($digest['writer'] ?? 'ai'))) > 0;
 
     // A quiet day: the sheet was gathered and had nothing.
     return ws_digest_ai_due($digest, (int) date('G', (int) $now), $asked) && !ws_digest_sheet_quiet($digest, $now);
@@ -274,6 +276,27 @@ function ws_digest_ai_queue_write($now)
         return false;
     }
 
+    // A model assistant's sheet is gathered with what its own application
+    // may read.
+    $model = ws_talk_model_id($digest['writer']);
+
+    return ($model > 0)
+        ? ws_model_run_as(ws_model_agent_row($model), function () use ($digest, $now) {
+            return ws_digest_ai_queue_for($digest, $now);
+        })
+        : ws_digest_ai_queue_for($digest, $now);
+}
+
+/**
+ * The request of ws_digest_ai_queue_write(), made for the digest's writer.
+ *
+ * @param array $digest ws_digest_config()
+ * @param int   $now
+ * @return bool
+ */
+function ws_digest_ai_queue_for($digest, $now)
+{
+    $writer = (string) $digest['writer'];
     $app = ws_ai_app();
     $asker_id = ws_digest_ai_asker_id($digest, $app ? (int) $app['owner_user_id'] : 0);
 
@@ -285,7 +308,7 @@ function ws_digest_ai_queue_write($now)
     // nothing and spends no token, and the day is marked so it is gathered
     // once (ws_digest_sheet_asks()).
     $asker = ws_ai_viewer($asker_id);
-    $shape = array('channel_id' => (int) $digest['channel_id'], 'message_id' => 0, 'agent' => 'ai', 'mcp_server_id' => 0, 'assist_job_id' => 0);
+    $shape = array('channel_id' => (int) $digest['channel_id'], 'message_id' => 0, 'agent' => $writer, 'mcp_server_id' => 0, 'assist_job_id' => 0);
     $topics = ws_digest_sheet_topics($shape, $asker, $digest['topics']);
 
     if (!ws_digest_sheet_asks($topics, $topics ? ws_digest_sheet($asker, $topics, (int) $now) : array())) {
@@ -297,7 +320,7 @@ function ws_digest_ai_queue_write($now)
     list($pv_column, $pv_value) = pg_ai_prompt_version_insert();
 
     db("INSERT INTO ws_ai_requests (channel_id, message_id, note_text, requested_by, status, agent, created_at" . $pv_column . ")
-        VALUES ('" . (int) $digest['channel_id'] . "', '0', '" . e(WS_CLAUDE_SUMMARY_MARK) . "', '" . $asker_id . "', 'queued', 'ai', '" . (int) $now . "'" . $pv_value . ")");
+        VALUES ('" . (int) $digest['channel_id'] . "', '0', '" . e(WS_CLAUDE_SUMMARY_MARK) . "', '" . $asker_id . "', 'queued', '" . e($writer) . "', '" . (int) $now . "'" . $pv_value . ")");
 
     return true;
 }
@@ -342,7 +365,9 @@ function ws_digest_ai_system_prompt($asker, $readable)
  */
 function ws_digest_ai_start_refusal($row, $digest, $channel, $can_post)
 {
-    if (empty($digest['on']) || (($digest['writer'] ?? '') !== 'ai')) {
+    $agent = (string) ($row['agent'] ?? 'ai');
+
+    if (empty($digest['on']) || ((string) ($digest['writer'] ?? '') !== $agent)) {
         return lang('The daily digest was switched off or given to another writer after it was asked for.');
     }
 
@@ -351,10 +376,24 @@ function ws_digest_ai_start_refusal($row, $digest, $channel, $can_post)
     }
 
     if (!$can_post || ((int) ($channel['archived_at'] ?? 0) > 0)) {
-        return lang('The digest cannot be posted in its channel: Pinegrap AI may not write there any more.');
+        return ws_digest_ai_unposted($agent);
     }
 
     return '';
+}
+
+/**
+ * The sentence of a digest whose writer may not write in its channel any
+ * more.
+ *
+ * @param string $agent ws_ai_requests.agent
+ * @return string
+ */
+function ws_digest_ai_unposted($agent)
+{
+    return (ws_talk_model_id($agent) > 0)
+        ? lang(array('string' => 'The digest cannot be posted in its channel: {var:1} may not write there any more.', 'vars' => ws_talk_assistant_name($agent)))
+        : lang('The digest cannot be posted in its channel: Pinegrap AI may not write there any more.');
 }
 
 /**
@@ -444,7 +483,7 @@ function ws_digest_ai_deliver($row, $text)
         : null;
 
     if (!$writer) {
-        ws_ai_finish_fail($row, lang('The digest cannot be posted in its channel: Pinegrap AI may not write there any more.'));
+        ws_ai_finish_fail($row, ws_digest_ai_unposted((string) ($row['agent'] ?? 'ai')));
 
         return array('ok' => true, 'error' => '');
     }
@@ -459,7 +498,9 @@ function ws_digest_ai_deliver($row, $text)
             answered_at = '" . time() . "', error = '', ai_state = NULL
         WHERE id = '" . (int) $row['id'] . "'");
 
-    ws_ai_log(lang(array('string' => 'Pinegrap AI wrote the daily digest in #{var:1}', 'vars' => $channel['name'])));
+    ws_ai_log((ws_talk_model_id((string) ($row['agent'] ?? 'ai')) > 0)
+        ? lang(array('string' => '{var:1} wrote the daily digest in #{var:2}', 'vars' => array(ws_talk_assistant_name($row['agent']), $channel['name'])))
+        : lang(array('string' => 'Pinegrap AI wrote the daily digest in #{var:1}', 'vars' => $channel['name'])));
 
     return array('ok' => true, 'error' => '');
 }

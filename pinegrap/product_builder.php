@@ -9453,7 +9453,8 @@ function pg_pb_stock_cell_tone($quantity, $threshold)
  * @param array $product a products row with at least short_description,
  *                       enabled, price, inventory and inventory_quantity, and
  *                       compare_at_price where the list draws that column;
- *                       min_quantity, the product's own minimum
+ *                       min_quantity, the product's own minimum, and
+ *                       set_minimum, what the sets that hold it need
  * @return array cell => array('html', 'class'[, 'title'])
  */
 function pg_pb_list_cells($product)
@@ -9470,7 +9471,7 @@ function pg_pb_list_cells($product)
     } else {
         $stock = array(
             'html'  => (string) $quantity,
-            'class' => 'align-middle ' . pg_pb_stock_cell_tone($quantity, pg_product_stock_low_line($product['min_quantity'] ?? 0, pg_product_stock_threshold())),
+            'class' => 'align-middle ' . pg_pb_stock_cell_tone($quantity, pg_product_stock_low_line($product['min_quantity'] ?? 0, pg_product_stock_threshold(), true, $product['set_minimum'] ?? 0)),
             'title' => '',
         );
     }
@@ -9617,7 +9618,7 @@ function pg_pb_quick_update($product_id, $field, $value, $user = null, $was = nu
     // row left on a page opened before it went there is refused like a
     // missing one, or switching it on would put it back on sale from the bin.
     $current = db_item(
-        "SELECT id, name, short_description, enabled, price, inventory, inventory_quantity, " . pg_product_stock_minimum_sql() . " AS min_quantity, keywords,
+        "SELECT id, name, short_description, enabled, price, inventory, inventory_quantity, " . pg_product_stock_minimum_sql() . " AS min_quantity, " . pg_product_stock_set_minimum_sql() . " AS set_minimum, keywords,
             minimum_quantity, maximum_quantity, products." . implode(', products.', $more_columns)
         . (isset($columns['compare_at_price']) ? ', compare_at_price' : '')
         . (pg_bundles_ready() ? ', bundle, bundle_pricing' : '') . "

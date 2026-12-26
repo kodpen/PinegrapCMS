@@ -502,24 +502,40 @@ function ws_channel_stages($channel_id)
     }
 
     if (!isset($cache[$channel_id])) {
-        $rows = array();
-
-        foreach ((array) db_items("SELECT id, name, status, position, tone, work_limit FROM ws_channel_stages
-            WHERE channel_id = '" . $channel_id . "' ORDER BY position, id") as $row) {
-            $rows[] = array(
-                'id'         => (int) $row['id'],
-                'name'       => (string) $row['name'],
-                'status'     => (string) $row['status'],
-                'position'   => (int) $row['position'],
-                'tone'       => (string) $row['tone'],
-                'work_limit' => (int) $row['work_limit'],
-            );
-        }
-
-        $cache[$channel_id] = $rows;
+        ws_channel_stages_read(array($channel_id));
     }
 
     return $cache[$channel_id];
+}
+
+/**
+ * Reads the own columns of several channels in one query and keeps them for
+ * the request; the ones kept already are not read again.
+ *
+ * @param int[] $channel_ids
+ */
+function ws_channel_stages_read($channel_ids)
+{
+    $cache = &ws_channel_stages_cache();
+    $wanted = array_diff(array_map('intval', (array) $channel_ids), array_keys($cache));
+
+    if (empty($wanted) || !ws_channel_stages_ready()) {
+        return;
+    }
+
+    $cache += array_fill_keys($wanted, array());
+
+    foreach ((array) db_items("SELECT id, channel_id, name, status, position, tone, work_limit FROM ws_channel_stages
+        WHERE channel_id IN (" . implode(',', $wanted) . ") ORDER BY position, id") as $row) {
+        $cache[(int) $row['channel_id']][] = array(
+            'id'         => (int) $row['id'],
+            'name'       => (string) $row['name'],
+            'status'     => (string) $row['status'],
+            'position'   => (int) $row['position'],
+            'tone'       => (string) $row['tone'],
+            'work_limit' => (int) $row['work_limit'],
+        );
+    }
 }
 
 /**

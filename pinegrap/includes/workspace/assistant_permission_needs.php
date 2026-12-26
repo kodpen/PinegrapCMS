@@ -393,7 +393,7 @@ function ws_flow_box_needs($kind, $config = array())
     $none = array('manual', 'task', 'end', 'schedule', 'event', 'join', 'row', 'mention', 'no_order', 'web', 'condition', 'split', 'delay', 'start_flow',
         'set_variable', 'for_each', 'for_each_end', 'constants', 'value', 'post', 'email', 'sms', 'whatsapp', 'notify', 'task_open', 'webhook', 'web_check',
         'task_digest', 'report', 'checkin', 'start_action', 'change', 'lead', 'approval', 'mcp', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get',
-        'list_records', 'contact_group', 'ai', 'agent');
+        'records_find', 'list_records', 'contact_group', 'ai', 'agent');
 
     if (in_array($kind, $none, true)) {
         return array();

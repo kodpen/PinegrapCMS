@@ -165,6 +165,9 @@ function ws_step_kinds()
         // Its fields follow from the kind of record it reads (ws_step_outputs()).
         'record_get' => array('label' => lang('Read a record'), 'type' => 'record_get', 'texts' => array('id'), 'lines' => array('id'),
             'outputs' => array($number('record_id', lang('Record')), $number('found', lang('Record found (1 or 0)')))),
+        // The records of the site that meet conditions (flow_records_find.php).
+        'records_find' => array('label' => lang('Find records'), 'type' => 'records_find', 'texts' => array('where'), 'lines' => array(),
+            'outputs' => ws_step_records_find_outputs()),
         // The records a list page's feed gives, or those new since the last
         // run (flow_records.php).
         'list_records' => array('label' => lang('Read the records of a list'), 'type' => 'list_records', 'texts' => array(), 'lines' => array(),
@@ -209,7 +212,7 @@ function ws_step_kinds()
 function ws_step_outputs_held()
 {
     return array('change' => array('*'), 'start_flow' => array('*'), 'webhook' => array('body'), 'mcp' => array('result'),
-        'row_add' => array('*'), 'row_set' => array('*'), 'row_get' => array('*'), 'rows_get' => array('*'), 'record_get' => array('*'), 'contact_group' => array('*'), 'ai' => array('*'), 'write_post' => array('*'), 'agent' => array('*'), 'assist' => array('*'), 'for_each' => array('items'), 'for_each_end' => array('list'));
+        'row_add' => array('*'), 'row_set' => array('*'), 'row_get' => array('*'), 'rows_get' => array('*'), 'record_get' => array('*'), 'records_find' => array('*'), 'contact_group' => array('*'), 'ai' => array('*'), 'write_post' => array('*'), 'agent' => array('*'), 'assist' => array('*'), 'for_each' => array('items'), 'for_each_end' => array('list'));
 }
 
 /**
@@ -431,6 +434,7 @@ function ws_step_outcomes()
  *            another), id (the record's id, or one value such as
  *            {{trigger.record_id}}), page_id (with record form, the page of
  *            the form whose answers it gives one by one, 0 for none)
+ * records_find: ws_step_records_find_normalize()
  * contact_group: ws_step_contact_group_normalize()
  * list_records: ws_flow_records_normalize()
  *
@@ -690,6 +694,9 @@ function ws_step_config_normalize($kind, $config)
                 'page_id' => ($record === 'form') ? $number($config['page_id'] ?? 0) : 0,
             );
 
+        case 'records_find':
+            return ws_step_records_find_normalize($config);
+
         case 'contact_group':
             return ws_step_contact_group_normalize($config);
 
@@ -932,6 +939,16 @@ function ws_step_config_problems($kind, $config, $name, $joined = false)
 
             break;
 
+        // A box that finds records names their kind, and its conditions if any.
+        case 'records_find':
+            if ($config['record'] === '') {
+                $problems[] = lang(array('string' => 'The box {var:1} needs the kind of record it finds.', 'vars' => $name));
+            }
+
+            $problems = array_merge($problems, ws_step_where_problems($config, $name, false, true));
+
+            break;
+
         case 'sms':
             $problems = ws_step_sms_problems($config, $name);
             break;
@@ -1095,6 +1112,10 @@ function ws_step_check($viewer, $kind, $config, $joined = false)
 
     if ($kind === 'record_get') {
         return ws_step_record_get_check($viewer, ws_step_config_normalize('record_get', $config));
+    }
+
+    if ($kind === 'records_find') {
+        return ws_step_records_find_check($viewer, ws_step_config_normalize('records_find', $config));
     }
 
     if ($kind === 'contact_group') {
@@ -1605,6 +1626,7 @@ function ws_step_fill_target($kind, $action)
         case 'row_get':
         case 'rows_get':
         case 'record_get':
+        case 'records_find':
         case 'contact_group':
             return 'json';
     }
@@ -2043,7 +2065,7 @@ function ws_step_idempotency_key($run_id, $node_id, $pass)
  */
 function ws_step_result_shown($kind, $outcome, $text, $edit)
 {
-    if ($edit || !in_array((string) $kind, array('change', 'condition', 'start_flow', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'contact_group', 'ai', 'write_post', 'agent', 'assist'), true) || ((string) $text === '')) {
+    if ($edit || !in_array((string) $kind, array('change', 'condition', 'start_flow', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'records_find', 'contact_group', 'ai', 'write_post', 'agent', 'assist'), true) || ((string) $text === '')) {
         return (string) $text;
     }
 
@@ -2072,6 +2094,11 @@ function ws_step_result_shown($kind, $outcome, $text, $edit)
     // stay back.
     if ((string) $kind === 'record_get') {
         return ((string) $outcome === 'done') ? lang('A record was read.') : lang('No record was read.');
+    }
+
+    // So may the records found, and how many they are.
+    if ((string) $kind === 'records_find') {
+        return ((string) $outcome === 'done') ? lang('Records were looked for.') : lang('No records were looked for.');
     }
 
     // The contact may be one the reader does not reach.
@@ -2519,6 +2546,8 @@ function ws_step_run($run, $step, $node, $graph, $owner)
         $done = ws_step_rows_get_do($owner, $action);
     } elseif ($kind === 'record_get') {
         $done = ws_step_record_get_do($owner, $action);
+    } elseif ($kind === 'records_find') {
+        $done = ws_step_records_find_do($owner, $action);
     } elseif ($kind === 'sms') {
         $done = ws_step_sms_do($action, $step_context + array('viewer' => $owner, 'row' => $row), ws_step_sms_reference($run['id'], $step['node_id'], $step['pass'] ?? 0));
     } elseif ($kind === 'whatsapp') {
@@ -2878,6 +2907,8 @@ function ws_flow_box_try($viewer, $flow, $data)
             $said = ws_step_rows_get_text($action);
         } elseif ($kind === 'record_get') {
             $said = ws_step_record_get_text($action);
+        } elseif ($kind === 'records_find') {
+            $said = ws_step_records_find_text($action);
         } elseif ($kind === 'sms') {
             $said = ws_step_sms_text($action);
         } elseif ($kind === 'whatsapp') {

@@ -673,9 +673,11 @@ function pg_volunteer_call_people(array $programme, array $shift)
  * @param array  $shift pg_volunteer_shift_get()
  * @param array  $people pg_volunteer_call_people()
  * @param string $now
+ * @param array|null $site channels (pg_volunteer_calls_sendable()) and
+ *                       provider (pg_volunteer_sms_provider()), null to ask
  * @return array volunteer ids
  */
-function pg_volunteer_shift_call_ids(array $programme, array $shift, array $people, $now)
+function pg_volunteer_shift_call_ids(array $programme, array $shift, array $people, $now, $site = null)
 {
     // A paused programme takes no sign-ups: nobody is asked for a place
     // their page does not offer.
@@ -685,8 +687,10 @@ function pg_volunteer_shift_call_ids(array $programme, array $shift, array $peop
 
     // Someone no channel reaches would be counted as asked, hear nothing,
     // and be left out once their address or number is filled in.
-    $people = array_filter($people, function ($person) use ($programme) {
-        return (bool) pg_volunteer_person_channels($person, $programme['call_channels']);
+    $channels = $site['channels'] ?? pg_volunteer_calls_sendable($programme['call_channels']);
+    $provider = $site['provider'] ?? pg_volunteer_sms_provider($channels);
+    $people = array_filter($people, function ($person) use ($channels, $provider) {
+        return (bool) pg_volunteer_person_channels($person, $channels, $provider);
     });
     $taken = array_column($shift['signups'], 'volunteer_id');
     $ids = array();
