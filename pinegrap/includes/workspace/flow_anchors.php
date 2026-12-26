@@ -1073,7 +1073,7 @@ function ws_flow_anchor_set_status($flow_id, $status)
  *
  * @param array $flow
  * @param array $trigger the box that starts the flow
- * @param array $fill    what ws_scheduled_execute() hands its step
+ * @param array $fill    what ws_scheduled_execute() hands its step, and by_hand, by_user
  * @return array
  */
 function ws_flow_anchor_context($flow, $trigger, $fill)
@@ -1085,6 +1085,11 @@ function ws_flow_anchor_context($flow, $trigger, $fill)
         'flow_name'  => (string) ($flow['name'] ?? ''),
         'sched_run'  => (int) ($fill['run_id'] ?? 0),
     );
+
+    // Who pressed Run now (ws_flow_run_starter()).
+    if (!empty($fill['by_hand']) && ((int) ($fill['by_user'] ?? 0) > 0)) {
+        $context['by_hand'] = (int) $fill['by_user'];
+    }
 
     // A converted action's run: its steps write as the action, and the end
     // of the run is written back to the action's run.
@@ -1603,7 +1608,7 @@ function ws_flow_run_now($viewer, $flow, $data = array())
         $token = 'now.' . bin2hex(random_bytes(16));
     }
 
-    $ran = ws_scheduled_execute($anchor['id'], true, array('start_key' => ws_flow_start_key($token)));
+    $ran = ws_scheduled_execute($anchor['id'], true, array('start_key' => ws_flow_start_key($token), 'by_user' => (int) $viewer['id']));
     $run = ws_flow_run_for_token($viewer, $flow_id, $token);
 
     // Not run: another request holds the anchor (the same token's run is

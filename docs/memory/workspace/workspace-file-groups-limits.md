@@ -11,7 +11,7 @@ module: ws_file_groups
 - A refused group mark never loses a file: it is posted alone (`workspace-file-groups.md`).
 
 ## Does the rate limit count a group once?
-- Yes: `ws_rate_limited()` (`messages.php`, twenty messages a minute) appends `ws_file_group_counted_sql()`, so a group counts once, by its head, and a file sent alone counts as one. Before, each file counted and a send of more than 20 files within a minute had its later files refused.
+- Yes: `ws_rate_limited()` (`messages.php`, twenty messages a minute) counts with `ws_messages_typed_lately()`, which appends `ws_file_group_counted_sql()`, so a group counts once, by its head, and a file sent alone counts as one. Before, each file counted and a send of more than 20 files within a minute had its later files refused.
 - A group holds at most 10 files, so a send of 25 files counts 3 (two full groups and a group of 5).
 
 ## What never joins a group?
