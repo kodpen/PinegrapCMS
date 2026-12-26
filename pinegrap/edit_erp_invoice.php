@@ -1565,6 +1565,10 @@ if (is_array($mail_result)) {
         . '<i class="bi ' . ($mail_error ? 'bi-exclamation-triangle-fill' : 'bi-check-circle-fill') . '" aria-hidden="true"></i><div class="flex-grow-1 min-w-0">' . h((string) ($mail_result['text'] ?? '')) . '</div></div>';
 }
 
+// The list of hours, on an invoice made from a channel's time.
+$hours_list = erp_hours_list_state($user, $invoice);
+$output_hours_list = ($hours_list !== null) ? erp_hours_list_card($hours_list, $invoice, $self_action) : '';
+
 $mail_invoice = function_exists('erp_mail_invoice') ? erp_mail_invoice($invoice_id) : null;
 
 if (($mail_invoice !== null) && ((string) $invoice['direction'] === 'sales') && erp_mail_ready()) {
@@ -1632,6 +1636,7 @@ if (($mail_invoice !== null) && ((string) $invoice['direction'] === 'sales') && 
                     <label class="form-label" for="mail_message">' . lang('Message') . '</label>
                     <textarea class="form-control" id="mail_message" name="mail_message" rows="3" maxlength="5000">' . h((string) $mail_defaults['message']) . '</textarea>
                     <div class="form-text"><i class="bi bi-paperclip" aria-hidden="true"></i> ' . h($mail_note) . '</div>
+                    ' . ((($hours_list['kept'] ?? null) !== null) ? '<div class="form-text"><i class="bi bi-paperclip" aria-hidden="true"></i> <a href="get_erp_invoice_pdf.php?id=' . $invoice_id . '&amp;hours=1" target="_blank" rel="noopener">' . h(lang('List of hours')) . '</a></div>' : '') . '
                     ' . ($mail_official ? '' : erp_pdf_letters_send_note($pdf_letters, $pdf_letters_url)) . '
                 </div>
                 <div class="col-12 d-flex flex-wrap gap-3 align-items-center">
@@ -1661,10 +1666,6 @@ if (($mail_invoice !== null) && ((string) $invoice['direction'] === 'sales') && 
                 </div>
             </div>';
 }
-
-// The list of hours, on an invoice made from a channel's time.
-$hours_list = erp_hours_list_state($user, $invoice);
-$output_hours_list = ($hours_list !== null) ? erp_hours_list_card($hours_list, $invoice, $self_action) : '';
 
 // Repeating: what is running from this invoice, or the form to start it.
 $output_recurring = '';
