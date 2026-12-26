@@ -14,6 +14,7 @@ description: What an assistant is given of the three memories with a request: th
 - A channel, a discussion, a direct message, a task: the general memory and that channel's. A note: the general one. Claude's daily summary: as its channel.
 - Where a guest reads along (a shared channel, a task of one): the channel's records alone; a note with an open share link: none.
 - None: a flow's assistant box (it is handed the records it names), Pinegrap AI's daily digest, a question to an MCP server's alias, a model assistant whose test does not hold, the test's made-up site. No scheduled job answers to one person alone. The site's chat with visitors has no assistant and reads none (tested).
+- Many records read apart (`read_aside`): the reader gets the memory of the request's own place and `read_memory`.
 - An application (an agent of the Agents list): the general memory only as before, in an agent channel for an asker who keeps it; elsewhere it needs a permission of its own.
 
 ## How much does it add?

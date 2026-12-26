@@ -21,7 +21,9 @@ description: Files, e-mails, polls, approvals, read receipts and agent requests 
 - The marks are written in the order of their key and never go back (`GREATEST`): two people who open a channel at once do not deadlock (6 processes, 300 rounds, 45 conversations: no error, the same rows). Opened again, nothing is written.
 - `tests/workspace_messages_read_together_test.php` runs the payloads over SQLite and counts: 40 messages cost as many queries as 4, and each is drawn as it is alone, for every kind of reader. A new table or column on that way must be added to its world.
 
+- Cards of live pages and joined canvases: `ws_canvas_cards_read()` (`canvas-cards-read-together.md`).
+
 ## What still costs a query a row?
-- A live page or a joined canvas: its versions, tables and parts, about ten a card.
+- A joined canvas whose own file is its drawing: the document of the drawing, one a card.
 
 The API's lists of requests: `api-agent-requests-read-together.md`.

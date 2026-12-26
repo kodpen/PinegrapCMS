@@ -813,6 +813,7 @@ function ws_changes_ready() { return true; }
 function ws_change_types() { return array('note' => array('label' => 'Note', 'right' => '', 'tag' => '', 'names' => array('title'), 'fields' => array('title' => array('text', 255, 'Title', 'title')), 'actions' => array('update'))); }
 function ws_change_new_cards($rows) { return array('rows' => $rows, 'named' => array()); }
 function ws_ai_mk_is($spec) { return false; }
+function ws_ai_money_card($type, $fields) { return $fields; }
 function ws_ai_bk_scopes() { return array(); }
 function ws_ai_dk_card($row) { return array('rows' => array(), 'action' => '', 'note' => ''); }
 function ws_ai_bk_card($row) { return array('rows' => array(), 'warning' => ''); }

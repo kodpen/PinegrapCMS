@@ -436,6 +436,19 @@ function test_assistant_memory_stands_where_the_cache_is_kept()
 	pg_assert_same(2, substr_count($studio, 'array_merge($before, '), 'a page\'s and a whole site\'s request');
 }
 
+// Records read apart, and a request woken by the answer to a question before
+// a job, carry the same memory.
+function test_assistant_memory_reads_apart_and_after_a_question()
+{
+	$open = pg_test_function_source('ws_side_read_open');
+	pg_assert_contains("ws_assistant_memory_told(\$row, ws_ai_viewer((int) (\$row['requested_by'] ?? 0)))", $open);
+	pg_assert_contains('array_merge($memory, array(ws_ai_moment_line()))', $open, 'before the moment');
+	pg_assert_true(in_array('read_memory', ws_side_read_tool_names(), true));
+
+	$briefing = pg_test_function_source('ws_ai_briefing');
+	pg_assert_true(strpos($briefing, 'ws_assistant_memory_told(') < strpos($briefing, 'ws_talk_questions_brief_lines('), 'the brief of such a request is the talk\'s own');
+}
+
 // One builder: nothing else puts an index together.
 function test_assistant_memory_one_builder()
 {
