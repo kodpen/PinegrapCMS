@@ -3486,7 +3486,7 @@
     "Overdue after {var:1} day{suffix:1}, daily at {var:2}": "En retard après {var:1} jour(s), chaque jour à {var:2}",
     "Overdue after {var:1} day{suffix:1}, weekly at {var:2}": "En retard après {var:1} jour(s), chaque semaine à {var:2}",
     "Overdue invoices every Monday": "Factures en retard chaque lundi",
-    "Overdue invoices: {{node.due.count}}. Open in total: {{node.due.sum|0}}.": "Factures en retard : {{node.due.count}}. Reste dû au total : {{node.due.sum|0}}.",
+    "Overdue invoices: {{node.due.count}}. Open in total: {{node.due.sum|0}}.": "Factures en retard : {{node.due.count}}. Reste dû au total : {{node.due.sum|0}}.",
     "Overdue receivable reminder": "Rappel de créance échue",
     "Overdue receivable reminders": "Rappels de créances échues",
     "Overdue receivables": "Créances échues",
