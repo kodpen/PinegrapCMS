@@ -128,7 +128,7 @@ function test_order_staff_note_is_named_only_by_what_the_staff_read()
 		'includes/api/resources/orders.php', 'includes/api/schema.php',
 		'includes/fn/order_export.php', 'includes/fn/order_staff_note.php', 'includes/fn/output.php', 'includes/fn/privacy.php',
 		'includes/migrations/2026.11.0.php',
-		'includes/workspace/change_names.php', 'includes/workspace/changes.php', 'includes/workspace/claude.php', 'includes/workspace/quick_edit.php', 'includes/workspace/scheduled.php',
+		'includes/workspace/change_fields.php', 'includes/workspace/change_names.php', 'includes/workspace/changes.php', 'includes/workspace/claude.php', 'includes/workspace/quick_edit.php', 'includes/workspace/scheduled.php',
 	);
 	$found = array();
 	$files = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(
