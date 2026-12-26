@@ -1117,6 +1117,8 @@ function ws_flow_quick_site_fill($scheduled, $catalog)
         'site_events'  => is_array($scheduled['events'] ?? null) ? $catalog : array(),
         'metrics'      => array_keys((array) ($scheduled['metrics'] ?? array())),
         'site_metrics' => function_exists('ws_scheduled_metrics') ? array_keys(ws_scheduled_metrics()) : array(),
+        // The starts the site offers and never raises, where it knows them.
+        'starts_off'   => function_exists('ws_flow_starts_off_here') ? ws_flow_starts_off_here() : array(),
         'join'         => !empty($scheduled['join']),
         'recap_ai'     => !empty($scheduled['recap_ai']),
         'modules'      => array(

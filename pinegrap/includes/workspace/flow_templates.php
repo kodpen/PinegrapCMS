@@ -86,28 +86,7 @@ function ws_flow_template_setting_types()
 }
 
 /**
- * The flow templates offered to a person, each marked usable or not, what
- * they write to somebody outside the shop in the site's own language
- * (ws_flow_site_worded()). Pure.
- *
- * @param array $fill ws_flow_templates_specs()'s, and site_language ('' for
- *                    pg_tr_source_language())
- * @return array[] see the file's docblock (ws_flow_templates_marked())
- */
-function ws_flow_templates($fill)
-{
-    require_once(__DIR__ . '/flow_site_words.php');
-
-    $specs = ws_flow_site_worded(function () use ($fill) {
-        return ws_flow_templates_specs($fill);
-    }, (string) ($fill['site_language'] ?? ''));
-
-    return ws_flow_templates_marked(array_map('ws_flow_template_build', $specs), $fill);
-}
-
-/**
- * The templates before they are laid out (ws_flow_template_build()), every
- * text in the language the request speaks. Pure: what it knows of the person
+ * The flow templates offered to a person. Pure: what it knows of the person
  * and the site comes in $fill.
  *
  * @param array $fill me (the person's id), channel (the channel open, 0 for
@@ -125,6 +104,27 @@ function ws_flow_templates($fill)
  *                    ws_flow_templates_assist()); what the site has, read
  *                    by ws_flow_template_usable(): site_events,
  *                    site_metrics, modules, workspace
+ * @return array[] see the file's docblock, each marked usable or not
+ *                 (ws_flow_templates_marked())
+ */
+function ws_flow_templates($fill)
+{
+    require_once(__DIR__ . '/flow_site_words.php');
+
+    // What they write to somebody outside the shop is in the site's own
+    // language; site_language of $fill names it, else pg_tr_source_language().
+    $specs = ws_flow_site_worded(function () use ($fill) {
+        return ws_flow_templates_specs($fill);
+    }, (string) ($fill['site_language'] ?? ''));
+
+    return ws_flow_templates_marked(array_map('ws_flow_template_build', $specs), $fill);
+}
+
+/**
+ * The templates before they are laid out (ws_flow_template_build()), every
+ * text in the language the request speaks. Pure.
+ *
+ * @param array $fill ws_flow_templates()'s
  * @return array[] what ws_flow_template_build() takes
  */
 function ws_flow_templates_specs($fill)
