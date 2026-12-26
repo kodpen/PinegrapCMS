@@ -1864,10 +1864,12 @@ function upgrade_2026_11_0_page_cache_generation() {
 //     the palette files (their unquoted `[data-bs-theme=light]` is not the
 //     panel's block, and they set every colour again in their dark block).
 // A row that is not a JSON list, has no User Styles entry or holds no old
-// block is left as it is, so a second run changes nothing: the rows alone say
-// what is done. Every pass reads them from the first one, after a pause, a cut
-// or on a database restored from a backup, and no place is kept outside the
-// database.
+// block is left as it is, so a second run changes nothing. A pass reads the
+// rows from the first one, after a pause, a cut or on a database restored from
+// a backup, until a pass has read them all: the config_text row
+// theme_light_selector then keeps that they are done. The table is made by a
+// later step (11.0.48), so an update from a release reads them in its first
+// two passes. No place is kept outside the database.
 function upgrade_2026_11_0_theme_light_selector() {
 
 	if (!function_exists('pg_theme_vars_upgrade_assets_json')) {
@@ -1878,11 +1880,27 @@ function upgrade_2026_11_0_theme_light_selector() {
 
 	}
 
-	$designs = upgrade_2026_11_0_theme_light_selector_rows('style', 'style_id', 'style_custom_css', 'pg_theme_vars_upgrade_assets_json');
+	$designs = $pages = $templates = 0;
 
-	$pages = upgrade_2026_11_0_theme_light_selector_rows('page', 'page_id', 'page_custom_css', 'pg_theme_vars_upgrade_assets_json');
+	if (install_place('theme_light_selector') !== 'done') {
 
-	$templates = upgrade_2026_11_0_theme_light_selector_rows('design_template', 'id', 'template_json', 'pg_theme_vars_upgrade_template_json');
+		// The pass's second of its first rewritten row: on a site whose designs take
+		// the budget to read, a pass still goes on for a while from there.
+		$since = null;
+
+		$designs = upgrade_2026_11_0_theme_light_selector_rows($since, 'style', 'style_id', 'style_custom_css', 'pg_theme_vars_upgrade_assets_json');
+
+		$pages = upgrade_2026_11_0_theme_light_selector_rows($since, 'page', 'page_id', 'page_custom_css', 'pg_theme_vars_upgrade_assets_json');
+
+		$templates = upgrade_2026_11_0_theme_light_selector_rows($since, 'design_template', 'id', 'template_json', 'pg_theme_vars_upgrade_template_json');
+
+		if (install_table_exists('config_text')) {
+
+			install_place_keep('theme_light_selector', 'done');
+
+		}
+
+	}
 
 	$files = upgrade_2026_11_0_theme_light_selector_files();
 
@@ -1905,7 +1923,7 @@ function upgrade_2026_11_0_theme_light_selector() {
 // used its time budget the version pauses, but only after a row was
 // rewritten: such a row is never rewritten again, so the passes come to an
 // end, and rows that only had to be read never cause another pass.
-function upgrade_2026_11_0_theme_light_selector_rows($table, $id_column, $column, $rewrite) {
+function upgrade_2026_11_0_theme_light_selector_rows(&$since, $table, $id_column, $column, $rewrite) {
 
 	static $changed = array();
 
@@ -1955,7 +1973,13 @@ function upgrade_2026_11_0_theme_light_selector_rows($table, $id_column, $column
 
 		$changed[$key]++;
 
-		if (install_pass_seconds() >= install_pause_budget()) {
+		if ($since === null) {
+
+			$since = install_pass_seconds();
+
+		}
+
+		if (install_slice_spent($since)) {
 
 			install_pause('Visual designer: splitting the old Themes panel light colours, ' . $table . ' up to id ' . $last . '.');
 
@@ -11496,13 +11520,15 @@ function upgrade_2026_11_0_bell_rows_reference_gone() {
 // (pg_lead_repair_contact()). Rows only, no schema change; a second run
 // finds every row in place.
 //
-// forms and orders have no index on their contact, so each is walked once
-// by its primary key in windows, keeping every wanted contact's first form
-// or order; bookings and invoices are read per batch of contacts by their
-// indexes. The walk keeps its place across pauses as the 11.0.32 step does.
+// forms and orders have no index on their contact, so each is read once a
+// pass by its primary key in windows, keeping every wanted contact's first
+// form or order; bookings and invoices are read per batch of contacts by
+// their indexes. The contacts are judged in id order, and the config_text row
+// lead_repair keeps the last one and the rows written, 'done' at the end: a
+// pass goes on after it, and a pass of a later step or a rerun reads nothing.
 function upgrade_2026_11_0_lead_repair() {
 
-	if (!install_table_exists('lead_visits') || !install_table_exists('contact_journey') || !function_exists('pg_lead_repair_contact')) {
+	if (!install_table_exists('lead_visits') || !install_table_exists('contact_journey') || !install_table_exists('config_text') || !function_exists('pg_lead_repair_contact')) {
 
 		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'lead_visits')));
 
@@ -11510,9 +11536,22 @@ function upgrade_2026_11_0_lead_repair() {
 
 	}
 
+	$kept = install_place('lead_repair');
+
+	if ($kept === 'done') {
+
+		install_skipped(lang('Lead sources: every contact with a tied visit before its first act already has its row'));
+
+		return;
+
+	}
+
+	$kept = json_decode($kept, true);
+	$place = array('after' => (int) ($kept['after'] ?? 0), 'lead' => (int) ($kept['lead'] ?? 0), 'customer' => (int) ($kept['customer'] ?? 0));
+
 	// The contacts still lacking a row, read in batches of contact ids.
 	$wanted = array();
-	$after = 0;
+	$after = $place['after'];
 
 	do {
 
@@ -11522,27 +11561,85 @@ function upgrade_2026_11_0_lead_repair() {
 
 	} while ($after > 0);
 
-	$progress = &upgrade_2026_11_0_lead_repair_progress();
+	$found = $wanted ? upgrade_2026_11_0_lead_repair_found($wanted) : array();
 
-	if (!$wanted) {
+	// Each contact judged and written, in batches of contacts.
+	$ids = array_keys($wanted);
+	sort($ids);
 
-		@unlink(upgrade_2026_11_0_lead_repair_progress_file());
+	$since = install_pass_seconds();
+	$judged = false;
+	$unsure = false;
 
-		install_skipped(lang('Lead sources: no contact with a tied visit lacks its lead or customer row'));
+	foreach (array_chunk($ids, 200) as $chunk) {
 
-		return;
+		// A pass that has judged a batch and used its budget stops before
+		// the next one.
+		if ($judged && install_slice_spent($since)) {
+
+			install_place_keep('lead_repair', json_encode($place));
+
+			install_pause(lang(array('string' => 'Lead sources: writing the rows of the contacts passed over, up to contact {var:1}', 'vars' => $place['after'])));
+
+		}
+
+		$records = pg_lead_repair_rows($chunk);
+
+		foreach ($chunk as $contact_id) {
+
+			foreach (pg_lead_repair_contact($contact_id, $wanted[$contact_id], array_merge($records[$contact_id] ?? array(), array_values($found[$contact_id] ?? array()))) as $kind => $verdict) {
+
+				if ($verdict === 'mark') {
+
+					$place[($kind === PG_LEAD_JOURNEY_LEAD) ? 'lead' : 'customer']++;
+
+				}
+
+				$unsure = $unsure || in_array($verdict, array('busy', 'not_ready'), true);
+
+			}
+
+			$place['after'] = $contact_id;
+
+		}
+
+		$judged = true;
 
 	}
 
+	// A contact another request held is judged again by the next run.
+	install_place_keep('lead_repair', $unsure ? '' : 'done');
+
+	if (($place['lead'] + $place['customer']) > 0) {
+
+		install_ran(lang(array('string' => 'Lead sources: {var:1} lead rows and {var:2} customer rows of contacts passed over written', 'vars' => array($place['lead'], $place['customer']))));
+
+		install_note('Lead sources: contacts that a staff booking, a deposit booking, a counter sale or a marketplace order had kept out of the report now count from their first act.');
+
+	} elseif (!$wanted) {
+
+		install_skipped(lang('Lead sources: no contact with a tied visit lacks its lead or customer row'));
+
+	} else {
+
+		install_skipped(lang('Lead sources: every contact with a tied visit before its first act already has its row'));
+
+	}
+
+}
+
+// The first complete form and the first complete order of each wanted contact:
+// contact id => form, order => the record as pg_lead_repair_act() reads it.
+function upgrade_2026_11_0_lead_repair_found($wanted) {
+
 	$kinds = array('form' => PG_LEAD_JOURNEY_LEAD, 'order' => PG_LEAD_JOURNEY_CUSTOMER);
+	$found = array();
 
 	foreach (array('form' => 'forms', 'order' => 'orders') as $act => $table) {
 
 		$max = (int) db_value("SELECT MAX(id) FROM `$table`");
 
-		while ($progress['walk'][$act] < $max) {
-
-			$from = $progress['walk'][$act];
+		for ($from = 0; $from < $max; $from += 20000) {
 
 			foreach (pg_lead_repair_slice($act, $from, $from + 20000) as $row) {
 
@@ -11554,133 +11651,13 @@ function upgrade_2026_11_0_lead_repair() {
 
 				}
 
-				$kept = $progress['found'][$contact_id][$act] ?? null;
+				$kept = $found[$contact_id][$act] ?? null;
 
 				$first = pg_lead_repair_first($kinds[$act], $kept ? array($kept, $row) : array($row));
 
 				if ($first !== null) {
 
-					$progress['found'][$contact_id][$act] = array('act' => $act, 'id' => $first['id'], 'status' => 'complete', 'complete' => 1, 'at' => $first['at']);
-
-				}
-
-			}
-
-			$progress['walk'][$act] = $from + 20000;
-
-			if (install_pass_seconds() >= install_pause_budget()) {
-
-				upgrade_2026_11_0_lead_repair_progress_save();
-
-				install_pause(lang(array('string' => 'Lead sources: reading the contacts\' first acts, {var:1} up to id {var:2}', 'vars' => array($table, $progress['walk'][$act]))));
-
-			}
-
-		}
-
-	}
-
-	// Each contact judged and written, in batches of contacts.
-	$ids = array_keys($wanted);
-	sort($ids);
-
-	$written = false;
-
-	foreach (array_chunk(array_values(array_filter($ids, function ($id) use ($progress) { return $id > $progress['done']; })), 200) as $chunk) {
-
-		// A pass that has written a batch and used its budget stops before
-		// the next one.
-		if ($written && (install_pass_seconds() >= install_pause_budget())) {
-
-			upgrade_2026_11_0_lead_repair_progress_save();
-
-			install_pause(lang(array('string' => 'Lead sources: writing the rows of the contacts passed over, up to contact {var:1}', 'vars' => $progress['done'])));
-
-		}
-
-		$records = pg_lead_repair_rows($chunk);
-
-		foreach ($chunk as $contact_id) {
-
-			foreach (pg_lead_repair_contact($contact_id, $wanted[$contact_id], array_merge($records[$contact_id] ?? array(), array_values($progress['found'][$contact_id] ?? array()))) as $kind => $verdict) {
-
-				if ($verdict === 'mark') {
-
-					$progress['marked'][$kind]++;
-
-				}
-
-			}
-
-			$progress['done'] = $contact_id;
-
-		}
-
-		$written = true;
-
-	}
-
-	$leads = $progress['marked'][PG_LEAD_JOURNEY_LEAD];
-	$customers = $progress['marked'][PG_LEAD_JOURNEY_CUSTOMER];
-
-	@unlink(upgrade_2026_11_0_lead_repair_progress_file());
-
-	if (($leads + $customers) > 0) {
-
-		install_ran(lang(array('string' => 'Lead sources: {var:1} lead rows and {var:2} customer rows of contacts passed over written', 'vars' => array($leads, $customers))));
-
-		install_note('Lead sources: contacts that a staff booking, a deposit booking, a counter sale or a marketplace order had kept out of the report now count from their first act.');
-
-	} else {
-
-		install_skipped(lang('Lead sources: every contact with a tied visit before its first act already has its row'));
-
-	}
-
-}
-
-// Where the step got to: each table's walk, the first form and order found
-// per wanted contact, the last contact written and the rows written. Kept in
-// memory within a request and in a data/temp file named after the database
-// between requests, read only while under ten minutes old; without it the
-// step starts over and finds the rows it already wrote in place.
-function upgrade_2026_11_0_lead_repair_progress_file() {
-
-	return dirname(__FILE__) . '/../../data/temp/upgrade_lead_repair_' . substr(md5(defined('DB_DATABASE') ? (string) DB_DATABASE : ''), 0, 8) . '.json';
-
-}
-
-function &upgrade_2026_11_0_lead_repair_progress() {
-
-	static $progress = null;
-
-	if ($progress === null) {
-
-		$progress = array('walk' => array('form' => 0, 'order' => 0), 'found' => array(), 'done' => 0, 'marked' => array(PG_LEAD_JOURNEY_LEAD => 0, PG_LEAD_JOURNEY_CUSTOMER => 0));
-
-		$saved = @json_decode((string) @file_get_contents(upgrade_2026_11_0_lead_repair_progress_file()), true);
-
-		if (is_array($saved) && isset($saved['time'], $saved['walk']['form'], $saved['walk']['order'], $saved['done']) && is_array($saved['found'] ?? null) && ((time() - (int) $saved['time']) < 600)) {
-
-			$progress['walk'] = array('form' => (int) $saved['walk']['form'], 'order' => (int) $saved['walk']['order']);
-
-			$progress['done'] = (int) $saved['done'];
-
-			foreach (array(PG_LEAD_JOURNEY_LEAD, PG_LEAD_JOURNEY_CUSTOMER) as $kind) {
-
-				$progress['marked'][$kind] = (int) ($saved['marked'][$kind] ?? 0);
-
-			}
-
-			foreach ($saved['found'] as $contact_id => $acts) {
-
-				foreach (array('form', 'order') as $act) {
-
-					if (isset($acts[$act]['id'], $acts[$act]['at'])) {
-
-						$progress['found'][(int) $contact_id][$act] = array('act' => $act, 'id' => (int) $acts[$act]['id'], 'status' => 'complete', 'complete' => 1, 'at' => (int) $acts[$act]['at']);
-
-					}
+					$found[$contact_id][$act] = array('act' => $act, 'id' => $first['id'], 'status' => 'complete', 'complete' => 1, 'at' => $first['at']);
 
 				}
 
@@ -11690,21 +11667,7 @@ function &upgrade_2026_11_0_lead_repair_progress() {
 
 	}
 
-	return $progress;
-
-}
-
-function upgrade_2026_11_0_lead_repair_progress_save() {
-
-	$file = upgrade_2026_11_0_lead_repair_progress_file();
-
-	if (!is_dir(dirname($file))) {
-
-		@mkdir(dirname($file), 0755, true);
-
-	}
-
-	@file_put_contents($file, json_encode(array('time' => time()) + upgrade_2026_11_0_lead_repair_progress()), LOCK_EX);
+	return $found;
 
 }
 

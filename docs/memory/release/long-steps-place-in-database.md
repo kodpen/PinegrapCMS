@@ -12,7 +12,7 @@ module: designer_block_rule_fixes
 - In a `config_text` row: `install_place()` and `install_place_keep()` in `includes/migrations/runner.php`. It is in every dump, so a restored database brings the place that fits its rows, or none.
 - `block_rule_fixes` (11.0.340, 11.0.343, 11.0.349): the md5 of the list, each table's last id and count, then `done`. `lead_repair` (11.0.336): the last contact and the rows written, then `done`. `consent_from_trail` (11.0.385) was built so.
 - The end is kept as well: the steps after a walk pause too, and every pass runs the version from its first step.
-- `config_text` is there from 11.0.48 on. 11.0.32 runs before it and reads its rows in every pass.
+- `config_text` is there from 11.0.48 on. 11.0.32 runs before it, so on an update from a release its first pass keeps nothing; the second reads the rows once more and keeps `done` (`theme_light_selector`). Before, it read every design in every pass: on 1.5 GB of designs most of the 30 s.
 - `install_place_keep()` writes with `db()`: a write that fails stops the version with its message. A step that pauses with no place kept would never end.
 
 ## When does a walk pause?
