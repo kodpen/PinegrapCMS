@@ -440,6 +440,10 @@ function ws_ai_image_can_open($asker, $candidate)
         return false;
     }
 
+    if (ws_talk_message_put_away($message, ws_channel((int) $message['channel_id']))) {
+        return false;
+    }
+
     return ws_ai_file_channel_reached($asker, ws_channel((int) $message['channel_id']));
 }
 

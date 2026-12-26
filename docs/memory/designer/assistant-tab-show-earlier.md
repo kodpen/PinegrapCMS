@@ -6,7 +6,7 @@ description: "Show earlier" in the Studio's Assistant tab: the quiet row above t
 ## What does the tab's list show?
 - The newest 20 lines of the person's talk since its last New conversation (`ai_state`, `assistant-page-conversation.md`), oldest at the top. While earlier ones are left (`more`), a quiet row "Show earlier" stands directly above the oldest line: a muted text button with a chevron, no fill (`.sd-ai-earlier`, `style_designer.css`).
 - Pressed, it asks `ai_earlier` with `agent`, `page_id` and `before` (the oldest shown line's id) and gets the 20 lines before it, the cards of those asked on the page, and `more`. Lines join with `PgDesignerAIList.lines()` (oldest first, none twice), cards with `withEarlier()`; the reader stays where they were (the scroll keeps its distance from the bottom). The row goes once none are left.
-- Once none are left and a New conversation was pressed, "Previous conversation · n lines" stands at the top; opened, it reads the lines before the mark (`ai_earlier` with `past`) and has its own "Show earlier".
+- It ends at the last New conversation: the lines before stand in the list Conversations (`ui/assistant-conversations-list.md`).
 - Reopening the tab, a page switch or another assistant reads the newest lines again.
 
 ## What is the server side?

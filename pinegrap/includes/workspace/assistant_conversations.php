@@ -276,10 +276,11 @@ function ws_conversation_parts($viewer, $key, $request = null)
  * a file sent without words.
  *
  * @param array   $viewer
- * @param array[] $parts key => talk, first, last (of the viewer's own talks)
+ * @param array[] $parts  key => talk, first, last (of the viewer's own talks)
+ * @param bool    $tagged false: a line that holds a tag gives no name
  * @return string[] key => name; no entry where the person wrote nothing
  */
-function ws_conversation_first_words($viewer, $parts)
+function ws_conversation_first_words($viewer, $parts, $tagged = true)
 {
     $keys = array_keys((array) $parts);
     $arms = array();
@@ -296,8 +297,15 @@ function ws_conversation_first_words($viewer, $parts)
     $tokens = array();
     $names = array();
 
-    foreach ($rows as $row) {
-        $tokens = array_merge($tokens, ws_tokens((string) $row['body']));
+    foreach ($rows as $index => $row) {
+        $found = ws_tokens((string) $row['body']);
+
+        if ($found && !$tagged) {
+            unset($rows[$index]);
+            continue;
+        }
+
+        $tokens = array_merge($tokens, $found);
     }
 
     $refs = $tokens ? ws_refs_resolve($viewer, $tokens) : array();
@@ -315,11 +323,13 @@ function ws_conversation_first_words($viewer, $parts)
 }
 
 /**
- * The name "New conversation" keeps the talk's conversation of now under.
+ * The name "New conversation" keeps the talk's conversation of now under. A
+ * first line that names a record or a person by a tag is kept without a
+ * name: each read then says that name as its reader may see it that day.
  *
  * @param array $viewer  ws_viewer()
  * @param array $channel the talk
- * @return string '' when its person wrote nothing in it
+ * @return string '' when its person wrote nothing in it, or a tag
  */
 function ws_conversation_name_now($viewer, $channel)
 {
@@ -327,7 +337,7 @@ function ws_conversation_name_now($viewer, $channel)
         'talk'  => (int) $channel['id'],
         'first' => ws_channel_floor((int) $channel['id']) + 1,
         'last'  => WS_CONVERSATION_OPEN,
-    )));
+    )), false);
 
     return $names[0] ?? '';
 }
@@ -402,12 +412,13 @@ function ws_conversation_places($viewer, $chains)
  * @param array[] $chains key => parts, oldest first
  * @return array[] key, now, talk, assistant and assistant_name (of its
  *                 newest part), title ('' when its person wrote no word),
- *                 place ('' for none), lines, from, at (0: now), pinned_at,
- *                 parts
+ *                 place ('' for none), lines, from, at (its last line's
+ *                 time), pinned_at, parts
  */
 function ws_conversation_rows($viewer, $chains)
 {
     $unnamed = array();
+    $last = array();
 
     foreach ($chains as $key => $parts) {
         foreach ($parts as $at => $part) {
@@ -415,7 +426,12 @@ function ws_conversation_rows($viewer, $chains)
                 $unnamed[$key . ':' . $at] = $part;
             }
         }
+
+        $last[] = $part['era'] ? $part['last'] : (int) ($part['newest'] ?? 0);
     }
+
+    $last = array_filter($last);
+    $times = $last ? array_column((array) db_items("SELECT id, created_at FROM ws_messages WHERE id IN (" . implode(',', $last) . ")"), 'created_at', 'id') : array();
 
     $words = ws_conversation_first_words($viewer, $unnamed);
     $places = ws_conversation_places($viewer, $chains);
@@ -440,7 +456,7 @@ function ws_conversation_rows($viewer, $chains)
             'place'          => $places[$key] ?? '',
             'lines'          => array_sum(array_column($parts, 'lines')),
             'from'           => $parts[0]['from'],
-            'at'             => $newest['to'],
+            'at'             => (int) ($times[$newest['era'] ? $newest['last'] : (int) ($newest['newest'] ?? 0)] ?? $newest['to']),
             'pinned_at'      => $newest['pinned_at'],
             'parts'          => $parts,
         );
@@ -483,6 +499,7 @@ function ws_conversation_now_counted($parts, $written)
 
     $parts[count($parts) - 1]['lines'] = (int) ($written['written'] ?? 0);
     $parts[count($parts) - 1]['from'] = (int) ($written['started_at'] ?? 0);
+    $parts[count($parts) - 1]['newest'] = (int) ($written['newest'] ?? 0);
 
     return $parts;
 }
@@ -525,13 +542,14 @@ function ws_conversations_now($talks, $kept)
 
 /**
  * A page of the person's conversations over all their talks: the pinned ones
- * first, then the others, each newest first by when it was put away; a
+ * first, then the others, each newest first by its last line; a
  * continued one is one row, its newest part. The conversations of now are
  * told apart, with the first page only.
  *
- * The next page is asked by a key, the group and the row id of the last one
- * shown: ids grow as conversations are put away, so one put away or deleted
- * between two pages moves none of the others.
+ * The next page is asked by a key, the group and the last line's id of the
+ * last one shown: a line belongs to one conversation and line ids grow over
+ * all talks, so one put away or deleted between two pages moves none of the
+ * others.
  *
  * @param array  $viewer ws_viewer()
  * @param string $before the page before's "next"; '' for the first
@@ -559,14 +577,14 @@ function ws_conversations($viewer, $before = '')
     }
 
     if (!$first) {
-        $older = 'e.id < ' . (int) $from[2];
+        $older = 'e.last_message_id < ' . (int) $from[2];
         $where .= !$linked ? ' AND ' . $older
             : (($from[1] === 'pinned') ? ' AND (e.pinned_at = 0 OR ' . $older . ')' : ' AND e.pinned_at = 0 AND ' . $older);
     }
 
     $page = (array) db_items("SELECT " . ws_conversation_columns_sql() . " FROM ws_channel_eras e
         WHERE " . $where . "
-        ORDER BY " . ($linked ? '(e.pinned_at > 0) DESC, ' : '') . "e.id DESC
+        ORDER BY " . ($linked ? '(e.pinned_at > 0) DESC, ' : '') . "e.last_message_id DESC
         LIMIT " . (WS_CONVERSATIONS_PAGE + 1));
     $more = count($page) > WS_CONVERSATIONS_PAGE;
     $page = array_slice($page, 0, WS_CONVERSATIONS_PAGE);
@@ -591,7 +609,7 @@ function ws_conversations($viewer, $before = '')
     return array(
         'now'  => array_slice($rows, 0, count($now)),
         'rows' => array_slice($rows, count($now)),
-        'next' => $more ? (((int) $last['pinned_at'] > 0) ? 'pinned-' : 'kept-') . (int) $last['id'] : '',
+        'next' => $more ? (((int) $last['pinned_at'] > 0) ? 'pinned-' : 'kept-') . (int) $last['last_message_id'] : '',
     );
 }
 

@@ -1,6 +1,6 @@
 ---
 name: assistant-page-conversation
-description: The Studio's Assistant tab shows the person's one talk with the chosen assistant: a request is its line, place lines, folded rows, one New conversation
+description: The Studio's Assistant tab shows the person's one talk with the chosen assistant: a request is its line, place lines, folded rows, one New conversation, the list Conversations
 module: designer_ai_talk
 ---
 
@@ -23,7 +23,8 @@ module: designer_ai_talk
 - `pg_design_ai_work_brief()` takes the talk's parts (`pg_design_ai_tab_told()` → `ws_talk_told_parts()`, `workspace/assistant-talk-told.md`): the `conversation` block, how to read the rest, and "asked on". Pinegrap AI gets `read_talk` beside the page tools.
 
 ## What do New conversation and Compress do?
-- New conversation (Context row, `ai_new_conversation` with the agent) is the talk's `ws_talk_new()`: one press resets it everywhere. The tab reads the talk again: the mark row "New conversation · <time>" (the system line after a kept version) and above it "Previous conversation · n lines", which opens the older lines flat, read with `ai_earlier` and `past`.
+- New conversation (Context row, `ai_new_conversation` with the agent) is the talk's `ws_talk_new()`: one press resets it everywhere. The tab reads the talk again and shows its start; the conversations before stand in the list the clock at the end of the Context row opens (`ui/assistant-conversations-list.md`).
+- Pressed in another window: `ui/assistant-new-conversation-windows.md`.
 - Compress keeps two acts: the running request's own fold (`designer-assistant-context.md`), and the talk's mark (`ws_talk_compress()`).
 
 ## What does the Context row show?

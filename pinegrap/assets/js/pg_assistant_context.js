@@ -32,7 +32,7 @@
 (function () {
     "use strict";
 
-    var KNOWN = ["compact", "clear", "autocompact", "context", "usage"];
+    var KNOWN = ["compact", "clear", "history", "autocompact", "context", "usage"];
     var WARN = 80;
 
     // A line read as a command, as pg_assistant_panel_command() reads it:
