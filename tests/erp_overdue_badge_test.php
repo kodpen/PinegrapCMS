@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
+
 function test_erp_overdue_badge_counts_what_is_still_owed()
 {
 	$sql = pg_erp_overdue_badge_sql('2026-11-29');
@@ -42,10 +44,12 @@ function test_erp_overdue_badge_counts_invoice_paid_by_a_later_settlement()
 
 function test_erp_overdue_badge_takes_only_a_date()
 {
-	$today = date('Y-m-d');
+	list($today, $sql) = pg_test_in_one(PG_TEST_ONE_DAY, function () {
+		return array(date('Y-m-d'), pg_erp_overdue_badge_sql("2026-11-29' OR '1'='1"));
+	});
 
-	pg_assert_contains("< '" . $today . "'", pg_erp_overdue_badge_sql("2026-11-29' OR '1'='1"), 'anything else reads as today');
-	pg_assert_same(false, strpos(pg_erp_overdue_badge_sql("2026-11-29' OR '1'='1"), "OR '1'"), 'nothing of it reaches the query');
+	pg_assert_contains("< '" . $today . "'", $sql, 'anything else reads as today');
+	pg_assert_same(false, strpos($sql, "OR '1'"), 'nothing of it reaches the query');
 }
 
 // The overdue amount reads the same rows as the count, in the base currency:
