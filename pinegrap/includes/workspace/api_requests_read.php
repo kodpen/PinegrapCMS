@@ -1,0 +1,291 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace: the requests to the assistants as the API gives them, read
+ * together. GET /workspace/agent-requests, GET /workspace/claude/requests and
+ * the routes that answer with one request read here, in sets, what the
+ * requests name: the messages they answer, the records tagged in their texts,
+ * their files and transcripts, the people and the tasks. Each request then
+ * reads as it does alone (ws_api_claude_request_present(), api_claude.php).
+ *
+ * Loaded by its callers, never by bootstrap.php.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * Requests as the agents' routes give them, in the order asked for.
+ *
+ * @param array   $viewer
+ * @param array[] $rows   ws_ai_requests
+ * @param array[] $places ws_request_places() of these rows
+ * @param bool    $waited the words of the messages that waited go with a
+ *                        request made of several (ws_agent_waited_present())
+ * @return array[]
+ */
+function ws_api_requests_present($viewer, $rows, $places, $waited = false)
+{
+    // The rows kept for ws_message() and ws_task() stand for this answer
+    // alone: what the caller had read ahead is put back after it.
+    $store = &ws_rows_ahead_store();
+    $before = $store;
+    $read = ws_api_requests_read($viewer, $rows, $places, $waited);
+    $out = array();
+
+    foreach ($rows as $row) {
+        $place = $places[(int) $row['id']];
+        $present = ws_api_claude_request_present($viewer, $row, $place, $read);
+        $out[] = $waited ? ws_agent_waited_present($viewer, $row, $present, $place['ok']) : $present;
+    }
+
+    $store = $before;
+
+    return $out;
+}
+
+/**
+ * What the presentation of these requests needs beside their places, each
+ * kind in one query. The people are left in ws_people()'s own cache, the
+ * messages and tasks among the rows read ahead (rows_ahead.php).
+ *
+ * @param array   $viewer
+ * @param array[] $rows
+ * @param array[] $places
+ * @param bool    $waited
+ * @return array parents (message id => row as the viewer reads it, deleted
+ *               ones left out), groups (head id => its file rows), voice
+ *               (file id => transcript), apps (id => name), askers (user id
+ *               => viewer of a task's asker, null for a disabled or missing
+ *               one), refs and asked (ws_api_requests_refs())
+ */
+function ws_api_requests_read($viewer, $rows, $places, $waited = false)
+{
+    $messages = array();
+    $parent_ids = array();
+    $more_ids = array();
+    $task_ids = array();
+    $asker_ids = array();
+    $people = array_column($rows, 'requested_by');
+
+    foreach ($rows as $row) {
+        $message = $places[(int) $row['id']]['message'];
+
+        if ($message) {
+            $messages[(int) $message['id']] = $message;
+            $parent_ids[] = (int) $message['parent_id'];
+        }
+
+        if ($waited) {
+            $more_ids = array_merge($more_ids, array_column(ws_agent_waited_of($row), 'message_id'));
+        }
+
+        if (((int) ($row['task_id'] ?? 0) > 0) && $places[(int) $row['id']]['ok']) {
+            $task_ids[] = (int) $row['task_id'];
+            $asker_ids[] = (int) $row['requested_by'];
+        }
+    }
+
+    $named = ws_rows_ahead_read('message', "SELECT * FROM ws_messages", 'id', array_merge($parent_ids, $more_ids));
+    $parents = array();
+
+    foreach (ws_rows_ahead_ids($parent_ids) as $id) {
+        if (isset($named[$id]) && ((int) $named[$id]['deleted_at'] === 0)) {
+            $parents[$id] = ws_rows_as_read($viewer, array($named[$id]))[0];
+        }
+    }
+
+    $tasks = ws_rows_ahead_read('task', "SELECT * FROM ws_tasks", 'id', $task_ids, " AND " . ws_task_live_sql());
+    $assignees = $tasks ? ws_task_assignees_map(array_keys($tasks)) : array();
+    ws_rows_ahead_keep('task_people', array_keys($tasks), $assignees, array());
+
+    foreach (array_diff_key($named, $parents) as $message) {
+        if ((string) $message['sender_kind'] === 'user') {
+            $people[] = (int) $message['sender_id'];
+        }
+    }
+
+    $texts = array_merge(array_column($parents, 'body'), array_column(array_filter($messages, function ($message) {
+        return (int) $message['deleted_at'] === 0;
+    }), 'body'));
+
+    // The asking line of a note, a task or a page; elsewhere the column
+    // holds no words of a person.
+    foreach ($rows as $row) {
+        if ($places[(int) $row['id']]['ok'] && (((int) ($row['note_id'] ?? 0) > 0) || ((int) ($row['task_id'] ?? 0) > 0) || ((int) ($row['page_id'] ?? 0) > 0))) {
+            $texts[] = (string) $row['note_text'];
+        }
+    }
+
+    $read = array(
+        'parents' => $parents,
+        'groups'  => ws_api_requests_file_groups($messages),
+        'voice'   => function_exists('ws_voice_transcripts') ? ws_voice_transcripts(array_merge($messages, $parents)) : array(),
+        'apps'    => ws_api_requests_app_names($messages),
+        'askers'  => ws_api_requests_askers($asker_ids),
+        'refs'    => array(),
+        'asked'   => array(),
+    );
+
+    return ws_api_requests_refs($viewer, $texts, $read, array_merge($people, ...array_values($assignees)));
+}
+
+/**
+ * The records tagged in some texts, added to what was read; a tag asked
+ * before is not asked again.
+ *
+ * @param array    $viewer
+ * @param string[] $texts
+ * @param array    $read   ws_api_requests_read(): refs, asked
+ * @param int[]    $people more people to read with those tagged
+ * @return array $read
+ */
+function ws_api_requests_refs($viewer, $texts, $read, $people = array())
+{
+    $tokens = array();
+
+    foreach ($texts as $text) {
+        foreach (ws_tokens(ws_calc_plain((string) $text)) as $token) {
+            $key = $token['type'] . ':' . (int) $token['id'];
+
+            if (!isset($read['asked'][$key])) {
+                $read['asked'][$key] = true;
+                $tokens[] = $token;
+
+                if ($token['type'] === 'user') {
+                    $people[] = (int) $token['id'];
+                }
+            }
+        }
+    }
+
+    ws_people($people);
+
+    if ($tokens) {
+        $read['refs'] += ws_refs_resolve($viewer, $tokens);
+    }
+
+    return $read;
+}
+
+/**
+ * A text without marks, its tags named from what was read; a tag nobody
+ * asked for before is read here.
+ *
+ * @param array  $viewer
+ * @param string $text
+ * @param array  $read
+ * @return string
+ */
+function ws_api_requests_plain($viewer, $text, $read)
+{
+    return ws_plain_text($viewer, $text, ws_api_requests_refs($viewer, array($text), $read)['refs']);
+}
+
+/**
+ * A message's transcript as ws_api_voice_transcript() gives it, from what
+ * was read; a deleted message has none.
+ *
+ * @param array $message
+ * @param array $read
+ * @return string
+ */
+function ws_api_requests_transcript($message, $read)
+{
+    $text = ((int) $message['deleted_at'] === 0) ? (string) ($read['voice'][(int) $message['file_id']] ?? '') : '';
+
+    return ($text !== '') ? ws_voice_transcript_clean($text) : '';
+}
+
+/**
+ * The rows of the groups of files these messages lead, as
+ * ws_file_group_rows() reads them for one.
+ *
+ * @param array[] $messages
+ * @return array head id => rows
+ */
+function ws_api_requests_file_groups($messages)
+{
+    $heads = array_column(array_filter($messages, function ($message) {
+        return ((int) ($message['file_group'] ?? 0) === (int) $message['id']) && ((int) $message['deleted_at'] === 0);
+    }), 'id');
+    $out = array();
+
+    if (empty($heads) || !function_exists('ws_file_group_ready') || !ws_file_group_ready()) {
+        return $out;
+    }
+
+    foreach ((array) db_items(ws_file_group_rows_sql($heads, 'id, file_id, file_name, file_group, deleted_at', 'deleted_at = 0')) as $row) {
+        $head = (int) $row['file_group'];
+
+        if (count($out[$head] ?? array()) < (WS_FILE_GROUP_MAX * 2)) {
+            $out[$head][] = $row;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The names of the applications that wrote some of these messages.
+ *
+ * @param array[] $messages
+ * @return array application id => name
+ */
+function ws_api_requests_app_names($messages)
+{
+    $ids = ws_rows_ahead_ids(function_exists('ws_agent_asker_app') ? array_map('ws_agent_asker_app', $messages) : array());
+
+    return $ids ? array_column((array) db_items("SELECT id, name FROM api_apps WHERE id IN (" . implode(',', $ids) . ")"), 'name', 'id') : array();
+}
+
+/**
+ * The people a task is read as, each as ws_change_viewer_for_id() gives
+ * them to the API. A disabled account stands for nobody.
+ *
+ * @param int[] $user_ids
+ * @return array user id => viewer or null
+ */
+function ws_api_requests_askers($user_ids)
+{
+    $ids = ws_rows_ahead_ids($user_ids);
+    $out = array_fill_keys($ids, null);
+
+    foreach ($ids ? (array) db_items("SELECT * FROM user WHERE user_id IN (" . implode(',', $ids) . ")") : array() as $row) {
+        $out[(int) $row['user_id']] = pg_user_is_disabled($row) ? null : ws_api_reader(ws_change_viewer_from_row($row));
+    }
+
+    return $out;
+}
+
+/**
+ * Requests made of several messages with the message each hangs on put right
+ * (ws_agent_waited_row()): one read tells whose message was deleted since,
+ * and only those are asked and written one by one.
+ *
+ * @param array[] $rows ws_ai_requests
+ * @return array[] in the same order
+ */
+function ws_api_requests_waited_rows($rows)
+{
+    $own = array();
+
+    foreach ($rows as $row) {
+        if (ws_agent_waited_of($row) && ((int) $row['message_id'] > 0)) {
+            $own[] = (int) $row['message_id'];
+        }
+    }
+
+    $alive = $own ? array_map('intval', (array) db_values("SELECT id FROM ws_messages WHERE id IN (" . implode(',', $own) . ") AND deleted_at = 0")) : array();
+
+    return array_map(function ($row) use ($alive) {
+        return in_array((int) $row['message_id'], $alive, true) ? $row : ws_agent_waited_row($row);
+    }, $rows);
+}

@@ -125,7 +125,7 @@
 
     // The Context row's figures for the next request: Conversation is the
     // talk's (its told tokens against the assistant's window); Pages read,
-    // Recipes and Tools are the newest card's, unless it was asked before
+    // Recipes, Tools and Instructions are the newest card's, unless it was asked before
     // the talk's last New conversation.
     function listContext(req, talk) {
         var fresh = !req || (talk && talk.floor && req.message_id && req.message_id <= talk.floor);
@@ -135,9 +135,10 @@
             conversation: (talk && talk.context) ? told : (Number(own.kinds.conversation) || 0),
             pages: Number(own.kinds.pages) || 0,
             recipes: Number(own.kinds.recipes) || 0,
-            tools: Number(own.kinds.tools) || 0
+            tools: Number(own.kinds.tools) || 0,
+            rules: Number(own.kinds.rules) || 0
         };
-        var sum = kinds.conversation + kinds.pages + kinds.recipes + kinds.tools;
+        var sum = kinds.conversation + kinds.pages + kinds.recipes + kinds.tools + kinds.rules;
 
         return { percent: Math.min(100, sum), kinds: kinds, summarised: !!own.summarised || !!(talk && talk.context && talk.context.shortened), fresh: !!fresh };
     }
@@ -2234,8 +2235,31 @@
         return danger ? 'sd-ai-bad-tone' : (pct(percent) >= 80 ? 'sd-ai-warn-tone' : '');
     }
 
-    // The Context row, its four kinds, and the ring beside Send with its
-    // popover: Today, This month (Pinegrap AI's licence) and Context.
+    // The ring: the fullest of Context, Today and This month and which one
+    // that is, as the panel's column has it (pg_assistant_context.js). Pure.
+    function ringOf(percent, usage) {
+        var out = { percent: pct(percent), spent: false, which: 'context' };
+
+        ['today', 'month'].forEach(function (key) {
+            var one = (usage && usage[key]) || {};
+
+            if (out.spent || !((Number(one.limit) || 0) > 0)) {
+                return;
+            }
+
+            if (one.tone === 'danger') {
+                out = { percent: 100, spent: true, which: key };
+            } else if (pct(one.percent) > out.percent) {
+                out = { percent: pct(one.percent), spent: false, which: key };
+            }
+        });
+
+        return out;
+    }
+
+    // The Context row, its five kinds, and the ring beside Send with its
+    // popover: Today, This month (Pinegrap AI's licence), Context and the
+    // conversation against the size at which it is shortened.
     function drawContext() {
         if (!el.ctx) {
             return;
@@ -2256,7 +2280,7 @@
 
         var open = '';
 
-        [['conversation', 'ctx_conversation'], ['pages', 'ctx_pages'], ['recipes', 'ctx_recipes'], ['tools', 'ctx_tools']].forEach(function (k) {
+        [['conversation', 'ctx_conversation'], ['pages', 'ctx_pages'], ['recipes', 'ctx_recipes'], ['tools', 'ctx_tools'], ['rules', 'ctx_rules']].forEach(function (k) {
             open += '<span>' + esc(t(k[1])) + '</span><em>' + pct(kinds[k[0]]) + '%</em>';
         });
 
@@ -2271,18 +2295,13 @@
         // of the three, red once an allowance is used up.
         var rows = [];
         var u = claude ? null : state.usage;
-        var ringP = pct(ctx.percent);
-        var danger = false;
+        var ring = ringOf(ctx.percent, u);
+        var ringText = t('ring_shows', { k: t(ring.which) + ' ' + ring.percent + '%' });
 
         if (u && u.today) {
             [['today', u.today], ['month', u.month]].forEach(function (r) {
                 var limited = (Number(r[1].limit) || 0) > 0;
                 var spent = limited && r[1].tone === 'danger';
-
-                if (limited) {
-                    ringP = Math.max(ringP, pct(r[1].percent));
-                    danger = danger || spent;
-                }
 
                 rows.push(row(t(r[0] === 'today' ? 'today' : 'month'), r[1].restart || '',
                     limited ? pct(r[1].percent) + '%' : t('tokens', { n: r[1].figure }), limited ? bar(r[1].percent, toneOf(r[1].percent, spent)) : ''));
@@ -2291,14 +2310,20 @@
 
         rows.push(row(t('context'), t('ctx_sub'), pct(ctx.percent) + '%', bar(ctx.percent, tone)));
 
-        el.ring.setAttribute('style', '--p:' + (danger ? 100 : ringP));
-        el.ring.className = 'sd-ai-ring' + (danger ? ' sd-ai-bad-tone' : (ringP >= 80 ? ' sd-ai-warn-tone' : ''));
+        var told = state.talk && state.talk.context;
+
+        if (told && told.limit) {
+            rows.push(row(t('ctx_conversation'), '', t('tokens', { n: Number(told.kinds.conversation || 0).toLocaleString() + ' / ' + Number(told.limit).toLocaleString() }), bar(told.told, '') + '<small class="sd-ai-usg-n">' + esc(t('ctx_limit')) + '</small>'));
+        }
+
+        el.ring.setAttribute('style', '--p:' + ring.percent);
+        el.ring.className = 'sd-ai-ring' + (ring.spent ? ' sd-ai-bad-tone' : (ring.percent >= 80 ? ' sd-ai-warn-tone' : ''));
         el.ring.setAttribute('aria-expanded', state.ringOpen ? 'true' : 'false');
-        el.ring.setAttribute('aria-label', t('usage_hint') + ': ' + (danger ? 100 : ringP) + '%');
-        el.ring.title = t('usage_hint');
+        el.ring.setAttribute('aria-label', t('usage_hint') + ': ' + t(ring.which) + ' ' + ring.percent + '%');
+        el.ring.title = ringText;
 
         el.usage.innerHTML = '<div class="sd-ai-usg-t">' + esc(claude ? agentLabel('claude') : agentLabel('ai')) +
-            (u ? '<small>' + esc(t('usage_sub')) + '</small>' : '') + '</div>' + rows.join('') +
+            (u ? '<small>' + esc(t('usage_sub')) + '</small>' : '') + '</div><div class="sd-ai-usg-k">' + esc(ringText) + '</div>' + rows.join('') +
             (u && u.today && (Number(u.today.limit) || 0) > 0 ? '<div class="sd-ai-usg-f">' + esc(t('usage_foot')) + '</div>' : '');
         el.usage.hidden = !state.ringOpen;
     }

@@ -190,7 +190,7 @@ function ws_assist_approvals_label($count, $need, $names, $held)
         return '';
     }
 
-    $text = lang(array('string' => '{var:1} / {var:2} approvals', 'vars' => array((int) $count, (int) $need)));
+    $text = lang(array('string' => '{var:1} / {var:2} approval{suffix:2}', 'vars' => array((int) $count, (int) $need), 'suffix' => array('', ((int) $need === 1) ? '' : 's')));
     $names = array_values(array_filter(array_map('strval', (array) $names)));
 
     return empty($names) ? $text : $text . ' (' . implode(', ', $names) . ')';

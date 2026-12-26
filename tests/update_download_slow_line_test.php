@@ -65,18 +65,20 @@ function test_update_download_screen_names_the_way_by_hand()
 
 	$script = pg_update_steps_script();
 	$start = strpos($script, '<script>') + strlen('<script>');
-	$code = 'var window = { setTimeout: function(f, ms) { timers.push({ f: f, ms: ms }); return timers.length; }, clearTimeout: function(n) { if (n) { timers[n - 1] = null; } } }, timers = [], software_token = "t";' . "\n"
+	$code = 'var window = { setTimeout: function(f, ms) { timers.push({ f: f, ms: ms }); return timers.length; }, clearTimeout: function(n) { if (n) { timers[n - 1] = null; } }, location: { replace: function() {} } }, timers = [], software_token = "t";' . "\n"
 		. substr($script, $start, strrpos($script, '</script>') - $start) . "\n"
 		. 'function play(answers, slow) {' . "\n"
-		. '  var lines = [], limits = [], pending = null, bar = {};' . "\n"
+		. '  var lines = [], limits = [], runs = [], pending = null, bar = {};' . "\n"
 		. '  ["css", "attr", "addClass", "removeClass"].forEach(function(n) { bar[n] = function() { return bar; }; });' . "\n"
 		. '  timers = [];' . "\n"
-		. '  global.$ = { ajax: function(o) { limits.push(o.timeout); var a = answers.shift(); if (slow && /download/.test(o.data)) { timers.forEach(function(t) { if (t) { t.f(); } }); } if (a.status === "success" || a.status === "error") { o.success(a); } else { o.error(a); } } };' . "\n"
+		. '  global.$ = { ajax: function(o) { limits.push(o.timeout); if (/download/.test(o.data)) { runs.push(JSON.parse(o.data).run || ""); } var a = answers.shift(); if (slow && /download/.test(o.data)) { timers.forEach(function(t) { if (t) { t.f(); } }); } if (a.status === "success" || a.status === "error") { o.success(a); } else { o.error(a); } for (var i = 0; !slow && (i < timers.length); i++) { if (timers[i] && (timers[i].ms < 20000 || timers[i].ms === 30000)) { var f = timers[i].f; timers[i] = null; f(); } } } };' . "\n"
 		. '  window.pgUpdateRunSteps({ steps: [{ step: "check", width: 40 }, { step: "download", width: 60 }], button: { prop: function() {} }, progress: bar, log: { text: function(t) { lines.push(t); } }, done_url: "", done_delay: 0, backup_failed: "" });' . "\n"
-		. '  return { last: lines[lines.length - 1], lines: lines, limits: limits, left: timers.filter(function(t) { return t && t.ms === 20000; }).length }; }' . "\n"
+		. '  return { last: lines[lines.length - 1], lines: lines, limits: limits, runs: runs, left: timers.filter(function(t) { return t && t.ms === 20000; }).length }; }' . "\n"
+		. 'var part = { status: "success", done: false, run: "r1", part: 0.5, message: "half" }, whole = { status: "success", done: false, run: "r1", whole: true, message: "one" }, lost = { status: 0 };' . "\n"
 		. 'var ok = { status: "success", message: "ok" };' . "\n"
 		. 'console.log(JSON.stringify([play([ok, { status: 504, responseText: "<html><head><title>504 Gateway Time-out</title></head></html>" }]),' . "\n"
-		. '  play([ok, { status: 0 }]), play([{ status: 0 }]), play([ok, { status: "error", message: "refused." }]), play([ok, ok], true)]));';
+		. '  play([ok, { status: 0 }]), play([{ status: 0 }]), play([ok, { status: "error", message: "refused." }]), play([ok, ok], true),' . "\n"
+		. '  play([ok, part, whole, ok]), play([ok, part, lost, lost, lost, lost])]));';
 	$file = @tempnam(sys_get_temp_dir(), 'pgupdslow');
 	file_put_contents($file, $code);
 	$out = array();
@@ -96,7 +98,13 @@ function test_update_download_screen_names_the_way_by_hand()
 	pg_assert_contains($by_hand, $seen[1]['last'], 'a lost connection too');
 	pg_assert_false(strpos($seen[2]['last'], $by_hand), 'the check step does not');
 	pg_assert_same('refused.', $seen[3]['last'], 'nor a refusal of the server');
-	pg_assert_same(array(0, (PG_UPDATE_DOWNLOAD_SECONDS + 60) * 1000), $seen[0]['limits'], 'the browser waits longer than the server');
+	pg_assert_same(array(0, 120000), $seen[0]['limits'], 'a part takes seconds');
+	pg_assert_same(array(0, 120000, 120000, (PG_UPDATE_DOWNLOAD_SECONDS + 60) * 1000), $seen[5]['limits'], 'the browser waits longer than the server for the whole');
+	pg_assert_same(array('', 'r1', 'r1'), $seen[5]['runs'], 'a call goes on with its run');
+	pg_assert_same(array('', 'r1', 'r1', 'r1', 'r1'), $seen[6]['runs'], 'a lost call is tried three times more');
+	pg_assert_contains('press the button again', $seen[6]['last']);
+	pg_assert_contains($by_hand, $seen[6]['last']);
+	pg_assert_same(1, substr_count(implode('|', $seen[6]['lines']), $by_hand), 'the way by hand is said at the end alone');
 	pg_assert_contains('Still downloading.', implode('|', $seen[4]['lines']));
 
 	foreach ($seen as $play) {
@@ -110,9 +118,9 @@ function test_update_download_lets_the_session_go()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/software.php');
 	$release = strpos($source, '$held = pg_session_release();');
-	$fetch = strpos($source, 'pg_vendor_update_download($pin);');
+	$fetch = strpos($source, 'pg_vendor_update_download($pin, $download_state);');
 	$open = strpos($source, 'pg_session_install_open();');
-	$write = strpos($source, "\$_SESSION['software']['update'] = \$download['pin'];");
+	$write = strpos($source, "\$_SESSION['software']['update'] = \$download['pin'] + array('download' => \$download['state']);");
 
 	pg_assert_true(($release !== false) && ($release < $fetch) && ($fetch < $open) && ($open < $write));
 	pg_assert_contains("if (\$current !== \$pin['package_file'])", substr($source, $open, $write - $open));

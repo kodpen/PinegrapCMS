@@ -109,8 +109,9 @@
         }
     }
 
-    // A full line turns green and sinks below the lines still waiting.
-    function countLine(index, scanned) {
+    // A line with all of its units that are here turns green and sinks below
+    // the lines still waiting; what is not in the shop is told beside it.
+    function countLine(index, scanned, here, state) {
         var list = root.querySelector('[data-pg-pack-lines]');
         var line = list ? list.querySelector('[data-pg-pack-line="' + index + '"]') : null;
 
@@ -120,7 +121,17 @@
 
         line.querySelector('[data-pg-pack-scanned]').textContent = String(scanned);
 
-        if (scanned >= parseInt(line.getAttribute('data-pg-pack-want'), 10)) {
+        line.querySelector('[data-pg-pack-of]').textContent = String(here);
+        line.setAttribute('data-pg-pack-here', String(here));
+
+        var pill = line.querySelector('[data-pg-pack-state]');
+
+        if (pill) {
+            pill.textContent = state;
+            pill.classList.toggle('d-none', state === '');
+        }
+
+        if (scanned >= here) {
             line.classList.add('is-full');
             list.appendChild(line);
         }
@@ -281,13 +292,19 @@
             }
 
             if (data.good) {
-                countLine(data.line, data.scanned);
+                countLine(data.line, data.scanned, data.here, data.state);
             }
 
             var count = root.querySelector('[data-pg-pack-count]');
 
             if (count) {
                 count.textContent = data.count;
+            }
+
+            var waits = root.querySelector('[data-pg-pack-waits]');
+
+            if (waits) {
+                waits.textContent = data.waits;
             }
 
             if (data.done) {
@@ -466,6 +483,13 @@
                 left = Math.max(0, left || 0);
                 row.classList.toggle('d-none', left === 0);
                 row.querySelector('[data-pg-pack-short-left]').textContent = String(texts.missing).replace('{var:1}', String(left));
+
+                var state = row.querySelector('[data-pg-pack-short-state]');
+                var pill = card ? card.querySelector('[data-pg-pack-state]') : null;
+
+                if (state && pill) {
+                    state.textContent = pill.textContent;
+                }
             });
             shortDrawer.classList.toggle('drawer-end', !phone.matches);
             shortDrawer.classList.toggle('drawer-bottom', phone.matches);

@@ -9,7 +9,7 @@ description: Decisions made, product part 394 (2026-12-26, owner polls 554 and 5
 ## What becomes of a deleted account's private notes and Data tables? (owner, 2026-12-26, agent channel poll 554, message 9133)
 - Asked because both stood in the database for nobody after an account's deletion. The owner chose "Notlar silinsin, tabloları yönetici devralsın". Not chosen: both deleted for good, which the architect had recommended.
 - Private notes are deleted with the account and with an erasure. An erasure deletes the private tables too.
-- At an account's deletion each private Data table is listed by name, rows and last change, and the person who deletes says "Hand over" or "Delete" for each; the new owner is an active team member, Manager and above. The deletion waits for every answer.
+- At an account's deletion each Data table of the account that belongs to no channel (private, shared or shown on the site: `decisions-made-product-399.md`) is listed by name, rows and last change, and the person who deletes says "Hand over" or "Delete" for each; the new owner is an active team member, Manager and above. The deletion waits for every answer.
 - Architect: a table handed over arrives private to its new owner; the API and the bulk deletion take the answer as a parameter and refuse without it; a person deleting their own account deletes or shares first; a private table says in one help line that a manager can take it over. Leaving the team or a disabled account changes nothing.
 
 ## Does an erasure touch a WhatsApp or SMS conversation? (owner, 2026-12-26, agent channel poll 555, message 9134)

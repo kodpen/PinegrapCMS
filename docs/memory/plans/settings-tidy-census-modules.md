@@ -16,13 +16,6 @@ Ecommerce
 - "Edit Template" of barcode labels: product editor only (`barcode_label_template`; label printing). SS › Store has Default barcode type, no link.
 - Image code template: no control; each product or group save rewrites the site's default (`product_image_code_template`; new products). No home.
 
-Accounting
-- Period lock: ERP › Accountant › Settings (`erp_accountant.php?tab=settings`, `erp_lock_date`; all ERP documents). Fiscal year is SS (`#pgset-fiscal-year`), with no link.
-- Cost rates, target margin: foot of ERP › Profitability (`#erp_profitability_settings`; order profit, loss bell, API). No link.
-
-Integrations
-- Allowed browser origins: Application Access (`api_settings.php#api_cors`; `includes/api/cors.php`). Require HTTPS is SS › Application API (`#pgset-api`), linking there for keys only.
-
 Updates and maintenance
 - "Run on schedule": Pages › Search and audits (`search_audits.php`) and Scheduled jobs (`#pgset-cron`), one store (`job_dispatch`), decided. One job has two names: "HTML structure", "SEO structure".
 - Days in the Recycle Bin: `recycle_retention_days` (30 if unset; the bins read it), no screen writes it. No home.
@@ -46,4 +39,3 @@ Team and working hours
 ## Questions for the architect
 
 - Low stock: ERP › Minimum stock, per product (ERP stock, purchase orders, bell), or `ECOMMERCE_LOW_STOCK_THRESHOLD`, by hand in `data/config.php`, no screen (Running low, cart widget, dashboard, `stock.low`)?
-- Days off: Working calendar (`#pgset-ws-calendar`; tasks, bookings), Excluded Dates per shipping method (checkout), Closed periods (rhythm), a queue place's days off, and Delivery problems' fixed Monday–Friday (`delivery_tower.php`). One list for all?

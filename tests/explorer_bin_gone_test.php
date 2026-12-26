@@ -126,9 +126,10 @@ function test_explorer_bin_undo_holds_what_was_moved()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 
-	pg_assert_same(2, substr_count($source, "var moved = binnedItems(response, "), 'both Delete paths');
-	pg_assert_same(2, substr_count($source, "pushUndo({ undo: { type: 'restore', items: moved }, redo: { type: 'bin', items: moved } })"));
-	pg_assert_same(2, substr_count($source, "if (response.status === 'error') { refusalToast(response); if (response.gone) { reload(); } return; }"));
+	// One request for the window and for a lone item without it.
+	pg_assert_same(1, substr_count($source, "var moved = binnedItems(response, "), 'the Delete path');
+	pg_assert_same(1, substr_count($source, "pushUndo({ undo: { type: 'restore', items: moved }, redo: { type: 'bin', items: moved } })"));
+	pg_assert_same(1, substr_count($source, "if (response.status === 'error') { refusalToast(response); if (response.gone) { reload(); } return; }"));
 }
 
 // "Delete permanently" on these items (or Empty Recycle Bin, $all, over the

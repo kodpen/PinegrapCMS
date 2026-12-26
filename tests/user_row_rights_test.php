@@ -24,7 +24,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 function test_user_row_rights_names_every_right_the_workspace_reads()
 {
 	preg_match_all('/\$user\[\'([a-z_]+)\'\]/', pg_test_function_source('ws_viewer_rights'), $read);
-	$source = pg_test_function_source('pg_load_user_row');
+	$source = pg_test_function_source('pg_load_user_rows');
 	$rights = array_values(array_unique($read[1]));
 
 	pg_assert_true(in_array('manage_calendars', $rights, true) && in_array('manage_emails', $rights, true), 'the rights ws_viewer_rights() reads were found');

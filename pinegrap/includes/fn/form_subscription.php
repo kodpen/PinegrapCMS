@@ -811,7 +811,9 @@ function pg_fs_confirm_joined($contact_id, $inserted_rows)
  * When the press switched the e-mail on, the commercial "joined a group" mail
  * of an account or a membership the same form gave, left out at the send, is
  * made now, unless the form's own group brought one
- * (pg_form_join_mail_make_up()).
+ * (pg_form_join_mail_make_up()). The commercial "custom form submitted" mail
+ * the send left out is made once the press has its answer
+ * (pg_form_submitted_mail_make_up()).
  *
  * Each write is one statement that checks and writes together, so two
  * presses at once leave one group row and one opt_in row. A failed write
@@ -887,6 +889,9 @@ function pg_fs_confirm($contact_id, $group_id, $email)
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_join_mail.php');
         pg_form_join_mail_make_up($contact_id, $group_id, (bool) $joined);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_submitted_mail.php');
+    pg_form_submitted_mail_later($contact_id, $group_id);
 
     // The signed link proves the mailbox is the person's: a bounce or
     // complaint block on it lifts.

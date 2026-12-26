@@ -15,7 +15,7 @@ description: Pinegrap AI's read_site (parity PP3a): store and content lists and 
 ## How are scopes checked?
 - In this order (`ws_ai_reads_refused_by()`): the kind's scope in Pinegrap AI's application (`api_scopes_expand()`, a write holds its read); then the scope after `api_effective_scopes()` for the asker; then the route runs (`ws_report_ai_route_run()`), as read_report runs.
 - The application lacking it answers with the permission and where to grant it (Site Settings > Assistants and agents > Pinegrap AI) and the `insufficient_scope` hint Claude gets (`ws_ai_reads_scope_refusal()`, `pg_agent_guide_hint()`). The asker lacking it answers that they may not open it in the panel.
-- Not offered to an MCP server's alias, a flow's assistant job or a Studio request; store kinds only to an asker with the store right (`ws_ai_reads_offered_for()`). A channel closed to Pinegrap AI reads none (`ws_report_ai_channel_passes()`).
+- Not offered to an MCP server's alias or a Studio request; a flow's job: `workspace-flows-assist-reading.md`; store kinds only to an asker with the store right (`ws_ai_reads_offered_for()`). A channel closed to Pinegrap AI reads none (`ws_report_ai_channel_passes()`).
 
 ## What is left out, and why?
 - Kinds whose handler reads `api_current_app()`: customers, subscriptions, feedback, content review. A panel request has no application and one must not be set ([[workspace-ai-read-report]]). Customers are read through the contact tag; subscriptions through the record kind ([[workspace-ai-read-site-records]]). `tests/workspace_ai_reads_test.php` fails when a kind's handler reads it.

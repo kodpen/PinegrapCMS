@@ -5,7 +5,8 @@ description: A Site API read narrowed by the calling application's owner (or a W
 
 ## How does Pinegrap AI read a route narrowed by the application's owner? (PP3c #17339)
 - A handler that reads `api_current_app()['owner']` or `erp_api_owner()` is split: the handler passes its application's owner to its row function, named the handler with `_for` (`api_forms_list_for($owner, $params)`, `erp_api_quote_templates_list_for()`), which holds the body.
-- read_module and read_report run the row function with `api_load_owner()` of the asker (`ws_report_ai_route_for()` in `report_ai.php`); a handler without one runs as it is. A panel request is never given an application.
+- read_module and read_report run the row function with `api_load_owner()` of the asker (`ws_report_ai_route_for()` in `report_ai.php`); a handler without one runs only when `ws_report_ai_plain_routes()` names its route, else the read is refused. A panel request is never given an application.
+- An assistant's read of a module is made with the rights of the person who asked (`tests/load_by_entry_point_asker_rights_test.php`).
 - Shared helpers take the owner too: `api_form_submission_owned($form, $submission, $owner)`, `api_campaign_load_or_fail($id, $owner)`, `api_campaign_profile_load_or_fail()`, `api_volunteer_programmes_seen($owner, $programme)`, `api_application_program_reached($id, $owner)`.
 
 ## Which handlers have one?

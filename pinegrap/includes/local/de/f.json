@@ -2983,7 +2983,7 @@
     "flow run {var:1} finished": "Ablauf-Lauf {var:1} ist beendet",
     "flow run {var:1} left the flow": "der Lauf {var:1} hat den Ablauf verlassen",
     "flow run {var:1} was cancelled": "Ablauf-Lauf {var:1} wurde abgebrochen",
-    "flow “{var:1}” started for {var:2} customers": "Ablauf „{var:1}“ für {var:2} Kunden gestartet",
+    "flow “{var:1}” started for {var:2} customer{suffix:2}": "Ablauf „{var:1}“ für {var:2} Kunden gestartet",
     "flow “{var:1}” started, run {var:2}": "Ablauf „{var:1}“ gestartet, Lauf {var:2}",
     "flower subscription, renewing, weekly flowers, monthly flowers": "Blumenabo, mit Verlängerung, wöchentliche Blumen, monatliche Blumen",
     "flower subscription, weekly flowers, prepaid, gift": "Blumenabo, wöchentliche Blumen, vorausbezahlt, Geschenk",

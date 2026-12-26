@@ -402,3 +402,138 @@ PHP
 	pg_assert_same(array(array(), true), array($writes($run['again'] ?? array('x')), $run['kept'] ?? null), 'opened again: nothing is written');
 	pg_assert_same(array(), $run['empty'] ?? null, 'no conversation is not every conversation');
 }
+
+// The requests of the agents' routes: read as a list, each as it is alone.
+function test_workspace_messages_read_together_api_requests()
+{
+	$run = workspace_messages_read_together_test_run(<<<'PHP'
+function pg_load_user_rows($ids) { $rows = array(); foreach (db_items("SELECT user.*, user_id AS id, user_role AS role, user_username AS username FROM user WHERE user_id IN (" . implode(',', array_map('intval', $ids)) . ")") as $row) { $rows[(int) $row['id']] = $row; } return $rows; }
+function pg_user_has_disabled_at() { return true; }
+function pg_user_id_is_disabled($id) { return (int) db_value("SELECT user_disabled_at FROM user WHERE user_id = " . (int) $id) > 0; }
+function pg_user_is_disabled($row) { return (int) ($row['user_disabled_at'] ?? 0) > 0; }
+function api_time($time) { return (int) $time; }
+function ws_api_file_url($id) { return 'file/' . $id; }
+$GLOBALS['pdo']->exec('ALTER TABLE user ADD COLUMN user_disabled_at INTEGER DEFAULT 0; ALTER TABLE ws_ai_requests ADD COLUMN note_text TEXT; ALTER TABLE ws_ai_requests ADD COLUMN agent_id INTEGER');
+put('user', array('user_id' => 6, 'user_role' => 0, 'user_username' => 'person6', 'user_disabled_at' => 5));
+table('api_apps', 'id owner_user_id', 'name');
+put('api_apps', array('id' => 78, 'name' => 'Stock'));
+require_once PG_FUNCTIONS_DIR . '/includes/fn/ws_file_groups.php';
+foreach (array('api_claude', 'request_place', 'api_requests_read', 'agent_wait') as $file) { require_once PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php'; }
+// Eight kinds in turn: a reply, a recording, a group of files, an
+// application's words, messages that waited, those whose head was deleted, a
+// reply to a deleted message, and one in a channel the asker does not read.
+// A record tagged in messages that waited is still read for each request.
+function requests($count) {
+	$ids = array();
+	for ($n = 0; $n < $count; $n++) {
+		$kind = $n % 8;
+		$note = '';
+		$parent = in_array($kind, array(0, 6), true) ? message(array('body' => 'Asked <@user:' . (($n % 5) + 1) . '> **before**', 'file_id' => $GLOBALS['next'] + 5001, 'file_name' => 'old.mp3', 'deleted_at' => ($kind === 6) ? 5 : 0)) : 0;
+		if ($parent) { put('ws_voice', array('file_id' => $parent + 5000, 'status' => 'done', 'transcript' => 'Old words ' . $parent)); }
+		$values = array('body' => 'Ask ' . $n . ' <@user:' . (($n % 3) + 1) . '>' . (in_array($kind, array(4, 5), true) ? '' : ' <#channel:' . (($n % 3) + 1) . '>'), 'parent_id' => $parent, 'channel_id' => ($kind === 7) ? 3 : 1);
+		if ($kind === 1) { $values += array('file_id' => $GLOBALS['next'] + 5001, 'file_name' => 'voice.mp3'); }
+		if ($kind === 2) { $values += array('file_id' => $GLOBALS['next'] + 5001, 'file_name' => 'one.png', 'file_group' => $GLOBALS['next'] + 1); }
+		if ($kind === 3) { $values += array('sender_kind' => 'app', 'sender_id' => 78); }
+		$first = in_array($kind, array(4, 5), true) ? message(array('body' => 'First <@user:2>')) : 0;
+		$middle = ($kind === 5) ? message(array('body' => 'Second')) : 0;
+		$id = message($values + array('deleted_at' => ($kind === 5) ? 5 : 0));
+		if ($kind === 1) { put('ws_voice', array('file_id' => $id + 5000, 'status' => 'done', 'transcript' => 'Words ' . $id)); }
+		if ($kind === 2) { message(array('file_id' => $id + 6000, 'file_name' => 'two.pdf', 'file_group' => $id)); message(array('file_id' => $id + 7000, 'file_name' => 'gone.pdf', 'file_group' => $id, 'deleted_at' => 5)); }
+		if ($first) { $note = json_encode(array('waited' => array_map(function ($m) { return array('m' => $m); }, array_values(array_filter(array($first, $middle, $id)))))); }
+		put('ws_ai_requests', array('id' => $id, 'channel_id' => $values['channel_id'], 'message_id' => $id, 'requested_by' => array(1, 2, 5, 6, 1, 2, 5)[$n % 7], 'status' => 'queued', 'agent' => 'agent:1', 'note_text' => $note, 'created_at' => 9));
+		$ids[] = $id;
+	}
+	return db_items('SELECT * FROM ws_ai_requests WHERE id IN (' . implode(',', $ids) . ') ORDER BY id');
+}
+$listed = function ($viewer, $rows) { $rows = ws_api_requests_waited_rows($rows); return ws_api_requests_present($viewer, $rows, ws_request_places($rows, null, true), true); };
+$viewer = ws_viewer(pg_load_user_row(1));
+$listed($viewer, requests(56));
+foreach (array(56, 168) as $count) {
+	$rows = requests($count);
+	db('UPDATE ws_ai_requests SET message_id = message_id - 1 WHERE id IN (SELECT id FROM ws_messages WHERE deleted_at > 0)');
+	$rows = db_items('SELECT * FROM ws_ai_requests WHERE id >= ' . (int) $rows[0]['id'] . ' ORDER BY id');
+	$asked = array();
+	$listed($viewer, $rows);
+	$out['asked'][$count] = $asked;
+}
+foreach (array('person' => $viewer, 'application' => ws_viewer_scoped($viewer, array('workspace:read'))) as $who => $reader) {
+	$rows = requests(56);
+	$copies = $rows;
+	$store = &ws_rows_ahead_store();
+	$store = array('message' => array(12345 => array('id' => 12345)));
+	$together = $listed($reader, $rows);
+	$out[$who]['store'] = $store;
+	$store = array();
+	foreach ($copies as $n => $row) {
+		$row = ws_agent_waited_row($row);
+		$alone = ws_agent_waited_present($reader, $row, ws_api_claude_request_present($reader, $row));
+		if (json_encode($alone) !== json_encode($together[$n])) { $out[$who]['other'][] = array($n, $alone, $together[$n]); }
+	}
+	$out[$who]['store after one'] = $store;
+	$out[$who]['given'] = array_column($together, 'message');
+	$out[$who]['names'] = array_column(array_column($together, 'requested_by'), 'app_name');
+}
+foreach (ws_ai_viewers(array(1, 2, 3, 4, 5, 6, 99, 0, 2)) as $id => $person) { $out['people'][$id] = array(json_encode($person) === json_encode(ws_ai_viewer($id)), $person !== null); }
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same('', (string) ($run['error'] ?? ''), 'runs');
+	pg_assert_same(count((array) ($run['asked'][56] ?? array('none'))), count((array) ($run['asked'][168] ?? array())), 'as many queries for 168 requests as for 56');
+	pg_assert_same(array(1 => array(true, true), 2 => array(true, true), 3 => array(true, false), 4 => array(true, false), 5 => array(true, true), 6 => array(true, false), 99 => array(true, false), 0 => array(true, false)), $run['people'] ?? null, 'several people as each alone');
+
+	foreach (array('person', 'application') as $who) {
+		$given = $run[$who]['given'] ?? array();
+		pg_assert_same(array(), $run[$who]['other'] ?? array(), $who . ': each as it is alone');
+		pg_assert_same(56, count($given), $who . ': every request');
+		pg_assert_same(array('message' => array(12345 => array('id' => 12345))), $run[$who]['store'] ?? null, $who . ': what the caller had read ahead stays');
+		pg_assert_same(array(), $run[$who]['store after one'] ?? null, $who . ': one request leaves nothing kept');
+		pg_assert_contains('before', $given[0]['reply_to_text'] ?? '', $who . ': the words it answers');
+		pg_assert_contains('Old words', $given[0]['reply_to_transcript'] ?? '', $who . ': their transcript');
+		pg_assert_contains('Words', $given[1]['transcript'] ?? '', $who . ': the recording\'s words');
+		pg_assert_same(array('one.png', 'two.pdf'), array_column($given[2]['files'] ?? array(), 'name'), $who . ': the group without its deleted file');
+		pg_assert_contains('First', $given[4]['text'] ?? '', $who . ': the messages that waited');
+		pg_assert_contains('Second', $given[5]['text'] ?? '', $who . ': a deleted one hands on to the next');
+		pg_assert_same(null, $given[6]['reply_to_id'] ?? null, $who . ': a deleted message is not answered');
+		pg_assert_same('', $given[7]['body'] ?? null, $who . ': a closed place gives no words');
+		pg_assert_true(in_array('Stock', $run[$who]['names'] ?? array(), true), $who . ': the application is named');
+	}
+}
+
+// The quiet hours of whoever a page of questions asks.
+function test_workspace_messages_read_together_quiet_hours_once()
+{
+	$run = workspace_messages_read_together_test_run(<<<'PHP'
+define('WS_DAY_MINUTES', 480);
+define('WS_WORKDAYS', 31);
+function pg_time_format_code() { return 'H:i'; }
+function pg_timezone_person($name, $site) { return $name ? $name : 'UTC'; }
+foreach (array('quiet_hours', 'person_status') as $module) { require_once PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'; }
+foreach (array(2, 5) as $id) { put('ws_profiles', array('user_id' => $id, 'quiet_hours' => '{"start":"22:00","end":"07:00"}')); }
+$viewer = ws_viewer(pg_load_user_row(1));
+$now = 1700000000;
+$pages = array(array(2), array(4), array(5, 2), array(2, 5, 4), array(2));
+$held = array();
+foreach ($pages as $people) { $out['page'][] = ws_agent_question_away_for($people, $viewer, $now, $held); }
+$asked = array();
+foreach ($pages as $people) { ws_agent_question_away_for($people, $viewer, $now + 60, $held); }
+$out['asked'] = $asked;
+foreach ($pages as $people) { $out['alone'][] = ws_agent_question_away_for($people, $viewer, $now); }
+$out['held'] = array($held['away_now'], $held['quiet_left']);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same('', (string) ($run['error'] ?? ''), 'runs');
+	pg_assert_same(array(), $run['asked'] ?? null, 'nobody is read again for the page\'s next question');
+	pg_assert_same($run['alone'] ?? null, $run['page'] ?? array(), 'each line as it is alone');
+	pg_assert_contains('person2 is in quiet hours', $run['page'][0] ?? '', 'a person in quiet hours is told');
+	pg_assert_same('', $run['page'][3] ?? null, 'nothing while one of them can answer');
+	pg_assert_same(array(1700000000, array(2 => 31600, 4 => 0, 5 => 31600)), $run['held'] ?? null, 'one moment, each person once');
+}

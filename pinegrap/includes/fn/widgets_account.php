@@ -2372,7 +2372,7 @@ function _pg_acct_staff_url($staff_page_id)
 // with the flags has_more_orders, has_more_subscriptions and has_more_tickets
 // (pg_acct_newest_note()); a tree without the value gets a line above the list
 // (pg_acct_newest_place()).
-function _pg_my_account_extras($logged_in, $cfg = array())
+function _pg_my_account_extras($logged_in, $cfg = array(), $tree = array())
 {
     $shop  = defined('ECOMMERCE') && ECOMMERCE;
     $links = array(
@@ -2522,7 +2522,7 @@ function _pg_my_account_extras($logged_in, $cfg = array())
             isset($_SESSION['software']['token']) ? (string)$_SESSION['software']['token'] : '');
         $out['sections']['subscriptions'] = pg_subscription_customer_view_html($out['subscriptions']);
         $out['flags']['has_subscriptions'] = !empty($out['subscriptions']);
-        list($listed, $total) = pg_subscription_customer_over_count($viewer['id'], $out['subscriptions']);
+        list($listed, $total) = pg_subscription_customer_over_count($viewer['id'], $out['subscriptions'], $tree);
         $newest('subscriptions', $listed, $total);
     }
     if (($viewer['id'] > 0) && pg_shop_part_open('orders')) {
