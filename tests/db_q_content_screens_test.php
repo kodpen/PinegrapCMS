@@ -122,8 +122,9 @@ function db_q_content_screens_test_files()
 	return array(
 		'duplicate_page_f.php' => 5,
 		// The stored schedule read before a save moved to
-		// pg_calendar_event_form_exceptions_cleared() (calendar_event_form.php).
-		'edit_calendar_event.php' => 19,
+		// pg_calendar_event_form_exceptions_cleared(), the three that fill the
+		// form to pg_calendar_event_form_stored() (calendar_event_form.php).
+		'edit_calendar_event.php' => 16,
 		'theme_designer.php' => 20,
 	);
 }
