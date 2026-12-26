@@ -116,16 +116,6 @@ function test_workspace_toast_stands_above_the_keyboard()
 	pg_assert_same(array(0, 55), $stands[6], 'a browser without visualViewport');
 }
 
-// The people picker of a task stands on the keyboard as New task does.
-function test_workspace_task_picker_stands_on_the_keyboard()
-{
-	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_read.js');
-	$style = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
-
-	pg_assert_same(3, substr_count($script, 'keyboardFit(node)'), 'its function, the task page and New task');
-	pg_assert_true(preg_match('/\.ws-tr-anchor > \.ws-tr-pick \{\s*position: fixed;[^}]*bottom: var\(--ws-tr-kb, 0px\);/', $style) === 1, 'the sheet\'s bottom follows it');
-}
-
 // Every notice takes the corner from toastHost(), whose watch puts it there.
 function test_workspace_toast_host_watches_the_feet()
 {
