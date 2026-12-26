@@ -7,6 +7,7 @@ description: How to write an upgrade step with the runner.php install_* helpers:
 Every `ADD` / `CREATE` / `DROP` / `MODIFY` / `CHANGE` asks first, then acts. Writing `db("ALTER TABLE x ADD ...")` is forbidden. Use the `runner.php` helpers:
 ```php
 install_add_column('config', 'waf_enabled', "TINYINT(1) NOT NULL DEFAULT 0");
+install_add_columns('orders', array('a' => "TEXT NULL", 'b' => "INT NOT NULL DEFAULT 0"));   // a large table: all missing ones in one ALTER
 install_add_index('visitors', 'idx_user_agent', "INDEX idx_user_agent (user_agent(64))");   // definition includes the index name
 install_create_table('waf_rate', "CREATE TABLE waf_rate ( ... ) ENGINE=InnoDB ...");
 install_drop_column($t, $c);  install_drop_index($t, $i);  install_drop_table($t);

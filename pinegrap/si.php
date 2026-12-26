@@ -48,6 +48,8 @@ if (isset($_GET['part']) && ($_GET['part'] === 'php')) {
 
 echo output_header_secure(array('title'=>lang('System Info'),'icon'=>'setting'));
 
+pg_picture_load();
+
 echo render(array(
     'template' => 'si.php',
     'disk_usage' => pg_files_disk_usage(),

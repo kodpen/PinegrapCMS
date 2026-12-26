@@ -1471,7 +1471,9 @@ try {
 // Image versions (includes/fn/image_editor.php): once a day the versions of
 // files deleted where no direct call took them along. A tick with nothing
 // due reads one small file.
-if (function_exists('pg_file_versions_sweep_due') && pg_file_versions_sweep_due()) {
+pg_picture_load();
+
+if (pg_file_versions_sweep_due()) {
 
     $file_versions_removed = pg_file_versions_sweep();
 
@@ -1964,6 +1966,17 @@ try {
 // so a reminder made now goes out in this run.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs_reminder.php');
 pg_order_proof_reminders_run(time());
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
+pg_job_part('withdrawal_receipts');
+try {
+// Receipts of online withdrawals that did not leave
+// (includes/fn/withdrawal_receipt.php). Before the mail pass, which sends
+// what is put into the queue here.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_receipt.php');
+pg_withdrawal_receipts_run(time());
 } catch (Throwable $pg_job_thrown) {
     pg_job_part_failed($pg_job_thrown);
 }

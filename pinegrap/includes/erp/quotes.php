@@ -1031,8 +1031,16 @@ function erp_quote_mail_html($quote, $message, $sender, $link_url = '')
         array(lang('Sales quote'), (string) $quote['full_number']),
         array(lang('Date'), erp_document_date($quote['issue_date'])),
         array(lang('Valid until'), erp_document_date($quote['valid_until'])),
-        array(lang('Total'), erp_money_out_currency((int) $quote['grand_total'], (string) $quote['currency'])),
     );
+
+    // As on the attached paper: the part of the total passed on.
+    $on_behalf = erp_on_behalf_sums(erp_quote_lines($quote));
+
+    if ($on_behalf['count'] > 0) {
+        $rows[] = array(lang('Paid on the customer\'s behalf'), erp_money_out_currency($on_behalf['on_behalf'], (string) $quote['currency']));
+    }
+
+    $rows[] = array(lang('Total'), erp_money_out_currency((int) $quote['grand_total'], (string) $quote['currency']));
 
     $output_rows = '';
     foreach ($rows as $row) {

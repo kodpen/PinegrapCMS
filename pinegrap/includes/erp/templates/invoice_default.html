@@ -78,7 +78,16 @@
            empty on an invoice, so a block opened with # on it prints
            nothing there)
   language, paper (A4 or letter, by the store's country), generated_at
--->
+-->{{#on_behalf}}
+<!--
+  Lines paid on the customer's behalf come last, under their own numbers.
+  They have .is_on_behalf set, the first .on_behalf_first and the last
+  .on_behalf_last (where label.on_behalf and the subtotal go), and .keep_next
+  where the page must not end after the line. A template without these prints
+  every line, only without the label and the subtotal.
+  on_behalf .count .base .tax .total is the subtotal of these lines, already
+  inside the totals; empty on a document without one, as this note is.
+-->{{/on_behalf}}
 <html lang="{{language}}">
 <head>
 <meta charset="utf-8">
@@ -202,8 +211,9 @@
         </tr>
     </thead>
     <tbody>
-        {{#lines}}
-        <tr>
+        {{#lines}}{{#on_behalf_first}}
+        <tr style="page-break-after: avoid"><td colspan="9" style="padding-top: 12px"><b>{{label.on_behalf}}</b></td></tr>{{/on_behalf_first}}
+        <tr{{#keep_next}} style="page-break-after: avoid"{{/keep_next}}>
             <td class="c no">{{no}}</td>
             <td>{{description}}{{#product_code}}<div class="muted"><span dir="ltr">{{product_code}}</span></div>{{/product_code}}{{#hs_code}}<div class="muted">{{label.hs_code}}: <span dir="ltr">{{hs_code}}</span></div>{{/hs_code}}{{#withholding}}<div class="muted">{{withholding}}</div>{{/withholding}}</td>
             <td class="n">{{quantity}}{{#unit_name}} <span class="unit">{{unit_name}}</span>{{/unit_name}}</td>
@@ -213,7 +223,14 @@
             <td class="n">{{tax_rate}}</td>
             <td class="n">{{tax}}</td>
             <td class="n">{{total}}</td>
-        </tr>
+        </tr>{{#on_behalf_last}}
+        <tr>
+            <td colspan="5" class="n" style="white-space: normal"><b>{{label.on_behalf}} &ndash; {{label.subtotal}}</b></td>
+            <td class="n"><b>{{on_behalf.base}}</b></td>
+            <td class="n"></td>
+            <td class="n"><b>{{on_behalf.tax}}</b></td>
+            <td class="n"><b>{{on_behalf.total}}</b></td>
+        </tr>{{/on_behalf_last}}
         {{/lines}}
         {{^lines}}
         <tr><td colspan="9" class="c">{{label.no_lines}}</td></tr>

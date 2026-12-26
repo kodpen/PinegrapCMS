@@ -13,8 +13,8 @@ module: office_load
 - Where many requests pass and only a small question is asked: `office.php` for a file's kind (a message with a file, a conversation's timeline, a field of an import file); `office.php`, `office_format.php` and `office_formula.php` for the preview's words in the Workspace's settings (`ws_screen_config()`).
 - `tests/functions_manifest_load_test.php` says when such a place needs more than it requires.
 
-## Why must nobody ask function_exists() for them?
-- The question says no when nobody loaded the file, and the code then goes on without the check, silently: a workbook without its version, a document without its refusal. The guards on these functions are gone; a missing load ends with an error a test sees.
+## May a caller ask whether one of their functions is there?
+- No. A file that is not in the general load is required where it is used; nobody asks whether its function is there.
 
 ## What did it save?
 Peak MB of the bare load at CI's path, Turkish, no OPcache (2026-12-26):

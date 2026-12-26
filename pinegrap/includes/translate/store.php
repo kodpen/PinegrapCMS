@@ -710,9 +710,8 @@ function pg_tr_language_purge($code)
     db("DELETE FROM page_translations WHERE language = '$code'");
 
     // The language's pictures were drawn with the translations just deleted.
-    if (function_exists('pg_picture_tr_language_forget')) {
-        pg_picture_tr_language_forget($code);
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+    pg_picture_tr_language_forget($code);
 
     if (function_exists('pg_tr_item_verdict_ready') && pg_tr_item_verdict_ready()) {
         db("DELETE FROM page_item_translations WHERE language = '$code'");
@@ -1002,6 +1001,8 @@ function pg_tr_save_translation($string_id, $language, $text, $engine, $status =
     if (pg_tr_reviewed_kept($string_id, $language, $status, $force)) {
         return false;
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
 
     // A picture drawn with the earlier text is out of date once it changes.
     pg_picture_tr_translation_written($string_id, $language, $text);
@@ -1432,7 +1433,9 @@ function pg_tr_pending_string_ids($language, $owners = array())
  */
 function pg_tr_picture_owner_bound()
 {
-    return pg_tr_picture_owner_bound_sql(function_exists('pg_picture_tr_ready') && pg_picture_tr_ready());
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
+    return pg_tr_picture_owner_bound_sql(pg_picture_tr_ready());
 }
 
 /**
@@ -1457,7 +1460,9 @@ function pg_tr_picture_owner_bound_sql($ready)
  */
 function pg_tr_picture_owner_or()
 {
-    return pg_tr_picture_owner_or_sql(function_exists('pg_picture_tr_ready') && pg_picture_tr_ready());
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
+    return pg_tr_picture_owner_or_sql(pg_picture_tr_ready());
 }
 
 /**

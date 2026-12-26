@@ -102,6 +102,10 @@
            operator meant to reorder the list. */
         $items.find('img').attr('draggable', 'false');
 
+        $items.each(function () {
+            altOpened($(this));
+        });
+
         /* The Add tile stays last: the picker appends after it. Moved only
            when it is not last already, or the container's observer would
            call this again for ever. */
@@ -152,6 +156,47 @@
 
         if (typeof updatePreview === 'function') {
             updatePreview();
+        }
+    }
+
+    /* A picture's alt text (data-pg-alt), where the card has them. A tile
+       brings the one it was printed with; a picture chosen or uploaded here
+       has none, or the one this product already keeps for it. */
+    var storedAlts = {};
+
+    function altOpened($item) {
+
+        if (!$('#pg_pb_image_drop').is('[data-pg-alts]') || ($item.attr('data-pg-alt-was') !== undefined)) {
+            return;
+        }
+
+        var name = tileStoredName($item);
+
+        if ($item.attr('data-pg-alt') === undefined) {
+            $item.attr('data-pg-alt', storedAlts[name] || '');
+        } else {
+            storedAlts[name] = $item.attr('data-pg-alt');
+        }
+
+        $item.attr('data-pg-alt-was', $item.attr('data-pg-alt'));
+    }
+
+    /* The text goes with its tile: moved, taken off and put back with it,
+       and posted only where it was changed on this screen. */
+    function setAlt($item, value) {
+
+        altOpened($item);
+
+        if ($item.attr('data-pg-alt-was') === undefined) {
+            return;
+        }
+
+        var posted = window.pgPicsMenu.pure.altPosted(tileStoredName($item), value, $item.attr('data-pg-alt-was'));
+
+        $item.attr('data-pg-alt', value).find('input[name="picture_alts[]"]').remove();
+
+        if (posted) {
+            $('<input type="hidden" name="picture_alts[]">').val(posted).appendTo($item).trigger('change');
         }
     }
 
@@ -369,6 +414,7 @@
                 /* A view's slot bound to the picture follows it
                    (product_view_pictures.js). */
                 $container.trigger('pg:picture-replaced', [tileStoredName($item), tileStoredName($new)]);
+                setAlt($new, $item.attr('data-pg-alt') || '');
                 $item.replaceWith($new);
                 refreshCoverBadge();
                 footSay('ok', label('pics_replaced').replace('{file}', name), '');
@@ -570,6 +616,19 @@
 
         if (key === 'replace') {
             replacePicture($item);
+            return;
+        }
+
+        if (key === 'alt') {
+            window.pgPicsMenu.text({
+                opener: opener,
+                tile: tile,
+                name: tileName($item),
+                value: $item.attr('data-pg-alt') || '',
+                max: 255,
+                label: function (key) { return label('pic_menu_' + key); },
+                change: function (value) { setAlt($item, value); }
+            });
             return;
         }
 
@@ -4479,6 +4538,7 @@
                 value: tileStoredName($item),
                 src:   $item.find('.pg-pic-img').attr('data-pg-full') || '',
                 small: $item.find('.pg-pic-mark-warn').length > 0,
+                alt:   $item.attr('data-pg-alt'),
                 facts: {
                     id:        $item.attr('data-pg-id'),
                     folder:    $item.attr('data-pg-folder'),
@@ -4549,8 +4609,13 @@
                 return tileStoredName($(this)) === picture.value;
             }).first();
 
-            $container.append($tile.length ? $tile
-                : window.pgPicsTile(picture.src, 'selected_images[]', picture.value, picture.value, picture.facts));
+            $tile = $tile.length ? $tile
+                : $(window.pgPicsTile(picture.src, 'selected_images[]', picture.value, picture.value, picture.facts));
+            $container.append($tile);
+
+            if (typeof picture.alt === 'string') {
+                setAlt($tile, picture.alt);
+            }
 
             if (picture.small) {
                 markSmall(picture.value);

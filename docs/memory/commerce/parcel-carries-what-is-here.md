@@ -10,6 +10,7 @@ module: units_left, shipping_import, order_ship_mark
 ## What happens now?
 - `pg_units_parcel_short()` (`includes/fn/units_left.php`) names an address's lines the shop holds a part of, with the units the next parcel carries: `stock_taken` less what was sent, a bundle as far as its scarcest component. Where the pack is closed, its count of such a line.
 - The label declares those units, and its value and weight follow. An address with nothing here at all keeps its lines: the label is made ahead of the goods.
+- A line that holds nothing: sold on pre-order and not out yet (`pg_preorder_line_waits_sql()`), 0 is declared and written, it has not left. Any other (back orders on, stock at 0, a pre-order whose day came) goes whole and gets nothing written, unless its pack counted it: the stock figure says nothing about the parcel (architect, 2026-12-26, #21454).
 - `pg_units_left_record()` writes them as `shipped_quantity` with `show_shipped_quantity` 1 (0 too), with an audit line of its own and a Site Log line that say the software wrote it and why.
 
 ## Why is it stored and not read?
@@ -29,9 +30,9 @@ module: units_left, shipping_import, order_ship_mark
 - Unchanged: a marketplace's order, cash on delivery, a counter sale, an untracked product, a line with no stock record, orders already sent.
 
 ## What are its limits?
-- A number typed by mistake and removed leaves the written quantity: it is cleared beside the line on View Order.
-- An address with a parcel reads Shipped, so the rest is not under "To ship" or "Unshipped" (`order-shipped-from-facts.md`); the pick waves offer it.
-- A shop that sends goods its stock figure does not hold, or a line sold before its product was tracked (0 taken), reads 0 sent until the quantity is typed.
+- A number typed by mistake and removed leaves the written quantity: it is cleared by emptying the Shipped box beside the line; a line of help under Tracking Numbers says so while a line has a quantity below its own.
+- The address reads Partially shipped (`order-shipped-from-facts.md`).
+- A shop that sends goods its stock figure does not hold reads a line it holds a part of as sent only that far until the quantity is typed.
 - A pack closed short on a line whose units are all in stock is not read here.
 
 A further parcel: `second-parcel-counts-the-rest.md`.

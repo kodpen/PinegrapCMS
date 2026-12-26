@@ -65,6 +65,7 @@
     "Made in Figma: Settings, Security, \"Generate new token\". It needs the scope \"File content\" read only; with \"Current user\" too, this page says whose token it is. It is stored encrypted and never shown again.": "Se crea en Figma: Settings, Security, \"Generate new token\". Necesita el ámbito \"File content\" de solo lectura; si también tiene \"Current user\", esta página dice de quién es el token. Se guarda cifrado y no se vuelve a mostrar.",
     "Made in Site Settings for Claude in the channels.": "Creado en Configuración del sitio para Claude en los canales.",
     "Made in Site Settings for Pinegrap AI in the channels. It has no secret and cannot sign in.": "Creado en Configuración del sitio para Pinegrap AI en los canales. No tiene secreto y no puede iniciar sesión.",
+    "Made in Site Settings for an assistant that runs on a model. It has no secret and cannot sign in.": "Creada en Configuración del sitio para un asistente que se ejecuta con un modelo. No tiene secreto y no puede iniciar sesión.",
     "Made in Workspace settings for Claude in the channels.": "Creado en Configuración del espacio de trabajo para Claude en los canales.",
     "Made in Workspace settings for Pinegrap AI in the channels. It has no secret and cannot sign in.": "Creado en Configuración del espacio de trabajo para Pinegrap AI en los canales. No tiene secreto y no puede iniciar sesión.",
     "Made of Clay": "Hecho de arcilla",

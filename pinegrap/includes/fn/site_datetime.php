@@ -119,7 +119,7 @@ function pg_site_datetime_scripts($options = true)
 
     return ($options ? get_date_picker_format() . "\n" : '')
         . '<script src="' . $path . '/assets/js/pg_datetime.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_datetime.js') . '" data-pg-calendar-src="' . $path . '/assets/lib/vanilla-calendar-pro/index.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/lib/vanilla-calendar-pro/index.js') . '" data-pg-calendar="' . h(json_encode(pg_site_datetime_settings())) . '"></script>' . "\n"
-        . '<script src="' . $path . '/assets/js/pg_fields.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_fields.js') . '" data-pg-locale-label="' . h(lang(array('info' => ''))) . '"></script>' . "\n";
+        . '<script src="' . $path . '/assets/js/pg_fields.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_fields.js') . '" data-pg-unreadable-label="' . h(lang(array('string' => 'This could not be read. Write it like this: {var:1}', 'vars' => '{example}'))) . '" data-pg-locale-label="' . h(lang(array('info' => ''))) . '"></script>' . "\n";
 }
 
 /**

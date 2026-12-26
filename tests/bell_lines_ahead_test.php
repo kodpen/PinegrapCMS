@@ -151,7 +151,8 @@ function shown($rows, $me)
 PHP;
 
 	$result = pg_test_php_run($world . "\neval(" . var_export($sources, true) . ");\n"
-		. "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/rows_ahead.php');\n" . $scenario);
+		. "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/rows_ahead.php');\n"
+		. "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');\n" . $scenario);
 
 	if (is_array($result) && isset($result['error'])) {
 		pg_assert_same('', $result['error'], 'the scenario ran');

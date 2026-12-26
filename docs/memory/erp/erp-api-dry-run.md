@@ -27,4 +27,4 @@ description: Which ERP API writes take X-Dry-Run (MCP dry_run); the account (PR 
 ## Where is it tested?
 - `tests/erp_api_test.php`: `test_erp_api_account_writes_can_be_rehearsed` (flag, stop before save and link, after the tax check, lock asked before save), `test_erp_api_receipt_writes_can_be_rehearsed` and `test_erp_api_expense_writes_can_be_rehearsed` (flag, check before stop before write, the writers call the checks); documents, stock and cash in the tests above it.
 
-Related: `api/api-dry-run.md`, `api/mcp-dry-run-argument.md`, `erp-api-seam.md`
+Related: `erp-mail-attachments.md` (an invoice's e-mail), `api/api-dry-run.md`, `api/mcp-dry-run-argument.md`, `erp-api-seam.md`
