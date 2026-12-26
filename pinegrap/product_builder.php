@@ -5201,6 +5201,7 @@ function pg_pb_variant_sets_screen()
 
     $list = pg_list_table_printed(array(
         'list' => PG_VARIANT_SET_LIST,
+        'records' => 'product_group',
         'columns' => $list_columns,
         'levels' => $list_state['sorts'],
         'rows' => $list_rows,

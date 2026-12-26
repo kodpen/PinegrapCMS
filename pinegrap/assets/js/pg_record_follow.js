@@ -28,6 +28,16 @@
  * place (a row more or less, a window it did not have), nothing is written:
  * a line above the form says so and offers "Reload".
  *
+ * A screen that is no form of fields joins with the same attribute and an
+ * object of its own on that element:
+ *
+ * - el.pgRecordsList = {again: function (ids, gone) {}} for a list that is
+ *   not the list table (the Catalog Manager).
+ * - el.pgRecordScreen = {typed: function () {}, follow: function (fresh) {},
+ *   gone: function () {}} for an editor that draws one record from its own
+ *   data (the offer editor): is something typed, take the values of the page
+ *   as read again (false when it cannot), leave no way to save.
+ *
  * A form's own script may take over a field it draws itself:
  * form.pgRecordOwn = {"field name": function (freshForm) {}}, says of work it
  * keeps outside the fields with form.pgRecordTyped = function () {}, and
@@ -277,6 +287,13 @@
         this.line(window.pgLang('This record has changed.'), true);
     };
 
+    // The line of an earlier change no longer holds.
+    Form.prototype.unline = function () {
+        if (this.bar && this.bar.isConnected) {
+            this.bar.parentNode.removeChild(this.bar);
+        }
+    };
+
     Form.prototype.again = function (gone) {
         var self = this;
 
@@ -430,11 +447,7 @@
                 });
             });
             self.given = scripts;
-            // The line of an earlier change no longer holds.
-            if (self.bar && self.bar.isConnected) {
-                self.bar.parentNode.removeChild(self.bar);
-            }
-
+            self.unline();
             window.pgFormKeeper.saved(self.form);
             // Those among its cards were drawn anew with them.
             swap.forEach(function (name) {
@@ -468,6 +481,53 @@
             node.focus({ preventScroll: true });
         }
     };
+
+    // ------------------------------------- an editor that draws its own data
+
+    // The same line and the same rule as a form's, over the element's own
+    // el.pgRecordScreen.
+    function Editor(el) {
+        this.form = el;
+        this.own = el.pgRecordScreen;
+    }
+
+    Editor.prototype.line = Form.prototype.line;
+    Editor.prototype.changed = Form.prototype.changed;
+    Editor.prototype.unline = Form.prototype.unline;
+
+    Editor.prototype.again = function (gone) {
+        var self = this;
+
+        if (gone) {
+            this.line(window.pgLang('This record was deleted or put in the Recycle Bin.'), false);
+            this.own.gone();
+
+            return Promise.resolve();
+        }
+        if (this.own.typed()) {
+            this.changed();
+
+            return Promise.resolve();
+        }
+
+        return page().then(function (fresh) {
+            if (!fresh || self.own.typed() || (self.own.follow(fresh) === false)) {
+                self.changed();
+                return;
+            }
+
+            self.unline();
+            window.pgAnnounce(window.pgLang('This record has changed. The screen shows the new values.'));
+        }).catch(function () {
+            self.changed();
+        });
+    };
+
+    function editor(el) {
+        el.pgRecordEditor = el.pgRecordEditor || new Editor(el);
+
+        return el.pgRecordEditor;
+    }
 
     // -------------------------------------------------- the page, once more
 
@@ -514,8 +574,11 @@
                 if (!own) {
                     return null;
                 }
-                if (el.pgListTable) {
-                    return el.pgListTable.again(own.ids, own.gone);
+                if (el.pgListTable || el.pgRecordsList) {
+                    return (el.pgListTable || el.pgRecordsList).again(own.ids, own.gone);
+                }
+                if (el.pgRecordScreen) {
+                    return editor(el).again(own.gone.length > 0);
                 }
 
                 var form = forms.filter(function (one) { return one.form === el; })[0];
