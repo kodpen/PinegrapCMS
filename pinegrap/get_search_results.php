@@ -17,6 +17,7 @@
  */
 
 function get_search_results($properties) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
 
     $page_id = $properties['page_id'];
     $editable = $properties['editable'];

@@ -33,7 +33,9 @@ define('FILE_LOADS_LOOKED', 4);
 // could be a callback; PHP's own are left out. 'begins' the names put together
 // of a string and something else: array(its beginning, blocks, loads before,
 // how, line, its end). The blocks it stands in are kept, so that what one
-// branch loads is not counted for another.
+// branch loads is not counted for another; 'asks' block => what the if of the
+// block asks, for a branch that asks the same again further down; 'sets'
+// function => variable => list of array(blocks, whether it is set to nothing).
 function file_loads_read($path)
 {
 	static $own_names = null;
@@ -53,7 +55,7 @@ function file_loads_read($path)
 	$tokens = array_values(array_filter(token_get_all((string) file_get_contents($path)), function ($token) {
 		return !is_array($token) || !in_array($token[0], array(T_WHITESPACE, T_COMMENT, T_DOC_COMMENT), true);
 	}));
-	$out = array('declared' => array(), 'loads' => array(), 'names' => array(), 'begins' => array(), 'defines' => array(), 'by_name' => array(), 'paths' => array(), 'folders' => array());
+	$out = array('declared' => array(), 'loads' => array(), 'names' => array(), 'begins' => array(), 'defines' => array(), 'by_name' => array(), 'paths' => array(), 'folders' => array(), 'asks' => array(), 'sets' => array());
 	$function = '';
 	$pending = null;
 	$blocks = array();
@@ -74,6 +76,7 @@ function file_loads_read($path)
 
 			// "Load it unless it is there" leaves it loaded after the block.
 			$blocks[] = preg_match('/if\(!function_exists\([^()]+\)(?:&&[^{};]+)?\)$/', file_loads_text($tokens, $at, 24)) ? 0 : $at;
+			$out['asks'][$at] = ($token === '{') ? file_loads_asked($tokens, $at) : array();
 			continue;
 		}
 
@@ -112,6 +115,10 @@ function file_loads_read($path)
 		$own = ($pending !== null) ? $pending : $function;
 		$before = $tokens[$at - 1] ?? null;
 		$member = is_array($before) && in_array($before[0], array(T_OBJECT_OPERATOR, T_DOUBLE_COLON), true);
+
+		if (($token[0] === T_VARIABLE) && !$member && (($set = file_loads_set($tokens, $at)) !== null)) {
+			$out['sets'][$own][$token[1]][] = array($blocks, $set);
+		}
 
 		if (($token[0] === T_FUNCTION) && ($own === '')) {
 			$name = ($tokens[$at + 1] === '&') ? $tokens[$at + 2] : $tokens[$at + 1];
@@ -178,7 +185,7 @@ function file_loads_read($path)
 			}
 
 			if (!isset($own_names[$name])) {
-				$out['names'][$own][] = array($name, $blocks, count($out['loads'][$own] ?? array()), FILE_LOADS_CALLED, $token[2]);
+				$out['names'][$own][] = array($name, $blocks, count($out['loads'][$own] ?? array()), FILE_LOADS_CALLED, $token[2], file_loads_here($tokens, $at));
 			}
 		} elseif (($token[0] === T_CONSTANT_ENCAPSED_STRING) && preg_match('~^.(/?includes/[a-z0-9_/]+\.php).$~', $token[1], $string)) {
 			$lists[$own][] = $string[1];
@@ -223,6 +230,204 @@ function file_loads_text($tokens, $at, $count)
 	}, array_slice($tokens, max(0, $at - $count), min($at, $count))));
 }
 
+// What the if whose block opens here asks: its parts between &&, without the
+// spaces and the brackets around them; none for any other block.
+function file_loads_asked($tokens, $at)
+{
+	$open = $at - 1;
+
+	for ($depth = 0; $open >= 0; $open--) {
+		$depth += ($tokens[$open] === ')') ? 1 : (($tokens[$open] === '(') ? -1 : 0);
+
+		if ($depth <= 0) {
+			break;
+		}
+	}
+
+	if (($open < 1) || ($open === $at - 1) || !is_array($tokens[$open - 1]) || !in_array($tokens[$open - 1][0], array(T_IF, T_ELSEIF), true)) {
+		return array();
+	}
+
+	return file_loads_parts(array_slice($tokens, $open + 1, $at - $open - 2));
+}
+
+function file_loads_parts($tokens)
+{
+	// The brackets around the whole of it.
+	while ((count($tokens) > 2) && ($tokens[0] === '(') && (end($tokens) === ')')) {
+		for ($depth = 0, $close = 0; $close < count($tokens); $close++) {
+			$depth += ($tokens[$close] === '(') ? 1 : (($tokens[$close] === ')') ? -1 : 0);
+
+			if ($depth === 0) {
+				break;
+			}
+		}
+
+		if ($close < count($tokens) - 1) {
+			break;
+		}
+
+		$tokens = array_slice($tokens, 1, -1);
+	}
+
+	$parts = array(array());
+	$depth = 0;
+
+	foreach ($tokens as $token) {
+		$depth += in_array($token, array('(', '['), true) ? 1 : (in_array($token, array(')', ']'), true) ? -1 : 0);
+
+		// Either of two says nothing of each.
+		if (($depth === 0) && is_array($token) && in_array($token[0], array(T_BOOLEAN_OR, T_LOGICAL_OR, T_LOGICAL_XOR), true)) {
+			return array(file_loads_text($tokens, count($tokens), count($tokens)));
+		}
+
+		if (($depth === 0) && is_array($token) && in_array($token[0], array(T_BOOLEAN_AND, T_LOGICAL_AND), true)) {
+			$parts[] = array();
+			continue;
+		}
+
+		$parts[count($parts) - 1][] = $token;
+	}
+
+	if (count($parts) === 1) {
+		return array(file_loads_text($tokens, count($tokens), count($tokens)));
+	}
+
+	return array_merge(...array_map('file_loads_parts', $parts));
+}
+
+// Is this variable given a value here: false for a value, true for nothing
+// (null, '', 0, false, an empty array), null for a mere use.
+function file_loads_set($tokens, $at)
+{
+	$next = $at + 1;
+
+	for ($depth = 0; isset($tokens[$next]) && (($tokens[$next] === '[') || ($depth > 0)); $next++) {
+		$depth += ($tokens[$next] === '[') ? 1 : (($tokens[$next] === ']') ? -1 : 0);
+	}
+
+	$before = $tokens[$at - 1] ?? null;
+
+	// foreach (... as $key => $value)
+	$before = (is_array($before) && ($before[0] === T_DOUBLE_ARROW)) ? ($tokens[$at - 3] ?? null) : $before;
+
+	if (is_array($before) && ($before[0] === T_AS)) {
+		return false;
+	}
+
+	if (is_array($tokens[$next] ?? null) && (substr($tokens[$next][1], -1) === '=') && !preg_match('/^[=!<>]/', $tokens[$next][1])) {
+		return false;
+	}
+
+	if (($tokens[$next] ?? null) !== '=') {
+		return null;
+	}
+
+	return ($next === $at + 1) && (bool) preg_match('/^=(?:null|false|0|\'\'|""|array\(\)|\[\]);/i', file_loads_text($tokens, $next + 6, 6));
+}
+
+// What the line asks before it comes to a name: $a && $b ? name() : ''.
+function file_loads_here($tokens, $at)
+{
+	for ($start = $at; ($start > 0) && !in_array($tokens[$start - 1], array(';', '{', '}'), true) && ($at - $start < 400); $start--) {
+	}
+
+	$asks = array();
+	$part = array();
+	$depth = 0;
+	// What was asked deeper than this is over.
+	$end = function ($depth) use (&$asks) {
+		$asks = array_filter($asks, function ($ask) use ($depth) {
+			return $ask[0] < $depth;
+		});
+	};
+
+	for (; $start < $at; $start++) {
+		$token = $tokens[$start];
+		$kind = is_array($token) ? $token[0] : $token;
+
+		if (in_array($kind, array('(', '['), true)) {
+			$depth++;
+			$part[] = $token;
+		} elseif (in_array($kind, array(')', ']'), true)) {
+			$end($depth--);
+			$part[] = $token;
+		} elseif (in_array($kind, array(':', ',', T_BOOLEAN_OR, T_LOGICAL_OR, T_COALESCE), true)) {
+			// What stands after a colon or an "or" is there when the rest is not.
+			$end($depth);
+			$part = array();
+		} elseif (in_array($kind, array('?', T_BOOLEAN_AND, T_LOGICAL_AND), true)) {
+			$asks[] = array($depth, $part);
+			$part = array();
+		} elseif (in_array($kind, array('=', '.', T_RETURN, T_IF, T_ELSEIF, T_FOREACH, T_DOUBLE_ARROW), true)) {
+			$part = array();
+		} else {
+			$part[] = $token;
+		}
+	}
+
+	return array_map(function ($part) {
+		$text = file_loads_text($part, count($part), count($part));
+
+		// The brackets that close further on.
+		while (preg_match('/^!?\(/', $text, $open) && (substr_count($text, '(') > substr_count($text, ')'))) {
+			$text = substr($text, strlen($open[0]));
+		}
+
+		return (($text !== '') && ($text[0] === '(') && (substr($text, -1) === ')') && (strpos($text, ')') === strlen($text) - 1)) ? substr($text, 1, -1) : $text;
+	}, array_column($asks, 1));
+}
+
+// Is a load there where a name stands: in its block or one around it, under
+// ifs whose every part is asked again on the way to the name, or in the only
+// block that gives a variable the name's way asks for something?
+function file_loads_covers($read, $function, $blocks, $inner, $here = array())
+{
+	if (file_loads_holds($blocks, $inner)) {
+		return true;
+	}
+
+	$asked = $here;
+
+	foreach ($inner as $block) {
+		$asked = array_merge($asked, $read['asks'][$block] ?? array());
+	}
+
+	$same = true;
+
+	foreach (array_diff($blocks, $inner, array(0)) as $block) {
+		$same = $same && !empty($read['asks'][$block]) && !array_diff($read['asks'][$block], $asked);
+	}
+
+	if ($same) {
+		return true;
+	}
+
+	foreach ($asked as $part) {
+		if (!preg_match('/^(?:\(?(?:int|bool|array)\)?)?(?:!empty\(|count\()?(\$\w+)(?:\[[^\]]+\])*\)?(?:>0|!==?(?:null|\'\'|0|false|array\(\)))?$/i', $part, $variable)) {
+			continue;
+		}
+
+		$filled = false;
+
+		foreach ($read['sets'][$function][$variable[1]] ?? array() as $set) {
+			$within = array_slice($set[0], 0, count($blocks)) === $blocks;
+
+			if (!$within && !$set[1]) {
+				continue 2;
+			}
+
+			$filled = $filled || ($within && !$set[1]);
+		}
+
+		if ($filled) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
 // Does what stands in these blocks run before what stands in those?
 function file_loads_holds($blocks, $inner)
 {
@@ -263,7 +468,7 @@ function file_loads_file($file)
 
 	if (!isset($read[$file])) {
 		$path = dirname(__DIR__, 2) . '/pinegrap/' . $file;
-		$read[$file] = is_file($path) ? file_loads_read($path) : array('declared' => array(), 'loads' => array(), 'names' => array(), 'begins' => array(), 'defines' => array(), 'by_name' => array(), 'paths' => array(), 'folders' => array());
+		$read[$file] = is_file($path) ? file_loads_read($path) : array('declared' => array(), 'loads' => array(), 'names' => array(), 'begins' => array(), 'defines' => array(), 'by_name' => array(), 'paths' => array(), 'folders' => array(), 'asks' => array(), 'sets' => array());
 	}
 
 	return $read[$file];
@@ -353,7 +558,7 @@ function file_loads_index()
 		foreach ($read['names'] as $function => $names) {
 			foreach ($names as $at => $named) {
 				if (isset($index['homes'][$named[0]])) {
-					$index['sites'][$named[0]][] = array($file, (string) $function, $named[1], $named[2], $at, $named[3]);
+					$index['sites'][$named[0]][] = array($file, (string) $function, $named[1], $named[2], $at, $named[3], $named[5] ?? array());
 				}
 			}
 		}
@@ -416,7 +621,7 @@ function file_loads_before($place, $homes, $any = false)
 	$any = $any || ($function === '');
 
 	foreach ($read['loads'][$function] ?? array() as $number => $load) {
-		$counts = ($number < $before) ? ($any || file_loads_holds($load[0], $blocks)) : ((($place[5] ?? 0) === FILE_LOADS_ASKED) && file_loads_holds($blocks, $load[0]));
+		$counts = ($number < $before) ? ($any || file_loads_covers($read, $function, $load[0], $blocks, $place[6] ?? array())) : ((($place[5] ?? 0) === FILE_LOADS_ASKED) && file_loads_holds($blocks, $load[0]));
 
 		if ($counts && array_intersect_key($homes, file_loads_reach($load[1]))) {
 			return true;
@@ -438,7 +643,7 @@ function file_loads_before($place, $homes, $any = false)
 	}
 
 	foreach ($calls as $call) {
-		if ((($at === PHP_INT_MAX) ? ($call[3] <= $before) : ($call[0] < $at)) && ($any || file_loads_holds($call[2], $blocks))) {
+		if ((($at === PHP_INT_MAX) ? ($call[3] <= $before) : ($call[0] < $at)) && ($any || file_loads_covers($read, $function, $call[2], $blocks, $place[6] ?? array()))) {
 			foreach (file_loads_index()['loaders'][$call[1]] as $path) {
 				if (array_intersect_key($homes, file_loads_reach($path))) {
 					return true;
