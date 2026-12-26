@@ -32,8 +32,10 @@ include_once('liveform.class.php');
 $liveform = new liveform('erp_dashboard');
 
 $today = date('Y-m-d');
-$receivables = erp_aging_summary('sales', $today, 5);
-$payables = erp_aging_summary('purchase', $today, 5);
+$open_documents = erp_aging_invoices('', $today);
+$receivables = erp_aging_summary('sales', $today, 5, $open_documents);
+$payables = erp_aging_summary('purchase', $today, 5, $open_documents);
+unset($open_documents);
 $cash = erp_aging_cash_total();
 $buckets = erp_aging_buckets();
 

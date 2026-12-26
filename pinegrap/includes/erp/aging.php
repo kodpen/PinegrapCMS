@@ -234,7 +234,7 @@ function erp_aging_open_base($open, $total, $total_base, $step)
  * @param string $direction  'sales' (receivables), 'purchase' (payables) or '' for both
  * @param string $as_of      Y-m-d
  * @param array  $filters    account_id (int), account_ids (int[]), overdue (bool), on_road (bool:
- *                           only those kept from overdue), due_within
+ *                           only those kept from overdue), overdue_or_on_road (bool: both), due_within
  *                           (int days ahead, 0 = off), bucket (key)
  * @return array
  */
@@ -289,6 +289,9 @@ function erp_aging_invoices($direction, $as_of, $filters = array())
             continue;
         }
         if (!empty($filters['on_road']) && ($row['on_road'] === 0)) {
+            continue;
+        }
+        if (!empty($filters['overdue_or_on_road']) && ($days <= 0) && ($row['on_road'] === 0)) {
             continue;
         }
         if (($due_within > 0) && (($days > 0) || (-$days > $due_within))) {
@@ -624,13 +627,17 @@ function erp_aging_by_account($rows, $unallocated = array(), $deposits = array()
  * @param string $direction  'sales' or 'purchase'
  * @param string $as_of      Y-m-d
  * @param int    $top        How many overdue accounts to list
+ * @param array|null $all    erp_aging_invoices('', $as_of), for a caller that asks for both
+ *                           directions; null reads them
  * @return array  erp_aging_summary_fold()
  */
-function erp_aging_summary($direction, $as_of, $top = 5)
+function erp_aging_summary($direction, $as_of, $top = 5, $all = null)
 {
     // Both directions: a sale and a purchase of one account stand in one
     // ledger, which says what money is unallocated.
-    $all = erp_aging_invoices('', $as_of);
+    if ($all === null) {
+        $all = erp_aging_invoices('', $as_of);
+    }
 
     $account_ids = array_column(array_filter($all, function ($row) use ($direction) {
         return ((string) $row['direction'] === (string) $direction) && ((int) $row['days'] > 0);

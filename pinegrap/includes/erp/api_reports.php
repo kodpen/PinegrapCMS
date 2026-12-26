@@ -1057,10 +1057,12 @@ function erp_api_dashboard_for($owner, $params)
     // else it is left out, not shown as zero.
     $cash_visible = api_has_scope(api_current_scopes(), 'erp_cash:read') && erp_api_owner_from($owner)['cash'];
 
+    $open_documents = erp_aging_invoices('', $today);
+
     $data = array(
         'as_of' => $today,
-        'receivables' => erp_aging_summary('sales', $today, $top),
-        'payables' => erp_aging_summary('purchase', $today, $top),
+        'receivables' => erp_aging_summary('sales', $today, $top, $open_documents),
+        'payables' => erp_aging_summary('purchase', $today, $top, $open_documents),
         'month' => erp_profit_report(date('Y-m-01'), date('Y-m-t'), array('orders' => !empty($params['orders']))),
         'unpaid' => function_exists('erp_expense_unpaid_summary') ? erp_expense_unpaid_summary() : array('count' => 0, 'total' => 0, 'overdue' => 0),
         'low_stock' => function_exists('erp_stock_low_count') ? erp_stock_low_count() : 0,
