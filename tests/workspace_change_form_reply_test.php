@@ -234,7 +234,7 @@ function test_change_form_reply_text_and_fields()
 
 	pg_assert_contains('10000 characters', $got['out'][0], 'refused, not cut');
 	pg_assert_contains('Write the reply first.', $got['out'][1]);
-	pg_assert_contains('to cannot be changed', $got['out'][2], 'the address is the submission\'s own');
+	pg_assert_contains('has no field to.', $got['out'][2], 'the address is the submission\'s own');
 	pg_assert_contains('without tags', $got['out'][3]);
 	pg_assert_true($got['out'][4]);
 }
