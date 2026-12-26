@@ -7,6 +7,7 @@ module: order_tax_number
 ## Where does an order's tax number come from?
 - An order keeps the number and the tax office it was placed with in `orders.tax_number` and `orders.tax_office` (#20880; owner, 2026-12-24, poll 484, `workflow/decisions-made-schema-107.md`). Before, every paper read the contact card, so a card corrected later changed old orders and a buyer with two companies had one number.
 - `pg_order_tax($order, $contact_id)` (`includes/fn/order_tax_number.php`, required where it is used) is the one reader: the order's own, else the card's. `pg_order_tax_pair()` is the rule, pure: the card's office stands beside an order's number only when the card names the same number.
+- Many orders: `pg_order_tax_columns_sql()` in a query of orders joined to `contacts`, then `pg_order_tax_joined($row)` for each row; no query a row.
 - `orders.vat_id` is another thing: the id VIES confirmed.
 
 ## Who writes it?
@@ -23,7 +24,7 @@ module: order_tax_number
 ## Who reads it, and who does not yet?
 - The checkout's boxes (order, then the signed-in customer's card) and the ERP: `erp_sale_tax_number()`, the account an order opens (`erp_account_data_with_order()`; where the card names another number, the name and address come from the order's billing block too), the held invoice (`erp/erp-order-tax-number-difference.md`).
 - View Order's billing block, where staff correct it (`order-tax-number-correction.md`).
-- Still the card: the printed order, the orders export and Paraşüt, the API, webhooks.
+- The printed order, the orders export, Paraşüt, the API, webhooks and a renewal's VAT check (`order-own-tax-number-papers.md`).
 - The erasure empties both columns (`pg_privacy_erase_tables()`), the export of a person's data prints them with the order's row.
 
 ## Which test covers it?

@@ -44,6 +44,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_picker.php');
+pg_picture_load();
 
 // Data opens with the Workspace off too, once its tables are there.
 $viewer = ws_screen_gate($user, false, false, false, true);

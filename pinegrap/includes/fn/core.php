@@ -4790,7 +4790,7 @@ function pg_fields_script_tags()
 
     return '<link rel="stylesheet" href="' . $path . '/assets/css/pg_datetime.css?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/css/pg_datetime.css') . '">'
         . '<script src="' . $path . '/assets/js/pg_datetime.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_datetime.js') . '" data-pg-calendar-src="' . $path . '/assets/lib/vanilla-calendar-pro/index.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/lib/vanilla-calendar-pro/index.js') . '" data-pg-calendar="' . h(json_encode(pg_calendar_settings())) . '"></script>'
-        . '<script src="' . $path . '/assets/js/pg_fields.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_fields.js') . '" data-pg-remove-label="' . h(lang('Remove')) . '" data-pg-search-label="' . h(lang('Search')) . '" data-pg-no-results-label="' . h(lang('No results found')) . '" data-pg-searching-label="' . h(lang('Searching…')) . '" data-pg-type-label="' . h(lang('Type to search...')) . '" data-pg-locale-label="' . h(lang(array('info' => ''))) . '"></script>';
+        . '<script src="' . $path . '/assets/js/pg_fields.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_fields.js') . '" data-pg-remove-label="' . h(lang('Remove')) . '" data-pg-search-label="' . h(lang('Search')) . '" data-pg-no-results-label="' . h(lang('No results found')) . '" data-pg-searching-label="' . h(lang('Searching…')) . '" data-pg-type-label="' . h(lang('Type to search...')) . '" data-pg-unreadable-label="' . h(lang(array('string' => 'This could not be read. Write it like this: {var:1}', 'vars' => '{example}'))) . '" data-pg-locale-label="' . h(lang(array('info' => ''))) . '"></script>';
 }
 
 

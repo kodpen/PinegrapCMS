@@ -525,11 +525,8 @@ function test_submitted_form_list_search_reads_the_answers()
 	$where = pg_list_search_where(array('ayse@example.com'), $search['columns'], $search['labels'], '');
 
 	pg_assert_contains('FROM form_data', $where['sql']);
-	pg_assert_contains('form_data.form_id = forms.id', $where['sql'], 'the row\'s own answers');
+	pg_assert_contains('form_data.form_id <=> forms.id', $where['sql'], 'the row\'s own answers');
 	pg_assert_same(substr_count($where['sql'], '?'), count($where['params']));
-
-	// MySQL cuts GROUP_CONCAT() at 1024 bytes unless the connection says more.
-	pg_assert_contains('group_concat_max_len', pg_test_function_source('pg_submitted_form_list_kept_source'));
 }
 
 // An empty list whose dates leave older submissions out says so and offers

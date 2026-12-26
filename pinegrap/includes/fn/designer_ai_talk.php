@@ -156,7 +156,7 @@ function pg_design_ai_tab_answer($row, $text)
         return 0;
     }
 
-    $app = pg_design_ai_app((string) $row['agent']);
+    $app = pg_assistant_permission_app((string) $row['agent']);
     $writer = ws_talk_answer_writer(ws_ai_viewer((int) $row['requested_by']), $channel);
 
     if (!$writer || !$app) {

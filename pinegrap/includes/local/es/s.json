@@ -788,6 +788,7 @@
     "Scheduled action": "Acción programada",
     "Scheduled action to start": "Acción programada para iniciar",
     "Scheduled action “{var:1}” failed: {var:2}": "La acción programada “{var:1}” falló: {var:2}",
+    "Scheduled action “{var:1}” proposes this change and waits for {var:2} to approve it. It is made with their rights.": "La acción programada “{var:1}” propone este cambio y espera a que {var:2} lo apruebe. Se hace con los permisos de esa persona.",
     "Scheduled action “{var:1}” ran: {var:2}": "La acción programada “{var:1}” se ejecutó: {var:2}",
     "Scheduled action “{var:1}” was skipped: {var:2}": "La acción programada “{var:1}” se omitió: {var:2}",
     "Scheduled actions": "Acciones programadas",

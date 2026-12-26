@@ -8,7 +8,8 @@
  * two calls the answer goes into the conversation as ws_ai_step() keeps it.
  * A process of its own, because the test runner has the real pg_curl_run().
  * Usage: php model_call_run.php < json: agent, calls (payloads; a call's
- * "say" is a list of messages added before it), answers (status, body)
+ * "say" is a list of messages added before it), answers (status, body),
+ * think (true: the question asks for deep thought)
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -48,6 +49,30 @@ function pg_curl_run($method, $url, $options)
 	return array('status' => $answer['status'], 'errno' => 0, 'error' => '', 'headers' => '', 'body' => is_string($answer['body']) ? $answer['body'] : (string) json_encode($answer['body']));
 }
 
+$pg_mr_think = !empty($pg_mr_input['think']);
+$pg_mr_dropped = 0;
+
+function ws_ai_thinking($set = null)
+{
+	global $pg_mr_think;
+
+	$pg_mr_think = ($set === null) ? $pg_mr_think : (bool) $set;
+
+	return $pg_mr_think;
+}
+
+function ws_ai_usage_request()
+{
+	return 12;
+}
+
+function ws_talk_think_drop($request)
+{
+	global $pg_mr_dropped;
+
+	$pg_mr_dropped++;
+}
+
 require(PG_FUNCTIONS_DIR . '/includes/workspace/model_agents.php');
 
 $agent = $pg_mr_input['agent'];
@@ -78,4 +103,4 @@ foreach ($pg_mr_input['calls'] as $call) {
 
 $loaded[] = in_array('model_responses.php', array_map('basename', get_included_files()), true);
 
-echo json_encode(array('sent' => $pg_mr_sent, 'answers' => $answers, 'errors' => $errors, 'loaded' => $loaded));
+echo json_encode(array('sent' => $pg_mr_sent, 'answers' => $answers, 'errors' => $errors, 'loaded' => $loaded, 'think' => $pg_mr_think, 'dropped' => $pg_mr_dropped));
