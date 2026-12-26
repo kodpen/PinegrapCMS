@@ -662,6 +662,7 @@ function erp_api_late_fee_present($account_id, $fee, $charged, $draft_id)
         'uncharged_total' => api_money(($fee['left_out'] === null) ? 0 : $fee['left_out']['total']),
         'unallocated' => erp_api_late_fee_held_present($fee['held']),
         'unallocated_off' => api_money($fee['held_off']),
+        'held_deposits' => erp_api_late_fee_held_present($fee['deposits']),
         'lines' => array_values(array_map('erp_api_late_fee_line_present', $fee['lines'])),
         'draft_invoice_id' => ((int) $draft_id > 0) ? (int) $draft_id : null,
     );
@@ -687,6 +688,10 @@ function erp_api_late_fee_schema()
             'amount' => 'integer',
         )),
         'unallocated_off' => 'integer',
+        'held_deposits' => array(array(
+            'currency' => 'string',
+            'amount' => 'integer',
+        )),
         'lines' => array(array(
             'invoice_id' => 'integer',
             'number' => 'string',
@@ -861,6 +866,7 @@ function erp_api_dashboard_side_schema()
             'oldest_days' => 'integer',
             'total' => 'integer',
             'unallocated' => 'integer',
+            'held_deposit' => 'integer',
             'buckets' => erp_api_aging_buckets_schema(),
         )),
     );
