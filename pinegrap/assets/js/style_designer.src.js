@@ -2863,7 +2863,7 @@ const StyleDesigner = (function () {
     function _cfEnsureNames(root, sid) {
         var touched = _cfTableSync(root);
         var list    = _cfControls(root);
-        var taken   = {};
+        var taken   = Object.create(null);
         list.forEach(function (c) { if (c.name) taken[c.name.toLowerCase()] = true; });
 
         var fresh = function (c) {
@@ -2877,7 +2877,7 @@ const StyleDesigner = (function () {
             touched = true;
         };
 
-        var claimed = {};    // lower-cased name → 'fs' | 'check' | 'text'
+        var claimed = Object.create(null);    // lower-cased name → 'fs' | 'check' | 'text'
         var fsLead  = [];    // [{fieldset, itype, name}] — radios and boxes in one fieldset are two questions
         list.forEach(function (c) {
             var key = c.name.toLowerCase();
