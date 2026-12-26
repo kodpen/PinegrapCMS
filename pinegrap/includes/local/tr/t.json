@@ -1110,6 +1110,8 @@
     "Thank for the order": "Sipariş için teşekkür et",
     "Thank the testers in the release notes; the next build gets more answers.": "Sürüm notlarında testçilere teşekkür edin; sonraki derleme daha çok yanıt alır.",
     "Thank you": "Teşekkürler",
+    "Thank you for accepting our quote": "Teklifimizi kabul ettiğiniz için teşekkür ederiz",
+    "Thank you for accepting our quote {{trigger.number}}. We will write to you about the next step.": "{{trigger.number}} numaralı teklifimizi kabul ettiğiniz için teşekkür ederiz. Sonraki adım için size yazacağız.",
     "Thank you for agreeing to hear from us. From now on we will write to you about what is new.": "Sizinle iletişim kurmamıza izin verdiğiniz için teşekkür ederiz. Bundan sonra yenilikleri size yazacağız.",
     "Thank you for applying": "Başvurunuz için teşekkürler",
     "Thank you for applying. We read every application and answer within a week.": "Başvurunuz için teşekkürler. Her başvuruyu okur, bir hafta içinde yanıt veririz.",

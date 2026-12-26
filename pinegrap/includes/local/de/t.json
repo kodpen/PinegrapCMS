@@ -1068,6 +1068,8 @@
     "Thank for the order": "Für die Bestellung danken",
     "Thank the testers in the release notes; the next build gets more answers.": "Danken Sie den Testern in den Versionshinweisen; der nächste Build bekommt mehr Antworten.",
     "Thank you": "Danke",
+    "Thank you for accepting our quote": "Vielen Dank, dass Sie unser Angebot angenommen haben",
+    "Thank you for accepting our quote {{trigger.number}}. We will write to you about the next step.": "Vielen Dank, dass Sie unser Angebot {{trigger.number}} angenommen haben. Wir schreiben Ihnen zum nächsten Schritt.",
     "Thank you for applying": "Danke für Ihre Bewerbung",
     "Thank you for applying. We read every application and answer within a week.": "Danke für Ihre Bewerbung. Wir lesen jede Bewerbung und antworten innerhalb einer Woche.",
     "Thank you for asking us. Our catering team prepares a menu and a price and sends you the quote within one working day.": "Danke für Ihre Anfrage. Unser Catering-Team stellt Menü und Preis zusammen und sendet Ihnen das Angebot innerhalb eines Werktags.",
