@@ -189,7 +189,7 @@ $target = pg_preview_as_record_target(array('record' => array('source' => 'event
 
 echo json_encode(array(
 	'all' => pg_preview_as_record_search($cfg, 0, '', $admin),
-	'own' => pg_preview_as_record_search($cfg, 0, '', array('id' => 8, 'role' => 3, 'manage_calendars' => true)),
+	'own' => pg_preview_as_record_search($cfg, 0, '', array('id' => 8, 'role' => 3, 'manage_calendars' => true, 'publish_calendar_events' => true)),
 	'chosen' => $target['get'],
 ));
 PHP
