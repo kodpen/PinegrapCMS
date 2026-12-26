@@ -337,6 +337,16 @@ function list_view_export_rows_erp_accounts()
 	return array('columns' => pg_erp_account_list_columns(false, 'Tax number'), 'cells' => pg_erp_account_list_rows(array($account), array('role' => 0), true, '/erp_accounts.php')[0]['cells']);
 }
 
+function list_view_export_rows_erp_stock()
+{
+	$product = array(
+		'product_id' => '12', 'product_name' => 'Mug', 'product_sku' => 'MUG-1', 'inventory' => '1', 'inventory_quantity' => '4', 'closed_quantity' => 1,
+		'avg_cost' => '1250', 'last_cost' => '1300', 'last_cost_date' => '2026-11-05', 'supplier_held' => false,
+	);
+
+	return array('columns' => pg_erp_stock_list_columns(pg_erp_stock_list_worth_sql('(0 = 1)', '0', 1), true), 'cells' => pg_erp_stock_list_rows(array($product), true, 1)[0]['cells']);
+}
+
 function list_view_export_rows_erp_orders_to_invoice()
 {
 	$order = array(
@@ -426,6 +436,7 @@ function list_view_export_rows_builders()
 		'erp_accounts' => 'list_view_export_rows_erp_accounts',
 		'erp_waybills' => 'list_view_export_rows_erp_waybills',
 		'erp_orders_to_invoice' => 'list_view_export_rows_erp_orders_to_invoice',
+		'erp_stock' => 'list_view_export_rows_erp_stock',
 		'customer_rhythm' => 'list_view_export_rows_customer_rhythm',
 	);
 }
