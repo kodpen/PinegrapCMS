@@ -138,9 +138,10 @@ function pg_design_ai_talk_proposal_of($card_id)
  * @param string $decided    the time it was decided, as the talk writes it
  * @param string $open_url   the Studio on the proposal, '' for none
  * @param bool   $may        the reader changes pages: without it no button
+ * @param string $by         who decided it, '' where it is not known
  * @return array
  */
-function pg_design_ai_talk_card($proposal, $revertible, $decided, $open_url, $may = true)
+function pg_design_ai_talk_card($proposal, $revertible, $decided, $open_url, $may = true, $by = '')
 {
     $status = (string) ($proposal['status'] ?? 'pending');
     $page = (string) ($proposal['page_name'] ?? '');
@@ -193,12 +194,12 @@ function pg_design_ai_talk_card($proposal, $revertible, $decided, $open_url, $ma
     $shown = $status;
 
     if ($status === 'applied') {
-        $line = (($decided !== '') && ((string) ($proposal['applied_to'] ?? '') === 'page')) ? lang(array('string' => 'Applied · {var:1}', 'vars' => $decided)) : lang('Applied');
+        $line = ws_talk_decided_line('Applied', $by, ((string) ($proposal['applied_to'] ?? '') === 'page') ? $decided : '');
     } elseif ($status === 'dismissed') {
-        $line = lang('Dismissed');
+        $line = ws_talk_decided_line('Dismissed', $by, $decided);
     } elseif ($status === 'reverted') {
         $shown = 'undone';
-        $line = ($decided !== '') ? lang(array('string' => 'Taken back · {var:1}', 'vars' => $decided)) : lang('Taken back');
+        $line = ws_talk_decided_line('Undone', $by, $decided);
     } elseif ($status === 'stale') {
         $shown = 'failed';
         $line = lang('No longer fits the page; ask again.');
@@ -214,6 +215,10 @@ function pg_design_ai_talk_card($proposal, $revertible, $decided, $open_url, $ma
 
     return array(
         'id'          => pg_design_ai_talk_card_id((int) ($proposal['id'] ?? 0)),
+        'ask'         => 'design',
+        'does'        => $studio
+            ? lang('Open the page in the Page Design Studio to apply it.')
+            : ($gone ? $elsewhere : lang('Writes this change to the page. It can be undone until the page is saved again.')),
         'icon'        => 'bi-palette',
         'kind'        => lang('Design proposal'),
         'action'      => '',
@@ -228,7 +233,6 @@ function pg_design_ai_talk_card($proposal, $revertible, $decided, $open_url, $ma
         'can_apply'   => ($status === 'pending') && !$studio && !$gone && $may,
         'can_dismiss' => $open && $may,
         'can_undo'    => $may && ($status === 'applied') && ((string) ($proposal['applied_to'] ?? '') === 'page') && $revertible,
-        'undo'        => lang('Take back'),
         'no_right'    => (!$may && ($status === 'pending')) ? lang('Only designers can apply a page change an assistant proposes.') : '',
         'elsewhere'   => $elsewhere,
         'compare'     => array(),
@@ -257,9 +261,10 @@ function pg_design_ai_talk_cards($request_ids, $viewer)
     $rows = (array) db_items("SELECT * FROM design_proposals
         WHERE request_id IN (" . implode(',', $ids) . ") AND " . PG_DESIGN_AI_ROWS . " ORDER BY id");
     $pages = pg_design_ai_talk_pages($rows);
+    $people = ws_people(array_filter(array_map('intval', array_column($rows, 'decided_by'))));
 
     foreach ($rows as $row) {
-        $out[(int) $row['request_id']][] = pg_design_ai_talk_row_card($row, $viewer, $pages[(int) $row['page_id']] ?? array());
+        $out[(int) $row['request_id']][] = pg_design_ai_talk_row_card($row, $viewer, $pages[(int) $row['page_id']] ?? array(), $people);
     }
 
     return $out;
@@ -296,9 +301,10 @@ function pg_design_ai_talk_pages($rows)
  * @param array $viewer
  * @param array $page   its entry of pg_design_ai_talk_pages(), empty when the
  *                      page is deleted
+ * @param array $people ws_people() of who decided them
  * @return array pg_design_ai_talk_card()
  */
-function pg_design_ai_talk_row_card($row, $viewer, $page)
+function pg_design_ai_talk_row_card($row, $viewer, $page, $people)
 {
     $present = pg_design_ai_proposal_present($row, false, $page);
     // As the apply reads them (pg_design_ai_apply_plan()): the stored
@@ -308,7 +314,7 @@ function pg_design_ai_talk_row_card($row, $viewer, $page)
     $decided = ((int) $row['decided_at'] > 0) ? ws_time_label((int) $row['decided_at']) : '';
     $url = ((string) $present['edit_url'] !== '') ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . (string) $present['edit_url'] : '';
 
-    return pg_design_ai_talk_card($present, pg_design_ai_revertible($row), $decided, $url, pg_design_ai_user_may($viewer));
+    return pg_design_ai_talk_card($present, pg_design_ai_revertible($row), $decided, $url, pg_design_ai_user_may($viewer), (string) ($people[(int) $row['decided_by']]['name'] ?? ''));
 }
 
 /**
@@ -335,17 +341,18 @@ function pg_design_ai_answer_cards($answers, $requests, $viewer)
         WHERE (message_id IN (" . implode(',', $ids) . ")" . ($by_request ? " OR request_id IN (" . implode(',', array_keys($by_request)) . ")" : '') . ")
             AND " . PG_DESIGN_AI_ROWS . " ORDER BY id");
     $pages = pg_design_ai_talk_pages($rows);
+    $people = ws_people(array_filter(array_map('intval', array_column($rows, 'decided_by'))));
 
     foreach ($rows as $row) {
         $answer = in_array((int) $row['message_id'], $ids, true) ? (int) $row['message_id'] : (int) ($by_request[(int) $row['request_id']] ?? 0);
-        $out[$answer][] = pg_design_ai_talk_row_card($row, $viewer, $pages[(int) $row['page_id']] ?? array());
+        $out[$answer][] = pg_design_ai_talk_row_card($row, $viewer, $pages[(int) $row['page_id']] ?? array(), $people);
     }
 
     return $out;
 }
 
 /**
- * Apply, Dismiss or Take back on a design card of the person's own talk:
+ * Apply, Dismiss or Undo on a design card of the person's own talk:
  * the proposal must stand in that talk or come from a request of it; then the Workspace
  * card's own call decides it, with the person's rights. A page open in the
  * Studio is not written under anybody: the apply's refusal is the answer.

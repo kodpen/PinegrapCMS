@@ -1243,6 +1243,7 @@
     "{var:1} changed · {var:2} left as they were · {var:3} could not be changed": "{var:1} değişti · {var:2} olduğu gibi kaldı · {var:3} değiştirilemedi",
     "{var:1} changes": "{var:1} değişiklik",
     "{var:1} changes applied to the canvas": "Tuvale {var:1} değişiklik uygulandı",
+    "{var:1} changes are waiting": "{var:1} değişiklik bekliyor",
     "{var:1} changes on {var:2}": "{var:2} üzerinde {var:1} değişiklik",
     "{var:1} changes to {var:2}": "{var:2} kaydında {var:1} değişiklik",
     "{var:1} change{suffix:1} applied": "{var:1} değişiklik uygulandı",

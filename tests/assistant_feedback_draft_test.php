@@ -250,11 +250,11 @@ Object.defineProperty(Node.prototype, "textContent", {
 	get: function () { return this.text + this.children.map(function (one) { return one.textContent; }).join(""); },
 	set: function (text) { this.text = text; this.children = []; }
 });
-var document = {body: null, activeElement: null, getElementById: function () { return null; }, createElement: function (tag) { return new Node(tag); }};
+var document = {body: null, activeElement: null, getElementById: function () { return null; }, createElement: function (tag) { return new Node(tag); }, createTextNode: function (text) { var node = new Node(""); node.text = text; return node; }};
 var window = {location: {pathname: "/pinegrap/view_products.php"}, setTimeout: setTimeout};
 
 JS
-	. assistant_feedback_draft_test_source('assets/js/workspace_dates.js') . assistant_feedback_draft_test_source('assets/js/pg_assistant_feedback.js') . <<<'JS'
+	. assistant_feedback_draft_test_source('assets/js/workspace_dates.js') . assistant_feedback_draft_test_source('assets/js/pg_assistant_ask.js') . assistant_feedback_draft_test_source('assets/js/pg_assistant_feedback.js') . <<<'JS'
 
 var words = {field: "f", site: "s", meta: "m", send: "Send", dismiss: "Dismiss", email: "e", empty: "empty", failed: "failed", sent: "Sent"};
 var data = function (id) { return {id: id, assistant: "ai", state: "draft", title: "t", text: "Pinegrap AI:\nSlow.", line: "", max: 2000, words: words}; };
@@ -332,7 +332,7 @@ JS
 	pg_assert_same('Changed', $out['after'], 'a refusal keeps the text');
 	pg_assert_same(array('include_site' => 1) + $send, array('include_site' => $out['second'][0]['include_site']) + $out['second'][0]);
 	pg_assert_same(array('action' => 'assistant_talk_decide', 'assistant' => 'ai', 'change_id' => 'feedback:1', 'decision' => 'sent'), $out['second'][1]);
-	pg_assert_same('sent', $out['sent']);
+	pg_assert_same(' t · sent', $out['sent']);
 	pg_assert_true($out['closed']);
 	pg_assert_same(array(0, 'empty'), $out['empty']);
 	pg_assert_same(array('dismiss'), array_column($out['dismissed'], 'decision'), 'Dismiss sends nothing');
