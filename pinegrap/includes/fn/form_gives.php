@@ -91,6 +91,7 @@ function pg_form_gives_waiting(array $form, array $sender, array $answers, $offe
     $member = ((int) $form['membership'] === 1) && ((int) $form['membership_days'] > 0) && !empty($sender['connect']);
     $folder = !empty($form['private']) ? (int) $form['private_folder_id'] : 0;
     $groups = array_filter(array_map('intval', (array) $sender['contact_groups']));
+    $yes_alone = pg_fs_ask_yes_alone($form['double_opt_in'], $form['contact_group_id'], !empty($answers['opt_in_waits']), !empty($sender['address_over']), true);
     $wait = array_filter(array(
         'member_days'   => $member ? (int) $form['membership_days'] : 0,
         'member_page'   => $member ? (int) $form['membership_start_page_id'] : 0,
@@ -103,6 +104,8 @@ function pg_form_gives_waiting(array $form, array $sender, array $answers, $offe
         'offer_days'    => $offer ? (int) $form['offer_days'] : 0,
         'offer_new'     => ($offer && ($form['offer_eligibility'] === 'new_contacts')) ? 1 : 0,
         'volunteer'     => implode(',', array_map('intval', $programmes)),
+        // Kept when nothing else waits: the link of a yes without a group.
+        'yes_alone'     => $yes_alone ? 1 : 0,
     ));
 
     if (!$wait) {
@@ -115,7 +118,8 @@ function pg_form_gives_waiting(array $form, array $sender, array $answers, $offe
         'someone_else'  => !empty($sender['for_someone_else']) ? 1 : 0,
         'own_contact'   => !empty($sender['own_contact']) ? 1 : 0,
         'opt_in_asked'  => !empty($answers['opt_in_asked']) ? 1 : 0,
-        'opt_in_waits'  => !empty($answers['opt_in_waits']) ? 1 : 0,
+        // Without a group it asks for a link of its own.
+        'opt_in_waits'  => (!empty($answers['opt_in_waits']) && ($yes_alone || (int) $form['contact_group_id'])) ? 1 : 0,
     ));
 }
 
@@ -858,9 +862,13 @@ function pg_form_contact_part(array $form, array $sender, array $answers)
             pg_lead_became('form', (int) $contact_id, (int) $form_id); // the contact's first form: its first and last touch
         }
 
-        // Mail the confirmation link to the contact's own address.
+        // Mail the confirmation link to the contact's own address. The yes to
+        // marketing e-mail does not hang on the group, so it has its link
+        // without one too.
         if (pg_fs_ask_by_mail($form_contact_group_asks, $contact_opt_in_asked, $contact_opt_in_waits || !pg_fs_global_opt_out($contact_id))) {
             pg_fs_hold_submission($form_id, $contact_id, $form_contact_group_id);
+        } elseif (pg_fs_ask_yes_alone($double_opt_in, $form_contact_group_id, $contact_opt_in_waits, $address_over, pg_fs_global_opt_out($contact_id))) {
+            pg_fs_hold_submission($form_id, $contact_id, 0);
         }
     }
 
