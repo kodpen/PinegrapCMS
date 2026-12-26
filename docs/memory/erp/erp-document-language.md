@@ -5,7 +5,7 @@ description: The language an ERP document and its e-mail are written in: the acc
 
 ## Which language is a customer or a supplier written to in?
 - The account's Document language (`erp_accounts.language`, ERP › Accounts › the card), chosen among the site's languages. Blank, or a language the site no longer serves, is the site's source language. Never the panel's language and never that of the job which sends.
-- It holds for the quote, the invoice without an order, the purchase order, the payment reminder and the reconciliation letter: the e-mail and the PDF beside it speak one language.
+- It holds for the quote, the invoice without an order, the purchase order, the payment reminder, the statement as a PDF and the reconciliation letter: the e-mail and the PDF beside it speak one language.
 - An invoice made from an order speaks the order's language, its PDF too, whatever the account's card says.
 - The delivery note follows its order's language, and the overdue text message (SMS) the account's.
 - There is no language choice on the document itself. Owner (2026-12-24, poll 456): the field is on the account card; no country sets it.
@@ -13,7 +13,7 @@ description: The language an ERP document and its e-mail are written in: the acc
 ## What does a new mail or document to an outsider call?
 - `erp_outsider_lang($language, $build)` (`includes/erp/accounts.php`) runs `$build` in that language; `erp_account_language($account_id)` answers which: nothing else reads the column. An invoice asks `erp_mail_invoice_lang()`, which picks between the order and the account.
 - Only what is written is inside: subject, covering text, body, document HTML. `email()`, a failure's sentence and the log line stay outside, or staff would read them in the customer's language.
-- A date goes through `erp_document_date()`: while a language is held it is in that language's form, else in the site's.
+- A date goes through `erp_document_date()`: while a language is held it is in that language's form, the month a word where the site's order differs (core/paper-date-month-as-word.md), else in the site's.
 - A site whose files are newer than its database has no column: `erp_account_language_ready()` is false, the field is not drawn and every account reads as blank.
 
 - The line "Quote <number>" a quote's invoice draft carries under its notes is written in it too (`erp_quote_invoice_data()`); before #20256 it took the language of the person who pressed.

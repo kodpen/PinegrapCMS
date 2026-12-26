@@ -30,7 +30,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/importers.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/import/media.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_parts.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures_write.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures.php');
 
 // The waiting list's rows in config_text, before the product's id.
@@ -382,9 +382,7 @@ function pg_product_picture_fetch_texts($product_ids)
  */
 function pg_product_picture_names($product_id)
 {
-    return pg_product_picture_list(array_merge(
-        (array) db_values("SELECT image_name FROM products WHERE id = '" . (int) $product_id . "'"),
-        (array) db_values("SELECT file_name FROM products_images_xref WHERE product = '" . (int) $product_id . "'")));
+    return pg_product_picture_list(pg_product_images_stored($product_id));
 }
 
 /**
@@ -511,7 +509,12 @@ function pg_product_picture_fetch_write($product_id, $row, $settled, $url, $name
 
     $audit_before = pg_audit_fetch('products', $product_id);
 
-    pg_product_images_write($product_id, $pictures);
+    // An option of a view bound to the address follows it to the file.
+    $moved = array_fill_keys(array_filter($current, function ($picture) use ($url) {
+        return pg_product_picture_fetch_address($picture) === $url;
+    }), $name);
+
+    pg_product_images_write($product_id, $pictures, 'db', $moved);
     pg_audit_record('update', 'products', $product_id, $audit_before);
     pg_announce('product.updated', array('id' => $product_id, 'name' => (string) ($audit_before['name'] ?? '')));
 

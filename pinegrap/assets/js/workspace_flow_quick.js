@@ -282,7 +282,9 @@
                 return { field: row.field, op: row.op, value: String(row.value), asked: true };
             }),
             steps: recipe ? fromRecipe(recipe, []) : [],
-            name: '',
+            // Named after the ready setup: several start at a time, and
+            // the start's sentence tells none of them apart.
+            name: String(own.title || ''),
             publish: true
         };
     }
@@ -318,6 +320,12 @@
         var copy = function (list) {
             return (Array.isArray(list) ? list : []).map(function (item) {
                 var step = { id: freeId(taken), kind: item.kind, label: '', config: JSON.parse(JSON.stringify(item.config || {})), steps: [] };
+
+                // An assistant's job is known by its ready setup: the server
+                // takes its settings from there (flow_quick_assist.php).
+                if (item.preset) {
+                    step.preset = item.preset;
+                }
 
                 taken.push(step);
                 step.steps = copy(item.steps);
@@ -481,7 +489,13 @@
     // The steps as the dialog sends them (ws_flow_quick_steps_read()).
     function sentSteps(steps) {
         return (Array.isArray(steps) ? steps : []).map(function (step) {
-            return { id: step.id, kind: step.kind, label: step.label || '', config: step.config || {}, steps: sentSteps(step.steps) };
+            var out = { id: step.id, kind: step.kind, label: step.label || '', config: step.config || {}, steps: sentSteps(step.steps) };
+
+            if (step.preset) {
+                out.preset = step.preset;
+            }
+
+            return out;
         });
     }
 
@@ -700,6 +714,14 @@
         more.addEventListener('click', function () { oneMore(); });
         canvas.addEventListener('click', function () { finish(true); });
         save.addEventListener('click', function () { finish(false); });
+
+        // Opened on a ready setup that asks for a value: the value stands
+        // under the starts, out of sight on a low screen.
+        pgUI.dialog.on(modal, 'shown', function () {
+            if (ui.state && (ui.state.stage === 'start') && ui.state.chosen.only_when.some(asks)) {
+                focusIn('.wsf-quick-when-value');
+            }
+        });
 
         pgUI.dialog.on(modal, 'hidden', function () {
             var done = ui.state && ui.state.onClose;
@@ -1102,8 +1124,15 @@
             return;
         }
 
+        var timed = !!start && (start.kind === 'schedule');
+
+        closeForm();
         box.textContent = '';
-        box.classList.toggle('d-none', !fields.length);
+        box.classList.toggle('d-none', !fields.length && !timed);
+
+        if (timed) {
+            startTime(box);
+        }
 
         if (!fields.length) {
             return;
@@ -1116,7 +1145,11 @@
         var label = el('p', 'pg-field-label wsf-quick-when-label', t('fl_quick_only_when'));
         var rows = el('div', 'wsf-quick-when-rows');
 
-        label.appendChild(el('span', 'pg-field-label-note', ' · ' + t('fl_quick_optional')));
+        // A ready setup's own condition is not left out by its name.
+        if (!state.chosen.only_when.some(function (row) { return row.asked; })) {
+            label.appendChild(el('span', 'pg-field-label-note', ' · ' + t('fl_quick_optional')));
+        }
+
         box.appendChild(label);
         box.appendChild(rows);
 
@@ -1142,6 +1175,32 @@
             });
             box.appendChild(add);
         }
+    }
+
+    // When a start at a time runs: the start box's own fields on the canvas,
+    // with the settings of a new box while a ready setup brings none.
+    function startTime(box) {
+        var state = ui.state;
+        var host = el('div', 'wsf-quick-form');
+        var flow = window.PGWsFlow;
+
+        box.appendChild(host);
+
+        if (!flow || !flow.boxForm) {
+            return;
+        }
+
+        if (!state.chosen.config || !state.chosen.config.date) {
+            state.chosen.config = flow.boxConfig('schedule', graphOf(state.quick, state.chosen, firstOut));
+        }
+
+        ui.form = flow.boxForm(host, {
+            graph: graphOf(state.quick, state.chosen, firstOut),
+            node: 'start',
+            onChange: function (node) {
+                state.chosen.config = node.config;
+            }
+        });
     }
 
     // The one form a form's start is narrowed to, any form while none is
@@ -1474,6 +1533,7 @@
         ui.form = (flow && flow.boxForm) ? flow.boxForm(host, {
             graph: graphOf(state.quick, state.chosen, firstOut),
             node: step.id,
+            brief: !!step.preset,
             onChange: function (node) {
                 step.label = node.label || '';
                 step.config = node.config;
@@ -1511,7 +1571,9 @@
 
         startTile.appendChild(K.icon(area ? area.icon : 'bi-lightning'));
 
-        var startItem = summaryLine(startTile, start.label, whenLines(start), 0, [
+        // A start at a time says when, as its box does on the canvas.
+        var time = (start.kind === 'schedule') ? boxMeta({ id: 'start', kind: start.kind, label: '', config: state.chosen.config || {} }, null) : '';
+        var startItem = summaryLine(startTile, start.label, [time].filter(Boolean).concat(whenLines(start)), 0, [
             tool('bi-pencil', t('fl_quick_change_start'), 'start', function () {
                 state.stage = 'start';
                 draw();

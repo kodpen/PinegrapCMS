@@ -228,7 +228,7 @@ function test_preview_render_wiring()
 
 	$panel = designer_preview_render_test_source('includes/panel/designer.php');
 	$case  = substr($panel, (int) strpos($panel, "case 'preview_records':"), 1600);
-	pg_assert_contains('pg_designer_page_access(', $case, 'a hidden page filters as unsaved');
+	pg_assert_contains('pg_designer_page_opens(', $case, 'a hidden page filters as unsaved');
 	pg_assert_contains('pg_preview_as_record_search(', $case);
 	pg_assert_contains('$user', $case, 'the search is the operator\'s');
 	$wstart = (int) strpos($panel, "case 'preview_widgets':");

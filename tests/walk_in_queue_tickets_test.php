@@ -155,6 +155,7 @@ function test_walk_in_queue_tickets_wiring()
 
 	foreach (array('queue_taken', 'queue_ahead', 'queue_called') as $event) {
 		pg_assert_same('queue', pg_whatsapp_message_events()[$event]['kind'], $event);
+		pg_assert_true(!empty(pg_whatsapp_message_events()[$event]['service']), $event . ' refuses a marketing template');
 	}
 }
 

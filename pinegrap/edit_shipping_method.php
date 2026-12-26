@@ -75,7 +75,7 @@ if (!$_POST) {
         ' . get_token_field() . '
         <input type="hidden" name="id" value="' . $id . '">
         <div class="row">
-            ' . pg_shipping_method_form_cards($values, pg_shipping_method_zone_options_for($id)) . '
+            ' . pg_shipping_method_form_cards($values, pg_shipping_method_zone_options_for($id), pg_settings_calendar_line($user)) . '
             <div class="col-12 order-3 position-sticky" style="bottom:0; z-index:3;">
                 <nav class="buttons navigation text-center mb-7" aria-label="' . h(lang('data edit buttons')) . '">
                     <div class="container">

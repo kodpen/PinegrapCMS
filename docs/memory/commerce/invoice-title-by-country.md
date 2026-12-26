@@ -18,9 +18,9 @@ module: country_words
 ## What was corrected?
 - Nothing in the titles or their conditions: the four countries that could be read bear them out. No threshold is asked, because below each one the title is allowed, not forbidden.
 
-## What is left?
-- An Indian invoice of exempt goods alone is headed "INVOICE", not "BILL OF SUPPLY": the title function sees only that the tax is zero, which an export also has, and an export is not a bill of supply. It needs the reason for the zero.
+## What about exempt goods in India?
+- A bill of supply, or an invoice-cum-bill of supply, by the reason kept on the order's lines; it comes after the title above and replaces it: `papers-follow-the-tax-reason.md`.
 
 Tests: `tests/country_words_test.php`.
 
-Related: docs/memory/commerce/four-tax-countries-hunt.md
+Related: docs/memory/commerce/papers-follow-the-tax-reason.md, docs/memory/commerce/four-tax-countries-hunt.md

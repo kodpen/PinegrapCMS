@@ -65,7 +65,12 @@ function db_item($sql)
 	throw new Exception('unexpected db_item: ' . $sql);
 }
 
-function db_value($sql) { throw new Exception('unexpected db_value: ' . $sql); }
+// No category is paid on the customer's behalf.
+function db_value($sql)
+{
+	if (strpos($sql, 'SELECT on_behalf FROM erp_expense_categories') !== false) { return 0; }
+	throw new Exception('unexpected db_value: ' . $sql);
+}
 function db_items($sql) { throw new Exception('unexpected db_items: ' . $sql); }
 
 require $pg_dir . '/includes/erp/money.php';

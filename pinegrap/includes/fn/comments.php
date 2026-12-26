@@ -1515,7 +1515,9 @@ function pg_comment_parent_posted_id($value)
  * - a malformed value: refusal 'value';
  * - no such comment ($parent is not that comment's row): refusal 'missing';
  * - a comment of another thread (a posted item type that is not a value
- *   reads as '', an item id as 0): refusal 'thread';
+ *   reads as '', an item id as 0): refusal 'thread'. The threads of the
+ *   pages a record left that the writer reads here ($viewer['left_pages'],
+ *   pg_comments_viewer_left()) are this one;
  * - a comment the writer cannot see: refusal 'hidden'. Visible are a
  *   published comment, one of the writer's own of this browser session
  *   ($viewer['own_ids']), and any comment for staff ($viewer['staff']) and
@@ -1561,8 +1563,10 @@ function pg_comment_parent_ok($posted, $parent, $page_id, $item_type, $item_id, 
     $parent_type = (isset($parent['item_type']) && is_scalar($parent['item_type'])) ? (string) $parent['item_type'] : '';
     $parent_item = (isset($parent['item_id']) && is_scalar($parent['item_id'])) ? (int) $parent['item_id'] : 0;
 
+    $viewer = is_array($viewer) ? $viewer : array();
+
     if (
-        ($parent_page !== (is_scalar($page_id) ? (int) $page_id : 0))
+        (($parent_page !== (is_scalar($page_id) ? (int) $page_id : 0)) && !isset($viewer['left_pages'][$parent_page]))
         || ($parent_type !== (is_scalar($item_type) ? (string) $item_type : ''))
         || ($parent_item !== (is_scalar($item_id) ? (int) $item_id : 0))
     ) {
@@ -1570,7 +1574,7 @@ function pg_comment_parent_ok($posted, $parent, $page_id, $item_type, $item_id, 
         return $out;
     }
 
-    $viewer = is_array($viewer) ? $viewer : array();
+    $viewer = pg_comments_viewer_on($viewer, $parent_page);
     $own_ids = array();
 
     if (isset($viewer['own_ids']) && is_array($viewer['own_ids'])) {
@@ -2639,10 +2643,10 @@ function pg_comment_copy_parent_id($parent_id, $copied)
 }
 
 // Links to one comment. They name it with comment=<id>: a comments widget
-// opens the page of the thread that holds it and leaves the featured filter;
-// the classic comments block ignores the parameter and shows every comment
-// (comments=all) as before. The caller appends the comment's anchor,
-// '#c-<id>'.
+// opens the page of the thread that holds it and leaves the featured filter,
+// and so does the classic comments block for a thread it draws in pages (more
+// than PG_COMMENTS_BLOCK_PAGE comments; a shorter one is shown whole, with
+// comments=all). The caller appends the comment's anchor, '#c-<id>'.
 
 /**
  * The query a link to one comment ends with: $query_string (what the page
@@ -2770,9 +2774,12 @@ function pg_comment_return_url($path, $comment_id, $featured)
  *
  * @param mixed  $request_uri
  * @param string $view
+ * @param bool   $in_parts the thread is drawn in pages: the page number and
+ *                         the comment the address names belong to the view
+ *                         that is left, so the link drops them
  * @return string
  */
-function pg_comment_view_switch_url($request_uri, $view)
+function pg_comment_view_switch_url($request_uri, $view, $in_parts = false)
 {
     $uri = (is_scalar($request_uri) && !is_bool($request_uri)) ? (string) $request_uri : '';
     $hash = strpos($uri, '#');
@@ -2789,6 +2796,10 @@ function pg_comment_view_switch_url($request_uri, $view)
     $query = array();
     parse_str(($mark === false) ? '' : substr($uri, $mark + 1), $query);
     unset($query['comments']);
+
+    if ($in_parts) {
+        unset($query['comments_page'], $query['comment']);
+    }
 
     if ($view === 'all') {
         $query['comments'] = 'all';
@@ -3255,6 +3266,146 @@ function pg_comments_viewer($staff, $record_form, $search_index = false)
 }
 
 /**
+ * The SQL of the other pages a record has comments on, as a list of ids, NULL
+ * for none: read with the record itself, so a record whose comments stand on
+ * one page costs no query of its own. The counter rows name the pages, a few
+ * a record, and the thread's index says whether one has a comment. Pure.
+ *
+ * @param mixed  $page_id the page the record is read for
+ * @param string $record  the column that names the record
+ * @return string
+ */
+function pg_comment_elsewhere_sql($page_id, $record = 'forms.id')
+{
+    return "(SELECT GROUP_CONCAT(DISTINCT pg_other.page_id) FROM submitted_form_info AS pg_other
+        WHERE pg_other.submitted_form_id = " . $record . " AND pg_other.page_id != '" . (int) $page_id . "'
+            AND EXISTS (SELECT 1 FROM comments WHERE comments.page_id = pg_other.page_id
+                AND comments.item_type = 'submitted_form' AND comments.item_id = pg_other.submitted_form_id))";
+}
+
+/**
+ * The comment a reply answers as an e-mail may name it: one on a page the
+ * record left only while everybody reads that page, since the e-mail goes to
+ * people who may not open it.
+ *
+ * @param mixed $parent  the answered comment's row (page_id), null for none
+ * @param mixed $page_id the reply's page
+ * @return array|null
+ */
+function pg_comment_parent_told($parent, $page_id)
+{
+    if (!is_array($parent) || ((int) $parent['page_id'] === (int) $page_id)) {
+        return is_array($parent) ? $parent : null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_record_threads.php');
+    $page = pg_comment_record_page_facts(array($parent['page_id']))[(int) $parent['page_id']] ?? null;
+
+    return (($page !== null) && pg_comment_record_open_to_all($page)) ? $parent : null;
+}
+
+/**
+ * The pages a comment on a record is read on by this visitor when the page it
+ * was written on no longer shows the record, none when there is none
+ * (pg_comment_record_read_pages()). For the doors that name one comment: its
+ * like, its writer's edit, the panel's link to it.
+ *
+ * @param array $comment page_id, item_type, item_id
+ * @return int[]
+ */
+function pg_comment_read_elsewhere(array $comment)
+{
+    if (pg_comment_record_id($comment['item_type'], $comment['item_id']) <= 0) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_record_threads.php');
+
+    return pg_comment_record_read_pages($comment);
+}
+
+/**
+ * Of pg_comment_read_elsewhere(), the first page whose comments widget has a
+ * switch on (likes, the writer's own edit), else the first page.
+ *
+ * @param array  $comment page_id, item_type, item_id
+ * @param string $switch  as pg_comment_likes_page_decision() takes it
+ * @return int 0 when the comment is read nowhere
+ */
+function pg_comment_read_elsewhere_with(array $comment, $switch = 'pg_comment_likes_switch')
+{
+    $pages = pg_comment_read_elsewhere($comment);
+
+    foreach ($pages as $id) {
+        if (pg_comment_likes_page_decision(pg_comment_likes_page_widgets($id), pg_comments_page_facts($id)['blocks'], 'standard', $switch)) {
+            return $id;
+        }
+    }
+
+    return $pages[0] ?? 0;
+}
+
+/**
+ * Whether the request draws for its own visitor: not for the search index and
+ * not for the editor's Preview or the SEO pass, which draw what everybody
+ * reads.
+ *
+ * @return bool
+ */
+function pg_comment_own_session()
+{
+    return !(defined('UPDATE_SEARCH_INDEX') && (UPDATE_SEARCH_INDEX === true))
+        && !(function_exists('pg_seo_rendering') && pg_seo_rendering());
+}
+
+/**
+ * The viewer with the threads of the pages the shown record left
+ * ('left_pages', includes/fn/comment_record_threads.php). Unchanged for a
+ * record whose comments stand on one page.
+ *
+ * @param mixed $viewer  as pg_comments_viewer() returns it
+ * @param mixed $page_id the page the record is shown on
+ * @param mixed $record  pg_sw_record_comment_context(), null for no record
+ * @param bool  $session false for a render that is not the visitor's own
+ * @return array
+ */
+function pg_comments_viewer_left($viewer, $page_id, $record, $session = true)
+{
+    $viewer = is_array($viewer) ? $viewer : array();
+    $form = (is_array($record) && is_array($record['form'] ?? null)) ? $record['form'] : array();
+
+    if ((string) ($form['elsewhere'] ?? '') === '') {
+        return $viewer;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_record_threads.php');
+    $viewer['left_pages'] = pg_comment_record_left_pages($page_id, $form, explode(',', $form['elsewhere']), $session);
+
+    return $viewer;
+}
+
+/**
+ * The viewer as the comments of one page know them: on a page the record left
+ * they are staff only when they may edit that page. Pure.
+ *
+ * @param mixed $viewer      pg_comments_viewer_left()
+ * @param mixed $row_page_id the page a comment was written on, 0 or none for
+ *                           the drawn page
+ * @return array
+ */
+function pg_comments_viewer_on($viewer, $row_page_id)
+{
+    $viewer = is_array($viewer) ? $viewer : array();
+    $left = $viewer['left_pages'][(int) $row_page_id] ?? null;
+
+    if ($left !== null) {
+        $viewer['staff'] = !empty($left['staff']);
+    }
+
+    return $viewer;
+}
+
+/**
  * The SQL filter of an item's thread, as the classic block wrote it: an AND
  * clause on item_id and item_type, each value escaped (anything that is not
  * a value reads ''). Null, or anything that is not an array, gives '': every
@@ -3355,6 +3506,75 @@ function _pg_comments_first_int($rows)
 }
 
 /**
+ * How many comments the classic comments block draws at once. A thread with
+ * more is drawn in pages of this many; one with as many or fewer is drawn
+ * whole, as it always was.
+ */
+if (!defined('PG_COMMENTS_BLOCK_PAGE')) {
+    define('PG_COMMENTS_BLOCK_PAGE', 200);
+}
+
+/**
+ * Which part of a long thread a page of it holds. Page 1 is the newest
+ * comments, the last page the oldest ones, which may be fewer. Pure.
+ *
+ * @param int  $total     the thread's comments, more than $size
+ * @param int  $size      comments a page
+ * @param int  $requested the page asked for by number, 0 for none; a number
+ *                        past the end reads as the last page
+ * @param int  $newer     without a number: how many comments are newer than
+ *                        the one the address names, 0 for none named
+ * @param bool $newest_first the thread is drawn newest first (reviews)
+ * @return array 'page', 'pages', 'total', 'skip' (the comments newer than
+ *               this page's), 'before' (the comments drawn before this
+ *               page's first one when the thread is drawn whole)
+ */
+function pg_comments_part($total, $size, $requested, $newer, $newest_first)
+{
+    $size = max(1, (int) $size);
+    $total = max(0, (int) $total);
+    $pages = max(1, (int) ceil($total / $size));
+    $page = ((int) $requested > 0) ? (int) $requested : intdiv(max(0, (int) $newer), $size) + 1;
+    $page = min($page, $pages);
+    $skip = ($page - 1) * $size;
+
+    return array(
+        'page' => $page,
+        'pages' => $pages,
+        'total' => $total,
+        'skip' => $skip,
+        'before' => $newest_first ? $skip : max(0, $total - $skip - $size),
+    );
+}
+
+/**
+ * The page links under a part of a thread, '' for a thread drawn whole. A
+ * Bootstrap page gets the comments widget's own links; a classic theme gets
+ * the classic catalog's, whose classes every site's stylesheet covers. Both
+ * end at the comments' anchor.
+ *
+ * @param array|null $part      pg_comments_part()
+ * @param bool       $bootstrap the page draws Bootstrap's markup
+ * @param string     $address   the request address, in the view shown
+ *                              (pg_comment_view_switch_url())
+ * @return string HTML
+ */
+function pg_comments_part_links_html($part, $bootstrap, $address)
+{
+    if (!is_array($part) || ($part['pages'] <= 1)) {
+        return '';
+    }
+
+    if ($bootstrap) {
+        return pg_sw_pagination_html('comments_page', $part['page'], $part['pages'], 'software_comments');
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog_pages.php');
+
+    return pg_catalog_browse_links_html($part['page'], $part['pages'], $address, 'comments_page', 'software_comments');
+}
+
+/**
  * The comments a viewer reads on a thread, oldest first (a product's reviews
  * newest first), with the counts the classic block shows.
  *
@@ -3401,6 +3621,18 @@ function _pg_comments_first_int($rows)
  * - 'edited': true adds comments.last_modified_user_id and
  *   comments.last_modified_timestamp after those, for the "Edited" mark
  *   (pg_comment_own_edited()). The block never asks.
+ * - 'part': array('size', 'page', 'comment') reads one page of a thread that
+ *   has more than 'size' comments (pg_comments_part()): the page asked for by
+ *   number, else the one that holds the comment 'comment' names, else the
+ *   newest. The rows keep the order of the whole thread; comments of one
+ *   second are ordered by id there, so that no page repeats or loses one. A
+ *   named comment leaves the featured filter, as it does in the comments
+ *   widget. A thread of 'size' comments or fewer sends the statements above,
+ *   unchanged. The answer's 'part' is null for a thread read whole.
+ *
+ * A record that left other pages ($viewer['left_pages'],
+ * pg_comments_viewer_left()) is read with their threads: one statement, each
+ * row with its page_id, and the counts taken from the rows.
  *
  * A failed query ends on the db helpers' error page.
  *
@@ -3412,7 +3644,9 @@ function _pg_comments_first_int($rows)
  * @param callable $fetch   runs a SELECT and returns its rows (db_items)
  * @return array 'count' (int), 'has_featured' (bool), 'featured_view'
  *               (bool), 'rows' (the rows as read, a list), 'review'
- *               (bool, rows newest first)
+ *               (bool, rows newest first); with the 'part' option also
+ *               'part' (pg_comments_part(), null) and 'in_parts' (whether the
+ *               thread has more comments than a page holds, whatever the view)
  */
 function pg_comments_rows($page_id, $thread, $viewer, $options = array(), $fetch = 'db_items')
 {
@@ -3438,13 +3672,42 @@ function pg_comments_rows($page_id, $thread, $viewer, $options = array(), $fetch
         $where .= " AND (" . pg_review_verified_filter_sql('yes') . ")";
     }
 
-    $count = _pg_comments_first_int(call_user_func($fetch,
+    $size = isset($options['part']['size']) ? max(0, (int) $options['part']['size']) : 0;
+    $asked_page = $size ? max(0, (int) ($options['part']['page'] ?? 0)) : 0;
+    $asked_comment = $size ? max(0, (int) ($options['part']['comment'] ?? 0)) : 0;
+
+    // A record that left other pages: their threads are read with this one in
+    // one statement, and the counts are taken from its rows.
+    $left = (is_array($thread) && is_array($viewer)) ? (array) ($viewer['left_pages'] ?? array()) : array();
+    $scope = "comments.page_id = '" . $page . "'";
+
+    if ($left) {
+        $page_ids = array_merge(array((int) $page_id), array_map('intval', array_keys($left)));
+        $seen = array();
+
+        foreach ($page_ids as $id) {
+            $seen[] = "((comments.page_id = '" . $id . "')" . pg_comments_visible_sql(pg_comments_viewer_on($viewer, $id)) . ")";
+        }
+
+        $scope = "comments.page_id IN (" . implode(',', $page_ids) . ")";
+        $where = pg_comments_thread_sql($thread) . " AND (" . implode(' OR ', $seen) . ")"
+            . pg_product_question_kind_sql($kind, ($kind !== '') && pg_product_questions_ready());
+    }
+
+    $count = $left ? 0 : _pg_comments_first_int(call_user_func($fetch,
         "SELECT COUNT(*) FROM comments WHERE comments.page_id = '" . $page . "'" . $where));
+
+    $in_parts = ($size > 0) && ($count > $size);
+
+    if ($in_parts && ($asked_comment > 0)) {
+        $view = 'all';
+    }
 
     $has_featured = false;
     $featured_view = false;
+    $total = $count;
 
-    if (!$review) {
+    if (!$review && !$left) {
         $featured_count = _pg_comments_first_int(call_user_func($fetch,
             "SELECT COUNT(*)
             FROM comments
@@ -3459,6 +3722,39 @@ function pg_comments_rows($page_id, $thread, $viewer, $options = array(), $fetch
 
     if ($featured_view) {
         $where .= " AND (comments.featured = '1')";
+        $total = $featured_count;
+    }
+
+    // One page of a long thread: its ids first, so that the joins and the long
+    // texts are read for the comments shown only.
+    $order = "comments.created_timestamp " . ($review ? 'DESC' : 'ASC');
+    $part = null;
+
+    if ($in_parts && ($total > $size)) {
+        $from = "FROM comments WHERE comments.page_id = '" . $page . "'" . $where;
+        $newer = 0;
+
+        if (($asked_page === 0) && ($asked_comment > 0)) {
+            $named = call_user_func($fetch, "SELECT comments.created_timestamp " . $from . " AND comments.id = '" . $asked_comment . "'");
+
+            if (is_array($named) && $named) {
+                $at = _pg_comments_first_int($named);
+                $newer = _pg_comments_first_int(call_user_func($fetch,
+                    "SELECT COUNT(*) " . $from . " AND ((comments.created_timestamp > '" . $at . "')"
+                    . " OR ((comments.created_timestamp = '" . $at . "') AND (comments.id > '" . $asked_comment . "')))"));
+            }
+        }
+
+        $part = pg_comments_part($total, $size, $asked_page, $newer, $review);
+        $ids = array(0);
+
+        foreach ((array) call_user_func($fetch, "SELECT comments.id " . $from
+            . " ORDER BY comments.created_timestamp DESC, comments.id DESC LIMIT " . $size . " OFFSET " . $part['skip']) as $row) {
+            $ids[] = (int) $row['id'];
+        }
+
+        $where .= " AND comments.id IN (" . implode(',', $ids) . ")";
+        $order .= ", comments.id " . ($review ? 'DESC' : 'ASC');
     }
 
     $parent = '';
@@ -3501,6 +3797,11 @@ function pg_comments_rows($page_id, $thread, $viewer, $options = array(), $fetch
             comments.last_modified_timestamp";
     }
 
+    if ($left) {
+        $parent .= ",
+            comments.page_id";
+    }
+
     $rows = call_user_func($fetch,
         "SELECT
             comments.id,
@@ -3524,8 +3825,28 @@ function pg_comments_rows($page_id, $thread, $viewer, $options = array(), $fetch
         FROM comments
         LEFT JOIN files ON comments.file_id = files.id
         LEFT JOIN user ON comments.created_user_id = user.user_id
-        WHERE comments.page_id = '" . $page . "'" . $where . "
-        ORDER BY comments.created_timestamp " . ($review ? 'DESC' : 'ASC'));
+        WHERE " . $scope . $where . "
+        ORDER BY " . $order . ($left ? ', comments.id ASC' : ''));
+
+    if ($left) {
+        $rows = pg_comment_record_rows_once((array) $rows, (int) $page_id);
+        $featured = array_values(array_filter($rows, function ($row) {
+            return (string) $row['featured'] === '1';
+        }));
+        $count = count($rows);
+        $in_parts = ($size > 0) && ($count > $size);
+        $view = ($in_parts && ($asked_comment > 0)) ? 'all' : $view;
+        $has_featured = (count($featured) > 0);
+        $featured_view = pg_comments_featured_filter($has_featured, $mode, $view);
+        $rows = $featured_view ? $featured : $rows;
+
+        // A long thread's page is cut from the rows, which stand oldest first.
+        if ($in_parts && (count($rows) > $size)) {
+            $at = array_search($asked_comment, array_map('intval', array_column($rows, 'id')), true);
+            $part = pg_comments_part(count($rows), $size, $asked_page, ($at === false) ? 0 : count($rows) - 1 - $at, false);
+            $rows = array_slice($rows, $part['before'], count($rows) - $part['skip'] - $part['before']);
+        }
+    }
 
     return array(
         'count' => $count,
@@ -3533,7 +3854,7 @@ function pg_comments_rows($page_id, $thread, $viewer, $options = array(), $fetch
         'featured_view' => $featured_view,
         'rows' => is_array($rows) ? array_values($rows) : array(),
         'review' => $review,
-    );
+    ) + ($size ? array('part' => $part, 'in_parts' => $in_parts) : array());
 }
 
 /**

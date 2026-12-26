@@ -70,7 +70,7 @@ function get_custom_form_screen_content($properties) {
     // as well when the next page was never chosen or no longer exists.
     } else if (
         (($_GET[$current_page_id . '_confirmation'] ?? '') == 'true')
-        && (pg_cf_confirmation_shows_message($confirmation_type, $confirmation_page_id) || pg_form_account_page_shut((int) $confirmation_page_id))
+        && (pg_cf_confirmation_shows_message($confirmation_type, $confirmation_page_id) || pg_form_account_page_shut((int) $confirmation_page_id, (int) $current_page_id))
     ) {
         $output = '<div class="confirmation_message">' . pg_cf_confirmation_message_or_default($confirmation_message) . pg_form_account_message_html() . '</div>';
 
@@ -496,7 +496,7 @@ function get_custom_form_screen_content($properties) {
                             // The SMS question has no contacts column: it
                             // starts from the person's last answer in the
                             // consent log.
-                            } else if (!$editable && $field['contact_field'] && !pg_cf_contact_column($field['contact_field'])
+                            } else if (!$editable && pg_cf_contact_sms($field['contact_field'])
                                 && (($sms_start_value = pg_cf_sms_start_value($contact)) !== '')) {
                                 $attributes['value'] = $sms_start_value;
                                 

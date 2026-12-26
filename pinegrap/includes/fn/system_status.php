@@ -2448,6 +2448,8 @@ function get_system_status_checks()
         'e-Fatura Threshold'       => 'e-Fatura',
         'WebP At Own Address'      => 'WebP',
         'Object Storage'           => 'Storage',
+        'Detail Date Filters'      => 'Date filters',
+        'Regions of Closed Pages'  => 'Closed pages',
         'Canvas Drawing'           => 'Canvas',
         'Unlisted Proxy'           => 'Proxy',
         'Payment Mode'             => 'Payments',
@@ -2460,6 +2462,7 @@ function get_system_status_checks()
         'Taxed Gift Cards'         => 'Gift cards',
         'Form Choices'             => 'Form choices',
         'Return Period'            => 'Return period',
+        'Withdrawal Online'        => 'Withdrawal online',
     );
 
     // The three checks that answer "can someone get in": files that have been
@@ -2502,6 +2505,8 @@ function get_system_status_checks()
         'Incoming E-mail',
         'e-Fatura Threshold',
         'Object Storage',
+        'Detail Date Filters',
+        'Regions of Closed Pages',
         'Unlisted Proxy',
         'Payment Mode',
         'Tax Zone',
@@ -2513,6 +2518,7 @@ function get_system_status_checks()
         'Taxed Gift Cards',
         'Form Choices',
         'Return Period',
+        'Withdrawal Online',
     );
 
     // Records one check. Named $makeIcon still, and still called as
@@ -5427,6 +5433,21 @@ function get_system_status_checks()
                 pg_settings_link('commerce', 'pgset-store')
             );
         }
+
+        // Withdrawal online (includes/fn/withdrawal_online.php): a tile only
+        // for a shop in the EU that sells online and has it off.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_online.php');
+
+        if (pg_withdrawal_online_wanted()) {
+            $output .= $makeIcon(
+                'bi-file-earmark-x',
+                'fg-warning',
+                'Withdrawal Online',
+                'Your shop is in the EU and sells online. Since 19 June 2026 EU law asks such a shop to let buyers withdraw from an order online. Turn on "Withdrawal online" in E-Commerce and paste its sentence into your terms.',
+                lang('Off'),
+                pg_settings_link('commerce', 'pgset-withdrawal')
+            );
+        }
     }
 
     // Notices that wait a day (includes/fn/campaign_profile_start.php)
@@ -5469,6 +5490,52 @@ function get_system_status_checks()
             lang(array('string' => '{var:1} taxed', 'vars' => pg_format_number($gift_card_taxed['count'], 0))),
             '',
             $gift_card_taxed['rows']
+        );
+    }
+
+    // Detail widgets without the date filter of their list
+    // (includes/fn/detail_date_filter.php)
+    //
+    // A grey tile, not scored: a detail widget keeps back what its list keeps
+    // back, and only the site knows whether it was meant otherwise. Its rows
+    // lead to the pages; nothing here changes a widget.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/detail_date_filter.php');
+
+    $detail_dates = pg_detail_date_filter_status();
+
+    if ($detail_dates !== null) {
+        $output .= $makeIcon(
+            'bi-calendar-check',
+            'fg-secondary',
+            'Detail Date Filters',
+            ($detail_dates['count'] === 1)
+                ? 'A detail widget keeps back what its list keeps back. This detail widget has no date filter, but a list of the same form has one: open its page and give it the filter of the list.'
+                : 'A detail widget keeps back what its list keeps back. These detail widgets have no date filter, but a list of the same form has one: open their pages and give each the filter of its list.',
+            ($detail_dates['count'] === 1) ? lang('1 widget') : lang(array('string' => '{var:1} widgets', 'vars' => pg_format_number($detail_dates['count'], 0))),
+            '',
+            $detail_dates['rows']
+        );
+    }
+
+    // System regions that name a page not open to everybody
+    // (includes/fn/region_right_status.php)
+    //
+    // A grey tile, not scored: the region keeps to the named page's folder,
+    // and only the site knows whether everybody was to see it. Its rows lead
+    // to the named pages; nothing here changes who may see them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/region_right_status.php');
+
+    $closed_regions = pg_region_right_status();
+
+    if ($closed_regions !== null) {
+        $output .= $makeIcon(
+            'bi-eye-slash',
+            'fg-secondary',
+            'Regions of Closed Pages',
+            'A System region that shows another page is empty for a visitor who may not open that page. These pages are not open to everyone, so a visitor who is not signed in sees nothing in their regions. A page everyone should see belongs in a public folder.',
+            ($closed_regions['count'] === 1) ? lang('1 page') : lang(array('string' => '{var:1} pages', 'vars' => pg_format_number($closed_regions['count'], 0))),
+            '',
+            $closed_regions['rows']
         );
     }
 

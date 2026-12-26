@@ -482,7 +482,7 @@ function pg_import_record_column_rows($cell, $field, $prepared)
 
         if ($value !== '') {
             $add($value, $type);
-        } else {
+        } elseif (!pg_date_input_zero($cell)) {
             $notes[] = lang(array('string' => '{var:1} is not a date: {var:2}', 'vars' => array($name, $cell)));
         }
     } elseif ($type === 'file upload') {

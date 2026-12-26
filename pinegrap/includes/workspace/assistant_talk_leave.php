@@ -203,7 +203,7 @@ function ws_talk_leave_kinds()
  * Whether a proposed change may be applied at once under a leave: its kind
  * is classed "may" and ws_change_tier() keeps it below tier 3 (a deletion,
  * an invoice, a money field, an order's status, a field it does not know).
- * A new product put on sale is asked. Pure but for the catalogue.
+ * A change asked every time (ws_change_asks_always()) is asked. Pure but for the catalogue.
  *
  * @param string     $type   a kind of ws_change_types()
  * @param string     $action
@@ -219,7 +219,7 @@ function ws_talk_leave_may($type, $action, $fields = array(), $types = null)
         return false;
     }
 
-    if (function_exists('ws_assist_rn_on_sale') && ws_assist_rn_on_sale($type, $action, $fields)) {
+    if (ws_change_asks_always($type, $action, $fields, $types)) {
         return false;
     }
 
@@ -241,6 +241,11 @@ function ws_talk_leave_may($type, $action, $fields = array(), $types = null)
  */
 function ws_talk_leave_row_may($row, $types = null)
 {
+    // A chain always asks the person, step by step.
+    if ((int) ($row['chain_id'] ?? 0) > 0) {
+        return false;
+    }
+
     // Many tasks or plan items: undone together, so held to what one is.
     if (ws_bulk_work_row_is($row)) {
         return ws_bulk_work_leave_may($row, $types);
@@ -740,7 +745,10 @@ function ws_talk_leave_decide($viewer, $talk, $request_id, $choice)
     $messages = array_map('intval', (array) db_values("SELECT reply_message_id FROM ws_ai_requests
         WHERE id IN (" . implode(',', $ids) . ") AND reply_message_id > 0 ORDER BY id"));
 
-    return array('ok' => true, 'error' => '', 'applied' => $applied, 'messages' => $messages);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+
+    // The answers whose cards closed with one applied here are drawn again.
+    return array('ok' => true, 'error' => '', 'applied' => $applied, 'messages' => array_values(array_unique(array_merge($messages, ws_change_twins_touched()))));
 }
 
 /**
@@ -1116,10 +1124,12 @@ function ws_talk_leave_lines($viewer, $requests, $cards)
 
         if ($entry['stands']) {
             foreach ($waiting as $change) {
-                // A kind a person presses every time says so itself: it can
-                // be taken back, which the line under these would deny.
+                // A kind a person presses every time says so itself, and so
+                // does a change asked every time: it can be taken back,
+                // which the line under these would deny.
                 if (((int) $change['request_id'] === (int) $row['id']) && !ws_talk_leave_row_may($change, $types)
-                    && !ws_change_person_only((string) ($change['record_type'] ?? ''), $types)) {
+                    && !ws_change_person_only((string) ($change['record_type'] ?? ''), $types)
+                    && !(ws_change_row_asks_always($change, $types) && (ws_change_row_tier($change, $types) === WS_TIER_REVERSIBLE))) {
                     $entry['asks'][] = (int) $change['id'];
                 }
             }

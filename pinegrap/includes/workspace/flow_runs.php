@@ -2111,10 +2111,12 @@ function ws_flow_runs_scan($where, $filters, $access_of)
  */
 function ws_flow_run_result_of($run, $steps, $graph)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
+
     $edit = ((string) ($run['access'] ?? '') === 'edit');
     $lines = array();
 
-    foreach ((array) $steps as $step) {
+    foreach (ws_flow_steps_as_read((array) $steps, $graph, ws_change_reader_scopes(), $run) as $step) {
         $node = ws_flow_graph_node($graph, (string) $step['node_id']);
 
         $lines[] = array(
@@ -2131,12 +2133,14 @@ function ws_flow_run_result_of($run, $steps, $graph)
 
 /**
  * The results of a page of runs (ws_flow_run_result_of()) in one look at
- * their boxes: only the boxes that keep a sentence are read.
+ * their boxes: only the boxes that keep a sentence are read, and the titles
+ * an assistant box kept as the reader reads them (ws_assist_runs_as_read()).
  *
+ * @param array   $viewer
  * @param array[] $runs ws_flow_runs rows with access
  * @return array run id => text
  */
-function ws_flow_runs_results($runs)
+function ws_flow_runs_results($viewer, $runs)
 {
     $by_id = array();
     $steps = array();
@@ -2159,7 +2163,13 @@ function ws_flow_runs_results($runs)
     }
 
     foreach ($steps as $run_id => $list) {
-        $out[$run_id] = ws_flow_run_result_of($by_id[$run_id], $list, ws_flow_run_graph($by_id[$run_id]));
+        $steps[$run_id] = array('steps' => $list, 'graph' => ws_flow_run_graph($by_id[$run_id]));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
+
+    foreach ($steps ? ws_assist_runs_as_read($viewer, $steps) : array() as $run_id => $list) {
+        $out[$run_id] = ws_flow_run_result_of($by_id[$run_id], $list, $steps[$run_id]['graph']);
     }
 
     return $out;
@@ -2205,7 +2215,7 @@ function ws_flow_last_runs($viewer, $flows)
         }
     }
 
-    $results = ws_flow_runs_results($runs);
+    $results = ws_flow_runs_results($viewer, $runs);
 
     foreach ($runs as $id => $run) {
         $run['result'] = $results[$id];
@@ -2693,6 +2703,7 @@ function ws_flow_run_start($viewer, $flow, $data = array())
     // that application's (ws_tasks.app_id), whenever the box runs.
     if (($app_id = ws_task_request_app()) > 0) {
         $context['app_id'] = $app_id;
+        $context['agent'] = ws_flow_run_agent_app($app_id);
     }
 
     $context = json_encode($context, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -2934,6 +2945,9 @@ function ws_flow_run_touch($run_id)
  * state it was read in: a box another request settled, or a run cancelled
  * meanwhile, is left as it is. The run is walked again either way, so a
  * request that lost the box puts back the state its mark of the run changed.
+ * A waiting box settles on the wait and the try it was read in: an answer
+ * that comes for an earlier try changes nothing once the box waits for its
+ * next try or for what that one asked. The tries before stay named with it.
  * A box let go because its run ended is held instead when the run stopped at
  * a box (flow_message_ceiling.php): Try again on that box goes on with it.
  *
@@ -2960,14 +2974,61 @@ function ws_flow_step_settle($step, $from, $status, $outcome, $text, $data = arr
     ws_flow_run_touch((int) $step['run_id']);
 
     db("UPDATE ws_flow_run_steps SET status = '" . e($status) . "', outcome = '" . e($outcome) . "',
-            result = '" . e(ws_flow_result_pack($text, $data)) . "', finished_at = '" . time() . "'
-        WHERE id = '" . (int) $step['id'] . "' AND status = '" . e($from) . "'");
+            result = '" . e(ws_flow_result_pack($text, $data + ws_flow_earlier_kept($step))) . "', finished_at = '" . time() . "'
+        WHERE id = '" . (int) $step['id'] . "' AND status = '" . e($from) . "'" . ws_flow_step_same_wait($step, $from));
 
     $settled = ((int) mysqli_affected_rows(db::$con) === 1);
 
     ws_flow_run_refresh((int) $step['run_id']);
 
     return $settled;
+}
+
+/**
+ * The SQL that holds a write to the wait and the try a waiting box was read
+ * in: its status alone reads waiting again on the next try. Nothing for a
+ * box read in another state. Pure but for the escaping.
+ *
+ * @param array  $step ws_flow_run_steps row
+ * @param string $from the state it was read in
+ * @return string " AND ..." or ''
+ */
+function ws_flow_step_same_wait($step, $from)
+{
+    if (((string) $from !== 'waiting') || !isset($step['wait_key'], $step['attempt'])) {
+        return '';
+    }
+
+    return " AND wait_key = '" . e((string) $step['wait_key']) . "' AND attempt = '" . (int) $step['attempt'] . "'";
+}
+
+/**
+ * The tries of a box that failed before the one it is on, as its stored
+ * result keeps them (data.earlier): a list and no plain value, so no later
+ * box can fill it into a text. Pure.
+ *
+ * @param string $stored ws_flow_run_steps.result
+ * @return array[] at, why
+ */
+function ws_flow_earlier($stored)
+{
+    $result = is_string($stored) ? json_decode($stored, true) : null;
+    $earlier = $result['data']['earlier'] ?? null;
+
+    return array_values(array_filter(is_array($earlier) ? $earlier : array(), 'is_array'));
+}
+
+/**
+ * The same as the data a box's next result keeps on, empty for none. Pure.
+ *
+ * @param array $step ws_flow_run_steps row
+ * @return array
+ */
+function ws_flow_earlier_kept($step)
+{
+    $earlier = ws_flow_earlier((string) ($step['result'] ?? ''));
+
+    return empty($earlier) ? array() : array('earlier' => $earlier);
 }
 
 /**
@@ -3199,7 +3260,8 @@ function ws_flow_steps_ready($only, $full)
  * WS_FLOW_ADVANCE_MAX boxes and WS_FLOW_LOOKS_TICK hourly looks. A box that
  * ends makes the next ones ready, which a later batch or round of the same
  * call takes. Every box and look is claimed by a conditional write, so two
- * calls that meet never carry one out twice.
+ * calls that meet never carry one out twice; each is made inside
+ * ws_request_carry(), as a run is nobody's own page.
  *
  * @param int $budget seconds: WS_FLOW_BUDGET_TICK on a screen, WS_FLOW_BUDGET_JOB in a job
  * @param int $run_id only this run (the one just started), 0 for all
@@ -3235,7 +3297,9 @@ function ws_flow_advance($budget = WS_FLOW_BUDGET_TICK, $run_id = 0)
                 return ws_flow_step_claim($row);
             },
             function ($row) {
-                ws_flow_step_run(ws_flow_step_claimed($row, time()));
+                ws_request_carry(function () use ($row) {
+                    ws_flow_step_run(ws_flow_step_claimed($row, time()));
+                });
             },
             $until,
             $most
@@ -3401,9 +3465,10 @@ function ws_flow_steps_recheck($looks, $deadline)
 
         $step = db_item("SELECT * FROM ws_flow_run_steps WHERE id = '" . (int) $look['id'] . "'");
 
-        if (is_array($step) && ((string) $step['status'] === 'waiting') && ws_flow_step_recheck($step)) {
-            $woke++;
-        }
+        $settled = is_array($step) && ((string) $step['status'] === 'waiting') && ws_request_carry(function () use ($step) {
+            return ws_flow_step_recheck($step);
+        });
+        $woke += $settled ? 1 : 0;
     }
 
     return $woke;
@@ -4110,16 +4175,21 @@ function ws_flow_delay_recheck($step)
  * again, as the scheduled action that started itself again did), waits on no
  * event and has its next look at the moment, keyed retry:<until>. Its result
  * says why it failed and when it tries again, by its date: it is read on
- * later days too. Each try counts against the
- * run's limit of boxes, as every claim does.
+ * later days too, and the tries before it stay named (data.earlier). Each
+ * try counts against the run's limit of boxes, as every claim does.
  *
- * @param array  $step ws_flow_run_steps row, running
+ * A box that fails while it waits comes from waiting
+ * (ws_flow_step_fail(), flow_retry.php): of two requests that see it fail
+ * one writes its next try, and the other changes nothing.
+ *
+ * @param array  $step ws_flow_run_steps row
  * @param array  $node its box
  * @param string $text why it failed
  * @param array  $data the values it gave
+ * @param string $from the state it was read in (running, waiting)
  * @return bool whether it waits (false: settle it as failed)
  */
-function ws_flow_retry_wait($step, $node, $text, $data = array())
+function ws_flow_retry_wait($step, $node, $text, $data = array(), $from = 'running')
 {
     $config = ws_flow_retry_normalize($node['config'] ?? array());
     $attempt = (int) ($step['attempt'] ?? 0);
@@ -4131,11 +4201,13 @@ function ws_flow_retry_wait($step, $node, $text, $data = array())
 
     $said = lang(array('string' => '{var:1} Tries again at {var:2} (try {var:3} of {var:4}).', 'vars' => array(rtrim($text), pg_short_time_text($until), $attempt + 1, $config['retry'] + 1)));
     $key = ws_flow_retry_key($until);
+    $data['earlier'] = ws_flow_earlier((string) ($step['result'] ?? ''));
+    $data['earlier'][] = array('at' => time(), 'why' => mb_substr(rtrim($text), 0, 300));
 
     db("UPDATE ws_flow_run_steps SET status = 'waiting', effect = '', wait_event = '',
             wait_key = '" . e($key) . "', wake_at = '" . $until . "',
             result = '" . e(ws_flow_result_pack($said, $data)) . "'
-        WHERE id = '" . (int) $step['id'] . "' AND status = 'running'");
+        WHERE id = '" . (int) $step['id'] . "' AND status = '" . (($from === 'waiting') ? 'waiting' : 'running') . "'" . ws_flow_step_same_wait($step, $from));
 
     if ((int) mysqli_affected_rows(db::$con) !== 1) {
         return true;
@@ -4220,7 +4292,7 @@ function ws_flow_approval_wait($step, $approval_id, $text, $data, $kind = 'appro
 
     db("UPDATE ws_flow_run_steps SET effect = '" . e($key) . "', status = 'waiting',
             wait_event = '" . e(WS_FLOW_APPROVAL_WAIT) . "', wait_key = '" . e($key) . "', wake_at = '" . (time() + WS_FLOW_RECHECK) . "',
-            result = '" . e(ws_flow_result_pack($text, $data)) . "'
+            result = '" . e(ws_flow_result_pack($text, $data + ws_flow_earlier_kept($step))) . "'
         WHERE id = '" . (int) $step['id'] . "' AND status = 'running'");
 
     if ((int) mysqli_affected_rows(db::$con) === 1) {
@@ -4602,6 +4674,39 @@ function ws_flow_cancel_result($effect, $name)
 }
 
 /**
+ * Why the person may do nothing of this run again, whichever box it is about:
+ * only the flow's owner may, for a run of their own time whose person was not
+ * erased.
+ *
+ * @param array      $viewer
+ * @param array|null $flow
+ * @param array      $run
+ * @return array|null ws_flow_refusal(); null when they may
+ */
+function ws_flow_run_mend_refusal($viewer, $flow, $run)
+{
+    if (ws_flow_run_access($viewer, $flow, $run) === '') {
+        return ws_flow_refusal(lang('That run could not be found.'), 404);
+    }
+
+    if (!ws_flow_share_manager($viewer, $flow)) {
+        return ws_flow_refusal(lang('Only the owner of the flow can try a box again or skip it.'), 403);
+    }
+
+    if (ws_flow_run_before_owner($flow, $run)) {
+        return ws_flow_refusal(lang('This run belongs to an earlier owner of the flow, so nothing of it is done again.'));
+    }
+
+    // Emptied with the person it was about (includes/fn/privacy_flows.php):
+    // its boxes would work with nobody's name and values.
+    if (!empty(ws_flow_run_context($run)['erased'])) {
+        return ws_flow_refusal(lang('The person this run was about was erased, so nothing of it is done again.'));
+    }
+
+    return null;
+}
+
+/**
  * Whether the person may try a failed box of the run again or skip it: the
  * checks of ws_flow_step_mend(), made on their own so that the API's dry run
  * meets the same refusals. Only the flow's owner may: a box tried again runs
@@ -4619,24 +4724,10 @@ function ws_flow_step_mend_check($viewer, $run, $node_id)
         return ws_flow_refusal(lang('The database has to be updated first.'), 503);
     }
 
-    $flow = ws_flow($run['flow_id']);
+    $refusal = ws_flow_run_mend_refusal($viewer, ws_flow($run['flow_id']), $run);
 
-    if (ws_flow_run_access($viewer, $flow, $run) === '') {
-        return ws_flow_refusal(lang('That run could not be found.'), 404);
-    }
-
-    if (!ws_flow_share_manager($viewer, $flow)) {
-        return ws_flow_refusal(lang('Only the owner of the flow can try a box again or skip it.'), 403);
-    }
-
-    if (ws_flow_run_before_owner($flow, $run)) {
-        return ws_flow_refusal(lang('This run belongs to an earlier owner of the flow, so nothing of it is done again.'));
-    }
-
-    // Emptied with the person it was about (includes/fn/privacy_flows.php):
-    // its boxes would work with nobody's name and values.
-    if (!empty(ws_flow_run_context($run)['erased'])) {
-        return ws_flow_refusal(lang('The person this run was about was erased, so nothing of it is done again.'));
+    if ($refusal) {
+        return $refusal;
     }
 
     $rows = ws_flow_run_steps($run['id']);
@@ -5155,6 +5246,7 @@ function ws_flow_chain_start($run, $step, $node, $owner)
     // A run an application started passes its mark on to the runs it starts.
     if ((int) ($source_context['app_id'] ?? 0) > 0) {
         $context['app_id'] = (int) $source_context['app_id'];
+        $context['agent'] = ws_flow_run_by_agent($source_context);
     }
 
     $context = json_encode($context, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

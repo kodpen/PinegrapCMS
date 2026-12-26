@@ -17,6 +17,7 @@ description: "Compare in the designer" on a proposal line in a Workspace channel
 
 ## How does the card get into the tab?
 - A channel's request (no `page_id`) is not among the tab's own: the tab lists the person's talk (`assistant-page-conversation.md`). Every `ai_state` read sends `proposal_id` (`linkedId()`); the server adds the proposal's request with `pg_design_ai_linked_request()` (designers only; the proposal's page, or a request for the whole site) through `pg_design_ai_with_linked()`: once, marked `linked`, drawn after the talk's lines (`listTalk()`).
+- Who does not read the channel gets the card without the request's words (`studio-assistant-calls.md`).
 - "Show earlier" never counts the linked card (`PgDesignerAIList.oldest` skips `linked`), or an old channel request would make the list skip the requests between.
 
 ## What if somebody else has the page open?

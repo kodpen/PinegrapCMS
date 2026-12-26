@@ -552,12 +552,13 @@ function pg_import_tax_exempt_sentence()
  */
 function pg_import_report_counted($report)
 {
+    $erased = pg_import_erased_count_text($report['counted']['erased'] ?? 0);
     $yes = (int) ($report['counted']['sms_yes_lost'] ?? 0);
     $no = (int) ($report['counted']['sms_no_lost'] ?? 0);
     $held = (int) ($report['counted']['email_held'] ?? 0);
     $sms_held = (int) ($report['counted']['sms_held'] ?? 0);
     $gave_way = (int) ($report['counted']['undone_gave_way'] ?? 0);
-    $sentences = array();
+    $sentences = ($erased !== '') ? array($erased) : array();
 
     if ($gave_way > 0) {
         $sentences[] = lang(array('string' => 'Products of an undone import that gave their SKU to a new one: {var:1}. They stay in the Recycle Bin with their orders.', 'vars' => array(pg_format_number($gave_way, 0))));
@@ -802,12 +803,14 @@ function pg_import_measure_unit_row($name, $default, $help = '')
  *
  * @param array      $report the imports row's report
  * @param array|null $state  pg_import_cursor_read()
+ * @param string[]   $marks  the import's mark: lines about them name nobody
  * @return array
  */
-function pg_import_stopped_report($report, $state)
+function pg_import_stopped_report($report, $state, $marks = array())
 {
     if (is_array($state) && isset($state['report']) && is_array($state['report'])) {
         $report = $state['report'];
+        $report['lines'] = pg_import_lines_erased((array) ($report['lines'] ?? array()), $state['of'] ?? array(), $marks);
     }
 
     return (is_array($report) ? $report : array()) + array('lines' => array(), 'more' => 0);
@@ -1098,7 +1101,8 @@ function pg_import_skipped_answer($answer, $item, $import)
  * key already (seen) or for the reason the check names, else written and,
  * when made, listed in import_items. The row of a person erased here is
  * skipped before anything of it is read (erased: the report names it by
- * pg_import_erased_item()).
+ * pg_import_erased_item()). The import's mark is held until the item is
+ * written, so an erasure finds it whole or it is not written.
  *
  * @param array $import
  * @param int[] $related
@@ -1118,8 +1122,14 @@ function pg_import_write($import, $related, $item)
         return array('result' => 'failed', 'id' => 0, 'reason' => lang('This site cannot write this kind of item yet.'));
     }
 
-    if (pg_import_item_erased($related, $item)) {
-        return array('result' => 'skipped', 'id' => 0, 'reason' => pg_import_erased_reason(), 'erased' => true);
+    $mark = pg_import_mark_hold(pg_import_mark_path($import['id']));
+
+    if (pg_import_item_erased($related, $item) || array_intersect(pg_import_item_digests($item), pg_import_marks_read(array_map('pg_import_mark_path', $related)))) {
+        if ($mark) {
+            fclose($mark);
+        }
+
+        return array('result' => 'skipped', 'id' => 0, 'reason' => pg_import_erased_reason(), 'erased' => true, 'counted' => 'erased');
     }
 
     $seen = pg_import_seen($import, $related, $item);
@@ -1154,6 +1164,10 @@ function pg_import_write($import, $related, $item)
 
     if (($kind === 'contact') && !empty($item['data']['tax_exempt'])) {
         $answer = pg_import_contact_tax_exempt($answer, $item, $related);
+    }
+
+    if ($mark) {
+        fclose($mark);
     }
 
     return $answer;
@@ -1208,7 +1222,7 @@ function pg_import_run($import_id, $budget)
     $source = pg_import_source_path($import_id, $import['file_name']);
 
     if (!pg_import_reader_load($kind) || !is_file($source)) {
-        pg_import_save($import_id, array('status' => 'failed', 'finished_at' => time(), 'report' => pg_import_stopped_report($import['report'], pg_import_cursor_read($import_id))));
+        pg_import_save($import_id, array('status' => 'failed', 'finished_at' => time(), 'report' => pg_import_stopped_report($import['report'], pg_import_cursor_read($import_id), pg_import_marks_read(pg_import_mark_path($import_id)))));
         db("SELECT RELEASE_LOCK('" . e($lock) . "')");
         $answer['status'] = 'failed';
         $answer['counts'] = $import['counts'];
@@ -1245,10 +1259,17 @@ function pg_import_run($import_id, $budget)
 
         $state['position']++;
         $result = pg_import_write($import, $related, (array) $item);
+        $of = empty($result['erased']) ? pg_import_item_digests($item) : array();
         $item = empty($result['erased']) ? $item : pg_import_erased_item((array) $item);
+        $lines = count($state['report']['lines']);
         $state['counts'] = pg_import_tally($state['counts'], (string) ($item['kind'] ?? ''), $result['result'], !empty($result['seen']));
         $state['report'] = pg_import_report_add($state['report'], $result['result'], (array) $item, $result['reason']);
         $state['report'] = pg_import_report_count($state['report'], (string) ($result['counted'] ?? ''));
+
+        // Whose line it is, for an erasure before the report is written.
+        if ($of && (count($state['report']['lines']) > $lines)) {
+            $state['of'][$lines] = $of;
+        }
 
         if (isset($result['tax_exempt'])) {
             $state['report'] = pg_import_report_tax_exempt($state['report'], $result['tax_exempt']);
@@ -1290,7 +1311,17 @@ function pg_import_run($import_id, $budget)
         $columns['report'] = $state['report'];
     }
 
+    $mark = $finished ? pg_import_mark_hold(pg_import_mark_path($import_id)) : false;
+
+    if ($finished) {
+        $columns['report']['lines'] = pg_import_lines_erased($state['report']['lines'], $state['of'] ?? array(), pg_import_marks_read(pg_import_mark_path($import_id)));
+    }
+
     pg_import_save($import_id, $columns);
+
+    if ($mark) {
+        fclose($mark);
+    }
 
     if ($finished) {
         @unlink(pg_import_cursor_path($import_id));
@@ -1331,6 +1362,8 @@ function pg_import_dry_run($import_id, $budget, $sample = 50)
     $related = pg_import_related_ids($import);
     $next = 'pg_import_' . $kind . '_next';
     $stop = microtime(true) + max(1, (int) $budget);
+    $marks = pg_import_marks_read(array_map('pg_import_mark_path', $related));
+    $of = array();
 
     while (microtime(true) < $stop) {
 
@@ -1342,7 +1375,8 @@ function pg_import_dry_run($import_id, $budget, $sample = 50)
         }
 
         $item_kind = (string) ($item['kind'] ?? '');
-        $erased = pg_import_item_erased($related, (array) $item);
+        $digests = pg_import_item_digests($item);
+        $erased = pg_import_item_erased($related, (array) $item) || array_intersect($digests, $marks);
         $item = $erased ? pg_import_erased_item((array) $item) : $item;
         $before = $erased ? null : pg_import_seen($import, $related, (array) $item);
         $seen = ($before !== null);
@@ -1367,6 +1401,7 @@ function pg_import_dry_run($import_id, $budget, $sample = 50)
             $line['seen'] = $seen && !$binned;
             $line['gone'] = $seen && $before['gone'];
             $line['refusal'] = $binned ? pg_import_seen_reason($before) : $refusal;
+            $of[count($dry['lines'])] = $digests;
             $dry['lines'][] = $line;
         }
     }
@@ -1377,7 +1412,14 @@ function pg_import_dry_run($import_id, $budget, $sample = 50)
         $dry['cut'] = $cut;
     }
 
+    // An erasure while the file was read has marked the import.
+    $mark = pg_import_mark_hold(pg_import_mark_path($import_id));
+    $dry['lines'] = pg_import_lines_erased($dry['lines'], $of, pg_import_marks_read(pg_import_mark_path($import_id)));
     pg_import_save($import_id, array('status' => 'dry_run', 'report' => array('dry' => $dry)));
+
+    if ($mark) {
+        fclose($mark);
+    }
 
     return $dry;
 }
@@ -1442,7 +1484,7 @@ function pg_import_undo($import_id, $budget = 10)
     // A run still working stops here: the job does not take it up again. Its
     // skipped and failed lines go into the report the screen shows.
     if ($import['status'] === 'running') {
-        $report = pg_import_stopped_report($report, pg_import_cursor_read($import_id));
+        $report = pg_import_stopped_report($report, pg_import_cursor_read($import_id), pg_import_marks_read(pg_import_mark_path($import_id)));
         pg_import_save($import_id, array('status' => 'failed', 'finished_at' => time(), 'report' => $report));
     }
 
@@ -1515,6 +1557,7 @@ function pg_import_undo($import_id, $budget = 10)
         pg_import_save($import_id, array('status' => 'undone'));
         @unlink(pg_import_cursor_path($import_id));
         @unlink(pg_import_source_path($import_id, $import['file_name']));
+        @unlink(pg_import_mark_path($import_id));
     }
 
     db("SELECT RELEASE_LOCK('" . e($lock) . "')");
@@ -1582,6 +1625,7 @@ function pg_import_job_tick($budget)
         db(pg_import_sweep_sql($old['id']));
         $answer['swept'] += (int) mysqli_affected_rows(db::$con);
         @unlink(pg_import_source_path($old['id'], $old['file_name']));
+        @unlink(pg_import_mark_path($old['id']));
     }
 
     // An upload checked but never started made nothing; after a week its
@@ -1614,6 +1658,7 @@ function pg_import_discard($import_id)
     db("DELETE FROM imports WHERE id = '" . (int) $import['id'] . "' AND status IN ('uploaded', 'dry_run')");
     @unlink(pg_import_source_path($import['id'], $import['file_name']));
     @unlink(pg_import_cursor_path($import['id']));
+    @unlink(pg_import_mark_path($import['id']));
 
     return true;
 }

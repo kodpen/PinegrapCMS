@@ -97,20 +97,73 @@ function pg_volunteer_message_channels($chosen, array $allowed, $phone, $email)
 /**
  * pg_volunteer_message_channels() for a volunteer as read with their
  * contact: their mobile number and e-mail address decide what reaches them.
+ * A number the SMS provider does not text (pg_sms_reachable()) is not
+ * reached by SMS: queued, it would be refused only when the general job
+ * sends it, too late for the next channel.
  *
- * @param array $person  call_channel, email_address, mobile_phone,
- *                       home_country, business_country
- * @param array $allowed the channels the programme lets the message use
+ * @param array  $person   call_channel, email_address, mobile_phone,
+ *                         home_country, business_country
+ * @param array  $allowed  the channels the programme lets the message use
+ * @param string $provider pg_sms_provider(), '' when the site sends no SMS
  * @return array channels, empty when nothing reaches the volunteer
  */
-function pg_volunteer_person_channels(array $person, array $allowed)
+function pg_volunteer_person_channels(array $person, array $allowed, $provider)
 {
+    $number = pg_sms_number((string) ($person['mobile_phone'] ?? ''), pg_sms_contact_countries($person));
+
+    if (!pg_sms_reachable($number, $provider)) {
+        $allowed = array_values(array_diff($allowed, array('sms')));
+    }
+
     return pg_volunteer_message_channels(
         (string) ($person['call_channel'] ?? ''),
         $allowed,
-        pg_sms_number((string) ($person['mobile_phone'] ?? ''), pg_sms_contact_countries($person)) !== '',
+        $number !== '',
         validate_email_address((string) ($person['email_address'] ?? ''))
     );
+}
+
+/**
+ * The SMS provider a programme's messages go through, asked once for all of
+ * its volunteers.
+ *
+ * @param array $channels the channels the messages may use
+ * @return string '' when SMS is not among them or is not set up
+ */
+function pg_volunteer_sms_provider(array $channels)
+{
+    return in_array('sms', $channels, true) ? pg_sms_provider() : '';
+}
+
+/**
+ * Why the site sends nothing by some of a programme's channels, whoever it
+ * is for. E-mail is never refused.
+ *
+ * @param array $channels the programme's call_channels
+ * @param array $kinds    the messages asked about, call and reminder; one
+ *                        that can go is enough
+ * @return array channel => reason, for those that cannot send
+ */
+function pg_volunteer_channel_refusals(array $channels, array $kinds = array('call', 'reminder'))
+{
+    return array_filter(array(
+        'sms'      => in_array('sms', $channels, true) ? pg_sms_site_refusal() : '',
+        'whatsapp' => in_array('whatsapp', $channels, true) ? pg_whatsapp_messages_refusal(array_map(function ($kind) {
+            return 'volunteer_' . $kind;
+        }, $kinds), lang('Volunteers\' messages have no WhatsApp template that is ready.')) : '',
+    ));
+}
+
+/**
+ * The channels a programme's calls can really go by on this site: its
+ * call channels without those the site cannot send by.
+ *
+ * @param array $channels the programme's call_channels
+ * @return array
+ */
+function pg_volunteer_calls_sendable(array $channels)
+{
+    return array_values(array_diff($channels, array_keys(pg_volunteer_channel_refusals($channels, array('call')))));
 }
 
 /**
@@ -219,14 +272,15 @@ function pg_volunteer_sms_text(array $message, $when, $link)
  * @param array  $shift   pg_volunteer_shift_decode()
  * @param array  $person  id, first_name, email_address, mobile_phone,
  *                        home_country, business_country, call_channel, link_hash, link_issued_at
- * @param string $kind    call or reminder
- * @param array  $allowed the channels the programme lets this kind use
+ * @param string $kind     call or reminder
+ * @param array  $allowed  the channels the programme lets this kind use
+ * @param string $provider pg_volunteer_sms_provider() of them
  * @return string the channel it went by, '' when none took it
  */
-function pg_volunteer_send(array $programme, array $shift, array $person, $kind, array $allowed)
+function pg_volunteer_send(array $programme, array $shift, array $person, $kind, array $allowed, $provider)
 {
-    return (string) pg_site_lang(function () use ($programme, $shift, $person, $kind, $allowed) {
-        return _pg_volunteer_send($programme, $shift, $person, $kind, $allowed);
+    return (string) pg_site_lang(function () use ($programme, $shift, $person, $kind, $allowed, $provider) {
+        return _pg_volunteer_send($programme, $shift, $person, $kind, $allowed, $provider);
     });
 }
 
@@ -239,13 +293,14 @@ function pg_volunteer_send(array $programme, array $shift, array $person, $kind,
  * @param array  $person
  * @param string $kind
  * @param array  $allowed
+ * @param string $provider
  * @return string
  */
-function _pg_volunteer_send(array $programme, array $shift, array $person, $kind, array $allowed)
+function _pg_volunteer_send(array $programme, array $shift, array $person, $kind, array $allowed, $provider)
 {
     $email = (string) ($person['email_address'] ?? '');
     $phone = pg_sms_number((string) ($person['mobile_phone'] ?? ''), pg_sms_contact_countries($person));
-    $channels = pg_volunteer_person_channels($person, $allowed);
+    $channels = pg_volunteer_person_channels($person, $allowed, $provider);
     $message = pg_volunteer_message($programme['texts'], $kind, array('name' => (string) ($person['first_name'] ?? ''), 'programme' => $programme['name']));
     $when = pg_volunteer_shift_when($shift);
     $token = pg_volunteer_live_token($person, pg_encryption_key_own());
@@ -310,9 +365,10 @@ function pg_volunteer_shift_call_send(array $programme, array $shift, $now)
     }
 
     $asked = 0;
+    $provider = pg_volunteer_sms_provider($programme['call_channels']);
 
     foreach ($ids as $id) {
-        $asked += (pg_volunteer_send($programme, $shift, $people[$id], 'call', $programme['call_channels']) !== '') ? 1 : 0;
+        $asked += (pg_volunteer_send($programme, $shift, $people[$id], 'call', $programme['call_channels'], $provider) !== '') ? 1 : 0;
     }
 
     // The first call of a shift tells that it is short of volunteers; a
@@ -407,11 +463,14 @@ function pg_volunteer_reminders_run($now)
             continue;
         }
 
+        $allowed = pg_volunteer_reminder_allowed($programme['call_channels']);
+        $provider = pg_volunteer_sms_provider($allowed);
+
         foreach ((array) db_items("SELECT volunteers.id, volunteers.call_channel, volunteers.link_hash, volunteers.link_issued_at, contacts.first_name, contacts.email_address, contacts.mobile_phone, contacts.home_country, contacts.business_country FROM volunteer_signups
             INNER JOIN volunteers ON volunteers.id = volunteer_signups.volunteer_id
             LEFT JOIN contacts ON contacts.id = volunteers.contact_id
             WHERE volunteer_signups.shift_id = '" . (int) $shift['id'] . "' AND volunteer_signups.state = 'signed' AND volunteers.state <> 'left'") as $person) {
-            $told += (pg_volunteer_send($programme, $shift, $person, 'reminder', pg_volunteer_reminder_allowed($programme['call_channels'])) !== '') ? 1 : 0;
+            $told += (pg_volunteer_send($programme, $shift, $person, 'reminder', $allowed, $provider) !== '') ? 1 : 0;
         }
     }
 

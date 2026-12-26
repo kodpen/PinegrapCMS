@@ -6,7 +6,7 @@ description: Settings page and dialog guard: what is typed into a masked box and
 ## Why did a number typed fast come back in part?
 - `settings_commerce.php` › Rewards › Goal: 2500 typed and left with Tab within about 0.1 s went back to 25 or 0 with the password manager notice, and Save stored that (#20973).
 - An input mask writes the typed characters itself and cancels the key, so no `beforeinput` puts the box among the typed ones. It was the person's only while the last key's landing held, `review()` looks 120 ms after the last event, and the Tab ended the landing before that.
-- The Settings dialog draws its number boxes without a mask, so they kept the number; its one masked box, the subscription key, lost its last characters the same way.
+- The Settings dialog lost the last characters of its subscription key the same way. Its number and e-mail boxes carry the pages' masks since #21322 (`maskBoxes()` in `pgSettingsModal`), so the rule below holds for them too.
 
 ## When is a change judged now?
 - Three moments, besides `review()` and the 600 ms tick, in the page guard and in `pgSettingsModal` (`backend.src.js`): before a trusted key or press claims another control, as the control loses the focus (`focusout`), and at the submit for the box the person is still in.

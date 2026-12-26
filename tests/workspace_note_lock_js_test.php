@@ -55,6 +55,29 @@ function workspace_note_lock_js_test_node($body)
 	return json_decode((string) end($out), true);
 }
 
+// Enter in a field presses the dialog's button; the choice of the time keeps
+// its own Enter, and an input method's Enter ends the word it composes.
+function test_workspace_note_lock_js_enter_presses_the_button()
+{
+	$result = workspace_note_lock_js_test_node('
+		var pin = { tagName: "INPUT" };
+		return [
+			{ key: "Enter", target: pin },
+			{ key: "Enter", target: { tagName: "SELECT" } },
+			{ key: "a", target: pin },
+			{ key: "Enter", target: pin, isComposing: true },
+			{ key: "Enter", target: pin, keyCode: 229 },
+			{ key: "Enter", target: pin, repeat: true },
+			{ key: "Enter", target: pin, ctrlKey: true }
+		].map(P.pressesOk);');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, false, false, false, false, false, false), $result);
+}
+
 function test_workspace_note_lock_js_behind()
 {
 	$result = workspace_note_lock_js_test_node('
@@ -202,7 +225,7 @@ function test_workspace_note_lock_js_refusal_keeps_the_dialog()
 {
 	$result = workspace_note_lock_js_test_node('
 		var made = function () {
-			return { children: [], attrs: {}, setAttribute: function (k, v) { this.attrs[k] = v; }, appendChild: function (c) { this.children.push(c); c.parentNode = this; }, querySelector: function () { return null; } };
+			return { children: [], attrs: {}, addEventListener: function () {}, setAttribute: function (k, v) { this.attrs[k] = v; }, appendChild: function (c) { this.children.push(c); c.parentNode = this; }, querySelector: function () { return null; } };
 		};
 		var asked = 0, said = [], closed = 0;
 		var kit = {

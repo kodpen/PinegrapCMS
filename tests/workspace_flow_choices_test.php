@@ -23,6 +23,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_flow_ready.php');
 
 // A canvas config as ws_flow_js_config() gives it to staff who build flows.
 function ws_flow_choices_test_config($steps = array(), $extra = array())
@@ -52,7 +53,7 @@ function test_workspace_flow_choice_kinds_follow_the_palette()
 
 	pg_assert_false(in_array('start_action', $staff, true), 'no new scheduled action box');
 
-	foreach (array('mcp', 'row', 'row_get', 'rows_get', 'row_add', 'row_set', 'ai', 'sms', 'whatsapp', 'agent', 'assist', 'no_order', 'record_get', 'contact_group', 'list_records') as $kind) {
+	foreach (array('mcp', 'row', 'row_get', 'rows_get', 'row_add', 'row_set', 'ai', 'sms', 'whatsapp', 'agent', 'assist', 'no_order', 'record_get', 'records_find', 'contact_group', 'list_records') as $kind) {
 		pg_assert_false(in_array($kind, $staff, true), $kind . ' waits for its choices');
 	}
 

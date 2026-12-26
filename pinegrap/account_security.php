@@ -150,7 +150,7 @@ if ($action === 'revoke_device') {
 if ($action === 'confirm_address') {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/confirm_address.php');
 
-    $confirm_place = (isset($_POST['place']) && in_array($_POST['place'], array('address', 'requests', 'privacy'), true)) ? $_POST['place'] : 'address';
+    $confirm_place = (isset($_POST['place']) && in_array($_POST['place'], array('address', 'requests', 'privacy', 'preferences'), true)) ? $_POST['place'] : 'address';
     pg_confirm_address_request($user_id, $confirm_place);
     go(strtok($back_or(pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY)), '#') . '#pg-confirm-address-' . $confirm_place);
 }

@@ -439,7 +439,7 @@ function ws_assist_site_today_line($today)
         return function_exists('pg_format_number') ? pg_format_number((int) $value, 0) : number_format((int) $value);
     };
 
-    return lang(array('string' => '{var:1} jobs ran · {var:2} changes · {var:3} tokens', 'vars' => array($figure($jobs), $figure($today['changes'] ?? 0), $figure($today['tokens'] ?? 0))));
+    return lang(array('string' => '{var:1} job{suffix:1} ran · {var:2} change{suffix:2} · {var:3} token{suffix:3}', 'vars' => array($figure($jobs), $figure($today['changes'] ?? 0), $figure($today['tokens'] ?? 0)), 'suffix' => array(((int) $jobs === 1) ? '' : 's', ((int) ($today['changes'] ?? 0) === 1) ? '' : 's', ((int) ($today['tokens'] ?? 0) === 1) ? '' : 's')));
 }
 
 /**

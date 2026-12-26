@@ -212,7 +212,7 @@ function ws_talk_piece_rows($pieces, $channel_id, $now, $drawing = '')
         }
 
         $video = ((string) $piece['kind'] === 'video');
-        $frames = $video ? ' · ' . lang(array('string' => '{var:1} / {var:2} frames', 'vars' => array((int) ($piece['done'] ?? 0), (int) ($piece['count'] ?? 0)))) : '';
+        $frames = $video ? ' · ' . lang(array('string' => '{var:1} / {var:2} frame{suffix:2}', 'vars' => array((int) ($piece['done'] ?? 0), (int) ($piece['count'] ?? 0)), 'suffix' => array('', ((int) ($piece['count'] ?? 0) === 1) ? '' : 's'))) : '';
         $mine = ((string) $drawing !== '') && ((string) $piece['id'] === (string) $drawing);
 
         if ((string) $piece['way'] === 'server') {
@@ -266,6 +266,8 @@ function ws_talk_piece_doc_path($id)
 function ws_talk_piece_doc_put($id, $json)
 {
     $path = ws_talk_piece_doc_path($id);
+
+    pg_picture_load();
 
     return (is_dir(dirname($path)) || @mkdir(dirname($path), 0755, true) || is_dir(dirname($path))) && pg_image_editor_put($path, $json);
 }
@@ -435,7 +437,8 @@ function ws_talk_piece_close($user_id, $piece, $tool, $extra = array(), $said = 
 
     @unlink(ws_talk_piece_doc_path($piece['id']));
 
-    if (function_exists('pg_picture_tr_frames_clear')) {
+    if (is_dir(ws_talk_piece_frames_dir($piece['id']))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_server_frames.php');
         pg_picture_tr_frames_clear(ws_talk_piece_frames_dir($piece['id']));
     }
 
@@ -473,7 +476,9 @@ function ws_talk_pieces_sweep($user_id, $now)
  */
 function ws_talk_piece_picture($user_id, $row, $file_id)
 {
-    $newest = function_exists('pg_file_versions_newest') ? pg_file_versions_newest((int) $file_id) : null;
+    pg_picture_load();
+
+    $newest = pg_file_versions_newest((int) $file_id);
 
     if (!$newest) {
         return;
@@ -954,6 +959,8 @@ function ws_talk_piece_open($user_id, $id)
     if (!$piece || ($piece['way'] !== 'tab') || ((int) $piece['tab_at'] !== $now)) {
         return null;
     }
+
+    pg_picture_load();
 
     // A task's picture is no file until it is drawn: its document waits.
     if (($piece['kind'] === 'picture') && ((int) $piece['file_id'] === 0)) {

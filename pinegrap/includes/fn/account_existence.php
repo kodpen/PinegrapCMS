@@ -27,19 +27,20 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 function pg_account_existence_doors()
 {
     return array(
-        'sign_up'            => array('step' => 'AE2', 'closed' => false),
-        'membership_sign_up' => array('step' => 'AE2', 'closed' => false),
-        'username_address'   => array('step' => 'AE2', 'closed' => false),
-        'storefront_sign_up' => array('step' => 'AE2', 'closed' => false),
-        'sign_up_limit'      => array('step' => 'AE2', 'closed' => false),
-        'sign_up_notices'    => array('step' => 'AE2', 'closed' => false),
-        'form_account'       => array('step' => 'AE3', 'closed' => false),
-        'checkout_account'   => array('step' => 'AE3', 'closed' => false),
-        'receipt_membership' => array('step' => 'AE3', 'closed' => false),
-        'address_change'     => array('step' => 'AE4', 'closed' => false),
-        'affiliate_sign_up'  => array('step' => 'AE4', 'closed' => false),
-        'provider_refusal'   => array('step' => 'AE4', 'closed' => false),
-        'form_watchers'      => array('step' => 'AE4', 'closed' => false),
+        'sign_up'            => array('step' => 'AE2', 'closed' => true),
+        'membership_sign_up' => array('step' => 'AE2', 'closed' => true),
+        'username_address'   => array('step' => 'AE2', 'closed' => true),
+        'storefront_sign_up' => array('step' => 'AE2', 'closed' => true),
+        'sign_up_limit'      => array('step' => 'AE2', 'closed' => true),
+        'sign_up_notices'    => array('step' => 'AE2', 'closed' => true),
+        'form_account'       => array('step' => 'AE3', 'closed' => true),
+        'checkout_account'   => array('step' => 'AE3', 'closed' => true),
+        'receipt_membership' => array('step' => 'AE3', 'closed' => true),
+        'address_change'     => array('step' => 'AE4', 'closed' => true),
+        'affiliate_sign_up'  => array('step' => 'AE4', 'closed' => true),
+        'provider_refusal'   => array('step' => 'AE4', 'closed' => true),
+        'form_watchers'      => array('step' => 'AE4', 'closed' => true),
+        'form_record'        => array('step' => 'AE4', 'closed' => true),
     );
 }
 
@@ -52,6 +53,22 @@ function pg_account_existence_doors()
 function pg_account_existence_hidden()
 {
     return pg_config_text('account_existence_hidden') === '1';
+}
+
+/**
+ * What a sign-in with a provider that this site does not take answers. While
+ * the setting is on it is one sentence, whether no account has the address or
+ * one that is switched off, blocked or tied to another person there.
+ *
+ * @param string $label the provider's name
+ * @param string $text  the reason, said while the setting is off
+ * @return string
+ */
+function pg_account_existence_refusal($label, $text)
+{
+    return !pg_account_existence_hidden() ? $text : lang(array(
+        'string' => 'You signed in to {var:1}, but this site cannot sign you in with it. If you have an account here, sign in with your password, or write to the site owner.',
+        'vars'   => $label));
 }
 
 /**

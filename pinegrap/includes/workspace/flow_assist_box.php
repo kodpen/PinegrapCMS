@@ -42,6 +42,10 @@ define('WS_ASSIST_STEPS_RECORD', 6);
 define('WS_ASSIST_CHANGES_DEFAULT', 20);
 define('WS_ASSIST_CHANGES_MAX', 200);
 
+/** Things one run may make (assist_making.php): by default, and at most. */
+define('WS_ASSIST_MADE_DEFAULT', 5);
+define('WS_ASSIST_MADE_MAX', 20);
+
 /** Seconds a job may work in one run: by default, at least and at most; what is left waits for the next. */
 define('WS_ASSIST_TIME', 1800);
 define('WS_ASSIST_TIME_MIN', 60);
@@ -136,7 +140,8 @@ function ws_step_assist_outputs()
  *               mode, instruction, memory (kind, ids, tag),
  *               channel_id, source, filters, resume, per_run, skip_same,
  *               closes_in, areas, scope, never, tier3, and the Limits
- *               tab's changes_max, time (seconds), steps, tokens (kind,
+ *               tab's changes_max, made_folder_id (0 for the report
+ *               channel's folder), made_max, time (seconds), steps, tokens (kind,
  *               value), overlap, hours (days, from, to), live, quiet_nothing,
  *               deciders (kind, ids, need), on_close, partial
  */
@@ -208,6 +213,9 @@ function ws_step_assist_normalize($config)
         // The Limits tab: what a job may do in one run before it stops and
         // reports what it did; the constants are the defaults and bounds.
         'changes_max' => $within($config['changes_max'] ?? '', WS_ASSIST_CHANGES_DEFAULT, 1, WS_ASSIST_CHANGES_MAX),
+        // "Save what it makes in", "Made things a run" (assist_making.php).
+        'made_folder_id' => $number($config['made_folder_id'] ?? 0),
+        'made_max'    => $within($config['made_max'] ?? '', WS_ASSIST_MADE_DEFAULT, 1, WS_ASSIST_MADE_MAX),
         'time'        => $within($config['time'] ?? '', WS_ASSIST_TIME, WS_ASSIST_TIME_MIN, WS_ASSIST_TIME_MAX),
         'steps'       => $within($config['steps'] ?? '', ($mode === 'list') ? WS_ASSIST_STEPS_RECORD : WS_ASSIST_STEPS_SINGLE, 2, WS_ASSIST_STEPS_SINGLE),
         'tokens'      => ws_step_assist_tokens_normalize($config['tokens'] ?? null),
@@ -587,7 +595,7 @@ function ws_step_assist_memory_offered($viewer, $limit = 200)
     }
 
     $rows = (array) db_items("SELECT id, channel_id, title, tags FROM ws_channel_memory
-        WHERE expires_at = 0 OR expires_at > '" . time() . "'
+        WHERE (expires_at = 0 OR expires_at > '" . time() . "') AND " . ws_memory_shared_sql() . "
         ORDER BY (channel_id = 0) DESC, updated_at DESC, id DESC
         LIMIT " . (int) ($limit * 2));
     $out = array();
@@ -618,6 +626,8 @@ function ws_step_assist_form($viewer)
 
     // The records a list may go through and the filters each source takes.
     $list = ws_assist_list_offer(ws_assist_sources($viewer));
+    $permissions = ws_assist_areas_offer($viewer);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
 
     return array(
         'assistants'  => array_values(ws_step_assist_assistants($viewer)),
@@ -626,6 +636,8 @@ function ws_step_assist_form($viewer)
         // The Limits tab's bounds (ws_step_assist_normalize()).
         'limits'      => array(
             'changes_max' => WS_ASSIST_CHANGES_MAX,
+            'made_max'    => WS_ASSIST_MADE_MAX,
+            'made'        => WS_ASSIST_MADE_DEFAULT,
             'time_min'    => (int) (WS_ASSIST_TIME_MIN / 60),
             'time_max'    => (int) (WS_ASSIST_TIME_MAX / 60),
             'steps_max'   => WS_ASSIST_STEPS_SINGLE,
@@ -636,7 +648,9 @@ function ws_step_assist_form($viewer)
         'filters'     => $list['filters'],
         'look_days'   => WS_ASSIST_LOOK_DAYS_DEFAULT,
         // The Permissions tab: areas, levels, presets, the site's list.
-        'permissions' => ws_assist_areas_offer($viewer),
+        'permissions' => $permissions,
+        // "Save what it makes in": those of its folders no visitor may open.
+        'made_folders' => ws_assist_made_folders_offered((array) ($permissions['folders'] ?? array())),
         // "Sources it may look at" on the Job tab (assist_outside.php).
         'outside'     => ws_assist_outside_offer(),
         // The menu "Ready instructions" over the instruction
@@ -678,14 +692,14 @@ function ws_step_assist_check($viewer, $config)
         return $fail(lang('You may not use that assistant here, or it is switched off.'));
     }
 
-    if (($config['memory']['kind'] === 'general') && (!function_exists('ws_memory_general_can') || !ws_memory_general_can($viewer))) {
+    if (($config['memory']['kind'] === 'general') && (!function_exists('ws_memory_can_read') || !ws_memory_can_read($viewer, array('channel_id' => 0)))) {
         return $fail(lang('You may not read the general memory.'));
     }
 
     foreach ($config['memory']['ids'] as $id) {
         $row = function_exists('ws_memory_row') ? ws_memory_row($id) : null;
 
-        if (!$row || !ws_memory_can_read($viewer, $row)) {
+        if (!$row || (ws_memory_kind($row) === 'person') || !ws_memory_can_read($viewer, $row)) {
             return $fail(lang(array('string' => 'The memory entry #{var:1} is gone, or you may not read it.', 'vars' => (int) $id)));
         }
     }
@@ -694,6 +708,16 @@ function ws_step_assist_check($viewer, $config)
 
     if (!$channel || !empty($channel['archived_at']) || !ws_can_post_channel($viewer, $channel)) {
         return $fail(lang('The channel it reports to is gone, or you cannot post in it.'));
+    }
+
+    // The folder its made files go in, by the rule of their save.
+    if ($config['made_folder_id'] > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
+        $refusal = ws_assist_made_folder_refusal($viewer, $config['made_folder_id']);
+
+        if ($refusal !== '') {
+            return $fail($refusal);
+        }
     }
 
     // The people chosen to decide must write in the report channel, where

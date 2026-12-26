@@ -1888,6 +1888,26 @@ function pg_ops_error_lines_since($text, $since)
 }
 
 /**
+ * What the error alert says: how many errors, and the most frequent of them.
+ *
+ * @param array $found  'count', 'top' and 'top_count' of
+ *                      pg_ops_error_lines_since()
+ * @return string
+ */
+function pg_ops_error_spike_text($found)
+{
+    if ($found['top'] === '') {
+        return lang(array('string' => 'PHP errors recorded in the last hour: {var:1}.', 'vars' => (int) $found['count']));
+    }
+
+    return lang(array(
+        'string' => 'PHP errors recorded in the last hour: {var:1}. The most frequent ({var:2} time{suffix:2}): {var:3}',
+        'vars'   => array((int) $found['count'], (int) $found['top_count'], $found['top']),
+        'suffix' => array('', ((int) $found['top_count'] === 1) ? '' : 's'),
+    ));
+}
+
+/**
  * Errors: more PHP errors in the last hour than the setting allows.
  *
  * The last megabyte of the log, and of its previous file when that was
@@ -1922,19 +1942,7 @@ function pg_ops_alerts_check_errors($now)
         return '';
     }
 
-    if ($found['top'] !== '') {
-        $detail = lang(array(
-            'string' => '{var:1} PHP errors were recorded in the last hour. The most frequent ({var:2} times): {var:3}',
-            'vars'   => array($found['count'], $found['top_count'], $found['top']),
-        ));
-    } else {
-        $detail = lang(array(
-            'string' => '{var:1} PHP errors were recorded in the last hour.',
-            'vars'   => array($found['count']),
-        ));
-    }
-
-    pg_ops_alert('error_spike', $detail);
+    pg_ops_alert('error_spike', pg_ops_error_spike_text($found));
 
     return 'error_spike';
 }
@@ -2830,6 +2838,23 @@ function pg_ops_pq_key_exchange_line(array $reading)
 }
 
 /**
+ * What the certificate alert says while the certificate still runs.
+ *
+ * @param string $host
+ * @param int    $days  whole days left
+ * @param string $date  the day it ends, as text
+ * @return string
+ */
+function pg_ops_certificate_ending_text($host, $days, $date)
+{
+    return lang(array(
+        'string' => 'The certificate of {var:1} ends in {var:2} day{suffix:2} ({var:3})',
+        'vars'   => array($host, (int) $days, $date),
+        'suffix' => array('', ((int) $days === 1) ? '' : 's'),
+    ));
+}
+
+/**
  * Certificate: the site is served over https and its certificate runs out
  * within the days the setting gives, or already has.
  *
@@ -2911,7 +2936,7 @@ function pg_ops_alerts_check_certificate($now)
 
     pg_ops_alert('cert_expiring', ($verdict === 'expired')
         ? lang(array('string' => 'The certificate of {var:1} ran out on {var:2}', 'vars' => array($host, $date)))
-        : lang(array('string' => 'The certificate of {var:1} ends in {var:2} days ({var:3})', 'vars' => array($host, (int) floor(((int) $known['ends'] - (int) $now) / 86400), $date))));
+        : pg_ops_certificate_ending_text($host, (int) floor(((int) $known['ends'] - (int) $now) / 86400), $date));
 
     $found[] = 'cert_expiring';
 

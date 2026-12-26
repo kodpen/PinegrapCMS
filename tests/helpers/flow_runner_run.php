@@ -73,7 +73,7 @@ function db_value($sql) { global $pdo; return $pdo->query((strpos($sql, 'UNION A
 function db_values($sql) { return array_map('current', db_items($sql)); }
 function mysqli_affected_rows($con) { global $changed; return $changed; }
 function e($text) { return str_replace("'", "''", (string) $text); }
-function lang($text) { if (!is_array($text)) { return $text; } foreach ((array) ($text['vars'] ?? array()) as $at => $value) { $text['string'] = str_replace('{var:' . ($at + 1) . '}', (string) $value, $text['string']); } return $text['string']; }
+function lang($text) { if (!is_array($text)) { return $text; } foreach ((array) ($text['vars'] ?? array()) as $at => $value) { $text['string'] = str_replace('{var:' . ($at + 1) . '}', (string) $value, $text['string']); } foreach ((array) ($text['suffix'] ?? array()) as $at => $ending) { $text['string'] = str_replace('{suffix:' . ($at + 1) . '}', (string) $ending, $text['string']); } return $text['string']; }
 function pg_format_number($number, $places = 2) { return number_format($number, $places, ',', '.'); }
 function pg_short_time_text($time) { return 'T'; }
 function pg_schema_has($table, $name = null) { return true; }
@@ -89,6 +89,7 @@ function ws_flow_run_tell_owner($run, $state) { global $told; $failed = ($state 
 function ws_flow_run_announce_end() {}
 function ws_flow_run_announce_waiting() {}
 function ws_flow_anchor_run_ended() {}
+function ws_request_carry($step) { return $step(); }
 function ws_change_viewer_for_id($id) { return array('id' => (int) $id); }
 function ws_flow_builder($owner) { return true; }
 function ws_flow_builder_kind($owner) { return 'staff'; }
@@ -116,6 +117,8 @@ function ws_step_row_kinds() { return array(); }
 function ws_flow_starts_on_join($graph) { return false; }
 function ws_flow_failure_data() { return array(); }
 function ws_step_check($owner, $kind, $config) { return array('ok' => true, 'error' => '', 'action' => array('type' => $kind) + (array) $config); }
+function ws_flow_run_by_agent() { return false; }
+function ws_step_person_check($check) { return $check; }
 function ws_approval($id) { global $approvals; return $approvals[(int) $id] ?? null; }
 function ws_scheduled_do($owner, $row, $action, $context = array()) {
 	global $pdo, $approvals, $fails;
@@ -156,6 +159,7 @@ $read('flows');
 $read('flow_failure_reason');
 $read('flow_run_chain_notice', array('ws_flow_run_failure'));
 $read('steps');
+$read('flow_records_find', array('ws_step_records_find_outputs'));
 $read('flow_loops');
 $read('flow_message_ceiling');
 $read('flow_runs');

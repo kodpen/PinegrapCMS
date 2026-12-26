@@ -1471,7 +1471,9 @@ try {
 // Image versions (includes/fn/image_editor.php): once a day the versions of
 // files deleted where no direct call took them along. A tick with nothing
 // due reads one small file.
-if (function_exists('pg_file_versions_sweep_due') && pg_file_versions_sweep_due()) {
+pg_picture_load();
+
+if (pg_file_versions_sweep_due()) {
 
     $file_versions_removed = pg_file_versions_sweep();
 
@@ -1519,7 +1521,8 @@ if (pg_privacy_rules_due()) {
     $privacy_rules_changed = 0;
 
     foreach ($privacy_rules as $privacy_rule_counts) {
-        $privacy_rules_changed += (int) $privacy_rule_counts['changed'];
+        // A rule that counts by kind writes its own line when its pass is through.
+        $privacy_rules_changed += empty($privacy_rule_counts['kinds']) ? (int) $privacy_rule_counts['changed'] : 0;
     }
 
     if ($privacy_rules_changed > 0) {
@@ -1577,6 +1580,9 @@ try {
 // (includes/fn/list_import_run.php): it goes a week after its last row.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run.php');
 pg_list_run_sweep();
+// Files that wait between two steps of an import, and the marks of erased
+// addresses beside them (includes/fn/import_erased_marks.php): a day.
+pg_import_waiting_sweep();
 } catch (Throwable $pg_job_thrown) {
     pg_job_part_failed($pg_job_thrown);
 }
@@ -1771,6 +1777,22 @@ if (pg_cron_job_is_enabled('api_webhook_job')) {
     pg_job_part_failed($pg_job_thrown);
 }
 
+pg_job_part('refund_attempts');
+try {
+// Refunds whose answer from the payment service was lost: the service is asked
+// what became of them, a few every quarter of an hour. Before the parts below,
+// which read the refunds that are booked. One indexed count when none waits.
+if (pg_schema_has('order_refund_attempts')) {
+
+    require_once(dirname(__FILE__) . '/includes/fn/order_refund_attempts.php');
+
+    pg_refund_attempts_run(time());
+
+}
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
 pg_job_part('ad_conversions');
 try {
 // The ad services' events (includes/fn/ad_conversions.php): the 30-day sweep
@@ -1945,6 +1967,17 @@ try {
 // so a reminder made now goes out in this run.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs_reminder.php');
 pg_order_proof_reminders_run(time());
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
+pg_job_part('withdrawal_receipts');
+try {
+// Receipts of online withdrawals that did not leave
+// (includes/fn/withdrawal_receipt.php). Before the mail pass, which sends
+// what is put into the queue here.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_receipt.php');
+pg_withdrawal_receipts_run(time());
 } catch (Throwable $pg_job_thrown) {
     pg_job_part_failed($pg_job_thrown);
 }
@@ -2194,14 +2227,12 @@ if (
 pg_job_part('campaign_profile_switch');
 try {
 // E-mail campaign profiles turned into flows (includes/fn/campaign_profile_switch.php):
-// the update marks the conversion due in a file of data/, and each tick
-// switches the chains it can within its budget, the Workspace on or off. With
-// nothing due, or the conversion done, it is one small file read.
+// the update marks the conversion due in config_text, and each tick switches
+// the chains it can within its budget, the Workspace on or off. With nothing
+// due, or the conversion done, it is one read by the table's key.
 require_once(dirname(__FILE__) . '/includes/fn/campaign_profile_switch.php');
 
-if (is_file(pg_profile_flow_switch_file())) {
-    pg_profile_flow_switch_tick(pg_cron_time_left(20));
-}
+pg_profile_flow_switch_tick(pg_cron_time_left(20));
 } catch (Throwable $pg_job_thrown) {
     pg_job_part_failed($pg_job_thrown);
 }
@@ -2301,6 +2332,21 @@ try {
 if (function_exists('waf_ban_shield_refresh')) {
 
     waf_ban_shield_refresh(true);
+
+}
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
+pg_job_part('waf_upkeep');
+try {
+// The firewall log's period and row cap, and what is kept beside it
+// (waf_upkeep() in waf.php, which init.php has loaded). The firewall's own
+// requests do it only while it is switched on; the period holds either way.
+// A tick with nothing over its period is five indexed queries.
+if (function_exists('waf_upkeep')) {
+
+    waf_upkeep(5);
 
 }
 } catch (Throwable $pg_job_thrown) {

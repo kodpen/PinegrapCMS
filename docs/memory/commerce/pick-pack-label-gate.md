@@ -11,7 +11,11 @@ module: shipment_labels
 ## Which labels wait for it?
 - Every outbound label: `pg_shipment_label_create_check()` asks `pg_shipment_label_pack_refusal()` last, after the other refusals (so an address no service labels still says `no_driver`). Create Label, Create Labels (bulk), the automatic label, the API and its dry run all go through that check.
 - A return label is never held back. A marketplace's own label (Get … label) does not go through the check and is not held back.
-- Passes only when the address's `order_packs` row is packed (status 1); no row, open or short refuses with code `not_packed`: "This store creates a label only after the pack is checked. Check this address on the Pack screen first."
+- It asks for the pack of the parcel the label is for (`pg_shipment_label_pack()`, `pick-pack-parcels.md`). Passes only when that is packed (status 1), also with units that are not in the shop yet missing; no row, open or short refuses with code `not_packed`: "This store creates a label only after the pack is checked. Check this address on the Pack screen first."
+
+## Which orders keep one label and one pack?
+- A marketplace's order: a checked pack accepts every line of a package still "Created" (`pg_pack_marketplace_accept()`), so one with units missing stays Short, whatever is not in the shop.
+- Cash on delivery: the first label collects the order's whole unpaid remainder (`pg_shipment_label_collect()`), so it is not made for a part. Both: `pg_pack_parts_allowed()`.
 
 ## What does each path do with the refusal?
 - Order screen and bulk: the sentence, as other refusals. The automatic run passes over the address (nothing written) and tries it on a later run, inside its 3-day window; the Pack screen makes the label itself once the pack closes.

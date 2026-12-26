@@ -280,6 +280,9 @@
 								<?php if ($item['preorder_label']): ?>
 								<div class="preorder_label" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
 								<?php endif ?>
+								<?php if ($item['customer_quantity_label']): ?>
+								<div class="customer_quantity_label"><?=h($item['customer_quantity_label'])?></div>
+								<?php endif ?>
 								<?php if ($item['calendar_event']): ?>
 								<p>
 									<?=h($item['calendar_event']['name'])?><br>
@@ -1417,6 +1420,9 @@
 					<?php if ($paypal_express_checkout): ?>
 					data-paypal-label="Continue to PayPal"
 					<?php endif ?>
+					<?php if ($pay_with_iyzico): ?>
+					data-iyzico-label="Continue to iyzico"
+					<?php endif ?>
 					>
 				<?=h($purchase_now_button_label)?>
 				</button>
@@ -1518,6 +1524,9 @@
 								<?php endif ?>
 								<?php if ($item['preorder_label']): ?>
 								<div class="preorder_label" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
+								<?php endif ?>
+								<?php if ($item['customer_quantity_label']): ?>
+								<div class="customer_quantity_label"><?=h($item['customer_quantity_label'])?></div>
 								<?php endif ?>
 								<?php if ($item['calendar_event']): ?>
 								<p>
@@ -2683,6 +2692,24 @@
 	</div>
 	<?php endif ?>
 	<?php endif ?>
+	<?php if ($pay_with_iyzico): ?>
+	<?php
+		// If this is the only payment method, then just show the iyzico image.
+		if ($number_of_payment_methods == 1):
+		?>
+	<h3><img src="<?=h($pay_with_iyzico_image_url)?>" alt="Pay with iyzico"></h3>
+	<?php
+		// Otherwise there are multiple payment methods, so show radio button.
+		else:
+		?>
+	<div class="radio">
+		<label>
+		<input type="radio" name="payment_method" value="Pay With Iyzico">
+		<img src="<?=h($pay_with_iyzico_image_url)?>" alt="Pay with iyzico">
+		</label>
+	</div>
+	<?php endif ?>
+	<?php endif ?>
 	<?php foreach ($payment_driver_methods as $payment_driver_method => $payment_driver_label): ?>
 		<?=pg_payment_checkout_row_html($payment_driver_method, $payment_driver_label, $number_of_payment_methods, false)?>
 	<?php endforeach ?>
@@ -2756,6 +2783,9 @@
 			class="purchase_button btn btn-primary"
 			<?php if ($paypal_express_checkout): ?>
 			data-paypal-label="Continue to PayPal"
+			<?php endif ?>
+			<?php if ($pay_with_iyzico): ?>
+			data-iyzico-label="Continue to iyzico"
 			<?php endif ?>
 			>
 		<?=h($purchase_now_button_label)?>

@@ -114,7 +114,13 @@ function api_pick_waves_get($params) {
 
 	$addresses = pg_pick_wave_addresses($wave['id']);
 
-	$ticked = pg_pick_list_ticked(pg_pick_wave_lines($wave['id']), $wave['picked']);
+	// Judged as the screen draws it: a line with nothing in the shop asks for
+	// no tick and does not hold the wave.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
+
+	$lines = pg_pick_wave_now($wave);
+
+	$ticked = pg_pick_list_ticked($lines, $wave['picked'], $wave['status']);
 
 	$row = $wave;
 
@@ -304,27 +310,49 @@ function api_orders_packs($params) {
 	}
 
 	$ship_tos = db_items(
-		"SELECT ship_tos.id,
-			(SELECT wave_row.wave_id FROM pick_wave_orders AS wave_row
-				INNER JOIN pick_waves ON pick_waves.id = wave_row.wave_id
-				WHERE wave_row.ship_to_id = ship_tos.id AND wave_row.removed_at = 0 AND pick_waves.status <> '" . PG_WAVE_CLOSED . "'
-				ORDER BY wave_row.wave_id DESC LIMIT 1) AS wave_id
-		FROM ship_tos
+		"SELECT ship_tos.id FROM ship_tos
 		WHERE ship_tos.order_id = '" . $id . "'
 		ORDER BY ship_tos.id");
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
+
+	$packs = pg_pack_rows(array_column($ship_tos, 'id'));
+
 	foreach ($ship_tos as $ship_to) {
 
-		$pack = pg_pack_read(array('ship_to_id' => (int)$ship_to['id'], 'order_id' => $id, 'wave_id' => (int)$ship_to['wave_id']));
+		$address = array('ship_to_id' => (int)$ship_to['id'], 'order_id' => $id, 'wave_id' => pg_pack_open_wave($ship_to['id']));
+		$now = pg_pack_read($address);
+		$own = array();
 
-		// An address with nothing to send has nothing to pack.
-		if (!$pack['lines']) {
+		// Each parcel the address was packed in, then one not begun yet.
+		foreach (isset($packs[$address['ship_to_id']]) ? $packs[$address['ship_to_id']] : array() as $row) {
 
-			continue;
+			$own[] = ((int)$row['id'] === (int)$now['id']) ? $now : pg_pack_read($address, (int)$row['id']);
 
 		}
 
-		$out[] = api_order_pack_present($pack);
+		if ((int)$now['id'] === 0) {
+
+			$own[] = $now;
+
+		}
+
+		foreach ($own as $pack) {
+
+			// An address with nothing to send has nothing to pack.
+			if (!$pack['lines']) {
+
+				continue;
+
+			}
+
+			$pack['ships_later'] = ($pack['status'] === PG_PACK_PACKED)
+				? array_sum($pack['later'])
+				: pg_pack_here(pg_pack_lines_with_states($pack['lines'], pg_pack_line_states(array($pack['ship_to_id']))))['waits'];
+
+			$out[] = api_order_pack_present($pack);
+
+		}
 
 	}
 
@@ -332,7 +360,8 @@ function api_orders_packs($params) {
 
 }
 
-// One address's pack. Pure: $pack is pg_pack_read()'s answer.
+// One pack of an address. Pure: $pack is pg_pack_read()'s answer with
+// ships_later, the units of the address that are not in the shop.
 function api_order_pack_present($pack) {
 
 	$started = ((int)$pack['id'] > 0);
@@ -357,8 +386,16 @@ function api_order_pack_present($pack) {
 		'units'      => (int)$pack['units'],
 		'scanned'    => (int)$pack['scanned'],
 		'refused'    => (int)$pack['refused'],
-		'lines'      => array_map('api_order_pack_line_present', $pack['lines']),
-		'missing'    => $missing
+		'lines'      => array_map('api_order_pack_line_present', array_values(array_filter($pack['lines'], function ($line) {
+
+			// One of a packed parcel that holds none of it is not in the box.
+			return (int)$line['quantity'] > 0;
+
+		}))),
+		'missing'    => $missing,
+		'parcel_no'  => (int)($pack['parcel_no'] ?? 1),
+		'location'   => (int)($pack['location_id'] ?? 0),
+		'ships_later' => (int)($pack['ships_later'] ?? 0)
 	);
 
 }
@@ -400,7 +437,10 @@ function api_order_pack_schema() {
 		'scanned'    => 'integer',
 		'refused'    => 'integer',
 		'lines'      => 'OrderPackLine[]',
-		'missing'    => 'OrderPackMissing[]'
+		'missing'    => 'OrderPackMissing[]',
+		'parcel_no'  => 'integer',
+		'location'   => 'integer',
+		'ships_later' => 'integer'
 	);
 
 }

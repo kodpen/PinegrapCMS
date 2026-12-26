@@ -25,6 +25,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL') && !defined('PG_INIT_LO
 }
 
 require_once(dirname(dirname(__FILE__)) . '/api/list_order.php');
+require_once(dirname(dirname(__FILE__)) . '/fn/erp_settled.php');
 
 /* ---------------------------------------------------------------------------
    Shared
@@ -169,7 +170,7 @@ function erp_api_log($what)
  */
 function erp_api_account_select($owner)
 {
-    return "SELECT a.*, " . erp_api_account_contact_email_sql((array) api_current_scopes(), (array) $owner) . " AS contact_email, a.updated_at AS _sort FROM erp_accounts a";
+    return "SELECT a.*, " . erp_api_account_contact_email_sql((array) api_current_scopes(), (array) $owner) . " AS contact_email, a.updated_at AS _sort" . erp_credit_held_select('a') . " FROM erp_accounts a";
 }
 
 /**
@@ -220,6 +221,18 @@ function erp_api_accounts_with_balance_sql($base)
     return "(a.balance <> 0 OR (a.balance_fc <> 0 AND a.currency NOT IN ('', '" . escape($base) . "')))";
 }
 
+/**
+ * Where a signed-in person opens the account's statement as a PDF.
+ *
+ * @param int $account_id
+ * @return string
+ */
+function erp_api_account_statement_url($account_id)
+{
+    return (defined('URL_SCHEME') ? URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/' : '')
+        . 'get_erp_statement_pdf.php?id=' . (int) $account_id;
+}
+
 function erp_api_account_present($row)
 {
     return array(
@@ -239,14 +252,17 @@ function erp_api_account_present($row)
             'postcode' => (string) $row['postcode'],
             'country' => (string) $row['country_code'],
         ),
-        'currency' => (string) $row['currency'],
+        'currency' => erp_account_own_currency($row['currency']),
         'balance' => api_money($row['balance']),
         'balance_fc' => api_money(erp_api_account_balance_fc($row, erp_base_currency())),
+        'held_deposits' => $row['held_deposits'] ?? (erp_api_accounts_deposits(array((int) $row['id']))[(int) $row['id']] ?? array()),
         'contact_id' => (int) $row['contact_id'],
         // An erased person's column holds a token in place of the address.
         'contact_email' => isset($row['contact_email']) ? ((strpos((string) $row['contact_email'], '@') === false) ? '' : trim((string) $row['contact_email'])) : null,
         'payment_days' => (int) ($row['payment_days'] ?? 0),
         'credit_limit' => api_money($row['credit_limit'] ?? 0),
+        // What the limit is weighed against: balance without the deposits.
+        'credit_owed' => ((int) ($row['credit_limit'] ?? 0) > 0) ? api_money(erp_credit_owed($row)['owed']) : null,
         'invoice_email' => (string) ($row['invoice_email'] ?? ''),
         'language' => erp_account_language_known($row['language'] ?? ''),
         'price_account_id' => (int) ($row['price_account_id'] ?? 0),
@@ -255,7 +271,31 @@ function erp_api_account_present($row)
         'notes' => (string) $row['notes'],
         'created_at' => api_time($row['created_at']),
         'updated_at' => api_time($row['updated_at']),
+        'statement_url' => erp_api_account_statement_url($row['id']),
     );
+}
+
+/**
+ * The deposits to be given back that accounts hold: direction collection for
+ * money of the account, payment for money left with it. They are inside
+ * balance and cover no document.
+ *
+ * @param int[] $account_ids
+ * @return array  account id => [{direction, currency, amount}]
+ */
+function erp_api_accounts_deposits(array $account_ids)
+{
+    $out = array();
+
+    foreach (array('sales' => 'collection', 'purchase' => 'payment') as $side => $direction) {
+        foreach (erp_held_deposit_sums(erp_held_deposit_rows($account_ids, $side)) as $account_id => $currencies) {
+            foreach ($currencies as $code => $sum) {
+                $out[$account_id][] = array('direction' => $direction, 'currency' => (string) $code, 'amount' => api_money($sum['amount']));
+            }
+        }
+    }
+
+    return $out;
 }
 
 /**
@@ -301,10 +341,16 @@ function erp_api_account_schema()
         'currency' => 'string',
         'balance' => 'integer',
         'balance_fc' => 'integer',
+        'held_deposits' => array(array(
+            'direction' => 'string',
+            'currency' => 'string',
+            'amount' => 'integer',
+        )),
         'contact_id' => 'integer',
         'contact_email' => 'string?',
         'payment_days' => 'integer',
         'credit_limit' => 'integer',
+        'credit_owed' => 'integer?',
         'invoice_email' => 'string',
         'language' => 'string',
         'price_account_id' => 'integer',
@@ -313,6 +359,7 @@ function erp_api_account_schema()
         'notes' => 'string',
         'created_at' => 'datetime?',
         'updated_at' => 'datetime?',
+        'statement_url' => 'string',
     );
 }
 
@@ -361,8 +408,10 @@ function erp_api_accounts_list_for($owner, $params)
 
     $out = array();
 
+    $deposits = erp_api_accounts_deposits(array_column($page['rows'], 'id'));
+
     foreach ($page['rows'] as $row) {
-        $out[] = erp_api_account_present($row);
+        $out[] = erp_api_account_present($row + array('held_deposits' => $deposits[(int) $row['id']] ?? array()));
     }
 
     api_ok_list($out, $page['limit'], $page['next_cursor'], $page['total']);
@@ -399,6 +448,8 @@ function erp_api_account_transaction_present($row)
         'amount_base' => api_money($row['amount_base']),
         'doc_type' => (string) $row['doc_type'],
         'doc_id' => (int) $row['doc_id'],
+        'held_deposit' => ((int) ($row['held_deposit'] ?? 0) === 1),
+        'closes_deposit' => ((int) ($row['held_deposit'] ?? 0) === 2),
         'description' => (string) $row['description'],
         'created_at' => api_time($row['created_at']),
     );
@@ -419,6 +470,8 @@ function erp_api_account_transaction_schema()
         'amount_base' => 'integer',
         'doc_type' => 'string',
         'doc_id' => 'integer',
+        'held_deposit' => 'boolean',
+        'closes_deposit' => 'boolean',
         'description' => 'string',
         'created_at' => 'datetime?',
     );
@@ -904,13 +957,14 @@ function erp_api_accounts_reconciliation($params)
         'reply_days' => $params['reply_days'] ?? 7,
     ));
 
-    $pdf = erp_reconciliation_pdf($account_id, $options);
+    $html = erp_reconciliation_html($account_id, $options);
+    $pdf = ($html === false) ? false : erp_invoice_pdf($html);
 
     if ($pdf === false) {
         api_fail(503, 'service_unavailable', lang('The PDF library is not installed.'));
     }
 
-    erp_pdf_letters_api_warn('reconciliation', $account_id, lang('Reconciliation Letter'), $options);
+    erp_pdf_letters_api_warn('reconciliation', $account_id, lang('Reconciliation Letter'), $options, $html);
 
     api_ok(erp_api_document_present(erp_reconciliation_file_name($account_id, $options['as_of']) . '.pdf', 'application/pdf', $pdf));
 }
@@ -946,9 +1000,13 @@ function erp_api_invoice_lines($invoice_ids)
         WHERE l.invoice_id IN (" . implode(',', $invoice_ids) . ")
         ORDER BY l.invoice_id ASC, l.line_no ASC, l.id ASC");
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+
+    $taxes = erp_document_tax_parts($invoice_ids);
     $lines = array();
 
     foreach ($rows as $row) {
+        $row['taxes'] = $taxes[(int) $row['invoice_id']][(int) $row['id']] ?? array();
         $lines[(int) $row['invoice_id']][] = erp_api_invoice_line_present($row);
     }
 
@@ -986,6 +1044,7 @@ function erp_api_invoice_line_present($row)
         'quantity' => (float) $row['quantity'],
         'unit' => (string) $row['unit_code'],
         'unit_price' => api_money($row['unit_price']),
+        'unit_price_exact' => erp_price_exact($row, 'unit_price'),
         'discount_rate' => (float) $row['discount_rate'],
         'offer_id' => (int) ($row['offer_id'] ?? 0),
         'offer_discount_rate' => (float) ($row['offer_discount_rate'] ?? 0),
@@ -994,11 +1053,14 @@ function erp_api_invoice_line_present($row)
         'tax_total' => api_money($row['tax_total']),
         'tax2_rate' => (float) ($row['tax2_rate'] ?? 0),
         'tax2_amount' => api_money($row['tax2_amount'] ?? 0),
+        // The line's tax by name (GST, QST); empty for a document without names.
+        'tax_lines' => empty($row['taxes']) ? array() : erp_document_taxes_api($row['taxes']),
         'vat_exemption_code' => (string) $row['vat_exemption_code'],
         'withholding_rate' => (float) $row['withholding_rate'],
         'withholding_code' => (string) $row['withholding_code'],
         'withholding_amount' => api_money($row['withholding_amount'] ?? 0),
         'line_total' => api_money($row['line_total']),
+        'on_behalf' => erp_on_behalf_marked($row),
         'returned_quantity' => (float) $row['returned_qty'],
         // The key of the purchase order line this line delivers; '' for none.
         'purchase_order_line' => erp_api_invoice_line_order_key($row['source_line'] ?? ''),
@@ -1056,6 +1118,7 @@ function erp_api_invoice_present($row, $lines)
 {
     // A draft is owed by nobody until it is issued.
     $open = ((string) $row['status'] === 'draft') ? 0 : erp_invoice_open_amount($row);
+    $named = array_column($lines, 'tax_lines');
 
     return array(
         'id' => (int) $row['id'],
@@ -1116,6 +1179,8 @@ function erp_api_invoice_present($row, $lines)
             'sent_at' => api_time($row['edoc_sent_at'] ?? 0),
         ),
         'notes' => (string) $row['notes'],
+        // The document's tax by name, its lines' tax_lines added up.
+        'tax_lines' => array_filter($named) ? erp_document_taxes($named, (int) $row['tax_total']) : array(),
         'lines' => $lines,
         'created_at' => api_time($row['created_at']),
         'updated_at' => api_time($row['updated_at']),
@@ -1180,6 +1245,7 @@ function erp_api_invoice_schema()
             'sent_at' => 'datetime?',
         ),
         'notes' => 'string',
+        'tax_lines' => array(array('name' => 'string?', 'rate' => 'number', 'amount' => 'integer')),
         'lines' => array(array(
             'id' => 'integer',
             'line_no' => 'integer',
@@ -1189,6 +1255,7 @@ function erp_api_invoice_schema()
             'quantity' => 'number',
             'unit' => 'string',
             'unit_price' => 'integer',
+            'unit_price_exact' => 'string',
             'discount_rate' => 'number',
             'offer_id' => 'integer',
             'offer_discount_rate' => 'number',
@@ -1197,11 +1264,13 @@ function erp_api_invoice_schema()
             'tax_total' => 'integer',
             'tax2_rate' => 'number',
             'tax2_amount' => 'integer',
+            'tax_lines' => array(array('name' => 'string?', 'rate' => 'number', 'amount' => 'integer')),
             'vat_exemption_code' => 'string',
             'withholding_rate' => 'number',
             'withholding_code' => 'string',
             'withholding_amount' => 'integer',
             'line_total' => 'integer',
+            'on_behalf' => 'boolean',
             'returned_quantity' => 'number',
             'purchase_order_line' => 'string',
             'purchase_order_replacement' => 'boolean',
@@ -1367,6 +1436,8 @@ function erp_api_receipt_select()
     return "SELECT c.*, c.id AS _sort, t.name AS cash_account_name, " . erp_account_copy_select('erp_cash_transactions', 'c', 'a') . ",
             (SELECT l.id FROM erp_account_transactions l WHERE l.doc_type = c.doc_type AND l.doc_id = c.id LIMIT 1) AS ledger_id,
             (SELECT r.id FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = c.id LIMIT 1) AS reversal_id,
+            " . (erp_held_deposit_ready() ? "(SELECT h.held_deposit FROM erp_account_transactions h WHERE h.doc_type = c.doc_type AND h.doc_id = c.id LIMIT 1)" : '0') . " AS held_deposit,
+            " . erp_held_deposit_tie_sql('c') . " AS gives_back_receipt_id,
             (SELECT COALESCE(SUM(IF((l.direction = 'credit') = (c.direction = 'in'), l.amount, -l.amount)), 0)
                 FROM erp_account_transactions l WHERE l.doc_type = 'cash_rounding' AND l.doc_id = c.id) AS cash_rounding
         FROM erp_cash_transactions c
@@ -1389,9 +1460,8 @@ function erp_api_receipt_settlements($ledger_ids)
     }
 
     $rows = (array) db_items("SELECT s.account_txn_id, s.invoice_id, s.amount, i.full_number
-        FROM erp_settlements s
+        FROM " . pg_erp_settlements_sql('e.account_txn_id IN (' . implode(',', $ledger_ids) . ')') . " s
         LEFT JOIN erp_invoices i ON i.id = s.invoice_id
-        WHERE s.account_txn_id IN (" . implode(',', $ledger_ids) . ")
         ORDER BY s.id ASC");
 
     $out = array();
@@ -1413,7 +1483,8 @@ function erp_api_receipt_settlements($ledger_ids)
 /**
  * What a receipt still holds that no invoice took, as its screen shows it: 0
  * for a cancelled one and for a bounced cheque's, whose movements cancel each
- * other out. The cheque is looked up only where one can stand.
+ * other out. The cheque is looked up only where one can stand. Of a deposit it
+ * is what is still held (held_deposit.php); erp_api_receipt_present() names it.
  *
  * @param array $row          erp_api_receipt_row()
  * @param array $settlements  Its rows from erp_api_receipt_settlements()
@@ -1423,6 +1494,10 @@ function erp_api_receipt_unallocated($row, $settlements)
 {
     // What cash was rounded up by is in the till and on no account.
     $open = (int) $row['amount'] + min(0, (int) ($row['cash_rounding'] ?? 0)) - array_sum(array_column($settlements, 'amount'));
+
+    if ((int) ($row['held_deposit'] ?? 0) > 0) {
+        $open -= erp_held_deposit_gone(array('doc_id' => $row['id']) + $row);
+    }
 
     if (((int) ($row['reversal_id'] ?? 0) > 0) || ((int) ($row['ledger_id'] ?? 0) <= 0) || ($open <= 0)) {
         return 0;
@@ -1438,8 +1513,12 @@ function erp_api_receipt_unallocated($row, $settlements)
 
 function erp_api_receipt_present($row, $settlements)
 {
+    $mark = (int) ($row['held_deposit'] ?? 0);
+    $left = erp_api_receipt_unallocated($row, $settlements);
+
     return array(
         'id' => (int) $row['id'],
+        'number' => (string) ($row['full_number'] ?? ''),
         'direction' => (string) $row['doc_type'],
         'date' => erp_api_date($row['doc_date']),
         'amount' => api_money($row['amount']),
@@ -1454,7 +1533,11 @@ function erp_api_receipt_present($row, $settlements)
         'description' => (string) $row['description'],
         'cancelled' => ((int) ($row['reversal_id'] ?? 0) > 0),
         'settlements' => $settlements,
-        'unallocated' => api_money(erp_api_receipt_unallocated($row, $settlements)),
+        'unallocated' => api_money(($mark === 0) ? $left : 0),
+        // Money to be given back is no money to allocate, so it is named apart.
+        'held_deposit' => ($mark === 1),
+        'deposit_left' => api_money(($mark === 1) ? $left : 0),
+        'gives_back_receipt_id' => (($mark === 2) && ((int) ($row['gives_back_receipt_id'] ?? 0) > 0)) ? (int) $row['gives_back_receipt_id'] : null,
         // What the money stands for less the cash that moved.
         'cash_rounding' => api_money($row['cash_rounding'] ?? 0),
         'created_at' => api_time($row['created_at']),
@@ -1466,6 +1549,7 @@ function erp_api_receipt_schema()
 {
     return array(
         'id' => 'integer',
+        'number' => 'string',
         'direction' => 'string',
         'date' => 'date?',
         'amount' => 'integer',
@@ -1486,6 +1570,9 @@ function erp_api_receipt_schema()
             'over_allocated' => 'integer',
         )),
         'unallocated' => 'integer',
+        'held_deposit' => 'boolean',
+        'deposit_left' => 'integer',
+        'gives_back_receipt_id' => 'integer?',
         'cash_rounding' => 'integer',
         'created_at' => 'datetime?',
     );
@@ -1501,6 +1588,10 @@ function erp_api_receipts_list($params)
 
     if (isset($params['cash_account_id'])) {
         $where[] = "c.cash_account_id = '" . (int) $params['cash_account_id'] . "'";
+    }
+
+    if (isset($params['number'])) {
+        $where[] = erp_receipt_number_select('c') . " = '" . escape($params['number']) . "'";
     }
 
     if (isset($params['direction'])) {
@@ -1620,8 +1711,13 @@ function erp_api_receipts_create($params)
         'payment_method' => (string) ($params['payment_method'] ?? 'transfer'),
         'description' => mb_substr((string) ($params['description'] ?? ''), 0, 255),
         'invoice_id' => $invoice_id,
+        'held_deposit' => !empty($params['held_deposit']),
         'created_by' => $owner['id'],
     );
+
+    if (($refusal = erp_held_deposit_post_refusal($data)) !== '') {
+        api_fail_validation($refusal, 'held_deposit');
+    }
 
     if (isset($params['currency']) && (trim((string) $params['currency']) !== '')) {
         $data['currency'] = strtoupper(trim((string) $params['currency']));
@@ -1644,6 +1740,7 @@ function erp_api_receipts_create($params)
         'amount' => (int) $data['amount'],
         'date' => $data['doc_date'],
         'invoice_id' => ($invoice_id > 0) ? $invoice_id : null,
+        'held_deposit' => $data['held_deposit'],
     ));
 
     $posted = erp_post_receipt($data);
@@ -1733,15 +1830,23 @@ function erp_api_receipts_cancel($params)
    Tills
    --------------------------------------------------------------------------- */
 
-function erp_api_cash_account_present($row)
+// $country is the store's: it names the bank's local code.
+function erp_api_cash_account_present($row, $country)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bank_number.php');
+
     return array(
         'id' => (int) $row['id'],
         'name' => (string) $row['name'],
         'kind' => (string) $row['kind'],
         'currency' => (string) $row['currency'],
         'bank_name' => (string) $row['bank_name'],
-        'iban' => (string) $row['iban'],
+        // One column holds both: an account without an IBAN keeps its number there.
+        'iban' => (pg_bank_number_kind($row['iban']) === 'account') ? '' : (string) $row['iban'],
+        'account_number' => (pg_bank_number_kind($row['iban']) === 'account') ? (string) $row['iban'] : '',
+        'routing_code' => (string) ($row['routing_code'] ?? ''),
+        'routing_code_label' => pg_bank_country_rules($country)['code'],
+        'swift_code' => (string) ($row['swift_code'] ?? ''),
         'balance' => api_money($row['balance']),
         'is_active' => ((int) $row['is_active'] === 1),
     );
@@ -1757,6 +1862,10 @@ function erp_api_cash_account_schema()
         'currency' => 'string',
         'bank_name' => 'string',
         'iban' => 'string',
+        'account_number' => 'string',
+        'routing_code' => 'string',
+        'routing_code_label' => 'string',
+        'swift_code' => 'string',
         'balance' => 'integer',
         'is_active' => 'boolean',
     );
@@ -1777,7 +1886,7 @@ function erp_api_cash_accounts_list($params)
     $out = array();
 
     foreach ($rows as $row) {
-        $out[] = erp_api_cash_account_present($row);
+        $out[] = erp_api_cash_account_present($row, erp_default_country_code());
     }
 
     // A store has a handful of tills, never a page of them.
@@ -2038,6 +2147,7 @@ function erp_api_expense_category_present($row)
         'sort_order' => (int) $row['sort_order'],
         'active' => ((int) $row['is_active'] === 1),
         'tax_deductible' => !isset($row['tax_deductible']) || ((int) $row['tax_deductible'] === 1),
+        'on_behalf' => erp_on_behalf_marked($row),
     );
 }
 
@@ -2051,6 +2161,7 @@ function erp_api_expense_category_schema()
         'sort_order' => 'integer',
         'active' => 'boolean',
         'tax_deductible' => 'boolean',
+        'on_behalf' => 'boolean',
     );
 }
 
@@ -2120,6 +2231,7 @@ function erp_api_expense_present($row)
         'tax_base' => api_money($row['tax_base']),
         'total_base' => api_money($row['total_base']),
         'tax_deductible' => ((int) $row['tax_deductible'] === 1),
+        'on_behalf' => erp_on_behalf_marked($row),
         'status' => (string) $row['status'],
         'due_date' => erp_api_date($row['due_date']),
         'paid_date' => erp_api_date($row['paid_date']),
@@ -2166,6 +2278,7 @@ function erp_api_expense_schema()
         'tax_base' => 'integer',
         'total_base' => 'integer',
         'tax_deductible' => 'boolean',
+        'on_behalf' => 'boolean',
         'status' => 'string',
         'due_date' => 'date?',
         'paid_date' => 'date?',
@@ -2430,6 +2543,12 @@ function erp_api_expenses_create($params)
         'due_date' => isset($params['due_date']) ? erp_api_day($params['due_date']) : '',
     );
 
+    // Left out, the category decides (erp_on_behalf_expense()).
+    if (array_key_exists('on_behalf', $params)) {
+        erp_api_on_behalf_check($params['on_behalf'], 'erp_expenses', 'on_behalf');
+        $data['on_behalf'] = !empty($params['on_behalf']);
+    }
+
     if ($pay) {
         $data['pay'] = true;
         $data['cash_account_id'] = (int) $params['cash_account_id'];
@@ -2524,6 +2643,11 @@ function erp_api_expenses_update($params)
             : (($due > '0000-00-00') ? $due : ''),
     );
 
+    if ($sent('on_behalf')) {
+        erp_api_on_behalf_check($params['on_behalf'], 'erp_expenses', 'on_behalf');
+        $data['on_behalf'] = !empty($params['on_behalf']);
+    }
+
     $data['tax_only'] = $sent('tax_only') ? !empty($params['tax_only']) : erp_expense_tax_only($existing);
 
     if ($sent('amount') || $sent('includes_tax') || $sent('tax_rate') || $sent('tax_amount') || $sent('tax_only')) {
@@ -2555,7 +2679,7 @@ function erp_api_expenses_update($params)
 
     api_dry_run_stop('updated', 'erp_expense', array(
         'id' => (int) $existing['id'],
-        'changed' => array_values(array_filter(array('date', 'category_id', 'amount', 'includes_tax', 'tax_rate', 'tax_amount', 'tax_only', 'tax_deductible', 'supplier', 'supplier_tax_number', 'document_no', 'description', 'due_date', 'exchange_rate'), $sent)),
+        'changed' => array_values(array_filter(array('date', 'category_id', 'amount', 'includes_tax', 'tax_rate', 'tax_amount', 'tax_only', 'tax_deductible', 'on_behalf', 'supplier', 'supplier_tax_number', 'document_no', 'description', 'due_date', 'exchange_rate'), $sent)),
     ));
 
     $saved = erp_expense_save($data, $owner['id'], (int) $existing['id']);
@@ -2839,6 +2963,7 @@ function erp_api_quote_line_present($line, $position, $sku)
         'quantity' => (float) ($line['quantity'] ?? 0),
         'unit' => (string) ($line['unit_code'] ?? ''),
         'unit_price' => api_money($line['unit_price'] ?? 0),
+        'unit_price_exact' => erp_price_exact($line, 'unit_price'),
         'discount_rate' => (float) ($line['discount_rate'] ?? 0),
         'offer_id' => (int) ($line['offer_id'] ?? 0),
         'offer_discount_rate' => (float) ($line['offer_discount_rate'] ?? 0),
@@ -2851,6 +2976,7 @@ function erp_api_quote_line_present($line, $position, $sku)
         'withholding_code' => (string) ($line['withholding_code'] ?? ''),
         'withholding_amount' => api_money($line['withholding_amount'] ?? 0),
         'line_total' => api_money($line['line_total'] ?? 0),
+        'on_behalf' => erp_on_behalf_marked($line),
     );
 }
 
@@ -3037,6 +3163,7 @@ function erp_api_quote_schema()
             'quantity' => 'number',
             'unit' => 'string',
             'unit_price' => 'integer',
+            'unit_price_exact' => 'string',
             'discount_rate' => 'number',
             'offer_id' => 'integer',
             'offer_discount_rate' => 'number',
@@ -3049,6 +3176,7 @@ function erp_api_quote_schema()
             'withholding_code' => 'string',
             'withholding_amount' => 'integer',
             'line_total' => 'integer',
+            'on_behalf' => 'boolean',
         )),
         // A nested object cannot be nullable inline; a nullable reference can.
         'signature' => 'ErpQuoteSignature?',
@@ -3350,6 +3478,9 @@ function erp_api_stock_level_present($row)
         // Units at locations closed to sale: in neither quantity nor low.
         'closed_quantity' => (int) ($row['closed_quantity'] ?? 0),
         'minimum' => $minimum,
+        // A set's minimum is bought as its parts; a part says what they need.
+        'bundle' => ((string) ($row['bundle'] ?? '0') === '1'),
+        'minimum_for_bundles' => (int) ($row['set_minimum'] ?? 0),
         // The Minimum stock screen's rule: on sale and at or under a minimum.
         'low' => erp_stock_level_low($row),
     );
@@ -3366,6 +3497,8 @@ function erp_api_stock_level_schema()
         'quantity' => 'integer',
         'closed_quantity' => 'integer',
         'minimum' => 'integer',
+        'bundle' => 'boolean',
+        'minimum_for_bundles' => 'integer',
         'low' => 'boolean',
     );
 }
@@ -3389,7 +3522,7 @@ function erp_api_stock_levels($params)
     $from = "FROM products p LEFT JOIN erp_stock_minimums m ON m.product_id = p.id";
 
     $page = erp_api_page("SELECT p.id, p.name AS product_sku, p.short_description AS product_name,
-            p.inventory_quantity, p.enabled, COALESCE(m.min_quantity, 0) AS min_quantity " . $from,
+            p.inventory_quantity, p.enabled, " . erp_stock_minimum_columns_sql() . " " . $from,
         $where, '', 'p.id', $params, $from);
 
     $out = array();
@@ -3441,6 +3574,7 @@ function erp_api_stock_move_present($row)
         'direction' => (string) $row['direction'],
         'quantity' => (float) $row['quantity'],
         'unit_cost' => api_money($row['unit_cost']),
+        'unit_cost_exact' => erp_price_exact($row, 'unit_cost'),
         'cost_total' => api_money(pg_round_to_step((int) $row['cost_total'], erp_home_unit())),
         'stock_effect' => $effect,
         'stock_after' => ($effect === 'applied') ? (int) $row['stock_after'] : null,
@@ -3466,6 +3600,7 @@ function erp_api_stock_move_schema()
         'direction' => 'string',
         'quantity' => 'number',
         'unit_cost' => 'integer',
+        'unit_cost_exact' => 'string',
         'cost_total' => 'integer',
         'stock_effect' => 'string',
         'stock_after' => 'integer?',
@@ -3764,6 +3899,7 @@ function erp_api_aging_account_present($account)
         'oldest_days' => (int) $account['oldest_days'],
         'total' => api_money($account['total']),
         'unallocated' => api_money($account['unallocated']),
+        'held_deposit' => api_money($account['held_deposit']),
         'buckets' => erp_api_aging_buckets_present($account['buckets']),
     );
 }
@@ -3783,6 +3919,7 @@ function erp_api_aging_report_present($direction, $as_of, $folded)
         'count' => (int) $folded['totals']['count'],
         'total' => api_money($folded['totals']['total']),
         'unallocated' => api_money($folded['totals']['unallocated']),
+        'held_deposit' => api_money($folded['totals']['held_deposit']),
         'buckets' => erp_api_aging_buckets_present($folded['totals']['buckets']),
         'accounts' => array_values(array_map('erp_api_aging_account_present', $folded['accounts'])),
     );
@@ -3798,6 +3935,7 @@ function erp_api_aging_report_schema()
         'count' => 'integer',
         'total' => 'integer',
         'unallocated' => 'integer',
+        'held_deposit' => 'integer',
         'buckets' => erp_api_aging_buckets_schema(),
         'accounts' => array(array(
             'account_id' => 'integer',
@@ -3806,6 +3944,7 @@ function erp_api_aging_report_schema()
             'oldest_days' => 'integer',
             'total' => 'integer',
             'unallocated' => 'integer',
+            'held_deposit' => 'integer',
             'buckets' => erp_api_aging_buckets_schema(),
         )),
     );
@@ -3831,6 +3970,7 @@ function erp_api_vat_kind_schema()
         'net' => 'integer',
         'vat' => 'integer',
         'tax2' => 'integer',
+        'on_behalf_tax' => 'integer',
         'withholding' => 'integer',
         'total' => 'integer',
     );
@@ -3847,6 +3987,7 @@ function erp_api_vat_kind_present($figures)
         'net' => api_money($figures['net'] ?? 0),
         'vat' => api_money($figures['vat'] ?? 0),
         'tax2' => api_money($figures['tax2'] ?? 0),
+        'on_behalf_tax' => api_money($figures['on_behalf_tax'] ?? 0),
         'withholding' => api_money($figures['withholding'] ?? 0),
         'total' => api_money($figures['total'] ?? 0),
     );
@@ -3948,7 +4089,9 @@ function erp_api_vat_report_present($report)
             'expense' => erp_api_vat_kind_present($kinds['expense'] ?? array()),
         ),
         'rates' => array_values(array_map('erp_api_vat_rate_present', $report['rates'])),
+        'tax_names' => erp_vat_names_api($report['names']),
         'withholding' => array_values(array_map('erp_api_vat_withholding_present', $report['withholding'])),
+        'on_behalf' => array_values(array_map('erp_api_vat_rate_present', $report['on_behalf'])),
         'months' => array_values(array_map('erp_api_vat_month_present', array_keys($report['months']), array_values($report['months']))),
         'cancelled' => (int) $report['cancelled'],
         'uninvoiced_orders' => array(
@@ -3999,6 +4142,12 @@ function erp_api_vat_report_schema()
             'documents' => 'integer',
             'at_import' => 'boolean',
         )),
+        'tax_names' => array(array(
+            'name' => 'string?',
+            'rate' => 'number?',
+            'net' => 'integer',
+            'tax_amount' => 'integer',
+        )),
         'withholding' => array(array(
             'kind' => 'string',
             'code' => 'string',
@@ -4007,6 +4156,15 @@ function erp_api_vat_report_schema()
             'tax_amount' => 'integer',
             'amount' => 'integer',
             'documents' => 'integer',
+        )),
+        'on_behalf' => array(array(
+            'kind' => 'string',
+            'tax' => 'string',
+            'rate' => 'number',
+            'net' => 'integer',
+            'tax_amount' => 'integer',
+            'documents' => 'integer',
+            'at_import' => 'boolean',
         )),
         'months' => array(array(
             'month' => 'string',

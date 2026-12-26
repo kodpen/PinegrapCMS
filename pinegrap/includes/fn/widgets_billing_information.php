@@ -58,8 +58,8 @@ function pg_bi_address_fields()
 /**
  * The form's values when the page opens, as the classic page starts them:
  * the order's value, else the contact's; the referral source from the
- * order's code; tax number and office from the contact; the opt-in and the
- * tax exemption from the order; "update my contact" on unless the visitor
+ * order's code; tax number and office as pg_order_tax_pair() answers; the
+ * opt-in and the tax exemption from the order; "update my contact" on unless the visitor
  * turned it off before.
  *
  * @param array $order   orders row (billing_*, custom_field_*, po_number, opt_in, tax_exempt, referral_source_code)
@@ -73,9 +73,11 @@ function pg_bi_start_values($order, $contact, $update_contact_off, $tax_card = n
 {
     $order = is_array($order) ? $order : array();
     $contact = is_array($contact) ? $contact : array();
-    // A guest's number is kept only on the order's contact: drawn empty, the
-    // next submit would write the empty box over it.
-    $tax_from = $contact ? $contact : (is_array($tax_card) ? $tax_card : array());
+    // The number typed for this order, else the card's. A guest's card is the
+    // order's contact: drawn empty, the next submit would write the empty box
+    // over it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
+    $tax_from = pg_order_tax_pair($order, $contact ? $contact : $tax_card);
     $values = array();
     foreach (pg_bi_address_fields() as $name => $contact_col) {
         $order_col = ($name === 'referral_source') ? 'referral_source_code' : $name;
@@ -83,8 +85,8 @@ function pg_bi_start_values($order, $contact, $update_contact_off, $tax_card = n
         if ($own === '' && $contact_col !== '' && isset($contact[$contact_col])) $own = (string)$contact[$contact_col];
         $values[$name] = $own;
     }
-    $values['tax_number'] = isset($tax_from['tax_number']) ? (string)$tax_from['tax_number'] : '';
-    $values['tax_office'] = isset($tax_from['tax_office']) ? (string)$tax_from['tax_office'] : '';
+    $values['tax_number'] = $tax_from['tax_number'];
+    $values['tax_office'] = $tax_from['tax_office'];
     $values['opt_in'] = (!empty($order['opt_in']) && (string)$order['opt_in'] === '1') ? '1' : '';
     // Never ticked by a reverse charge VIES confirmed (pg_tax_exempt_box_start()).
     $values['tax_exempt'] = pg_tax_exempt_box_start($order);
@@ -300,8 +302,10 @@ function _render_system_widget_billing_information($tree_json, $widget_id, $cfg 
             $signed_in && (isset($_SESSION['software']['update_contact']) && $_SESSION['software']['update_contact'] === false), $tax_card);
         if ($values['billing_country'] === '') $values['billing_country'] = _pg_acct_default_country();
         $values['notes'] = (string)($order['notes'] ?? '');
-        // The SMS box starts ticked, as the e-mail box of a new order does.
-        $values['opt_in_sms'] = '1';
+        // Both start ticked on a new order, empty over the buyer's refusal.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_opt_in.php');
+        $values['opt_in'] = pg_marketing_box_value('email', $contact, $values['opt_in']);
+        $values['opt_in_sms'] = pg_marketing_box_value('sms', $contact, '1');
         if ($custom_form && $order_id > 0) {
             _pg_sa_prefill_custom_form($lf, "form_data.order_id = '" . $order_id . "' AND form_data.ship_to_id = '0' AND form_data.order_item_id = '0'");
         }

@@ -110,8 +110,9 @@
 }
 
 /* The Assistant tab's talk keeps the panel's own button colours
-   (pg_image_editor_assistant.js). */
-.pgie button:where(:not(.pgie-assist button)) {
+   (pg_image_editor_assistant.js), and so does the menu of its lines, which
+   stands here while the editor is full screen. */
+.pgie button:where(:not(.pgie-assist button, .pg-assistant-ctx button)) {
   font: inherit;
   color: inherit;
 }

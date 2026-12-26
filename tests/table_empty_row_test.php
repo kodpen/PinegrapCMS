@@ -35,8 +35,8 @@ function test_table_empty_row_box_is_as_wide_as_what_is_seen()
 
 function test_table_empty_row_is_what_the_erp_lists_use()
 {
-	$files = array('erp_audit.php' => 1, 'erp_bank_statements.php' => 1, 'erp_cheques.php' => 1, 'erp_expenses.php' => 1, 'erp_profit.php' => 2,
-		'erp_profitability.php' => 2, 'erp_purchase_orders.php' => 1, 'erp_stock.php' => 1, 'erp_stock_count.php' => 1, 'erp_vat_report.php' => 2);
+	$files = array('edit_erp_till.php' => 1, 'erp_audit.php' => 1, 'erp_bank_statement.php' => 1, 'erp_bank_statements.php' => 1, 'erp_cheques.php' => 1, 'erp_expenses.php' => 1, 'erp_profit.php' => 2,
+		'erp_profitability.php' => 2, 'erp_purchase_orders.php' => 1, 'erp_receipt.php' => 1, 'erp_stock.php' => 1, 'erp_stock_count.php' => 1, 'erp_vat_report.php' => 2);
 
 	foreach ($files as $file => $count) {
 		$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $file);
@@ -44,4 +44,12 @@ function test_table_empty_row_is_what_the_erp_lists_use()
 		pg_assert_same($count, substr_count($source, 'pg_table_empty_row('), $file);
 		pg_assert_same(0, preg_match('/<td colspan="[^>]*text-center/', $source), $file . ': no row of its own');
 	}
+}
+
+function test_table_empty_row_on_an_application_programme()
+{
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/edit_application_program.php');
+
+	pg_assert_same(2, substr_count($source, 'pg_table_empty_row('), 'Applications and Decisions');
+	pg_assert_same(0, preg_match('/<td colspan="[^>]*py-7/', $source), 'no row of its own');
 }

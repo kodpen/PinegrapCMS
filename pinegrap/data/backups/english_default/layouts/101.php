@@ -235,6 +235,9 @@
                                                 <?php if ($item['preorder_label']): ?>
                                                 <div class="preorder_label" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
                                                 <?php endif ?>
+                                                <?php if ($item['customer_quantity_label']): ?>
+                                                <div class="customer_quantity_label"><?=h($item['customer_quantity_label'])?></div>
+                                                <?php endif ?>
 
                                                 <?php if ($item['calendar_event']): ?>
                                                     <p>
@@ -621,6 +624,10 @@
                         <?php if ($paypal_express_checkout): ?>
                             data-paypal-label="Continue to PayPal"
                         <?php endif ?>
+
+                        <?php if ($pay_with_iyzico): ?>
+                            data-iyzico-label="Continue to iyzico"
+                        <?php endif ?>
                     >
                         <?=h($purchase_now_button_label)?>
                     </button>
@@ -822,6 +829,9 @@
                                                 <?php endif ?>
                                                 <?php if ($item['preorder_label']): ?>
                                                 <div class="preorder_label" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
+                                                <?php endif ?>
+                                                <?php if ($item['customer_quantity_label']): ?>
+                                                <div class="customer_quantity_label"><?=h($item['customer_quantity_label'])?></div>
                                                 <?php endif ?>
 
                                                 <?php if ($item['calendar_event']): ?>
@@ -1435,6 +1445,10 @@
 
                     <?php if ($paypal_express_checkout): ?>
                         data-paypal-label="Continue to PayPal"
+                    <?php endif ?>
+
+                    <?php if ($pay_with_iyzico): ?>
+                        data-iyzico-label="Continue to iyzico"
                     <?php endif ?>
                 >
                     <?=h($purchase_now_button_label)?>

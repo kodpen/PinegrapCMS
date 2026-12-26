@@ -10,12 +10,15 @@ description: Last day of an order's right of withdrawal: latest delivery's windo
 - Never in the receipt e-mail: it leaves before anything ships, so it would only carry a guess.
 
 ## How is the date worked out?
-- `pg_legal_withdrawal_of_order()` reads the order's recipients that have goods (`ship_tos` with `order_items`) and takes each one's `pg_return_delivery_state()['window']`, the same window the returns flow shows: 14 days from delivery. The delivery is known once every parcel has `shipping_tracking_numbers.delivered_at`; otherwise it is estimated as the latest of ship date + 3 days, the expected delivery date and the latest parcel that arrived.
+- `pg_legal_withdrawal_of_order()` reads the order's recipients that have goods (`ship_tos` with `order_items`) and takes each one's `pg_return_delivery_state()['window']`, the same window the returns flow shows: 14 days from delivery. The delivery is known by `ship_tos.delivered_told_at` (`order-sent-in-parts.md`), without it once every parcel has `delivered_at`; otherwise it is estimated as the latest of ship date + 3 days, the expected delivery date and the latest parcel that arrived.
 - An address that got a part and waits for the rest is estimated from today at the earliest (`order-sent-in-parts.md`).
 - Of that window it reads `legal_deadline`: the legal period of the shop's country, never the shop's own longer one ([[shop-return-period]]).
 - With none of those known it is the day the latest parcel was sent + 3 days (`shipping-method-no-days-no-estimate.md`). Downloads or services alone, and cancelled orders, give no date.
 - `pg_legal_withdrawal_deadline()` (pure, tested) takes the latest deadline: for goods of one order delivered separately the period runs from the last delivery. It is an estimate when any delivery is estimated, because that one may still arrive later.
 - A recipient with no known or planned date (`0000-00-00`) and no parcel sent makes the whole order dateless: an earlier date from the other deliveries could cut the customer's period short.
+
+- An order none of whose goods has the right by today's marks gives no date ([[product-withdrawal-mark]]).
+- The online withdrawal reads the same date for goods that are sent ([[order-withdrawals]]): never work it out a second time. There an estimate that has passed closes nothing.
 
 ## Why the latest date, and not one per delivery?
 - The returns form works per delivery (a return names one recipient), but the right of withdrawal belongs to the order, and the regulation runs it from the last delivery for one order's separately delivered goods. One date keeps the card short.

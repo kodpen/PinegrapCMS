@@ -51,9 +51,10 @@ function pg_panel_audience_refresh($request, $action)
         respond(array('status' => 'error', 'message' => lang('This contact group is not filled by rules, or it could not be refreshed.')));
     }
 
-    $count = db_value("SELECT COUNT(*) FROM contacts_contact_groups_xref WHERE contact_group_id = '" . $group_id . "'");
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_list.php');
+    $counts = pg_contact_group_counts(array($group_id));
 
-    return pg_audience_refresh_answer($run, $count);
+    return pg_audience_refresh_answer($run, $counts[$group_id]);
 }
 
 function pg_panel_audience_count($request, $action)

@@ -133,7 +133,8 @@ function test_workspace_assistant_talk_the_gates_by_kind()
 	pg_assert_contains('api_current_app()', $can_read, 'an application\'s key reads none');
 	pg_assert_contains('ws_talk_api_reach()', $can_read, 'the person\'s own session only in a route that opened the reads');
 	pg_assert_contains('ws_user_may_use_assistants($me)', $can_read, 'May use assistants');
-	pg_assert_contains("ws_talk_assistant_on((string) (\$channel['assistant'] ?? ''))", $can_read, 'the assistant switched on');
+	pg_assert_contains("(ws_talk_model_id(\$assistant) > 0) || ws_talk_assistant_on(\$assistant)", $can_read, 'the assistant switched on; a model assistant\'s talk stays readable');
+	pg_assert_contains("ws_talk_assistant_on((string) (\$channel['assistant'] ?? ''))", pg_test_function_source('ws_talk_can_post'), 'nobody writes to one that cannot be asked');
 	pg_assert_contains("((int) (\$channel['created_by'] ?? 0) === \$me) && (bool) ws_channel_membership((int) \$channel['id'], \$me)", $can_read, 'its person, as its member');
 	pg_assert_false(ws_talk_assistant_on('model_3'), 'no switch for another tag');
 }

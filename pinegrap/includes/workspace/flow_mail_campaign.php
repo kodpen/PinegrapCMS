@@ -310,6 +310,7 @@ function ws_flow_mail_campaign_action($action, $config, $owner, $run, $values, $
     $action['sender'] = ws_flow_mail_sender_normalize($config);
     $action['fields'] = ws_flow_mail_fields(is_array($values[WS_STEP_TRIGGER] ?? null) ? $values[WS_STEP_TRIGGER] : array(), $contact);
     $action['data'] = ((int) ($action['page_id'] ?? 0) > 0) ? ws_flow_mail_record($owner, $run) : array();
+    $action += array_intersect_key((array) $person, array('language' => true));
 
     return $action;
 }
@@ -815,7 +816,7 @@ function ws_flow_mail_group_do($owner, $action, $config, $values, $context = arr
 
     return array(
         'ok'   => true,
-        'text' => lang(array('string' => 'A campaign to {var:1} people was made: “{var:2}”.', 'vars' => array(count($picked['recipients']), (string) $campaign['subject']))),
+        'text' => ((count($picked['recipients']) === 1) ? lang(array('string' => 'A campaign to 1 person was made: “{var:1}”.', 'vars' => (string) $campaign['subject'])) : lang(array('string' => 'A campaign to {var:1} people was made: “{var:2}”.', 'vars' => array(count($picked['recipients']), (string) $campaign['subject'])))),
         'data' => array('sent' => count($picked['recipients'])),
     );
 }
@@ -922,7 +923,7 @@ function ws_flow_mail_group_try_said($picked)
     $count = count((array) ($picked['recipients'] ?? array()));
 
     return ($count > 0)
-        ? lang(array('string' => 'The run would make a campaign to {var:1} people.', 'vars' => $count))
+        ? (($count === 1) ? lang('The run would make a campaign to 1 person.') : lang(array('string' => 'The run would make a campaign to {var:1} people.', 'vars' => $count)))
         : lang('Nobody in the contact group may get this e-mail: the run would send none.');
 }
 

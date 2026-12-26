@@ -320,6 +320,8 @@ function get_order_preview_content($properties) {
 
                 // preorder_label: "Pre-order, ships from <date>", '' when none runs.
                 $order_items = pg_preorder_label_rows($order_items, 'product_id');
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_screens.php');
+                $customer_quantity_labels = $customer_quantity_labels ?? pg_customer_quantity_line_labels($order_id);
 
                 // loop through order items
                 foreach ($order_items as $order_item) {
@@ -384,6 +386,7 @@ function get_order_preview_content($properties) {
                     }
                     
                     $output_description .= pg_preorder_note_html($order_item['preorder_label']);
+                    $output_description .= pg_customer_quantity_note_html($customer_quantity_labels[(int) $order_item['id']] ?? '');
 
                     // if calendars is enabled and this order item is for a calendar event reservation, then add calendar event name and date and time range to description
                     if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
@@ -1314,6 +1317,7 @@ function get_order_preview_content($properties) {
         
         // If gift cards are enabled and there is at least one applied gift card, then output them.
         if ((ECOMMERCE_GIFT_CARD == true) && (count($applied_gift_cards) > 0)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
             $output_applied_gift_cards =
                 '<div class="applied_gift_cards" style="margin-bottom: 1em">
                     <div class="heading">' . h(pg_credit_applied_heading(pg_credit_applied_cards((int) $order_id))) . '</div>
@@ -1354,7 +1358,7 @@ function get_order_preview_content($properties) {
         }
         
         // if PayPal Express Checkout payment method is active, then prepare PayPal Express Checkout submit button label
-        if (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == true) {
+        if (pg_payment_builtin_offered('PayPal Express Checkout')) {
             $paypal_express_checkout_submit_button_label = lang('Continue to PayPal');
         }
         
@@ -1389,6 +1393,7 @@ function get_order_preview_content($properties) {
         // credit limit; submit_order.php weighs the order against it and refuses it
         // for a recurring line.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_on_account.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_page_methods.php');
         $on_account_option = pg_checkout_on_account_choice(pg_erp_open_account_option(), $recurring_transaction == TRUE, null);
 
         // if a non-recurring or recurring transaction is required and at least one payment method will be outputted,
@@ -1401,7 +1406,7 @@ function get_order_preview_content($properties) {
             &&
             (
                 ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && ((ECOMMERCE_AMERICAN_EXPRESS == true) || (ECOMMERCE_DINERS_CLUB == true) || (ECOMMERCE_DISCOVER_CARD == true) || (ECOMMERCE_MASTERCARD == true) || (ECOMMERCE_VISA == true)))
-                || ((ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == TRUE) && ($recurring_transaction == FALSE))
+                || pg_checkout_preview_redirect_open($recurring_transaction == TRUE, true)
                 || ($payment_driver_methods !== array())
                 ||
                 $offline_payment_offered
@@ -1415,12 +1420,12 @@ function get_order_preview_content($properties) {
             }
             
             // if the PayPal Express Checkout payment method is on and a recurring transaction is not required, then remember that the payment method should be shown
-            if ((ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == TRUE) && ($recurring_transaction == FALSE) && pg_payment_method_takes_order('PayPal Express Checkout')) {
+            if (pg_payment_builtin_offered('PayPal Express Checkout') && ($recurring_transaction == FALSE) && pg_payment_method_takes_order('PayPal Express Checkout')) {
                 $show_paypal_express_checkout_payment_method = TRUE;
             }
 
             // if Pay with Iyzico is on and a recurring transaction is not required, then remember that the payment method should be shown
-            if ((ECOMMERCE_PAY_WITH_IYZICO == TRUE) && ($recurring_transaction == FALSE) && pg_payment_method_takes_order('Pay With Iyzico')) {
+            if (pg_payment_builtin_offered('Pay With Iyzico') && ($recurring_transaction == FALSE) && pg_payment_method_takes_order('Pay With Iyzico')) {
                 $show_pay_with_iyzico_payment_method = TRUE;
             }
             
@@ -1685,7 +1690,7 @@ function get_order_preview_content($properties) {
                     $pay_with_iyzico_checked = '';
                 }
 
-                $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>'payment_method_pay_with_iyzico', 'value'=>'Pay With Iyzico', 'checked'=>$pay_with_iyzico_checked, 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="payment_method_pay_with_iyzico"> <img src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/iyzico.png" width="80" height="26" border="0" alt="' . h(lang('Pay with iyzico')) . '" onclick="document.getElementById(\'payment_method_pay_with_iyzico\').checked = true;"></label></div>';
+                $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>'payment_method_pay_with_iyzico', 'value'=>'Pay With Iyzico', 'checked'=>$pay_with_iyzico_checked, 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="payment_method_pay_with_iyzico"> <img src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/iyzico.png" width="176" height="26" border="0" alt="' . h(lang('Pay with iyzico')) . '" onclick="document.getElementById(\'payment_method_pay_with_iyzico\').checked = true;"></label></div>';
             }
 
             // A redirect driver's method: its own radio, selected when it is the only method.
@@ -1764,33 +1769,16 @@ function get_order_preview_content($properties) {
             $output_multicurrency_disclaimer = '<div style="margin-bottom: 15px">' . lang(array('string' => '*This amount is based on our current currency exchange rate to {var:1} and may differ from the exact charges (displayed above in {var:1}).', 'vars' => h($base_currency_name))) . '</div>';
         }
         
-        // if the total is greater than 0 and there is not an active payment method, then prepare error and do not show purchase now button
-        if (
-            ($grand_total > 0)
-            &&
-            (
-                (ECOMMERCE_GIFT_CARD == FALSE)
-                && (ECOMMERCE_CREDIT_DEBIT_CARD == FALSE)
-                && ($payment_driver_methods === array())
-                && ($on_account_option === null)
-                &&
-                (
-                    (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == FALSE)
-                    ||
-                    (
-                        (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == TRUE)
-                        && ($recurring_transaction == TRUE)
-                    )
-                )
-                &&
-                !$offline_payment_offered
-            )
-        ) {
+        // if the order asks for a payment method and none is left, then prepare error and do not show purchase now button
+        if (pg_checkout_no_method_left(($nonrecurring_transaction == TRUE) || ($recurring_transaction == TRUE), array(
+            $show_credit_debit_card_payment_method, $show_paypal_express_checkout_payment_method, $show_pay_with_iyzico_payment_method,
+            $payment_driver_methods, $offline_payment_offered, $on_account_option,
+        ))) {
             $form->mark_error('payment_method', lang('Sorry, this order may not be submitted, because there is not an available payment method. Please contact the administrator of this website.'));
             
             $output_purchase_now_button = '';
             
-        // else the total is 0 or there is an active payment method, so prepare to output purchase now button
+        // else no method is asked or there is one, so prepare to output purchase now button
         } else {
 
             $paypal_label = '';
@@ -2209,8 +2197,12 @@ function get_order_preview_content($properties) {
 
                 // preorder_label: "Pre-order, ships from <date>", '' when none runs.
                 $recipient['items'] = pg_preorder_label_rows($recipient['items'], 'product_id');
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_screens.php');
+                $customer_quantity_labels = $customer_quantity_labels ?? pg_customer_quantity_line_labels($order_id);
 
                 foreach ($recipient['items'] as $item_key => $item) {
+
+                    $item['customer_quantity_label'] = $customer_quantity_labels[(int) $item['id']] ?? '';
 
                     $item['amount'] = $item['price'] * $item['quantity'];
 
@@ -2765,7 +2757,11 @@ function get_order_preview_content($properties) {
             // "Put it on my account" (ERP), when the layout that draws the page prints it.
             // The order preview widget, which reads these values, adds it itself.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_on_account.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_page_methods.php');
             $on_account = $layout_data_only ? null : pg_checkout_on_account_for_layout($page_id, $recurring_transaction == TRUE);
+
+            // The Order Preview widget draws the method itself.
+            $iyzico_drawn = $layout_data_only || pg_checkout_page_draws_iyzico($page_id);
 
             // if a non-recurring or recurring transaction is required and at least one payment method will be outputted,
             // then the payment information should be outputted, so prepare to output it
@@ -2777,7 +2773,7 @@ function get_order_preview_content($properties) {
                 &&
                 (
                     ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && ((ECOMMERCE_AMERICAN_EXPRESS == true) || (ECOMMERCE_DINERS_CLUB == true) || (ECOMMERCE_DISCOVER_CARD == true) || (ECOMMERCE_MASTERCARD == true) || (ECOMMERCE_VISA == true)))
-                    || ((ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == TRUE) && ($recurring_transaction == FALSE))
+                    || pg_checkout_preview_redirect_open($recurring_transaction == TRUE, $iyzico_drawn)
                     || (pg_payment_checkout_driver_methods($recurring_transaction == TRUE) !== array())
                     ||
                     $offline_payment_offered
@@ -2800,14 +2796,14 @@ function get_order_preview_content($properties) {
                 // If the PayPal Express Checkout payment method is on
                 // and a recurring transaction is not required,
                 // then remember that the payment method should be shown
-                if (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT and !$recurring_transaction and pg_payment_method_takes_order('PayPal Express Checkout')) {
+                if (pg_payment_builtin_offered('PayPal Express Checkout') and !$recurring_transaction and pg_payment_method_takes_order('PayPal Express Checkout')) {
                     $paypal_express_checkout = true;
                     $number_of_payment_methods++;
                 }
 
                 // If Pay with Iyzico is on and a recurring transaction is not required,
                 // then remember that the payment method should be shown
-                if (ECOMMERCE_PAY_WITH_IYZICO and !$recurring_transaction and pg_payment_method_takes_order('Pay With Iyzico')) {
+                if (pg_payment_builtin_offered('Pay With Iyzico') and !$recurring_transaction and pg_payment_method_takes_order('Pay With Iyzico')) {
                     $pay_with_iyzico = true;
                     $number_of_payment_methods++;
                 }
@@ -3109,31 +3105,13 @@ function get_order_preview_content($properties) {
                 $form->set('terms', 'required', true);
             }
 
-            // if the total is greater than 0 and there is not an active payment method, then prepare error and do not show purchase now button
-            if (
-                ($total > 0)
-                &&
-                (
-                    (ECOMMERCE_GIFT_CARD == FALSE)
-                    && (ECOMMERCE_CREDIT_DEBIT_CARD == FALSE)
-                    && ($payment_driver_methods === array())
-                    && ($on_account === null)
-                    &&
-                    (
-                        (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == FALSE)
-                        ||
-                        (
-                            (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == TRUE)
-                            && ($recurring_transaction == TRUE)
-                        )
-                    )
-                    &&
-                    !$offline_payment_offered
-                )
-            ) {
+            // if the order asks for a payment method and none is left, then prepare error and do not show purchase now button
+            if (pg_checkout_no_method_left(($nonrecurring_transaction == TRUE) || ($recurring_transaction == TRUE), array(
+                $credit_debit_card, $paypal_express_checkout, $pay_with_iyzico, $payment_driver_methods, $offline_payment, $on_account,
+            ))) {
                 $form->mark_error('payment_method', lang('Sorry, this order may not be submitted, because there is not an available payment method. Please contact the administrator of this website.'));
                 
-            // else the total is 0 or there is an active payment method, so prepare to output purchase now button
+            // else no method is asked or there is one, so prepare to output purchase now button
             } else {
                 $purchase_now_button = true;
             }

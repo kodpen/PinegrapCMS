@@ -18,7 +18,7 @@ description: The "Other" field of a poll or an agent question: Enter sends, Shif
 - Answers written before are one line and read as they did.
 
 ## Who shows the breaks, and who one line?
-- Breaks: the opened answer line, the question's answered box, the voters' words under the "Other" row, the voter's own field, the API (`voters[].text`, `my_text`, `answer`) and what the asking agent is told.
+- Breaks: the opened answer line, the question's answered box, the voters' words under the "Other" row (`words` of an anonymous poll too), the voter's own field, the API (`voters[].text`, `my_text`, `answer`) and what the asking agent is told.
 - One line: the closed answer line and its stored words, the decision line of the memory index, the channel export.
 
 Related: docs/memory/workspace/poll-option-parts.md, docs/memory/workspace/poll-box.md, docs/memory/workspace/poll-agent-question-box.md, docs/memory/workspace/agent-question-stack-cards.md

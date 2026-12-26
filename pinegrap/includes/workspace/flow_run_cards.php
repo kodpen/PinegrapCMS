@@ -337,7 +337,7 @@ function ws_flow_run_cards_map($viewer, $ids)
         }
     }
 
-    $results = ws_flow_runs_results($runs);
+    $results = ws_flow_runs_results($viewer, $runs);
     $numbers = ws_flow_version_numbers($runs);
     $failed = ws_flow_run_cards_failed_boxes($runs);
     $out = array();

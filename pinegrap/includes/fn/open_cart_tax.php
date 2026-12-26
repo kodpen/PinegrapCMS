@@ -33,7 +33,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *
  * @param bool  $tax_on    the Tax switch as saved
  * @param bool  $exempt_on the Allow tax-exempt switch as saved
- * @param array $columns   tax_rate, tax_country (order_items) and vat_id
+ * @param array $columns   tax_rate, tax_country, tax_reason (order_items) and vat_id
  *                         (orders) => whether the database has them
  * @param int   $now       unix time
  * @return array
@@ -53,9 +53,10 @@ function pg_open_cart_tax_statements($tax_on, $exempt_on, array $columns, $now)
             SET order_items.tax_total = 0,
                 order_items.tax = 0" . (!empty($columns['tax_rate']) ? ",
                 order_items.tax_rate = 0" : '') . (!empty($columns['tax_country']) ? ",
-                order_items.tax_country = ''" : '') . "
+                order_items.tax_country = ''" : '') . (!empty($columns['tax_reason']) ? ",
+                order_items.tax_reason = ''" : '') . "
             WHERE " . $open . "
-                AND ((order_items.tax_total <> 0) OR (order_items.tax <> 0))",
+                AND ((order_items.tax_total <> 0) OR (order_items.tax <> 0)" . (!empty($columns['tax_reason']) ? " OR (order_items.tax_reason <> '')" : '') . ")",
             $params,
         );
     }
@@ -87,6 +88,7 @@ function pg_open_cart_tax_clear($tax_on, $exempt_on)
     $columns = array(
         'tax_rate'    => pg_schema_has('order_items', 'tax_rate'),
         'tax_country' => pg_schema_has('order_items', 'tax_country'),
+        'tax_reason'  => pg_schema_has('order_items', 'tax_reason'),
         'vat_id'      => pg_schema_has('orders', 'vat_id'),
     );
     $done = true;

@@ -199,6 +199,9 @@ function pg_product_attribute_option_styles()
         . '.pg-attr-color .pg-attr-name,.pg-attr-swatch .pg-attr-name,.pg-attr-why{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}'
         . '.pg-attr-input:checked+.pg-attr-option{outline-width:2px}'
         . '.pg-attr-input:focus-visible+.pg-attr-option{outline-width:2px;box-shadow:0 0 0 7px color-mix(in srgb,currentColor 35%,transparent)}'
+        . 'a.pg-attr-option{color:inherit;text-decoration:none}'
+        . '.pg-attr-option[aria-checked=true]{outline-width:2px}'
+        . 'a.pg-attr-option:focus-visible{outline-width:2px;box-shadow:0 0 0 7px color-mix(in srgb,currentColor 35%,transparent)}'
         . '.pg-attr-option.pg-attr-closed{cursor:not-allowed}'
         . '.pg-attr-closed .pg-attr-mark{opacity:.4}'
         . '.pg-attr-button.pg-attr-closed .pg-attr-name{opacity:.65}'
@@ -211,9 +214,11 @@ function pg_product_attribute_option_styles()
 /**
  * What the designer's canvas draws its sample choice with: the pressed kinds
  * the shop's choices have, and the styles. Empty in a shop whose choices are
- * all lists, where the canvas draws lists as the page does.
+ * all lists, where the canvas draws lists as the page does. The filters are
+ * the kinds the Catalog List filters by a range or a tick.
  *
- * @return array kinds (PG_ATTRIBUTE_KIND_… => true) and styles, or none
+ * @return array kinds (PG_ATTRIBUTE_KIND_… => true) and styles, filters (the
+ *               same) and filter_styles, or none
  */
 function pg_product_attribute_canvas_sample()
 {
@@ -225,5 +230,10 @@ function pg_product_attribute_canvas_sample()
         }
     }
 
-    return $kinds ? array('kinds' => $kinds, 'styles' => pg_product_attribute_option_styles()) : array();
+    $sample = $kinds ? array('kinds' => $kinds, 'styles' => pg_product_attribute_option_styles()) : array();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_list_range.php');
+    $filters = array_fill_keys(pg_catalog_range_kinds(), true);
+
+    return $sample + ($filters ? array('filters' => $filters, 'filter_styles' => pg_catalog_range_styles()) : array());
 }

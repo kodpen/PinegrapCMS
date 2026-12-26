@@ -293,6 +293,13 @@ function test_workspace_flow_loops_size_warning()
 	pg_assert_same(50, ws_flow_loop_items_most(array('mode' => 'count', 'count' => '{{node.webhook_1.body}}')), 'a value: the cap');
 	pg_assert_same(50, ws_flow_loop_items_most(array('mode' => 'count', 'count' => '80')), 'never past the cap');
 	pg_assert_same(50, ws_flow_loop_items_most(array('mode' => 'list', 'count' => '5')), 'a list: the cap');
+
+	// The rows a Read rows box listed are no more than its limit.
+	$read = array('read' => array('kind' => 'rows_get', 'config' => array('limit' => 5)), 'other' => array('kind' => 'webhook', 'config' => array('limit' => 5)));
+	pg_assert_same(5, ws_flow_loop_items_most(array('mode' => 'list', 'list' => '{{node.read.rows}}'), $read));
+	pg_assert_same(50, ws_flow_loop_items_most(array('mode' => 'list', 'list' => '{{node.read.rows}}', 'path' => 'x'), $read), 'a list inside the rows');
+	pg_assert_same(50, ws_flow_loop_items_most(array('mode' => 'list', 'list' => '{{node.other.rows}}'), $read), 'another box');
+	pg_assert_same(50, ws_flow_loop_items_most(array('mode' => 'list', 'list' => '{{node.gone.rows}}'), $read), 'no such box');
 	pg_assert_same(array(), $warnings($repeat('5')), 'five rounds of 9 boxes');
 	$found = $warnings($repeat('40'));
 	pg_assert_same(1, count($found), 'forty rounds of 9 boxes');

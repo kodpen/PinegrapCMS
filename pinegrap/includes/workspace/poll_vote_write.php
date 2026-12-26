@@ -86,17 +86,21 @@ function ws_poll_vote_write($poll_id, $user_id, $guest_id, array $chosen, $other
         return array('ok' => false, 'error' => lang('Your vote could not be saved. Please try again.'), 'field' => '');
     }
 
-    $late = $settled ? '' : ws_poll_vote_late(db_item("SELECT * FROM ws_polls WHERE id = '" . $poll_id . "'"), time());
+    $poll = $settled ? null : db_item("SELECT * FROM ws_polls WHERE id = '" . $poll_id . "'");
+    $late = $settled ? '' : ws_poll_vote_late($poll, time());
 
     if ($late === '') {
         // Tables from before guests could vote have no guest_id.
         $guest = ($guest_id > 0) || (function_exists('ws_guest_votes_ready') && ws_guest_votes_ready());
 
+        // The moment is kept before the vote is written (poll_anonymous.php).
+        $time = (is_array($poll) && ((int) ($poll['anonymous'] ?? 0) === 1)) ? ws_poll_vote_time(time(), ws_poll_words_since()) : time();
+
         db("DELETE FROM ws_poll_votes WHERE poll_id = '" . $poll_id . "' AND user_id = '" . $user_id . "'" . ($guest ? " AND guest_id = '" . $guest_id . "'" : ''));
 
         foreach ($chosen as $option_id) {
             db("INSERT IGNORE INTO ws_poll_votes SET poll_id = '" . $poll_id . "', option_id = '" . (int) $option_id . "', user_id = '" . $user_id . "'" . ($guest ? ", guest_id = '" . $guest_id . "'" : '') . ",
-                created_at = '" . time() . "'" . ((((int) $other_id > 0) && ((int) $option_id === (int) $other_id)) ? ", other_text = '" . e($text) . "'" : ''));
+                created_at = '" . (int) $time . "'" . ((((int) $other_id > 0) && ((int) $option_id === (int) $other_id)) ? ", other_text = '" . e($text) . "'" : ''));
         }
     }
 

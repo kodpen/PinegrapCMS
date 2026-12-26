@@ -4,8 +4,9 @@
  *
  * Workspace: a person's talks with the assistants as the Workspace shows
  * them. The list's group "Assistants" below "Direct messages" (one row for
- * each assistant the person may ask, with its picture, name, the last
- * line's time and an unread dot), the address workspace.php?assistant=<tag>
+ * each assistant the person may ask, and for each old talk whose model
+ * assistant can be asked no more, with its picture, name, the last line's
+ * time and an unread dot), the address workspace.php?assistant=<tag>
  * that opens a talk in the conversation's place, the talk's lines read up
  * to the newest when a screen shows them, and a search hit's mark.
  *
@@ -21,8 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * The assistants this person may ask, in the list's order (Pinegrap AI,
- * then Claude): known, switched on with their application, while the
- * schema knows talks and "May use assistants" is theirs. Empty otherwise.
+ * then Claude, then the model assistants): known, switched on with their
+ * application, while the schema knows talks and "May use assistants" is theirs. Empty otherwise.
  *
  * @param array $viewer ws_viewer()
  * @return array[] key, name, avatar
@@ -96,6 +97,32 @@ function ws_talk_side_talks($viewer)
 }
 
 /**
+ * The old talks to read: those of a model assistant that was removed,
+ * switched off or whose test no longer holds, while they hold a line. They
+ * take no new one (ws_talk_can_post()).
+ *
+ * @param array   $viewer ws_viewer()
+ * @param array[] $talks  ws_talk_side_talks()
+ * @return array[] key, name, avatar
+ */
+function ws_talk_side_closed($viewer, $talks)
+{
+    if (empty($viewer['member']) || !ws_user_may_use_assistants((int) ($viewer['id'] ?? 0))) {
+        return array();
+    }
+
+    $out = array();
+
+    foreach ((array) $talks as $key => $talk) {
+        if (($talk['last_message_id'] > 0) && (ws_talk_model_id($key) > 0) && !ws_talk_assistant_on($key)) {
+            $out[] = array('key' => (string) $key, 'name' => ws_talk_assistant_name($key), 'avatar' => ws_agent_avatar_url(array()));
+        }
+    }
+
+    return $out;
+}
+
+/**
  * The words of a row's time: the hour today, else the day line's words
  * ("Yesterday", a day). '' for a talk with no line. Pure but for lang().
  *
@@ -127,7 +154,7 @@ function ws_talk_side_time($timestamp, $now)
  * @param array[] $assistants ws_talk_side_assistants()
  * @param array   $talks      ws_talk_side_talks()
  * @param int     $now
- * @return array|null rows (key, name, avatar, unread, time), url
+ * @return array|null rows (key, name, avatar, channel: the talk's id, unread, time)
  */
 function ws_talk_side($assistants, $talks, $now)
 {
@@ -142,11 +169,12 @@ function ws_talk_side($assistants, $talks, $now)
         $has_line = $talk && ($talk['last_message_id'] > 0);
 
         $rows[] = array(
-            'key'    => (string) $assistant['key'],
-            'name'   => (string) $assistant['name'],
-            'avatar' => (string) $assistant['avatar'],
-            'unread' => $has_line && ($talk['unread'] > 0),
-            'time'   => $has_line ? ws_talk_side_time($talk['last_message_at'], $now) : '',
+            'key'     => (string) $assistant['key'],
+            'name'    => (string) $assistant['name'],
+            'avatar'  => (string) $assistant['avatar'],
+            'channel' => $talk ? (int) $talk['id'] : 0,
+            'unread'  => $has_line && ($talk['unread'] > 0),
+            'time'    => $has_line ? ws_talk_side_time($talk['last_message_at'], $now) : '',
         );
     }
 
@@ -161,16 +189,22 @@ function ws_talk_side($assistants, $talks, $now)
  */
 function ws_talk_side_for($viewer)
 {
-    $assistants = ws_talk_side_assistants($viewer);
+    if (empty($viewer['member']) || !ws_talk_ready() || !ws_user_may_use_assistants((int) ($viewer['id'] ?? 0))) {
+        return null;
+    }
 
-    return $assistants ? ws_talk_side($assistants, ws_talk_side_talks($viewer), time()) : null;
+    $talks = ws_talk_side_talks($viewer);
+
+    return ws_talk_side(array_merge(ws_talk_side_assistants($viewer), ws_talk_side_closed($viewer, $talks)), $talks, time());
 }
 
 /**
  * The assistant workspace.php?assistant=<tag> asks for, when this person
  * may ask it; '' otherwise, and the screen opens as it would without it.
  * An empty or unknown tag takes the first assistant of the list, so the top
- * bar's button needs no choice. Pure.
+ * bar's button needs no choice. A model assistant that is not in the list is
+ * given back: the person's old talk with it opens to read, or the first
+ * assistant's when there is none (pg_assistant_talk_open()). Pure.
  *
  * @param array   $query      $_GET
  * @param array[] $assistants ws_talk_side_assistants()
@@ -190,12 +224,12 @@ function ws_talk_side_asked($query, $assistants)
         }
     }
 
-    return (string) $assistants[0]['key'];
+    return (ws_talk_model_id($asked) > 0) ? $asked : (string) $assistants[0]['key'];
 }
 
 /**
  * The person has read their talk up to its newest line: a screen that
- * shows the talk (the panel's Assistant, the Workspace) read it. The unread
+ * shows the talk (the panel's Assistant column) read it. The unread
  * dot goes.
  *
  * @param array $viewer  ws_viewer()
@@ -229,20 +263,18 @@ function ws_talk_side_search_hit($hit, $channel)
 }
 
 /**
- * The words of the talk in the Workspace's channel view (workspace.js); the
- * talk's own parts bring theirs from assistant_talk_open.
+ * The words of the talks in the Workspace's screen (workspace.js); the talk
+ * itself, in the Assistant column, brings its own from assistant_talk_open.
  *
  * @return array key => text
  */
 function ws_talk_side_js_strings()
 {
     return array(
-        'as_title'   => lang('Assistants'),
-        'as_private' => lang('Only you see this'),
-        'as_new'     => lang('New conversation'),
+        'as_title' => lang('Assistants'),
         // A record dragged into a writing box, and a row menu's way to the
         // talk with the record's tag (assets/js/workspace_ref_drag.js).
-        'as_ask'     => lang('Ask the assistant'),
-        'as_drop'    => lang('Drop to talk about it'),
+        'as_ask'   => lang('Ask the assistant'),
+        'as_drop'  => lang('Drop to talk about it'),
     );
 }

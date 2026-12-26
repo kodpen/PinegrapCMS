@@ -18,6 +18,7 @@ module: order_list
 ## How does Summary open?
 - The button at the strip's end (`#pg_orders_summary_toggle`) opens a row under the strip with Top 5 products and Payment methods as bars in markup: name, bar, figure as text (`pg_order_list_summary_html()` in `includes/fn/order_list.php`).
 - Closed until opened. Its markup is read the first time it opens, from `view_orders.php?summary=1`, over the list's own filters (`$orders_filtered_sql`); the page itself no longer runs those two queries.
+- Rows with the same figure keep their place from one opening to the next (#21289): the best sellers go by quantity, then product id, so a tie at the fifth place always shows the same product; the payment methods by orders, then by the stored method. With the count alone the server answered ties in any order.
 - Open or closed is the person's, kept in the browser as the list's columns are: localStorage `pg.orders.<user id>.summary` = `1` when open. Storage that throws: the choice holds for the page. A failed read shows "The summary could not be loaded." and the next opening tries again.
 
 ## Where is it pinned?

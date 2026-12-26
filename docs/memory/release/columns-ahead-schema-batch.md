@@ -1,0 +1,26 @@
+---
+name: columns-ahead-schema-batch
+description: Tables and columns 2026.11.0 adds in one PR (#21213) before the jobs that read them: poll, reader's PR, what stayed with the job; a column nothing reads leaves before the release
+---
+
+## Which tables and columns came before their readers?
+| Table and column | Approved | Reader |
+|---|---|---|
+| `order_returns.exchange_order_id`; `orders.follows_order_id` (indexed), `follows_kind` | poll 496 | the next steps of `plans/order-exchanges.md` |
+| `orders.return_paid` (minor units, 0) | poll 576 | the exchange's second half (`plans/order-exchanges.md`) |
+| `orders.key_code` | poll 530 | #20851 |
+| table `erp_invoice_tax_parts` | poll 540 | #20906 |
+| `order_items.tax_reason` | poll 545 | #21157 |
+| table `order_return_item_parts`; its `kept_amount`; `order_item_components.unit_price` | polls 552; 553 | the return of a set by its parts |
+| tables `booking_resources`, `booking_service_resources`, `booking_resource_uses` (their own PR, #21360) | poll 479 | the rooms and devices of bookings |
+
+## What does a job do when it lands?
+- It drops its own step, its `baseline.sql` lines and its entry in `install/index.php`, all here already, and takes its row out of this table. Its note stays in `left-out-install-notes.md` for the last step before the version is cut.
+- A new table's place in the erasure, the export and the retention comes with the job that writes the first row.
+
+## What happens to a column nothing reads when the version is cut?
+- It leaves the steps, the `CREATE TABLE` and `baseline.sql` before the release (`columns-ahead-of-their-readers.md`).
+
+Tests: `tests/approved_columns_steps_test.php`.
+
+Related: docs/memory/release/left-out-install-notes.md, docs/memory/release/columns-ahead-of-their-readers.md

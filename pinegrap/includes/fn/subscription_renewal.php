@@ -1145,6 +1145,7 @@ function pg_subscription_renewal_first_order($row)
             billing_email_address, custom_field_1, custom_field_2, po_number, tax_exempt"
             . (pg_schema_has('orders', 'prices_include_tax') ? ', prices_include_tax' : '')
             . (pg_vat_order_ready() ? ', vat_id, vat_checked_at, vat_request_id' : '')
+            . (pg_schema_has('orders', 'tax_number') ? ', tax_number, tax_office' : '')
             . ($page_column ? ', checkout_page_id' : '')
             . (pg_schema_has('orders', 'legal_acceptance') ? ', legal_acceptance' : '') . "
         FROM orders WHERE id = '" . e((int) $row['order_id']) . "'");
@@ -1404,8 +1405,8 @@ function pg_subscription_renewal_answers_params($item, $order_id, $ship_to_id, $
 /**
  * The buyer's tax details a renewal order takes over: the exemption its tax
  * is worked out with, and the VAT id with its check, which the receipt, the
- * invoice's reverse charge note and the API read on the order, and whether
- * its prices hold their tax, whatever the shop's setting is by now. A column
+ * invoice's reverse charge note and the API read on the order, the tax number
+ * and office the first order was billed under, and whether its prices hold their tax, whatever the shop's setting is by now. A column
  * the first order was not read with is left out. Pure.
  *
  * @param array $order the first order (pg_subscription_renewal_tax_order())
@@ -1424,6 +1425,13 @@ function pg_subscription_renewal_tax_columns($order)
         $columns['vat_id'] = (string) $order['vat_id'];
         $columns['vat_checked_at'] = (int) ($order['vat_checked_at'] ?? 0);
         $columns['vat_request_id'] = (string) ($order['vat_request_id'] ?? '');
+    }
+
+    // The number goes with the billing block it was given with. A first order
+    // without one leaves it to the completion, which asks the contact card.
+    if (array_key_exists('tax_number', $order)) {
+        $columns['tax_number'] = (string) $order['tax_number'];
+        $columns['tax_office'] = (string) ($order['tax_office'] ?? '');
     }
 
     return $columns;
@@ -1569,6 +1577,13 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
     if (pg_schema_has('order_items', 'tax_country')) {
         $country = $place[0];
         $line['tax_country'] = pg_subscription_renewal_tax_country($order, $ship_to_id, $country, (string) pg_erp_store_country(), pg_tax_switched_on(), date('Y-m-d', (int) $now));
+    }
+
+    // And why it is charged none, taken anew like the member state.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_reason.php');
+
+    if (pg_order_tax_reason_ready()) {
+        $line['tax_reason'] = pg_order_tax_reason_renewal($order, (int) $item['product_id'], $ship_to_id, $place, pg_subscription_renewal_line_rate($item, $figures), date('Y-m-d', (int) $now));
     }
 
     db_q("INSERT INTO order_items (" . implode(', ', array_keys($line)) . ")
@@ -2952,7 +2967,7 @@ function pg_subscription_price_amount($item, $product_price)
 function pg_subscription_price_effective_at($row, $item, $now)
 {
     $next = (int) ($row['next_charge_at'] ?? 0);
-    $from = (int) $now + pg_subscription_price_notice_days() * 86400;
+    $from = pg_calendar_days_later(pg_subscription_price_notice_days(), (int) $now);
 
     if ($next <= 0) {
         return 0;

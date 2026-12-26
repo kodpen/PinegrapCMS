@@ -32,6 +32,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function ws_canvas_is_doc($doc)
 {
+    pg_picture_load();
+
     return pg_image_editor_canvas_is_doc($doc);
 }
 
@@ -45,6 +47,8 @@ function ws_canvas_is_doc($doc)
  */
 function ws_canvas_doc_json($doc)
 {
+    pg_picture_load();
+
     return pg_image_editor_canvas_doc_json($doc);
 }
 
@@ -83,6 +87,8 @@ function ws_canvas_picture($request)
     if (!ws_canvas_is_doc($doc)) {
         return $refused;
     }
+
+    pg_picture_load();
 
     $check = pg_image_edit_validate($doc);
 
@@ -182,6 +188,8 @@ function ws_canvas_pictures_point($doc, $saved)
  */
 function ws_canvas_pictures_keep($file_id, $doc, $pictures, $user_id)
 {
+    pg_picture_load();
+
     $list = pg_image_editor_picture_list($pictures);
     $folder = $list ? (int) db_value("SELECT folder FROM files WHERE id = '" . (int) $file_id . "'") : 0;
 
@@ -311,6 +319,9 @@ function ws_canvas_keep($file_id, $doc, $user_id, $pictures = null, $turns = nul
     $saved = ws_canvas_pictures_keep($file_id, $doc, $pictures, $user_id);
     $views = ($turns !== null) ? array('turns' => (object) ws_canvas_turns_keep($file_id, $doc, $turns, $user_id)) : array();
     $why = '';
+
+    pg_picture_load();
+
     pg_image_editor_canvas_keep($file_id, $doc, $user_id, 'new', false, 0, $why);
 
     return ws_canvas_kept_answer($saved, $why) + $views;
@@ -353,6 +364,8 @@ function ws_canvas_turns_keep($file_id, $doc, $turns, $user_id)
  */
 function ws_canvas_kept_answer($pictures, $why)
 {
+    pg_picture_load();
+
     return array(
         'kept'     => ((string) $why === ''),
         'why'      => (string) $why,
@@ -370,6 +383,8 @@ function ws_canvas_kept_answer($pictures, $why)
  */
 function ws_canvas_open_doc($file_id)
 {
+    pg_picture_load();
+
     return pg_image_editor_canvas_open_doc($file_id);
 }
 
@@ -465,36 +480,64 @@ function ws_canvas_picture_url($url, $newest)
  */
 function ws_canvas_message_state($file_id)
 {
-    if (((int) $file_id <= 0) || !pg_file_versions_ready()) {
-        return null;
+    return ws_canvas_card_states(array($file_id))[(int) $file_id] ?? null;
+}
+
+/**
+ * ws_canvas_message_state() for a page of messages, in one query.
+ *
+ * @param int[] $file_ids
+ * @return array file_id => state; a picture with no kept document is left out
+ */
+function ws_canvas_card_states($file_ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $file_ids), function ($id) {
+        return $id > 0;
+    })));
+    $states = array();
+
+    if (empty($ids)) {
+        return $states;
+    }
+
+    pg_picture_load();
+
+    if (!pg_file_versions_ready()) {
+        return $states;
     }
 
     // An agent's version carries the agent as the document's last member
     // ("by", api_canvas.php): only that tail is read, never the whole
     // document. Whether an earlier version is there tells an edit from
     // the version the agent made the canvas with.
-    $row = db_item("SELECT version_no, source, doc_json <> '' AS has_doc, doc_json LIKE '%\"picture\":\"pending\"%' AS marked,
-            doc_json LIKE '%\"picture\":\"server\"%' AS served, doc_json LIKE '%\"type\":\"data\"%' AS charted,
-            doc_json LIKE '%\"scenes\":[{%' AS scened,
-            IF(source = 'agent', SUBSTRING(doc_json, LOCATE('\"by\":{', doc_json), 300), '') AS by_part,
-            (SELECT COUNT(*) FROM file_versions AS older WHERE older.file_id = file_versions.file_id AND older.version_no < file_versions.version_no) AS earlier
-        FROM file_versions WHERE file_id = '" . (int) $file_id . "' ORDER BY version_no DESC LIMIT 1");
+    $rows = db_items("SELECT v.file_id, v.version_no, v.source, v.doc_json <> '' AS has_doc, v.doc_json LIKE '%\"picture\":\"pending\"%' AS marked,
+            v.doc_json LIKE '%\"picture\":\"server\"%' AS served, v.doc_json LIKE '%\"type\":\"data\"%' AS charted,
+            v.doc_json LIKE '%\"scenes\":[{%' AS scened,
+            IF(v.source = 'agent', SUBSTRING(v.doc_json, LOCATE('\"by\":{', v.doc_json), 300), '') AS by_part, m.earlier
+        FROM file_versions AS v
+        INNER JOIN (SELECT file_id, MAX(version_no) AS newest, COUNT(*) - 1 AS earlier FROM file_versions
+                WHERE file_id IN (" . implode(',', $ids) . ") GROUP BY file_id) AS m
+            ON m.file_id = v.file_id AND m.newest = v.version_no");
 
-    $state = ws_canvas_version_state($row);
+    foreach ((array) $rows as $row) {
+        $state = ws_canvas_version_state($row);
 
-    if ($state === null) {
-        return null;
+        if ($state === null) {
+            continue;
+        }
+
+        $states[(int) $row['file_id']] = $state + array(
+            // A data layer in it: the card draws it again from the reader's
+            // rows (workspace_canvas_picture.js, follow()).
+            'data'      => !empty($row['charted']),
+            // A list of scenes in it: the card reads the document once in view
+            // and, from two scenes on, shows the first with Present.
+            'scenes'    => !empty($row['scened']),
+            'edited_by' => (((string) $row['source'] === 'agent') && ((int) $row['earlier'] > 0)) ? ws_canvas_by_handle((string) $row['by_part']) : '',
+        );
     }
 
-    return $state + array(
-        // A data layer in it: the card draws it again from the reader's
-        // rows (workspace_canvas_picture.js, follow()).
-        'data'      => !empty($row['charted']),
-        // A list of scenes in it: the card reads the document once in view
-        // and, from two scenes on, shows the first with Present.
-        'scenes'    => !empty($row['scened']),
-        'edited_by' => (((string) $row['source'] === 'agent') && ((int) $row['earlier'] > 0)) ? ws_canvas_by_handle((string) $row['by_part']) : '',
-    );
+    return $states;
 }
 
 /**
@@ -538,7 +581,13 @@ function ws_canvas_message_states($file_ids)
     })));
     $states = array();
 
-    if (empty($ids) || !pg_file_versions_ready()) {
+    if (empty($ids)) {
+        return $states;
+    }
+
+    pg_picture_load();
+
+    if (!pg_file_versions_ready()) {
         return $states;
     }
 
@@ -628,6 +677,8 @@ function ws_canvas_undo($viewer, $message, $version, $check_only = false)
         return $refuse($checked['ok'] ? lang('You can only change your own messages.') : $checked['error'], 403);
     }
 
+    pg_picture_load();
+
     if (!pg_file_versions_ready()) {
         return $refuse(lang('The database has to be updated first.'), 503);
     }
@@ -708,6 +759,8 @@ function ws_canvas_picture_take($viewer, $message, $channel, $version, $picture)
     if (!ws_can_post_channel($viewer, $channel)) {
         return $refuse(lang('You cannot post in that channel.'), 403);
     }
+
+    pg_picture_load();
 
     if (!pg_file_versions_ready()) {
         return $refuse(lang('The database has to be updated first.'), 503);

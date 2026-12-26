@@ -118,7 +118,7 @@ function test_order_status_full_refund_cancels_through_the_helper()
 
 	pg_assert_contains("pg_order_refund_follow(\$refund_done, \$refund_mail, (int) (isset(\$user['id']) ? \$user['id'] : 0), \$audit_before, '',", $source, 'as staff, with the operator\'s id');
 
-	$handler = pg_test_function_source('pg_order_refund_send_locked') . pg_test_function_source('pg_order_refund_follow');
+	$handler = pg_test_function_source('pg_order_refund_book') . pg_test_function_source('pg_order_refund_follow');
 	$recorded = strpos($handler, 'UPDATE orders SET refunded_amount');
 	$cancelled = strpos($handler, 'process_order_cancellation(');
 	$audited = strpos($handler, "pg_audit_record('refund'");

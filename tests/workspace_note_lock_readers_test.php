@@ -36,6 +36,7 @@ function workspace_note_lock_readers()
 		'includes/workspace/api_resources.php'      => 'ws_api_note_locked_stop(',
 		'includes/workspace/api_note_groups.php'    => 'ws_api_note_locked_stop(',
 		'includes/workspace/api_channel_notes.php'  => 'ws_api_note_locked_stop(',
+		'includes/workspace/ai_drawn_page.php'      => 'none: asks who reads the note a request was asked in, no text',
 		'includes/workspace/assistant_task_note.php' => 'ws_note_locked_by_owner(',
 		'includes/workspace/assistant_note_cards.php' => 'ws_note_locked_by_owner(',
 		'includes/workspace/assistant_page_proposals.php' => 'ws_note_locked_by_owner(',
@@ -69,6 +70,7 @@ function workspace_note_lock_readers()
 		'includes/fn/privacy.php'                   => 'none: names the table for the erasure',
 		'includes/fn/privacy_inventory.php'         => 'none: names the table and counts its rows',
 		'includes/fn/privacy_own_notes.php'         => 'none: counts and deletes an erased account\'s notes; the export gives number, dates and file count, no title and no text',
+		'includes/fn/privacy_ws_records.php' => 'none: the erasure asks whether the site has a note that stays, and shows no title or text',
 		'includes/panel/actions.php'                => 'none: action names',
 	);
 }

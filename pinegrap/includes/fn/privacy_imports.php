@@ -9,9 +9,13 @@
  *   its hash, so the same file does not bring the person back while the row
  *   is there: it goes with the sweep of its import, and no digest of an
  *   erased address is kept for good.
+ * - One that runs or waits to be started has the mark of the erased
+ *   addresses beside its file (includes/fn/import_erased_marks.php) and
+ *   skips their rows too.
  * - The uploaded file and the kept place of a finished import that holds the
  *   person are deleted; the imports row and its import_items stay. The file
- *   of one that runs or waits to be started stays and is listed by
+ *   of one that runs or waits to be started stays until its sweep and is
+ *   listed by
  *   includes/fn/privacy_names_left.php.
  *
  * Loaded where it is needed (require_once), not by functions.php.
@@ -25,6 +29,8 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_erased_marks.php');
 
 // What a hashed source key starts with.
 const PG_IMPORT_ERASED_PREFIX = 'erased:';
@@ -89,13 +95,61 @@ function pg_import_erased_item($item)
 }
 
 /**
- * Why such an item is skipped.
+ * Where an import's mark stands.
  *
+ * @param int $import_id
  * @return string
  */
-function pg_import_erased_reason()
+function pg_import_mark_path($import_id)
 {
-    return lang('Not imported: the personal data of this row\'s person was erased on this site.');
+    return PG_FUNCTIONS_DIR . '/data/temp/import_' . (int) $import_id . PG_IMPORT_MARK_ENDING;
+}
+
+/**
+ * The addresses that say whose an item is, as digests. A customer names them
+ * in any cell; an author and a comment have one of their own; of a record
+ * only a field that is an address and nothing else counts, not a text that
+ * holds one, nor who wrote it. A page, a file and a product are nobody's.
+ *
+ * @param array $item
+ * @return string[]
+ */
+function pg_import_item_digests($item)
+{
+    $data = (array) ($item['data'] ?? array());
+
+    switch ((string) ($item['kind'] ?? '')) {
+        case 'contact':
+            return pg_import_mark_digests($data);
+        case 'user':
+        case 'comment':
+            return pg_import_mark_digests(array($data['email'] ?? ''));
+        case 'record':
+            return pg_import_mark_digests((array) ($data['columns'] ?? array()), true);
+    }
+
+    return array();
+}
+
+/**
+ * What a running or waiting import has kept so far, without the names and
+ * keys of the lines about somebody erased meanwhile.
+ *
+ * @param array    $lines  lines of the report, or of the check
+ * @param array    $of     line => digests (pg_import_item_digests())
+ * @param string[] $marks
+ * @return array
+ */
+function pg_import_lines_erased($lines, $of, array $marks)
+{
+    foreach ($marks ? (array) $of : array() as $index => $digests) {
+        if (isset($lines[$index]) && array_intersect((array) $digests, $marks)) {
+            $blank = array('title' => lang('Deleted customer'), 'key' => '', 'detail' => '', 'reason' => pg_import_erased_reason(), 'refusal' => pg_import_erased_reason(), 'seen' => false, 'gone' => false);
+            $lines[$index] = array_intersect_key($blank, $lines[$index]) + $lines[$index];
+        }
+    }
+
+    return $lines;
 }
 
 // ---- The erasure's side ----------------------------------------------------
@@ -320,6 +374,11 @@ function _pg_privacy_erase_apply_import_items($where, array $fields, array $scop
 {
     foreach (array_chunk($scope['import_item_ids'], 200) as $ids) {
         foreach ((array) db_items("SELECT id, source_key FROM import_items WHERE " . _pg_privacy_export_in('id', $ids)) as $row) {
+            // Hashed by an earlier run of the same erasure.
+            if (strncmp((string) $row['source_key'], PG_IMPORT_ERASED_PREFIX, strlen(PG_IMPORT_ERASED_PREFIX)) === 0) {
+                continue;
+            }
+
             $key = pg_import_erased_key($row['source_key']);
 
             // Without a secret nothing can be recognised, and the key goes.

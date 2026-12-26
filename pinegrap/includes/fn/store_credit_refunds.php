@@ -226,6 +226,24 @@ function pg_credit_refund_order_money(array $order, $amount)
 }
 
 /**
+ * The reason kept on the card of a refund. The customer reads it on their
+ * account and in the credit's mail, so it is in the site's language, not in
+ * the panel's of whoever gives the refund.
+ *
+ * @param string $order_number
+ * @param int    $return_id the return request, 0 for a cancelled order
+ * @return string
+ */
+function pg_credit_refund_reason($order_number, $return_id = 0)
+{
+    return pg_site_lang(function () use ($order_number, $return_id) {
+        return ((int) $return_id > 0)
+            ? lang(array('string' => 'Refund of return request #{var:1} of order #{var:2}', 'vars' => array((int) $return_id, (string) $order_number)))
+            : lang(array('string' => 'Refund of cancelled order #{var:1}', 'vars' => array((string) $order_number)));
+    });
+}
+
+/**
  * Issues the card of a refund: kind 'refund', never expiring, the site's
  * bonus on top of the part that earns it, in the base currency at the
  * order's rate (pg_credit_refund_card_base()).
@@ -308,7 +326,8 @@ function pg_credit_refund_cancel_mail_body($data)
  *                        (pg_refund_elsewhere_asks())
  * @return array ok, error, card_id, amount, credit, mailed; without that
  *               confirmation also code 'money_elsewhere' and elsewhere
- *               (pg_refund_elsewhere())
+ *               (pg_refund_elsewhere()); code 'refund_unclear' and attempt
+ *               (its id) while a refund attempt of the order is open
  */
 function pg_credit_refund_cancelled_order($order_id, $staff_id, $shown = null, $money_elsewhere = null)
 {
@@ -362,6 +381,14 @@ function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail, $s
 
     if (((string) $order['status'] !== 'cancelled') || !in_array((string) $order['refund_status'], array('manual_required', 'failed', 'pending'), true)) {
         return $fail(lang('This order is not waiting for a refund.'));
+    }
+
+    // An attempt nobody knows the end of may have sent this money already.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
+    $attempt = pg_refund_attempt_open((int) $order['id']);
+
+    if ($attempt !== null) {
+        return array('code' => 'refund_unclear', 'attempt' => (int) $attempt['id']) + $fail(pg_refund_attempt_held_text($order, $attempt));
     }
 
     // A counter sale's user_id is the cashier: the credit is its buyer's.
@@ -465,7 +492,7 @@ function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail, $s
 
     $order_number = pg_order_log_number($order);
     $issued = pg_credit_refund_issue($account_id, $amount,
-        'Refund of cancelled order #' . $order_number, (int) $staff_id, (int) $owed['payment'], $rate, pg_order_money_step((int) $order['id']));
+        pg_credit_refund_reason($order_number), (int) $staff_id, (int) $owed['payment'], $rate, pg_order_money_step((int) $order['id']));
 
     if ($issued['card_id'] <= 0) {
         if ($erp_on) {

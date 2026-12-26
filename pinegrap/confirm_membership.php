@@ -31,7 +31,7 @@ if ($pg_ma_post) {
     check_banned_ip_addresses('register as a member');
 }
 
-$pg_ma_token = pg_membership_activation_token_in($pg_ma_post ? $_POST : $_GET);
+$pg_ma_token = pg_link_request_token_in($pg_ma_post ? $_POST : $_GET);
 $pg_ma_row = pg_membership_activation_by_token($pg_ma_token);
 $pg_ma_state = pg_membership_activation_link_state($pg_ma_row, $pg_ma_token, time());
 $pg_ma_form = new liveform('membership_activation');
@@ -45,7 +45,7 @@ if ($pg_ma_post && ($pg_ma_state === 'confirm')) {
     $pg_ma_form->remove();
     $pg_ma_form->add_fields_to_session();
 
-    if (pg_membership_activation_password_ok($pg_ma_form, $pg_ma_optional)) {
+    if (pg_link_request_password_ok($pg_ma_form, $pg_ma_optional)) {
         $pg_ma_done = pg_membership_activation_confirm($pg_ma_row, $pg_ma_token, $pg_ma_form);
         $pg_ma_state = !$pg_ma_done['ok'] ? 'invalid' : ($pg_ma_done['waits'] ? 'waits' : 'active');
 
@@ -72,36 +72,7 @@ switch ($pg_ma_state) {
             : lang(array('string' => 'An account with the e-mail address {var:1} is opened for your membership. Go on only if this is your address, and choose the password of the account.', 'vars' => array($pg_ma_hint)))) . '</p>
             <form action="' . $pg_ma_action . '" method="post">' . $pg_ma_hidden;
 
-        foreach (array('password' => lang('Password'), 'password_verify' => lang('Confirm Password')) as $pg_ma_name => $pg_ma_label) {
-            $pg_ma_form->assign_field_value($pg_ma_name, '');
-            $pg_ma_content .= pg_secure_field_row(h($pg_ma_label), $pg_ma_name, $pg_ma_form->field(array(
-                'type'         => 'password',
-                'id'           => $pg_ma_name,
-                'name'         => $pg_ma_name,
-                'class'        => 'pg-input',
-                'required'     => $pg_ma_optional ? '' : 'true',
-                'autocomplete' => 'new-password',
-                'spellcheck'   => 'false')), ($pg_ma_name === 'password')
-                    ? ($pg_ma_optional ? h(lang('You may leave the password empty and sign in as you did before.')) . ' ' : '') . pg_secure_password_rules() : '');
-        }
-
-        if (PASSWORD_HINT == true) {
-            $pg_ma_content .= pg_secure_field_row(h(lang('Password Hint')), 'password_hint', $pg_ma_form->field(array(
-                'type'      => 'text',
-                'id'        => 'password_hint',
-                'name'      => 'password_hint',
-                'maxlength' => '100',
-                'class'     => 'pg-input')));
-        }
-
-        if (REMEMBER_ME == true) {
-            $pg_ma_content .= pg_secure_check_row('remember_me', $pg_ma_form->field(array(
-                'type'  => 'checkbox',
-                'id'    => 'remember_me',
-                'name'  => 'remember_me',
-                'value' => '1',
-                'class' => 'pg-checkbox')), h(lang('Remember Me')));
-        }
+        $pg_ma_content .= pg_link_request_password_rows($pg_ma_form, $pg_ma_optional);
 
         $pg_ma_content .= '
                 <button type="submit" class="pg-button pg-button-fill w-100">' . h(lang('Open the account')) . '</button>

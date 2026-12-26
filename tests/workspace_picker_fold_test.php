@@ -97,9 +97,9 @@ function test_workspace_picker_fold_composer_pickers()
 	pg_assert_same(2, substr_count($js, 'var needle = foldText(query);'), 'the people value source and the @ picker fold the typed text');
 	pg_assert_contains('return !needle || foldText(text).indexOf(needle) !== -1;', $js, 'the people value source folds each name');
 	pg_assert_contains("foldText('ai').indexOf(needle) === 0", $js, 'a typed AI finds Pinegrap AI');
-	pg_assert_contains('foldText(member.name).indexOf(needle) !== -1 || foldText(member.username).indexOf(needle) !== -1', $js, 'the @ picker folds member names');
+	pg_assert_contains('nameHolds(member.name, query) || nameHolds(member.username, query)', $js, 'the @ picker finds a member in any spelling of the name');
 	pg_assert_contains('foldText(item.name).indexOf(needle) !== -1', $js, 'the @ picker folds department names');
-	pg_assert_contains('var wanted = foldText(search.trim());', $js, 'the # picker folds what is typed');
+	pg_assert_contains('nameHolds(member.name, wanted) || nameHolds(member.username, wanted)', $js, 'the # picker of a note finds a person in any spelling');
 	pg_assert_contains('(types[key].prefixes || []).map(foldText).indexOf(foldText(match[1])) !== -1', $js, 'the # picker folds the record prefix (hashTypedKind())');
 	pg_assert_contains('foldText: foldText,', $js, 'foldText() is shared with the other workspace scripts');
 

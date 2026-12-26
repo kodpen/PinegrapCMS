@@ -25,6 +25,8 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_picker.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_messages.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
 
 /**
  * The Set-up form of a programme.
@@ -43,10 +45,13 @@ function pg_volunteer_setup_html(array $values, array $forms, $cancel)
         return '<div class="col-12 md:col-6"><label class="pg-field-label" for="vp_' . $name . '">' . h($label) . '</label>'
             . '<span class="pg-input"><input type="number" id="vp_' . $name . '" name="' . $name . '" min="' . $min . '" max="' . $max . '" step="1" value="' . (int) $value . '">' . (($end !== '') ? '<span class="pg-input-end">' . h($end) . '</span>' : '') . '</span></div>';
     };
-    $check = function ($name, $value, $on, $label, $kind = 'pg-checkbox') {
+    // $help is HTML: a line under the label.
+    $check = function ($name, $value, $on, $label, $kind = 'pg-checkbox', $help = '') {
         $id = 'vp_' . preg_replace('/[^a-z0-9_]/', '_', $name . '_' . $value);
 
-        return '<div class="d-flex align-items-center gap-3 mb-3"><input type="checkbox" class="' . $kind . '" id="' . $id . '" name="' . $name . '" value="' . h($value) . '"' . ($on ? ' checked' : '') . '><label class="pg-text-2" for="' . $id . '">' . h($label) . '</label></div>';
+        return '<div class="d-flex ' . (($help === '') ? 'align-items-center' : 'align-items-start') . ' gap-3 mb-3"><input type="checkbox" class="' . $kind . '" id="' . $id . '" name="' . $name . '" value="' . h($value) . '"' . ($on ? ' checked' : '') . (($help === '') ? '' : ' aria-describedby="' . $id . '_help"') . '>'
+            . (($help === '') ? '' : '<div>') . '<label class="pg-text-2' . (($help === '') ? '' : ' d-block') . '" for="' . $id . '">' . h($label) . '</label>'
+            . (($help === '') ? '' : '<p class="pg-field-help mb-0" id="' . $id . '_help">' . $help . '</p></div>') . '</div>';
     };
 
     // 1. Application form: the form and the fields that give the profile.
@@ -114,13 +119,19 @@ function pg_volunteer_setup_html(array $values, array $forms, $cancel)
     $calls_html = '<div class="row gy-5 mb-5">' . $number('call_days', $values['call_days'], lang('Call volunteers for a short shift'), 0, 14, lang('days before')) . '</div>'
         . '<div class="pg-field-label">' . h(lang('Channels a volunteer may choose')) . '</div>';
 
+    // A channel the site cannot send by says why beside its box, with the way
+    // to its settings, and is left out of the row's line.
+    $refusals = pg_volunteer_channel_refusals(array_keys($channel_words));
+    $settings = array('sms' => array('pgset-sms', lang('SMS settings')), 'whatsapp' => array(pg_whatsapp_ready() ? 'pgset-whatsapp-messages' : 'pgset-whatsapp', lang('WhatsApp settings')));
+
     foreach ($channel_words as $channel => $label) {
-        $calls_html .= $check('call_channels[]', $channel, in_array($channel, $values['call_channels'], true), $label);
+        $help = isset($refusals[$channel]) ? h($refusals[$channel]) . ' <a href="' . h(pg_settings_link('contact', $settings[$channel][0])) . '">' . h($settings[$channel][1]) . '</a>' : '';
+        $calls_html .= $check('call_channels[]', $channel, in_array($channel, $values['call_channels'], true), $label, 'pg-checkbox', $help);
     }
 
     $calls_html .= '<div class="pg-field-help">' . h(lang('A call is a service message: a volunteer turns calls off on their page. Everyone signed up gets a reminder the day before.')) . '</div>';
     $calls_line = $values['call_days']
-        ? lang(array('string' => '{var:1} days before · {var:2}', 'vars' => array($values['call_days'], implode(', ', array_intersect_key($channel_words, array_flip($values['call_channels']))) ?: lang('no channel'))))
+        ? lang(array('string' => '{var:1} days before · {var:2}', 'vars' => array($values['call_days'], implode(', ', array_diff_key(array_intersect_key($channel_words, array_flip($values['call_channels'])), $refusals)) ?: lang('no channel'))))
         : lang('No calls for short shifts.');
 
     // 5. Messages: a tab each, its subject and text.

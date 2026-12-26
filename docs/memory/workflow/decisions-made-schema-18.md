@@ -9,7 +9,7 @@ description: Decisions list, schema part 18 (2026-11-13 on): whatsapp and sms tr
 ## Which tables and columns were approved?
 - A WhatsApp or SMS conversation in the mail conversation tables (owner, 2026-11-13, #9286), as step WA12 of the plan `whatsapp-channel` proposed (PR #9281): `ws_mail_boxes.transport` gains the values `whatsapp` and `sms`; `ws_mail_conversations` gains `customer_phone` VARCHAR(20) with an index on (box_id, customer_phone). By a 2026.11.0 step with the idempotent helpers; nothing changes for a mailbox.
   - Owner (2026-11-13), asked "WhatsApp ve SMS konuşmaları (kanalda, e-posta konuşması gibi) nerede tutulsun?": "E-posta tablolarında (Önerilen)". Not chosen: tables of their own in the same shape; no conversation, the inbox rows read as threads by number.
-  - The architect's, not the owner's words: an incoming SMS is kept as a `ws_mail_items` row, no table of its own; two years and the contact's erasure, as #9085 set for `whatsapp_inbox` (`decisions-made-schema-17.md`).
+  - An incoming SMS is kept as a `ws_mail_items` row, no table of its own. Whether an erasure touches it: no, as an e-mail conversation (owner, 2026-12-26, poll 555, `decisions-made-product-394.md`).
 
 ## May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - Asked by the census of plan `mail-chat-tools` (closed; `workspace/mail-overview.md`) (MT1, #9463, channel message 2782): a draft kept on the server is a `ws_mail_items` row with `send_state` `draft`, but a sent mail's files are messages under its card and a draft has neither, so a file a chat adds to a draft would be lost before Send.

@@ -1831,6 +1831,7 @@ function ws_recurrence_js_strings()
         'upcoming_copy'         => ws_js_template('Coming copy of a repeating task, due {var:1}', 1),
         'upcoming_hint'         => lang('Not handed out yet: it opens on its day. Clicking it opens the task it repeats.'),
         'upcoming_count'        => ws_js_template('{var:1} more copies of repeating tasks are coming this month.', 1),
+        'upcoming_count_one' => lang('1 more copy of a repeating task is coming this month.'),
         'repeat_help'           => lang('A copy goes to the same people on every date. No new copy is handed out within the days of the one before or while it is open: an unfinished copy stays open, overdue, and the next one comes on the first date after it is done. "Complete for good" stops the copies, and so does the day the repeat ends.'),
         'repeat_next'           => ws_js_template('Next copy: {var:1}', 1),
         'repeat_complete'       => lang('Complete for good'),

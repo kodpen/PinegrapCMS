@@ -200,7 +200,7 @@ function test_workspace_flow_steps_types()
 	$steps = array_keys(ws_scheduled_outcomes()) ? ws_step_kinds() : array();
 
 	foreach ($steps as $kind => $info) {
-		pg_assert_true(in_array($info['type'], array('post', 'email', 'notify', 'task', 'webhook', 'web_check', 'task_digest', 'report', 'checkin', 'trigger', 'change', 'lead', 'approval', 'mcp', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'list_records', 'contact_group', 'ai', 'write_post', 'agent', 'assist', 'sms', 'whatsapp'), true), $kind);
+		pg_assert_true(in_array($info['type'], array('post', 'email', 'notify', 'task', 'webhook', 'web_check', 'task_digest', 'report', 'checkin', 'trigger', 'change', 'lead', 'approval', 'mcp', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'records_find', 'list_records', 'contact_group', 'ai', 'write_post', 'agent', 'assist', 'sms', 'whatsapp'), true), $kind);
 		pg_assert_same(array(), array_diff($info['lines'], $info['texts']), $kind . ': one-line texts are texts');
 	}
 
@@ -549,7 +549,8 @@ function test_workspace_flow_steps_try_writes_nothing()
 	}
 
 	pg_assert_contains('ws_flow_graph_of($flow)', $try, 'the draft');
-	pg_assert_contains('ws_flow_run_for($viewer', $try, 'a run the person reaches');
+	pg_assert_contains('ws_flow_box_try_run($viewer', $try);
+	pg_assert_contains('ws_flow_run_for($viewer', ws_flow_steps_test_source('ws_flow_box_try_run'), 'a run the person reaches');
 
 	// The canvas and the API ask the same function; the route is a read and
 	// no MCP tool.
@@ -577,7 +578,7 @@ function test_workspace_flow_steps_try_is_the_owners()
 
 	pg_assert_contains('!ws_flow_share_manager($viewer, $flow)', $try);
 	pg_assert_true(strpos($try, 'ws_flow_share_manager(') < strpos($try, 'ws_change_viewer_for_id('), 'refused before the owner is read');
-	pg_assert_true(strpos($try, 'ws_flow_share_manager(') < strpos($try, 'ws_flow_run_for('), 'refused before a run is read');
+	pg_assert_true(strpos($try, 'ws_flow_share_manager(') < strpos($try, 'ws_flow_box_try_run('), 'refused before a run is read');
 
 	// The canvas offers it to the owner alone.
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
@@ -703,7 +704,7 @@ function test_workspace_flow_steps_scheduled_texts()
 		// to the assistant, in no scheduled action's step; a
 		// change box's record is read before its step (ws_step_change_id()),
 		// and a contact group box's contact by the box itself.
-		if (($info['texts'] !== array()) && !in_array($kind, array('checkin', 'mcp', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'contact_group', 'ai', 'write_post', 'agent', 'assist', 'change'), true)) {
+		if (($info['texts'] !== array()) && !in_array($kind, array('checkin', 'mcp', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'records_find', 'contact_group', 'ai', 'write_post', 'agent', 'assist', 'change'), true)) {
 			pg_assert_true(isset($map[$kind]), $kind . ' has its line');
 		}
 	}

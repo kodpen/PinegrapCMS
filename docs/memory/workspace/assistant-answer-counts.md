@@ -9,7 +9,7 @@ description: Pinegrap AI's answer held against the proposals that are kept (AA1)
 - A flow's job keeps one new record (`task:create:new`); the asker's own status and quiet hours are one each.
 
 ## When are two records one card?
-- `ws_ai_new_once()`, when the answer is written: all fields equal, or the same task from both `propose_task` and `propose_change` (same title, same people), is one, and what named the second names the first. Two equal ones the person asked for: `again` true. The same work for another person is not equal.
+- `ws_ai_new_once()`, when the answer is written: all fields equal, or the same task from both `propose_task` and `propose_change` (same title, same people), is one, and what named the second names the first. Two equal ones the person asked for: `again` true. The same work for another person is not equal. A bulk change whose every row stands on a card of its own is left out; equal cards of two answers: `assistant-one-job-one-card.md`.
 - The nudge "call propose_task" is not given when a new task is proposed already: it made the pair.
 
 ## How are the words checked?

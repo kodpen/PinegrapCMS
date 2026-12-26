@@ -542,6 +542,8 @@ function pg_panel_get_product($request, $action)
     $_pg_pictures = pg_shop_item_pictures($product_raw['image_name'], pg_shop_gallery($product_id));
     $product_raw['image_name'] = $_pg_pictures['image_name'];
 
+    $_pg_texts = pg_shop_picture_texts(array($product_id))[$product_id] ?? array();
+
     // The code with its picture loop (^^image_loop_start^^ ... ^^image_url^^
     // ... ^^image_loop_end^^), once for each picture, or as it is without one.
     $_pg_addresses = array();
@@ -550,7 +552,7 @@ function pg_panel_get_product($request, $action)
         $_pg_addresses[] = pg_file_page_address($_pg_picture);
     }
 
-    $product_raw['code'] = pg_shop_code_with_pictures($product_raw['code'], $_pg_addresses, pg_product_store_name($product_raw['short_description'], $product_raw['name'] ?? ''));
+    $product_raw['code'] = pg_shop_code_with_pictures($product_raw['code'], $_pg_addresses, pg_product_store_name($product_raw['short_description'], $product_raw['name'] ?? ''), $_pg_texts);
     $product = $product_raw;
 
     // If a product was not found then respond with an error.
@@ -597,14 +599,14 @@ function pg_panel_get_product($request, $action)
     if ($_pg_main !== '') {
         $_pg_gallery[] = array(
             'url' => pg_file_page_address($_pg_main),
-            'alt' => pg_product_store_name($product['short_description'], $product['name'] ?? ''),
+            'alt' => $_pg_texts[pg_product_picture_key($_pg_main)] ?? pg_product_store_name($product['short_description'], $product['name'] ?? ''),
         );
     }
     foreach ($_pg_pictures['gallery'] as $_pg_picture) {
         if ((string) $_pg_picture !== '') {
             $_pg_gallery[] = array(
                 'url' => pg_file_page_address($_pg_picture),
-                'alt' => pg_product_store_name($product['short_description'], $product['name'] ?? ''),
+                'alt' => $_pg_texts[pg_product_picture_key($_pg_picture)] ?? pg_product_store_name($product['short_description'], $product['name'] ?? ''),
             );
         }
     }
@@ -814,6 +816,9 @@ function pg_panel_update_product_status($request, $action)
             WHERE id = '" . e($request['id']) . "'"
     );
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+    pg_tag_cloud_follow_products($request['id']);
+
     $product = db_item(
         "SELECT name, short_description
             FROM products
@@ -965,8 +970,11 @@ function pg_panel_get_unselected_products($request, $action)
         $limit = 100;
     }
 
+    // Edit Product Group asks the rows of members it listed without one.
+    $member_ids_sql = pg_product_group_form_ids_sql($request['member_ids'] ?? array());
+
     // Get IDs of products already in this group.
-    $selected_ids = db_values(
+    $selected_ids = ($member_ids_sql !== '') ? array() : db_values(
         "SELECT product FROM products_groups_xref WHERE product_group = '$product_group_id'"
     );
 
@@ -978,6 +986,11 @@ function pg_panel_get_unselected_products($request, $action)
     // Products in the Recycle Bin are not offered (edit_product_group.php).
     $exclude_sql .= pg_catalog_bin_live_sql('products');
     $exclude_sql .= $ids_sql;
+
+    if ($member_ids_sql !== '') {
+        $exclude_sql .= $member_ids_sql;
+        $offset = 0;
+    }
 
     $show_image = (bool) ECOMMERCE_SHOW_PRODUCT_IMAGES;
 
@@ -1349,9 +1362,10 @@ function pg_panel_save_barcode_template($request, $action)
         respond(panel_login_refusal());
     }
     $user = validate_user();
-    // The product screens' own rule, answered in JSON: roles 0-2, or a
-    // basic user with manage_ecommerce.
-    if (($user['role'] > 2) && ($user['manage_ecommerce'] != true)) {
+    // The product screens' own rule, answered in JSON.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_label.php');
+
+    if (!pg_product_label_template_may_save($user)) {
         log_activity(lang('access denied to commerce'), $_SESSION['sessionusername']);
         respond(array(
             'status' => 'error',
@@ -1448,4 +1462,35 @@ function pg_panel_shipment_label_choose($request, $action)
     $answer = pg_shipment_label_chooser_read((int) ($request['ship_to_id'] ?? 0));
 
     respond(array('status' => 'success', 'due' => $answer['due'], 'html' => $answer['html']));
+}
+
+/**
+ * The main menu's To ship number for a page drawn before it was counted: for
+ * a person whose menu has the Orders row, and the one request a minute that
+ * works it out for the whole site. The session is let go of first, so the
+ * person's other pages do not wait behind the count; a site that keeps the
+ * number in the session gets it written back.
+ */
+function pg_panel_menu_to_ship_count($request, $action)
+{
+    validate_token();
+
+    if (!USER_MANAGE_ECOMMERCE || !pg_shop_part_open('orders')) {
+        return array('status' => 'error', 'message' => lang('Access denied.'));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/menu_to_ship.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/older_waiting.php');
+    // The older line's window. The count loads these too, but only the request
+    // that counts: one given the kept number has to bring its own.
+    require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_9.php');
+
+    $held = pg_session_release();
+    $to_ship = pg_order_to_ship_menu_count(true);
+    pg_session_settle($held);
+
+    // The line is of the same count, held by the function for this request.
+    return pg_menu_to_ship_answer($to_ship, ECOMMERCE_SHIPPING ? pg_older_orders_line(pg_dashboard_ops_shipping_scope()['since']) : null);
 }

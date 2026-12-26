@@ -529,6 +529,11 @@
         box.textContent = '';
         box.appendChild(seg);
         box.appendChild(el('p', { class: 'pgie-atarget', text: target }));
+
+        // An assistant whose model reads no pictures: said before asking.
+        if (this.assistBlind) {
+            box.appendChild(el('p', { class: 'pgie-note pgie-ablind', text: this.assistBlind }));
+        }
     };
 
     // For a person whose switch is off: the note in place of the box, and
@@ -569,6 +574,10 @@
             }
 
             self.assistState = 'drawn';
+            self.assistBlind = (data.assistants || []).some(function (one) {
+                return (one.key === data.assistant) && (one.pictures === false);
+            }) ? ((data.words || {}).no_pictures || '') : '';
+            self.assistScopeRow();
             // Only answers that come after this reading run on the canvas.
             self.assistSeen = (data.lines || []).reduce(function (most, item) {
                 return Math.max(most, Number(item.id) || 0);

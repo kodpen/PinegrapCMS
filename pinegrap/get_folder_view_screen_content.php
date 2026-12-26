@@ -102,6 +102,7 @@ function get_folder_view_screen_content($properties)
 // Create function that is responsible for building the content of the folder view tree.
 function get_folder_view_tree($folder_id, $include_pages, $include_files, $excluded_page_id)
 {
+    pg_widget_load('folder_view');
     $output = '';
 
     // The Recycle Bin, its folders, the Drafts folder and the Workspace's

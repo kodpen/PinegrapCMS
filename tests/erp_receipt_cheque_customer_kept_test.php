@@ -106,7 +106,8 @@ PHP
 
 function erp_receipt_cheque_kept_cash($body)
 {
-	return erp_receipt_cheque_kept_run("require \$pg_dir . '/includes/erp/cash.php';\n" . $body);
+	// The deposit's mark is not in this schema.
+	return erp_receipt_cheque_kept_run("function erp_overdue_column_exists(\$table, \$column) { return false; }\nrequire \$pg_dir . '/includes/erp/held_deposit.php';\nrequire \$pg_dir . '/includes/erp/cash.php';\n" . $body);
 }
 
 // The cheque's functions, with the receipt behind each step kept in $receipts.

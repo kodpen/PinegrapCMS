@@ -358,7 +358,7 @@ function test_workspace_task_field_badges_place_on_the_message()
 
 	pg_assert_true(($labels !== false) && ($badges > $labels) && ($badges < strpos($card, '$progress . \'')), 'after the labels, over the progress');
 	pg_assert_true(($hidden !== false) && ($hidden < strpos($card, 'ws_task_brief(')), 'the refusal comes first');
-	pg_assert_contains('ws_tasks_with_field_lines(', pg_test_function_source('ws_message_payloads'), 'a page of messages reads them for all its cards at once');
+	pg_assert_contains('ws_task_cards(', pg_test_function_source('ws_message_payloads'), 'a page of messages draws all its cards at once');
 }
 
 // The printed conversation has none of the panel's stylesheets: the badge
@@ -374,7 +374,7 @@ function test_workspace_task_field_badges_on_the_printed_page()
 // A list's rows are read whole at once: the record's window too.
 function test_workspace_task_field_badges_lists_read_once()
 {
-	foreach (array('ws_tasks_list', 'ws_record_refs') as $function) {
+	foreach (array('ws_tasks_list', 'ws_task_cards', 'ws_record_refs') as $function) {
 		pg_assert_contains('ws_tasks_with_parts($', pg_test_function_source($function), $function);
 	}
 

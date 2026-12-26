@@ -114,6 +114,9 @@ function db_items($sql) { throw new Exception('unexpected db_items: ' . $sql); }
 
 class db { public static $con = null; }
 
+// The deposit's mark is not in this schema.
+function erp_overdue_column_exists($table, $column) { return false; }
+require $pg_dir . '/includes/erp/held_deposit.php';
 require $pg_dir . '/includes/erp/cash.php';
 
 $result = erp_receipt_cancel(40, 'Entered twice', 1);

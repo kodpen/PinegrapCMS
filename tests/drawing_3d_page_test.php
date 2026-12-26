@@ -221,7 +221,7 @@ function test_drawing_3d_page_leaves_the_other_gates()
 	$off = $shown(array('languages' => true));
 
 	pg_assert_true(in_array('drawing_3d', $off, true), 'with the Workspace off the row is there');
-	pg_assert_same(array(), array_values(array_intersect($off, array('pinegrap_ai', 'claude', 'openai', 'anthropic', 'gemini', 'mistral', 'deepseek', 'openrouter', 'azure_openai'))), 'the assistants\' rows are not');
+	pg_assert_same(array(), array_values(array_intersect($off, array('pinegrap_ai', 'claude', 'openai', 'anthropic', 'gemini', 'mistral', 'deepseek', 'openrouter', 'azure_openai', 'alibaba', 'perplexity', 'xai'))), 'the assistants\' rows are not');
 	pg_assert_true(in_array('drawing_3d', $shown(array('workspace_assistants' => true)), true), 'and with it on');
 }
 

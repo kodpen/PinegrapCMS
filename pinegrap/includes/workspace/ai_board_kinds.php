@@ -323,8 +323,9 @@ function ws_ai_bk_pairs($pairs, $word)
  */
 function ws_ai_bk_brief_text($brief)
 {
-    $lines = array(lang(array('string' => '{var:1} tasks in {var:2} columns, {var:3} labels, {var:4} comments.',
-        'vars' => array((int) ($brief['tasks'] ?? 0), (int) ($brief['columns'] ?? 0), (int) ($brief['labels'] ?? 0), (int) ($brief['comments'] ?? 0)))));
+    $lines = array(lang(array('string' => '{var:1} task{suffix:1} in {var:2} column{suffix:2}, {var:3} label{suffix:3}, {var:4} comment{suffix:4}.',
+        'vars' => array((int) ($brief['tasks'] ?? 0), (int) ($brief['columns'] ?? 0), (int) ($brief['labels'] ?? 0), (int) ($brief['comments'] ?? 0)),
+        'suffix' => array((((int) ($brief['tasks'] ?? 0)) === 1) ? '' : 's', (((int) ($brief['columns'] ?? 0)) === 1) ? '' : 's', (((int) ($brief['labels'] ?? 0)) === 1) ? '' : 's', (((int) ($brief['comments'] ?? 0)) === 1) ? '' : 's'))));
 
     if ((int) ($brief['fields'] ?? 0) > 0) {
         $lines[] = lang(array('string' => 'Custom fields brought in as task fields: {var:1}.', 'vars' => (int) $brief['fields']));
@@ -365,7 +366,7 @@ function ws_ai_bk_channel_of($row)
  * Whether a reader of the card sees what it holds: a board's to whoever
  * reads its channel, an import's to whoever may read its file, or, where it
  * makes a private channel, to whoever reads that one, and each to the person
- * who asked. True for every other kind.
+ * who asked while it is not there yet. True for every other kind.
  *
  * @param array  $viewer
  * @param string $type
@@ -374,7 +375,7 @@ function ws_ai_bk_channel_of($row)
  */
 function ws_ai_bk_sees($viewer, $type, $row)
 {
-    if (!isset(ws_ai_bk_scopes()[(string) $type]) || ((int) $row['requested_by'] === (int) $viewer['id'])) {
+    if (!isset(ws_ai_bk_scopes()[(string) $type]) || ws_change_asker_reads($viewer, $row)) {
         return true;
     }
 
@@ -1238,10 +1239,11 @@ function ws_ai_bk_read($row, $asker, $key, $args)
         return ws_ai_bk_read_file($asker, $id, $of);
     }
 
-    $here = ($id > 0) ? $id : $of;
-    $channel = ($here > 0) ? ws_channel($here) : ws_report_ai_request_channel($row);
+    $named = ($id > 0) ? $id : $of;
+    $here = ws_report_ai_request_channel($row);
+    $channel = ($named > 0) ? ws_channel($named) : $here;
 
-    if (!$channel || !ws_can_read_channel($asker, $channel) || !ws_report_ai_channel_passes($channel) || !ws_channel_board_available($channel)) {
+    if (!$channel || !ws_can_read_channel($asker, $channel) || !ws_ai_loop_channel_told($channel, (int) ($here['id'] ?? 0)) || !ws_channel_board_available($channel)) {
         return array('error' => 'Name a channel with a board the person who asked may read, with id.');
     }
 

@@ -18,6 +18,7 @@ Ids are the refund line ids: `order_items.id`, `-1` shipping, `-2` surcharge. So
 - Symptom fixed (#17070): before the return invoice was saved, a second refund (another tab) refunded the same line again.
 
 ## How is it read?
+The order's profit ties a refund to its return invoice by the same notes (`erp-order-profit-returns.md`).
 `erp_order_refund_lines()` reads `notes` of the order's `refund_type = 'refund'` rows through `erp_order_refund_lines_noted()` (pure, sums per id) and passes them to `erp_order_refund_order_lines()` as `returned_qty`; `remaining_qty` is the rest (never below 0). A second refund of the same line is refused by `erp_return_build()` ("You cannot return more than was sold"), so `pg_credit_points_lines_refunded()` does not take its points twice.
 
 ## Why are the taxes left out on a line given back in part?

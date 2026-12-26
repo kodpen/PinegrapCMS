@@ -5,7 +5,7 @@ description: A pending password reset or set password link (user.token) is clear
 
 ## Which changes end a pending link?
 - `change_password.php`: the password UPDATE also writes `token = NULL, token_timestamp = 0`.
-- `email_preferences.php` (signed in) and `affiliate_sign_up_form.php`: the UPDATE carries `pg_user_reset_link_clear_sql()` before `user_email`, so a posted address that differs from the stored one clears them; an unchanged address leaves the link alone. Before #15457 they built their own clause.
+- `email_preferences.php` (signed in) and `affiliate_sign_up_form.php`: the UPDATE carries `pg_user_reset_link_clear_sql()` before `user_email`, so a posted address that differs from the stored one clears them; an unchanged address leaves the link alone (E-mail Preferences and `pg_user_update()` leave the address out of the UPDATE then). Before #15457 they built their own clause.
 - `set_password.php` already cleared them (the link is single use); `reset_password.php` (panel) issues a fresh link after its update, which replaces the old one.
 
 ## Why?

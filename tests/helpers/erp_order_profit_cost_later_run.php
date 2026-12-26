@@ -61,10 +61,10 @@ $tables = array(
     'erp_invoice_items' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_no INTEGER DEFAULT 1, product_id INTEGER DEFAULT 0, description DEFAULT \'\', quantity REAL DEFAULT 1,'
         . ' line_total INTEGER DEFAULT 0, discount_amount INTEGER DEFAULT 0, parent_line_id INTEGER DEFAULT 0,'
         . ' tax_rate REAL DEFAULT 0, tax_total INTEGER DEFAULT 0, withholding_code DEFAULT \'\', withholding_rate REAL DEFAULT 0',
-    'erp_stock_moves' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_id INTEGER, product_id INTEGER, kind, quantity REAL DEFAULT 1, cost_total INTEGER',
+    'erp_stock_moves' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_id INTEGER, product_id INTEGER, kind, quantity REAL DEFAULT 1, cost_total INTEGER, unit_cost INTEGER DEFAULT 0, unit_cost_fine INTEGER DEFAULT 0',
     'product_bundle_items' => 'bundle_id INTEGER, product_id INTEGER, quantity INTEGER DEFAULT 1',
     'erp_invoice_item_components' => 'line_id INTEGER, product_id INTEGER, quantity INTEGER DEFAULT 1',
-    'erp_product_costs' => 'product_id INTEGER PRIMARY KEY, avg_cost INTEGER, last_cost INTEGER DEFAULT 0, updated_at INTEGER DEFAULT 0',
+    'erp_product_costs' => 'product_id INTEGER PRIMARY KEY, avg_cost INTEGER, avg_cost_fine INTEGER DEFAULT 0, last_cost INTEGER DEFAULT 0, updated_at INTEGER DEFAULT 0',
     'erp_account_transactions' => 'id INTEGER PRIMARY KEY, kind, direction, doc_date, amount_base INTEGER, doc_type, doc_id INTEGER',
     'erp_cash_transactions' => 'id INTEGER PRIMARY KEY, doc_type, doc_id INTEGER, direction, doc_date, amount_base INTEGER',
     'erp_cost_rates' => 'kind, rate_key, percent REAL, fixed INTEGER',
@@ -97,7 +97,18 @@ function pg_test_sql($sql, $params = array())
 }
 function db($sql) { return pg_test_sql($sql); }
 function db_q($sql, $params = array()) { return pg_test_sql($sql, $params); }
-function db_items($sql) { return (strpos($sql, 'SHOW COLUMNS') === 0) ? array(array('Type' => "enum('average','supplier')")) : pg_test_sql($sql)->fetchAll(PDO::FETCH_ASSOC); }
+// Where each read of the orders never computed starts.
+$new_reads = array();
+function db_items($sql)
+{
+    global $new_reads;
+
+    if (strpos($sql, 'erp_order_profit.order_id IS NULL') !== false && strpos($sql, 'LIMIT') !== false) {
+        $new_reads[] = preg_match('/orders\.id > (\d+)/', $sql, $found) ? (int) $found[1] : -1;
+    }
+
+    return (strpos($sql, 'SHOW COLUMNS') === 0) ? array(array('Type' => "enum('average','supplier')")) : pg_test_sql($sql)->fetchAll(PDO::FETCH_ASSOC);
+}
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : ''; }
 function db_value($sql) { $row = pg_test_sql($sql)->fetch(PDO::FETCH_NUM); return $row ? $row[0] : ''; }
 function db_values($sql) { return pg_test_sql($sql)->fetchAll(PDO::FETCH_COLUMN); }
@@ -118,7 +129,7 @@ function pg_orders_units_to_send(array $order_ids, $now = null) { return array()
 function erp_stock_ready() { return true; }
 function pg_returns_ready() { return false; }
 function pg_stock_ready() { return false; }
-function erp_stock_cost($product_id) { return db_item("SELECT avg_cost, last_cost FROM erp_product_costs WHERE product_id = '" . (int) $product_id . "'") ?: null; }
+function erp_stock_cost($product_id) { return db_item("SELECT avg_cost, avg_cost_fine, last_cost FROM erp_product_costs WHERE product_id = '" . (int) $product_id . "'") ?: null; }
 function erp_stock_bundles_ready() { return true; }
 function pg_bundle_items($bundle_id) { return db_items("SELECT product_id, quantity FROM product_bundle_items WHERE bundle_id = '" . (int) $bundle_id . "'"); }
 function pg_base_move_erp_refusal() { return ''; }
@@ -143,6 +154,7 @@ foreach ($shop['steps'] as $step) {
         continue;
     }
 
+    $new_reads = array();
     $run = erp_order_profit_run(function () use ($shop) { return $shop['seconds'] ?? 60; });
     $report = erp_profit_report('2026-01-01', '2026-12-31', array('orders' => true));
     $orders = array();
@@ -154,7 +166,7 @@ foreach ($shop['steps'] as $step) {
     }
 
     $groups = erp_profitability_report('2026-01-01', '2026-12-31')['groups'];
-    $out[] = array('done' => (int) $run['done'], 'reason' => (string) $run['reason'], 'orders' => $orders,
+    $out[] = array('done' => (int) $run['done'], 'reason' => (string) $run['reason'], 'orders' => $orders, 'new_reads' => $new_reads,
         'report' => array((int) $report['totals']['cogs'], (int) $report['totals']['net'], (int) $report['uncosted_lines']),
         'zero_cost' => (int) ($report['zero_cost_lines'] ?? 0),
         'incomplete' => array_column($groups, 'incomplete', 'product_id'),

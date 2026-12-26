@@ -121,7 +121,7 @@ function test_list_table_keyset_ascending_and_descending()
 	$keyset = pg_list_table_keyset_where($source, array('values' => array('150', 'Bag'), 'id' => '42'));
 
 	pg_assert_same(
-		'((item.price > ?) OR (item.price = ? AND (item.name < ? OR item.name IS NULL)) OR (item.price = ? AND item.name = ? AND item.id < ?))',
+		'((item.price > ?) OR (item.price = ? AND (item.name < ? OR item.name <=> NULL)) OR (item.price = ? AND item.name = ? AND item.id < ?))',
 		$keyset['sql']);
 	pg_assert_same(array('150', '150', 'Bag', '150', 'Bag', '42'), $keyset['params']);
 }
@@ -132,14 +132,14 @@ function test_list_table_keyset_null_values()
 	$source = pg_test_list_table_source(array(array('sort' => 'price', 'order' => 'asc')));
 	$keyset = pg_list_table_keyset_where($source, array('values' => array(null), 'id' => '7'));
 
-	pg_assert_same('((item.price IS NOT NULL) OR (item.price IS NULL AND item.id < ?))', $keyset['sql']);
+	pg_assert_same('((item.price IS NOT NULL) OR (item.price <=> NULL AND item.id < ?))', $keyset['sql']);
 	pg_assert_same(array('7'), $keyset['params']);
 
 	// Descending: NULL is the highest value, nothing is after it but the id.
 	$source = pg_test_list_table_source(array(array('sort' => 'price', 'order' => 'desc')));
 	$keyset = pg_list_table_keyset_where($source, array('values' => array(null), 'id' => '7'));
 
-	pg_assert_same('((item.price IS NULL AND item.id < ?))', $keyset['sql']);
+	pg_assert_same('((item.price <=> NULL AND item.id < ?))', $keyset['sql']);
 	pg_assert_same(array('7'), $keyset['params']);
 }
 
@@ -655,4 +655,25 @@ function pg_test_php_files_of_lists()
 	}
 
 	return $files;
+}
+
+// 'next_where' may cost more over a whole list, so a count never gets it; a
+// selection narrows the condition it is handed, so an export keeps its rows.
+function test_list_table_next_where_is_for_reading_on_alone()
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
+		return;
+	}
+
+	$lines = array();
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/list_table_next_where_run.php') . ' 2>&1', $lines);
+	$asked = json_decode(implode("\n", $lines), true);
+
+	pg_assert_true(is_array($asked), implode("\n", $lines));
+	pg_assert_contains('SLOW', $asked['first'], 'the count keeps the condition as it stands');
+	pg_assert_contains('QUICK', $asked['next'], 'the next rows ask the other form');
+	pg_assert_same(false, strpos($asked['next'], 'SLOW'), 'and it alone');
+	pg_assert_contains('SLOW', $asked['searched'], 'a search keeps it as it stands');
+	pg_assert_contains('QUICK', $asked['picked'], 'a selection reads on in the other form');
+	pg_assert_contains('thing.id IN (4, 5)', $asked['picked'], 'and keeps its rows');
 }

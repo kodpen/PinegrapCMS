@@ -45,6 +45,8 @@
 
         values.forEach(function (value, index) {
             text = text.split('{' + (index + 1) + '}').join(String(value));
+            // {s1}: the English plural's ending beside the count {1}.
+            text = text.split('{s' + (index + 1) + '}').join((String(value) === '1') ? '' : 's');
         });
 
         return text;
@@ -301,7 +303,7 @@
             // The lists below count open cards alone: archived ones are named.
             var cards = (preview.archived > 0) ? t('bi_cards_archived', counts.cards || 0, preview.archived) : t('bi_cards', counts.cards || 0);
 
-            [t('bi_lists', counts.lists || 0), cards, t('bi_labels', counts.labels || 0), t('bi_people', counts.members || 0), t('bi_fields', counts.fields || 0)].forEach(function (text) {
+            [t('bi_lists', counts.lists || 0), cards, t('bi_labels', counts.labels || 0), (counts.members === 1) ? t('bi_people_one') : t('bi_people', counts.members || 0), t('bi_fields', counts.fields || 0)].forEach(function (text) {
                 pills.appendChild(el('span', 'ws-bi-pill', text));
             });
             body.appendChild(pills);

@@ -384,10 +384,14 @@ function erp_signature_document_block($doc_type, $doc_id, $quote)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/paper_date.php');
+    $signed_at = date('Y-m-d H:i:s', (int) $record['signed_at']);
+    $worded = pg_paper_date($signed_at, 'date and time');
+
     return array(
         'image_data_uri' => $data_uri,
         'signer_name' => (string) $record['signer_name'],
-        'signed_at' => (string) prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $record['signed_at']), 'date and time', false),
+        'signed_at' => ($worded !== '') ? $worded : (string) prepare_form_data_for_output($signed_at, 'date and time', false),
     );
 }
 

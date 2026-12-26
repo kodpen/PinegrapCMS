@@ -10,7 +10,7 @@ module: list_table
 - Now: JSON keeps letters as they are, and the limit is `pg_list_table_cursor_max()` (1 MB): the cursor comes in a request body already read whole. Test `test_list_table_cursor_carries_a_long_sort_value`.
 
 ## What read clean?
-- Keyset: ties broken by the id; NULLs both ways (`IS NOT NULL` / `IS NULL` alternatives); a cursor of another sort or a tampered one restarts and its values are bound, never SQL; text compared by the database collation in both ORDER BY and WHERE, so case and İ/ı tie the same way.
+- Keyset: ties broken by the id; NULLs both ways (`IS NOT NULL` / `<=> NULL` alternatives); a cursor of another sort or a tampered one restarts and its values are bound, never SQL; text compared by the database collation in both ORDER BY and WHERE, so case and İ/ı tie the same way.
 - Count: `COUNT(DISTINCT id)` matches `GROUP BY id`; Contacts groups, Pages RSS view group; branches count per branch.
 - Search: `%`, `_` and `\` literal (`pg_list_like_pattern()`), 200 letters and 10 words at most, `!word` with NULL columns.
 - Address and request: an unknown sort column, an array for sort, search, order or params falls back to the default or nothing.

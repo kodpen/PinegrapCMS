@@ -57,7 +57,7 @@ function workspace_change_scopes_test_no_record()
 {
 	return array(
 		// Amounts, sizes, places and counts.
-		'minimum_quantity', 'maximum_quantity', 'default_quantity', 'quantity', 'reward_points', 'bundle_discount_bp', 'primary_weight_points',
+		'minimum_quantity', 'maximum_quantity', 'maximum_quantity_scope', 'maximum_quantity_days', 'default_quantity', 'quantity', 'reward_points', 'bundle_discount_bp', 'primary_weight_points',
 		'secondary_weight_points', 'preparation_time', 'start_days', 'number_of_payments', 'form_label_column_width', 'handling_days', 'transit_days',
 		'transit_adjustment_days', 'sort_order', 'days', 'transition_duration', 'interval', 'width', 'height', 'delay', 'frequency', 'open_scroll',
 		'estimate_minutes', 'remind_minutes', 'minutes', 'work_limit', 'todo_limit', 'doing_limit', 'waiting_limit', 'decimals', 'color', 'position',
@@ -66,7 +66,7 @@ function workspace_change_scopes_test_no_record()
 		'task_item.item', 'message_task.item', 'item_checked', 'item_cleared', 'revision',
 		// Words of the record's own.
 		'images', 'address', 'keywords', 'search_keywords', 'answers', 'words', 'fields.form_new', 'cells', 'paragraphs', 'checklist', 'checklist_add',
-		'options.product_attribute', 'remove_options', 'option_colors', 'option_pictures', 'choices', 'lists', 'tracking_numbers', 'parcels', 'steps', 'role', 'code',
+		'options.product_attribute', 'remove_options', 'option_colors', 'option_pictures', 'option_meanings', 'choices', 'lists', 'tracking_numbers', 'parcels', 'steps', 'role', 'code',
 		'member_id', 'base_rates', 'first_item_excluded', 'offered_on', 'handling_on', 'transit_on', 'excluded_transit_dates', 'shipping_cutoffs', 'weekdays',
 		// A tax's name and rate, typed on its zone.
 		'taxes.tax_zone',

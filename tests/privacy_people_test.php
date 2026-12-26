@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/helpers/email_sql.php');
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
 
 if (is_file(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php')) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');

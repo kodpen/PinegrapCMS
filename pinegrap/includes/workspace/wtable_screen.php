@@ -71,7 +71,7 @@ function ws_wtable_screen_error_text($code)
         case 'choice_color_invalid':
             return lang(array('string' => 'Each choice is one line of at most {var:1} characters.', 'vars' => $limits['status_label']));
         case 'kinds_invalid':
-            return lang('The record kinds are names such as contact or product, separated by commas.');
+            return lang('Choose the record kinds from those the site has.');
         case 'formula_empty':
             return lang('Write the formula, such as Price * Quantity.');
         case 'formula_too_long':
@@ -388,7 +388,7 @@ function ws_wtable_screen_status_choices($lines, $old = array(), $held = array()
  * A column's options from the column form, for ws_wtable_column_options_check().
  *
  * @param string     $type
- * @param array      $form decimals, currency, time, choices (lines), kinds (comma list), expression
+ * @param array      $form decimals, currency, time, choices (lines), kind_<key> (1 for a ticked record kind), expression
  * @param array|null $old  the column when it is changed
  * @param array      $held a status column's keys the table's rows hold
  * @return array
@@ -426,15 +426,9 @@ function ws_wtable_screen_options_from_form($type, $form, $old = null, $held = a
             return array('choices' => ws_wtable_screen_status_choices($text('choices'), $old['options']['choices'] ?? array(), $held));
 
         case 'link':
-            $kinds = array();
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_kinds.php');
 
-            foreach (explode(',', $text('kinds')) as $kind) {
-                if (trim($kind) !== '') {
-                    $kinds[] = strtolower(trim($kind));
-                }
-            }
-
-            return array('kinds' => $kinds);
+            return array('kinds' => ws_wtable_kinds_from_form($form, $old));
 
         case 'formula':
             return array('expression' => $text('expression'));
@@ -483,6 +477,13 @@ function ws_wtable_screen_refusal_text($result)
     // A rename refused for the formulas it would change names them.
     if (!empty($result['formula_names'])) {
         return $text . ' ' . lang(array('string' => 'Formulas: {var:1}.', 'vars' => implode(', ', (array) $result['formula_names'])));
+    }
+
+    // Names that are no record kind, with the kinds there are.
+    if (!empty($result['kinds'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_kinds.php');
+
+        return $text . ' ' . ws_wtable_kinds_refusal_text($result, ws_wtable_kind_types(null));
     }
 
     // The status choices rows still hold, with how many do.
@@ -1332,6 +1333,44 @@ function ws_wtable_screen_column_refused_html($refused)
     $listed = !empty($refused['faults']) || !empty($refused['flows']['faults']) || !empty($refused['flows']['post']);
 
     return !$listed ? '<div class="alert theme-danger small mt-3 mb-0" role="alert">' . h((string) ($refused['text'] ?? '')) . '</div>' : '';
+}
+
+/**
+ * What was typed into a form the store refused, kept for the page drawn
+ * next, whose script puts it back into the form by field name and marks the
+ * field at fault. Pure but for lang().
+ *
+ * @param array $post   the form as posted
+ * @param array $result a store refusal; field names the field at fault
+ * @param bool  $told   whether the page says the reason beside the form itself
+ * @return array table, action, column, field, text, values (field name => value)
+ */
+function ws_wtable_screen_typed($post, $result, $told = false)
+{
+    $values = array();
+
+    foreach ((array) $post as $name => $value) {
+        if (($name === 'token') || (strpos((string) $name, 'wt_') === 0)) {
+            continue;
+        }
+
+        // One level of array fields: options[decimals], col_name[3].
+        foreach (is_array($value) ? $value : array('' => $value) as $key => $item) {
+            if (is_scalar($item) && (count($values) < 1000)) {
+                $values[$name . (is_array($value) ? '[' . $key . ']' : '')] = mb_substr((string) $item, 0, 20000);
+            }
+        }
+    }
+
+    return array(
+        'table'  => (int) ($post['wt_table'] ?? 0),
+        'action' => (string) ($post['wt_action'] ?? ''),
+        'column' => (int) ($post['wt_column'] ?? 0),
+        // A refusal that names a column of a file is not about the field.
+        'field'  => isset($result['column']) ? '' : (string) ($result['field'] ?? ''),
+        'text'   => $told ? '' : (isset($result['column']) ? $result['column'] . ': ' : '') . ws_wtable_screen_refusal_text($result),
+        'values' => $values,
+    );
 }
 
 /**

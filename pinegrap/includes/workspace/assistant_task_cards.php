@@ -153,7 +153,7 @@ function ws_ai_task_file_add($asker, $row, $file, $words = '')
         return array('ok' => false, 'error' => $refused, 'file_id' => 0, 'message_id' => 0);
     }
 
-    $app = ((string) ($row['agent'] ?? 'claude') === 'claude') ? ws_claude_app() : ws_ai_app();
+    $app = ws_talk_assistant_app((string) ($row['agent'] ?? 'claude'));
 
     return ws_task_file_add($asker, ws_task((int) $row['task_id']), $file, false, array('app_id' => (int) ($app['id'] ?? 0), 'words' => (string) $words));
 }
@@ -177,6 +177,9 @@ function ws_ai_task_picture_add($asker, $row, $picture)
 
     $file_id = (int) $added['file_id'];
     $name = (string) db_value("SELECT name FROM files WHERE id = '" . $file_id . "'");
+
+    pg_picture_load();
+
     $layers = pg_image_editor_canvas_keep($file_id, json_decode((string) json_encode($picture['doc'])), (int) $asker['id'], 'agent', false);
     $kept = array('file_id' => $file_id, 'name' => $name, 'width' => (int) $picture['width'], 'height' => (int) $picture['height'], 'texts' => (int) $picture['texts'], 'pending' => false);
 

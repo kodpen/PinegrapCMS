@@ -141,10 +141,12 @@ function ws_assist_reply_refusal($replies, $spent, $budget)
 
 /**
  * The pending proposals new ones replace: one for the same record, older
- * than the new. Pure.
+ * than the new. The steps of one chain never replace each other, and a chain
+ * that loses one waiting step loses them all: its later steps count on the
+ * earlier ones. Pure.
  *
- * @param array[] $pending the job's changes (id, record_type, record_id, status)
- * @param array[] $new     the request's changes (id, record_type, record_id)
+ * @param array[] $pending the job's changes (id, record_type, record_id, status, chain_id)
+ * @param array[] $new     the request's changes (id, record_type, record_id, chain_id)
  * @return int[]
  */
 function ws_assist_replaced_ids($pending, $new)
@@ -153,15 +155,32 @@ function ws_assist_replaced_ids($pending, $new)
 
     foreach ((array) $new as $change) {
         $key = $change['record_type'] . ':' . (int) $change['record_id'];
-        $newest[$key] = max((int) ($newest[$key] ?? 0), (int) $change['id']);
+        $chain = (int) ($change['chain_id'] ?? 0);
+        $newest[$key][$chain] = max((int) ($newest[$key][$chain] ?? 0), (int) $change['id']);
     }
 
+    $ids = array();
+    $chains = array();
+
+    foreach ((array) $pending as $change) {
+        $chain = (int) ($change['chain_id'] ?? 0);
+        $by = $newest[$change['record_type'] . ':' . (int) $change['record_id']] ?? array();
+
+        if ($chain > 0) {
+            unset($by[$chain]);
+        }
+
+        if (((string) $change['status'] === 'pending') && !empty($by) && ((int) $change['id'] < max($by))) {
+            $ids[(int) $change['id']] = true;
+            $chains[$chain] = true;
+        }
+    }
+
+    unset($chains[0]);
     $out = array();
 
     foreach ((array) $pending as $change) {
-        $key = $change['record_type'] . ':' . (int) $change['record_id'];
-
-        if (((string) $change['status'] === 'pending') && isset($newest[$key]) && ((int) $change['id'] < $newest[$key])) {
+        if (((string) $change['status'] === 'pending') && (isset($ids[(int) $change['id']]) || isset($chains[(int) ($change['chain_id'] ?? 0)]))) {
             $out[] = (int) $change['id'];
         }
     }
@@ -275,8 +294,9 @@ function ws_assist_followup_add($job, $message_id, $text, $by)
 
 /**
  * The checks of answering a job's question, made before anything is
- * written: an open question of the job, a person who decides on it, an
- * answer, tokens left for a further request.
+ * written: an open question of the job, a person who decides on it and, but
+ * for "Leave it", opens its record, an answer, tokens left for a further
+ * request.
  *
  * @param array  $viewer
  * @param int    $job_id
@@ -300,6 +320,11 @@ function ws_assist_answer_check($viewer, $job_id, $item_id, $answer, $leave)
 
     if (!ws_assist_reply_may($viewer, $job, $item)) {
         return $refuse(lang('Only the people who decide on this job answer its questions.'), 403);
+    }
+
+    // Whoever is not told the question does not answer it.
+    if (!$input['leave'] && !ws_assist_record_open(array('sees' => ws_assist_record_kinds($viewer), 'closed' => ws_assist_card_closed($viewer, $job, array($item))), (string) $item['record_type'], (int) $item['record_id'])) {
+        return $refuse(lang('You cannot open the record this question is about, so you can only leave it.'), 403);
     }
 
     if ($input['answer'] === '') {
@@ -477,13 +502,14 @@ function ws_assist_reply_text($message_id)
  */
 function ws_assist_replace_older($job, $row)
 {
-    $new = (array) db_items("SELECT id, record_type, record_id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND request_id = '" . (int) $row['id'] . "'");
+    $chain = pg_schema_has('ws_ai_changes', 'chain_id') ? ', chain_id' : '';
+    $new = (array) db_items("SELECT id, record_type, record_id" . $chain . " FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND request_id = '" . (int) $row['id'] . "'");
 
     if (empty($new) || ((int) $row['message_id'] <= 0)) {
         return;
     }
 
-    $pending = (array) db_items("SELECT id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending'");
+    $pending = (array) db_items("SELECT id, record_type, record_id, status" . $chain . " FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending'");
 
     foreach (ws_assist_replaced_ids($pending, $new) as $id) {
         db_q("UPDATE ws_ai_changes SET status = 'dismissed', error = ?, decided_at = ? WHERE id = ? AND status = 'pending'", array(lang('Replaced'), time(), $id));

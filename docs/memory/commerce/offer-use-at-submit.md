@@ -19,8 +19,9 @@ module: ecommerce
 - A single-use code another order used meanwhile, or one switched off, says "The code … can no longer be used, so what it gave was removed from your order" there (#20733); before, the discount went without a word.
 
 ## Which order uses up a single-use key code?
-- Only one the code gave something: the order carries an offer of the code by one of the three marks (`pg_order_key_code_gave()`, `includes/fn/order_offer_code.php`, asked by `pg_order_complete_key_code()`).
-- Before #20733 every completed order that held the code used it up, also when another offer took more off or the order did not meet the code's conditions: the customer had paid without the code and could not use it later.
+- Only one the code gave something: the order carries an offer of the code by one of the three marks (`pg_order_key_code_gave()`, `includes/fn/order_offer_code.php`, asked by `pg_order_complete_key_code()`). (confirmed 1, 2026-12-25)
+- A cancelled order frees it: `order-cancel-key-code.md`.
+- Before #20733 every completed order used it up, also when another offer took more off or the order did not meet the code's conditions: the customer paid without it and lost it.
 - View Order names the code beside "Discount" only when the discount is of its offer (`pg_order_discount_code()`).
 
 ## What is the lock?

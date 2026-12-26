@@ -5,14 +5,14 @@ module: ai_connections
 ---
 
 ## What is an AI connection?
-- One per provider of the registry's AI group that takes a key: OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek, OpenRouter, Azure OpenAI (`pg_ai_connection_services()`, registry key => `ws_model_providers()` key; `azure_openai` => `azure`). A custom address is no service and has none.
+- One per provider of the registry's AI group that takes a key: every row of `ws_model_providers()` but the custom address (`pg_ai_connection_services()`, registry key => provider key; `azure_openai` => `azure`). A custom address is no service and has none.
 - Architect (2026-11-17, message 9391): no table and no column. The key is sealed among the connected accounts' service entries: `pg_connect_service_put('ai_<provider>', name, array('key' => …))`, read by `pg_ai_connection_key()`.
-- The registry rows' place is `connections.php` and their state the reader `pg_ai_connection_ready(<provider>)`: connected when a key is stored that can be read. `pg_connections_count()` is 84 (`connections-registry.md`).
+- The registry rows' place is `connections.php` and their state the reader `pg_ai_connection_ready(<provider>)`: connected when a key is stored that can be read. The figure: `connections-registry.md`.
 - Each row's `found_at` keeps the Agents card (`pgset-ws-agents`, where the provider is chosen) among the settings search hits of its name (`pg_connections_place_keys()`).
 
 ## Which key does an assistant call with?
 - `ws_model_agent_key()`: its own `key_sealed` when it keeps one, else its provider's connection (`pg_ai_connection_key_for()`). `ws_model_http()` and `ws_model_agent_missing()` read it; the agent form has no key field for a connected provider (CX9b).
-- Azure OpenAI's address stays on each assistant (`door_url`); the connection holds only the key.
+- A typed address (Azure OpenAI, Alibaba Cloud) stays on each assistant (`door_url`); the connection holds only the key.
 - A provider change on the form drops the assistant's own key (`pg_ai_connection_agent_key()`): it then reads the new provider's connection, or a key typed for a provider without one. Symptom fixed (#10616): an OpenAI assistant moved to Anthropic or a custom address went on sending its OpenAI key there.
 
 ## What did the data step do? (11.0.240, `upgrade_2026_11_0_ai_connections()`)
@@ -20,7 +20,7 @@ module: ai_connections
 - What a running site calls with does not change: an emptied assistant now reads the same key from the connection.
 
 ## What does the provider's page show? (`connections.php?service=<key>`)
-- "Connection details" ("Bağlantı bilgileri"): the API key (password field, the provider's data terms under it), "Save" filled, "Save and try" quiet (`pg_ai_connection_try()`: GET /models, at OpenRouter GET /key, `pg_ai_connection_try_path()`; Azure OpenAI is tried with Test on an assistant). Status has "Disconnect" (removes the key) when one is stored; its warning names "the assistants and features" (`ai-connections-hunt.md`).
+- "Connection details" ("Bağlantı bilgileri"): the API key (password field, the provider's data terms under it), "Save" filled, "Save and try" quiet (`pg_ai_connection_try()`: GET /models, at OpenRouter GET /key, `pg_ai_connection_try_path()`; a typed address is tried with Test on an assistant). Status has "Disconnect" (removes the key) when one is stored; its warning names "the assistants and features" (`ai-connections-hunt.md`).
 - "Where it is used": each model assistant of the provider, linked to Site Settings › Assistants and agents › Workspace agents, reading "Uses the connection's key" or "Uses its own key" ("Kendi anahtarını kullanıyor") with "Use the connection's key" ("Bağlantıdaki anahtarı kullan"), which sets its key to NULL. With none: "No assistant uses it yet."
 - No settings place block: the key is on the page itself.
 

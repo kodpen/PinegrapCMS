@@ -150,7 +150,8 @@ $problems_settings_drawer = '';
 
 if ($problems_ready && ((int) $user['role'] < 3)) {
     $problems_settings_button = '<button type="button" class="pg-button pg-button-quiet" data-delivery-drawer="delivery_problems_settings"><i class="bi bi-gear" aria-hidden="true"></i>' . h(lang('Settings')) . '</button>';
-    $problems_settings_drawer = pg_delivery_problem_settings_drawer(pg_delivery_tower_settings(), $problems_filters);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_home_lines.php');
+    $problems_settings_drawer = pg_delivery_problem_settings_drawer(pg_delivery_tower_settings(), $problems_filters, pg_settings_calendar_line($user, 'check'));
 }
 
 // The bulk bar's two buttons, each opening its drawer.
@@ -261,10 +262,12 @@ pg_page_shell(array(
     });
 
     // The Bootstrap module loads after this script: the drawer the address
-    // names opens once pgUI says it is ready.
+    // names, or the settings one for "settings" in it, opens once pgUI
+    // says it is ready.
     if (window.pgUI) {
         pgUI.ready(function () {
             document.querySelectorAll("dialog[data-open]").forEach(open);
+            if (new URLSearchParams(location.search).has("settings")) { open(document.getElementById("delivery_problems_settings")); }
         });
     }
 })();

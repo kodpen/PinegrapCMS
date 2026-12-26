@@ -97,12 +97,12 @@ function ws_request_places($rows, $reader = null, $hold = false)
         ws_person_ask_again((int) ($rows[0]['requested_by'] ?? 0));
     }
 
-    foreach ($rows as $row) {
-        $by = $reader ? (int) $reader['id'] : (int) ($row['requested_by'] ?? 0);
-
-        if (!array_key_exists($by, $people)) {
-            $people[$by] = $reader ? $reader : ws_ai_viewer($by);
-        }
+    if ($reader) {
+        $people[(int) $reader['id']] = $reader;
+    } elseif (count($rows) === 1) {
+        $people[(int) ($rows[0]['requested_by'] ?? 0)] = ws_ai_viewer((int) ($rows[0]['requested_by'] ?? 0));
+    } else {
+        $people = ws_ai_viewers(array_column($rows, 'requested_by'));
     }
 
     $messages = ws_request_place_rows("SELECT * FROM ws_messages WHERE id", array_column($rows, 'message_id'));
@@ -115,9 +115,7 @@ function ws_request_places($rows, $reader = null, $hold = false)
     if ($hold) {
         $noted = $shares ? array_column(array_merge(...array_values($shares)), 'channel_id') : array();
 
-        foreach (array_keys(array_filter($people)) as $user_id) {
-            ws_channels_hold(array_merge($channel_ids, array_column($notes, 'owner_channel_id'), $noted), $user_id);
-        }
+        ws_channels_hold(array_merge($channel_ids, array_column($notes, 'owner_channel_id'), $noted), array_keys(array_filter($people)));
     }
 
     $read = array(
@@ -149,7 +147,7 @@ function ws_request_places($rows, $reader = null, $hold = false)
 
         $out[(int) $row['id']] = array(
             'ok'        => ($why === ''),
-            'reason'    => ws_request_place_reason($why),
+            'reason'    => (($why === 'channel') && !$reader) ? ws_request_talk_closed($row, $read['channels'][(int) ($row['channel_id'] ?? 0)] ?? null) : ws_request_place_reason($why),
             'message'   => $open ? ($messages[(int) ($row['message_id'] ?? 0)] ?? null) : null,
             'note'      => $open ? ($notes[(int) ($row['note_id'] ?? 0)] ?? null) : null,
             'channel'   => $open ? ($read['channels'][(int) ($row['channel_id'] ?? 0)] ?? null) : null,
@@ -194,6 +192,12 @@ function ws_request_place($row, $reader = null)
  */
 function ws_request_step_ends($row)
 {
+    // A test's step has no request to read; it asks its own administrator
+    // and assistant anew (model_test_run.php).
+    if (ws_ai_test_site($row)) {
+        return ws_model_test_step_ends($row);
+    }
+
     if (!ws_request_still_runs($row)) {
         return true;
     }
@@ -213,6 +217,10 @@ function ws_request_step_ends($row)
 
     if (($reason === '') && !ws_request_place_unasked($row)) {
         $reason = ws_request_assistant_refusal($row, $place);
+    } elseif (($reason === '') && ws_digest_ai_is_request($row)) {
+        // A model assistant writes the digest only while a person can talk
+        // with it.
+        $reason = ws_talk_closed_reason((string) $row['agent']);
     }
 
     if ($reason === '') {
@@ -234,6 +242,13 @@ function ws_request_step_ends($row)
  */
 function ws_request_still_runs($row)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/run_lock.php');
+
+    // The run's lock went with a lost connection, and another run has it.
+    if (!ws_run_lock_kept($row)) {
+        return false;
+    }
+
     $now = db_item("SELECT status, claimed_at FROM ws_ai_requests WHERE id = '" . (int) $row['id'] . "'");
 
     return is_array($now) && in_array((string) $now['status'], array('sent', 'running'), true)
@@ -244,7 +259,8 @@ function ws_request_still_runs($row)
  * Why the assistant that runs a request may no longer be asked where it was
  * asked, as the brief says it at the start (ws_ai_briefing()): the channel,
  * or the task's channel, closed to it. A note and a page's own request name
- * no channel it has to be let into.
+ * no channel it has to be let into: there a model assistant is asked only
+ * while a person can talk with it, and while this one may.
  *
  * @param array $row
  * @param array $place ws_request_place()
@@ -252,17 +268,27 @@ function ws_request_still_runs($row)
  */
 function ws_request_assistant_refusal($row, $place)
 {
+    $agent = (string) ($row['agent'] ?? '');
+    $alone = function () use ($row, $agent) {
+        return ((ws_talk_model_id($agent) > 0) && !ws_user_may_use_assistants((int) ($row['requested_by'] ?? 0)))
+            ? ws_assistants_off_note() : ws_talk_closed_reason($agent);
+    };
+
     if ((int) ($row['note_id'] ?? 0) > 0) {
-        return '';
+        return $alone();
     }
 
     if ((int) ($row['task_id'] ?? 0) > 0) {
         $channel = ($place['task_channel_id'] > 0) ? ws_channel($place['task_channel_id']) : null;
 
-        return ($channel && !ws_ai_loop_channel_allowed($channel)) ? lang('Pinegrap AI may not be asked in the channel of this task.') : '';
+        return ($channel && !ws_ai_loop_channel_allowed($channel)) ? ws_ai_loop_sentence('task_channel') : '';
     }
 
-    if (!$place['channel'] || (((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row))) {
+    if (((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row)) {
+        return $alone();
+    }
+
+    if (!$place['channel']) {
         return '';
     }
 
@@ -308,6 +334,22 @@ function ws_request_place_reason($why)
     }
 
     return lang('Invalid request.');
+}
+
+/**
+ * The sentence a request ends with when its channel closed: in the asker's
+ * own talk with a model assistant that can be asked no more, why it cannot.
+ *
+ * @param array      $row
+ * @param array|null $channel
+ * @return string
+ */
+function ws_request_talk_closed($row, $channel)
+{
+    $own = ws_channel_is_assistant_talk($channel) && ((int) ($channel['created_by'] ?? 0) === (int) ($row['requested_by'] ?? 0));
+    $closed = $own ? ws_talk_closed_reason((string) ($channel['assistant'] ?? '')) : '';
+
+    return ($closed !== '') ? $closed : ws_request_place_reason('channel');
 }
 
 /**

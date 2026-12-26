@@ -1509,7 +1509,7 @@ function ws_holidays_settings_post($viewer, $action, $liveform, $input, $after_s
             log_activity(lang('a public holiday calendar was added to the workspace'), $username);
 
             if ($added['ok']) {
-                $liveform->add_notice(lang(array('string' => 'The calendar was read: {var:1} days off.', 'vars' => $added['events'])));
+                $liveform->add_notice(lang(array('string' => 'The calendar was read: {var:1} day{suffix:1} off.', 'vars' => $added['events'], 'suffix' => ((int) $added['events'] === 1) ? '' : 's')));
             } else {
                 $liveform->add_warning(lang(array('string' => 'The calendar was added, but it could not be read: {var:1}', 'vars' => h($added['error']))));
             }
@@ -1524,7 +1524,7 @@ function ws_holidays_settings_post($viewer, $action, $liveform, $input, $after_s
             $read = ws_holiday_feed_sync((int) ($input['feed_id'] ?? 0));
 
             if ($read['ok']) {
-                $liveform->add_notice(lang(array('string' => 'The calendar was read: {var:1} days off.', 'vars' => $read['events'])));
+                $liveform->add_notice(lang(array('string' => 'The calendar was read: {var:1} day{suffix:1} off.', 'vars' => $read['events'], 'suffix' => ((int) $read['events'] === 1) ? '' : 's')));
             } else {
                 $liveform->$refuse(lang(array('string' => 'The calendar could not be read: {var:1}', 'vars' => h($read['error']))));
             }

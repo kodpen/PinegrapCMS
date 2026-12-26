@@ -129,6 +129,8 @@ function test_workspace_flow_assist_box_settings()
 		'never'       => array(),
 		'tier3'       => false,
 		'changes_max' => WS_ASSIST_CHANGES_DEFAULT,
+		'made_folder_id' => 0,
+		'made_max'    => WS_ASSIST_MADE_DEFAULT,
 		'time'        => WS_ASSIST_TIME,
 		'steps'       => WS_ASSIST_STEPS_SINGLE,
 		'tokens'      => array('kind' => 'none', 'value' => 0),
@@ -270,7 +272,7 @@ function test_workspace_flow_assist_box_problems()
 
 	pg_assert_contains('ws_step_assist_assistants($viewer)', $check, 'an assistant the person may use');
 	pg_assert_contains('ws_memory_can_read($viewer, $row)', $check, 'a memory entry that is there for them');
-	pg_assert_contains('ws_memory_general_can($viewer)', $check, 'the general memory they keep');
+	pg_assert_contains("ws_memory_can_read(\$viewer, array('channel_id' => 0))", $check, 'the general memory they read');
 	pg_assert_contains('ws_can_post_channel($viewer, $channel)', $check, 'a channel they write in');
 	pg_assert_contains("return ws_step_assist_check(\$viewer, \$config);", workspace_flow_assist_box_test_source('ws_step_check'));
 
@@ -288,7 +290,7 @@ function test_workspace_flow_assist_box_published()
 	$whole = array('assistant' => 'ai', 'instruction' => 'Bring the post up to date.', 'channel_id' => 4);
 	pg_assert_same(array(), workspace_flow_assist_box_test_problems($whole));
 	pg_assert_same(3, count(workspace_flow_assist_box_test_problems(array())), 'three settings');
-	pg_assert_contains('ws_assist_job_start($run, $step, $node, $owner, $action, $routed);', workspace_flow_assist_box_test_source('ws_step_run'), 'a run starts the job');
+	pg_assert_contains('ws_assist_job_start($run, $step, $node, $owner, $action);', workspace_flow_assist_box_test_source('ws_step_run'), 'a run starts the job');
 	pg_assert_false(function_exists('ws_step_assist_not_ready'), 'no sentence holds it back');
 }
 

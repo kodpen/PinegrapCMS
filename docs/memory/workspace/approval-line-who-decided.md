@@ -12,4 +12,7 @@ description: The inbox and bell line of an approval request: what a reader who a
 - It is never empty: `pg_bell_row()` puts the row's sender where a row has neither text nor place, which read as if whoever asked had approved it. That stand-in stays for the other rows.
 - One read a line for all answers (`ws_approval_answers()`).
 
-Tests: `tests/workspace_approval_line_test.php`. Related: docs/memory/ui/bell-actions.md
+## Who settled it when two answers come at the same moment?
+- An approval and a rejection written together end as rejected, whatever the rule. `ws_approval_settled_by()` (pure) names the person whose answer is the outcome, not whoever's request came to settle it: `closed_by`, the bell and the webhook named the approver (#21438, PR #21431). 0 when somebody outside or an agent decided.
+
+Tests: `tests/workspace_approval_line_test.php`, `tests/approvals_test.php`. Related: docs/memory/ui/bell-actions.md

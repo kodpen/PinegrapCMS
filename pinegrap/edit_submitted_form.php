@@ -510,8 +510,9 @@ if (!$_POST) {
             // The payment asked about, which the press records or nothing: the
             // part the gift cards left unpaid comes before the order's own.
             $payment_row = (array) db_item("SELECT * FROM orders WHERE id = '" . (int) $payment_order['id'] . "'");
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
             $payment_question = (pg_order_gift_card_short_waits($payment_order)
-                ? lang(array('string' => 'Record that the {var:1} the gift cards did not cover has been paid?', 'vars' => array(pg_order_money($payment_row, $payment_order['gift_card_short']))))
+                ? pg_order_short_text($payment_row, 'question')
                 : lang('Record that the payment for this order has arrived?'))
                 . pg_order_paid_mail_line($payment_row);
             $output_payment_button = '<button type="submit" form="pg_record_offline_payment" name="record_offline_payment" value="1" class="pg-button pg-button-quiet pg-button-sm" data-confirm-content="' . h($payment_question) . '"><i class="bi bi-cash-coin" aria-hidden="true"></i>' . lang('Record an offline payment') . '</button>';
@@ -523,6 +524,15 @@ if (!$_POST) {
                     </form>';
         }
     }
+
+    // The order whose line made the record, for who may open orders.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_forms.php');
+    $made_by_order = pg_order_made_forms_order($id, $user);
+
+    // Its order cancelled or its ticket given back, for everybody who reads
+    // the record.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+    $ticket_state = pg_order_made_state_pill(pg_order_made_states(array($id))[(int) $id] ?? null);
 
     // The sender's address was over its limit for the day, so the form's
     // e-mails did not go (pg_cf_address_limit_outcome()).
@@ -661,6 +671,8 @@ if (!$_POST) {
                                 . pg_coll_rows_parent_row(pg_coll_rows_parent_of($custom_form_page_id, $reference_code))
                                 . pg_submitted_form_contact_row($contact_id, $contact_name, pg_can_open_contact($user, $contact_id))
                                 . $output_quiz_score_row
+                                . (($made_by_order !== '') ? pg_submitted_form_status_row(lang('Made by order'), $made_by_order) : '')
+                                . (($ticket_state !== '') ? pg_submitted_form_status_row(lang('Ticket'), $ticket_state) : '')
                                 . $output_payment
                                 . (($address_limit_note !== '') ? pg_submitted_form_status_row(lang('Automatic e-mails'), h($address_limit_note)) : '')
                                 . pg_submitted_form_status_row(lang('Submitted Date'), get_relative_time(array('timestamp' => $submitted_timestamp)) . $submitted_username)

@@ -141,12 +141,16 @@ function ws_wtable_total_type($type)
  * column (a whole number, 0 when it names none), its comparison ('' for
  * one it does not know) and its value as text (a number written as a
  * machine figure, true and false as 1 and 0, anything else ''). An empty
- * text is no condition; anything but a list of objects is null. Pure.
+ * text is no condition; anything but a list of objects is null. With
+ * $named the conditions are over fields that have keys and no numbers (a
+ * record's, flow_records_find.php): column is then such a key, '' for none.
+ * Pure.
  *
  * @param mixed $where
+ * @param bool  $named the columns are named by a key
  * @return array[]|null column, op, value
  */
-function ws_wtable_where_list($where)
+function ws_wtable_where_list($where, $named = false)
 {
     if (is_string($where)) {
         if (trim($where) === '') {
@@ -191,7 +195,9 @@ function ws_wtable_where_list($where)
         }
 
         $out[] = array(
-            'column' => (ws_wtable_is_whole($column) && ((int) $column > 0)) ? (int) $column : 0,
+            'column' => $named
+                ? ((is_string($column) && (preg_match('/^[a-z][a-z0-9_]{0,63}$/D', $column) === 1)) ? $column : '')
+                : ((ws_wtable_is_whole($column) && ((int) $column > 0)) ? (int) $column : 0),
             'op'     => (is_string($op) && isset(ws_wtable_where_operators()[$op])) ? $op : '',
             'value'  => (is_scalar($value) && !is_bool($value)) ? (string) $value : '',
         );

@@ -114,14 +114,14 @@ function pg_sms_message_events()
             'kind'    => 'booking',
             'label'   => lang('Booking confirmed'),
             'text'    => lang('^^store^^: Your booking for ^^service^^ on ^^date^^ at ^^time^^ is confirmed. ^^manage_url^^'),
-            'fields'  => array('store', 'name', 'service', 'date', 'time', 'manage_url', 'contact'),
+            'fields'  => array('store', 'name', 'service', 'resource', 'date', 'time', 'manage_url', 'contact'),
             'booking' => true,
         ),
         'booking_reminder' => array(
             'kind'    => 'booking',
             'label'   => lang('Booking reminder'),
             'text'    => lang('^^store^^: A reminder of your booking for ^^service^^ on ^^date^^ at ^^time^^. ^^manage_url^^'),
-            'fields'  => array('store', 'name', 'service', 'date', 'time', 'manage_url', 'contact'),
+            'fields'  => array('store', 'name', 'service', 'resource', 'date', 'time', 'manage_url', 'contact'),
             'note'    => lang('Sent before a confirmed booking starts, at the reminder hours of the booking settings.'),
             'booking' => true,
         ),
@@ -129,7 +129,7 @@ function pg_sms_message_events()
             'kind'    => 'booking',
             'label'   => lang('Booking rescheduled'),
             'text'    => lang('^^store^^: Your booking for ^^service^^ has been moved to ^^date^^ at ^^time^^. ^^manage_url^^'),
-            'fields'  => array('store', 'name', 'service', 'date', 'time', 'manage_url', 'contact'),
+            'fields'  => array('store', 'name', 'service', 'resource', 'date', 'time', 'manage_url', 'contact'),
             'booking' => true,
         ),
         'booking_cancelled' => array(
@@ -623,8 +623,10 @@ function pg_sms_order_texted($order)
  */
 function pg_sms_message_order($order_id, $ship_to_id = 0, $numbers = array())
 {
+    // id, status and order_date tell an order a move of the base currency has
+    // not reached yet (pg_order_in_move()): its total is in the old base.
     $order = db_item(
-        "SELECT order_number, billing_first_name, billing_phone_number, billing_country, total, type" . (pg_order_charged_ready() ? ", charged_currency" : "") . (pg_schema_has('orders', 'legal_acceptance') ? ", legal_acceptance" : "") . "
+        "SELECT id, status, order_date, order_number, billing_first_name, billing_phone_number, billing_country, total, type" . (pg_order_charged_ready() ? ", charged_currency" : "") . (pg_schema_has('orders', 'legal_acceptance') ? ", legal_acceptance" : "") . "
         FROM orders
         WHERE id = '" . (int) $order_id . "'");
 

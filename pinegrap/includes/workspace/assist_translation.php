@@ -596,6 +596,8 @@ function ws_assist_tr_write($viewer, $record, $values)
     pg_tr_load();
     $written = 0;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
     foreach (ws_assist_tr_languages() as $code => $label) {
         $name = strtolower($code);
 
@@ -612,9 +614,7 @@ function ws_assist_tr_write($viewer, $record, $values)
                 pg_tr_invalidate_pages($code);
 
                 // A picture drawn with the emptied text is out of date.
-                if (function_exists('pg_picture_tr_translations_removed')) {
-                    pg_picture_tr_translations_removed($code);
-                }
+                pg_picture_tr_translations_removed($code);
 
                 $written++;
                 continue;
@@ -909,7 +909,7 @@ function ws_assist_tr_pane_html($tab, $id, $hidden)
         if ($tab['more'] > 0) {
             $html .= '<p class="pg-text-meta ws-diff-line">' . h($mark
                 ? lang(array('string' => '… {var:1} more', 'vars' => (int) $tab['more']))
-                : lang(array('string' => '… {var:1} more texts', 'vars' => (int) $tab['more']))) . '</p>';
+                : lang(array('string' => '… {var:1} more text{suffix:1}', 'vars' => (int) $tab['more'], 'suffix' => ((int) $tab['more'] === 1) ? '' : 's'))) . '</p>';
         }
 
         return $html;

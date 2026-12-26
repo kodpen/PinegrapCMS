@@ -134,7 +134,7 @@ function pg_products_import_row_has_text($row)
 function pg_products_import_flag_columns()
 {
     return array(
-        'enabled', 'taxable', 'inventory', 'backorder', 'form', 'shippable',
+        'enabled', 'taxable', 'on_behalf', 'maximum_quantity_scope', 'inventory', 'backorder', 'form', 'shippable',
         'container_required', 'free_shipping', 'commissionable', 'recurring',
         'recurring_schedule_editable_by_customer',
         'recurring_profile_disabled_perform_actions',
@@ -205,6 +205,25 @@ function pg_products_import_flag_row($row, $positions)
     }
 
     return $row;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
+
+// A row with its withdrawal_exempt cell read ($position in the row, false
+// when the file has no such column), or false when the cell is no reason
+// there is. "0" and "none" take the reason off; an empty cell is left empty,
+// which leaves the product as it is, the rule of every column. 'none' stands
+// in the row for that, as an empty cell is not written.
+function pg_products_import_withdrawal_row($row, $position)
+{
+    if (($position === false) || !isset($row[$position])) {
+        return $row;
+    }
+
+    $cell = strtolower(trim((string) $row[$position]));
+    $row[$position] = in_array($cell, array('0', 'none'), true) ? 'none' : pg_withdrawal_exempt_code($cell);
+
+    return ($row[$position] === null) ? false : $row;
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures.php');
@@ -304,23 +323,38 @@ function pg_products_import_picture_after($product_id, $picture, $user_id)
 
     $slots = ($picture['url'] === '') ? array() : array_merge(
         array(array('url' => $picture['url'])),
-        pg_product_picture_list((array) db_values("SELECT file_name FROM products_images_xref WHERE product = '" . (int) $product_id . "'")));
+        pg_product_picture_list(pg_product_more_images(array($product_id))[(int) $product_id] ?? array()));
 
     return pg_product_picture_fetch_queue($product_id, $slots, $user_id) && ($picture['url'] !== '');
 }
 
-// Takes a product's new main picture out of its other pictures: named in the
-// picture column it moves to the front, as on the product screen, instead of
-// showing twice in the gallery and in the feeds. Whether a row went.
-function pg_products_import_picture_leaves_gallery($product_id, $file_name)
+// Puts a file's picture first among a product's pictures, before the row is
+// written: it takes the main one's place, and one of the gallery moves to the
+// front, as on the product screen, instead of showing twice in the gallery and
+// in the feeds. Whether anything changed; an empty cell changes nothing.
+function pg_products_import_picture_first($product_id, $file_name)
 {
-    if (trim((string) $file_name) === '') {
+    $file_name = trim((string) $file_name);
+
+    if ($file_name === '') {
         return false;
     }
 
-    db_q("DELETE FROM products_images_xref WHERE (product = ?) AND (file_name = ?)", array((int) $product_id, trim((string) $file_name)));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures_write.php');
 
-    return mysqli_affected_rows(db::$con) > 0;
+    $stored = pg_product_images_stored($product_id);
+    $key = mb_strtolower($file_name, 'UTF-8');
+    $images = array_merge(array($file_name), array_values(array_filter(array_slice($stored, 1), function ($name) use ($key) {
+        return mb_strtolower(trim((string) $name), 'UTF-8') !== $key;
+    })));
+
+    if ($images === $stored) {
+        return false;
+    }
+
+    pg_product_images_write($product_id, $images);
+
+    return true;
 }
 
 // A row with its cells of blanks alone (spaces, tabs, a no-break space) made
@@ -390,13 +424,6 @@ function pg_products_import_side_state($product_id)
     $state[] = db_items("SELECT action, form_field_id, value FROM product_submit_form_fields WHERE product_id = " . $id . " ORDER BY action, form_field_id, value");
 
     return serialize($state);
-}
-
-// Whether an update row puts a product back on sale: its enabled cell is yes
-// ($cell, '' when the row has none) and the product was off sale ($stored).
-function pg_products_import_enables($cell, $stored)
-{
-    return (trim((string) $cell) !== '') && !pg_products_import_disables($cell) && ((int) $stored === 0);
 }
 
 // Writes the submit form values of a row (the sfc_ and sfu_ columns, $fields
@@ -1205,6 +1232,8 @@ function pg_products_import_xlsx_date($serial, $date1904 = false)
 // Turn a .xlsx into the CSV the importer reads, and return its path.
 function pg_products_import_xlsx_to_csv($source_path, &$error, $sheet = 0, $comma = false)
 {
+    pg_office_load();
+
     $error = '';
 
     $zip = new ZipArchive();

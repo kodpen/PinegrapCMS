@@ -36,13 +36,13 @@ module: memory_limit, lang_files
 - Staff whose request runs out read one sentence (`pg_memory_limit_answer()`, JSON from `api.php`), called by `pg_error_shutdown()`, which first frees 512 KB kept for it. A PHP 7.1 build ran no shutdown function after a memory error: there the page stays blank.
 
 ## Which test warns early?
-- `tests/request_memory_limit_test.php`: the bare load of a visitor's page (87 MB) and a panel screen (92), under 128M, the general job with nothing due (93, `workspace/workspace-part-job.md`; a tick with work loads the Workspace, under the raise) and a Site API call (149; `api/api-route-files-load.md`).
+- `tests/request_memory_limit_test.php`: the bare load of a visitor's page (82 MB) and a panel screen (87), under 128M, the general job with nothing due (88, `workspace/workspace-part-job.md`; a tick with work loads the Workspace, under the raise) and a Site API call (145; `api/api-route-files-load.md`).
 - It judges by `memory_get_peak_usage(false)`, the same in every run; `(true)`, printed beside it, moves by 2 MB for a few lines. A ceiling is the higher of PHP 7.1's and the newest PHP's figure plus 2 (`tools/load_peaks.php`; `measure_load.php` ends with the same figures).
 - Measure under `/home/runner/work/PinegrapCMS/PinegrapCMS`, CI's path (a shorter one reads 1 to 2 less), with a writable `data/temp` (no word index: 20 more).
 - A file one screen, driver or job needs is loaded there, never by `functions.php` or `bootstrap.php`; `test_request_memory_limit_files_loaded_where_used` lists such files (`form_account_mails.php`, #20628).
 - `php tools/measure_load.php [functions|workspace|api]` prints one line a file with its megabytes.
 
 ## What is left?
-- Loading by entry point (what only the panel, the API, the job or a switched-off module needs leaves the visitor's load) is a plan of its own. A call graph cannot find it: through `db()` nearly every function reaches 120 of the 123 MB.
+- Modules a visitor's page never asks for leave `functions.php` one by one: `core/functions-manifest-load.md`. A call graph cannot find them: through `db()` nearly every function reaches 120 of the 123 MB.
 
 Related: docs/memory/platform/install-memory-limit.md, docs/memory/core/functions-php-split-rules.md, docs/memory/core/lang-compiled-cache.md

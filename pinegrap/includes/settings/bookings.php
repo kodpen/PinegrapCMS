@@ -34,6 +34,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_home_lines.php');
 
 // The tables come with the 2026.11.0 upgrade (11.0.157); before it every
 // row says so and draws no control the save would ignore.
@@ -404,9 +405,13 @@ $booking_zone_line = '
                                         'vars'   => h(date_default_timezone_get()))) . '</div>
                                 </div>';
 
+// A link for a person who may open that category, else the words alone.
+$booking_holidays_open = pg_settings_home_open('working_calendar', $user, pg_settings_home_facts('working_calendar', $user));
 $booking_holidays_link = '
                                 <div class="col-12">
-                                    <a href="#settings/workspace_team/pgset-ws-calendar" class="small">' . h(lang('Holidays are kept in Team and working hours')) . '</a>
+                                    ' . ($booking_holidays_open
+                                        ? '<a href="#settings/workspace_team/pgset-ws-calendar" class="small">' . h(lang('Holidays are kept in Team and working hours')) . '</a>'
+                                        : '<div class="form-text mt-0">' . h(lang('Holidays are kept in Team and working hours')) . '</div>') . '
                                 </div>';
 
 $output_booking_staff = '';

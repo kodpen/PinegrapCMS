@@ -57,6 +57,7 @@ $pdo->exec("INSERT INTO countries VALUES (1, 'US', 'United States', " . (($case[
 $pdo->exec("INSERT INTO states VALUES (1, 'TX', 'Texas'), (1, 'CA', 'California')");
 $pdo->exec("INSERT INTO tax_zones VALUES ('10.000')");
 $pdo->exec("INSERT INTO orders VALUES (50, 3, 'incomplete', 'online', 0, " . (int) ($case['flag'] ?? 0) . ", '', '" . ($case['billing'][0] ?? '') . "', '" . ($case['billing'][1] ?? '') . "', " . (int) $case['include'] . ", '', '', '')");
+foreach (array('billing_address_1', 'billing_city', 'billing_zip_code') as $column) { $pdo->exec("ALTER TABLE orders ADD COLUMN " . $column . " TEXT DEFAULT ''"); }
 $pdo->exec("INSERT INTO products VALUES (1, 1, NULL, 'standard', 'checkbox', 0, 0)");
 
 if ($case['needs']) {
@@ -87,6 +88,7 @@ function db_values($sql) { return array_map('current', db_items($sql)); }
 function pg_db_not_keeping($work) { return $work(); }
 function db_q($sql, $params = array()) { global $pdo; return $pdo->prepare($sql)->execute($params); }
 function db($sql) { return db_item($sql); }
+function _eo_default_country() { return ''; }
 function pg_geo_country_label_site($code) { return (string) db_value("SELECT name FROM countries WHERE code = '" . $code . "'"); }
 function pg_preorder_date_text($date) { return $date; }
 function pg_payment_is_return_mode($mode) { return $mode === 'paid'; }

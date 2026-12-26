@@ -12,7 +12,7 @@ module: widgets_lists_product
 
 ## What read clean?
 - Images: main image first, then `products_images_xref` in the shop's order (`data/products-images-xref-columns.md`), each address once, at most 100.
-- Bundle contents: a switched-off component (a binned one is switched off) is not listed; a component cannot be binned while in a bundle; quantity at least 1; link built as the listing builds a product's.
+- Bundle contents: a switched-off component (a binned one is switched off) is listed by its name and quantity alone ([[product-set-part-off-listed]]); a component cannot be binned while in a bundle; quantity at least 1; link built as the listing builds a product's.
 - Related products: the cross-sell lookup reads enabled products only; prices decoded once for the list pass, sticker price only with a discount.
 - Quantity prices: the member's agreed price as the visitor's own when lower; campaigns are weighed inside `pg_offer_quantity_breaks()`.
 - An empty list: every product shown gets its rows, empty when it has none, so a list marked Hide when empty hides.

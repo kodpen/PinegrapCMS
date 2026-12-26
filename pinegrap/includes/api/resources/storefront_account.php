@@ -330,6 +330,7 @@ function api_storefront_customer_order($params) {
 	}
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
+	require_once(dirname(__FILE__) . '/storefront_proofs.php');
 
 	$id = (int)$row['id'];
 	$order['reference_code'] = (string)$row['reference_code'];
@@ -341,6 +342,7 @@ function api_storefront_customer_order($params) {
 
 	$titles = api_storefront_order_titles($id);
 	$order += api_storefront_order_returns($id, $titles);
+	$order['proofs'] = api_storefront_order_proofs($row, $params['number']);
 
 	api_ok(api_storefront_order_present($order, $titles, api_storefront_order_days($order)));
 
@@ -389,7 +391,7 @@ function api_storefront_order_titles($order_id) {
 
 // The days the order page shows for each recipient, by shipment id: the
 // checkout's estimate while something is on its way or left to ship, the day
-// the last parcel arrived after it (pg_sw_order_recipient_days()). A
+// the last goods arrived after it (pg_sw_order_recipient_days()). A
 // cancelled order ships nothing, so it has no estimate.
 function api_storefront_order_days($order) {
 
@@ -421,7 +423,8 @@ function api_storefront_order_days($order) {
 
 		$shown = pg_sw_order_recipient_days(
 			array('arrival_date' => (string)$shipment['requested_arrival'], 'delivery_date' => (string)$shipment['delivery_date']),
-			array('parcels' => $parcels, 'lines' => $own, 'shipped_quantity' => array_sum(array_column($own, 'shipped_quantity'))));
+			array('parcels' => $parcels, 'lines' => $own, 'shipped_quantity' => array_sum(array_column($own, 'shipped_quantity')),
+				'told' => (($shipment['delivered_at'] ?? null) === null) ? 0 : (int)strtotime($shipment['delivered_at'])));
 
 		$days[$shipment['id']] = array(
 			'estimated_arrival' => (($shown['arrival_date'] !== '') && ($order['status'] !== 'cancelled')) ? $shown['arrival_date'] : null,
@@ -551,7 +554,8 @@ function api_storefront_order_present($order, $titles, $days) {
 			'shipment_id' => isset($shown[(int)$item['ship_to_id']]) ? $item['ship_to_id'] : null,
 			'access_from' => $item['access_from'],
 			'answers'     => $answers,
-			'components'  => $components
+			'components'  => $components,
+			'proof'       => isset($order['proofs'][$item['id']]) ? $order['proofs'][$item['id']] : null
 		);
 
 	}
@@ -678,7 +682,8 @@ function api_storefront_order_schema() {
 				'product_id' => 'integer',
 				'name'       => 'string?',
 				'quantity'   => 'integer'
-			))
+			)),
+			'proof'       => 'StorefrontOrderProof?'
 		)),
 		'shipments' => array(array(
 			'id'        => 'integer',

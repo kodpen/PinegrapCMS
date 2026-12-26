@@ -328,7 +328,7 @@ function test_designer_asks_before_it_sends_the_word()
 	$script = tempnam(sys_get_temp_dir(), 'pgfa');
 	file_put_contents($script, 'const sent = [], asked = [], offered = []; let answer;
 		const esc = String, _sdT = String, sdToast = () => {}, _sdCoVarFinish = () => {}, _sdIsContentLevel = () => false, _sdEditableInvalidate = () => {}, render = () => {};
-		const _sdSharedTreeJSON = JSON.stringify, _sharedSnapshots = {}, _pgActivePage = () => ({ page_id: 8 });
+		const _sdSharedTreeJSON = JSON.stringify, _sharedSnapshots = {}, _sharedBase = {}, _pgActivePage = () => ({ page_id: 8 });
 		let _sharedDirty, _sharedCache = { 5: { tree: { type: "root" } } }, questions = [{ id: 31, text: "Age (501)" }];
 		const document = { querySelectorAll: () => [{ value: "keep", dataset: { field: "31" } }, { value: "delete", dataset: { field: "32" } }] };
 		const sdChoose = o => { asked.push(o.html); offered.push(o.choices.map(c => c.value).join()); return Promise.resolve(answer); };

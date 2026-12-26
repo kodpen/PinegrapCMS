@@ -464,6 +464,12 @@ function pg_record_import_cell($cell, $field, $stored, $empty, $code_of = null)
     $text = $plain(pg_csv_formula_unguard((string) $cell));
     $shown = $plain(implode(', ', $stored));
 
+    // A date of zeros only is an empty cell: it clears the field only where
+    // an empty one does.
+    if (in_array((string) ($field['type'] ?? ''), array('date', 'date and time'), true) && ($text !== $shown) && pg_date_input_zero($text)) {
+        $text = '';
+    }
+
     // The export guards a formula with an apostrophe, but not a text that
     // begins with one itself: such a cell is compared as it stands too.
     if (($text === $shown) || ($plain($cell) === $shown) || (($text === '') && !$empty)) {
@@ -823,6 +829,9 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
     fseek($handle, $start);
     $line = $first_line;
     $taken = array();
+    // What an erasure marked on the workbook while its sheet was not chosen.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_erased_marks.php');
+    $marks = pg_import_marks_of_workbook();
     $context = array('form' => $form, 'fields' => $fields, 'mapped' => $mapped, 'named_by' => $named_by, 'status_key' => $map['status_key'], 'empty' => !empty($options['empty_cells']), 'add_new' => $state['add_new']);
 
     do {
@@ -841,7 +850,11 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
             $ids = $index[$key] ?? array();
             $reason = '';
 
-            if ($key === '=') {
+            if (pg_import_marked($marks, $row)) {
+                $reason = pg_import_erased_reason();
+                $shown = '';
+                $ids = array();
+            } elseif ($key === '=') {
                 $reason = lang('The line does not say which record it is: the value is empty.');
             } elseif ($seen[$key][1] > 0) {
                 $other = ($seen[$key][0] === $at) ? $seen[$key][1] : $seen[$key][0];

@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
+
 // Runs $body in a PHP process of its own on a fake database: pages 5 and 6
 // are live, page 8 lies in the Recycle Bin under its parked name, 77 is gone. $urls are
 // the site's pages by type. Answers the JSON $body prints.
@@ -52,9 +54,14 @@ require PG_FUNCTIONS_DIR . '/includes/fn/checkout_next_page.php';
 PHP
 		. $body);
 
-	$out = array();
-	$code = 1;
-	@exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	// The membership dates and the code that judges them each read today's date.
+	list($out, $code) = pg_test_in_one(PG_TEST_ONE_DAY, function () use ($file) {
+		$out = array();
+		$code = 1;
+		@exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+
+		return array($out, $code);
+	});
 	@unlink($file);
 
 	return ($code === 0) ? json_decode(implode("\n", $out), true) : array('error' => implode("\n", $out));

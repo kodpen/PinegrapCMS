@@ -24,13 +24,16 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /**
  * What an erasure finds of the numbers. Read before it writes.
  *
- * @param array $scope order_ids, user_ids, account_ids
+ * @param array $scope order_ids, user_ids, account_ids, vat_check_ids (kept)
  * @return array the scope with vat_numbers, vat_check_ids, vat_note_ids and
  *               vat_unshown (order id => its number as a person reads it)
  */
 function pg_privacy_vat_scope(array $scope)
 {
     $scope['vat_numbers'] = array();
+    // Those an earlier run of the same erasure found: their subscription may
+    // name nobody by now.
+    $kept = _pg_privacy_export_in('id', $scope['vat_check_ids'] ?? array());
     $scope['vat_check_ids'] = array();
     $scope['vat_note_ids'] = array();
     $scope['vat_unshown'] = array();
@@ -56,8 +59,10 @@ function pg_privacy_vat_scope(array $scope)
 
     $mine = _pg_privacy_export_any(array(_pg_privacy_export_in('user_id', $scope['user_ids']), _pg_privacy_export_in('order_id', $scope['order_ids'])));
 
-    if (($mine !== '') && pg_schema_has('subscription_events', 'detail') && pg_schema_has('subscriptions', 'order_id')) {
-        foreach ((array) db_items("SELECT id, detail FROM subscription_events WHERE (kind = 'vat_check') AND subscription_id IN (SELECT id FROM subscriptions WHERE " . $mine . ")") as $row) {
+    $checks = _pg_privacy_export_any(array(($mine !== '') ? "subscription_id IN (SELECT id FROM subscriptions WHERE " . $mine . ")" : '', $kept));
+
+    if (($checks !== '') && pg_schema_has('subscription_events', 'detail') && pg_schema_has('subscriptions', 'order_id')) {
+        foreach ((array) db_items("SELECT id, detail FROM subscription_events WHERE (kind = 'vat_check') AND " . $checks) as $row) {
             $check = pg_subscription_vat_parts($row['detail']);
 
             if (($check !== null) && !pg_vat_id_erased($check['id'])) {

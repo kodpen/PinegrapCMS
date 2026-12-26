@@ -24,6 +24,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_records.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_ways_in.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/time_rates_cards.php');
 $liveform_view_users = new liveform('view_users');
 $liveform = new liveform('edit_user');
 $liveform_credit = new liveform('edit_user_store_credit');
@@ -210,6 +211,24 @@ if (isset($_POST['pg_credit_action'])) {
 
     header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY
         . '/edit_user.php?id=' . $id . $credit_send_to . '#store_credit');
+
+    exit();
+}
+
+// The person's own hourly rate, a form of its own (time_rates_cards.php).
+if (($_POST['step'] ?? '') === 'time_rates') {
+
+    validate_token_field();
+
+    if (!ws_time_rates_card_may($user, (int) $id)) {
+        output_error(lang('Access denied.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    }
+
+    ws_time_rates_card_post('user_id', $id, $_POST, (int) $user['id']);
+
+    $rate_send_to = (is_string($_POST['send_to'] ?? null) && ($_POST['send_to'] !== '')) ? '&send_to=' . urlencode($_POST['send_to']) : '';
+
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_user.php?id=' . $id . $rate_send_to . '#time_rates');
 
     exit();
 }
@@ -650,18 +669,19 @@ if (!$_POST) {
 
         $output_calendars = '';
 
+        $calendars_user_can_edit = array_flip(get_items_user_can_edit('calendars', $_GET['id']));
+
         $result = mysqli_query(db::$con, "SELECT id, name FROM calendars ORDER BY name") or output_error('Query failed.');
 
         while ($calendar = mysqli_fetch_assoc($result)) {
 
-            $calendar_checked = db_value("SELECT user_id FROM users_calendars_xref
-                WHERE (user_id = '" . escape($_GET['id']) . "') AND (calendar_id = '" . escape($calendar['id']) . "')");
+            $calendar_checked = isset($calendars_user_can_edit[$calendar['id']]);
 
-            if ($calendar_checked != '') {
+            if ($calendar_checked) {
                 $calendar_count++;
             }
 
-            $output_calendars .= '<div class="form-field"><input type="checkbox" name="calendar_' . $calendar['id'] . '" id="calendar_' . $calendar['id'] . '" value="1" class="check multiselect-checkbox"' . (($calendar_checked != '') ? ' checked="checked"' : '') . ' /><label class="" for="calendar_' . $calendar['id'] . '"> ' . h($calendar['name']) . '</label></div>';
+            $output_calendars .= '<div class="form-field"><input type="checkbox" name="calendar_' . $calendar['id'] . '" id="calendar_' . $calendar['id'] . '" value="1" class="check multiselect-checkbox"' . ($calendar_checked ? ' checked="checked"' : '') . ' /><label class="" for="calendar_' . $calendar['id'] . '"> ' . h($calendar['name']) . '</label></div>';
         }
 
         $permission_panels['calendars'] = $output_calendars;
@@ -705,18 +725,19 @@ if (!$_POST) {
     $output_contact_groups = '';
     $contact_group_count   = 0;
 
+    $contact_groups_user_can_edit = array_flip(get_items_user_can_edit('contact_groups', $_GET['id']));
+
     $result = mysqli_query(db::$con, "SELECT id, name FROM contact_groups ORDER BY name") or output_error('Query failed.');
 
     while ($contact_group = mysqli_fetch_assoc($result)) {
 
-        $contact_group_checked = db_value("SELECT user_id FROM users_contact_groups_xref
-            WHERE (user_id = '" . escape($_GET['id']) . "') AND (contact_group_id = '" . escape($contact_group['id']) . "')");
+        $contact_group_checked = isset($contact_groups_user_can_edit[$contact_group['id']]);
 
-        if ($contact_group_checked != '') {
+        if ($contact_group_checked) {
             $contact_group_count++;
         }
 
-        $output_contact_groups .= '<div class="form-field"><input type="checkbox" name="contact_group_' . $contact_group['id'] . '" id="contact_group_' . $contact_group['id'] . '" value="1" class="check multiselect-checkbox"' . (($contact_group_checked != '') ? ' checked="checked"' : '') . ' /><label class="" for="contact_group_' . $contact_group['id'] . '">' . h($contact_group['name']) . '</label></div>';
+        $output_contact_groups .= '<div class="form-field"><input type="checkbox" name="contact_group_' . $contact_group['id'] . '" id="contact_group_' . $contact_group['id'] . '" value="1" class="check multiselect-checkbox"' . ($contact_group_checked ? ' checked="checked"' : '') . ' /><label class="" for="contact_group_' . $contact_group['id'] . '">' . h($contact_group['name']) . '</label></div>';
     }
 
     $permission_panels['contact_groups'] = $output_contact_groups;
@@ -937,11 +958,15 @@ if (!$_POST) {
         '<p class="small fg-secondary mb-3">' . h(lang('This User does not currently have a Contact connected to it. Connecting a Contact to this User is required to use the Membership features. A Contact will be created and connected to this User automatically when the User performs certain actions (e.g. updates his/her profile, submits a Custom Form, submits an Order, and etc.). However, if for any reason, you would like to do this now, you can.')) . '</p>'
         . '<button type="submit" id="submit_create_contact" name="submit_create_contact" value="Create Contact" class="btn btn-sm btn-outline theme-secondary rounded-pill px-5"><i class="bi bi-person-plus me-1"></i><span class="pg-btn-label">' . h(lang('Create Contact')) . '</span></button>';
 
+    // Submits the form as Create Contact does.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_own_contact.php');
+
     $output_contact_card = pg_person_records_card_html($person_records, array(
         'class'        => 'mb-5',
         'send_to'      => get_request_uri(),
         'open_account' => pg_person_may_open_account($user),
         'missing'      => '<div>' . $output_create_contact . '</div>',
+        'below'        => validate_contacts_access($user, true) ? pg_user_own_contact_html(pg_user_shared_contact($id)) : '',
     ));
 
     // ── Sign-in and sessions card ────────────────────────────────────────
@@ -1305,12 +1330,12 @@ if (!$_POST) {
                                     <div class="row g-5">
                                         <div class="col-12 lg:col-4">
                                             <label for="username" class="form-label">' . lang('Username') . '</label>
-                                            <input value="' . h($username) . '" type="text" name="username" placeholder="' . lang('Username') . '" id="username" maxlength="100" class="form-control" required' . pg_user_form_no_autofill(true) . ' />
+                                            <input value="' . h($username) . '" type="text" name="username" placeholder="' . lang('Username') . '" id="username" maxlength="100" class="form-control"' . (($username !== '') ? ' required' : '') . pg_user_form_no_autofill(true) . ' />
                                             <div class="form-text">' . lang('Used when signing in.') . '</div>
                                         </div>
                                         <div class="col-12 lg:col-4">
                                             <label class="form-label" for="email">' . lang('User Email') . '</label>
-                                            <input value="' . h($email) . '" type="email" class="form-control" id="email" name="email" maxlength="100" inputmode="email" data-inputmask-alias="email" required' . pg_user_form_no_autofill() . '/>
+                                            <input value="' . h($email) . '" class="form-control" id="email" name="email" maxlength="100"' . pg_user_form_email_attributes($email) . pg_user_form_no_autofill() . '/>
                                             <div class="form-text">' . lang('Password reset goes to this address.') . '</div>
                                         </div>
                                         <div class="col-12 lg:col-4">
@@ -1360,6 +1385,7 @@ if (!$_POST) {
                 </form>
                 ' . $output_disable_question_script . '
                 ' . $output_sessions_panel . '
+                ' . (ws_time_rates_card_may($user, (int) $id) ? ws_time_rates_card_html('user_id', $id, 'edit_user.php', is_string($_REQUEST['send_to'] ?? null) ? $_REQUEST['send_to'] : '') : '') . '
                 ' . (pg_credit_staff_allowed($user) ? pg_credit_staff_panel_html($id, isset($_REQUEST['send_to']) && is_string($_REQUEST['send_to']) ? $_REQUEST['send_to'] : '', time(), ($liveform_credit->get_field_value('id') === (string) $id) ? $liveform_credit : null) : '') . '
             </div>
         </div>
@@ -1385,6 +1411,11 @@ if (!$_POST) {
 } else {
     validate_token_field();
 
+    // It makes a contact: asked before anything is saved.
+    if (isset($_POST['submit_own_contact']) && !validate_contacts_access($user)) {
+        output_error(lang('Access denied.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    }
+
     // The account this request changes, as the audit trail names it.
     $audit_user_id = (isset($_POST['id']) && is_scalar($_POST['id'])) ? (int) $_POST['id'] : 0;
     
@@ -1406,6 +1437,16 @@ if (!$_POST) {
 
         // if the user is allowed to be deleted
         if ($allow_delete == true) {
+            // Each of its tables is handed over or deleted; until all have
+            // their answer the question is shown and nothing below runs.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_tables_left.php');
+            $tables_left = pg_user_tables_answered(array($audit_user_id), array(
+                'action' => 'edit_user.php',
+                'fields' => array('id' => $audit_user_id, 'submit_delete' => 'Delete', 'cancel_subscriptions' => $_POST['cancel_subscriptions'] ?? '', 'send_to' => $_REQUEST['send_to'] ?? ''),
+                'button' => lang('Delete the user'),
+                'back'   => 'edit_user.php?id=' . $audit_user_id,
+            ));
+
             // The switch in the question: the subscriptions are cancelled
             // first, and the account stays when one of them goes on.
             $cancelled = array('cancelled' => 0, 'reason' => '', 'notes' => array());
@@ -1425,11 +1466,19 @@ if (!$_POST) {
                 }
             }
 
+            $tables_handed = pg_user_tables_hand_over($tables_left['answer'], $tables_left['tables'], (int) $user['id'], (string) $_SESSION['sessionusername']);
             $closed = pg_user_delete($audit_user_id, (int) $user['id']);
+            $tables_deleted = pg_user_tables_delete($tables_left['answer'], $tables_left['tables'], (string) $_SESSION['sessionusername']);
 
             log_activity(lang(array('string'=>'user ({var:1}) was deleted','vars'=>$deleted_username)), $_SESSION['sessionusername']);
             
             $liveform_view_users->add_notice(lang('The user has been deleted.'));
+
+            $tables_text = pg_user_tables_done_text(count($tables_handed), $tables_deleted, $tables_left['to_name']);
+
+            if ($tables_text !== '') {
+                $liveform_view_users->add_notice(h($tables_text));
+            }
 
             if ($cancelled['cancelled'] > 0) {
                 $liveform_view_users->add_notice(h(pg_user_cancelled_text($cancelled['cancelled'])));
@@ -1490,12 +1539,10 @@ if (!$_POST) {
             output_error(lang('Access denied.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
         }
 
-        $_POST['username'] = trim($_POST['username'] ?? '');
-        $_POST['email'] = pg_email_address_pasted(trim($_POST['email'] ?? ''));
-
         // A field of the account nobody changed here stands for what is
         // stored now, in the checks and in everything the save sets off.
-        $_POST = pg_user_form_keep_unchanged($_POST, pg_user_form_opened_row($audit_user_id));
+        $stored_names = pg_user_form_opened_row($audit_user_id);
+        $_POST = pg_user_form_posted_names($_POST, $stored_names);
 
         // The save writes every right anew, so it is refused when they are no
         // longer the ones the screen opened with. A form without the field
@@ -1508,14 +1555,14 @@ if (!$_POST) {
 
         // Points out of range and texts longer than their column, a blank
         // username, an invalid e-mail address, or one another account
-        // already uses: the form opens again with the error and what was
-        // sent.
+        // already uses, where this save changes it: the form opens again with
+        // the error and what was sent.
         foreach (pg_user_form_field_problems($_POST) as $field => $field_problem) {
             $liveform->mark_error($field, pg_user_form_field_problem_message($field, $field_problem));
         }
 
         if (!$liveform->check_form_errors()) {
-            $problem = pg_user_write_problem($_POST['username'], $_POST['email'], $audit_user_id);
+            $problem = pg_user_write_problem($_POST['username'], $_POST['email'], $audit_user_id, pg_user_form_names_to_check($_POST, $stored_names));
 
             if ($problem !== '') {
                 $liveform->mark_error(($problem === 'email_invalid' || $problem === 'email_taken') ? 'email' : 'username',
@@ -1625,41 +1672,41 @@ if (!$_POST) {
             $result = db_q("SELECT COUNT(*) AS found FROM contacts WHERE id = ?", array((string) $contact_id)) or output_error('Query failed.');
             $contact_found = (int) (mysqli_fetch_assoc($result)['found'] ?? 0);
 
-            // Nobody was asked for an opt-in, so the new contact starts opted out;
-            // the other contacts of the address keep theirs.
+            // Nobody was asked for an opt-in, so the new contact starts opted
+            // out; a refusal of the address reaches all of its contacts.
             if (($contact_id < 1) || ($contact_found < 1)) {
-                $result = db_q(
-                    "INSERT INTO contacts
-                    SET
-                        email_address = ?,
-                        " . pg_contact_opt_in_sql(false, true, 0) . ",
-                        user = ?,
-                        timestamp = UNIX_TIMESTAMP()",
-                    array((string) ($saved_user['user_email'] ?? ''), (string) $user['id'])) or output_error('Query failed.');
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_own_contact.php');
+                $contact_id = pg_user_contact_make($audit_user_id, (string) ($saved_user['user_email'] ?? ''), (int) $user['id']);
 
-                $contact_id = (int) mysqli_insert_id(db::$con);
-
-                // A user account that had no contact record now has one.
-                pg_announce_contact_created($contact_id);
-
-                $audit_before = pg_audit_fetch('user', $audit_user_id);
-
-                $result = db_q(
-                    "UPDATE user
-                    SET
-                        user_contact = ?,
-                        user_user = ?,
-                        user_timestamp = UNIX_TIMESTAMP()
-                    WHERE user_id = ?",
-                    array((string) $contact_id, (string) $user['id'], (string) ($_POST['id'] ?? ''))) or output_error('Query failed.');
-
-                pg_audit_record('update', 'user', $audit_user_id, $audit_before);
+                if ($contact_id < 1) {
+                    output_error('Query failed.');
+                }
             }
 
             $say_saved(new liveform('edit_contact'));
 
             header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_contact.php?id=' . $contact_id . '&send_to=' . urlencode((string) ($_POST['current_url'] ?? '')));
             exit();
+        }
+
+        // So is "Give this account its own contact", which opens the new
+        // contact to be filled in.
+        if (isset($_POST['submit_own_contact'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_own_contact.php');
+            $own_contact = pg_user_own_contact_give($audit_user_id, (int) $user['id']);
+
+            if ($own_contact['contact_id'] > 0) {
+                log_activity(lang(array(
+                    'string' => 'user ({var:1}) was given a contact of its own: contact #{var:2} was left, contact #{var:3} was created',
+                    'vars'   => array($own_contact['username'], $own_contact['left_contact_id'], $own_contact['contact_id']))), $_SESSION['sessionusername']);
+
+                $say_saved(new liveform('edit_contact'));
+
+                header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_contact.php?id=' . $own_contact['contact_id'] . '&send_to=' . urlencode((string) ($_POST['current_url'] ?? '')));
+                exit();
+            }
+
+            $liveform_view_users->add_warning(h(lang('No contact was created: no other account has this account\'s contact.')));
         }
 
         $say_saved($liveform_view_users);

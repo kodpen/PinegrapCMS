@@ -107,7 +107,11 @@ function ws_talk_picture_tool($tool, $window = 'talk')
     );
     $where = $places[$window] ?? 'in the person\'s own files of this talk';
 
-    return $tool('draw_picture', 'Draw a picture in the Artifact Canvas: a file (attached or chosen) or a background colour, with text and shapes over it. It is saved ' . $where . ' and shown under your answer, where they open, send or draw it again. To give it to a record, name the file in the record\'s pictures (images) when you propose the change; it is copied to a public folder only when the change is applied.',
+    // A job has no answer a person sits before (assist_making.php).
+    $kept = ($window === 'job') ? 'It is saved as a file under this job\'s card; its id (m1, m2) names it afterwards. file also takes the id of a picture made in this job.'
+        : 'It is saved ' . $where . ' and shown under your answer, where they open, send or draw it again. To give it to a record, name the file in the record\'s pictures (images) when you propose the change; it is copied to a public folder only when the change is applied.';
+
+    return $tool('draw_picture', 'Draw a picture in the Artifact Canvas: a file (attached or chosen) or a background colour, with text and shapes over it. ' . $kept,
         ws_talk_picture_properties($studio['function']['parameters']['properties']), array());
 }
 
@@ -126,6 +130,62 @@ function ws_talk_picture_refusal($role, $may_edit)
 }
 
 /**
+ * A picture drawn from draw_picture's arguments and kept nowhere yet: the
+ * document of its layers and its PNG, or a blank marked pending where this
+ * server cannot draw every part.
+ *
+ * @param array      $user pg_load_user_row() of who it is drawn for
+ * @param array      $args file, background, width, height, layers, name
+ * @param array|null $base the picture under the layers when the caller has
+ *                         found it (pg_design_ai_picture_base()); null to
+ *                         look for file with $user's rights
+ * @return array error; or name, doc, png, pending, width, height, texts
+ */
+function ws_talk_picture_made($user, $args, $base = null)
+{
+    $args = is_array($args) ? $args : array();
+    $bw = pg_design_ai_picture_side($args['width'] ?? null, null, WS_TALK_PICTURE_SIDE);
+    $bh = pg_design_ai_picture_side($args['height'] ?? null, null, WS_TALK_PICTURE_SIDE);
+
+    if (($bw === null) || ($bh === null)) {
+        return array('error' => 'width and height are ' . PG_DESIGN_AI_PICTURE_SIDE_MIN . ' to ' . PG_DESIGN_AI_PICTURE_SIDE_MAX . ' pixels. Nothing was drawn.');
+    }
+
+    if (($base === null) && (trim((string) ($args['file'] ?? '')) !== '')) {
+        $base = pg_design_ai_picture_base($user, $args['file']);
+
+        if (!$base) {
+            return array('error' => 'file is not a picture of the site that can be used here; give the id or address of an attached or chosen picture. Nothing was drawn.');
+        }
+    }
+
+    $background = trim((string) ($args['background'] ?? ''));
+    $made = pg_design_ai_picture_doc($bw, $bh, ($background !== '') ? $background : '#ffffff', $base, $args['layers'] ?? null, ws_canvas_split_google_fonts() + ws_canvas_split_site_fonts());
+
+    if ($made['error'] !== '') {
+        return array('error' => $made['error']);
+    }
+
+    // Drawn here where this server draws every part, a font file its words
+    // lack fetched first; else a blank of its size, marked pending for a
+    // browser to draw.
+    $drawn = pg_picture_drawing_canvas(json_decode(json_encode($made['doc'])), function ($src) use ($base) {
+        return ($base && ((string) $src === (string) $base['url'])) ? pg_file_local_copy($base['id']) : '';
+    });
+    $doc = $drawn['doc'];
+    $png = $drawn['data'];
+    $pending = $drawn['pending'];
+
+    if ($pending) {
+        $doc->picture = 'pending';
+    }
+
+    $name = pg_image_editor_canvas_file_name(mb_substr(trim((string) ($args['name'] ?? '')), 0, 80), 'png', lang('Picture'));
+
+    return array('name' => $name, 'doc' => $doc, 'png' => $png, 'pending' => $pending, 'width' => $bw, 'height' => $bh, 'texts' => (int) $made['texts']);
+}
+
+/**
  * Draws a picture for a request of a talk and keeps it in the talk's
  * folder, the request's work file naming it for the answer's card.
  *
@@ -137,6 +197,7 @@ function ws_talk_picture_refusal($role, $may_edit)
 function ws_talk_picture_draw($asker, $row, $args)
 {
     ws_ai_cards_load();
+    pg_picture_load();
     $channel = ((int) ($row['channel_id'] ?? 0) > 0) ? ws_channel((int) $row['channel_id']) : null;
     $window = ws_ai_made_window($row, $channel);
 
@@ -169,46 +230,18 @@ function ws_talk_picture_draw($asker, $row, $args)
         return array('error' => $refused . ' Tell the person so in your answer.');
     }
 
-    $args = is_array($args) ? $args : array();
-    $bw = pg_design_ai_picture_side($args['width'] ?? null, null, WS_TALK_PICTURE_SIDE);
-    $bh = pg_design_ai_picture_side($args['height'] ?? null, null, WS_TALK_PICTURE_SIDE);
+    $made = ws_talk_picture_made($user, $args);
 
-    if (($bw === null) || ($bh === null)) {
-        return array('error' => 'width and height are ' . PG_DESIGN_AI_PICTURE_SIDE_MIN . ' to ' . PG_DESIGN_AI_PICTURE_SIDE_MAX . ' pixels. Nothing was drawn.');
+    if (isset($made['error'])) {
+        return $made;
     }
 
-    $base = null;
-
-    if (trim((string) ($args['file'] ?? '')) !== '') {
-        $base = pg_design_ai_picture_base($user, $args['file']);
-
-        if (!$base) {
-            return array('error' => 'file is not a picture of the site that can be used here; give the id or address of an attached or chosen picture. Nothing was drawn.');
-        }
-    }
-
-    $background = trim((string) ($args['background'] ?? ''));
-    $made = pg_design_ai_picture_doc($bw, $bh, ($background !== '') ? $background : '#ffffff', $base, $args['layers'] ?? null, ws_canvas_split_google_fonts() + ws_canvas_split_site_fonts());
-
-    if ($made['error'] !== '') {
-        return array('error' => $made['error']);
-    }
-
-    // Drawn here where this server draws every part, a font file its words
-    // lack fetched first; else a blank of its size, marked pending for a
-    // browser to draw.
-    $drawn = pg_picture_drawing_canvas(json_decode(json_encode($made['doc'])), function ($src) use ($base) {
-        return ($base && ((string) $src === (string) $base['url'])) ? pg_file_local_copy($base['id']) : '';
-    });
-    $doc = $drawn['doc'];
-    $png = $drawn['data'];
-    $pending = $drawn['pending'];
-
-    if ($pending) {
-        $doc->picture = 'pending';
-    }
-
-    $name = pg_image_editor_canvas_file_name(mb_substr(trim((string) ($args['name'] ?? '')), 0, 80), 'png', lang('Picture'));
+    $name = $made['name'];
+    $doc = $made['doc'];
+    $png = $made['png'];
+    $pending = $made['pending'];
+    $bw = $made['width'];
+    $bh = $made['height'];
 
     if ($window === 'task') {
         return ws_ai_task_picture_keep($asker, $row, array('name' => $name, 'doc' => $doc, 'png' => $png, 'pending' => $pending,
@@ -539,7 +572,9 @@ function ws_talk_picture_copy($file, $folder, $user)
     $source = function_exists('pg_file_local_copy') ? pg_file_local_copy((int) $file['id']) : '';
     $bytes = (($source !== '') && is_file($source)) ? @file_get_contents($source) : false;
 
-    if (($bytes === false) || !function_exists('pg_image_editor_canvas_file_add')) {
+    pg_picture_load();
+
+    if ($bytes === false) {
         return '';
     }
 
@@ -555,9 +590,9 @@ function ws_talk_picture_copy($file, $folder, $user)
 
     // The layers go with it: the copy opens in the Artifact Canvas as the
     // original does.
-    $doc = function_exists('pg_image_editor_canvas_open_doc') ? pg_image_editor_canvas_open_doc((int) $file['id']) : null;
+    $doc = pg_image_editor_canvas_open_doc((int) $file['id']);
 
-    if ($doc && function_exists('pg_image_editor_canvas_keep')) {
+    if ($doc) {
         pg_image_editor_canvas_keep($id, $doc, (int) $user['id'], 'agent', true);
     }
 

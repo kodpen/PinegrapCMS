@@ -314,15 +314,14 @@ function pg_lone_box_people(array $user, array $fields, array $rows, $after = 0,
 function pg_lone_box_said(array $addresses)
 {
     $said = array();
-    $of_token = array();
     $of_contact = array();
 
     foreach ($addresses as $address) {
         $said[$address] = array('subscribed' => false, 'no' => false, 'iys_no' => false, 'answer' => null, 'blocked' => false);
-        $of_token[pg_privacy_person_token($address)] = $address;
     }
 
-    unset($of_token['']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
+    $of_token = pg_person_marks_of($addresses);
 
     if (!$said) {
         return $said;
@@ -502,12 +501,27 @@ function pg_lone_box_aside(array $user, array $fields)
 /**
  * Takes an erased person's lines out of the trail: they are found by the
  * submissions erased and by the consent lines of the person's tokens, and
- * the proof they were half of is no longer needed.
+ * the proof they were half of is no longer needed. A step of the erasure: one
+ * that fails leaves it to be finished.
  *
- * @param array $scope pg_privacy_erase_scope()
+ * @param array $scope pg_privacy_erase_scope(), work
  * @return void
  */
 function pg_lone_box_forget(array $scope)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+
+    pg_privacy_erase_guard($scope['work'] ?? pg_privacy_erase_work(), 'consent_log', function () use ($scope) {
+        _pg_lone_box_forget($scope);
+    });
+}
+
+/**
+ * The statements of pg_lone_box_forget().
+ *
+ * @param array $scope
+ */
+function _pg_lone_box_forget(array $scope)
 {
     $form_ids = array_map('intval', (array) ($scope['form_ids'] ?? array()));
     $tokens = array_filter((array) ($scope['tokens'] ?? array()), 'pg_privacy_is_person_token');

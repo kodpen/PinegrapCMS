@@ -23,6 +23,7 @@ if (!validate_erp_access($user, 'cash')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/account_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/till_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/till_book.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/statement_print.php');
 include_once('liveform.class.php');
 $liveform = new liveform('edit_erp_till');
@@ -47,6 +48,9 @@ if (!$_POST) {
         $liveform->assign_field_value('is_active', ((int) $till['is_active'] === 1) ? '1' : '0');
         $liveform->assign_field_value('bank_name', $till['bank_name']);
         $liveform->assign_field_value('iban', $till['iban']);
+        $liveform->assign_field_value('number_kind', erp_till_number_choice($till['iban'], erp_default_country_code()));
+        $liveform->assign_field_value('routing_code', $till['routing_code'] ?? '');
+        $liveform->assign_field_value('swift_code', $till['swift_code'] ?? '');
         // A plain figure: the box already names the currency beside it. The
         // sign stays on: erp_kurus() reads a leading minus back, and an
         // opening balance shown without it would be saved as a positive figure.
@@ -62,7 +66,8 @@ if (!$_POST) {
 
     // The whole till, whatever period its book is read for: these say whether
     // it can be deleted, its currency changed and its opening figure edited.
-    $till_totals = db_item("SELECT COUNT(*) AS movements, MIN(doc_date) AS first_date, MAX(doc_date) AS last_date
+    $till_totals = db_item("SELECT COUNT(*) AS movements, MIN(doc_date) AS first_date, MAX(doc_date) AS last_date,
+        COALESCE(SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END), 0) AS total
         FROM erp_cash_transactions WHERE cash_account_id = '" . $till_id . "'");
     $movement_count = (int) ($till_totals['movements'] ?? 0);
     $has_movements = ($movement_count > 0);
@@ -85,6 +90,11 @@ if (!$_POST) {
             FROM erp_cash_transactions WHERE cash_account_id = '" . $till_id . "' AND doc_date < '" . escape($period['from']) . "'");
     }
 
+    // Without a period a till of many movements shows its latest, the older
+    // ones on request: read from the end and turned round.
+    $book_shown = erp_till_book_shown($_GET['movements'] ?? null, $movement_count, $in_period);
+    $book_order = ($book_shown > 0) ? 'DESC' : 'ASC';
+
     // A receipt that was cancelled is still in the book, struck through, next
     // to the reversal that cancelled it; the reversal row is what says so.
     $movements = (array) db_items("SELECT c.*, " . erp_account_copy_select('erp_cash_transactions', 'c', 'a') . ",
@@ -92,7 +102,15 @@ if (!$_POST) {
         FROM erp_cash_transactions c
         LEFT JOIN erp_accounts a ON c.account_id = a.id
         WHERE c.cash_account_id = '" . $till_id . "'" . $sql_period . "
-        ORDER BY c.doc_date ASC, c.id ASC");
+        ORDER BY c.doc_date " . $book_order . ", c.id " . $book_order . (($book_shown > 0) ? ' LIMIT ' . $book_shown : ''));
+
+    $start_label = $in_period ? lang('Balance brought forward') : lang('Opening Balance');
+
+    if ($book_shown > 0) {
+        $movements = array_reverse($movements);
+        $start_balance = erp_till_book_carried($start_balance, $till_totals['total'], $movements);
+        $start_label = lang('Balance carried forward');
+    }
 
     // Deliberately not a sortable list: a cash book is read down the page in date
     // order, and the running balance on each line only means anything in that
@@ -103,7 +121,7 @@ if (!$_POST) {
     $send_to_query = $in_period ? h('&send_to=' . urlencode(REQUEST_URL)) : '';
     $output_movements = '
         <tr class="fg-secondary" data-pg-sort-fixed="top">
-            <td colspan="4">' . ($in_period ? lang('Balance brought forward') : lang('Opening Balance')) . '</td>
+            <td colspan="4">' . $start_label . '</td>
             <td class="text-end">' . $money($start_balance) . '</td>
         </tr>';
 
@@ -115,7 +133,7 @@ if (!$_POST) {
         $is_receipt = in_array((string) $movement['doc_type'], array('collection', 'payment'), true);
         $is_cancelled = ((int) $movement['reversal_id'] > 0);
 
-        $output_description = h($movement['description']);
+        $output_description = h(erp_receipt_line_text($movement['full_number'] ?? '', $movement['description']));
         if ($is_receipt) {
             $output_description = '<a href="erp_receipt.php?id=' . (int) $movement['id'] . $send_to_query . '" class="pg-link-body-emphasis">' . (($output_description !== '') ? $output_description : ('#' . (int) $movement['id'])) . '</a>';
         } elseif (((string) $movement['doc_type'] === 'expense') && ((int) $movement['doc_id'] > 0)) {
@@ -137,8 +155,7 @@ if (!$_POST) {
     }
 
     if (empty($movements)) {
-        $output_movements .= '
-        <tr data-pg-sort-fixed><td colspan="5" class="text-center fg-secondary py-7">' . ($has_movements ? lang('There were no movements in this period.') : lang('There are no movements in this till yet.')) . '</td></tr>';
+        $output_movements .= pg_table_empty_row(5, $has_movements ? lang('There were no movements in this period.') : lang('There are no movements in this till yet.'));
     }
 
     $output_closing = $in_period ? '
@@ -168,7 +185,9 @@ if (!$_POST) {
     $output_paper_head = erp_statement_print_head($book_title, (string) $till['name'], array(
         lang('Type') => $kind_labels[(string) $till['kind']] ?? (string) $till['kind'],
         lang('Bank') => (string) $till['bank_name'],
-        lang('IBAN') => (string) $till['iban'],
+        pg_bank_number_label($till['iban']) => (string) $till['iban'],
+        pg_bank_country_rules(erp_default_country_code())['code'] => (string) ($till['routing_code'] ?? ''),
+        lang('SWIFT code') => (string) ($till['swift_code'] ?? ''),
         lang('Balance') => html_entity_decode($money($in_period ? $book['closing'] : $balance), ENT_QUOTES, 'UTF-8'),
         lang('Period') => erp_statement_print_period($movements, $period),
     ), (string) prepare_form_data_for_output(date('Y-m-d H:i:s'), 'date and time', false));
@@ -274,7 +293,7 @@ if (!$_POST) {
                 <h2 class="card-header bg-reset border-0 pg-title-section">
                     ' . h($book_title) . '
                 </h2>
-                <div class="card-body p-0 position-relative table-responsive">
+                ' . erp_till_book_tools_html($movement_count, $book_shown, 'edit_erp_till.php?id=' . $till_id) . '<div class="card-body p-0 position-relative table-responsive">
                     <table class="table table-hover align-middle mb-0" data-pg-sort>
                         <thead>
                             <tr>
@@ -304,7 +323,7 @@ if (!$_POST) {
     // Every field of the form is one value. One posted as an array counts as
     // not given: (int) read an array id as 1, so Delete removed till 1 and
     // Save wrote over it; (string) wrote "Array" into the name, bank or IBAN.
-    pg_request_single_values(array('id', 'name', 'kind', 'currency', 'is_active', 'bank_name', 'iban', 'opening_balance', 'submit_delete', 'from', 'to'));
+    pg_request_single_values(array('id', 'name', 'kind', 'currency', 'is_active', 'bank_name', 'number_kind', 'iban', 'routing_code', 'swift_code', 'opening_balance', 'submit_delete', 'from', 'to'));
 
     $liveform->add_fields_to_session();
 
@@ -352,9 +371,7 @@ if (!$_POST) {
     if (($refusal = erp_till_opening_refusal($liveform->get_field_value('opening_balance'))) !== '') {
         $liveform->mark_error('opening_balance', $refusal);
     }
-    if (($refusal = erp_till_iban_refusal($liveform->get_field_value('iban'))) !== '') {
-        $liveform->mark_error('iban', $refusal);
-    }
+    erp_till_bank_check($liveform);
 
     // In the currency the till is saved with.
     $opening_currency = erp_fx_enabled() ? trim((string) $liveform->get_field_value('currency')) : '';
@@ -434,8 +451,7 @@ if (!$_POST) {
         name = '" . escape(trim((string) $liveform->get_field_value('name'))) . "',
         kind = '" . escape($kind) . "',
         " . $sql_currency . "
-        iban = '" . escape(erp_till_iban_normalise($liveform->get_field_value('iban'))) . "',
-        bank_name = '" . escape(trim((string) $liveform->get_field_value('bank_name'))) . "',
+        " . erp_till_bank_sql($liveform) . ",
         opening_balance = '" . erp_kurus($liveform->get_field_value('opening_balance'), $opening_currency) . "',
         is_active = '" . (($liveform->get_field_value('is_active') === '0') ? 0 : 1) . "',
         updated_at = '" . time() . "'

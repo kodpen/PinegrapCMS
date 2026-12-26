@@ -544,17 +544,25 @@ function ws_flow_loop_pure_of($nodes, $loops)
 /**
  * The most items a For each box can take: a count typed as a whole number
  * in Repeat N times mode is that number (at most WS_FLOW_LOOP_ITEMS_MAX);
- * a list, or a count read from a value, may be as long as the cap. Pure.
+ * the rows a Read rows box listed are at most its limit; another list, or a
+ * count read from a value, may be as long as the cap. Pure.
  *
  * @param array $config the For each box's settings
+ * @param array $nodes  node id => box, for the box the list comes from
  * @return int
  */
-function ws_flow_loop_items_most($config)
+function ws_flow_loop_items_most($config, $nodes = array())
 {
     $count = trim((string) ($config['count'] ?? ''));
 
     if ((($config['mode'] ?? '') === 'count') && preg_match('/^[1-9][0-9]*$/', $count)) {
         return min((int) $count, WS_FLOW_LOOP_ITEMS_MAX);
+    }
+
+    if ((($config['mode'] ?? 'list') !== 'count') && (trim((string) ($config['path'] ?? '')) === '')
+        && preg_match('/^\s*\{\{node\.([A-Za-z0-9_]+)\.rows\}\}\s*$/', (string) ($config['list'] ?? ''), $match)
+        && (($nodes[$match[1]]['kind'] ?? '') === 'rows_get')) {
+        return (int) ws_step_rows_get_normalize($nodes[$match[1]]['config'] ?? array())['limit'];
     }
 
     return WS_FLOW_LOOP_ITEMS_MAX;
@@ -592,7 +600,7 @@ function ws_flow_loop_box_runs($nodes, $loops)
             }
         }
 
-        $items = ws_flow_loop_items_most($nodes[$id]['config'] ?? array());
+        $items = ws_flow_loop_items_most($nodes[$id]['config'] ?? array(), $nodes);
         $out['loops'][(string) $id] = array('boxes' => $boxes, 'items' => $items, 'runs' => $boxes * $items);
         $out['total'] += $boxes * $items;
     }
@@ -787,7 +795,7 @@ function ws_flow_loop_try($graph, $node, $values, $chosen)
             return array('said' => $list['error'], 'outcome' => 'failed');
         }
 
-        return array('said' => lang(array('string' => 'Repeats {var:1} times.', 'vars' => count($list['items']))), 'outcome' => 'each');
+        return array('said' => lang(array('string' => 'Repeats {var:1} time{suffix:1}.', 'vars' => count($list['items']), 'suffix' => (count($list['items']) === 1) ? '' : 's')), 'outcome' => 'each');
     }
 
     if ($kind === 'for_each') {
@@ -813,7 +821,7 @@ function ws_flow_loop_try($graph, $node, $values, $chosen)
             return array('said' => lang(array('string' => 'The list cannot be read: {var:1}', 'vars' => $list['error'])), 'outcome' => 'failed');
         }
 
-        return array('said' => lang(array('string' => 'The list holds {var:1} items.', 'vars' => count($list['items']))), 'outcome' => 'each');
+        return array('said' => lang(array('string' => 'The list holds {var:1} item{suffix:1}.', 'vars' => count($list['items']), 'suffix' => (count($list['items']) === 1) ? '' : 's')), 'outcome' => 'each');
     }
 
     if ($kind !== 'for_each_end') {
@@ -1379,8 +1387,8 @@ function ws_flow_loop_start_run($run, $step, $node, $owner)
         return;
     }
 
-    $said = $count ? lang(array('string' => 'Repeats {var:1} times.', 'vars' => count($list['items'])))
-        : lang(array('string' => 'The list holds {var:1} items.', 'vars' => count($list['items'])));
+    $said = $count ? lang(array('string' => 'Repeats {var:1} time{suffix:1}.', 'vars' => count($list['items']), 'suffix' => (count($list['items']) === 1) ? '' : 's'))
+        : lang(array('string' => 'The list holds {var:1} item{suffix:1}.', 'vars' => count($list['items']), 'suffix' => (count($list['items']) === 1) ? '' : 's'));
 
     ws_flow_step_settle($step, 'running', 'done', 'each', $said, array('count' => count($list['items']), 'items' => $list['json']));
 }
@@ -1408,7 +1416,7 @@ function ws_flow_loop_end_run($run, $step, $node)
     }
 
     $out = ws_flow_loop_end_outputs($loops[$start] ?? array('body' => array()), $count, $rows, (string) $node['config']['collect']);
-    $text = lang(array('string' => 'Went through {var:1} items: {var:2} done, {var:3} failed.', 'vars' => array($out['count'], $out['done'], $out['failed'])));
+    $text = lang(array('string' => 'Went through {var:1} item{suffix:1}: {var:2} done, {var:3} failed.', 'vars' => array($out['count'], $out['done'], $out['failed']), 'suffix' => ((int) $out['count'] === 1) ? '' : 's'));
 
     if (((string) $node['config']['collect'] !== '') && ($out['kept'] < $out['count'])) {
         $text .= ' ' . lang(array('string' => 'The list keeps the first {var:1} values: the rest pass {var:2} KB.', 'vars' => array($out['kept'], WS_FLOW_LOOP_LIST_BYTES / 1024)));

@@ -870,7 +870,7 @@ function ws_home_js_strings()
         'home_members'        => ws_js_template('{var:1} member(s)', 1),
         'home_tables'         => lang('My tables'),
         'home_tables_all'     => lang('Data'),
-        'home_tables_rows'    => ws_js_template('{var:1} rows', 1),
+        'home_tables_rows'    => ws_js_template('{var:1} row{suffix:1}', 1),
         'home_about'          => lang('What is the Workspace?'),
         'home_about_text'     => lang('The team\'s conversations, decisions and work in one place. Open a channel for a customer or a piece of work, turn what is agreed into tasks and mark the decisions, so nothing is lost in notebooks and other apps.'),
         'home_about_channels' => lang('A public channel is open to the whole team, a private one only to the people invited. Mention people with @ and tag orders, products or customers with #.'),

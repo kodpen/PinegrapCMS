@@ -333,6 +333,41 @@ function test_privacy_rule_open_order_where()
 	pg_assert_true(strpos(pg_privacy_rule_open_order_where($now, false), 'refund_status') === false, 'no refund column yet');
 }
 
+// Customer conversations: one rule for e-mail, SMS and WhatsApp, each to
+// tick, none ticked at first; another tick loses the yes as another period
+// does.
+function test_privacy_rule_customer_conversations()
+{
+	$catalogue = pg_privacy_rules_catalogue();
+	pg_assert_same(array('unit' => 'years', 'default' => 2, 'min' => 1, 'max' => 20, 'table' => 'ws_mail_conversations', 'entries' => array('ws_mail_conversations')), $catalogue['conversations'], 'the rule');
+
+	$rules = pg_privacy_rules_normalise(array());
+	pg_assert_same(array(false, 2, array()), array($rules['conversations']['on'], $rules['conversations']['period'], $rules['conversations']['kinds']), 'off, two years suggested, nothing ticked');
+	pg_assert_same(array('mail', 'whatsapp'), pg_privacy_rules_normalise(array('conversations' => array('kinds' => array('whatsapp', 'fax', 'mail'))))['conversations']['kinds'], 'known kinds, in their order');
+
+	$post = function ($kinds, $period = '2') {
+		return array('conversations' => array('on' => '1', 'period' => $period, 'kinds' => array_fill_keys($kinds, '1')));
+	};
+	$out = pg_privacy_rules_from_input($post(array()), $rules);
+	pg_assert_same(array('conversations' => 'kinds'), $out['errors'], 'on with nothing ticked is refused');
+	pg_assert_true(isset(pg_privacy_rules_labels()['errors']['kinds']), 'the refusal has its words');
+
+	$rules = pg_privacy_rules_from_input($post(array('mail')), $rules)['rules'];
+	pg_assert_same(0, $rules['conversations']['approved_at'], 'a dry run and a yes come first');
+	$rules['conversations']['approved_at'] = 1700000000;
+	$rules['conversations']['approved_by'] = 1;
+	pg_assert_same(1700000000, pg_privacy_rules_from_input($post(array('mail')), $rules)['rules']['conversations']['approved_at'], 'the same save keeps the yes');
+	pg_assert_same(0, pg_privacy_rules_from_input($post(array('mail', 'sms')), $rules)['rules']['conversations']['approved_at'], 'another tick loses it');
+	pg_assert_same(0, pg_privacy_rules_from_input($post(array('mail'), '3'), $rules)['rules']['conversations']['approved_at'], 'another period loses it');
+
+	$now = mktime(12, 0, 0, 11, 20, 2026);
+	$has = array('transport' => true, 'phone' => true, 'states' => true);
+	$where = pg_privacy_rule_candidate_where('conversations', array('kinds' => array('mail')) + $rules['conversations'], $now, $has);
+	pg_assert_contains("< '" . mktime(12, 0, 0, 11, 20, 2024) . "'", $where, 'two years back');
+	pg_assert_contains("IN ('mail')", $where, 'the ticked kind');
+	pg_assert_contains("\$result['bases'] = pg_privacy_mail_conversation_counts(\$where, \$rule['kinds']);", pg_test_function_source('pg_privacy_rule_dry_run'), 'the dry run counts by kind');
+}
+
 // Site chats: a rule of their own, off by default with 60 days suggested,
 // reaching only site chats quiet for the period, through the chats' erase
 // entries and the attachments' files. The old Chat Retention Period field
@@ -372,12 +407,12 @@ function test_privacy_rule_site_chats()
 function test_privacy_rule_amazon_orders()
 {
 	$catalogue = pg_privacy_rules_catalogue();
-	pg_assert_same(array('unit' => 'days', 'default' => 30, 'min' => 1, 'max' => 30, 'table' => 'orders', 'entries' => array('ship_tos', 'order_returns', 'shipment_labels', 'order_item_proofs', 'orders'), 'needs' => array('marketplace' => 'amazon')), $catalogue['amazon_orders'], 'the rule');
+	pg_assert_same(array('unit' => 'days', 'default' => 30, 'min' => 1, 'max' => 30, 'table' => 'orders', 'entries' => array('ship_tos', 'order_returns', 'shipment_labels', 'order_item_proofs', 'order_refund_attempts', 'orders'), 'needs' => array('marketplace' => 'amazon')), $catalogue['amazon_orders'], 'the rule');
 
 	$rules = pg_privacy_rules_normalise(array());
 	pg_assert_same(false, $rules['amazon_orders']['on'], 'off by default');
 	pg_assert_same(30, $rules['amazon_orders']['period'], '30 days suggested');
-	pg_assert_same(array('ship_tos', 'order_returns', 'shipment_labels', 'order_item_proofs', 'orders'), pg_privacy_rule_entries('amazon_orders'), 'the order entries');
+	pg_assert_same(array('ship_tos', 'order_returns', 'order_refund_attempts', 'shipment_labels', 'order_item_proofs', 'orders'), pg_privacy_rule_entries('amazon_orders'), 'the order entries');
 	pg_assert_true(isset(pg_privacy_rules_labels()['rules']['amazon_orders']), 'a name in the Privacy centre');
 	pg_assert_same(array('delivery', 'shipping', 'cancellation', 'none'), array_keys(pg_privacy_rules_labels()['bases']), 'what an order is counted from');
 
@@ -462,7 +497,7 @@ function test_privacy_rule_tiktok_shop_orders()
 	pg_assert_same(str_replace("'amazon'", "'tiktok_shop'", $amazon['scope']), $tiktok['scope'], 'only the provider differs');
 
 	$one = pg_test_function_source('pg_privacy_rule_one');
-	pg_assert_contains("if (\$key === 'tiktok_shop_orders') {\n        return pg_privacy_rule_one('amazon_orders', \$id, \$cutoff, \$now, \$apply);", $one, 'held back and anonymised as an Amazon order');
+	pg_assert_contains("if (\$key === 'tiktok_shop_orders') {\n        return pg_privacy_rule_one('amazon_orders', \$id, \$cutoff, \$now, \$apply, \$work);", $one, 'held back and anonymised as an Amazon order');
 	pg_assert_contains("\$result['bases'] = pg_privacy_rule_amazon_bases(\$rule, \$now, 'tiktok_shop');", pg_test_function_source('pg_privacy_rule_dry_run'), 'the dry run counts the bases');
 	pg_assert_contains("'tiktok_shop_orders'", pg_test_function_source('_pg_privacy_rule_where'), 'the order field set is read');
 }

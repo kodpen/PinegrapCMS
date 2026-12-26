@@ -666,10 +666,11 @@ function ws_task_run_may_read($is_agent, $agent_problem, $has_channel, $channel_
  *
  * @param array|null $asker
  * @param array      $row   ws_ai_requests, with task_id
+ * @param array|null $refs  ws_task_delegation_context()
  * @return array context (ws_task_delegation_context(), null when nothing is
  *               given), error (why, '' when it is given)
  */
-function ws_task_run_given($asker, $row)
+function ws_task_run_given($asker, $row, $refs = null)
 {
     $none = function ($error) {
         return array('context' => null, 'error' => $error);
@@ -679,7 +680,7 @@ function ws_task_run_given($asker, $row)
         return $none(lang('This request is already closed.'));
     }
 
-    $context = is_array($asker) ? ws_task_delegation_context($asker, $row) : null;
+    $context = is_array($asker) ? ws_task_delegation_context($asker, $row, $refs) : null;
 
     if (!$context) {
         return $none(lang('The task could not be found, or the person who asked may no longer see it.'));
@@ -810,7 +811,7 @@ function ws_task_delegation_run_check($viewer, $task, $key)
     // person's run is never held back, an application's call is refused once
     // the hour is full and is told so at once.
     if (ws_assistant_is_agent($key)) {
-        if (!ws_agent_call_by_person() && (ws_agent_brake(0, ws_agent_hour_count($key)) !== '')) {
+        if (!ws_agent_call_by_person() && (ws_agent_brake(0, ws_agent_hour_count($key), ws_agent_hourly_max(ws_assistant_agent_row($key))) !== '')) {
             return $fail(lang(array('string' => '@{var:1} was not woken: it was woken too often in the last hour.', 'vars' => ltrim((string) ws_assistant($key)['handle'], '@'))));
         }
 
@@ -1127,6 +1128,22 @@ function ws_task_delegation_told($row, $status)
 }
 
 /**
+ * The read of ws_task_delegation_earlier(), the latest first.
+ *
+ * @param int $task_id
+ * @param int $before_id
+ * @return string
+ */
+function ws_task_delegation_earlier_sql($task_id, $before_id)
+{
+    return "SELECT id, agent, note_text, note_reply, status, error, requested_by, created_at" . ws_delegation_server_column() . " FROM ws_ai_requests
+        WHERE task_id = '" . (int) $task_id . "' AND status IN ('answered', 'failed')"
+        . (((int) $before_id > 0) ? " AND id < '" . (int) $before_id . "'" : '')
+        . (function_exists('ws_proposal_where') ? " AND " . ws_proposal_where('', false) : '') . "
+        ORDER BY id DESC LIMIT " . WS_DELEGATION_EARLIER;
+}
+
+/**
  * The runs on a task a new run is told about: what the assistants were
  * asked and what they answered, oldest first. An application's proposal
  * (proposals.php) is left out: nobody asked for it, and its words would
@@ -1142,11 +1159,11 @@ function ws_task_delegation_earlier($task, $before_id = 0)
         return array();
     }
 
-    $rows = (array) db_items("SELECT id, agent, note_text, note_reply, status, error, requested_by, created_at" . ws_delegation_server_column() . " FROM ws_ai_requests
-        WHERE task_id = '" . (int) $task['id'] . "' AND status IN ('answered', 'failed')"
-        . (((int) $before_id > 0) ? " AND id < '" . (int) $before_id . "'" : '')
-        . (function_exists('ws_proposal_where') ? " AND " . ws_proposal_where('', false) : '') . "
-        ORDER BY id DESC LIMIT " . WS_DELEGATION_EARLIER);
+    $rows = ws_row_ahead('earlier_runs', $before_id);
+
+    if ($rows === false) {
+        $rows = (array) db_items(ws_task_delegation_earlier_sql($task['id'], $before_id));
+    }
 
     $out = array();
 
@@ -1502,12 +1519,14 @@ function ws_task_delegation_alias_problem($viewer, $body)
  * The task a run is for, as the assistant reads it: the task, the people,
  * its notes, and what the assistants were asked and answered on it before.
  *
- * @param array $asker
- * @param array $row the request
+ * @param array      $asker
+ * @param array      $row   the request
+ * @param array|null $refs  the tagged records of the earlier runs as the
+ *                          asker sees them, read here when the caller has none
  * @return array|null null when the task is gone or the person who asked may
  *                    no longer see it
  */
-function ws_task_delegation_context($asker, $row)
+function ws_task_delegation_context($asker, $row, $refs = null)
 {
     $task = ws_task((int) $row['task_id']);
 
@@ -1521,8 +1540,8 @@ function ws_task_delegation_context($asker, $row)
         $earlier[] = array(
             'agent'       => ws_assistant_name($item['agent']),
             'asked_by'    => ws_person_name($item['asked_by']),
-            'instruction' => ws_plain_text($asker, $item['instruction']),
-            'answer'      => ($item['status'] === 'answered') ? ws_plain_text($asker, $item['answer']) : '',
+            'instruction' => ws_plain_text($asker, $item['instruction'], $refs),
+            'answer'      => ($item['status'] === 'answered') ? ws_plain_text($asker, $item['answer'], $refs) : '',
             'error'       => $item['error'],
         );
     }

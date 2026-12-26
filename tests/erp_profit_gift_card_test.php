@@ -166,6 +166,27 @@ function test_erp_gift_card_beside_goods()
 	}
 }
 
+// A refund that names its line is that line's own, in all three reports.
+function test_erp_gift_card_beside_goods_refunded_by_line()
+{
+	foreach (array('lines:11=1' => 10000, 'lines:12=1' => 0, '' => 5000) as $notes => $revenue) {
+		$figures = erp_gift_card_test_shop(array(
+			'orders' => array(erp_gift_card_test_order(1, array('total' => 20000, 'refunded_amount' => 10000))),
+			'order_items' => array(erp_gift_card_test_item(11, 1, ERP_GIFT_CARD_TEST_CARD), erp_gift_card_test_item(12, 1, ERP_GIFT_CARD_TEST_CHAIR)),
+			'order_refunds' => array(array('id' => 1, 'order_id' => 1, 'amount_cents' => 10000, 'notes' => $notes)),
+		));
+
+		if ($figures === null) {
+			return;
+		}
+
+		pg_assert_same($revenue, $figures['all']['revenue'], 'profit and loss, ' . $notes);
+		pg_assert_same($revenue, $figures['order'][1][0], 'the order, ' . $notes);
+		pg_assert_same($revenue, $figures['profitability']['1'][0] ?? 0, 'profitability, ' . $notes);
+		pg_assert_same(0, $figures['again'], 'nothing to compute again');
+	}
+}
+
 // The two orders invoiced: the same figures from the documents and from the
 // orders, though the card's own stock move carries a cost.
 function test_erp_gift_card_invoiced()

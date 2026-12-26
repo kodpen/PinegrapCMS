@@ -125,6 +125,21 @@ function test_payment_paypal_webhook_capture_denied()
 	pg_assert_contains('was DENIED: nothing was taken. Do not ship it', $answer['log'][0]);
 }
 
+// A refund PayPal had accepted and that failed there later.
+function test_payment_paypal_webhook_refund_that_failed_later()
+{
+	$body = (string) json_encode(array('id' => 'WH-1', 'event_type' => 'PAYMENT.REFUND.FAILED', 'resource' => array(
+		'id' => '1JU08902781691411', 'custom_id' => str_repeat('b', 40), 'status' => 'FAILED',
+		'amount' => array('currency_code' => 'EUR', 'value' => '12.50'), 'status_details' => array('reason' => 'ECHECK'))));
+
+	$answer = payment_paypal_webhook_test_notify($body, array(200, array('verification_status' => 'SUCCESS')));
+	pg_assert_true($answer['success']);
+	pg_assert_same(array('failed', 1250, '1JU08902781691411'), array($answer['status'], $answer['amount'], $answer['refund_reference']));
+	pg_assert_same(array('key' => str_repeat('b', 40), 'reference' => '1JU08902781691411', 'message' => 'ECHECK'), $answer['raw']['refund']);
+
+	pg_assert_false(payment_paypal_webhook_test_notify($body, array(200, array('verification_status' => 'FAILURE')))['success'], 'an unverified message is refused');
+}
+
 // Messages that are not checked are refused (400) or, when PayPal could not
 // be asked, left for PayPal to send again (500).
 function test_payment_paypal_webhook_refuses_what_is_not_checked()

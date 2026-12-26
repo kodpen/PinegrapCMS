@@ -127,7 +127,7 @@ function ws_assist_filters()
 function ws_assist_filter_label($filter)
 {
     if ((string) $filter['kind'] === 'not_looked') {
-        return lang(array('string' => 'Not looked at for {var:1} days', 'vars' => (int) $filter['days']));
+        return lang(array('string' => 'Not looked at for {var:1} day{suffix:1}', 'vars' => (int) $filter['days'], 'suffix' => ((int) $filter['days'] === 1) ? '' : 's'));
     }
 
     if ((string) $filter['kind'] === 'asked') {
@@ -671,7 +671,8 @@ function ws_assist_list_take($actor, $config, $flow_id, $node_id, $job_id, $limi
         // The narrowing of the box's areas (translations: its languages).
         'scope'   => (array) ($config['scope'] ?? array()),
     );
-    $after = ws_assist_list_after($config['resume'], ws_assist_list_last_job($flow_id, $node_id, ($job_id > 0) ? $job_id : PHP_INT_MAX));
+    // A box tried again takes the records of its failed job (list_after).
+    $after = isset($config['list_after']) ? (int) $config['list_after'] : ws_assist_list_after($config['resume'], ws_assist_list_last_job($flow_id, $node_id, ($job_id > 0) ? $job_id : PHP_INT_MAX));
     $conditions = ws_assist_filter_conditions($source, $config['filters'], $context);
     $pick = ws_assist_list_pick($source, $conditions, $after, $limit);
 

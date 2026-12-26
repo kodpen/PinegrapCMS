@@ -552,7 +552,7 @@ function ws_agent_wake_request($agent, $now)
     // Nobody asked now, and an agent may set its own schedule: the wake is
     // counted with the agents' (ws_agent_hour_count()) and held by the same
     // brake; the next due time makes the next one.
-    if (ws_agent_brake(0, ws_agent_hour_count($value, (int) $now)) !== '') {
+    if (ws_agent_brake(0, ws_agent_hour_count($value, (int) $now), ws_agent_hourly_max($agent)) !== '') {
         return 0;
     }
 

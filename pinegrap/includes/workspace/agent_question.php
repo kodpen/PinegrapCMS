@@ -608,7 +608,7 @@ function ws_agent_question_map_fields($poll, $viewer, &$held = array())
         $key = implode(',', $asked);
 
         if (!isset($held['away'][$key])) {
-            $held['away'][$key] = ws_agent_question_away_for($asked, $viewer, time());
+            $held['away'][$key] = ws_agent_question_away_for($asked, $viewer, time(), $held);
         }
 
         $out['away_line'] = $held['away'][$key];
@@ -727,7 +727,7 @@ function ws_agent_questions_for($viewer, $limit = 5)
         }
 
         return ($channels[$channel_id] !== null) && !ws_poll_in_past($row)
-            && ws_agent_question_waits_for($row, ws_question_asked_ids($channels[$channel_id], ws_tokens($row['body'])), $me);
+            && ws_waits_for_person('question', ws_agent_question_waits_for($row, ws_question_asked_ids($channels[$channel_id], ws_tokens($row['body'])), $me), true);
     };
     $kept = ws_agent_questions_collect($fetch, $keep, $limit, 100);
 

@@ -165,6 +165,9 @@ function ws_step_kinds()
         // Its fields follow from the kind of record it reads (ws_step_outputs()).
         'record_get' => array('label' => lang('Read a record'), 'type' => 'record_get', 'texts' => array('id'), 'lines' => array('id'),
             'outputs' => array($number('record_id', lang('Record')), $number('found', lang('Record found (1 or 0)')))),
+        // The records of the site that meet conditions (flow_records_find.php).
+        'records_find' => array('label' => lang('Find records'), 'type' => 'records_find', 'texts' => array('where'), 'lines' => array(),
+            'outputs' => ws_step_records_find_outputs()),
         // The records a list page's feed gives, or those new since the last
         // run (flow_records.php).
         'list_records' => array('label' => lang('Read the records of a list'), 'type' => 'list_records', 'texts' => array(), 'lines' => array(),
@@ -209,7 +212,7 @@ function ws_step_kinds()
 function ws_step_outputs_held()
 {
     return array('change' => array('*'), 'start_flow' => array('*'), 'webhook' => array('body'), 'mcp' => array('result'),
-        'row_add' => array('*'), 'row_set' => array('*'), 'row_get' => array('*'), 'rows_get' => array('*'), 'record_get' => array('*'), 'contact_group' => array('*'), 'ai' => array('*'), 'write_post' => array('*'), 'agent' => array('*'), 'assist' => array('*'), 'for_each' => array('items'), 'for_each_end' => array('list'));
+        'row_add' => array('*'), 'row_set' => array('*'), 'row_get' => array('*'), 'rows_get' => array('*'), 'record_get' => array('*'), 'records_find' => array('*'), 'contact_group' => array('*'), 'ai' => array('*'), 'write_post' => array('*'), 'agent' => array('*'), 'assist' => array('*'), 'for_each' => array('items'), 'for_each_end' => array('list'));
 }
 
 /**
@@ -431,6 +434,7 @@ function ws_step_outcomes()
  *            another), id (the record's id, or one value such as
  *            {{trigger.record_id}}), page_id (with record form, the page of
  *            the form whose answers it gives one by one, 0 for none)
+ * records_find: ws_step_records_find_normalize()
  * contact_group: ws_step_contact_group_normalize()
  * list_records: ws_flow_records_normalize()
  *
@@ -690,6 +694,9 @@ function ws_step_config_normalize($kind, $config)
                 'page_id' => ($record === 'form') ? $number($config['page_id'] ?? 0) : 0,
             );
 
+        case 'records_find':
+            return ws_step_records_find_normalize($config);
+
         case 'contact_group':
             return ws_step_contact_group_normalize($config);
 
@@ -932,6 +939,16 @@ function ws_step_config_problems($kind, $config, $name, $joined = false)
 
             break;
 
+        // A box that finds records names their kind, and its conditions if any.
+        case 'records_find':
+            if ($config['record'] === '') {
+                $problems[] = lang(array('string' => 'The box {var:1} needs the kind of record it finds.', 'vars' => $name));
+            }
+
+            $problems = array_merge($problems, ws_step_where_problems($config, $name, false, true));
+
+            break;
+
         case 'sms':
             $problems = ws_step_sms_problems($config, $name);
             break;
@@ -1097,6 +1114,10 @@ function ws_step_check($viewer, $kind, $config, $joined = false)
         return ws_step_record_get_check($viewer, ws_step_config_normalize('record_get', $config));
     }
 
+    if ($kind === 'records_find') {
+        return ws_step_records_find_check($viewer, ws_step_config_normalize('records_find', $config));
+    }
+
     if ($kind === 'contact_group') {
         return ws_step_contact_group_check($viewer, ws_step_config_normalize('contact_group', $config));
     }
@@ -1156,8 +1177,9 @@ function ws_step_check($viewer, $kind, $config, $joined = false)
     $check = ws_scheduled_action_input($viewer, ws_step_action($kind, $config), 0, 0, $joined, $later);
 
     // A role-3 member's change box proposes its change: the change is the
-    // one they may make, and they must be able to ask in its channel.
-    if ($check['ok'] && ($kind === 'change') && ws_flow_change_asks(ws_flow_builder_kind($viewer))) {
+    // one they may make, and they must be able to ask in its channel. So
+    // does anybody's that completes a submission, which writes to people.
+    if ($check['ok'] && ($kind === 'change') && (ws_flow_change_asks(ws_flow_builder_kind($viewer)) || ws_scheduled_completes_form($check['action']))) {
         return ws_step_change_ask_check($viewer, ws_step_config_normalize('change', $config), $check['action']);
     }
 
@@ -1273,7 +1295,7 @@ function ws_step_trigger_values($context, $sees, $names = array())
     $out = array();
 
     foreach ($outputs as $output) {
-        $value = $given[$output['key']] ?? null;
+        $value = isset($output['as']) ? ws_flow_trigger_worded($output['as'], $given[$output['from']] ?? null) : ($given[$output['key']] ?? null);
         $out[$output['key']] = (is_scalar($value) && !is_bool($value)) ? (string) $value : '';
     }
 
@@ -1605,6 +1627,7 @@ function ws_step_fill_target($kind, $action)
         case 'row_get':
         case 'rows_get':
         case 'record_get':
+        case 'records_find':
         case 'contact_group':
             return 'json';
     }
@@ -1661,8 +1684,9 @@ function ws_step_fill_value($value, $target)
 }
 
 /**
- * The values of a run with each moment a box gives as UTC ISO text (the
- * delay box's waited_until) written in the site's date and time format and
+ * The values of a run with each moment given as UTC ISO text (the delay
+ * box's waited_until, the moments of what started the run, such as an
+ * event's start_at) written in the site's date and time format and
  * time zone, for a text people read. Conditions and machine readers keep the
  * ISO value. Pure but for the site's settings.
  *
@@ -1677,6 +1701,14 @@ function ws_step_values_local_times($values)
     foreach ($values as $box => $fields) {
         if (is_array($fields) && isset($fields['waited_until']) && is_string($fields['waited_until'])) {
             $values[$box]['waited_until'] = ws_step_local_time($fields['waited_until'], $date, $time);
+        }
+
+        // A field named for a moment (…_at) alone: a visitor's own words are
+        // never rewritten.
+        foreach ((($box === WS_STEP_TRIGGER) && is_array($fields)) ? $fields : array() as $key => $value) {
+            if (is_string($value) && (substr((string) $key, -3) === '_at')) {
+                $values[$box][$key] = ws_step_local_time($value, $date, $time);
+            }
         }
     }
 
@@ -2043,7 +2075,7 @@ function ws_step_idempotency_key($run_id, $node_id, $pass)
  */
 function ws_step_result_shown($kind, $outcome, $text, $edit)
 {
-    if ($edit || !in_array((string) $kind, array('change', 'condition', 'start_flow', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'contact_group', 'ai', 'write_post', 'agent', 'assist'), true) || ((string) $text === '')) {
+    if ($edit || !in_array((string) $kind, array('change', 'condition', 'start_flow', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'records_find', 'contact_group', 'ai', 'write_post', 'agent', 'assist'), true) || ((string) $text === '')) {
         return (string) $text;
     }
 
@@ -2072,6 +2104,11 @@ function ws_step_result_shown($kind, $outcome, $text, $edit)
     // stay back.
     if ((string) $kind === 'record_get') {
         return ((string) $outcome === 'done') ? lang('A record was read.') : lang('No record was read.');
+    }
+
+    // So may the records found, and how many they are.
+    if ((string) $kind === 'records_find') {
+        return ((string) $outcome === 'done') ? lang('Records were looked for.') : lang('No records were looked for.');
     }
 
     // The contact may be one the reader does not reach.
@@ -2288,7 +2325,7 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     // with the owner's rights; marketing only with their consent, else the
     // box is done with nothing sent and the reason in the run.
     if (($kind === 'email') && (($config['recipient'] ?? '') === 'record_person')) {
-        $person = ws_flow_mail_person($owner, $run);
+        $person = ws_flow_mail_person($owner, $run, (($config['purpose'] ?? '') === 'marketing'));
         $refusal = ($person['error'] === '') && (($config['purpose'] ?? '') === 'marketing') ? ws_flow_mail_marketing_refusal($person['email']) : '';
 
         // A run that joining a contact group started writes no marketing
@@ -2312,8 +2349,11 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     // An SMS to the person of the run's record: their mobile number read
     // now with the owner's rights; one with none leaves the box done with
     // nothing sent. Marketing consent is asked as the message is queued.
+    $sms_person = array();
+
     if (($kind === 'sms') && (($config['recipient'] ?? '') === 'record_person')) {
-        $person = ws_step_sms_person($owner, $run);
+        $person = ws_step_sms_person($owner, $run, (($config['purpose'] ?? '') === 'marketing'));
+        $sms_person = $person;
 
         if ($person['error'] !== '') {
             ws_flow_step_settle($step, 'running', 'done', 'done', $person['error'], array('sent' => 0));
@@ -2331,10 +2371,10 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     $whatsapp_person = array('email' => '');
 
     if (($kind === 'whatsapp') && (($config['recipient'] ?? '') === 'record_person')) {
-        $whatsapp_person = ws_step_whatsapp_person($owner, $run, !empty($config['fallback']));
+        $whatsapp_person = ws_step_whatsapp_person($owner, $run, !empty($config['fallback']), ws_step_whatsapp_marketing($config));
 
         if (ws_step_whatsapp_nothing_goes($whatsapp_person, !empty($config['fallback']))) {
-            ws_flow_step_settle($step, 'running', 'done', 'done', $whatsapp_person['error'], array('sent' => 0, 'emailed' => 0));
+            ws_flow_step_settle($step, 'running', 'done', 'done', ws_step_whatsapp_nothing_said($whatsapp_person, !empty($config['fallback'])), array('sent' => 0, 'emailed' => 0));
             return;
         }
 
@@ -2365,6 +2405,7 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     }
 
     $check = ws_step_check($owner, $kind, $config, ws_flow_starts_on_join($graph));
+    $check = ws_step_person_check($check, $owner, $graph, $node, ws_flow_run_by_agent(ws_flow_run_context($run)), ws_flow_run_channel_id($run));
 
     if (!$check['ok']) {
         if (!empty($check['paused'])) {
@@ -2439,14 +2480,14 @@ function ws_step_run($run, $step, $node, $graph, $owner)
             return;
         }
 
-        ws_step_agent_ask($step, $owner, $action, $routed);
+        ws_step_agent_ask($step, $owner, $action);
         return;
     }
 
     // An assistant's job is written and handed over, and the box waits for
     // it (assist_jobs.php).
     if ($kind === 'assist') {
-        ws_assist_job_start($run, $step, $node, $owner, $action, $routed);
+        ws_assist_job_start($run, $step, $node, $owner, $action);
         return;
     }
 
@@ -2499,8 +2540,8 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     // call asks the owner to approve it instead of making it. Nor is a
     // table box's row, which the table's store writes; the event it sends
     // carries this depth.
-    // A role-3 member's change box proposes its change to its owner and
-    // writes nothing now (ws_flow_change_asks()).
+    // A role-3 member's change box, and one that completes a submission,
+    // propose the change to the owner and write nothing now (ws_step_check()).
     $asks = (($kind === 'mcp') || ($kind === 'change')) && !empty($action['asks']);
 
     if ($asks && ($kind === 'change')) {
@@ -2519,8 +2560,10 @@ function ws_step_run($run, $step, $node, $graph, $owner)
         $done = ws_step_rows_get_do($owner, $action);
     } elseif ($kind === 'record_get') {
         $done = ws_step_record_get_do($owner, $action);
+    } elseif ($kind === 'records_find') {
+        $done = ws_step_records_find_do($owner, $action);
     } elseif ($kind === 'sms') {
-        $done = ws_step_sms_do($action, $step_context + array('viewer' => $owner, 'row' => $row), ws_step_sms_reference($run['id'], $step['node_id'], $step['pass'] ?? 0));
+        $done = ws_step_sms_do($action + array_intersect_key($sms_person, array('language' => true)), $step_context + array('viewer' => $owner, 'row' => $row), ws_step_sms_reference($run['id'], $step['node_id'], $step['pass'] ?? 0));
     } elseif ($kind === 'whatsapp') {
         $done = ws_step_whatsapp_do($action, $step_context + array('viewer' => $owner, 'row' => $row), ws_step_whatsapp_reference($run['id'], $step['node_id'], $step['pass'] ?? 0), $whatsapp_person);
     } elseif ($kind === 'contact_group') {
@@ -2594,6 +2637,27 @@ function ws_step_open_unassigned($kind, $config, $action)
 }
 
 /**
+ * The run a box is tried with, as the person trying reads it: the records an
+ * assistant box kept the titles of are named as they may read them now.
+ *
+ * @param array $viewer
+ * @param int   $run_id 0 for none
+ * @return array run (null when they do not read it), steps
+ */
+function ws_flow_box_try_run($viewer, $run_id)
+{
+    $run = ((int) $run_id > 0) ? ws_flow_run_for($viewer, (int) $run_id) : null;
+
+    if (!$run) {
+        return array('run' => null, 'steps' => array());
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
+
+    return array('run' => $run, 'steps' => ws_assist_steps_as_read($viewer, ws_flow_run_steps((int) $run_id), ws_flow_run_graph($run)));
+}
+
+/**
  * What one box of a flow's draft would do, in words, without doing it: the
  * box is checked with the owner's rights as publishing and the run check it
  * (ws_step_check(), ws_flow_condition_check(), ws_flow_anchor_check()); a
@@ -2610,7 +2674,8 @@ function ws_step_open_unassigned($kind, $config, $action)
  * @param array $viewer
  * @param array $flow ws_flow_for() with access
  * @param array $data node_id, run_id (0 for none); trial (run, values, fill)
- *                    from ws_flow_trial() alone, never from a request
+ *                    from ws_flow_trial() alone and read (ws_flow_box_try_run())
+ *                    from here alone, never from a request
  * @return array ok, error, status, field; node_id, kind, label, outcome (what
  *               the box would leave on, '' when it would fail), refusal (why
  *               it would fail), said, texts (key, text), empty (values left
@@ -2628,6 +2693,16 @@ function ws_flow_box_try($viewer, $flow, $data)
     // does not hold (a record, a count or a channel of theirs).
     if (((string) ($flow['access'] ?? '') !== 'edit') || !ws_flow_share_manager($viewer, $flow)) {
         return ws_flow_refusal(lang('Only the owner of a flow can try its boxes.'), 403);
+    }
+
+    // The run chosen is read on the person's page; the box is looked at as
+    // the run looks at it, without that page's inspections (ws_audit_open()).
+    if (!ws_request_carried()) {
+        $data['read'] = ws_flow_box_try_run($viewer, is_array($data['trial'] ?? null) ? 0 : (int) ($data['run_id'] ?? 0));
+
+        return ws_request_carry(function () use ($viewer, $flow, $data) {
+            return ws_flow_box_try($viewer, $flow, $data);
+        });
     }
 
     $graph = ws_flow_graph_of($flow);
@@ -2671,7 +2746,8 @@ function ws_flow_box_try($viewer, $flow, $data)
         $fill = $trial['fill'];
         $run_id = 0;
     } elseif ($run_id > 0) {
-        $run = ws_flow_run_for($viewer, $run_id);
+        $read = $data['read'] ?? ws_flow_box_try_run($viewer, $run_id);
+        $run = $read['run'];
 
         if (!$run || ((int) $run['flow_id'] !== (int) $flow['id'])) {
             return ws_flow_refusal(lang('That run could not be found.'), 404, 'run_id');
@@ -2679,7 +2755,7 @@ function ws_flow_box_try($viewer, $flow, $data)
 
         // A box inside a loop reads its last pass in that run, as the run
         // view shows it: the item, its place and fields of that pass.
-        $steps = ws_flow_run_steps($run_id);
+        $steps = $read['steps'];
         $values = function_exists('ws_flow_loop_try_values') ? ws_flow_loop_try_values($graph, (string) $node['id'], $steps) : ws_step_node_values(array_filter($steps, function ($row) {
             return ws_flow_step_settled((string) $row['status']);
         }));
@@ -2731,7 +2807,7 @@ function ws_flow_box_try($viewer, $flow, $data)
                 return array('outcome' => 'done', 'said' => lang('Writes to the person of the record the run is about: choose a run to see who.')) + $answer;
             }
 
-            $person = ws_flow_mail_person($owner, $run);
+            $person = ws_flow_mail_person($owner, $run, (($config['purpose'] ?? '') === 'marketing'));
             $refusal = ($person['error'] === '') && (($config['purpose'] ?? '') === 'marketing') ? ws_flow_mail_marketing_refusal($person['email']) : '';
 
             if (($person['error'] === '') && ($refusal === '') && (($config['purpose'] ?? '') === 'marketing')) {
@@ -2753,7 +2829,7 @@ function ws_flow_box_try($viewer, $flow, $data)
                 return array('outcome' => 'done', 'said' => lang('Writes to the person of the record the run is about: choose a run to see who.')) + $answer;
             }
 
-            $person = ws_step_sms_person($owner, $run);
+            $person = ws_step_sms_person($owner, $run, (($config['purpose'] ?? '') === 'marketing'));
             $refusal = ($person['error'] === '') && (($config['purpose'] ?? '') === 'marketing') ? ws_step_sms_marketing_refusal($person['number']) : '';
 
             if (($person['error'] !== '') || ($refusal !== '')) {
@@ -2764,17 +2840,26 @@ function ws_flow_box_try($viewer, $flow, $data)
         }
 
         // A WhatsApp message to the person of the run's record, as the run
-        // reads them; the consent of a marketing template is asked as it
-        // is queued.
+        // reads them; a marketing template's consent, which the run is told
+        // as it is queued, is asked here.
         if (($kind === 'whatsapp') && (($config['recipient'] ?? '') === 'record_person')) {
             if (!$known) {
                 return array('outcome' => 'done', 'said' => lang('Writes to the person of the record the run is about: choose a run to see who.')) + $answer;
             }
 
-            $person = ws_step_whatsapp_person($owner, $run, !empty($config['fallback']));
+            $marketing = ws_step_whatsapp_marketing($config);
+            $person = ws_step_whatsapp_person($owner, $run, !empty($config['fallback']), $marketing);
 
             if (ws_step_whatsapp_nothing_goes($person, !empty($config['fallback']))) {
-                return array('outcome' => 'done', 'said' => $person['error'], 'idle' => true) + $answer;
+                return array('outcome' => 'done', 'said' => ws_step_whatsapp_nothing_said($person, !empty($config['fallback'])), 'idle' => true) + $answer;
+            }
+
+            $refused = $marketing
+                ? ws_step_whatsapp_refusal_said($person, !empty($config['fallback']), 'pg_sms_marketing_permission', 'ws_flow_mail_marketing_refusal')
+                : array('said' => '', 'idle' => false);
+
+            if ($refused['said'] !== '') {
+                return array('outcome' => 'done') + $refused + $answer;
             }
 
             $config['to'] = ($person['number'] !== '') ? pg_sms_dial($person['number']) : '';
@@ -2799,13 +2884,17 @@ function ws_flow_box_try($viewer, $flow, $data)
         }
 
         $check = ws_step_check($owner, $kind, $config, ws_flow_starts_on_join($graph));
+        $ran = is_array($run ?? null) ? $run : array();
+        $check = ws_step_person_check($check, $owner, $graph, $node, ws_flow_run_by_agent(ws_flow_run_context($ran)), ws_flow_run_channel_id($ran) ?: (int) ($flow['channel_id'] ?? 0));
 
         if (!$check['ok']) {
             return array('outcome' => 'failed', 'refusal' => (string) $check['error']) + $answer;
         }
 
         if ($later) {
-            return array('outcome' => 'done', 'said' => lang('Changes the record a value of the run names: choose a run to see which.')) + $answer;
+            $said = lang('Changes the record a value of the run names: choose a run to see which.');
+
+            return array('outcome' => 'done', 'said' => !empty($check['action']['asks']) ? ws_step_change_ask_said($said, (string) $check['action']['channel_name']) : $said) + $answer;
         }
 
         // Without a run the address's values are only empty, as the texts'
@@ -2878,6 +2967,8 @@ function ws_flow_box_try($viewer, $flow, $data)
             $said = ws_step_rows_get_text($action);
         } elseif ($kind === 'record_get') {
             $said = ws_step_record_get_text($action);
+        } elseif ($kind === 'records_find') {
+            $said = ws_step_records_find_text($action);
         } elseif ($kind === 'sms') {
             $said = ws_step_sms_text($action);
         } elseif ($kind === 'whatsapp') {
@@ -3578,11 +3669,13 @@ function ws_step_mcp_approved_call($step, $node, $graph, $owner, $approval_id)
 }
 
 /* ---------------------------------------------------------------------------
-   A change a role-3 member's flow proposes (the box change, asking)
+   A change a flow proposes: a role-3 member's, or one that completes a
+   submission (the box change, asking)
    --------------------------------------------------------------------------- */
 
 /**
- * Checks a change box a role-3 member's flow holds (ws_flow_change_asks()):
+ * Checks a change box that proposes its change: one a role-3 member's flow
+ * holds (ws_flow_change_asks()), or one that completes a submission:
  * the change is already checked with their rights (ws_scheduled_action_input());
  * here, the channel where they are asked to approve it, as an MCP box whose
  * tool asks first: there, in a channel they may write in, the owner alone
@@ -3598,7 +3691,9 @@ function ws_step_change_ask_check($viewer, $config, $action)
     $channel = ((int) ($config['channel_id'] ?? 0) > 0) ? ws_channel((int) $config['channel_id']) : null;
 
     if (!$channel) {
-        return array('ok' => false, 'error' => lang('In your own flows a change is proposed for your approval first: choose the channel to ask in.'), 'action' => null);
+        return array('ok' => false, 'error' => ws_scheduled_completes_form($action)
+            ? lang('Completing a submitted form writes to people, so you are asked to approve it first: choose the channel to ask in.')
+            : lang('In your own flows a change is proposed for your approval first: choose the channel to ask in.'), 'action' => null);
     }
 
     $checked = ws_approval_input($viewer, $channel, array(
@@ -3616,6 +3711,52 @@ function ws_step_change_ask_check($viewer, $config, $action)
         'channel_id'   => (int) $channel['id'],
         'channel_name' => (string) $channel['name'],
     ) + (array) $action);
+}
+
+/**
+ * A checked box as it runs when a person is asked first
+ * (ws_flow_box_asks_person()): its change asks the flow's owner, as a role-3
+ * member's does, in the box's channel, else the run's; with no channel to
+ * ask in it is refused, so nothing is written. A scheduled action has nobody
+ * to ask, so an agent's run starts none that makes such a change. Any other
+ * box, and one that asks already, stays as checked.
+ *
+ * @param array $check      ws_step_check()
+ * @param array $owner      the flow's owner
+ * @param array $graph
+ * @param array $node       the box as the flow keeps it, its record not filled in
+ * @param bool  $by_agent   ws_flow_run_by_agent()
+ * @param int   $channel_id the run's channel, 0 for none
+ * @return array as $check
+ */
+function ws_step_person_check($check, $owner, $graph, $node, $by_agent, $channel_id)
+{
+    $kind = (string) $node['kind'];
+
+    if (empty($check['ok']) || !empty($check['action']['asks']) || !in_array($kind, array('change', 'start_action'), true)) {
+        return $check;
+    }
+
+    $types = ws_change_types();
+
+    if ($kind === 'start_action') {
+        return ($by_agent && ws_flow_action_asks((int) ($node['config']['target_id'] ?? 0), $types, array()))
+            ? array('ok' => false, 'error' => lang('This scheduled action puts a product on sale or takes it off, or switches an offer: a person starts it.'), 'action' => null)
+            : $check;
+    }
+
+    if (!ws_flow_box_asks_person($graph, $node, $by_agent, $types)) {
+        return $check;
+    }
+
+    $config = $node['config'];
+    $config['channel_id'] = ((int) ($config['channel_id'] ?? 0) > 0) ? (int) $config['channel_id'] : (int) $channel_id;
+
+    if (!ws_channel($config['channel_id'])) {
+        return array('ok' => false, 'error' => lang('A person is asked before this change is made: choose the home channel of the flow to ask in.'), 'action' => null);
+    }
+
+    return ws_step_change_ask_check($owner, $config, $check['action']);
 }
 
 /**
@@ -3701,14 +3842,25 @@ function ws_step_change_id_refusal()
  */
 function ws_step_change_ask_text($change, $flow, $owner, $starter, $room)
 {
-    $text = function ($value) {
-        return str_replace('<', "<\u{2060}", (string) $value);
-    };
-
     $intro = ((string) $starter !== '')
-        ? lang(array('string' => 'Flow “{var:1}”, started by {var:3}, proposes this change and waits for {var:2} to approve it. It is made with their rights.', 'vars' => array($text($flow), $text($owner), $text($starter))))
-        : lang(array('string' => 'Flow “{var:1}” proposes this change and waits for {var:2} to approve it. It is made with their rights.', 'vars' => array($text($flow), $text($owner))));
-    $whole = $intro . "\n" . $text($change);
+        ? lang(array('string' => 'Flow “{var:1}”, started by {var:3}, proposes this change and waits for {var:2} to approve it. It is made with their rights.', 'vars' => array($flow, $owner, $starter)))
+        : lang(array('string' => 'Flow “{var:1}” proposes this change and waits for {var:2} to approve it. It is made with their rights.', 'vars' => array($flow, $owner)));
+
+    return ws_step_change_asked_words($intro, $change, $room);
+}
+
+/**
+ * Who asks for a change and the change itself, as text: a tag in them
+ * mentions nobody. Cut at a character where they do not fit. Pure.
+ *
+ * @param string $intro
+ * @param string $change
+ * @param int    $room   the most characters the words may take
+ * @return string
+ */
+function ws_step_change_asked_words($intro, $change, $room)
+{
+    $whole = str_replace('<', "<\u{2060}", $intro . "\n" . $change);
 
     if (mb_strlen($whole) <= (int) $room) {
         return $whole;
@@ -3735,8 +3887,76 @@ function ws_step_change_told($owner, $action)
     $channel = ws_channel((int) ($action['channel_id'] ?? 0));
     $label = (($types[$type]['tag'] === '') && ($action['action'] !== 'delete') && function_exists('ws_assist_up_record_label')) ? ws_assist_up_record_label($type, $id) : '';
 
-    return ws_change_asked_said($types, $type, (string) $action['action'], (array) ($action['fields'] ?? array()), $record, $id, $label,
+    $told = ws_change_asked_said($types, $type, (string) $action['action'], (array) ($action['fields'] ?? array()), $record, $id, $label,
         ws_change_decision_named($owner, $type, $record, $channel), ws_ai_pk_own_talk($channel, (int) $owner['id']));
+    $sends = ws_step_change_sends($action, $record);
+    $told['text'] .= ($sends !== '') ? "\n" . $sends : '';
+
+    return $told;
+}
+
+/**
+ * What goes out once a proposed change completes its submission, or that
+ * nothing does once it sets it back to incomplete.
+ *
+ * @param array      $action the checked change
+ * @param array|null $record ws_change_record()
+ * @return string '' for any other change
+ */
+function ws_step_change_sends($action, $record)
+{
+    if ((string) $action['record'] !== 'form') {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
+
+    return ws_change_form_complete_warning((string) $action['action'], $record, (array) $action['fields']);
+}
+
+/**
+ * The box of a flow an open request asks for the change of, with its run.
+ *
+ * @param array|null $approval ws_approvals row
+ * @return array|null step, run, graph, node; null for any other request
+ */
+function ws_step_change_asked_box($approval)
+{
+    if (!is_array($approval) || ((int) $approval['closed_at'] > 0) || !defined('WS_FLOW_APPROVAL_WAIT')) {
+        return null;
+    }
+
+    $step = ws_approval_waits(array((int) $approval['id']))[(int) $approval['id']][0] ?? null;
+    $waits = is_array($step) ? ws_flow_graph_node(ws_flow_run_graph($step), $step['node_id']) : null;
+
+    // The run is read for a change box alone.
+    $run = ($waits && ((string) $waits['kind'] === 'change')) ? ws_flow_run($step['run_id']) : null;
+
+    if (!$run) {
+        return null;
+    }
+
+    $graph = ws_flow_run_graph($run);
+    $node = ws_flow_graph_node($graph, $step['node_id']);
+
+    return ($node && ((string) $node['kind'] === 'change')) ? array('step' => $step, 'run' => $run, 'graph' => $graph, 'node' => $node) : null;
+}
+
+/**
+ * Whether an open request asks to complete a submission.
+ *
+ * @param array|null $approval ws_approvals row
+ * @return bool
+ */
+function ws_step_change_asks_person($approval)
+{
+    if (ws_approval_scheduled($approval)) {
+        return true;
+    }
+
+    $box = ws_step_change_asked_box($approval);
+
+    return ($box !== null) && ws_scheduled_completes_form(ws_step_action('change', $box['node']['config']));
 }
 
 /**
@@ -3753,36 +3973,65 @@ function ws_step_change_told($owner, $action)
  */
 function ws_step_change_asked_whole($viewer, $approval)
 {
-    if (!is_array($approval) || ((int) $approval['closed_at'] > 0) || ((int) ($viewer['id'] ?? 0) <= 0) || !empty($viewer['guest_id'])
-        || ((int) $approval['created_by'] !== (int) ($viewer['id'] ?? 0)) || !defined('WS_FLOW_APPROVAL_WAIT')) {
+    if (((int) ($viewer['id'] ?? 0) <= 0) || !empty($viewer['guest_id']) || !is_array($approval)
+        || ((int) $approval['created_by'] !== (int) ($viewer['id'] ?? 0))) {
         return '';
     }
 
-    $step = db_item("SELECT * FROM ws_flow_run_steps
-        WHERE status = 'waiting' AND wait_event = '" . e(WS_FLOW_APPROVAL_WAIT) . "' AND wait_key = '" . e(ws_flow_approval_key((int) $approval['id'])) . "' LIMIT 1");
-    $run = is_array($step) ? ws_flow_run($step['run_id']) : null;
-    $flow = $run ? ws_flow((int) $run['flow_id']) : null;
+    if (ws_approval_scheduled($approval)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_ask.php');
+
+        return ws_scheduled_asked_whole($viewer, $approval);
+    }
+
+    $box = ws_step_change_asked_box($approval);
+    $flow = $box ? ws_flow((int) $box['run']['flow_id']) : null;
 
     if (!$flow || ((int) $flow['owner_id'] !== (int) $viewer['id'])) {
         return '';
     }
 
-    $graph = ws_flow_run_graph($run);
-    $node = ws_flow_graph_node($graph, $step['node_id']);
+    $config = ws_step_change_config_now($box['run'], $box['step'], $box['node'], $box['graph'], $viewer);
+    $check = ((int) $config['id'] > 0) ? ws_step_change_reach_check($viewer, 'change', $config) : array('ok' => false);
 
-    if (!$node || ((string) $node['kind'] !== 'change')) {
+    if (!$check['ok'] || !ws_step_change_asked_read($viewer, $check['action'])) {
         return '';
     }
 
-    $config = ws_step_change_config_now($run, $step, $node, $graph, $viewer);
-    $check = ((int) $config['id'] > 0) ? ws_step_change_reach_check($viewer, 'change', $config) : array('ok' => false);
+    // The card draws it as one line of text.
+    $sends = ws_step_change_sends($check['action'], ws_change_record((string) $check['action']['record'], (int) $config['id']));
 
-    return $check['ok'] ? ws_scheduled_action_text($viewer, $check['action']) : '';
+    return ws_scheduled_action_text($viewer, $check['action']) . (($sends !== '') ? '. ' . $sends : '');
 }
 
 /**
- * A change box's settings with the record a value names read again, as the
- * box read it when it asked.
+ * May this reader be given the record and the values a change names? What an
+ * application reads names a record only with the scope that reads it.
+ *
+ * @param array $viewer
+ * @param array $action a checked change: record, action, fields
+ * @return bool
+ */
+function ws_step_change_asked_read($viewer, $action)
+{
+    if (!isset($viewer['record_scopes'])) {
+        return true;
+    }
+
+    $fields = array();
+
+    foreach ((array) ($action['fields'] ?? array()) as $name => $value) {
+        $fields[] = array('name' => (string) $name, 'to' => $value);
+    }
+
+    return !ws_change_scopes_lack(ws_change_types(), array('record_type' => (string) $action['record'],
+        'action' => (string) $action['action'], 'fields' => json_encode($fields)), $viewer['record_scopes']);
+}
+
+/**
+ * A change box's settings with the record it asked about: the number its
+ * waiting result keeps (ws_step_change_ask()), else, for one that asked
+ * before the number was kept, the value it names read again.
  *
  * @param array $run
  * @param array $step
@@ -3796,7 +4045,9 @@ function ws_step_change_config_now($run, $step, $node, $graph, $owner)
     $config = $node['config'];
 
     if (is_string($config['id'] ?? null)) {
-        $config['id'] = ws_step_change_id($config['id'], ws_step_run_values($run, $graph, $owner, ws_flow_run_context($run), $step));
+        $kept = json_decode((string) ($step['result'] ?? ''), true);
+        $asked = (int) ($kept['data']['call']['id'] ?? 0);
+        $config['id'] = ($asked > 0) ? $asked : ws_step_change_id($config['id'], ws_step_run_values($run, $graph, $owner, ws_flow_run_context($run), $step));
     }
 
     return $config;
@@ -3815,7 +4066,7 @@ function ws_step_change_ask_said($change, $channel)
 }
 
 /**
- * Proposes the change of a role-3 member's change box: a request in the
+ * Proposes the change of a change box that asks (ws_step_check()): a request in the
  * box's channel (approvals.php), in the owner's name, the owner its only
  * approver, as an MCP box's call asks. A request tells nobody of their own
  * asking, so the owner is told here. Nothing is written: the box waits for
@@ -3871,11 +4122,13 @@ function ws_step_change_ask($owner, $action, $flow_name, $starter_id)
         'data'        => array(),
         'approval_id' => (int) $created['approval_id'],
         'message_id'  => (int) $created['message_id'],
+        // The record asked about, which is the one written.
+        'call'        => array('id' => (int) $action['id']),
     );
 }
 
 /**
- * Writes the change a role-3 member's change box proposed, once approved
+ * Writes the change a change box proposed, once approved
  * (ws_flow_approved_ready()), claimed by this request. It writes that it
  * began first, from the approved effect only, so the change is written once
  * whatever stops half way (ws_flow_stale_action()); checks the change again
@@ -3915,7 +4168,7 @@ function ws_step_change_approved_write($run, $step, $node, $graph, $owner, $appr
 
         $outer_depth = ws_event_depth();
         ws_event_depth((int) ($run['depth'] ?? 0));
-        $done = ws_scheduled_do($owner, $row, $check['action'], ws_step_trigger_context($context));
+        $done = ws_scheduled_do($owner, $row, array('approved' => true) + $check['action'], ws_step_trigger_context($context));
         ws_event_depth($outer_depth - 1);
     }
 
@@ -4212,6 +4465,21 @@ function ws_step_row_refusal($by, $row)
 }
 
 /**
+ * The row text as an error quotes it: short, and never with a part of a tag
+ * at its end. Pure.
+ *
+ * @param string $row
+ * @return string
+ */
+function ws_step_row_cut($row)
+{
+    $row = trim((string) $row);
+    $cut = mb_substr($row, 0, 60);
+
+    return ($cut === $row) ? $row : rtrim((string) preg_replace('/<[#@][^<>]*$/u', '', $cut));
+}
+
+/**
  * The words for a row a box did not find in its table, the row text filled
  * in: by its number, by its id, the last row of an empty table, or a text
  * that is no row at all. Pure but for lang().
@@ -4234,11 +4502,11 @@ function ws_step_row_missing_text($by, $row, $name)
     }
 
     if ($by === 'key') {
-        return lang(array('string' => 'The table “{var:1}” has no row with the key “{var:2}”.', 'vars' => array($name, mb_substr(trim((string) $row), 0, 60))));
+        return lang(array('string' => 'The table “{var:1}” has no row with the key “{var:2}”.', 'vars' => array($name, ws_step_row_cut($row))));
     }
 
     if ($number <= 0) {
-        return lang(array('string' => 'The table “{var:1}” has no row “{var:2}”.', 'vars' => array($name, mb_substr(trim((string) $row), 0, 60))));
+        return lang(array('string' => 'The table “{var:1}” has no row “{var:2}”.', 'vars' => array($name, ws_step_row_cut($row))));
     }
 
     if ($by === 'number') {

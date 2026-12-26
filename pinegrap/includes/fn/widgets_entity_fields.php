@@ -386,6 +386,8 @@ function pg_sw_entity_value($spec, $row, $ctx = array())
             }
             $symbol = array_key_exists('currency_symbol', $ctx) ? $ctx['currency_symbol'] : null;
             $suffix = defined('VISITOR_CURRENCY_CODE_FOR_OUTPUT') ? (string)VISITOR_CURRENCY_CODE_FOR_OUTPUT : '';
+            // A product's price as the cart charges it.
+            if ($column === 'product_price') $value = pg_market_own_minor((int)$value);
             return pg_money_text(pg_money_converted(pg_visitor_price((int)$value / 100)), $symbol, $suffix);
         case 'stamp':
             if ((int)$value <= 0) return '';
@@ -550,6 +552,20 @@ function pg_sw_entity_event_read($ids)
          FROM calendar_events
          LEFT JOIN products ON products.id = calendar_events.product_id
          WHERE calendar_events.id IN (" . implode(',', $ids) . ")");
+    // Of several kinds of ticket the first on sale that takes a place answers.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+    $offered = array();
+    foreach (pg_event_ticket_kind_rows($ids) as $event_id => $kind_rows) {
+        $kind = pg_event_ticket_kind_offered(pg_event_ticket_kinds_of($kind_rows, 0));
+        if ($kind) $offered[$event_id] = $kind['product_id'];
+    }
+    $prices = $offered ? array_column((array)db_items("SELECT id, price FROM products WHERE id IN (" . implode(',', array_unique($offered)) . ")"), 'price', 'id') : array();
+    foreach ((array)$rows as $i => $row) {
+        if (isset($offered[(int)$row['id']], $prices[$offered[(int)$row['id']]])) {
+            $rows[$i]['product_id'] = $offered[(int)$row['id']];
+            $rows[$i]['product_price'] = $prices[$offered[(int)$row['id']]];
+        }
+    }
     pg_market_prices_read(array_column((array)$rows, 'product_id'));
     foreach ((array)$rows as $row) {
         $out[(int)$row['id']] = array(

@@ -74,24 +74,24 @@ function test_user_picker_search_where_scope()
 // % and _ typed stand for themselves; İ, I, ı and i are one letter.
 function test_user_picker_search_where_words()
 {
-	$plain = pg_user_picker_search_where('ali %50', 0, false, '');
+	$plain = pg_user_picker_search_where('ada %50', 0, false, '');
 
-	pg_assert_same(1, substr_count($plain['sql'], ') AND ('), 'two words, both required');
+	pg_assert_same(1, preg_match_all('/\) AND \(+CONVERT\(user\.user_username/', $plain['sql']), 'two words, both required');
+	pg_assert_contains('user.user_email LIKE ?', $plain['sql'], 'the e-mail address');
 
-	foreach (array('user.user_username LIKE ?', 'user.user_email LIKE ?', 'contacts.first_name LIKE ?', 'contacts.last_name LIKE ?') as $column) {
-		pg_assert_contains($column, $plain['sql'], $column);
+	foreach (array('user.user_username', 'contacts.first_name', 'contacts.last_name') as $column) {
+		pg_assert_contains('CONVERT(' . $column . ' USING utf8mb4) COLLATE utf8mb4_unicode_520_ci LIKE ?', $plain['sql'], $column);
 	}
 
 	pg_assert_same(8, count($plain['params']), 'one value per column and word');
 	pg_assert_contains('%\\%50%', implode(' ', $plain['params']), '% typed is plain');
 
-	$turkish = pg_user_picker_search_where('yildiz', 0, false, 'utf8mb4');
+	foreach (array('yildiz', 'YILDIZ') as $typed) {
+		$where = pg_user_picker_search_where($typed, 0, false, 'utf8mb4');
 
-	pg_assert_contains("REPLACE(REPLACE(CONVERT(contacts.last_name USING utf8mb4), 'İ', 'i'), 'ı', 'i') LIKE ?", $turkish['sql'], '"yildiz" also finds "Yıldız"');
-
-	$capital = pg_user_picker_search_where('YILDIZ', 0, false, 'utf8mb4');
-
-	pg_assert_contains('COLLATE utf8mb4_turkish_ci LIKE ?', $capital['sql'], '"YILDIZ" under Turkish case rules');
+		pg_assert_contains("REPLACE(CONVERT(contacts.last_name USING utf8mb4), 'ı', 'i') COLLATE utf8mb4_unicode_520_ci LIKE ?", $where['sql'], $typed . ' also finds "Yıldız"');
+		pg_assert_true(in_array('%yildiz%', $where['params'], true), $typed . ' in lower case');
+	}
 }
 
 // The endpoint: a signed-in manager or above, refused in JSON, the request

@@ -102,6 +102,10 @@
            operator meant to reorder the list. */
         $items.find('img').attr('draggable', 'false');
 
+        $items.each(function () {
+            altOpened($(this));
+        });
+
         /* The Add tile stays last: the picker appends after it. Moved only
            when it is not last already, or the container's observer would
            call this again for ever. */
@@ -152,6 +156,47 @@
 
         if (typeof updatePreview === 'function') {
             updatePreview();
+        }
+    }
+
+    /* A picture's alt text (data-pg-alt), where the card has them. A tile
+       brings the one it was printed with; a picture chosen or uploaded here
+       has none, or the one this product already keeps for it. */
+    var storedAlts = {};
+
+    function altOpened($item) {
+
+        if (!$('#pg_pb_image_drop').is('[data-pg-alts]') || ($item.attr('data-pg-alt-was') !== undefined)) {
+            return;
+        }
+
+        var name = tileStoredName($item);
+
+        if ($item.attr('data-pg-alt') === undefined) {
+            $item.attr('data-pg-alt', storedAlts[name] || '');
+        } else {
+            storedAlts[name] = $item.attr('data-pg-alt');
+        }
+
+        $item.attr('data-pg-alt-was', $item.attr('data-pg-alt'));
+    }
+
+    /* The text goes with its tile: moved, taken off and put back with it,
+       and posted only where it was changed on this screen. */
+    function setAlt($item, value) {
+
+        altOpened($item);
+
+        if ($item.attr('data-pg-alt-was') === undefined) {
+            return;
+        }
+
+        var posted = window.pgPicsMenu.pure.altPosted(tileStoredName($item), value, $item.attr('data-pg-alt-was'));
+
+        $item.attr('data-pg-alt', value).find('input[name="picture_alts[]"]').remove();
+
+        if (posted) {
+            $('<input type="hidden" name="picture_alts[]">').val(posted).appendTo($item).trigger('change');
         }
     }
 
@@ -366,6 +411,10 @@
             if ($container.children('.item').length > count) {
                 var $new = $container.children('.item').last();
 
+                /* A view's slot bound to the picture follows it
+                   (product_view_pictures.js). */
+                $container.trigger('pg:picture-replaced', [tileStoredName($item), tileStoredName($new)]);
+                setAlt($new, $item.attr('data-pg-alt') || '');
                 $item.replaceWith($new);
                 refreshCoverBadge();
                 footSay('ok', label('pics_replaced').replace('{file}', name), '');
@@ -567,6 +616,19 @@
 
         if (key === 'replace') {
             replacePicture($item);
+            return;
+        }
+
+        if (key === 'alt') {
+            window.pgPicsMenu.text({
+                opener: opener,
+                tile: tile,
+                name: tileName($item),
+                value: $item.attr('data-pg-alt') || '',
+                max: 255,
+                label: function (key) { return label('pic_menu_' + key); },
+                change: function (value) { setAlt($item, value); }
+            });
             return;
         }
 
@@ -3524,8 +3586,11 @@
            The first version listed each combination as a chip. Sixteen variants
            produced sixteen chips on one nowrap line, which ran out of the panel
            and across the form — and it was describing a page that never looks
-           like that. */
-        var dimensions = selectedDimensions();
+           like that. A quality of the product is chosen here and by no
+           shopper. */
+        var dimensions = $.grep(selectedDimensions(), function (options) {
+            return !$('.pg-pb-attribute[data-attr-id="' + options[0].attr_id + '"]').is('[data-pg-no-choice]');
+        });
         var picks      = '';
         var shown      = Math.min(dimensions.length, 3);
         var i;
@@ -4038,6 +4103,13 @@
        opened it takes the focus. Not when the operator has moved on while an
        option was being saved. */
     function closeOptionAdd($wrap) {
+
+        /* The number box stays open, empty for the next one. */
+        if ($wrap.is('[data-pg-number]')) {
+            $wrap.find('.pg-pb-option-add-input').val('').removeClass('is-invalid').trigger('focus');
+            return;
+        }
+
         var active = document.activeElement;
         var mine = !active || active === document.body || $wrap[0].contains(active);
 
@@ -4084,15 +4156,27 @@
             label:        value
         }).done(function (option) {
 
-            /* Insert before the add control so the "+" stays at the end. */
-            $wrap.before(option.html);
+            if (!option.found) {
+
+                /* Insert before the add control so the "+" stays at the end. */
+                if ($wrap.is('[data-pg-number]')) {
+                    $card.find('.pg-pb-chiprow').append(option.html);
+                } else {
+                    $wrap.before(option.html);
+                }
+
+                /* The default-option select is a second list of the same options. */
+                $card.find('.pg-pb-attr-default').append(
+                    $('<option>').attr('value', option.id).text(option.text || option.label));
+            }
+
             closeOptionAdd($wrap);
 
-            /* The default-option select is a second list of the same options. */
-            $card.find('.pg-pb-attr-default').append(
-                $('<option>').attr('value', option.id).text(option.label));
-
-            renderMatrix();
+            /* Ticked as a hand would: on Edit Product it takes the place of
+               the option the product had, and the variants are drawn again. */
+            $card.find('.pg-pb-option').filter(function () {
+                return this.value === String(option.id);
+            }).prop('checked', true).trigger('change');
 
         }).fail(function (message) {
             $input.addClass('is-invalid');
@@ -4437,7 +4521,8 @@
             rows:      typedValues,
             recurring: recurring,
             pictures:  keptPictures(),
-            bundle:    window.pgBundleCard ? window.pgBundleCard.rows() : []
+            bundle:    window.pgBundleCard ? window.pgBundleCard.rows() : [],
+            views:     window.pgViewPictures ? window.pgViewPictures.values() : {}
         };
     }
 
@@ -4453,6 +4538,7 @@
                 value: tileStoredName($item),
                 src:   $item.find('.pg-pic-img').attr('data-pg-full') || '',
                 small: $item.find('.pg-pic-mark-warn').length > 0,
+                alt:   $item.attr('data-pg-alt'),
                 facts: {
                     id:        $item.attr('data-pg-id'),
                     folder:    $item.attr('data-pg-folder'),
@@ -4523,8 +4609,13 @@
                 return tileStoredName($(this)) === picture.value;
             }).first();
 
-            $container.append($tile.length ? $tile
-                : window.pgPicsTile(picture.src, 'selected_images[]', picture.value, picture.value, picture.facts));
+            $tile = $tile.length ? $tile
+                : $(window.pgPicsTile(picture.src, 'selected_images[]', picture.value, picture.value, picture.facts));
+            $container.append($tile);
+
+            if (typeof picture.alt === 'string') {
+                setAlt($tile, picture.alt);
+            }
 
             if (picture.small) {
                 markSmall(picture.value);
@@ -4991,6 +5082,15 @@
             return stopSubmit(event, $discount, '');
         }
 
+        /* A number typed and not used yet would be left out without a word. */
+        var $number = $('[data-pg-number] .pg-pb-option-add-input:visible').filter(function () {
+            return this.value.trim() !== '';
+        }).first();
+
+        if ($number.length) {
+            return stopSubmit(event, $number, label('number_not_used'));
+        }
+
         $('#variants_json').val(JSON.stringify(collectVariants()));
         /* Says the ticks above were read: an empty list then means "no
            attribute", which the edit save writes, rather than a post that
@@ -5118,6 +5218,46 @@
         pbSnapshot = pbState();
     });
 
+    /* An assistant changed the product while it is open (pg_record_follow.js):
+       the pictures are this script's own to draw, and the new values are what
+       the screen now stands at. */
+    $form[0].pgRecordOwn = {
+        'selected_images[]': function (fresh) {
+
+            footReset();
+            takeKeptPictures($(fresh).find('#software_image_picker_container').children('.item').map(function () {
+
+                var $item = $(this);
+
+                return {
+                    value: tileStoredName($item),
+                    src:   $item.find('.pg-pic-img').attr('data-pg-full') || '',
+                    small: false,
+                    alt:   $item.attr('data-pg-alt'),
+                    facts: {
+                        id:        $item.attr('data-pg-id'),
+                        folder:    $item.attr('data-pg-folder'),
+                        width:     $item.attr('data-pg-w'),
+                        height:    $item.attr('data-pg-h'),
+                        size:      $item.attr('data-pg-bytes'),
+                        type:      $item.attr('data-pg-type'),
+                        optimized: $item.attr('data-pg-opt'),
+                        edit:      $item.attr('data-pg-edit') === '1'
+                    }
+                };
+            }).get());
+        }
+    };
+
+    $form[0].pgRecordTyped = function () {
+        return (pbSnapshot !== null) && (pbChanged(pbSnapshot) || pbRichDirty());
+    };
+
+    $form.on('pg-record-followed', function () {
+        updatePreview();
+        pbSnapshot = pbState();
+    });
+
     /* The browser fills the fields after the scripts have run, before this
        event. A page it kept whole (persisted) still has its rows; only the
        submit it left with is over, so leaving asks again. */
@@ -5144,6 +5284,10 @@
 
         if (window.pgBundleCard) {
             window.pgBundleCard.put(kept.bundle);
+        }
+
+        if (window.pgViewPictures) {
+            window.pgViewPictures.put(kept.views || {});
         }
 
         /* With the variants switch off no tick may stand behind its closed

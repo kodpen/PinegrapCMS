@@ -94,7 +94,7 @@ function test_workspace_wtables_access_reader()
 
 	preg_match('/^function ws_wtable_owner_present\(\$user_id, \$also = array\(\)\)\n\{\n(.*?)\n\}\n/ms', $source, $match);
 	pg_assert_contains('ws_members_among(', isset($match[1]) ? $match[1] : '', 'excluded and deleted owners are no members');
-	pg_assert_contains('return !empty($seen[$user_id]) && !ws_request_sharer_off($user_id);', isset($match[1]) ? $match[1] : '');
+	pg_assert_contains('return !empty($seen[$user_id]);', isset($match[1]) ? $match[1] : '');
 
 	preg_match('/^function ws_wtable_delete_check\(\$viewer, \$table\)\n\{\n(.*?)\n\}\n/ms', $source, $match);
 	pg_assert_contains("ws_wtable_may(\$access, 'manage')", isset($match[1]) ? $match[1] : '', 'only the owner deletes');

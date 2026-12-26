@@ -111,17 +111,32 @@ function api_return_goods_read($items) {
 
 		$parts = array();
 
+		$kept = array();
+
 		foreach ((isset($item['parts']) && is_array($item['parts'])) ? $item['parts'] : array() as $part) {
 
 			$product_id = (is_array($part) && isset($part['product_id'])) ? (int)pg_stock_clean_quantity($part['product_id']) : 0;
 
-			if (($product_id <= 0) || isset($parts[$product_id]) || !isset($part['fit_quantity']) || !api_return_fit_quantity_ok($part['fit_quantity'])) {
+			if (($product_id <= 0) || isset($parts[$product_id]) || isset($kept[$product_id])
+				|| (!isset($part['fit_quantity']) && !isset($part['kept_quantity']))
+				|| (isset($part['fit_quantity']) && !api_return_fit_quantity_ok($part['fit_quantity']))
+				|| (isset($part['kept_quantity']) && !api_return_fit_quantity_ok($part['kept_quantity']))) {
 
-				return array('ok' => false, 'message' => lang('Each entry of parts names a product_id of the set, each once, and its fit_quantity.'), 'said' => array());
+				return array('ok' => false, 'message' => lang('Each entry of parts names a product_id of the set, each once, with its fit_quantity, its kept_quantity or both.'), 'said' => array());
 
 			}
 
-			$parts[$product_id] = (int)$part['fit_quantity'];
+			if (isset($part['fit_quantity'])) {
+
+				$parts[$product_id] = (int)$part['fit_quantity'];
+
+			}
+
+			if (isset($part['kept_quantity'])) {
+
+				$kept[$product_id] = (int)$part['kept_quantity'];
+
+			}
 
 		}
 
@@ -131,7 +146,7 @@ function api_return_goods_read($items) {
 			'location'       => isset($item['fit_location_id']) ? (int)$item['fit_location_id'] : 0,
 			'unfit_location' => isset($item['unfit_location_id']) ? (int)$item['unfit_location_id'] : 0,
 			'reason'         => (isset($item['unfit_reason']) && is_scalar($item['unfit_reason'])) ? (string)$item['unfit_reason'] : ''
-		);
+		) + ($kept ? array('kept' => $kept) : array());
 
 	}
 
@@ -308,6 +323,8 @@ function api_returns_list($params) {
 
 	$payments = api_order_return_payments($rows);
 
+	$rows = api_order_returns_with_parts($rows);
+
 	$out = array();
 
 	foreach ($rows as $row) {
@@ -360,10 +377,21 @@ function api_return_load_or_fail($id) {
 
 }
 
+// A return with the amount its screen suggests giving back: the goods' worth
+// less the parts of a set the buyer kept. Only while it can be refunded; the
+// plan reads the whole order, so a list of returns does not carry it.
+function api_return_with_suggestion($row) {
+
+	$plan = pg_return_can_refund($row) ? pg_return_refund_plan($row) : null;
+
+	return is_array($plan) ? array('refund_suggested' => (int)$plan['suggested']) + $row : $row;
+
+}
+
 // GET /returns/{id}
 function api_returns_get($params) {
 
-	$row = api_return_load_or_fail($params['id']);
+	$row = api_return_with_suggestion(api_return_load_or_fail($params['id']));
 
 	api_ok(api_order_return_present($row, null, api_order_return_windows(array($row)), api_order_return_payments(array($row))));
 
@@ -746,7 +774,8 @@ function api_return_write_refuse($code, $message) {
 // and order.return.approved, .received and .refunded. A refund through the
 // payment service whose answer was unclear keeps the return refunded with
 // refund.unclear true, as the screen does; the answer is 200 with that
-// return, and staff check the service's own screen.
+// return, nothing is booked, and order.return.refunded is announced once the
+// refund attempt is settled as paid on the order's screen.
 function api_returns_update($params) {
 
 	$row = api_return_load_or_fail($params['id']);
@@ -848,7 +877,8 @@ function api_returns_update($params) {
 		'action'          => $action,
 		'status'          => in_array($checked['to'], array('stock', 'not_sent'), true) ? (string)$row['status'] : (($checked['to'] === 'without_goods') ? 'approved' : $checked['to']),
 		'previous_status' => (string)$row['status']
-	) + (isset($context['goods']) ? array('stock_moves' => api_return_stock_moves_present($context['goods']['changes'])) : array()));
+	) + (isset($context['goods']) ? array('stock_moves' => api_return_stock_moves_present($context['goods']['changes'])) : array())
+		+ (isset($context['plan']['suggested']) ? array('refund_suggested' => (int)$context['plan']['suggested']) : array()));
 
 	$app = api_current_app();
 
@@ -865,6 +895,13 @@ function api_returns_update($params) {
 		$done = pg_return_refund((int)$row['id'], $options, $user_id);
 
 		if (!$done['ok'] && ($done['code'] !== 'unclear')) {
+
+			// Another refund of the order waits for a clear answer.
+			if ($done['code'] === 'refund_unclear') {
+
+				api_fail(409, 'refund_unclear', $done['error'], null, null, (int)$done['attempt']);
+
+			}
 
 			api_return_write_refuse($done['code'], $done['error']);
 
@@ -911,6 +948,8 @@ function api_returns_update($params) {
 		api_fail_server();
 
 	}
+
+	$after = api_return_with_suggestion($after);
 
 	$after['stock_moves'] = isset($done['stock']['done']) ? $done['stock']['done'] : array();
 

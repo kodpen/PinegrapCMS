@@ -119,3 +119,49 @@ function test_user_delete_ends_personal_connections()
 	pg_assert_contains('pg_connect_disconnect($account[\'id\'])', $forget, 'each is revoked and deleted');
 	pg_assert_contains('$user_id <= 0', $forget, 'user 0 (the site\'s accounts) is never ended');
 }
+
+// What pg_user_update() sends for an account: the UPDATE and whether the
+// account's sessions ended (tests/helpers/user_update_names_run.php).
+function _user_update_names($stored_email, $username, $email)
+{
+	$input = json_encode(array(
+		'stored' => array('user_role' => 3, 'user_username' => 'Ada ', 'user_email' => $stored_email),
+		'username' => $username,
+		'email' => $email));
+	$output = shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/user_update_names_run.php') . ' ' . escapeshellarg($input) . ' 2>&1');
+	$seen = json_decode((string) $output, true);
+	pg_assert_true(is_array($seen) && (strpos($seen['update'], 'UPDATE user SET') === 0), 'ran: ' . $output);
+
+	return $seen;
+}
+
+// A save that does not touch the name or address leaves them and what hangs
+// on them as they are.
+function test_user_update_leaves_untouched_names()
+{
+	foreach (array('ada@example.com', "ada@m\u{fc}nchen.de", 'ada at example', '') as $stored) {
+		$seen = _user_update_names($stored, 'Ada ', $stored);
+
+		foreach (array('user_username', 'user_email', 'token') as $column) {
+			pg_assert_false(strpos($seen['update'], $column) !== false, json_encode($stored) . ' writes no ' . $column);
+		}
+
+		pg_assert_contains("user_role = '3'", $seen['update'], 'the rest is written');
+		pg_assert_false($seen['ended'], json_encode($stored) . ' ends no session');
+	}
+}
+
+function test_user_update_writes_a_changed_name_or_address()
+{
+	$seen = _user_update_names('ada@example.com', 'Ada ', "ada@m\u{fc}nchen.de");
+	pg_assert_contains("user_email = 'ada@xn--mnchen-3ya.de',", $seen['update'], 'a new address, in one spelling');
+	pg_assert_true(strpos($seen['update'], 'token = IF(') < strpos($seen['update'], "user_email = 'ada@xn"), 'the pending link is read against the stored address');
+	pg_assert_contains('user_email_verified_at = IF(', $seen['update']);
+	pg_assert_false(strpos($seen['update'], 'user_username =') !== false, 'the name stays out');
+	pg_assert_true($seen['ended'], 'the sessions end');
+
+	$seen = _user_update_names('ada@example.com', 'Ada', 'ada@example.com');
+	pg_assert_contains("user_username = 'Ada',", $seen['update'], 'a new name');
+	pg_assert_false(strpos($seen['update'], 'user_email') !== false, 'the address stays out');
+	pg_assert_false($seen['ended'], 'a new name ends no session');
+}

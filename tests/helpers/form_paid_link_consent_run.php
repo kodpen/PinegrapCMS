@@ -117,8 +117,10 @@ function consent_log($contact_id, $what) { db_q('INSERT INTO consent_log VALUES 
 function pg_consent_log_answers($person, $answers, $source) { return consent_log($person['contact_id'] ?? 0, 'answer ' . json_encode($answers)); }
 function pg_consent_log_record($event) { return consent_log($event['contact_id'] ?? 0, trim(($event['status'] ?? '') . ' ' . ($event['purpose'] ?? ''))); }
 function pg_consent_log_ready() { return true; }
-// The mail made up at the press is tried by tests/form_join_mail_test.php.
+// The mails made up at the press are tried by tests/form_join_mail_test.php
+// and tests/form_submitted_mail_test.php.
 function pg_form_join_mail_make_up($contact_id, $group_id, $joined) { return 0; }
+function pg_form_submitted_mail_later($contact_id, $group_id) {}
 function pg_fs_hold_submission($form_id, $contact_id, $group_id, $by_staff = false) { return consent_log($contact_id, 'asked by mail'); }
 
 // --- the product's functions -------------------------------------------------
@@ -143,7 +145,7 @@ foreach ($found as $function) {
 		array('mysqli_query(', 'mysqli_affected_rows(', 'mysqli_insert_id(', 'mysqli_num_rows('),
 		array('run_query(', 'run_affected(', 'run_insert_id(', 'count('), $function[0]);
 
-	$code = str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_join_mail.php');", '', $code);
+	$code = str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_join_mail.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_submitted_mail.php');"), '', $code);
 
 	// The same call with one yes in it, to see that the tables would show it.
 	if (($function[1] === 'pg_form_paid_link_give') && isset($case['yes'])) {

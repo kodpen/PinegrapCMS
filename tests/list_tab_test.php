@@ -129,10 +129,17 @@ function list_tab_test_contacts_run($body)
 	unlink($root);
 	mkdir($root . '/includes/fn', 0700, true);
 	mkdir($root . '/includes/forms');
+	$name_files = array();
+
+	foreach (array('name_search', 'name_search_rules') as $module) {
+		$name_files[] = $root . '/includes/fn/' . $module . '.php';
+		file_put_contents(end($name_files), '<?php require_once(' . var_export(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php', true) . ');');
+	}
+
 	$files = array($root . '/includes/forms/contact_form.php');
 	file_put_contents($files[0], '<?php function pg_contact_form_groups($user) { return array(); }');
 
-	foreach (array('list_paging', 'list_period', 'output', 'list_tab', 'list_table', 'counter_sale', 'sms', 'contact_list_edit', 'contact_list') as $module) {
+	foreach (array('list_paging', 'list_period', 'output', 'list_tab', 'list_table', 'erp_settled', 'counter_sale', 'sms', 'contact_list_edit', 'contact_list') as $module) {
 		$files[] = $root . '/includes/fn/' . $module . '.php';
 		file_put_contents(end($files), '<?php require_once(' . var_export(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php', true) . ');');
 	}
@@ -168,6 +175,7 @@ PHP
 	fclose($pipes[2]);
 	proc_close($process);
 	array_map('unlink', $files);
+	array_map('unlink', $name_files);
 
 	foreach (array('/includes/forms', '/includes/fn', '/includes', '') as $folder) {
 		rmdir($root . $folder);

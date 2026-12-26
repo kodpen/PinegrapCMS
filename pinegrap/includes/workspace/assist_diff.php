@@ -739,8 +739,11 @@ function ws_assist_diff_data($viewer, $change_id)
         'rule'      => $hidden ? '' : ws_assist_diff_rule($lines, $type, $tag, (int) $change['record_id']),
         'status'    => (string) $change['status'],
         'warning'   => (string) ($entry['warning'] ?? ''),
+        'choices_html' => (string) ($entry['choices_html'] ?? ''),
+        'chosen'    => implode(' ', (array) ($entry['chosen'] ?? array())),
         'approvals' => (string) ($entry['approvals'] ?? ''),
         'may_apply' => !empty($entry['can_apply']) && ((string) $change['status'] === 'pending'),
+        'words'     => $entry['words'] ?? null,
         'may_dismiss' => !empty($entry['can_dismiss']) && ((string) $change['status'] === 'pending'),
         'may_edit'  => !$hidden && !empty($entry['can_apply']) && ((string) $change['status'] === 'pending') && ($approvals === 0),
         // A decider's reply under the card corrects it (assist_answers.php).
@@ -852,6 +855,13 @@ function ws_assist_diff_html($data)
         $notes .= '<p class="pg-text-meta ws-diff-note">' . h($data['warning']) . '</p>';
     }
 
+    if (($data['chosen'] ?? '') !== '') {
+        $notes .= '<p class="pg-text-meta ws-diff-note">' . h($data['chosen']) . '</p>';
+    }
+
+    // Server-drawn and escaped in ws_change_choices_html().
+    $notes .= $data['choices_html'] ?? '';
+
     if ($data['approvals'] !== '') {
         $notes .= '<p class="pg-text-meta ws-diff-note">' . h($data['approvals']) . '</p>';
     }
@@ -861,7 +871,7 @@ function ws_assist_diff_html($data)
     $foot = '';
 
     if ($data['may_apply']) {
-        $foot .= '<button type="button" class="pg-button pg-button-fill" data-ws-diff="apply"><i class="bi bi-check2" aria-hidden="true"></i>' . h(lang('Approve and apply')) . '</button>';
+        $foot .= '<button type="button" class="pg-button pg-button-fill" data-ws-diff="apply"><i class="bi bi-check2" aria-hidden="true"></i>' . h((string) ($data['words']['apply'] ?? lang('Approve and apply'))) . '</button>';
     }
 
     if ($data['may_edit'] && !empty(array_filter(array_column($data['tabs'], 'editable')))) {
@@ -879,7 +889,7 @@ function ws_assist_diff_html($data)
     $foot .= '<span class="flex-grow-1"></span>';
 
     if ($data['may_dismiss']) {
-        $foot .= '<button type="button" class="pg-button pg-button-ghost" data-ws-diff="dismiss">' . h(lang('Dismiss')) . '</button>';
+        $foot .= '<button type="button" class="pg-button pg-button-ghost" data-ws-diff="dismiss">' . h((string) ($data['words']['dismiss'] ?? lang('Dismiss'))) . '</button>';
     }
 
     if ($data['url'] !== '') {
@@ -1007,6 +1017,12 @@ function ws_assist_change_edit($viewer, $change_id, $name, $value)
     }
 
     $change = $context['change'];
+
+    // A step's values are what the steps after it were checked against.
+    if ((int) ($change['chain_id'] ?? 0) > 0) {
+        return array('ok' => false, 'error' => lang('This is one step of several proposed together. They are applied in order, by the person who asked.'));
+    }
+
     $lines = ws_assist_log_lines((string) $context['job']['log']);
     $refusal = ws_assist_diff_edit_refusal($change, $context['entry'], (string) $name, count(ws_assist_approvals_of($lines, (int) $change['id'])));
 

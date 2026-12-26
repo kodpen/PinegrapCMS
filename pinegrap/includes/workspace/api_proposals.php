@@ -58,11 +58,16 @@ function ws_api_changes_param($applier, $required = false, $scheduled = false, $
         'of'          => array('type' => 'string', 'action' => 'string', 'id' => 'integer', 'fields' => 'object', 'product_ids' => 'integer[]', 'bulk' => 'object', 'reason' => 'string', 'new' => 'string'),
         'max_items'   => WS_CHANGES_PER_ANSWER,
         'kinds'       => 'ws_api_change_kinds_answer_text',
-        'description' => 'Proposed record changes, as objects of {type, action, id, fields, product_ids, bulk, reason}. action bulk changes many records of one kind at once (product, stock, product_group, page, file, contact, offer, calendar_event, erp_account, task or plan_item) by the rule in bulk: {action (update, delete, or create with rows: a list of at most ' . (defined('WS_BULK_CREATE_MAX') ? WS_BULK_CREATE_MAX : 200) . ' objects of the fields a new product takes, one per new product, type product, each needing a name no product has and none twice, and each taking placeholder: true in place of images for a plain tile with its name, drawn by the site; more go through the product import; or, with type variant_set, which is made in bulk only and not changed in bulk, rows of at most ' . (defined('WS_BULK_SETS_MAX') ? WS_BULK_SETS_MAX : 20) . ' objects of the fields a new variant_set takes, no name, SKU or barcode twice among them), scope (all, group with group_id for products, search with a word of the name, ids with a list), only_empty (a text field the records must have empty), field, operation (set with value; percent with value such as 50 or -10; add with value, money in minor units; generate with instruction, the text Pinegrap AI writes for each record, up to three text fields in field separated by commas; values with values, an object of id => new value; pictures, type product only, with rows: a list of at most ' . (defined('WS_BULK_PICTURES_MAX') ? WS_BULK_PICTURES_MAX : 100) . ' objects {id or sku, images}, one per product, the file names of pictures on the site, and value add, after the ones the product has, or replace), round (whole, for money)}; delete in bulk only where an administrator allowed it under Site Settings › Accounts and sign-in › Deleting many at once. The card shows how many records it reaches; ' . $applier . ' applies it. type: {kinds}. action: update (the default), create (no id), delete (no fields; a product, a group, a page or a file goes to the Recycle Bin), add or remove (product_group only: product_ids, a list of product ids put into the group or taken out of it), invoice (erp_quote only: id is the quote, no fields; an open, expired or accepted sales quote becomes an invoice draft dated today at the prices quoted when it is applied, an invoiced, rejected or cancelled one is refused), ship (order only: one shipping address marked as shipped, every line in full, as the order screen\'s Mark as shipped does, with the fields address_id (the order\'s only one when left out), parcels (a list of {number, carrier}; carrier a key such as aras or ups, a name, or left out) and ship_date (YYYY-MM-DD, not after today; today when left out); only an order not cancelled or incomplete with no tracking number yet; the customer gets the shipping e-mail where the shop sends one). fields: an object of field => new value. product: name, title, short_description, full_description, details, meta_description, meta_keywords, keywords, brand, gtin, mpn, google_product_category, price (minor units, as GET /products gives it), enabled, taxable, tax_rate (a number such as 20, or "" to follow the tax zone), vat_exemption_code, shippable, free_shipping, extra_shipping_cost (minor units), weight, length, width, height (numbers), track_stock, backorder, out_of_stock_message, minimum_quantity, maximum_quantity, reward_points, order_receipt_message, custom_field_1 to custom_field_4, notes, images (the whole list of file names, the main picture first; files already on the site, nothing is fetched from another), zone_ids (the whole list of shipping zone ids; an empty list ships nowhere, and a new product without it ships to every zone), and on a product already made options (the whole list of {attribute_id, option_id}, one per attribute), compare_at_price (minor units, the "was" price; 0 takes it off), market_prices (an object of market id => minor units, only the markets to change; null takes one off) and address (the last part of its page\'s address, which no other product or product group has); name is the Product ID / SKU, the shop\'s own code, and short_description the Product Name, which customers see. stock: quantity (the new count). order: status (incomplete, complete, exported, cancelled), notes, cancellation_reason (with cancelled only), po_number, custom_field_1, custom_field_2, tracking_numbers (the whole list for an order that ships to one address; the customer is not e-mailed). contact: salutation, first_name, last_name, suffix, nickname, company, title, department, office_location, email, opt_in, phone (mobile), business_phone, business_fax, website, address_1, address_2, city, state, zip, country (the business address), home_address_1, home_address_2, home_city, home_state, home_zip, home_country, home_phone, home_fax, lead_source, tax_number, tax_office, description, member_id, expiration_date (YYYY-MM-DD). erp_account: title, email, phone, address, district, city, state, postcode, country_code (two letters), currency (three letters), tax_number, tax_office, payment_days, credit_limit (minor units), invoice_email, invoice_mail, overdue_notify_days, overdue_notify_customer, status (active, passive), notes. erp_quote (a sales quote, create, or invoice with no fields; never a cart quote): account_id (a list of one current account, active and not a supplier alone), issue_date (YYYY-MM-DD; today when left out), valid_until (YYYY-MM-DD; 30 days after issue_date when left out), currency (three letters; the store\'s when left out), notes, lines (a list of objects as POST /erp/quotes takes them: product_id, description, quantity, unit, unit_price in minor units, discount_rate, tax_rate, tax2_rate, withholding_code, withholding_rate; a line with a product_id takes the product\'s name and VAT rate where they are left out, any other line needs description and tax_rate); it needs account_id and lines, is numbered when applied and is written by the quote editor\'s own save. product_group: name, title, short_description, full_description, meta_description, meta_keywords, keywords, enabled, images (the whole list of file names, the cover first). variant_set (a product group shown as one item with a variant picker, and a product per row filed only in it, as POST /product-groups/variant-sets makes one): name, short_description (the group\'s name when given), full_description, details, title, meta_description, keywords, enabled, parent_id (a list of one group; the top of the catalogue when left out) or parent_name (the category by name, made when the shop has none so called), images (a list of file names), brand, mpn, google_product_category, taxable, tax_rate, shippable, free_shipping, weight, length, width, height, notes, compare_at_price (minor units), axes (optional: a list of {name, options}, the attributes it varies on and their options in the picker\'s order), price (the base, minor units), price_rules (a list of {attribute or attribute_id, mode set, multiply or adjust, options: a list of {option or option_id, amount in whole minor units, or factor, or percent}}, at most one attribute that sets the price), variants (at least two, the whole list: objects of name, the SKU, short_description, gtin, attributes, a list of {attribute, option} by name or {attribute_id, option_id} as GET /product-attributes gives them, one per attribute, price in minor units, left out to be priced by price_rules from price, quantity, the stock, which tracks it, barcode, and compare_at_price and images of its own); it needs name and variants, every SKU unused; an attribute, option or category the shop has not is made with the set and shown on the card as new, one it has is never made twice; the card shows each variant\'s options, price and stock; on a set that is there, action update with id, its product group, takes only variants (the ones to add, one is enough), axes (options to add to an attribute the set varies on), remove (a list of product ids to take out of the set; the products stay) and weight, length, width, height of the variants added, as POST /product-groups/variant-sets/{id} does. channel: summary; id is the channel the changes are proposed in. user: role (manager or user; never for an administrator, never for oneself), email; applied by an administrator only. page: title, meta_description, meta_keywords, search, search_keywords (a list or comma-separated words), sitemap, noindex, comments, comments_open, comments_publish, comments_login. form (a submitted form): complete, answers (an object of field name => new answer, for its text fields; only the ones given change). file: description, folder_id, content (the words of a text file only); a new file is a canvas saved into a folder: canvas (the id of the message that carries it, its picture drawn), folder_id, format (jpeg, png, webp or avif, as the server writes them, or pptx: a presentation, a slide per scene), name (the canvas\'s when left out; the extension is the format\'s) and description. offer: status (enabled, disabled), description, start_date, end_date (YYYY-MM-DD). calendar_event: name, short_description, location, start_time, end_time (YYYY-MM-DD HH:MM), all_day, published; a new one also takes calendar_ids (a list) and needs name, start_time and calendar_ids. task (update only, by whoever may change the task): title, description, status (todo, doing, waiting, done, cancelled), priority (low, normal, high, urgent), start_date, due_date (YYYY-MM-DD). task_note (create only): text, and task_id (a list of one task; proposed on a task, that task when left out); it is written in the name of the assistant or the application that proposed it. note (create only): title, body; a note of the Workspace, kept for the person who applies it. A new product also takes quantity and group_ids (a list), a new ERP account kind (customer, supplier, both) and is_person, a new product group parent_id (a group id; the top of the catalogue when left out) and product_ids. A new product needs name, a new product group name, a new ERP account title, a new contact one of first_name, last_name, company, email. A new product or product group is not on sale / published unless enabled is true. reason: one line on why.',
+        'description' => 'Proposed record changes, as objects of {type, action, id, fields, product_ids, bulk, reason}. action bulk changes many records of one kind at once (product, stock, product_group, page, file, contact, offer, calendar_event, erp_account, task or plan_item) by the rule in bulk: {action (update, delete, or create with rows: a list of at most ' . (defined('WS_BULK_CREATE_MAX') ? WS_BULK_CREATE_MAX : 200) . ' objects of the fields a new product takes, one per new product, type product, each needing a name no product has and none twice, and each taking placeholder: true in place of images for a plain tile with its name, drawn by the site; more go through the product import; or, with type variant_set, which is made in bulk only and not changed in bulk, rows of at most ' . (defined('WS_BULK_SETS_MAX') ? WS_BULK_SETS_MAX : 20) . ' objects of the fields a new variant_set takes, no name, SKU or barcode twice among them), scope (all, group with group_id for products, search with a word of the name, ids with a list), only_empty (a text field the records must have empty), field, operation (set with value; percent with value such as 50 or -10; add with value, money in minor units; generate with instruction, the text Pinegrap AI writes for each record, up to three text fields in field separated by commas; values with values, an object of id => new value; pictures, type product only, with rows: a list of at most ' . (defined('WS_BULK_PICTURES_MAX') ? WS_BULK_PICTURES_MAX : 100) . ' objects {id or sku, images}, one per product, the file names of pictures on the site, and value add, after the ones the product has, or replace), round (whole, for money)}; delete in bulk only where an administrator allowed it under Site Settings › Accounts and sign-in › Deleting many at once. The card shows how many records it reaches; ' . $applier . ' applies it. type: {kinds}. action: update (the default), create (no id), delete (no fields; a product, a group, a page or a file goes to the Recycle Bin), add or remove (product_group only: product_ids, a list of product ids put into the group or taken out of it), invoice (erp_quote only: id is the quote, no fields; an open, expired or accepted sales quote becomes an invoice draft dated today at the prices quoted when it is applied, an invoiced, rejected or cancelled one is refused), ship (order only: one shipping address marked as shipped, every line in full, as the order screen\'s Mark as shipped does, with the fields address_id (the order\'s only one when left out), parcels (a list of {number, carrier}; carrier a key such as aras or ups, a name, or left out) and ship_date (YYYY-MM-DD, not after today; today when left out); only an order not cancelled or incomplete with no tracking number yet; the customer gets the shipping e-mail where the shop sends one). fields: an object of field => new value. product: name, title, product_name, full_description, details, meta_description, meta_keywords, keywords, brand, gtin, mpn, google_product_category, price (minor units, as GET /products gives it), enabled, taxable, tax_rate (a number such as 20, or "" to follow the tax zone), vat_exemption_code, shippable, free_shipping, extra_shipping_cost (minor units), weight, length, width, height (numbers), track_stock, backorder, out_of_stock_message, minimum_quantity, maximum_quantity, maximum_quantity_scope (0 one order, 1 earlier orders of the customer too), maximum_quantity_days (earlier orders of that many days; 0 all), reward_points, order_receipt_message, custom_field_1 to custom_field_4, notes, images (the whole list of file names, the main picture first; files already on the site, nothing is fetched from another), zone_ids (the whole list of shipping zone ids; an empty list ships nowhere, and a new product without it ships to every zone), and on a product already made options (the whole list of {attribute_id, option_id}, one per attribute), compare_at_price (minor units, the "was" price; 0 takes it off), market_prices (an object of market id => minor units, only the markets to change; null takes one off) and address (the last part of its page\'s address, which no other product or product group has); name is the Product ID / SKU, the shop\'s own code, and product_name the Product Name, which customers see. A product has no short description: asked for one, ask the person which field is meant (short_description is another name of product_name, taken from an application\'s own key and refused from a connection). Name each field to the person by its label, as the answer and a dry run give it. stock: quantity (the new count). order: status (incomplete, complete, exported, cancelled), notes, cancellation_reason (with cancelled only), po_number, custom_field_1, custom_field_2, tracking_numbers (the whole list for an order that ships to one address; the customer is not e-mailed). contact: salutation, first_name, last_name, suffix, nickname, company, title, department, office_location, email, opt_in, phone (mobile), business_phone, business_fax, website, address_1, address_2, city, state, zip, country (the business address), home_address_1, home_address_2, home_city, home_state, home_zip, home_country, home_phone, home_fax, lead_source, tax_number, tax_office, description, member_id, expiration_date (YYYY-MM-DD). erp_account: title, email, phone, address, district, city, state, postcode, country_code (two letters), currency (three letters), tax_number, tax_office, payment_days, credit_limit (minor units), invoice_email, invoice_mail, overdue_notify_days, overdue_notify_customer, status (active, passive), notes. erp_quote (a sales quote, create, or invoice with no fields; never a cart quote): account_id (a list of one current account, active and not a supplier alone), issue_date (YYYY-MM-DD; today when left out), valid_until (YYYY-MM-DD; 30 days after issue_date when left out), currency (three letters; the store\'s when left out), notes, lines (a list of objects as POST /erp/quotes takes them: product_id, description, quantity, unit, unit_price in minor units, discount_rate, tax_rate, tax2_rate, withholding_code, withholding_rate, on_behalf (true: paid on the customer\'s behalf and passed on, without tax); a line with a product_id takes the product\'s name, VAT rate and on_behalf where they are left out, any other line needs description and tax_rate); it needs account_id and lines, is numbered when applied and is written by the quote editor\'s own save. product_group: name, title, short_description, full_description, meta_description, meta_keywords, keywords, enabled, images (the whole list of file names, the cover first). variant_set (a product group shown as one item with a variant picker, and a product per row filed only in it, as POST /product-groups/variant-sets makes one): name, short_description (the group\'s name when given), full_description, details, title, meta_description, keywords, enabled, parent_id (a list of one group; the top of the catalogue when left out) or parent_name (the category by name, made when the shop has none so called), images (a list of file names), brand, mpn, google_product_category, taxable, tax_rate, shippable, free_shipping, weight, length, width, height, notes, compare_at_price (minor units), axes (optional: a list of {name, options}, the attributes it varies on and their options in the picker\'s order), price (the base, minor units), price_rules (a list of {attribute or attribute_id, mode set, multiply or adjust, options: a list of {option or option_id, amount in whole minor units, or factor, or percent}}, at most one attribute that sets the price), variants (at least two, the whole list: objects of name, the SKU, short_description, gtin, attributes, a list of {attribute, option} by name or {attribute_id, option_id} as GET /product-attributes gives them, one per attribute, price in minor units, left out to be priced by price_rules from price, quantity, the stock, which tracks it, barcode, and compare_at_price and images of its own); it needs name and variants, every SKU unused; an attribute, option or category the shop has not is made with the set and shown on the card as new, one it has is never made twice; the card shows each variant\'s options, price and stock; on a set that is there, action update with id, its product group, takes only variants (the ones to add, one is enough), axes (options to add to an attribute the set varies on), remove (a list of product ids to take out of the set; the products stay) and weight, length, width, height of the variants added, as POST /product-groups/variant-sets/{id} does. channel: summary; id is the channel the changes are proposed in. user: role (manager or user; never for an administrator, never for oneself), email; applied by an administrator only. page: title, meta_description, meta_keywords, search, search_keywords (a list or comma-separated words), sitemap, noindex, comments, comments_open, comments_publish, comments_login. form (a submitted form): complete, answers (an object of field name => new answer, for its text fields; only the ones given change). file: description, folder_id, content (the words of a text file only); a new file is a canvas saved into a folder: canvas (the id of the message that carries it, its picture drawn), folder_id, format (jpeg, png, webp or avif, as the server writes them, or pptx: a presentation, a slide per scene), name (the canvas\'s when left out; the extension is the format\'s) and description. offer: status (enabled, disabled), description, start_date, end_date (YYYY-MM-DD). calendar_event: name, short_description, location, start_time, end_time (YYYY-MM-DD HH:MM), all_day, published; a new one also takes calendar_ids (a list) and needs name, start_time and calendar_ids. task (update only, by whoever may change the task): title, description, status (todo, doing, waiting, done, cancelled), priority (low, normal, high, urgent), start_date, due_date (YYYY-MM-DD). task_note (create only): text, and task_id (a list of one task; proposed on a task, that task when left out); it is written in the name of the assistant or the application that proposed it. note (create only): title, body; a note of the Workspace, kept for the person who applies it. A new product also takes quantity and group_ids (a list), a new ERP account kind (customer, supplier, both) and is_person, a new product group parent_id (a group id; the top of the catalogue when left out) and product_ids. A new product needs name, a new product group name, a new ERP account title, a new contact one of first_name, last_name, company, email. A new product or product group is not on sale / published unless enabled is true. reason: one line on why.',
     );
 
     // The parts of a product that product_reach_fields.php reads.
-    $param['description'] .= ' A new product takes options, compare_at_price, market_prices and address as well, and one filed into a variant set with group_ids needs one option of each attribute the set varies on. A product, a new one too, also takes barcode (only added, never taken off), hs_code, origin_country (2-letter code), preorder_date (the day it ships from; "" ends the pre-order), stock_by_location (an object of stock location id => units), shelf (an object of stock location id => shelf address, or one address), bundle, bundle_items (the whole list of {product_id, quantity}), bundle_pricing (fixed, sum), bundle_discount_bp (100 is 1%), gives_tickets, access_when_paid, proof_required, primary_weight_points, secondary_weight_points, container_required, preparation_time (days), selection_type (checkbox, quantity, donation, autoselect), default_quantity, tax_class (standard, reduced, zero), and the sale settings as PATCH /products/{id}/sale-settings takes them (an id 0 is none): recurring, recurring_schedule_editable_by_customer, start_days, number_of_payments, payment_period, gift_card, gift_card_email_subject, gift_card_email_format, gift_card_email_body, gift_card_email_page_id, required_product_id, commissionable, commission_rate_limit, order_receipt_bcc_email_address, email_page_id, email_bcc, contact_group_id, submit_form, submit_form_custom_form_page_id, submit_form_create, submit_form_create_fields, submit_form_update, submit_form_update_where_field, submit_form_update_where_value, submit_form_update_fields, submit_form_quantity_type, add_comment, add_comment_page_id, add_comment_name, add_comment_message, add_comment_only_for_submit_form_update, product_form, form_name, form_label_column_width, form_quantity_type.';
+    $param['description'] .= ' A new product takes options, compare_at_price, market_prices and address as well, and one filed into a variant set with group_ids needs one option of each attribute the set varies on. A product, a new one too, also takes barcode (only added, never taken off), hs_code, origin_country (2-letter code), preorder_date (the day it ships from; "" ends the pre-order), stock_by_location (an object of stock location id => units), shelf (an object of stock location id => shelf address, or one address), bundle, bundle_items (the whole list of {product_id, quantity}), bundle_pricing (fixed, sum), bundle_discount_bp (100 is 1%), gives_tickets, access_when_paid, proof_required, withdrawal_exempt (why the buyer has no right of withdrawal; "" is that they have it), primary_weight_points, secondary_weight_points, container_required, preparation_time (days), selection_type (checkbox, quantity, donation, autoselect), default_quantity, tax_class (standard, reduced, zero), and the sale settings as PATCH /products/{id}/sale-settings takes them (an id 0 is none): recurring, recurring_schedule_editable_by_customer, start_days, number_of_payments, payment_period, gift_card, gift_card_email_subject, gift_card_email_format, gift_card_email_body, gift_card_email_page_id, required_product_id, commissionable, commission_rate_limit, order_receipt_bcc_email_address, email_page_id, email_bcc, contact_group_id, submit_form, submit_form_custom_form_page_id, submit_form_create, submit_form_create_fields, submit_form_update, submit_form_update_where_field, submit_form_update_where_value, submit_form_update_fields, submit_form_quantity_type, add_comment, add_comment_page_id, add_comment_name, add_comment_message, add_comment_only_for_submit_form_update, product_form, form_name, form_label_column_width, form_quantity_type.';
+
+    $param['description'] .= ' A product also takes on_behalf: true for a fee or duty the store pays for its customer and passes on without earning on it; the product is then set to no tax and stays so while the mark is on.';
+
+    // An ERP account's contact, discount and prices (change_erp_account.php).
+    $param['description'] .= ' An erp_account also takes contact_id (a list of the one contact it stands for; needs the contacts:read scope), discount_rate (a percentage from 0 to 100, such as 12.5) and price_account_id (a list of the one account whose prices and discount it uses instead of its own); an empty list unlinks the contact or gives the account its own prices back. A new one may name contact_id in place of title: what is left out is filled from the contact\'s card. A contact has one account, so update that one when there is one.';
 
     // Several new records of one list, and a change that belongs to one of
     // them (change_new.php).
@@ -78,7 +83,8 @@ function ws_api_changes_param($applier, $required = false, $scheduled = false, $
     // application never sets a card aside.
     if (!$scheduled && !$brief) {
         $param['of']['replaces'] = 'string';
-        $param['description'] .= ' replaces: in an answer in the person\'s own talk, the handle of a waiting card of an earlier answer that this corrects (c12, t5); that card is set aside, and the changes that named it close with it.';
+        $param['of']['again'] = 'boolean';
+        $param['description'] .= ' replaces: in an answer in the person\'s own talk, the handle of a waiting card of an earlier answer that this corrects (c12, t5); that card is set aside, and the changes that named it close with it. One job is one card: a new record, or the fields of a record, that a waiting card of an earlier answer to the same person holds takes that card\'s place by itself, and one record is never sent as a bulk change (422). again: true for a new record the person asked for once more, equal to one that waits: both cards stay.';
     }
 
     // A flow runs in the name of whoever publishes it, so an application
@@ -91,7 +97,9 @@ function ws_api_changes_param($applier, $required = false, $scheduled = false, $
     }
 
     if ($brief) {
-        $param['description'] = 'Objects of {type, action, id, fields, product_ids, bulk, reason}; reason: why. type: {kinds}. action: update (default), create (no id), delete (no fields), add or remove (product_group: product_ids), invoice (erp_quote: id), ship (order: id; address_id, parcels: {number, carrier}[], ship_date) or bulk. fields: field => new value; money in minor units, dates YYYY-MM-DD. A dry run lists what a kind takes (422). product name is its SKU, short_description its Product Name; task_note takes text and task_id ([id]); channel takes summary (id: this channel); task takes checklist (new), checklist_add, item_checked, item_cleared as lists; labels, column, fields by name. bulk (a week\'s or a team\'s work is one): {action update, delete or create (rows: product, task, plan_item, at most ' . (defined('WS_BULK_CREATE_MAX') ? WS_BULK_CREATE_MAX : 200) . '; variant_set: ' . (defined('WS_BULK_SETS_MAX') ? WS_BULK_SETS_MAX : 20) . '), scope (all, group: group_id, search, ids), only_empty, field, operation (set, percent, add: value; generate: instruction; values: id => value; hand_over: from, value), filter (task: person, channel_id, from, to), round (whole)}. new names a create; later ids take new:<name>. ' . ucfirst($applier) . ' applies each change.';
+        $param['description'] = 'reason: why. type: {kinds}. action: update (default), create (no id), delete (no fields), add or remove (product_group: product_ids), invoice (erp_quote: id), ship (order: id; address_id, parcels: {number, carrier}[], ship_date) or bulk. fields: field => new value; money in minor units, dates YYYY-MM-DD. A dry run lists what a kind takes (422). Say labels (see cards). product name: SKU, product_name: its name; task_note takes text and task_id ([id]); channel takes summary (id: this channel); task takes checklist (new), checklist_add, item_checked, item_cleared as lists; labels, column, fields by name. bulk (a week\'s or a team\'s work is one): {action update, delete or create (rows: product, task, plan_item, at most ' . (defined('WS_BULK_CREATE_MAX') ? WS_BULK_CREATE_MAX : 200) . '; variant_set: ' . (defined('WS_BULK_SETS_MAX') ? WS_BULK_SETS_MAX : 20) . '), scope (all, group: group_id, search, ids), only_empty, field, operation (set, percent, add: value; generate: instruction; values: id => value; hand_over: from, value), filter (task: person, channel_id, from, to), round (whole)}. new names a create; later ids take new:<name>.'
+            // The channel route's own description says who applies.
+            . ($scheduled ? '' : ' ' . ucfirst($applier) . ' applies each change.');
         // An application proposes: the kinds it may never propose are not named.
         $param['kinds'] = 'ws_api_change_kinds_text';
 
@@ -115,6 +123,51 @@ function ws_api_changes_param($applier, $required = false, $scheduled = false, $
     }
 
     return $param;
+}
+
+/**
+ * The chain part of a body that takes changes: several of them that belong
+ * together, applied one after another by the person (change_chain_steps.php).
+ *
+ * @param bool $brief the short description a tool carries
+ * @return array the parameter row
+ */
+function ws_api_chain_param($brief = true)
+{
+    return array(
+        'name'        => 'chain',
+        'in'          => 'body',
+        'type'        => 'list',
+        'more_fields' => true,
+        'max_items'   => 8,
+        'description' => '2 to 8 changes to one record and what hangs on it, applied in order as one card. step:1, in an id field or as id: the record step 1 makes.'
+            . ($brief ? '' : ' ' . ws_api_chain_details()),
+    );
+}
+
+/**
+ * What a chain is, for the details of the routes that take one.
+ *
+ * @return string
+ */
+function ws_api_chain_details()
+{
+    return 'chain: changes that belong together, each an object as in changes, in the order they are applied. All are kept as one card or none is (422 naming chain[i]). The steps are about one record: made on it, naming it in an id field or by its tag in their words, or made on what it names. '
+        . 'A step may be proposed while only an earlier step\'s outcome stands in its way (an order restored, then shipped), and step:N names the record an earlier step makes, in a field that takes record ids or as the step\'s own id. '
+        . 'Not taken as a step: action bulk, a deletion for good, a kind only a person proposes. The person who asked applies the steps one after another; no leave, tier, flow or application applies one. One chain a call; its steps count among the ' . WS_CHANGES_PER_ANSWER . ' changes.';
+}
+
+/**
+ * The changes of a body, its chain after them as one entry.
+ *
+ * @param array $params
+ * @return mixed as sent when there is no chain
+ */
+function ws_api_proposal_sent($params)
+{
+    $changes = $params['changes'] ?? array();
+
+    return empty($params['chain']) ? $changes : array_merge((array) $changes, array(array('chain' => $params['chain'])));
 }
 
 /**
@@ -159,7 +212,7 @@ function ws_api_changes_details($applier, $scheduled = false)
 
     // The list itself stands once, in the parameter's own description, and a
     // user account is a kind no application proposes.
-    return 'changes: ' . str_replace(array('{kinds}', ' user: role (manager or user; never for an administrator, never for oneself), email; applied by an administrator only.'), array('one of the kinds the changes parameter names', ''), $param['description']);
+    return ws_api_chain_details() . ' changes: ' . str_replace(array('{kinds}', ' user: role (manager or user; never for an administrator, never for oneself), email; applied by an administrator only.'), array('one of the kinds the changes parameter names', ''), $param['description']);
 }
 
 /**
@@ -173,7 +226,7 @@ function ws_proposal_api_routes()
 {
     $what = 'Nothing is written to a record here: this only proposes, the person applies, and the application never applies or sets aside a change itself (that is done on the card, or from the person\'s own team devices session: POST /workspace/changes/{id}/apply and /dismiss answer 403 to an application key and to every OAuth connection for a change an application proposed). Each change is checked as its card will be: the person must be allowed to change that kind of record and that record, the fields are laid against what the record holds now (the card shows from and to), and a change that alters nothing or cannot be made refuses the call with 422 naming changes[i] and why, so the call can be sent again with that change fixed or left out; nothing is kept from a refused call. The application must also hold the scope the kind of record is read with elsewhere in the API (orders:read for an order, products:read for a product or its stock, customers:read for a contact...), or the answer is 403 insufficient_scope. A record named in a value (the customer of a visit) asks no scope of its own: the answer names it where the application holds the scope that reads such a record, else gives its kind and number. A user account (type user) is read by no API scope, so no application proposes a change to one: 403 forbidden naming changes[i]. Every kind of record the Workspace changes is taken here; kinds added later (sales quotes, product variants, many new records at once) join this same endpoint. At most ' . WS_CHANGES_PER_ANSWER . ' changes in a call and ' . WS_PROPOSALS_PER_HOUR . ' proposals an hour for one person from one application (429 rate_limited; Retry-After and the message say in how many seconds a place frees). The answer\'s url is the panel address where the card stands. Proposed with an application key or through an OAuth connection (agent app:<application id> or oauth:<client id>, as GET /workspace/changes lists them); a team devices session changes the record itself and is refused with 403, as are the applications Claude and Pinegrap AI work through, which propose in their answers. Each change answers with status pending until the person applies it (applied), sets it aside (dismissed), or the record changes first (stale).';
 
-    $checks = 'Each change is checked as its card will be: 422 naming changes[i], nothing kept. Needs the kind\'s read scope (403 insufficient_scope). At most ' . WS_CHANGES_PER_ANSWER . ' changes a call, ' . WS_PROPOSALS_PER_HOUR . ' an hour (429).';
+    $checks = 'Checked as its card will be: 422 naming changes[i], nothing kept. Needs the kind\'s read scope (403 insufficient_scope). At most ' . WS_CHANGES_PER_ANSWER . ' changes a call, ' . WS_PROPOSALS_PER_HOUR . ' an hour (429).';
 
     return array(
 
@@ -187,12 +240,13 @@ function ws_proposal_api_routes()
             'returns'     => 'WorkspaceProposal',
             'status'      => 201,
             'summary'     => 'Propose record changes in a channel',
-            'description' => 'Proposes record changes (a product, order, task...) or a flow instead of writing them: the text goes into a channel (or discussion) the owner may post in, mentioning the person the key acts for; each change waits on a card for them to apply. An agent key\'s changes within its tier apply at once. ' . $checks,
+            'description' => 'Proposes record changes or a flow instead of writing them: the text goes into a channel (or discussion) the owner may post in, mentioning the person the key acts for; each change waits on a card for them to apply. An agent key\'s changes within its tier apply at once. ' . $checks,
             'details'     => 'How an AI app or an integration proposes a change to a site record (a product, its stock, an order, a customer, a page, a task...), or a flow, instead of writing it: it writes text into a channel the owner may post in, as the application, with the person the key or the connection acts for mentioned (they are told), and each change waits under it on a card for that person to apply or set aside, with their own rights. An application key registered as an agent of the channel whose tier there covers every change of the call (a channel manager sets it: 2 a reversible change, 3 also an irreversible one) has them applied at once instead, in that person\'s name: the answer gives them as applied, and a member may undo such a change for 7 days while the record still holds it (status undone). ' . $what . ' id may also be a discussion\'s the owner is in. ' . ws_api_changes_details('the person the key or the connection acts for', true),
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-                array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 3900, 'required' => true, 'description' => 'What is proposed and why, for the person who reads the cards. Tags such as <#order:1045> are kept.'),
-                ws_api_changes_param('the person the key or the connection acts for', true, true, true),
+                array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 3900, 'required' => true, 'description' => 'What is proposed and why. Tags such as <#order:1045> are kept.'),
+                ws_api_changes_param('the person the key or the connection acts for', false, true, true),
+                ws_api_chain_param(),
             ),
         ),
 
@@ -210,8 +264,9 @@ function ws_proposal_api_routes()
             'details'     => 'The task twin of POST /workspace/channels/{id}/changes: the text and the cards wait in the task\'s drawer, under the assistants\' runs on it, for the person the key or the connection acts for, who is told on the bell. A task_note with no task_id goes on this task; many records at once (bulk), a channel\'s summary, a flow and a scheduled action (type flow or scheduled, 422 here) are proposed in a channel, not on a task. While an assistant works on the task the answer is 409 assistant_busy (Retry-After): propose when its run has ended, or in a channel. Needs tasks:read as well, to see the task. ' . $what . ' ' . ws_api_changes_details('the person the key or the connection acts for'),
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-                array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 3900, 'required' => true, 'description' => 'What is proposed and why, for the person who reads the cards. Tags such as <#order:1045> or <@user:12> are kept as tags.'),
-                ws_api_changes_param('the person the key or the connection acts for', true, false, true),
+                array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 3900, 'required' => true, 'description' => 'What is proposed and why. Tags such as <#order:1045> or <@user:12> are kept as tags.'),
+                ws_api_changes_param('the person the key or the connection acts for', false, false, true),
+                ws_api_chain_param(),
             ),
         ),
 
@@ -288,20 +343,23 @@ function ws_api_proposal_agent($in_channel = false)
 function ws_api_proposal_scopes($changes)
 {
     $types = ws_change_types();
-    $closed = ws_proposal_closed_change($changes, $types);
 
-    if ($closed >= 0) {
-        $closed_type = (string) (array_values((array) $changes)[$closed]['type'] ?? '');
+    foreach (ws_proposal_changes_flat($changes) as $closed => $change) {
+        if (ws_proposal_closed_change(array($change), $types) < 0) {
+            continue;
+        }
+
+        $closed_type = is_array($change) ? (string) ($change['type'] ?? '') : '';
 
         if ($closed_type === 'own_plan') {
-            api_fail(403, 'forbidden', 'changes[' . $closed . ']: ' . lang('A person\'s own plans are changed only in their own talk with Pinegrap AI.'));
+            api_fail(403, 'forbidden', $closed . ': ' . lang('A person\'s own plans are changed only in their own talk with Pinegrap AI.'));
         }
 
         if (in_array($closed_type, array('own_status', 'own_quiet_hours'), true)) {
-            api_fail(403, 'forbidden', 'changes[' . $closed . ']: ' . lang('Your status and quiet hours are changed only from your own talk with the assistant.'));
+            api_fail(403, 'forbidden', $closed . ': ' . lang('Your status and quiet hours are changed only from your own talk with the assistant.'));
         }
 
-        api_fail(403, 'forbidden', 'changes[' . $closed . ']: ' . (($closed_type === 'setting')
+        api_fail(403, 'forbidden', $closed . ': ' . (($closed_type === 'setting')
             ? lang('The site\'s settings have no door for an application, so an application cannot propose a change to them.')
             : lang('No API scope reads user accounts, so an application cannot propose a change to one.')));
     }
@@ -357,20 +415,61 @@ function ws_api_proposal_store_failed($result)
 }
 
 /**
+ * The rates a proposed sales quote was sent with on lines paid on the
+ * customer's behalf, which its card shows without tax. Pure.
+ *
+ * @param mixed $changes as sent
+ * @param array $rows    ws_changes_input() rows, one for each change
+ * @return string[]
+ */
+function ws_api_proposal_dropped_rates($changes, $rows)
+{
+    $notes = array();
+    $changes = ws_proposal_changes_flat($changes);
+    $names = array_keys($changes);
+
+    foreach (array_values($rows) as $index => $row) {
+        $at = $names[$index] ?? 'changes[' . $index . ']';
+        $typed = $changes[$at]['fields']['lines'] ?? null;
+
+        if (($row['type'] !== 'erp_quote') || !is_array($typed) || !function_exists('erp_on_behalf_dropped')) {
+            continue;
+        }
+
+        foreach ($row['fields'] as $field) {
+            if ($field['name'] === 'lines') {
+                $notes = array_merge($notes, erp_on_behalf_dropped(array_values($typed), $field['to'], 'sales', $at . '.fields.'));
+            }
+        }
+    }
+
+    return $notes;
+}
+
+/**
  * The checked changes, or a 422 naming the one that cannot be proposed.
  *
  * @param mixed $changes    as sent
  * @param array $viewer     the person who applies them
  * @param int   $channel_id
  * @param int   $task_id
+ * @param string $agent      who proposes (ws_proposal_caller_key())
  * @return array[] ws_changes_input() rows, at least one
  */
-function ws_api_proposal_rows($changes, $viewer, $channel_id, $task_id)
+function ws_api_proposal_rows($changes, $viewer, $channel_id, $task_id, $agent = '')
 {
+    // A connection is an assistant: it names a field as it was told it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    $misread = ((ws_proposal_agent_parse($agent)['kind'] ?? '') === 'oauth') ? ws_change_fields_misread($changes) : '';
+
+    if ($misread !== '') {
+        api_fail_validation($misread, 'changes');
+    }
+
     $checked = ws_changes_input($changes, (int) $viewer['id'], (int) $channel_id, (int) $task_id, true);
 
     if (!$checked['ok']) {
-        api_fail_validation($checked['error'], 'changes');
+        api_fail_validation($checked['error'], (strpos($checked['error'], 'chain') === 0) ? 'chain' : 'changes');
     }
 
     if (empty($checked['rows'])) {
@@ -381,6 +480,7 @@ function ws_api_proposal_rows($changes, $viewer, $channel_id, $task_id)
     // tell the person.
     $goes_on = ws_off_sale_proposed_text($checked['rows'], $viewer);
     api_answer_warnings(($goes_on !== '') ? array($goes_on) : array());
+    api_answer_warnings(ws_api_proposal_dropped_rates($changes, $checked['rows']));
 
     return $checked['rows'];
 }
@@ -399,7 +499,7 @@ function ws_api_changes_propose($params)
         api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
     }
 
-    ws_api_proposal_scopes($params['changes'] ?? array());
+    ws_api_proposal_scopes(ws_api_proposal_sent($params));
 
     // The person who applies the cards is told, whatever the text says.
     $text = trim((string) $params['text']);
@@ -419,7 +519,7 @@ function ws_api_changes_propose($params)
         api_fail_validation($checked['error'], 'text');
     }
 
-    $rows = ws_api_proposal_rows($params['changes'] ?? array(), $viewer, $channel['id'], 0);
+    $rows = ws_api_proposal_rows(ws_api_proposal_sent($params), $viewer, $channel['id'], 0, $agent);
 
     ws_api_proposal_limit($agent, $viewer);
 
@@ -427,6 +527,7 @@ function ws_api_changes_propose($params)
         'channel_id' => (int) $channel['id'],
         'agent'      => $agent,
         'changes'    => count($rows),
+        'cards'      => ws_change_cards_fields_told($rows),
     ));
 
     $result = ws_proposal_store($viewer, $agent, array('channel' => $channel), $text, $rows, $app_id);
@@ -458,7 +559,7 @@ function ws_api_task_changes_propose($params)
         api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
     }
 
-    ws_api_proposal_scopes($params['changes'] ?? array());
+    ws_api_proposal_scopes(ws_api_proposal_sent($params));
 
     // The checks a note on the task meets (ws_task_note_add()): who may
     // write on it, and the words.
@@ -468,7 +569,7 @@ function ws_api_task_changes_propose($params)
         api_fail_validation($checked['error'], 'text');
     }
 
-    $rows = ws_api_proposal_rows($params['changes'] ?? array(), $viewer, 0, $task['id']);
+    $rows = ws_api_proposal_rows(ws_api_proposal_sent($params), $viewer, 0, $task['id'], $agent);
 
     // A run under way on the task ends after this row would be written, and
     // the bell at its end (task_assistant in notify.php) names the task's
@@ -486,6 +587,7 @@ function ws_api_task_changes_propose($params)
         'task_id' => (int) $task['id'],
         'agent'   => $agent,
         'changes' => count($rows),
+        'cards'   => ws_change_cards_fields_told($rows),
     ));
 
     $result = ws_proposal_store($viewer, $agent, array('task' => $task), $checked['body'], $rows, ws_api_writer_app_id());

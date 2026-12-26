@@ -108,6 +108,12 @@ function test_workspace_ai_reads_catalogue_matches_routes()
 			if ($kind[$field] !== '') {
 				pg_assert_true(in_array($kind[$field], $params, true), $key . ': ' . $kind[$field] . ' is a parameter of ' . $kind['list']);
 			}
+
+			// Words typed to search are refused by a parameter of true or false.
+			if (($field === 'search') && ($kind[$field] !== '')) {
+				$types = array_column($routes[$kind['list']]['params'], 'type', 'name');
+				pg_assert_true($types[$kind[$field]] !== 'bool', $key . ': ' . $kind[$field] . ' takes words');
+			}
 		}
 
 		pg_assert_same(!$paged, in_array($kind['list'], ws_ai_reads_unpaged(), true), $kind['list'] . ' is unpaged only when it takes no cursor');
@@ -224,6 +230,21 @@ function test_workspace_ai_reads_orders_as_the_orders_list()
 	foreach (array_keys(ws_ai_reads_list_view('orders.list')) as $name) {
 		pg_assert_true(in_array($name, $names, true), $name . ' is a parameter of orders.list');
 	}
+}
+
+// What was made in the Artifact Canvas is a kind of its own over the files
+// list, newest first, its status one of the list's artifact kinds.
+function test_workspace_ai_reads_artifacts()
+{
+	$kind = ws_ai_reads_catalogue()['artifacts'];
+	$params = array_column(workspace_ai_reads_routes()['files.list']['params'], null, 'name');
+
+	pg_assert_same(array('q' => 'poster', 'artifact_kind' => 'picture', 'artifact' => 'true', 'sort' => 'newest', 'limit' => '20'), ws_ai_reads_query($kind, array('search' => 'poster', 'status' => 'picture')), 'a word and a kind');
+	pg_assert_same(array('limit' => '20'), ws_ai_reads_query(ws_ai_reads_catalogue()['files'], array()), 'the files as before');
+	pg_assert_same('bool', $params['artifact']['type'] ?? '');
+	pg_assert_same(array('picture', 'animation', 'video', 'presentation'), $params['artifact_kind']['values'] ?? array());
+	pg_assert_contains('canvas_url', $kind['about'], 'the answer gives the link that opens it');
+	pg_assert_contains('Artifact Canvas', ws_ai_reads_group()['about'], 'found by load_tools');
 }
 
 // The newest row is an order not completed: the read leaves it out as the

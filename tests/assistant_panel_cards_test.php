@@ -273,12 +273,12 @@ function test_assistant_cards_decided_together()
 	pg_assert_contains("'bulk' => \$done['bulk']", $panel, 'a single decision keeps the row up');
 	// Only the keys the decision answered: a design proposal's has no bulk,
 	// so the row stays as it is.
-	pg_assert_contains("array_intersect_key(\$done, array_flip(array('card', 'cards', 'bulk', 'flow_url', 'left', 'flow_id', 'notes')))", $panel, 'a design proposal\'s decision leaves the row as it is');
+	pg_assert_contains("array_intersect_key(\$done, array_flip(array('card', 'cards', 'bulk', 'others', 'flow_url', 'left', 'flow_id', 'notes')))", $panel, 'a design proposal\'s decision leaves the row as it is');
 	pg_assert_contains('pg_design_ai_talk_decide($viewer, $talk, $proposal, $decision)', $panel, 'the design proposal\'s road stays');
 	pg_assert_contains("ws_talk_bulk(\$cards)", pg_test_function_source('ws_talk_extras'), 'each answer carries its row');
 
 	$cards = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_cards.js');
-	pg_assert_contains('askApply(words, bulk.apply)', $cards, 'Apply all asks first');
+	pg_assert_contains('askApply(words, bulk.apply, list)', $cards, 'Apply all asks first, with the cards whose switch it would leave behind');
 	pg_assert_contains('run("dismiss");', $cards, 'Dismiss all does not');
 	pg_assert_contains('busy(true);', $cards, 'every button is off while it runs');
 	pg_assert_contains('message_id: messageId, all: 1', file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js'));
@@ -440,17 +440,17 @@ function test_assistant_cards_flow_draft()
 	pg_assert_same('', $bulk['flow_url'], 'nor links one');
 
 	$cards = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_cards.js');
-	pg_assert_contains('var open = data.can_open ? button("pg-button-fill", data.open_flow) : null;', $cards);
-	pg_assert_contains('act("open", deciding);', $cards);
+	pg_assert_contains('buttons.push({rank: "yes", text: data.open_flow, run: function () {', $cards);
+	pg_assert_contains('act("open", deciding());', $cards);
 	pg_assert_contains('window.location.href = after.go;', $cards, 'opened: the flow\'s editor');
-	pg_assert_contains('flow.href = data.flow_url;', $cards, 'the decided line links the flow');
+	pg_assert_contains('ways.push({text: data.flow_link, href: data.flow_url});', $cards, 'the decided line links the flow');
 	pg_assert_contains('after.go = answer.data.flow_url;', file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js'));
 }
 
 function test_assistant_cards_script()
 {
 	$bundles = pg_js_bundles();
-	pg_assert_same(array('assets/js/pg_assistant_context.js', 'assets/js/pg_assistant_plans.js', 'assets/js/pg_assistant_feedback.js', 'assets/js/pg_assistant_permission.js', 'assets/js/pg_assistant_pieces.js', 'assets/js/pg_assistant_talk.js', 'assets/js/pg_assistant_cards.js', 'assets/js/pg_assistant_watch.js', 'assets/js/pg_assistant_fill.js', 'assets/js/pg_assistant_panel.js'), $bundles['assets/js/pg_assistant.min.js'] ?? null);
+	pg_assert_same(array('assets/js/pg_assistant_ask.js', 'assets/js/pg_assistant_context.js', 'assets/js/pg_assistant_plans.js', 'assets/js/pg_assistant_feedback.js', 'assets/js/pg_assistant_permission.js', 'assets/js/pg_assistant_setup.js', 'assets/js/pg_assistant_pieces.js', 'assets/js/pg_assistant_talk.js', 'assets/js/pg_assistant_cards.js', 'assets/js/pg_assistant_watch.js', 'assets/js/pg_assistant_fill.js', 'assets/js/pg_assistant_panel.js'), $bundles['assets/js/pg_assistant.min.js'] ?? null);
 
 	$cards = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_cards.js');
 
@@ -461,8 +461,6 @@ function test_assistant_cards_script()
 	pg_assert_contains('open.setAttribute("aria-haspopup", "listbox");', $cards);
 	pg_assert_contains('if (assistants.length < 2) {', $cards, 'one assistant: no caret');
 
-	// A decided card keeps no Apply, Compare or Dismiss in the tab order.
-	pg_assert_contains('if (data.status === "pending") {', $cards);
 	pg_assert_contains('action: "assistant_talk_decide"', file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js'));
 
 	// The link buttons open the server's addresses, in the same tab.

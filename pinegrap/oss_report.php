@@ -211,7 +211,7 @@ pg_page_shell([
             </section>
             ' . $output_apart . '
 
-            <p class="small fg-secondary my-5">' . lang('A summary of completed orders by the day they were placed, not a filed return: check it before you file. The amounts are the order lines after the order discount, without shipping; exempt orders and refunds are not in them, and a correction goes into a later return. Sales in your own country belong in your national return.') . '</p>
+            <p class="small fg-secondary my-5">' . lang('A summary of completed orders by the day they were placed, not a filed return: check it before you file. The amounts are the order lines after the order discount, without shipping; exempt orders are not in them. A refund is not taken off, and an order cancelled by its refund stays in its own period, so a period you filed does not change: the correction goes into a later return. Sales in your own country belong in your national return.') . '</p>
         </div>
     </div>
 </main>

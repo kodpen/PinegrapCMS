@@ -21,7 +21,9 @@
  * (data.library), "+" is a menu of two, "From this device" and "From the
  * file manager", the latter a copy of a file the picker gave (kind
  * channel_file). Under an answer
- * stand its work list, its proposals' cards and its link buttons, and the
+ * stand its work list, its proposals' cards and its link buttons (the
+ * questions it asks before a job stand over the box as a stack of cards,
+ * pg_assistant_questions.js), and the
  * assistant's name is the picker (pg_assistant_cards.js); choosing another
  * assistant calls opts.onPick(key).
  *
@@ -52,7 +54,8 @@
  * .pg-assistant-talk and .pg-assistant-foot (and .pg-assistant-more in its
  * head). opts: id (the field's id prefix), screen (the panel screen's
  * file), view (a list's line), source (its source), place ("workspace"
- * or "canvas" where no panel screen is behind the talk), placeId (the
+ * for the column on the Workspace, "canvas" where no panel screen is
+ * behind the talk), placeId (the
  * record of the place's own kind, or a function answering it: the canvas's
  * file), extra (a function answering more fields for the line, told
  * whether it is "Go on": the canvas's outline; the panel's screen text),
@@ -121,7 +124,8 @@
 
     // The talk's lines as rows, oldest first: a line, or a fold holding a
     // run of lines asked in another place than here. A line with no place
-    // stays with the run before it. Pure.
+    // stays with the run before it. The Workspace is a screen of the panel:
+    // its lines were asked in the same column. Pure.
     function rows(lines, here) {
         var out = [];
         var fold = null;
@@ -133,7 +137,8 @@
                 fold = null;
             }
 
-            var away = !!(here && item.origin && (item.origin !== here));
+            var origin = (item.origin === "workspace") ? "panel" : item.origin;
+            var away = !!(here && origin && (origin !== here));
 
             if (away || (fold && !item.origin)) {
                 if (fold && (!item.origin || (fold.place === item.place))) {
@@ -186,8 +191,8 @@
     var drafts = {};
 
     // "Think deeply" of the writing box, by assistant: off until pressed,
-    // kept for that talk until pressed again, in the panel's column and the
-    // Workspace's talk alike (the browser's storage, where it may be used).
+    // kept for that talk until pressed again, on every screen alike (the
+    // browser's storage, where it may be used).
     var THINK_KEY = "pg_assistant_think_";
     var thinking = {};
 
@@ -230,6 +235,29 @@
         return out.sort(function (a, b) {
             return a.id - b.id;
         });
+    }
+
+    // The scripts that draw a talk's questions, one after the other and once
+    // a page; a file that did not come is asked for again.
+    var questionScripts = null;
+
+    function questionFiles(urls) {
+        questionScripts = questionScripts || urls.reduce(function (before, url) {
+            return before.then(function () {
+                return new Promise(function (resolve, reject) {
+                    var script = document.createElement("script");
+                    script.src = url;
+                    script.onload = resolve;
+                    script.onerror = reject;
+                    document.head.appendChild(script);
+                });
+            });
+        }, Promise.resolve());
+        questionScripts.catch(function () {
+            questionScripts = null;
+        });
+
+        return questionScripts;
     }
 
     function mount(holder, data, opts) {
@@ -283,7 +311,9 @@
         var work = data.work || [];
         var cards = window.pgAssistantCards || null;
         var about = data.about || null;
-        var aboutOn = !!about;
+        // Why nothing can be asked here any more, "" while it can.
+        var closed = data.closed || "";
+        var aboutOn = !!about && !closed;
         // The about line shown whole (Less) or folded to three lines (More);
         // kept while it is drawn again as the field is entered.
         var aboutWhole = false;
@@ -328,6 +358,7 @@
         // kept until the next load.
         var notes = [];
         var context = null;
+        var setup = null;
         // A line's bar and menu: the emojis offered, the line a reply
         // answers ({id, name, text}), the menu open, what opened it, when,
         // and when the menu key was last pressed on a line.
@@ -454,7 +485,76 @@
             stay();
         });
 
+        // The questions asked before a job stand over the box as a stack, and
+        // an answered one is a line that opens (pg_assistant_questions.js,
+        // fetched with the first of either). got: an answer of the server;
+        // opened: the talk was opened with it, so nothing is said.
+        var stack = null;
+        var asked = null;
+
+        function takeQuestions(got, opened) {
+            asked = got.questions || asked;
+            if (stack) {
+                stack.take(closed ? null : got.questions);
+                return;
+            }
+            if (!got.questions_kit) {
+                return;
+            }
+            questionFiles(got.questions_kit.scripts).then(function () {
+                if (stack || !holder.isConnected) {
+                    return;
+                }
+                stack = pgAssistantQuestions({
+                    words: got.questions_kit.words,
+                    key: "talk:" + assistant.key,
+                    log: talkBox,
+                    foot: foot,
+                    field: field,
+                    plain: function (html) {
+                        return plainText({html: html}).replace(/\s+/g, " ");
+                    },
+                    send: function (request) {
+                        return send($.extend({action: "assistant_talk_answers", assistant: assistant.key}, request));
+                    },
+                    sent: function (data) {
+                        asked = data.questions || asked;
+                        lines = merge(lines, data.lines || []);
+                        running = running || !!data.running;
+                        draw(false);
+                        later();
+                        tellTabs();
+                    },
+                    look: function () {
+                        refresh(true);
+                    }
+                });
+                draw(true);
+                stack.take(closed ? null : asked, opened);
+            }, function () {
+                note(el("p", "pg-text-meta pg-assistant-quiet", words.failed));
+            });
+        }
+
+        // A question is read in its card, and once answered in its line; one
+        // passed over stays as it was asked.
+        function withoutAsked(list) {
+            var drawn = stack ? ((asked && !closed) ? asked.items : []).concat(list.map(function (item) {
+                return item.answer || {};
+            })).map(function (one) {
+                return one.message_id;
+            }) : [];
+
+            return list.filter(function (item) {
+                return drawn.indexOf(item.id) === -1;
+            });
+        }
+
         function line(item) {
+            if (item.answer && stack) {
+                return stack.line(item);
+            }
+
             var node = el("div", item.quiet ? "pg-text-meta pg-assistant-quiet" : (item.mine ? "pg-assistant-me" : "pg-assistant-answer"));
             // The server's markup of the line (ws_render_body()).
             node.innerHTML = item.html;
@@ -479,6 +579,15 @@
                 node.appendChild(thought);
             }
 
+            // The model that wrote a model assistant's answer, beside the
+            // assistant's name.
+            if (item.model && !item.mine && !item.quiet) {
+                var wrote = el("p", "pg-text-meta pg-assistant-thought pg-assistant-model");
+                wrote.appendChild(icon("bi-cpu"));
+                wrote.appendChild(el("span", "", assistant.name + " · " + item.model));
+                node.appendChild(wrote);
+            }
+
             // What the person's line went with from the holder's own place
             // (the canvas: its notes).
             if (opts.own && item.mine && !item.quiet) {
@@ -491,7 +600,7 @@
             // Under an answer: its work list, its proposals' cards, its
             // pictures, its link buttons.
             if (cards && !item.mine && !item.quiet) {
-                node.appendChild(cards.under(item, words, decide, decideAll, {leave: leave, goOn: goOn, again: again, post: post, asked: function () {
+                node.appendChild(cards.under(item, words, decide, decideAll, {leave: leave, goOn: closed ? null : goOn, again: again, post: post, asked: function () {
                     refresh(true);
                 }}));
             }
@@ -620,6 +729,11 @@
                     other.classList.remove("is-active");
                 });
                 wrap.classList.toggle("is-active", on);
+                // Under the last line it would stand below the log's edge.
+                var bar = wrap.querySelector(":scope > .pg-assistant-tools");
+                if (on && bar) {
+                    bar.scrollIntoView({block: "nearest"});
+                }
             });
 
             return wrap;
@@ -755,11 +869,27 @@
             done();
         }
 
+        // Where a part that floats over the talk goes: the window the talk
+        // sits in (the Artifact Canvas, a panel dialog), else the body. An
+        // open <dialog> is in the browser's top layer, above everything of
+        // the page at any z-index, and the page behind it is inert. A part
+        // of that window shown full screen lies over the window in turn.
+        function floatHost() {
+            var full = document.fullscreenElement;
+
+            if (full && full.contains(holder)) {
+                return full;
+            }
+
+            return window.pgUI ? pgUI.overlayHost(holder) : document.body;
+        }
+
         // Where the clipboard API is not offered (no secure context).
         function copyByHand(text) {
             var area = el("textarea", "visually-hidden");
+            var back = document.activeElement;
             area.value = text;
-            document.body.appendChild(area);
+            floatHost().appendChild(area);
             area.select();
             try {
                 document.execCommand("copy");
@@ -767,6 +897,9 @@
                 // Nothing more can be done; the words stay on the screen.
             }
             area.remove();
+            if (back && back.isConnected && back.focus) {
+                back.focus({preventScroll: true});
+            }
         }
 
         // Reply: the row over the field names the line; the next line goes
@@ -961,13 +1094,15 @@
                 pick.setAttribute("aria-haspopup", "menu");
                 pick.setAttribute("aria-expanded", "false");
             }
-            tool("bi-reply", words.reply, function () {
-                startReply(item);
-            });
+            if (!closed) {
+                tool("bi-reply", words.reply, function () {
+                    startReply(item);
+                });
+            }
             tool("bi-copy", words.copy, function () {
                 copyLine(item);
             });
-            if (item.can_edit) {
+            if (item.can_edit && !closed) {
                 tool("bi-pencil", words.edit, function () {
                     startEdit(item);
                 });
@@ -1012,8 +1147,11 @@
             }
 
             if (!emojiOnly) {
-                var entries = [["bi-reply", words.reply, function () { startReply(item); }], ["bi-copy", words.copy, function () { copyLine(item); }]];
-                if (item.can_edit) {
+                var entries = [["bi-copy", words.copy, function () { copyLine(item); }]];
+                if (!closed) {
+                    entries.unshift(["bi-reply", words.reply, function () { startReply(item); }]);
+                }
+                if (item.can_edit && !closed) {
                     entries.push(["bi-pencil", words.edit, function () { startEdit(item); }]);
                 }
                 entries.forEach(function (entry) {
@@ -1038,7 +1176,7 @@
             if (!list.children.length) {
                 return;
             }
-            document.body.appendChild(list);
+            floatHost().appendChild(list);
             menu = list;
 
             // Kept on the screen; measured without the opening scale.
@@ -1106,11 +1244,44 @@
             });
         }, true);
 
-        window.addEventListener("mousedown", function (event) {
-            if (menu && !menu.contains(event.target)) {
-                closeMenu(false);
+        // A part of the column other than the line's menu stands open: a
+        // menu of the look, the picker of assistants, the ring's box.
+        function partOpen() {
+            return !!holder.querySelector(".menu.show, .pg-assistant-pick-list:not([hidden]), .pg-assistant-pop:not([hidden])");
+        }
+
+        // A press beside the menu closes it. On the backdrop of the window
+        // the talk sits in, the click that ends the press would close that
+        // window too: it is held, and the open parts, which close on a click
+        // anywhere beside them, get one on the talk instead. The pointer's
+        // own event, as the canvas's stage lets no mousedown through.
+        var letGo = null;
+        function pressOutside(event) {
+            var under = event.target;
+
+            if (letGo) {
+                letGo();
             }
-        }, true);
+            if (menu && menu.contains(under)) {
+                return;
+            }
+            var some = !!menu || partOpen();
+            closeMenu(false);
+            if (!some || (under.tagName !== "DIALOG") || !under.contains(holder)) {
+                return;
+            }
+            var hold = function (click) {
+                letGo();
+                click.stopImmediatePropagation();
+                talkBox.click();
+            };
+            letGo = function () {
+                under.removeEventListener("click", hold, true);
+                letGo = null;
+            };
+            under.addEventListener("click", hold, true);
+        }
+        window.addEventListener("pointerdown", pressOutside, true);
         window.addEventListener("resize", function () {
             closeMenu(false);
         });
@@ -1173,7 +1344,7 @@
                     item.stopped = one.stopped;
                     var node = log.querySelector('[data-id="' + one.id + '"]');
                     if (node && cards) {
-                        cards.marks(node, item, words, {leave: leave, goOn: goOn});
+                        cards.marks(node, item, words, {leave: leave, goOn: closed ? null : goOn});
                     }
                 });
                 next = one.on || next;
@@ -1197,6 +1368,24 @@
             return true;
         }
 
+        // The answers whose cards a decision closed beside its own, since
+        // they would have done the same: drawn where they stand.
+        function others(list) {
+            (list || []).forEach(function (one) {
+                lines.forEach(function (item) {
+                    if (item.id !== one.id) {
+                        return;
+                    }
+                    item.cards = one.cards;
+                    item.bulk = one.bulk || null;
+                    var node = log.querySelector('[data-id="' + one.id + '"]');
+                    if (node && node.parentNode) {
+                        node.parentNode.replaceChild(lineRow(item), node);
+                    }
+                });
+            });
+        }
+
         // Apply, Dismiss, Undo or Open as a flow on a card: the card as it stands after
         // is kept on its line, so a redraw shows it decided.
         function decide(id, decision) {
@@ -1217,6 +1406,9 @@
                         after.flow = answer.data.flow_id ? {id: answer.data.flow_id, notes: answer.data.notes || []} : null;
                     }
 
+                    if (cards) {
+                        cards.told(cards.cardsOf(lines), answer.data.cards || [after]);
+                    }
                     lines.forEach(function (item) {
                         (item.cards || []).forEach(function (one, index) {
                             if (one.id === id) {
@@ -1234,6 +1426,7 @@
                         });
                     });
                     resolve(after);
+                    others(answer.data.others);
                     jobMarks(answer.data.job);
                     if (answer.data.cards) {
                         window.setTimeout(function () {
@@ -1289,6 +1482,9 @@
                         return;
                     }
 
+                    if (cards) {
+                        cards.told(cards.cardsOf(lines), cards.cardsOf(got.lines));
+                    }
                     lines = merge(got.lines || [], lines);
                     draw(false);
                     resolve();
@@ -1313,12 +1509,16 @@
                         return;
                     }
 
+                    if (cards) {
+                        cards.told(cards.cardsOf(lines), data.cards);
+                    }
                     lines.forEach(function (item) {
                         if (item.id === messageId) {
                             item.cards = data.cards;
                             item.bulk = data.bulk || null;
                         }
                     });
+                    others(data.others);
                     data.goes = jobMarks(data.job);
                     resolve(data);
                 }).fail(function () {
@@ -1443,7 +1643,7 @@
                         more.addEventListener("click", readPast);
                         box.appendChild(more);
                     }
-                    past.forEach(function (item) {
+                    withoutAsked(past).forEach(function (item) {
                         box.appendChild(lineRow(item));
                     });
                     log.appendChild(box);
@@ -1467,6 +1667,7 @@
                     past = merge(got.lines || [], past);
                     pastEarlier = !!got.earlier;
                     draw(true);
+                    takeQuestions(got, true);
                 }
             });
         }
@@ -1536,7 +1737,7 @@
             var place = "";
             var marked = false;
 
-            rows(lines, here).forEach(function (item) {
+            rows(withoutAsked(lines), here).forEach(function (item) {
                 // The line that marks a New conversation is drawn as its
                 // row, with the conversations before it folded above.
                 if (previous && !item.fold && (item.id === previous.mark_id)) {
@@ -1696,16 +1897,16 @@
         }
         var who = cards ? cards.picker(data.assistants || [assistant], assistant, words, picture, picked) : el("span", "pg-assistant-who", assistant.name);
         // "Think deeply" beside the picker, the look's icon toggle: in the
-        // panel's column and the Workspace's talk; disabled, with its tip,
-        // for an assistant that cannot be asked to.
+        // panel's column; disabled, with its tip, for an assistant that
+        // cannot be asked to.
         var think = null;
-        if ((here === "panel") || (opts.place === "workspace")) {
+        if (here === "panel") {
             think = el("button", "pg-icon-button pg-icon-button-sm pg-assistant-think no-popover");
             think.type = "button";
             think.setAttribute("aria-label", words.think);
             think.appendChild(icon("bi-lightbulb"));
             if (assistant.think) {
-                think.title = words.think_tip;
+                think.title = assistant.think_tip || words.think_tip;
                 think.setAttribute("aria-pressed", thinkOn(assistant.key) ? "true" : "false");
                 think.addEventListener("click", function () {
                     var on = !thinkOn(assistant.key);
@@ -1739,11 +1940,20 @@
         hint.appendChild(icon("bi-lock"));
         hint.appendChild(el("span", "", words.hint));
         foot.textContent = "";
-        foot.appendChild(form);
-        foot.appendChild(hint);
+        // The old talk of an assistant that can be asked no more: the
+        // reason and the picker stand where the box would.
+        if (closed) {
+            var shut = el("div", "pg-assistant-closed");
+            shut.appendChild(el("p", "pg-text-2", closed));
+            shut.appendChild(who);
+            foot.appendChild(shut);
+        } else {
+            foot.appendChild(form);
+            foot.appendChild(hint);
+        }
         foot.hidden = false;
 
-        if (window.pgAssistantContext) {
+        if (window.pgAssistantContext && !closed) {
             context = pgAssistantContext.attach({
                 id: opts.id,
                 holder: holder,
@@ -1758,9 +1968,14 @@
             });
         }
 
+        // An assistant named with "@" that is not set up: its row and card.
+        if (window.pgAssistantSetup && !closed) {
+            setup = pgAssistantSetup.attach({id: opts.id, field: field, form: form});
+        }
+
         // "Read my plans" in the head menu and its pill (Pinegrap AI's talk).
         if (window.pgAssistantPlans && data.plans) {
-            pgAssistantPlans.attach({holder: holder, place: opts.place || "", plans: data.plans, send: send});
+            pgAssistantPlans.attach({holder: holder, plans: data.plans, send: send});
         }
 
         // What the server is told of the screen with a command or a
@@ -1851,6 +2066,7 @@
                 if (context) {
                     context.set(got.context);
                 }
+                takeQuestions(got);
                 draw(false);
                 later();
             });
@@ -1987,16 +2203,16 @@
                 return;
             }
 
-            // Pinegrap AI goes on a step at a time, carried on by a screen
-            // that waits for it.
-            if (assistant.key === "ai") {
+            // Pinegrap AI and a model assistant go on a step at a time,
+            // carried on by a screen that waits for it.
+            if ((assistant.key === "ai") || (assistant.key.indexOf("model:") === 0)) {
                 send({action: "ws_ai_kick"});
             }
 
             // A piece this tab draws in the background says how far it is
             // (pg_assistant_pieces.js).
             var pieces = window.pgAssistantPieces || null;
-            var syncing = {action: "assistant_talk_sync", assistant: assistant.key, after_id: newest()};
+            var syncing = {action: "assistant_talk_sync", assistant: assistant.key, after_id: newest(), questions: stack ? stack.stamp() : ""};
             var drawing = pieces ? pieces.drawing() : null;
             if (drawing) {
                 syncing.drawing = drawing;
@@ -2025,6 +2241,10 @@
 
                 var pending = work.length;
 
+                // Applied as the answer came, under a leave given before.
+                if (cards) {
+                    cards.told(cards.cardsOf(lines), cards.cardsOf(fresh));
+                }
                 lines = merge(lines, got.lines || []);
                 running = !!got.running;
                 resting = !!got.resting;
@@ -2041,6 +2261,7 @@
                 if (fresh.length) {
                     say.textContent = plainText(fresh[fresh.length - 1]).replace(/\s+/g, " ");
                 }
+                takeQuestions(got);
                 draw(false);
 
                 // An answer whose changes were applied under the leave as
@@ -2084,13 +2305,13 @@
                 refreshNext = always ? "always" : (refreshNext || "open");
                 return;
             }
-            if (!live || !holder.isConnected || busy() || (!open.length && !always) || !cards) {
+            if (!live || !holder.isConnected || busy() || (!open.length && !always && !(asked && asked.items.length)) || !cards) {
                 return;
             }
 
             refreshing = true;
             var before = JSON.stringify(lines);
-            send({action: "assistant_talk_sync", assistant: assistant.key, after_id: newest(), again: open.join(",")}).done(function (answer) {
+            send({action: "assistant_talk_sync", assistant: assistant.key, after_id: newest(), again: open.join(","), questions: stack ? stack.stamp() : ""}).done(function (answer) {
                 var got = (answer && answer.status === "success" && answer.data) ? answer.data : null;
 
                 // A line was sent, or a card decided, while this was read.
@@ -2104,8 +2325,12 @@
                 work = got.work || [];
                 held = got.held || "";
 
+                takeQuestions(got);
+                if (cards) {
+                    cards.told(cards.cardsOf(lines), cards.cardsOf(after));
+                }
                 // Nothing new: the drawn cards keep the lines they hold.
-                if (running || (JSON.stringify(after) !== before)) {
+                if (running || got.questions || (JSON.stringify(after) !== before)) {
                     lines = after;
                     draw(false);
                 }
@@ -2167,6 +2392,7 @@
                     lines = merge(got.lines || [], lines);
                     earlier = !!got.earlier;
                     draw(true);
+                    takeQuestions(got, true);
                 }
             });
         }
@@ -2224,9 +2450,9 @@
                 request.file_id = file.library;
             }
 
-            // A holder with no screen behind it names its own place (the
-            // Workspace's talk: "workspace"), and the record of its own
-            // kind that place names (the canvas's saved file).
+            // A holder may name its own place (the column on the
+            // Workspace: "workspace"), and the record of its own kind that
+            // place names (the canvas's saved file).
             if (opts.place) {
                 request.place = opts.place;
 
@@ -2370,8 +2596,8 @@
 
         // Enter sends; Shift+Enter starts a new line.
         field.addEventListener("keydown", function (event) {
-            // The command list's keys first.
-            if (context && context.key(event)) {
+            // The lists' keys first.
+            if ((context && context.key(event)) || (setup && setup.key(event))) {
                 return;
             }
             // Escape lets go of the line being replied to.
@@ -2409,6 +2635,7 @@
 
         drawAbout();
         draw(false);
+        takeQuestions(data, true);
         later();
 
         return {

@@ -256,6 +256,13 @@ input.btn-check:disabled + .btn {
 :where(.drawer .drawer-header) {
   padding: 16px 12px 6px 20px;
 }
+/* Close stands beside the title's first line, however many lines follow:
+   where the head begins with the title, or with a block of the title and
+   the words under it. */
+:where(.drawer-header:has(> .drawer-title:first-child, > div > .drawer-title:first-child + *) > :is(.btn-close, .pg-icon-button[data-bs-dismiss="drawer"])) {
+  align-self: flex-start;
+  margin-block: 0;
+}
 /* One class of weight: the h5 most titles are drawn as sets its own size. */
 .drawer :where(.drawer-title) {
   font-size: var(--pg-text-section-title);
@@ -276,6 +283,46 @@ input.btn-check:disabled + .btn {
 :where(.drawer.drawer-bottom) {
   bottom: calc(var(--bs-drawer-inset) + env(safe-area-inset-bottom, 0px));
   max-height: calc(100% - var(--bs-drawer-inset) * 2 - env(safe-area-inset-bottom, 0px));
+}
+/* A phone's keyboard hides the foot of the window (.ws-kb-up, --ws-kb and
+   --ws-kb-top, told by workspace.js): a drawer, a sheet and a dialog keep
+   to the part that is seen, so their buttons stand above it. The keyboard
+   covers the home bar too, so the larger of both gaps counts. */
+:where(html.ws-kb-up .drawer:is(.drawer-start, .drawer-end, .drawer-fullscreen)) {
+  inset-block: calc(var(--bs-drawer-inset) + var(--ws-kb-top, 0px)) calc(var(--bs-drawer-inset) + var(--ws-kb, 0px));
+}
+html.ws-kb-up .drawer.drawer-bottom:not(.ws-qs-sheet) {
+  bottom: calc(var(--bs-drawer-inset) + max(var(--ws-kb, 0px), env(safe-area-inset-bottom, 0px)));
+  max-height: calc(100% - var(--bs-drawer-inset) * 2 - var(--ws-kb-top, 0px) - var(--ws-kb, 0px));
+}
+html.ws-kb-up .dialog:modal {
+  inset-block: var(--ws-kb-top, 0px) var(--ws-kb, 0px);
+  max-height: calc(100% - var(--bs-dialog-margin) * 2 - var(--ws-kb-top, 0px) - var(--ws-kb, 0px));
+}
+html.ws-kb-up .dialog.dialog-fullscreen:modal {
+  height: calc(100% - var(--ws-kb-top, 0px) - var(--ws-kb, 0px));
+  max-height: none;
+}
+/* The field brought into sight keeps its focus ring clear of the foot. */
+@media (pointer: coarse) {
+  :where(.drawer, .dialog, .ws-cb-sheet, .ws-fl-box) :focus {
+    scroll-margin-block: 12px;
+  }
+}
+/* A phone on its side: with the keyboard up the head and the foot would
+   take all that is left, so the drawer or dialog scrolls whole; not the
+   pickers and windows whose body holds a scrolling list of its own. */
+html.ws-kb-low :is(.drawer, .dialog:modal:not(.dialog-fullscreen, .pg-picker, .pg-search-window, .pg-settings-modal)) {
+  --bs-dialog-margin: 8px;
+  overflow-y: auto;
+}
+html.ws-kb-low :is(.drawer, .dialog:modal:not(.dialog-fullscreen, .pg-picker, .pg-search-window, .pg-settings-modal)) > :is(form, .drawer-body, .dialog-body) {
+  flex: none;
+  overflow: visible;
+}
+html.ws-kb-low .dialog:modal > form > .dialog-body {
+  flex: none;
+  overflow: visible;
 }
 /* v5's dialog sizes on narrow screens: a large or extra large dialog
    falls back to the default width under its breakpoint, and on a phone
@@ -6027,6 +6074,11 @@ body.toolbar {
   body.pg-assistant-open .software-content {
     margin-right: clamp(18rem, 24vw, 22.5rem);
   }
+  /* The Workspace with a panel of its own open and no room for both: the
+     column lies over the page (bindColumn() in workspace.js). */
+  body.pg-assistant-open.pg-assistant-over .software-content {
+    margin-right: 0;
+  }
 }
 /* While a modal window is open the column lives in it (pg_assistant_panel.js
    place()), above its backdrop. Docked, the window keeps to the screen left
@@ -6041,6 +6093,16 @@ body.toolbar {
 @media (max-width: 1199.98px) {
   .pg-assistant {
     --pg-assistant-w: 22.5rem;
+  }
+}
+/* In the Workspace's flow layer, which fills the screen: docked, the layer's
+   bar and its canvas keep to the left of the column. */
+@media (min-width: 1200px) {
+  .ws-flow-layer.pg-assistant-host:has(> .pg-assistant:not([hidden])) {
+    padding-right: clamp(18rem, 24vw, 22.5rem);
+  }
+  .ws-flow-layer > .pg-assistant {
+    top: 0;
   }
 }
 @media (max-width: 767.98px) {
@@ -6060,7 +6122,7 @@ body.toolbar {
   padding: 0 8px 0 16px;
   box-shadow: inset 0 -1px 0 var(--pg-border-color);
 }
-/* The title takes the room, so Open in Workspace, More and Close stand at
+/* The title takes the room, so the switch, More and Close stand at
    the column's right edge; .pg-title-status's own margin: 0 comes later in
    this sheet, hence the head's selector. The icon buttons share one size
    and the head's centre line, More's menu wrapper included. */
@@ -6514,11 +6576,18 @@ body.toolbar {
 }
 /* The line's menu (a right click, a long press, the menu key, the bar's
    picker): the look's menu, placed where it was asked, the emoji row on
-   top; above the Assistant column, as the Workspace's own menu. */
+   top. It stands in the window the talk sits in (floatHost() in
+   pg_assistant_talk.js); the z-index only lifts it over that window's own
+   parts, as the Workspace's own menu. */
 .pg-assistant-ctx.menu {
   position: fixed;
   z-index: 1095;
   max-width: 19rem;
+}
+/* A longer language's words go on in a second line, inside the box. */
+.pg-assistant-ctx .menu-item {
+  white-space: normal;
+  text-align: start;
 }
 .pg-assistant-ctx-emoji {
   display: flex;
@@ -6711,7 +6780,10 @@ body.toolbar {
 .pg-assistant-think-wrap {
   display: inline-flex;
 }
-/* An answer's foot "Thought deeply". */
+/* An answer's foot "Thought deeply", and the one naming its model. */
+.pg-assistant-model {
+  overflow-wrap: anywhere;
+}
 .pg-assistant-thought {
   display: flex;
   align-items: center;
@@ -6747,6 +6819,16 @@ body.toolbar {
 .pg-assistant-send:focus-visible {
   outline: 2px solid var(--pg-accent);
   outline-offset: 2px;
+}
+/* In the box's place in an old talk nothing can be asked in any more: why,
+   and the picker of the other assistants. */
+.pg-assistant-closed {
+  padding: 10px 12px;
+  border: 1px solid var(--pg-border-color);
+  border-radius: 16px;
+}
+.pg-assistant-closed > p {
+  margin: 0 0 6px;
 }
 .pg-assistant-hint {
   display: flex;
@@ -6793,6 +6875,10 @@ body.toolbar {
   width: 0.75rem;
   height: 0.75rem;
   border-width: 0.15em;
+}
+.pg-assistant-steps .bi-exclamation-triangle,
+.pg-text-meta.pg-assistant-card-warning {
+  color: var(--pg-warning-fg-emphasis);
 }
 .pg-assistant-steps .bi-hourglass-split {
   color: var(--pg-fg-3);
@@ -6851,6 +6937,21 @@ body.toolbar {
 .pg-assistant-card-label {
   color: var(--pg-fg-2);
 }
+/* The card of an assistant that is not set up: its two facts under one
+   another, their values on one line down; it stands above a writing box. */
+[data-ask="setup"] > .pg-assistant-card-row {
+  display: flex;
+  gap: 12px;
+}
+[data-ask="setup"] > .pg-assistant-card-row > .pg-assistant-card-label {
+  flex: 0 0 5.5rem;
+}
+.pg-assistant-setup {
+  margin-bottom: 8px;
+}
+.pg-assistant-setup > .pg-assistant-card {
+  margin-top: 0;
+}
 /* A card of pictures for many products: a row with the button that takes
    it out, and the line that opens the folded rows. */
 .pg-assistant-card-take {
@@ -6878,6 +6979,32 @@ body.toolbar {
   margin: 4px 0 0;
   overflow-wrap: anywhere;
 }
+/* What a yes does, under the title. */
+.pg-assistant-card p.pg-assistant-card-does {
+  margin: 0 0 4px;
+}
+/* Decided: one quiet line without a frame; its arrow opens what was asked. */
+.pg-assistant-card.is-decided {
+  padding: 0;
+}
+/* A long name wraps inside its own part: the ways and the arrow stay beside
+   it, on the line. */
+.pg-assistant-card.is-decided > p.pg-assistant-card-done {
+  flex-wrap: nowrap;
+  margin: 0;
+}
+.pg-assistant-card.is-decided > p.pg-assistant-card-done > :not(span) {
+  flex: none;
+}
+.pg-assistant-card-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 12px;
+}
+.pg-assistant-card-body[hidden] {
+  display: none;
+}
 /* Filled first, quiet second, the ghost at the right; it wraps in a
    narrow column. */
 .pg-assistant-card-foot {
@@ -6885,6 +7012,20 @@ body.toolbar {
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 8px;
+}
+/* A label longer than the card (the Studio's column on a phone) wraps
+   inside its button. */
+.pg-assistant-card-foot .pg-menu-wrap {
+  max-width: 100%;
+}
+.pg-assistant-card-foot .pg-button {
+  max-width: 100%;
+  height: auto;
+  min-height: 28px;
+  padding-block: 5px;
+  line-height: 1.25;
+  text-align: left;
+  white-space: normal;
 }
 .pg-assistant-card-dismiss {
   margin-left: auto;
@@ -6947,6 +7088,20 @@ body.toolbar {
   -webkit-line-clamp: 3;
   overflow-wrap: anywhere;
 }
+/* A voice message the person asked for: its player, then what it says. */
+.pg-assistant-voice audio {
+  display: block;
+  width: 100%;
+  height: 40px;
+  margin-block: 8px;
+}
+.pg-assistant-voice .pg-assistant-voice-text {
+  margin-block: 0;
+  overflow-wrap: anywhere;
+}
+.pg-assistant-voice summary {
+  cursor: pointer;
+}
 .pg-assistant-doc-dialog .pg-assistant-doc-lines {
   margin: 12px 0 0;
   font-size: var(--pg-text-meta);
@@ -6983,8 +7138,7 @@ body.toolbar {
   align-items: center;
   gap: 6px;
 }
-/* A job's leave: its card asks above the first proposal; once given, one
-   quiet line with Take it back. */
+/* A job's leave: its card asks above the first proposal. */
 .pg-assistant-leave .pg-assistant-card-title .bi {
   color: var(--pg-accent);
 }
@@ -7066,9 +7220,24 @@ body.toolbar {
 }
 .pg-assistant-who {
   position: relative;
+  min-width: 0;
+  max-width: 100%;
+}
+/* A long name ends in dots and never presses the round button. */
+.pg-assistant-who > span,
+.pg-assistant-pick > span {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-assistant-who .pg-assistant-face,
+.pg-assistant-who ~ .pg-assistant-send {
+  flex: none;
 }
 .pg-assistant-pick {
   display: inline-flex;
+  min-width: 0;
   align-items: center;
   gap: 7px;
   height: 28px;
@@ -7093,7 +7262,9 @@ body.toolbar {
   position: absolute;
   bottom: calc(100% + 6px);
   left: 0;
+  overflow-y: auto;
   min-width: 15rem;
+  max-height: min(24rem, 50vh);
   margin: 0;
   padding: 4px;
   list-style: none;
@@ -12116,6 +12287,9 @@ button.no-popover:focus-visible {
 .pg-pick-rows { margin: 10px -12px 0; padding: 0; list-style: none; }
 .pg-pick-row { align-items: center; }
 .pg-pick-row > .pg-checkbox { flex: none; }
+/* A line with nothing in the shop has no box; its shelf stays in line. */
+.pg-pick-no-box { flex: none; width: 17px; }
+.pg-pick-label.is-static { cursor: default; }
 .pg-pick-label { display: flex; flex: 1; align-items: center; gap: 14px; min-width: 0; min-height: 48px; margin: 0; cursor: pointer; }
 .pg-pick-bin { flex: none; min-width: 6.5rem; margin: 0; }
 .pg-pick-image { flex: none; width: 48px; height: 48px; border-radius: 8px; object-fit: cover; }
@@ -16406,6 +16580,58 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
 .ws-agset-section > .alert {
   margin-top: 12px;
 }
+/* The link beside a new agent's Kind stands level with its field. */
+.ws-agset-start {
+  align-self: end;
+}
+/* The ability test's card (model_test_card.php). */
+.ws-agset-test {
+  display: grid;
+  gap: 12px;
+  padding: 13px 16px;
+}
+.ws-agset-test-head,
+.ws-agset-test-jobs > li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.ws-agset-test-jobs {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ws-agset-test-jobs > li {
+  align-items: flex-start;
+}
+.ws-agset-test-text {
+  flex: 1;
+  min-width: 0;
+}
+.ws-agset-test-jobs .pg-text-meta {
+  display: block;
+}
+.ws-agset-test-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 20px;
+  color: var(--pg-fg-3);
+}
+.ws-agset-test-mark .is-passed {
+  color: var(--pg-tone-teal);
+}
+.ws-agset-test-mark .is-failed {
+  color: var(--pg-tone-rose-text);
+}
+.ws-agset-test-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .ws-agset-advanced > summary {
   cursor: pointer;
 }
@@ -17732,40 +17958,6 @@ html[data-bs-theme="dark"] .ws-group-icon {
   color: var(--pg-fg-2);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-/* A talk with an assistant in the conversation's place: the head's
-   picture and name over the lock and "Only you see this"; the talk the
-   panel's Assistant draws (.pg-assistant-*), as wide as a channel's
-   message box, its writing box at the foot. */
-.ws-assistant-heading {
-  display: flex;
-  align-items: center;
-  gap: .5rem;
-  min-width: 0;
-  margin: 0;
-}
-.ws-assistant-head-face {
-  flex: none;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-}
-.ws-assistant-private {
-  display: inline-flex;
-  align-items: center;
-  gap: .25rem;
-}
-.ws-assistant-talk {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  width: 100%;
-  max-width: 52rem;
-  min-height: 0;
-  margin: 0 auto;
-}
-.ws-assistant-talk .pg-assistant-foot {
-  padding-bottom: 14px;
 }
 .ws-menu-side .ws-assistant-face img {
   border-radius: 50%;
@@ -19226,6 +19418,11 @@ html[data-bs-theme="dark"] .ws-group-icon {
   .ws-ctl.ws-ctl-rail {
     padding-bottom: calc(var(--pg-icon-button-touch) + .75rem);
   }
+  /* So does the conversation: scrolled to its end, the last card's buttons
+     stand above the switch. */
+  .ws-pane-row > .ws-pane {
+    padding-bottom: calc(var(--pg-icon-button-touch) + .75rem);
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .ws-ctl-rail .ws-ctl-here {
@@ -19636,7 +19833,9 @@ html[data-bs-theme="dark"] .ws-group-icon {
   min-width: 0;
 }
 /* A mark longer than the column (the client a message came through, an
-   MCP agent's mark) is cut with an ellipsis; its whole text is its title. */
+   MCP agent's mark, an answer's model) is cut with an ellipsis; its whole
+   text is its title. */
+.ws-msg-meta > .ws-msg-model,
 .ws-msg-meta > .badge {
   max-width: 100%;
   overflow: hidden;
@@ -20789,8 +20988,18 @@ button.pg-pill:disabled {
 }
 .ws-poll-other {
   display: flex;
+  flex-wrap: wrap;
   gap: .4rem;
   padding-left: 1.6rem;
+}
+.ws-poll-other > .ws-words {
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* The sentence of an anonymous poll takes the line under the field. */
+.ws-poll-other-shown {
+  flex: 1 0 100%;
+  margin-top: 0;
 }
 /* The words of "Other" (wordsField()): a box as high as the row's other
    fields that grows with its lines to four, then scrolls. Send stays at its
@@ -20812,6 +21021,14 @@ textarea.pg-input.ws-words {
 .ws-words + .pg-button {
   align-self: flex-end;
   margin-bottom: 2px;
+}
+/* An anonymous poll's words have no name to tell one from the next. */
+.ws-poll-word-alone {
+  padding-inline-start: .5rem;
+  border-inline-start: 2px solid var(--pg-border-color);
+}
+.ws-poll-word-alone + .ws-poll-word-alone {
+  margin-top: .2rem;
 }
 /* What was written on "Other" keeps its lines where it is read whole. */
 .ws-poll-word,
@@ -20897,6 +21114,20 @@ textarea.pg-input.ws-words {
 }
 .ws-qs-host:empty {
   display: none;
+}
+/* In a talk with an assistant, and in the sheet at the end of the page, the
+   Workspace's own names are not set (body.workspace, .ws-app). */
+.pg-assistant-foot .ws-qs-host,
+.pg-assistant-log .ws-answered,
+.ws-qs-sheet {
+  --ws-accent: var(--workspace-color);
+  --ws-accent-rgb: 94, 53, 177;
+  --ws-radius-xs: .45rem;
+  --ws-radius-sm: .65rem;
+}
+html[data-bs-theme="dark"] :is(.pg-assistant-foot .ws-qs-host, .pg-assistant-log .ws-answered, .ws-qs-sheet) {
+  --ws-accent: var(--workspace-color-highlight);
+  --ws-accent-rgb: 179, 157, 219;
 }
 .ws-qs {
   --ws-card-tone: var(--pg-tone-amber);
@@ -25368,6 +25599,7 @@ button.ws-mt-done:focus-visible,
    margins would split the free space and leave the "⋯" group mid-head, so
    only the group pushes to the right and Close sits beside it. */
 .ws-tr .drawer-header .btn-close {
+  align-self: center;
   margin-inline-start: 0;
 }
 .ws-tr-head-end {
@@ -26435,7 +26667,7 @@ a.ws-tr-file-face:focus-visible {
 /* New task (workspace_task_read.js, newForm()): "New task" and the
    channel in the head, the title without a border, a quiet description
    line whose tools show once it holds the caret, the chips, the foot. On
-   a phone it is a sheet on the keyboard (--ws-tr-kb) and the chips scroll
+   a phone it is a sheet on the keyboard (--ws-kb) and the chips scroll
    sideways in one line. */
 .ws-tr-new .drawer-header .drawer-title {
   color: var(--pg-fg-emphasis);
@@ -26533,10 +26765,10 @@ a.ws-tr-file-face:focus-visible {
      sides and under it, over the keyboard or the home bar. */
   .ws-tr-new.drawer {
     top: auto;
-    bottom: calc(var(--ws-tr-kb, 0px) + var(--bs-drawer-inset) + env(safe-area-inset-bottom, 0px));
+    bottom: calc(var(--bs-drawer-inset) + max(var(--ws-kb, 0px), env(safe-area-inset-bottom, 0px)));
     width: auto;
     height: auto;
-    max-height: calc(100dvh - var(--ws-tr-kb, 0px) - 48px);
+    max-height: calc(100dvh - var(--ws-kb-top, 0px) - var(--ws-kb, 0px) - 48px);
     inset-inline-start: var(--bs-drawer-inset);
   }
   .ws-tr-nt-facts {
@@ -26605,11 +26837,11 @@ a.ws-tr-file-face:focus-visible {
     position: fixed;
     top: auto;
     right: 0;
-    bottom: 0;
+    bottom: var(--ws-kb, 0px);
     left: 0;
     width: auto;
     max-width: none;
-    max-height: 80vh;
+    max-height: min(80vh, calc(100dvh - var(--ws-kb-top, 0px) - var(--ws-kb, 0px) - 48px));
     padding: 16px;
     border-radius: 16px 16px 0 0;
   }
@@ -27265,10 +27497,10 @@ button.ws-tf-pick[aria-expanded="true"] {
   .ws-cv-box {
     top: auto;
     right: 0;
-    bottom: 0;
+    bottom: var(--ws-kb, 0px);
     left: 0;
     width: auto;
-    max-height: 80vh;
+    max-height: min(80vh, calc(100dvh - var(--ws-kb-top, 0px) - var(--ws-kb, 0px) - 16px));
     padding: 16px;
     border-radius: 16px 16px 0 0;
   }
@@ -28802,27 +29034,28 @@ button.ws-tf-pick[aria-expanded="true"] {
    landscape screen) it keeps to the right half, the conversation beside
    it. */
 .ws-call:not(.is-stage) {
-  max-height: calc(100dvh - 2 * var(--ws-space-3));
+  bottom: calc(var(--ws-space-3) + var(--ws-kb, 0px));
+  max-height: calc(100dvh - 2 * var(--ws-space-3) - var(--ws-kb-top, 0px) - var(--ws-kb, 0px));
   overflow-y: auto;
 }
 @media (max-width: 575.98px) {
   .ws-call:not(.is-stage) {
-    top: calc(var(--pg-navbar-h, 3.5rem) + .5rem + env(safe-area-inset-top));
+    top: calc(max(var(--pg-navbar-h, 3.5rem) + env(safe-area-inset-top), var(--ws-kb-top, 0px)) + .5rem);
     right: .5rem;
     bottom: auto;
     left: .5rem;
     width: auto;
-    max-height: calc(100dvh - var(--pg-navbar-h, 3.5rem) - 1rem - env(safe-area-inset-top));
+    max-height: calc(100dvh - max(var(--pg-navbar-h, 3.5rem) + env(safe-area-inset-top), var(--ws-kb-top, 0px)) - 1rem - var(--ws-kb, 0px));
   }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   .ws-call:not(.is-stage) {
-    top: .5rem;
+    top: calc(.5rem + var(--ws-kb-top, 0px));
     right: max(.5rem, env(safe-area-inset-right));
     bottom: auto;
     left: auto;
     width: min(24rem, 48vw);
-    max-height: calc(100dvh - 1rem);
+    max-height: calc(100dvh - 1rem - var(--ws-kb-top, 0px) - var(--ws-kb, 0px));
   }
   .ws-call:not(.is-stage) .ws-call-stage[data-count="3"],
   .ws-call:not(.is-stage) .ws-call-stage[data-count="4"] {
@@ -30577,6 +30810,11 @@ body:not(.pg-assistant-on) [data-pg-ref-ask-menu] {
   min-width: 12rem;
   border-radius: var(--ws-radius-sm);
   animation: wsCtxIn .1s ease-out;
+}
+/* Shorter than what the keyboard leaves, it scrolls inside itself. */
+html.ws-kb-up .ws-ctx.contextmenu.popover {
+  max-height: calc(100% - 16px - var(--ws-kb-top, 0px) - var(--ws-kb, 0px));
+  overflow-y: auto;
 }
 @keyframes wsCtxIn {
   from { opacity: 0; transform: translateY(-3px); }
@@ -32697,6 +32935,9 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   font-size: .78rem;
   color: var(--pg-warning-fg-emphasis);
   overflow-wrap: anywhere;
+}
+.ws-change-choice {
+  margin-top: .35rem;
 }
 .ws-change-action {
   flex: none;
@@ -36774,15 +37015,26 @@ label.ws-cb-mi:hover {
     z-index: 1060;
     display: flex;
     align-items: flex-end;
+    padding-block: var(--ws-kb-top, 0px) var(--ws-kb, 0px);
     background: var(--pg-scrim);
 }
 .ws-cb-menu.ws-cb-sheet {
     position: static;
     width: 100%;
-    max-height: 85vh;
-    padding: 8px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    max-height: min(85vh, 100%);
+    padding: 8px 12px calc(12px + max(0px, env(safe-area-inset-bottom, 0px) - var(--ws-kb, 0px)));
     overflow-y: auto;
     border-radius: var(--pg-radius-bottom-sheet) var(--pg-radius-bottom-sheet) 0 0;
+}
+/* The menu hung under "⋯" and a card's label or cover box, on a phone
+   turned on its side: on the keyboard. */
+@media (max-height: 500px) {
+    html.ws-kb-up :is(.ws-cb-menu:not(.ws-cb-sheet), .ws-fl-box) {
+        top: auto !important;
+        bottom: calc(8px + var(--ws-kb, 0px));
+        max-height: calc(100% - 16px - var(--ws-kb-top, 0px) - var(--ws-kb, 0px));
+        overflow-y: auto;
+    }
 }
 .ws-cb-sheet-grab {
     width: 40px;
@@ -37256,6 +37508,14 @@ a.ws-tag-card-head:focus-visible span {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
+.ws-task-time-row .ws-task-time-rate {
+    flex: 0 0 6rem;
+    width: 6rem;
+}
+.ws-agent-card-value .ws-person-card-rate {
+    display: inline-block;
+    width: 6rem;
+}
 .ws-task-time-total {
     text-align: end;
     font-size: .8rem;
@@ -37383,6 +37643,9 @@ a.ws-tag-card-head:focus-visible span {
     margin-top: .45rem;
 }
 /* A line under the cards: a piece still being drawn, or why one is not there. */
+.pg-assistant-made > .pg-assistant-steps {
+    margin-top: .5rem;
+}
 .pg-assistant-made > .pg-text-meta:not(:empty) {
     margin: .5rem 0 0;
 }
@@ -37463,6 +37726,36 @@ a.ws-tag-card-head:focus-visible span {
   font-size: .78rem;
   font-style: italic;
   color: var(--pg-fg-2);
+}
+.ws-approval-address {
+  flex-basis: 100%;
+  order: 1;
+  margin-top: -.35rem;
+  padding-inline-start: 1.95rem;
+  color: var(--pg-fg-2);
+  overflow-wrap: anywhere;
+}
+.ws-approval-mail {
+  display: grid;
+  gap: .35rem;
+  justify-items: start;
+  margin-top: .6rem;
+  font-size: var(--pg-text-base);
+}
+.ws-approval-mail-words {
+  width: 100%;
+  max-height: 20rem;
+  padding: .5rem .6rem;
+  overflow: auto;
+  border: 1px solid var(--pg-border-color);
+  border-radius: var(--ws-radius-xs);
+  background: var(--pg-bg-1);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.ws-approval-mail-subject {
+  margin-bottom: .35rem;
+  font-weight: 600;
 }
 .ws-approval-guest {
   font-size: .68rem;
@@ -39065,6 +39358,13 @@ html.ws-flow-layer-on body {
   align-items: center;
   margin-bottom: var(--ws-space-1);
 }
+/* A condition: the field's name has the line, the comparison goes under it. */
+.wsf-constant.wsf-where {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.wsf-where > :last-child {
+  grid-column: 1 / -1;
+}
 .wsf-readonly .pgc-node {
   cursor: pointer;
 }
@@ -40019,6 +40319,8 @@ html[data-bs-theme="dark"] .wsf-tone-text-2 { --wsf-tone: #f0c060; }
 .wsf-outline-reads {
   margin: var(--ws-space-1) 0 var(--ws-space-2);
   color: var(--pg-fg-2);
+  /* A list a box gave is one long word. */
+  overflow-wrap: anywhere;
 }
 .wsf-outline-read-icon {
   margin-right: var(--ws-space-1);
@@ -41727,6 +42029,13 @@ select.pg-list-table-field option.private {
   margin-top: 0.125rem;
   font-size: var(--pg-text-meta);
   color: var(--pg-tone-rose-text);
+  white-space: normal;
+  text-align: start;
+}
+/* What a price box says it read (pg_price_box.js), under its cell's box. */
+.pg-list-table-field + [data-pg-price-told] {
+  margin-top: 0.125rem;
+  font-size: var(--pg-text-meta);
   white-space: normal;
   text-align: start;
 }
@@ -44253,6 +44562,41 @@ select.pg-input:is([multiple], [size]:not([size="1"])) {
   font-size: var(--pg-text-meta);
   color: var(--pg-fg-3);
 }
+/* A count that comes after the screen, its waiting mark first: the place is
+   as wide as the widest count can be, so nothing moves when it arrives. It
+   holds the mark's hidden text, which would otherwise widen the page beside a
+   strip that scrolls. */
+.pg-seg-count-late {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--pg-seg-count-width, 4ch);
+}
+/* A figure of the strip still to come: the waiting mark on the figure's own
+   line, and a line under the strip that keeps its height until its sentence
+   comes, so the list below does not move. */
+.pg-figure-late {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.2em;
+  vertical-align: bottom;
+}
+.pg-figure-late > .spinner-border {
+  --bs-spinner-width: 1rem;
+  --bs-spinner-height: 1rem;
+  --bs-spinner-border-width: .15em;
+}
+.pg-orders-late-line {
+  min-height: 3rem;
+}
+/* Two cells a row: an amount leaves the sparkline no room beside it, so its
+   place is that wide from the start and the second line stands already. */
+@media (max-width: 991.98px) {
+  .pg-figure-late[data-late="total"] {
+    min-width: 7em;
+  }
+}
 /* A control of icon segments (.pg-seg-icons): each segment has its icon
    and a .pg-seg-label; below 576 px only the chosen one shows its label,
    the others their icon, the label kept for screen readers. */
@@ -45037,6 +45381,21 @@ body.pg-measure-edit main .card .form-control:is(:focus, .form-adorn:focus-withi
   font-size: var(--pg-text-2);
   color: var(--pg-fg-2);
 }
+/* A switch at the start of its label stands in every settings pane as Design
+   examples' Fields draws it, whatever gap and help class the markup carries:
+   8 px between them, and each help line under them is the look's field help.
+   A warning keeps its colour. !important, for @layer utilities (gap-5,
+   fg-secondary) beats @layer custom. */
+.gap-5:has(> .pg-switch + label) {
+  gap: 8px !important;
+}
+:is(.pg-sm-body, .pg-settings-body) :is(.gap-3, .gap-5):has(> .pg-switch + label) ~ :is(.form-text, .pg-field-help) {
+  margin-top: 6px;
+  font-size: var(--pg-text-meta);
+}
+:is(.pg-sm-body, .pg-settings-body) :is(.gap-3, .gap-5):has(> .pg-switch + label) ~ :is(.form-text, .pg-field-help):is(.fg-secondary, :not([class*="fg-"], .pg-field-error)) {
+  color: var(--pg-fg-3) !important;
+}
 /* The page: each card on the look card, 22 px inside it. */
 #pg_settings_sections > .pg-set-card > .card {
   padding: 22px;
@@ -45669,6 +46028,23 @@ body.erp_aging .pg-report-table th[scope="row"] {
 .pg-report-table > tbody:last-child > tr:last-child > *,
 .pg-report-table > tfoot > tr:last-child > * {
   border-bottom: 0;
+}
+/* The orders of the Order Report that are not listed yet: the button under a
+   group's last listed order, or in the row of a group none of whose are. */
+.pg-report-table tr.pg-report-detail:focus {
+  outline: 0;
+}
+.pg-report-table tr.pg-report-detail:focus > * {
+  background: var(--pg-hover);
+}
+@media print {
+  .pg-report-table [data-pg-report-orders] {
+    display: none;
+  }
+  .pg-report-part {
+    margin: 0;
+    padding: 6px 18px;
+  }
 }
 /* The shipping report's day columns: fourteen of them fit at 1440 px;
    a longer period scrolls inside the frame. */
@@ -52226,6 +52602,29 @@ main#content.pg-install {
 .pg-order-move { cursor: grab; touch-action: none; }
 .pg-order-place:empty { display: none; }
 .pg-order-ghost { opacity: .4; }
+/* Create and Edit Event, "Ticket kinds" (pg_ticket_kinds.js): with one plain
+   row only its product is seen, under its label; with more the head names the
+   columns, and on a phone each box has its own label again. */
+.pg-tk.is-single .pg-tk-more { display: none; }
+.pg-tk .pg-tk-table > * > tr > * { background-color: transparent; }
+.pg-tk-help > :last-child, .pg-tk:not(.is-single) ~ .pg-tk-help > :first-child { display: none; }
+.pg-tk:not(.is-single) ~ .pg-tk-help > :last-child { display: inline; }
+.pg-tk.is-single .pg-tk-table { max-width: 32rem; }
+.pg-tk.is-single .pg-tk-table, .pg-tk.is-single :is(tbody, tr, .pg-tk-product) { display: block; }
+.pg-tk.is-single .pg-tk-table td { padding: 0; border: 0; }
+.pg-tk:not(.is-single) .pg-tk-table .pg-field-label { display: none; }
+.pg-tk-number { width: 9rem; }
+.pg-tk-close { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pg-tk-close > input { width: 6rem; }
+.pg-tk-close > select { width: 9rem; }
+@media (max-width: 575.98px) {
+  .pg-tk:not(.is-single) .pg-tk-table thead { display: none; }
+  .pg-tk:not(.is-single) .pg-tk-table tr { display: grid; grid-template-columns: auto 1fr 1fr auto; gap: 8px; padding-block: 12px; border-bottom: 1px solid var(--pg-border-color-translucent); }
+  .pg-tk:not(.is-single) .pg-tk-table td { padding: 0; border: 0; width: auto; align-self: end; }
+  .pg-tk:not(.is-single) .pg-tk-table .pg-tk-product { grid-column: 2 / -1; }
+  .pg-tk:not(.is-single) .pg-tk-table .pg-tk-number .pg-field-label { display: block; }
+  .pg-tk:not(.is-single) .pg-tk-table td:nth-child(3) { grid-column: 1 / 3; }
+}
 /* On a phone a row stacks: the name over its two boxes, each box under its
    own label, the head hidden; a narrow name column broke names letter by letter. */
 @media (max-width: 575.98px) {

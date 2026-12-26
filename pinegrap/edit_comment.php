@@ -132,7 +132,8 @@ if (($item_type === 'submitted_form') && ((string) $row['reference_code'] !== ''
 
 // The comment's place on the site, as the comment mails link it.
 $output_reference_button = '';
-$comment_path = pg_comment_site_path(get_page_name($page_id), $row);
+// One on a page its record left is read on the page that shows it now.
+$comment_path = pg_comment_site_path(get_page_name(pg_comment_read_elsewhere($row)[0] ?? $page_id), $row);
 
 if ($comment_path !== '') {
     $output_reference_button = '<a class="btn btn-sm btn-text theme-secondary" href="' . h(OUTPUT_PATH . $comment_path . '#c-' . $comment_id) . '"><i class="bi bi-link me-2" aria-hidden="true"></i>' . lang('Go To Comment') . '</a>';
@@ -573,7 +574,9 @@ if (!$_POST) {
         $liveform->remove_form();
         $liveform_view_comments = new liveform('view_comments');
 
-        if ($blocked['ok']) {
+        if ($blocked['ok'] && !$blocked['written']) {
+            $liveform_view_comments->add_notice(lang(array('string' => '{var:1} was already blocked; what the site kept of it has been deleted.', 'vars' => array(h($blocked['value'])))));
+        } elseif ($blocked['ok']) {
             log_activity(lang(array('string' => 'Fediverse {var:1} was blocked', 'vars' => array($blocked['value']))), $_SESSION['sessionusername']);
             $liveform_view_comments->add_notice(lang(array('string' => '{var:1} is blocked; what the site kept of it has been deleted.', 'vars' => array(h($blocked['value'])))));
         } else {

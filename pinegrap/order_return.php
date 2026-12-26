@@ -133,6 +133,8 @@ $keep_request = function () use ($messages, $order_id) {
         'reason' => (isset($_POST['reason']) && is_string($_POST['reason'])) ? $_POST['reason'] : '',
         'note' => (isset($_POST['note']) && is_string($_POST['note'])) ? $_POST['note'] : '',
         'pieces' => (isset($_POST['pieces']) && is_array($_POST['pieces'])) ? $_POST['pieces'] : array(),
+        'exchange' => (isset($_POST['exchange']) && is_array($_POST['exchange'])) ? $_POST['exchange'] : array(),
+        'exchange_to' => (isset($_POST['exchange_to']) && is_array($_POST['exchange_to'])) ? $_POST['exchange_to'] : array(),
     ));
 };
 
@@ -153,6 +155,8 @@ switch ($action) {
 
     case 'request':
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange.php');
+
         $created = pg_return_customer_request(
             $order,
             $user_id,
@@ -160,7 +164,9 @@ switch ($action) {
             pg_return_posted_quantities(isset($_POST['qty']) ? $_POST['qty'] : array()),
             isset($_POST['reason']) ? $_POST['reason'] : '',
             isset($_POST['note']) ? $_POST['note'] : '',
-            $_POST['pieces'] ?? array());
+            $_POST['pieces'] ?? array(),
+            '',
+            pg_return_exchange_list($_POST['exchange'] ?? array(), $_POST['exchange_to'] ?? array()));
 
         if (!$created['ok']) {
             $messages->mark_error('_error', h($created['error']));

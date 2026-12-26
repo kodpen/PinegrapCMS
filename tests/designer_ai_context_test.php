@@ -46,7 +46,8 @@ function test_designer_ai_context_measure_kinds()
 
 	pg_assert_same(200 + 100, $kinds['pages'], 'the brief and the page read');
 	pg_assert_same(10, $kinds['recipes'], 'a guide read is a recipe');
-	pg_assert_same(100 + 5 + 20, $kinds['conversation'], 'system, another tool\'s answer, the words');
+	pg_assert_same(5 + 20, $kinds['conversation'], 'another tool\'s answer, the words');
+	pg_assert_same(100, $kinds['rules'], 'the system text is the standing instructions');
 	pg_assert_same(50 + 4 + 1 + 1, $kinds['tools'], 'definitions and the calls\' arguments');
 }
 

@@ -180,6 +180,7 @@ function test_erp_returns_index_is_in_the_installation_baseline()
 function test_erp_invoice_list_reads_the_returns_once()
 {
 	$script = <<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
 define('PG_ERP_ENTRY', true);
 $GLOBALS['reads'] = array();
 function db_items($sql) { $GLOBALS['reads'][] = $sql; return array(array('parent_invoice_id' => '2', 'returned' => '300')); }

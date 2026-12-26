@@ -269,7 +269,7 @@ function ws_flow_trial_data($flow, $graph, $owner, $node, $values)
     $values = ws_flow_pure_values($graph, $values) + $values;
     $out = array('ok' => true, 'text' => '', 'data' => array());
 
-    if (in_array($kind, array('record_get', 'row_get', 'rows_get', 'list_records'), true)) {
+    if (in_array($kind, array('record_get', 'records_find', 'row_get', 'rows_get', 'list_records'), true)) {
         $check = ws_step_check($owner, $kind, $config, ws_flow_starts_on_join($graph));
 
         if (!$check['ok']) {
@@ -284,6 +284,8 @@ function ws_flow_trial_data($flow, $graph, $owner, $node, $values)
             $done = array('ok' => true, 'data' => ws_flow_records_data($read['items'], count($read['left_out']), WS_FLOW_LOOP_ITEMS_BYTES));
         } elseif ($kind === 'record_get') {
             $done = ws_step_record_get_do($owner, $action);
+        } elseif ($kind === 'records_find') {
+            $done = ws_step_records_find_do($owner, $action);
         } elseif ($kind === 'row_get') {
             $done = ws_step_row_get_do($owner, $action);
         } else {
@@ -455,7 +457,9 @@ function ws_flow_trial($viewer, $flow, $data)
     $fill = array('viewer' => $owner, 'row' => ws_step_action_row($record['run'], $context, ws_step_run_anchor($context))) + ws_step_trigger_context($context);
 
     // The variables are read as they are now; the trial writes none.
-    $known = array(WS_STEP_TRIGGER => ws_step_trigger_values_for($owner, $context));
+    $known = array(WS_STEP_TRIGGER => ws_request_carry(function () use ($owner, $context) {
+        return ws_step_trigger_values_for($owner, $context);
+    }));
 
     if (function_exists('ws_flow_variables_for')) {
         $known[WS_FLOW_VARIABLES_KEY] = ws_flow_variables_for((int) $flow['id'], $graph);
@@ -471,7 +475,10 @@ function ws_flow_trial($viewer, $flow, $data)
             return $tried;
         }
 
-        $read = ws_flow_trial_data($flow, $graph, $owner, $node, $values);
+        // Read as the run reads it, as the box was looked at.
+        $read = ws_request_carry(function () use ($flow, $graph, $owner, $node, $values) {
+            return ws_flow_trial_data($flow, $graph, $owner, $node, $values);
+        });
 
         return $read['ok'] ? array('data' => $read['data'] + (array) ($tried['data'] ?? array())) + $tried : array('refusal' => $read['text']) + $tried;
     });

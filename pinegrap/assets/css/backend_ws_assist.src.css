@@ -64,6 +64,20 @@
   .ws-assist-rows {
     border-top: 1px solid var(--pg-border-color-translucent);
   }
+  /* "Made": the pictures and designs of the run over its proposals, each
+     with its thumbnail, or a tile where its reader may not open the file. */
+  .ws-assist-made-head {
+    display: block;
+    margin: 0 16px 6px;
+    font-weight: var(--pg-weight-strong);
+  }
+  .ws-assist-made-thumb {
+    flex: none;
+    width: 56px;
+    height: 40px;
+    border-radius: var(--pg-radius-sm);
+    object-fit: cover;
+  }
   .ws-assist-row-text {
     display: flex;
     flex: 1 1 8rem;
@@ -134,6 +148,9 @@
       flex-basis: 100%;
       justify-content: flex-start;
       padding-left: 38px;
+    }
+    .ws-assist-card .ws-assist-made-row .ws-assist-row-side {
+      padding-left: 0;
     }
   }
 

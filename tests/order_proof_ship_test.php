@@ -122,7 +122,8 @@ function test_order_proof_ship_every_door_asks()
 	pg_assert_true(strpos($update, 'pg_order_proof_ship_check(') < strpos($update, 'UPDATE ship_tos SET'));
 
 	// Whoever writes a shipped quantity or a parcel is one of them; the
-	// marketplace's own word about a parcel is no door.
+	// marketplace's own word about a parcel is no door, and units_left.php
+	// writes down what a parcel carried that one of the doors let out.
 	$writers = array();
 
 	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR, FilesystemIterator::SKIP_DOTS)) as $file) {
@@ -138,5 +139,5 @@ function test_order_proof_ship_every_door_asks()
 	}
 
 	sort($writers);
-	pg_assert_same(array('includes/api/outbound/orders.php', 'includes/fn/shipment_labels.php', 'includes/fn/shipment_tracking.php', 'shipworks.php', 'update_order.php'), $writers);
+	pg_assert_same(array('includes/api/outbound/orders.php', 'includes/fn/shipment_labels.php', 'includes/fn/shipment_tracking.php', 'includes/fn/units_left.php', 'shipworks.php', 'update_order.php'), $writers);
 }

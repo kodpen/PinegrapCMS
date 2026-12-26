@@ -915,7 +915,7 @@ if (!$_POST) {
                 ' . $liveform->output_notices() . '
                 ' . $liveform->get_warnings() . '
                 ' . $output_button_bar . '
-                <form name="form" action="edit_page.php" method="post">
+                <form name="form" action="edit_page.php" method="post"' . pg_record_form_attributes('page', $id, (bool) $posted) . '>
                     ' . get_token_field() . '
                     <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
                     <input type="hidden" name="id" value="' . h($_GET['id']) . '" />

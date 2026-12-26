@@ -627,7 +627,7 @@ function ws_agent_after_send($viewer, $channel, $message_id, $body, $followed = 
         }
 
         // The hour holds only the wakes no person caused (agent_wait.php).
-        $brake = ws_agent_brake($answer ? 0 : ws_agent_chain_depth($chain), $person ? 0 : ws_agent_hour_count($value));
+        $brake = ws_agent_brake($answer ? 0 : ws_agent_chain_depth($chain), $person ? 0 : ws_agent_hour_count($value), ws_agent_hourly_max($row));
         $plan = ws_agent_wake_plan($person, $flow, $brake, !$person && !$flow && (ws_agent_wait_count($value, (int) $channel['id']) > 0));
 
         if (($plan === 'wait') || ($plan === 'join')) {
@@ -664,6 +664,13 @@ function ws_agent_after_send($viewer, $channel, $message_id, $body, $followed = 
             continue;
         }
 
+        // A model assistant that lacks its key or its application cannot
+        // answer: said now, where a request would wait a day to fail.
+        if (((string) $row['kind'] === 'model') && (ws_model_agent_lack($row) !== '')) {
+            ws_agent_unready_line($row, $channel, $by_app);
+            continue;
+        }
+
         list($pv_column, $pv_value) = pg_ai_prompt_version_insert();
 
         db("INSERT INTO ws_ai_requests (channel_id, message_id, requested_by, status, agent, mcp_task_note, created_at" . $pv_column . (($state !== '') ? ', ai_state' : '') . ")
@@ -688,6 +695,29 @@ function ws_agent_after_send($viewer, $channel, $message_id, $body, $followed = 
     }
 
     return $made;
+}
+
+/**
+ * The line under a message that asked a model assistant which is not set up:
+ * the setup card's words (assistant_setup.php). Between agents once an hour,
+ * as a braked wake's line.
+ *
+ * @param array $row     the assistant's raw row
+ * @param array $channel
+ * @param bool  $by_app  an application wrote the message
+ */
+function ws_agent_unready_line($row, $channel, $by_app)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_setup.php');
+
+    $line = ws_setup_sentence($row);
+    $said = $by_app && ((int) db_value("SELECT COUNT(*) FROM ws_messages
+        WHERE channel_id = '" . (int) $channel['id'] . "' AND sender_kind = 'system' AND body = '" . e($line) . "'
+            AND created_at > '" . (time() - 3600) . "'") > 0);
+
+    if (ws_agent_brake_line_due($by_app, $said)) {
+        ws_message_system((int) $channel['id'], $line);
+    }
 }
 
 /**
@@ -769,10 +799,11 @@ function ws_agent_asker_named($app_id, $tags, $app_name)
 /**
  * The asking application of a request, named, or null when a person asked.
  *
- * @param array $row ws_ai_requests
+ * @param array      $row  ws_ai_requests
+ * @param array|null $apps id => name of the applications, when read for a list
  * @return array|null app_id, handle, name
  */
-function ws_agent_request_asker_app($row)
+function ws_agent_request_asker_app($row, $apps = null)
 {
     $app_id = ((int) ($row['message_id'] ?? 0) > 0) ? ws_agent_asker_app(ws_message($row['message_id'])) : 0;
 
@@ -781,7 +812,7 @@ function ws_agent_request_asker_app($row)
     }
 
     return ws_agent_asker_named($app_id, function_exists('ws_agent_tags') ? ws_agent_tags() : array(),
-        (string) db_value("SELECT name FROM api_apps WHERE id = '" . $app_id . "'"));
+        ($apps === null) ? (string) db_value("SELECT name FROM api_apps WHERE id = '" . $app_id . "'") : (string) ($apps[$app_id] ?? ''));
 }
 
 /**
@@ -1442,9 +1473,10 @@ function ws_agent_brief_assistants($channel)
  * @param array[] $earlier     ws_task_delegation_context()'s earlier: agent, asked_by, instruction, answer, error
  * @param int     $task_id
  * @param int     $request_id
+ * @param bool    $reads_tasks the agent's key holds tasks:read
  * @return string[]
  */
-function ws_agent_brief_task_lines($read, $handed_over, $earlier, $task_id, $request_id)
+function ws_agent_brief_task_lines($read, $handed_over, $earlier, $task_id, $request_id, $reads_tasks)
 {
     $lines = array($handed_over
         ? 'The task ' . (string) $read['number'] . ' was handed to you: work on it and report what you did, what you found and what you need from a person to go on. The people on the task stay responsible for it.'
@@ -1471,7 +1503,12 @@ function ws_agent_brief_task_lines($read, $handed_over, $earlier, $task_id, $req
     }
 
     $lines[] = pg_ai_data_block('task', implode("\n", $task));
-    $lines[] = 'Read it whole with GET /workspace/tasks/' . (int) $task_id . '.';
+
+    // The task's own route asks for the scope; the block above is given without.
+    if ($reads_tasks) {
+        $lines[] = 'Read it whole with GET /workspace/tasks/' . (int) $task_id . '.';
+    }
+
     $lines[] = 'Your answer is written on the task as this run\'s note (POST /workspace/agent-requests/' . (int) $request_id . '/answer with text), not as a message in the channel; give it up with /fail (reason). A person may stop the run at any time: the request then answers 409 closed.';
 
     return $lines;
@@ -1527,7 +1564,7 @@ function ws_agent_brief($agent, $row, $scopes)
         $channel = ((int) $task['channel_id'] > 0) ? ws_channel($task['channel_id']) : null;
         $lines[] = ws_ai_agent_place('task', $channel ? (string) $channel['name'] : '', (string) $read['number']);
         $lines[] = '';
-        $lines = array_merge($lines, ws_agent_brief_task_lines($read, $task_run['delegated'], $task_run['earlier'], (int) $task['id'], (int) $row['id']));
+        $lines = array_merge($lines, ws_agent_brief_task_lines($read, $task_run['delegated'], $task_run['earlier'], (int) $task['id'], (int) $row['id'], in_array('tasks:read', (array) $scopes, true)));
         $request = ws_plain_text($asker, (string) ($row['note_text'] ?? ''));
         $request = (trim($request) !== '') ? $request : 'No instruction: work from the task itself.';
     } else {
@@ -1607,7 +1644,7 @@ function ws_agent_brief($agent, $row, $scopes)
             $lines[] = pg_ai_data_block('request', $request);
         }
 
-        $lines = array_merge($lines, $voice_lines);
+        $lines = array_merge($lines, $voice_lines, ws_voice_message_told($row, $channel, $request));
     }
 
     if (!empty($answered_lines)) {

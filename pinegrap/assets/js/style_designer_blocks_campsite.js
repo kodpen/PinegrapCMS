@@ -165,7 +165,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 kit.h('span', _sdT('Closest to nature')),
                 kit.h('span', _sdT('Most comfort'))
             ], [{ name: 'aria-hidden', value: 'true' }]),
-            kit.div('pg-campsite-scale d-none d-lg-block mb-5', _sdT('Scale'), [], [{ name: 'aria-hidden', value: 'true' }]),
+            kit.div('pg-campsite-scale d-none d-lg-block mb-5', _sdT('Scale (to compare on)', null, 'Scale'), [], [{ name: 'aria-hidden', value: 'true' }]),
             fx(kit.tag('ol', 'list-unstyled row row-cols-1 row-cols-md-2 row-cols-lg-4 g-4 mb-0', _sdT('Kinds'), kinds().map(stop)),
                 { effect: 'slide-up', trigger: 'view', stagger: 120 })
         ]);
@@ -215,7 +215,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     eyebrow(_sdT('Your pitch')),
                     kit.h('h2', _sdT('What a pitch holds'), 'display-6 fw-bold mb-3'),
                     kit.p(_sdT('Our tent pitches are wide and flat, marked by hedges and young trees so every family has its own corner.'), 'text-body-secondary mb-4'),
-                    fx(kit.tag('ol', 'list-unstyled mb-4', _sdT('Legend'), [
+                    fx(kit.tag('ol', 'list-unstyled mb-4', _sdT('Legend (of signs)', null, 'Legend'), [
                         legend(1, _sdT('Car beside the tent'), _sdT('One car parks on the pitch; a second car parks at the gate.')),
                         legend(2, _sdT('Electric hook-up'), _sdT('A post at the pitch\'s edge; bring a long cable with a campsite plug.')),
                         legend(3, _sdT('The park road'), _sdT('Walking pace on the park roads.')),

@@ -25,8 +25,9 @@ define('DB_CONNECTED', true);
 require_once(__DIR__ . '/sqlite.php');
 $pdo = pg_test_sqlite();
 
-// The queue's clock: a scenario moves it on between two passes.
-$clock = 1800000000;
+// The queue's clock: a scenario moves it on between two passes. It starts at
+// PHP's own time, which the code reads beside it, and never stands behind it.
+$clock = time();
 pg_test_sqlite_function($pdo, 'UNIX_TIMESTAMP', function () {
 	global $clock;
 	return $clock;

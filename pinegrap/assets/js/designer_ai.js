@@ -125,7 +125,7 @@
 
     // The Context row's figures for the next request: Conversation is the
     // talk's (its told tokens against the assistant's window); Pages read,
-    // Recipes and Tools are the newest card's, unless it was asked before
+    // Recipes, Tools and Instructions are the newest card's, unless it was asked before
     // the talk's last New conversation.
     function listContext(req, talk) {
         var fresh = !req || (talk && talk.floor && req.message_id && req.message_id <= talk.floor);
@@ -135,9 +135,10 @@
             conversation: (talk && talk.context) ? told : (Number(own.kinds.conversation) || 0),
             pages: Number(own.kinds.pages) || 0,
             recipes: Number(own.kinds.recipes) || 0,
-            tools: Number(own.kinds.tools) || 0
+            tools: Number(own.kinds.tools) || 0,
+            rules: Number(own.kinds.rules) || 0
         };
-        var sum = kinds.conversation + kinds.pages + kinds.recipes + kinds.tools;
+        var sum = kinds.conversation + kinds.pages + kinds.recipes + kinds.tools + kinds.rules;
 
         return { percent: Math.min(100, sum), kinds: kinds, summarised: !!own.summarised || !!(talk && talk.context && talk.context.shortened), fresh: !!fresh };
     }
@@ -172,9 +173,26 @@
         return before.top;
     }
 
+    // The assistant named in front of the words ("@name ..." or "/name ..."),
+    // '' for none: a listed one by its handle, Claude and Pinegrap AI by
+    // "claude" and "ai". The whole word counts: "@ai-helper" is not "@ai".
+    function namedAgent(text, agents) {
+        var m = /^\s*[@\/]([a-z][a-z0-9_-]*)(?![^\s,:.;!?])/i.exec(String(text || ''));
+        var word = m ? m[1].toLowerCase() : '';
+        var found = '';
+
+        (agents || []).forEach(function (a) {
+            if (word && word === String(a.handle || a.agent).toLowerCase()) {
+                found = a.agent;
+            }
+        });
+
+        return found;
+    }
+
     // The waiting request the next status call is for, and in how many ms:
-    // each at its own pace from its last call (Pinegrap AI's call carries
-    // it on, Claude is only looked in on), the one due first goes first, so
+    // each at its own pace from its last call (Pinegrap AI's and a model
+    // assistant's call carries it on, Claude is only looked in on), the one due first goes first, so
     // an older Claude request never holds a Pinegrap AI one up. `soon` (just
     // asked): in 400 ms, the one not looked in on yet first. `last` is
     // request id => the time of its last call. Null when nothing waits.
@@ -183,7 +201,7 @@
 
         (waiting || []).forEach(function (r) {
             var at = (last && last[r.id]) || 0;
-            var due = soon ? at : (at || now) + (r.agent === 'ai' ? 1500 : 12000);
+            var due = soon ? at : (at || now) + (r.agent === 'claude' ? 12000 : 1500);
 
             if (!best || due < best.due || (due === best.due && r.id < best.req.id)) {
                 best = { req: r, due: due };
@@ -448,6 +466,13 @@
         return B;
     }
 
+    // The letter pressed with Ctrl or Cmd alone, '' for any other key; read
+    // as the editor's own shortcuts are, so on a keyboard without Latin
+    // letters by the key's place.
+    function ctrlLetter(e) {
+        return ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) ? bridge().keyLetter(e) : '';
+    }
+
     function storeGet(key) {
         try { return window.localStorage.getItem(key) || ''; } catch (e) { return ''; }
     }
@@ -516,6 +541,10 @@
         panel.innerHTML =
             '<button type="button" class="sd-ai-ctx" aria-expanded="false" aria-controls="sd-ai-ctxo"></button>' +
             '<div class="sd-ai-ctxo" id="sd-ai-ctxo" hidden></div>' +
+            // "Read my plans" and, while it is on, its sign
+            // (pg_assistant_plans.js).
+            '<div class="sd-ai-plans" hidden></div>' +
+            '<div class="sd-ai-reading" hidden></div>' +
             '<div class="sd-ai-scope" role="radiogroup" aria-label="' + esc(t('scope')) + '">' +
                 '<button type="button" role="radio" class="sd-ai-scope-opt" data-scope="selection"><span class="bi bi-cursor" aria-hidden="true"></span>' + esc(t('scope_selection')) + '</button>' +
                 '<button type="button" role="radio" class="sd-ai-scope-opt" data-scope="page"><span class="bi bi-file-earmark" aria-hidden="true"></span>' + esc(t('scope_page')) + '</button>' +
@@ -571,6 +600,8 @@
         el.send = panel.querySelector('.sd-ai-send');
         el.ctx = panel.querySelector('.sd-ai-ctx');
         el.ctxOpen = panel.querySelector('.sd-ai-ctxo');
+        el.plans = panel.querySelector('.sd-ai-plans');
+        el.reading = panel.querySelector('.sd-ai-reading');
         el.ring = panel.querySelector('.sd-ai-ring');
         el.usage = panel.querySelector('.sd-ai-usg');
         el.chips = panel.querySelector('.sd-ai-chips');
@@ -632,7 +663,7 @@
         });
         panel.addEventListener('keydown', function (e) {
             // Ctrl+U: Upload a file, anywhere in the tab.
-            if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key || '').toLowerCase() === 'u' && el.file && uploadOffered()) {
+            if (ctrlLetter(e) === 'u' && el.file && uploadOffered()) {
                 e.preventDefault();
                 e.stopPropagation();
                 attach('upload');
@@ -664,7 +695,7 @@
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
                 e.preventDefault();
                 send();
-            } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key || '').toLowerCase() === 'j') {
+            } else if (ctrlLetter(e) === 'j') {
                 // Ctrl+J goes back to Options from the box as well; the
                 // editor's own key handler leaves a text field alone.
                 e.preventDefault();
@@ -672,22 +703,19 @@
             }
         });
 
-        // "@claude ..." / "@ai ..." at the start picks who answers.
+        // "@claude ...", "@ai ..." or a model assistant's own name at the
+        // start picks who answers.
         el.input.addEventListener('input', function () {
-            var m = /^\s*[@\/](claude|ai)\b/i.exec(el.input.value);
+            var agent = namedAgent(el.input.value, state.agents);
 
             if (state.found && !el.input.value.trim()) {
                 state.found = false;
                 drawChips();
             }
 
-            if (m) {
-                var agent = m[1].toLowerCase();
-
-                if (agent !== state.agent && agentReady(agent)) {
-                    state.agent = agent;
-                    drawAgents();
-                }
+            if (agent && agent !== state.agent && agentReady(agent)) {
+                state.agent = agent;
+                drawAgents();
             }
 
             el.form.classList.toggle('sd-ai-typed', el.input.value.trim() !== '');
@@ -743,6 +771,9 @@
                 drawContext();
             }
         });
+
+        // The talk may have been read before the tab was built.
+        drawPlans();
 
         return true;
     }
@@ -1302,6 +1333,28 @@
         state.past = null;
         state.pastMore = false;
         state.pastOpen = false;
+        drawPlans();
+    }
+
+    // "Read my plans", the talk's own switch: under Context, and its sign in
+    // sight while it is on. Only Pinegrap AI's talk has it.
+    function drawPlans() {
+        var plans = window.pgAssistantPlans;
+        var words = state.talk && state.talk.plans;
+
+        if (!plans || !el.panel) {
+            return;
+        }
+
+        plans.detach(el.panel);
+        el.plans.textContent = '';
+        el.plans.hidden = true;
+        el.reading.hidden = true;
+
+        if (words) {
+            plans.attach({ holder: el.panel, plans: words, menu: el.plans, row: el.reading, field: el.input, post: window.pgAssistantCards.post });
+            el.plans.hidden = !state.ctxOpen;
+        }
     }
 
     function agentReady(agent) {
@@ -1321,7 +1374,14 @@
             }
         }
 
-        return agent === 'claude' ? 'Claude' : 'Pinegrap AI';
+        // One not offered any more: the name its requests carry.
+        for (i = 0; i < state.requests.length; i++) {
+            if (state.requests[i].agent === agent && state.requests[i].agent_label) {
+                return state.requests[i].agent_label;
+            }
+        }
+
+        return agent === 'claude' ? 'Claude' : (agent === 'ai' ? 'Pinegrap AI' : '');
     }
 
     function target() {
@@ -1337,10 +1397,10 @@
         }
 
         var prompt = el.input.value.trim();
-        var m = /^\s*[@\/](claude|ai)\b/i.exec(prompt);
+        var named = namedAgent(prompt, state.agents);
 
-        if (m && agentReady(m[1].toLowerCase())) {
-            state.agent = m[1].toLowerCase();
+        if (named && agentReady(named)) {
+            state.agent = named;
         }
 
         if (!prompt || !state.agent) {
@@ -1508,6 +1568,7 @@
                 // proposals for the page on the canvas are tried at once.
                 if (req.waiting && !resp.request.waiting) {
                     checkAll(resp.request);
+                    readMade();
                 }
 
                 poll();
@@ -2067,11 +2128,15 @@
 
     // "Draw again" writes the request into the box; nothing runs before Send.
     function pictureAgain() {
+        askAgain(t('picture_again'));
+    }
+
+    function askAgain(text) {
         if (!el.input) {
             return;
         }
 
-        el.input.value = t('picture_again');
+        el.input.value = text;
         el.input.dispatchEvent(new Event('input'));
         el.input.focus();
     }
@@ -2222,8 +2287,31 @@
         return danger ? 'sd-ai-bad-tone' : (pct(percent) >= 80 ? 'sd-ai-warn-tone' : '');
     }
 
-    // The Context row, its four kinds, and the ring beside Send with its
-    // popover: Today, This month (Pinegrap AI's licence) and Context.
+    // The ring: the fullest of Context, Today and This month and which one
+    // that is, as the panel's column has it (pg_assistant_context.js). Pure.
+    function ringOf(percent, usage) {
+        var out = { percent: pct(percent), spent: false, which: 'context' };
+
+        ['today', 'month'].forEach(function (key) {
+            var one = (usage && usage[key]) || {};
+
+            if (out.spent || !((Number(one.limit) || 0) > 0)) {
+                return;
+            }
+
+            if (one.tone === 'danger') {
+                out = { percent: 100, spent: true, which: key };
+            } else if (pct(one.percent) > out.percent) {
+                out = { percent: pct(one.percent), spent: false, which: key };
+            }
+        });
+
+        return out;
+    }
+
+    // The Context row, its five kinds, and the ring beside Send with its
+    // popover: Today, This month (Pinegrap AI's licence), Context and the
+    // conversation against the size at which it is shortened.
     function drawContext() {
         if (!el.ctx) {
             return;
@@ -2234,7 +2322,7 @@
         var fresh = ctx.fresh;
         var kinds = ctx.kinds;
         var talked = !!(state.talk && state.talk.id) && (state.requests.length > 0 || state.lines.some(function (l) { return !l.mark; }));
-        var claude = (state.agent || (req && req.agent)) === 'claude';
+        var who = state.agent || (req && req.agent) || 'ai';
         var tone = toneOf(ctx.percent, false);
 
         el.ctx.innerHTML = '<b>' + esc(t('context')) + '</b>' + bar(ctx.percent, tone) + '<span>' + pct(ctx.percent) + '%</span>' +
@@ -2244,7 +2332,7 @@
 
         var open = '';
 
-        [['conversation', 'ctx_conversation'], ['pages', 'ctx_pages'], ['recipes', 'ctx_recipes'], ['tools', 'ctx_tools']].forEach(function (k) {
+        [['conversation', 'ctx_conversation'], ['pages', 'ctx_pages'], ['recipes', 'ctx_recipes'], ['tools', 'ctx_tools'], ['rules', 'ctx_rules']].forEach(function (k) {
             open += '<span>' + esc(t(k[1])) + '</span><em>' + pct(kinds[k[0]]) + '%</em>';
         });
 
@@ -2254,23 +2342,20 @@
 
         el.ctxOpen.innerHTML = open;
         el.ctxOpen.hidden = !state.ctxOpen;
+        el.plans.hidden = !state.ctxOpen || !el.plans.firstChild;
 
-        // The ring: Context alone with Claude; with Pinegrap AI the highest
-        // of the three, red once an allowance is used up.
+        // The ring: with Pinegrap AI the highest of the three, red once an
+        // allowance is used up; Context alone with any other, which has no
+        // licence of the site's.
         var rows = [];
-        var u = claude ? null : state.usage;
-        var ringP = pct(ctx.percent);
-        var danger = false;
+        var u = (who === 'ai') ? state.usage : null;
+        var ring = ringOf(ctx.percent, u);
+        var ringText = t('ring_shows', { k: t(ring.which) + ' ' + ring.percent + '%' });
 
         if (u && u.today) {
             [['today', u.today], ['month', u.month]].forEach(function (r) {
                 var limited = (Number(r[1].limit) || 0) > 0;
                 var spent = limited && r[1].tone === 'danger';
-
-                if (limited) {
-                    ringP = Math.max(ringP, pct(r[1].percent));
-                    danger = danger || spent;
-                }
 
                 rows.push(row(t(r[0] === 'today' ? 'today' : 'month'), r[1].restart || '',
                     limited ? pct(r[1].percent) + '%' : t('tokens', { n: r[1].figure }), limited ? bar(r[1].percent, toneOf(r[1].percent, spent)) : ''));
@@ -2279,14 +2364,20 @@
 
         rows.push(row(t('context'), t('ctx_sub'), pct(ctx.percent) + '%', bar(ctx.percent, tone)));
 
-        el.ring.setAttribute('style', '--p:' + (danger ? 100 : ringP));
-        el.ring.className = 'sd-ai-ring' + (danger ? ' sd-ai-bad-tone' : (ringP >= 80 ? ' sd-ai-warn-tone' : ''));
-        el.ring.setAttribute('aria-expanded', state.ringOpen ? 'true' : 'false');
-        el.ring.setAttribute('aria-label', t('usage_hint') + ': ' + (danger ? 100 : ringP) + '%');
-        el.ring.title = t('usage_hint');
+        var told = state.talk && state.talk.context;
 
-        el.usage.innerHTML = '<div class="sd-ai-usg-t">' + esc(claude ? agentLabel('claude') : agentLabel('ai')) +
-            (u ? '<small>' + esc(t('usage_sub')) + '</small>' : '') + '</div>' + rows.join('') +
+        if (told && told.limit) {
+            rows.push(row(t('ctx_conversation'), '', t('tokens', { n: Number(told.kinds.conversation || 0).toLocaleString() + ' / ' + Number(told.limit).toLocaleString() }), bar(told.told, '') + '<small class="sd-ai-usg-n">' + esc(t('ctx_limit')) + '</small>'));
+        }
+
+        el.ring.setAttribute('style', '--p:' + ring.percent);
+        el.ring.className = 'sd-ai-ring' + (ring.spent ? ' sd-ai-bad-tone' : (ring.percent >= 80 ? ' sd-ai-warn-tone' : ''));
+        el.ring.setAttribute('aria-expanded', state.ringOpen ? 'true' : 'false');
+        el.ring.setAttribute('aria-label', t('usage_hint') + ': ' + t(ring.which) + ' ' + ring.percent + '%');
+        el.ring.title = ringText;
+
+        el.usage.innerHTML = '<div class="sd-ai-usg-t">' + esc(agentLabel(who)) +
+            (u ? '<small>' + esc(t('usage_sub')) + '</small>' : '') + '</div><div class="sd-ai-usg-k">' + esc(ringText) + '</div>' + rows.join('') +
             (u && u.today && (Number(u.today.limit) || 0) > 0 ? '<div class="sd-ai-usg-f">' + esc(t('usage_foot')) + '</div>' : '');
         el.usage.hidden = !state.ringOpen;
     }
@@ -2536,7 +2627,7 @@
             var why = held ? '<small class="sd-ai-agent-why">' + esc(a.problem) + '</small>' +
                 (state.askAdmin === a.agent ? '<small class="sd-ai-agent-why">' + esc(t('ask_admin')) + '</small>' : '') : '';
 
-            html += '<button type="button" role="menuitemradio" class="sd-ai-agent' + (held ? ' sd-ai-agent-held' : '') + '" data-agent="' + esc(a.agent) + '"' +
+            html += '<button type="button" role="menuitemradio" class="sd-ai-agent" data-agent="' + esc(a.agent) + '"' +
                 ' aria-checked="' + (on ? 'true' : 'false') + '"' +
                 ((a.ready || held) ? '' : ' disabled title="' + esc(t('unavailable', { why: a.problem })) + '"') + '>' +
                 '<span class="bi ' + (a.agent === 'claude' ? 'bi-cloud' : 'bi-cpu') + '" aria-hidden="true"></span>' +
@@ -2545,7 +2636,7 @@
         });
 
         el.agentMenu.innerHTML = html;
-        // The ring shows Context alone with Claude.
+        // The ring shows the licence with Pinegrap AI alone.
         drawContext();
     }
 
@@ -2747,7 +2838,9 @@
                 var urls = cfg.settingsUrls || {};
                 var url = (whys.length && urls[whys[0].agent]) ? urls[whys[0].agent] : (cfg.settingsUrl || '#');
 
-                html += note([t('none_ready')].concat(whys.map(function (a) { return t('agent_why', { agent: a.label, why: a.problem }); })).join(' '),
+                // A reason that is a label's words, without a full stop, gets
+                // one here, where the next assistant's follows it.
+                html += note([t('none_ready')].concat(whys.map(function (a) { return t('agent_why', { agent: a.label, why: a.problem.replace(/([^.!?…])$/, '$1.') }); })).join(' '),
                     '<a class="sd-ai-link" href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(t('setup')) + '</a>');
             }
 
@@ -2761,6 +2854,7 @@
         el.list.innerHTML = html;
         placePermissions();
         placeRecords();
+        watchPieces();
         el.list.scrollTop = listScrollAfter(before, el.list.scrollHeight, state.toEnd);
         state.toEnd = false;
     }
@@ -2778,7 +2872,12 @@
     }
 
     function placePermissions() {
-        var look = { card: 'sd-ai-ask', title: '', titleTag: 'b', foot: 'sd-ai-prop-btns', button: 'sd-ai-btn-primary', line: '', lineTag: 'small', error: 'sd-ai-note' };
+        var look = {
+            card: 'sd-ai-ask', decided: 'sd-ai-ask sd-ai-ask-decided', body: 'sd-ai-ask-body',
+            title: '', titleTag: 'b', does: '', why: '', foot: 'sd-ai-prop-btns',
+            yes: 'sd-ai-btn-primary', other: 'sd-ai-btn-ghost', no: 'sd-ai-quiet sd-ai-ask-no',
+            line: '', lineTag: 'small', way: 'sd-ai-quiet', arrow: 'sd-ai-ask-arrow', error: 'sd-ai-note'
+        };
 
         Array.prototype.forEach.call(el.list.querySelectorAll('[data-permission]'), function (place) {
             place.appendChild(window.pgAssistantPermission.card(permissions[place.getAttribute('data-permission')], null, load, look));
@@ -2860,22 +2959,47 @@
         }).replace(/\n/g, '<br>');
     }
 
+    // The talk's cards as drawn, by request: what they show and their node.
+    var recordNodes = {};
+
     // The talk's own cards (pg_assistant_cards.js) are nodes with their
-    // buttons: a place is left for them in the list's markup.
+    // buttons: a place is left for them in the list's markup. The list is
+    // drawn anew at every step of a running request, so cards that did not
+    // change keep their node, with an open menu and a file being drawn.
     function placeRecords() {
+        var kept = {};
+
         Array.prototype.forEach.call(el.list.querySelectorAll('[data-records]'), function (place) {
-            var req = requestById(Number(place.getAttribute('data-records')));
+            var id = Number(place.getAttribute('data-records'));
+            var req = requestById(id);
             var item = req && req.records;
 
             if (!item || !window.pgAssistantCards) {
                 return;
             }
 
-            place.appendChild(window.pgAssistantCards.under(item, cfg.cardWords || {}, function (id, decision) {
-                return decideRecord(req, { change_id: id, decision: decision });
+            var shows = JSON.stringify(item);
+
+            if (recordNodes[id] && recordNodes[id].shows === shows) {
+                kept[id] = recordNodes[id];
+                place.parentNode.replaceChild(kept[id].node, place);
+                return;
+            }
+
+            kept[id] = { shows: shows, node: place };
+            place.appendChild(window.pgAssistantCards.under(item, cfg.cardWords || {}, function (changeId, decision) {
+                return decideRecord(requestById(id) || req, { change_id: changeId, decision: decision });
             }, function (answer, decision) {
-                return decideRecord(req, { all: 1, decision: decision });
-            }, { post: window.pgAssistantCards.post }));
+                return decideRecord(requestById(id) || req, { all: 1, decision: decision });
+            }, { post: window.pgAssistantCards.post, again: askAgain }));
+            // What waits to be drawn, and what was given up.
+            (item.lines || []).forEach(function (line) {
+                var p = document.createElement('p');
+
+                p.className = 'sd-ai-muted';
+                p.textContent = line;
+                place.appendChild(p);
+            });
             // A record opens beside the Studio, whose page may hold unsaved work.
             place.addEventListener('click', function (e) {
                 var link = e.target.closest ? e.target.closest('a[href]') : null;
@@ -2885,6 +3009,32 @@
                     link.rel = 'noopener';
                 }
             }, true);
+        });
+        recordNodes = kept;
+    }
+
+    // A piece of the talk the server leaves to a browser is drawn by this
+    // tab too, and the cards are read again when it is in.
+    function watchPieces() {
+        var cards = window.pgAssistantCards;
+        var waits = state.requests.filter(function (r) { return r.records && r.records.drawing; })[0];
+
+        if (waits && cards && cards.watch) {
+            cards.watch({ channel_id: waits.talk_id }, readMade, readMade);
+        }
+    }
+
+    // The requests whose cards may have changed: one with a piece that
+    // waited, one with a canvas, which a later request may have changed, and
+    // one with a card that waits, whose place a later one may have taken.
+    function readMade() {
+        state.requests.filter(function (r) {
+            return r.records && (r.records.drawing || (r.records.designs || []).length || (r.records.cards || []).some(function (one) { return one.status === 'pending'; }));
+        }).forEach(function (r) {
+            post('ai_status', { request_id: r.id }).then(function (resp) {
+                replace(resp.request);
+                draw();
+            }).catch(function () { /* read with the next opening of the tab */ });
         });
     }
 
@@ -2899,6 +3049,9 @@
             var item = req.records;
             var after = data.card;
 
+            // A list or form open in another tab shows it as well.
+            window.pgAssistantCards.told(item.cards, data.cards || (after ? [after] : []));
+
             if (data.cards) {
                 // A page's card is drawn by the request, not here.
                 item.cards = data.cards.filter(function (one) { return String(one.id).indexOf('design:') !== 0; });
@@ -2908,6 +3061,24 @@
 
             if ('bulk' in data) {
                 item.bulk = data.bulk || null;
+            }
+
+            // The cards of other requests that would have done the same.
+            var closed = (data.others || []).filter(function (one) {
+                return state.requests.some(function (r) {
+                    if (!r.records || (r.records.id !== one.id)) {
+                        return false;
+                    }
+
+                    r.records.cards = one.cards.filter(function (card) { return String(card.id).indexOf('design:') !== 0; });
+                    r.records.bulk = one.bulk || null;
+
+                    return true;
+                });
+            });
+
+            if (closed.length && !data.cards) {
+                window.setTimeout(drawList, 0);
             }
 
             if (press.all) {
@@ -2936,7 +3107,7 @@
     // closed request's end (stopped, not done) last.
     function drawWork(req) {
         var lines = req.work || [];
-        var icons = { done: 'bi-check2', proposed: 'bi-check2', refused: 'bi-x' };
+        var icons = { done: 'bi-check2', proposed: 'bi-check2', refused: 'bi-x', left: 'bi-exclamation-triangle', stopped: 'bi-pause-fill' };
         var html = '';
         var last = '';
 
@@ -2950,7 +3121,7 @@
 
         lines.forEach(function (line) {
             last = line.where || last;
-            html += '<div class="sd-ai-lr' + (line.state === 'refused' ? ' sd-ai-lr-bad' : '') + '"><span class="bi ' + (icons[line.state] || 'bi-check2') + '" aria-hidden="true"></span>' +
+            html += '<div class="sd-ai-lr' + (line.state === 'refused' ? ' sd-ai-lr-bad' : ((line.state === 'left' || line.state === 'stopped') ? ' sd-ai-lr-wr' : '')) + '"><span class="bi ' + (icons[line.state] || 'bi-check2') + '" aria-hidden="true"></span>' +
                 '<span class="sd-ai-lr-what">' + esc(line.what) + '</span>' +
                 ((line.where || line.result) ? '<small>' + esc([line.where, line.result].filter(Boolean).join(' · ')) + '</small>' : '') + '</div>';
         });

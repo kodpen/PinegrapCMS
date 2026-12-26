@@ -86,7 +86,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     kit.tag('ul', 'list-unstyled d-flex flex-wrap gap-2 mb-4', _sdT('Amenities'), amenities.map(amenity)),
                     kit.div('d-flex flex-wrap align-items-center justify-content-between gap-2 mt-auto pt-3 border-top', _sdT('Card Foot'), [
                         kit.div('', _sdT('Price'), [
-                            kit.h('span', _sdT('From'), 'small text-body-secondary me-1'),
+                            kit.h('span', _sdT('From (a starting price)', null, 'From'), 'small text-body-secondary me-1'),
                             kit.h('span', price, 'fw-bold'),
                             kit.h('span', _sdT('/day'), 'small text-body-secondary')
                         ]),

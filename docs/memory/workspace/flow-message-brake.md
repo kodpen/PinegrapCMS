@@ -20,7 +20,7 @@ description: The brake of twenty messages a minute is for what a person types; w
 ## What holds a flow then?
 - 1,200 channel messages an hour a flow: the run stops whole (`flow-message-ceiling.md`).
 - Tried on a sandbox: 50 items a For each, 200 boxes a run, 60 starts an hour for one flow, 8 runs in a chain, no flow starts itself. No event starts a flow for a message of the team; a mention starts one only from the writing box. (confirmed 1, 2026-12-25)
-- Read in code: 500 open runs a flow; an agent 30 wakes an hour that no person caused, depth 6; 5 waiting requests a person for Pinegrap AI and Claude, 3 for an MCP agent.
+- Read in code: 500 open runs a flow; an agent its own limit of wakes an hour that no person caused (30 unless typed otherwise, [[agent-hourly-limit]]), depth 6; 5 waiting requests a person for Pinegrap AI and Claude, 3 for an MCP agent.
 
 ## What do 50 messages in a run cost their readers?
 - As much as 50 typed ones: a person tagged in each gets 50 lines either way; 1,601 queries against 1,659, as the brake's count is not asked.

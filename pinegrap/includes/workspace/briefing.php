@@ -191,8 +191,6 @@ function ws_channel_briefing($viewer, $channel, $membership)
         WHERE channel_id = '" . $channel_id . "' AND user_id <> '" . $me . "' AND joined_at >= '" . ($now - 3 * 86400) . "'
         ORDER BY joined_at DESC LIMIT 1");
 
-    $members = (int) db_value("SELECT COUNT(*) FROM ws_channel_members WHERE channel_id = '" . $channel_id . "'");
-
     // What happened since the last visit beyond the bare count of messages:
     // decisions, tasks handed over or finished, a customer who wrote, an
     // approval waiting. When there is any of that, it is said in one line
@@ -208,6 +206,9 @@ function ws_channel_briefing($viewer, $channel, $membership)
     $readings = array();
 
     if ($first_visit) {
+        // Only the welcome says how many people talk here.
+        $members = (int) db_value("SELECT COUNT(*) FROM ws_channel_members WHERE channel_id = '" . $channel_id . "'");
+
         if ((string) $channel['topic'] !== '') {
             $readings[] = ($members === 1)
                 ? lang(array('string' => 'Welcome to {var:1}: {var:2}. One person talks here.', 'vars' => array($name, $channel['topic'])))
@@ -1136,6 +1137,51 @@ function ws_recap_ai($viewer, $channel, $since_id)
 }
 
 /**
+ * The unread messages of a person in some of their channels, in one grouped
+ * read: how many the sidebar counts (ws_channels_for()), and who wrote them,
+ * as ws_recap_channel() takes them.
+ *
+ * @param int   $user_id
+ * @param int[] $channel_ids channels the person is in
+ * @return array channel id => array unread, rows (sender_kind, sender_id, written);
+ *               a channel with nothing unread is left out
+ */
+function ws_recap_unread($user_id, $channel_ids)
+{
+    $user_id = (int) $user_id;
+    $ids = array_filter(array_map('intval', (array) $channel_ids));
+    $out = array();
+
+    if (empty($ids)) {
+        return $out;
+    }
+
+    // The sidebar counts a message of the kind 'system' a person sent; the
+    // recap does not, so the two are told apart.
+    foreach ((array) db_items("SELECT msg.channel_id, msg.sender_kind, msg.sender_id, COUNT(*) AS unread, SUM(msg.kind <> 'system') AS written
+        FROM ws_messages msg
+        INNER JOIN ws_channel_members m ON m.channel_id = msg.channel_id AND m.user_id = '" . $user_id . "'
+        WHERE msg.channel_id IN (" . implode(',', $ids) . ") AND msg.id > m.last_read_id AND msg.deleted_at = 0 AND msg.sender_kind <> 'system'
+        AND NOT (msg.sender_kind = 'user' AND msg.sender_id = '" . $user_id . "')"
+        . ws_file_group_counted_sql('msg') . ws_unread_hidden_sql($user_id, 'msg') . "
+        GROUP BY msg.channel_id, msg.sender_kind, msg.sender_id") as $row) {
+        $id = (int) $row['channel_id'];
+
+        if (!isset($out[$id])) {
+            $out[$id] = array('unread' => 0, 'rows' => array());
+        }
+
+        $out[$id]['unread'] += (int) $row['unread'];
+
+        if ((int) $row['written'] > 0) {
+            $out[$id]['rows'][] = array('sender_kind' => $row['sender_kind'], 'sender_id' => $row['sender_id'], 'written' => $row['written']);
+        }
+    }
+
+    return $out;
+}
+
+/**
  * What one person missed across the workspace: the channels with messages
  * they have not read, each with its facts, and what waits for them.
  *
@@ -1153,14 +1199,26 @@ function ws_recap_person($viewer, $channel_id = 0)
     $channel_id = (int) $channel_id;
     $out = array('channels' => array(), 'mentions' => 0, 'tasks' => 0, 'approvals' => 0, 'empty' => true);
     $unread = array();
+    $listed = array();
 
-    foreach (ws_channels_for($viewer) as $brief) {
+    // The list gives the places alone: with a cap of 1 its own counts are
+    // cheap, and the whole ones are read below.
+    foreach (ws_channels_for($viewer, false, 1) as $brief) {
         if (!$brief['joined'] || ($brief['unread'] <= 0) || ($brief['notify'] === 'none')
             || (($channel_id > 0) && ($brief['id'] !== $channel_id))) {
             continue;
         }
 
-        $unread[$brief['id']] = $brief['unread'];
+        $listed[] = (int) $brief['id'];
+    }
+
+    $counted = ws_recap_unread($me, $listed);
+
+    // In the list's order, which stands among channels with as many unread.
+    foreach ($listed as $id) {
+        if (isset($counted[$id])) {
+            $unread[$id] = $counted[$id]['unread'];
+        }
     }
 
     arsort($unread);
@@ -1175,7 +1233,7 @@ function ws_recap_person($viewer, $channel_id = 0)
 
         $out['channels'][] = array(
             'channel' => $channel,
-            'facts'   => ws_recap_channel($viewer, $channel, (int) $membership['last_read_id']),
+            'facts'   => ws_recap_channel($viewer, $channel, (int) $membership['last_read_id'], $counted[$id]['rows']),
             'unread'  => (int) $count,
         );
     }

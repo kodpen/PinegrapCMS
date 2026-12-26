@@ -45,7 +45,8 @@ function ws_flow_templates_usable_test_fill($overrides = array())
 {
 	$events = array('order.created', 'form.submitted', 'stock.low', 'workspace.task.overdue', 'workspace.approval.decided',
 		'order.delivered', 'order.return.requested', 'booking.cancelled', 'order.cancelled', 'booking.confirmed', 'workspace.flow.run.failed',
-		'erp.invoice.overdue', 'product.review.created', 'subscription.failed', 'cart_quote.created', 'content.review_due');
+		'erp.invoice.overdue', 'product.review.created', 'subscription.failed', 'cart_quote.created', 'content.review_due', 'application.scored', 'shipment.problem',
+			'shift.unfilled', 'calendar_event.reserved', 'credit.issued', 'course.completed', 'erp.quote.change_requested');
 	$metrics = array('tasks_open', 'tasks_overdue', 'tasks_due_today', 'orders_today', 'sales_today', 'forms_new',
 		'comments_pending', 'visitors_yesterday', 'stock_low', 'invoices_overdue', 'invoices_overdue_amount', 'orders_new');
 
@@ -53,7 +54,14 @@ function ws_flow_templates_usable_test_fill($overrides = array())
 		'me' => 5, 'channel' => 0, 'site' => 'https://example.com/', 'email' => 'owner@example.com', 'today' => '2026-10-27',
 		'metrics' => $metrics, 'site_metrics' => $metrics, 'events' => $events, 'site_events' => $events,
 		'recap_ai' => true, 'join' => true, 'records_mail' => true, 'form_rows' => true,
+		'posts_why' => '', 'tables' => array(array('id' => 6, 'name' => 'Calendar', 'edit' => true, 'columns' => array(
+			array('id' => 31, 'name' => 'Topic', 'type' => 'text', 'options' => (object) array()),
+			array('id' => 32, 'name' => 'Link', 'type' => 'text', 'options' => (object) array()),
+			array('id' => 33, 'name' => 'Status', 'type' => 'status', 'options' => (object) array('choices' => array(
+				array('key' => 'plan', 'label' => 'Planned'), array('key' => 'draft', 'label' => 'Drafted'), array('key' => 'ok', 'label' => 'Approved')))),
+		))),
 		'modules' => array('store' => true, 'erp' => true), 'workspace' => true,
+		'ways' => array('no_order' => true, 'hand_groups' => true, 'sms' => true, 'products' => true, 'round' => true, 'assist' => array('lack' => '', 'assistant' => 'ai')),
 	);
 }
 

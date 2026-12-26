@@ -41,6 +41,7 @@ function workspace_lead_departments_readers_test_listed()
 		// The department's own tasks: archived ones too.
 		'ws_lead_task_departments' => array(
 			'includes/workspace/access.php'              => 2, // seeing and editing a task
+			'includes/workspace/flow_records_find.php'   => 1, // the tasks a flow's box finds
 			'includes/workspace/my_tasks_over_limit.php' => 1,
 			'includes/workspace/tasks.php'               => 1, // My Tasks' counts
 		),

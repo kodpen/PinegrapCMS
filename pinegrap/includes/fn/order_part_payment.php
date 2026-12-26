@@ -64,8 +64,10 @@ function pg_order_part_payment(array $order, $received)
         return $marked ? null : array('state' => 'waiting', 'received' => $received, 'left' => 0);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    // What a return paid of an exchange order leaves no receipt.
     $left = $marked
-        ? ((int) ($order['total'] ?? 0) - max(0, (int) ($order['refunded_amount'] ?? 0), (int) ($order['returned'] ?? 0)) - $received)
+        ? (pg_order_money_asked($order) - max(0, (int) ($order['refunded_amount'] ?? 0), (int) ($order['returned'] ?? 0)) - $received)
         : pg_order_cod_remainder(array('received' => $received) + $order);
 
     return ($left > 0) ? array('state' => $marked ? 'marked' : 'waiting', 'received' => $received, 'left' => $left) : null;
@@ -108,15 +110,15 @@ function pg_order_part_payment_of(array $order)
  */
 function pg_order_cancel_received_sql()
 {
-    $bill = "(SELECT MAX(last_bill.id) FROM erp_invoices last_bill WHERE (last_bill.order_id = orders.id) AND (last_bill.direction = 'sales') AND (last_bill.doc_type = 'invoice'))";
-    $spent = "SELECT COALESCE(SUM(put.%s), 0) FROM erp_settlements put INNER JOIN erp_account_transactions entry ON entry.id = put.account_txn_id WHERE (entry.doc_type = 'collection') AND (entry.doc_id = cash.id)";
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
 
-    $settled = "(SELECT COALESCE(SUM(erp_settlements.amount), 0) FROM erp_settlements
-        INNER JOIN erp_account_transactions ON erp_account_transactions.id = erp_settlements.account_txn_id
-        WHERE (orders.erp_invoice_id > 0) AND (erp_settlements.invoice_id = orders.erp_invoice_id)
-            AND (erp_account_transactions.doc_type NOT IN ('gift_card', 'remainder', 'return')))";
-    $free = "(SELECT COALESCE(SUM(CASE WHEN cash.currency = bill.currency THEN cash.amount - (" . sprintf($spent, 'amount') . ")
-            ELSE ROUND((cash.amount_base - (" . sprintf($spent, 'amount_base') . ")) / NULLIF(bill.exchange_rate, 0)) END), 0)
+    $bill = "(SELECT MAX(last_bill.id) FROM erp_invoices last_bill WHERE (last_bill.order_id = orders.id) AND (last_bill.direction = 'sales') AND (last_bill.doc_type = 'invoice'))";
+    $spent = pg_erp_settled_receipt_sql('cash.id');
+
+    $settled = pg_erp_settled_sql("(orders.erp_invoice_id > 0) AND (e.invoice_id = orders.erp_invoice_id)
+            AND EXISTS (SELECT 1 FROM erp_account_transactions entry WHERE (entry.id = e.account_txn_id) AND (entry.doc_type NOT IN ('gift_card', 'remainder', 'return')))");
+    $free = "(SELECT COALESCE(SUM(CASE WHEN cash.currency = bill.currency THEN cash.amount - " . pg_erp_settled_sql($spent) . "
+            ELSE ROUND((cash.amount_base - " . pg_erp_settled_sql($spent, '', 'amount_base') . ") / NULLIF(bill.exchange_rate, 0)) END), 0)
         FROM erp_cash_transactions cash
         INNER JOIN erp_invoices bill ON bill.id = " . $bill . "
         WHERE (cash.order_id = orders.id) AND (cash.direction = 'in') AND (cash.doc_type = 'collection')
@@ -135,7 +137,8 @@ function pg_order_cancel_received_sql()
  */
 function pg_order_cancel_asked_sql()
 {
-    return '(CAST(orders.total AS SIGNED) + CASE WHEN orders.paid_at = 0 THEN CAST(orders.gift_card_short AS SIGNED) ELSE 0 END)';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    return '(CAST(' . pg_order_money_asked_sql() . ' AS SIGNED) + CASE WHEN orders.paid_at = 0 THEN CAST(orders.gift_card_short AS SIGNED) ELSE 0 END)';
 }
 
 /**

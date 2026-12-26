@@ -457,7 +457,7 @@ function pg_local_order_owed($pay_method, $total, $split)
  * within the limit. Reaching the limit exactly is within it, and an account
  * without a limit has none to pass. Pure.
  *
- * @param array  $account  erp_accounts row: credit_limit, balance
+ * @param array  $account  credit_limit, and as balance what it owes (erp_credit_owed())
  * @param int    $pending  what its orders on account not invoiced yet come to
  * @param int    $owed     pg_local_order_owed()
  * @param string $mode     'warn' or 'block'
@@ -495,13 +495,14 @@ function pg_local_order_credit($account_id, $owed, $figures, $mode)
         return $none;
     }
 
-    $account = db_item("SELECT credit_limit, balance FROM erp_accounts WHERE id = '" . (int) $account_id . "' LIMIT 1");
+    $account = db_item("SELECT id, credit_limit, balance FROM erp_accounts WHERE id = '" . (int) $account_id . "' LIMIT 1");
 
     if (!is_array($account) || ((int) ($account['credit_limit'] ?? 0) <= 0)) {
         return $none;
     }
 
-    $credit = pg_local_order_credit_answer($account, erp_storefront_on_account_pending((int) $account_id), $owed, $mode);
+    $weighed = erp_credit_owed($account);
+    $credit = pg_local_order_credit_answer(array('balance' => $weighed['owed']) + $account, erp_storefront_on_account_pending((int) $account_id), $owed, $mode);
 
     if ($credit['answer'] === '') {
         return $none;
@@ -513,7 +514,7 @@ function pg_local_order_credit($account_id, $owed, $figures, $mode)
         $text = lang(array(
             'string' => 'The account\'s credit limit is {var:1}; with this sale it would owe {var:2}, {var:3} over.',
             'vars' => array(erp_money_out($credit['limit']), erp_money_out($credit['after']), erp_money_out($credit['after'] - $credit['limit'])),
-        )) . ' ' . ($refused ? lang('Take a payment first, or raise the limit on the account card.') : lang('It can still be completed.'));
+        )) . erp_credit_deposit_text($weighed['deposit']) . ' ' . ($refused ? lang('Take a payment first, or raise the limit on the account card.') : lang('It can still be completed.'));
     } else {
         $text = lang('What this sale leaves owed takes the account it is billed to past its credit limit.') . ' '
             . ($refused ? lang('Take the payment now, or ask the ERP manager.') : lang('It can still be completed.'));
@@ -886,7 +887,8 @@ function pg_local_order_cash_short_text($amount, $can_split)
  *                         billing_account_id (the account the sale is billed to), credit_seen (the key of the
  *                         credit warning the screen showed; true where the caller hands it on itself),
  *                         credit_figures (bool: the warning may give figures; the operator's ERP right when left out)
- * @return array  local_sale_ok() with split (the parts, or null) and credit (the warning, ''), or a refusal
+ *                         contact_id (the buyer's), limit_seen (as credit_seen, for a customer's maximum quantity)
+ * @return array  local_sale_ok() with split (the parts, or null), credit and limit (the warnings, ''), or a refusal
  */
 function pg_local_order_check($user, $order_id, $lines, $input)
 {
@@ -979,7 +981,16 @@ function pg_local_order_check($user, $order_id, $lines, $input)
         return local_sale_fail($credit['text'] . ' ' . lang('Complete the sale again to go on.'), array('code' => 'credit', 'level' => 'warning', 'credit_key' => $credit['key']));
     }
 
-    return local_sale_ok('', array('split' => $split, 'credit' => $credit['text']));
+    // A product's maximum for one customer: staff may go past it, once they
+    // have read it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
+    $limit = pg_customer_quantity_staff($order_id, (int) ($input['contact_id'] ?? 0));
+
+    if (($limit['text'] !== '') && !in_array($input['limit_seen'] ?? '', array(true, $limit['key']), true)) {
+        return local_sale_fail($limit['text'] . ' ' . lang('Complete the sale again to go on.'), array('code' => 'customer_quantity', 'level' => 'warning', 'limit_key' => $limit['key']));
+    }
+
+    return local_sale_ok('', array('split' => $split, 'credit' => $credit['text'], 'limit' => $limit['text']));
 }
 
 /**
@@ -1037,6 +1048,28 @@ function pg_local_order_stock_lock_held($answer)
 }
 
 /**
+ * Why a counter sale's line is charged no tax (order_items.tax_reason): the
+ * goods or the exempt buyer, else the store's own zone, where every counter
+ * sale is taxed (local_sale_line_rate()).
+ *
+ * @param array $line       pg_local_order_lines(): rate, taxable, tax_rate
+ * @param bool  $tax_exempt the sale is without tax
+ * @return string
+ */
+function pg_local_order_tax_reason($line, $tax_exempt)
+{
+    if ((float) $line['rate'] > 0) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_reason.php');
+
+    // The counter takes no rate from the EU list, so a rate class says nothing.
+    return pg_order_tax_reason($line, array('tax_on' => pg_tax_switched_on(), 'rate' => $line['rate'], 'mode' => $tax_exempt ? 'exempt' : 'taxed', 'ship_to_id' => 0,
+        'country' => (string) pg_erp_store_country(), 'site_country' => '', 'zone_rate' => local_sale_zone_rate(), 'list_country' => '', 'date' => date('Y-m-d')));
+}
+
+/**
  * Complete an incomplete order as a local sale.
  *
  * In order: pg_local_order_check(), the order is claimed with a conditional
@@ -1075,6 +1108,7 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
     $tax_exempt = pg_local_order_tax_exempt(is_array($customer) ? (int) ($customer['contact_id'] ?? 0) : 0, $input['tax_exempt'] ?? null);
     $lines = local_sale_lines($order_id, (int) ($input['price_account_id'] ?? 0), $tax_exempt);
     $input['billing_account_id'] = is_array($customer) ? (int) ($customer['account_id'] ?? 0) : 0;
+    $input['contact_id'] = is_array($customer) ? (int) ($customer['contact_id'] ?? 0) : 0;
     $account_open = pg_local_order_account_open($user, $input['billing_account_id']);
     $input['credit_figures'] = $account_open && ($input['credit_figures'] ?? local_sale_can_erp($user));
 
@@ -1129,10 +1163,12 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
     // then 0 (pg_order_line_tax_rate()) and tax_rate stays NULL here too.
     $totals = local_sale_totals($lines);
     $with_rate = pg_tax_switched_on() && pg_schema_has('order_items', 'tax_rate');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_reason.php');
 
     foreach ($lines as $line) {
         db("UPDATE order_items SET tax_total = '" . (int) $line['tax'] . "', tax = '0'"
             . ($with_rate ? ", tax_rate = '" . number_format((float) $line['rate'], 3, '.', '') . "'" : "")
+            . pg_order_tax_reason_set_sql(pg_local_order_tax_reason($line, $tax_exempt))
             . " WHERE id = '" . (int) $line['id'] . "'");
     }
 
@@ -1192,6 +1228,10 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
             ip_address = IFNULL(INET_ATON('" . escape(pg_auth_request_address()) . "'), 0)
         WHERE id = '" . $order_id . "'");
 
+    // The number on the picked contact's card, before the invoice asks for it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
+    pg_order_tax_settle($order_id);
+
     // A counter sale is handed over at the till: the recipient the cart
     // writer opened ('myself', no address) is dropped, so the order screen
     // draws no empty shipping card, date or tracking fields.
@@ -1236,6 +1276,10 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
     db_value("SELECT RELEASE_LOCK(" . $lock . ")");
     $contact_groups = $collected['contact_groups'];
 
+    // Who sold past a product's maximum for one customer, on the order.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
+    pg_customer_quantity_passed_log($order_id, $order_number, $checked['limit']);
+
     // It waits when it opens what a line keeps until the invoice is paid.
     if (!pg_order_paid_access_store_folder_waits(pg_order_paid_access_held_lines($site_lines, $collected['access_waits']))) {
         pg_order_complete_private_access($buyer_id);
@@ -1264,7 +1308,9 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
     // 6. Tell whoever is subscribed, the same event a web order raises.
     if (function_exists('pg_announce')) {
         // The till takes no note.
-        pg_announce('order.created', array('id' => $order_id, 'order_number' => (string) $order_number, 'notes' => ''));
+        $tax = pg_order_tax((int) $order_id);
+        pg_announce('order.created', array('id' => $order_id, 'order_number' => (string) $order_number, 'notes' => '',
+            'tax_number' => $tax['tax_number'], 'tax_office' => $tax['tax_office']));
     }
 
     // The purchase for the ad services with "Send counter sales" on: only

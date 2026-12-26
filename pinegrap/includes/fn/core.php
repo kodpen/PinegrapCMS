@@ -404,7 +404,28 @@ function db_q($sql, array $params = array())
 
     pg_db_kept_drop($query);
 
+    if ($result === false) {
+        pg_db_refused(1);
+    }
+
     return $result;
+}
+
+/**
+ * How many statements of db_q() the database has refused in this request:
+ * for a caller that has to know whether everything it called went through
+ * (pg_privacy_erase_guard()), also where a function goes on after a false.
+ *
+ * @param int $more
+ * @return int
+ */
+function pg_db_refused($more = 0)
+{
+    static $refused = 0;
+
+    $refused += (int) $more;
+
+    return $refused;
 }
 
 // ─── Reads kept while a page is drawn ────────────────────────────────────────
@@ -2052,6 +2073,8 @@ function pg_csv_set_told($read)
 // under it, for a form that takes no CSV file.
 function pg_csv_set_field($picked = '', $told = false, $small = false, $help = '')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/office.php');
+
     $help = ($help === '') ? lang('For a CSV file whose letters come out wrong: choose the set it was saved in. A workbook needs no choice.') : $help;
     $picked = is_string($picked) ? strtolower($picked) : '';
     $sets = array_merge(array(array('encoding' => 'utf-8', 'label' => 'UTF-8')), pg_office_csv_sets());
@@ -2222,6 +2245,8 @@ function pg_csv_utf8_handle($handle, $encoding = '', &$read = null)
 // or 'utf-8': '' when nothing was picked, null for a name that is neither.
 function pg_csv_picked_set($encoding)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/office.php');
+
     $encoding = strtolower((string) $encoding);
 
     if (($encoding === '') || ($encoding === 'utf-8')) {
@@ -2863,9 +2888,7 @@ function output_error($error_message, $response_code = 0)
         }
         // A designed error page (error_page widget) prints the message and
         // the code in its own layout rather than the block above.
-        if (function_exists('pg_sw_error_context')) {
-            pg_sw_error_context($error_message, $response_code);
-        }
+        pg_sw_error_context($error_message, $response_code);
         // While the site's pages are held there is no error page to draw it
         // in (get_error_screen()): the notice stands under the site's name.
         if (((int) $response_code === 503) && pg_page_type_screen_kept_to_panel()) {
@@ -3399,9 +3422,17 @@ function pg_calendar_days_later($days, $now = null)
  */
 function pg_short_month_names()
 {
+    static $kept = array();
+
+    $language = lang(array('info' => true));
+
+    if (isset($kept[$language])) {
+        return $kept[$language];
+    }
+
     $short_may = lang(array('string' => 'May (short month name)', 'if_known' => true));
 
-    return array(
+    return $kept[$language] = array(
         'Jan' => lang('Jan'),
         'Feb' => lang('Feb'),
         'Mar' => lang('Mar'),
@@ -3728,6 +3759,76 @@ function get_relative_time($properties)
         return '<time datetime="' . $datetime . '" title="' . h($title) . '">' . $relative_time . '</time>';
     }
 }
+// The English month and day names of a date and what the panel's language
+// writes for each, for strtr(). Kept for the request, by language: a list
+// writes the time of every row, and asking for 45 words each time was most of
+// what it took.
+function pg_date_names($long)
+{
+    static $kept = array();
+
+    $key = lang(array('info' => true)) . ($long ? '|long' : '|short');
+
+    if (isset($kept[$key])) {
+        return $kept[$key];
+    }
+
+    $names = array(
+        'January' => lang('January'),
+        'February' => lang('February'),
+        'March' => lang('March'),
+        'April' => lang('April'),
+        'May' => lang('May'),
+        'June' => lang('June'),
+        'July' => lang('July'),
+        'August' => lang('August'),
+        'September' => lang('September'),
+        'October' => lang('October'),
+        'November' => lang('November'),
+        'December' => lang('December'),
+        'Sunday' => lang('Sunday'),
+        'Monday' => lang('Monday'),
+        'Tuesday' => lang('Tuesday'),
+        'Wednesday' => lang('Wednesday'),
+        'Thursday' => lang('Thursday'),
+        'Friday' => lang('Friday'),
+        'Saturday' => lang('Saturday'),
+        'Jan' => lang('Jan'),
+        'Feb' => lang('Feb'),
+        'Mar' => lang('Mar'),
+        'Apr' => lang('Apr'),
+        'Jun' => lang('Jun'),
+        'Jul' => lang('Jul'),
+        'Aug' => lang('Aug'),
+        'Sep' => lang('Sep'),
+        'Oct' => lang('Oct'),
+        'Nov' => lang('Nov'),
+        'Dec' => lang('Dec'),
+        'Sat' => lang('Sat'),
+        'Su' => lang('Su'),
+        'Mo' => lang('Mo'),
+        'Tu' => lang('Tu'),
+        'We' => lang('We'),
+        'Th' => lang('Th'),
+        'Fr' => lang('Fr'),
+        'Sa' => lang('Sa'),
+        'Sun' => lang('Sun'),
+        'Mon' => lang('Mon'),
+        'Tue' => lang('Tue'),
+        'Wed' => lang('Wed'),
+        'Thu' => lang('Thu'),
+        'Fri' => lang('Fri'),
+    );
+
+    // 'May' is in both halves of the table; a short date ('M') takes the
+    // short name, a long one ('F') the long name.
+    if (!$long) {
+        $names = array_merge($names, pg_short_month_names());
+    }
+
+    return $kept[$key] = $names;
+}
+
 // Create function that will allow us to get an absolute time (e.g. Mon Feb 3 2020 12:00 PM CST).
 // Properties:
 // timestamp: The Unix timestamp for the absolute time.
@@ -3850,101 +3951,6 @@ function get_absolute_time($properties)
         }
     }
 
-    $search = array(
-        'January',
-        'February',
-        'March',
-        'April',
-        'May',
-        'June',
-        'July',
-        'August',
-        'September',
-        'October',
-        'November',
-        'December',
-        'Sunday',
-        'Monday',
-        'Tuesday',
-        'Wednesday',
-        'Thursday',
-        'Friday',
-        'Saturday',
-        'Jan',
-        'Feb',
-        'Mar',
-        'Apr',
-        'May',
-        'Jun',
-        'Jul',
-        'Aug',
-        'Sep',
-        'Oct',
-        'Nov',
-        'Dec',
-        'Sat',
-        'Su',
-        'Mo',
-        'Tu',
-        'We',
-        'Th',
-        'Fr',
-        'Sa',
-        'Sun',
-        'Mon',
-        'Tue',
-        'Wed',
-        'Thu',
-        'Fri',
-    );
-    $replace = array(
-        lang('January'),
-        lang('February'),
-        lang('March'),
-        lang('April'),
-        lang('May'),
-        lang('June'),
-        lang('July'),
-        lang('August'),
-        lang('September'),
-        lang('October'),
-        lang('November'),
-        lang('December'),
-        lang('Sunday'),
-        lang('Monday'),
-        lang('Tuesday'),
-        lang('Wednesday'),
-        lang('Thursday'),
-        lang('Friday'),
-        lang('Saturday'),
-        lang('Jan'),
-        lang('Feb'),
-        lang('Mar'),
-        lang('Apr'),
-        lang('May'),
-        lang('Jun'),
-        lang('Jul'),
-        lang('Aug'),
-        lang('Sep'),
-        lang('Oct'),
-        lang('Nov'),
-        lang('Dec'),
-        lang('Sat'),
-        lang('Su'),
-        lang('Mo'),
-        lang('Tu'),
-        lang('We'),
-        lang('Th'),
-        lang('Fr'),
-        lang('Sa'),
-        lang('Sun'),
-        lang('Mon'),
-        lang('Tue'),
-        lang('Wed'),
-        lang('Thu'),
-        lang('Fri'),
-
-    );
     // strtr(), not str_replace().
     //
     // str_replace() with two arrays walks the pairs one after another over the
@@ -3957,12 +3963,7 @@ function get_absolute_time($properties)
     // strtr() with one map takes the longest key that fits at each position and
     // never looks at what it has written, which is exactly the rule a name
     // table needs.
-    $names = array_combine($search, $replace);
-    // 'May' is in both halves of the table; a short date ('M') takes the
-    // short name, a long one ('F') the long name.
-    if ($size != 'long') {
-        $names = array_merge($names, pg_short_month_names());
-    }
+    $names = pg_date_names($size == 'long');
     $absolute_time = strtr($absolute_time, $names);
 
     // The long date and time: the translated date, then the time, joined in
@@ -4787,7 +4788,7 @@ function pg_fields_script_tags()
 
     return '<link rel="stylesheet" href="' . $path . '/assets/css/pg_datetime.css?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/css/pg_datetime.css') . '">'
         . '<script src="' . $path . '/assets/js/pg_datetime.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_datetime.js') . '" data-pg-calendar-src="' . $path . '/assets/lib/vanilla-calendar-pro/index.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/lib/vanilla-calendar-pro/index.js') . '" data-pg-calendar="' . h(json_encode(pg_calendar_settings())) . '"></script>'
-        . '<script src="' . $path . '/assets/js/pg_fields.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_fields.js') . '" data-pg-remove-label="' . h(lang('Remove')) . '" data-pg-search-label="' . h(lang('Search')) . '" data-pg-no-results-label="' . h(lang('No results found')) . '" data-pg-searching-label="' . h(lang('Searching…')) . '" data-pg-type-label="' . h(lang('Type to search...')) . '" data-pg-locale-label="' . h(lang(array('info' => ''))) . '"></script>';
+        . '<script src="' . $path . '/assets/js/pg_fields.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_fields.js') . '" data-pg-remove-label="' . h(lang('Remove')) . '" data-pg-search-label="' . h(lang('Search')) . '" data-pg-no-results-label="' . h(lang('No results found')) . '" data-pg-searching-label="' . h(lang('Searching…')) . '" data-pg-type-label="' . h(lang('Type to search...')) . '" data-pg-unreadable-label="' . h(lang(array('string' => 'This could not be read. Write it like this: {var:1}', 'vars' => '{example}'))) . '" data-pg-locale-label="' . h(lang(array('info' => ''))) . '"></script>';
 }
 
 

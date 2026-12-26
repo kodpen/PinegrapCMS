@@ -956,7 +956,7 @@ function ws_mail_settings_post($viewer, $action, $liveform, $input = null, $file
             return;
         }
 
-        $liveform->add_notice(lang(array('string' => 'Connected: {var:1} e-mails in {var:2}.', 'vars' => array(pg_format_number($result['exists'], 0), h((string) $box['folder'])))));
+        $liveform->add_notice(lang(array('string' => 'Connected: {var:1} e-mail{suffix:1} in {var:2}.', 'vars' => array(pg_format_number($result['exists'], 0), h((string) $box['folder'])), 'suffix' => ((int) $result['exists'] === 1) ? '' : 's')));
 
         if ($filled) {
             $liveform->add_notice(lang(array('string' => 'The checking server was set to {var:1}, the name the newest e-mail was checked under.', 'vars' => $result['auth_server'])));

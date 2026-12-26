@@ -760,6 +760,8 @@ function ws_canvas_photo_unsplash_track($record, $key)
  */
 function ws_canvas_photo_checked($bytes)
 {
+    pg_picture_load();
+
     $type = pg_image_editor_design_picture_type($bytes);
     $size = ($type === '') ? false : @getimagesizefromstring($bytes);
 
@@ -880,6 +882,8 @@ function ws_canvas_photo_keep($record, $folder, $user, &$error = '')
     if (($picture === null) || ((int) $folder <= 0)) {
         return null;
     }
+
+    pg_picture_load();
 
     $file = pg_image_editor_keep_picture($picture[0], $picture[1], (int) $folder, $user, ws_canvas_photo_file_stem($record['title'], $record['sourceName'] ?? 'Openverse'));
 

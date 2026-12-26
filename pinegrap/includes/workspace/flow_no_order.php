@@ -243,7 +243,7 @@ function ws_flow_no_order_outputs()
  */
 function ws_flow_no_order_said($config)
 {
-    return lang(array('string' => 'A customer has not ordered for {var:1} days', 'vars' => (int) ($config['days'] ?? WS_FLOW_NO_ORDER_DAYS)));
+    return lang(array('string' => 'A customer has not ordered for {var:1} day{suffix:1}', 'vars' => (int) ($config['days'] ?? WS_FLOW_NO_ORDER_DAYS), 'suffix' => ((int) ($config['days'] ?? WS_FLOW_NO_ORDER_DAYS) === 1) ? '' : 's'));
 }
 
 /**
@@ -316,7 +316,7 @@ function ws_flow_no_order_scan($viewer, $flow, $version, $trigger, $fill)
         }
     }
 
-    return array('ok' => true, 'text' => lang(array('string' => 'flow “{var:1}” started for {var:2} customers', 'vars' => array($flow['name'], $started))), 'message_id' => 0, 'run_id' => 0);
+    return array('ok' => true, 'text' => lang(array('string' => 'flow “{var:1}” started for {var:2} customer{suffix:2}', 'vars' => array($flow['name'], $started), 'suffix' => array('', ((int) $started === 1) ? '' : 's'))), 'message_id' => 0, 'run_id' => 0);
 }
 
 /**

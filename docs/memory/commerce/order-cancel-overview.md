@@ -10,6 +10,7 @@ description: Start file for the order-cancel-* files: the one cancel path, what 
 
 ## What does each step do, and what does a restore give again?
 - The gift cards it issued, those that paid it: `order-cancel-gift-cards.md`; their waiting e-mail: `order-cancel-gift-card-email.md`.
+- The one-use key code it used: `order-cancel-key-code.md`.
 - Reward points, taken and given back by the record on the order: `order-cancel-points.md`.
 - Affiliate commissions and commission profiles: `order-cancel-commissions.md`.
 - Private folder access: `order-cancel-folder-access.md`. Membership days: `order-cancel-membership-days.md`. A refunded return takes both back for its units.

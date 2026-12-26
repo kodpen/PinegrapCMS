@@ -175,15 +175,48 @@ function pg_contact_list_groups($user)
  * The join starts at the memberships: read from the contacts, 300,000
  * memberships took over twice as long.
  *
+ * With $whole_site the memberships are counted from their index and those
+ * whose contact is gone are taken off, looked for in the whole table once: a
+ * third to a half faster than the join when the groups hold most of the
+ * site's memberships, slower when they hold few of them. The derived table's
+ * LIMIT keeps the server from grouping while it looks, which costs the gain.
+ *
  * @param array $group_ids
+ * @param bool  $whole_site whether these are all the groups of the site
  * @return array group id => int, 0 for a group without contacts
  */
-function pg_contact_group_counts(array $group_ids)
+function pg_contact_group_counts(array $group_ids, $whole_site = false)
 {
     $counts = array_fill_keys(array_map('intval', $group_ids), 0);
 
     if (!$counts) {
         return array();
+    }
+
+    if ($whole_site) {
+        $rows = db_items("SELECT contact_group_id, COUNT(*) AS contacts FROM contacts_contact_groups_xref GROUP BY contact_group_id");
+        $gone = db_items("SELECT contact_group_id, COUNT(*) AS contacts
+            FROM (
+                SELECT contact_group_id
+                FROM contacts_contact_groups_xref
+                WHERE contact_id NOT IN (SELECT id FROM contacts)
+                LIMIT 1000000000
+            ) AS gone
+            GROUP BY contact_group_id");
+
+        foreach (array(1 => $rows, -1 => $gone) as $sign => $group_rows) {
+            foreach ($group_rows as $row) {
+                $group_id = (int) $row['contact_group_id'];
+
+                if (isset($counts[$group_id])) {
+                    // A contact deleted between the two reads is taken off
+                    // once more than it was counted.
+                    $counts[$group_id] = max(0, $counts[$group_id] + $sign * (int) $row['contacts']);
+                }
+            }
+        }
+
+        return $counts;
     }
 
     $rows = db_items("SELECT contacts_contact_groups_xref.contact_group_id, COUNT(contacts.id) AS contacts
@@ -899,7 +932,9 @@ function pg_contact_list_filter($user, $filter, $groups, $whole = false)
             if ($value !== '') {
                 $box_where = in_array($box, array('business_phone', 'home_phone', 'mobile_phone'), true)
                     ? pg_phone_search_where('contacts.' . $box, $value)
-                    : pg_list_search_where(array($value), array('contacts.' . $box));
+                    : pg_list_search_where(array($value), array(in_array($box, array('first_name', 'last_name', 'nickname', 'company'), true)
+                        ? pg_name_search_column('contacts.' . $box)
+                        : 'contacts.' . $box));
                 $conditions[] = $box_where['sql'];
                 $params = array_merge($params, $box_where['params']);
                 $few = true;
@@ -1123,13 +1158,13 @@ function pg_contact_list_search_columns($filter, $shows_groups, $groups)
 {
     // The users whose name has the word are read once, as a set: joined, the
     // list had to be grouped again and each contact looked up two users.
-    $columns = array('contacts.first_name', 'contacts.last_name', 'contacts.company',
-        array('expr' => 'search_editor.user_username', 'in' => 'contacts.user IN (SELECT search_editor.user_id FROM user AS search_editor WHERE (search_editor.user_id > 0)'));
+    $columns = array_merge(pg_name_search_columns(array('contacts.first_name', 'contacts.last_name', 'contacts.company')), array(
+        pg_name_search_column('search_editor.user_username', 'contacts.user IN (SELECT search_editor.user_id FROM user AS search_editor WHERE (search_editor.user_id > 0)')));
     $prefix = pg_contact_list_address_prefix($filter);
 
     if ($prefix === '') {
         $columns = array_merge($columns, array('contacts.email_address', 'contacts.business_phone', 'contacts.home_phone', 'contacts.mobile_phone',
-            array('expr' => 'search_account.user_username', 'in' => 'contacts.id IN (SELECT search_account.user_contact FROM user AS search_account WHERE (search_account.user_contact > 0)')));
+            pg_name_search_column('search_account.user_username', 'contacts.id IN (SELECT search_account.user_contact FROM user AS search_account WHERE (search_account.user_contact > 0)')));
 
         foreach (array('business_phone', 'home_phone', 'mobile_phone') as $column) {
             $columns[] = pg_phone_search_column('contacts.' . $column);
@@ -1701,6 +1736,7 @@ function pg_contact_list_kept_source($user, $filter)
 
     return pg_list_table_source(array(
         'list' => 'view_contacts',
+        'records' => 'contact',
         'columns' => pg_contact_list_editable_columns(pg_contact_list_columns($filter, $shows_groups, $scores), $quick_edit),
         // One scores row a contact at most (its key), so the join adds no row.
         // The hot view joins the scores itself (pg_contact_list_view()).

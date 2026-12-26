@@ -231,23 +231,16 @@ function pg_contact_form_new_opt_in_field($answer)
 
 /**
  * Whether the address of a contact about to be created refused marketing
- * e-mail before: a contact on file opted out of it, or its last recorded
- * answer is a refusal, also one whose contact is gone. Ask it before the
- * INSERT.
+ * e-mail before (pg_marketing_address_refused()). Ask it before the INSERT.
  *
  * @param string $email_address
  * @return bool
  */
 function pg_contact_form_address_refused($email_address)
 {
-    if ((string) $email_address === '') {
-        return false;
-    }
-
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketing_refusal.php');
 
-    return ((int) db_value("SELECT COUNT(*) FROM contacts WHERE (" . pg_email_address_sql('email_address', $email_address) . ") AND " . pg_contact_refused_sql()) > 0)
-        || pg_marketing_refused_before($email_address, 'email', false);
+    return pg_marketing_address_refused($email_address);
 }
 
 /**
@@ -1359,8 +1352,7 @@ function pg_contact_form_more_card($values)
  */
 function pg_contact_form_groups($user)
 {
-    $open = ($user['role'] < 3) ? null : array_flip(array_map('intval', (array) db_values(
-        "SELECT contact_group_id FROM users_contact_groups_xref WHERE user_id = '" . (int) $user['id'] . "'")));
+    $open = ($user['role'] < 3) ? null : pg_contact_group_rights_of($user['id']);
 
     $contact_groups = array();
 

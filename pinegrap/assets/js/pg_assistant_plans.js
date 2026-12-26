@@ -4,11 +4,12 @@
  * The switch "Read my plans" of a person's own talk with Pinegrap AI
  * (window.pgAssistantPlans.attach(), called by pgAssistantTalk.mount()
  * where the talk's data carries `plans`): a checked item with its help line
- * in the head menu of the panel's Assistant column (.pg-assistant-more) and
- * of the talk in the Workspace (.ws-head-assistant), and, while it is on,
- * the pill "Reading my plans" with Stop in the Context row of every place
+ * in the head menu of the panel's Assistant column (.pg-assistant-more),
+ * and, while it is on, the pill "Reading my plans" with Stop in the Context row of every place
  * that draws the talk. mount() calls detach() before it draws a talk into a
- * holder again, so the talk before it leaves nothing there.
+ * holder again, so the talk before it leaves nothing there. The Page Design
+ * Studio's tab (designer_ai.js) names its own places: the switch under
+ * Context and the pill below it.
  *
  * Off until the person turns it on; the session keeps it (api.php
  * assistant_talk_plans, includes/workspace/ai_own_plans.php), so nothing is
@@ -22,6 +23,11 @@
  */
 (function () {
     "use strict";
+
+    // Two bundles of one page may carry this file: one switch, one channel.
+    if (window.pgAssistantPlans) {
+        return;
+    }
 
     // The talks drawn on this page; one taken off the page is dropped.
     var views = [];
@@ -68,15 +74,6 @@
         return node;
     }
 
-    // The head's menu: the column's inside the holder, the Workspace's
-    // before it; null where the talk has none (the canvas's tab).
-    function menuOf(opts) {
-        var head = (opts.place === "workspace") && opts.holder.parentNode
-            ? opts.holder.parentNode.querySelector(".ws-head-assistant") : null;
-
-        return head ? head.querySelector(".menu") : opts.holder.querySelector(".pg-assistant-more .menu");
-    }
-
     // The Context row, or one of the pill's own where the talk draws none.
     function rowOf(holder) {
         var row = holder.querySelector(".pg-assistant-context");
@@ -91,56 +88,32 @@
         return row;
     }
 
-    // opts: holder, place, plans (on, label, help, reading, stop), send.
+    // opts: holder, plans (on, label, help, reading, stop), send. The head's
+    // menu is the column's; the canvas's tab has none. A holder that is no
+    // column gives its places: menu (the switch), row (the pill) and field, and post,
+    // a Promise of the answer's data, for send.
     function attach(opts) {
         var words = opts.plans;
         var on = !!words.on;
-        var menu = menuOf(opts);
+        var menu = opts.menu || opts.holder.querySelector(".pg-assistant-more .menu");
         var item = null;
         var pill = null;
 
         if (menu) {
             item = el("button", "menu-item");
             item.type = "button";
-            item.setAttribute("role", "menuitemcheckbox");
+            item.setAttribute("role", opts.menu ? "switch" : "menuitemcheckbox");
             item.setAttribute("data-pg-assistant-plans", "");
             var content = el("span", "menu-item-content pg-assistant-plans-text");
             content.appendChild(el("span", "", words.label));
             content.appendChild(el("span", "menu-item-description", words.help));
-            // The Workspace's menu names each row with an icon, the column's
-            // with words alone.
-            if (menu.tagName === "UL") {
-                item.appendChild(icon("bi-calendar-check align-self-start me-1"));
-            }
             item.appendChild(content);
             item.appendChild(icon("bi-check-lg menu-item-check"));
             item.addEventListener("click", function () {
                 turn(!on);
             });
 
-            if (menu.tagName === "UL") {
-                var line = el("li");
-                line.setAttribute("role", "none");
-                line.appendChild(item);
-                menu.appendChild(line);
-            } else {
-                menu.appendChild(item);
-            }
-
-            // Before the first line the Workspace's menu held nothing to
-            // press: it opens for the switch, New conversation still not.
-            var toggle = menu.parentNode.querySelector("[data-bs-toggle=menu]");
-            if (toggle && toggle.disabled) {
-                Array.prototype.forEach.call(menu.querySelectorAll(".menu-item"), function (other) {
-                    other.disabled = (other !== item);
-                    if (other !== item) {
-                        // Its link colour would hide that it is disabled.
-                        other.classList.add("disabled");
-                        other.classList.remove("pg-link-body-emphasis");
-                    }
-                });
-                toggle.disabled = false;
-            }
+            menu.appendChild(item);
         }
 
         function draw() {
@@ -163,14 +136,14 @@
                 return;
             }
 
-            var box = rowOf(opts.holder);
+            var box = opts.row || rowOf(opts.holder);
             pill = el("div", "pg-assistant-reading-plans");
             pill.appendChild(el("span", "pg-pill pg-tone-teal", words.reading));
             var stop = el("button", "pg-button pg-button-quiet pg-button-sm no-popover", words.stop);
             stop.type = "button";
             stop.setAttribute("aria-label", words.stop + ": " + words.reading);
             stop.addEventListener("click", function () {
-                var field = opts.holder.querySelector(".pg-assistant-foot textarea");
+                var field = opts.field || opts.holder.querySelector(".pg-assistant-foot textarea");
 
                 turn(false);
                 if (field) {
@@ -188,8 +161,10 @@
             var before = on;
 
             show(asked);
-            opts.send({action: "assistant_talk_plans", on: asked ? 1 : 0}).done(function (answer) {
-                var kept = (answer && answer.status === "success" && answer.data) ? !!answer.data.on : before;
+            var request = {action: "assistant_talk_plans", on: asked ? 1 : 0};
+
+            function came(data) {
+                var kept = data ? !!data.on : before;
 
                 // A later press has its own answer coming.
                 if (on === asked) {
@@ -198,11 +173,21 @@
                         tabs.postMessage({on: kept});
                     }
                 }
-            }).fail(function () {
+            }
+
+            function lost() {
                 if (on === asked) {
                     show(before);
                 }
-            });
+            }
+
+            if (opts.post) {
+                opts.post(request).then(came, lost);
+                return;
+            }
+            opts.send(request).done(function (answer) {
+                came((answer && answer.status === "success") ? answer.data : null);
+            }).fail(lost);
         }
 
         // The newest talk drawn into a holder is its one (detach()).

@@ -98,31 +98,6 @@ function pg_sw_type_labels()
     );
 }
 
-/**
- * The kind of a system widget, as the panel, the palette, a template's
- * starter and the census name it: its regionType, except a comments widget
- * in the recent mode ('mode' => 'recent'), which is 'comments_recent'. The
- * row still stores regionType 'comments', and _expand_system_widgets()
- * dispatches on that. '' for a config without a kind. Pure.
- *
- * The editor's twin is _swKindOf() in assets/js/style_designer.js.
- *
- * @param mixed $cfg system_region_config, decoded
- * @return string
- */
-function pg_sw_widget_kind($cfg)
-{
-    if (!is_array($cfg) || !isset($cfg['regionType']) || !is_string($cfg['regionType'])) {
-        return '';
-    }
-
-    if (($cfg['regionType'] === 'comments') && isset($cfg['mode']) && ($cfg['mode'] === 'recent')) {
-        return 'comments_recent';
-    }
-
-    return $cfg['regionType'];
-}
-
 // ============================================================================
 // Standard (system) fields of a submitted form
 //
@@ -150,7 +125,6 @@ function pg_sw_standard_fields()
     $joins = array(
         'submitter'                     => array('submitter'),
         'last_modifier'                 => array('last_modifier'),
-        'number_of_views'               => array('submitted_form_info'),
         'number_of_comments'            => array('submitted_form_info'),
         'comment_attachments'           => array('submitted_form_info'),
         'newest_comment_name'           => array('submitted_form_info', 'newest_comment', 'newest_comment_submitter'),
@@ -378,6 +352,12 @@ function pg_sw_standard_sql($tokens, $detail_page_id, $skip = array())
         }
     }
 
+    // The number of comments also needs the other pages the record has some
+    // on (pg_sw_record_comment_counts()).
+    if (isset($tokens['number_of_comments']) && !in_array('number_of_comments', $skip, true)) {
+        $select[] = pg_comment_elsewhere_sql($detail_page_id) . " AS pg_elsewhere";
+    }
+
     $join = '';
     if (isset($needed['submitter'])) {
         $join .= " LEFT JOIN user AS submitter ON forms.user_id = submitter.user_id";
@@ -404,6 +384,16 @@ function pg_sw_standard_sql($tokens, $detail_page_id, $skip = array())
         'select' => $select ? ",\n" . implode(",\n", $select) : '',
         'join'   => $join,
     );
+}
+
+// The record rows with the number of comments this visitor sees of each: the
+// page's stored counter, or, for a record with comments on pages it left,
+// those counted with them (includes/fn/comment_record_threads.php).
+function pg_sw_record_comment_counts($rows, $page_id, $custom_form_page_id)
+{
+    if (!is_array($rows) || implode('', array_column($rows, 'pg_elsewhere')) === '') return $rows;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_record_threads.php');
+    return pg_comment_record_counts($rows, $page_id, $custom_form_page_id, pg_comment_own_session());
 }
 
 // The badge the classic form list view appends after a person's name.
@@ -695,36 +685,6 @@ function pg_sw_address_runs_script($html)
     return (bool)preg_match('/^(?:javascript|vbscript|livescript|data):/', $raw);
 }
 
-// Make one loop row's element ids its own.
-//
-// A loop template is the same markup repeated, so every row carries the same
-// id — and an accordion, tab or collapse in row two then targets row one.
-// Suffixing with the widget and the record keeps two instances of the same
-// widget on one page apart as well.
-//
-// Every attribute that points at an id moves with it, or the pairing breaks
-// rather than being preserved: `for` loses its control, `data-bs-parent`
-// leaves an accordion closing a panel in a different row, and `aria-controls`
-// leaves a screen reader describing the wrong one. The renderers used to
-// disagree about which of these they rewrote — that is the bug this exists to
-// end, not the suffix itself.
-// The format a date takes when the design gives none. The software writes
-// dates as the classic screens do, in the order the site reads them
-// (DATE_FORMAT); a language file changes the shape by translating these
-// PHP date() formats (tr.json: "j/n/Y" → "d.m.Y"). The time beside a day is
-// on the site's clock; $time_format (TIME_FORMAT when null) is
-// pg_time_format_code()'s. '' for anything that is not a date.
-function pg_sw_default_date_format($type, $time_format = null)
-{
-    if (!in_array($type, array('date', 'date and time'), true)) return '';
-    // A page served in another language writes dates that language's way,
-    // with a 24-hour clock.
-    $locale = function_exists('pg_tr_locale') ? pg_tr_locale('date') : '';
-    if ($locale !== '') return ($type === 'date') ? $locale : $locale . ' H:i';
-    $day = (defined('DATE_FORMAT') && DATE_FORMAT == 'month_day') ? lang('n/j/Y') : lang('j/n/Y');
-    return ($type === 'date') ? $day : $day . ' ' . pg_time_format_code($time_format);
-}
-
 // An element marked pg-hide-if-empty is dropped when it came out empty, so
 // a record that left a field blank shows no bare label and no empty box. A
 // "label: value" row (the form starters mark each field row so) is judged by
@@ -950,6 +910,19 @@ function pg_sw_state_message_html($message, $parent_tag, $class, $cells = 1)
     }
 }
 
+// Make one loop row's element ids its own.
+//
+// A loop template is the same markup repeated, so every row carries the same
+// id — and an accordion, tab or collapse in row two then targets row one.
+// Suffixing with the widget and the record keeps two instances of the same
+// widget on one page apart as well.
+//
+// Every attribute that points at an id moves with it, or the pairing breaks
+// rather than being preserved: `for` loses its control, `data-bs-parent`
+// leaves an accordion closing a panel in a different row, and `aria-controls`
+// leaves a screen reader describing the wrong one. The renderers used to
+// disagree about which of these they rewrote — that is the bug this exists to
+// end, not the suffix itself.
 function pg_sw_uniquify_row_ids($html, $widget_id, $row_id)
 {
     if (!is_string($html) || $html === '') return $html;
@@ -1414,15 +1387,16 @@ function pg_sw_counter_order_sql($field, $direction, $detail_page_id, $recent_da
              . " WHERE pg_ord_i.submitted_form_id = forms.id AND pg_ord_i.page_id = '$page'), 0)) $dir";
     }
 
+    // A record's views are those on every page of the form, as they are shown.
     if ($field === 'recent_views' && $stats_ready) {
         $back = pg_sw_recent_views_days($recent_days) - 1;
         return "IFNULL((SELECT SUM(pg_ord_s.views) FROM submitted_form_view_stats pg_ord_s"
-             . " WHERE pg_ord_s.submitted_form_id = forms.id AND pg_ord_s.page_id = '$page'"
+             . " WHERE pg_ord_s.submitted_form_id = forms.id"
              . " AND pg_ord_s.view_date >= DATE_SUB(CURDATE(), INTERVAL $back DAY)), 0) $dir";
     }
 
-    $column = ($field === 'number_of_comments') ? 'number_of_comments' : 'number_of_views';
-    return "IFNULL((SELECT MAX(pg_ord_i.$column) FROM submitted_form_info pg_ord_i"
+    if ($field !== 'number_of_comments') return "IFNULL(" . pg_record_views_sql() . ", 0) $dir";
+    return "IFNULL((SELECT MAX(pg_ord_i.number_of_comments) FROM submitted_form_info pg_ord_i"
          . " WHERE pg_ord_i.submitted_form_id = forms.id AND pg_ord_i.page_id = '$page'), 0) $dir";
 }
 
@@ -2302,6 +2276,25 @@ function pg_sw_form_list_one_per_submitter_sql($cfg)
 }
 
 /**
+ * The condition that leaves out of a list the records of cancelled orders
+ * and of tickets given back (includes/fn/order_made_state.php), so a list of
+ * attendees names nobody who does not come. The list's "Cancelled and given
+ * back tickets" setting (cancelled_tickets) keeps them.
+ *
+ * @param array $cfg                 the widget's system_region_config
+ * @param int   $custom_form_page_id the list's form
+ * @return string An " AND (...)" fragment over the unaliased forms table, or
+ *                '' when nothing is left out.
+ */
+function pg_sw_form_list_attendees_sql($cfg, $custom_form_page_id)
+{
+    if (!empty($cfg['cancelled_tickets']) || ((int)$custom_form_page_id <= 0)) return '';
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+    return pg_order_made_attendees_sql(array((int)$custom_form_page_id));
+}
+
+/**
  * The Reference field a list is sorted by, for the visitor of this request:
  * pg_sw_list_search_visitor_references() of one field.
  *
@@ -2717,6 +2710,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     // The submitter's older records leave the list before anything else
     // counts them; the address check below reads the same rows.
     $filter_where .= pg_sw_form_list_one_per_submitter_sql($cfg);
+    $filter_where .= pg_sw_form_list_attendees_sql($cfg, $custom_form_page_id);
     // The value from the address, printed only once records match it
     // exactly, so the page never repeats text that names nothing in the
     // data.
@@ -2979,6 +2973,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
          LIMIT $page_limit OFFSET $offset"
     );
     if (!$forms) return $stitch($empty_html, '');
+    $forms = pg_sw_record_comment_counts($forms, $detail_page_id, $custom_form_page_id);
     // The records shown, in their order, for the page's ItemList
     // (get_page_content.php).
     pg_jsonld_list_shown($widget_id, array(
@@ -3181,19 +3176,6 @@ function pg_sw_submitted_form_visible($form, $access_control, $detail_page_id = 
            AND item_type = 'submitted_form'") > 0;
 }
 
-// The filters a form_item_view widget holds its record to: the list widget's
-// `filters` shape (pg_sw_form_list_filter_sql()). An empty list means every
-// record of the form may be shown, under the access setting alone.
-function pg_sw_record_view_filters($cfg)
-{
-    if (!is_array($cfg) || !isset($cfg['filters']) || !is_array($cfg['filters'])) return array();
-    $out = array();
-    foreach ($cfg['filters'] as $filter) {
-        if (is_array($filter)) $out[] = $filter;
-    }
-    return $out;
-}
-
 // The filters a list's records go through when each is addressed on the
 // list's detail page: the record view's own first (they decide what the
 // page shows), then the list's. pg_sw_form_list_filter_sql() applies at
@@ -3306,7 +3288,9 @@ function pg_sw_list_record_filter_clause($custom_form_page_id, $list_cfg, $view_
 {
     $view = pg_sw_record_filter_clause($custom_form_page_id, pg_sw_record_view_filters($view_cfg), 0, true);
     if ($view['closed']) return $view;
-    return pg_sw_record_filter_clause($custom_form_page_id, pg_sw_merge_record_filters($list_cfg, $view_cfg), $detail_page_id, false, $request);
+    $clause = pg_sw_record_filter_clause($custom_form_page_id, pg_sw_merge_record_filters($list_cfg, $view_cfg), $detail_page_id, false, $request);
+    $clause['where'] .= pg_sw_form_list_attendees_sql($list_cfg, $custom_form_page_id);
+    return $clause;
 }
 
 // How one record of a form stands against a record view's filters: 'pass',
@@ -3530,7 +3514,9 @@ function pg_sw_record_staff_preview_panel_button($url)
  * Returns null when the page carries no such widget, otherwise
  * array('custom_form_page_id', 'access_control', 'form' => row or null,
  * 'visible' => bool, 'staff_preview' => bool). The row carries id, page_id, reference_code, user_id,
- * form_editor_user_id, form_editor_username and form_editor_email_address.
+ * form_editor_user_id, form_editor_username, form_editor_email_address and
+ * elsewhere (the other pages with comments on the record,
+ * pg_comment_elsewhere_sql()).
  */
 function pg_sw_record_comment_context($page_id, $form_id = 0, $email = false)
 {
@@ -3566,7 +3552,8 @@ function pg_sw_record_comment_context($page_id, $form_id = 0, $email = false)
     if ($custom_form_page_id > 0 && $where !== '') {
         $form = db_item(
             "SELECT forms.id, forms.page_id, forms.reference_code, forms.address_name, forms.user_id, forms.form_editor_user_id,
-                    user.user_username AS form_editor_username, user.user_email AS form_editor_email_address
+                    user.user_username AS form_editor_username, user.user_email AS form_editor_email_address,
+                    " . pg_comment_elsewhere_sql($page_id) . " AS elsewhere
              FROM forms
              LEFT JOIN user ON forms.form_editor_user_id = user.user_id
              WHERE forms.page_id = '" . $custom_form_page_id . "' AND " . $where . "
@@ -4601,6 +4588,9 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
         $allowed = true;
     }
     $found_and_allowed = ($form_row && $allowed);
+    if ($found_and_allowed && $email_record_id === 0) {
+        $form_row = pg_sw_record_comment_counts(array($form_row), _pg_sw_current_page_id(), $custom_form_page_id)[0];
+    }
 
     // With pretty URLs on, the segment names the record (the router turned
     // it into ?r=): the page does not answer 404 for it as an unread one.
@@ -4702,6 +4692,7 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
                 form_data.data,
                 form_data.name      AS data_name,
                 form_data.file_id   AS data_file_id,
+                form_data.form_field_id AS field_id,
                 form_fields.name    AS field_name,
                 form_fields.label   AS field_label,
                 form_fields.type    AS field_type,
@@ -4727,6 +4718,11 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
         // Preview drawn for a signed-in visitor.
         if (pg_preview_as_viewer()['signed_in'] && pg_preview_as_viewer()['preview']) {
             $data_rows = pg_preview_as_mask_rows((array)$data_rows);
+        }
+        // An e-mail prints a chosen option's text where a reader reads it.
+        if ($email_record_id > 0) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_mail_options.php');
+            $data_rows = pg_form_mail_option_rows($data_rows, $custom_form_page_id);
         }
         // The rows of the lists inside the record, drawn by the finish pass;
         // the record is this page's own words ('own').
@@ -4755,6 +4751,8 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
         // its own for a button's href; the password token, which older
         // designs print as text, carries a sentence with that link
         // (pg_cf_new_account_password_note()).
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_opening.php');
+        $form_row = pg_account_opening_record_shown($form_row);
         $new_account_email = pg_cf_new_account_email((int)$form_row['id']);
         $new_account_link  = ($new_account_email !== '') ? pg_cf_new_account_link((int)$form_row['id']) : '';
         $new_account_note  = ($new_account_email !== '')
@@ -4794,7 +4792,16 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
         $extra += array_map('h', $_fiv_entity);
         // The record is the page's record (page_facts.php), with its public
         // fields by name for the elements outside the widget.
-        pg_page_record_publish('form_record', $_fiv_entity + pg_sw_entity_field_values($data_rows, $custom), $data_rows);
+        $record_values = $_fiv_entity + pg_sw_entity_field_values($data_rows, $custom);
+        if ($email_record_id > 0) {
+            $texts = pg_form_mail_option_values($data_rows, $email_record_id, $custom, array_diff_key(array_intersect_key(pg_sw_standard_fields(), $form_row),
+                array_filter(array_flip(array_keys($custom)), 'pg_sw_form_field_wins', ARRAY_FILTER_USE_KEY)) + $extra);
+            $custom += $texts['custom'];
+            $record_values += $texts['fields'];
+            $loop_template = pg_form_mail_option_tokens($loop_template, $texts['names']);
+            $static_html   = pg_form_mail_option_tokens($static_html, $texts['names']);
+        }
+        pg_page_record_publish('form_record', $record_values, $data_rows);
 
         // Optional label tokens: {field}__label beside the value, when toggled on.
         if ($show_field_labels && is_array($data_rows)) {
@@ -4857,6 +4864,9 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
     if ($found_and_allowed && pg_cf_new_account_link_mailed((int)$form_row['id'])
         && strpos($loop_template . $static_html, '^^__new_account_password^^') === false) {
         $rendered = '<div class="alert alert-info pg-form-told" role="status">' . $extra['__new_account_password'] . '</div>' . $rendered; /* @pg-site-output */
+    }
+    if ($found_and_allowed) {
+        $rendered = pg_account_opening_alert(pg_account_opening_form_told((int)$form_row['id'])) . $rendered;
     }
     if ($static === '') return _pg_sw_resolve_visibility($rendered, $flags);
     return _pg_sw_resolve_visibility(str_replace('<!--pg-loop-slot-->', $rendered, $static), $flags);
@@ -5173,7 +5183,7 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
     // the list lands in its section.
     $viewer    = pg_preview_as_viewer();
     $logged_in = $viewer['signed_in'];
-    $extras    = _pg_my_account_extras($logged_in, $cfg);
+    $extras    = _pg_my_account_extras($logged_in, $cfg, $tree_decoded);
     _pg_member_drop_empty_links($tree_decoded, $extras['links']);
     if ($extras['requests_note'] !== '') pg_support_request_account_unlink($tree_decoded, $extras['requests_note'], $extras['requests_confirm']);
     foreach (array('orders' => 'order_history', 'subscriptions' => 'subscriptions', 'tickets' => 'tickets') as $kind => $section) {
@@ -6273,183 +6283,6 @@ function _render_system_widget_forgot_password($tree_json, $widget_id, $cfg = ar
 // Pages and the widgets placed on them
 // ============================================================================
 
-// The system widgets placed on a page, in tree order: [['id' => sid,
-// 'cfg' => system_region_config]]. Read from the page's own layout tree (the
-// style's, for a page saved before the multi-page editor), so a widget that
-// sits in the design library but not on the page does not count.
-function pg_sw_page_widgets($page_id)
-{
-    static $cache = array();
-    $page_id = (int)$page_id;
-    if ($page_id <= 0) return array();
-    if (isset($cache[$page_id])) return $cache[$page_id];
-    $cache[$page_id] = array();
-
-    $tree = json_decode((string)pg_page_tree_json($page_id), true);
-    if (!is_array($tree)) return array();
-
-    $sids = array();
-    $find = function ($n) use (&$find, &$sids) {
-        if (!is_array($n)) return;
-        if (isset($n['type']) && $n['type'] === 'shared_ref') {
-            $sid = (int)(isset($n['props']['sharedId']) ? $n['props']['sharedId'] : 0);
-            if ($sid > 0 && !in_array($sid, $sids, true)) $sids[] = $sid;
-            return;
-        }
-        if (!empty($n['children']) && is_array($n['children'])) foreach ($n['children'] as $c) $find($c);
-    };
-    $find($tree);
-    if (!$sids) return array();
-
-    $rows = db_items(
-        "SELECT id, system_region_config FROM shared_components
-         WHERE id IN (" . implode(',', array_map('intval', $sids)) . ")
-           AND system_region_config IS NOT NULL AND system_region_config != ''");
-    $by_id = array();
-    foreach ((array)$rows as $row) {
-        $cfg = json_decode((string)$row['system_region_config'], true);
-        if (is_array($cfg)) $by_id[(int)$row['id']] = $cfg;
-    }
-    $out = array();
-    foreach ($sids as $sid) {
-        if (isset($by_id[$sid])) $out[] = array('id' => $sid, 'cfg' => $by_id[$sid]);
-    }
-    return $cache[$page_id] = $out;
-}
-
-// The first widget of $type on the page — its config narrowed by $test when
-// one is given — as ['id', 'cfg'], or null.
-function pg_sw_page_widget($page_id, $type, $test = null)
-{
-    foreach (pg_sw_page_widgets($page_id) as $w) {
-        if (!isset($w['cfg']['regionType']) || $w['cfg']['regionType'] !== $type) continue;
-        if ($test !== null && !$test($w['cfg'])) continue;
-        return $w;
-    }
-    return null;
-}
-
-// Pages that carry a widget of $type ($test narrows by config):
-// [['page_id', 'page_name', 'page_title']], binned pages left out. For the
-// page pickers, and for finding a companion page (the event page of a
-// calendar, the detail page of a list) when none is configured. The page
-// trees are read once per request (pg_sw_widget_page_index()); only the
-// type's components are asked for on each call.
-function pg_sw_widget_pages($type, $test = null)
-{
-    $rows = db_page_items(
-        "SELECT id, system_region_config FROM shared_components
-         WHERE system_region_config LIKE '%\"regionType\":\"" . e($type) . "\"%'");
-    $sids = array();
-    foreach ((array)$rows as $row) {
-        $cfg = json_decode((string)$row['system_region_config'], true);
-        if (!is_array($cfg) || !isset($cfg['regionType']) || $cfg['regionType'] !== $type) continue;
-        if ($test !== null && !$test($cfg)) continue;
-        $sid = (int)$row['id'];
-        if ($sid <= 0) continue;
-        $sids[] = $sid;
-    }
-    if (!$sids) return array();
-    $index = pg_sw_widget_page_index();
-    return pg_sw_pick_widget_pages($index['pages'], $index['by_sid'], $sids);
-}
-
-// Every page that is not in the recycle bin, ordered by title then name, and
-// the shared component ids its tree names: array('pages' => rows,
-// 'by_sid' => sid => positions in 'pages'). Built once per request: the
-// sitemap asks for about twenty widget types, and a LIKE scan of every tree
-// per component took seconds on a site with many components (#4459). The
-// trees are read in chunks by page id and dropped once their ids are taken.
-function pg_sw_widget_page_index()
-{
-    static $index = null;
-    if ($index !== null) return $index;
-
-    $not_binned = pg_designer_not_binned_sql('page.page_folder');
-    $pages = db_items(
-        "SELECT page.page_id, page.page_name, page.page_title, page.page_folder, page.page_style
-         FROM page
-         INNER JOIN style ON page.page_style = style.style_id
-         WHERE 1 = 1" . $not_binned . "
-         ORDER BY page.page_title ASC, page.page_name ASC");
-    $pages = is_array($pages) ? array_values($pages) : array();
-    $position = array();
-    foreach ($pages as $i => $page) $position[(int)$page['page_id']] = $i;
-
-    $by_sid = array();
-    $after = 0;
-    do {
-        $chunk = db_items(
-            "SELECT page.page_id, " . pg_page_tree_sql_expr() . " AS tree
-             FROM page
-             INNER JOIN style ON page.page_style = style.style_id
-             WHERE page.page_id > '" . (int)$after . "'
-               AND " . pg_page_tree_sql_expr() . " LIKE '%\"sharedId\":%'" . $not_binned . "
-             ORDER BY page.page_id ASC
-             LIMIT 100");
-        $chunk = is_array($chunk) ? $chunk : array();
-        foreach ($chunk as $row) {
-            $page_id = (int)$row['page_id'];
-            $after = $page_id;
-            if (!isset($position[$page_id])) continue;
-            foreach (pg_sw_tree_shared_ids((string)$row['tree']) as $sid) {
-                $by_sid[$sid][] = $position[$page_id];
-            }
-        }
-    } while (count($chunk) === 100);
-
-    return $index = array('pages' => $pages, 'by_sid' => $by_sid);
-}
-
-// The shared component ids a layout tree's JSON names, each once, in the
-// order they first appear: "sharedId":N followed by "," or "}", case
-// ignored, matched as the column's LIKE '%"sharedId":N,%' /
-// '%"sharedId":N}%' pair did.
-function pg_sw_tree_shared_ids($json)
-{
-    $json = (string)$json;
-    if ($json === '' || !preg_match_all('/"sharedId":([1-9][0-9]*)[,}]/i', $json, $m)) return array();
-    $out = array();
-    foreach ($m[1] as $sid) $out[(int)$sid] = true;
-    return array_keys($out);
-}
-
-// The rows of $pages whose positions $by_sid lists under one of $sids, each
-// once and in the order of $pages.
-function pg_sw_pick_widget_pages(array $pages, array $by_sid, array $sids)
-{
-    $picked = array();
-    foreach ($sids as $sid) {
-        if (!isset($by_sid[$sid])) continue;
-        foreach ($by_sid[$sid] as $i) $picked[(int)$i] = true;
-    }
-    ksort($picked);
-    $out = array();
-    foreach (array_keys($picked) as $i) {
-        if (isset($pages[$i])) $out[] = $pages[$i];
-    }
-    return $out;
-}
-
-// The first of $pages (rows with 'page_folder') whose folder $can_view
-// accepts, in their order; null when there is none. With $prefer_styles
-// (design ids, best first; 0 is passed over), an accepted page of one of
-// those designs (rows with 'page_style') comes before the others. Pure.
-function pg_sw_first_viewable_page(array $pages, $can_view, array $prefer_styles = array())
-{
-    $open = array();
-    foreach ($pages as $page) {
-        if (isset($page['page_folder']) && call_user_func($can_view, (int)$page['page_folder'])) $open[] = $page;
-    }
-    foreach ($prefer_styles as $style_id) {
-        if ((int)$style_id <= 0) continue;
-        foreach ($open as $page) {
-            if (isset($page['page_style']) && (int)$page['page_style'] === (int)$style_id) return $page;
-        }
-    }
-    return $open ? $open[0] : null;
-}
-
 // The design of the site's home page - the published design - or 0. Read
 // once per request.
 function pg_sw_home_style_id()
@@ -6512,19 +6345,6 @@ function pg_sw_catalog_detail_page_name($page_id = 0)
 // editor is page_type 'standard' and got neither. These helpers give such a
 // page one feed, chosen by the widget it carries, built from the same custom
 // form, filters and detail page the widget renders with.
-
-// The custom form a form widget shows, from its config: custom_form_page_id,
-// the older form_page_id, or the source_page name. 0 when it names none.
-function pg_sw_form_widget_form_page_id($cfg)
-{
-    if (!is_array($cfg)) return 0;
-    if (!empty($cfg['custom_form_page_id'])) return (int)$cfg['custom_form_page_id'];
-    if (!empty($cfg['form_page_id'])) return (int)$cfg['form_page_id'];
-    if (!empty($cfg['source_page'])) {
-        return (int)db_value("SELECT page_id FROM page WHERE page_name = '" . e($cfg['source_page']) . "' LIMIT 1");
-    }
-    return 0;
-}
 
 // The widget a page's feed is built from: the record page (form_item_view)
 // wins over a list (form_list_view, under any of its older type names), so
@@ -9513,7 +9333,15 @@ function _render_system_widget_registration($tree_json, $widget_id, $cfg = array
 
     // Features that are off leave nothing behind.
     _pg_member_sms_box($tree, $mode);
-    if (!(defined('PASSWORD_HINT') && PASSWORD_HINT)) {
+    // While the site does not say whether an address has an account, the
+    // password is chosen after the link of the e-mail (confirm_sign_up.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_confirmation.php');
+    $after_link = pg_email_confirmation_on();
+    if ($after_link) {
+        _pg_member_drop_control($tree, 'password');
+        _pg_member_drop_control($tree, 'password_verify');
+    }
+    if ($after_link || !(defined('PASSWORD_HINT') && PASSWORD_HINT)) {
         _pg_member_drop_control($tree, 'password_hint');
     }
     $remember_ok = defined('REMEMBER_ME') && REMEMBER_ME
@@ -9532,7 +9360,7 @@ function _render_system_widget_registration($tree_json, $widget_id, $cfg = array
     $guest_form_id = 'pg-guest-form-' . $widget_id;
     $guest_button = _pg_member_guest_apply($tree, $guest_ok, $guest_form_id);
 
-    $rules_html  = (defined('STRONG_PASSWORD') && STRONG_PASSWORD && function_exists('get_strong_password_requirements'))
+    $rules_html  = (!$after_link && defined('STRONG_PASSWORD') && STRONG_PASSWORD && function_exists('get_strong_password_requirements'))
         ? '<div class="pg-password-rules small text-muted">' . get_strong_password_requirements() . '</div>' : '';
     $captcha     = (defined('CAPTCHA') && CAPTCHA && function_exists('get_captcha_fields')) ? (string)get_captcha_fields($lf) : '';
     $google_url  = function_exists('pg_google_signin_url') ? pg_google_signin_url($send_to, 'create') : '';
@@ -9584,38 +9412,6 @@ function _render_system_widget_registration($tree_json, $widget_id, $cfg = array
         '__password_rules'    => $rules_html,
         '__opt_in_label'      => h($opt_label),
     ));
-}
-
-/**
- * What the page is being drawn for, as the system widgets need to know it.
- *
- * get_page_content() sets 'email' for its whole render (true when the page is
- * the body of an e-mail), and around its widget pass adds 'page_id' and the
- * dynamic properties the sender passed with it - 'form_id' for a form's
- * confirmation or notification, 'order_id' for an order receipt, 'comment_id'
- * for a comment e-mail whose page places a comments widget (mail.php). A
- * widget on an e-mail page has no address to read ?r= or ?order_id= from, and
- * the recipient is chosen by the server, so the checks that keep a visitor to
- * their own records do not apply there. The comments widget draws only the
- * comment named, for nobody. 'page_id' is the page being drawn: a widget
- * whose data is the page's own (the comments widget's thread) reads it here,
- * never through _pg_sw_current_page_id(), which is 0 on the live home page,
- * in e-mails and in the search index, and is cached for the whole request.
- * Pass an array to set (the previous context comes back, for restoring); pass
- * nothing to read.
- *
- * @param array|null $set
- * @return array
- */
-function pg_sw_render_context($set = null)
-{
-    static $ctx = array();
-    if (is_array($set)) {
-        $old = $ctx;
-        $ctx = $set;
-        return $old;
-    }
-    return $ctx;
 }
 
 /**
@@ -10549,8 +10345,11 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // the checkout estimate stays an estimate, even after its day has passed.
     // A multi-recipient order is shipped when the first address goes out and
     // delivered when the last parcel arrives with nothing left to ship.
+    // An address announced as delivered stays so, whatever is sent on it since
+    // (pg_delivery_told()).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
     $st_dates = db_items(
-        "SELECT id, first_name, last_name, ship_date, delivery_date FROM ship_tos
+        "SELECT id, first_name, last_name, ship_date, delivery_date, " . pg_delivery_told_column() . " FROM ship_tos
          WHERE order_id = '$oid_esc'
            AND complete = 1
          ORDER BY id ASC"
@@ -10582,6 +10381,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             'name'             => trim($_d['first_name'] . ' ' . $_d['last_name']),
             'ship_date'        => (string)$_d['ship_date'],
             'delivery_date'    => (string)$_d['delivery_date'],
+            'told'             => pg_delivery_told($_d),
             'shipped_quantity' => isset($st_lines[$_st_id]) ? array_sum(array_column($st_lines[$_st_id], 'shipped_quantity')) : 0,
             'parcels'          => isset($st_parcels[$_st_id]) ? $st_parcels[$_st_id] : array(),
             'lines'            => isset($st_lines[$_st_id]) ? $st_lines[$_st_id] : array(),
@@ -10637,8 +10437,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         );
     }
     if ($shipment_steps['shipped']['ts'] > 0) {
+        $_ov_part = !$shipment_steps['shipped']['estimate'] && pg_orders_part_shipped(array($order['id']));
         $timeline_events[] = array(
-            'label'    => $shipment_steps['shipped']['estimate'] ? lang('Estimated shipping') : lang('Shipped'),
+            'label'    => $shipment_steps['shipped']['estimate'] ? lang('Estimated shipping') : ($_ov_part ? lang('Partially shipped') : lang('Shipped')),
             'ts'       => $_fmt_ts($shipment_steps['shipped']['ts'], false),
             'kind'     => 'shipped',
             'estimate' => $shipment_steps['shipped']['estimate'],
@@ -11521,7 +11322,7 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
         && isset($_GET[$form_page_id . '_confirmation'])
         && $_GET[$form_page_id . '_confirmation'] === 'true'
         && (pg_cf_confirmation_shows_message($cf_page_row['confirmation_type'] ?? '', $cf_page_row['confirmation_page_id'] ?? 0)
-            || pg_form_account_page_shut((int)($cf_page_row['confirmation_page_id'] ?? 0)))) {
+            || pg_form_account_page_shut((int)($cf_page_row['confirmation_page_id'] ?? 0), $form_page_id))) {
         $cf_done = pg_cf_confirmation_message_or_default($cf_page_row['confirmation_message'] ?? '');
         return '<div class="confirmation_message alert alert-success">' . $cf_done . pg_form_account_message_html() . '</div>';
     }
@@ -11850,6 +11651,7 @@ function _pg_sw_date_range($all_day, $start_ts, $end_ts)
 // writes it: its day in the site's order, its hours on the site's clock.
 function pg_sw_event_date_samples()
 {
+    pg_widget_load('accessibility');
     $from = strtotime('2026-09-23 10:00:00');
     $to   = strtotime('2026-09-23 12:00:00');
     return array(
@@ -12267,6 +12069,10 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_calendar_day.php');
         $day_details = pg_sw_calendar_occurrence_details($events);
     }
+    if ($needs_detail && !$daily) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+        pg_event_ticket_kinds_prime(array_column($events, 'id'));
+    }
     $rows = array();
     $row_events = array();
     $by_day = array();
@@ -12296,6 +12102,7 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
     // Sections.
     $picker = '';
     if ($default_view !== 'upcoming') {
+        pg_widget_load('calendar');
         $picker = pg_sw_calendar_picker_html($path, _pg_sw_hidden_query_inputs(array('calendar_id', 'view')), $calendars, $calendar_id, $view);
     }
     // The days the grid draws: a week, or a month padded to whole weeks. The
@@ -12349,8 +12156,11 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
 
     $loop_rendered = '';
     if ($loop_template !== '' && $static_html !== '') {
+        // No page opens an event: its name is text, as in the month grid.
+        if ($link_base === '') {
+            foreach (pg_sw_calendar_event_addresses() as $name) $loop_template = pg_sw_lists_unlink($loop_template, '^^' . $name . '^^');
+        }
         foreach ($rows as $i => $vals) {
-            if ($vals['__event_url'] === '') $vals['__event_url'] = '#';
             // A date format after the event's date formats the occurrence
             // itself, with its start time unless it lasts all day.
             $row_event = $row_events[$i];
@@ -12393,14 +12203,16 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
     return str_replace('<!--pg-loop-slot-->', $loop_rendered, $static_html);
 }
 
-// Why an event's reservations are closed, for the widget: the event's own "no
-// places left" message, its product's "out of stock" message or both. They
-// are rich text (HTML); their paragraphs go (_pg_rich_text_to_inline()), as
+// Why an event's reservations are closed, for the widget: the sale of the date
+// has closed, else the event's own "no places left" message, its product's
+// "out of stock" message or both. They are rich text (HTML); their paragraphs go (_pg_rich_text_to_inline()), as
 // a design prints them in a paragraph. Pure.
 function pg_sw_calendar_event_closed_message($event)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+    if (!empty($event['sale_closed'])) return h(pg_event_sale_closed_text());
     $messages = array();
-    if ((int)$event['limit_reservations'] === 1 && (int)$event['number_of_remaining_spots'] === 0) $messages[] = _pg_rich_text_to_inline($event['no_remaining_spots_message']);
+    if (pg_event_date_full($event)) $messages[] = _pg_rich_text_to_inline($event['no_remaining_spots_message']);
     if ((int)$event['inventory'] === 1 && (int)$event['inventory_quantity'] === 0 && (int)$event['backorder'] === 0) $messages[] = _pg_rich_text_to_inline($event['out_of_stock_message']);
     return trim(implode(' ', array_filter($messages, 'strlen')));
 }
@@ -12426,6 +12238,8 @@ function pg_sw_calendar_event_closed_message($event)
 //   has_reservation_message, has_back_url.
 function _render_system_widget_calendar_event_view($tree_json, $widget_id, $cfg = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_form.php');
     $widget_id = (int)$widget_id;
     if ($tree_json === '' || $tree_json === null) return '';
     if (!is_array($cfg)) $cfg = array();
@@ -12496,16 +12310,20 @@ function _render_system_widget_calendar_event_view($tree_json, $widget_id, $cfg 
         // Reservation — the same gates the legacy page applies.
         if ((int)$event['reservations'] === 1 && (string)$event['product_id'] !== ''
             && (int)$event['product_enabled'] === 1 && $end_ts >= time()) {
-            $has_spots = ((int)$event['limit_reservations'] === 0 || (int)$event['number_of_remaining_spots'] > 0);
+            $has_spots = empty($event['sale_closed']) && !pg_event_date_full($event);
             $in_stock  = ((int)$event['inventory'] === 0 || (int)$event['inventory_quantity'] > 0 || (int)$event['backorder'] === 1);
             if ($has_spots && $in_stock) {
+                // Several kinds of ticket: the form lists them.
+                $reserve_form = pg_event_ticket_form($event, $recurrence, pg_sw_drawn_page_id(), get_request_uri());
                 $label = ((string)$event['reserve_button_label'] !== '') ? (string)$event['reserve_button_label'] : lang('Reserve');
-                $reserve_form = pg_sw_calendar_reserve_form_html(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/reserve_calendar_event.php',
+                pg_widget_load('calendar');
+                if ($reserve_form === '') $reserve_form = pg_sw_calendar_reserve_form_html(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/reserve_calendar_event.php',
                     get_token_field(), get_request_uri(), pg_sw_drawn_page_id(), $event_id, $recurrence, $label);
             } else {
                 $values['__reservation_message'] = pg_sw_calendar_event_closed_message($event);
                 // A full date offers its waiting list in the reserve form's place.
-                $reserve_form = pg_stock_notify_event_line($event, (int)$recurrence, pg_sw_drawn_page_id(), get_request_uri());
+                $reserve_form = empty($event['sale_closed']) ? pg_event_ticket_form($event, $recurrence, pg_sw_drawn_page_id(), get_request_uri()) : '';
+                if ($reserve_form === '') $reserve_form = pg_stock_notify_event_line($event, (int)$recurrence, pg_sw_drawn_page_id(), get_request_uri());
             }
         }
     }

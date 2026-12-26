@@ -11,7 +11,7 @@
  * Pinegrap AI's key narrowed to what that person may delegate
  * (api_effective_scopes(), api_owner_scopes()), the panel rights the
  * report's screen opens to. A report out of their reach is refused in
- * words. A request asked in a channel closed to Pinegrap AI reads none.
+ * words. A request asked where whoever answers may not be asked reads none.
  *
  * Figures only: the rows that name a customer, an account or a visitor's
  * referring address are taken out of the answer (ws_report_ai_figures()).
@@ -460,8 +460,11 @@ function ws_report_ai_request_channel($row)
 }
 
 /**
- * Whether a request's channel lets a report be read: none (a note), or one
- * open to Pinegrap AI and to the model assistant that answers.
+ * Whether a request's channel lets the site be read: none (a note), or one
+ * whoever answers may be asked in (ws_ai_loop_channel_allowed()). A model
+ * assistant's own talk and a private channel its people added it to are
+ * closed to Pinegrap AI but not to it; a channel closed on purpose is
+ * closed to both (ws_model_channel_verdict()).
  *
  * @param array|null $channel
  * @return bool
@@ -472,7 +475,7 @@ function ws_report_ai_channel_passes($channel)
         return true;
     }
 
-    return ws_ai_channel_allowed($channel) && ws_ai_loop_channel_allowed($channel);
+    return ws_ai_loop_channel_allowed($channel);
 }
 
 /**
@@ -548,12 +551,77 @@ function ws_report_ai_runner_takes_viewer($runner)
 }
 
 /**
+ * The routes read_module and read_report run with their handler as it is: it
+ * reads no calling application, so there is nobody to give it. Any other
+ * route is run with its handler's row function or refused
+ * (ws_report_ai_route_for()). A new report or record kind whose handler has
+ * no row function is added here. Pure.
+ *
+ * @return string[] route ids
+ */
+function ws_report_ai_plain_routes()
+{
+    return array(
+        'erp.accounts.transactions',
+        'erp.invoices.list',
+        'erp.invoices.get',
+        'erp.invoice_recurrences.list',
+        'erp.waybills.list',
+        'erp.waybills.get',
+        'erp.quotes.list',
+        'erp.quotes.get',
+        'erp.purchase_orders.list',
+        'erp.purchase_orders.get',
+        'erp.expenses.list',
+        'erp.expenses.get',
+        'erp.expense_categories.list',
+        'erp.stock.levels',
+        'erp.stock.moves',
+        'erp.stock_plan.list',
+        'erp.stock_counts.list',
+        'erp.stock_counts.get',
+        'erp.orders.profit',
+        'erp.profitability',
+        'erp.receipts.list',
+        'erp.receipts.get',
+        'erp.cash_accounts.list',
+        'erp.cheques.list',
+        'erp.cheques.get',
+        'translations.languages.list',
+        'translations.pages.get',
+        'translations.strings.list',
+        'translations.glossary.list',
+        'translations.updates.list',
+        'translations.updates.get',
+        'reports.sales',
+        'reports.visitors',
+        'reports.traffic',
+        'reports.search',
+        'reports.top_content',
+        'reports.page_clicks',
+        'reports.pages',
+        'reports.lead_sources',
+        'reports.cart_recovery',
+        'reports.customer_value',
+        'reports.delivery',
+        'reports.vitals',
+        'seo.issues',
+        'seo.not_found',
+        'erp.reports.aging',
+        'erp.reports.vat',
+        'erp.reports.profit'
+    );
+}
+
+/**
  * A route whose handler is run with the person who asked as its owner
  * (ws_report_ai_runner()): a request of the panel has no application, and
  * none is made up for it. A Workspace row function is given the asker's
  * viewer, refused as the route refuses one who is no member, and the
- * assistant's channel gate (ws_report_ai_channel_passes()) where it reads
- * lines of several channels.
+ * assistant's channel gate (ws_ai_loop_channel_told()) where it reads
+ * lines of several channels. A handler with no row function runs as it is
+ * only when the route is one of ws_report_ai_plain_routes(), else it is
+ * refused.
  *
  * @param array $route
  * @param array $owner api_load_owner() of the asker
@@ -561,9 +629,17 @@ function ws_report_ai_runner_takes_viewer($runner)
  */
 function ws_report_ai_route_for($route, $owner)
 {
+    api_route_load($route);
+
     $runner = ws_report_ai_runner((string) $route['handler']);
 
     if ($runner === $route['handler']) {
+        if (!in_array((string) ($route['id'] ?? ''), ws_report_ai_plain_routes(), true)) {
+            $route['handler'] = function () {
+                api_fail(403, 'forbidden', 'This cannot be read for the person who asked.');
+            };
+        }
+
         return $route;
     }
 
@@ -575,7 +651,7 @@ function ws_report_ai_route_for($route, $owner)
                 api_fail(403, 'forbidden', 'The person who asked is not a member of the workspace.');
             }
 
-            call_user_func($runner, $viewer, $params, 'ws_report_ai_channel_passes');
+            call_user_func($runner, $viewer, $params, 'ws_ai_loop_channel_told');
         };
 
         return $route;

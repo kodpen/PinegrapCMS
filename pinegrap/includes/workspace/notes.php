@@ -3678,6 +3678,15 @@ function ws_note_claude_ask($viewer, $note, $text)
     // Pinegrap AI (ai.php) is asked the same way, with its own tag.
     $agent = (function_exists('ws_ai_asked') && ws_ai_schema_ready() && ws_ai_asked($text) && !ws_claude_asked($text)) ? 'ai' : 'claude';
 
+    // A model assistant is asked by its tag, where neither of the two is.
+    if (($agent === 'claude') && !ws_claude_asked($text)) {
+        $agent = ws_note_model_asked($text, ws_talk_model_rows()) ?: 'claude';
+    }
+
+    if (!ws_user_may_use_assistants((int) $viewer['id'])) {
+        return array('ok' => false, 'error' => ws_assistants_off_note(), 'request_id' => 0);
+    }
+
     if (!ws_note_claude_ready() || (($agent === 'claude') && !ws_claude_asked($text))) {
         return array('ok' => false, 'error' => lang('Invalid request.'), 'request_id' => 0);
     }
@@ -3688,6 +3697,14 @@ function ws_note_claude_ask($viewer, $note, $text)
 
     if (($agent === 'claude') && !ws_claude_ready()) {
         return array('ok' => false, 'error' => ws_plain_text($viewer, ws_claude_setup_hint()), 'request_id' => 0);
+    }
+
+    $model = (ws_talk_model_id($agent) > 0) ? ws_model_agent_row(ws_talk_model_id($agent)) : null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_setup.php');
+    $missing = $model ? ws_setup_sentence($model) : '';
+
+    if ($missing !== '') {
+        return array('ok' => false, 'error' => $missing, 'request_id' => 0);
     }
 
     $existing = (int) db_value("SELECT id FROM ws_ai_requests
@@ -3710,16 +3727,74 @@ function ws_note_claude_ask($viewer, $note, $text)
         return array('ok' => false, 'error' => lang(array('string' => 'Claude already has {var:1} requests of yours waiting. Please wait for those to be answered.', 'vars' => WS_CLAUDE_PER_PERSON)), 'request_id' => 0);
     }
 
-    // Written with its assistant in one go: a request to Pinegrap AI must
+    $refused = $model ? ws_talk_ask_refusal($agent, $waiting, false, (string) $model['name']) : '';
+
+    if ($refused !== '') {
+        return array('ok' => false, 'error' => $refused, 'request_id' => 0);
+    }
+
+    // Written with its assistant in one go: a request to another must
     // never sit in the table as Claude's, where Claude's run would take it.
     list($pv_column, $pv_value) = pg_ai_prompt_version_insert();
 
-    db("INSERT INTO ws_ai_requests (channel_id, message_id, note_id, note_text, requested_by, status, " . (($agent === 'ai') ? 'agent, ' : '') . "created_at" . $pv_column . ")
-        VALUES ('0', '0', '" . (int) $note['id'] . "', '" . e($text) . "', '" . (int) $viewer['id'] . "', 'queued', " . (($agent === 'ai') ? "'ai', " : '') . "'" . time() . "'" . $pv_value . ")");
+    db("INSERT INTO ws_ai_requests (channel_id, message_id, note_id, note_text, requested_by, status, " . (($agent !== 'claude') ? 'agent, ' : '') . "created_at" . $pv_column . ")
+        VALUES ('0', '0', '" . (int) $note['id'] . "', '" . e($text) . "', '" . (int) $viewer['id'] . "', 'queued', " . (($agent !== 'claude') ? "'" . e($agent) . "', " : '') . "'" . time() . "'" . $pv_value . ")");
 
     $request_id = (int) mysqli_insert_id(db::$con);
 
     return array('ok' => ($request_id > 0), 'error' => ($request_id > 0) ? '' : lang('Invalid request.'), 'request_id' => $request_id);
+}
+
+/**
+ * The model assistant a line of a note asks: the first whose application's
+ * tag stands in it. Pure.
+ *
+ * @param string  $text
+ * @param array[] $rows ws_talk_model_rows()
+ * @return string model:<id>, '' for none
+ */
+function ws_note_model_asked($text, $rows)
+{
+    foreach ((array) $rows as $key => $row) {
+        if (((int) $row['app_id'] > 0) && (strpos((string) $text, '<@app:' . (int) $row['app_id'] . '>') !== false)) {
+            return (string) $key;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * The model assistant whose answer a person's note got last.
+ *
+ * @param int $note_id
+ * @param int $user_id the person who asked
+ * @return string model:<id>, '' when another assistant answered
+ */
+function ws_note_answered_model($note_id, $user_id)
+{
+    $agent = (string) db_value("SELECT agent FROM ws_ai_requests
+        WHERE note_id = '" . (int) $note_id . "' AND requested_by = '" . (int) $user_id . "' AND status = 'answered' AND agent <> 'claude'
+        ORDER BY answered_at DESC, id DESC LIMIT 1");
+
+    return (ws_talk_model_id($agent) > 0) ? $agent : '';
+}
+
+/**
+ * The line an assistant's answer goes under in a note: its name. Pure but
+ * for the name.
+ *
+ * @param string $agent ws_ai_requests.agent
+ * @return string
+ */
+function ws_note_answer_heading($agent)
+{
+    if (ws_talk_model_id($agent) === 0) {
+        return ((string) $agent === 'ai') ? '**Pinegrap AI:**' : '**Claude:**';
+    }
+
+    // One line of plain words: a mark in the name would end the bold.
+    return '**' . trim(preg_replace('/[*<>\\s]+/u', ' ', ws_talk_assistant_name($agent))) . ':**';
 }
 
 /**
@@ -3728,7 +3803,7 @@ function ws_note_claude_ask($viewer, $note, $text)
  *
  * @param array $viewer
  * @param int   $note_id
- * @return array[] id, status, text, error
+ * @return array[] id, status, text, error, agent, name ('' for the two others)
  */
 function ws_note_claude_state($viewer, $note_id)
 {
@@ -3747,6 +3822,7 @@ function ws_note_claude_state($viewer, $note_id)
             'text'   => ws_plain_text($viewer, (string) $row['note_text']),
             'error'  => (string) $row['error'],
             'agent'  => (string) ($row['agent'] ?? 'claude'),
+            'name'   => (ws_talk_model_id((string) ($row['agent'] ?? '')) > 0) ? ws_talk_assistant_name((string) $row['agent']) : '',
         );
     }
 
@@ -3810,7 +3886,7 @@ function ws_note_claude_deliver($viewer, $note, $request_id)
 
     $note = ws_note($note['id']);
     $before = (string) $note['body'];
-    $heading = ((string) ($row['agent'] ?? 'claude') === 'ai') ? '**Pinegrap AI:**' : '**Claude:**';
+    $heading = ws_note_answer_heading((string) ($row['agent'] ?? 'claude'));
 
     // The note is never cut to make room: an answer longer than what the
     // note has left is shortened instead, and when nothing fits the request
@@ -4210,7 +4286,7 @@ function ws_notes_js_strings()
         'notes_created'         => ws_js_template('Created {var:1}', 1),
         'notes_versions'        => lang('Earlier versions'),
         'notes_versions_none'   => lang('No earlier version yet. The note is kept as it was when it is changed after a pause, when somebody else changes it, or when much of it is removed.'),
-        'notes_version_size'    => ws_js_template('{var:1} characters', 1),
+        'notes_version_size'    => ws_js_template('{var:1} character{suffix:1}', 1),
         'notes_version_pick'    => lang('Pick a version to see it here.'),
         'notes_version_restore' => lang('Put this version back'),
         'notes_version_restored' => lang('The version is back in the note. What it replaced is among the earlier versions.'),
@@ -4242,7 +4318,7 @@ function ws_notes_js_strings()
         // A channel's own notes: the card's foot and the Notes tab.
         'cn_written_by'         => ws_js_template('Written by {var:1}', 1),
         'cn_tab'                => lang('Notes'),
-        'cn_tab_count'          => ws_js_template('{var:1} notes', 1),
+        'cn_tab_count'          => ws_js_template('{var:1} note{suffix:1}', 1),
         'cn_search'             => lang('Search the titles'),
         'cn_open'               => lang('Open it'),
         'cn_none'               => lang('No notes have been written here yet.'),

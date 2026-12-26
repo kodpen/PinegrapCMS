@@ -106,6 +106,16 @@ function test_base_move_erp_converts_what_a_set_cost()
 	pg_assert_true(isset(pg_base_move_erp_names()['order_item_components']), 'the Site Log can name it');
 }
 
+// What a part sold for and what was given up for a kept one are in the
+// order's currency, as its lines: an order's amounts stay as they are.
+function test_base_move_leaves_what_a_part_sold_for()
+{
+	$tables = pg_base_move_erp_tables();
+
+	pg_assert_same(array('unit_cost'), $tables['order_item_components']['unit']);
+	pg_assert_true(!isset($tables['order_return_item_parts']));
+}
+
 // An order of before the move is counted in whole units of a base without
 // decimals, in PHP and in SQL alike.
 function test_order_base_amount_in_a_base_without_decimals()

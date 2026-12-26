@@ -216,7 +216,7 @@ function test_privacy_gift_the_ticked_one_of_two_changes()
 	$out = privacy_gift_test_run(array('ticked' => array(511)) + privacy_gift_test_orders());
 	$now = $out['now'];
 
-	pg_assert_same(array('ship_tos' => 1, 'shipment_labels' => 1, 'erp_waybills' => 1, 'form_data' => 1), $out['done'], 'what was written');
+	pg_assert_same(array('shipment_labels' => 1, 'erp_waybills' => 1, 'form_data' => 1, 'ship_tos' => 1), $out['done'], 'what was written');
 
 	foreach (pg_privacy_erase_tables()['ship_tos']['fields'] as $column => $value) {
 		pg_assert_same(($value === '{name}') ? 'Deleted customer' : $value, $now['ship_tos'][511][$column], 'as on the person\'s own order: ' . $column);
@@ -267,7 +267,7 @@ function test_privacy_gift_a_note_of_the_whole_order()
 // record is written.
 function test_privacy_gift_stands_behind_the_erasures_checks()
 {
-	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy.php'));
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php'));
 	preg_match('/^function pg_privacy_erase\(.*?^\}$/ms', $source, $match);
 	$allowed = strpos($match[0], 'pg_privacy_export_allowed(');
 	$read = strpos($match[0], 'pg_privacy_gifts(');
@@ -282,4 +282,27 @@ function test_privacy_gift_stands_behind_the_erasures_checks()
 		pg_assert_true(strpos($source, "validate_area_access(\$user, 'manager')") < strpos($source, 'pg_privacy_gift'), $screen);
 		pg_assert_same(0, preg_match('/pg_privacy_gift_(write|find)\(/', $source), $screen . ' writes nothing by itself');
 	}
+}
+
+// An erasure that is finished later keeps the recipients of its first run:
+// one is replaced and counted once, and those that stay are named by every
+// line.
+function test_privacy_gift_recipients_of_an_erasure_finished_later()
+{
+	$row = function ($order) { return array('order_id' => $order, 'by' => array('phone' => true, 'address' => false)); };
+	$kept = pg_privacy_gift_kept(array(), array('rows' => array(11 => $row(1), 12 => $row(2), 13 => $row(3)), 'chosen' => array(11)));
+	pg_assert_same(array(11), pg_privacy_gift_kept_ids($kept, 'chosen'));
+
+	// The write failed: said as staying, and still to be done.
+	pg_assert_same(array('gift_recipients' => array('rows' => 3, 'ids' => '1,2,3')), pg_privacy_gift_entry($kept));
+
+	// The next run finds one of them no more, and one is ticked now.
+	$kept = pg_privacy_gift_kept(json_decode(json_encode($kept), true), array('rows' => array(11 => $row(1), 12 => $row(2)), 'chosen' => array(12)));
+	pg_assert_same(array(11, 12), pg_privacy_gift_kept_ids($kept, 'chosen'), 'the tick of the first run holds');
+	$kept = pg_privacy_gift_kept_mark($kept, 'chosen', 'replaced');
+	pg_assert_same(array('gift_recipients_replaced' => array('rows' => 2, 'ids' => '1,2'), 'gift_recipients' => array('rows' => 1, 'ids' => '3')), pg_privacy_gift_entry($kept));
+
+	$kept = pg_privacy_gift_kept_mark($kept, 'replaced', 'told');
+	pg_assert_same(array('gift_recipients' => array('rows' => 1, 'ids' => '3')), pg_privacy_gift_entry($kept), 'counted once');
+	pg_assert_same($kept, pg_privacy_gift_kept($kept, array('rows' => array(11 => $row(1)), 'chosen' => array(11))), 'a replaced one is not taken again');
 }

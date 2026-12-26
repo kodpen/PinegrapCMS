@@ -1165,6 +1165,7 @@ function api_openapi_objects()
         'KeyCode'      => 'api_key_code_schema',
         'ProductAttribute' => 'api_product_attribute_schema',
         'ProductAttributeOption' => 'api_product_attribute_option_schema',
+        'ProductAttributeOptionNotChosen' => 'api_product_attribute_option_not_chosen_schema',
         'File'         => 'api_file_schema',
         'Offer'        => 'api_offer_schema',
         'Webhook'      => 'api_webhook_schema',
@@ -1190,6 +1191,7 @@ function api_openapi_objects()
         'UserUpdated'       => 'api_user_updated_schema',
         'UserPermissions'   => 'api_user_permissions_schema',
         'UserTwoStep'       => 'api_user_two_step_schema',
+        'UserTable'         => 'api_user_table_schema',
         'ProductMarketplace' => 'api_product_marketplace_schema',
         'MarketplaceRepricing' => 'api_marketplace_repricing_schema',
         'MarketplaceRepricingChange' => 'api_marketplace_repricing_change_schema',
@@ -1272,6 +1274,7 @@ function api_openapi_objects()
         'DesignView'     => 'api_design_view_schema',
         'DesignOutlineItem' => 'api_design_outline_item_schema',
         'DesignProposal' => 'api_design_proposal_schema',
+        'DesignProposalMade' => 'api_design_proposal_made_schema',
         'DesignSearch'   => 'api_design_search_schema',
         'DesignSearchPlace' => 'api_design_search_place_schema',
         'DesignRevision' => 'api_design_revision_schema',
@@ -1291,6 +1294,9 @@ function api_openapi_objects()
         'StorefrontWithdrawal' => 'api_storefront_withdrawal_schema',
         'StorefrontReturnOptions' => 'api_storefront_return_options_schema',
         'StorefrontReturn' => 'api_storefront_return_schema',
+        'StorefrontOrderProof' => 'api_storefront_order_proof_schema',
+        'StorefrontProof' => 'api_storefront_proof_schema',
+        'StorefrontProofFile' => 'api_storefront_proof_file_schema',
         'StorefrontAddress' => 'api_storefront_address_schema',
         'Me'             => 'api_auth_me_schema',
         'Device'         => 'api_device_schema',
@@ -1509,6 +1515,8 @@ function api_openapi_responses($route) {
 					'message'    => array('type' => 'string'),
 					'field'      => array('type' => 'string'),
 					'request_id' => array('type' => 'string'),
+					'limit'      => array('type' => 'integer', 'description' => 'On some quota_exceeded: the day\'s number.'),
+					'resets_at'  => array('type' => 'string', 'format' => 'date-time', 'description' => 'On some quota_exceeded: when the number starts again, in UTC.'),
 					'hint'       => array('type' => 'string', 'description' => 'On some codes: what to do next, one sentence in English.'),
 					'guide'      => array('type' => 'string', 'description' => 'With hint: the section of GET /guide that explains it, as topic#section.'),
 					'errors'     => array(
@@ -1668,6 +1676,17 @@ function api_openapi_responses($route) {
 	foreach (isset($route['also_answers']) ? $route['also_answers'] : array() as $code => $text) {
 
 		$responses[(string)$code] = array('description' => $text, 'content' => $error_content);
+
+	}
+
+	// A success of another shape, with what it means:
+	// 'also_succeeds' => array('202' => array('description' => text, 'returns' => shape)).
+	foreach (isset($route['also_succeeds']) ? $route['also_succeeds'] : array() as $code => $answer) {
+
+		$responses[(string)$code] = array(
+			'description' => $answer['description'],
+			'content'     => array('application/json' => array('schema' => api_openapi_type_spec($answer['returns'])))
+		);
 
 	}
 

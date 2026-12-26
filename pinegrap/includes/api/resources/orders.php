@@ -25,6 +25,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
 
 require_once(dirname(dirname(__FILE__)) . '/outbound/webhooks.php');
 require_once(dirname(__FILE__) . '/order_answers.php');
@@ -55,12 +56,41 @@ function api_order_money_fields() {
 
 }
 
+// The words of the panel's Shipping pill as the API writes them. null: no pill
+// is drawn, for an order with nothing for an address (a counter sale, a
+// download) and a cancelled one of which nothing left.
+function api_order_shipping_state($word) {
+
+	$states = array('none' => 'not_shipped', 'partial' => 'partially_shipped', 'shipped' => 'shipped', 'delivered' => 'delivered', 'returned' => 'returned');
+
+	return $states[(string)$word] ?? null;
+
+}
+
+// pg_orders_shipping_states() of order rows (id, status), read together.
+function api_orders_shipping_states($rows) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
+	return pg_orders_shipping_states(array_column($rows, 'status', 'id'));
+
+}
+
+// One order's row with its shipping_word, as api_order_present() reads it.
+function api_order_row_shipping($row) {
+
+	return $row + array('shipping_word' => api_orders_shipping_states(array($row))[(int)$row['id']]['shipping'] ?? null);
+
+}
+
 function api_order_present($row, $items = null, $shipments = null) {
 
 	$order = array(
 		'id'           => (int)$row['id'],
 		'order_number' => $row['order_number'],
 		'status'       => $row['status'],
+		// shipping_word: api_order_row_shipping(), or a page's own read.
+		'shipping_state' => api_order_shipping_state($row['shipping_word'] ?? null),
 		'placed_at'      => api_time($row['order_date']),
 		'placed_at_unix' => (int)$row['order_date'],
 		// The order's last change (orders.last_modified_timestamp), which
@@ -119,6 +149,9 @@ function api_order_present($row, $items = null, $shipments = null) {
 			'to_record'        => isset($row['payment_to_record']) ? ((int)$row['payment_to_record'] === 1) : null
 		),
 		'offer_code' => $row['special_offer_code'],
+		// The key code the order was placed with, also when offer_code holds
+		// the offer's own code ('' for none; 2026.11.0).
+		'key_code'   => array_key_exists('key_code', $row) ? (string)$row['key_code'] : null,
 		// The number of instalments the card was charged in: 1 (or 0 on an
 		// order saved before a payment was taken) for a single payment.
 		'payment_installment' => isset($row['payment_installment']) ? (int)$row['payment_installment'] : 0,
@@ -142,9 +175,16 @@ function api_order_present($row, $items = null, $shipments = null) {
 		'vat_id'         => array_key_exists('vat_id', $row) && !pg_vat_id_erased($row['vat_id']) ? (string)$row['vat_id'] : null,
 		'vat_checked_at' => array_key_exists('vat_checked_at', $row) ? api_time($row['vat_checked_at']) : null,
 		'vat_request_id' => array_key_exists('vat_request_id', $row) ? (string)$row['vat_request_id'] : null,
+		// The tax number and tax office the order goes by (pg_order_tax()):
+		// its own, else its contact's; '' for none.
+		'tax_number'     => pg_order_tax_joined($row)['tax_number'],
+		'tax_office'     => pg_order_tax_joined($row)['tax_office'],
 		// What the buyer wrote with the order, plain text with its line
 		// breaks; '' for none.
-		'notes'          => array_key_exists('notes', $row) ? (string)$row['notes'] : null
+		'notes'          => array_key_exists('notes', $row) ? (string)$row['notes'] : null,
+		// What the staff keep on the order for each other; no answer to a
+		// buyer carries it (storefront_account.php names its keys).
+		'staff_note'     => array_key_exists('staff_note', $row) ? (string)$row['staff_note'] : null
 	);
 
 	foreach (api_order_money_fields() as $field) {
@@ -221,11 +261,14 @@ function api_order_date($value) {
 
 // The columns api_order_shipments() reads.
 //
-// ship_tos.district arrives with a migration step, and the files land before
+// ship_tos.district and ship_tos.delivered_told_at arrive with a migration
+// step, and the files land before
 // the upgrade runs: naming a missing column fails the whole query, and
 // api_rows() would then answer with no shipments at all. $district_ready
 // stands in for the schema probe in tests.
 function api_order_shipment_columns($district_ready = null) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
 
 	if ($district_ready === null) {
 
@@ -238,7 +281,7 @@ function api_order_shipment_columns($district_ready = null) {
 			ship_tos.address_1, ship_tos.address_2, " . ($district_ready ? "ship_tos.district, " : "") . "ship_tos.city, ship_tos.state,
 			ship_tos.zip_code, ship_tos.country, ship_tos.phone_number,
 			ship_tos.shipping_cost, ship_tos.shipping_method_id, ship_tos.shipping_method_code,
-			ship_tos.arrival_date, ship_tos.ship_date, ship_tos.delivery_date, ship_tos.complete,
+			ship_tos.arrival_date, ship_tos.ship_date, ship_tos.delivery_date, ship_tos.complete, " . pg_delivery_told_column() . ",
 			shipping_methods.name AS method_name";
 
 }
@@ -275,7 +318,7 @@ function api_order_shipment_address($row) {
 // itself does not read it to decide whether an order has gone out
 // (pg_order_parcels_left() reads the tracking numbers). A client that treats a date
 // here as proof of dispatch would be wrong in the same way.
-function api_order_shipments($order_id) {
+function api_order_shipments($order_id, $states = null) {
 
 	$order_id = (int)$order_id;
 
@@ -309,6 +352,12 @@ function api_order_shipments($order_id) {
 
 	$labels = api_order_labels($order_id);
 
+	if ($states === null) {
+
+		$states = api_orders_shipping_states(array(array('id' => $order_id, 'status' => '')))[$order_id]['addresses'] ?? array();
+
+	}
+
 	$methods = pg_shipment_methods(array_column($rows, 'id'));
 
 	$shipments = array();
@@ -337,7 +386,11 @@ function api_order_shipments($order_id) {
 			'requested_arrival' => api_order_date($row['arrival_date']),
 			'ship_date'        => api_order_date($row['ship_date']),
 			'delivery_date'    => api_order_date($row['delivery_date']),
+			// The time the address's last goods arrived and order.delivered
+			// was announced; null while a part is still to come.
+			'delivered_at'     => (pg_delivery_told($row) > 0) ? api_time(pg_delivery_told($row)) : null,
 			'complete'         => ((int)$row['complete'] === 1),
+			'shipping_state'   => api_order_shipping_state($states[$key] ?? null),
 			'tracking_numbers' => isset($numbers[$key]) ? $numbers[$key] : array(),
 			// Each number with the carrier, link, status and dates the order
 			// screen shows for it; tracking_numbers stays for older clients.
@@ -405,8 +458,8 @@ function api_order_shipment_answers_present($rows, $base_url = '/') {
 }
 
 // The order's kind, cancellation state, EU VAT id, payment time, the part
-// its gift cards left unpaid, the driver that took its payment and the buyer's
-// note, each added by a later migration (type 2026.1.4, refunded_amount
+// its gift cards left unpaid, the driver that took its payment, the buyer's
+// note and the staff's, each added by a later migration (type 2026.1.4, refunded_amount
 // 2026.1.14, the cancellation 2026.1.26, refund_status 2026.1.27, paid_at
 // 2026.4.4, the VAT id, gift_card_short, payment_driver and notes 2026.11.0):
 // the API also answers while an update has yet to run them, so a site without one
@@ -414,7 +467,7 @@ function api_order_shipment_answers_present($rows, $base_url = '/') {
 // awaiting_payment, payment_driver payment.provider).
 function api_order_state_columns() {
 
-	return array('type', 'prices_include_tax', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id', 'paid_at', 'gift_card_short', 'payment_driver', 'notes');
+	return array('type', 'prices_include_tax', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id', 'paid_at', 'gift_card_short', 'payment_driver', 'notes', 'key_code', 'staff_note');
 
 }
 
@@ -437,6 +490,8 @@ function api_order_select($present = null, $more = '') {
 		}
 
 	}
+
+	$state .= pg_order_tax_columns_sql(($present === null) ? null : in_array('tax_number', $present, true)) . ', ';
 
 	// The charged currency arrives with 2026.11.0; without it every order
 	// is in the base currency.
@@ -725,9 +780,11 @@ function api_orders_list($params) {
 
 	$taxes = api_orders_tax_lines(array_column($rows, 'id'));
 
+	$states = api_orders_shipping_states($rows);
+
 	foreach ($rows as $row) {
 
-		$out[] = api_order_present($row + array('tax_lines' => $taxes[(int)$row['id']]['order'] ?? array()));
+		$out[] = api_order_present($row + array('tax_lines' => $taxes[(int)$row['id']]['order'] ?? array(), 'shipping_word' => $states[(int)$row['id']]['shipping'] ?? null));
 
 	}
 
@@ -766,6 +823,8 @@ function api_order_parasut_invoice_total($id) {
 	}
 
 	$own = trim((string)(isset($order['parasut_invoice_id']) ? $order['parasut_invoice_id'] : ''));
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
 
 	if ((($own === '') || parasut_order_invoice_unsure($own)) && (parasut_order_erp_invoice($id)['state'] !== 'parasut')) {
 
@@ -822,6 +881,10 @@ function api_order_full($id) {
 
 	$items = array();
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_forms.php');
+
+	$made = pg_order_made_forms_api($id, (array)(api_current_app()['owner'] ?? null), api_current_scopes());
+
 	$answers = api_order_item_answers($id);
 
 	$correctable = api_order_answers_correctable($id, array_keys($answers));
@@ -843,6 +906,9 @@ function api_order_full($id) {
 			'product_title'  => pg_product_title_text($item['line_name']),
 			'catalogue_name' => ($item['catalogue_name'] === null) ? null : $item['catalogue_name'],
 			'ship_to_id'     => ((int)$item['ship_to_id'] > 0) ? (int)$item['ship_to_id'] : null,
+			// The form records the line made when the order completed
+			// (GET /forms/{form_id}/submissions/{id}).
+			'made_submissions' => isset($made[(int)$item['id']]) ? $made[(int)$item['id']] : array(),
 			'quantity'       => (int)$item['quantity'],
 			'price'          => api_money($item['price']),
 			// The tax on the whole line, not on one unit. price stays per unit,
@@ -867,7 +933,9 @@ function api_order_full($id) {
 
 	}
 
-	$order = api_order_present($row + array('tax_lines' => $taxes['order']), $items, api_order_shipments($id)) + api_order_stock_put_back_notes($id);
+	$states = api_orders_shipping_states(array($row))[$id] ?? array('shipping' => null, 'addresses' => array());
+
+	$order = api_order_present($row + array('tax_lines' => $taxes['order'], 'shipping_word' => $states['shipping']), $items, api_order_shipments($id, $states['addresses'])) + api_order_stock_put_back_notes($id);
 
 	$order['booking'] = api_order_booking_present(pg_booking_deposit_of_order($id, null, (int)$row['deposit_booking_id']));
 
@@ -1205,6 +1273,21 @@ function api_orders_update($params) {
 
 	}
 
+	if (isset($params['staff_note'])) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_staff_note.php');
+
+		if (!pg_order_staff_note_ready()) {
+
+			api_fail_validation(lang('The staff note of an order waits for a database update. Run the update, then try again.'), 'staff_note');
+
+		}
+
+		$staff_note = pg_order_staff_note_text($params['staff_note']);
+		$set[] = 'staff_note = ' . (($staff_note === '') ? 'NULL' : "'" . escape($staff_note) . "'");
+
+	}
+
 	if ($move === 'set') {
 
 		$set[] = "status = '" . escape($params['status']) . "'";
@@ -1328,7 +1411,16 @@ function api_orders_update($params) {
 
 		if ($restore_refusal === 'refunded') {
 
-			api_fail(409, 'order_refunded', pg_order_restore_refunded_message(), 'status');
+			api_fail(409, 'order_refunded', pg_order_restore_refused_text($id), 'status');
+
+		}
+
+		if ($restore_refusal === 'refund_unclear') {
+
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
+			$attempt = pg_refund_attempt_open($id);
+
+			api_fail(409, 'refund_unclear', pg_order_restore_unclear_message(), 'status', null, ($attempt !== null) ? (int)$attempt['id'] : null);
 
 		}
 
@@ -1373,7 +1465,11 @@ function api_orders_update($params) {
 
 	}
 
-	api_ok(api_order_present($row) + api_order_stock_put_back_notes($id) + ($cancelling ? api_orders_cancel_booking_answer(isset($outcome['booking']) ? $outcome['booking'] : null) : array()));
+	// A restored order whose one-use key code another order used meanwhile.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_key_code.php');
+	$key_code_note = $restoring ? pg_order_key_code_elsewhere_text($id) : '';
+
+	api_ok(api_order_present(api_order_row_shipping($row)) + api_order_stock_put_back_notes($id) + (($key_code_note !== '') ? array('key_code_note' => $key_code_note) : array()) + ($cancelling ? api_orders_cancel_booking_answer(isset($outcome['booking']) ? $outcome['booking'] : null) : array()));
 
 }
 
@@ -1710,7 +1806,7 @@ function api_orders_ship($params) {
 		pg_order_ship_mail_address($order),
 		$plan['new']));
 
-	$detail += $notice;
+	$detail += $notice + array('waiting_lines' => $plan['waiting_lines']);
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_ship.php');
 
@@ -1752,6 +1848,8 @@ function api_orders_ship($params) {
 		pg_order_shipped_mail_status(),
 		pg_order_ship_mail_address($order),
 		$plan['new']);
+
+	$notice['waiting_lines'] = $plan['waiting_lines'];
 
 	// The carrier is written only into an empty slot. The code beside it is the
 	// shipping method the customer chose and paid for; a fulfilment system
@@ -1816,7 +1914,7 @@ function api_orders_ship($params) {
 
 	$row = api_row(api_order_select() . " WHERE orders.id = '" . $id . "' LIMIT 1");
 
-	api_ok(api_order_present($row, null, api_order_shipments($id)) + $carrier_answer + $notice);
+	api_ok(api_order_present(api_order_row_shipping($row), null, api_order_shipments($id)) + $carrier_answer + $notice);
 
 }
 
@@ -1888,8 +1986,9 @@ function api_orders_ship_notice($notify, $mails_customer, $mail_status, $address
 // What POST /orders/{id}/shipment writes as the store stands now: 'request',
 // the address's part of the update_order() request with the lines the parcel
 // counts as sent (pg_shipping_sent_items_read(), the tracking number file's
-// own; a call without tracking_numbers reports no parcel and counts none), and
-// 'new', whether it records something new (pg_order_ship_report_new()).
+// own; a call without tracking_numbers reports no parcel and counts none),
+// 'new', whether it records something new (pg_order_ship_report_new()), and
+// 'waiting_lines', the lines counted short because the rest is not in the shop.
 function api_orders_ship_plan($order_id, $recipient, $params, $numbers) {
 
 	$ship_to_id = (int)$recipient['id'];
@@ -1907,6 +2006,7 @@ function api_orders_ship_plan($order_id, $recipient, $params, $numbers) {
 
 	return array(
 		'request' => $request,
+		'waiting_lines' => api_orders_ship_waiting_lines($items),
 		'new'     => pg_order_ship_report_new(
 			isset($request['tracking_numbers']) ? $request['tracking_numbers'] : array(),
 			pg_shipping_sent_parcels($ship_to_id),
@@ -1914,6 +2014,30 @@ function api_orders_ship_plan($order_id, $recipient, $params, $numbers) {
 			((string)$request['ship_date'] !== (string)$recipient['ship_date'])
 				|| (($carrier !== '') && ((string)$recipient['shipping_method_code'] === '')))
 	);
+
+}
+
+// What the answer says of the lines whose rest is not in the shop yet: the
+// units counted as sent and those that keep waiting. Pure.
+function api_orders_ship_waiting_lines($items) {
+
+	$lines = array();
+
+	foreach ($items as $item) {
+
+		if (!empty($item['waits'])) {
+
+			$lines[] = array(
+				'line_id' => (int)$item['id'],
+				'sent'    => (int)$item['shipped_quantity'],
+				'waiting' => (int)$item['waits']
+			);
+
+		}
+
+	}
+
+	return $lines;
 
 }
 
@@ -2020,7 +2144,8 @@ function api_orders_ship_recipient($recipient, $params, $numbers, $items = array
 //
 // accepted_at is null on a copy that was stored without acceptance (a checkout
 // that did not show the box); accepted says the same thing as a boolean so a
-// client need not compare timestamps to null.
+// client need not compare timestamps to null. source is 'panel' where staff
+// accepted while they acted as the customer, and empty for the buyer.
 function api_order_document_present($row, $types = null) {
 
 	if ($types === null) {
@@ -2040,6 +2165,7 @@ function api_order_document_present($row, $types = null) {
 		'accepted_at_unix' => ($accepted > 0) ? $accepted : null,
 		'ip'               => (string)$row['ip'],
 		'user_agent'       => (string)$row['user_agent'],
+		'source'           => (string)($row['source'] ?? ''),
 		'created_at'       => api_time($row['created_at']),
 		'created_at_unix'  => (int)$row['created_at'],
 		'html'             => (string)$row['html']
@@ -2072,7 +2198,7 @@ function api_orders_documents($params) {
 
 		$types = pg_legal_document_labels();
 
-		foreach (api_rows("SELECT id, type, html, accepted_at, ip, user_agent, created_at
+		foreach (api_rows("SELECT id, type, html, accepted_at, ip, user_agent, " . (pg_schema_has('order_documents', 'source') ? 'source, ' : '') . "created_at
 			FROM order_documents
 			WHERE order_id = '" . $id . "'
 			ORDER BY id ASC") as $row) {
@@ -2099,6 +2225,7 @@ function api_order_document_schema() {
 		'accepted_at_unix' => 'integer?',
 		'ip'               => 'string',
 		'user_agent'       => 'string',
+		'source'           => 'string',
 		'created_at'       => 'datetime?',
 		'created_at_unix'  => 'integer',
 		'html'             => 'string'
@@ -2156,6 +2283,12 @@ function api_order_return_present($row, $reasons = null, $windows = array(), $pa
 
 	}
 
+	if (!isset($row['part_rows'])) {
+
+		$row = api_order_returns_with_parts(array($row))[0];
+
+	}
+
 	$items = array();
 
 	foreach ((array)(isset($row['items']) ? $row['items'] : array()) as $item) {
@@ -2163,12 +2296,18 @@ function api_order_return_present($row, $reasons = null, $windows = array(), $pa
 		$items[] = array(
 			'order_item_id'   => (int)$item['order_item_id'],
 			'quantity'        => (int)$item['quantity'],
+			// A set's products: their units in the returned sets, those the
+			// buyer kept and those fit for sale (null: no stock is kept of
+			// it). Empty for another line, and while nobody has said.
+			'parts'           => isset($row['part_rows'][(int)$item['order_item_id']]) ? array_values($row['part_rows'][(int)$item['order_item_id']]) : array(),
 			// How many of them were found fit for sale, null while nobody has
 			// said, and the stock location that took them.
 			'fit_quantity'    => isset($item['fit_quantity']) ? (int)$item['fit_quantity'] : null,
 			'fit_location_id' => !empty($item['fit_location_id']) ? (int)$item['fit_location_id'] : null,
 			// Which pieces of the line, null while it was not said.
-			'pieces'          => !empty($item['pieces']) ? $item['pieces'] : null
+			'pieces'          => !empty($item['pieces']) ? $item['pieces'] : null,
+			// The variant the customer wants instead, null for money back.
+			'exchange_product_id' => !empty($item['exchange_product_id']) ? (int)$item['exchange_product_id'] : null
 		);
 
 	}
@@ -2215,8 +2354,30 @@ function api_order_return_present($row, $reasons = null, $windows = array(), $pa
 		// The last day of the refund, and whether a payment of the order is
 		// recorded, in full or in part, to give back by then.
 		'refund_deadline'  => ($refund_due !== '') ? $refund_due : null,
-		'payment_recorded' => ($refund_due !== '') ? ($payment['payment'] !== 'none') : null
+		'payment_recorded' => ($refund_due !== '') ? ($payment['payment'] !== 'none') : null,
+		// What the return's screen suggests giving back, where one return was
+		// asked for and it can be refunded (api_return_with_suggestion()).
+		'refund_suggested' => isset($row['refund_suggested']) ? (int)$row['refund_suggested'] : null
 	);
+
+}
+
+// These returns with the parts of their sets beside them (part_rows: order
+// line id => product id => row), read once for all of them
+// (pg_return_stock_part_rows()).
+function api_order_returns_with_parts($rows) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+
+	$parts = pg_return_stock_part_rows(array_column($rows, 'id'));
+
+	foreach ($rows as $index => $row) {
+
+		$rows[$index]['part_rows'] = isset($parts[(int)$row['id']]) ? $parts[(int)$row['id']] : array();
+
+	}
+
+	return $rows;
 
 }
 
@@ -2368,6 +2529,8 @@ function api_orders_returns($params) {
 
 	$payments = api_order_return_payments($rows);
 
+	$rows = api_order_returns_with_parts($rows);
+
 	$out = array();
 
 	foreach ($rows as $row) {
@@ -2390,18 +2553,24 @@ function api_orders_returns($params) {
 // pieces, when given, is a list of the line's unit numbers; which of them may
 // come back is the model's too (pg_return_pieces_check()).
 //
-// Returns ok, error, quantities and pieces (order item id => numbers).
+// exchange_product_id, when given, is the variant wanted instead; whether it
+// may be asked for is the model's (pg_return_exchange_check()).
+//
+// Returns ok, error, quantities, pieces (order item id => numbers) and exchange
+// (order item id => product id).
 function api_order_returns_lines($items) {
 
 	$refuse = function ($error) {
 
-		return array('ok' => false, 'error' => $error, 'quantities' => array(), 'pieces' => array());
+		return array('ok' => false, 'error' => $error, 'quantities' => array(), 'pieces' => array(), 'exchange' => array());
 
 	};
 
 	$quantities = array();
 
 	$pieces = array();
+
+	$exchange = array();
 
 	foreach ((array)$items as $item) {
 
@@ -2442,9 +2611,23 @@ function api_order_returns_lines($items) {
 
 		}
 
+		if (isset($item['exchange_product_id'])) {
+
+			$wish = $item['exchange_product_id'];
+
+			if (!(is_int($wish) || (is_string($wish) && ctype_digit($wish))) || ((int)$wish < 1)) {
+
+				return $refuse(lang('exchange_product_id is the id of the product wanted instead, or null for money back.'));
+
+			}
+
+			$exchange[(int)$line] = (int)$wish;
+
+		}
+
 	}
 
-	return array('ok' => true, 'error' => '', 'quantities' => $quantities, 'pieces' => $pieces);
+	return array('ok' => true, 'error' => '', 'quantities' => $quantities, 'pieces' => $pieces, 'exchange' => $exchange);
 
 }
 
@@ -2614,6 +2797,7 @@ function api_orders_returns_create($params) {
 		'source'         => 'api',
 		'user_id'        => (int)$app['owner']['id'],
 		'pieces'         => $lines['pieces'],
+		'exchange'       => $lines['exchange'],
 		'customer_rules' => (isset($params['customer_rules']) && $params['customer_rules']),
 		'no_delivery'    => $no_delivery
 	);
@@ -2649,7 +2833,7 @@ function api_orders_returns_create($params) {
 
 	foreach ($checked['lines'] as $item_id => $quantity) {
 
-		$detail['items'][] = array('order_item_id' => (int)$item_id, 'quantity' => (int)$quantity, 'pieces' => !empty($checked['pieces'][$item_id]) ? $checked['pieces'][$item_id] : null);
+		$detail['items'][] = array('order_item_id' => (int)$item_id, 'quantity' => (int)$quantity, 'pieces' => !empty($checked['pieces'][$item_id]) ? $checked['pieces'][$item_id] : null, 'exchange_product_id' => !empty($checked['exchange'][$item_id]) ? (int)$checked['exchange'][$item_id] : null);
 
 	}
 
@@ -2719,9 +2903,11 @@ function api_order_return_schema() {
 		'items'           => array(array(
 			'order_item_id'   => 'integer',
 			'quantity'        => 'integer',
+			'parts'           => array(array('product_id' => 'integer', 'quantity' => 'integer', 'kept_quantity' => 'integer', 'kept_amount' => 'integer', 'fit_quantity' => 'integer?')),
 			'fit_quantity'    => 'integer?',
 			'fit_location_id' => 'integer?',
-			'pieces'          => 'integer[]?'
+			'pieces'          => 'integer[]?',
+			'exchange_product_id' => 'integer?'
 		)),
 		'stock_moves'     => array(array(
 			'order_item_id' => 'integer',
@@ -2741,7 +2927,8 @@ function api_order_return_schema() {
 		'withdrawal'      => 'OrderReturnWithdrawal?',
 		'return_shipping_paid_by' => 'string?',
 		'refund_deadline' => 'date?',
-		'payment_recorded' => 'boolean?'
+		'payment_recorded' => 'boolean?',
+		'refund_suggested' => 'integer?'
 	);
 
 }
@@ -2773,14 +2960,16 @@ function api_order_return_refund_schema() {
 }
 
 // The answer of POST /orders/{id}/shipment: the order, and the carrier the
-// call sent as pg_shipment_api_carrier() reads it.
+// call sent as pg_shipment_api_carrier() reads it, what the customer hears
+// and the lines counted short.
 function api_order_shipment_schema() {
 
 	return api_order_schema() + array(
 		'carrier'      => 'string?',
 		'carrier_name' => 'string?',
 		'warning'      => 'string?',
-		'customer_notice' => 'string'
+		'customer_notice' => 'string',
+		'waiting_lines'   => array(array('line_id' => 'integer', 'sent' => 'integer', 'waiting' => 'integer'))
 	);
 
 }
@@ -2796,6 +2985,7 @@ function api_order_schema() {
 		'id'             => 'integer',
 		'order_number'   => 'string?',
 		'status'         => 'string',
+		'shipping_state' => 'string?',
 		'placed_at'      => 'datetime?',
 		'placed_at_unix' => 'integer',
 		'modified_at'      => 'datetime?',
@@ -2841,6 +3031,7 @@ function api_order_schema() {
 			'to_record'        => 'boolean?'
 		),
 		'offer_code' => 'string',
+		'key_code'   => 'string?',
 		'payment_installment' => 'integer',
 		'type'                => 'string?',
 		'cancelled_at'        => 'datetime?',
@@ -2852,7 +3043,10 @@ function api_order_schema() {
 		'vat_id'              => 'string?',
 		'vat_checked_at'      => 'datetime?',
 		'vat_request_id'      => 'string?',
+		'tax_number'          => 'string',
+		'tax_office'          => 'string',
 		'notes'               => 'string?',
+		'staff_note'          => 'string?',
 		'items' => array(array(
 			'id'             => 'integer',
 			'product_id'     => 'integer?',
@@ -2860,6 +3054,10 @@ function api_order_schema() {
 			'product_title'  => 'string',
 			'catalogue_name' => 'string?',
 			'ship_to_id'     => 'integer?',
+			'made_submissions' => array(array(
+				'id'      => 'integer',
+				'form_id' => 'integer'
+			)),
 			'quantity'       => 'integer',
 			'price'          => 'integer',
 			'tax'            => 'integer',
@@ -2905,7 +3103,9 @@ function api_order_schema() {
 			'requested_arrival' => 'string?',
 			'ship_date'         => 'date?',
 			'delivery_date'     => 'date?',
+			'delivered_at'      => 'datetime?',
 			'complete'          => 'boolean',
+			'shipping_state'    => 'string?',
 			'tracking_numbers'  => 'string[]',
 			'parcels' => array(array(
 				'number'       => 'string',
@@ -2936,6 +3136,8 @@ function api_order_schema() {
 		'booking' => 'OrderBooking?',
 		// The answer of a cancel of a booking's deposit order only, with booking.
 		'booking_note' => 'string',
+		// The answer of a restore only, when another order has its key code.
+		'key_code_note' => 'string',
 		// GET /orders/{id} of a marketplace order only.
 		'marketplace_notes' => array(array(
 			'note'   => 'string',

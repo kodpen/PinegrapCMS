@@ -305,6 +305,18 @@ function api_users_two_step($rows) {
 
 }
 
+// What api_user_tables_out() returns.
+function api_user_table_schema() {
+
+	return array(
+		'id'      => 'integer',
+		'name'    => 'string',
+		'rows'    => 'integer',
+		'used_by' => 'string'
+	);
+
+}
+
 // What api_user_present() returns.
 function api_user_schema() {
 
@@ -723,7 +735,17 @@ function api_user_fields_apply($fields, $params, $owner_role, $offered, $page_ty
 
 		if (isset($params[$name])) {
 
-			$fields[$name] = trim((string)$params[$name]);
+			$value = trim((string)$params[$name]);
+
+			// The router turns the domain of an address into its xn-- spelling;
+			// the stored address sent back is still no change.
+			if (($name === 'email') && ($value === pg_email_one_spelling((string)($fields['email'] ?? '')))) {
+
+				continue;
+
+			}
+
+			$fields[$name] = $value;
 
 		}
 
@@ -1248,6 +1270,48 @@ function api_users_update($params) {
 
 }
 
+function api_users_own_contact($params) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_own_contact.php');
+
+	$app = api_current_app();
+
+	$owner = api_user_writer_or_fail();
+
+	// It makes a contact, as POST /customers does.
+	api_require_scope('customers:write');
+
+	$id = (int)$params['id'];
+
+	$row = api_user_writable_row_or_fail($id, $owner);
+
+	$given = array('contact_id' => 0);
+
+	if (pg_user_shared_contact($id) !== null) {
+
+		api_dry_run_stop('updated', 'user', array('id' => $id));
+
+		$given = pg_user_own_contact_give($id, (int)$owner['id']);
+
+	}
+
+	if ($given['contact_id'] < 1) {
+
+		api_fail(409, 'customer_not_shared', lang('No contact was created: no other account has this account\'s contact.'));
+
+	}
+
+	log_activity(lang(array(
+		'string' => 'User ({var:1}) was given a contact of its own through the API by the application {var:2} (key {var:3}): contact #{var:4} was left, contact #{var:5} was created.',
+		'vars'   => array($given['username'], $app['name'], $app['api_key'], $given['left_contact_id'], $given['contact_id'])
+	)), $owner['username']);
+
+	pg_announce('user.updated', api_user_event_payload($id, array('username' => $row['user_username'], 'email' => $row['user_email'], 'role' => $row['user_role'])));
+
+	api_user_answer($id);
+
+}
+
 function api_users_delete($params) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
@@ -1281,7 +1345,25 @@ function api_users_delete($params) {
 
 	$shown = ($shown === null) ? null : $shown['count'];
 
-	api_dry_run_stop('deleted', 'user', array('id' => $id, 'running_subscriptions' => $running, 'shown_records' => $shown));
+	// Each table of the account is handed over or deleted. A call that leaves
+	// one out deletes nothing.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_tables_left.php');
+
+	$tables = pg_user_tables_left(array($id));
+
+	api_dry_run_stop('deleted', 'user', array('id' => $id, 'running_subscriptions' => $running, 'shown_records' => $shown, 'tables' => api_user_tables_out($tables)));
+
+	$answer = pg_user_tables_answer($tables, $tables ? pg_user_tables_takers(array($id)) : array(), api_user_tables_given($params), $params['tables_to'] ?? 0, !empty($params['tables_delete_used']) ? array_fill_keys(array_keys($tables), '1') : null);
+
+	$refusal = pg_user_tables_refusal($answer, $tables);
+
+	if ($refusal !== '') {
+
+		$field = $answer['missing'] ? 'tables_hand_over' : ($answer['unsure'] ? 'tables_delete_used' : 'tables_to');
+
+		api_fail(422, 'tables_unanswered', $refusal, $field, api_user_tables_errors($answer, $tables, $field));
+
+	}
 
 	if (!empty($params['cancel_subscriptions'])) {
 
@@ -1299,7 +1381,11 @@ function api_users_delete($params) {
 
 	}
 
+	pg_user_tables_hand_over($answer, $tables, (int)$owner['id'], (string)$owner['username']);
+
 	pg_user_delete($id, (int) $owner['id']);
+
+	pg_user_tables_delete($answer, $tables, (string)$owner['username']);
 
 	log_activity(lang(array(
 		'string' => 'User ({var:1}) was deleted through the API by the application {var:2} (key {var:3}).',
@@ -1312,6 +1398,67 @@ function api_users_delete($params) {
 		'role'     => $row['user_role']
 	)));
 
-	api_ok(array('id' => $id, 'deleted' => true, 'running_subscriptions' => $running, 'shown_records' => $shown));
+	api_ok(array('id' => $id, 'deleted' => true, 'running_subscriptions' => $running, 'shown_records' => $shown, 'tables' => api_user_tables_out($tables)));
+
+}
+
+// The ids of a field that takes a list in a body and, in an address, the same
+// separated by commas. Pure.
+function api_user_table_ids($value) {
+
+	return array_filter(array_map('intval', is_array($value) ? $value : explode(',', (string)$value)));
+
+}
+
+// The answer for the tables as the screens send it: table id => hand_over or
+// delete. A table named in both has none. Pure.
+function api_user_tables_given($params) {
+
+	$over = array_fill_keys(api_user_table_ids($params['tables_hand_over'] ?? ''), 'hand_over');
+
+	$gone = array_fill_keys(api_user_table_ids($params['tables_delete'] ?? ''), 'delete');
+
+	return array_diff_key($over, $gone) + array_diff_key($gone, $over);
+
+}
+
+// The tables of an account as the deletion's answer names them. Pure.
+function api_user_tables_out($tables) {
+
+	$out = array();
+
+	foreach ($tables as $table) {
+
+		$out[] = array(
+			'id'      => $table['id'],
+			'name'    => $table['name'],
+			'rows'    => $table['row_count'],
+			'used_by' => pg_user_tables_reach_text($table)
+		);
+
+	}
+
+	return $out;
+
+}
+
+// One line for each table that keeps the account from being deleted. Pure.
+function api_user_tables_errors($answer, $tables, $field) {
+
+	$errors = array();
+
+	foreach ($answer['missing'] ? $answer['missing'] : $answer['unsure'] as $id) {
+
+		$reach = pg_user_tables_reach_text($tables[$id]);
+
+		$errors[] = array(
+			'field'   => $field,
+			'code'    => 'tables_unanswered',
+			'message' => $id . ': ' . $tables[$id]['name'] . (($reach !== '') ? ' (' . $reach . ')' : '')
+		);
+
+	}
+
+	return $errors;
 
 }

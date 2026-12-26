@@ -621,7 +621,6 @@ function deprecated_calls_sqlite_standing()
 		'tests/helpers/migration_step_run.php',
 		'tests/helpers/privacy_gift_recipients_run.php',
 		'tests/helpers/product_attribute_meanings_import_run.php',
-		'tests/helpers/sign_up_doors_run.php',
 	);
 }
 

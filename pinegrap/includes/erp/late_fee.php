@@ -37,6 +37,7 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/fiscal_year.php');
 
 if (!defined('ERP_LATE_FEE_MAX_RATE')) {
@@ -474,6 +475,7 @@ function erp_late_fee_account($account_id, $from = '', $as_of = '')
         'left_out' => null,
         'held' => array(),
         'held_off' => 0,
+        'deposits' => array(),
     );
 
     if (!erp_late_fee_ready() || ($result['rate'] <= 0) || ($charged >= $as_of)) {
@@ -493,6 +495,7 @@ function erp_late_fee_account($account_id, $from = '', $as_of = '')
     $sum = erp_late_fee_lines($invoices, $after, $as_of, $result['rate'], $unit);
 
     $result['held'] = $days ? end($days) : array();
+    $result['deposits'] = erp_held_deposit_amounts($account_id, 'sales', $as_of);
     $result['held_off'] = max(0, $matched_only['total'] - $sum['total']);
     $result['total'] = $sum['total'];
     $result['lines'] = $sum['lines'];
@@ -524,7 +527,7 @@ function erp_late_fee_invoices($account_id, $charged, $as_of)
           AND i.status IN ('issued', 'partially_paid', 'paid') AND i.late_fee_through IS NULL
           AND i.issue_date <= '" . escape($as_of) . "' AND " . $due . " < '" . escape($as_of) . "'
           AND (i.status <> 'paid'
-            OR EXISTS (SELECT 1 FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date > '" . escape($since) . "' AND s.doc_date > " . $due . ")
+            OR " . pg_erp_settled_after_sql('i.id', "'" . escape($since) . "'", $due) . "
             OR EXISTS (SELECT 1 FROM erp_invoices r WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled'
                 AND r.issue_date > '" . escape($since) . "' AND r.issue_date > " . $due . "))
         ORDER BY effective_due ASC, i.id ASC");
@@ -636,7 +639,8 @@ function erp_late_fee_left_out_text($fee)
  * What the money the account holds unmatched does to the fee, as a line of
  * text for a screen: how much it took off, and what is held on the last day. Money that
  * took nothing off because it is in another currency than what is overdue is
- * named with that reason.
+ * named with that reason, and so is a deposit to be given back, which covers no
+ * day.
  *
  * @param array $fee  From erp_late_fee_account()
  * @return string  '' when there is no such money
@@ -662,7 +666,7 @@ function erp_late_fee_held_text($fee)
         $texts[] = lang(array('string' => 'The account holds {var:1} that is matched to no invoice. It lowers no day of this fee: it came in on the last day counted, or is in another currency than what is overdue.', 'vars' => $held));
     }
 
-    return implode(' ', $texts);
+    return implode(' ', array_merge($texts, erp_held_deposit_staff_texts((array) ($fee['deposits'] ?? array()))));
 }
 
 /**

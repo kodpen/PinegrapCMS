@@ -112,6 +112,24 @@ function ws_runs_ai_waiting_offered($row, $asker)
 }
 
 /**
+ * read_flow, in the chat API's function format, run by ws_flow_ai_read().
+ *
+ * @param callable $tool ws_ai_tools()'s maker
+ * @return array
+ */
+function ws_runs_ai_flow_tool($tool)
+{
+    return $tool('read_flow', 'Read a flow the person who asked reaches, with its boxes and arrows (id), or find flows by a word of their name (query). '
+        . 'With ready true it looks instead at what is ready to start from: the ready setups and templates offered to them, with what each does and whether this site can run it, by words (query), by area, or one whole (key).', array(
+        'id'    => array('type' => 'integer'),
+        'query' => array('type' => 'string', 'description' => 'With ready, words of what it should do, in the language of the person who asked.'),
+        'ready' => array('type' => 'boolean'),
+        'area'  => array('type' => 'string', 'description' => 'With ready, an area the answer lists.'),
+        'key'   => array('type' => 'string', 'description' => 'With ready, the entry to read whole.'),
+    ), array());
+}
+
+/**
  * The tools of this module offered to a request, in the chat API's format.
  *
  * @param callable $tool  ws_ai_tools()'s maker
@@ -246,7 +264,7 @@ function ws_runs_ai_run_reached($run)
 
     $channel = ws_channel($channel_id);
 
-    return is_array($channel) && $channel && ws_ai_channel_allowed($channel) && ws_ai_loop_channel_allowed($channel);
+    return is_array($channel) && $channel && ws_ai_loop_channel_told($channel);
 }
 
 /**
@@ -338,7 +356,7 @@ function ws_runs_ai_read_flow_runs($asker, &$state, $args)
         return ws_runs_ai_run_reached($run);
     });
     $rows = (array) $page['rows'];
-    $results = ws_flow_runs_results($rows);
+    $results = ws_flow_runs_results($asker, $rows);
     $failed = ws_runs_ai_failed_boxes($rows);
     $statuses = ws_flow_run_statuses();
     $runs = array();
@@ -390,8 +408,7 @@ function ws_runs_ai_channel_reached($asker, $channel)
         && ((string) ($channel['kind'] ?? '') !== 'direct')
         && !ws_channel_is_assistant_talk($channel)
         && !ws_channel_is_mailbox($channel)
-        && ws_ai_channel_allowed($channel)
-        && ws_ai_loop_channel_allowed($channel)
+        && ws_ai_loop_channel_told($channel)
         && ws_can_read_channel($asker, $channel);
 }
 

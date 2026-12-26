@@ -452,25 +452,6 @@ function pg_sw_part_host($node)
     return $node;
 }
 
-// One element of a part: a semantic node of $tag with $class, the
-// editor's $name, $props on top and $children.
-function pg_sw_part_el($tag, $class, $name, $props = array(), $children = array())
-{
-    return array(
-        'type'     => 'semantic',
-        'props'    => array_merge(array('tag' => $tag, 'cssClass' => $class, 'customName' => $name), $props),
-        'children' => $children,
-    );
-}
-
-// The props of an element drawn only when $token passes $op ($value).
-function pg_sw_part_when($token, $op, $value = '')
-{
-    $param = array('op' => $op);
-    if ($value !== '') $param['value'] = $value;
-    return array('_bindings' => array('show_if' => $token), '_bindParams' => array('show_if' => $param));
-}
-
 // The order timeline: one item per step of the order (the order.steps
 // list), its icon and colour chosen by the step's kind, an estimated date
 // greyed, the label, a cancellation's reason after a dash, the date. The

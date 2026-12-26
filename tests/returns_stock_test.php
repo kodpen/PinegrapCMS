@@ -303,7 +303,8 @@ function test_returns_stock_reason_stands_beside_the_unfit_units()
 	$lines = returns_stock_test_lines(array('set' => array('fit_quantity' => 0), 'moves' => array(returns_stock_test_move(73, 1, 2, 'return:12:51'))));
 	$audit = pg_return_stock_audit(array(51 => $lines[51]), array(51 => array('reason' => 'Glass cracked')));
 
-	pg_assert_same('Cup: ' . $nowhere . '; Pot: ' . $fit(2, 1), pg_return_stock_line_text($lines[51]));
+	$either = lang(array('string' => '{var:1} in no stock: kept by the buyer or thrown away', 'vars' => array(4)));
+	pg_assert_same('Cup: ' . $either . '; Pot: ' . $fit(2, 1), pg_return_stock_line_text($lines[51]), 'read back later, no move says which');
 	pg_assert_same('Cup: ' . $nowhere . ' (Glass cracked); Pot: ' . $fit(2, 1), $audit['stock'][51]);
 
 	// Sets counted without their parts have no words of their own for the
@@ -359,6 +360,15 @@ function test_returns_stock_assistant_entries()
 {
 	pg_assert_same(array(50 => array('fit_quantity' => 2, 'parts' => array(), 'location' => 1, 'unfit_location' => 3, 'reason' => 'cracked glass')), ws_ai_store_return_goods(array('50 fit=2 into=1 unfit_into=3 reason=cracked glass')));
 	pg_assert_same(array(72 => 3, 73 => 2), ws_ai_store_return_goods(array('51/72 fit=3 into=2', '51/73 fit=2'))[51]['parts']);
+
+	$set = ws_ai_store_return_goods(array('51/72 fit=3 kept=1 into=2', '51/74 kept=0'))[51];
+	pg_assert_same(array(array(72 => 3), array(72 => 1, 74 => 0), 2), array($set['parts'], $set['kept'], $set['location']));
+
+	foreach (array('50 kept=1', '50 fit=1 kept=1', '51/72', '51/72 into=2') as $entry) {
+		pg_assert_same(null, ws_ai_store_return_goods(array($entry)), $entry);
+	}
+
+	pg_assert_same(null, ws_ai_store_return_goods(array('51/74 kept=1', '51/74 fit=1')), 'one part twice');
 
 	foreach (array('50', '50 fit=two', 'all fit=2', '50 fit=2 to=1') as $entry) {
 		pg_assert_same(null, ws_ai_store_return_goods(array($entry)), $entry);

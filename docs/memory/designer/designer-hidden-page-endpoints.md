@@ -11,6 +11,6 @@ description: Editor endpoints asked by page id keep the hidden-page rule of the 
 - `page_load` and `form_fields` are on the content-level allow-list and read the page by id without asking. A user with designer access could read the whole tree, settings and form of a page in a folder they have no access to by sending its id.
 
 ## What does a new endpoint taking a page id need?
-- Reading: refuse `'hidden'`. Writing: require `'edit'` (`pg_designer_revision_page_ok()`, `pg_designer_gate_tree()`).
+- Reading: `pg_designer_page_opens()`, the answer `page_load` gives. A component id: `pg_designer_components_read()` (`designer-content-roles-component-read.md`). Writing: require `'edit'` (`pg_designer_revision_page_ok()`, `pg_designer_gate_tree()`).
 
 Related: docs/memory/designer/designer-content-roles-save-gate.md

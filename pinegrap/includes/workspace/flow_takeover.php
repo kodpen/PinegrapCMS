@@ -11,8 +11,9 @@
  * (ws_flow_resume_refusal()). What waited to start it is dropped and its open
  * runs are cancelled; the runs that acted for the owner before stay out of
  * the new owner's sight unless they read the channel each was started in
- * (ws_flow_run_access()). Its shares, versions, variables and web address
- * stay.
+ * (ws_flow_run_access()). Its shares, versions and variables stay; what
+ * becomes of its web address the new owner says before it goes live
+ * (flow_web_known.php).
  *
  * Loaded by the panel action alone (ws_flow_take in actions.php): no
  * application key, connection or assistant takes a flow over.
@@ -107,6 +108,14 @@ function ws_flow_take($viewer, $flow_id)
     }
 
     ws_flow_runs_cancel_for_flow($flow, lang('Cancelled: the flow was taken over.'));
+
+    // Its web address is one the owner before could read: the new owner says
+    // what becomes of it before the flow goes live. So are the outside
+    // addresses its boxes call.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_web_known.php');
+    $version = ws_flow_version($flow['version_id']);
+
+    ws_flow_web_known_taken((int) $flow['id'], is_array($version) ? ws_flow_graph_of($version) : null);
 
     // The new owner needs no share of their own flow.
     if (ws_flow_shares_ready()) {

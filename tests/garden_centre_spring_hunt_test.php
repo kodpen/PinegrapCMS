@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_waves.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
@@ -50,7 +51,8 @@ function garden_centre_db(array $statements)
 function test_garden_centre_pre_order_ended_by_hand_is_still_looked_for()
 {
 	$now = mktime(12, 0, 0, 4, 20, 2027);
-	$sql = pg_preorder_lines_out_sql(90, 90, $now);
+	// SQLite joins in the order written without being told.
+	$sql = str_replace('STRAIGHT_JOIN', 'INNER JOIN', pg_preorder_lines_out_sql(90, 90, $now));
 	$old = mktime(12, 0, 0, 1, 5, 2027);
 	$db = garden_centre_db(array(
 		'CREATE TABLE orders (id INT, status TEXT, order_date INT)',
@@ -194,7 +196,10 @@ function test_garden_centre_ship_date_counts_from_the_day()
 
 	pg_assert_same(date('Y-m-d', strtotime($saturday . ' +3 days')), $ship($saturday), 'handled on Monday, shipped on Tuesday');
 	pg_assert_same(date('Y-m-d', strtotime($saturday . ' +2 days')), $ship($saturday, 0), 'no handling: the first shipping day');
-	pg_assert_same($ship(''), $ship('2020-01-01'), 'a day that has passed changes nothing');
+	list($none, $passed) = pg_test_in_one(PG_TEST_ONE_DAY, function () use ($ship) {
+		return array($ship(''), $ship('2020-01-01'));
+	});
+	pg_assert_same($none, $passed, 'a day that has passed changes nothing');
 }
 
 function test_garden_centre_dates_read_the_pre_order()

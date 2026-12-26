@@ -178,7 +178,7 @@ function test_automation_flows_screen_gate_and_answers()
 	pg_assert_false(strpos($door, "    if (!ws_enabled()) {\n        return ws_action_error") !== false, 'no refusal of every action left');
 
 	$tick = automation_flows_screen_test_case('ws_tick');
-	$off = strpos($tick, "if (!ws_enabled()) {\n                if (pg_flows_enabled() && function_exists('ws_scheduled_run')) {\n                    ws_scheduled_run();\n                }\n\n                return ws_action_ok();");
+	$off = strpos($tick, "if (!ws_enabled()) {\n                if (pg_flows_enabled() && function_exists('ws_scheduled_run')) {\n                    ws_request_carry(function () {\n                        ws_scheduled_run();\n                    });\n                }\n\n                return ws_action_ok();");
 
 	pg_assert_true($off !== false, 'with the Workspace off a look runs only the scheduled run');
 	pg_assert_true($off < strpos($tick, 'ws_recurrence_tick()'), 'before the Workspace\'s own parts');

@@ -24,7 +24,8 @@ description: Decisions made, product part 301 (2026-12-23, owner): an account bi
 
 ## Are the people who reserved told when an event's date moves or is cancelled? (owner, 2026-12-23, agent channel poll 380, message 5735)
 - Owner (2026-12-23): "Anahtarla, kapalı başlasın" — a switch that starts off. Before, nobody was told.
-- The switch "Notify the people who reserved" is on Edit Event's save that moves a date, on the Delete question and on Remove of one date, shown only while `pg_calendar_event_places_reserved()` counts places on dates to come. The API takes a boolean, default false. The Workspace's change card does not send.
+- The switch "Notify the people who reserved" is on Edit Event's save that moves a date, on the Delete question and on Remove of one date, shown only while `pg_calendar_event_places_reserved()` counts places on dates to come. The API takes a boolean, default false.
+- Architect (2026-12-26): the Workspace's change card carries the same switch for a deletion and for a move of date or place, off at the start and set only by the person who applies it (`workspace/workspace-change-choices.md`).
 - One e-mail an address an action, only when the start, end, all-day mark or location changed, or the date no longer takes place. It gives the old and the new time and place, or that the date is cancelled, and promises no refund.
 - Transactional, queued as the stock notice is, one log line. No schema.
 

@@ -10,18 +10,17 @@ description: Money a return left on an ERP invoice: "more than the invoice asks 
 
 ## How much is named?
 - The money allocated beyond the total less its returns, but never more than the account's credit that stands on no receipt: `total` less `named` of `erp_account_open_deposits()`. An allocation does not know that its money was paid back or given as store credit; the account does. So after a refund nothing is said, and two invoices never free the same money.
-- Several receipts: the newest first, as the earlier money paid the invoice; this also reaches the receipts outside a closed period first.
+- Several receipts: the newest first, as the earlier money paid the invoice.
 - Never freed: a gift card's allocation, a closed remainder (no money), a bounced cheque or note, a receipt in another currency than the invoice.
 
 ## What does the press write?
-- The allocation is lowered, or deleted when nothing is left of it, and one audit line. No ledger row, no balance, no till.
+- The allocation is lowered, or deleted when nothing is left of it, and one audit line. One of a closed period keeps its row and is lowered on the first open day (`erp-settlement-change-day.md`). No ledger row, no balance, no till.
 - An invoice in another currency: its exchange difference is reversed and posted again for what is left (`erp_settlement_after_reopen()`), as after "Remove allocation". When the receipt came at another rate, the home currency balance moves by that rate's gap on the freed part; the balance in the document's currency does not.
 - A receipt freed whole keeps the invoice's order (`erp_cash_transactions.order_id`) when all of it stood there and it named none: a refund of the order still finds where the money went (`commerce/refund-money-used-elsewhere.md`).
 - An invoice returned in full and freed in full reads Issued with nothing open, as one never paid.
 
 ## When is it refused?
 - Without `erp_can_record_receipt()`, the right to allocate. The note stays, without the button.
-- For a receipt dated in the closed period: the button is disabled with the lock's sentence. Other receipts of the invoice are still freed. "Remove allocation" follows the same rule (`erp-period-lock.md`).
 - A second press, or another amount than the question named: read again under the locks of an allocation (`erp-lock-order.md`).
 
 ## Where else is the money named?
@@ -32,7 +31,7 @@ description: Money a return left on an ERP invoice: "more than the invoice asks 
 - `erp_order_flow_money()` counts an order's receipt less what of it went to other invoices. Before, a fully returned order whose money was put on a later invoice was still owed all of it.
 
 ## Which figures of the past change?
-- The aging report of a past day and the late payment fee read an allocation by its receipt's date, so for the days before the return the invoice shows the freed part as open. The same holds for "Remove allocation".
+- The aging report of a past day and the late payment fee read an allocation by its receipt's date, so for the open days before the return the invoice shows the freed part as open; a closed period stays as it was filed. The same holds for "Remove allocation".
 
 Tests: `tests/erp_over_allocated_test.php`.
 

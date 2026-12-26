@@ -248,7 +248,7 @@ function submit_order($type) {
     // If we could not find a contact, then create one.
     if (!$contact_id) {
         // The contact starts opted out: an answer of the e-mail box is
-        // written below, and only when the buyer lets the contact be updated.
+        // written below.
         $query =
             "INSERT INTO contacts
             SET
@@ -736,6 +736,10 @@ function submit_order($type) {
                 unset($_SESSION['software']['update_contact']);
             }
 
+            // The order keeps the number typed for it, whatever the card below keeps.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
+            pg_order_tax_save_typed((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $liveform);
+
             // If the user is not logged in or is ghosting or if the user is logged in and wants
             // his/her contact info updated with billing info, then update contact.
             if (!USER_LOGGED_IN or $ghost or ((isset($_SESSION['software']['update_contact']) ? $_SESSION['software']['update_contact'] : null) !== false)) {
@@ -759,8 +763,9 @@ function submit_order($type) {
                 
                 // The box's answer where the screen drew it; without the box a
                 // contact made above starts at 0 and one found keeps its own opt_in.
-                $contact_opt_in = pg_consent_contact_opt_in(($liveform->get_field_value('opt_in_displayed') === 'true'), $contact_made_here, $opt_in);
-                $sql_opt_in = ($contact_opt_in !== null) ? (pg_contact_opt_in_sql(($liveform->get_field_value('opt_in_displayed') === 'true'), $contact_made_here, $opt_in) . ', ') : '';
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_opt_in.php');
+                $opt_in_written = pg_checkout_opt_in(($liveform->get_field_value('opt_in_displayed') === 'true'), $contact_made_here, $opt_in, (int) $contact_id, $liveform->get_field_value('billing_email_address'), $user_id);
+                $sql_opt_in = $opt_in_written['set'];
 
                 $contact_old_email = db_value("SELECT email_address FROM contacts WHERE id = '" . (int) $contact_id . "'");
 
@@ -795,14 +800,12 @@ function submit_order($type) {
                 // order started at 0 because nobody was asked.
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 
-                if (($contact_opt_in === null) && pg_email_given($contact_old_email, $liveform->get_field_value('billing_email_address'))) {
+                if (!$opt_in_written['answered'] && !$contact_made_here && pg_email_given($contact_old_email, $liveform->get_field_value('billing_email_address'))) {
                     pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('billing_email_address'), true, ((int) $user_id > 0));
                 }
 
-                // A no on the drawn box is the address's: its other contacts go off too.
-                if (($contact_opt_in === '0') && ($liveform->get_field_value('opt_in_displayed') === 'true')) {
-                    pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('billing_email_address'), true);
-                }
+                // The other contacts of a proven address, and an answer that waits.
+                pg_checkout_opt_in_spread($opt_in_written, (int) $contact_id, $liveform->get_field_value('billing_email_address'), $user_id);
 
                 pg_email_move_waiting_mail($contact_old_email, $liveform->get_field_value('billing_email_address'));
 
@@ -813,19 +816,25 @@ function submit_order($type) {
                 // for a submit whose billing or payment is refused, or that a
                 // payment page never brings back, and the contact keeps the
                 // answer then too. A gateway return skips this block.
-                pg_consent_log_checkout($liveform->get_field_value('billing_email_address'), $user_id, $contact_id, $liveform->get_field_value('opt_in_displayed'), $ghost, $opt_in,
-                    pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms'), $liveform->get_field_value('billing_country')));
+                pg_consent_log_checkout($liveform->get_field_value('billing_email_address'), $user_id, $contact_id, ($opt_in_written['answered'] ? 'true' : ''), $ghost, $opt_in,
+                    pg_checkout_sms_answers($opt_in_written, pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms'), $liveform->get_field_value('billing_country')),
+                        (int) $contact_id, $liveform->get_field_value('billing_email_address'), (int) $user_id));
             } else {
                 if ($liveform->field_in_session('tax_number')) {
                     // The card is not updated from the billing block, but a card with no
-                    // tax number still takes the one typed here: the order keeps none of
-                    // its own, and the account its invoice goes to is opened from the card.
+                    // tax number still takes the one typed here, for the customer's next
+                    // order; this one keeps its own (pg_order_tax_save_typed()).
                     pg_checkout_fill_contact_tax((int) $contact_id, (string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('tax_office'), (string) $liveform->get_field_value('billing_country'), (int) $user_id);
                 }
 
                 // So does a card without a phone, when the form had no "Update my
                 // contact info" box for the buyer to answer.
                 pg_checkout_fill_contact_phone((int) $contact_id, (string) $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('update_contact_displayed'), (int) $user_id);
+
+                // The marketing boxes are questions of their own: their answers are
+                // written whether or not the contact takes the billing block.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_opt_in.php');
+                pg_checkout_opt_in_alone($liveform, (int) $contact_id, $contact_made_here, (int) $user_id);
             }
         }
         
@@ -1722,7 +1731,7 @@ function submit_order($type) {
         }
         log_activity(pg_log_lang(array(
             'string' => 'Order (id: {var:1}, reference code: {var:2}) was not accepted because the new total ({var:3}) was greater than the old total ({var:4}) that the customer saw. The customer was asked to review the new total and submit the order again. This might be normal, if, for example, the customer stayed on the page for a long time before submitting the order, because a cost might have changed during that time period. Or, it might be normal if you are using an express order page with tax enabled, because the customer\'s tax is not known until an address is supplied. However, if this issue happens often, then it might indicate an issue that needs to be addressed.',
-            'vars' => array(($_SESSION['ecommerce']['order_id'] ?? ''), $reference_code, prepare_amount($total / 100), prepare_amount($old_total))
+            'vars' => array(($_SESSION['ecommerce']['order_id'] ?? ''), $reference_code, pg_order_log_money($total), pg_order_log_money((float) str_replace(',', '', (string) $old_total) * 100))
         )));
 
     }
@@ -1738,7 +1747,7 @@ function submit_order($type) {
         $liveform->mark_error('minimum_order', $minimum_order['message']);
         log_activity(pg_log_lang(array(
             'string' => 'Order (id: {var:1}) was not accepted because it is below the minimum order value of the customer\'s contact group ({var:2}).',
-            'vars' => array(($_SESSION['ecommerce']['order_id'] ?? ''), prepare_amount($minimum_order['minimum'] / 100)),
+            'vars' => array(($_SESSION['ecommerce']['order_id'] ?? ''), pg_order_log_money($minimum_order['minimum'])),
         )));
     }
 
@@ -1760,6 +1769,20 @@ function submit_order($type) {
             $liveform->add_notice(lang('An offer on your order has ended or reached its usage limit, so it was removed and the total has changed. Please review the new total and submit the order again.'));
         } elseif ($offer_use == 'busy') {
             $liveform->add_notice(lang('Another order is using the same offer right now. Please submit the order again in a moment.'));
+        }
+
+        // A product whose maximum counts the customer's earlier orders: the
+        // billing address is known here, so a guest's are counted too. An
+        // order of the same customer placed at this moment is waited for.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
+        $customer_quantity = pg_customer_quantity_check_order((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+
+        foreach ($customer_quantity['over'] as $index => $over) {
+            $liveform->mark_error('customer_quantity_' . $index, h($over['sentence'] . ' ' . lang('Please lower the quantity or take the product out of your order.')));
+        }
+
+        if ($customer_quantity['state'] == 'busy') {
+            $liveform->mark_error('customer_quantity', lang('Another order of the same customer is being completed right now. Please submit the order again in a moment.'));
         }
     }
 
@@ -2409,7 +2432,8 @@ function submit_order($type) {
                             $_SERVER['HTTP_USER_AGENT'] ?? '',
                             time(),
                             pg_tr_active() ? pg_tr_language() : '',
-                            pg_legal_documents_enabled() || pg_legal_kvkk_enabled()),
+                            pg_legal_documents_enabled() || pg_legal_kvkk_enabled(),
+                            pg_legal_acceptance_source()),
                             $_SESSION['ecommerce']['sealed_rate'] ?? null,
                             (int) ($_SESSION['ecommerce']['order_id'] ?? 0)),
                     ),
@@ -2421,6 +2445,8 @@ function submit_order($type) {
                     db_q($payment_started_query['sql'], $payment_started_query['params']) or output_error('Query failed.');
                 }
             }
+
+            pg_order_sent_to_pay_log($reference_code);
 
             if ($payment_answer['html'] !== '') {
                 echo $payment_answer['html'];
@@ -3816,7 +3842,16 @@ function submit_order($type) {
     // pg_order_complete_from_payment() does.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
 
+    // On a site that does not say whether an address has an account, a guest's order leaves the
+    // same note and receipt for every address, and signs nobody in.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_opening.php');
+
+    $account_one_answer = !USER_LOGGED_IN && !$ghost && empty($return_customer['user_id']) && pg_account_opening_quiet();
+    $account_asked = false;
+
     if (pg_order_access_opens_account($auto_registration, $products) and (!USER_LOGGED_IN or $ghost) and empty($return_customer['user_id'])) {
+
+        $account_asked = true;
 
         // The account with the billing e-mail when its address is proven,
         // or a new one when no account has it (none for a blocked address or
@@ -3826,7 +3861,9 @@ function submit_order($type) {
         $registration = pg_order_auto_register($billing_email_address, $contact_id);
         $user_id = ($registration['user_id'] > 0) ? $registration['user_id'] : '';
 
-        if ($registration['type'] === 'new') {
+        if ($account_one_answer) {
+            $_SESSION['software']['auto_registration'] = pg_account_opening_note();
+        } elseif ($registration['type'] === 'new') {
 
             // Remember the account in the session, so the receipt page can
             // name it and give the customer its set password link. A staff
@@ -3851,6 +3888,10 @@ function submit_order($type) {
                 pg_login_set_device_cookie((int) $_SESSION['sessionuserid'], false);
             }
         }
+    }
+
+    if ($account_one_answer) {
+        $registration['account'] = pg_account_opening_order_entry($registration['account'], $account_asked);
     }
 
     // The affiliate's commission is a value of the order; its rows are
@@ -4033,7 +4074,7 @@ function submit_order($type) {
     );
 
     // An account opened in kiosk mode is handed over by e-mail alone.
-    if (!empty($_SESSION['software']['auto_registration']['kiosk'])) {
+    if (!$account_one_answer && !empty($_SESSION['software']['auto_registration']['kiosk'])) {
         $_SESSION['software']['auto_registration'] = pg_form_account_kiosk_mail($_SESSION['software']['auto_registration']);
     }
 

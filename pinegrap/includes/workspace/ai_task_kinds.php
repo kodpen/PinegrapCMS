@@ -254,7 +254,7 @@ function ws_ai_tk_sees($viewer, $type, $row)
 {
     $id = (int) $row['record_id'];
 
-    if (!in_array($type, array('task_note_edit', 'task_time'), true) || ((int) $row['requested_by'] === (int) $viewer['id']) || ($id <= 0)) {
+    if (!in_array($type, array('task_note_edit', 'task_time'), true) || ws_change_asker_reads($viewer, $row) || ($id <= 0)) {
         return true;
     }
 

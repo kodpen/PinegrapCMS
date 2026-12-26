@@ -109,7 +109,7 @@ function test_assistant_panel_context_fresh_reads_zero()
 
 	$fresh = pg_assistant_panel_context_view($view, true);
 	pg_assert_same(0, $fresh['percent'], 'New conversation reads 0 % until the next line');
-	pg_assert_same(array('conversation' => 0, 'screen' => 0, 'tools' => 0), $fresh['kinds']);
+	pg_assert_same(array('conversation' => 0, 'screen' => 0, 'tools' => 0, 'rules' => 0), $fresh['kinds']);
 	pg_assert_same($view['limit'], $fresh['limit']);
 
 	pg_assert_same($view, pg_assistant_panel_context_view($view, false), 'with a line it is the server\'s figure');

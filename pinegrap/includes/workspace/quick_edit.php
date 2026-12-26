@@ -162,7 +162,7 @@ function ws_quick_edit_short_list($type)
     $lists = array(
         'product'        => array('short_description', 'price', 'enabled', WS_QUICK_EDIT_STOCK_FIELD, 'minimum_quantity', 'maximum_quantity', 'brand', 'keywords'),
         'product_group'  => array('name', 'enabled', 'title'),
-        'order'          => array('status', 'cancellation_reason', 'cancel_booking', 'notes', 'tracking_numbers'),
+        'order'          => array('status', 'cancellation_reason', 'cancel_booking', 'notes', 'staff_note', 'tracking_numbers'),
         'contact'        => array('first_name', 'last_name', 'company', 'email', 'phone'),
         'erp_account'    => array('title', 'email', 'phone', 'payment_days', 'credit_limit', 'status'),
         'offer'          => array('status', 'start_date', 'end_date', 'description'),
@@ -218,9 +218,9 @@ function ws_quick_edit_js_strings()
         'qc_all_fields'    => lang('All fields'),
         'qc_unticked'      => lang('Left unticked, nobody sees it in the store yet.'),
         'qc_name_help'     => lang('The product\'s own code (SKU): no two products share one.'),
-        // A quantity turns tracking on; so does "Track Inventory" under More
+        // A quantity turns tracking on; so does "Inventory Tracking" under More
         // fields with no quantity, which tracks the stock from 0.
-        'qc_quantity_help' => lang(array('string' => 'Left empty, the stock is not tracked, unless {var:1} is set to Yes: then it is tracked from 0.', 'vars' => array(lang('Track Inventory')))),
+        'qc_quantity_help' => lang(array('string' => 'Left empty, the stock is not tracked, unless {var:1} is set to Yes: then it is tracked from 0.', 'vars' => array(lang('Inventory Tracking')))),
     );
 }
 
@@ -293,7 +293,7 @@ function ws_quick_edit_fields($viewer, $type, $id)
     $record = $check['record'];
     $fields = array();
 
-    foreach (ws_change_fields_for($types[$type], 'update') as $name => $field) {
+    foreach (ws_change_fields_off_card($types[$type], 'update') as $name => $field) {
         // A product's pictures, options, prices by market and zones are lists
         // the drawer has no input for: the product screen and a change set
         // them, as they set the fields of product_reach_fields.php.
@@ -505,6 +505,8 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
         // this one logs its own line below.
         $GLOBALS['ws_change_log_quiet'] = true;
         ws_change_source(array('kind' => 'person', 'name' => $person));
+        ws_change_open_load();
+        $site = ws_change_site_before($row['type'], 'update', (int) $id);
         $done = ws_change_write($viewer, $row['type'], 'update', $check['record'], $values, false);
         ws_change_source(false);
         $GLOBALS['ws_change_log_quiet'] = false;
@@ -521,6 +523,10 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
 
         $named = ws_change_decision_named($viewer, $row['type'], $check['record'], $channel, array('action' => 'update', 'id' => (int) $id, 'values' => $values));
         $all_named = $all_named && $named;
+        // What every visitor reads of it, for who may not open the record.
+        $site = ws_change_site_after($row['type'], 'update', (int) $id, $site);
+        $shown = $named ? array() : $site;
+        $told = array_merge($told, $shown ? ws_change_site_said($types[$row['type']], $row['type'], 'update', $row['fields'], $shown) : array());
 
         foreach ($row['fields'] as $item) {
             $field = ws_change_field($types[$row['type']], (string) $item['name']);
@@ -532,7 +538,7 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
 
                 $says = ws_change_decision_says($row['type'], (string) $item['name'], 'update', $named, $own);
 
-                if ($says !== '') {
+                if (($says !== '') && !$shown) {
                     $told[] = ($says === 'label') ? ws_change_decision_label_line($field, $item['to'], $check['record']) : end($lines);
                 }
             }
@@ -544,6 +550,7 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
             VALUES ('0', '" . (int) $channel_id . "', '0', '" . (int) $viewer['id'] . "', '" . e($row['type']) . "', 'update', '" . (int) $id . "',
                 '" . e(json_encode($row['fields'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "', '', 'applied',
                 '" . (int) $viewer['id'] . "', '" . $now . "', '" . $now . "')");
+        ws_change_site_keep($site ? (int) mysqli_insert_id(db::$con) : 0, $site);
     }
 
     $name = ws_change_record_name($type, $check['record']);
@@ -612,7 +619,7 @@ function ws_quick_create_types()
 }
 
 /**
- * Does a kind start switched off, with the "On sale" ("Enabled") tick that
+ * Does a kind start switched off, with the "Enabled" tick that
  * puts it on? A product and a product group do; a contact does not.
  *
  * @param string $type
@@ -757,7 +764,7 @@ function ws_quick_create_form($type, $kind)
 {
     $out = array();
 
-    foreach (ws_change_fields_for($kind, 'create') as $name => $field) {
+    foreach (ws_change_fields_off_card($kind, 'create') as $name => $field) {
         if (in_array($name, ws_quick_create_left_out($type), true)) {
             continue;
         }
@@ -905,7 +912,7 @@ function ws_quick_create_choices($form, $viewer)
  * @param array  $viewer
  * @param string $type
  * @return array ok, error, code, title, label, tag, fields, short, required,
- *               picture (what the "On sale" tick says of a product, '' of
+ *               picture (what the "Enabled" tick says of a product, '' of
  *               another kind)
  */
 function ws_quick_create_fields($viewer, $type)
@@ -987,7 +994,7 @@ function ws_quick_create_input($viewer, $type, $fields, $channel_id = 0)
  * Makes a new product, product group or contact from what a person filled
  * in: the drawer's new mode or a confirmed /product or /create card.
  *
- * Off sale (switched off) unless "On sale" ("Enabled") was ticked. Written
+ * Off sale (switched off) unless "Enabled" was ticked. Written
  * by the kind's writer through ws_change_write() - a product by
  * ws_change_write_product() (scored for SEO, product.created), a group by
  * pg_catalog_group_create() (scored, product_group.created) - with the
@@ -1065,6 +1072,11 @@ function ws_quick_create_save($viewer, $type, $fields, $channel_id = 0, $decisio
         }
     }
 
+    // What every visitor reads of it, for who may not open the record.
+    ws_change_open_load();
+    $site = ws_change_site_after($type, 'create', $id, null);
+    $told = ($named || !$site) ? $told : ws_change_site_said($types[$type], $type, 'create', array(), $site);
+
     $now = time();
 
     // Kept with the proposals that were applied, as a create with no request
@@ -1073,6 +1085,7 @@ function ws_quick_create_save($viewer, $type, $fields, $channel_id = 0, $decisio
         VALUES ('0', '" . (int) $channel_id . "', '0', '" . (int) $viewer['id'] . "', '" . e($type) . "', 'create', '" . $id . "',
             '" . e(json_encode($input['row']['fields'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "', '', 'applied',
             '" . (int) $viewer['id'] . "', '" . $now . "', '" . $now . "')");
+    ws_change_site_keep($site ? (int) mysqli_insert_id(db::$con) : 0, $site);
 
     // A contact may have only an address or a phone number, whose fields are
     // not named as their columns are.

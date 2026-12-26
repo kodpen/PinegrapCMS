@@ -53,8 +53,8 @@ function catalog_listing_blocks_test_run($expr)
 	$script = "function esc(s) { if (!s && s !== 0) return ''; return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;'); }\n"
 		. "function _sdT(s) { return s; }\n"
 		. "function query(p, v) { return (v === '' || v == null) ? '' : p + '=' + v; }\n";
-	foreach (array('_sdCatalogGroupTreeHtml', '_sdCatalogPriceFilterHtml', '_sdCatalogStockFilterHtml',
-		'_sdCatalogAttrFiltersHtml', '_sdCatalogFiltersInnerHtml') as $fn) {
+	foreach (array('_sdCatalogGroupTreeHtml', '_sdCatalogRangeFormHtml', '_sdCatalogPriceFilterHtml', '_sdCatalogRangeFilterHtml', '_sdCatalogStockFilterHtml',
+		'_sdCatalogAttrFiltersHtml', '_sdCatalogChoiceFilterHtml', '_sdVariantOptionLabel', '_sdCatalogFiltersInnerHtml') as $fn) {
 		$script .= catalog_listing_blocks_test_function($source, $fn) . "\n";
 	}
 	$script .= 'console.log(JSON.stringify(' . $expr . '));';

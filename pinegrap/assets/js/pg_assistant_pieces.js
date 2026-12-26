@@ -36,6 +36,11 @@
 (function () {
     "use strict";
 
+    // The panel's talk and the Studio's Assistant tab both bring it.
+    if (window.pgAssistantPieces) {
+        return;
+    }
+
     // The piece this tab draws: id, done (frames), failed (a message).
     var busy = null;
     // A piece is tried once in a page view.

@@ -184,7 +184,7 @@ function test_legal_documents_install_switches_on_after_upgrades()
 
 	$upgrades = strpos($source, 'install_run_upgrades($versions, $installed_version_key');
 	$run = strpos($source, 'pg_install_owed_run($install_restore');
-	$done = strpos($source, "add_install_step(lang('The installation is complete')");
+	$done = strpos($source, "add_install_step(pg_install_end_title(lang('The installation is complete')");
 	$seed = strpos($owed, 'pg_legal_documents_on_for_new_site(pg_install_owed_legal_language($owed))');
 
 	pg_assert_true($upgrades !== false, 'the upgrades of a new site');
@@ -910,7 +910,7 @@ function test_legal_documents_kvkk_switch_on()
 	$store = legal_documents_test_function_source($source, 'pg_legal_documents_store');
 	pg_assert_contains('(!$documents_on && !pg_legal_kvkk_enabled())', $store, 'the KVKK copy kept alone');
 	pg_assert_contains("type IN ('preinfo', 'contract', 'kvkk')", $store, 'kept once');
-	pg_assert_contains("pg_legal_documents_enabled() || pg_legal_kvkk_enabled()),", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php'), 'a payment service\'s completion keeps the answer');
+	pg_assert_contains("pg_legal_documents_enabled() || pg_legal_kvkk_enabled(),", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php'), 'a payment service\'s completion keeps the answer');
 }
 
 // The update starts the switch as the documents' switch is, and never

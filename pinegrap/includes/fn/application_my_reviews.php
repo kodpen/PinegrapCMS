@@ -797,7 +797,7 @@ function pg_application_review_pills()
 {
     return array(
         0 => '<span class="pg-pill pg-tone-gray">' . h(lang('To do')) . '</span>',
-        1 => '<span class="pg-pill pg-tone-amber">' . h(lang('Started')) . '</span>',
+        1 => '<span class="pg-pill pg-tone-amber">' . h((lang(array('string' => 'Started (a review)', 'if_known' => true)) ?? lang('Started'))) . '</span>',
         2 => '<span class="pg-pill pg-tone-teal">' . h(lang('Sent')) . '</span>',
     );
 }

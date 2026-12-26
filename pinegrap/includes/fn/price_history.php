@@ -2131,8 +2131,12 @@ function pg_price_history_page_since_sql($ids, $channel, $now)
  */
 function pg_price_reference_page($items, $now = null)
 {
-    if (!is_array($items) || !$items || !pg_market_pricing()) {
-        return pg_price_reference_page_base($items, $now);
+    if (!is_array($items) || !$items) {
+        return array();
+    }
+
+    if (!pg_market_pricing()) {
+        return pg_price_reference_as_charged(pg_price_reference_page_base($items, $now), $items);
     }
 
     $market = array();
@@ -2172,6 +2176,29 @@ function pg_price_reference_page($items, $now = null)
     }
 
     return $out;
+}
+
+/**
+ * Reference prices in the base currency as the shop charges its prices
+ * (pg_market_own_minor()): whole units in a currency without decimals. A
+ * compare-at price that is then no higher than the price shown is left out;
+ * a lowest price is told whether it is higher or not.
+ *
+ * @param array $references product id => pg_price_history_reference()
+ * @param array $items      product id => array('price' => the price shown)
+ * @return array
+ */
+function pg_price_reference_as_charged($references, $items)
+{
+    foreach ($references as $id => $reference) {
+        $references[$id]['price'] = pg_market_own_minor($reference['price']);
+
+        if (($reference['kind'] === 'manual') && ($references[$id]['price'] <= pg_market_own_minor($items[$id]['price']))) {
+            unset($references[$id]);
+        }
+    }
+
+    return $references;
 }
 
 /**

@@ -26,26 +26,27 @@ ERP (accounting) module: invoices, payments, waybills, cash, e-documents, report
 
 ## Clusters
 
-- `erp-account-*`: 15 files; start at `erp-account-overview.md`.
-- `erp-api-*`: 8 files.
+- `erp-account-*`: 16 files; start at `erp-account-overview.md`.
+- `erp-api-*`: 9 files.
 - `erp-audit-*`: 6 files.
 - `erp-auto-*`: 7 files.
-- `erp-bank-*`: 7 files.
+- `erp-bank-*`: 12 files; start at `erp-bank-overview.md`.
 - `erp-document-*`: 7 files.
 - `erp-edoc-*`: 14 files; start at `erp-edoc-overview.md`.
 - `erp-expense-*`: 13 files; start at `erp-expenses.md`.
 - `erp-invoice-*`: 9 files.
 - `erp-isbasi-*`: 7 files.
-- `erp-order-*`: 24 files; start at `erp-order-overview.md`.
-- `erp-parasut-*`: 42 files; start at `erp-parasut-overview.md`.
-- `erp-profit-*`: 9 files.
+- `erp-order-*`: 27 files; start at `erp-order-overview.md`.
+- `erp-parasut-*`: 43 files; start at `erp-parasut-overview.md`.
+- `erp-profit-*`: 11 files; start at `erp-profit-overview.md`.
 - `erp-purchase-*`: 6 files.
 - `erp-quote-*`: 17 files; start at `erp-quotes.md`.
-- `erp-receipt-*`: 7 files.
+- `erp-receipt-*`: 9 files.
 - `erp-recurring-*`: 6 files.
 - `erp-return-*`: 6 files.
-- `erp-stock-*`: 24 files; start at `erp-stock-overview.md`.
+- `erp-stock-*`: 26 files; start at `erp-stock-overview.md`.
 - `erp-till-*`: 9 files.
+- `erp-vat-*`: 6 files.
 - `erp-waybill-*`: 9 files.
 
 ## Files

@@ -25,7 +25,7 @@ module: product_attribute_sample
 - "{n} of {m} products have a picture": m counts the products with a picture by this attribute, not the shop's products.
 
 ## How is an option drawn small?
-- `pg_product_attribute_sample($kind, $option, $unit)` and `pg_product_attribute_samples()` (the first five, then "+N") in `includes/fn/product_attribute_sample.php`, loaded with `require_once`; Edit Product draws an option's dot with it. Look: `.pg-option-sample` (`design_examples.php`, "Option samples"). The shop's pages have their own styles.
+- `pg_product_attribute_sample($kind, $option, $unit)` and `pg_product_attribute_samples()` (the first five, then "+N") in `includes/fn/product_attribute_sample.php`, loaded with `require_once`; Edit Product draws an option's dot with it (`edit-product-attribute-kinds.md`). Look: `.pg-option-sample` (`design_examples.php`, "Option samples"). The shop's pages have their own styles.
 - It decides by `pg_product_attribute_option_drawn()`: without its color or picture an option is a button with its label. The label is the dot's name for a screen reader.
 - A caller blanks deleted pictures first, for all rows at once: `pg_product_rows_pictures_shown()`.
 - Twin: `sample()` in `init_product_attribute_options()` (`backend.src.js`) draws what is being typed.

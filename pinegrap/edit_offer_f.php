@@ -26,6 +26,8 @@
 // offer screens) keeps reading the same tables in the same shape, so nothing
 // in this file is needed at checkout time.
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_choice_search.php');
+
 // An offer with no explicit end runs until this date. The list and the editor
 // show such an offer as open-ended instead of printing the year 2099.
 if (!defined('PG_OFFER_OPEN_END_DATE')) {
@@ -270,12 +272,23 @@ function _pg_offer_action_icon($type)
 //
 // Products in the Recycle Bin stay on the list, flagged: an offer that already
 // names one still has to say which product it is, and its editor keeps the
-// choice; offer_editor.js does not offer them for a new choice.
-function _pg_offer_products()
+// choice; the search of its product lists (_pg_offer_product_search()) does
+// not offer them for a new choice.
+//
+// $ids: only these products; the editor's page carries no more than the
+// offer names.
+function _pg_offer_products($ids = null)
 {
+    if (is_array($ids)) {
+        $ids = array_unique(array_filter(array_map('intval', $ids)));
+        if (!$ids) {
+            return array();
+        }
+    }
     $rows = db_items(
         "SELECT id, name, short_description, enabled, price, " . (pg_catalog_bin_ready() ? "recycled" : "'0' AS recycled") . "
-        FROM products
+        FROM products" . (is_array($ids) ? "
+        WHERE id IN (" . implode(',', $ids) . ")" : "") . "
         ORDER BY short_description, name");
     $products = array();
     if ($rows) {
@@ -290,6 +303,48 @@ function _pg_offer_products()
         }
     }
     return $products;
+}
+
+// The products an offer's state names, in its conditions and its results.
+function _pg_offer_named_product_ids($state)
+{
+    $ids = array();
+    foreach ((array) $state['conditions'] as $condition) {
+        if ($condition['type'] == 'products') {
+            $ids = array_merge($ids, $condition['product_ids']);
+        }
+    }
+    foreach ((array) $state['actions'] as $action) {
+        $ids[] = $action['product_id'];
+    }
+    return array_values(array_unique(array_filter(array_map('intval', $ids))));
+}
+
+// The first product of the list by name, which the "Buy X, get Y free"
+// template of a new offer starts with; 0 in an empty catalogue.
+function _pg_offer_first_product_id()
+{
+    return (int) db_value(
+        "SELECT id FROM products
+        WHERE 1" . pg_catalog_bin_live_sql('products') . "
+        ORDER BY short_description, name
+        LIMIT 1");
+}
+
+// What a product list of the editor finds for the typed text
+// (pg_product_choice_ids()). 'text' is the line the list shows; the rest is
+// what the editor keeps of a product it names (_pg_offer_products()).
+function _pg_offer_product_search($q)
+{
+    $ids = pg_product_choice_ids($q);
+    // Read back by name, put in the order found.
+    $found = array_fill_keys($ids, null);
+    foreach (_pg_offer_products($ids) as $product) {
+        $product['text'] = $product['label'] . (($product['code'] !== '') ? ' · ' . $product['code'] : '')
+            . ($product['enabled'] ? '' : ' [' . lang('DISABLED') . ']');
+        $found[$product['id']] = $product;
+    }
+    return array_values(array_filter($found));
 }
 
 // Product groups are the catalogue's own categories, and they nest. The label

@@ -775,9 +775,10 @@ function pg_customer_rhythm_may_change($user)
  * @param array $settings
  * @param array $closed_rows  the closed periods, or their rows as typed
  *                            (pg_shop_closed_periods_fields_html())
+ * @param string $calendar_line  pg_settings_calendar_line(), under them
  * @return string HTML
  */
-function pg_customer_rhythm_settings_html($settings, $closed_rows)
+function pg_customer_rhythm_settings_html($settings, $closed_rows, $calendar_line = '')
 {
     $switch = function ($name, $title, $text, $on) {
         return '<div class="pg-card-inner-row"><div class="pg-look-grow"><label class="pg-list-row-title" for="' . $name . '">' . h($title) . '</label><div class="pg-text-meta" id="' . $name . '_help">' . h($text) . '</div></div>'
@@ -801,7 +802,7 @@ function pg_customer_rhythm_settings_html($settings, $closed_rows)
                     . $number('rhythm_lead_days', lang('Days before the due day'), lang('A product is due this many days before its due day.'), $settings['lead_days'], 0, 30) . '
                 </div>
                 <div class="pg-card-inner mt-5">' . $switch('rhythm_share', lang('Hold back one customer in ten'), lang('One due customer in ten gets no reminder, so the return rate of those reminded can be compared with theirs.'), $settings['share']) . '</div>
-                ' . pg_shop_closed_periods_fields_html($closed_rows) . '
+                ' . pg_shop_closed_periods_fields_html($closed_rows) . $calendar_line . '
                 <div class="mt-5"><button type="submit" class="pg-button pg-button-fill">' . h(lang('Save')) . '</button></div>
             </form>
         </section>';
@@ -847,7 +848,8 @@ function pg_customer_rhythm_report_html($user, $stage, $names, $refused = null)
     $settings = pg_customer_rhythm_settings();
     $now = time();
     $closed = pg_customer_rhythm_closed($now);
-    $settings_html = pg_customer_rhythm_may_change($user) ? pg_customer_rhythm_settings_html(($refused !== null) ? $refused['settings'] : $settings, ($refused !== null) ? $refused['rows'] : pg_shop_closed_periods()) : '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_home_lines.php');
+    $settings_html = pg_customer_rhythm_may_change($user) ? pg_customer_rhythm_settings_html(($refused !== null) ? $refused['settings'] : $settings, ($refused !== null) ? $refused['rows'] : pg_shop_closed_periods(), pg_settings_calendar_line($user)) : '';
 
     if ($summary === null) {
         list(, $pass) = pg_customer_rhythm_pass_read();

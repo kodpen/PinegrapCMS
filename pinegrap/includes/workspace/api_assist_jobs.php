@@ -326,7 +326,7 @@ function ws_assist_api_routes()
             'returns'     => 'WorkspaceAssistJob',
             'summary'     => 'One job of a flow box "Complete with an assistant"',
             'description' => 'A job as its run record and its work card show it: state, progress, the log as sentences, the questions the assistant asked and their answers, tokens. For a reader of its flow run (GET /workspace/flow-runs/{id}, where a step of kind assist names its job) or of the channel its card is in; the job itself reads it with its token (header X-Pinegrap-Job). Anything else is 404.',
-            'details'     => 'status is the job\'s row: queued, running, waiting (proposals or questions wait for a person), done, stopped, failed; state is the card\'s: working, waiting, done, unfinished, failed, empty. outcome (null while open) is the arrow the box leaves by: changed, nothing, question, partial, rejected, failed. progress counts the records: total, looked (taken up), skipped (unchanged since the last look), left (for the next run), and the changes: proposed, applied, rejected, pending, undone. log is the job\'s record, one sentence a line, oldest first; records read or skipped beyond its size fold into one line (kind folded). A record the reader may not open now is named "A record", however it was when the job read it; an application without the scope that reads such a record is given its kind and number (Contact #12), and a call with the job\'s token reads as the person the job runs for. error and a failure\'s reason in the log only for who edits the flow. The job\'s changes: GET /workspace/changes?job_id={id}.',
+            'details'     => 'status is the job\'s row: queued, running, waiting (proposals or questions wait for a person), done, stopped, failed; state is the card\'s: working, waiting, done, unfinished, failed, empty. outcome (null while open) is the arrow the box leaves by: changed, nothing, question, partial, rejected, failed. progress counts the records: total, looked (taken up), skipped (unchanged since the last look), left (for the next run), and the changes: proposed, applied, rejected, pending, undone. log is the job\'s record, one sentence a line, oldest first; records read or skipped beyond its size fold into one line (kind folded). A record the reader may not open now is told without its name, its question, its answer and the notes about it: an application, also one without the scope that reads such a record, is given its kind and number alone (Contact #12), a person\'s own session and the job\'s token read "A record". summary is given to a reader of every record of the job. A call with the job\'s token reads as the person the job runs for. error and a failure\'s reason in the log only for who edits the flow. The job\'s changes: GET /workspace/changes?job_id={id}.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -359,7 +359,7 @@ function ws_assist_api_routes()
             'mcp'         => false,
             'returns'     => 'WorkspaceAssistJob',
             'summary'     => 'Answer a question of an assistant\'s job',
-            'description' => 'A question the job asked (questions[].item_id with open true) answered as on its card, by one of the people who decide on the job (403 otherwise), from their own team devices session (POST /auth/login) only: an application key or an OAuth connection is refused with 403 forbidden, and no MCP client is offered it as a tool. The answer goes to the assistant as a further request for that record; leave true is "Leave it": the record is left as it is and no request follows. A question no longer open is 422 on item_id, an empty answer 422 on answer, a spent token budget 422.',
+            'description' => 'A question the job asked (questions[].item_id with open true) answered as on its card, by one of the people who decide on the job (403 otherwise), from their own team devices session (POST /auth/login) only: an application key or an OAuth connection is refused with 403 forbidden, and no MCP client is offered it as a tool. The answer goes to the assistant as a further request for that record; leave true is "Leave it": the record is left as it is and no request follows. Of a record they may not open they only leave the question (403 otherwise). A question no longer open is 422 on item_id, an empty answer 422 on answer, a spent token budget 422.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'item_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
@@ -396,7 +396,8 @@ function ws_assist_api_routes()
             'details'     => 'A flow box "Complete with an assistant" may hand its job to an outside assistant with a token made for the job and the application. Every call that carries the token is the job\'s: reads pass the job\'s permission for each record, and writes come here. Each change is checked as a proposal is (422 naming changes[i], nothing kept), then against the job\'s permission with the rights of the person the flow runs for: where the box applies a kind it is written at once in that person\'s name and may be undone for 7 days, where it proposes it waits on the job\'s card for a person, and anything beyond the permission answers 403 outside_permission with nothing kept. The job\'s limit of changes holds (422 limit_reached). The token ends with the job (403 job_ended). Beside the kinds below, a job writes the ones its areas name: ' . WS_ASSIST_API_JOB_TYPES . '. ' . ws_api_changes_details('a person deciding on the job\'s card'),
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-                ws_api_changes_param('a person deciding on the job\'s card', true, false, true),
+                ws_api_changes_param('a person deciding on the job\'s card', false, false, true),
+                ws_api_chain_param(),
             ),
         ),
     );
@@ -494,11 +495,11 @@ function ws_assist_api_run_jobs($run_id)
 /**
  * The questions a job's assistant asked, one for each record it asked
  * about, with the answer given on the card. A record the reader may not open
- * is named "A record", and what was asked and answered of it is left out. Pure
- * but for lang().
+ * is named "A record", to an application by its kind and number, and what was
+ * asked and answered of it is left out. Pure but for lang().
  *
  * @param array[] $items ws_assist_items of the job
- * @param array   $reader sees (record type => bool), closed (record type => ids)
+ * @param array   $reader sees (record type => bool), closed (record type => ids), numbered
  * @return array[]
  */
 function ws_assist_api_job_questions($items, $reader)
@@ -519,7 +520,8 @@ function ws_assist_api_job_questions($items, $reader)
         $out[] = array(
             'item_id'  => (int) $item['id'],
             'position' => (int) $item['position'],
-            'record'   => array('type' => $type, 'id' => (int) $item['record_id'], 'name' => $seen ? (string) $item['title'] : lang('A record')),
+            'record'   => array('type' => $type, 'id' => (int) $item['record_id'], 'name' => $seen ? (string) $item['title']
+                : (!empty($reader['numbered']) ? ws_assist_record_numbered($type, (int) $item['record_id']) : lang('A record'))),
             'question' => $seen ? $text : '',
             'choices'  => $seen ? array_values(array_map('strval', (array) ($question['choices'] ?? array()))) : array(),
             'answer'   => $seen ? (string) ($item['answer'] ?? '') : '',
@@ -686,12 +688,15 @@ function ws_assist_api_job_answer($viewer, $id)
     $items = (array) db_items("SELECT * FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' ORDER BY position, id");
     $changes = (array) db_items("SELECT id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' ORDER BY id");
     $own = ws_assist_api_job();
-    $names = ($own && ((int) $own['id'] === (int) $job['id'])) ? ws_ai_viewer((int) $job['actor_id']) : $viewer;
+    $own = $own && ((int) $own['id'] === (int) $job['id']);
+    $names = $own ? ws_ai_viewer((int) $job['actor_id']) : $viewer;
     $items = ws_assist_api_items_as_read($names, $items);
     $reader = ws_assist_record_reader($viewer, $job, $access === 'edit');
     // Nobody to read for: no kind is open, so nothing of a record is told.
     $reader['sees'] = $names ? ws_assist_record_kinds($names) : array();
     $reader['closed'] = $names ? ws_assist_card_closed($names, $job, array_merge($items, $changes)) : array();
+    // An application is told a record it does not read by kind and number.
+    $reader['numbered'] = !$own && (ws_change_reader_scopes() !== null);
     $reader['tokens'] = null;
 
     // An open job's tokens are its requests' as they stand.
@@ -802,9 +807,17 @@ function ws_assist_api_changes_propose($params)
         api_fail(403, 'job_ended', lang('The job this token was given for has ended.'));
     }
 
-    ws_api_proposal_scopes($params['changes'] ?? array());
+    $sent = ws_api_proposal_sent($params);
+    ws_api_proposal_scopes($sent);
 
-    $checked = ws_changes_input($params['changes'] ?? array(), (int) $actor['id'], (int) $job['channel_id'], 0, true);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    $misread = ws_change_fields_misread($params['changes'] ?? array());
+
+    if ($misread !== '') {
+        api_fail_validation($misread, 'changes');
+    }
+
+    $checked = ws_changes_input($sent, (int) $actor['id'], (int) $job['channel_id'], 0, true);
 
     if (!$checked['ok']) {
         api_fail_validation($checked['error'], 'changes');
@@ -813,6 +826,13 @@ function ws_assist_api_changes_propose($params)
     if (empty($checked['rows'])) {
         api_fail_validation(lang('changes names at least one change.'), 'changes');
     }
+
+    // A trial keeps single changes; its record holds no chain.
+    if (!empty($job['trial']) && !empty(array_filter($checked['rows'], 'ws_change_row_of_chain'))) {
+        api_fail_validation(lang('A trial takes single changes only.'), 'chain');
+    }
+
+    $names_sent = array_keys(ws_proposal_changes_flat($sent));
 
     // The gate for every change before any is kept: one outside the
     // permission keeps none.
@@ -823,8 +843,8 @@ function ws_assist_api_changes_propose($params)
             $names[] = (string) ($field['name'] ?? '');
         }
 
-        if (ws_assist_api_write_answer(ws_assist_gate($job, (string) $row['type'], (string) $row['action'], (int) $row['record_id'], $names)) === 'refused') {
-            ws_assist_api_refuse($job, WS_ASSIST_API_PROPOSE_ROUTE, (string) $row['type'], (string) $row['action'], (int) $row['record_id'], 'changes[' . $i . ']');
+        if (ws_assist_api_write_answer(ws_assist_gate($job, (string) $row['type'], (string) $row['action'], (int) $row['record_id'], $names, null, !empty($row['chain']['on']))) === 'refused') {
+            ws_assist_api_refuse($job, WS_ASSIST_API_PROPOSE_ROUTE, (string) $row['type'], (string) $row['action'], (int) $row['record_id'], $names_sent[$i] ?? 'changes[' . $i . ']');
         }
     }
 

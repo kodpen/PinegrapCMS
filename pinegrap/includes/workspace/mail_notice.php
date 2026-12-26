@@ -182,11 +182,18 @@ function ws_mail_notice_answered($conversation)
  * a message and about the new mail; the others are about the card: nobody
  * holds it, it was given to the person, a reminder came due.
  *
- * @param int $user_id
- * @param int $conversation_id 0 for every conversation
+ * @param int       $user_id
+ * @param int|int[] $conversation_id 0 for every conversation, or a list of
+ *                                   some; an empty list is none
  */
 function ws_mail_notice_read($user_id, $conversation_id)
 {
+    $conversation_ids = array_filter(array_map('intval', (array) $conversation_id));
+
+    if (is_array($conversation_id) && !$conversation_ids) {
+        return;
+    }
+
     $card_kinds = "'mail_unheld', 'mail_assigned', 'mail_remind', 'mail_no_answer'";
     $where = "user_id = '" . (int) $user_id . "' AND read_at = 0 AND kind IN ('mail_customer', " . $card_kinds . ")";
 
@@ -195,9 +202,11 @@ function ws_mail_notice_read($user_id, $conversation_id)
         return;
     }
 
-    if ((int) $conversation_id > 0) {
-        $where .= " AND ((kind = 'mail_customer' AND message_id IN (SELECT message_id FROM ws_mail_items WHERE conversation_id = '" . (int) $conversation_id . "'))
-            OR (kind IN (" . $card_kinds . ") AND message_id = '" . (int) db_value("SELECT message_id FROM ws_mail_conversations WHERE id = '" . (int) $conversation_id . "'") . "'))";
+    if ($conversation_ids) {
+        $list = implode(',', $conversation_ids);
+        $cards = array_map('intval', (array) db_values("SELECT message_id FROM ws_mail_conversations WHERE id IN (" . $list . ")"));
+        $where .= " AND ((kind = 'mail_customer' AND message_id IN (SELECT message_id FROM ws_mail_items WHERE conversation_id IN (" . $list . ")))
+            OR (kind IN (" . $card_kinds . ") AND message_id IN (" . implode(',', $cards ?: array(0)) . ")))";
     }
 
     db("UPDATE ws_inbox SET read_at = '" . time() . "' WHERE " . $where);
@@ -216,8 +225,9 @@ function ws_mail_notice_read($user_id, $conversation_id)
  */
 function ws_mail_notice_phone_body($conversation_id)
 {
-    $message_id = (int) db_value("SELECT message_id FROM ws_mail_items
-        WHERE conversation_id = '" . (int) $conversation_id . "' AND direction = 'in' ORDER BY id DESC LIMIT 1");
+    $message_id = ws_row_ahead('mail_phone_last', $conversation_id);
+    $message_id = (int) (($message_id !== false) ? $message_id : db_value("SELECT message_id FROM ws_mail_items
+        WHERE conversation_id = '" . (int) $conversation_id . "' AND direction = 'in' ORDER BY id DESC LIMIT 1"));
     $message = ($message_id > 0) ? ws_message($message_id) : null;
 
     return (is_array($message) && ((int) $message['deleted_at'] === 0)) ? ws_inbox_guest_body((string) $message['body'], 1) : '';

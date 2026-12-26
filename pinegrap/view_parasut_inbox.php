@@ -20,6 +20,7 @@ $user = validate_user();
 validate_ecommerce_access($user);
 
 include_once('liveform.class.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
 $liveform = new liveform('view_parasut_inbox');
 
 // A value sent as a list (vkn[]=1, start_date[]=x) counts as not given:

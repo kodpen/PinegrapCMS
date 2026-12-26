@@ -461,15 +461,28 @@ function ws_board_import_stage_board($viewer, $board, $name, $token, $extra = ar
  */
 function ws_board_import_summary($counts)
 {
-    $vars = array((int) $counts['lists'], (int) $counts['cards'], (int) $counts['labels'], (int) $counts['members'], (int) ($counts['fields'] ?? 0));
+    $people = (int) $counts['members'];
+    $vars = array(
+        (int) $counts['lists'],
+        (int) $counts['cards'],
+        (int) $counts['labels'],
+        // "person" has a plural of its own, so its part comes as a whole.
+        ($people === 1) ? lang('1 person') : lang(array('string' => '{var:1} people', 'vars' => $people)),
+        (int) ($counts['fields'] ?? 0),
+    );
+    $suffixes = array();
+
+    foreach ($vars as $var) {
+        $suffixes[] = ($var === 1) ? '' : 's';
+    }
 
     if (empty($counts['archived'])) {
-        return lang(array('string' => '{var:1} lists, {var:2} cards, {var:3} labels, {var:4} people, {var:5} fields', 'vars' => $vars));
+        return lang(array('string' => '{var:1} list{suffix:1}, {var:2} card{suffix:2}, {var:3} label{suffix:3}, {var:4}, {var:5} field{suffix:5}', 'vars' => $vars, 'suffix' => $suffixes));
     }
 
     $vars[] = (int) $counts['archived'];
 
-    return lang(array('string' => '{var:1} lists, {var:2} cards ({var:6} archived), {var:3} labels, {var:4} people, {var:5} fields', 'vars' => $vars));
+    return lang(array('string' => '{var:1} list{suffix:1}, {var:2} card{suffix:2} ({var:6} archived), {var:3} label{suffix:3}, {var:4}, {var:5} field{suffix:5}', 'vars' => $vars, 'suffix' => $suffixes));
 }
 
 /**

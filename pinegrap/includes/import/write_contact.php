@@ -407,8 +407,9 @@ function pg_import_skipped_contact_sms($item, $import)
         return '';
     }
 
-    $token = pg_privacy_person_token($address);
-    $person = "contact_id IN (" . implode(', ', $contact_ids) . ")" . (($token !== '') ? " OR person_token = '" . e($token) . "'" : '');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
+    $marked = pg_person_marks_sql($address);
+    $person = "contact_id IN (" . implode(', ', $contact_ids) . ")" . (($marked !== '') ? " OR " . $marked : '');
 
     if ((int) db_value("SELECT COUNT(*) FROM consent_log
         WHERE (" . $person . ") AND channel = 'sms' AND purpose = 'marketing' AND status = 'refused' AND source = 'import'") > 0) {
@@ -451,10 +452,11 @@ function pg_import_skipped_contact_email($item, $import)
         return '';
     }
 
-    $token = pg_privacy_person_token($address);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
+    $marked = pg_person_marks_sql($address);
 
-    if (($token !== '') && pg_consent_log_ready() && ((int) db_value("SELECT COUNT(*) FROM consent_log
-        WHERE person_token = '" . e($token) . "' AND channel = 'email' AND purpose = 'marketing' AND status = 'refused' AND source = 'import'") > 0)) {
+    if (($marked !== '') && pg_consent_log_ready() && ((int) db_value("SELECT COUNT(*) FROM consent_log
+        WHERE " . $marked . " AND channel = 'email' AND purpose = 'marketing' AND status = 'refused' AND source = 'import'") > 0)) {
         return '';
     }
 

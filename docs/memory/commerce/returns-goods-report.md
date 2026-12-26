@@ -17,12 +17,12 @@ module: returns_goods_report
 
 ## What is counted?
 - Returns received, refunded or closed with `received_at` set; never goods given back to the customer. Units refunded without the goods have a cell of their own (`pg_return_goods_not_back()`), and their money is in Money given back.
-- Units are pieces, a set by its parts: only the stock moves say which part was fit. A set said without locations left no moves, so its complete sets count.
+- Units are pieces, a set by its parts: the parts' rows say which were fit, and a part the buyer kept is counted nowhere, not as back either ([[order-returns-set-parts]]). A set without rows is read from the stock moves; said without locations it left none, so its complete sets count.
 - "Not said" counts only what the return's screen asks: not an untracked, deleted or binned product, nor a line whose cancel put its goods back.
 - A return received before that question existed counts as not said.
 
 ## How is it read?
-- `pg_return_goods_figures()`: plain lines summed by one query, the unfit ones read by a second, set parts by a third, the moves by product (1,000 a statement; `ref` has no index), folded by the pure `pg_return_goods_fold()`. 5,000 returns with 200,000 stock moves: 0.25 s; without locations 0.05 s.
+- `pg_return_goods_figures()`: plain lines summed by one query, the unfit ones read by a second, set parts by a third, the parts that have rows by one more, the moves by product (1,000 a statement; `ref` has no index), folded by the pure `pg_return_goods_fold()`. 5,000 returns with 200,000 stock moves: 0.15 s, 10,000 part rows or none (2026-12-26); without locations 0.05 s.
 
 Tests: `tests/stock_closed_report_test.php`, `tests/erp_profit_goods_lost_test.php`.
 

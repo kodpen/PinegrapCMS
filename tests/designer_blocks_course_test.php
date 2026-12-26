@@ -105,6 +105,23 @@ function test_designer_blocks_course_printed()
 	pg_assert_true((bool) preg_match('/<ol\b[^>]*data-pg-course-list/', _render_tree_node($got['trees']['course-lessons'])), 'the lessons in their order');
 }
 
+// The older starter themes hold ".progress { height: auto; }" and load after
+// User Styles: the bar's own class holds it open through its fill, and the
+// canvas does the same for a bar placed without the class.
+function test_designer_blocks_course_bar_keeps_a_height()
+{
+	$part = _pg_designer_block_css_source();
+	pg_assert_same('.pg-progress-12 { height: .75rem; } .pg-progress-12 .progress-bar { min-height: .75rem; }', isset($part['rules']['pg-progress-12']) ? $part['rules']['pg-progress-12'] : '', 'the bar\'s rule');
+	pg_assert_same(array('pg-progress-12'), isset($part['needs']['course-progress']) ? $part['needs']['course-progress'] : array(), 'Course progress brings the rule');
+	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains("'.progress[data-pg-course-bar] .progress-bar { min-height:.75rem; }'", $core, 'the canvas holds an earlier bar open');
+	$got = _test_course_block_trees();
+	if ($got === null) {
+		return;
+	}
+	pg_assert_true((bool) preg_match('/<div\b(?=[^>]*\sdata-pg-course-bar)[^>]*class="progress pg-progress-12 mb-2"/', _render_tree_node($got['trees']['course-progress'])), 'the bar wears the class');
+}
+
 // The canvas draws the hidden roots; the Preview loads the script.
 function test_designer_blocks_course_canvas()
 {

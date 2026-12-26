@@ -259,13 +259,13 @@ StyleDesigner.registerBlockFamily(function (kit) {
 
         return kit.section('py-5', _sdT('Marketplace (One Cart)'), [
             kit.row(_sdT('Cart Row'), [
-                kit.col(_sdT('Points'), [
+                kit.col(_sdT('Points (in a list)', null, 'Points'), [
                     fx(kit.div('', _sdT('Section Header'), [
                         eyebrow(_sdT('How it works')),
                         kit.h('h2', _sdT('Many makers, one order'), 'h2 fw-semibold mb-3'),
                         kit.p(_sdT('Everything goes into one cart and one checkout.'), 'lead text-body-secondary mb-4')
                     ]), { effect: 'fade', trigger: 'view', duration: 700 }),
-                    fx(kit.tag('ul', 'list-unstyled d-grid gap-4 mb-0', _sdT('Points'), [
+                    fx(kit.tag('ul', 'list-unstyled d-grid gap-4 mb-0', _sdT('Points (in a list)', null, 'Points'), [
                         point('bi-basket', _sdT('One cart for every shop'), _sdT('Buy from several makers and pay once; we send it all.')),
                         point('bi-truck', _sdT('Tracked delivery'), _sdT('Every order is packed with care and tracked to your door.')),
                         point('bi-arrow-counterclockwise', _sdT('Easy returns'), _sdT('Not right? Send it back, whichever shop it came from.'))

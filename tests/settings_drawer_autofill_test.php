@@ -389,3 +389,66 @@ function test_settings_drawer_autofill_dialog_and_page_share_the_rule()
 	pg_assert_contains('pgSettingsFill.owns(control, hand)', $guard, 'and put back by the same rule');
 	pg_assert_contains("window.pgSettingsAdopt = function (list) {", $guard, 'a card\'s script adopts on the page too');
 }
+
+function test_settings_drawer_autofill_a_tab_on_a_button_writes_nothing()
+{
+	$result = settings_drawer_autofill_test_node(<<<'JS'
+var out = {};
+// A widget the selector of passes() finds, or a box it does not.
+function widget(found, attrs) {
+	var o = { getAttribute: function (k) { return (attrs && (k in attrs)) ? attrs[k] : null; } };
+	o.closest = function () { return found ? o : null; };
+	return o;
+}
+function key(name, target, more) { return Object.assign({ type: 'keydown', key: name, target: target }, more || {}); }
+var button = widget(true), text = widget(false);
+out.passes = [key('Tab', button), key('Tab', button, { shiftKey: true }), key('Shift', button)].map(pgSettingsFill.passes);
+out.counts = [
+	key('Tab', text), key('Enter', button), key(' ', button), key('Control', button), key('Shift', button, { ctrlKey: true }),
+	key('Tab', button, { altKey: true }), key('l', button, { ctrlKey: true, shiftKey: true }), { type: 'pointerdown', target: button },
+	key('Tab', widget(true, { role: 'combobox' })), key('Tab', widget(true, { 'aria-expanded': 'true' }))
+].map(pgSettingsFill.passes);
+
+// The page: a Tab from a button into a box a manager fills, neighbours and all.
+var generate = Object.assign(el('BUTTON', 'button'), { form: form });
+function keyed(name, target) { (heard.keydown || []).forEach(function (run) { run(key(name, target, { isTrusted: true })); }); }
+pass(3000);
+document.activeElement = generate;
+keyed('Tab', generate); focus(user, null, function () { user.value = 'admin'; days.value = '77'; }); pass(1500);
+out.tab = seen();
+// "Generate" pressed, and a Tab before it wrote: what it writes is kept.
+document.activeElement = generate;
+keyed('Enter', generate); pass(100); keyed('Tab', generate); focus(goal); pass(200); days.value = '45'; pass(1500);
+out.generate = seen();
+// A manager's own shortcut on the button goes on filling.
+document.activeElement = generate;
+keyed('l', generate); pass(60); user.value = 'me'; pass(1500);
+out.shortcut = seen();
+console.log(JSON.stringify(out));
+JS
+	, true);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, true, true), $result['passes'], 'Tab and Shift+Tab on a button only carry the focus on');
+	pg_assert_same(array_fill(0, 10, false), $result['counts'], 'every other key or press counts');
+	pg_assert_same('30', $result['tab'][1], 'the neighbour a manager filled is put back');
+	pg_assert_same('45', $result['generate'][1], 'a Tab after "Generate" does not end what it writes');
+	pg_assert_same('me', $result['shortcut'][2], 'a shortcut\'s fill is kept');
+}
+
+function test_settings_drawer_autofill_the_dialog_masks_its_boxes_before_it_holds_them()
+{
+	$js = settings_drawer_autofill_test_source('assets/js/backend.src.js');
+	$at = strpos($js, '        maskBoxes($pane);');
+
+	pg_assert_true($at !== false, 'the pane\'s number and e-mail boxes get their masks');
+	pg_assert_contains("maskBoxes($('#pg_settings_modal_drawers'));", $js, 'a drawer\'s too');
+	$held = strpos($js, 'baseline = snapshot();', (int) $at);
+	pg_assert_true(($held !== false) && ($held - (int) $at < 6000), 'before the values are held');
+
+	$binding = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/lib/Inputmask-5.x/bindings/inputmask.binding.js');
+	pg_assert_contains('[data-inputmask-alias]', $binding);
+}

@@ -40,9 +40,9 @@ function test_workspace_flows_bar_resume()
 	$script = workspace_flows_bar_source('assets/js/workspace_flow.js');
 	$actions = workspace_flows_bar_source('includes/workspace/actions.php');
 
-	pg_assert_true((bool) preg_match("/\\(flow\\.status === 'paused'\\) && flow\\.manage && \\(flow\\.resumes !== false\\)\\) \\{.*?act\\('ws_flow_resume', resume, t\\('fl_resumed'\\)\\)/s", $script), 'a paused flow has no Resume');
+	pg_assert_true((bool) preg_match("/\\(flow\\.status === 'paused'\\) && flow\\.manage && \\(flow\\.resumes !== false\\)\\) \\{.*?resumeFlow\\(resume\\)/s", $script), 'a paused flow has no Resume');
 	pg_assert_true(strpos($actions, "case 'ws_flow_resume':") !== false, 'no ws_flow_resume panel action');
-	pg_assert_true(strpos($actions, '$result = ws_flow_resume($viewer, $flow);') !== false, 'the panel action does not resume');
+	pg_assert_true(strpos($actions, '$result = ws_flow_resume($viewer, $flow, array(') !== false, 'the panel action does not resume');
 	pg_assert_true(strpos(workspace_flows_bar_source('includes/panel/actions.php'), "'ws_flow_pause', 'ws_flow_resume',") !== false, 'ws_flow_resume not registered');
 }
 
@@ -85,7 +85,7 @@ function test_workspace_flows_bar_window_layout()
 	// Pause and Resume live in the ⋯ menu.
 	pg_assert_true(strpos($bar, 'ws_flow_pause') === false && strpos($bar, 'ws_flow_resume') === false, 'Pause or Resume on the bar itself');
 	pg_assert_contains("act('ws_flow_pause', pause, t('fl_paused'))", $more, 'Pause in the ⋯ menu');
-	pg_assert_contains("act('ws_flow_resume', resume, t('fl_resumed'))", $more, 'Resume in the ⋯ menu');
+	pg_assert_contains("resumeFlow(resume)", $more, 'Resume in the ⋯ menu');
 }
 
 // Under 768 px the bar is two rows that never wrap: the head row (the flow,

@@ -673,6 +673,8 @@ function pg_note_docx_calc_lines($lines, $seed, $info)
  */
 function pg_note_docx_picture(&$doc, $line)
 {
+    pg_office_load();
+
     $media = function_exists('ws_note_media_line') ? ws_note_media_line($line, $doc['base']) : null;
 
     if (($media === null) || !function_exists('ws_file_kind') || (ws_file_kind($media['name']) !== 'image')) {
@@ -904,6 +906,8 @@ function pg_note_docx_styles()
  */
 function pg_note_docx_numbering($doc)
 {
+    pg_office_load();
+
     $xml = '<w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="hybridMultilevel"/>' . pg_office_docx_kind_levels('w', true) . '</w:abstractNum>'
         . '<w:abstractNum w:abstractNumId="1"><w:multiLevelType w:val="hybridMultilevel"/>' . pg_office_docx_kind_levels('w', false) . '</w:abstractNum>'
         . '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>';
@@ -932,6 +936,8 @@ function pg_note_docx_numbering($doc)
  */
 function pg_note_docx_package($doc, $title, $body, $path)
 {
+    pg_office_load();
+
     $ns = 'http://schemas.openxmlformats.org/';
     $head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n";
     // The relationship types' prefix; the r: namespace is the same without

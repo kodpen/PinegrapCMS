@@ -4,13 +4,13 @@ description: Bug hunt 2026-12-23: hours recorded on Workspace tasks and billed f
 ---
 
 ## How do hours on tasks become an invoice?
-- A channel whose customer is an ERP current account: Summary tab, "Time spent" card, "Create an invoice draft" (`ws_task_time_invoice()`): the billable, unbilled rows between two days, one line a task, one hourly rate for the whole draft. The rows take the draft's id (`ws_task_time.invoice_id`) in the same transaction, so an hour is on one draft only.
-- Two rates: two drafts by days, or the unit price changed on the draft's line. A fixed fee and expenses passed on are lines typed on the draft. A retainer with hours carried over is kept by hand: the product has none. Nor has it a list of hours for the customer.
+- A channel whose customer is an ERP current account: Summary tab, "Time spent" card, "Create an invoice draft" (`ws_task_time_invoice()`): the billable, unbilled rows between two days, one line a task, or one a task and person where their rates differ (`hours-draft-rate-per-person.md`). The rows take the draft's id (`ws_task_time.invoice_id`) in the same transaction, so an hour is on one draft only.
+- A fixed fee and expenses passed on are lines typed on the draft. A retainer with hours carried over is kept by hand: the product has none. The customer's list of hours: `erp/erp-hours-list.md`.
 - "1.50" or "1,5" typed as a duration is refused, never read as 1:50; "1.5h" is 90 minutes (`ws_task_time_parse()`).
 
 ## What was fixed (PR #19132)?
 - An hour split over three tasks was billed as 0.99: `ws_task_time_hours()` rounds to four places, those the invoice line stores. The channel's decision line keeps two.
-- A line taken off the invoice left its hours tied to it, free for no later invoice once it was issued. A line now carries `task<id>` in `erp_invoice_items.source_line` (`ws_task_time_line_key()`; a purchase order's key there is hexadecimal; `erp_source_line_task()` in `includes/erp/source_line.php` tells the two apart, and `erp_api_invoice_line_order_key()` keeps the mark out of the API).
+- A line taken off the invoice left its hours tied to it, free for no later invoice once it was issued. A line now carries `task<id>`, or a key of the task and one person, in `erp_invoice_items.source_line` (`ws_task_time_line_key()`; a purchase order's key there is hexadecimal; `erp_source_line_task()` in `includes/erp/source_line.php` tells the two apart, and `erp_api_invoice_line_order_key()` keeps the mark out of the API).
 - The card names the time without a line and "Undo the tie" frees that time alone, on an issued invoice too (`ws_task_time_lineless()`).
 - A cancelled invoice stood on the card as one that holds; it now reads "cancelled", with a note that its time is not billed until the tie is undone (`ws_task_time_invoice_state()`). The question for a draft warns that the draft keeps its lines.
 - The form opened at the month's first day, so time written late for last month stayed out: it opens at the oldest unbilled day (`ws_task_time_form_from()`).

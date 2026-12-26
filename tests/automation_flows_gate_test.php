@@ -86,7 +86,7 @@ function test_automation_flows_gate_workspace_kinds()
 	}
 
 	foreach (array('manual', 'schedule', 'event', 'no_order', 'web', 'end', 'condition', 'delay', 'start_flow', 'for_each', 'for_each_end', 'constants', 'value',
-		'email', 'webhook', 'web_check', 'report', 'change', 'record_get', 'notify') as $kind) {
+		'email', 'webhook', 'web_check', 'report', 'change', 'record_get', 'records_find', 'notify') as $kind) {
 		pg_assert_true(isset($kinds[$kind]), $kind . ' is a kind of box');
 		pg_assert_false(in_array($kind, ws_flow_kinds_workspace(), true), $kind . ' runs without the Workspace');
 	}
@@ -116,11 +116,13 @@ function test_automation_flows_gate_node_needs_workspace_by_record_and_event()
 	foreach (array('channel', 'task', 'task_note', 'note') as $record) {
 		pg_assert_true(ws_flow_node_needs_workspace(automation_flows_gate_test_node('change', array('record' => $record, 'action' => 'update'))), 'a change of a ' . $record);
 		pg_assert_true(ws_flow_node_needs_workspace(automation_flows_gate_test_node('record_get', array('record' => $record, 'id' => '3'))), 'a read of a ' . $record);
+		pg_assert_true(ws_flow_node_needs_workspace(automation_flows_gate_test_node('records_find', array('record' => $record))), 'a search for a ' . $record);
 	}
 
 	foreach (array('order', 'product', 'contact', 'page', '') as $record) {
 		pg_assert_false(ws_flow_node_needs_workspace(automation_flows_gate_test_node('change', array('record' => $record))), 'a change of a site record ' . $record);
 		pg_assert_false(ws_flow_node_needs_workspace(automation_flows_gate_test_node('record_get', array('record' => $record))), 'a read of a site record ' . $record);
+		pg_assert_false(ws_flow_node_needs_workspace(automation_flows_gate_test_node('records_find', array('record' => $record))), 'a search for a site record ' . $record);
 	}
 
 	pg_assert_false(ws_flow_node_needs_workspace(automation_flows_gate_test_node('change', array('record' => array('task')))), 'a record that is no word');

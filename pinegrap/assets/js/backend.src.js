@@ -312,6 +312,32 @@ window.pgSettingsKeepDrawer = function (drawer, button) {
     return !(button && /_(delete|remove|archive)$/.test(String(button.name || '')));
 };
 
+// Whether a link pressed in the Site Settings dialog takes the page away:
+// another screen or another site does, a fragment of the page the dialog
+// stands on (`here`, its address) does not, nor does an address the browser
+// hands to something else (mailto:, tel:, javascript:). Pure.
+window.pgSettingsLinkLeaves = function (href, here) {
+    href = String(href || '').trim();
+
+    if (!href || (href.charAt(0) === '#')) {
+        return false;
+    }
+
+    var to;
+
+    try {
+        to = new URL(href, here);
+    } catch (error) {
+        return false;
+    }
+
+    if ((to.protocol !== 'http:') && (to.protocol !== 'https:')) {
+        return false;
+    }
+
+    return !to.hash || (to.href.split('#')[0] !== String(here).split('#')[0]);
+};
+
 // A lead from a Site Settings pane to a service's page of Connections: an
 // address of connections.php carrying from=<category>/<card>[/<drawer>]
 // (pg_connections_lead_url()). Answers the card it names and, for a lead that
@@ -1167,18 +1193,113 @@ $(function () {
         }
     };
 
+    // One figure as it is pasted into a rate or a whole-number box, with "."
+    // as its decimal point; null when the text is not one figure. A currency
+    // sign or code, a percent sign and the unit behind it are passed over;
+    // thousands may be grouped by ".", ",", a space or an apostrophe. A mark
+    // that stands once is the decimal point, but in a whole-number box
+    // "1.000" is a thousand. A whole-number box takes no fraction.
+    var figure = function (text, whole) {
+        var found = /^([-+]?) ?(?:[A-Z]{2,3}|[A-Za-z]{0,3}[$%\u00a2-\u00a5\u20a0-\u20cf])? ?([-+]?) ?([0-9][0-9.,' ]*|[.,][0-9]+)(?:[^\s0-9.,'()+\-:\/]{1,12})?$/
+            .exec(String(text).replace(/\s+/g, ' ').replace(/\u2212/g, '-').replace(/\u2019/g, "'").trim());
+
+        if (!found || (found[1] && found[2])) {
+            return null;
+        }
+
+        var body = found[3].replace(/[.,' ]+$/, '');
+        var at = Math.max(body.lastIndexOf('.'), body.lastIndexOf(','));
+        var fraction = '';
+
+        if ((at !== -1) && (body.indexOf(body.charAt(at)) === at) && !(whole && /^[1-9][0-9]{0,2}[.,][0-9]{3}$/.test(body))) {
+            fraction = body.slice(at + 1);
+            body = body.slice(0, at);
+        }
+
+        if (!/^[0-9]*$/.test(fraction)
+            || !/^(?:[0-9]*|[0-9]{1,3}([.,' ])(?:[0-9]{2,3}\1)*[0-9]{3})$/.test(body)
+            || (whole && /[1-9]/.test(fraction))) {
+            return null;
+        }
+
+        return (((found[1] || found[2]) === '-') ? '-' : '') + body.replace(/[^0-9]/g, '') + ((fraction && !whole) ? '.' + fraction : '');
+    };
+
+    // What a rate or a whole-number box holds after a paste, as a box without
+    // a mask does it: the figure takes the place of what is selected, or goes
+    // in where the cursor stands. An empty box and a lone zero are replaced.
+    // Answers { value, after }, after being how many characters stand behind
+    // the cursor; null leaves the box as it was, when the result is no figure
+    // or one the box cannot hold.
+    var placed = function (text, shown, begin, end, opts, length) {
+        var whole = (parseInt(opts.digits, 10) === 0);
+        var value = figure(text, whole);
+
+        if (value === null) {
+            return null;
+        }
+
+        if (/^-?0?$/.test(shown)) {
+            begin = 0;
+            end = shown.length;
+        }
+
+        var after = shown.slice(end).replace(opts.radixPoint, '.');
+
+        value = shown.slice(0, begin).replace(opts.radixPoint, '.') + value + after;
+
+        if (!/^-?[0-9]*(?:\.[0-9]*)?$/.test(value) || !/[0-9]/.test(value) || ((value.charAt(0) === '-') && !opts.allowMinus)) {
+            return null;
+        }
+
+        // Decimals past the box's length are cut, never whole digits.
+        if ((length > 0) && (value.length > length)) {
+            if ((value.indexOf('.') === -1) || (value.indexOf('.') > length)) {
+                return null;
+            }
+
+            value = value.slice(0, length).replace(/\.$/, '');
+            after = '';
+        }
+
+        if (((opts.min !== null) && (parseFloat(value) < parseFloat(opts.min))) || ((opts.max !== null) && (parseFloat(value) > parseFloat(opts.max)))) {
+            return null;
+        }
+
+        return { value: value.replace('.', opts.radixPoint), after: after.length };
+    };
+
+    window.pgNumberPaste = { figure: figure, placed: placed };
+
     // The mask types a pasted text into the figure that stands in the box,
-    // selected or not. The pasted figure takes its place.
+    // selected or not. In a money box the pasted figure takes its place; in a
+    // rate or a whole-number box it takes the place of what is selected.
     window.addEventListener('paste', function (event) {
         var box = event.target;
         var mask = box && box.inputmask;
         var data = event.clipboardData;
 
-        if (!mask || (mask.opts.alias !== 'currency') || !data || box.readOnly || box.disabled) {
+        if (!mask || !data || box.readOnly || box.disabled) {
             return;
         }
 
-        var value = pasted(data.getData('text/plain'), mask.opts);
+        var money = (mask.opts.alias === 'currency');
+
+        if (!money && (((mask.opts.alias !== 'decimal') && (mask.opts.alias !== 'integer')) || (mask.opts.groupSeparator !== ''))) {
+            return;
+        }
+
+        var text = data.getData('text/plain');
+        var value = '';
+        var put = null;
+
+        if (money) {
+            value = pasted(text, mask.opts);
+        } else {
+            // The box's own value is '' while it shows only its placeholder.
+            put = placed(text, (box.value === '') ? '' : mask._valueGet(true), box.selectionStart, box.selectionEnd, mask.opts, box.maxLength);
+            value = put ? put.value : '';
+        }
 
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -1186,6 +1307,12 @@ $(function () {
         if (value !== '') {
             box.value = value;
             mask.pgSeparator = null;
+
+            if (put) {
+                var caret = Math.max(0, mask._valueGet(true).length - put.after);
+                box.setSelectionRange(caret, caret);
+            }
+
             box.dispatchEvent(new Event('input', { bubbles: true }));
             box.dispatchEvent(new Event('change', { bubbles: true }));
         }
@@ -1817,6 +1944,11 @@ $(document).ready(function () {
     // whose answer is a download leaves the page where it is and has to be
     // repeatable straight away.
     //
+    // Another button of the same form is no second press of the first: it asks
+    // for something else (one file or several, another backup), so it is sent.
+    // The browser then waits for its answer alone, and a line says so in case
+    // the first one had not come yet.
+    //
     // Installed once per window: a second copy would find the form just
     // marked by the first and cancel the submit.
     if (!window.pgSubmitGuard) {
@@ -1824,16 +1956,20 @@ $(document).ready(function () {
 
         var pg_sent = new WeakMap();
 
-        var pg_just_sent = function (el) {
+        // '' for a first press, 'again' for the same one, 'other' for another
+        // button. A send whose button is not known counts as the same.
+        var pg_just_sent = function (el, button) {
             var now = Date.now();
+            var last = pg_sent.get(el);
+            var recent = !!last && ((now - last.time) < 3000);
 
-            if ((now - (pg_sent.get(el) || 0)) < 3000) {
-                return true;
+            if (recent && (!button || !last.button || (last.button === button))) {
+                return 'again';
             }
 
-            pg_sent.set(el, now);
+            pg_sent.set(el, { time: now, button: button || null });
 
-            return false;
+            return recent ? 'other' : '';
         };
 
         // An answer that opens in another tab or frame leaves this page as
@@ -1857,8 +1993,18 @@ $(document).ready(function () {
                 return;
             }
 
-            if (pg_just_sent(form)) {
+            var press = pg_just_sent(form, e.submitter);
+
+            if (press === 'again') {
                 e.preventDefault();
+            } else if (press === 'other') {
+                // Said once the listeners behind this one are done: the form
+                // keeper holds a second send of typed work.
+                window.setTimeout(function () {
+                    if (!e.defaultPrevented && window.pgToast) {
+                        window.pgToast({ message: lang('This button is answered now. If the answer to the button you pressed just before has not come, press that button again.') });
+                    }
+                }, 0);
             }
         });
 
@@ -1879,7 +2025,7 @@ $(document).ready(function () {
                 return;
             }
 
-            if (pg_just_sent(link)) {
+            if (pg_just_sent(link) === 'again') {
                 e.preventDefault();
             }
         });
@@ -2958,6 +3104,72 @@ $(document).ready(function () {
         });
     }
 
+    // The Orders row drawn with the last To ship number asks for the new one
+    // (includes/fn/menu_to_ship.php) and puts it on the row and, where the
+    // row's panel has one, on the To ship entry under All Orders; the
+    // dashboard's line of older orders is of the same count. A request that
+    // fails leaves the numbers as they are.
+    function askMenuToShip(menu) {
+        var row = menu.querySelector('[data-pg-menu-to-ship]');
+
+        if (!row || !pg_background_calls_allowed()) {
+            return;
+        }
+
+        pg_token_ajax({ action: 'menu_to_ship_count' }).done(function (response) {
+            if (!response || (response.status !== 'success')) {
+                return;
+            }
+
+            var badge = row.querySelector('.pg-menu-badge');
+
+            if (badge) {
+                badge.remove();
+            }
+
+            row.querySelector('.list-group-text').insertAdjacentHTML('afterend', response.badge);
+            pgBindTitlePopovers(row);
+
+            document.querySelectorAll('.pg-older-orders, .pg-dash-older[href*="quick=to_ship"]').forEach(function (line) {
+                if (!response.older) {
+                    line.remove();
+                    return;
+                }
+
+                line.setAttribute('href', response.older.url);
+                line.firstChild.nodeValue = response.older.text + ' ';
+            });
+
+            var panel = document.getElementById(row.getAttribute('data-pg-menu-panel'));
+            var first = panel ? panel.querySelector('.pg-menu-panel-body a[href]') : null;
+
+            if ((row.getAttribute('data-pg-menu-to-ship') !== 'entry') || !first) {
+                return;
+            }
+
+            var entry = panel.querySelector('.pg-menu-to-ship');
+
+            if (entry && (response.entry !== '')) {
+                // Kept in place, so an entry that has the focus keeps it.
+                var drawn = document.createElement('div');
+                drawn.innerHTML = response.entry;
+                entry.setAttribute('href', drawn.firstChild.getAttribute('href'));
+                entry.innerHTML = drawn.firstChild.innerHTML;
+            } else if (entry) {
+                entry.remove();
+            } else if (response.entry !== '') {
+                first.insertAdjacentHTML('afterend', response.entry);
+
+                if (first.hasAttribute('target')) {
+                    first.nextElementSibling.setAttribute('target', first.getAttribute('target'));
+                }
+            }
+
+            pgBindTitlePopovers(panel);
+            markMenuCurrent(menu);
+        });
+    }
+
     function initMenuPanels() {
         var menu = document.getElementById('menu');
         var sidebar = menu ? menu.closest('.software-sidebar') : null;
@@ -2967,6 +3179,7 @@ $(document).ready(function () {
         }
 
         markMenuCurrent(menu);
+        askMenuToShip(menu);
 
         menu.addEventListener('click', function (e) {
             var target = e.target;
@@ -6675,6 +6888,19 @@ function init_product_attribute_options(properties) {
         form.on('change', 'input[name="kind"]', apply_kinds);
         form.on('change', '#view_in_lists', function () { $('#view_list_row').prop('hidden', !this.checked); });
         form.on('input change', update_sample);
+        form.on('change', '#meaning', function () { $('.option', form).each(function () { show_meaning($(this), false); }); update_meaning_open(); });
+        form.on('change', '.option_meaning', function () {
+            $(this).closest('.option').data('meaning_chosen', true);
+            update_meaning_open();
+        });
+        form.on('click', '#option_meaning_fill', function () {
+            var fields = open_meanings().filter(function () { return known_of(this) !== ''; });
+            fields.each(function () { $(this).val(known_of(this)); });
+            update_meaning_open();
+            fields.first().focus();
+        });
+        form.on('input', '.option_label', function () { fill_meaning($(this).closest('.option')); update_meaning_open(); });
+        form.on('change', '.option_no_value', function () { show_meaning($(this).closest('.option'), true); update_meaning_open(); });
         form.on('input', '.pg-color-box', function () {
             $(this).siblings('.pg-color-hex').val(this.value.toUpperCase()).removeAttr('aria-invalid').trigger('change');
         });
@@ -6693,6 +6919,7 @@ function init_product_attribute_options(properties) {
         $(function () {
             drawn = true;
             apply_kinds();
+            update_meaning_open();
         });
     }
 
@@ -6831,6 +7058,94 @@ function init_product_attribute_options(properties) {
         box.closest('.card').prop('hidden', !box.children().not('strong').length);
     }
 
+    // The fixed values of the chosen meaning, undefined where it takes any text.
+    function meaning_of() {
+        return kinds.meanings[$('#meaning').val()];
+    }
+
+    // The value a label is a word for, '' for none: the whole label, with "I"
+    // read the English and the Turkish way
+    // (pg_product_attribute_meaning_known()).
+    function known_value(words, label) {
+        var text = $.trim(label || '').replace(/\s+/g, ' ').replace(/\u2019/g, "'").replace(/\u0130/g, 'i');
+        var keys = [text.toLowerCase(), text.replace(/I/g, '\u0131').toLowerCase()];
+        var found = '';
+        $.each(keys, function (index, key) {
+            if (!found && Object.prototype.hasOwnProperty.call(words, key)) {
+                found = words[key];
+            }
+        });
+        return found;
+    }
+
+    // Shows a row's list with the values of the chosen meaning, or hides it.
+    // A value chosen under another meaning is kept by the row, so that it is
+    // there again when a person changes the meaning back; a meaning new to the
+    // row starts with what its label is a word for.
+    function show_meaning(row, same) {
+        var field = $('.option_meaning', row);
+        var meaning = $('#meaning').val();
+        var spec = meaning_of();
+        var kept = row.data('meaning_values') || {};
+        var before = row.data('meaning');
+
+        if (before && kinds.meanings[before]) {
+            kept[before] = field.val() || '';
+        }
+
+        row.data('meaning_values', kept);
+        row.data('meaning', meaning);
+
+        if (!spec || !field.length) {
+            field.prop('hidden', true);
+            return;
+        }
+
+        if (!same || !field.children().length) {
+            field.empty().append($('<option value="">').text(kinds.not_chosen));
+            $.each(spec.choices, function (index, choice) {
+                field.append($('<option>').val(choice.value).text(choice.text));
+            });
+            row.data('meaning_chosen', !!row.data('meaning_chosen') && (kept[meaning] !== undefined));
+            field.val((kept[meaning] !== undefined) ? kept[meaning] : known_value(spec.words, $('.option_label', row).val()));
+        }
+
+        field.prop('hidden', $('.option_no_value', row).is(':checked'));
+    }
+
+    // A new option follows its label until a person chooses.
+    function fill_meaning(row) {
+        var spec = meaning_of();
+
+        if (spec && !$('.option_id', row).val() && !row.data('meaning_chosen')) {
+            $('.option_meaning', row).val(known_value(spec.words, $('.option_label', row).val()));
+        }
+    }
+
+    // What the label beside a list is a known word for.
+    function known_of(field) {
+        return known_value(meaning_of().words, $('.option_label', field.closest('.option')).val());
+    }
+
+    // The lists of the options that have a label and no value.
+    function open_meanings() {
+        return $('.option_meaning', form).filter(function () {
+            return meaning_of() && !this.hidden && !this.value && $.trim($('.option_label', this.closest('.option')).val());
+        });
+    }
+
+    // Names the options tied to no value under the list, and offers to fill in
+    // those whose label is a known word.
+    function update_meaning_open() {
+        var spec = meaning_of();
+        var fields = open_meanings();
+        var open = fields.map(function () { return $.trim($('.option_label', this.closest('.option')).val()); }).get();
+
+        $('#option_meaning_fill').prop('hidden', !fields.filter(function () { return known_of(this) !== ''; }).length);
+        $('#option_meaning_help').prop('hidden', !spec);
+        $('#option_meaning_open').prop('hidden', !open.length).find('strong').text(open.join(', '));
+    }
+
     // What a row beside its label holds for the kinds and uses.
     function add_parts(row, option) {
         var number = current_id;
@@ -6851,6 +7166,26 @@ function init_product_attribute_options(properties) {
         });
 
         show_second(row, second);
+
+        // What is stored, else what the option goes out as today: its label,
+        // where that is one of the values itself. A row without an id is new.
+        var spec = meaning_of();
+
+        if (spec && ((option.meaning_value !== undefined) || option.id)) {
+            var own = known_value(spec.words, option.label);
+            var value = option.meaning_value || '';
+            var kept = {};
+
+            if (!value && (spec.own.indexOf($.trim(option.label || '').toLowerCase()) !== -1)) {
+                value = own;
+            }
+
+            kept[$('#meaning').val()] = value;
+            row.data('meaning_values', kept);
+            row.data('meaning_chosen', value !== own);
+        }
+
+        show_meaning(row, false);
         $('.option_pictured', row).text(counts[option.id] || counts['']);
     }
 
@@ -6867,6 +7202,10 @@ function init_product_attribute_options(properties) {
             option.color = $('.option_color', row).val();
             option.color2 = $('.option_color2', row).val();
             option.image_name = $('input[name="option_image"]', row).val();
+
+            if (meaning_of() && $('.option_meaning', row).length) {
+                option.meaning_value = $('.option_meaning', row).val() || '';
+            }
         }
 
         return option;
@@ -6894,6 +7233,7 @@ function init_product_attribute_options(properties) {
         if (drawn) {
             update_first();
             update_sample();
+            update_meaning_open();
         }
     }
 
@@ -9711,10 +10051,132 @@ function software_backup_start() {
 
 // ─── SEO Character Counter ────────────────────────────────────────────────────
 /* ════════════════════════════════════════════════════════════════════════
-   BARCODE LABEL TEMPLATE EDITOR (edit_product.php)
-   Opens a Bootstrap modal containing the PgBarcode LabelEditor.
-   Requires pinegrap-barcode.js (loaded on pages that use this function).
+   BARCODE LABEL TEMPLATE EDITOR
+   One template for the shop, edited in two places: the product screen's
+   dialog (editBarcodeTemplate) and the drawer of Site Settings > Ecommerce >
+   Store (data-pg-label-template, below). pgLabelTemplateForm() draws the form
+   in both.
 ════════════════════════════════════════════════════════════════════════ */
+
+/**
+ * Draws the form into root: the field chips and the canvas in its
+ * [data-pg-label-form], and what its [data-pg-label-reset] and
+ * [data-pg-label-save] buttons do. Everything is found inside root, as the
+ * dialog and the drawer can stand on one page. Called again it starts from
+ * opts.labelTemplate, dropping what was not saved.
+ *
+ * @param {Element} root
+ * @param {Object} opts { labelTemplate, barcodeValue, productImageSrc, shortDescription, sku, price, attributes }
+ * @param {Function} saved called with the stored JSON; it shuts what the form stands in
+ */
+function pgLabelTemplateForm(root, opts, saved) {
+    var _L = (typeof pgLang !== 'undefined') ? pgLang : function (k) { return k; };
+    var box = root.querySelector('[data-pg-label-form]');
+    var reset = root.querySelector('[data-pg-label-reset]');
+    var save = root.querySelector('[data-pg-label-save]');
+
+    // In the settings dialog a toast goes to the dialog's own place for them,
+    // which holds one at a time; elsewhere (null) to the page's.
+    function tell(message, variant) {
+        var host = root.classList.contains('pg-sm-drawer') ? document.getElementById('pg_settings_modal_saved') : null;
+
+        if (host) {
+            $(host).empty();
+        }
+
+        window.pgToast({
+            message: message,
+            variant: variant,
+            sticky: variant === 'danger',
+            host: host
+        });
+    }
+
+    box.innerHTML =
+        '<div class="mb-5">' +
+        '<small class="fg-secondary d-block mb-3">' + _L('Drag fields to canvas') + ':</small>' +
+        '<div class="d-flex flex-wrap gap-3" data-pg-label-chips></div>' +
+        '</div>' +
+        '<div data-pg-label-editor></div>';
+
+    // ── Field source chips (draggable onto canvas) ─────────────────────
+    var chips = box.querySelector('[data-pg-label-chips]');
+
+    [
+        { key: 'sku', icon: 'bi-upc' },
+        { key: 'short_description', icon: 'bi-tag' },
+        { key: 'attributes', icon: 'bi-list-ul' },
+        { key: 'product_image', icon: 'bi-image' }
+    ].forEach(function (f) {
+        var $chip = $('<span class="badge border border-subtle-secondary fg-emphasis-secondary fw-normal px-3 py-1 d-inline-flex align-items-center gap-1" draggable="true" style="cursor:grab;user-select:none;">' +
+            '<i class="bi ' + f.icon + '"></i>' + window.PgBarcode.fieldName(f.key) + '</span>');
+        $chip[0].addEventListener('dragstart', function (e) {
+            e.dataTransfer.setData('pg-field', f.key);
+            e.dataTransfer.effectAllowed = 'copy';
+        });
+        chips.appendChild($chip[0]);
+    });
+
+    var editor = new window.PgBarcode.LabelEditor(box.querySelector('[data-pg-label-editor]'), {
+        barcodeValue: opts.barcodeValue || '1234567890123',
+        productImageSrc: opts.productImageSrc || '',
+        tell: tell,
+        fieldValues: {
+            short_description: opts.shortDescription || '',
+            sku: opts.sku || 'SKU-001',
+            price: opts.price || '0.00',
+            attributes: opts.attributes || ''
+        }
+    });
+
+    // Load existing template (or DEFAULT_TEMPLATE if none saved)
+    editor.loadTemplate(opts.labelTemplate || null);
+
+    reset.onclick = function () {
+        window.pgConfirm({
+            title: _L('Reset to Default'),
+            message: _L('Reset to default template?'),
+            confirmText: _L('Reset to Default'),
+            look: 'a'
+        }).then(function (agreed) {
+            if (agreed) {
+                editor.loadTemplate(null);
+            }
+        });
+    };
+
+    save.disabled = false;
+    save.onclick = function () {
+        var templateJson = JSON.stringify(editor.getTemplate());
+
+        save.disabled = true;
+
+        window.pgTokenFetch({ action: 'save_barcode_template', template: templateJson })
+            .then(function (res) {
+                save.disabled = false;
+
+                if (res.status !== 'success') {
+                    tell(res.message || _L('Error saving template.'), 'danger');
+                    return;
+                }
+
+                // What this page prints with uses the new template at once.
+                [window._pgBarcodeOpts, window._pgViewBarcodeOpts].forEach(function (page) {
+                    if (page) {
+                        page.labelTemplate = templateJson;
+                    }
+                });
+
+                saved(templateJson);
+                tell(res.message || '', 'success');
+            })
+            .catch(function () {
+                save.disabled = false;
+                tell(_L('Network error.'), 'danger');
+            });
+    };
+}
+
 function editBarcodeTemplate(opts) {
     // opts = window._pgBarcodeOpts: { productId, barcodeValue, shortDescription,
     //         sku, price, attributes, labelTemplate, productImageSrc, apiToken }
@@ -9737,102 +10199,79 @@ function editBarcodeTemplate(opts) {
             '<h5 class="dialog-title fs-md fw-semibold" id="pg-bc-template-title"><i class="bi bi-upc-scan me-3"></i>' + _L('Label Designer') + '</h5>' +
             '<button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' + h(_L('Close')) + '"></button>' +
             '</div>' +
-            '<div class="dialog-body">' +
-            '<div class="mb-5">' +
-            '<small class="fg-secondary d-block mb-3">' + _L('Drag fields to canvas') + ':</small>' +
-            '<div id="pg-bc-field-sources" class="d-flex flex-wrap gap-3"></div>' +
-            '</div>' +
-            '<div id="pg-bc-editor-wrap"></div>' +
-            '</div>' +
+            '<div class="dialog-body" data-pg-label-form></div>' +
             '<div class="dialog-footer py-3 gap-3">' +
-            '<button id="pg-bc-reset-btn" type="button" class="btn btn-outline theme-secondary btn-sm">' + _L('Reset to Default') + '</button>' +
+            '<button data-pg-label-reset type="button" class="btn btn-outline theme-secondary btn-sm">' + _L('Reset to Default') + '</button>' +
             '<button data-bs-dismiss="dialog" type="button" class="btn btn-solid theme-secondary btn-sm">' + _L('Cancel') + '</button>' +
-            '<button id="pg-bc-save-btn" type="button" class="btn btn-solid theme-primary btn-sm">' + _L('Save Template') + '</button>' +
+            '<button data-pg-label-save type="button" class="btn btn-solid theme-primary btn-sm">' + _L('Save Template') + '</button>' +
             '</div>' +
             '</dialog>'
         );
         $modal = $('#' + MODAL_ID);
     }
 
-    // ── Field source chips (draggable onto canvas) ─────────────────────
-    var $sources = $('#pg-bc-field-sources').empty();
-    var fieldDefs = [
-        { key: 'sku', icon: 'bi-upc' },
-        { key: 'short_description', icon: 'bi-tag' },
-        { key: 'attributes', icon: 'bi-list-ul' },
-        { key: 'product_image', icon: 'bi-image' }
-    ];
-    fieldDefs.forEach(function (f) {
-        var $chip = $('<span class="badge border border-subtle-secondary fg-emphasis-secondary fw-normal px-3 py-1 d-inline-flex align-items-center gap-1" draggable="true" style="cursor:grab;user-select:none;">' +
-            '<i class="bi ' + f.icon + '"></i>' + window.PgBarcode.fieldName(f.key) + '</span>');
-        $chip[0].addEventListener('dragstart', function (e) {
-            e.dataTransfer.setData('pg-field', f.key);
-            e.dataTransfer.effectAllowed = 'copy';
-        });
-        $sources.append($chip);
-    });
-
-    // ── Show modal, init editor after it's visible ─────────────────────
-    var bsModal = pgUI.dialog.get(document.getElementById(MODAL_ID));
+    // ── Show modal, draw the form after it's visible ───────────────────
+    var bsModal = pgUI.dialog.get($modal[0]);
 
     pgUI.dialog.on($modal, 'shown', function () {
-        var wrap = document.getElementById('pg-bc-editor-wrap');
-        wrap.innerHTML = '';
-
-        var editor = new window.PgBarcode.LabelEditor(wrap, {
-            barcodeValue: opts.barcodeValue || '1234567890123',
-            productImageSrc: opts.productImageSrc || '',
-            fieldValues: {
-                short_description: opts.shortDescription || '',
-                sku: opts.sku || 'SKU-001',
-                price: opts.price || '0.00',
-                attributes: opts.attributes || ''
-            }
+        pgLabelTemplateForm($modal[0], opts, function () {
+            bsModal.hide();
         });
-
-        // Load existing template (or DEFAULT_TEMPLATE if none saved)
-        editor.loadTemplate(opts.labelTemplate || null);
-
-        // Reset button
-        $('#pg-bc-reset-btn').off('click').on('click', function () {
-            if (confirm(_L('Reset to default template?'))) {
-                editor.loadTemplate(null);
-            }
-        });
-
-        // Save button
-        $('#pg-bc-save-btn').off('click').on('click', function () {
-            var $btn = $(this);
-            $btn.prop('disabled', true);
-            var templateJson = JSON.stringify(editor.getTemplate());
-
-            window.pgTokenFetch({ action: 'save_barcode_template', template: templateJson })
-                .then(function (res) {
-                    if (res.status === 'success') {
-                        // Update in-page opts so Print uses the new template immediately
-                        if (window._pgBarcodeOpts) {
-                            window._pgBarcodeOpts.labelTemplate = templateJson;
-                        }
-                        bsModal.hide();
-                    } else {
-                        alert(res.message || _L('Error saving template.'));
-                        $btn.prop('disabled', false);
-                    }
-                })
-                .catch(function () {
-                    alert(_L('Network error.'));
-                    $btn.prop('disabled', false);
-                });
-        });
-    }, { once: true });
-
-    // Re-enable the save button each time the modal opens
-    pgUI.dialog.on($modal, 'show', function () {
-        $('#pg-bc-save-btn').prop('disabled', false);
     }, { once: true });
 
     bsModal.show();
 }
+
+/*
+ * The drawer of Site Settings that holds the form: data-pg-label-template
+ * holds the stored template, data-pg-label-lib the JsBarcode file, read when
+ * the drawer first opens. In the settings dialog a drawer opens with
+ * .is-open, on the page with [open] (includes/settings/drawer.php).
+ */
+(function () {
+    'use strict';
+
+    function draw(drawer, holder) {
+        pgLabelTemplateForm(drawer, { labelTemplate: holder.getAttribute('data-pg-label-template') || null }, function (json) {
+            holder.setAttribute('data-pg-label-template', json);
+
+            var close = drawer.querySelector('[data-pgdrawer-close], [data-bs-dismiss="drawer"]');
+
+            if (close) {
+                close.click();
+            }
+        });
+    }
+
+    function opened(drawer) {
+        var holder = drawer.querySelector('[data-pg-label-template]');
+
+        if (!holder) {
+            return;
+        }
+
+        if (typeof window.JsBarcode !== 'undefined') {
+            draw(drawer, holder);
+            return;
+        }
+
+        var script = document.createElement('script');
+
+        // Without the file the canvas says "Barcode preview" in its place.
+        script.src = holder.getAttribute('data-pg-label-lib');
+        script.onload = script.onerror = function () {
+            draw(drawer, holder);
+        };
+        document.head.appendChild(script);
+    }
+
+    document.addEventListener('pg:drawer-open', function (event) {
+        opened(event.target);
+    });
+    document.addEventListener('show.bs.drawer', function (event) {
+        opened(event.target);
+    });
+})();
 
 /* ════════════════════════════════════════════════════════════════════════
    PRODUCT BARCODE PRINT  (view_products.php)
@@ -10855,7 +11294,6 @@ function bindPageRenameRedirect(ids) {
             this.canvasWrap = canvasWrap;
 
             this.canvas = document.createElement('div');
-            this.canvas.id = 'pg-label-canvas';
             this.canvas.style.cssText = `position:relative;overflow:hidden;border:1px solid #aaa;cursor:default;user-select:none;box-shadow:2px 2px 6px rgba(0,0,0,.15);`;
             canvasWrap.appendChild(this.canvas);
 
@@ -11107,6 +11545,9 @@ function bindPageRenameRedirect(ids) {
                 if (e.key !== 'Delete' && e.key !== 'Backspace') return;
                 const active = document.activeElement;
                 if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT')) return;
+                // Only for the editor in front: one that is shut, or drawn
+                // again since, leaves the key alone.
+                if (!active || !this.canvas.getClientRects().length || !(active.contains(this.canvas) || this.container.contains(active))) return;
                 e.preventDefault();
                 this._deleteEl(this.selected);
             });
@@ -11437,7 +11878,7 @@ function bindPageRenameRedirect(ids) {
             // Prevent deleting the primary barcode element
             const el = this._findEl(id);
             if (el && el.type === 'barcode' && id === 'barcode1') {
-                alert(pgLang('The primary barcode element cannot be deleted.'));
+                (this.options.tell || alert)(pgLang('The primary barcode element cannot be deleted.'), 'warning');
                 return;
             }
             this.template.elements = this.template.elements.filter(e => e.id !== id);
@@ -14066,13 +14507,34 @@ var pgSettingsFill = (function () {
 
 
     /**
+     * Does this key only carry the focus on? A Tab on a button, a link or a
+     * box to tick (and the Shift that comes before it) writes nothing, and the field it leads to is where a
+     * password manager fills. It neither starts nor ends the time a press or
+     * another key on such a widget covers. An open widget may take its choice
+     * on Tab, and a Tab with Ctrl, Alt or Meta is somebody's shortcut.
+     */
+    function passes(event) {
+
+        if ((event.type !== 'keydown') || ((event.key !== 'Tab') && (event.key !== 'Shift')) || event.ctrlKey || event.altKey || event.metaKey
+            || !event.target || !event.target.closest) {
+            return false;
+        }
+
+        var widget = event.target.closest('button, a[href], input[type="checkbox"], input[type="radio"], input[type="button"], input[type="submit"]');
+
+        return !!widget && (widget.getAttribute('role') !== 'combobox') && (widget.getAttribute('aria-expanded') !== 'true');
+    }
+
+
+    /**
      * Whose is a change? The pure rule both guards ask, field by field.
      *
      * @param {Element} control the control whose value changed
      * @param {{age: number, landed: ?Element, writer: boolean, typed: boolean}} hand
-     *     age: ms since the last trusted gesture (Infinity for none);
-     *     landed: the control that gesture landed on while it keeps the focus;
-     *     writer: whether that gesture landed on a widget that writes fields;
+     *     age: ms since the last trusted gesture that did not only carry the
+     *     focus on, passes() (Infinity for none);
+     *     landed: the control the last gesture landed on while it keeps the focus;
+     *     writer: whether the gesture of age landed on a widget that writes fields;
      *     typed: a trusted beforeinput (typing, paste, drop, an input method)
      *     reached this control since its value was last held
      * @return {boolean} true: the operator's, adopt it; false: put it back
@@ -14160,6 +14622,7 @@ var pgSettingsFill = (function () {
         controlOf: controlOf,
         textField: textField,
         writes: writes,
+        passes: passes,
         owns: owns,
         latch: latch,
         unlatch: unlatch,
@@ -14220,6 +14683,7 @@ var pgSettingsModal = (function () {
     var gestureLeft = null;     // the control a press just moved on from, until it loses the focus
     var gestureKey = false;     // and whether it was a key rather than a press
     var gestureWriter = false;  // and whether it landed on a widget that writes fields
+    var gestureWrote = 0;       // when, a key that only carries the focus on left out
     var typed = new Set();      // controls a trusted beforeinput reached (typing, paste)
     var filled = [];            // the names of the fields put back on this pane
     var touched = false;        // and whether that ever changed anything
@@ -14233,6 +14697,8 @@ var pgSettingsModal = (function () {
     var busy = 0;               // requests in flight
     var seq = 0;                // the pane request that is allowed to paint
     var leaving = false;        // a close the operator has already agreed to
+    var parted = 0;             // when a link that leaves the page was let through
+    var answered = null;        // the link pressed again after the leave question
     var pending = '';           // a card to scroll to once the pane is in
     var address = null;         // the page's own fragment while the dialog holds the address
 
@@ -14241,7 +14707,10 @@ var pgSettingsModal = (function () {
     function working() { return busy > 0; }
 
     // For the page's leave question (assets/js/pg_form_keeper.js).
-    function unsaved() { return dirty; }
+    // Not on the way out through a link that was asked about here, or whose
+    // fields are kept: the browser would ask a second time. For a moment
+    // only, as the link may have turned out to be a download.
+    function unsaved() { return dirty && ((Date.now() - parted) > 5000); }
 
     // .dialog.pg-sm -- the box the sidebar, the pane and the drawer
     // state all live on: the <dialog> itself. querySelector() looks at
@@ -14296,6 +14765,26 @@ var pgSettingsModal = (function () {
         wire();
 
         return true;
+    }
+
+
+    /**
+     * The input masks of a pane's boxes. The library binds what a page or an
+     * answer of HTML brings; a pane arrives inside JSON, so its number and
+     * e-mail boxes are given theirs here, by the same call
+     * (bindings/inputmask.binding.js).
+     */
+    function maskBoxes($scope) {
+
+        if (!window.Inputmask) {
+            return;
+        }
+
+        $scope.find('[data-inputmask], [data-inputmask-mask], [data-inputmask-alias], [data-inputmask-regex]').each(function () {
+            if (this.inputmask === undefined) {
+                window.Inputmask().mask(this);
+            }
+        });
     }
 
 
@@ -14421,6 +14910,9 @@ var pgSettingsModal = (function () {
         target.classList.add('is-open');
         underCardDrawer(true);
         target.focus({ preventScroll: true });
+
+        // For a drawer that draws its content when it opens.
+        target.dispatchEvent(new CustomEvent('pg:drawer-open', { bubbles: true }));
     }
 
 
@@ -14524,10 +15016,12 @@ var pgSettingsModal = (function () {
                 : null;
         });
 
-        // A lead to a service's page of Connections leaves in the same tab:
-        // what the pane holds unsaved and the drawers open are kept for the
-        // trip, and the lead names the drawer it sat in. A click that opens
-        // another tab leaves this one as it is.
+        // A link that leaves in the same tab. A lead to a service's page of
+        // Connections names the drawer it sat in, and what the pane holds
+        // unsaved and the drawers open are kept for the trip. Any other one
+        // would drop unsaved fields, so it is asked about first, and pressed
+        // again after a yes for the handlers that wait for its click. A click
+        // that opens another tab leaves this one as it is.
         el.addEventListener('click', function (event) {
 
             var link = (event.target && event.target.closest) ? event.target.closest('a[href]') : null;
@@ -14541,12 +15035,34 @@ var pgSettingsModal = (function () {
             var open = cardDrawer();
             var lead = window.pgSettingsLead(link.getAttribute('href'), (open && open.contains(link)) ? open.id : '');
 
-            if (!lead) {
-                return;
+            if (link !== answered) {
+
+                // What was typed a moment ago counts too.
+                look();
+
+                if (dirty && (lead ? leavesBehind() : drops(link))) {
+                    event.preventDefault();
+                    event.stopPropagation();
+
+                    askAway().then(function (agreed) {
+                        if (agreed) {
+                            answered = link;
+                            link.click();
+                            answered = null;
+                        }
+                    });
+
+                    return;
+                }
             }
 
-            link.setAttribute('href', lead.href);
-            keepForLead(lead);
+            if (lead) {
+                link.setAttribute('href', lead.href);
+
+                if (keepForLead(lead)) {
+                    parted = Date.now();
+                }
+            }
         });
 
         // Closing with unsaved changes is the one thing worth interrupting for.
@@ -14704,15 +15220,18 @@ var pgSettingsModal = (function () {
         // itself and stops the key, so no beforeinput tells of them, and a
         // box left sooner than review() runs lost its last ones. It also
         // keeps a fill from passing for the next key's or press's work.
-        var land = function (control, key) {
+        var land = function (control, event) {
             if (control !== gestureControl) {
                 patrol();
                 gestureLeft = gestureControl;
             }
             gesture = Date.now();
             gestureControl = control;
-            gestureKey = key;
-            gestureWriter = pgSettingsFill.writes(control);
+            gestureKey = (event.type === 'keydown');
+            if (!pgSettingsFill.passes(event)) {
+                gestureWrote = gesture;
+                gestureWriter = pgSettingsFill.writes(control);
+            }
         };
 
         document.addEventListener('pointerdown', function (event) {
@@ -14720,7 +15239,7 @@ var pgSettingsModal = (function () {
                 return;
             }
             unlatch(event.target);
-            land(controlOf(event.target), false);
+            land(controlOf(event.target), event);
             review();
         }, true);
 
@@ -14729,7 +15248,7 @@ var pgSettingsModal = (function () {
                 return;
             }
             unlatch(event.target);
-            land(controlOf(event.target), true);
+            land(controlOf(event.target), event);
 
             // Enter, Tab and the editor's own keys change a code field with
             // no beforeinput: the key itself marks the pane (review() still
@@ -15218,23 +15737,57 @@ var pgSettingsModal = (function () {
      * its own words there instead of the closing ones.
      *
      * @param {boolean} [switching] true when another category is about to load
+     * @param {boolean} [parting] true when another screen is
      */
-    function ask(switching) {
+    function ask(switching, parting) {
 
-        var message = say(switching ? 'switch' : 'leave');
+        var message = say(parting ? 'part' : (switching ? 'switch' : 'leave'));
 
         if (typeof window.pgConfirm === 'function') {
 
             return window.pgConfirm({
                 title: say('leavetitle'),
                 message: message,
-                confirmText: say(switching ? 'switchdiscard' : 'discard'),
+                confirmText: say(parting ? 'partdiscard' : (switching ? 'switchdiscard' : 'discard')),
                 cancelText: say('stay'),
                 variant: 'warning'
             });
         }
 
         return Promise.resolve(window.confirm(message));
+    }
+
+
+    /**
+     * The same question before a link takes the page to another screen. A yes
+     * also answers the browser's own question (unsaved()).
+     */
+    function askAway() {
+
+        return ask(false, true).then(function (agreed) {
+
+            if (agreed) {
+                parted = Date.now();
+            }
+
+            return agreed;
+        });
+    }
+
+
+    /**
+     * Would this link drop what the pane holds? Not one the dialog answers
+     * itself, which asks in choose(), and not a file. The Ecommerce pane sends
+     * its own leads to a new address even from the page they lead to.
+     */
+    function drops(link) {
+
+        if (link.hasAttribute('download') || asked(link)) {
+            return false;
+        }
+
+        return link.hasAttribute('data-pg-commerce-lead')
+            || window.pgSettingsLinkLeaves(link.getAttribute('href'), window.location.href);
     }
 
 
@@ -15492,7 +16045,7 @@ var pgSettingsModal = (function () {
         }
 
         var hand = {
-            age: gesture ? (Date.now() - gesture) : Infinity,
+            age: gestureWrote ? (Date.now() - gestureWrote) : Infinity,
             landed: on || gestureControl,
             writer: gestureWriter,
             typed: false
@@ -15568,22 +16121,26 @@ var pgSettingsModal = (function () {
 
         window.clearTimeout(reviewing);
 
-        reviewing = window.setTimeout(function () {
+        reviewing = window.setTimeout(look, 120);
+    }
 
-            if (!held) {
-                return;
-            }
 
-            if (sweep() && !warned) {
-                warned = true;
-                notice(filledSentence(), true);
-            }
+    function look() {
 
-            controls().forEach(keep);
+        window.clearTimeout(reviewing);
 
-            setDirty(touched && (snapshot() !== baseline));
+        if (!held) {
+            return;
+        }
 
-        }, 120);
+        if (sweep() && !warned) {
+            warned = true;
+            notice(filledSentence(), true);
+        }
+
+        controls().forEach(keep);
+
+        setDirty(touched && (snapshot() !== baseline));
     }
 
 
@@ -15879,6 +16436,11 @@ var pgSettingsModal = (function () {
             // An old card id whose card moved inside this pane (Courses and
             // Tickets onto the Modules board) lands where it went.
             var moved = anchors[section] ? String(anchors[section]).split('|') : null;
+
+            if (jumpDrawer(section)) {
+                return;
+            }
+
             var card = byId(section) || ((moved && (moved[0] === pane) && moved[1]) ? byId(moved[1]) : null);
 
             if (!card) {
@@ -15923,6 +16485,53 @@ var pgSettingsModal = (function () {
                 }
             }
         });
+    }
+
+
+    /**
+     * An address that names an agent's drawer opens it: pgset-ws-agent-5, or
+     * pgset-ws-agent-0-openai for Add an agent with the provider after the
+     * number chosen (assistant_setup.php). A provider the form does not
+     * offer leaves the drawer as it is.
+     */
+    function jumpDrawer(section) {
+
+        var hit = String(section).match(/^(pgset-ws-agent-\d+)(?:-([a-z]+))?$/);
+        var sheet = hit ? byId(hit[1]) : null;
+
+        if (!sheet) {
+            return false;
+        }
+
+        reopen({ drawer: hit[1], drawerScroll: 0 });
+
+        var provider = hit[2] ? sheet.querySelector('select[data-ws-agent-field="provider"]') : null;
+
+        if (provider && provider.querySelector('option[value="' + hit[2] + '"]')) {
+            var kind = sheet.querySelector('select[data-ws-agent-field="kind"]');
+
+            if (kind) {
+                kind.value = 'model';
+            }
+
+            provider.value = hit[2];
+
+            // The address chose these two, not a password manager's fill:
+            // sweep() holds them as they are now.
+            (held || []).forEach(function (entry) {
+                if ((entry[0] === kind) || (entry[0] === provider)) {
+                    entry[1] = valueOf(entry[0]);
+                }
+            });
+
+            [kind, provider].forEach(function (control) {
+                if (control) {
+                    control.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+            });
+        }
+
+        return true;
     }
 
 
@@ -16280,6 +16889,7 @@ window.pgCodeEditorReady = function (markup, done) {
             // once its scripts have run (includes/settings/drawer.php).
             $('#pg_settings_modal_extras').children('.pg-sm-drawer').appendTo('#pg_settings_modal_drawers');
 
+            maskBoxes($('#pg_settings_modal_drawers'));
             pgInitInjected($('#pg_settings_modal_drawers'));
         }
 
@@ -16290,6 +16900,7 @@ window.pgCodeEditorReady = function (markup, done) {
             $pane.append(response.scripts);
         }
 
+        maskBoxes($pane);
         pgInitInjected($pane);
 
         // The Tools row of Updates and maintenance carries "Notifications on
@@ -16318,6 +16929,7 @@ window.pgCodeEditorReady = function (markup, done) {
         gestureLeft = null;
         gestureKey = false;
         gestureWriter = false;
+        gestureWrote = 0;
         typed.clear();
         filled = [];
 
@@ -16358,7 +16970,7 @@ window.pgCodeEditorReady = function (markup, done) {
             });
             pending = '';
         } else if (pending) {
-            jump(pending);
+            land(pending);
             pending = '';
         } else {
             form.scrollTop = 0;
@@ -16672,11 +17284,43 @@ window.pgCodeEditorReady = function (markup, done) {
 
 
     /**
+     * Whether a lead to Connections may keep this field: a button, a password,
+     * a key or a token never, nor a code field, whose text the editor holds,
+     * not the hidden textarea.
+     */
+    function mayKeep(control, name) {
+
+        return !(control.disabled || /^(submit|button|reset|image)$/.test(control.type)
+            || window.pgSettingsKeptSecret(name, control.type, control.getAttribute('autocomplete'))
+            || ((control.tagName === 'TEXTAREA') && (control.style.display === 'none')));
+    }
+
+
+    /**
+     * Does the pane hold a changed field a lead to Connections cannot keep?
+     * One without a name (a picker's own box) is never saved, so not counted.
+     */
+    function leavesBehind() {
+
+        var some = false;
+
+        eachField(function (control, name) {
+            some = some || ((name !== '') && !control.disabled && !/^(submit|button|reset|image)$/.test(control.type)
+                && !mayKeep(control, name) && (keptValue(control) !== null));
+        });
+
+        return some;
+    }
+
+
+    /**
      * Keep what the pane holds unsaved, and the drawers open, while a lead
      * takes the operator to a service's page of Connections; paint() puts it
      * back when the pane comes again (putBackKept()). Never a password, a key
      * or a token (pgSettingsKeptSecret()), and in sessionStorage only: it
      * goes with the tab.
+     *
+     * @return {boolean} false when the browser would not store it
      */
     function keepForLead(lead) {
 
@@ -16690,13 +17334,7 @@ window.pgCodeEditorReady = function (markup, done) {
 
         eachField(function (control, name, index) {
 
-            if (control.disabled || /^(submit|button|reset|image)$/.test(control.type)
-                || window.pgSettingsKeptSecret(name, control.type, control.getAttribute('autocomplete'))) {
-                return;
-            }
-
-            // A code field's editor holds its text, not the hidden textarea.
-            if ((control.tagName === 'TEXTAREA') && (control.style.display === 'none')) {
+            if (!mayKeep(control, name)) {
                 return;
             }
 
@@ -16715,7 +17353,10 @@ window.pgCodeEditorReady = function (markup, done) {
             }
         } catch (error) {
             // No store (a private window): the pane comes back as saved.
+            return false;
         }
+
+        return true;
     }
 
 
@@ -16801,6 +17442,24 @@ window.pgCodeEditorReady = function (markup, done) {
                 reopen({ drawer: id, drawerScroll: 0 });
             }
         });
+    }
+
+
+    /**
+     * Where an address goes on the pane on screen: one that names a card's
+     * drawer, by its id or an old one, opens it, with its button's row open
+     * behind it; anything else is a card or a field to scroll to.
+     */
+    function land(section) {
+
+        var old = anchors[section] ? String(anchors[section]).split('|') : null;
+        var target = byId(section) || ((old && (old[0] === pane) && old[1]) ? byId(old[1]) : null);
+
+        if (target && target.classList.contains('pg-sm-drawer')) {
+            reopen({ drawer: target.id, drawerScroll: 0 });
+        } else {
+            jump(section);
+        }
     }
 
 
@@ -16913,7 +17572,16 @@ window.pgCodeEditorReady = function (markup, done) {
 
         // A card that left for a page of Connections opens that page.
         if (section && away[String(section)]) {
-            window.location.assign(away[String(section)]);
+
+            if (dirty) {
+                askAway().then(function (agreed) {
+                    if (agreed) {
+                        window.location.assign(away[String(section)]);
+                    }
+                });
+            } else {
+                window.location.assign(away[String(section)]);
+            }
 
             return;
         }
@@ -16978,7 +17646,7 @@ window.pgCodeEditorReady = function (markup, done) {
             choose(key);
 
         } else if (pending) {
-            jump(pending);
+            land(pending);
             pending = '';
         }
     }
@@ -17847,6 +18515,7 @@ window.pgSettingsRestore = function (form, data) {
     var landed = null;          // the control it landed on, while it keeps the focus
     var left = null;            // the control a press just moved on from, until it loses the focus
     var writer = false;         // whether it landed on a widget that writes fields
+    var wrote = 0;              // when, a key that only carries the focus on left out
     var typed = new Set();      // controls a trusted beforeinput reached
     var filled = [];            // the names of the fields put back
     var reviewing = 0;
@@ -17904,7 +18573,7 @@ window.pgSettingsRestore = function (form, data) {
             return 0;
         }
 
-        var hand = { age: gesture ? (Date.now() - gesture) : Infinity, landed: on || landed, writer: writer, typed: false };
+        var hand = { age: wrote ? (Date.now() - wrote) : Infinity, landed: on || landed, writer: writer, typed: false };
         var putback = 0;
 
         for (var i = 0; i < held.length; i++) {
@@ -18012,7 +18681,10 @@ window.pgSettingsRestore = function (form, data) {
 
             gesture = Date.now();
             landed = control;
-            writer = pgSettingsFill.writes(landed);
+            if (!pgSettingsFill.passes(event)) {
+                wrote = gesture;
+                writer = pgSettingsFill.writes(landed);
+            }
             gestureKey = key;
             review();
         };

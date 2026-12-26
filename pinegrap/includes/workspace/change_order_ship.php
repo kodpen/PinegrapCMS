@@ -151,7 +151,7 @@ function ws_order_ship_address_id($values, $addresses)
 /**
  * Why a ship action cannot be proposed or applied as it stands, by what it
  * names and the order's addresses, or ''. Whether the address still has a
- * line to ship is View Order's own rule (pg_order_ship_mark_offered()),
+ * line to ship is View Order's own rule (pg_order_ship_mark_read()),
  * checked against the database by ws_order_ship_check(). Pure but for lang().
  *
  * @param string $status    orders.status
@@ -297,6 +297,25 @@ function ws_order_ship_fill($record, $list)
 }
 
 /**
+ * Whether the address takes the ship action: it is offered the mark, or
+ * nothing of it is in the shop and nothing was counted, and the action tells
+ * a tracking number, which is recorded wherever it is told. Pure.
+ *
+ * @param array $mark   pg_order_ship_mark_read(): items, offered, rest, not_in
+ * @param array $values the action's fields: parcels
+ * @return bool
+ */
+function ws_order_ship_takes($mark, $values)
+{
+    if ($mark['rest']) {
+        return false;
+    }
+
+    return $mark['offered']
+        || ($mark['not_in'] && !empty($values['parcels']) && !array_filter(array_column($mark['items'], 'show_shipped_quantity')));
+}
+
+/**
  * Why the ship action cannot be proposed or applied now, or '': its own
  * rules, then View Order's (the address still has a line to ship and the
  * order has no tracking number yet), read again. The rest of a pack closed
@@ -320,8 +339,8 @@ function ws_order_ship_check($record, $values)
 
     $mark = pg_order_ship_mark_read((int) $record['id'], ws_order_ship_address_id($values, $addresses));
 
-    if (!is_array($mark) || !$mark['offered'] || $mark['rest']) {
-        return lang('This shipment can no longer be marked shipped.');
+    if (!is_array($mark) || !ws_order_ship_takes($mark, $values)) {
+        return pg_order_ship_mark_refused_text($mark);
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_ship.php');
@@ -400,7 +419,8 @@ function ws_order_ship_show($type, $name, $value)
 
 /**
  * The card's line about the customer's e-mail for an order, after what is
- * to be taken out of a packed box first.
+ * to be taken out of a packed box first and the units that are not in the
+ * shop yet.
  *
  * @param int $order_id
  * @return string
@@ -418,10 +438,10 @@ function ws_order_ship_mail_warning($order_id)
 
     foreach ($addresses as $address) {
         $mark = pg_order_ship_mark_read((int) $order_id, (int) $address['id']);
-        $ask = (string) ($mark['ask'] ?? '');
+        $texts = array_filter(array((string) ($mark['ask'] ?? ''), pg_units_waiting_text($mark['waits'] ?? 0)), 'strlen');
 
-        if ($ask !== '') {
-            $lines[] = ((count($addresses) > 1) ? ws_order_ship_address_label($address, false) . ': ' : '') . $ask;
+        if ($texts) {
+            $lines[] = ((count($addresses) > 1) ? ws_order_ship_address_label($address, false) . ': ' : '') . implode(' ', $texts);
         }
     }
 

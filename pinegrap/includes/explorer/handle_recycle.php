@@ -47,12 +47,129 @@ function pg_explorer_bin_status($done, $errors)
     return (count($errors) == 0) ? 'success' : ((($done > 0)) ? 'partial' : 'error');
 }
 
+// The ids of the picked folders and of every folder below them. $map is
+// pg_explorer_folder_map(). Pure.
+function pg_explorer_subtree_ids($map, $folder_ids)
+{
+    $children = array();
+
+    foreach ($map as $id => $row) {
+        $children[(int) $row['folder_parent']][] = (int) $id;
+    }
+
+    $left = array_map('intval', (array) $folder_ids);
+    $found = array();
+
+    while ($left) {
+        $id = array_pop($left);
+
+        if (isset($map[$id]) && !isset($found[$id])) {
+            $found[$id] = $id;
+            $left = array_merge($left, isset($children[$id]) ? $children[$id] : array());
+        }
+    }
+
+    return array_values($found);
+}
+
+// What the delete window says of the live flows that send a page of the
+// selection as an e-mail, '' when none does: the picked pages, and those in
+// the picked folders and below them, where this person has the edit right.
+// The pages are read in one query, however many there are.
+function pg_explorer_delete_mail_flows($items, $user)
+{
+    $picked = array('page' => array(), 'folder' => array());
+
+    foreach ((array) $items as $item) {
+        $kind = (is_array($item) && isset($item['kind']) && is_string($item['kind'])) ? $item['kind'] : '';
+        $id = (is_array($item) && isset($item['id']) && is_scalar($item['id'])) ? (int) $item['id'] : 0;
+
+        if (isset($picked[$kind]) && ($id > 0)) {
+            $picked[$kind][$id] = $id;
+        }
+    }
+
+    return pg_explorer_page_mail_flows_text(
+        pg_explorer_page_mail_flows($user, pg_explorer_delete_page_ids($picked['page'], $picked['folder'])),
+        $picked['folder'] || (count($picked['page']) > 1));
+}
+
+// The same for "Empty Recycle Bin": the pages it deletes, picked and in
+// picked folders. A record whose page or folder left the bin another way is
+// passed over, as the emptying leaves that page alone.
+function pg_explorer_bin_mail_flows($user)
+{
+    $bin_id = pg_recycle_ready() ? (int) pg_recycle_folder_id(false) : 0;
+
+    if ($bin_id <= 0) {
+        return '';
+    }
+
+    $inside = pg_explorer_subtree_ids(pg_explorer_folder_map(), array($bin_id));
+    $picked = array('page' => array(), 'folder' => array());
+
+    foreach ((array) db_items("SELECT item_type, item_id FROM recycle_bin WHERE item_type IN ('page', 'folder')") as $row) {
+        $picked[$row['item_type']][] = (int) $row['item_id'];
+    }
+
+    return pg_explorer_page_mail_flows_text(
+        pg_explorer_page_mail_flows($user, pg_explorer_delete_page_ids($picked['page'], array_intersect($picked['folder'], $inside), $inside)),
+        'bin');
+}
+
+// The ids of these pages and of those in these folders and below them, where
+// this person has the edit right. $inside: only pages in one of these folders.
+function pg_explorer_delete_page_ids($pages, $folders, $inside = null)
+{
+    $folder_ids = $folders ? pg_explorer_subtree_ids(pg_explorer_folder_map(), $folders) : array();
+    $where = array();
+
+    if ($pages) {
+        $where[] = "page_id IN (" . implode(',', array_map('intval', $pages)) . ")";
+    }
+
+    if ($folder_ids) {
+        $where[] = "page_folder IN (" . implode(',', $folder_ids) . ")";
+    }
+
+    if (!$where) {
+        return array();
+    }
+
+    $page_ids = array();
+    $inside = ($inside === null) ? null : array_flip($inside);
+
+    foreach ((array) db_items("SELECT page_id, page_folder FROM page WHERE " . implode(' OR ', $where)) as $page) {
+        if ((($inside === null) || isset($inside[(int) $page['page_folder']])) && check_edit_access($page['page_folder'])) {
+            $page_ids[] = (int) $page['page_id'];
+        }
+    }
+
+    return $page_ids;
+}
+
 // Reports what deleting a folder together with its contents would remove,
 // and what blocks it. The deletion itself goes through the recycle bin
 // (explorer_recycle_delete) or its hard delete (explorer_hard_delete); a page
-// holding submitted forms is refused there too (recycle_bin.php).
+// holding submitted forms is refused there too (recycle_bin.php). For a
+// selection (items), or for all that the Recycle Bin holds (all), it answers
+// the flows that mail its pages, nothing else.
 function pg_explorer_handle_delete_check($type, $request, $user)
 {
+    if (!empty($request['all'])) {
+        respond(array(
+            'status' => 'success',
+            'request' => $type,
+            'mail_flows' => pg_explorer_bin_mail_flows($user)));
+    }
+
+    if (isset($request['items'])) {
+        respond(array(
+            'status' => 'success',
+            'request' => $type,
+            'mail_flows' => pg_explorer_delete_mail_flows($request['items'], $user)));
+    }
+
     $folder_id = (int) (isset($request['item_folder_id']) ? $request['item_folder_id'] : 0);
 
     $map = pg_explorer_folder_map();
@@ -195,6 +312,7 @@ function pg_explorer_handle_delete_check($type, $request, $user)
             'pages' => count($page_ids),
             'files' => count($file_ids)),
         'upload_fields' => $upload_fields,
+        'mail_flows' => pg_explorer_page_mail_flows_text(pg_explorer_page_mail_flows($user, $page_ids), true),
         'blockers' => $blockers));
 }
 
@@ -800,6 +918,8 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
 
     // Asked before anything moves: a file put back is judged where it lies.
     $unread = pg_explorer_bin_unread($restore_items, $user, $folder_map);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
 
     foreach ($restore_items as $item) {
 

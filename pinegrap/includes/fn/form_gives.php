@@ -115,6 +115,7 @@ function pg_form_gives_waiting(array $form, array $sender, array $answers, $offe
     return $wait + array_filter(array(
         'double_opt_in' => (int) $form['double_opt_in'],
         'known_address' => !empty($sender['existing_user_found']) ? 1 : 0,
+        'account'       => (int) ($sender['gives_account'] ?? 0),
         'someone_else'  => !empty($sender['for_someone_else']) ? 1 : 0,
         'own_contact'   => !empty($sender['own_contact']) ? 1 : 0,
         'opt_in_asked'  => !empty($answers['opt_in_asked']) ? 1 : 0,
@@ -218,8 +219,10 @@ function pg_form_gives_paid(array $record)
         return $contact_id;
     }
 
-    // An account or a contact deleted since is not written again.
-    $user = db_item("SELECT user_id, user_contact FROM user WHERE user_id = '" . (int) $record['user_id'] . "'");
+    // An account or a contact deleted since is not written again. What the
+    // form opened an account for is that account's, also while the record does
+    // not name it (form_record_account.php).
+    $user = db_item("SELECT user_id, user_contact FROM user WHERE user_id = '" . (((int) ($wait['account'] ?? 0) > 0) ? (int) $wait['account'] : (int) $record['user_id']) . "'");
     $user_id = $user ? (int) $user['user_id'] : 0;
 
     if (($contact_id <= 0) && $user && empty($wait['someone_else'])) {
@@ -251,10 +254,10 @@ function pg_form_gives_paid(array $record)
     $not_given = array('offer_off' => ($form['offer'] && (pg_form_give_key_code($form) === '')) ? $form['offer_id'] : 0);
 
     if (($contact_id > 0) || ($user_id > 0)) {
-        // Marketing e-mail refused since the send stays refused.
-        $refused = ($contact_id > 0) && pg_consent_log_ready() && ((int) db_value(
-            "SELECT COUNT(*) FROM consent_log
-            WHERE (contact_id = '" . $contact_id . "') AND (channel = 'email') AND (status = 'refused') AND (created_at > '" . (int) ($wait['at'] ?? 0) . "')") > 0);
+        // Marketing e-mail refused since the send stays refused, on another
+        // contact of the address too when the address was proven.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_answers_unproven.php');
+        $refused = ($contact_id > 0) && pg_email_refused_since($contact_id, pg_fs_contact_email($contact_id), (int) ($wait['at'] ?? 0));
 
         $contact_id = (int) pg_form_contact_part($form, array(
             'user_id'             => $user_id,
@@ -782,6 +785,39 @@ function pg_form_contact_part(array $form, array $sender, array $answers)
                 && ($contact_opt_in_waits || pg_cf_group_is_list($form_contact_group_id));
         }
         
+        // A signed-in visitor who left the form's list on the e-mail
+        // preferences screen and signs up again through a single opt-in form
+        // is subscribed again: the group's opt_in row 0 would otherwise keep
+        // every mail of the list away (pg_fs_resubscribe()). A form that asked
+        // the opt-in question and got no yes leaves the list left.
+        // This and the yes below are written before the groups are joined: a
+        // commercial "joined a group" mail reads both when the join is
+        // announced, which happens once.
+        if (!$form_contact_group_held
+            && !($contact_opt_in_asked && pg_fs_global_opt_out($contact_id))
+            && in_array($form_contact_group_id, array_map('intval', $contact_groups), true)
+            && pg_fs_resubscribe(
+                $double_opt_in,
+                $form_contact_group_id,
+                $own_contact,
+                pg_fs_group_opt_in($contact_id, $form_contact_group_id))
+            && (pg_fs_group($form_contact_group_id) !== null)) {
+            pg_fs_resubscribe_write($contact_id, $form_contact_group_id);
+        }
+
+        // A member's sign-up to a mailing list, or that of the contact the
+        // form made, is their yes to marketing e-mail; with double opt-in the
+        // press on the mailed link is.
+        if (!$form_contact_group_held && ($double_opt_in !== 1)
+            && in_array($form_contact_group_id, array_map('intval', $contact_groups), true)
+            && ($form_contact_group = pg_fs_group($form_contact_group_id))
+            && pg_fs_sign_up_opts_in(
+                (int) $form_contact_group['email_subscription'] === 1,
+                $own_contact || !empty($sender['new_contact']),
+                $contact_opt_in_asked)) {
+            pg_fs_opt_in_write($contact_id, (int) $user_id);
+        }
+
         // loop through contact groups that contact should be added to
         foreach ($contact_groups as $contact_group_id) {
             // check if contact group exists
@@ -819,34 +855,6 @@ function pg_form_contact_part(array $form, array $sender, array $answers)
                     }
                 }
             }
-        }
-
-        // A signed-in visitor who left the form's list on the e-mail
-        // preferences screen and signs up again through a single opt-in form
-        // is subscribed again: the group's opt_in row 0 would otherwise keep
-        // every mail of the list away (pg_fs_resubscribe()).
-        if (!$form_contact_group_held
-            && in_array($form_contact_group_id, array_map('intval', $contact_groups), true)
-            && pg_fs_resubscribe(
-                $double_opt_in,
-                $form_contact_group_id,
-                $own_contact,
-                pg_fs_group_opt_in($contact_id, $form_contact_group_id))
-            && (pg_fs_group($form_contact_group_id) !== null)) {
-            pg_fs_resubscribe_write($contact_id, $form_contact_group_id);
-        }
-
-        // A member's sign-up to a mailing list, or that of the contact the
-        // form made, is their yes to marketing e-mail; with double opt-in the
-        // press on the mailed link is.
-        if (!$form_contact_group_held && ($double_opt_in !== 1)
-            && in_array($form_contact_group_id, array_map('intval', $contact_groups), true)
-            && ($form_contact_group = pg_fs_group($form_contact_group_id))
-            && pg_fs_sign_up_opts_in(
-                (int) $form_contact_group['email_subscription'] === 1,
-                $own_contact || !empty($sender['new_contact']),
-                $contact_opt_in_asked)) {
-            pg_fs_opt_in_write($contact_id, (int) $user_id);
         }
 
         // connect contact to submitted form

@@ -1174,7 +1174,7 @@ function pg_comments_recent_sources($ids, $show, $viewer, $fetch = 'db_items', $
                 $form_staff = ($form_folder !== null) && ($form_folder !== '') && (check_edit_access($form_folder) == true);
             }
 
-            $clause = pg_sw_list_record_filter_clause($form_id, array('filters' => $list_filters), $view_cfg, $page_id, pg_sw_filter_request());
+            $clause = pg_sw_list_record_filter_clause($form_id, array('filters' => $list_filters, 'cancelled_tickets' => true), $view_cfg, $page_id, pg_sw_filter_request());
             $source += array(
                 'form_id' => $form_id,
                 'view_cfg' => $view_cfg,

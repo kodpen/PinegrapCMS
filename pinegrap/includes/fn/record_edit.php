@@ -557,6 +557,25 @@ function pg_rec_edit_value_refusal($field, $value)
 }
 
 /**
+ * Whether a formatted text is sent as its own markup written out in words:
+ * the field holds tags, the sent value has none, and read once more it has
+ * the field's first tag again. A Studio window opened before an update sent
+ * a text this way; stored, the site would print the tags. Pure.
+ *
+ * @param string $value   the value sent, as pg_rec_edit_rich_out() gives it
+ * @param string $stored  the value the field holds
+ * @return bool
+ */
+function pg_rec_edit_markup_as_words($value, $stored)
+{
+    $tag = '~<[a-z][^>]*>~i';
+
+    return preg_match($tag, (string) $stored, $first)
+        && !preg_match($tag, (string) $value)
+        && (strpos(html_entity_decode((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8'), $first[0]) !== false);
+}
+
+/**
  * The item's title, as the foot bar names it: the first Title field's value,
  * else its reference code. Pure.
  *
@@ -586,7 +605,8 @@ function pg_rec_edit_title($record, $fields)
 function pg_rec_edit_rights($user, $record)
 {
     $may = pg_rec_edit_may($user, ((int) ($user['role'] ?? 3) <= 2) || check_edit_access((int) $record['folder_id']));
-    $approval_on = function_exists('pg_content_proposals_on') && pg_content_proposals_on();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');
+    $approval_on = pg_content_proposals_on();
 
     return array('may' => $may, 'waits' => $may && pg_rec_edit_waits($user, $approval_on));
 }
@@ -714,6 +734,10 @@ function pg_rec_edit_check($record, $fields, $write)
     foreach ($write as $id => $value) {
         $field = $fields[$id];
         $refusal = pg_rec_edit_value_refusal($field, $value);
+
+        if (($refusal === '') && ($field['control'] === 'rich') && pg_rec_edit_markup_as_words($value, $field['value'])) {
+            $refusal = lang(array('string' => '{var:1} was sent with its formatting written out as words, so it was not saved. Reload the page and try again.', 'vars' => h((string) $field['label'])));
+        }
 
         if ($refusal !== '') {
             $liveform->mark_error($id, $refusal);

@@ -114,14 +114,6 @@ function starter_checkout_methods_test_radios($html)
 	return array_map('html_entity_decode', $found[1]);
 }
 
-// Whether the page is ever offered the method: Pay with iyzico is no method
-// of the express order pages, whose script hands no value for it.
-function starter_checkout_methods_test_offered($script, $method)
-{
-	return ($method !== 'Pay With Iyzico')
-		|| (strpos(starter_checkout_methods_test_source($script), "'pay_with_iyzico' =>") !== false);
-}
-
 function test_starter_checkout_every_layout_draws_every_method()
 {
 	$methods = starter_checkout_methods_test_methods();
@@ -131,14 +123,10 @@ function test_starter_checkout_every_layout_draws_every_method()
 	}
 
 	foreach (starter_checkout_methods_test_layouts() as $id => $script) {
-		$offered = array();
+		// Both scripts hand it: the page is offered Pay with iyzico.
+		pg_assert_contains("'pay_with_iyzico' =>", starter_checkout_methods_test_source($script), $script);
 
 		foreach ($methods as $method) {
-			if (!starter_checkout_methods_test_offered($script, $method)) {
-				continue;
-			}
-
-			$offered[] = $method;
 			$values = starter_checkout_methods_test_values(array($method));
 			pg_assert_true($values !== null, $method . ': a new built-in method needs its markup in the five layouts and its values in this test');
 
@@ -159,9 +147,9 @@ function test_starter_checkout_every_layout_draws_every_method()
 		}
 
 		// All together: each once, the drivers' before Offline Payment.
-		$drawn = starter_checkout_methods_test_radios(starter_checkout_methods_test_draw($id, starter_checkout_methods_test_values($offered)));
-		pg_assert_same(array(), array_diff($offered, $drawn), $id . ': all');
-		pg_assert_same(count($offered), count($drawn), $id . ': each once');
+		$drawn = starter_checkout_methods_test_radios(starter_checkout_methods_test_draw($id, starter_checkout_methods_test_values($methods)));
+		pg_assert_same(array(), array_diff($methods, $drawn), $id . ': all');
+		pg_assert_same(count($methods), count($drawn), $id . ': each once');
 		pg_assert_true(array_search('PayTR', $drawn, true) < array_search('Offline Payment', $drawn, true), $id . ': the order of the list');
 	}
 }

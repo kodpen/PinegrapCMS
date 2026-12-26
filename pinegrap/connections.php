@@ -67,6 +67,7 @@ $providers = array_filter(pg_connect_providers(), function ($provider) {
 // writes are refused.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_page.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
 
 $provider_categories = pg_connections_provider_categories($user);
 
@@ -804,6 +805,21 @@ if ($_POST) {
 		} else {
 			$liveform->add_notice($drawing_3d_on ? lang('3D drawings were switched on for this site.') : lang('3D drawings were switched off for this site.'));
 			log_activity($drawing_3d_on ? lang('switched 3D drawings on') : lang('switched 3D drawings off'), $_SESSION['sessionusername']);
+		}
+
+	}
+
+	if (($action === 'drawing_3d_share') && pg_drawing_3d_page_may_open($user)) {
+
+		$drawing_3d_share = (isset($_POST['share']) && is_string($_POST['share'])) ? trim($_POST['share']) : '';
+
+		if ((preg_match('/\A[0-9]{1,3}\z/', $drawing_3d_share) !== 1) || ((int) $drawing_3d_share > 100)) {
+			$liveform->add_error(h(lang('The share is a whole number from 0 to 100.')));
+		} elseif (!pg_drawing_3d_share_set((int) $drawing_3d_share)) {
+			$liveform->add_error(h(lang('The change could not be saved.')));
+		} else {
+			$liveform->add_notice(lang('The share was saved.'));
+			log_activity(lang(array('string' => 'set the share of the day\'s 3D drawings for applications to {var:1} %', 'vars' => (int) $drawing_3d_share)), $_SESSION['sessionusername']);
 		}
 
 	}

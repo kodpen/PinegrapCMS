@@ -830,7 +830,8 @@ function _eo_compute_item_tokens($item, $widget_id, $form_id, $fmt, $lf, $gc_dat
  *                     'recurring_schedule_editable_by_customer',
  *                     'product_number_of_payments',
  *                     'inventory', 'backorder', 'inventory_quantity',
- *                     'out_of_stock_message', 'preorder_label'
+ *                     'out_of_stock_message', 'preorder_label',
+ *                     'customer_quantity_label'
  * @param array $event the reserved event (get_calendar_event()): 'name',
  *                     'date_and_time_range' (markup)
  * @return array token => value, escaped
@@ -847,6 +848,7 @@ function pg_eo_item_layout_values($item, $event = array())
             ? h(pg_order_view_period_told($period, $item['recurring_schedule_editable_by_customer'] ?? 0, $item['product_number_of_payments'] ?? 0)) : '',
         '^^__item_out_of_stock_message^^'  => ($out && trim(strip_tags($message)) !== '') ? _pg_rich_text_to_inline($message) : '',
         '^^__item_preorder_label^^'        => h((string)($item['preorder_label'] ?? '')),
+        '^^__item_customer_quantity_label^^' => h((string)($item['customer_quantity_label'] ?? '')),
         '^^__item_calendar_event_name^^'   => h((string)($event['name'] ?? '')),
         '^^__item_calendar_event_dates^^'  => (string)($event['date_and_time_range'] ?? ''),
     );
@@ -2586,6 +2588,7 @@ function _eo_default_designer_tree()
                                                                 // Full description — real <p> with text binding.
                                                                 $sem('p', 'small text-muted mb-0', lang('A sample product description — short and clear.'), array('bindings' => array('text' => '__item_summary'))),
                                                                 $sem('p', 'pg-hide-if-empty small fw-semibold mb-0', lang('Pre-order'), array('bindings' => array('text' => '__item_preorder_label'))),
+                                                                $sem('p', 'pg-hide-if-empty small text-muted mb-0', lang('Maximum for one customer'), array('bindings' => array('text' => '__item_customer_quantity_label'))),
                                                             )),
                                                         )),
                                                     )),
@@ -3469,7 +3472,7 @@ function _eo_render_payment_methods_only($lf, $hosted_card_html = '', $offline_o
     $recurring = pg_payment_order_recurring((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
     $methods = _eo_payment_methods_offered($recurring, pg_erp_open_account_option(), $offline_offered);
     if (empty($methods)) {
-        return _eo_payment_box_html(_eo_no_payment_method_html($recurring || !$offline_offered));
+        return _eo_payment_box_html(_eo_no_payment_method_html($recurring || !$offline_offered), true);
     }
     $sel = $lf ? (string)$lf->get_field_value('payment_method') : '';
     if (!in_array($sel, $methods, true)) $sel = $methods[0];
@@ -3543,14 +3546,17 @@ function _eo_no_payment_method_html($left_out)
  * later asks for a method at a total of 0 too, as submit_order() does.
  *
  * @param string $methods_html
+ * @param bool   $none         no method is offered: the script takes the
+ *                             purchase buttons away while there is something
+ *                             to pay
  * @return string
  */
-function _eo_payment_box_html($methods_html)
+function _eo_payment_box_html($methods_html, $none = false)
 {
     $recurring = pg_payment_order_recurring((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
     $hosted = pg_payment_hosted_card_driver() !== '';
 
-    return '<div data-pg-eo-methods="1"' . ($recurring ? ' data-pg-eo-recurring="1"' : '') . ($hosted ? ' data-pg-eo-hosted="1"' : '') . '>'
+    return '<div data-pg-eo-methods="1"' . ($recurring ? ' data-pg-eo-recurring="1"' : '') . ($hosted ? ' data-pg-eo-hosted="1"' : '') . ($none ? ' data-pg-eo-none="1"' : '') . '>'
          . $methods_html . '</div>'
          . '<div class="alert alert-info mb-0" data-pg-eo-nothing-due="1" style="display:none">' . h(lang('No payment is required for this order.')) . '</div>';
 }
@@ -4301,7 +4307,7 @@ function _eo_render_payment_methods($lf, $cfg, $hosted_card_html = '', $offline_
     $methods = _eo_payment_methods_offered($recurring, pg_erp_open_account_option(), $offline_offered);
 
     if (empty($methods)) {
-        return _eo_payment_box_html(_eo_no_payment_method_html($recurring || !$offline_offered));
+        return _eo_payment_box_html(_eo_no_payment_method_html($recurring || !$offline_offered), true);
     }
 
     // Pre-selection: persisted from previous submit, else the first available.
@@ -4656,7 +4662,7 @@ function _eo_prefill_billing_fields($lf, $order_id, $ghost)
         $contact = pg_preview_as_sample_account()['contact'];
     } elseif ($viewer['signed_in'] && !$ghost && $viewer['contact_id'] > 0) {
         $contact = db_item(
-            "SELECT salutation, first_name, last_name, company,
+            "SELECT id, salutation, first_name, last_name, company,
                     business_address_1, business_address_2, business_city,
                     business_state, business_zip_code, business_country,
                     business_phone, business_fax, email_address,
@@ -4722,12 +4728,13 @@ function _eo_prefill_billing_fields($lf, $order_id, $ghost)
         if ($rs !== '') $lf->assign_field_value('referral_source', $rs);
     }
     _eo_prefill_offer_code($lf, $order);
-    _eo_prefill_billing_boxes($lf, $order);
-    // Identity / tax number and tax office: kept on the contact, not on the
-    // order, so a member finds them filled in the next time.
-    foreach (array('tax_number', 'tax_office') as $f) {
+    _eo_prefill_billing_boxes($lf, $order, $contact);
+    // Identity / tax number and tax office: typed for this order, else a
+    // member's own from the contact.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
+    foreach (pg_order_tax_pair(pg_order_tax_own((int)$order_id), $contact) as $f => $value) {
         if ($lf->field_in_session($f)) continue;
-        if (!empty($contact[$f])) $lf->assign_field_value($f, (string)$contact[$f]);
+        if ($value !== '') $lf->assign_field_value($f, $value);
     }
     // "Billing address is the same as the shipping address" starts ticked on
     // an order that has no billing address yet and goes to the shopper: most
@@ -4773,18 +4780,20 @@ function _eo_prefill_offer_code($lf, $order)
 }
 
 // The tick boxes of the billing part: opt_in and tax_exempt from the order,
-// opt_in_sms ticked as the e-mail box of a new order is, update_contact
+// opt_in_sms ticked as the e-mail box of a new order is, both empty over a
+// refusal of the signed-in buyer (pg_marketing_box_value()), update_contact
 // ticked unless the visitor turned it off earlier in the session. Only
 // before the visitor's first submit, as the classic express order page
 // fills them: an unticked box posts nothing, so field_in_session() cannot
 // tell "unticked" from "never shown", and a refused submit would bring an
 // unticked SMS or e-mail consent back ticked.
-function _eo_prefill_billing_boxes($lf, $order)
+function _eo_prefill_billing_boxes($lf, $order, $contact = array())
 {
     if (!$lf || !$lf->prefill()) return;
     $order = is_array($order) ? $order : array();
-    $lf->assign_field_value('opt_in', !empty($order['opt_in']) ? '1' : '');
-    $lf->assign_field_value('opt_in_sms', '1');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_opt_in.php');
+    $lf->assign_field_value('opt_in', pg_marketing_box_value('email', $contact, !empty($order['opt_in']) ? '1' : ''));
+    $lf->assign_field_value('opt_in_sms', pg_marketing_box_value('sms', $contact, '1'));
     // Never ticked by a reverse charge VIES confirmed (pg_tax_exempt_box_start()).
     $lf->assign_field_value('tax_exempt', pg_tax_exempt_box_start($order));
     $session_pref = isset($_SESSION['software']['update_contact']) ? $_SESSION['software']['update_contact'] : null;
@@ -5814,6 +5823,14 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         box.style.display = due ? '' : 'none';
         if (note) note.style.display = due ? 'none' : '';
         inputs.forEach(function (el) { el.disabled = !due; });
+        // No method is left to pay with: a purchase could only be answered
+        // that one is required.
+        if (box.hasAttribute('data-pg-eo-none')) {
+            form.querySelectorAll('[name="submit_purchase_now"]').forEach(function (el) {
+                el.disabled = due;
+                el.style.display = due ? 'none' : '';
+            });
+        }
         var picked = form.querySelector('input[name="payment_method"]:checked')
             || form.querySelector('input[type="hidden"][name="payment_method"]');
         // Where the payment service draws the card fields, the site's own

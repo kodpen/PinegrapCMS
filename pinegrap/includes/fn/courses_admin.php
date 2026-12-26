@@ -955,7 +955,7 @@ function pg_course_learner_done_sql(array $lesson_ids)
 /**
  * Where the accounts' first orders are read from: their site orders by
  * user_id, and the counter sales made to their contacts, as
- * pg_order_rights_orders_sql() matches one account's. Pure.
+ * pg_order_given_orders_sql() matches one account's. Pure.
  *
  * @param string $in       account ids, comma separated integers
  * @param bool   $has_type whether orders.type exists

@@ -16,6 +16,7 @@ module: install_first_day
 - Under the upgrade's foot: "Roll back the update" (archives as backup-style radio rows, quiet button) and "If you want to reinstall instead" (quiet button `#pg_install_mode_card`). Starting the run hides the last two (`#pg_upgrade_reinstall`, `#pg_update_rollback`).
 - Upgrade done: one success block (Control Panel filled, View Site quiet) streamed or built by the script; a form posted without script gets `upgraded()` on a page of its own. Stopped: the fault with Try again; another run holding the lock: a warning with Refresh.
 - A new installation cut before its administrator was added: `pg_install_ui_cut_unowned()` in the lock screen's place, no fields, the way on and Refresh (`install-cut-before-ready.md`).
+- The site's database cannot be reached: `pg_install_ui_database_fault()`, before the lock is asked, with Try again (`install-database-fault.md`).
 - Demo notice: one state, "Back to the installer" filled. Reinstall question on the Summary: a red notice with the `pg-checkbox` box.
 
 ## What is still inline?

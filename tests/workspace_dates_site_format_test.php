@@ -340,7 +340,7 @@ function test_workspace_dates_site_format_places_read_in_source()
 	foreach (array(
 		'cart_quote.php'                      => 'pg_short_time_text($view[\'valid_until\'])',
 		'reorder.php'                         => 'pg_short_time_text((int) $ro_link[\'e\'])',
-		'order_invoice_print.php'             => 'pg_short_time_text($order_date_ts)',
+		'order_invoice_print.php'             => 'pg_short_time_text($time, $parts)',
 		'includes/fn/ops_alerts.php'          => 'pg_short_time_text((int) $known[\'ends\'], \'date\')',
 		'includes/migrations/runner.php'      => 'pg_install_short_time_text($last[\'time\'])',
 		'includes/workspace/reminders.php'    => 'pg_short_time_text($sent)',
@@ -348,7 +348,7 @@ function test_workspace_dates_site_format_places_read_in_source()
 		'includes/workspace/refs.php'         => 'pg_short_time_text((int) $row[\'starts_at\'], \'date\')',
 		'workspace_wtables.php'               => 'pg_short_time_text((int) $row[\'expires_at\'], \'date\')',
 		'install/index.php'                   => 'pg_install_short_time_text((int) $install_unfinished_restore[\'updated\'])',
-		'view_orders.php'                     => 'pg_short_time_text($spark_time, \'day\')',
+		'includes/fn/order_list_figures.php'   => 'pg_short_time_text($time, \'day\')',
 		'includes/workspace/ai_design_kinds.php' => 'pg_short_time_text((int) $row[\'created_at\'])',
 	) as $file => $call) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
@@ -370,6 +370,7 @@ function test_workspace_dates_site_format_no_new_fixed_pattern()
 		'notes.php'           => 1, // read back by api_threads.php
 		'runs_ai.php'         => 1, // told to a model
 		'status.php'          => 1, // told to a model
+		'answer_inner.php'    => 1, // a day read in an answer, given back as it was written
 		// Chosen beside the month-first pattern.
 		'steps.php'           => 1,
 		'wtable_screen.php'   => 1,

@@ -34,9 +34,10 @@ function ws_flow_recipes_orders($make)
             $make->mail(lang('How was your order?'), array(lang('Hello {{customer}},'),
                 lang('We hope you are happy with your order {{trigger.order_number}}. We would be glad if you told others about it in a review.')), 'marketing'),
         ), lang('Waits until the order is marked as delivered, then seven days. An order nobody marks as delivered, such as a download or a ticket, is not asked about.')),
-        // The approval needs a channel to be asked in and the change the
-        // order's new status; the dialog asks both with the steps' own
-        // settings. The change box changes the order that started the run.
+        // How big is big is asked first (only_when). The approval needs a
+        // channel to be asked in and the change the order's new status; the
+        // Summary marks both until the steps' own settings give them. The
+        // change box changes the order that started the run.
         $make->recipe('approve_order', lang('Ask for approval on a big order'), 'bi-person-check', array('event:order.created'), array(
             array('kind' => 'approval', 'config' => array('channel_id' => 0, 'title' => lang('Go ahead with {{record_title}}?'), 'text' => '{{record}}',
                 'approvers' => array($make->me), 'rule' => 'any', 'closes_in' => 48)),
@@ -44,11 +45,55 @@ function ws_flow_recipes_orders($make)
                 'fields' => array('status' => ''))),
             $make->mail(lang('Your order is approved'), array(lang('Hello {{customer}},'),
                 lang('We have checked your order {{trigger.order_number}} and are preparing it now.'))),
-        )),
+        ), lang('Only for an order whose total is at least the amount you give.'),
+            array('only_when' => array(array('field' => 'record.total', 'op' => 'gte', 'value' => '')))),
         $make->recipe('win_back', lang('Ask the customer back'), 'bi-person-heart', array('no_order'), array(
             $make->mail(lang('We miss you'), array(lang('Hello {{trigger.name}},'),
                 lang('It has been a while since your last order. Have a look at what is new with us.')), 'marketing'),
             $make->tell(lang('{{trigger.name}} was asked back after {{trigger.days_since}} days without an order.')),
+        )),
+        // A delay is said of a parcel still on its way: one that came back
+        // to the shop is a return, not a late delivery.
+        $make->recipe('shipment_delay', lang('Tell the customer about a delay'), 'bi-truck', array('event:shipment.problem'), array(
+            $make->mail(lang('Your order is taking longer than expected'), array(lang('Hello {{customer}},'),
+                lang('The delivery of your order {{trigger.order_number}} is taking longer than usual. We are looking into it with the carrier. If you have a question, write to us.'))),
+            $make->task(lang('Look into the late parcel of {{record_title}}'), 1, 'high'),
+            $make->tell(lang('Delivery problem: {{record}}, parcel {{trigger.number}}')),
+        ), lang('Goes out when a delivery problem is found on a parcel, but not for one that came back.'),
+            array('only_when' => array(array('field' => 'trigger.kind', 'op' => 'neq', 'value' => 'returned')))),
+        $make->recipe('pack_short', lang('Packed short: look for the missing units'), 'bi-box', array('event:order.pack_short'), array(
+            $make->task(lang('Find the missing units of {{record_title}}'), 1, 'high'),
+            $make->tell(lang('Packed short: {{record}}, {{trigger.scanned}} of {{trigger.units}} units are in the box.')),
+        )),
+        $make->recipe('marketplace_order', lang('A marketplace order: let me know, open a task'), 'bi-shop', array('event:marketplace.order.imported'), array(
+            $make->tell(lang('New order from {{trigger.provider}}: {{record}}')),
+            $make->task(lang('Prepare {{record_title}}'), 1),
+        )),
+        $make->recipe('big_order', lang('Tell me about a big order'), 'bi-graph-up-arrow', array('event:order.created'), array(
+            $make->tell(lang('Big order: {{record}}, {{amount}}')),
+        ), lang('You say from which total on an order is a big one.'),
+            array('only_when' => array(array('field' => 'record.total', 'op' => 'gt', 'value' => '')))),
+        // A reminder to buy is commercial mail, as win_back is.
+        $make->recipe('order_again', lang('Remind the customer to order again'), 'bi-arrow-repeat', array('event:customer.reorder_due'), array(
+            $make->mail(lang('Time to order again?'), array(lang('Hello {{customer}},'),
+                lang('What you bought from us may be running out: {{trigger.products_text}}'),
+                lang('This link puts it into your cart: {{trigger.reorder_url}}')), 'marketing'),
+            $make->tell(lang('{{customer}} may need to order again: {{trigger.products_text}}')),
+        ), lang('Goes out when the products a customer buys again are due.')),
+        $make->recipe('after_delivery', lang('Two days after the delivery, offer help'), 'bi-lightbulb', array('event:order.delivered'), array(
+            $make->wait(2),
+            $make->mail(lang('Getting started with your order'), array(lang('Hello {{customer}},'),
+                lang('We hope your order {{trigger.order_number}} arrived well. If you have a question about using or caring for what you bought, write to us and we will help.'))),
+        ), lang('Add how your products are used and cared for to the e-mail.')),
+        $make->recipe('return_arrived', lang('A return arrives: check it, tell the customer'), 'bi-arrow-return-left', array('event:order.return.received'), array(
+            $make->task(lang('Check the goods returned from {{record_title}}'), 1),
+            $make->mail(lang('Your return has arrived'), array(lang('Hello {{customer}},'),
+                lang('The goods you sent back from your order {{trigger.order_number}} have arrived. We will check them and write to you about the next step.'))),
+        ), lang('Goes out as soon as the goods are marked as received.')),
+        // The shop mails the buyer's answer to its own address by itself
+        // (pg_order_proof_mail_answer()), so this only opens the task.
+        $make->recipe('proof_changes', lang('Changes asked for in a proof: open a task'), 'bi-pencil-square', array('event:order.proof.changes_requested'), array(
+            $make->task(lang('Correct the proof of {{record_title}}'), 1, 'high'),
         )),
     );
 }

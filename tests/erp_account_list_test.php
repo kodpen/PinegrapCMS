@@ -93,7 +93,7 @@ function test_erp_account_list_search()
 	$search = pg_erp_account_list_search(erp_account_list_test_context(array('foreign' => array('EUR' => array('symbol' => '€', 'suffix' => ''), 'CHF' => array('symbol' => '', 'suffix' => ' CHF?')))));
 	$where = pg_list_search_where(array('1.250,50'), $search['columns'], $search['labels']);
 
-	pg_assert_contains('erp_accounts.title LIKE ?', $where['sql']);
+	pg_assert_contains('CONVERT(erp_accounts.title USING utf8mb4) COLLATE utf8mb4_unicode_520_ci LIKE ?', $where['sql'], 'a name, found without its marks');
 	pg_assert_contains('FORMAT(ABS(erp_accounts.balance) / 100, 2)', $where['sql'], 'an amount is found as shown');
 	pg_assert_contains('FORMAT(ABS(erp_accounts.balance_fc) / 100, 2)', $where['sql'], 'the foreign figure too');
 	pg_assert_same(false, strpos($where['sql'], '_utf8mb4'), 'no literal of another collation');

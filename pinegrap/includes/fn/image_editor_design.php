@@ -378,6 +378,8 @@ function pg_image_editor_design_point(&$doc, $saved)
  */
 function pg_image_editor_design_read($path, $pages)
 {
+    pg_office_load();
+
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/office_pptx_canvas.php');
 
     $out = array('error' => '', 'count' => 0, 'width' => 0, 'height' => 0, 'truncated' => false, 'pages' => array(), 'report' => pg_pptx_canvas_report(array()));
@@ -821,6 +823,7 @@ function pg_image_editor_action_design_file($request, $user)
     $name = pg_basename(str_replace('\\', '/', isset($request['name']) ? (string) $request['name'] : ''));
 
     if ($pages !== null) {
+        pg_office_load();
         $zip = pg_office_open($path, $error);
 
         if ($zip === null) {
@@ -877,6 +880,8 @@ function pg_image_editor_action_design_file($request, $user)
  */
 function pg_image_editor_design_read_count($path)
 {
+    pg_office_load();
+
     $zip = pg_office_open($path, $error);
 
     if ($zip === null) {

@@ -9,8 +9,8 @@ description: Task reminders, overdue and meeting notices (reminders.php): who is
 
 ## What does the reminder e-mail name?
 - The task, its number, the due day (and time when it has one), a high/urgent priority and the task link.
-- The channel line `Channel: #name` only for a recipient who may read the channel: the mail is built per person (`ws_task_reminder_mail($task, $channel_name)`). A person on a task in a private channel they are not in sees the task but not the channel, like the task drawer (`ws_task_detail()` hides it too).
-- Symptom fixed: before, one mail for all named the private channel to every person on the task. Test: `tests/workspace_task_reminder_mail_test.php`.
+- The channel line `Channel: #name` only for a recipient who may read the channel: the mail is built per person (`ws_task_reminder_mail($task, $channel_name)`). A person on a task in a private channel they are not in sees the task but not the channel, like the task drawer. Their open inspection does not count (`request-steps-status-sharer.md`).
+- Test: `tests/workspace_task_reminder_mail_test.php`.
 
 ## Can two job runs send the same reminder twice?
 - No. Tasks and meetings are claimed with `UPDATE … SET reminded_at = now WHERE … AND reminded_at = 0` and only a run with one affected row sends. The overdue run claims its stretch by moving the `cron_runs` mark; people hear 2 days back, events 30.

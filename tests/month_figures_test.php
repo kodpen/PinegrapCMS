@@ -84,9 +84,10 @@ function test_month_figures_refunded_part_of_a_total()
 function test_month_figures_screens_say_what_the_total_holds()
 {
 	$orders = _month_figures_source('view_orders.php');
-	pg_assert_contains("SUM(\" . pg_order_base_sql(pg_customer_value_order_refunded_sql('orders', pg_schema_has('orders', 'refunded_amount'))) . \")", $orders, 'orders list');
-	pg_assert_contains("SELECT f.id FROM (\$orders_filtered_sql) AS f", $orders, 'over the list\'s own filters');
-	pg_assert_contains('pg_order_list_refunded_note_html($filter_totals_minor, ', $orders, 'printed on the list');
+	$figures = _month_figures_source('includes/fn/order_list_figures.php');
+	pg_assert_contains("pg_order_base_sql(\$refunded) . \" AS refunded", $figures, 'orders list, beside the total of the same order');
+	pg_assert_contains("\$refunded = pg_customer_value_order_refunded_sql('orders', pg_schema_has('orders', 'refunded_amount'));", $figures, 'the refund kept on the order');
+	pg_assert_contains("pg_order_list_refunded_note_html(\$filter_totals_minor, \$list_figures['refunded'])", $orders, 'printed on the list');
 
 	$report = _month_figures_source('view_order_report.php');
 	pg_assert_contains("SUM(\" . pg_order_base_sql(pg_customer_value_order_refunded_sql('orders', pg_schema_has('orders', 'refunded_amount'))) . \")", $report, 'Order Report');
@@ -110,10 +111,10 @@ function test_month_figures_printed_orders_list_names_its_period()
 	pg_assert_contains("lang('Period')) . ': ' . \$output_date_range_time", substr($orders, (int) $start, (int) $end - (int) $start), 'the period as the button bar names it');
 }
 
-// Profit and loss takes returned units off, Profitability counts them.
+// Profitability takes off what return invoices took back, as Profit and loss does.
 function test_month_figures_profitability_says_what_its_units_count()
 {
-	pg_assert_contains("lang('Units are the ones sold; returned units are not taken off.')", _month_figures_source('erp_profitability.php'), 'under the tables');
+	pg_assert_contains("lang('Units are the ones sold, less those a return invoice took back and those refunded before they were sent.')", _month_figures_source('erp_profitability.php'), 'under the tables');
 }
 
 // The assistant's sales report hands on the totals as charged.

@@ -1156,10 +1156,10 @@ function ws_channel_make_private($viewer, $channel)
 
     $members = (int) db_value("SELECT COUNT(*) FROM ws_channel_members WHERE channel_id = '" . (int) $channel['id'] . "'");
 
-    ws_message_system($channel['id'], lang(array(
+    ws_message_system($channel['id'], (($members === 1) ? lang(array('string' => '{var:1} made this channel private. From now on only its 1 member reads it; the rest of the team no longer sees it.', 'vars' => '<@user:' . (int) $viewer['id'] . '>')) : lang(array(
         'string' => '{var:1} made this channel private. From now on only its {var:2} members read it; the rest of the team no longer sees it.',
         'vars'   => array('<@user:' . (int) $viewer['id'] . '>', $members),
-    )));
+    ))));
 
     log_activity(lang(array('string' => 'workspace channel ({var:1}) was made private', 'vars' => $channel['name'])), (string) ($_SESSION['sessionusername'] ?? ''));
 

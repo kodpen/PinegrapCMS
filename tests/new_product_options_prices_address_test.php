@@ -152,7 +152,7 @@ function test_new_product_on_sale_is_said_in_plain_words()
 
 	$spec = array('type' => 'product', 'action' => 'create', 'field' => '', 'fields' => array(), 'only_empty' => '', 'rows' => array(array('name' => 'A', 'enabled' => true), array('name' => 'B', 'enabled' => false), array('name' => 'C')));
 	$said = ws_bulk_summary($spec, 3);
-	pg_assert_contains('1 of them go on sale in the shop at once', $said);
+	pg_assert_contains('on sale in the shop at once: 1', $said);
 
 	unset($spec['rows'][0]);
 	pg_assert_contains('not on sale', ws_bulk_summary($spec, 2));

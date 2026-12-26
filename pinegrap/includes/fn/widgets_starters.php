@@ -457,6 +457,23 @@ function _pg_st_product_price($class)
     ));
 }
 
+// What a bundle holds, a quantity and a linked name each: drawn for a bundle
+// alone, and gone with its heading when no part can be listed.
+function _pg_st_product_bundle()
+{
+    return _pg_st_el('div', 'pg-hide-if-empty mb-4', lang('Contents of the bundle'), array(
+        _pg_st_heading('h2', 'h6 mb-2', lang('Contents of the bundle')),
+        _pg_st_el('ul', 'pg-field-value list-unstyled mb-0', lang('Contents of the bundle'), array(
+            array('type' => 'loop_area', 'props' => array('source' => 'product.bundle_items'), 'children' => array(
+                _pg_st_el('li', 'd-flex gap-2 align-items-baseline mb-1', lang('Bundle product'), array(
+                    _pg_st_text('span', 'badge text-bg-light border', lang('Quantity in the bundle'), '1', array('text' => '__bundle_item_quantity')),
+                    _pg_st_link(lang('Product name'), 'link-body-emphasis text-break', lang('Product name'), array('href' => '__bundle_item_url', 'text' => '__bundle_item_short_description')),
+                )),
+            )),
+        )),
+    ), array('_bindings' => array('eo_visible_if' => 'is_bundle')));
+}
+
 // What the visitor buys with: the stock note, the variant pickers, the
 // recipient, quantity with Add to Cart and the favourite heart, and the
 // back-in-stock form, the pickers and forms as the default layout draws them.
@@ -465,6 +482,7 @@ function _pg_st_product_buy()
     return array(
         _pg_st_value('p', 'text-danger fw-semibold mb-3', lang('Out of Stock Message'), lang('Sorry, this product is not available right now.'), '__out_of_stock_message'),
         _pg_st_value('p', 'text-info fw-semibold mb-3', lang('Pre-order Note'), lang('Pre-order'), '__preorder_label'),
+        _pg_st_value('p', 'small text-body-secondary mb-3', lang('Maximum for One Customer'), lang('Maximum for one customer'), '__customer_quantity_label'),
         _pg_st_keep('content:variant_attr'),
         _pg_st_keep('section:recipient_picker'),
         _pg_st_el('div', 'row g-2 align-items-center', lang('Add-to-Cart Group'), array(
@@ -510,7 +528,7 @@ function _pg_st_catalog_item_view()
             _pg_st_el('div', 'col-12 col-lg-7', lang('Pictures'), array(_pg_st_keep('content:carousel'))),
             _pg_st_el('div', 'col-12 col-lg-5', lang('Buying'), array_merge(
                 _pg_st_product_head('h2 mb-2'),
-                array(_pg_st_product_price('fs-3 fw-bold mb-0')),
+                array(_pg_st_product_price('fs-3 fw-bold mb-0'), _pg_st_product_bundle()),
                 _pg_st_product_buy()
             )),
         ))),
@@ -533,7 +551,7 @@ function _pg_st_catalog_item_view()
                     _pg_st_el('div', 'mb-4', lang('Pictures'), array(_pg_st_keep('content:carousel'))),
                 ),
                 _pg_st_product_head('h3 mb-2'),
-                array(_pg_st_product_price('fs-4 fw-bold mb-0')),
+                array(_pg_st_product_price('fs-4 fw-bold mb-0'), _pg_st_product_bundle()),
                 _pg_st_product_buy(),
                 array(
                     _pg_st_el('div', 'mt-4 border-top', lang('More about the product'), array(
@@ -573,6 +591,7 @@ function _pg_st_cart_item_notes()
         _pg_st_value('p', 'small text-warning mb-0', lang('Low Stock Warning'), lang('Only 3 left'), '__item_stock_warning', true),
         _pg_st_value('p', 'small text-danger mb-0', lang('Out of Stock Message'), lang('Out of stock'), '__item_out_of_stock_message', true),
         _pg_st_value('p', 'small text-info mb-0', lang('Pre-order Note'), lang('Pre-order'), '__item_preorder_label', true),
+        _pg_st_value('p', 'small text-body-secondary mb-0', lang('Maximum for One Customer'), lang('Maximum for one customer'), '__item_customer_quantity_label', true),
         _pg_st_value('div', 'small', lang('Calendar Event'), '', '__item_calendar_event', true),
     );
 }
@@ -1078,8 +1097,12 @@ function _pg_st_calendar_view()
         )),
         _pg_st_el('span', 'small text-nowrap', lang('Places left'), array(),
             $show('__event_is_bookable', 'not_empty', array('text' => lang(array('string' => '{var:1} left', 'vars' => '12')), '_bindings' => array('text' => '__event_places_text')))),
-        _pg_st_el('span', 'badge text-bg-secondary', lang('Full'), array(),
-            $show('__event_is_full', 'not_empty', array('text' => lang('Full'), '_bindings' => array('text' => '__event_places_text')))),
+        // "Full", or "Closed" once the sale has closed.
+        _pg_st_el('span', 'badge text-bg-secondary', lang('Full'), array(), array(
+            'text'        => lang('Full'),
+            '_bindings'   => array('text' => '__event_places_text', 'show_if' => '__event_places_text', 'show_if_2' => '__event_is_bookable'),
+            '_bindParams' => array('show_if' => array('op' => 'not_empty'), 'show_if_2' => array('op' => 'empty')),
+        )),
     ), array('href' => '#', '_bindings' => array('href' => '__event_url')));
 
     return array(array('key' => 'day_times', 'label' => lang('Day with times'), 'body' => array(_pg_st_container(array(

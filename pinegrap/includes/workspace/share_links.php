@@ -480,7 +480,7 @@ function ws_share_link_js_strings()
         'sl_until'        => ws_js_template('Shared by link until {var:1}', 1),
         'sl_ends'         => lang('Ends after'),
         'sl_day'          => lang('1 day'),
-        'sl_days'         => ws_js_template('{var:1} days', 1),
+        'sl_days'         => ws_js_template('{var:1} day{suffix:1}', 1),
         'sl_create'       => lang('Create'),
         'sl_shown_once'   => ws_js_template('Shown once. Anyone with this address can read this item until {var:1}.', 1),
         'sl_address'      => lang('Address'),

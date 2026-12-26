@@ -74,6 +74,7 @@ function pg_subscription_customer_price($order_id, $contact_id, $product_id, $pr
 function pg_subscription_contact_id($id) { return 7; }
 function pg_subscription_address_sale($sale, $id) { return $sale; }
 function pg_subscription_address_line_elsewhere($line, $today) { return false; }
+function pg_calendar_days_later($days, $now = null) { return strtotime(sprintf('%+d days', $days), ($now === null) ? time() : $now); }
 function get_tax_rate_for_address($country, $state) { return 20.0; }
 
 foreach (array('tax_inside', 'cart_tax_inside', 'ecommerce', 'tax_eu_rates', 'tax_shop_rate', 'widgets_cart', 'vat_check', 'vat_checkout', 'tax_exemption',

@@ -130,7 +130,7 @@ function pg_data_menu_row($user)
 function ws_wtable_actions_without_workspace()
 {
     return array(
-        'table_create', 'table_update', 'table_delete', 'table_bulk_delete', 'table_restore',
+        'table_create', 'table_update', 'table_delete', 'table_bulk_delete', 'table_restore', 'tables_left',
         'column_create', 'column_update', 'column_retype', 'column_delete', 'column_move',
         'row_move', 'row_save', 'row_delete', 'row_restore', 'bin_row_delete', 'row_status', 'row_cell',
         'share_set', 'share_remove', 'site_save',

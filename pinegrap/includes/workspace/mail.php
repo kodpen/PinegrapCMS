@@ -49,7 +49,11 @@ define('WS_MAIL_TEXT_MAX', 1048576);
  */
 function ws_mail_box($box_id)
 {
-    $row = db_item("SELECT * FROM ws_mail_boxes WHERE id = '" . (int) $box_id . "'");
+    $row = ws_row_ahead('mail_box', $box_id);
+
+    if ($row === false) {
+        $row = db_item("SELECT * FROM ws_mail_boxes WHERE id = '" . (int) $box_id . "'");
+    }
 
     return is_array($row) ? $row : null;
 }
@@ -1541,7 +1545,10 @@ function ws_mail_card_answered_html($conversation, $who)
 function ws_mail_card_html($row, $item)
 {
     if (!is_array($item)) {
-        return '<p class="fg-secondary">' . h(lang('This e-mail is no longer available.')) . '</p>';
+        // The card a retention rule left names no mail (privacy_mail_conversations.php).
+        return '<p class="fg-secondary">' . h((isset($row['sender_id']) && ((int) $row['sender_id'] === 0))
+            ? lang('The conversation with this customer was deleted by a retention rule.')
+            : lang('This e-mail is no longer available.')) . '</p>';
     }
 
     if (((int) $row['file_id'] > 0) && (trim((string) $row['body']) === '')) {

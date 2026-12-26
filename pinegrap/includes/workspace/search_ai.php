@@ -9,10 +9,9 @@
  *   range, through the rows the workspace search reads
  *   (ws_palette_message_rows(), the decisions and files groups of
  *   workspace.search): each hit in a channel the person who asked reads
- *   (ws_can_read_channel()) and open to Pinegrap AI
- *   (ws_ai_channel_allowed()) and to the model assistant that answers
- *   (ws_ai_loop_channel_allowed()); a line cut at 300 characters with its
- *   channel and date.
+ *   (ws_can_read_channel()) and open to Pinegrap AI and to the model
+ *   assistant that answers (ws_ai_loop_channel_told()); a line cut at 300
+ *   characters with its channel and date.
  * - search_records with filters: tasks by assignee (me or a person),
  *   status and a due range; calendar events and plan items by a date range;
  *   orders by status, date range and total, products by stock and whether
@@ -481,8 +480,8 @@ function ws_search_ai_order_sql($query, $filter, $limit, $offset = 0, $total = '
     if (preg_match('/^[0-9][0-9-]{0,30}$/', $number)) {
         $where[] = "(o.order_number LIKE '" . e(escape_like($number)) . "%'" . (ctype_digit($number) ? " OR o.id = '" . (int) $number . "'" : '') . ")";
     } elseif ($query !== '') {
-        $like = e(escape_like($query));
-        $where[] = "(o.billing_first_name LIKE '%" . $like . "%' OR o.billing_last_name LIKE '%" . $like . "%' OR o.billing_company LIKE '%" . $like . "%')";
+        $where[] = '(' . pg_name_search_sql('o.billing_first_name', $query) . ' OR ' . pg_name_search_sql('o.billing_last_name', $query)
+            . ' OR ' . pg_name_search_sql('o.billing_company', $query) . ')';
     }
 
     if (in_array((string) ($filter['status'] ?? ''), ws_search_ai_order_statuses(), true)) {
@@ -588,9 +587,9 @@ function ws_search_ai_customer_sql($query, $filter, $limit, $offset = 0, $total 
     if ($query !== '') {
         $like = e(escape_like($query));
         $join = ' JOIN contacts c ON c.id = o.contact_id';
-        $where[] = "(c.first_name LIKE '%" . $like . "%' OR c.last_name LIKE '%" . $like . "%'"
-            . " OR CONCAT(c.first_name, ' ', c.last_name) LIKE '%" . $like . "%'"
-            . " OR c.company LIKE '%" . $like . "%' OR c.email_address LIKE '%" . $like . "%'"
+        $where[] = '(' . pg_name_search_sql('c.first_name', $query) . ' OR ' . pg_name_search_sql('c.last_name', $query)
+            . ' OR ' . pg_name_search_sql("CONCAT(c.first_name, ' ', c.last_name)", $query)
+            . ' OR ' . pg_name_search_sql('c.company', $query) . " OR c.email_address LIKE '%" . $like . "%'"
             . pg_email_search_or_sql(array('c.email_address'), $query) . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $query) . ")";
     }
 
@@ -966,7 +965,7 @@ function ws_search_ai_plan_ids($rows, $times)
  * search_records with a filter: tasks by assignee, status and due range,
  * calendar events and plan items by a date range. The records found are
  * resolved for the person who asked; a task in a channel is given only
- * where whoever answers may be asked (ws_ai_loop_channel_allowed()).
+ * whose words whoever answers may tell (ws_ai_loop_channel_told()).
  *
  * @param array  $asker
  * @param array  $state the conversation, by reference
@@ -1200,7 +1199,7 @@ function ws_search_ai_task_rows($ids)
 
 /**
  * Whether a task is given to the model: the person who asked sees it and,
- * in a channel, whoever answers may be asked there.
+ * in a channel, whoever answers may tell of it (ws_ai_loop_channel_told()).
  *
  * @param array $asker
  * @param array $task
@@ -1218,7 +1217,7 @@ function ws_search_ai_task_reached($asker, $task)
 
     $channel = ws_channel((int) $task['channel_id']);
 
-    return $channel && ws_ai_channel_allowed($channel) && ws_ai_loop_channel_allowed($channel);
+    return $channel && ws_ai_loop_channel_told($channel);
 }
 
 /**
@@ -1285,13 +1284,13 @@ function ws_search_ai_channel_id_of($value)
  *
  * @param array      $asker
  * @param array|null $channel
+ * @param int        $asked_in the request's channel (ws_ai_loop_channel_told())
  * @return bool
  */
-function ws_search_ai_channel_reached($asker, $channel)
+function ws_search_ai_channel_reached($asker, $channel, $asked_in = 0)
 {
     return is_array($channel) && $channel && !ws_channel_is_mailbox($channel)
-        && ws_ai_channel_allowed($channel)
-        && ws_ai_loop_channel_allowed($channel)
+        && ws_ai_loop_channel_told($channel, $asked_in)
         && ws_can_read_channel($asker, $channel);
 }
 

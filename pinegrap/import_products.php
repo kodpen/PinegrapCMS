@@ -454,6 +454,8 @@ if (!$_POST) {
     $prices_with_comma = $layout['prices_with_comma'];
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/new_product_defaults.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_on_behalf.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
     $products_taxed_by_default = 0;
     $products_given_zones = 0;
     $new_zone_ids = pg_pb_new_product_zone_ids();
@@ -461,6 +463,7 @@ if (!$_POST) {
     // Assume that columns do not exist until we find out otherwise.
     $address_name_column_exists = false;
     $enabled_column_exists = false;
+    $keywords_column_exists = false;
 
     // foreach column field name
     foreach ($column_names as $key => $value) {
@@ -476,6 +479,8 @@ if (!$_POST) {
                 $address_name_column_exists = TRUE;
             } else if ($value == 'enabled') {
                 $enabled_column_exists = true;
+            } else if ($value == 'keywords') {
+                $keywords_column_exists = true;
             }
         }
     }
@@ -575,6 +580,10 @@ if (!$_POST) {
     // neither is left out whole and named in the result.
     $flag_positions = array_flip(array_intersect($column_names, pg_products_import_flag_columns()));
 
+    // Why a product has no right of withdrawal: a row whose cell is no reason
+    // there is is left out whole and named in the result.
+    $withdrawal_position = array_search('withdrawal_exempt', $column_names, true);
+
     $inventory_quantity_position = array_search('inventory_quantity', $column_names, true);
 
     // The name and short description columns, by position: a row whose cell
@@ -643,6 +652,7 @@ if (!$_POST) {
     $rows_text_too_long = array();
     $rows_tax_rate_not_valid = array();
     $rows_not_yes_no = array();
+    $rows_not_withdrawal = array();
     // Rows whose picture cell is an address on another site, or names no file.
     $rows_picture_address = array();
     $rows_picture_missing = array();
@@ -865,6 +875,15 @@ if (!$_POST) {
 
             $row = $row_flags;
 
+            $row_withdrawal = pg_products_import_withdrawal_row($row, $withdrawal_position);
+
+            if ($row_withdrawal === false) {
+                $rows_not_withdrawal[] = $row_label;
+                continue;
+            }
+
+            $row = $row_withdrawal;
+
             // The shelf addresses: an empty cell clears one, a cell longer
             // than the column holds leaves the row out.
             $row_bins = pg_bin_import_row($row, $bin_positions);
@@ -1013,6 +1032,11 @@ if (!$_POST) {
                     foreach ($column_names as $column_name) {
                         $column_value = $row[${$column_name . '_key'}];
                         if ($column_value != '') {
+                            // The word for "it has the right" is stored as the empty reason.
+                            if (($column_name == 'withdrawal_exempt') && ($column_value === 'none')) {
+                                $column_value = '';
+                            }
+
                             // Price and extra shipping cost in minor units, read above
                             // (a cell of spaces alone is none).
                             if (($column_name == 'price') || ($column_name == 'extra_shipping_cost')) {
@@ -1075,82 +1099,6 @@ if (!$_POST) {
                             // If this column is enabled, then store value for later.
                             if ($column_name == 'enabled') {
                                 $enabled = $column_value;
-                            }
-                            
-                            // if this column is keywords, then update the product's keywords in the tag cloud
-                            if ($column_name == 'keywords') {
-                                // get the tag cloud keywords xref records for this product
-                                $query = "SELECT item_id FROM tag_cloud_keywords_xref WHERE item_id = ? AND item_type = 'product'";
-                                $result = db_q($query, array((string) $product_id)) or output_error('Query failed.');
-                                
-                                // if there is an xref record, then update the keywords in the tag cloud
-                                if (mysqli_num_rows($result) > 0) {
-                                    $new_keywords = array();
-                                    
-                                    // get the new keywords
-                                    $new_keywords = explode(',', $column_value);
-                                    
-                                    // loop through the keywords to remove any extra spaces before and after the keyword
-                                    foreach ($new_keywords as $key => $new_keyword) {
-                                        if ($new_keyword != '') {
-                                            $new_keywords[$key] = trim($new_keyword);
-                                        }
-                                    }
-                                    
-                                    // remove duplicate entries from the array
-                                    $new_keywords = array_unique($new_keywords);
-                                    
-                                    $original_keywords = array();
-                                    
-                                    // get the original meta keywords for this product
-                                    $query = "SELECT keyword FROM tag_cloud_keywords WHERE (item_id = ? AND item_type = 'product')";
-                                    $result = db_q($query, array((string) $product_id)) or output_error('Query failed.');
-                                    while($row_3 = mysqli_fetch_assoc($result)) {
-                                        $original_keywords[] = $row_3['keyword'];
-                                    }
-                                    
-                                    // if there are original keywords, then compare them to the new keywords and remove any keywords that are in both arrays from the new keywords array,
-                                    // and remove any original keywords that are not in the new keywords array from the database
-                                    if (count($original_keywords) > 0) {
-                                        // loop through the old and new keywords arrays to remove any keywords that are in both, and to remove old keywords from the database that are not in the new keywords array
-                                        foreach ($original_keywords as $original_keyword) {
-                                            $found_keyword = FALSE;
-                                            
-                                            foreach ($new_keywords as $key => $new_keyword) {
-                                                // if the original keyword matches the new keyword, then remove it from the new keywords array and indicate that a keyword was found
-                                                if ($original_keyword == $new_keyword) {
-                                                    unset($new_keywords[$key]);
-                                                    $found_keyword = TRUE;
-                                                }
-                                            }
-                                            
-                                            // if a keyword was not found, then remove it from the database
-                                            if ($found_keyword == FALSE) {
-                                                $query = "DELETE FROM tag_cloud_keywords WHERE ((keyword = ?) AND (item_id = ?) AND (item_type = 'product'))";
-                                                $result = db_q($query, array((string) $original_keyword, (string) $product_id)) or output_error('Query failed.');
-                                            }
-                                        }
-                                    }
-                                    
-                                    // loop through the new keywords and add them to the database
-                                    foreach ($new_keywords as $key => $new_keyword) {
-                                        // if the new keyword is not blank, then insert the keyword
-                                        if ($new_keyword != '') {
-                                            $query = 
-                                                "INSERT INTO tag_cloud_keywords 
-                                                (
-                                                    keyword, 
-                                                    item_id, 
-                                                    item_type
-                                                ) VALUES (
-                                                    ?,
-                                                    ?,
-                                                    'product'
-                                                )";
-                                            $result = db_q($query, array((string) $new_keyword, (string) $product_id)) or output_error('Query failed.');
-                                        }
-                                    }
-                                }
                             }
                             
                             if ($update_values != '') {
@@ -1220,6 +1168,10 @@ if (!$_POST) {
                         ? db_item("SELECT inventory, inventory_quantity FROM products WHERE id = '" . (int) $product_id . "'")
                         : null;
 
+                    // Before the row, so the pictures it has are still read
+                    // with their own main one.
+                    $picture_moved = ($picture_position !== false) && pg_products_import_picture_first($product_id, $row[$picture_position]);
+
                     // Update row into products table
                     $query = "
                         UPDATE products 
@@ -1233,7 +1185,9 @@ if (!$_POST) {
                     // value than it had.
                     $row_changed = (mysqli_affected_rows(db::$con) > 0);
 
-                    if (($picture_position !== false) && pg_products_import_picture_leaves_gallery($product_id, $row[$picture_position])) {
+                    pg_products_on_behalf_untax(array($product_id));
+
+                    if ($picture_moved) {
                         $row_changed = true;
                     }
 
@@ -1277,18 +1231,10 @@ if (!$_POST) {
                         $marketplace_product_ids[] = $product_id;
                     }
 
-                    // If an enabled column exists and the product is disabled, then delete tag cloud keywords.
-                    if (
-                        ($enabled_column_exists == true)
-                        && pg_products_import_disables($enabled)
-                    ) {
-                        db("DELETE FROM tag_cloud_keywords WHERE (item_id = '" . escape($product_id) . "') AND (item_type = 'product')");
-                    }
-
-                    // A product the row put back on sale gets the keywords it has
-                    // after the row back in the tag cloud.
-                    if (pg_products_import_enables($enabled, $row_2['enabled'])) {
-                        pg_pb_sync_tag_cloud_keywords($product_id, db_value("SELECT keywords FROM products WHERE id = '" . (int) $product_id . "'"), true);
+                    // The search pages' tag clouds offer the keywords of what is on
+                    // sale, as the row left them.
+                    if ($row_changed && ($enabled_column_exists || $keywords_column_exists)) {
+                        pg_tag_cloud_follow_products($product_id);
                     }
 
                     pg_products_import_submit_form_write($product_id, $submit_form_fields, $row);
@@ -1410,6 +1356,11 @@ if (!$_POST) {
                     if ($column_name != 'address_name') {
                         $column_value = $row[${$column_name . '_key'}];
                         if ($column_value != '') {
+                            // The word for "it has the right" is stored as the empty reason.
+                            if (($column_name == 'withdrawal_exempt') && ($column_value === 'none')) {
+                                $column_value = '';
+                            }
+
                             // Price and extra shipping cost in minor units, read above
                             // (a cell of spaces alone is none).
                             if (($column_name == 'price') || ($column_name == 'extra_shipping_cost')) {
@@ -1551,6 +1502,8 @@ if (!$_POST) {
                 $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
                 
                 $product_id = mysqli_insert_id(db::$con);
+
+                pg_products_on_behalf_untax(array($product_id));
 
                 // A shippable product in no zone ships nowhere and holds up
                 // the cart it is in; the file has no column for zones.
@@ -1830,6 +1783,12 @@ if (!$_POST) {
         $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because a cell that takes yes or no (1 or 0) in them is neither: {var:1}.', 'vars' => array($rows_listed))));
     }
 
+    // Rows left out because their reason for no right of withdrawal is none.
+    if ($rows_not_withdrawal) {
+        $rows_listed = implode(', ', array_slice($rows_not_withdrawal, 0, 50)) . ((count($rows_not_withdrawal) > 50) ? ', ...' : '');
+        $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because their withdrawal_exempt cell is no reason there is: {var:1}. It takes one of {var:2}, or 0 for a product that has the right of withdrawal.', 'vars' => array($rows_listed, implode(', ', array_keys(pg_withdrawal_exempt_reasons()))))));
+    }
+
     // Pictures named by an address on another site, never written.
     if ($rows_picture_address) {
         $rows_listed = implode(', ', array_slice($rows_picture_address, 0, 50)) . ((count($rows_picture_address) > 50) ? ', ...' : '');
@@ -1969,12 +1928,26 @@ function convert_column_name($column_name)
             return pg_product_customs_ready() ? $column : false;
         }
 
+        if (($column === 'maximum_quantity_scope') || ($column === 'maximum_quantity_days')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
+
+            return pg_customer_quantity_ready() ? $column : false;
+        }
+
+        if ($column === 'on_behalf') {
+            return pg_schema_has('products', 'on_behalf') ? $column : false;
+        }
+
         if ($column === 'access_when_paid') {
             return pg_schema_has('products', 'access_when_paid') ? $column : false;
         }
 
         if ($column === 'proof_required') {
             return pg_schema_has('products', 'proof_required') ? $column : false;
+        }
+
+        if ($column === 'withdrawal_exempt') {
+            return pg_schema_has('products', 'withdrawal_exempt') ? $column : false;
         }
 
         return $column;

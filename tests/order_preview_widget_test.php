@@ -327,6 +327,30 @@ function test_order_preview_widget_on_account_alone_is_named()
 	pg_assert_same(array(), $none['children'], 'the tree is unchanged');
 }
 
+// The hidden field posts the one method: the page still says which it is.
+function test_order_preview_widget_the_only_method_is_named()
+{
+	$tree = _test_op_payment_tree();
+	$one = array('number_of_payment_methods' => 1);
+
+	pg_assert_same(array('label' => pg_payment_method_label('Pay With Iyzico')), pg_op_single_method($tree, $one + array('pay_with_iyzico' => true)));
+	pg_assert_same(array('label' => pg_payment_method_label('PayPal Express Checkout')), pg_op_single_method($tree, $one + array('paypal_express_checkout' => true)));
+	pg_assert_same(array('label' => 'Bank transfer'), pg_op_single_method($tree, $one + array('offline_payment' => true, 'offline_payment_label' => 'Bank transfer')));
+	pg_assert_same(array('label' => 'PayTR'), pg_op_single_method($tree, $one + array('payment_driver_methods' => array('PayTR' => 'PayTR'))));
+
+	pg_assert_same(null, pg_op_single_method($tree, $one + array('credit_debit_card' => true)), 'the card fields say it');
+	pg_assert_same(null, pg_op_single_method($tree, array('number_of_payment_methods' => 2, 'pay_with_iyzico' => true)), 'radios say it');
+	pg_assert_same(null, pg_op_single_method($tree, array('number_of_payment_methods' => 0)));
+
+	$own = $tree;
+	$own['children'][] = array('type' => 'semantic', 'props' => array('_bindings' => array('eo_visible_if' => 'one_payment_method')), 'children' => array());
+	pg_assert_same(null, pg_op_single_method($own, $one + array('pay_with_iyzico' => true)), 'a heading of its own');
+
+	pg_assert_true(pg_op_add_single_method($tree, array('label' => 'Pay with iyzico')));
+	pg_assert_same(1, count($tree['children'][0]['children']), 'a name alone, no empty line under it');
+	pg_assert_same('Pay with iyzico', $tree['children'][0]['children'][0]['props']['text']);
+}
+
 function test_order_preview_widget_on_account_form()
 {
 	$had = $_SESSION['software']['liveforms'] ?? null;
@@ -338,7 +362,7 @@ function test_order_preview_widget_on_account_form()
 	$form = new liveform('order_preview');
 	$before = pg_op_posted_method($form);
 	$form->mark_error('payment_method', $no_method);
-	pg_op_choose_on_account($form, $option, $before, 0, false);
+	pg_op_choose_on_account($form, $option, $before, 0);
 	pg_assert_same('On Account', $form->get('payment_method'), 'chosen');
 	pg_assert_false($form->check_field_error('payment_method'), 'no error left');
 
@@ -347,7 +371,7 @@ function test_order_preview_widget_on_account_form()
 	$form->mark_error('payment_method', 'Over the limit.');
 	$before = pg_op_posted_method($form);
 	$form->mark_error('payment_method', $no_method);
-	pg_op_choose_on_account($form, $option, $before, 0, false);
+	pg_op_choose_on_account($form, $option, $before, 0);
 	pg_assert_same(array('Over the limit.'), array_values($form->field_error_texts()), 'the reason of the refusal');
 
 	// Beside a card, which the classic computation selects by default.
@@ -356,7 +380,7 @@ function test_order_preview_widget_on_account_form()
 		if ($posted !== '') $form->set('payment_method', $posted);
 		$before = pg_op_posted_method($form);
 		$form->set('payment_method', 'Credit/Debit Card');
-		pg_op_choose_on_account($form, $option, $before, 1, true);
+		pg_op_choose_on_account($form, $option, $before, 1);
 		pg_assert_same($want, $form->get('payment_method'), 'posted before: ' . $posted);
 	}
 

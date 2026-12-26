@@ -275,11 +275,10 @@ function pg_order_page_list_advanced(array $state, $order_date_type)
         $joins['order_items'] = ' LEFT JOIN order_items ON orders.id = order_items.order_id';
     }
 
-    // The methods the filter offers: none, the built-in ones it has always
-    // listed and each redirect driver's (pg_payment_driver_methods()).
+    // The methods the filter offers: none, and every one a checkout stores.
     $payment_method = (string) ($state['payment_method'] ?? 'any');
 
-    if (in_array($payment_method, array_merge(array('', 'Credit/Debit Card', 'PayPal Express Checkout', 'Offline Payment'), array_keys(pg_payment_driver_methods())), true)) {
+    if (in_array($payment_method, array_merge(array(''), pg_payment_method_values()), true)) {
         $where .= " AND (orders.payment_method = '" . escape($payment_method) . "')";
     }
 
@@ -726,13 +725,13 @@ function pg_order_page_list_search(array $filter)
     $amount = 'FORMAT(' . pg_order_page_list_amount_sql() . ' / 100, 2)';
     $columns = array(
         'orders.order_number',
-        pg_order_page_list_customer_sql(),
-        'orders.billing_first_name',
-        'orders.billing_last_name',
+        pg_name_search_column(pg_order_page_list_customer_sql()),
+        pg_name_search_column('orders.billing_first_name'),
+        pg_name_search_column('orders.billing_last_name'),
         // The product the Products cell names: the first line's.
         "(SELECT " . pg_order_line_name_sql('line', 'line_product') . " FROM order_items AS line LEFT JOIN products AS line_product ON line_product.id = line.product_id"
             . ' WHERE line.order_id = orders.id' . pg_order_item_active_sql('line') . ' ORDER BY line.id LIMIT 1)',
-        'user.user_username',
+        pg_name_search_column('user.user_username'),
         'orders.tracking_code',
         // The parcels' numbers, which a carrier's list and a customer's call
         // name; the Action cell opens them.
@@ -949,6 +948,7 @@ function pg_order_page_list_source($user, $params)
 
     return pg_list_table_source(array(
         'list' => 'view_orders',
+        'records' => 'order',
         'columns' => pg_order_page_list_columns($filter['profit_on'], $quick_edit),
         'from' => $from,
         'where' => str_replace('?', "' ? '", $where),

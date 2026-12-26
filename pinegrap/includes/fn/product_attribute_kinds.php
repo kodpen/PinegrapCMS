@@ -84,6 +84,17 @@ function pg_product_attribute_kinds_ready()
 }
 
 /**
+ * Whether this site has product_attribute_options.meaning_value, which came
+ * after the columns above (product_attribute_meaning_values.php).
+ *
+ * @return bool
+ */
+function pg_product_attribute_meaning_value_ready()
+{
+    return pg_schema_has('product_attribute_options', 'meaning_value');
+}
+
+/**
  * The settings of a product_attributes row; what the row lacks, or a value
  * no list has, is the plain one. The mark alone makes a quality: a row from
  * before the use was stored. Pure.
@@ -166,6 +177,27 @@ function pg_product_attribute_settings($again = false)
 function pg_product_attribute_setting($attribute_id)
 {
     return pg_product_attribute_settings()[(int) $attribute_id] ?? pg_product_attribute_settings_of(array());
+}
+
+/**
+ * An option as a page or a screen writes it: a number with its attribute's
+ * unit ("12 cm"), any other as its label. The two parts of a number come in
+ * the page's language, as the joined line is no text of the Translations
+ * screen. An option that says no number ("No Thanks") has no unit.
+ *
+ * @param int|array $attribute the attribute's id, or its pg_product_attribute_setting()
+ * @param string    $label
+ * @return string plain text
+ */
+function pg_product_attribute_value_text($attribute, $label)
+{
+    $setting = is_array($attribute) ? $attribute : pg_product_attribute_setting($attribute);
+
+    if (($setting['kind'] !== PG_ATTRIBUTE_KIND_NUMBER) || ($setting['unit'] === '') || !preg_match('/\p{Nd}/u', (string) $label)) {
+        return (string) $label;
+    }
+
+    return pg_tr_data_text(trim((string) $label), 'text', 'option') . ' ' . pg_tr_data_text($setting['unit'], 'text', 'option');
 }
 
 /**

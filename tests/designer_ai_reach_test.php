@@ -128,7 +128,7 @@ function test_designer_ai_reach_card_studio_only()
 	pg_assert_false($component['can_apply'], 'a shared component');
 }
 
-// Decided: one quiet line, Take back while the page is as it was left.
+// Decided: one quiet line, Undo while the page is as it was left.
 function test_designer_ai_reach_card_decided()
 {
 	$applied = pg_design_ai_talk_card(designer_ai_reach_test_proposal(array('status' => 'applied', 'applied_to' => 'page')), true, '11:33', 'u');
@@ -137,7 +137,8 @@ function test_designer_ai_reach_card_decided()
 	pg_assert_same('Applied · 11:33', $applied['line']);
 	pg_assert_true($applied['can_undo'], 'taken back');
 	pg_assert_false($applied['can_apply']);
-	pg_assert_same('Take back', $applied['undo']);
+	pg_assert_false(isset($applied['undo']), 'the word every card has: Undo');
+	pg_assert_same('Applied by Ada · 11:33', pg_design_ai_talk_card(designer_ai_reach_test_proposal(array('status' => 'applied', 'applied_to' => 'page')), true, '11:33', 'u', true, 'Ada')['line']);
 
 	$saved = pg_design_ai_talk_card(designer_ai_reach_test_proposal(array('status' => 'applied', 'applied_to' => 'page')), false, '11:33', 'u');
 
@@ -156,7 +157,7 @@ function test_designer_ai_reach_card_decided()
 	$back = pg_design_ai_talk_card(designer_ai_reach_test_proposal(array('status' => 'reverted')), false, '11:40', 'u');
 
 	pg_assert_same('undone', $back['status']);
-	pg_assert_same('Taken back · 11:40', $back['line']);
+	pg_assert_same('Undone · 11:40', $back['line']);
 
 	$stale = pg_design_ai_talk_card(designer_ai_reach_test_proposal(array('status' => 'stale', 'error' => 'page changed')), false, '', 'u');
 

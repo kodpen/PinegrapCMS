@@ -286,7 +286,7 @@ function test_order_access_paid_every_way_opens()
 function test_order_access_paid_store_folder()
 {
 	foreach (array('order_completion' => array("\$context['lines']", '$user_id'), 'local_order' => array('$site_lines', '$buyer_id')) as $module => $names) {
-		pg_assert_contains("if (!pg_order_paid_access_store_folder_waits(pg_order_paid_access_held_lines(" . $names[0] . ", \$collected['access_waits']))) {\n        pg_order_complete_private_access(" . $names[1] . ");",
+		pg_assert_contains("!pg_order_paid_access_store_folder_waits(pg_order_paid_access_held_lines(" . $names[0] . ", \$collected['access_waits']))) {\n        pg_order_complete_private_access(" . $names[1] . ");",
 			_order_access_paid_source('includes/fn/' . $module . '.php'), $module);
 	}
 

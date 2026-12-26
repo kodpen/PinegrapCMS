@@ -61,6 +61,8 @@
 
         for (var i = 1; i < arguments.length; i++) {
             out = out.split('{' + i + '}').join(String(arguments[i]));
+            // {s1}: the English plural's ending beside the count {1}.
+            out = out.split('{s' + i + '}').join((String(arguments[i]) === '1') ? '' : 's');
         }
 
         return out;

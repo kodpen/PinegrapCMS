@@ -98,7 +98,7 @@ function test_preview_as_bar_core_hooks()
 function test_preview_as_bar_widgets_carry_marks_only_when_asked()
 {
 	$src  = preview_as_bar_test_source('includes/panel/designer.php');
-	$case = substr($src, (int) strpos($src, "case 'preview_widgets':"), 2200);
+	$case = substr($src, (int) strpos($src, "case 'preview_widgets':"), 2300);
 	pg_assert_contains("\$pv_marks = !empty(\$request['marks']);", $case);
 	pg_assert_contains('if ($pv_marks) pg_designer_audit_render(true);', $case);
 	pg_assert_contains('if ($pv_marks) pg_designer_audit_render(false);', $case, 'switched off again');

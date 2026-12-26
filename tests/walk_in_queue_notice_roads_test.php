@@ -133,3 +133,27 @@ function test_walk_in_queue_notice_page_asks_for_what_the_site_can_use()
 		pg_assert_false(strpos($source, 'Give a phone number to get a message') !== false, $page . ': no promise of its own');
 	}
 }
+
+function test_walk_in_queue_notice_why_whatsapp_cannot_send()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$lines = array();
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/walk_in_queue_whatsapp_refusal_run.php') . ' 2>&1', $lines);
+
+	$no_template = 'No WhatsApp template is ready for the queue\'s messages.';
+
+	pg_assert_same(array(
+		'demo'         => 'No WhatsApp message is sent from a demonstration site.',
+		'not_set_up'   => 'WhatsApp is not set up.',
+		'no_template'  => $no_template,
+		'other_event'  => $no_template,
+		'marketing'    => $no_template,
+		'paused'       => $no_template,
+		'gone'         => $no_template,
+		'one_can_go'   => '',
+		'not_that_one' => $no_template,
+	), json_decode(implode("\n", $lines), true), implode("\n", $lines));
+}

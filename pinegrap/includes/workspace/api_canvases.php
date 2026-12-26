@@ -639,6 +639,7 @@ function ws_api_canvases_drawing_put($params)
     $part = ws_canvas_part_message($found['message'], 'drawing');
 
     if ($part !== null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvas_starts.php');
         $words = ws_api_canvas_new_version($viewer, $part, $found['channel'], $params);
     } else {
         ws_api_canvas_part_check($params, lang('The canvas has a drawing now: read it again.'));
@@ -662,6 +663,8 @@ function ws_api_canvas_part_check($params, $changed)
         api_fail(409, 'conflict', $changed);
     }
 
+    pg_picture_load();
+
     if (!ws_canvas_parts_ready() || !pg_file_versions_ready()) {
         api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
     }
@@ -677,6 +680,8 @@ function ws_api_canvas_part_check($params, $changed)
  */
 function ws_api_canvas_part_keep($message, $part, $file_id)
 {
+    pg_picture_load();
+
     if (!ws_canvas_part_add((int) $message['id'], $part, $file_id, ws_api_canvas_table_binder(ws_api_writer_app_id()))) {
         pg_file_versions_delete_file($file_id);
         ws_upload_discard($file_id);
@@ -759,6 +764,8 @@ function ws_api_canvas_drawing_add($viewer, $message, $channel, $params)
     }
 
     $why = '';
+
+    pg_picture_load();
 
     if (!pg_image_editor_canvas_keep((int) $stored['file_id'], $doc, (int) $viewer['id'], 'agent', false, 0, $why)) {
         ws_upload_discard($stored['file_id']);

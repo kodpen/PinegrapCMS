@@ -5,7 +5,7 @@ description: What Pinegrap AI and the model assistants read beyond the asking ch
 
 ## Which reading tools are there?
 - AR1 (PR #14802): `list_mail {box, status, unread, words, limit}` and `read_mail_conversation {id}`, in `includes/workspace/mail_ai.php`, named in `ws_ai_tool_names()`, offered by `ws_ai_tools()` and run by `ws_ai_tool_run()` with the asker `ws_ai_viewer()`. Model assistants take the same list (same loop, `ws_ai_step()`).
-- Offered while the mail tables exist and Pinegrap AI's key holds `workspace:read` (`ws_mail_ai_offered()`); also on a task or a note request. Never to an MCP server's alias or a flow's "Complete with an assistant" job (its own tools; mail in a job comes after the plan).
+- Offered while the mail tables exist and Pinegrap AI's key holds `workspace:read` (`ws_mail_ai_offered()`); also on a task or a note request. Never to an MCP server's alias. A flow's job: `workspace-flows-assist-reading.md`.
 - AR2 (PR #14811): `read_report {report, period, by}` (`report_ai.php`), the same way: [[workspace-ai-read-report]].
 - AR3: kinds `note`, `table_row`: [[workspace-ai-read-notes-rows]]. AR4: `comment`, `campaign`, `return`, `subscription`: [[workspace-ai-read-site-records]].
 - AR5: `search_messages` and search_records' filters: [[workspace-ai-search-messages]].
@@ -13,7 +13,7 @@ description: What Pinegrap AI and the model assistants read beyond the asking ch
 - AR7: no assistant tool; `GET /workspace/polls/{id}` ([[workspace-polls-api]]), four reads kept off MCP ([[api-mcp-no-tool-routes]]), short links ([[short-link-api]]).
 
 ## Who reaches which conversation?
-- Only through its channel (`ws_mail_ai_channel_reached()`): not a box's own room (kind `mailbox`, a box kept in no channel), `ws_ai_channel_allowed()` (a channel closed to Pinegrap AI or a private one nobody opened stays closed), `ws_ai_loop_channel_allowed()` (a model assistant only where it was added) and `ws_can_read_channel()` for the asker. Stricter than the API route, which reads a room too.
+- Only through its channel (`ws_mail_ai_channel_reached()`): not a box's own room (kind `mailbox`, a box kept in no channel), `ws_ai_loop_channel_told()` (a channel closed to Pinegrap AI or a private one nobody opened to it stays closed, for a model assistant too, which must also have been added: `model-assistant-reads-the-site.md`) and `ws_can_read_channel()` for the asker. Stricter than the API route, which reads a room too.
 - A conversation out of reach answers "There is no such conversation, or the person who asked may not read it here." alone.
 
 ## What does list_mail answer?
@@ -33,4 +33,4 @@ description: What Pinegrap AI and the model assistants read beyond the asking ch
 - Its Transfers list names Pinegrap AI (TR) with "Messages and notes" only (`includes/fn/connections_registry.php`); no text changed.
 
 ## Tests?
-- `tests/workspace_ai_mail_tools_test.php` (gate, rights, filters, fit, read only, draft, not in a job); `tests/workspace_channel_tool_list_test.php`: no channel tool names a reading tool.
+- `tests/workspace_ai_mail_tools_test.php` (gate, rights, filters, fit, read only, draft); `tests/workspace_channel_tool_list_test.php`: no channel tool names a reading tool.

@@ -3273,24 +3273,6 @@
         });
     }
 
-    // On a phone New task is a sheet on the keyboard: the drawer's bottom
-    // follows the visual viewport's (--ws-tr-kb).
-    function keyboardFit(node) {
-        var view = window.visualViewport;
-
-        if (!view || node.wsTrKeyboard) {
-            return;
-        }
-
-        node.wsTrKeyboard = function () {
-            var gap = node.classList.contains('ws-tr-new') ? Math.max(0, window.innerHeight - view.height - view.offsetTop) : 0;
-
-            node.style.setProperty('--ws-tr-kb', Math.round(gap) + 'px');
-        };
-        view.addEventListener('resize', node.wsTrKeyboard);
-        view.addEventListener('scroll', node.wsTrKeyboard);
-    }
-
     // New task (board E): the title, a quiet description line, the chips
     // (the people, "Due date", the column it starts in, "Add") and the
     // foot's "Cancel" and "Create the task". "Add" offers what the old
@@ -3396,11 +3378,6 @@
         newHead(ctx);
         newChips(ctx);
         newFieldsLoad(ctx, (drawer.defaults || {}).fields);
-        keyboardFit(node);
-
-        if (node.wsTrKeyboard) {
-            node.wsTrKeyboard();
-        }
 
         [title, desc].forEach(function (field) {
             field.addEventListener('keydown', function (event) {

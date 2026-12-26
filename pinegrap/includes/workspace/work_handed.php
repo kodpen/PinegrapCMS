@@ -146,7 +146,9 @@ function ws_work_handed_unread($user_id, $actor_id, $from, $to)
  */
 function ws_work_handed_describe($row, $actor, $base)
 {
-    $of = ws_work_handed_read(db_value("SELECT text FROM ws_scheduled_notices WHERE inbox_id = '" . (int) ($row['id'] ?? 0) . "'"));
+    $notice = ws_row_ahead('notice', (int) ($row['id'] ?? 0));
+    $of = ws_work_handed_read(($notice !== false) ? ($notice['text'] ?? '')
+        : db_value("SELECT text FROM ws_scheduled_notices WHERE inbox_id = '" . (int) ($row['id'] ?? 0) . "'"));
     $body = array();
 
     if ($of['tasks'] > 0) {

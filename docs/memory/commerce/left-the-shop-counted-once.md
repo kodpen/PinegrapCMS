@@ -5,7 +5,7 @@ module: shipping_import, units_to_send, order_ship_mark, order_list
 ---
 
 ## What does "Mark as shipped" count of a pack closed short?
-- What is in the box: the units ordered, less those refunded before sending, less those the pack left out (`pg_shipping_mark_items()`). "Mark Shipped Selected" does the same. Both counted the missing pieces as sent before #20790 (#20741).
+- What is in the box: the units ordered, less those refunded before sending, less those the pack left out and those not in the shop yet (`pg_shipping_mark_items()`, `parcel-carries-what-is-here.md`). "Mark Shipped Selected" does the same. Both counted the missing pieces as sent before #20790 (#20741).
 - Once every line counts its box, the next mark counts the rest (`pg_shipping_mark_rest()`). A pack closed with nothing scanned has no box: its first mark counts everything.
 
 ## Why is a second press sometimes refused?
@@ -15,7 +15,7 @@ module: shipping_import, units_to_send, order_ship_mark, order_list
 - The Workspace change refuses the rest: a card may be applied long after it was proposed.
 
 ## What does ShipWorks count?
-- With a tracking number, what the tracking number file and the API count (`pg_shipping_sent_items_read()`), under the ship mark lock. Without one, the box alone, never the rest: a second report cannot be told from the first repeated. A busy lock answers error 8.
+- With a tracking number, what the tracking number file and the API count (`pg_shipping_sent_items_read()`), under the ship mark lock. Without one, the box alone, never the rest, and a line with a shipped quantity keeps it: a second report cannot be told from the first repeated. A busy lock answers error 8.
 
 ## Units refunded after the pack was closed short?
 - They were among the missing. `pg_shipping_sent_pack()` takes refunds noted after `short_at` off what the pack misses (`pg_shipping_missing_after()`); before, a box not counted yet read as still missing them. The text "Missing" on Pack and the packing slip is not changed.

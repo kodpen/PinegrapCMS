@@ -1479,9 +1479,8 @@ function pg_supplier_feed_delete($id)
         }
     }
 
-    if (function_exists('pg_supplier_feed_spool_clear')) {
-        pg_supplier_feed_spool_clear($id);
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/supplier_feed_drafts.php');
+    pg_supplier_feed_spool_clear($id);
 }
 
 /**

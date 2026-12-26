@@ -14,7 +14,7 @@ module: user_picker
 - Only a signed-in user with the users list's right, manager (2) or above (`pg_user_picker_may_search()`), and only the accounts that list shows them: an administrator every one, a designer or manager the roles below their own (`pg_panel_search_scope_sql('user_role', …)`, as the panel search). Checked on the `USER_LOGGED_IN` / `USER_ROLE` constants before anything, 403 with `{error}` in JSON (the combobox says it in its menu), never `validate_user()`'s HTML login page. Read only, so no form token.
 
 ## How does it match?
-- Every word of the query in the username, the e-mail address, the first or the last name: `pg_list_search_where()`, the users list's own search, with the connection charset always given (`pg_list_search_connection_charset()`), so İ, I, ı and i are one letter ("yildiz" finds "Yıldız") and the collation folds ş/s, ç/c. In SQL, so the cap holds over any number of customers. `%` and `_` typed are plain.
+- Every word of the query in the username, the e-mail address, the first or the last name: `pg_list_search_where()`, the users list's own search, with the connection charset always given (`pg_list_search_connection_charset()`). Username and names are name columns (`data/name-search-without-marks.md`). In SQL, so the cap holds over any number of customers. `%` and `_` typed are plain.
 - Order before the cap (`pg_user_picker_search_order()`): one word puts the equal username or e-mail first, then usernames starting with it, then by username. By username alone an exact "ali" fell behind 30 like "aaliyah" and was unreachable.
 - `pg_user_picker_search_where()` builds it and is pure: `tests/user_picker_search_test.php`.
 

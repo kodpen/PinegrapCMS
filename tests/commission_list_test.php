@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/commission_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 
@@ -39,16 +40,18 @@ function commission_list_test_commission($values = array())
 function test_commission_list_range_defaults_and_bad_parts()
 {
 	// A range the user picked: its good parts stay, a bad part falls back.
-	$_SESSION['software']['ecommerce']['view_commissions'] = array(
-		'range_picked' => true,
-		'start_month' => '2', 'start_day' => '3', 'start_year' => '2025',
-		'stop_month' => 'x', 'stop_day' => '', 'stop_year' => '2026',
-	);
+	list($month, $day, $range) = pg_test_in_one(PG_TEST_ONE_DAY, function () {
+		$_SESSION['software']['ecommerce']['view_commissions'] = array(
+			'range_picked' => true,
+			'start_month' => '2', 'start_day' => '3', 'start_year' => '2025',
+			'stop_month' => 'x', 'stop_day' => '', 'stop_year' => '2026',
+		);
 
-	$range = pg_commission_list_range();
+		return array(date('m'), date('d'), pg_commission_list_range());
+	});
 	pg_assert_same(mktime(0, 0, 0, 2, 3, 2025), $range['start']);
-	pg_assert_same(date('m'), $_SESSION['software']['ecommerce']['view_commissions']['stop_month'], 'a bad part falls back to today');
-	pg_assert_same(mktime(23, 59, 59, (int) date('m'), (int) date('d'), 2026), $range['stop']);
+	pg_assert_same($month, $_SESSION['software']['ecommerce']['view_commissions']['stop_month'], 'a bad part falls back to today');
+	pg_assert_same(mktime(23, 59, 59, (int) $month, (int) $day, 2026), $range['stop']);
 }
 
 function test_commission_list_sort_ends_with_the_id()
@@ -319,4 +322,16 @@ function test_commission_status_is_said_on_the_order()
 	$body = substr($source, (int) strpos($source, 'function pg_commission_order_status_label('), 500);
 	pg_assert_contains('(recurring_commission_profile_id = 0)', $body, 'the order\'s own commission, not a period\'s');
 	pg_assert_contains("pg_referral_row_sql('affiliate_code', false)", $body, 'an affiliate\'s, not a referral\'s reward');
+}
+
+/**
+ * A commission of an exchange order names the order it was exchanged for.
+ */
+function test_commission_list_exchange_order_names_the_first()
+{
+    pg_assert_same('', pg_commission_list_first_order(array('order_number' => '1002')), 'any other order');
+    pg_assert_same('', pg_commission_list_first_order(array('exchanged_order_number' => null)), 'the first order is gone');
+    pg_assert_contains('1001&lt;', pg_commission_list_first_order(array('exchanged_order_number' => '1001<')), 'the first order, escaped');
+    pg_assert_same('', pg_commission_order_follows_sql(false), 'before the columns are there');
+    pg_assert_contains('exchanged_order_number', pg_commission_order_follows_sql(true), 'the column the note reads');
 }

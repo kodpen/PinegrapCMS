@@ -21,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_event_tickets.php');
@@ -67,7 +68,7 @@ function account_blocks_test_run($expr)
 	}
 	$source = account_blocks_test_source();
 	$script = "function esc(s) { if (!s && s !== 0) return ''; return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;'); }\n"
-		. "function _sdT(s) { return s; }\n"
+		. "function _sdT(s, v, plain) { return plain || s; }\n"
 		. "function createNode(type, props, children) { return { type: type, props: props || {}, children: children || [] }; }\n";
 	foreach (array('_sdPartEl', '_sdPartWhen', '_sdPartSentence', '_sdAccountPart', '_sdAccountOrderHistoryHtml', '_sdAccountBookingsHtml',
 		'_sdAccountSubscriptionsHtml', '_sdAccountSubscriptionActionsHtml', '_sdAccountSubscriptionAddressHtml', '_sdAccountCreditCardsHtml', '_sdAccountStoreCreditHtml',
@@ -1054,7 +1055,7 @@ function account_blocks_test_volunteering()
 		return array('id' => $id, 'state' => $state, 'calls' => '1', 'call_channel' => 'sms');
 	};
 
-	return array(
+	$views = array(
 		array('programme' => $programme('Food <i>bank</i> & more', 'open', array('Licence'), array('email', 'sms')), 'volunteer' => $volunteer(4, 'active'), 'approved_minutes' => 450,
 			'mine' => array(
 				$signup(1, 'signed', 0, 0, false, array('cancel', 'offer'), 'Bring <gloves>'),
@@ -1077,6 +1078,11 @@ function account_blocks_test_volunteering()
 		array('programme' => $programme('Library', 'open', array(), array()), 'volunteer' => $volunteer(7, 'paused'), 'approved_minutes' => 0, 'mine' => array(), 'open' => array(), 'documents' => array()),
 		array('programme' => $programme('Kitchen', 'open', array(), array()), 'volunteer' => $volunteer(8, 'active'), 'approved_minutes' => 60, 'mine' => array(), 'open' => array(), 'documents' => array()),
 	);
+
+	// Every channel of the programme reaches these volunteers.
+	return array_map(function ($view) {
+		return $view + array('call_channels' => $view['programme']['call_channels']);
+	}, $views);
 }
 
 // The section as development printed it.
@@ -1201,7 +1207,11 @@ function test_account_blocks_volunteering_section_unchanged()
 	$views = account_blocks_test_volunteering();
 	$form = array('action' => '/pinegrap/volunteer.php', 'hidden' => '<input type="hidden" name="token" value="t">');
 	foreach (array('the site' => pg_volunteer_page_site_classes(), 'the signed page' => pg_volunteer_page_secure_classes()) as $look => $classes) {
-		pg_assert_same(account_blocks_test_volunteering_as_development_printed($views, $form, $classes), pg_volunteer_page_html($views, $form, $classes), $look);
+		// Whether a document has run out is asked of today's date.
+		list($old, $new) = pg_test_in_one(PG_TEST_ONE_DAY, function () use ($views, $form, $classes) {
+			return array(account_blocks_test_volunteering_as_development_printed($views, $form, $classes), pg_volunteer_page_html($views, $form, $classes));
+		});
+		pg_assert_same($old, $new, $look);
 	}
 	$programmes = pg_volunteer_account_programmes($views, '/my-account');
 	pg_assert_same(5, substr_count(pg_volunteer_account_html($programmes), 'pg-sw-volunteering'), 'a card a programme');

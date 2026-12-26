@@ -335,7 +335,7 @@ function test_product_attribute_kinds_edit_product_draws_and_prints_the_uses()
 	});
 
 	$builder = (string) file_get_contents(PG_FUNCTIONS_DIR . '/product_builder.php');
-	pg_assert_contains('$single_choice ? array_diff_key(pg_pb_attributes(), array_flip(pg_product_attribute_hold_ids())) : pg_product_attribute_without_several(pg_pb_attributes())', $builder,
+	pg_assert_contains('$single_choice ? array_diff_key(pg_pb_attributes_drawn(), array_flip(pg_product_attribute_hold_ids())) : pg_product_attribute_without_several(pg_pb_attributes_drawn())', $builder,
 		'Edit Product keeps the card of a quality of one option, Create makes no variant of it');
 }
 
@@ -358,7 +358,7 @@ function test_product_attribute_kinds_one_writer_of_an_options_fields()
 	foreach (array('add_product_attribute.php' => 1, 'edit_product_attribute.php' => 1, 'product_attribute_action.php' => 1, 'includes/fn/product_attribute_write.php' => 2, 'includes/import/write_product.php' => 1) as $file => $times) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_same($times, substr_count($source, 'pg_product_attribute_option_fields_write('), $file);
-		pg_assert_false((bool) preg_match('/\b(color2|amount)\s*=\s*[\'?]/', $source), $file . ' names no column of its own');
+		pg_assert_false((bool) preg_match('/\b(color2|amount|meaning_value)\s*=\s*[\'?]/', $source), $file . ' names no column of its own');
 	}
 }
 
@@ -397,7 +397,7 @@ function test_product_attribute_kinds_api_answers()
 		array($shown['role'], $shown['kind'], $shown['meaning'], $shown['unit'], $shown['view_list'], $shown['view_product'], $shown['several']), 'a site without the columns');
 
 	$option = api_product_attribute_option_present(array('id' => 5, 'label' => '38,5', 'no_value' => 0, 'color' => 'D32F2F', 'color2' => '', 'image_name' => '', 'amount' => '38.5000'), 'number');
-	pg_assert_same(array('id' => 5, 'label' => '38,5', 'no_value' => false, 'color' => 'D32F2F', 'color2' => null, 'image' => null, 'amount' => 38.5), $option);
+	pg_assert_same(array('id' => 5, 'label' => '38,5', 'no_value' => false, 'color' => 'D32F2F', 'color2' => null, 'image' => null, 'amount' => 38.5, 'meaning_value' => null), $option);
 	pg_assert_same(null, api_product_attribute_option_present(array('id' => 5, 'label' => 'S', 'no_value' => 0, 'amount' => '0.0000'), 'text')['amount']);
 	pg_assert_same(null, pg_product_attribute_options_from(array(array_diff_key($option, array('image' => 1))), true)['problem'], 'an option read can be sent back');
 	pg_assert_same('color', pg_product_attribute_options_from(array(array('label' => 'Red', 'color' => 'red')), false)['problem']['kind']);
@@ -431,7 +431,7 @@ function test_product_attribute_kinds_option_rows_keep_a_picture()
 	pg_assert_false(strpos($sql[2], 'image_name'), 'a row without one is written as before');
 
 	$writer = pg_test_function_source('pg_product_options_screen_write');
-	pg_assert_contains('array_merge($pairs, $kept)', $writer, 'a save of the product screen leaves the views it does not draw');
+	pg_assert_contains('array_merge($pairs, $kept_after)', $writer, 'a save of the product screen writes the views back beside the rest');
 }
 
 // "Red: D32F2F / FFFFFF" and "12: Oak: oak.jpg", for an option of the change

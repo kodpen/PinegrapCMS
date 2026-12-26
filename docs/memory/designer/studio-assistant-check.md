@@ -1,6 +1,6 @@
 ---
 name: studio-assistant-check
-description: The server's check after every Assistant proposal (SA7): links, files, bound data, unfinished components; only new problems; answered once, then the card's line
+description: The server's check after every Assistant proposal (SA7): links, files, bound data, unfinished components; only new problems; mended within two rounds, then the card's line
 module: designer_ai_check
 ---
 
@@ -16,9 +16,9 @@ module: designer_ai_check
 ## Is a page's old problem held against a proposal?
 - No: `pg_design_ai_check_new()` keeps only problems the page after has more of than before, by kind, code and value (the element may move). At most 12 kept (`PG_DESIGN_AI_CHECK_KEPT`), the rest counted in `more`.
 
-## How does the assistant answer it once?
-- Pinegrap AI: `ws_ai_finish_answer()` runs `pg_design_ai_check_left()` on the conversation's pages (not on a shared component) after the classes check; with problems the answer goes back once ("The server checked the page as the proposal leaves it and found: …"), `state.check_nudged` set. The model fixes what should be fixed or answers again; what stays is the card's line.
-- Claude and apps over the API: the proposal they create answers `check` (`tone`, `line`, `problems`, null on a proposal made before SA7); they may make a new proposal.
+## How does the assistant answer it?
+- Pinegrap AI and a model assistant: at the answer, or sooner with `check_design`, in the two rounds of look and mend a request has: `studio-assistant-looks-back.md`. What stays is the card's line.
+- Claude and apps over the API: the proposal they create answers `check` (`tone`, `line`, `problems`, null on a proposal made before SA7); for a workspace request also `look` and `warnings`.
 
 ## What does the card show (board B3)?
 - `pg_design_ai_proposal_present()` gives `check` (`pg_design_ai_check_present()`): green "Checked on the page · 12 links, 3 files, no problems" (`bi-check2-circle`), or amber "Checked on the page · 2 things to look at" with one line a problem under it ("The link “/prices” leads to no page"). `drawCheck()` in `designer_ai.js`, above the foot, in a page's card and in a set's card; CSS `.sd-ai-check`.

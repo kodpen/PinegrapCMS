@@ -132,7 +132,20 @@ function test_site_other_time_zone_record_dates_follow_a_clock_change()
 // the day before, beside a list that has it on its own day.
 function test_site_other_time_zone_orders_figures_follow_a_clock_change()
 {
-	pg_assert_contains("pg_site_time_sql('f.order_date', \$spark_monthly ? '%Y-%m' : '%Y-%m-%d', \$period_start,", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_orders.php'));
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list_figures.php');
+
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('Europe/Berlin');
+
+	$days = pg_order_list_spark_days(array('start_month' => 10, 'start_day' => 20, 'start_year' => 2026, 'stop_month' => 10, 'stop_day' => 28, 'stop_year' => 2026));
+	$expected = pg_site_time_sql('orders.order_date', '%Y-%m-%d', mktime(0, 0, 0, 10, 20, 2026), mktime(23, 59, 59, 10, 28, 2026));
+
+	date_default_timezone_set($zone);
+
+	pg_assert_same($expected, $days['bucket']);
+	pg_assert_contains('CASE WHEN', $days['bucket'], 'an offset on each side of the change');
+	pg_assert_same(9, count($days['keys']), 'the day of the change is one day');
+	pg_assert_contains('pg_order_list_spark_days($vo)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_orders.php'));
 }
 
 // The daily counts of an accounting or ad service, over a change.

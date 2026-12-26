@@ -20,6 +20,8 @@ function get_photo_gallery($properties) {
 
     global $user;
 
+    pg_widget_load('photo_gallery');
+
     $page_id = $properties['page_id'];
     $editable = $properties['editable'];
     $device_type = $properties['device_type'];

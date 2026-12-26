@@ -62,7 +62,22 @@ function pg_product_attribute_sample($kind, $option, $unit = '')
         return '<span class="' . $class . '">' . h($label) . '</span>';
     }
 
-    return h($label . ((($drawn === PG_ATTRIBUTE_KIND_NUMBER) && ($unit !== '')) ? ' ' . $unit : ''));
+    return h(pg_product_attribute_value_text(array('kind' => $drawn, 'unit' => $unit), $label));
+}
+
+/**
+ * An option's color or picture to stand before its words, which say its name:
+ * '' for an option drawn as anything else.
+ *
+ * @param string $kind
+ * @param array  $option label, color, color2, image_name
+ * @return string HTML
+ */
+function pg_product_attribute_dot($kind, $option)
+{
+    return in_array(pg_product_attribute_option_drawn($kind, $option), array(PG_ATTRIBUTE_KIND_COLOR, PG_ATTRIBUTE_KIND_SWATCH), true)
+        ? '<span class="flex-shrink-0" aria-hidden="true">' . pg_product_attribute_sample($kind, $option) . '</span>'
+        : '';
 }
 
 /**
@@ -87,7 +102,9 @@ function pg_product_attribute_samples($kind, $options, $unit = '', $first = 5)
         return '';
     }
 
-    $rest = implode(', ', array_column(array_slice($options, $first), 'label'));
+    $rest = implode(', ', array_map(function ($option) use ($kind, $unit) {
+        return pg_product_attribute_value_text(array('kind' => $kind, 'unit' => $unit), (string) $option['label']);
+    }, array_slice($options, $first)));
     $more = ($rest === '') ? '' : ' <span class="pg-text-meta" title="' . h($rest) . '"><span aria-hidden="true">+' . (count($options) - $first) . '</span><span class="visually-hidden">, ' . h($rest) . '</span></span>';
 
     return pg_product_attribute_sample_drawn($kind)

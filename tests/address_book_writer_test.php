@@ -67,7 +67,7 @@ function test_return_customer_request_mails_and_rings_once()
 	$got = _address_return_run();
 
 	pg_assert_same(array(
-		array('create', 1, 21, array('11' => 1), 'other', 'Why', array('source' => 'customer', 'user_id' => 5, 'pieces' => array())),
+		array('create', 1, 21, array('11' => 1), 'other', 'Why', array('source' => 'customer', 'user_id' => 5, 'pieces' => array(), 'exchange' => array())),
 		array('mail', 9),
 		array('bell', 9, 'requested'),
 		array('log', 'Return request 9 was made for order 5001.', 'ayla')), $got['request']['log']);

@@ -69,9 +69,13 @@ function api_storefront_routes() {
 			'idempotency_restore' => 'api_storefront_session_restore',
 			'returns' => 'StorefrontSession',
 			'status'  => 201,
+			'also_succeeds' => array('202' => array(
+				'description' => 'The site does not say whether an address has an account: the same answer for every address, without a session. The person goes on from their mailbox.',
+				'returns'     => array('accepted' => 'boolean')
+			)),
 			'summary' => 'Open a customer account',
-			'description' => 'Opens a member account by the rules of the website\'s registration form, sends the same welcome e-mail and signs the customer in: the answer is the session POST /storefront/customer/sign-in gives. An address an account already has is 409 email_taken, a user name 409 username_taken; a blocked address or a password under the site\'s rule is 422 naming the field. At most five sign-ups an hour from one address, then 429 with Retry-After.',
-			'details' => 'The site\'s CAPTCHA is not asked here: the application answers for telling people from bots. email_opt_in and kvkk_consent are the person\'s own answers: send them only when the person was asked, true for a ticked box. An answer that was not asked is left out, and nothing is recorded for it. kvkk_consent is recorded only where the site has an explicit consent text.',
+			'description' => 'Opens a member account by the rules of the website\'s registration form, sends the same welcome e-mail and signs the customer in: the answer is the session POST /storefront/customer/sign-in gives. An address an account already has is 409 email_taken, a user name 409 username_taken; a blocked address or a password under the site\'s rule is 422 naming the field. A user name that is an e-mail address is 422. At most five sign-ups an hour from one address, then 429 with Retry-After. On a site that does not say whether an address has an account the answer is 202 with accepted: true for every address, without a session.',
+			'details' => 'On such a site the person goes on from the link of an e-mail: it opens a page of the website, where they choose the password and the account opens. password is accepted and not used, email_taken is never answered, every try counts towards the limit, and an address is mailed at most once an hour. Read the status: 201 is a session, 202 is not. The site\'s CAPTCHA is not asked here: the application answers for telling people from bots. email_opt_in and kvkk_consent are the person\'s own answers: send them only when the person was asked, true for a ticked box. An answer that was not asked is left out, and nothing is recorded for it. kvkk_consent is recorded only where the site has an explicit consent text.',
 			'params'  => array(
 				array('name' => 'first_name',   'in' => 'body', 'type' => 'string', 'max_length' => 50, 'required' => true),
 				array('name' => 'last_name',    'in' => 'body', 'type' => 'string', 'max_length' => 50, 'required' => true),
@@ -209,8 +213,8 @@ function api_storefront_routes() {
 			'mcp'     => false,
 			'returns' => 'StorefrontOrder',
 			'summary' => 'One of the signed-in customer\'s orders',
-			'description' => 'The order as its page on the website shows it: lines, addresses, parcels with their tracking links, totals, payment, the last day of the right of withdrawal, what can still be sent back and the returns asked for. An order that is not in the customer\'s list is 404, whether or not it exists.',
-			'details' => 'Amounts are in minor units of currency; price is per unit, tax the whole line\'s. sku is the product\'s code and name its title. shipment_id names the shipments row the line goes in, null for a line that is not shipped. estimated_arrival is there while something is on its way or left to ship, delivered_on once the last parcel arrived. payment.card is the masked number. withdrawal is null for a cancelled order and one with nothing to ship; estimated is true until the delivery is known. return_options is what can still be sent back: null where customers cannot ask for returns; per shipment until, the last day to ask, and per line returnable, how many are left. pieces is filled when each piece of a line has answers of its own: name the ones that come back. returns are the requests made, newest first, with what the customer can still do about each. file_url and label_url open for the customer signed in on the website.',
+			'description' => 'The order as its page on the website shows it: lines, addresses, parcels with their tracking links, totals, payment, the last day of the right of withdrawal, the proofs of its lines, what can still be sent back and the returns asked for. An order that is not in the customer\'s list is 404, whether or not it exists.',
+			'details' => 'Amounts are in minor units of currency; price is per unit, tax the whole line\'s. sku is the product\'s code and name its title. shipment_id names the shipments row the line goes in, null for a line that is not shipped. estimated_arrival is there while something is on its way or left to ship, delivered_on once the last parcel arrived. payment.card is the masked number. withdrawal is null for a cancelled order and one with nothing to ship; estimated is true until the delivery is known. return_options is what can still be sent back: null where customers cannot ask for returns; per shipment until, the last day to ask, and per line returnable, how many are left. pieces is filled when each piece of a line has answers of its own: name the ones that come back. returns are the requests made, newest first, with what the customer can still do about each. proof is null for a line no proof is asked for; else state is to_send, sent, changes or approved, waits whether the line is held for it, and versions every proof sent, newest first: can_answer is true for the one POST .../proofs/{id}/answer takes, and file.url gives its bytes to the same two credentials. file_url and label_url open for the customer signed in on the website.',
 			'params'  => array(
 				array('name' => 'number', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'order_number from the list.')
 			)
@@ -325,7 +329,7 @@ function api_storefront_routes() {
 			'params'  => array(
 				array('name' => 'number', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'order_number from the list.'),
 				array('name' => 'shipment_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The delivery the goods came in. Optional while the order went to one address.'),
-				array('name' => 'items',       'in' => 'body', 'type' => 'list', 'of' => array('order_item_id' => 'integer', 'quantity' => 'integer', 'pieces' => 'integer[]?'), 'max_items' => 200, 'required' => true, 'description' => 'Lines of that delivery, each once. pieces: the numbers of the pieces that come back, for a line whose pieces are listed.'),
+				array('name' => 'items',       'in' => 'body', 'type' => 'list', 'of' => array('order_item_id' => 'integer', 'quantity' => 'integer', 'pieces' => 'integer[]?', 'exchange_product_id' => 'integer?'), 'max_items' => 200, 'required' => true, 'description' => 'Lines of that delivery, each once. pieces: the numbers of the pieces that come back, for a line whose pieces are listed. exchange_product_id: the size or colour wanted instead, one of the line\'s exchanges in return_options; null or left out is money back. A wish: nothing is reserved.'),
 				array('name' => 'reason',      'in' => 'body', 'type' => 'enum', 'values' => array_keys(pg_return_reasons()), 'required' => true),
 				array('name' => 'note',        'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'The customer\'s words. Required with reason other.')
 			)
@@ -365,6 +369,44 @@ function api_storefront_routes() {
 				array('name' => 'number', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'order_number from the list.'),
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'tracking_number', 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'Of the parcel sent back, when there is one.')
+			)
+		),
+
+		array(
+			'id'      => 'storefront.customer.proofs.file',
+			'method'  => 'GET',
+			'path'    => '/storefront/customer/orders/{number}/proofs/{id}/file',
+			'scope'   => 'storefront:customer',
+			'handler' => 'api_storefront_customer_proof_file',
+			'customer_token' => true,
+			'binary'  => true,
+			'mcp'     => false,
+			'summary' => 'Download the file of a proof',
+			'description' => 'The file of one version of a proof as its own bytes, always as a download: the address file.url of GET /storefront/customer/orders/{number} gives. 404 when the version is not one of this order\'s, the order is not in the customer\'s list, or the file is gone.',
+			'params'  => array(
+				array('name' => 'number', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'order_number from the list.'),
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'items[].proof.versions[].id of the order.')
+			)
+		),
+
+		array(
+			'id'      => 'storefront.customer.proofs.answer',
+			'method'  => 'POST',
+			'path'    => '/storefront/customer/orders/{number}/proofs/{id}/answer',
+			'scope'   => 'storefront:customer',
+			'handler' => 'api_storefront_customer_proof_answer',
+			'customer_token' => true,
+			'mcp'     => false,
+			'dry_run' => true,
+			'returns' => 'StorefrontProof',
+			'summary' => 'Approve a proof or ask for changes',
+			'description' => 'Records the customer\'s answer as the website\'s proof page does and mails the shop. Show the customer the file first: an approval is what the goods are made by, and an answer is given once. The same answer sent again is 200 and mailed once. 409 proof_changed: a newer version was sent, read the order again. 409 proof_answered: it was answered already. 409 proof_file_gone: the file is no longer there, the shop has to send it again. 409 proof_answered_often: ten answers to one line within an hour. 409 order_cancelled.',
+			'params'  => array(
+				array('name' => 'number', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'order_number from the list.'),
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The version whose can_answer is true.'),
+				array('name' => 'answer', 'in' => 'body', 'type' => 'enum', 'values' => array('approved', 'changes'), 'required' => true),
+				array('name' => 'name', 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true, 'description' => 'Who answers, as the customer typed it.'),
+				array('name' => 'note', 'in' => 'body', 'type' => 'string', 'max_length' => 5000, 'description' => 'What is to be changed. Required with answer changes.')
 			)
 		)
 

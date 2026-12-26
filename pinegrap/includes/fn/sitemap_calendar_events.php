@@ -164,17 +164,18 @@ function pg_sitemap_event_query(array $event, array $removed)
  * The events to list, newest change first within a page: the published ones
  * that a calendar page shows and their event page answers for.
  *
- * @param array $targets pg_sitemap_event_target_add()
- * @return array[] 'path' (page name and query, not escaped) and
- *                 'last_modified_timestamp'
+ * @param array      $targets pg_sitemap_event_target_add()
+ * @param int[]|null $ids     only these events; null for all
+ * @return array[] 'path' (page name and query, not escaped),
+ *                 'last_modified_timestamp', 'id' and 'page_id'
  */
-function pg_sitemap_event_entries(array $targets)
+function pg_sitemap_event_entries(array $targets, $ids = null)
 {
     $entries = array();
     $listed = array();
     $removed = null;
 
-    foreach ($targets as $target) {
+    foreach ($targets as $page_id => $target) {
         if (!$target['shown'] || !$target['allowed']) {
             continue;
         }
@@ -192,7 +193,7 @@ function pg_sitemap_event_entries(array $targets)
 
         // The calendar that shows an event and the one its page answers for
         // may be two different calendars of the event.
-        $where = '';
+        $where = is_array($ids) ? " AND (id IN (" . implode(', ', $ids ? array_map('intval', $ids) : array(0)) . "))" : '';
 
         foreach (array('shown', 'allowed') as $key) {
             $where .= " AND (id IN (SELECT calendar_event_id FROM calendar_events_calendars_xref WHERE calendar_id IN (" . implode(', ', array_keys($target[$key])) . ")))";
@@ -214,6 +215,8 @@ function pg_sitemap_event_entries(array $targets)
                 $entries[] = array(
                     'path' => encode_url_path($target['page_name']) . $query,
                     'last_modified_timestamp' => $event['last_modified_timestamp'],
+                    'id' => (int) $event['id'],
+                    'page_id' => (int) $page_id,
                 );
             }
         }

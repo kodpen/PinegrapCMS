@@ -17,6 +17,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/explorer/recycle_names.php');
+
 // ── Recycle bin ─────────────────────────────────────────────────────────
 //
 // Deleting from the explorer moves items into a dedicated, private, archived
@@ -468,6 +470,9 @@ function pg_delete_file_record($file)
 
     pg_cloudflare_note_files(array($file['id']));
     db("DELETE FROM files WHERE id = '" . e($file['id']) . "'");
+
+    pg_picture_load();
+
     pg_file_versions_delete_file($file['id']);
 
     pg_audit_record('delete', 'files', (int) $file['id'], $audit_before);

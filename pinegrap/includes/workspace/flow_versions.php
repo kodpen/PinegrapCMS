@@ -103,9 +103,10 @@ function ws_flow_resume_refusal($status, $version_id, $owner_id = 0, $published_
  *
  * @param array $viewer
  * @param array $flow
+ * @param array $data web_address, see ws_flow_publish_check()
  * @return array ok, error, status, field, version (its ws_flow_versions row), graph
  */
-function ws_flow_resume_check($viewer, $flow)
+function ws_flow_resume_check($viewer, $flow, $data = array())
 {
     if (!ws_flows_ready()) {
         return ws_flow_refusal(lang('The database has to be updated first.'), 503);
@@ -130,7 +131,7 @@ function ws_flow_resume_check($viewer, $flow)
         return ws_flow_refusal(lang('Somebody else published this version. Publish the flow yourself to make it live.'));
     }
 
-    $check = ws_flow_publish_check($viewer, array('draft' => (string) $version['graph']) + $flow);
+    $check = ws_flow_publish_check($viewer, array('draft' => (string) $version['graph']) + $flow, array('web_address' => $data['web_address'] ?? ''));
 
     if (!$check['ok']) {
         return $check;
@@ -147,14 +148,21 @@ function ws_flow_resume_check($viewer, $flow)
  *
  * @param array $viewer
  * @param array $flow
+ * @param array $data see ws_flow_resume_check()
  * @return array ok, error, status, field, n (the version now live)
  */
-function ws_flow_resume($viewer, $flow)
+function ws_flow_resume($viewer, $flow, $data = array())
 {
-    $check = ws_flow_resume_check($viewer, $flow);
+    $check = ws_flow_resume_check($viewer, $flow, $data);
 
     if (!$check['ok']) {
         return $check + array('n' => 0);
+    }
+
+    $answered = ws_flow_web_answer_write($viewer, $flow, $check['graph'], $data['web_address'] ?? '');
+
+    if (!$answered['ok']) {
+        return $answered + array('n' => 0);
     }
 
     db("UPDATE ws_flows SET status = 'live', updated_by = '" . (int) $viewer['id'] . "', updated_at = '" . time() . "'

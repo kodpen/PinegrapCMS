@@ -3649,9 +3649,10 @@ function pg_design_ai_workspace()
  * when it cannot, why.
  *
  * An assistant is only offered once it is set up in the Workspace (switched
- * on, application chosen, routine or license in place): until then it is
- * left out of the list, and with neither set up the editor shows nothing of
- * the assistant at all. One that is set up but whose application lacks the
+ * on, application chosen, routine or license in place; a model assistant:
+ * one a person can talk with, ws_talk_model_rows()): until then it is left
+ * out of the list, and with none set up the editor shows nothing of the
+ * assistant at all. One that is set up but whose application lacks the
  * design permissions stays in the list, not ready, with the reason.
  *
  * @param bool       $all    also list the assistants that are not set up
@@ -3705,7 +3706,7 @@ function pg_design_ai_agents($all = false, $viewer = null)
         }
     }
 
-    return $out;
+    return $workspace ? $out + pg_design_ai_model_agents($viewer) : $out;
 }
 
 /**
@@ -3888,6 +3889,22 @@ function pg_design_ai_ask_scope($scope, $node_id)
 }
 
 /**
+ * A request's words without the assistant's name in front of them: Claude's,
+ * Pinegrap AI's or the chosen model assistant's own handle, as a whole word
+ * ("@ai-helper" is not "@ai"). Pure.
+ *
+ * @param string $prompt
+ * @param string $handle the chosen model assistant's; '' for the two others
+ * @return string
+ */
+function pg_design_ai_prompt_bare($prompt, $handle = '')
+{
+    $names = 'claude|ai' . (((string) $handle !== '') ? '|' . preg_quote((string) $handle, '/') : '');
+
+    return trim(preg_replace('/^\s*[@\/](?:' . $names . ')(?![\w-])[\s,:]*/iu', '', (string) $prompt));
+}
+
+/**
  * Asks an assistant to change a page, from the editor.
  *
  * @param array $user validate_user()
@@ -3897,7 +3914,7 @@ function pg_design_ai_ask_scope($scope, $node_id)
  *
  * @param array $user validate_user()
  * @param array $args page_id, node_id, scope (pg_design_ai_ask_scope()),
- *                    agent (claude | ai), prompt, tree_json (the tab's tree
+ *                    agent (claude | ai | model:<id>), prompt, tree_json (the tab's tree
  *                    right now); continues (a stopped request taken up) with
  *                    mode go_on (its list and transcript go along, its words
  *                    are asked again) or again (asked afresh);
@@ -3932,11 +3949,26 @@ function pg_design_ai_ask($user, $args, $line = null)
     $agents = pg_design_ai_agents();
 
     if (!isset($agents[$agent])) {
-        return $fail(empty($agents) ? lang('Neither Claude nor Pinegrap AI is set up in the Workspace.') : lang('Choose Claude or Pinegrap AI.'));
+        // A model assistant that was closed says so itself.
+        $closed = pg_design_ai_workspace() ? ws_talk_closed_reason($agent) : '';
+
+        return $fail(($closed !== '') ? $closed : (empty($agents) ? lang('No assistant is switched on.') : lang('Choose an assistant.')));
     }
 
     if (!$agents[$agent]['ready']) {
         return $fail($agents[$agent]['problem']);
+    }
+
+    // The rest a model assistant needs to answer (its service, key and
+    // address) is asked of the one chosen alone.
+    if (ws_talk_model_id($agent) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_agents.php');
+        $model = ws_model_agent_row(ws_talk_model_id($agent));
+        $missing = $model ? ws_model_agent_missing($model) : ws_talk_closed_sentence(null);
+
+        if ($missing !== '') {
+            return $fail($missing);
+        }
     }
 
     // The licence's day is used up: the gateway would refuse every call.
@@ -3992,7 +4024,7 @@ function pg_design_ai_ask($user, $args, $line = null)
 
     // The name of the assistant written in front of the words is how it was
     // chosen, not part of what is asked.
-    $prompt = trim(preg_replace('/^\s*[@\/](claude|ai)\b[\s,:]*/iu', '', $prompt));
+    $prompt = pg_design_ai_prompt_bare($prompt, (string) ($agents[$agent]['handle'] ?? ''));
 
     if ($prompt === '') {
         return $fail(lang('Write what should change.'));
@@ -4080,10 +4112,10 @@ function pg_design_ai_ask($user, $args, $line = null)
         pg_design_ai_work_take_up($id, $continues, $mode);
     }
 
-    // Told the talk's answers, it may know what a plan of the person says:
+    // "Read my plans" is on, or it is told what a plan of the person says:
     // that is not proposed into a channel (ai_own_plans.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
-    ws_ai_own_plans_keep((int) $line['message_id'], (int) $user['id']);
+    ws_ai_own_plans_keep((int) $line['message_id'], (int) $user['id'], ($mode === 'go_on') ? $continues : 0);
 
     // The Console's rows as the Studio shows them now, for console_read.
     if ((string) ($args['console_json'] ?? '') !== '') {
@@ -4161,7 +4193,8 @@ function pg_design_ai_request_present($row, $viewer_id = 0, $line = null)
         $status = 'running';
     }
 
-    $records = ($status === 'answered') ? pg_design_ai_tab_records($row, $viewer_id, $line) : null;
+    // One that failed keeps what it had made by then under its reason.
+    $records = in_array($status, array('answered', 'failed'), true) ? pg_design_ai_tab_records($row, $viewer_id, $line) : null;
 
     return array_merge(array(
         'id'           => (int) $row['id'],
@@ -4206,7 +4239,7 @@ function pg_design_ai_status($user, $id)
     }
 
     if (in_array($row['status'], array('queued', 'sent', 'running'), true) && pg_design_ai_workspace()) {
-        if ($row['agent'] === 'ai') {
+        if (pg_design_ai_in_steps($row['agent'])) {
             // The model may take a while: the person's other screens are not
             // held up by this one.
             if (session_status() === PHP_SESSION_ACTIVE) {
@@ -4247,7 +4280,8 @@ function pg_design_ai_fault_sentence($record_id)
 }
 
 /**
- * An uncaught fault while Pinegrap AI's request was being carried on
+ * An uncaught fault while a request of Pinegrap AI or of a model assistant
+ * was being carried on
  * (ws_ai_kick() from the status call): recorded in the error log, the
  * run's lock let go, and the request whose step it was ended with the
  * fault's sentence. Without this the call died, the next status call took
@@ -4262,7 +4296,8 @@ function pg_design_ai_site_fault($thrown)
     pg_error_write(pg_error_entry('error', get_class($thrown), $thrown->getMessage(), $thrown->getFile(), $thrown->getLine(),
         pg_error_trace_short($thrown->getTrace())));
 
-    db_value("SELECT RELEASE_LOCK(CONCAT('pg_ws_ai_run_', MD5(DATABASE())))");
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/run_lock.php');
+    ws_run_lock_leave('ai');
 
     $request_id = function_exists('ws_ai_usage_request') ? (int) ws_ai_usage_request() : 0;
 
@@ -4273,7 +4308,26 @@ function pg_design_ai_site_fault($thrown)
     $row = ($request_id > 0) ? ws_ai_request_row($request_id) : null;
 
     if ($row && in_array($row['status'], array('sent', 'running'), true)) {
-        ws_ai_finish_fail($row, pg_design_ai_fault_sentence(pg_error_request_id()));
+        $fail = function () use ($row) {
+            ws_ai_finish_fail($row, pg_design_ai_fault_sentence(pg_error_request_id()));
+        };
+        $model_id = ws_talk_model_id($row['agent']);
+
+        // A model assistant's failure is written by itself, through its own
+        // application, never Pinegrap AI's.
+        if ($model_id > 0) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_agents.php');
+            $model = ws_model_agent_row($model_id);
+
+            if ($model) {
+                ws_model_run_as($model, $fail);
+            } else {
+                db("UPDATE ws_ai_requests SET status = 'cancelled', answered_at = '" . time() . "', ai_state = NULL
+                    WHERE id = '" . (int) $row['id'] . "' AND status IN ('sent', 'running')");
+            }
+        } else {
+            $fail();
+        }
     }
 }
 
@@ -5301,8 +5355,13 @@ function pg_design_ai_dismiss($user, $id)
         return array('ok' => false, 'error' => lang('This proposal is closed.'), 'proposal' => null);
     }
 
+    // Applied in the meantime, it stays applied.
     db("UPDATE design_proposals SET status = 'dismissed', decided_by = '" . (int) $user['id'] . "', decided_at = '" . time() . "'
-        WHERE id = '" . (int) $row['id'] . "'");
+        WHERE id = '" . (int) $row['id'] . "' AND status IN ('pending', 'stale')");
+
+    if (mysqli_affected_rows(db::$con) < 1) {
+        return array('ok' => false, 'error' => lang('This proposal is closed.'), 'proposal' => null);
+    }
 
     return array('ok' => true, 'error' => '', 'proposal' => pg_design_ai_proposal_present(pg_design_ai_proposal($row['id'])));
 }
@@ -5657,7 +5716,8 @@ function pg_design_ai_with_linked($requests, $linked)
  * The request a proposal left in a channel was made in, as the tab draws
  * it, for the Studio opened from the channel's line: a channel's request
  * is not among the tab's own. Only a designer, and only on the proposal's
- * page or with a request for the whole site.
+ * page or with a request for the whole site; who does not read the channel
+ * gets the change without the request's words.
  *
  * @param array $viewer
  * @param int   $proposal_id
@@ -5683,12 +5743,15 @@ function pg_design_ai_linked_request($viewer, $proposal_id, $page_id)
     }
 
     // The words of a task, a note or a talk are read by the person who asked.
-    if (((int) $request['requested_by'] !== (int) $viewer['id'])
-        && (((int) ($request['note_id'] ?? 0) > 0) || ((int) ($request['task_id'] ?? 0) > 0) || ws_channel_is_assistant_talk(ws_channel((int) $row['channel_id'])))) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_calls.php');
+
+    if (((int) $request['requested_by'] !== (int) $viewer['id']) && !pg_design_ai_left_in_channel($row, $request)) {
         return null;
     }
 
-    return pg_design_ai_request_present($request, (int) $viewer['id']);
+    $card = pg_design_ai_request_present($request, (int) $viewer['id']);
+
+    return pg_design_ai_words_open($viewer, $row, $request) ? $card : pg_design_ai_card_change_only($card);
 }
 
 /**
@@ -5702,6 +5765,7 @@ function pg_design_ai_ws_strings()
         'design_gone'           => lang('The page is not there any more: it was deleted or put in the Recycle Bin.'),
         'design_title_claude'   => lang('Page change Claude proposes'),
         'design_title_ai'       => lang('Page change Pinegrap AI proposes'),
+        'design_title_agent'    => lang('Page change {1} proposes'),
         'design_changes'        => lang('{1} changes'),
         'design_whole'          => lang('Rewrites the whole page'),
         'design_removes'        => lang('Takes away: {1}'),
@@ -5733,14 +5797,18 @@ function pg_design_ai_ws_strings()
  */
 function pg_design_ai_ws_action($viewer, $action, $id)
 {
+    // A proposal that is not open to the viewer is answered as one that is
+    // not there.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_calls.php');
+    $row = pg_design_ai_user_may($viewer) ? pg_design_ai_proposal($id) : null;
+    $id = ($row && pg_design_ai_proposal_open($viewer, $row)) ? (int) $id : 0;
+
     if ($action === 'apply') {
         $result = pg_design_ai_apply_to_page($viewer, $id);
     } elseif ($action === 'revert') {
         $result = pg_design_ai_revert($viewer, $id);
     } elseif ($action === 'dismiss') {
-        $row = pg_design_ai_proposal($id);
-
-        if ($row && ((int) $row['requested_by'] !== (int) $viewer['id'])) {
+        if (($id > 0) && ((int) $row['requested_by'] !== (int) $viewer['id'])) {
             return array('ok' => false, 'error' => lang('Only the person who asked can set this proposal aside.'));
         }
 
@@ -5766,7 +5834,8 @@ function pg_design_ai_ws_action($viewer, $action, $id)
    --------------------------------------------------------------------------- */
 
 /**
- * The editor's AI calls. Answers the array api.php sends back as JSON.
+ * The editor's AI calls. Answers the array api.php sends back as JSON. A
+ * new call is listed in pg_design_ai_call_ids() with the ids it takes.
  *
  * @param string $sub     ai_tab_open | ai_state | ai_give | ai_ask | ai_attach_folder | ai_attach_check | ai_status | ai_apply | ai_apply_page | ai_preview | ai_preview_page | ai_dismiss |
  *                        ai_cancel | ai_compress | ai_earlier | ai_new_conversation | ai_set | ai_set_apply | ai_set_revert | ai_check_tree | ai_check_save
@@ -5782,6 +5851,18 @@ function pg_design_ai_panel($sub, $request, $user)
 
     if (!pg_design_ai_user_may($user)) {
         return $error(lang('Permission denied.'));
+    }
+
+    // Whose request the call works on is asked before anything is done: one
+    // that is not open to the person answers as one that is not there.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_calls.php');
+
+    if (!isset(pg_design_ai_call_ids()[$sub])) {
+        return $error(lang('Sorry, we could not accept your request.'));
+    }
+
+    if (!pg_design_ai_call_open($user, $sub, $request)) {
+        return $error(lang('The request was not found.'));
     }
 
     // The tab in sight counts as the Assistant open: the person's stamp is
@@ -6002,7 +6083,7 @@ function pg_design_ai_panel($sub, $request, $user)
                 $item['revertible'] = pg_design_ai_revertible($row);
             }
 
-            return array('status' => 'success', 'outcome' => $applied['ok'] ? 'applied' : $applied['code'], 'message' => $applied['error'], 'proposal' => $item);
+            return array('status' => 'success', 'outcome' => $applied['ok'] ? 'applied' : $applied['code'], 'message' => $applied['error'], 'proposal' => pg_design_ai_change_for($user, $item));
 
         // Apply's preview, for Compare's After side: the tree and details
         // the same apply would give, or the refusal it would give. Nothing
@@ -6027,24 +6108,25 @@ function pg_design_ai_panel($sub, $request, $user)
         case 'ai_check_save':
             $kept = pg_design_ai_browser_save($user, (int) ($request['proposal_id'] ?? 0), (string) ($request['result_json'] ?? ''));
 
-            return $kept['ok'] ? array('status' => 'success', 'proposal' => $kept['proposal']) : $error($kept['error']);
+            return $kept['ok'] ? array('status' => 'success', 'proposal' => pg_design_ai_change_for($user, $kept['proposal'])) : $error($kept['error']);
 
         case 'ai_dismiss':
             $dismissed = pg_design_ai_dismiss($user, (int) ($request['proposal_id'] ?? 0));
 
-            return $dismissed['ok'] ? array('status' => 'success', 'proposal' => $dismissed['proposal']) : $error($dismissed['error']);
+            return $dismissed['ok'] ? array('status' => 'success', 'proposal' => pg_design_ai_change_for($user, $dismissed['proposal'])) : $error($dismissed['error']);
 
         case 'ai_set':
-            $set = pg_design_ai_set((int) ($request['request_id'] ?? 0), $user);
+            $request_id = (int) ($request['request_id'] ?? 0);
+            $set = pg_design_ai_set($request_id, $user);
 
-            return $set['ok'] ? array('status' => 'success', 'pages' => $set['pages']) : $error($set['error']);
+            return $set['ok'] ? array('status' => 'success', 'pages' => pg_design_ai_changes_for($user, $request_id, $set['pages'])) : $error($set['error']);
 
         case 'ai_set_apply':
         case 'ai_set_revert':
             $request_id = (int) ($request['request_id'] ?? 0);
             $done = ($sub === 'ai_set_apply') ? pg_design_ai_set_apply($user, $request_id) : pg_design_ai_set_revert($user, $request_id);
 
-            return $done['ok'] ? array('status' => 'success', 'pages' => $done['pages'], 'counts' => $done['counts']) : $error($done['error']);
+            return $done['ok'] ? array('status' => 'success', 'pages' => pg_design_ai_changes_for($user, $request_id, $done['pages']), 'counts' => $done['counts']) : $error($done['error']);
     }
 
     return $error(lang('Sorry, we could not accept your request.'));
@@ -6068,7 +6150,7 @@ define('PG_DESIGN_AI_READ_MAX', 24000);
 function pg_design_ai_tool_names()
 {
     return array('read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'page_details', 'design_details',
-        'replace_text_many', 'find_components', 'place_component', 'find_collections', 'bind_list', 'move_to_variables', 'read_recipe',
+        'replace_text_many', 'find_components', 'place_component', 'find_collections', 'bind_list', 'move_to_variables', 'read_recipe', 'check_design',
         'add_site_part', 'add_folder', 'add_form', 'add_page', 'add_capability', 'place_photo', 'draw_illustration');
 }
 
@@ -6131,9 +6213,10 @@ function pg_design_ai_tools($row = null)
     ));
 
     $tools = array(
-        $tool('read_page', 'Read a page of a visual design as HTML, every element with its data-pg id. Give node to read one element and what is inside it.', array(
+        $tool('read_page', 'Read a page of a visual design as HTML, every element with its data-pg id, with the changes you made in this request in it. Give node to read one element and what is inside it.', array(
             'page_id' => $page,
             'node'    => array('type' => 'string', 'description' => 'A data-pg id; empty for the whole page.'),
+            'saved'   => array('type' => 'boolean', 'description' => 'true: the page without your changes of this request.'),
         ), array('page_id')),
         $tool('page_set', 'Change one element: its words, its classes or its style. Give only what changes.', array(
             'page_id'        => $page,
@@ -6230,6 +6313,7 @@ function pg_design_ai_tools($row = null)
             ), 'required' => array('value'))),
         ), array('page_id', 'values')),
         pg_design_ai_recipe_tool(),
+        $tool('check_design', 'Check the pages as your changes of this request leave them: links that lead nowhere, missing files, classes without CSS, CSS that styles nothing. The same check runs when you answer, so call it only to know sooner.', array(), array()),
     );
 
     // What the site lacks: the kit's parts, a folder, a form, a page.
@@ -6720,6 +6804,35 @@ function pg_design_ai_parents($outline, $id)
 }
 
 /**
+ * An element and what is in it, of a page's outline.
+ *
+ * @param array  $outline pg_design_ai_view()'s outline
+ * @param string $id      '' for the whole page
+ * @return array
+ */
+function pg_design_ai_outline_within($outline, $id)
+{
+    $within = array();
+    $depth = -1;
+
+    foreach ($outline as $item) {
+        if (($depth >= 0) && ((int) $item['depth'] <= $depth)) {
+            break;
+        }
+
+        if (($depth < 0) && (string) $item['id'] === (string) $id) {
+            $depth = (int) $item['depth'];
+        }
+
+        if ($depth >= 0) {
+            $within[] = array('depth' => (int) $item['depth'] - $depth) + $item;
+        }
+    }
+
+    return $within ? $within : $outline;
+}
+
+/**
  * The outline as short lines, indented by depth.
  *
  * @param array $outline
@@ -6737,6 +6850,38 @@ function pg_design_ai_outline_text($outline)
     }
 
     return implode("\n", $lines);
+}
+
+/**
+ * The place read_page reads: with the request's own changes of it so far,
+ * or as it is saved when that is asked, or when the changes no longer fit
+ * it. Pure.
+ *
+ * @param array   $tree  the page or the shared component
+ * @param array[] $ops   the request's operations on it so far
+ * @param bool    $saved
+ * @return array tree, changed (the operations are in it), note ('' when the
+ *               request changed nothing here)
+ */
+function pg_design_ai_read_now($tree, $ops, $saved)
+{
+    $n = is_array($ops) ? count($ops) : 0;
+
+    if ($n === 0) {
+        return array('tree' => $tree, 'changed' => false, 'note' => '');
+    }
+
+    if ($saved) {
+        return array('tree' => $tree, 'changed' => false, 'note' => 'This is the page without your ' . $n . ' change(s) of this request. They are still proposed.');
+    }
+
+    $result = pg_design_ai_apply_ops($tree, $ops);
+
+    if (!$result['ok']) {
+        return array('tree' => $tree, 'changed' => false, 'note' => 'This is the page without your ' . $n . ' change(s) of this request: they no longer fit it (' . $result['error'] . ').');
+    }
+
+    return array('tree' => $result['tree'], 'changed' => true, 'note' => 'This is the page with your ' . $n . ' change(s) of this request in it. Nothing on the site changes until the person applies them; saved true reads the page without them.');
 }
 
 /**
@@ -6783,6 +6928,13 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
         return pg_design_ai_recipe_read(is_array($args) ? $args : array());
     }
 
+    // Every page this request changes, not one.
+    if ($name === 'check_design') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/design_look.php');
+
+        return ws_design_look_asked($row, $state);
+    }
+
     $page_id = (int) ($args['page_id'] ?? 0);
     $component_id = $site ? (int) ($args['component_id'] ?? 0) : 0;
 
@@ -6822,6 +6974,16 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
         return array('error' => 'The page could not be read.');
     }
 
+    // The calls for a page add up: each is checked together with the ones
+    // before it, against the tree the request is answered on.
+    $earlier = array();
+
+    foreach ((array) ($state['proposals']['pages'] ?? array()) as $item) {
+        if (pg_design_ai_place_key($item['page_id'] ?? 0, $item['component_id'] ?? 0) === $key) {
+            $earlier = $item['ops'];
+        }
+    }
+
     if ($name === 'read_page') {
         $limit = $site ? pg_design_ai_site_read_limit((array) ($state['pages_read'] ?? array()), $key) : '';
 
@@ -6830,13 +6992,21 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
         }
 
         $node = trim((string) ($args['node'] ?? ''));
-        $view = pg_design_ai_view($tree, $node, array('max_html' => PG_DESIGN_AI_READ_MAX));
+        $now = pg_design_ai_read_now($tree, $earlier, !empty($args['saved']));
+        $view = pg_design_ai_view($now['tree'], $node, array('max_html' => PG_DESIGN_AI_READ_MAX));
 
         if (!$view['found']) {
-            return array('error' => 'There is no element ' . $node . ' on the page.');
+            return array('error' => 'There is no element ' . $node . ' on the page' . ($now['changed'] ? ' with your changes; saved true reads it without them.' : '.'));
         }
 
         $state['pages_read'][$key] = 1;
+
+        // HTML longer than the answer holds is not sent, and the outline names
+        // what to read in its place (ws_ai_answer_page()).
+        if (ws_ai_answer_length($view['html']) > WS_AI_ANSWER_ROOM) {
+            $view['cut'] = true;
+            $view['outline'] = pg_design_ai_outline_within($view['outline'], $node);
+        }
 
         if ($component_id > 0) {
             $pages = pg_design_ai_component_pages($component_id);
@@ -6855,6 +7025,10 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
                 $out['note'] .= ' The HTML was cut. Read one element at a time with node.';
             }
 
+            if ($now['note'] !== '') {
+                $out['note'] = $now['note'] . ' ' . $out['note'];
+            }
+
             return $out;
         }
 
@@ -6867,16 +7041,33 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
             'css'       => $view['css'],
         );
 
+        if (pg_page_is_draft((int) $page['page_folder'])) {
+            $out['draft'] = true;
+        }
+
         // What page_details and design_details change, as it is now.
         if ($node === '') {
             $fields = pg_design_ai_page_fields($page);
+            $design = pg_design_ai_design_fields($page['style_id']);
+
+            if ($now['changed']) {
+                $merged = pg_design_ai_details_merge($earlier, array('page' => $fields, 'design' => $design));
+                $fields = $fields ? array_merge($fields, $merged['page']) : $fields;
+                $design = $design ? array_merge($design, $merged['design']) : $design;
+            }
+
             $out['details'] = $fields ? pg_design_ai_details_view('page', $fields) : array();
-            $out['design_details'] = pg_design_ai_details_view('design', pg_design_ai_design_fields($page['style_id']));
+            $out['design_details'] = pg_design_ai_details_view('design', $design);
         }
+
+        $notes = array_filter(array($now['note'], $view['cut'] ? 'The HTML was cut. Read one element at a time with node.' : ''));
 
         if ($view['cut']) {
             $out['outline'] = pg_design_ai_outline_text($view['outline']);
-            $out['note'] = 'The HTML was cut. Read one element at a time with node.';
+        }
+
+        if ($notes) {
+            $out['note'] = implode(' ', $notes);
         }
 
         // The pages of a site may stand on different designs.
@@ -6917,16 +7108,6 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
         }
     }
 
-    // The calls for a page add up: each is checked together with the ones
-    // before it, against the tree the request is answered on.
-    $earlier = array();
-
-    foreach ((array) ($state['proposals']['pages'] ?? array()) as $item) {
-        if (pg_design_ai_place_key($item['page_id'] ?? 0, $item['component_id'] ?? 0) === $key) {
-            $earlier = $item['ops'];
-        }
-    }
-
     if (in_array($name, array('page_insert', 'page_replace'), true) && pg_design_ai_photo_sample_alone(is_scalar($args['html'] ?? null) ? (string) $args['html'] : '')) {
         return array('error' => 'A sample picture on its own reads as the picture that was asked for. Add a real one with place_photo or draw_illustration (node and where, on a page); when neither can, propose no image and say why in the answer. Nothing was changed.', 'nothing_changed' => true);
     }
@@ -6947,27 +7128,16 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
             return array('error' => $refused, 'nothing_changed' => true);
         }
 
-        $ground = null;
-
         // A 3D draft of this answer under the layers (picture_drawing_3d.php),
         // one of the few an answer places.
         if (pg_design_ai_picture_arg($args, 'drawing') !== '') {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing_3d.php');
-            $ground = pg_picture_drawing_3d_asked($row, pg_design_ai_picture_arg($args, 'drawing'));
-            $refused = is_string($ground) ? $ground : ws_canvas_design3d_placed((int) $row['id'], 1);
-
-            if ($refused !== '') {
-                return array('error' => $refused, 'nothing_changed' => true);
-            }
+            $drawn = pg_picture_drawing_3d_draw($row, $asker, $page, $tree, $args);
+        } else {
+            $drawn = pg_design_ai_picture_draw($asker, $page, $tree, $args);
         }
 
-        $drawn = pg_design_ai_picture_draw($asker, $page, $tree, $args, $ground);
-
         if (isset($drawn['error'])) {
-            if ($ground) {
-                ws_canvas_design3d_placed((int) $row['id'], -1);
-            }
-
             return array('error' => $drawn['error'], 'nothing_changed' => true);
         }
 
@@ -8114,55 +8284,6 @@ function pg_design_ai_channel_words($text, $proposed = true)
 }
 
 /**
- * What the page proposals of a request still leave looking other than meant,
- * page by page: made-up classes no CSS defines, Bootstrap utility classes
- * that win over the page CSS. Checked before the answer is written.
- *
- * @param array $row   ws_ai_requests
- * @param array $state the conversation state (proposals.pages)
- * @return string[]
- */
-function pg_design_ai_looks_left($row, $state)
-{
-    $out = array();
-
-    foreach ((array) ($state['proposals']['pages'] ?? array()) as $item) {
-        $page = pg_design_ai_page((int) ($item['page_id'] ?? 0));
-        $tree = $page ? pg_design_ai_base_tree($row, $page) : null;
-
-        if (!$tree) {
-            continue;
-        }
-
-        $result = pg_design_ai_apply_ops($tree, (array) $item['ops']);
-
-        if (!$result['ok']) {
-            continue;
-        }
-
-        $unknown = pg_design_ai_bare_classes((array) $item['ops'], $result['tree'], $page['framework']);
-
-        if (!empty($unknown)) {
-            $out[] = 'page ' . (int) $page['page_id'] . ': these classes are neither Bootstrap classes nor defined in the page CSS, so they draw nothing: ' . implode(', ', array_slice($unknown, 0, 12)) . '. Define them with page_css.';
-        }
-
-        $orphans = pg_design_ai_orphan_classes($result['tree'], $page['framework']);
-
-        if (!empty($orphans)) {
-            $out[] = 'page ' . (int) $page['page_id'] . ': the page CSS styles classes no element has, so those rules draw nothing: ' . implode(', ', array_slice($orphans, 0, 12)) . '. Put them on elements with page_set add_classes, or style classes the page has.';
-        }
-
-        $clashes = pg_design_ai_clashes($result['tree']);
-
-        if (!empty($clashes)) {
-            $out[] = 'page ' . (int) $page['page_id'] . ': Bootstrap utility classes are declared with !important and win over the page CSS (' . implode('; ', $clashes) . '). Take them off with page_set remove_classes, or add !important to those page_css rules.';
-        }
-    }
-
-    return $out;
-}
-
-/**
  * Does this class name come with the framework the page is built on? A
  * Bootstrap 5 page knows exactly the classes of the shipped Bootstrap copy
  * (its designer vocabulary, assets/js/designer_vocab/bootstrap5.json), so a
@@ -8373,6 +8494,11 @@ function pg_design_ai_store_proposals($row, $pages, $agent, $app_id, $channel_id
     $left_out = array();
     $kept = 0;
 
+    // An application reads what it made. One that knows what a plan of the
+    // person says is that person's alone, so it names none.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
+    $app_id = ws_ai_own_plans_told((int) ($row['id'] ?? 0)) ? 0 : (int) $app_id;
+
     // A request for the whole site makes one proposal a page, each with the
     // request's id: together they are its set.
     if ($site) {
@@ -8384,7 +8510,8 @@ function pg_design_ai_store_proposals($row, $pages, $agent, $app_id, $channel_id
 
         $component_id = $site ? (int) ($page['component_id'] ?? 0) : 0;
 
-        if ($agent === 'ai') {
+        // Both write their operations as Pinegrap AI's tools take them.
+        if (pg_design_ai_in_steps($agent)) {
             $target = ($component_id > 0) ? pg_design_ai_component_target($component_id) : pg_design_ai_page((int) $page['page_id']);
             $tree = $target ? pg_design_ai_base_tree($row, $target) : null;
 
@@ -8428,8 +8555,9 @@ function pg_design_ai_store_proposals($row, $pages, $agent, $app_id, $channel_id
 }
 
 /**
- * Closes a request from the editor for Pinegrap AI: the proposals are kept,
- * the words go on the request.
+ * Closes a request from the editor for Pinegrap AI or a model assistant,
+ * which runs the same loop: the proposals are kept, the words go on the
+ * request.
  *
  * @param array  $row
  * @param string $text
@@ -8459,7 +8587,7 @@ function pg_design_ai_deliver($row, $text, $proposals)
         return array('ok' => false, 'error' => $records['error']);
     }
 
-    $stored = pg_design_ai_store_proposals($row, $pages, 'ai', function_exists('ws_ai_config') ? (int) ws_ai_config()['app_id'] : 0);
+    $stored = pg_design_ai_store_proposals($row, $pages, (string) $row['agent'], function_exists('ws_ai_config') ? (int) ws_ai_config()['app_id'] : 0);
 
     if (!$stored['ok']) {
         return array('ok' => false, 'error' => 'page change: ' . $stored['error']);
@@ -8500,8 +8628,8 @@ function pg_design_ai_editor_config($user)
         return array('enabled' => false);
     }
 
-    // Nothing of the assistant is shown until Claude or Pinegrap AI is set
-    // up in the Workspace.
+    // Nothing of the assistant is shown until an assistant is set up
+    // in the Workspace.
     if (!pg_design_ai_ready() || !pg_design_ai_agents()) {
         return array('enabled' => false);
     }
@@ -8600,6 +8728,9 @@ function pg_design_ai_editor_config($user)
             'ctx_pages'        => lang('Pages read'),
             'ctx_recipes'      => lang('Recipes'),
             'ctx_tools'        => lang('Tools'),
+            'ctx_rules'        => lang('Instructions'),
+            'ctx_limit'        => lang('Older lines are shortened at the limit.'),
+            'ring_shows'       => lang('The ring shows the fullest: {k}'),
             'ctx_auto'         => lang('Compressed by itself at 90%'),
             'ctx_sub'          => lang('This conversation'),
             'compress'         => lang('Compress'),
@@ -8718,7 +8849,7 @@ function pg_design_ai_editor_config($user)
             'view_only'      => lang('This page is open in view mode here. Take it over first, then apply the change.'),
             'other_page'     => lang('This proposal is for another page. Open that page\'s tab first.'),
             'from_workspace' => lang('The proposal from the workspace is on the canvas. Publish to put it on the site; Ctrl+Z takes it back.'),
-            'agent_hint'     => lang('Start with @claude or @ai to choose who answers.'),
+            'agent_hint'     => lang('Start with @ and the assistant’s name to choose who answers.'),
             // An answer the panel could not read, or none at all: the
             // browser's own words never reach the person.
             'unreadable'       => lang('The server answered with an error, so this was not done. Try again.'),

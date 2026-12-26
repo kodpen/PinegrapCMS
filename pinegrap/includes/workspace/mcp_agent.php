@@ -2234,7 +2234,8 @@ function ws_mcp_agent_answer_view($request, $body)
 function ws_mcp_agent_inbox_describe($viewer, $row, $channel_name, $base)
 {
     $message = ((int) $row['message_id'] > 0) ? ws_message((int) $row['message_id']) : null;
-    $request = $message ? (ws_mcp_agent_answers_map(array((int) $message['id']))[(int) $message['id']] ?? null) : null;
+    $request = $message ? ws_row_ahead('mcp_answer', $message['id']) : null;
+    $request = ($request === false) ? (ws_mcp_agent_answers_map(array((int) $message['id']))[(int) $message['id']] ?? null) : $request;
     $server = $request ? ws_mcp_server((int) $request['mcp_server_id']) : null;
 
     return array(

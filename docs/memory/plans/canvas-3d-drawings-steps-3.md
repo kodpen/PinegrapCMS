@@ -18,7 +18,10 @@ description: TH6-TH8 of plans/canvas-3d-drawings.md: a talk's design and a chann
 ## What does TH7b build?
 - Over MCP the look comes with the answer: `pg_mcp_tool_answer()` learns a picture block (`type: image`), used by this tool alone, within the answer's size limit.
 - `POST /workspace/messages/{id}/canvas`: the add and `redraw` of TH6, in the `of` list.
-- The tools are left out of `tools/list` while 3D is not offered. A key's share of the day (`-platform.md`), set on Connections beside the day's numbers.
+- The tools are left out of `tools/list` while 3D is not offered. The applications' share of the day (`-platform.md`), set on Connections beside the day's numbers.
+
+## What does TH7c build?
+- 3D for Claude in the Studio's own chat, and the Studio's work-list row of a 3D draft. `on` for `POST /files/drawings` comes as a small PR of its own. None waits for the release.
 
 ## What does TH8 build?
 - A mode `drawing3d` after Photos in the Photo group (`M.RAIL_GROUPS.photo`, both rail profiles), icon `bi-box`, label "3D".

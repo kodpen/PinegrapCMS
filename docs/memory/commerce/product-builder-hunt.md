@@ -18,6 +18,5 @@ description: Bug hunt of the Product Builder (Create/Edit Product, product_build
 
 ## What was left?
 - The per-variant recurring boxes (Number of Payments, Start) are not checked by `pg_pb_number_fields_problem()`; the browser's `type="number" min="0"` keeps out what the main boxes refuse, so only a crafted post reaches the columns, where the non-strict session stores 0.
-- `pg_pb_load_product()` reads `products_images_xref` with no `ORDER BY`; the rows come back in insert order on InnoDB.
 
 Related: commerce/product-variants-hunt.md, commerce/products-quick-edit-hunt.md, ui/product-ease-round.md

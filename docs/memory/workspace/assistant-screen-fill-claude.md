@@ -10,7 +10,7 @@ module: assistant_panel
 - The answer's `fill` says `fields` (how many), `not_written` and `unsure` (key, why). `?dry_run=true` says the same before anything is posted, since Claude's words go with the fill.
 
 ## Which requests may?
-- `ws_claude_fill_refused()`: open, claimed (`running`), asked in its person's own talk from the panel's column (`asked_place` starts with `panel`), the switch on, the column open. Never the Workspace's talk, the Studio, the canvas, a note, a task or a flow job.
+- `ws_claude_fill_refused()`: open, claimed (`running`), asked in its person's own talk from the panel's column (`asked_place` starts with `panel`), the switch on, the column open. Never a line sent from the Workspace, the Studio, the canvas, a note, a task or a flow job.
 - 409 `closed`, else `screen_` and `not_claimed`, `not_talk`, `not_panel`, `off` or `shut`. The screen route itself answers 409 `not_claimed` before the claim.
 - An item with any other key (a person, a screen) or no value is a wrong shape. That, or no field left to write, is 422: nothing is posted and the request stays open.
 

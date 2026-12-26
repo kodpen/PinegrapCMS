@@ -98,6 +98,8 @@ function ws_talk_design_pending($row, $message, $user_id)
         return;
     }
 
+    pg_picture_load();
+
     $newest = pg_file_versions_newest((int) $message['file_id']);
     $doc = $newest ? json_decode((string) $newest['doc_json'], true) : null;
 
@@ -275,6 +277,8 @@ function ws_talk_design_cards($files)
         $names[(int) $row['id']] = (string) $row['name'];
     }
 
+    pg_picture_load();
+
     foreach ($ids as $id) {
         $newest = isset($names[$id]) ? pg_file_versions_newest($id) : null;
         $docs[$id] = $newest ? array(json_decode((string) $newest['doc_json'], true), (int) $newest['version_no']) : array(null, 0);
@@ -294,6 +298,14 @@ function ws_talk_design_cards($files)
             $card = ws_talk_design_card((array) $design, $names[$id] ?? '', $docs[$id][0] ?? null, $docs[$id][1] ?? 0, $base, PATH);
 
             if ($card) {
+                // What the assistant's own look left open.
+                $card['left'] = '';
+
+                if (!empty($file['looks'])) {
+                    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_look_rounds.php');
+                    $card['left'] = ws_look_left($file['looks'], 'canvas:' . $id, $docs[$id][1]);
+                }
+
                 $out[(int) $answer_id][] = $card;
             }
         }
@@ -488,6 +500,9 @@ function ws_talk_download($viewer, $request)
     }
 
     $reach = ws_talk_design_reach($viewer, (int) ($request['file_id'] ?? 0));
+
+    pg_picture_load();
+
     $newest = $reach ? pg_file_versions_newest((int) $reach[0]['file_id']) : null;
     $doc = $newest ? json_decode((string) $newest['doc_json']) : null;
 

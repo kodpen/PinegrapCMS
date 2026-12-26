@@ -274,7 +274,12 @@ function mp_import_claimed($account, $package, $map_id) {
 
 	// Before the status below, so a receiver hears of the order before an
 	// order.shipped or order.delivered of the same pass.
-	mp_order_announce('marketplace.order.imported', $account, $map_id, (string)$package['remote_status']);
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
+
+	$tax = pg_order_tax((int)$order_id);
+
+	mp_order_announce('marketplace.order.imported', $account, $map_id, (string)$package['remote_status'],
+		array('tax_number' => $tax['tax_number'], 'tax_office' => $tax['tax_office']));
 
 	mp_order_shop_off_tell($account, $order_id);
 
@@ -600,11 +605,11 @@ function mp_order_tracking_method($ship_to_id, $carrier, $account) {
 // date each time would make every order look like it shipped this morning.
 //
 // A delivered package is recorded through pg_shipment_delivered(), address by
-// address, on every poll that reports it: the parcels carry the record, so
-// order.delivered is announced the first time and never again. No e-mail is
-// started (the marketplace tells its own buyer). An address without a parcel
-// number has no row to keep that record on, so it is announced only by the
-// poll whose update filled in its empty delivery date.
+// address, on every poll that reports it: the address keeps when it was
+// announced (pg_delivery_told()), so order.delivered goes out once. No e-mail
+// is started (the marketplace tells its own buyer). An address without a
+// parcel number has no row that arrives, so there the poll whose update
+// filled in its empty delivery date says that it did.
 function mp_order_mark_dates($order_id, $stage) {
 
 	db("UPDATE ship_tos SET ship_date = CURDATE()
@@ -894,6 +899,11 @@ function mp_order_apply_line_cancels($account, $package, $map) {
 
 	}
 
+	// An address whose last missing goods were dropped was delivered with its
+	// last arrival.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
+	pg_delivery_told_order($order_id);
+
 	return 'dropped';
 
 }
@@ -1016,6 +1026,10 @@ function mp_order_line_drop($account, $order_id, $order_number, $line, $units, $
 		db("DELETE FROM order_item_components WHERE order_item_id = '" . e($item_id) . "'");
 
 	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_forms.php');
+
+	pg_order_made_forms_forget('id', $item_id);
 
 	db("DELETE FROM order_items WHERE id = '" . e($item_id) . "'");
 
@@ -1321,6 +1335,13 @@ function mp_order_write($account, $package, $map_id) {
 		return 0;
 
 	}
+
+	// The number the marketplace names the buyer by, else the contact card's.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
+
+	pg_order_tax_write($order_id, mp_order_tax($customer, $billing));
+
+	pg_order_tax_settle($order_id);
 
 	// This order never passes the checkout's completion, so each line is
 	// inserted with the proof mark of its product, once: a known package comes
@@ -1722,6 +1743,30 @@ function mp_order_contact($customer, $billing) {
 		timestamp        = UNIX_TIMESTAMP()");
 
 	return (int) mysqli_insert_id(db::$con);
+
+}
+
+// The tax number and office a marketplace names the buyer by
+// (customer['tax_number'], customer['tax_office']), as the order keeps them;
+// none for a hidden number (one with asterisks) and for one digit repeated,
+// which stands for a buyer who gave none. Pure.
+function mp_order_tax($customer, $billing) {
+
+	$read = function ($name) use ($customer) {
+
+		return (is_array($customer) && isset($customer[$name]) && is_scalar($customer[$name])) ? trim((string)$customer[$name]) : '';
+
+	};
+
+	$number = $read('tax_number');
+
+	if (($number === '') || preg_match('/^(\d)\1*$/', $number) || (strpos($number, '*') !== false)) {
+
+		return array();
+
+	}
+
+	return pg_order_tax_typed($number, $read('tax_office'), (is_array($billing) && isset($billing['country'])) ? (string)$billing['country'] : '');
 
 }
 

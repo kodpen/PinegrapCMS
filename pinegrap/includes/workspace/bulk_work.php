@@ -589,10 +589,10 @@ function ws_bulk_work_count($what, $count)
         'task:update' => $one ? lang('Change 1 task') : lang(array('string' => 'Change {var:1} tasks', 'vars' => $count)),
         'plan_item:create' => $one ? lang('Add 1 item to the plan') : lang(array('string' => 'Add {var:1} items to the plan', 'vars' => $count)),
         'plan_item:update' => $one ? lang('Change 1 plan item') : lang(array('string' => 'Change {var:1} plan items', 'vars' => $count)),
-        'task:create:ask' => lang(array('string' => 'This opens {var:1} tasks at once. Go on?', 'vars' => $count)),
-        'task:update:ask' => lang(array('string' => 'This changes {var:1} tasks at once. Go on?', 'vars' => $count)),
-        'plan_item:create:ask' => lang(array('string' => 'This adds {var:1} items to the plan at once. Go on?', 'vars' => $count)),
-        'plan_item:update:ask' => lang(array('string' => 'This changes {var:1} plan items at once. Go on?', 'vars' => $count)),
+        'task:create:ask' => lang(array('string' => 'This opens {var:1} task{suffix:1} at once. Go on?', 'vars' => $count, 'suffix' => ((int) $count === 1) ? '' : 's')),
+        'task:update:ask' => lang(array('string' => 'This changes {var:1} task{suffix:1} at once. Go on?', 'vars' => $count, 'suffix' => ((int) $count === 1) ? '' : 's')),
+        'plan_item:create:ask' => lang(array('string' => 'This adds {var:1} item{suffix:1} to the plan at once. Go on?', 'vars' => $count, 'suffix' => ((int) $count === 1) ? '' : 's')),
+        'plan_item:update:ask' => lang(array('string' => 'This changes {var:1} plan item{suffix:1} at once. Go on?', 'vars' => $count, 'suffix' => ((int) $count === 1) ? '' : 's')),
         'task:create:done' => $one ? lang('1 task was opened.') : lang(array('string' => '{var:1} tasks were opened.', 'vars' => $count)),
         'task:update:done' => $one ? lang('1 task was changed.') : lang(array('string' => '{var:1} tasks were changed.', 'vars' => $count)),
         'plan_item:create:done' => $one ? lang('1 item was added to the plan.') : lang(array('string' => '{var:1} items were added to the plan.', 'vars' => $count)),
@@ -741,8 +741,8 @@ function ws_bulk_work_present($spec, $state)
 }
 
 /**
- * The rows one reader sees: the asker all, anybody else those of the first few
- * they could read on a card of its own.
+ * The rows one reader sees: those they could read on a card of its own, the
+ * asker of them all, anybody else of the first few.
  *
  * @return array rows
  */
@@ -758,13 +758,9 @@ function ws_bulk_work_rows_for($viewer, $row, $spec, $bulk, $asker)
         }
     }
 
-    if ($asker) {
-        return $bulk['rows'];
-    }
-
     $right = (string) (ws_change_types()[(string) $spec['type']]['right'] ?? '');
 
-    return array_values(array_filter(array_slice($bulk['rows'], 0, WS_BULK_SAMPLE), function ($shown) use ($viewer, $row, $spec, $right) {
+    return array_values(array_filter($asker ? $bulk['rows'] : array_slice($bulk['rows'], 0, WS_BULK_SAMPLE), function ($shown) use ($viewer, $row, $spec, $right) {
         $one = $spec['rows'][(int) $shown['row']] ?? null;
 
         return is_array($one) && ws_change_sees($viewer, (string) $spec['type'], $right, ws_bulk_work_single($row, $spec, $one));

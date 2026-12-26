@@ -805,7 +805,7 @@ if ($ap_view === 'entries') {
     $ap_rows .= ($ap_i && ($ap_i === $ap_drawn['cut_at'])) ? $ap_cut_row : '';
 
     if ($ap_rows === '') {
-        $ap_rows = '<tr><td colspan="8" class="pg-text-meta px-5 py-7">' . h(($ap_query !== '') ? lang('No application matches your search.') : lang('No applications in this round yet.')) . '</td></tr>';
+        $ap_rows = pg_table_empty_row(8, h(($ap_query !== '') ? lang('No application matches your search.') : lang('No applications in this round yet.')));
     }
 
     $ap_category_tabs = '';
@@ -933,7 +933,7 @@ if ($ap_view === 'decisions') {
     }
 
     if ($ap_rows === '') {
-        $ap_rows = '<tr><td colspan="7" class="pg-text-meta px-5 py-7">' . h(($ap_query !== '') ? lang('No application matches your search.') : (($ap_filter === 'shortlist') ? lang('No shortlist yet: apply the cut on the Applications tab, or show the whole round.') : lang('No applications yet.'))) . '</td></tr>';
+        $ap_rows = pg_table_empty_row(7, h(($ap_query !== '') ? lang('No application matches your search.') : (($ap_filter === 'shortlist') ? lang('No shortlist yet: apply the cut on the Applications tab, or show the whole round.') : lang('No applications yet.'))));
     }
 
     $ap_filter_link = function ($filter, $label) use ($ap_list_url, $ap_filter, $ap_query, $ap_decision_counts) {
@@ -1055,7 +1055,7 @@ if ($ap_view === 'report') {
     }
 
     $ap_report_html .= $ap_card('aprog_report_reviewers', lang('Reviewer progress'), lang('Reviews given to each reviewer in this round and how far they are; the mean and range of the weighted totals they sent.'),
-        $ap_table(lang('Reviewer progress'), array(lang('Reviewer'), lang('Sent'), lang('Started'), lang('Conflicts'), lang('Mean'), lang('Range')), $ap_rows, lang('No reviewers yet.')));
+        $ap_table(lang('Reviewer progress'), array(lang('Reviewer'), lang('Sent'), (lang(array('string' => 'Started (a review)', 'if_known' => true)) ?? lang('Started')), lang('Conflicts'), lang('Mean'), lang('Range')), $ap_rows, lang('No reviewers yet.')));
 
     $ap_rows = '';
 

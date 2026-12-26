@@ -580,7 +580,7 @@ function test_signin_new_account_tells_registration_address()
 		'the notice goes after the new account is signed in');
 
 	$fn = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
-	$start = strpos($fn, 'function pg_member_register(');
+	$start = strpos($fn, 'function pg_member_register_write(');
 	$end = ($start === false) ? false : strpos($fn, "\n}\n", $start);
 	$body = ($end === false) ? '' : substr($fn, $start, $end - $start);
 	pg_assert_true(strpos($body, 'pg_member_registration_notice();') !== false, 'the form sign-up sends the same notice');
@@ -594,7 +594,7 @@ function test_signin_disabled_refusal_without_address()
 	$start = strpos($cb, 'if (!$user_id && pg_signin_reaches_disabled($identity)) {');
 	$end = ($start === false) ? false : strpos($cb, "\n}\n", $start);
 	$body = ($end === false) ? '' : substr($cb, $start, $end - $start);
-	pg_assert_true(strpos($body, "pg_signin_fail((\$email !== '')") !== false, 'the address is named only when there is one');
+	pg_assert_true(strpos($body, "pg_account_existence_refusal(\$label, (\$email !== '')") !== false, 'the address is named only when there is one');
 	pg_assert_true(strpos($body, 'the account on this site it is connected to cannot sign in') !== false, 'else the account is');
 }
 

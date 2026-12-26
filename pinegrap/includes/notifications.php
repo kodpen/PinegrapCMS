@@ -75,11 +75,11 @@ function pg_notification_flow_kinds()
 }
 
 // The kinds of Workspace inbox line Data writes: a table was shared with one
-// (wtable_shared). Data answers with the Workspace off (pg_data_enabled()),
+// (wtable_shared) or got one as its new owner (wtable_taken). Data answers with the Workspace off (pg_data_enabled()),
 // so the bell shows them then too. Pure.
 function pg_notification_data_kinds()
 {
-	return array('wtable_shared');
+	return array('wtable_shared', 'wtable_taken');
 }
 
 // The kinds of Workspace inbox line incoming e-mail writes: a conversation
@@ -328,12 +328,12 @@ function pg_notification_visible($notification, $rights)
 	// or membership found no account to go to (pg_order_access_notify()), or
 	// whose gift cards a person has to send (pg_order_gift_cards_held_notify()),
 	// or a line of which needs a proof (pg_order_proof_notify_staff()).
-	if (($action == 'new_order') || ($action == 'out_stock') || ($action == 'oversold') || ($action == 'order_return') || ($action == 'access_waits') || ($action == 'gift_cards_wait') || ($action == 'order_proof') || ($action == 'subscription_no_card')) {
+	if (($action == 'new_order') || ($action == 'out_stock') || ($action == 'oversold') || ($action == 'order_return') || ($action == 'access_waits') || ($action == 'gift_cards_wait') || ($action == 'customer_quantity') || ($action == 'order_proof') || ($action == 'subscription_no_card')) {
 
 		// An API caller's rights also say whether its scopes hold
 		// orders:read (api_notifications_rights()); the panel's and the
 		// push sender's carry no such key.
-		if ((($action == 'new_order') || ($action == 'order_return') || ($action == 'oversold') || ($action == 'access_waits') || ($action == 'gift_cards_wait') || ($action == 'order_proof') || ($action == 'subscription_no_card'))
+		if ((($action == 'new_order') || ($action == 'order_return') || ($action == 'oversold') || ($action == 'access_waits') || ($action == 'gift_cards_wait') || ($action == 'customer_quantity') || ($action == 'order_proof') || ($action == 'subscription_no_card'))
 			&& isset($rights['orders_read']) && !$rights['orders_read']) {
 			return false;
 		}
@@ -551,9 +551,9 @@ function pg_notification_visible($notification, $rights)
 		return ((defined('ERP_ENABLED') && ERP_ENABLED) && $rights['manage_erp']);
 	}
 
-	// A repeating invoice that ended or was not written, a repeating expense
-	// that was left out, and what a customer did with a sales quote through
-	// its link: for whoever may use the ERP.
+	// A repeating invoice or expense that ended or was not written, and what a
+	// customer did with a sales quote through its link: for whoever may use the
+	// ERP.
 	if (in_array($action, array('erp_invoice_repeat', 'erp_expense_repeat', 'erp_quote_signed', 'erp_quote_declined', 'erp_quote_change'), true)) {
 		return ((defined('ERP_ENABLED') && ERP_ENABLED) && $rights['manage_erp']);
 	}
@@ -968,6 +968,7 @@ function pg_notification_display($notification, $reader_role = null)
 		'fold'        => '',
 		// A missed call's Call back address (ws_call_notice_back_url()).
 		'call_back'   => '',
+		'button'      => '',
 		// The bell's short title and the channel under it (ws_bell_title());
 		// the push banner keeps the whole sentence in title.
 		'short'       => '',
@@ -1087,6 +1088,19 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['details'] = lang('Order Number') . ': #' . $number;
 		$display['short']   = lang(array('string' => 'Gift cards wait #{var:1}', 'vars' => array($number)));
 		$display['brief']   = lang('The order is paid. Its gift cards wait to be sent.');
+		$display['url']     = 'view_order.php?id=' . (int) $notification['order_id'];
+		$display['icon']    = 'assets/images/notification-order.png';
+		$display['badge']   = 'assets/images/notification-order-badge.png';
+		$display['action']  = $action;
+
+	} elseif ($action == 'customer_quantity') {
+
+		// title is the order number (pg_customer_quantity_paid_notify()).
+		$number = h($notification['title']);
+		$display['title']   = lang('An order went past a product\'s maximum for one customer.');
+		$display['details'] = lang('Order Number') . ': #' . $number;
+		$display['short']   = lang(array('string' => 'Past the maximum #{var:1}', 'vars' => array($number)));
+		$display['brief']   = lang('The order is taken. Its history says which product.');
 		$display['url']     = 'view_order.php?id=' . (int) $notification['order_id'];
 		$display['icon']    = 'assets/images/notification-order.png';
 		$display['badge']   = 'assets/images/notification-order-badge.png';
@@ -1219,6 +1233,7 @@ function pg_notification_display($notification, $reader_role = null)
 				$display['glyph']       = (string) ($described['icon'] ?? '');
 				$display['join']        = (string) ($described['join'] ?? '');
 				$display['call_back']   = (string) ($described['call_back'] ?? '');
+				$display['button']      = (string) ($described['button'] ?? '');
 				$display['fold']        = (string) ($described['fold'] ?? '');
 				$display['short']       = pg_notification_title_name((string) ($described['short'] ?? ''), (string) ($described['who'] ?? ''));
 				$display['place']       = h((string) ($described['place'] ?? ''));
@@ -1586,7 +1601,7 @@ function pg_notification_display($notification, $reader_role = null)
 
 	} elseif ($action == 'erp_expense_repeat') {
 
-		// form_id is the repeat and order_total the date left out
+		// title is what happened, form_id the repeat and order_total the date
 		// (erp_alert_expense_repeat(), includes/erp/alerts.php). The link
 		// opens the repeat's card on the expense it started from. An expense
 		// may have no supplier and no description: it is then called by its
@@ -1605,8 +1620,24 @@ function pg_notification_display($notification, $reader_role = null)
 			}
 		}
 
-		$display['title']       = lang('A repeating expense was left out');
-		$display['description'] = lang(array('string' => '{var:1}: the expense of {var:2} was not written, as the books are locked for that day. The repeat goes on without it.', 'vars' => array(h($name), h(prepare_form_data_for_output((string) ($notification['order_total'] ?? ''), 'date', false)))));
+		$vars = array(h($name), h(prepare_form_data_for_output((string) ($notification['order_total'] ?? ''), 'date', false)));
+
+		switch ((string) $notification['title']) {
+			case 'ended':
+				$display['title']       = lang('A repeating expense has ended');
+				$display['description'] = lang(array('string' => '{var:1}: the last date of the repeat was {var:2}. Start it again if the expense goes on.', 'vars' => $vars));
+				break;
+
+			case 'skipped':
+				$display['title']       = lang('A repeating expense was left out');
+				$display['description'] = lang(array('string' => '{var:1}: the expense of {var:2} was not written, as the books are locked for that day. The repeat goes on without it.', 'vars' => $vars));
+				break;
+
+			default:
+				$display['title']       = lang('A repeating expense was not written');
+				$display['description'] = lang(array('string' => '{var:1}: the expense of {var:2} could not be written and is tried again every day. The reason is on the repeat.', 'vars' => $vars));
+		}
+
 		$display['url']         = ((int) ($repeat['source_expense_id'] ?? 0) > 0) ? 'edit_erp_expense.php?id=' . (int) $repeat['source_expense_id'] . '#erp-recurring' : 'erp_expenses.php';
 		$display['icon']        = 'assets/images/notification-general.png';
 		$display['badge']       = 'assets/images/notification-general-badge.png';
@@ -2203,7 +2234,7 @@ function pg_notification_module($action)
 {
 	$action = (string) $action;
 
-	if (in_array($action, array('new_order', 'order_return', 'out_stock', 'oversold', 'access_waits', 'gift_cards_wait', 'order_proof', 'subscription_no_card', 'booking_refused', 'booking_customer', 'whatsapp_message'), true)) {
+	if (in_array($action, array('new_order', 'order_return', 'out_stock', 'oversold', 'access_waits', 'gift_cards_wait', 'customer_quantity', 'order_proof', 'subscription_no_card', 'booking_refused', 'booking_customer', 'whatsapp_message'), true)) {
 		return 'shop';
 	}
 

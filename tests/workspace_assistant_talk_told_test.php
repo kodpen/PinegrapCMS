@@ -192,7 +192,7 @@ function test_workspace_assistant_talk_told_nothing_before_a_new_conversation()
 
 	$new = pg_test_function_source('ws_talk_new');
 	pg_assert_contains('ws_channel_clear_span(', $new, 'no line since the last version: no second one');
-	pg_assert_contains('ws_channel_clear($viewer, $channel)', $new);
+	pg_assert_contains('ws_channel_clear($viewer, $channel, ws_conversation_name_now($viewer, $channel))', $new, 'kept under its first words');
 	pg_assert_contains('ws_channel_is_assistant_talk($channel)', pg_test_function_source('ws_can_clear_channel'), 'its person clears a talk');
 }
 

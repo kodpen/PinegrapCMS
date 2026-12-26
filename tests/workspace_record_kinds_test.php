@@ -584,8 +584,8 @@ function test_workspace_record_kinds_source_reader_reads_the_change_catalogue()
 	foreach ($types as $kind => $type) {
 		foreach (array('fields', 'create', 'members') as $part) {
 			foreach ((array) ($type[$part] ?? array()) as $name => $field) {
-				pg_assert_true(is_array($field) && ((count($field) === 4) || in_array(array_slice($field, 4), array(array('whole'), array('order_note')), true)) && is_string($field[0]) && is_string($field[3]),
-					$kind . '.' . $name . ': [kind, limit, label, column], and whole for a code never cut or order_note for the buyer\'s note');
+				pg_assert_true(is_array($field) && ((count($field) === 4) || in_array(array_slice($field, 4), array(array('whole'), array('order_note'), array('may_empty')), true)) && is_string($field[0]) && is_string($field[3]),
+					$kind . '.' . $name . ': [kind, limit, label, column], and whole for a code never cut, order_note for the buyer\'s note or may_empty for a list that may be cleared');
 			}
 		}
 	}

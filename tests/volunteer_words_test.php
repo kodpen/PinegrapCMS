@@ -59,6 +59,24 @@ function test_volunteer_screens_read_their_own_keys()
 	}
 }
 
+// The Page Design Studio's volunteer parts name the role layer and the role
+// value as the volunteer screens do, in PHP and in the editor's twin.
+function test_studio_volunteer_parts_read_the_role_of_a_volunteer()
+{
+	$role = volunteer_words_read('Role (of a volunteer)', 'Role');
+	$lists = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_lists_order.php');
+	$parts = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_volunteering.php');
+	$editor = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = "_sdT('Role (of a volunteer)', null, 'Role')";
+
+	pg_assert_contains("array('__volunteering_role', " . $role . ')', $lists, 'the value of the shifts list');
+	pg_assert_contains("array('__volunteer_shift_role', " . $role . ')', $lists, 'the value of a programme\'s shifts');
+	pg_assert_contains("'', " . $role . ", '__volunteer_shift_role')", $parts, 'the layer the site draws');
+
+	pg_assert_same(4, substr_count($editor, $js), 'two layers and two values in the editor');
+	pg_assert_same(0, preg_match('/__volunteer(?:ing|_shift)_role\'[^\n]*_sdT\(\'Role\'\)|_sdT\(\'Role\'\)[^\n]*__volunteer(?:ing|_shift)_role/', $editor), 'no plain Role beside a volunteer\'s value');
+}
+
 // Every text of the volunteer screens and of the charity template's volunteer
 // page: a sentence about a role says "görev", none says "rol".
 function test_no_volunteer_text_says_rol_in_turkish()

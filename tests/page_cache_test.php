@@ -529,7 +529,7 @@ function test_page_cache_request_dirties()
 	pg_assert_false(pg_page_cache_request_dirties('OPTIONS', 'integration.php', false, true));
 	pg_assert_false(pg_page_cache_request_dirties('POST', 'submit_form.php', false, false), 'a visitor');
 
-	foreach (array('page_view.php', 'api.php', 'chat.php', 'workspace_tasks.php', 'workspace.php', 'software_update_check.php', 'wishlist.php', 'stock_notify.php', 'address_suggest.php', 'consent_answer.php', 'track_shipment.php', 'proof.php', 'course_action.php', 'privacy_request.php', 'comment_like.php') as $script) {
+	foreach (array('page_view.php', 'api.php', 'chat.php', 'workspace_tasks.php', 'workspace.php', 'software_update_check.php', 'wishlist.php', 'stock_notify.php', 'address_suggest.php', 'consent_answer.php', 'track_shipment.php', 'withdraw.php', 'proof.php', 'course_action.php', 'privacy_request.php', 'comment_like.php') as $script) {
 		pg_assert_false(pg_page_cache_request_dirties('POST', $script, true, false), $script);
 	}
 }
@@ -709,7 +709,7 @@ function test_page_cache_panel_and_mcp_wiring()
 	$tools = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php');
 	$hook = strpos($tools, 'api_send_hook(function');
 	$dirty = strpos($tools, 'pg_page_cache_mcp_dirties($route[\'method\'], $split[\'dry_run\'], $status_code)');
-	$answer = strpos($tools, 'call_user_func($answer, $status_code, $body);');
+	$answer = strpos($tools, 'call_user_func($answer, $status_code, $body,');
 	pg_assert_true(($hook !== false) && ($dirty !== false) && ($answer !== false) && ($hook < $dirty) && ($dirty < $answer), 'in the send hook, before the answer is written');
 }
 

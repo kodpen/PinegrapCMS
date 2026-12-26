@@ -407,9 +407,11 @@ function ws_assistant_use_cap_html()
     return '
                 <div class="ws-use-cap">
                     <input type="hidden" name="ws_use_card" value="1">
-                    <label class="pg-field-label" for="ws_talk_max_tokens">' . h(lang('Largest context a person may set')) . '</label>
-                    <span class="pg-input pg-input-sm w-auto"><input type="text" inputmode="numeric" name="ws_talk_max_tokens" id="ws_talk_max_tokens" value="' . (($cap > 0) ? (int) $cap : '') . '" size="10" aria-describedby="ws_talk_max_tokens-help"><span class="pg-input-end">' . h(lang('tokens')) . '</span></span>
-                    <div class="pg-field-help" id="ws_talk_max_tokens-help">' . h(lang('Empty: each assistant\'s own ceiling. A person\'s talk is compressed by itself at no more than this.')) . '</div>
+                    <div class="row"><div class="md:col-6">
+                        <label class="pg-field-label" for="ws_talk_max_tokens">' . h(lang('Largest context a person may set')) . '</label>
+                        <span class="pg-input pg-input-sm"><input type="text" inputmode="numeric" name="ws_talk_max_tokens" id="ws_talk_max_tokens" value="' . (($cap > 0) ? (int) $cap : '') . '" size="10" aria-describedby="ws_talk_max_tokens-help"><span class="pg-input-end">' . h(lang('tokens')) . '</span></span>
+                        <div class="pg-field-help" id="ws_talk_max_tokens-help">' . h(lang('Empty: each assistant\'s own ceiling. A person\'s talk is compressed by itself at no more than this.')) . '</div>
+                    </div></div>
                 </div>';
 }
 
@@ -439,6 +441,7 @@ function ws_assistant_use_card_html()
             'switch'   => lang('May use assistants'),
             'total'    => lang('Total'),
             'people'   => lang(array('string' => '{var:1} people', 'vars' => '#')),
+            'person_one' => lang('1 person'),
             'cached'   => lang(array('string' => '{var:1} from the cache', 'vars' => '#')),
             'percent'  => lang(array('string' => '{var:1}%', 'vars' => '#')),
             'cached_hint' => lang('Input tokens the provider read from its prompt cache, counted in Tokens'),
@@ -637,7 +640,7 @@ function ws_assistant_use_script()
 
             var rows = el(\'tbody\');
             var total = el(\'tr\', \'ws-use-total\');
-            var name = el(\'td\', \'ws-use-name\', strings.total + \' · \' + strings.people.replace(\'#\', num(answer.total.people)));
+            var name = el(\'td\', \'ws-use-name\', strings.total + \' · \' + (answer.total.people === 1 ? strings.person_one : strings.people.replace(\'#\', num(answer.total.people))));
 
             name.title = strings.hint;
             total.appendChild(name);

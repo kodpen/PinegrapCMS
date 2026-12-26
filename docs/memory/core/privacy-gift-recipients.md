@@ -20,6 +20,7 @@ module: privacy_gift_recipients
 - Kept and named: contracts accepted with these orders, delivery notes with a kept PDF or a note.
 - Ticks also stand on the Answer tab of an erasure request, as an open request holds the erasure screen.
 - The audit line keeps `gift_recipients_replaced` and `gift_recipients` (what stays): counts and order ids.
+- An erasure finished later keeps the ticks of its first run with its state (`pg_privacy_gift_kept()`): a ticked recipient is replaced and counted once, and every line names all that stay.
 
 ## When may one be replaced?
 - `pg_privacy_gift_state()` says where the goods are and `pg_privacy_gift_clears()`, alone, whether that is enough. The address counts, not the whole order.

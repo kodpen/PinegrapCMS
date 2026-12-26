@@ -56,6 +56,15 @@ $kinds = pg_feedback_kind_names();
 
 $report = pg_feedback_report_read($scope, $touchpoint, $grouping, $months);
 $fold = pg_feedback_report_fold($kind, $report['cells']);
+// Figures that would tell the score of a staff member with few answers are
+// held back: that member's row, a row of one such member's answers alone,
+// a further one's, the totals.
+$hold = $report['hold'];
+$held = $hold['total'];
+$held_total = $hold['table'];
+$held_text = lang('Score held back');
+$held_reason = lang('Held back: it would tell the score of a staff member with fewer than 5 answers.');
+$notes_held = array();
 $labels = pg_feedback_report_labels($grouping, array_keys($fold['rows']));
 $comments = pg_feedback_report_comments($scope, $touchpoint, $bounds, $band);
 $first_lang = array_keys(pg_feedback_survey_languages())[0];
@@ -75,11 +84,29 @@ $row_name = function ($key) use ($labels, $grouping) {
     return ($grouping === 'touchpoint') ? (string) $key : '#' . $key;
 };
 
+if ($held || $held_total) {
+    $notes_held[1] = $held_reason;
+}
+
 // The table's rows, best scores first, as shown and as written to Excel.
 $lines = array();
 
 foreach ($fold['rows'] as $key => $row) {
-    $few = pg_feedback_report_few($grouping, $row);
+    $why = pg_feedback_report_row_held($hold, $grouping, (string) $key, $row);
+    $few = '';
+
+    if ($why === 'few') {
+        $few = lang('Fewer than 5 answers');
+    } elseif ($why !== '') {
+        $few = $held_text;
+
+        if ($grouping === 'staff') {
+            $notes_held[0] = lang('A further person\'s score is held back as well, so that nobody\'s can be reckoned from the total.');
+        } else {
+            $notes_held[1] = $held_reason;
+        }
+    }
+
     $lines[] = array('key' => (string) $key, 'name' => $row_name((string) $key), 'row' => $row, 'few' => $few);
 }
 
@@ -100,12 +127,14 @@ if (($_GET['export'] ?? '') === 'xlsx') {
 
     foreach ($lines as $line) {
         $row = $line['row'];
-        $table[] = $line['few']
-            ? array($line['name'], $row['sent'], null, null, lang('Fewer than 5 answers'), null, null)
+        $table[] = ($line['few'] !== '')
+            ? array($line['name'], $row['sent'], null, null, (($grouping !== 'staff') && ($line['few'] === $held_text)) ? $held_reason : $line['few'], null, null)
             : array($line['name'], $row['sent'], $row['answered'], $row['rate'], pg_feedback_report_score_text($kind, $row['sum']), $row['low'], $row['extra']);
     }
 
-    $table[] = array(lang('Total'), $fold['total']['sent'], $fold['total']['answered'], $fold['total']['rate'], pg_feedback_report_score_text($kind, $fold['total']['sum']), $fold['total']['low'], $fold['total']['extra']);
+    $table[] = $held_total
+        ? array(lang('Total'), $fold['total']['sent'], null, null, $held_reason, null, null)
+        : array(lang('Total'), $fold['total']['sent'], $fold['total']['answered'], $fold['total']['rate'], pg_feedback_report_score_text($kind, $fold['total']['sum']), $fold['total']['low'], $fold['total']['extra']);
     list($notes_head, $notes) = pg_feedback_report_notes($comments);
 
     $sheets = array(
@@ -138,10 +167,10 @@ if (($_GET['export'] ?? '') === 'xlsx') {
 $whole = pg_feedback_report_total($kind, $report);
 $whole_score = pg_feedback_report_score_text($kind, $whole['sum']);
 $figures = pg_report_figures_html(array(
-    pg_report_view_figure(($kind === PG_FEEDBACK_NPS) ? lang('NPS') : lang(array('string' => '{var:1} mean', 'vars' => array(lang($kinds[$kind])))), ($whole_score !== '') ? $whole_score : '–', 'bi-emoji-smile', 'blue'),
-    pg_report_view_figure(lang('Answers'), pg_format_number($whole['answered'], 0), 'bi-chat-left-text', 'teal', lang(array('string' => '{var:1} sent', 'vars' => array(pg_format_number($whole['sent'], 0))))),
-    pg_report_view_figure(lang('Answer rate'), ($whole['rate'] !== null) ? lang(array('string' => '{var:1}%', 'vars' => array($whole['rate']))) : '–', 'bi-percent', 'violet'),
-    pg_report_view_figure(lang('Open follow-ups'), pg_format_number($report['open'], 0), 'bi-flag', 'amber', lang(array('string' => '{var:1} low scores', 'vars' => array(pg_format_number($whole['low'], 0))))),
+    pg_report_view_figure(($kind === PG_FEEDBACK_NPS) ? lang('NPS') : lang(array('string' => '{var:1} mean', 'vars' => array(lang($kinds[$kind])))), (!$held && ($whole_score !== '')) ? $whole_score : '–', 'bi-emoji-smile', 'blue'),
+    pg_report_view_figure(lang('Answers'), $held ? '–' : pg_format_number($whole['answered'], 0), 'bi-chat-left-text', 'teal', lang(array('string' => '{var:1} sent', 'vars' => array(pg_format_number($whole['sent'], 0))))),
+    pg_report_view_figure(lang('Answer rate'), (!$held && ($whole['rate'] !== null)) ? lang(array('string' => '{var:1}%', 'vars' => array($whole['rate']))) : '–', 'bi-percent', 'violet'),
+    pg_report_view_figure(lang('Open follow-ups'), $held ? '–' : pg_format_number($report['open'], 0), 'bi-flag', 'amber', $held ? '' : lang(array('string' => '{var:1} low scores', 'vars' => array(pg_format_number($whole['low'], 0))))),
 ));
 $total = $fold['total'];
 $score_text = pg_feedback_report_score_text($kind, $total['sum']);
@@ -152,8 +181,8 @@ foreach ($lines as $line) {
     $row = $line['row'];
     $output_rows .= '<tr><th scope="row">' . h($line['name']) . '</th><td class="text-end">' . pg_format_number($row['sent'], 0) . '</td>';
 
-    if ($line['few']) {
-        $output_rows .= '<td colspan="4" class="fg-secondary">' . h(lang('Fewer than 5 answers')) . '</td></tr>';
+    if ($line['few'] !== '') {
+        $output_rows .= '<td colspan="4" class="fg-secondary">' . h($line['few']) . '</td></tr>';
         continue;
     }
 
@@ -166,8 +195,10 @@ foreach ($lines as $line) {
 
 $output_rows = ($output_rows === '')
     ? '<tr><td colspan="6" class="fg-secondary">' . h(lang('No survey was sent in this period.')) . '</td></tr>'
-    : $output_rows . '<tr class="pg-report-total"><th scope="row">' . h(lang('Total')) . '</th><td class="text-end">' . pg_format_number($total['sent'], 0) . '</td><td class="text-end">' . pg_format_number($total['answered'], 0) . '</td>'
-        . '<td class="text-end">' . (($total['rate'] !== null) ? h(lang(array('string' => '{var:1}%', 'vars' => array($total['rate'])))) : '–') . '</td><td class="text-end">' . (($score_text !== '') ? h($score_text) : '–') . '</td><td class="text-end">' . pg_format_number($total['low'], 0) . '</td></tr>';
+    : $output_rows . '<tr class="pg-report-total"><th scope="row">' . h(lang('Total')) . '</th><td class="text-end">' . pg_format_number($total['sent'], 0) . '</td>' . ($held_total
+        ? '<td colspan="4" class="fg-secondary">' . h($held_text) . '</td></tr>'
+        : '<td class="text-end">' . pg_format_number($total['answered'], 0) . '</td>'
+        . '<td class="text-end">' . (($total['rate'] !== null) ? h(lang(array('string' => '{var:1}%', 'vars' => array($total['rate'])))) : '–') . '</td><td class="text-end">' . (($score_text !== '') ? h($score_text) : '–') . '</td><td class="text-end">' . pg_format_number($total['low'], 0) . '</td></tr>');
 
 $grouping_names = array();
 
@@ -249,14 +280,15 @@ $body = pg_feedback_segments_html('results', $user) . $output_tools . '
     <div class="mb-3">' . $figures . '</div>
     <div class="pg-report-strip">' . pg_messages_seg_filter('group', $grouping_names, $grouping, 'touchpoint', 'messages_survey_results.php', array_merge($state, array('group' => '')), lang('Group by')) . '</div>
     <section class="pg-card pg-report-frame" aria-labelledby="feedback_results_title">
-        <div class="pg-report-frame-head"><h3 class="pg-report-frame-title" id="feedback_results_title">' . h($grouping_names[$grouping]) . '</h3><span class="pg-report-frame-note">' . h($period) . ' · ' . h(lang(array('string' => '{var:1} answers', 'vars' => array(pg_format_number($total['answered'], 0))))) . '</span></div>
+        <div class="pg-report-frame-head"><h3 class="pg-report-frame-title" id="feedback_results_title">' . h($grouping_names[$grouping]) . '</h3><span class="pg-report-frame-note">' . h($period) . ($held_total ? '' : ' · ' . h(lang(array('string' => '{var:1} answers', 'vars' => array(pg_format_number($total['answered'], 0)))))) . '</span></div>
         <div class="pg-report-frame-body">
             <table class="pg-report-table">
                 <thead><tr><th>' . h($grouping_names[$grouping]) . '</th><th class="text-end">' . h(lang('Sent')) . '</th><th class="text-end">' . h(lang('Answers')) . '</th><th class="text-end">' . h(lang('Answer rate')) . '</th><th class="text-end">' . h(lang('Score')) . '</th><th class="text-end">' . h(lang('Low scores')) . '</th></tr></thead>
                 <tbody>' . $output_rows . '</tbody>
             </table>
         </div>
-    </section>
+    </section>' . ($notes_held ? '
+    <p class="fg-secondary small">' . h(implode(' ', $notes_held)) . '</p>' : '') . '
     <div class="row g-5 mb-5">
         <div class="lg:col-8">
             <section class="pg-card p-5 h-100" aria-labelledby="feedback_comments_title">

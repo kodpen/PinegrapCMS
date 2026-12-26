@@ -679,6 +679,11 @@ function pg_clean_up_file_list()
         // form inline and nothing includes the template; dropped from the package
         // after 2026.4.10.
         'includes/templates/shipping_method_service.php',
+        // PHPMailer 5.2 and the helper script of its successor. mail.php loads
+        // PHPMailer 6 from includes/phpmailer/src and nothing named these.
+        'includes/phpmailer/class.phpmailer.php',
+        'includes/phpmailer/class.smtp.php',
+        'includes/phpmailer/get_oauth_token.php',
         // The XML endpoint of the old product-group tree widget. No screen or
         // script requests it any more.
         'get_product_group_tree.php',
@@ -823,6 +828,9 @@ function pg_clean_up_file_list()
         'assets/js/pg_ask_drawer.js',
         'assets/js/pg_ask_talk.js',
         'assets/js/pg_ask.min.js',
+        // The refund without an answer found by its Site Log line; the refund
+        // attempts (includes/fn/order_refund_attempts.php) took its place.
+        'includes/fn/order_refund_unclear.php',
         // The per-screen .ico and PNG favicons; the panel draws each screen's
         // tile from its menu row (includes/fn/panel_favicon.php).
         'assets/icons',

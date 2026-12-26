@@ -885,7 +885,11 @@ function pg_backup_run_open($now)
     $work = PG_FUNCTIONS_DIR . '/data/temp/auto_backup_' . date('YmdHis', $now) . '_' . bin2hex(random_bytes(4));
 
     if (!@mkdir($work . '/sql', 0755, true)) {
-        pg_backup_last_error(lang(array('string' => 'Software Auto Backup error: the folder {var:1} could not be created.', 'vars' => array('data/temp/' . basename($work)))));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+        pg_backup_full_disk_look(dirname($work));
+        pg_backup_delete_tree($work);
+        $full = pg_backup_full_disk_text(pg_backup_needed_bytes(), lang('The automatic backup was not made and nothing half-made was kept.'));
+        pg_backup_last_error(($full !== '') ? $full : lang(array('string' => 'Software Auto Backup error: the folder {var:1} could not be created.', 'vars' => array('data/temp/' . basename($work)))));
         return array('', array());
     }
 
@@ -1110,6 +1114,7 @@ function pg_backup_run_copy($work, array $state, array $names)
     }
 
     if ($failed) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
         throw new Exception(pg_backup_copy_failure_message($failed, 3, file_exists(pg_backup_directory() . '/' . $state['name'])));
     }
 }
@@ -1193,8 +1198,15 @@ function pg_backup_run_parts($limit, $started)
         }
 
     } catch (Throwable $e) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+        pg_backup_full_disk_look($work, pg_backup_directory());
+
+        // The dump's own size, while its parts are there and all written.
+        $dump = !empty($state['objects_done']) && is_dir($work . '/sql') ? folderSize($work . '/sql') : null;
+
         pg_backup_parts_delete($work, $state);
-        pg_backup_last_error(lang(array('string' => 'Software Auto Backup error: {var:1}', 'vars' => array($e->getMessage()))));
+        $full = pg_backup_full_disk_text(pg_backup_needed_bytes($dump), lang('The automatic backup was not made and nothing half-made was kept.'));
+        pg_backup_last_error(lang(array('string' => 'Software Auto Backup error: {var:1}', 'vars' => array(($full !== '') ? $full : $e->getMessage()))));
         return array('ok' => false, 'done' => false, 'work' => '', 'state' => $state);
     }
 

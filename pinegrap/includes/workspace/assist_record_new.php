@@ -184,7 +184,7 @@ function ws_assist_checks_row($mark)
 
     return array(
         'pill' => array('label' => $count, 'tone' => ($met >= $of) ? 'teal' : 'amber'),
-        'line' => ($met >= $of) ? lang(array('string' => '{var:1} checks met', 'vars' => $count)) : (string) ($mark['missed'] ?? ''),
+        'line' => ($met >= $of) ? lang(array('string' => '{var:1} check{suffix:1} met', 'vars' => $count, 'suffix' => ($of === 1) ? '' : 's')) : (string) ($mark['missed'] ?? ''),
     );
 }
 
@@ -293,8 +293,9 @@ function ws_assist_checks_record_sentence($values)
  * asked by ws_change_apply_check() while the job applies its own changes
  * (ws_assist_applying()), never for a person's approval, the deciders'
  * included (ws_assist_decide_apply()). A record with a check not met stays
- * proposed; a new product put on sale and a new record outside the forms
- * its area is narrowed to too.
+ * proposed; a change asked every time (ws_change_asks_always()), a new
+ * product put on sale among them, and a new record outside the forms its
+ * area is narrowed to too.
  *
  * @param array $change ws_ai_changes
  * @return string
@@ -308,6 +309,10 @@ function ws_assist_rn_apply_refusal($change)
 
     if (ws_assist_rn_on_sale((string) $change['record_type'], (string) $change['action'], ws_assist_change_fields($change))) {
         return lang('A new product goes on sale only once a person applies it.');
+    }
+
+    if (ws_change_row_asks_always($change)) {
+        return lang('Only a person applies this change, with the button on its card.');
     }
 
     $job = ws_assist_job((int) $change['assist_job_id']);
@@ -426,6 +431,7 @@ function ws_assist_rn_kinds($types)
             'actions'  => array('create', 'delete'),
             'required' => array('name'),
             'names'    => array('short_description', 'name'),
+            'asks'     => array('enabled'),
             'fields'   => $product,
         ),
     );
@@ -782,9 +788,9 @@ function ws_assist_rn_tool($changes, $which = 'record')
             'type'    => array('type' => 'string', 'enum' => array_keys($kinds)),
             'form'    => array('type' => 'integer', 'description' => 'For record_new: the collection\'s form page id.'),
             'answers' => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For record_new: field name => answer.'),
-            'fields'  => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For product_new: field => value; name (its Product ID / SKU, a code) is required, short_description is its Product Name, which customers see; images is a JSON list of file names already on the site, the main picture first; zone_ids is a JSON list of shipping zone ids, every zone when left out; options is a JSON list of {"attribute_id": n, "option_id": n}, one per attribute, or a row for each option of an attribute a product can have several of; market_prices is a JSON object of market id: minor units; compare_at_price is the "was" price in minor units; address is the last part of the page address. enabled: true only when the instruction asks for the product on sale: such a proposal always waits for a person.'),
+            'fields'  => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For product_new: field => value; name (its Product ID / SKU, a code) is required, product_name is its Product Name, which customers see; images is a JSON list of file names already on the site, the main picture first; zone_ids is a JSON list of shipping zone ids, every zone when left out; options is a JSON list of {"attribute_id": n, "option_id": n}, one per attribute, or a row for each option of an attribute a product can have several of; market_prices is a JSON object of market id: minor units; compare_at_price is the "was" price in minor units; address is the last part of the page address. enabled: true only when the instruction asks for the product on sale: such a proposal always waits for a person.'),
             'reason'  => array('type' => 'string', 'description' => 'One line on why.'),
-            'rule'    => array('type' => 'string', 'description' => 'The title of the memory entry whose rule this follows, when one does.'),
+            'rule'    => array('type' => 'string', 'description' => 'Title of the memory entry whose rule this follows.'),
         ), 'required' => array('type')),
     ));
 }
@@ -1122,7 +1128,7 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
         $body .= '<div class="ws-diff-notes">' . $notes . '</div>';
     }
 
-    $foot = !empty($data['may_apply']) ? '<button type="button" class="pg-button pg-button-fill" data-ws-diff="apply"><i class="bi bi-check2" aria-hidden="true"></i>' . h(lang('Approve and make')) . '</button>' : '';
+    $foot = !empty($data['may_apply']) ? '<button type="button" class="pg-button pg-button-fill" data-ws-diff="apply"><i class="bi bi-check2" aria-hidden="true"></i>' . h((string) ($data['words']['apply'] ?? lang('Approve and make'))) . '</button>' : '';
     $foot .= ws_assist_diff_correct_html($data);
 
     if (empty($data['may_apply']) && ((string) $change['status'] !== 'pending') && !$made) {
@@ -1132,7 +1138,7 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
     $foot .= '<span class="flex-grow-1"></span>';
 
     if (!empty($data['may_dismiss'])) {
-        $foot .= '<button type="button" class="pg-button pg-button-ghost" data-ws-diff="dismiss">' . h(lang('Dismiss')) . '</button>';
+        $foot .= '<button type="button" class="pg-button pg-button-ghost" data-ws-diff="dismiss">' . h((string) ($data['words']['dismiss'] ?? lang('Dismiss'))) . '</button>';
     }
 
     if ($made && ((string) $data['url'] !== '')) {

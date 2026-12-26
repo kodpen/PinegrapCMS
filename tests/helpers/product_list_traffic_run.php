@@ -36,7 +36,8 @@ $pdo = new $class('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $queries = array();
 
-// The servers' functions the figure uses; IF() is written as PG_IF().
+// The servers' functions the figure uses; IF() is written as PG_IF(), and
+// the null-safe comparison as SQLite's IS.
 $pdo->$define('CONCAT', function ($text) { return (string) $text; }, 1);
 $pdo->$define('LOG10', function ($number) { return ($number > 0) ? log10($number) : null; }, 1);
 $pdo->$define('PG_IF', function ($when, $then, $else) { return $when ? $then : $else; }, 3);
@@ -62,7 +63,7 @@ function db_q($sql, array $params = array())
     global $pdo, $queries;
 
     $queries[] = $sql;
-    $query = $pdo->prepare(preg_replace('/\bIF\(/', 'PG_IF(', $sql));
+    $query = $pdo->prepare(str_replace(' <=> NULL', ' IS NULL', preg_replace('/\bIF\(/', 'PG_IF(', $sql)));
 
     // SQLite never finds a number equal to its text, MySQL does.
     foreach (array_values($params) as $at => $value) {

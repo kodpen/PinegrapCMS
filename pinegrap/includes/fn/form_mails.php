@@ -525,6 +525,8 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
                 // then name the account and give the link to set its password.
                 if ($to_email_address == $submitter_email_address) {
                     $body .= pg_cf_new_account_plain_text(pg_cf_new_account_email($form_id), pg_cf_new_account_link($form_id), true, pg_cf_new_account_link_mailed($form_id));
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_opening.php');
+                    $body .= pg_account_opening_block(pg_account_opening_form_told($form_id), false);
                 }
 
             // else the format of the e-mail should be HTML, so prepare that
@@ -535,7 +537,7 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
                 // A new account's set password link goes into the sender's copy only.
                 pg_cf_new_account_recipient($to_email_address == $submitter_email_address);
 
-                $body = get_page_content($submitter_email_page_id, $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('form_id' => $form_id));
+                $body = get_page_content($submitter_email_page_id, $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('email_sent' => true, 'form_id' => $form_id));
 
                 pg_cf_new_account_recipient(true);
 
@@ -643,7 +645,7 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
 
                 require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
-                $body = get_page_content($administrator_email_page_id, $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('form_id' => $form_id));
+                $body = get_page_content($administrator_email_page_id, $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('email_sent' => true, 'form_id' => $form_id));
 
                 // If this form grants an offer, then replace ^^key_code^^ mail-merge field,
                 // with the key code that was created, or a blank value if no key code was created.

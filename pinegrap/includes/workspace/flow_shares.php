@@ -197,15 +197,14 @@ function ws_flow_share_manages($is_owner, $access)
  * Do a flow's shares reach anybody, given what kind of builder its owner is
  * now (ws_flow_builder_kind())? Not once the owner is a role-3 member: their
  * own flow is theirs alone (flow_member.php), and shares made while they were
- * on the staff no longer show to them to be taken back. Nor in a request of
- * an assistant once the owner's account is disabled. Pure.
+ * on the staff no longer show to them to be taken back. Pure.
  *
  * @param string $owner_kind ws_flow_share_owner_kind()
  * @return bool
  */
 function ws_flow_share_reach_holds($owner_kind)
 {
-    return !in_array($owner_kind, array('member', 'disabled'), true);
+    return $owner_kind !== 'member';
 }
 
 /**
@@ -395,7 +394,7 @@ function ws_flow_channel_readable($viewer, $channel_id, $also = array())
  *
  * @param array $viewer
  * @param array $flow
- * @return string staff | member | '', or disabled (ws_request_sharer_off())
+ * @return string staff | member | ''
  */
 function ws_flow_share_owner_kind($viewer, $flow)
 {
@@ -415,7 +414,7 @@ function ws_flow_share_owner_kind($viewer, $flow)
             $GLOBALS['ws_person_rounds'][$owner_id] = (int) ($GLOBALS['ws_person_rounds'][$owner_id] ?? 0) + 1;
         }
 
-        $kinds[$key] = ws_request_sharer_off($owner_id) ? 'disabled' : ws_flow_owner_builder_kind($viewer, $flow);
+        $kinds[$key] = ws_flow_owner_builder_kind($viewer, $flow);
     }
 
     return $kinds[$key];

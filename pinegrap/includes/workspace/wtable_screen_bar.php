@@ -311,7 +311,7 @@ function ws_wtable_screen_head_options($name, $rows, $toasts)
     return array(
         'kind'   => array('icon' => 'bi-table', 'tone' => 'teal', 'label' => lang('Table')),
         'name'   => (string) $name,
-        'meta'   => lang(array('string' => '{var:1} rows', 'vars' => array((int) $rows))),
+        'meta'   => lang(array('string' => '{var:1} row{suffix:1}', 'vars' => array((int) $rows), 'suffix' => ((int) $rows === 1) ? '' : 's')),
         'state'  => $state,
         'reason' => $reason,
     );

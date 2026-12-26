@@ -364,15 +364,6 @@ function pg_sw_part_order_return_submit()
     ));
 }
 
-// A sentence with one value (W26): $text holds {var:1} where the span
-// bound to $token stands.
-function pg_sw_part_sentence($tag, $class, $name, $text, $token, $props = array())
-{
-    return pg_sw_part_el($tag, $class, $name, array_merge(array('text' => $text, '_sentence' => true), $props), array(
-        pg_sw_part_el('span', '', 'Value', array('_bindings' => array('text' => $token))),
-    ));
-}
-
 // The return request form (the old __return_form): a form per delivery a
 // return may still be asked for (order.return_deliveries), the recipient
 // when the order has several, the last day, who pays for sending the goods

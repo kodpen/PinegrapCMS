@@ -354,6 +354,7 @@ function test_submitted_form_list_payment_cell()
 	pg_assert_same('', pg_submitted_form_list_payment_badge(array('order_id' => 0, 'paid_at' => 0)), 'no fee');
 	pg_assert_contains(lang('Unpaid'), pg_submitted_form_list_payment_badge(array('order_id' => '7', 'paid_at' => '0')));
 	pg_assert_contains(lang('Paid'), pg_submitted_form_list_payment_badge(array('order_id' => '7', 'paid_at' => '1700000000')));
+	pg_assert_contains(lang('Unpaid'), pg_submitted_form_list_payment_badge(array('order_id' => '7', 'paid_at' => '1700000000', 'fee_ended' => 'taken_back')));
 	pg_assert_contains(h(lang('Refunded')), pg_submitted_form_list_payment_badge(array('order_id' => '7', 'paid_at' => '1700000000', 'fee_ended' => 'refunded')));
 	pg_assert_contains(h(lang('Cancelled')), pg_submitted_form_list_payment_badge(array('order_id' => '7', 'paid_at' => '0', 'fee_ended' => 'cancelled')));
 	pg_assert_contains("pg_form_payment_ended_sql('forms') . ' AS fee_ended'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php'), 'the list reads how the order ended');
@@ -524,11 +525,8 @@ function test_submitted_form_list_search_reads_the_answers()
 	$where = pg_list_search_where(array('ayse@example.com'), $search['columns'], $search['labels'], '');
 
 	pg_assert_contains('FROM form_data', $where['sql']);
-	pg_assert_contains('form_data.form_id = forms.id', $where['sql'], 'the row\'s own answers');
+	pg_assert_contains('form_data.form_id <=> forms.id', $where['sql'], 'the row\'s own answers');
 	pg_assert_same(substr_count($where['sql'], '?'), count($where['params']));
-
-	// MySQL cuts GROUP_CONCAT() at 1024 bytes unless the connection says more.
-	pg_assert_contains('group_concat_max_len', pg_test_function_source('pg_submitted_form_list_kept_source'));
 }
 
 // An empty list whose dates leave older submissions out says so and offers

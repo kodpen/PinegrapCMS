@@ -305,7 +305,7 @@ function ws_pins_js_strings()
         // The news pill over the conversation (drawNews()): in full, and the
         // short words of a narrow one.
         'news_count_one' => lang('1 new message'),
-        'news_count'     => ws_js_template('{var:1} new messages', 1),
+        'news_count'     => ws_js_template('{var:1} new message{suffix:1}', 1),
         'news_new'       => ws_js_template('{var:1} new', 1),
         'news_by'        => ws_js_template('{var:1} mentioned you', 1),
         'news_you'       => lang('you were mentioned'),

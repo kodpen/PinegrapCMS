@@ -19,7 +19,7 @@ description: Cart widget row types (donation, offer gift, normal), pending offer
 
 ## What does the tax/shipping notice say?
 - `_pg_cart_tax_shipping_notice()` -> `__tax_shipping_notice`. It states only what is truly unknown; returns empty when neither applies.
-- A figure shown above it is never "still to be calculated": a tax amount is called an estimate, a stored shipping cost the chosen method's, both finalised at checkout.
+- A figure shown above it is never "still to be calculated": a tax amount is called an estimate until the checkout took it ([[cart-tax-rate-of-today]]), a stored shipping cost the chosen method's, both finalised at checkout.
 
 ## When does the cart show a Shipping row?
 - The Total holds `SUM(ship_tos.shipping_cost)`, so a row names it while that sum is above zero (flag `has_shipping_charge`). No method chosen, or a free one: no row and no "Free".

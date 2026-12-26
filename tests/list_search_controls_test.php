@@ -77,10 +77,11 @@ function test_list_widgets_use_the_named_controls()
 	pg_assert_contains('<select name="sort" id="\' . $sort_id . \'"', $catalog);
 	// The price form is built by its own builder.
 	pg_assert_contains('pg_catalog_price_filter_html($hidden_for_price, $cur_min, $cur_max)', $catalog);
-	$price = _list_search_controls_fn('widgets_catalog.php', 'pg_catalog_price_filter_html');
-	pg_assert_contains("aria-label=\"' . h(lang('Minimum price')) . '\"", $price);
-	pg_assert_contains("aria-label=\"' . h(lang('Maximum price')) . '\"", $price);
-	pg_assert_contains("h(lang('Price')) . ':", $price);
+	$form = pg_catalog_price_filter_html('', '10', '');
+	pg_assert_contains('name="pmin" value="10" placeholder="' . h(lang('Min')) . '" aria-label="' . h(lang('Minimum price')) . '"', $form);
+	pg_assert_contains('name="pmax" value="" placeholder="' . h(lang('Max')) . '" aria-label="' . h(lang('Maximum price')) . '"', $form);
+	pg_assert_contains(h(lang('Price')) . ':</span>', $form);
+	$price = _list_search_controls_fn('widgets_catalog.php', 'pg_catalog_range_form_html') . _list_search_controls_fn('widgets_catalog.php', 'pg_catalog_price_filter_html');
 	pg_assert_false(strpos($catalog . $price, 'Fiyat') !== false || strpos($catalog . $price, 'Uygula') !== false, 'no fixed Turkish text');
 
 	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');

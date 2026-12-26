@@ -339,7 +339,7 @@ $security_parts['membership'] = array('html' => $security_card('pgset-membership
                         <label for="membership_expiration_warning_email_days_before_expiration" class="form-label">' . lang('Days before') . '</label>
                         <label class="form-control form-adorn form-adorn-end">
                             <span class="form-adorn-text" aria-hidden="true">' . lang('day(s)') . '</span>
-                            <input type="text" name="membership_expiration_warning_email_days_before_expiration" id="membership_expiration_warning_email_days_before_expiration" class="form-ghost text-end" value="' . h($membership_expiration_warning_email_days_before_expiration) . '" maxlength="3" inputmode="numeric" data-inputmask-alias="decimal"/>
+                            <input type="text" name="membership_expiration_warning_email_days_before_expiration" id="membership_expiration_warning_email_days_before_expiration" class="form-ghost text-end" value="' . h($membership_expiration_warning_email_days_before_expiration) . '" maxlength="3" inputmode="numeric" data-inputmask-alias="integer"/>
                         </label>
                     </div>'))
     + pg_security_fold_membership($membership_expiration_warning_email_checked !== '', $membership_expiration_warning_email_days_before_expiration, $account_existence_hidden);

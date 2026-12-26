@@ -789,7 +789,7 @@ function ws_wtable_card_js_strings()
         'tc_more_column'  => ws_js_template('+{var:1} column', 1),
         'tc_more_columns' => ws_js_template('+{var:1} columns', 1),
         'tc_row'          => ws_js_template('{var:1} row', 1),
-        'tc_rows'         => ws_js_template('{var:1} rows', 1),
+        'tc_rows'         => ws_js_template('{var:1} row{suffix:1}', 1),
         'tc_changed_by'   => ws_js_template('Changed by {var:1}', 1),
         'tc_just_now'     => lang('Just now'),
         'tc_minute_ago'   => ws_js_template('{var:1} minute ago', 1),

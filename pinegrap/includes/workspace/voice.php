@@ -952,7 +952,8 @@ function ws_voice_row_html($v)
                     <div class="d-flex align-items-start gap-3">
                         <input class="pg-switch" type="checkbox" name="' . $prefix . 'voice_speech_enabled" value="1" id="ws_voice_speech_enabled" aria-describedby="ws_voice_speech_enabled-help"' . ($speech['enabled'] ? ' checked' : '') . $disabled . '>
                         <div><label class="pg-text-2" for="ws_voice_speech_enabled">' . h(lang('Assistants answer a voice message by voice')) . '</label>
-                        <div class="pg-field-help" id="ws_voice_speech_enabled-help">' . h(lang('The answer\'s text is sent to the speech service; the sound is kept beside the answer.')) . '</div></div>
+                        <div class="pg-field-help" id="ws_voice_speech_enabled-help">' . h(lang('The answer\'s text is sent to the speech service; the sound is kept beside the answer.')) . '</div>
+                        <div class="pg-field-help">' . h(lang('The words of a voice message you ask for in your own talk with an assistant go there too.')) . '</div></div>
                     </div>
                     ' . $own_line . '
                     <div class="' . ($own_shown ? '' : 'd-none') . '"' . ($follows ? ' data-ws-voice-when="custom"' : '') . '>
@@ -963,7 +964,7 @@ function ws_voice_row_html($v)
                         </div>'
                         . ($admin ? $key('ws_voice_speech_key', lang('The speech service\'s key'), $speech['own_key'] ? lang('Stored. Type a new one to replace it.') : lang('Left empty, the transcripts\' key is used.'), $speech['own_key'], 'voice_speech_key_clear', 'ws_voice_speech_key_clear', lang('Remove the stored speech key')) : '') . '
                     </div>
-                    <div class="row g-3 mt-0">
+                    <div class="row g-3 mt-3">
                         <div class="sm:col-6">
                             <label class="pg-field-label" for="ws_voice_speech_model">' . h(lang('Model')) . '</label>
                             <input class="pg-input pg-input-sm font-monospace" type="text" name="' . $prefix . 'voice_speech_model" id="ws_voice_speech_model" list="ws_voice_speech_models" value="' . h($speech['model']) . '" placeholder="' . h(ws_voice_speech_default_model()) . '" maxlength="100" autocomplete="off"' . $disabled . '>
@@ -1904,6 +1905,103 @@ function ws_voice_message_target_rule($channel_id, $thread_id, $kind)
 }
 
 /**
+ * Whether a voice message is made where a request was asked, '' for yes, or
+ * the code of what stands against it: no speech service (voice_unavailable),
+ * a channel that keeps its recordings (voice_closed: a private channel
+ * without the switch, a guest room, a channel shared with a guest), and in a
+ * person's own talk with an assistant a message of theirs that does not ask
+ * for one in so many words (voice_not_asked, voice_talk.php). The list of
+ * tools, the tool's call and the sending all ask this.
+ *
+ * @param array|null $channel the channel or discussion
+ * @param array|null $request the assistant's request (ws_ai_requests), null
+ *                            for a caller without one
+ * @return string
+ */
+function ws_voice_message_place($channel, $request = null)
+{
+    if (!ws_voice_speech_ready()) {
+        return 'voice_unavailable';
+    }
+
+    if (!ws_channel_is_assistant_talk($channel)) {
+        return (is_array($channel) && ws_voice_channel_allowed($channel)) ? '' : 'voice_closed';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/voice_talk.php');
+
+    if (!ws_voice_talk_own($channel, $request)) {
+        return 'voice_closed';
+    }
+
+    return ws_voice_talk_message_asks(ws_message((int) $request['message_id']), $request) ? '' : 'voice_not_asked';
+}
+
+/**
+ * Whether an assistant is given the tool for a request at all: where the
+ * person's words alone can still stand against it, it is. Pure.
+ *
+ * @param string $place ws_voice_message_place()
+ * @return bool
+ */
+function ws_voice_message_offered($place)
+{
+    return in_array((string) $place, array('', 'voice_not_asked'), true);
+}
+
+/**
+ * What a refusal of ws_voice_message_place() says to a person.
+ *
+ * @param string $place
+ * @return string '' for none
+ */
+function ws_voice_message_place_text($place)
+{
+    switch ((string) $place) {
+        case 'voice_unavailable':
+            return trim(lang('No speech service is set.') . ' ' . (string) (ws_voice_speech_missing()[0] ?? ''));
+
+        case 'voice_closed':
+            return lang('No voice message is made for this channel: it keeps its recordings on the site.');
+
+        case 'voice_not_asked':
+            return lang('In your own talk a voice message is made only when your message asks for one in so many words.');
+    }
+
+    return '';
+}
+
+/**
+ * What an assistant is told of voice messages beside a request that names
+ * one: that none can be made where it was asked, or, with $route, how Claude
+ * makes one in the person's talk. Nothing for any other request.
+ *
+ * @param array      $row     ws_ai_requests
+ * @param array|null $channel where it was asked, null for none
+ * @param string     $words   the request
+ * @param string     $route   Claude's route of the talk, '' for none
+ * @return string[]
+ */
+function ws_voice_message_told($row, $channel, $words, $route = '')
+{
+    if (!preg_match('/sesli|ses (?:kay|mesaj|not)|voice|audio|sprach|vocal|vocaux|de voz/iu', (string) $words)) {
+        return array();
+    }
+
+    $place = is_array($channel) ? ws_voice_message_place($channel, $row) : 'voice_closed';
+
+    if (!ws_voice_message_offered($place)) {
+        return array('No voice message can be sent from here (' . (($place === 'voice_unavailable') ? 'the site has no speech service' : 'voice messages are not made in this place') . '). If the request asks for one, do not try: answer in words and say in one plain sentence that it cannot be sent here.');
+    }
+
+    if (($route === '') || !ws_channel_is_assistant_talk($channel)) {
+        return array();
+    }
+
+    return array('A voice message, only when the request itself asks for one in so many words: ' . $route . ' (text, plain sentences without tags or Markdown); the site speaks it and it stands with its player under your answer. A 409 voice_not_asked means the request does not ask for one: answer in words and say that they can ask for a voice message in so many words.');
+}
+
+/**
  * The HTTP status of a refusal of ws_voice_message_check() or
  * ws_voice_message_send(), by its code.
  *
@@ -1915,6 +2013,7 @@ function ws_voice_message_status($code)
     switch ((string) $code) {
         case 'voice_unavailable':
         case 'voice_closed':
+        case 'voice_not_asked':
             return 409;
 
         case 'voice_failed':
@@ -1927,9 +2026,7 @@ function ws_voice_message_status($code)
 
 /**
  * Whether a voice message can be made from a text for this channel, with
- * nothing made: the speech service ready (voice_unavailable), the channel
- * not keeping its recordings (voice_closed: a private channel without the
- * switch, a guest room, a channel shared with a guest), the voice's name,
+ * nothing made: the place (ws_voice_message_place()), the voice's name,
  * something left to say once tags and marks are out, the message checks of
  * ws_message_send_check() and the answered message (ws_message_parent_check()).
  * Shared by the API route, its dry run and Pinegrap AI's tool.
@@ -1937,25 +2034,19 @@ function ws_voice_message_status($code)
  * @param array  $viewer  who writes
  * @param array  $channel the channel or discussion
  * @param string $text    what is to be said
- * @param array  $options app_id, parent_id (the message answered), voice
+ * @param array  $options app_id, parent_id (the message answered), voice,
+ *                        request (the assistant's, in a person's talk)
  * @return array ok, error, code ('' for a field's 422), field, text (what
  *               will be spoken), voice
  */
 function ws_voice_message_check($viewer, $channel, $text, $options = array())
 {
     $out = array('ok' => false, 'error' => '', 'code' => '', 'field' => '', 'text' => '', 'voice' => '');
-    $missing = ws_voice_speech_missing();
+    $place = ws_voice_message_place($channel, $options['request'] ?? null);
 
-    if (!empty($missing)) {
-        $out['code'] = 'voice_unavailable';
-        $out['error'] = lang('No speech service is set.') . ' ' . (string) reset($missing);
-
-        return $out;
-    }
-
-    if (!ws_voice_channel_allowed($channel)) {
-        $out['code'] = 'voice_closed';
-        $out['error'] = lang('No voice message is made for this channel: it keeps its recordings on the site.');
+    if ($place !== '') {
+        $out['code'] = $place;
+        $out['error'] = ws_voice_message_place_text($place);
 
         return $out;
     }
@@ -2016,7 +2107,7 @@ function ws_voice_message_check($viewer, $channel, $text, $options = array())
  * @param array  $viewer  who writes
  * @param array  $channel the channel or discussion
  * @param string $text
- * @param array  $options app_id, parent_id, voice
+ * @param array  $options app_id, parent_id, voice, request
  * @return array ok, error, code, field, message_id
  */
 function ws_voice_message_send($viewer, $channel, $text, $options = array())
@@ -3261,27 +3352,41 @@ function ws_voice_api_present($file_id)
  */
 function ws_voice_panel_present($file_id)
 {
-    if (!ws_voice_schema_ready() || ((int) $file_id <= 0)) {
-        return null;
+    return ws_voice_panels_present(array($file_id))[(int) $file_id] ?? null;
+}
+
+/**
+ * ws_voice_panel_present() for a page of messages, in one query.
+ *
+ * @param int[] $file_ids
+ * @return array file id => recording; a file that is none is left out
+ */
+function ws_voice_panels_present($file_ids)
+{
+    $ids = array_filter(array_map('intval', (array) $file_ids), function ($id) {
+        return $id > 0;
+    });
+    $out = array();
+
+    if (!$ids || !ws_voice_schema_ready()) {
+        return $out;
     }
 
-    $row = db_item("SELECT status, duration_ms, peaks, transcript, language, provider, model FROM ws_voice WHERE file_id = '" . (int) $file_id . "'");
+    foreach ((array) db_items("SELECT file_id, status, duration_ms, peaks, transcript, language, provider, model FROM ws_voice WHERE file_id IN (" . implode(',', $ids) . ")") as $row) {
+        $done = ($row['status'] === 'done');
 
-    if (!is_array($row)) {
-        return null;
+        $out[(int) $row['file_id']] = array(
+            'status'      => ((string) $row['status'] !== '') ? (string) $row['status'] : 'none',
+            'duration_ms' => (int) $row['duration_ms'],
+            'peaks'       => (string) $row['peaks'],
+            'transcript'  => $done ? (string) $row['transcript'] : '',
+            'language'    => $done ? (string) $row['language'] : '',
+            'provider'    => $done ? (string) $row['provider'] : '',
+            'model'       => $done ? (string) $row['model'] : '',
+        );
     }
 
-    $done = ($row['status'] === 'done');
-
-    return array(
-        'status'      => ((string) $row['status'] !== '') ? (string) $row['status'] : 'none',
-        'duration_ms' => (int) $row['duration_ms'],
-        'peaks'       => (string) $row['peaks'],
-        'transcript'  => $done ? (string) $row['transcript'] : '',
-        'language'    => $done ? (string) $row['language'] : '',
-        'provider'    => $done ? (string) $row['provider'] : '',
-        'model'       => $done ? (string) $row['model'] : '',
-    );
+    return $out;
 }
 
 /**
@@ -3332,7 +3437,10 @@ function ws_voice_transcript_of($row)
         return '';
     }
 
-    return (string) (ws_voice_transcripts(array($row))[(int) $row['file_id']] ?? '');
+    // A deleted message's recording says nothing, read ahead or not.
+    $words = ((int) ($row['deleted_at'] ?? 0) === 0) ? ws_row_ahead('voice_words', $row['file_id']) : '';
+
+    return (string) (($words !== false) ? $words : (ws_voice_transcripts(array($row))[(int) $row['file_id']] ?? ''));
 }
 
 /**

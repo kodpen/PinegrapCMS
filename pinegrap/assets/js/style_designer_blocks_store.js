@@ -154,13 +154,13 @@ StyleDesigner.registerBlockFamily(function (kit) {
     // The photo's pins repeat the list's numbers, so they are hidden from a
     // screen reader, which reads the list.
     var pin = function (n) {
-        return span(n, 'pg-store-pin pg-store-pin-' + n + ' text-bg-primary', _sdT('Pin'), [{ name: 'aria-hidden', value: 'true' }]);
+        return span(n, 'pg-store-pin pg-store-pin-' + n + ' text-bg-primary', _sdT('Pin (on a picture)', null, 'Pin'), [{ name: 'aria-hidden', value: 'true' }]);
     };
     // A piece of the look in the list: its number, picture, name, kind and
     // price.
     var lookPiece = function (n, seed, title, kind, price) {
         return kit.tag('li', 'd-flex align-items-center gap-3', title, [
-            span(n, 'pg-store-num text-bg-primary', _sdT('Number')),
+            span(n, 'pg-store-num text-bg-primary', _sdT('Number (in a list)', null, 'Number')),
             kit.img(seed, 112, 112, title, 'pg-store-thumb'),
             kit.div('flex-grow-1 min-w-0', _sdT('Text'), [
                 kit.h('h3', title, 'h6 fw-semibold mb-0'),

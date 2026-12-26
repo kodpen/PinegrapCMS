@@ -35,6 +35,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_parity_claude.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 /**
@@ -49,12 +51,14 @@ function assistant_windows_load()
 	}
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing_3d.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_draft_reads.php');
 
 	$copied = array('ws_ai_tools', 'ws_mail_ai_offered', 'ws_search_ai_offered', 'ws_runs_ai_base_offered', 'ws_runs_ai_flows_offered', 'ws_runs_ai_waiting_offered',
 		'ws_report_ai_offered', 'ws_canvas_ai_offered', 'ws_page_ai_offered', 'pg_design_ai_tools_allowed', 'ws_flow_ai_offered', 'ws_scheduled_draft_ai_offered',
 		'ws_ai_channel_of_request', 'ws_ai_channel_tools', 'ws_ai_allowance_offered', 'ws_ai_allowance_tools', 'ws_ai_feedback_tools',
 		'ws_ai_own_plans_offered', 'ws_ai_own_plans_tools', 'ws_ai_screen_offered', 'ws_ai_screen_tools', 'ws_ai_request_channel',
-		'ws_assistant_window_of', 'ws_ai_tool_run', 'ws_canvas_ai_drawing_tools', 'ws_canvas_design3d_tools', 'pg_picture_drawing_3d_tools');
+		'ws_assist_job_tools', 'ws_assist_reading_tools', 'ws_assist_reading_kinds', 'ws_assist_making_tools', 'ws_ai_module_reads_offered', 'ws_ai_reads_offered',
+		'ws_assistant_window_of', 'ws_voice_message_place', 'ws_ai_draft_reads_told', 'ws_ai_draft_reads_window', 'ws_ai_tool_run', 'ws_canvas_ai_drawing_tools', 'ws_canvas_design3d_tools', 'pg_picture_drawing_3d_tools');
 
 	$answers = array(
 		'ws_channel'                   => 'return $GLOBALS["awt_channels"][(int) func_get_arg(0)] ?? null;',
@@ -71,7 +75,15 @@ function assistant_windows_load()
 		'ws_bulk_guide'                => 'return "";',
 		'ws_record_ai_kinds'           => 'return array();',
 		'ws_ai_channel_request_words'  => 'return "";',
+		'ws_message'                   => 'return null;',
 		'ws_canvas_ai_drawing_closed'  => 'return "";',
+		// A flow's job whose box leaves every area open; a tool that is none
+		// of its own goes on to the windows' list.
+		'ws_assist_job'                => 'return array("id" => 4, "actor_id" => 3, "assistant" => "ai");',
+		'ws_assist_job_settings'       => 'return array("areas" => array_fill_keys(array_keys(ws_assist_areas()), "propose"), "tier3" => true);',
+		'ws_assist_site_settings'      => 'return array("outside" => "all", "ceiling" => "apply", "never" => array());',
+		'ws_assist_gate'               => 'return (func_get_arg(2) === "make") ? "propose" : "read";',
+		'ws_assist_tool_run'           => 'return null;',
 	);
 
 	foreach (array('ws_ai_request_proposes', 'ws_ai_talk_holds', 'ws_mail_ready', 'ws_mail_ai_scope_held', 'ws_search_ai_scope_held', 'ws_runs_ai_scope_held', 'ws_flows_ready', 'ws_can_schedule', 'ws_changes_ready',
@@ -105,9 +117,9 @@ function assistant_windows_load()
 	define('AWT_KEY', 'key');
 
 	$GLOBALS['awt_channels'] = array(
-		5 => array('id' => 5, 'kind' => 'channel', 'created_by' => 4),
+		5 => array('id' => 5, 'kind' => 'public', 'created_by' => 4),
 		6 => array('id' => 6, 'kind' => 'assistant', 'assistant' => 'ai', 'created_by' => 3),
-		7 => array('id' => 7, 'kind' => 'dm', 'created_by' => 4),
+		7 => array('id' => 7, 'kind' => 'direct', 'created_by' => 4),
 	);
 
 	eval($code);
@@ -130,6 +142,7 @@ function assistant_windows_rows()
 		'channel' => array('channel_id' => 5) + $row,
 		'task'    => array('channel_id' => 5, 'task_id' => 9) + $row,
 		'note'    => array('note_id' => 8) + $row,
+		'job'     => array('assist_job_id' => 4) + $row,
 	);
 }
 
@@ -206,7 +219,12 @@ function test_assistant_windows_starters()
 	sort($listed);
 
 	pg_assert_true(count($found) > 10, 'the starters are found');
-	pg_assert_same($listed, $found, 'a function that starts a request needs its line in ws_assistant_window_starters()');
+	pg_assert_same(array(), array_values(array_diff($found, $listed)), 'a function that starts a request needs its line in ws_assistant_window_starters()');
+
+	// One that starts it through another calls that one.
+	foreach (array_diff($listed, $found) as $function) {
+		pg_assert_true((bool) preg_match('/\b(' . implode('|', $found) . ')\(/', pg_test_function_source($function)), $function . ' starts a request');
+	}
 
 	foreach (ws_assistant_window_starters() as $function => $kinds) {
 		if (is_array($kinds)) {
@@ -278,9 +296,9 @@ function test_assistant_windows_offered()
 		pg_assert_same($names, assistant_windows_names(ws_assistant_window_tools(awt_ws_ai_tools($row), $kind)), $kind . ' loses nothing at the list');
 	}
 
-	// A direct message is a channel.
+	// A direct message is a channel that keeps its recordings on the site.
 	pg_assert_same(
-		assistant_windows_names(awt_ws_ai_tools(assistant_windows_rows()['channel'])),
+		array_values(array_diff(assistant_windows_names(awt_ws_ai_tools(assistant_windows_rows()['channel'])), array('send_voice_message'))),
 		assistant_windows_names(awt_ws_ai_tools(array('channel_id' => 7) + assistant_windows_rows()['channel']))
 	);
 }
@@ -304,7 +322,9 @@ function test_assistant_windows_wired()
 {
 	$source = pg_test_function_source('ws_ai_request_tools');
 
-	pg_assert_same(1, substr_count($source, 'return '), 'one way out');
+	// The made-up site of a model assistant's test has tools of its own.
+	pg_assert_contains("if (ws_ai_test_site(\$row)) {\n        return ws_model_test_tools();", $source);
+	pg_assert_same(2, substr_count($source, 'return '), 'one way out for every real request');
 	pg_assert_contains('return ws_assistant_window_tools($tools, ws_assistant_window_of($row));', $source);
 	pg_assert_contains('/includes/workspace/assistant_windows.php', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_permission_needs.php'));
 
@@ -363,7 +383,7 @@ function test_assistant_windows_kind_of()
 		pg_assert_same($kind, ws_assistant_window_kind($row, $channel, $kind === 'studio', $kind === 'canvas'));
 	}
 
-	pg_assert_same('', ws_assistant_window_kind(array('assist_job_id' => 3, 'channel_id' => 5), null, false, false), 'a flow\'s job');
+	pg_assert_same('job', ws_assistant_window_kind(array('assist_job_id' => 3, 'channel_id' => 5), null, false, false), 'a flow\'s job, whatever channel it reports in');
 	pg_assert_same('', ws_assistant_window_kind(array('mcp_server_id' => 3, 'channel_id' => 5), null, false, false), 'an MCP server\'s alias');
 }
 

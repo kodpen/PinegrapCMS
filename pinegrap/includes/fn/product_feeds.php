@@ -97,7 +97,7 @@ function pg_product_feed_columns($format)
     return array(
         'item_id', 'title', 'description', 'url', 'brand', 'seller_name', 'image_url',
         'availability', 'price', 'sale_price', 'additional_image_urls', 'gtin', 'mpn',
-        'condition', 'product_category', 'group_id', 'listing_has_variations', 'variant_dict',
+        'condition', 'product_category', 'color', 'size', 'material', 'gender', 'age_group', 'group_id', 'listing_has_variations', 'variant_dict',
         'is_eligible_search', 'is_eligible_checkout', 'seller_url', 'seller_privacy_policy',
         'seller_tos',
     );
@@ -805,6 +805,10 @@ function pg_product_feed_openai_row($item, $seller, &$reason = null)
         $row['product_category'] = $item['category_path'];
     }
 
+    // Free text but for gender and age group, whose words are Google's; the
+    // specification has no pattern.
+    $row += array_intersect_key($item['meanings'] ?? array(), array('color' => true, 'size' => true, 'material' => true, 'gender' => true, 'age_group' => true));
+
     if ($item['group_id'] !== '') {
         $row['group_id'] = $item['group_id'];
         $row['listing_has_variations'] = true;
@@ -1406,14 +1410,7 @@ function pg_product_feed_products($options = array(), $each = null)
             $groups[(int) $row['product']][] = (int) $row['product_group'];
         }
 
-        // products_images_xref has no order column: the rows come back as they
-        // were written, which is the order the Pictures card saved.
-        $gallery = array();
-
-        foreach ((array) db_items("SELECT product, file_name FROM products_images_xref
-            WHERE (product IN (" . $ids . ")) AND (file_name != '')") as $row) {
-            $gallery[(int) $row['product']][] = (string) $row['file_name'];
-        }
+        $gallery = pg_product_more_images(array_column($products, 'id'));
 
         // A deleted picture leaves its name on the product, and a shopping
         // service turns a product down whose picture address does not open.

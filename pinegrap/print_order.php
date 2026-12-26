@@ -32,6 +32,7 @@ include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_fields_printed.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
 $liveform = new liveform('view_order');
 
 // The payment period, number of payments and start date columns only when
@@ -64,6 +65,15 @@ $row = mysqli_fetch_assoc($result);
 $status = $row['status'];
 $order_number = $row['order_number'] ?? '';
 $order_date = get_absolute_time(array('timestamp' => $row['order_date']));
+
+// A day without its time: the month as a word where the paper's language and
+// the site differ on the order of day and month.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/paper_date.php');
+$paper_day = function ($day) {
+    $worded = pg_paper_date($day);
+
+    return ($worded !== '') ? h($worded) : prepare_form_data_for_output($day, 'date');
+};
 $order_placed_at = (int) $row['order_date'];
 // The company the order was placed with, as it was on that day.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
@@ -157,7 +167,7 @@ $payment_method = pg_order_payment_method_shown(array('id' => $id) + $row);
 $ip_address = $row['ip_address'];
 $order_type = $row['type'];
 $order_invoice_id = (ERP_ENABLED && pg_schema_has('orders', 'erp_invoice_id')) ? (int) $row['erp_invoice_id'] : 0;
-$contact_tax_number = (string) ($row['contact_tax_number'] ?? '');
+$order_tax = pg_order_tax_joined($row);
 // The reverse charge of a VAT id VIES confirmed at checkout ('' for none,
 // and for an order whose every line was delivered in the seller's country).
 $order_vat_row = $row;
@@ -173,7 +183,6 @@ if ($order_vat_note === '') {
 }
 
 $order_tax_exempt_shown = pg_vat_order_tax_exempt_shown($order_vat_row);
-$contact_tax_office = (string) ($row['contact_tax_office'] ?? '');
 
 // Read before $row is reused by the later queries. An order put on the
 // customer's account is stored as an offline payment, but no transfer is
@@ -763,11 +772,11 @@ if ($ship_to_exists == true) {
             // parcel with its carrier, as the order screen names them.
             if ($status != 'incomplete') {
                 if (($ship_tos[$key]['ship_date'] != '') && ($ship_tos[$key]['ship_date'] != '0000-00-00')) {
-                    $output_ship_date = prepare_form_data_for_output($ship_tos[$key]['ship_date'], 'date');
+                    $output_ship_date = $paper_day($ship_tos[$key]['ship_date']);
                 }
 
                 if (($ship_tos[$key]['delivery_date'] != '') && ($ship_tos[$key]['delivery_date'] != '0000-00-00')) {
-                    $output_delivery_date = prepare_form_data_for_output($ship_tos[$key]['delivery_date'], 'date');
+                    $output_delivery_date = $paper_day($ship_tos[$key]['delivery_date']);
                 }
 
                 $parcels = array();
@@ -1821,8 +1830,8 @@ td, th { text-align: right; }
                 ' . ($po_number ? '<div style="margin-top:3px">' . lang('PO Number') . ': ' . h($po_number) . '</div>' : '') . '
                 ' . ($custom_field_1 ? '<div>' . lang('Custom Field') . ' #1: ' . h($custom_field_1) . '</div>' : '') . '
                 ' . ($custom_field_2 ? '<div>' . lang('Custom Field') . ' #2: ' . h($custom_field_2) . '</div>' : '') . '
-                ' . ($contact_tax_number !== '' ? '<div style="margin-top:3px">' . h(pg_vat_tax_number_label()) . ': ' . h($contact_tax_number) . '</div>' : '') . '
-                ' . ($contact_tax_office !== '' ? '<div>' . lang('Tax Office') . ': ' . h($contact_tax_office) . '</div>' : '') . '
+                ' . ($order_tax['tax_number'] !== '' ? '<div style="margin-top:3px">' . h(pg_vat_tax_number_label()) . ': ' . h($order_tax['tax_number']) . '</div>' : '') . '
+                ' . ($order_tax['tax_office'] !== '' ? '<div>' . lang('Tax Office') . ': ' . h($order_tax['tax_office']) . '</div>' : '') . '
                 ' . ($order_vat_note !== '' ? '<div style="margin-top:3px">' . h($order_vat_note) . '</div>' : '') . '
             </td>
             ' . ($ship_to_exists && $output_print_shipping !== '' ?

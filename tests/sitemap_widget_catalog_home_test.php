@@ -35,9 +35,9 @@ function test_sitemap_widget_catalog_item_target()
 
 function test_sitemap_widget_catalog_home_host_kept()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_sitemap_info.php');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_records.php');
 
-	pg_assert_true(strpos($source, "&& (\$listed_standard_pages[\$host_id]['home'] != 'yes')") === false, 'the home page is no longer left out as a Catalog widget host');
+	pg_assert_true(strpos($source, "&& (\$listed_pages[\$host_id]['home'] != 'yes')") === false, 'the home page is no longer left out as a Catalog widget host');
 	pg_assert_true(strpos($source, 'pg_sitemap_widget_catalog_item_target(') !== false, 'the widget branch asks the helper');
 }
 

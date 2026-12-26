@@ -63,6 +63,20 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         }
     }
 
+    // Withdrawal online (includes/fn/withdrawal_online.php): not without a
+    // legal period, the one this save leaves.
+    $withdrawal_online_posted = null;
+
+    if (post_value('withdrawal_online_card') && pg_schema_has('config_text')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_online.php');
+        $withdrawal_online_posted = (bool) post_value('withdrawal_online');
+        $withdrawal_online_problem = pg_withdrawal_online_problem($withdrawal_online_posted, $return_period_checked['rows']['return_legal_days'] ?? pg_return_period()['legal']);
+
+        if ($withdrawal_online_problem !== '') {
+            $liveform->mark_error('withdrawal_online', h($withdrawal_online_problem));
+        }
+    }
+
     // Stock locations (2026.11.0, includes/fn/stock_moves.php): checked here,
     // before anything on this screen is written, and stored after the card's
     // columns. Only when the card's fields were posted and the tables exist.
@@ -433,6 +447,11 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         pg_config_text_save($order_proof_reminder_name, $order_proof_reminder_value);
     }
 
+    // Withdrawal online: '1' on, no row off.
+    if ($withdrawal_online_posted !== null) {
+        pg_config_text_save('withdrawal_online', $withdrawal_online_posted ? '1' : '');
+    }
+
     // Referral programme: config_text rows, read by pg_referral_settings().
     if (($referral_decision !== null) && !$referral_decision['errors']) {
         foreach ($referral_decision['values'] as $referral_name => $referral_value) {
@@ -467,6 +486,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     if (post_value('customer_order_switches_card') && pg_schema_has('config_text')) {
         pg_config_text_save('customer_returns', post_value('customer_returns') ? '1' : '0');
         pg_config_text_save('customer_order_cancel', post_value('customer_order_cancel') ? '1' : '0');
+        pg_config_text_save('return_exchange_delivery', post_value('return_exchange_delivery') ? '1' : '0');
     }
 
     if ($return_period_checked !== null) {

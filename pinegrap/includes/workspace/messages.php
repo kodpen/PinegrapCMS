@@ -260,7 +260,7 @@ function ws_message_payloads($viewer, $rows, $options = array())
             $senders[] = (int) $row['sender_id'];
         }
 
-        if ((int) $row['task_id'] > 0) {
+        if (($row['kind'] === 'task') && ((int) $row['task_id'] > 0)) {
             $task_ids[] = (int) $row['task_id'];
         }
 
@@ -280,16 +280,9 @@ function ws_message_payloads($viewer, $rows, $options = array())
 
     $refs = ws_refs_resolve($viewer, $tokens);
     $people = ws_people($senders);
-    $tasks = array();
     $words = !empty($options['words']);
-
-    if (!empty($task_ids) && !$words) {
-        foreach (ws_tasks_with_field_lines((array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', array_unique($task_ids)) . ") AND " . ws_task_live_sql())) as $task) {
-            $tasks[(int) $task['id']] = $task;
-        }
-    }
-
-    $assignees = ws_task_assignees_map(array_keys($tasks));
+    $task_cards = (empty($task_ids) || $words) ? array()
+        : ws_task_cards($viewer, (array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', array_unique($task_ids)) . ") AND " . ws_task_live_sql()));
 
     // Reactions, ticks and polls: one query each for the whole page.
     $ids = array();
@@ -320,11 +313,12 @@ function ws_message_payloads($viewer, $rows, $options = array())
         );
 
         return array_map(function ($row) use ($viewer, $refs, $people, $extra) {
-            return ws_message_payload($viewer, $row, $refs, $people, array(), array(), $extra);
+            return ws_message_payload($viewer, $row, $refs, $people, array(), $extra);
         }, array_values($rows));
     }
 
     ws_ai_cards_load();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_answer_model.php');
 
     $extra = array(
         'traces'     => $traces,
@@ -357,6 +351,11 @@ function ws_message_payloads($viewer, $rows, $options = array())
         // A permission an answer's application lacked
         // (assistant_permission_card.php).
         'permission' => function_exists('ws_ai_permission_map') ? ws_ai_permission_map($viewer, $ids) : array(),
+        // The model that wrote a model assistant's answer
+        // (assistant_answer_model.php).
+        'models'     => ws_answer_models_map(array_column(array_filter($rows, function ($row) {
+            return ($row['sender_kind'] === 'app');
+        }), 'id')),
         // The pictures, videos and documents an answer made
         // (assistant_channel_cards.php).
         'made'       => ws_ai_made_map($viewer, $ids),
@@ -432,21 +431,72 @@ function ws_message_payloads($viewer, $rows, $options = array())
         }
     }
 
+    $extra += ws_message_files_read($rows);
     $out = array();
 
     foreach ($rows as $row) {
-        $out[] = ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $extra);
+        $out[] = ws_message_payload($viewer, $row, $refs, $people, $task_cards, $extra);
     }
 
     return $out;
 }
 
 /**
- * One message as the screen draws it.
+ * What the file cards of a page of messages are drawn from, one query a
+ * kind: the files' names as they are stored, the newest version of the
+ * pictures that are canvases, the messages whose canvas has parts, and the
+ * recordings. ws_message_payload() reads for itself what it is not given.
+ *
+ * @param array[] $rows ws_messages rows
+ * @return array file_names (file id => name, none for a file that is gone),
+ *               canvas_states, canvas_parts (by message id), voices
+ */
+function ws_message_files_read($rows)
+{
+    $files = array();
+    $pictures = array();
+    $recordings = array();
+
+    foreach ($rows as $row) {
+        $file_id = (int) $row['file_id'];
+
+        if (((int) $row['deleted_at'] > 0) || ($file_id <= 0)) {
+            continue;
+        }
+
+        $files[(int) $row['id']] = $file_id;
+        $kind = ws_file_kind($row['file_name']);
+
+        if (($kind === 'image') && (strtolower((string) pathinfo((string) $row['file_name'], PATHINFO_EXTENSION)) === 'png')) {
+            $pictures[] = $file_id;
+        } elseif ($kind === 'audio') {
+            $recordings[] = $file_id;
+        }
+    }
+
+    $names = array();
+
+    if ($files) {
+        foreach ((array) db_items("SELECT id, name FROM files WHERE id IN (" . implode(',', array_unique($files)) . ")") as $file) {
+            $names[(int) $file['id']] = (string) $file['name'];
+        }
+    }
+
+    return array(
+        'file_names'    => $names,
+        'canvas_states' => function_exists('ws_canvas_card_states') ? ws_canvas_card_states($pictures) : array(),
+        'canvas_parts'  => function_exists('ws_canvas_part_rows_map') ? ws_canvas_part_rows_map(array_keys($files)) : array(),
+        'voices'        => function_exists('ws_voice_panels_present') ? ws_voice_panels_present($recordings) : array(),
+    );
+}
+
+/**
+ * One message as the screen draws it; $task_cards is ws_task_cards() of the
+ * page's tasks.
  *
  * @return array
  */
-function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $extra = array())
+function ws_message_payload($viewer, $row, $refs, $people, $task_cards, $extra = array())
 {
     $deleted = ((int) $row['deleted_at'] > 0);
     $id = (int) $row['id'];
@@ -478,6 +528,11 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
 
     if ($mail) {
         $sender = ws_mail_sender($extra['mail'][(int) $row['sender_id']] ?? null);
+
+        // The card a retention rule left names nobody.
+        if ((int) $row['sender_id'] === 0) {
+            $sender = ws_mail_sender(array('from_email' => '', 'from_name' => lang('Customer')));
+        }
     }
 
     // An MCP agent's answer is kept in the name of the person who asked
@@ -666,6 +721,8 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
         // message only.
         'one_line'    => false,
         'mentions_me' => false,
+        // The model that wrote a model assistant's answer, '' for any other.
+        'model'       => $deleted ? '' : (string) ($extra['models'][$id] ?? ''),
     );
 
     if (!$deleted && ($row['sender_kind'] === 'app') && !$agent) {
@@ -682,7 +739,8 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
 
     if (!$deleted && ((int) $row['file_id'] > 0) && empty($extra['words'])) {
         $extension = strtolower((string) pathinfo((string) $row['file_name'], PATHINFO_EXTENSION));
-        $stored = (string) db_value("SELECT name FROM files WHERE id = '" . (int) $row['file_id'] . "'");
+        $stored = isset($extra['file_names']) ? (string) ($extra['file_names'][(int) $row['file_id']] ?? '')
+            : (string) db_value("SELECT name FROM files WHERE id = '" . (int) $row['file_id'] . "'");
 
         if ($stored === '') {
             $payload['file_gone'] = array('name' => (string) $row['file_name']);
@@ -693,7 +751,19 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
             // drawn here by a member who may write while an agent's version
             // waits for it, or has only the server's picture
             // (assets/js/workspace_canvas_picture.js).
-            $canvas = (($kind === 'image') && ($extension === 'png') && function_exists('ws_canvas_message_state')) ? ws_canvas_message_state((int) $row['file_id']) : null;
+            $canvas = null;
+
+            if (($kind === 'image') && ($extension === 'png') && function_exists('ws_canvas_message_state')) {
+                $canvas = isset($extra['canvas_states']) ? ($extra['canvas_states'][(int) $row['file_id']] ?? null) : ws_canvas_message_state((int) $row['file_id']);
+            }
+
+            $voice = null;
+
+            if (($kind === 'audio') && function_exists('ws_voice_panel_present')) {
+                $voice = isset($extra['voices']) ? ($extra['voices'][(int) $row['file_id']] ?? null) : ws_voice_panel_present((int) $row['file_id']);
+            }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/office.php');
 
             $payload['file'] = array(
                 // The file's own id: a poll option's picture names it.
@@ -728,7 +798,7 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
                     ? ws_page_card($id, (int) $row['file_id'], $can_post, $viewer) : null,
                 // A canvas with a drawing and a page (canvas_card.php): the
                 // joined card instead of either part's own; null otherwise.
-                'joined'   => function_exists('ws_canvas_joined_card') ? ws_canvas_joined_card($row, $can_post, $viewer) : null,
+                'joined'   => (function_exists('ws_canvas_joined_card') && (!isset($extra['canvas_parts']) || !empty($extra['canvas_parts'][$id]))) ? ws_canvas_joined_card($row, $can_post, $viewer) : null,
                 'image'    => ($kind === 'image'),
                 'kind'     => $kind,
                 'ext'      => $extension,
@@ -738,11 +808,11 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
                 // A Word or Excel file opens in the preview window, read on
                 // the server (ws_file_office); a .csv or .tsv too, as a
                 // sheet only looked at, beside its text window.
-                'office'   => function_exists('pg_office_preview_kind') && (pg_office_preview_kind($row['file_name']) !== ''),
+                'office'   => (pg_office_preview_kind($row['file_name']) !== ''),
                 'message_id' => (int) $id,
                 'versions' => (int) ($extra['versions'][$id] ?? 0),
                 // A recording's length, waveform and transcript (voice.php).
-                'voice'    => (($kind === 'audio') && function_exists('ws_voice_panel_present')) ? ws_voice_panel_present((int) $row['file_id']) : null,
+                'voice'    => $voice,
                 // In an agent channel: the open link to it (its mark, Stop
                 // sharing) and can_make (Share by link...); null elsewhere.
                 'share'    => (($extra['share_links'][$id]['kind'] ?? '') === 'file') ? $extra['share_links'][$id] : null,
@@ -754,10 +824,10 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
         return $payload;
     }
 
-    if (($row['kind'] === 'task') && isset($tasks[(int) $row['task_id']])) {
-        $payload['task_html'] = ws_task_card_html($viewer, $tasks[(int) $row['task_id']], $assignees[(int) $row['task_id']] ?? array());
+    if (($row['kind'] === 'task') && isset($task_cards[(int) $row['task_id']])) {
+        $payload['task_html'] = $task_cards[(int) $row['task_id']]['html'];
         // "Delete" in the card's menu (ws_task_can_delete()).
-        $payload['task_can_delete'] = ws_task_can_delete($viewer, $tasks[(int) $row['task_id']]);
+        $payload['task_can_delete'] = $task_cards[(int) $row['task_id']]['can_delete'];
     } elseif (($row['kind'] === 'task') && ((int) $row['task_id'] > 0) && !$deleted) {
         // The card of a deleted task says so instead of standing empty.
         $payload['task_html'] = '<div class="ws-task-card ws-task-card-hidden">' . h(ws_task_number($row['task_id']) . ' · ' . lang('This task was deleted.')) . '</div>';
@@ -1005,6 +1075,8 @@ function ws_message_row_sender($row, $people, $mail = array())
         case 'guest':
             return function_exists('ws_guest_sender') ? ws_guest_sender($id) : null;
         case 'mail':
+            // The card a retention rule left names no mail.
+            $mail += array(0 => array('from_email' => '', 'from_name' => lang('Customer')));
             return function_exists('ws_mail_sender') ? ws_mail_sender($mail[$id] ?? null, $people) : null;
     }
 
@@ -3705,7 +3777,38 @@ function ws_message_app_id($message_id)
 {
     $row = db_item("SELECT sender_kind, sender_id FROM ws_messages WHERE id = '" . (int) $message_id . "'");
 
+    return ws_message_row_app_id($row);
+}
+
+/**
+ * The application a ws_messages row was written by, 0 for none. Pure.
+ *
+ * @param array|null $row sender_kind, sender_id
+ * @return int
+ */
+function ws_message_row_app_id($row)
+{
     return (is_array($row) && (($row['sender_kind'] ?? '') === 'app')) ? (int) $row['sender_id'] : 0;
+}
+
+/**
+ * ws_message_app_id() for several messages, in one query.
+ *
+ * @param int[] $message_ids
+ * @return array message id => application id; a message that is not there is left out
+ */
+function ws_message_app_ids($message_ids)
+{
+    $ids = array_filter(array_map('intval', (array) $message_ids));
+    $out = array();
+
+    if ($ids) {
+        foreach ((array) db_items("SELECT id, sender_kind, sender_id FROM ws_messages WHERE id IN (" . implode(',', $ids) . ")") as $row) {
+            $out[(int) $row['id']] = ws_message_row_app_id($row);
+        }
+    }
+
+    return $out;
 }
 
 /**

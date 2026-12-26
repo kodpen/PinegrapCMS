@@ -52,7 +52,10 @@ function pg_base_move_catalogue_tables($at = 0)
         'containers' => array('amounts' => array('cost')),
         'shipping_rates' => array('amounts' => array('rate')),
         'booking_services' => array('amounts' => array('price', 'deposit')),
-        'erp_account_prices' => array('key' => 'product_id', 'by' => 'account_id', 'amounts' => array('price'), 'max' => 9007199254740991),
+        // price_fine is the same price in millionths (erp_price_pair()): it
+        // is moved with price, never as an amount of its own.
+        'erp_account_prices' => array('key' => 'product_id', 'by' => 'account_id', 'max' => 9007199254740991,
+            'amounts' => pg_schema_has('erp_account_prices', 'price_fine') ? array('price', 'price_fine') : array('price'), 'fine' => array('price' => 'price_fine')),
         // step_unit 0 is an amount, 1 a percentage.
         'marketplace_price_rules' => array('amounts' => array('fixed', 'step'), 'max' => 2147483647,
             'read' => pg_schema_has('marketplace_price_rules', 'step_unit') ? array('step' => 'IF(step_unit = 0, step, 0)') : array()),
@@ -177,7 +180,30 @@ function pg_base_move_catalogue_values($table, array $row, array $copy, array $m
     $about = pg_base_move_catalogue_tables()[$table];
     $values = array('was' => array(), 'set' => array(), 'kept' => false, 'broken' => false);
 
-    foreach ($about['amounts'] ?? array() as $column) {
+    $pairs = array_filter($about['fine'] ?? array(), function ($fine) use ($row) {
+        return array_key_exists($fine, $row);
+    });
+
+    foreach ($pairs as $column => $fine) {
+        $same = true;
+
+        foreach (array($column, $fine) as $half) {
+            $same = $same && ((string) $row[$half] === (string) $copy[$half]);
+        }
+
+        $was = array($column => (int) $row[$column], $fine => (int) $row[$fine]);
+        $set = $same ? array_combine(array($column, $fine), pg_base_move_catalogue_pair($was[$column], $was[$fine], $move['rate'], $move['new'])) : $was;
+        $values['kept'] = $values['kept'] || !$same;
+
+        // Both halves or neither: a price saved between the plan and its
+        // write is then missed by the write, and never ends as half of each.
+        if ($set !== $was) {
+            $values['was'] += $was;
+            $values['set'] += $set;
+        }
+    }
+
+    foreach (array_diff($about['amounts'] ?? array(), array_keys($pairs), $pairs) as $column) {
         if ((string) $row[$column] !== (string) $copy[$column]) {
             $values['kept'] = true;
         } elseif ((int) $row[$column] !== 0) {
@@ -214,13 +240,58 @@ function pg_base_move_catalogue_values($table, array $row, array $copy, array $m
         $values['set'][$column] = $moved;
     }
 
-    foreach ($values['set'] as $column => $value) {
+    foreach (array_diff_key($values['set'], $pairs, array_flip($pairs)) as $column => $value) {
         if ((string) $value === (string) $values['was'][$column]) {
             unset($values['was'][$column], $values['set'][$column]);
         }
     }
 
     return $values;
+}
+
+/**
+ * A price kept in two columns (erp_price_pair()), in the new base. One of
+ * whole hundredths moves as any amount does; a finer one keeps the four
+ * decimals a price box takes, and is never less than the smallest of them. A
+ * currency without decimals gets a whole unit. Pure.
+ *
+ * @param int          $price  hundredths
+ * @param int          $fine   millionths, 0 for a price of whole hundredths
+ * @param float|string $rate
+ * @param string       $code   the new base's code
+ * @return array  the two columns: hundredths, millionths
+ */
+function pg_base_move_catalogue_pair($price, $fine, $rate, $code)
+{
+    if ((int) $fine !== 0) {
+        // The gate every file under includes/erp/ checks; the ERP bootstrap
+        // defines it the same way.
+        if (!defined('PG_ERP_ENTRY')) {
+            define('PG_ERP_ENTRY', true);
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/money.php');
+
+        $exact = erp_price_exact(array('price' => $price, 'price_fine' => $fine), 'price');
+
+        // A fine price the other column no longer agrees with is out of date.
+        if (strlen((string) substr((string) strrchr($exact, '.'), 1)) > 2) {
+            $step = pg_currency_minor_step($code);
+
+            if ($step > 1) {
+                $units = (int) round((int) $fine * (float) $rate / (10000 * $step)) * $step;
+
+                return array(($units === 0) ? (((int) $fine < 0) ? -$step : $step) : $units, 0);
+            }
+
+            $units = round((int) $fine * (float) $rate / 100);
+            $units = ($units == 0) ? (((int) $fine < 0) ? -1 : 1) : $units;
+
+            return array_values(erp_price_pair(erp_price_from_units($units, ERP_PRICE_DECIMALS)));
+        }
+    }
+
+    return array(((int) $price !== 0) ? pg_base_move_amount($price, $rate, $code) : 0, 0);
 }
 
 /**
@@ -256,8 +327,17 @@ function pg_base_move_catalogue_fits($table, array $row, array $move)
 {
     $about = pg_base_move_catalogue_tables()[$table];
 
-    if (pg_base_move_catalogue_too_large($table, array_intersect_key($row, array_flip($about['amounts'] ?? array())), $move['rate'])) {
+    $fine = $about['fine'] ?? array();
+
+    if (pg_base_move_catalogue_too_large($table, array_intersect_key($row, array_flip(array_diff($about['amounts'] ?? array(), $fine))), $move['rate'])) {
         return false;
+    }
+
+    // Millionths reach a signed BIGINT's end long before hundredths do.
+    foreach ($fine as $column) {
+        if (abs((float) ($row[$column] ?? 0)) * (float) $move['rate'] >= 9.0e18) {
+            return false;
+        }
     }
 
     if (!in_array('tiers', $about['text'] ?? array(), true) || (($rungs = pg_base_move_catalogue_rungs($row['text_value'])) === null)) {

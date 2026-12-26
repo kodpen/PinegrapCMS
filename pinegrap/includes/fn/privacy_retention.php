@@ -257,7 +257,7 @@ function pg_privacy_retention_run($seconds = 5)
 
 /* ---------------------------------------------------------------------------
    Retention rules for personal records: passive contacts, form submissions,
-   incomplete carts, orders, closed requests and site chats. Each is off
+   incomplete carts, orders, closed requests, site chats and customer conversations. Each is off
    until switched on; its first run is a dry run that waits for a person's
    yes. The pass removes or anonymises through pg_privacy_erase()'s entries
    and actions, never a list of its own, and skips a person something still
@@ -283,9 +283,12 @@ function pg_privacy_rules_catalogue()
         'forms'    => array('unit' => 'years', 'default' => 2, 'min' => 1, 'max' => 20, 'table' => 'forms', 'entries' => array('ws_wtable_added', 'ws_wtable_bin_added', 'record_revisions', 'record_imports', 'files', 'form_data', 'form_signatures', 'form_old_address', 'form_old_file', 'seo_record', 'application_reviews', 'application_entries', 'kept_forms', 'forms')),
         // The cart row stays: cart recovery counts open carts from orders.
         'carts'    => array('unit' => 'days', 'default' => 90, 'min' => 31, 'max' => 3650, 'table' => 'orders', 'entries' => array('ship_tos', 'orders')),
-        'orders'   => array('unit' => 'years', 'default' => null, 'min' => 1, 'max' => 30, 'table' => 'orders', 'entries' => array('ship_tos', 'order_returns', 'shipment_labels', 'orders')),
+        'orders'   => array('unit' => 'years', 'default' => null, 'min' => 1, 'max' => 30, 'table' => 'orders', 'entries' => array('ship_tos', 'order_returns', 'order_withdrawals', 'shipment_labels', 'orders')),
         // Site chats quiet for the period, with their messages and attachments.
         'chats'    => array('unit' => 'days', 'default' => 60, 'min' => 7, 'max' => 3650, 'table' => 'chat_conversations', 'entries' => array('files', 'chat_messages', 'chat_conversations')),
+        // The mailboxes' e-mail, SMS and WhatsApp conversations, from the last
+        // message; the kinds the rule takes are ticked on it.
+        'conversations' => array('unit' => 'years', 'default' => 2, 'min' => 1, 'max' => 20, 'table' => 'ws_mail_conversations', 'entries' => array('ws_mail_conversations')),
         // Answered and refused requests of the request box, from their closing.
         'requests' => array('unit' => 'years', 'default' => 3, 'min' => 1, 'max' => 20, 'table' => 'privacy_requests', 'entries' => array('privacy_requests')),
         // Volunteers who left, from their leaving: the profile with its
@@ -299,10 +302,11 @@ function pg_privacy_rules_catalogue()
         'tiktok_shop_orders' => array('unit' => 'days', 'default' => 30, 'min' => 1, 'max' => 30, 'table' => 'orders', 'entries' => array('ship_tos', 'order_returns', 'shipment_labels', 'orders'), 'needs' => array('marketplace' => 'tiktok_shop')),
     );
 
-    // The proofs of an order's lines go where its shipping labels go.
+    // The proofs of an order's lines and what its refunds were asked with go
+    // where its shipping labels go.
     foreach ($rules as $key => $rule) {
         if (in_array('shipment_labels', (array) $rule['entries'], true)) {
-            array_splice($rules[$key]['entries'], -1, 0, array('order_item_proofs'));
+            array_splice($rules[$key]['entries'], -1, 0, array('order_item_proofs', 'order_refund_attempts'));
         }
     }
 
@@ -395,7 +399,17 @@ function pg_privacy_rules_interval_limits()
 function pg_privacy_rules_never_entries()
 {
     return array('erp_audit_log', 'erp_accounts', 'erp_invoices', 'erp_quotes', 'erp_waybills', 'erp_cash_transactions', 'erp_cheques', 'erp_document_mails', 'order_documents',
-        'site_log', 'product_audit', 'import_reports', 'import_items', 'import_files', 'key_code_notes', 'erp_reconciliation_log', 'order_vat_ids', 'subscription_vat_checks', 'invoice_vat_notes', 'order_line_watchers', 'webhook_queue', 'public_addresses', 'erp_bank_ledger', 'erp_bank_cash');
+        'site_log', 'product_audit', 'import_reports', 'import_items', 'import_files', 'key_code_notes', 'erp_reconciliation_log', 'order_vat_ids', 'subscription_vat_checks', 'invoice_vat_notes', 'order_line_watchers', 'webhook_queue', 'ws_events_in_said', 'ws_scheduled_queue_said', 'ws_flow_runs_said', 'ws_assist_items', 'ws_assist_jobs', 'ws_ai_changes', 'public_addresses', 'erp_bank_ledger', 'erp_bank_cash');
+}
+
+/**
+ * The kinds the customer conversations rule is ticked for. Pure.
+ *
+ * @return string[]
+ */
+function pg_privacy_rule_conversation_kinds()
+{
+    return array('mail', 'sms', 'whatsapp');
 }
 
 /**
@@ -433,9 +447,9 @@ function pg_privacy_rule_cart_fields()
 
 /**
  * The names the Privacy centre and the audit trail show: each rule, each
- * skip and each refusal of a save.
+ * skip, each kind of conversation and each refusal of a save.
  *
- * @return array  rules, skips, errors (key => text)
+ * @return array  rules, skips, kept, bases, kinds, errors (key => text)
  */
 function pg_privacy_rules_labels()
 {
@@ -448,6 +462,7 @@ function pg_privacy_rules_labels()
             'carts'    => lang('Incomplete carts: personal fields, contact and account links'),
             'orders'   => lang('Orders: personal fields anonymised'),
             'chats'    => lang('Site chats: the conversation, its messages and attachments deleted'),
+            'conversations' => lang('Customer conversations: the messages, the customer\'s name and address or number, and the files deleted'),
             'requests' => lang('Closed privacy requests: the person and the texts anonymised'),
             'volunteers' => lang('Volunteers who left: the profile, documents, shifts and hours deleted'),
             'amazon_orders' => lang('Amazon orders: buyer data anonymised after delivery'),
@@ -465,15 +480,26 @@ function pg_privacy_rules_labels()
             'active'      => lang('Active within the period'),
         ),
         // What the marketplace order rules count each order from.
+        // What stays of the customer conversations a run deletes.
+        'kept' => array(
+            'tasks'   => lang('Tasks made from them, which keep the text they were made with'),
+            'answers' => lang('Assistant answers the team asked for, which may quote the customer'),
+        ),
         'bases' => array(
             'delivery'     => lang('Counted from delivery'),
             'shipping'     => lang('Counted from shipping, no delivery recorded'),
             'cancellation' => lang('Counted from cancellation'),
             'none'         => lang('No day record'),
         ),
+        'kinds' => array(
+            'mail'     => lang('E-mail'),
+            'sms'      => lang('SMS'),
+            'whatsapp' => lang('WhatsApp'),
+        ),
         'errors' => array(
             'period'   => lang('Enter a period within the bounds shown.'),
             'pages'    => lang('A form\'s period is outside the bounds.'),
+            'kinds'    => lang('Tick at least one of e-mail, SMS and WhatsApp.'),
             'interval' => lang(array('string' => 'Run the rules every {var:1} to {var:2} days.', 'vars' => array($interval['min'], $interval['max']))),
         ),
     );
@@ -484,8 +510,8 @@ function pg_privacy_rules_labels()
  * and unapproved by default. Pure.
  *
  * @param mixed $stored  the decoded settings text
- * @return array  key => on, period, approved_at, approved_by (forms: pages);
- *                interval
+ * @return array  key => on, period, approved_at, approved_by (forms: pages;
+ *                conversations: kinds); interval
  */
 function pg_privacy_rules_normalise($stored)
 {
@@ -514,12 +540,35 @@ function pg_privacy_rules_normalise($stored)
                 }
             }
         }
+
+        if ($key === 'conversations') {
+            $rules[$key]['kinds'] = _pg_privacy_rule_kinds_of($row['kinds'] ?? null);
+        }
     }
 
     $interval = isset($stored['interval']) ? (int) $stored['interval'] : $limits['default'];
     $rules['interval'] = max($limits['min'], min($limits['max'], $interval));
 
     return $rules;
+}
+
+/**
+ * The ticked kinds of a stored or posted value, in their own order. Pure.
+ *
+ * @param mixed $kinds  a list of kinds, or kind => 1
+ * @return string[]
+ */
+function _pg_privacy_rule_kinds_of($kinds)
+{
+    $ticked = array();
+
+    foreach (is_array($kinds) ? $kinds : array() as $name => $value) {
+        $ticked[] = is_int($name) ? $value : (empty($value) ? '' : $name);
+    }
+
+    return array_values(array_filter(pg_privacy_rule_conversation_kinds(), function ($kind) use ($ticked) {
+        return in_array($kind, $ticked, true);
+    }));
 }
 
 /**
@@ -549,11 +598,13 @@ function _pg_privacy_rules_number($input, $min, $max, $empty)
 /**
  * The rules as posted, checked against the stored ones. A rule switched on,
  * switched off or given another period (or, for forms, other per-form
- * periods) loses its yes: its next run is a dry run again. Pure.
+ * periods; for conversations, other ticks) loses its yes: its next run is a
+ * dry run again. Pure.
  *
- * @param array $input    key => on, period (forms: pages => page id => years); interval
+ * @param array $input    key => on, period (forms: pages => page id => years;
+ *                        conversations: kinds => kind => 1); interval
  * @param array $current  pg_privacy_rules_normalise()
- * @return array  rules, errors (key => period | pages | interval)
+ * @return array  rules, errors (key => period | pages | kinds | interval)
  */
 function pg_privacy_rules_from_input(array $input, array $current)
 {
@@ -607,6 +658,18 @@ function pg_privacy_rules_from_input(array $input, array $current)
             ksort($pages);
             $changed = $changed || ($pages !== $current[$key]['pages']);
             $rules[$key]['pages'] = $pages;
+        }
+
+        if ($key === 'conversations') {
+            $kinds = _pg_privacy_rule_kinds_of($in['kinds'] ?? null);
+
+            if ($on && !$kinds) {
+                $errors[$key] = 'kinds';
+                continue;
+            }
+
+            $changed = $changed || ($kinds !== $current[$key]['kinds']);
+            $rules[$key]['kinds'] = $kinds;
         }
 
         $rules[$key]['on'] = $on;
@@ -691,6 +754,7 @@ function pg_privacy_rules_audit_view(array $rules)
     }
 
     $view['forms_pages'] = json_encode($rules['forms']['pages']);
+    $view['conversations_kinds'] = json_encode($rules['conversations']['kinds']);
 
     return $view;
 }
@@ -824,13 +888,16 @@ function pg_privacy_rule_pending_where(array $fields)
  * carts: incomplete orders untouched for the period, still personal.
  * chats: site chats with no message since the period (team chats of the
  *   panel are never reached).
+ * conversations: customer conversations of the ticked kinds with no message
+ *   since the period (pg_privacy_mail_conversations_where()).
  * orders: placed before the period, still personal.
  * volunteers: profiles left before the period.
  *
  * @param string $key
  * @param array  $rule  one rule of pg_privacy_rules_normalise()
  * @param int    $now
- * @param array  $has   pending (pg_privacy_rule_pending_where() of the field set, for carts and orders)
+ * @param array  $has   pending (pg_privacy_rule_pending_where() of the field set, for carts and orders);
+ *                      pg_privacy_mail_conversations_has() for conversations
  * @return string  '' when the rule reaches nothing
  */
 function pg_privacy_rule_candidate_where($key, array $rule, $now, array $has)
@@ -853,6 +920,12 @@ function pg_privacy_rule_candidate_where($key, array $rule, $now, array $has)
     // A deleted chat is gone, so nothing is picked twice.
     if ($key === 'chats') {
         return "(channel = 'site') AND (GREATEST(last_message_at, created_at) < " . $at . ")";
+    }
+
+    if ($key === 'conversations') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_mail_conversations.php');
+
+        return pg_privacy_mail_conversations_where(isset($rule['kinds']) ? (array) $rule['kinds'] : array(), $cutoff, $has);
     }
 
     if ($key === 'forms') {
@@ -1133,18 +1206,22 @@ function pg_privacy_rules_night($now)
 /**
  * Empty counts of a run. Pure.
  *
- * @return array  checked, changed, skipped, deleted, anonymised
+ * @return array  checked, changed, skipped, deleted, anonymised, failed
+ *                (entry => the rows of the rule whose section did not run
+ *                to its end)
  */
 function pg_privacy_rule_counts()
 {
-    return array('checked' => 0, 'changed' => 0, 'skipped' => array(), 'deleted' => array(), 'anonymised' => array());
+    return array('checked' => 0, 'changed' => 0, 'skipped' => array(), 'deleted' => array(), 'anonymised' => array(), 'failed' => array());
 }
 
 /**
  * Counts with one row's outcome added. Pure.
  *
  * @param array $counts
- * @param array $one  skip (reason or ''), tables (pg_privacy_erase_run())
+ * @param array $one  skip (reason or ''), tables (pg_privacy_erase_run()),
+ *                    failed (entries);
+ *                    a customer conversation's kind, counted under kinds
  * @return array
  */
 function pg_privacy_rule_counts_add(array $counts, array $one)
@@ -1159,9 +1236,17 @@ function pg_privacy_rule_counts_add(array $counts, array $one)
 
     $counts['changed'] += $one['tables'] ? 1 : 0;
 
+    if ($one['tables'] && !empty($one['kind'])) {
+        $counts['kinds'][$one['kind']] = (isset($counts['kinds'][$one['kind']]) ? $counts['kinds'][$one['kind']] : 0) + 1;
+    }
+
     foreach ($one['tables'] as $entry => $done) {
         $side = ($done['action'] === 'delete') ? 'deleted' : 'anonymised';
         $counts[$side][$entry] = (isset($counts[$side][$entry]) ? $counts[$side][$entry] : 0) + (int) $done['rows'];
+    }
+
+    foreach ((array) ($one['failed'] ?? array()) as $entry) {
+        $counts['failed'][$entry] = (isset($counts['failed'][$entry]) ? $counts['failed'][$entry] : 0) + 1;
     }
 
     return $counts;
@@ -1169,7 +1254,7 @@ function pg_privacy_rule_counts_add(array $counts, array $one)
 
 /**
  * The after side of a run's audit line: the rule, its period and the
- * counts; no person. Pure.
+ * counts; no person. With sections that failed also which. Pure.
  *
  * @param string $key
  * @param array  $rule
@@ -1189,7 +1274,8 @@ function pg_privacy_rule_audit_entry($key, array $rule, array $counts)
         'skipped'    => $counts['skipped'],
         'deleted'    => $counts['deleted'],
         'anonymised' => $counts['anonymised'],
-    );
+    ) + (!empty($counts['failed']) ? array('failed' => $counts['failed']) : array())
+        + (!empty($counts['kinds']) ? array('kinds' => $counts['kinds']) : array());
 }
 
 /**
@@ -1241,6 +1327,11 @@ function _pg_privacy_rule_where($key, array $rule, $now)
 
     if ($key === 'requests') {
         $has = array('pending' => pg_privacy_rule_pending_where(pg_privacy_erase_tables()['privacy_requests']['fields']));
+    }
+
+    if ($key === 'conversations') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_mail_conversations.php');
+        $has = pg_privacy_mail_conversations_has();
     }
 
     return pg_privacy_rule_candidate_where($key, $rule, $now, $has);
@@ -1410,8 +1501,9 @@ function _pg_privacy_rule_active(array $found, array $scope, $cutoff)
             _pg_privacy_export_in('contact_id', $scope['contact_ids']),
         ));
 
-        // The refusal an erasure left for the address is nothing they did since.
-        $checks[] = array('consent_log', 'created_at', ($answered === '') ? '' : "(" . $answered . ") AND (source <> 'erasure')");
+        // The refusal an erasure left for the address is nothing they did
+        // since, nor is the line of the upgrade.
+        $checks[] = array('consent_log', 'created_at', ($answered === '') ? '' : "(" . $answered . ") AND (source NOT IN ('erasure', 'upgrade'))");
     }
 
     foreach ($checks as $check) {
@@ -1441,7 +1533,7 @@ function _pg_privacy_rule_scope(array $lists)
 {
     $scope = array();
 
-    foreach (array('user_ids', 'contact_ids', 'emails', 'actors', 'tokens', 'phones', 'order_ids', 'form_ids', 'gone_form_ids', 'kept_form_ids', 'account_ids', 'conversation_ids', 'file_ids', 'return_ids', 'audit_ids', 'cell_ids', 'revision_form_ids', 'wtable_row_ids', 'wtable_bin_ids', 'wtable_added_ids', 'wtable_bin_added_ids', 'wtable_form_rows', 'request_ids', 'volunteer_ids', 'application_entry_ids') as $key) {
+    foreach (array('user_ids', 'contact_ids', 'emails', 'actors', 'tokens', 'phones', 'order_ids', 'form_ids', 'gone_form_ids', 'kept_form_ids', 'account_ids', 'conversation_ids', 'file_ids', 'return_ids', 'audit_ids', 'cell_ids', 'revision_form_ids', 'wtable_row_ids', 'wtable_bin_ids', 'wtable_added_ids', 'wtable_bin_added_ids', 'wtable_form_rows', 'request_ids', 'volunteer_ids', 'application_entry_ids', 'mail_conversation_ids') as $key) {
         $scope[$key] = isset($lists[$key]) ? (($key === 'wtable_form_rows') ? $lists[$key] : array_values($lists[$key])) : array();
     }
 
@@ -1457,12 +1549,18 @@ function _pg_privacy_rule_scope(array $lists)
  * @param int    $cutoff
  * @param int    $now
  * @param bool   $apply
+ * @param stdClass|null $work  pg_privacy_erase_work(): what failed, and the
+ *                             rows of this row's sections an earlier pass
+ *                             has counted
  * @return array  skip (reason or ''), tables (pg_privacy_erase_run()), and
  *                wtables (pg_privacy_wtable_form_tables()) of a rule that
  *                deletes form submissions
  */
-function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply)
+function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply, $work = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+
+    $work = ($work !== null) ? $work : pg_privacy_erase_work();
     $id = (int) $id;
     $input = array();
     $lists = array();
@@ -1472,13 +1570,22 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply)
     if ($key === 'chats') {
         $files = pg_schema_has('chat_messages', 'attachment_file_id') ? db_values("SELECT attachment_file_id FROM chat_messages WHERE (attachment_file_id > 0) AND (conversation_id = '" . $id . "')") : array();
 
-        return array('skip' => '', 'tables' => pg_privacy_erase_run(_pg_privacy_rule_scope(array('conversation_ids' => array($id), 'file_ids' => _pg_privacy_export_ids($files))), $apply, pg_privacy_rule_entries($key)));
+        return array('skip' => '', 'tables' => pg_privacy_erase_run(_pg_privacy_rule_scope(array('conversation_ids' => array($id), 'file_ids' => _pg_privacy_export_ids($files))) + array('work' => $work), $apply, pg_privacy_rule_entries($key)));
+    }
+
+    // An old customer conversation goes by itself; the person, their orders
+    // and what the team wrote under the card stay.
+    if ($key === 'conversations') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_mail_conversations.php');
+        $kind = pg_privacy_mail_conversation_kind($id);
+
+        return array('skip' => '', 'kind' => $kind, 'tables' => pg_privacy_erase_run(_pg_privacy_rule_scope(array('mail_conversation_ids' => array($id))) + array('work' => $work), $apply, pg_privacy_rule_entries($key)));
     }
 
     // A closed request is the record of an answer, not a person's: nothing
     // holds it back, and only the request itself is anonymised.
     if ($key === 'requests') {
-        return array('skip' => '', 'tables' => pg_privacy_erase_run(_pg_privacy_rule_scope(array('request_ids' => array($id))), $apply, pg_privacy_rule_entries($key)));
+        return array('skip' => '', 'tables' => pg_privacy_erase_run(_pg_privacy_rule_scope(array('request_ids' => array($id))) + array('work' => $work), $apply, pg_privacy_rule_entries($key)));
     }
 
     // A volunteer who left long ago goes with their own rows only; the
@@ -1486,13 +1593,13 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply)
     if ($key === 'volunteers') {
         $files = pg_schema_has('volunteer_documents', 'file_id') ? db_values("SELECT file_id FROM volunteer_documents WHERE (file_id > 0) AND (volunteer_id = '" . $id . "')") : array();
 
-        return array('skip' => '', 'tables' => pg_privacy_erase_run(_pg_privacy_rule_scope(array('volunteer_ids' => array($id), 'file_ids' => _pg_privacy_export_ids($files))), $apply, pg_privacy_rule_entries($key)));
+        return array('skip' => '', 'tables' => pg_privacy_erase_run(_pg_privacy_rule_scope(array('volunteer_ids' => array($id), 'file_ids' => _pg_privacy_export_ids($files))) + array('work' => $work), $apply, pg_privacy_rule_entries($key)));
     }
 
     // A TikTok Shop order is held back and anonymised as an Amazon one: the
     // same entries, only its own return or refund holds it.
     if ($key === 'tiktok_shop_orders') {
-        return pg_privacy_rule_one('amazon_orders', $id, $cutoff, $now, $apply);
+        return pg_privacy_rule_one('amazon_orders', $id, $cutoff, $now, $apply, $work);
     }
 
     // An Amazon order owes the shop nothing once delivered (Amazon took the
@@ -1521,7 +1628,7 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply)
             return array('skip' => $skip, 'tables' => array());
         }
 
-        return array('skip' => '', 'tables' => pg_privacy_erase_run(_pg_privacy_rule_scope(array('order_ids' => array($id), 'return_ids' => $returns)), $apply, pg_privacy_rule_entries($key)));
+        return array('skip' => '', 'tables' => pg_privacy_erase_run(_pg_privacy_rule_scope(array('order_ids' => array($id), 'return_ids' => $returns)) + array('work' => $work), $apply, pg_privacy_rule_entries($key)));
     }
 
     if ($key === 'contacts') {
@@ -1584,10 +1691,11 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply)
     }
 
     $scope = ($key === 'contacts') ? $person : _pg_privacy_rule_scope($lists);
+    $scope['work'] = $work;
     $tables = pg_privacy_erase_run($scope, $apply, pg_privacy_rule_entries($key));
 
     // Nobody was asked whose the records of a shared address or number are.
-    if ($apply && ($key === 'contacts')) {
+    if ($apply && ($key === 'contacts') && $work->whole) {
         pg_contact_left_behind($found['contacts']);
     }
 
@@ -1636,6 +1744,29 @@ function pg_privacy_rule_wtables_line(array $deleted)
 }
 
 /**
+ * The Site Log line of a rule whose sections did not all run to their end:
+ * the sections by name and how many records of the rule wait for the next
+ * pass, nobody named. Pure but for lang().
+ *
+ * @param string $key     the rule
+ * @param array  $failed  entry => rows
+ * @param int    $rows    the records left
+ * @return string
+ */
+function pg_privacy_rule_failed_line($key, array $failed, $rows)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+
+    $labels = pg_privacy_erase_labels();
+
+    return lang(array('string' => 'general job left {var:1} records past their period unfinished (retention rule: {var:2}); the next pass goes on with them. Sections that could not be erased: {var:3}', 'vars' => array(
+        pg_format_number((int) $rows, 0),
+        (string) ($labels[pg_privacy_rules_catalogue()[$key]['table'] ?? ''] ?? $key),
+        pg_privacy_erase_section_names(array_keys($failed)),
+    )));
+}
+
+/**
  * A rule's dry run: how many rows it looks at, and for the first of them
  * what it would do and who it would skip, with a few ids to look at.
  * Nothing is written.
@@ -1643,12 +1774,17 @@ function pg_privacy_rule_wtables_line(array $deleted)
  * @param string   $key
  * @param array    $rule  null for the stored rule
  * @param int|null $now
- * @return array  total, counts (pg_privacy_rule_counts()), sample (ids);
+ * @return array  total, counts (pg_privacy_rule_counts()), sample (ids),
+ *                cannot (the entries that cannot run now);
  *                the marketplace order rules also bases
- *                (pg_privacy_rule_amazon_bases())
+ *                (pg_privacy_rule_amazon_bases()), the conversations rule
+ *                its rows by ticked kind there and, under kept, what
+ *                stays of them (pg_privacy_mail_conversations_kept())
  */
 function pg_privacy_rule_dry_run($key, $rule = null, $now = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+
     $now = ($now === null) ? time() : (int) $now;
     $limits = pg_privacy_rules_interval_limits();
     $rule = is_array($rule) ? $rule : (pg_privacy_rules()[$key] ?? array('period' => null));
@@ -1671,8 +1807,16 @@ function pg_privacy_rule_dry_run($key, $rule = null, $now = null)
         $result['bases'] = pg_privacy_rule_amazon_bases($rule, $now, 'tiktok_shop');
     }
 
+    if ($key === 'conversations') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_mail_conversations.php');
+        $result['bases'] = pg_privacy_mail_conversation_counts($where, $rule['kinds']);
+        $result['kept'] = pg_privacy_mail_conversations_kept($where);
+    }
+
+    $work = pg_privacy_erase_work();
+
     foreach (db_values("SELECT id FROM `" . $table . "` WHERE " . $where . " ORDER BY id LIMIT " . (int) $limits['check']) as $id) {
-        $one = pg_privacy_rule_one($key, $id, $cutoff, $now, false);
+        $one = pg_privacy_rule_one($key, $id, $cutoff, $now, false, $work);
         $result['counts'] = pg_privacy_rule_counts_add($result['counts'], $one);
 
         if (($one['skip'] === '') && $one['tables'] && (count($result['sample']) < $limits['sample'])) {
@@ -1680,14 +1824,20 @@ function pg_privacy_rule_dry_run($key, $rule = null, $now = null)
         }
     }
 
+    // The sections that cannot run now: each would leave the records it
+    // stands in to the next pass.
+    $result['cannot'] = $work->cannot;
+
     return $result;
 }
 
 /**
  * The rules pass's state (config_text privacy_rules_state): per rule the last
- * pass, and of a pass under way its start, the last id done and its counts.
+ * pass, and of a pass under way its start, the last id done and its counts;
+ * left: the rows whose sections did not all succeed, with what is counted.
  *
- * @return array  key => last_run_at, started_at, cursor, counts
+ * @return array  key => last_run_at, started_at, cursor, counts, left (id =>
+ *                entry => rows)
  */
 function pg_privacy_rules_state()
 {
@@ -1701,6 +1851,7 @@ function pg_privacy_rules_state()
             'started_at'  => (int) ($row['started_at'] ?? 0),
             'cursor'      => (int) ($row['cursor'] ?? 0),
             'counts'      => (isset($row['counts']) && is_array($row['counts'])) ? array_merge(pg_privacy_rule_counts(), $row['counts']) : pg_privacy_rule_counts(),
+            'left'        => (isset($row['left']) && is_array($row['left'])) ? $row['left'] : array(),
         );
     }
 
@@ -1737,7 +1888,10 @@ function pg_privacy_rules_due($now = null)
  * The nightly rules pass: each rule due goes through its rows in slices,
  * from the last id done, within the time budget; a pass that reaches its
  * end writes its audit line (pg_privacy_rule_audit_entry()) and the time.
- * The Data table rows this call deleted get one Site Log line.
+ * The Data table rows this call deleted get one Site Log line, so do a
+ * finished run's customer conversations, by kind, and a rule whose sections
+ * did not all succeed; its rows stay candidates, as the section that finds
+ * them runs last, and the next pass goes on with them.
  * A rule switched off or waiting for a new yes drops a pass under way.
  *
  * @param int      $seconds
@@ -1746,6 +1900,8 @@ function pg_privacy_rules_due($now = null)
  */
 function pg_privacy_rules_run($seconds = 5, $now = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+
     $now = ($now === null) ? time() : (int) $now;
     $deadline = microtime(true) + max(1, (int) $seconds);
     $limits = pg_privacy_rules_interval_limits();
@@ -1774,12 +1930,13 @@ function pg_privacy_rules_run($seconds = 5, $now = null)
         }
 
         if (!$st['started_at']) {
-            $st = array('last_run_at' => $st['last_run_at'], 'started_at' => $now, 'cursor' => 0, 'counts' => pg_privacy_rule_counts());
+            $st = array('last_run_at' => $st['last_run_at'], 'started_at' => $now, 'cursor' => 0, 'counts' => pg_privacy_rule_counts(), 'left' => $st['left']);
         }
 
         $where = _pg_privacy_rule_where($key, $rule, $now);
         $cutoff = pg_privacy_rule_cutoff($key, $rule['period'], $now);
         $done[$key] = pg_privacy_rule_counts();
+        $unfinished = 0;
         $through = ($where === '');
 
         while (!$through && (microtime(true) < $deadline)) {
@@ -1792,7 +1949,20 @@ function pg_privacy_rules_run($seconds = 5, $now = null)
                     break;
                 }
 
-                $one = pg_privacy_rule_one($key, $id, $cutoff, $now, true);
+                $work = pg_privacy_erase_work(array('done' => (array) ($st['left'][(int) $id] ?? array())));
+                $one = pg_privacy_rule_one($key, $id, $cutoff, $now, true, $work) + array('failed' => $work->failed);
+
+                // Held back since: what is counted stays known.
+                if ($one['skip'] === '') {
+                    unset($st['left'][(int) $id]);
+                }
+
+                // The first hundred are kept: beyond them a row counts again.
+                if ($work->failed && (count($st['left']) < 100)) {
+                    $st['left'][(int) $id] = $work->done;
+                }
+
+                $unfinished += $work->failed ? 1 : 0;
                 $st['counts'] = pg_privacy_rule_counts_add($st['counts'], $one);
                 $done[$key] = pg_privacy_rule_counts_add($done[$key], $one);
                 $wtables = pg_privacy_rule_wtables_add($wtables, isset($one['wtables']) ? $one['wtables'] : array());
@@ -1802,7 +1972,17 @@ function pg_privacy_rules_run($seconds = 5, $now = null)
 
         if ($through) {
             pg_audit('run', 'privacy_rule', 0, array(), pg_privacy_rule_audit_entry($key, $rule, $st['counts']), $key);
-            $st = array('last_run_at' => $now, 'started_at' => 0, 'cursor' => 0, 'counts' => pg_privacy_rule_counts());
+
+            if (!empty($st['counts']['kinds'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_mail_conversations.php');
+                log_activity(pg_privacy_mail_conversations_log_line($st['counts']['kinds'], pg_privacy_rules_labels()['kinds']), 'UNKNOWN');
+            }
+
+            $st = array('last_run_at' => $now, 'started_at' => 0, 'cursor' => 0, 'counts' => pg_privacy_rule_counts(), 'left' => $st['left']);
+        }
+
+        if ($unfinished) {
+            log_activity(pg_privacy_rule_failed_line($key, $done[$key]['failed'], $unfinished), 'UNKNOWN');
         }
 
         $state[$key] = $st;
@@ -1816,80 +1996,4 @@ function pg_privacy_rules_run($seconds = 5, $now = null)
     }
 
     return $done;
-}
-
-/* ---------------------------------------------------------------------------
-   The overview: every period set outside Visitors and privacy
-   --------------------------------------------------------------------------- */
-
-/**
- * The periods Site Settings › Visitors and privacy › How long we keep data
- * shows under its own fields, in the screen's order: each its name, its
- * value today and the card that changes it (category and card of the
- * settings, or the Privacy centre's address); a fixed period has none. Pure
- * but for lang().
- *
- * @param array $facts audit_years (int, null: no column yet), consent_years,
- *                     waf_days, waf_rows, api_days, booking_days (int, null:
- *                     no bookings), rules (pg_privacy_rules_normalise())
- * @return array list of key, name, line, icon, tone, category, card, url
- */
-function pg_privacy_retention_overview(array $facts)
-{
-    $kept = function ($number, $unit) {
-        $number = (int) $number;
-
-        return lang(array('string' => ($unit === 'years') ? 'Kept {var:1} year{suffix:1}' : 'Kept {var:1} day{suffix:1}', 'vars' => $number, 'suffix' => array(($number === 1) ? '' : 's')));
-    };
-    $row = function ($key, $name, $line, $icon, $tone, $category = '', $card = '', $url = '') {
-        return array('key' => $key, 'name' => $name, 'line' => $line, 'icon' => $icon, 'tone' => $tone, 'category' => $category, 'card' => $card, 'url' => $url);
-    };
-    $rows = array();
-
-    if (isset($facts['audit_years'])) {
-        $years = (int) $facts['audit_years'];
-        $rows[] = $row('audit', lang('Audit trail lines'), ($years > 0) ? $kept($years, 'years') : lang('Kept until deleted'), 'bi-journal-text', 'pg-tone-blue', 'security', 'pgset-audit');
-    }
-
-    // A fixed period has no Change: its line says why.
-    $consent = (int) ($facts['consent_years'] ?? 0);
-    $rows[] = $row('consent', lang('Consent history'), lang(array('string' => 'Kept {var:1} year{suffix:1}, the answer in force always: a fixed period, as proof of consent', 'vars' => $consent, 'suffix' => array(($consent === 1) ? '' : 's'))), 'bi-check2-square', 'pg-tone-teal');
-
-    $waf = (int) ($facts['waf_days'] ?? 0);
-    $rows[] = $row('waf', lang('Firewall log'), lang(array('string' => 'Kept {var:1} day{suffix:1}, at most {var:2} rows', 'vars' => array($waf, pg_format_number((int) ($facts['waf_rows'] ?? 0), 0)), 'suffix' => array(($waf === 1) ? '' : 's'))), 'bi-shield-check', 'pg-tone-rose', 'firewall', 'pgset-waf-logs');
-    $rows[] = $row('api', lang('API log'), $kept($facts['api_days'] ?? 0, 'days'), 'bi-plug', 'pg-tone-violet', 'api', 'pgset-api-storage');
-
-    if (isset($facts['booking_days'])) {
-        $days = (int) $facts['booking_days'];
-        $rows[] = $row('bookings', lang('Cancelled bookings'), lang(array('string' => 'Kept {var:1} day{suffix:1} after their last change: a fixed period, the agenda keeps the rest', 'vars' => $days, 'suffix' => array(($days === 1) ? '' : 's'))), 'bi-calendar-x', 'pg-tone-amber');
-    }
-
-    // The Privacy centre's rules: a rule runs only while on, with a period
-    // and the yes after its dry run.
-    $catalogue = pg_privacy_rules_catalogue();
-    $rules = (isset($facts['rules']) && is_array($facts['rules'])) ? $facts['rules'] : pg_privacy_rules_normalise(array());
-    $names = array(
-        'chats'    => array(lang('Site chats'), 'bi-chat-dots'),
-        'contacts' => array(lang('Passive contacts'), 'bi-person-dash'),
-        'forms'    => array(lang('Form submissions'), 'bi-ui-checks'),
-        'carts'    => array(lang('Incomplete carts'), 'bi-cart-x'),
-        'orders'   => array(lang('Orders'), 'bi-bag'),
-        'requests' => array(lang('Closed requests'), 'bi-envelope-check'),
-    );
-
-    foreach ($names as $key => $face) {
-        $rule = isset($rules[$key]) ? $rules[$key] : array();
-
-        if (empty($rule['on']) || !isset($rule['period'])) {
-            $line = lang('Off: kept until deleted');
-        } elseif (empty($rule['approved_at'])) {
-            $line = lang('On, waiting for a dry run and your yes: kept until deleted');
-        } else {
-            $line = $kept($rule['period'], $catalogue[$key]['unit']);
-        }
-
-        $rows[] = $row($key, $face[0], $line, $face[1], 'pg-tone-gray', '', '', 'privacy_centre.php?view=rules#privacy-rules');
-    }
-
-    return $rows;
 }

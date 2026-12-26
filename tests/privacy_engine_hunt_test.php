@@ -102,9 +102,10 @@ function test_privacy_erase_account_takes_what_a_deleted_account_takes()
 		'pg_data_site_forget_user'   => 'ws_wtable_site_people',
 		'pg_credit_forget_user'      => 'store_credit',
 		'pg_course_forget_user'      => 'course_progress',
+		'pg_privacy_own_notes_erase' => 'ws_notes',
 	);
 
-	preg_match_all('/\b(\w*(?:_forget|_forget_user|_revoke_user|_mfa_reset|_user_deleted|_close_queries))\(/', $delete, $calls);
+	preg_match_all('/\b(\w*(?:_forget|_forget_user|_revoke_user|_mfa_reset|_user_deleted|_doors_close|_own_notes_erase))\(/', $delete, $calls);
 	pg_assert_true(count(array_unique($calls[1])) >= 12, 'the calls are read');
 
 	foreach (array_unique($calls[1]) as $call) {
@@ -195,7 +196,7 @@ function test_privacy_document_mails_lose_the_person()
 	$tables = pg_privacy_erase_tables();
 
 	pg_assert_same(
-		array('find' => array('id' => 'document_mail_ids'), 'action' => 'anonymise', 'fields' => array('to_address' => '{token}', 'message' => '')),
+		array('last' => 1, 'find' => array('id' => 'document_mail_ids'), 'action' => 'anonymise', 'fields' => array('to_address' => '{token}', 'message' => '')),
 		$tables['erp_document_mails'] ?? null,
 		'the entry'
 	);

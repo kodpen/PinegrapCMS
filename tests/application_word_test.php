@@ -96,3 +96,20 @@ function test_application_word_in_each_language()
 
 	pg_assert_same(null, lang(array('string' => 'Application (to a programme)', 'language' => 'en', 'if_known' => true)), 'English falls back to the plain word');
 }
+
+// A review that was begun is not the word of a starting date.
+function test_application_word_started_review()
+{
+	$key = "(lang(array('string' => 'Started (a review)', 'if_known' => true)) ?? lang('Started'))";
+
+	foreach (array('/includes/fn/application_my_reviews.php', '/includes/fn/application_report.php', '/edit_application_program.php') as $file) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . $file);
+
+		pg_assert_same(1, substr_count($source, $key), $file);
+		pg_assert_same(1, substr_count($source, "lang('Started')"), $file . ': nowhere by itself');
+	}
+
+	foreach (array('tr' => 'Başlandı', 'de' => 'Begonnen', 'es' => 'Empezada', 'fr' => 'Commencée') as $language => $word) {
+		pg_assert_same($word, lang(array('string' => 'Started (a review)', 'language' => $language)), $language);
+	}
+}

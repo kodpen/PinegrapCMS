@@ -25,13 +25,15 @@ if (!defined('PG_TEST_RUNNER')) {
 function workspace_task_bin_census_allowed()
 {
 	return array(
+		'includes/erp/hours_list.php::erp_hours_list_may_read'           => 'an invoice bills the hours of a binned task too, and only the people of its channel may read them',
+		'includes/fn/privacy_ws_records.php::_pg_privacy_ws_notes_or_board' => 'an erasure asks whether a board has a card, and a binned one still holds its words and may be restored',
 		'includes/fn/ws_task_bin.php::ws_task_binned'                    => 'reads the bin itself: restore and the purge',
 		'includes/fn/ws_task_bin.php::ws_task_bin_purge'                 => 'the sweep reads the binned tasks whose days are over',
 		'includes/fn/ws_task_bin.php::ws_task_bin_list'                  => 'the "Deleted tasks" view reads the bin itself',
 		'includes/fn/ws_task_bin.php::ws_task_bin_mine_sql'              => 'which channels have a task in the bin, for the reads of the bin',
 		'includes/fn/ws_task_bin.php::ws_task_bin_count'                 => 'the count on "Deleted tasks" counts the bin itself',
+		'includes/fn/privacy_mail_conversations.php::pg_privacy_mail_conversations_kept' => 'the dry run counts the tasks that stay when a conversation goes, and a binned one stays too',
 		'includes/workspace/api_task_bin.php::ws_api_tasks_binned_list'  => 'GET /workspace/tasks?deleted=1 lists the bin itself',
-		'includes/workspace/api_resources.php::ws_api_tasks_known'       => 'the field values of tasks a list has read already, the list of the bin among them',
 		'includes/workspace/claude.php::ws_claude_draft_orphan_task'     => 'finds the task a stuck draft already made, binned or not, so it is never made twice',
 		'includes/workspace/flow_runs.php::ws_flow_step_task_find'       => 'a retried flow step finds the task it made, binned or not, so it is never made twice',
 		'includes/workspace/guests.php::ws_guest_check'                  => 'a checklist made into a task stays the task\'s while it is in the bin, so a restore finds it as it was',

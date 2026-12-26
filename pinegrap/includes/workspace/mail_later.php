@@ -368,10 +368,11 @@ function ws_mail_later_hold($item, $channel)
  */
 function ws_mail_held_describe($row, $base)
 {
-    $item = ((int) $row['message_id'] > 0)
+    $item = ((int) $row['message_id'] > 0) ? ws_row_ahead('mail_held', $row['message_id']) : null;
+    $item = ($item === false)
         ? db_item("SELECT i.subject, i.box_id FROM ws_messages m INNER JOIN ws_mail_items i ON i.id = m.sender_id
             WHERE m.id = '" . (int) $row['message_id'] . "' AND m.sender_kind = 'mail' LIMIT 1")
-        : null;
+        : $item;
     $box = is_array($item) ? ws_mail_box((int) $item['box_id']) : null;
     $subject = (is_array($item) && (trim((string) $item['subject']) !== '')) ? (string) $item['subject'] : lang('(no subject)');
 

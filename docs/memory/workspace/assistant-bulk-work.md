@@ -4,7 +4,7 @@ description: Work given out or changed as one bulk card (AA5): task and plan_ite
 ---
 
 ## What is one card of work?
-- A bulk change of the kinds `task` and `plan_item`, in `includes/workspace/bulk_work.php` (`ws_bulk_work_is()`), called from `bulk.php`: `action` `create` with `rows`, or `update` of many. At most 200 rows (`WS_BULK_CREATE_MAX`), all kept on the card.
+- A bulk change of the kinds `task` and `plan_item`, in `includes/workspace/bulk_work.php` (`ws_bulk_work_is()`), called from `bulk.php`: `action` `create` with `rows`, or `update` of many. At most 200 rows (`WS_BULK_CREATE_MAX`), all kept on the card. One row alone is refused to an assistant (`assistant-one-job-one-card.md`).
 - Pinegrap AI: `propose_bulk_change` (in the tool groups `change` and `task`). Claude and applications: `workspace.changes.propose` with `action` `bulk`, in a person's own talk too. A week's plan or a team's work is one card.
 
 ## Who checks and writes a row?
@@ -28,7 +28,7 @@ description: Work given out or changed as one bulk card (AA5): task and plan_ite
 - Whoever applied it, for 7 days (`ws_agent_undo_open()`): the rows written, the last first, by `snapshot.undo`. One changed since in a part the card wrote stays and is counted. A leave applies the card when each row could be applied by it (`ws_bulk_work_leave_may()`).
 
 ## Who reads it?
-- The person who asked sees every row; another reader the first five, and of them those `ws_change_sees()` gives. The decision names counts and picked values, never words a person wrote.
+- The person who asked sees the rows `ws_change_sees()` gives them, a new one always (`workspace-change-asker.md`); another reader the first five, and of them those it gives. The decision names counts and picked values, never words a person wrote.
 
 ## Where is it tested?
 - `tests/workspace_bulk_work_test.php`. PR #20007.

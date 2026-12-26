@@ -1429,8 +1429,8 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
             $default_value = $contact[$field['contact_field']];
             // The SMS question has no contacts column: it starts from the
             // person's last answer in the consent log.
-        } else if (($editable == false) && ($form_type == 'custom') && ($field['contact_field'] != '')
-            && !pg_cf_contact_column($field['contact_field']) && (($sms_start_value = pg_cf_sms_start_value($contact)) !== '')) {
+        } else if (($editable == false) && ($form_type == 'custom')
+            && pg_cf_contact_sms($field['contact_field']) && (($sms_start_value = pg_cf_sms_start_value($contact)) !== '')) {
             $default_value = $sms_start_value;
             // Otherwise, if field is set to use folder name for default value, then use it.
         } else if ($field['use_folder_name_for_default_value'] == 1) {
@@ -4190,6 +4190,10 @@ function get_items_user_can_edit($item_type, $user_id)
             $sql_table = 'users_contact_groups_xref';
             $sql_columns = 'contact_group_id';
             break;
+        case 'calendars':
+            $sql_table = 'users_calendars_xref';
+            $sql_columns = 'calendar_id';
+            break;
         case 'menus':
             $sql_table = 'users_menus_xref';
             $sql_columns = 'menu_id';
@@ -4525,6 +4529,8 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
         $reference_values = array();
         // Field id => how its answer is stored, 'html' for a rich text.
         $data_types = array();
+        // Field id => the stored answers of a field with options.
+        $choices = array();
         // loop through all field data
         foreach ($fields as $field) {
             // if there is more than one value, get all values
@@ -4564,6 +4570,9 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
             }
             $submitted_form['field_' . $field['form_field_id']] = $data;
             $data_types[(int) $field['form_field_id']] = (string) ($field['data_type'] ?? '');
+            if (pg_cf_type_has_options($field['type'])) {
+                $choices[(int) $field['form_field_id']] = $field['data'];
+            }
             if (isset($reference_kinds[(int) $field['form_field_id']])) {
                 $reference_values[(int) $field['form_field_id']] = (array) $field['data'];
             }
@@ -4655,8 +4664,17 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
         // starting after the one before: a filled in answer that holds
         // ^^name^^ itself is never read as a variable.
         $filled_to = 0;
+        // A chosen option prints its text where a reader reads it
+        // (form_mail_options.php); an address keeps the stored value.
+        $option_texts = array();
+        $option_places = array();
+        if ($choices && $variables) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_mail_options.php');
+            $option_texts = pg_form_mail_option_texts($submitted_form['custom_form_page_id']);
+            $option_places = $option_texts ? pg_form_mail_option_places($content, $prepare_for_html) : array();
+        }
         // loop through the variables in order to replace them with data
-        foreach ($variables as $variable) {
+        foreach ($variables as $variable_index => $variable) {
             $whole_string = $variable[0];
             $variable_at = strpos($content, $whole_string, $filled_to);
             $filled_to = $variable_at + strlen($whole_string);
@@ -4752,6 +4770,9 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
                 if ($checkbox_text !== null) {
                     $data = $checkbox_text;
                 } else {
+                    if (isset($option_texts[(int) $field_id], $choices[(int) $field_id]) && !empty($option_places[$variable_index])) {
+                        $data = pg_form_mail_option_text($option_texts[(int) $field_id], $choices[(int) $field_id]) ?? $data;
+                    }
                     $data = prepare_form_data_for_output($data, $field_type, $prepare_this_field_for_html, $date_format);
                 }
                 // if this is a standard field, then do some extra things for standard fields
@@ -4898,7 +4919,8 @@ function render_layout($properties)
             include(PG_FUNCTIONS_DIR . '/includes/templates/' . $template_name);
         }
     }
-    return ob_get_clean();
+    // A site's own layout file knows no alt text of a product's picture.
+    return pg_shop_html_with_texts(ob_get_clean());
 }
 
 function render($properties)

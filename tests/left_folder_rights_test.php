@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
+
 function left_folder_rights_test_source($file)
 {
 	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
@@ -26,12 +28,21 @@ function left_folder_rights_test_run()
 	static $result = null;
 
 	if ($result === null) {
-		$lines = array();
-		exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/left_folder_rights_run.php') . ' 2>&1', $lines);
+		// The code the helper runs counts the days it gives from its own today.
+		list($lines, $until) = pg_test_in_one(PG_TEST_ONE_DAY, function () {
+			$lines = array();
+			exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/left_folder_rights_run.php') . ' 2>&1', $lines);
+
+			return array($lines, date('Y-m-d', strtotime('+30 day')));
+		});
 		$parts = explode('@@RESULT@@', implode("\n", $lines));
 		pg_assert_same(2, count($parts), substr($parts[0], 0, 1500));
 		pg_assert_same('', trim($parts[0]), 'no notice');
 		$result = json_decode($parts[1] ?? '', true);
+
+		if (is_array($result)) {
+			$result['until'] = $until;
+		}
 	}
 
 	return is_array($result) ? $result : array();
@@ -67,6 +78,23 @@ function test_left_folder_rights_typed_end()
 	pg_assert_same(array('success', '1 9999-12-31', 1), $typed['dialog']['held']['9999-12-31'], 'a row that has it is saved unchanged');
 	pg_assert_same(array('passed', '1 9999-12-31'), $typed['form']['held']['9999-12-31']);
 	pg_assert_same('error', $typed['dialog']['held']['10000-01-01'][0]);
+}
+
+// The access dialog checks the whole request before its first write.
+function test_left_folder_rights_a_refused_request_writes_nothing()
+{
+	$order = left_folder_rights_test_run()['order'];
+	$refused = array('error: Access denied', 0, '1 2099-01-01');
+
+	foreach (array('', 'public', 'guest', 'registration', 'membership', 'private') as $access) {
+		pg_assert_same($refused, $order['both'][$access], 'the type beside the rights: ' . $access);
+		pg_assert_same(array('success', 1, '1 2099-01-01'), $order['type'][$access], 'the type alone: ' . $access);
+		pg_assert_same(array('success', 1, '2 '), $order['manager'][$access], 'a manager, both: ' . $access);
+	}
+
+	pg_assert_same($refused, $order['rights'], 'the rights alone');
+	pg_assert_same($refused, $order['none'], 'an empty list of rights');
+	pg_assert_same(array('error: Invalid request.', 0, '1 2099-01-01'), $order['unknown'], 'a type that does not exist');
 }
 
 // A new writer of folder rights is added here with where its end date comes
@@ -143,7 +171,7 @@ function test_left_folder_rights_user_form_tells()
 function test_left_folder_rights_form_and_order_leave_them()
 {
 	$run = left_folder_rights_test_run();
-	$until = date('Y-m-d', strtotime('+30 day'));
+	$until = $run['until'];
 
 	foreach (array('form', 'order') as $door) {
 		pg_assert_same(array(6 => '1 ' . $until, 60 => '1 ' . $until, 62 => '', 70 => '', 71 => '', 74 => ''), $run['gives'][$door][7], $door);

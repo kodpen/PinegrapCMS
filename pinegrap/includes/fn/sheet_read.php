@@ -390,6 +390,8 @@ function pg_sheet_zero_pad($cell, $digits)
  */
 function pg_sheet_xlsx_rows($path, $sheet, &$error)
 {
+    pg_office_load();
+
     if (!class_exists('ZipArchive') || !class_exists('XMLReader') || !class_exists('DOMDocument')) {
         $error = 'read';
         return;
@@ -550,6 +552,8 @@ function pg_sheet_xlsx_rows($path, $sheet, &$error)
  */
 function pg_sheet_xlsx_zero_styles($zip, $part = 'xl/styles.xml')
 {
+    pg_office_load();
+
     if ((string) $part === '') {
         return array();
     }
@@ -605,6 +609,8 @@ function pg_sheet_xlsx_zero_styles($zip, $part = 'xl/styles.xml')
  */
 function pg_sheet_xlsx_workbook($zip)
 {
+    pg_office_load();
+
     $part = 'xl/workbook.xml';
 
     foreach (pg_office_rels($zip, '_rels/.rels') as $relationship) {
@@ -645,6 +651,8 @@ function pg_sheet_xlsx_workbook($zip)
  */
 function pg_sheet_xlsx_part($zip, $type, $default)
 {
+    pg_office_load();
+
     $workbook = pg_sheet_xlsx_workbook($zip);
 
     foreach (pg_office_rels($zip, $workbook['rels']) as $relationship) {
@@ -1419,6 +1427,8 @@ function pg_sheet_head_is_html($head)
  */
 function pg_sheet_html_rows($path, $sheet, &$error)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/office.php');
+
     $error = '';
 
     if ((int) $sheet !== 0) {
@@ -1433,7 +1443,7 @@ function pg_sheet_html_rows($path, $sheet, &$error)
         return;
     }
 
-    if ($size > (defined('PG_OFFICE_MAX_DOM') ? PG_OFFICE_MAX_DOM : 8 * 1024 * 1024)) {
+    if ($size > PG_OFFICE_MAX_DOM) {
         $error = 'large';
         return;
     }

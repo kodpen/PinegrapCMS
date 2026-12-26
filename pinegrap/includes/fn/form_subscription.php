@@ -213,7 +213,8 @@ function pg_fs_opt_in_waits($double_opt_in, $group_id, $asked, $yes, $by_staff)
 /**
  * Whether the person refused marketing e-mail, or the group's, after a
  * moment, as the consent log has it. The newest answer of each counts, so one
- * taken back since is none.
+ * taken back since is none. A refusal given elsewhere for the address counts
+ * when the address was proven.
  *
  * @param int    $contact_id
  * @param int    $group_id
@@ -227,20 +228,24 @@ function pg_fs_refused_since($contact_id, $group_id, $email, $since)
         return false;
     }
 
-    $token = pg_privacy_person_token($email);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_answers_unproven.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
+    $marked = pg_person_marks_sql($email);
     $last = array();
 
     foreach ((array) db_items(
-        "SELECT purpose, status
+        "SELECT purpose, status, contact_id, user_id, source
         FROM consent_log
         WHERE
-            ((contact_id = '" . (int) $contact_id . "')" . (($token !== '') ? " OR (person_token = '" . e($token) . "')" : '') . ")
+            ((contact_id = '" . (int) $contact_id . "')" . (($marked !== '') ? " OR (" . $marked . ")" : '') . ")
             AND (channel = 'email')
             AND (purpose IN ('marketing', 'group:" . (int) $group_id . "'))
             AND (status IN ('granted', 'refused'))
             AND (created_at > '" . (int) $since . "')
         ORDER BY created_at, id") as $row) {
-        $last[$row['purpose']] = $row['status'];
+        if (($row['status'] !== 'refused') || pg_email_refusal_counts($row, $contact_id, $email)) {
+            $last[$row['purpose']] = $row['status'];
+        }
     }
 
     return in_array('refused', $last, true);
@@ -623,9 +628,10 @@ function pg_fs_confirm_url($contact_id, $group_id, $email)
  */
 function pg_fs_last_pending($email, $group_id)
 {
-    $token = pg_privacy_person_token($email);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
+    $marked = pg_person_marks_sql($email);
 
-    if (($token === '') || !pg_consent_log_ready()) {
+    if (($marked === '') || !pg_consent_log_ready()) {
         return 0;
     }
 
@@ -633,10 +639,11 @@ function pg_fs_last_pending($email, $group_id)
         "SELECT MAX(created_at)
         FROM consent_log
         WHERE
-            (person_token = '" . e($token) . "')
+            (" . $marked . ")
             AND (channel = 'email')
             AND (purpose = '" . pg_fs_purpose($group_id) . "')
-            AND (status = 'pending')");
+            AND (status = 'pending')
+            AND (source <> 'account_unproven')");
 }
 
 /**
@@ -811,7 +818,9 @@ function pg_fs_confirm_joined($contact_id, $inserted_rows)
  * When the press switched the e-mail on, the commercial "joined a group" mail
  * of an account or a membership the same form gave, left out at the send, is
  * made now, unless the form's own group brought one
- * (pg_form_join_mail_make_up()).
+ * (pg_form_join_mail_make_up()). The commercial "custom form submitted" mail
+ * the send left out is made once the press has its answer
+ * (pg_form_submitted_mail_make_up()).
  *
  * Each write is one statement that checks and writes together, so two
  * presses at once leave one group row and one opt_in row. A failed write
@@ -887,6 +896,9 @@ function pg_fs_confirm($contact_id, $group_id, $email)
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_join_mail.php');
         pg_form_join_mail_make_up($contact_id, $group_id, (bool) $joined);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_submitted_mail.php');
+    pg_form_submitted_mail_later($contact_id, $group_id);
 
     // The signed link proves the mailbox is the person's: a bounce or
     // complaint block on it lifts.

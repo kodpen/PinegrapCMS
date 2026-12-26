@@ -21,7 +21,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 // The characters of JSON one tool answer may hold: ws_ai_tool_message() cuts
-// an answer at 12,000, wherever that falls, and what stood after it is lost.
+// an answer at 12,000 wherever that falls, where no shape cut it before
+// (ai_answer_shapes.php).
 define('WS_AI_ANSWER_MAX', 11500);
 
 // The largest PDF carried as a file part, and how many one request carries.
@@ -56,7 +57,9 @@ function ws_ai_file_read_as($name)
         return 'text';
     }
 
-    if (function_exists('pg_office_preview_kind') && (pg_office_preview_kind($name) !== '')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/office.php');
+
+    if (pg_office_preview_kind($name) !== '') {
         return 'office';
     }
 
@@ -256,6 +259,8 @@ function ws_ai_file_office_text($read)
  */
 function ws_ai_file_office_read($path, $name)
 {
+    pg_office_load();
+
     if ((string) $path === '') {
         return array('ok' => false, 'error' => 'The file could not be read.');
     }
@@ -276,6 +281,8 @@ function ws_ai_file_office_read($path, $name)
  */
 function ws_ai_file_sheet_facts($path, $name, $read)
 {
+    pg_office_load();
+
     if (!ws_file_is_text($name) || !isset($read['csv']['delimiter'])) {
         return array();
     }
@@ -494,8 +501,9 @@ function ws_ai_request_files($row)
  * What sends an answer back before it is written, '' for nothing: a PDF
  * read in the same turn that the model has not yet seen, or, once a
  * request, the request's files never read (marked warned). A request whose
- * tools are its own (an MCP server's, a flow's job, the daily digest) has
- * no read_file and is not sent back.
+ * tools are its own (an MCP server's, the daily digest) has no read_file
+ * and is not sent back; a flow's job came with no message, so it only waits
+ * for a PDF.
  *
  * @param array $row
  * @param array $state
@@ -503,13 +511,17 @@ function ws_ai_request_files($row)
  */
 function ws_ai_files_answer_note($row, &$state)
 {
-    if (((int) ($row['mcp_server_id'] ?? 0) > 0) || ((int) ($row['assist_job_id'] ?? 0) > 0)
+    if (((int) ($row['mcp_server_id'] ?? 0) > 0)
         || (function_exists('ws_digest_ai_is_request') && ws_digest_ai_is_request($row))) {
         return '';
     }
 
     if (!empty($state['file_parts_due'])) {
         return 'The PDF you read is shown to you after this step. Call answer once you have read it.';
+    }
+
+    if ((int) ($row['assist_job_id'] ?? 0) > 0) {
+        return '';
     }
 
     $note = ws_ai_files_unread_note(ws_ai_request_files($row), $state);
@@ -528,9 +540,10 @@ function ws_ai_files_answer_note($row, &$state)
  *
  * @param array      $asker
  * @param array|null $channel
+ * @param int        $asked_in the request's channel (ws_ai_loop_channel_told())
  * @return bool
  */
-function ws_ai_file_channel_reached($asker, $channel)
+function ws_ai_file_channel_reached($asker, $channel, $asked_in = 0)
 {
     if (!is_array($channel) || !$channel) {
         return false;
@@ -542,7 +555,21 @@ function ws_ai_file_channel_reached($asker, $channel)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/search_ai.php');
 
-    return ws_search_ai_channel_reached($asker, $channel);
+    return ws_search_ai_channel_reached($asker, $channel, $asked_in);
+}
+
+/**
+ * Whether the service behind the running request is given a PDF at all:
+ * Pinegrap AI's own is, a model assistant's by its provider's `files` mark
+ * (ws_model_marks()).
+ *
+ * @return bool
+ */
+function ws_ai_file_pdf_taken()
+{
+    $running = function_exists('ws_model_running') ? ws_model_running() : null;
+
+    return !$running || (ws_model_marks((string) $running['provider'])['files'] !== '');
 }
 
 /**
@@ -562,11 +589,13 @@ function ws_ai_file_tool_run($row, &$state, $asker, $args)
         return array('error' => 'Pinegrap AI\'s application lacks the workspace:read permission. Ask an administrator to grant it on the application\'s row in Site Settings > Assistants and agents.');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
+
     $id = (int) ($args['message'] ?? 0);
     $message = ($id > 0) ? ws_message($id) : null;
 
     if (!$message || ((int) $message['deleted_at'] > 0) || ((int) $message['file_id'] <= 0)
-        || !ws_ai_file_channel_reached($asker, ws_channel((int) $message['channel_id']))) {
+        || !ws_ai_file_channel_reached($asker, ws_channel((int) $message['channel_id']), (int) (ws_report_ai_request_channel($row)['id'] ?? 0))) {
         return array('error' => 'No file you may read is carried by message ' . $id . '.');
     }
 
@@ -595,6 +624,10 @@ function ws_ai_file_tool_run($row, &$state, $asker, $args)
 
         if ($size <= 0) {
             return $answer + array('error' => 'The file could not be read.');
+        }
+
+        if (!ws_ai_file_pdf_taken()) {
+            return $answer + array('error' => 'Your service takes no PDF, so it cannot be shown to you. Say so in your answer and name the file.');
         }
 
         if ($size > WS_AI_FILE_PDF_MAX) {
@@ -631,7 +664,8 @@ function ws_ai_file_tool_run($row, &$state, $asker, $args)
         // Handed back by a message_file change saved over the file.
         $path = ws_ai_file_path((int) $message['file_id']);
 
-        if (($path !== '') && function_exists('pg_office_version')) {
+        if ($path !== '') {
+            pg_office_load();
             $answer['version'] = pg_office_version($path);
         }
     } else {

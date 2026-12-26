@@ -10,7 +10,7 @@ module: commerce_settings_fold
 
 ## What does each row hold?
 - Store: Next order number, Commerce e-mail address, Folder for product images; group "Prices and tax" (Multi-currency, Tax, Allow tax-exempt, Tax-exempt label); group "Products" (Show product images in tables, Photo reviews, Low in stock at ([[low-stock-one-answer]]), Barcodes, Default barcode type, the four Custom product field labels).
-- Store, further down: group "Returns and cancellation" (two switches, the legal and the own return period, who pays the way back: [[shop-return-period]]); group "Labels" (Create a label only after the pack is checked), drawn only with the pack tables.
+- Store, further down: group "Returns and cancellation" (two switches, the legal and the own return period, who pays the way back: [[shop-return-period]]); group "Order rhythm", a line that leads to it ([[settings-ecommerce-lines-to-homes]]); group "Labels" (Create a label only after the pack is checked), drawn only with the pack tables.
 - Payment methods: groups headed by their switch: Cards (Accepted cards as ticks, Payment gateway, then the gateway's rows), Pay with iyzico, PayPal Express Checkout (Transaction type and Mode as `pg-seg`, its connection), each redirect driver (`pg_payment_settings_redirect_rows()`), Offline payments; then group "After the order" (Grant private access, Page after a reorder or retrieved order).
 - "Cancel unpaid bank transfer orders after" is a box with "day(s)" at its end and its help line under it (#12443); before, "days; 0 keeps…" stood as a loose line apart from the field.
 

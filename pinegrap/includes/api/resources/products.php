@@ -34,7 +34,9 @@ require_once(dirname(dirname(__FILE__)) . '/outbound/webhooks.php');
 require_once(dirname(dirname(__FILE__)) . '/list_order.php');
 require_once(dirname(dirname(__FILE__)) . '/product_fields.php');
 require_once(dirname(dirname(__FILE__)) . '/product_measures.php');
+require_once(dirname(dirname(__FILE__)) . '/sale_flag_gate.php');
 require_once(dirname(dirname(dirname(__FILE__))) . '/fn/product_parts.php');
+require_once(dirname(dirname(dirname(__FILE__))) . '/fn/product_pictures_write.php');
 require_once(dirname(dirname(dirname(__FILE__))) . '/fn/product_picture_fetch.php');
 require_once(dirname(dirname(dirname(__FILE__))) . '/fn/product_own_picture.php');
 
@@ -73,6 +75,8 @@ function api_product_present($row, $extras = array(), $with_issues = false, $met
 		'gtin'              => $row['gtin'],
 		'mpn'               => $row['mpn'],
 		'images'            => isset($extras['images'][$id]) ? $extras['images'][$id] : array(),
+		// The same pictures with what each shows and its place, from 1.
+		'image_details'     => isset($extras['image_details'][$id]) ? $extras['image_details'][$id] : array(),
 		// Addresses given for images that are not in Files yet, or failed.
 		'images_pending'    => isset($extras['images_pending'][$id]) ? $extras['images_pending'][$id] : array(),
 		// What makes this row a variant rather than a product on its own.
@@ -223,7 +227,7 @@ function api_product_compare_at_price($row) {
 // one.
 function api_product_extras($ids) {
 
-	$extras = array('images' => array(), 'attributes' => array(), 'groups' => array(), 'zones' => array(), 'bundles' => array(), 'market_prices' => array());
+	$extras = array('images' => array(), 'image_details' => array(), 'attributes' => array(), 'groups' => array(), 'zones' => array(), 'bundles' => array(), 'market_prices' => array());
 
 	$ids = array_values(array_unique(array_map('intval', $ids)));
 
@@ -242,34 +246,46 @@ function api_product_extras($ids) {
 	// follows in the order the shop put it in.
 	$main = api_rows("SELECT id, image_name FROM products WHERE id IN (" . $in . ") AND image_name != ''");
 
-	$gallery = api_rows("SELECT product, file_name FROM products_images_xref
-		WHERE product IN (" . $in . ") AND file_name != ''");
+	$gallery = pg_product_more_images($ids);
 
 	// A picture whose file was deleted is none: its address answers 404.
 	// Asked once for the pictures of the whole page.
-	$here = pg_product_pictures_read(array_merge(array_column($main, 'image_name'), array_column($gallery, 'file_name')));
+	$here = pg_product_pictures_read(array_merge(array_column($main, 'image_name'), $gallery ? array_merge(...array_values($gallery)) : array()));
+
+	$shown = array();
 
 	foreach ($main as $row) {
 
 		$url = pg_product_picture_url(pg_product_picture_shown($row['image_name'], $here), $base);
 
-		if ($url !== '') { $extras['images'][(int)$row['id']] = array($url); }
+		if ($url !== '') { $extras['images'][(int)$row['id']] = array($url); $shown[(int)$row['id']][$row['image_name']] = $url; }
 
 	}
 
-	foreach ($gallery as $row) {
-
-		$key = (int)$row['product'];
+	foreach ($gallery as $key => $names) {
 
 		if (!isset($extras['images'][$key])) { $extras['images'][$key] = array(); }
 
-		$url = pg_product_picture_url(pg_product_picture_shown($row['file_name'], $here), $base);
+		foreach ($names as $name) {
 
-		if (($url !== '') && !in_array($url, $extras['images'][$key], true)) {
+			$url = pg_product_picture_url(pg_product_picture_shown($name, $here), $base);
 
-			$extras['images'][$key][] = $url;
+			if (($url !== '') && !in_array($url, $extras['images'][$key], true)) {
+
+				$extras['images'][$key][] = $url;
+				$shown[$key][$name] = $url;
+
+			}
 
 		}
+
+	}
+
+	$alts = pg_product_image_alts($ids);
+
+	foreach ($shown as $key => $pictures) {
+
+		$extras['image_details'][$key] = api_product_image_details($pictures, $alts[$key] ?? array());
 
 	}
 
@@ -284,7 +300,8 @@ function api_product_extras($ids) {
 			product_attributes.name AS attribute_name,
 			product_attributes.label AS attribute_label,
 			product_attribute_options.id AS option_id,
-			product_attribute_options.label AS option_label
+			product_attribute_options.label AS option_label" . (pg_product_attribute_kinds_ready() ? ",
+			products_attributes_xref.image_name" : "") . "
 		FROM products_attributes_xref
 		INNER JOIN product_attributes
 			ON product_attributes.id = products_attributes_xref.attribute_id
@@ -299,12 +316,17 @@ function api_product_extras($ids) {
 
 		if (!isset($extras['attributes'][$key])) { $extras['attributes'][$key] = array(); }
 
+		// The picture a view's option is bound to is one of the product's own,
+		// with the address images gives it.
+		$image = pg_product_picture_url(pg_product_picture_shown($row['image_name'] ?? '', $here), $base);
+
 		$extras['attributes'][$key][] = array(
 			'attribute_id' => (int)$row['attribute_id'],
 			'name'         => $row['attribute_name'],
 			'label'        => $row['attribute_label'],
 			'option_id'    => (int)$row['option_id'],
-			'option'       => $row['option_label']
+			'option'       => $row['option_label'],
+			'image'        => ($image !== '') ? $image : null
 		);
 
 	}
@@ -617,6 +639,8 @@ function api_products_create_defaults($owner_id) {
 //   no form behind it.
 function api_products_create($params) {
 
+	api_sale_flag_stop($params, true);
+
 	require_once(dirname(dirname(dirname(dirname(__FILE__)))) . '/product_builder.php');
 
 	$name = api_products_name_or_fail($params['name']);
@@ -770,6 +794,18 @@ function api_products_create($params) {
 		// The first row of the product's price history (MCP tools included).
 		'price_source' => 'api'
 	);
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_on_behalf.php');
+
+	// Marked as paid on the customer's behalf, it is made without tax: said
+	// in warnings, in a rehearsal too.
+	$untaxed = pg_product_on_behalf_note(array_intersect_key($fields['columns'], array('on_behalf' => 0)), false);
+
+	if ($untaxed !== '') {
+
+		api_answer_warnings(array($untaxed));
+
+	}
 
 	// Everything above is a check on what arrived; the next line puts a product
 	// in the catalogue. A rehearsal says which zones it would ship to.
@@ -1449,9 +1485,24 @@ function api_products_picture_names($product_id) {
 
 	}
 
-	return array_merge(
-		array_column(api_rows("SELECT image_name FROM products WHERE id = '" . (int)$product_id . "'"), 'image_name'),
-		array_column(api_rows("SELECT file_name FROM products_images_xref WHERE product = '" . (int)$product_id . "'"), 'file_name'));
+	return pg_product_images_stored($product_id);
+
+}
+
+// A product's pictures with their alt texts and places, in the order of
+// images. $pictures is file name => address, $alts pg_product_image_alts() of
+// the product. Pure.
+function api_product_image_details($pictures, $alts) {
+
+	$details = array();
+
+	foreach ($pictures as $name => $url) {
+
+		$details[] = array('url' => $url, 'alt' => (string)($alts[pg_product_picture_key($name)] ?? ''), 'position' => count($details) + 1);
+
+	}
+
+	return $details;
 
 }
 
@@ -1574,6 +1625,8 @@ function api_products_rescore($product_id) {
 }
 
 function api_products_update($params) {
+
+	api_sale_flag_stop($params);
 
 	$id = (int)$params['id'];
 
@@ -1800,17 +1853,35 @@ function api_products_update($params) {
 
 	}
 
-	api_answer_warnings(($off_sale !== '') ? array($off_sale) : array());
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_on_behalf.php');
+
+	// A product paid on the customer's behalf is set to no tax: said too.
+	$untaxed = pg_product_on_behalf_note(array_intersect_key($fields['columns'], array('on_behalf' => 0, 'tax_class' => 0))
+			+ array('taxable' => !empty($params['taxable']), 'tax_rate' => parse_tax_rate(isset($params['tax_rate']) ? $params['tax_rate'] : '')),
+		!empty($fields['stored']['on_behalf']));
+
+	api_answer_warnings(array_values(array_filter(array($off_sale, $untaxed))));
 
 	api_dry_run_stop('updated', 'product', array('id' => $id, 'fields' => count($set)));
 
 	$audit_before = pg_audit_fetch('products', $id);
+
+	// The links are rewritten, not appended, as the product screen rewrites
+	// them: a list sent here is the whole answer, and an empty one clears it.
+	// Before the row, so the pictures it has are read with their own main one.
+	if ($images !== null) {
+
+		pg_product_images_write($id, $images, 'api_exec');
+
+	}
 
 	api_exec("UPDATE products SET " . implode(', ', $set) . ",
 			user = '" . (int)$app['owner']['id'] . "',
 			timestamp = UNIX_TIMESTAMP()
 		WHERE id = '" . $id . "'
 		LIMIT 1");
+
+	pg_products_on_behalf_untax(array($id));
 
 	// Stock locations: switching tracking off drops the product's rows,
 	// switching it on builds the default row from the total. A bundle's
@@ -1844,14 +1915,6 @@ function api_products_update($params) {
 	if (array_key_exists('price', $params)) {
 
 		pg_price_history_record($id, 'api');
-
-	}
-
-	// The links are rewritten, not appended, as the product screen rewrites
-	// them: a list sent here is the whole answer, and an empty one clears it.
-	if ($images !== null) {
-
-		pg_product_images_write($id, $images, 'api_exec');
 
 	}
 
@@ -1924,28 +1987,9 @@ function api_products_update($params) {
 
 	}
 
-	// Site search keeps its own index of the promoted keywords. The panel syncs
-	// it on every save and the values are read back rather than taken from the
-	// request, because a request that changed only the title still has to leave
-	// the index agreeing with the row.
-	$indexed = api_row("SELECT keywords, enabled FROM products WHERE id = '" . $id . "' LIMIT 1");
-
-	// The sync lives with the product screen's own writer. That file is a
-	// function library with an include guard and draws nothing, so it is pulled
-	// in here rather than having a second copy of the same difference walk.
-	if (!function_exists('pg_pb_sync_tag_cloud_keywords')) {
-
-		$directory = defined('PG_FUNCTIONS_DIR') ? PG_FUNCTIONS_DIR : dirname(dirname(dirname(__FILE__)));
-
-		require_once($directory . '/product_builder.php');
-
-	}
-
-	if ($indexed !== null) {
-
-		pg_pb_sync_tag_cloud_keywords($id, $indexed['keywords'], ((int)$indexed['enabled'] === 1));
-
-	}
+	// The search pages' tag clouds follow the row and its groups as stored.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+	pg_tag_cloud_follow_products($id);
 
 	api_products_rescore($id);
 
@@ -2022,15 +2066,8 @@ function api_products_set_enabled($id, $enabled, $by) {
 
 	}
 
-	if (!function_exists('pg_pb_sync_tag_cloud_keywords')) {
-
-		$directory = defined('PG_FUNCTIONS_DIR') ? PG_FUNCTIONS_DIR : dirname(dirname(dirname(__FILE__)));
-
-		require_once($directory . '/product_builder.php');
-
-	}
-
-	pg_pb_sync_tag_cloud_keywords($id, $product['keywords'], ($enabled === 1));
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+	pg_tag_cloud_follow_products($id);
 
 	pg_audit_record('update', 'products', $id, $audit_before);
 
@@ -3010,6 +3047,12 @@ function api_product_schema() {
 		'gtin'              => 'string',
 		'mpn'               => 'string',
 		'images'            => 'string[]',
+		'image_details'     => array(array(
+			'url'      => 'string',
+			// '' while none was written.
+			'alt'      => 'string',
+			'position' => 'integer'
+		)),
 		'images_pending'    => array(array(
 			'url'    => 'string',
 			// waiting or failed.
@@ -3021,7 +3064,9 @@ function api_product_schema() {
 			'name'         => 'string',
 			'label'        => 'string',
 			'option_id'    => 'integer',
-			'option'       => 'string'
+			'option'       => 'string',
+			// The product's picture that shows an option of a view.
+			'image'        => 'string?'
 		)),
 		'group_ids'         => 'integer[]',
 		'zone_ids'          => 'integer[]',

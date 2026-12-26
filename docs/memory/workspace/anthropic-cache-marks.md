@@ -9,7 +9,7 @@ description: The prompt cache marks an Anthropic (Claude) model assistant reques
 - A request with one message marks no message. `ws_ai_final()` (no tools) marks only the system text and the message.
 
 ## When is no mark set?
-- When the request's start up to that place, counted in the order tools, system, messages, is shorter than `WS_MODEL_ANTHROPIC_CACHE_MIN` (512) tokens, guessed as JSON characters / `WS_MODEL_ANTHROPIC_CACHE_CHARS` (4). The card's Try and short requests go out unmarked.
+- When the request's start up to that place, counted in the order tools, system, messages, is shorter than `WS_MODEL_ANTHROPIC_CACHE_MIN` (512) tokens, guessed as JSON characters / `WS_MODEL_ANTHROPIC_CACHE_CHARS` (4). Short requests go out unmarked.
 - 512 is the least any Anthropic model caches. Older models want 1,024 to 4,096; there a mark on a shorter start is answered uncached with no error and no write charge, so no model table is kept (model names are not written in the repo, `model-assistants-anthropic.md`).
 
 ## What did Anthropic's page say? (read 2026-12-16)

@@ -69,7 +69,12 @@ function pg_explorer_webp_base_name($name)
 // pictures as data: addresses instead (pg_office_pptx_slide_pictures()).
 function pg_explorer_handle_office_preview($type, $request, $user)
 {
+    pg_office_load();
+
     $office_file = pg_explorer_file_row((int) (isset($request['id']) ? $request['id'] : 0));
+
+    pg_picture_load();
+
     // Quick Look asks a picture whether it is a canvas of several scenes
     // (canvas): read with the same view rights below.
     $office_canvas = !empty($request['canvas']) && $office_file && pg_image_editor_canvas_slides_named($office_file['name']);
@@ -174,6 +179,8 @@ function pg_explorer_office_canvas_door($office_file, $office_erp)
         return null;
     }
 
+    pg_picture_load();
+
     return array(
         'id'        => (int) $office_file['id'],
         'folder_id' => (int) $office_file['folder'],
@@ -200,6 +207,8 @@ function pg_explorer_office_copy_allowed($office_file)
 // as any .xlsx is.
 function pg_explorer_handle_office_copy($type, $request, $user)
 {
+    pg_office_load();
+
     $office_file = pg_explorer_file_row((int) (isset($request['id']) ? $request['id'] : 0));
 
     if (!$office_file || (pg_office_preview_kind($office_file['name']) !== 'xls')) {
@@ -332,6 +341,8 @@ function pg_explorer_handle_rotate($type, $request, $user)
             user = '" . e($user['id']) . "'
         WHERE id = '" . e($file_id) . "'");
     pg_audit_record('update', 'files', $file_id, $audit_before);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
 
     // The languages' pictures were drawn from the picture before the turn.
     pg_picture_tr_forget($file_id);

@@ -90,6 +90,17 @@ function api_answer_warned($body, $warnings) {
 // can return without one.
 function api_send($status_code, $body, $error_code = '') {
 
+	// A stored title that names a record is read by the scopes of the caller.
+	// Before anything else, so an ETag, an MCP answer and a repeated request
+	// are made of what is read.
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_titles.php');
+
+	$body = ws_app_answer_as_read($body, function () {
+
+		return ws_change_reader_scopes();
+
+	});
+
 	// An answer read inside this request (api_current_etag()) is handed back
 	// before anything is printed, sent or logged.
 	if (api_send_capture()) {
@@ -736,8 +747,8 @@ function api_ok_list($rows, $limit, $next_cursor = null, $total = null, $extra =
 // translated sentence, $field the offending input when there is one, $errors
 // every refused field when the router found more than one way the call was
 // wrong (api_fail_field_errors()), $id the record already there that a conflict
-// is about, for a client that goes on with it.
-function api_fail($status_code, $code, $message, $field = null, $errors = null, $id = null) {
+// is about, for a client that goes on with it, $more further fields of one code.
+function api_fail($status_code, $code, $message, $field = null, $errors = null, $id = null, $more = array()) {
 
 	$error = array(
 		'code'       => $code,
@@ -762,6 +773,8 @@ function api_fail($status_code, $code, $message, $field = null, $errors = null, 
 		$error['id'] = (int)$id;
 
 	}
+
+	$error += $more;
 
 	// Where to read about it, on the failures that are about how the call was
 	// made rather than about the record it asked for. A 404 for product 91 is

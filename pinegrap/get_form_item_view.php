@@ -189,6 +189,9 @@ function get_form_item_view($properties) {
             }
         }
         
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_opening.php');
+        $submitted_form = is_array($submitted_form) ? pg_account_opening_record_shown($submitted_form) : $submitted_form;
+
         // assume that the visitor does not have edit access until we find out otherwise
         $edit_access = false;
         
@@ -926,6 +929,8 @@ function get_form_item_view($properties) {
             $custom_fields_with_data = array();
 
             $fields = array();
+            // Field id => the stored answers of a field with options.
+            $choices = array();
 
             while ($row = mysqli_fetch_assoc($result)) {
                 $fields[] = $row;
@@ -974,6 +979,9 @@ function get_form_item_view($properties) {
                 }
                 
                 $submitted_form['field_' . $field['form_field_id']] = $data;
+                if (pg_cf_type_has_options($field['type'])) {
+                    $choices[(int) $field['form_field_id']] = $field['data'];
+                }
                
                 // if there is data for this field, remember that for conditionals later
                 if ($data != '') {
@@ -1139,8 +1147,18 @@ function get_form_item_view($properties) {
             // get all variables so they can be replaced with data
             preg_match_all('/\^\^(.*?)\^\^(%%(.*?)%%)?/i', $output, $variables, PREG_SET_ORDER);
 
+            // In an e-mail a chosen option prints its text where a reader
+            // reads it; the page prints what is stored.
+            $option_texts = array();
+            $option_places = array();
+            if ($choices && !empty(pg_sw_render_context()['email'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_mail_options.php');
+                $option_texts = pg_form_mail_option_texts($custom_form_page_id);
+                $option_places = $option_texts ? pg_form_mail_option_places($output, true) : array();
+            }
+
             // loop through the variables in order to replace them with data
-            foreach ($variables as $variable) {
+            foreach ($variables as $variable_index => $variable) {
                 $whole_string = $variable[0];
                 $field_name = $variable[1];
 
@@ -1233,6 +1251,9 @@ function get_form_item_view($properties) {
                     if ($checkbox_text !== null) {
                         $data = $checkbox_text;
                     } else {
+                        if (isset($option_texts[(int) $field_id], $choices[(int) $field_id]) && !empty($option_places[$variable_index])) {
+                            $data = pg_form_mail_option_text($option_texts[(int) $field_id], $choices[(int) $field_id]) ?? $data;
+                        }
                         $data = prepare_form_data_for_output($data, $field_type, $prepare_for_html, $date_format);
                     }
 
@@ -1335,6 +1356,7 @@ function get_form_item_view($properties) {
                     pg_cf_new_account_link($submitted_form['id']),
                     pg_cf_new_account_for_submitter(),
                     pg_cf_new_account_link_mailed($submitted_form['id']));
+                $output_auto_registration .= pg_account_opening_block(pg_account_opening_form_told($submitted_form['id']), true);
                 
                 $output_buttons = '';
                 
@@ -1408,7 +1430,7 @@ function get_form_item_view($properties) {
                 $auto_registration_set_password_url = $auto_registration ? pg_cf_new_account_link($submitted_form['id']) : '';
                 $auto_registration_password = $auto_registration ? pg_cf_new_account_password_note($auto_registration_set_password_url, $auto_registration_for_submitter, pg_cf_new_account_link_mailed($submitted_form['id'])) : '';
 
-                $output = $output_application_result . render_layout(array(
+                $output = $output_application_result . pg_account_opening_alert(pg_account_opening_form_told($submitted_form['id'])) . render_layout(array(
                     'page_id' => $page_id,
                     'messages' => $liveform->get_messages(),
                     'content' => $output,

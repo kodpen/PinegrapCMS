@@ -33,6 +33,8 @@ $figures = pg_tax_report_rows($report);
 $total = $figures['total'];
 $currency = defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '';
 $names = pg_report_view_country_names();
+// Orders stored without a tax name are read under the name of today's settings.
+$word = pg_store_tax_word();
 $labels = array(
     'country' => lang('Country'),
     'name' => lang('Tax name'),
@@ -42,7 +44,8 @@ $labels = array(
     'charges' => lang('Tax in shipping and charges'),
     'back' => lang('Tax refunded'),
     'rest' => lang('Tax left'),
-    'word' => lang('Tax'),
+    'word' => $word,
+    'unnamed' => lang(array('string' => 'Orders stored without a tax name are shown under "{var:1}", the tax name in today\'s settings, in rows of their own after the named taxes. The papers of their day may call the tax something else.', 'vars' => $word)),
     'total' => lang('Total'),
 );
 
@@ -89,7 +92,7 @@ foreach ($figures['rows'] as $row) {
     $rows .= '
         <tr' . ((($previous !== null) && ($previous !== $row['country'])) ? ' class="border-top"' : '') . '>
             <th scope="row" class="fw-normal">' . (($previous !== $row['country']) ? h($name) . (($row['country'] !== '') ? ' <span class="small fg-secondary font-monospace">' . h($row['country']) . '</span>' : '') : '<span class="visually-hidden">' . h($name) . '</span>') . '</th>
-            <td>' . h(($row['name'] === '') ? $labels['word'] : $row['name']) . '</td>
+            <td>' . h(pg_tax_report_name($row, $word)) . '</td>
             <td class="text-end">' . (($row['rate'] === null) ? '–' : h(pg_oss_rate_label($row['rate'], pg_number_separators()['decimal']))) . '</td>
             ' . $cells($row, ' fw-semibold') . '
         </tr>';
@@ -203,6 +206,8 @@ pg_page_shell([
                 <div class="pg-report-frame-head"><h3 class="pg-report-frame-title">' . lang('By country, tax name and rate') . '</h3></div>
                 <div class="pg-report-frame-body table-responsive">' . $output_table . '</div>
             </section>
+
+            ' . ($figures['unnamed'] ? '<p class="small fg-secondary mt-5 mb-0" id="tax_report_unnamed">' . h($labels['unnamed']) . '</p>' : '') . '
 
             <p class="small fg-secondary my-5">' . lang('Completed orders by the day they were placed, after the order discount. A refund stands on the day it was made, also when its order is from an earlier period, so a period you filed does not change. An order cancelled by a refund therefore stays here in its own period; the Order Report leaves it out and takes no refunds off. Money put back on a gift card by hand is not kept with a day, so it is not taken off here.') . '</p>
             <p class="small fg-secondary mb-5">' . lang('For an order without named taxes the tax in shipping and charges is counted when the report is read; it is not stored with the order. An amount taxed under two names stands in both rows and once in the total. Check the figures before you file.') . '</p>

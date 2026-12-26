@@ -60,6 +60,7 @@ function pg_order_refund_rights_back($id, $lines, $return = null) { $GLOBALS['fo
 function pg_order_refund_cards_stopped($order, $cards, $user = '') { $GLOBALS['followed']['cards'] = array_column($cards, 'id'); }
 function pg_order_refund_cards_marker($cards) { return 'gift-cards:31'; }
 function pg_referral_order_refunded($id) { $GLOBALS['followed']['referral'] = $id; }
+function pg_delivery_told_order($id) {}
 function pg_order_auto_receipt_back($id) { $GLOBALS['followed']['receipt'] = $id; }
 function pg_review_order_refunded($id) { $GLOBALS['followed']['reviews'] = $id; }
 function process_order_cancellation($id) { $GLOBALS['followed']['cancelled'] = $id; return array('status' => 'success'); }
@@ -68,12 +69,16 @@ function pg_order_refund_cancel_mails() { return true; }
 function pg_order_refund_mail_due($asked, $status, $mails) { return $status === null; }
 function pg_order_refund_mail_lines($lines, $quantities) { return $quantities; }
 function pg_order_refund_mail_send($order, $cents, $lines, $message) { $GLOBALS['followed']['mail'] = $lines; return array('mailed' => true); }
-// Without the modules it loads, which have a stand-in above.
+// Without the modules it loads, which have a stand-in above; the table of
+// refund attempts is not there.
+function pg_refund_attempts_ready() { return false; }
+function pg_refund_attempt_order($order, $attempt) { return $order; }
+class db { public static $con = null; }
 eval(preg_replace(array('/^<\?php/', '/^\s*require_once\(.*$/m'), '', file_get_contents($pg_dir . '/includes/fn/order_refund.php')));
 function pg_refund_elsewhere_log($number, $elsewhere, $user) {}
-$plan = array('ok' => true, 'code' => '', 'field' => '', 'error' => '', 'order' => array('id' => 5, 'order_number' => '1042', 'total' => 5000), 'cents' => $cents, 'remaining' => 5000,
-	'driver' => 'bank', 'elsewhere' => array('amount' => 0), 'by_lines' => array('quantities' => array(1 => 2)), 'cards' => array(array('id' => 31)), 'source' => array('source' => 'invoice', 'invoice_id' => 21, 'lines' => array()));
-$done = pg_order_refund_send_locked($plan, '');
+$plan = array('ok' => true, 'code' => '', 'field' => '', 'error' => '', 'order' => array('id' => 5, 'order_number' => '1042', 'status' => 'complete', 'total' => 5000), 'cents' => $cents, 'remaining' => 5000,
+	'driver' => 'bank', 'elsewhere' => array('amount' => 0), 'by_lines' => array('quantities' => array(1 => 2)), 'cards' => array(array('id' => 31, 'expiration_date' => '')), 'units' => pg_credit_points_erp_quantities(5, array(), array(1 => 2)), 'attempt' => null, 'source' => array('source' => 'invoice', 'invoice_id' => 21, 'lines' => array()));
+$done = pg_order_refund_send_locked($plan, array(), '');
 pg_order_refund_follow($done, array('send' => true, 'message' => ''), 3, array());
 echo json_encode($followed);
 PHP
@@ -130,7 +135,7 @@ function test_refund_follow_ups_leave_the_same_access_by_both_ways()
 // The return invoice opens next with the same lines, from both screens.
 function test_refund_follow_ups_hand_off_the_return_invoice()
 {
-	foreach (array('view_return.php' => "erp_return_hand_off_keep((int) \$erp['invoice_id'], \$erp['quantities'])",
+	foreach (array('view_return.php' => "erp_return_hand_off_keep((int) \$erp['invoice_id'], \$erp['quantities'], (int) \$return['id'])",
 		'view_order.php' => "erp_return_hand_off_keep((int) \$refund_done['source']['invoice_id'], \$refund_done['by_lines']['quantities'])") as $screen => $call) {
 		pg_assert_contains($call, (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen));
 	}

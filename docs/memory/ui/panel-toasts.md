@@ -23,7 +23,7 @@ description: Every panel toast comes from pgToast() with one look (Look A: toast
 - Close has its own click handler with `stopPropagation()`, so a toast that is a route as a whole (a designer note) does not take the Close click.
 
 ## What did each screen keep?
-- Workspace: five seconds, never sticky, `role="status"` also for a failure; upload cards in the same corner take the look (`toast show pg-toast`).
+- Workspace: five seconds, never sticky, `role="status"` also for a failure; upload cards there take the look; place: `notice-never-covers-controls.md`.
 - File Manager: its polite `#explorer_toasts` region; a notice has no role, a failure `role="alert"`; 3.5 s, 9 s with an action or server markup.
 - Designer: its stack's corner, 400 px width and phone rule (`designer-toast-phone-width.md`); a duration of 0 is sticky.
 

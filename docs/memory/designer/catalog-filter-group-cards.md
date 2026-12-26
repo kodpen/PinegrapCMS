@@ -11,6 +11,7 @@ module: widgets_catalog
 
 ## What do the card's price range and product count say then?
 - Those of the matching products only. Donations stay out of the range but keep the card, as the product list shows them.
+- With a colour or swatch chosen, a variant set's card shows the price of the one member it draws ([[catalog-list-choice-by-kind]]); the count stays that of all matches.
 
 ## What if a text is searched as well?
 - Both hold: the group's own name, description or address carries the text, and the group holds a product that meets the filters. A search alone asks the group's own words only.

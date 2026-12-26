@@ -15,7 +15,7 @@ module: widgets_catalog
 ## What does the canvas draw?
 - Twins in `style_designer.src.js`: `_sdCatalogGroupTreeHtml()`, `_sdCatalogPriceFilterHtml()`, `_sdCatalogStockFilterHtml()`, `_sdCatalogAttrFiltersHtml()`, `_sdCatalogFiltersInnerHtml()`, composed by `_sdCatalogSectionHtml(section, cfg)` with sample groups (Shirts with Linen and Oxford, the visitor in Shirts) and attributes (Colour, Size; Natural picked).
 - An empty section box in a catalog listing (`buildNodeEl()`, `_sdCatalogSectionSample()`) draws that sample, inert, with a line saying the site fills it, instead of the label box. The offcanvas is drawn open in place; on the site it is the hidden left panel the Filters button opens.
-- The widget's settings decide what is drawn, as on the site: price, stock (its default ticked) and attribute filters (check boxes or buttons) each by their switch; nothing for `group_tree` with group navigation None; all three filters off: the section fades as before ([[catalog-binding-disabled-no-output]]).
+- The widget's settings decide what is drawn, as on the site: price, stock (its default ticked) and attribute filters (check boxes or buttons; by its kind for a colour, swatch or button, [[catalog-list-choice-by-kind]]) each by their switch; nothing for `group_tree` with group navigation None; all three filters off: the section fades as before ([[catalog-binding-disabled-no-output]]).
 
 ## Does a running site change?
 - No: same markup, same filters, same addresses.

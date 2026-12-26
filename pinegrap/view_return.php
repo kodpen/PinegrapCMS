@@ -27,7 +27,8 @@
  *                    (includes/fn/return_pieces.php)
  *   action=received  the goods' stock as well: fit_<line>, fit_into_<line>,
  *                    unfit_into_<line>, unfit_reason_<line>, a set's
- *                    part_<line>_<product> (pg_return_stock_posted())
+ *                    part_<line>_<product> and kept_<line>_<product>
+ *                    (pg_return_stock_posted())
  *   action=stock     the same fields of a return already received, with
  *                    stock_seen (pg_return_stock_seen())
  *   action=refund    refund_amount, refund_method (driver, manual or credit),
@@ -113,6 +114,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!pg_return_status_seen($shown, (string) $return['status'])) {
         $refuse('_error', lang('The return was changed in the meantime. Open it again.'));
+    }
+
+    // The Exchange card: its sums, and the order made of them.
+    if (($action === 'exchange_sums') || ($action === 'exchange_make')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange_card.php');
+        $exchanged = pg_return_exchange_post($return_id, $action, $_POST, (int) $user['id']);
+
+        if ($exchanged['error'] !== '') {
+            $liveform->mark_error('_error', h($exchanged['error']));
+        } elseif ($exchanged['ok']) {
+            $liveform->add_notice(h($exchanged['notice']));
+        }
+
+        go($here . '#exchange');
     }
 
     // Where the goods of a received return went, said later or put right.
@@ -232,7 +247,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             go(PATH . SOFTWARE_DIRECTORY . '/add_erp_return.php?' . http_build_query(array(
                 'invoice_id' => (int) $erp['invoice_id'],
                 'back_order' => (int) $return['order_id'],
-                'refund'     => erp_return_hand_off_keep((int) $erp['invoice_id'], $erp['quantities']),
+                'refund'     => erp_return_hand_off_keep((int) $erp['invoice_id'], $erp['quantities'], (int) $return['id']),
             )));
         }
 
@@ -416,8 +431,18 @@ $output_lines = '';
 $return_lines = pg_return_tickets_lines(pg_return_pieces_lines($return['items'], $return_id), $return_id);
 $tickets_alone = pg_return_tickets_alone($state, $return_lines);
 
+// What each set held when it was sold, and where the goods go or went
+// (includes/fn/returns_stock.php).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+$stock_read = pg_return_stock_lines($return);
+
 foreach ($return_lines as $item) {
     $output_pieces = '';
+    $contents_text = isset($stock_read[(int) $item['order_item_id']]) ? pg_return_stock_contents_text($stock_read[(int) $item['order_item_id']], true) : '';
+
+    if ($contents_text !== '') {
+        $output_pieces .= '<div class="small fg-secondary">' . h($contents_text) . '</div>';
+    }
 
     foreach (pg_return_pieces_told($item) as $told) {
         $output_pieces .= '<div class="small fg-secondary">' . h($told) . '</div>';
@@ -480,11 +505,9 @@ $output_notify = pg_return_mail_tick_html($can_mail,
 // A cancelled order's money does not go back with the return.
 $order_open = $order && pg_return_refund_order_open((string) $order['status']);
 
-// Where the goods go when they are back, or went (includes/fn/returns_stock.php).
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock_form.php');
 $stock_open = pg_return_stock_open($return);
-$stock_lines = ($stock_open || in_array('received', $actions, true)) ? pg_return_stock_lines($return) : array();
+$stock_lines = ($stock_open || in_array('received', $actions, true)) ? $stock_read : array();
 $stock_locations = pg_stock_has_locations() ? pg_stock_locations() : array();
 // The lines whose pieces carry their own texts and do not all come back.
 // A refused save shows the ticks as they were sent.
@@ -702,8 +725,8 @@ if (in_array('shipped', $actions, true) || in_array('received', $actions, true))
 $output_forms .= $without_goods ? '' : $output_goods_card;
 
 if ($stock_open) {
-    $stock_refused = (bool) array_filter(array_keys($stock_lines), function ($id) use ($liveform) {
-        return $liveform->field_in_session('unfit_reason_' . $id);
+    $stock_refused = (bool) array_filter(array_keys($stock_lines), function ($id) use ($liveform, $stock_lines) {
+        return $liveform->field_in_session('unfit_reason_' . $id) || $liveform->field_in_session('kept_' . $id . '_' . key($stock_lines[$id]['parts']));
     });
     $output_forms .= pg_return_stock_card_html($stock_lines, $stock_locations, $field_value, $form_keys, $stock_refused);
 }
@@ -775,6 +798,9 @@ if ($return_labels || $label_drivers) {
             </div>';
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange_card.php');
+$output_exchange = pg_return_exchange_card($return, $form_keys, $user);
+
 // The money back, once the goods are here or are not wanted: through the payment's driver when
 // it can give money back (pg_return_refund_plan()), otherwise recorded after
 // it went back another way.
@@ -812,7 +838,15 @@ if ($refund_plan !== null) {
 
     $by_driver = ($refund_plan['driver'] !== '');
     $by_credit = pg_credit_refund_possible(pg_return_customer_id($return['order_id']));
-    $method = $field_value('refund_method', $by_driver ? 'driver' : 'manual');
+    // Nothing to give back through the payment service: every part was kept,
+    // and recording 0 closes the refund.
+    $method = $field_value('refund_method', ($by_driver && ((int) $refund_plan['estimate'] > 0)) ? 'driver' : 'manual');
+    $output_kept = '';
+
+    foreach ($refund_plan['kept']['parts'] as $part) {
+        $output_kept .= '<div class="fg-secondary">' . h(lang(array('string' => 'less {var:1} × {var:2} kept: {var:3}', 'vars' => array((int) $part['units'], $part['name'], pg_return_money_text((int) $part['amount'], $refund_plan['order']))))) . '</div>';
+    }
+
 
     if ((!$by_driver && ($method === 'driver')) || (!$by_credit && ($method === 'credit')) || !in_array($method, array('driver', 'manual', 'credit'), true)) {
         $method = 'manual';
@@ -878,7 +912,7 @@ if ($refund_plan !== null) {
                 </div>
                 <div class="card-body">
                     <div class="row small mb-5">
-                        <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('The returned items come to')) . ':</span> <strong>' . $money($refund_plan['estimate']) . '</strong></div>
+                        <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('The returned items come to')) . ':</span> <strong>' . $money($refund_plan['estimate']) . '</strong>' . $output_kept . '</div>
                         <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('Refunded on this order so far')) . ':</span> ' . $money($refund_plan['refunded']) . '</div>
                         <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('Left to refund on this order')) . ':</span> ' . $money($refund_plan['remaining']) . '</div>
                     </div>' . (($refund_plan['payment_waiting'] || ($refund_plan['part'] !== null)) ? '
@@ -999,13 +1033,19 @@ if (((int) $return['refunded_at'] > 0) && array_key_exists('refund_method', $ret
     $refund_reference = (string) $return['refund_reference'];
 
     if (($refund_method === 'manual') && ((int) $return['refund_amount'] === 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept.php');
+        $all_kept = !array_diff_key(pg_return_refund_quantities($return), pg_return_kept_of_return((int) $return['order_id'], (int) $return['id'])['whole']);
         $output_refund = '
                         <div class="mt-5 small">
-                            <p class="mb-1">' . h(pg_return_without_money($return, $order ? $order : array())
+                            <p class="mb-1">' . h(((int) ($return['exchange_order_id'] ?? 0) > 0)
+                                ? lang('No money was given back: the return paid the exchange order.')
+                                : (pg_return_without_money($return, $order ? $order : array())
                                 ? (((int) ($order['erp_on_account'] ?? 0) === 1)
                                     ? lang('No money was given back: the order stands on the customer\'s account, and the return invoice takes the goods off it.')
                                     : lang('No money was given back: the payment of this order had not arrived.'))
-                                : lang('Marked as refunded: the money went back from the order screen.')) . '</p>
+                                : ($all_kept
+                                    ? lang('No money was given back: the buyer kept every part of the returned sets.')
+                                    : lang('Marked as refunded: the money went back from the order screen.')))) . '</p>
                             ' . (($refund_reference !== '') ? '<div class="row">
                                 <span class="col fg-secondary">' . h(lang('Refund reference')) . ':</span>
                                 <span class="col text-end text-break">' . h($refund_reference) . '</span>
@@ -1035,7 +1075,7 @@ if (((int) $return['refunded_at'] > 0) && array_key_exists('refund_method', $ret
                                 <span class="col fg-secondary">' . h(lang('Refund reference')) . ':</span>
                                 <span class="col text-end text-break">' . h($refund_reference) . '</span>
                             </div>' : '')) . '
-                            ' . (((int) $return['refund_unclear'] === 1) ? '<div class="alert theme-warning small mt-3 mb-0">' . h(lang('The payment service has not confirmed this refund. If this note stays, check the refund on the service\'s screen.')) . '</div>' : '') . '
+                            ' . (((int) $return['refund_unclear'] === 1) ? '<div class="alert theme-warning small mt-3 mb-0">' . h(lang('The payment service has not confirmed this refund, and nothing was booked.')) . ' <a class="alert-link" href="view_order.php?id=' . (int) $return['order_id'] . '#refund_attempt">' . h(lang('Settle it on the order')) . '</a></div>' : '') . '
                         </div>';
     } else {
         $output_refund = '
@@ -1264,6 +1304,7 @@ echo
             </div>
             ' . $output_subscriptions . '
             ' . $output_choose . '
+            ' . $output_exchange . '
             ' . $output_forms . '
         </div>
         <div class="col-12 lg:col-4 2xl:col-3 order-2">

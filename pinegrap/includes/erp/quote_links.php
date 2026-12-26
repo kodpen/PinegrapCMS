@@ -237,7 +237,10 @@ function erp_quote_link_for_account($url, $account_id)
  */
 function erp_quote_page_date($date)
 {
-    return (string) prepare_form_data_for_output((string) $date, 'date', false, pg_sw_default_date_format('date'));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/paper_date.php');
+    $worded = pg_paper_date((string) $date);
+
+    return ($worded !== '') ? $worded : (string) prepare_form_data_for_output((string) $date, 'date', false, pg_sw_default_date_format('date'));
 }
 
 /**

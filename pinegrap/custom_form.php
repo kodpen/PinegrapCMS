@@ -1047,9 +1047,12 @@ if ($liveform->check_form_errors() == false) {
                     && pg_cf_type_has_options($field['type'])
                     && !(isset($send_to_query['show_' . $field['id']]) && ($send_to_query['show_' . $field['id']] === 'false'));
 
-                if (!pg_cf_contact_column($field['contact_field'])) {
+                if (pg_cf_contact_sms($field['contact_field'])) {
                     $contact_sms_opt_in_asked = $field_asked && !isset($sms_question_dropped[$field_key]);
                     $contact_sms_opt_in = $contact_answer;
+
+                } elseif (!pg_cf_contact_column($field['contact_field'])) {
+                    // Not a binding of the list: the answer stays in the submission alone.
 
                 // if contact_field is image and type is file upload we can use file id for connect to contact image
                 } else if(($field['contact_field'] == 'image') && ($field['type'] == 'file upload')){
@@ -1286,6 +1289,9 @@ if ($liveform->check_form_errors() == false) {
         $offer_id = 0;
     }
 
+    // What the page asked for, whatever becomes of the address below.
+    $account_asked = ($auto_registration == 1);
+
     // The typed address has used up its day: nothing is set up for it. No
     // account, group, offer code or new contact, as for an address that has
     // an account already, so the answer tells the sender nothing. A signed-in
@@ -1331,6 +1337,23 @@ if ($liveform->check_form_errors() == false) {
     // determine where we should connect to the contact to the user or not.
     $auto_registration_existing_user_found = false;
 
+    // On a site that does not say whether an address has an account, every
+    // address the form asked an account for leaves the same note; an account
+    // opened below is handed over by e-mail alone and signs nobody in.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_opening.php');
+
+    $account_one_answer = $account_asked
+        && (!USER_LOGGED_IN || ($connect_to_contact == 'false'))
+        && pg_account_opening_form_quiet($submitter_email_address);
+    $account_by_mail = $account_one_answer || pg_form_account_in_kiosk($_SESSION);
+
+    // The account the record is stored with.
+    $record_user_id = $user_id;
+
+    if ($account_one_answer) {
+        $_SESSION['software']['custom_form_auto_registration'][$form_id] = pg_account_opening_note();
+    }
+
     // If auto-registration is enabled and the user is not logged in,
     // or the user is logged in but connect to contact is disabled,
     // and there is a submitter email address, then deal with auto-registration.
@@ -1374,8 +1397,8 @@ if ($liveform->check_form_errors() == false) {
             $_SESSION['software']['custom_form_auto_registration'][$form_id] = array(
                 'email_address' => $submitter_email_address,
                 'user_id'       => (int) $user_id,
-                'kiosk'         => pg_form_account_in_kiosk($_SESSION),
-            );
+                'kiosk'         => $account_by_mail,
+            ) + ($account_one_answer ? pg_account_opening_note() : array());
 
             // If there is a registration contact group, then add the user to it.
             if (REGISTRATION_CONTACT_GROUP_ID) {
@@ -1386,7 +1409,7 @@ if ($liveform->check_form_errors() == false) {
             // The user might already be logged in if connect-to-contact was disabled.
             // A kiosk's browser is the next visitor's too and stays signed out:
             // the set password link goes by e-mail (pg_form_account_kiosk_mail()).
-            if (!USER_LOGGED_IN && !pg_form_account_in_kiosk($_SESSION)) {
+            if (!USER_LOGGED_IN && !$account_by_mail) {
                 pg_session_sign_in($user_id, $username, 'form');
                 pg_form_account_mark($user_id);
 
@@ -1401,11 +1424,16 @@ if ($liveform->check_form_errors() == false) {
             }
 
             // Update the submitter for the submitted form, so it matches
-            // the user we just created.
-            db(
-                "UPDATE forms
-                SET user_id = '$user_id'
-                WHERE id = '$form_id'");
+            // the user we just created. Where every address is answered alike
+            // the record names no new account: the link of its e-mail gives
+            // it to the account (includes/fn/form_record_account.php).
+            if (!$account_one_answer) {
+                $record_user_id = $user_id;
+                db(
+                    "UPDATE forms
+                    SET user_id = '$user_id'
+                    WHERE id = '$form_id'");
+            }
 
         // Otherwise a user was found, so remember that. A typed e-mail address
         // is not proof of being that user, so the submission is not bound to
@@ -1446,6 +1474,8 @@ if ($liveform->check_form_errors() == false) {
     ), array(
         'user_id'             => $user_id,
         'contact_id'          => $contact_id,
+        // The account a fee gives to, where the record does not name it.
+        'gives_account'       => ((int) $record_user_id !== (int) $user_id) ? (int) $user_id : 0,
         'email'               => $submitter_email_address,
         'connect'             => ($connect_to_contact != 'false'),
         'for_someone_else'    => $contact_for_someone_else,
@@ -1532,8 +1562,14 @@ if ($liveform->check_form_errors() == false) {
         'address_held'                  => ($form_address_outcome === 'hold'),
     ));
 
+    // The note of every address is the same from here on.
+    if ($account_one_answer) {
+        $_SESSION['software']['custom_form_auto_registration'][$form_id] = pg_account_opening_hand_over(
+            $_SESSION['software']['custom_form_auto_registration'][$form_id],
+            array((int) $form_id => (int) $record_user_id));
+
     // An account opened in kiosk mode is handed over by e-mail alone.
-    if (!empty($_SESSION['software']['custom_form_auto_registration'][$form_id]['kiosk'])) {
+    } else if (!empty($_SESSION['software']['custom_form_auto_registration'][$form_id]['kiosk'])) {
         $_SESSION['software']['custom_form_auto_registration'][$form_id] = pg_form_account_kiosk_mail($_SESSION['software']['custom_form_auto_registration'][$form_id]);
 
     // Elsewhere the link gets an e-mail of its own when neither the copy nor
@@ -1575,7 +1611,7 @@ if ($liveform->check_form_errors() == false) {
     // are valid for this submitted form until it was submitted.
     if (
         ($watcher_page_id != 0)
-        && ($user_id)
+        && ($record_user_id)
         && ($liveform->get_field_value('watcher') == 1)
         && ($watcher_page = db_item(
             "SELECT
@@ -1609,7 +1645,7 @@ if ($liveform->check_form_errors() == false) {
                 item_id,
                 item_type)
              VALUES (
-                '$user_id',
+                '$record_user_id',
                 '$watcher_page_id',
                 '$form_id',
                 'submitted_form')");
@@ -1685,8 +1721,9 @@ if ($liveform->check_form_errors() == false) {
     pg_experiment_goal('form', pg_experiment_form_event($_POST['page_id'], $_POST['drawn_page_id'] ?? null));
 
     // Check if there are auto e-mail campaigns that should be created based on this custom form being submitted.
-    // They write to the contact, so not for an address over its limit.
-    if ($form_address_outcome === '') {
+    // They write to the contact, so not for an address over its limit. Those
+    // of a form with a fee start at its payment (pg_form_payment_campaigns()).
+    if (($form_address_outcome === '') && ($form_fee === null)) {
         create_auto_email_campaigns(array(
             'action' => 'custom_form_submitted',
             'action_item_id' => $_POST['page_id'],
@@ -1766,10 +1803,11 @@ if ($liveform->check_form_errors() == false) {
     // If the confirmation type is message, or the next page was never chosen
     // or no longer exists, then forward visitor to send to with confirmation
     // parameter in query string, so that message can be outputted.
-    // So does a form sent in kiosk mode whose next page is only for those who
-    // signed in: nobody is.
+    // So does a form that signs nobody in (kiosk mode, a site that does not
+    // say whether an address has an account) whose next page is only for those
+    // who signed in.
     if (pg_cf_confirmation_shows_message($confirmation_type, $confirmation_page_id)
-        || pg_form_account_page_shut((int) $confirmation_page_id)) {
+        || pg_form_account_page_shut((int) $confirmation_page_id, (int) $_POST['page_id'])) {
         $url = build_url(array(
             'url' => $send_to,
             'scheme' => URL_SCHEME,

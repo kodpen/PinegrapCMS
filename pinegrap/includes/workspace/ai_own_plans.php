@@ -5,7 +5,8 @@
  * Workspace: Pinegrap AI reads a person's own plans (My calendar) in that
  * person's own talk with it, only while their switch "Read my plans" is on
  * (the head menu of the panel's Assistant column and of the talk in the
- * Workspace, assets/js/pg_assistant_plans.js).
+ * Workspace, Context in the Studio's Assistant tab;
+ * assets/js/pg_assistant_plans.js).
  *
  * The switch is off for everybody and lives in the person's session. The
  * process that runs a request cannot read a session, so a line sent while
@@ -128,15 +129,19 @@ function ws_ai_own_plans_view($assistant)
  *
  * @param int $message_id
  * @param int $user_id
+ * @param int $continues  the request whose conversation is carried over
+ *                        ("Go on" in the Studio), maybe one from before New
+ *                        conversation; 0 for none
  * @return void
  */
-function ws_ai_own_plans_keep($message_id, $user_id)
+function ws_ai_own_plans_keep($message_id, $user_id, $continues = 0)
 {
     if ((int) $message_id <= 0) {
         return;
     }
 
     $since = array();
+    $carried = ws_ai_own_plans_told($continues);
 
     foreach (db_items("SELECT id, channel_id, status FROM ws_ai_requests WHERE message_id = '" . (int) $message_id . "' AND requested_by = '" . (int) $user_id . "' AND status IN ('queued', 'sent', 'running')") as $request) {
         $talk = (int) $request['channel_id'];
@@ -145,7 +150,7 @@ function ws_ai_own_plans_keep($message_id, $user_id)
             $since[$talk] = ws_ai_own_plans_since(array('id' => $talk));
         }
 
-        if ($since[$talk] > 0) {
+        if ($carried || ($since[$talk] > 0)) {
             ws_ai_own_plans_mark_read((int) $request['id']);
         }
 
@@ -173,6 +178,24 @@ function ws_ai_own_plans_mark_read($request_id)
 
         return $file;
     });
+}
+
+/**
+ * Does a request know what a plan says (ws_ai_own_plans_mark_read())?
+ *
+ * @param int $request_id
+ * @return bool
+ */
+function ws_ai_own_plans_told($request_id)
+{
+    if ((int) $request_id <= 0) {
+        return false;
+    }
+
+    // Asked by the Site API's design routes too, before the module is loaded.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_cards.php');
+
+    return !empty(ws_talk_work_file((int) $request_id)['own_plans_read']);
 }
 
 /**
@@ -259,6 +282,11 @@ function ws_ai_own_plans_tools($tool, $row, $asker)
  */
 function ws_ai_own_plans_rule()
 {
+    // A model assistant's talk has no such switch (ws_ai_own_plans_talk()).
+    if (function_exists('ws_model_running') && ws_model_running()) {
+        return 'A person\'s own plans (My calendar) are not given to you, and you propose no change to them: asked for one, say so and that the person reads and changes it on My calendar.';
+    }
+
     return 'A person\'s own plans (My calendar) are read only in their own talk with Pinegrap AI, while they have turned on "Read my plans" in its head menu; asked for them anywhere else, say so. What a plan says stays in that talk. There a plan is added or changed with propose_change (type own_plan); a delete is the person\'s own, on My calendar.';
 }
 

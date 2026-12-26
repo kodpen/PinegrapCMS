@@ -174,6 +174,8 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
     }
 
     $assignees = ws_task_assignees_map($ids);
+    $repeating = function_exists('ws_recurrence_projections') ? ws_recurrence_projections($from, $to) : array();
+    $before = ws_tasks_ahead($viewer, array_merge($rows, array_column($repeating, 'task')), null, false);
     $dots = function_exists('ws_task_label_dots_map') ? ws_task_label_dots_map($ids) : array();
     $department_people = ((int) $department_id > 0) ? ws_department_member_ids($department_id) : array();
     $month_tasks = array();
@@ -257,7 +259,7 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
 
     $upcoming = 0;
 
-    foreach ((function_exists('ws_recurrence_projections') ? ws_recurrence_projections($from, $to) : array()) as $item) {
+    foreach ($repeating as $item) {
         $row = $item['task'];
         $people = $item['people'];
 
@@ -307,6 +309,8 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
             }
         }
     }
+
+    ws_tasks_ahead_end($before);
 
     // ── Plan items ──
 

@@ -55,7 +55,7 @@ function erp_accounts($filters = array())
 
     if (!empty($filters['search'])) {
         $search = escape($filters['search']);
-        $where[] = "(title LIKE '%" . $search . "%' OR tax_number LIKE '%" . $search . "%' OR email LIKE '%" . $search . "%'" . pg_email_search_or_sql(array('email'), $filters['search']) . pg_phone_search_or_sql(array('phone'), $filters['search']) . erp_tax_number_search_or_sql('tax_number', $filters['search']) . ")";
+        $where[] = "(" . pg_name_search_sql('title', $filters['search']) . " OR tax_number LIKE '%" . $search . "%' OR email LIKE '%" . $search . "%'" . pg_email_search_or_sql(array('email'), $filters['search']) . pg_phone_search_or_sql(array('phone'), $filters['search']) . erp_tax_number_search_or_sql('tax_number', $filters['search']) . ")";
     }
 
     return (array) db_items("SELECT * FROM erp_accounts WHERE " . implode(' AND ', $where) . " ORDER BY title ASC, id ASC");
@@ -84,6 +84,40 @@ function erp_account_list_labels($accounts)
     foreach ($accounts as $account) {
         $item = pg_picker_erp_account_item($account);
         $labels[$item['id']] = $item['text'] . (($times[$fold($account)] > 1) ? ' (' . $item['detail'] . ')' : '');
+    }
+
+    return $labels;
+}
+
+/**
+ * erp_account_list_labels() of some accounts, each compared with every
+ * account of the books: for a screen that names one or a few of them.
+ *
+ * @param int[] $ids
+ * @return array account id => label, plain text; the accounts that share a
+ *               name with one of $ids are in it too
+ */
+function erp_account_labels($ids)
+{
+    $ids = array_filter(array_unique(array_map('intval', $ids)));
+
+    if (!$ids) {
+        return array();
+    }
+
+    // The database says which names are one, by its collation: every account
+    // comes with the lowest asked id that carries its name.
+    $names = array();
+
+    foreach ((array) db_items("SELECT a.id, a.title, a.tax_number, a.city, s.first_id FROM erp_accounts a
+        JOIN (SELECT MIN(n.id) AS first_id, n.title FROM erp_accounts n WHERE n.id IN (" . implode(', ', $ids) . ") GROUP BY n.title) s ON s.title = a.title") as $account) {
+        $names[(int) $account['first_id']][] = $account;
+    }
+
+    $labels = array();
+
+    foreach ($names as $accounts) {
+        $labels += erp_account_list_labels($accounts);
     }
 
     return $labels;
@@ -835,7 +869,7 @@ function erp_account_save($data)
         'district' => trim((string) ($data['district'] ?? '')),
         'city' => trim((string) ($data['city'] ?? '')),
         'postcode' => trim((string) ($data['postcode'] ?? '')),
-        'currency' => strtoupper(trim((string) ($data['currency'] ?? erp_base_currency()))),
+        'currency' => erp_account_own_currency($data['currency'] ?? ''),
         'status' => (($data['status'] ?? 'active') === 'passive') ? 'passive' : 'active',
         'notes' => trim((string) ($data['notes'] ?? '')),
         // Days from the invoice date to its due date; 0 leaves it to the
@@ -1180,6 +1214,10 @@ function erp_account_data_for_contact($contact_id, $order = null)
  * card that names someone keeps its name. The language the order was placed
  * in becomes the account's document language.
  *
+ * The tax number and office are the ones the order was placed with. Where
+ * the card names another number, the order was billed to another firm or
+ * person, and the name and the address come from its billing block with it.
+ *
  * @param array $data        erp_account_data_from_contact() output
  * @param array $order       The orders row
  * @param int   $contact_id
@@ -1190,7 +1228,14 @@ function erp_account_data_with_order($data, $order, $contact_id)
     $company = trim((string) ($order['billing_company'] ?? ''));
     $person = trim(trim((string) ($order['billing_first_name'] ?? '')) . ' ' . trim((string) ($order['billing_last_name'] ?? '')));
 
-    if (((string) $data['title'] === ('#' . (int) $contact_id)) && (($company !== '') || ($person !== ''))) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
+
+    $tax = pg_order_tax_own($order);
+    $other_buyer = ($tax['tax_number'] !== '') && (trim((string) $data['tax_number']) !== '')
+        && !pg_order_tax_same($tax['tax_number'], $data['tax_number']);
+    $data = array_merge($data, pg_order_tax_pair($tax, $data));
+
+    if (($other_buyer || ((string) $data['title'] === ('#' . (int) $contact_id))) && (($company !== '') || ($person !== ''))) {
         $data['title'] = ($company !== '') ? $company : $person;
         $data['is_person'] = ($company === '');
     }
@@ -1199,7 +1244,7 @@ function erp_account_data_with_order($data, $order, $contact_id)
 
     // The address moves as a whole: a street from the order under the card's
     // city would be an address nobody lives at.
-    if ((trim((string) $data['address']) === '') && ($street !== '')) {
+    if (($other_buyer || (trim((string) $data['address']) === '')) && ($street !== '')) {
         $country_code = (trim((string) ($order['billing_country'] ?? '')) !== '')
             ? strtoupper(trim((string) $order['billing_country']))
             : (string) $data['country_code'];
@@ -1500,7 +1545,8 @@ function erp_account_data_filled_from_contact($data, $contact_id, &$left_out = '
 /**
  * Contacts matching what was typed, for the account form's search box.
  *
- * Names and companies are searched, and e-mail addresses and phone numbers
+ * Names and companies are searched in any spelling pg_name_search_where()
+ * knows, those holding what was typed first, and e-mail addresses and phone numbers
  * too when $scope is 'all'; each hit says which account it is already linked to, so the form can
  * say so before the operator picks a contact that belongs to another card.
  *
@@ -1527,8 +1573,10 @@ function erp_contact_search($query, $limit = 15, $scope = 'names', $user_id = 0)
     $groups = ($scope === 'groups');
     $details = $groups || ($scope === 'all');
 
-    $like = escape(escape_like(mb_substr($query, 0, 100)));
+    $name_words = mb_substr($query, 0, 100);
+    $like = escape(escape_like($name_words));
     $limit = max(1, min(50, (int) $limit));
+    $names = array('c.first_name', 'c.last_name', "CONCAT(c.first_name, ' ', c.last_name)", 'c.company');
 
     $details_sql = $details
         ? "c.email_address LIKE '%" . $like . "%'" . pg_email_search_or_sql(array('c.email_address'), $query) . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $query)
@@ -1551,12 +1599,11 @@ function erp_contact_search($query, $limit = 15, $scope = 'names', $user_id = 0)
     $rows = (array) db_items("SELECT c.id, c.first_name, c.last_name, c.company," . ($groups ? " (" . $reach_sql . ") AS in_reach," : "") . ($details ? " c.email_address, c.mobile_phone, c.business_phone, c.home_phone, c.business_city, c.business_state, c.business_country," : "") . "
             (SELECT a.id FROM erp_accounts a WHERE a.contact_id = c.id ORDER BY a.id ASC LIMIT 1) AS account_id
         FROM contacts c
-        WHERE c.first_name LIKE '%" . $like . "%'
-            OR c.last_name LIKE '%" . $like . "%'
-            OR CONCAT(c.first_name, ' ', c.last_name) LIKE '%" . $like . "%'
-            OR c.company LIKE '%" . $like . "%'"
+        WHERE " . implode(' OR ', array_map(function ($column) use ($name_words) {
+            return pg_name_search_sql($column, $name_words);
+        }, $names))
             . ($details ? " OR " . $details_sql : "") . "
-        ORDER BY c.last_name ASC, c.first_name ASC, c.id ASC
+        ORDER BY " . pg_name_search_first_sql($names, $name_words) . "c.last_name ASC, c.first_name ASC, c.id ASC
         LIMIT " . $limit);
 
     $results = array();

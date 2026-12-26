@@ -18,6 +18,9 @@ description: What a request on a task gives the assistant it is addressed to: th
 - Asked by the block (`ws_api_claude_task_present()`), an agent's brief (`ws_agent_brief()`) and Claude's (`ws_ai_briefing()` for `claude`). A new door that gives a request's task asks it too.
 - Whose request it is, the doors decide: an agent reads its own requests (`ws_api_agent_request_or_404()`), and a run on a task is the routine's, never a connection's (`ws_claude_request_holder()`).
 
+## Does the brief send the agent to the task's route?
+- Only with tasks:read: "Read it whole with GET /workspace/tasks/{id}." is left out for an agent without the scope, which the route refuses (`ws_agent_brief_task_lines()`).
+
 ## And an answer?
 - Claude's answer on a task whose channel no longer lets it be asked is refused, 403 "Claude may not be asked in the channel of this task."; an agent's likewise (`ws_api_agent_task_answer()`). The run is given up with /fail.
 - Pinegrap AI's engine (ai.php) and an MCP alias (mcp_ask.php) are the site itself, with no scopes: they fail the run with the same sentence.

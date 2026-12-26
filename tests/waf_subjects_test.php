@@ -170,6 +170,24 @@ function test_waf_subjects_ad_region_grant_spares_its_own_save()
 	pg_assert_same(array('id' => '8') + $post, waf_form_scanned('edit_ad.php', array('id' => '8') + $post, $granted), 'an ad of another region');
 }
 
+// A new ad has no row yet: the ad region posted with it is the one asked for.
+function test_waf_subjects_ad_region_grant_spares_a_new_ad_in_it()
+{
+	$granted = function ($kind, $id) { return ($kind === 'ad_region') && ($id === 7); };
+	$post = array('name' => 'Spring', 'ad_region_id' => '7', 'content' => '<svg></svg>', 'caption' => '<p>x</p>', 'label' => 'y');
+
+	pg_assert_same(array('name' => 'Spring', 'ad_region_id' => '7', 'label' => 'y'), waf_form_scanned('add_ad.php', $post, $granted), 'the granted region');
+
+	foreach (array('8', '7x', '7 ', "7\n", '07', '-7', '0', '', array('7')) as $id) {
+		pg_assert_same(array('ad_region_id' => $id) + $post, waf_form_scanned('add_ad.php', array('ad_region_id' => $id) + $post, $granted), 'region ' . json_encode($id));
+	}
+
+	$without = $post;
+	unset($without['ad_region_id']);
+	pg_assert_same($without, waf_form_scanned('add_ad.php', $without, $granted), 'no region');
+	pg_assert_same(array('id' => '7') + $post, waf_form_scanned('edit_ad.php', array('id' => '7') + $post, $granted), 'the grant of a new ad opens no other save');
+}
+
 // The same two people on any other address are scanned like a visitor, and the
 // scan is the only thing the grant opens.
 function test_waf_subjects_region_grant_opens_no_other_address()
@@ -202,6 +220,7 @@ function test_waf_subjects_staff_fails_closed()
 		$_SESSION = array('sessionuserid' => 987654321);
 		pg_assert_false(waf_user_is_staff(), 'no connection');
 		pg_assert_false(waf_region_save_granted('common_region', 7), 'no connection, no grant');
+		pg_assert_false(waf_region_save_granted('ad_region', 7), 'no connection, no grant for a new ad');
 	}
 
 	if ($session === null) {

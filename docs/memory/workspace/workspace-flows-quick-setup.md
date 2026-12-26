@@ -15,7 +15,7 @@ description: Flows quick setup server (flow_quick.php): catalogue of areas, star
 - The dialog drops what the palette drops (`PGWsFlow.boxOffered()`).
 
 ## What do the choices look like?
-- `start`, `config` (the start box's; an event start keeps its event), `only_when` [{field, op, value}] (op of the field's type, `ws_flow_quick_operators()`; `flow-quick-setup-hunt.md`), `steps` [{kind, config, id?, label?, steps?}] (label: its title, 160), `name` ('' takes the start's label), `channel_id` (home), `publish`.
+- `start`, `config` (the start box's; an event start keeps its event), `only_when` [{field, op, value}] (op of the field's type, `ws_flow_quick_operators()`; `flow-quick-setup-hunt.md`), `steps` [{kind, config, id?, label?, preset?, steps?}] (label: its title, 160), `name` ('' takes the start's label), `channel_id` (home), `publish`.
 - Only a condition or a For each box holds steps; no loop in a loop, none empty, at most 3 deep.
 - A sent id is kept when it is a box id not yet taken and not `start`, `read`, `only_when<n>`, `loop_end<n>`; else `step1`, `step2`… in order.
 

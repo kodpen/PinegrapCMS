@@ -57,6 +57,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
  *                           were closed: gone_flows.php)
  *                         | flow_taken_over (a flow shared with one got a new owner: flow_takeover.php)
  *                         | wtable_shared (a workflow table was shared with one: wtable_shares.php)
+ *                         | wtable_taken (one is a table's new owner: wtable_takeover.php)
  *                         | note_group_shared, note_group_added (note_group_shares.php)
  *                         | mail_assigned | mail_customer (an e-mail conversation given to one, its
  *                           customer writing again on one held: mail_status.php, mail.php)
@@ -690,7 +691,8 @@ function ws_inbox_describe($viewer, $row)
                 $sender = ws_app_sender((int) $message['sender_id']);
 
                 if (function_exists('ws_proposals_by_reply') && function_exists('ws_proposal_sender')) {
-                    $agent = ws_proposals_by_reply(array((int) $message['id']))[(int) $message['id']] ?? '';
+                    $agent = ws_row_ahead('proposal_by', $message['id']);
+                    $agent = ($agent !== false) ? $agent : (ws_proposals_by_reply(array((int) $message['id']))[(int) $message['id']] ?? '');
 
                     if ($agent !== '') {
                         $sender = ws_proposal_sender($sender, $agent);
@@ -704,7 +706,7 @@ function ws_inbox_describe($viewer, $row)
                 'title' => $place['thread']
                     ? lang(array('string' => '{var:1} mentioned you in a discussion in {var:2}', 'vars' => array($actor, $channel_name)))
                     : lang(array('string' => '{var:1} mentioned you in {var:2}', 'vars' => array($actor, $channel_name))),
-                'body'  => $message ? ws_voice_excerpt($viewer, $message, 140) : '',
+                'body'  => $message ? ws_voice_excerpt($viewer, ws_rows_as_read($viewer, array($message))[0], 140) : '',
                 'url'   => $base . 'workspace.php?channel=' . (int) $row['channel_id'] . '&message=' . (int) $row['message_id'],
                 'icon'  => 'bi-at',
                 'who'   => $actor,
@@ -837,12 +839,13 @@ function ws_inbox_describe($viewer, $row)
         case 'scheduled_notice':
             $notice = function_exists('ws_scheduled_notice') ? ws_scheduled_notice((int) ($row['id'] ?? 0)) : null;
             $readable = $notice && ((int) $notice['channel_id'] > 0) && ((int) $notice['message_id'] > 0) && ws_can_read_channel($viewer, ws_channel((int) $notice['channel_id']));
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notice_words.php');
 
             return array(
                 // A flow's box writes a notice of no action (its text names the
                 // flow).
                 'title' => $notice ? (($notice['name'] !== null) ? (string) $notice['name'] : lang('Flow')) : lang('Scheduled action'),
-                'body'  => $notice ? (string) $notice['text'] : '',
+                'body'  => $notice ? ws_notice_words($viewer, $notice['text']) : '',
                 // With the Workspace off a flow's notice says all it has to
                 // say in the bell and opens nothing: workspace.php is shut.
                 'url'   => !ws_enabled() ? '' : $base . ($readable ? 'workspace.php?channel=' . (int) $notice['channel_id'] . '&message=' . (int) $notice['message_id'] : 'workspace.php'),
@@ -856,7 +859,9 @@ function ws_inbox_describe($viewer, $row)
         case 'flow_finished':
             $notice = function_exists('ws_scheduled_notice') ? ws_scheduled_notice((int) ($row['id'] ?? 0)) : null;
 
-            return array('body' => $notice ? (string) $notice['text'] : '')
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notice_words.php');
+
+            return array('body' => $notice ? ws_notice_run_words($viewer, $notice['text'], (int) $row['id']) : '')
                 + (ws_inbox_flow_missed((int) ($row['id'] ?? 0)) ? ws_inbox_flow_missed_line($base) : ws_inbox_flow_run_line(ws_inbox_flow_run((int) ($row['id'] ?? 0)), $base));
 
         // A flow was shared with the person (flow_shares.php): the sentence
@@ -912,6 +917,18 @@ function ws_inbox_describe($viewer, $row)
                 'icon'  => 'bi-table',
             );
 
+        // The person is the new owner of a deleted account's tables
+        // (wtable_takeover.php): the sentence beside the row names them.
+        case 'wtable_taken':
+            $notice = function_exists('ws_scheduled_notice') ? ws_scheduled_notice((int) ($row['id'] ?? 0)) : null;
+
+            return array(
+                'title' => lang(array('string' => '{var:1} handed over tables to you', 'vars' => $actor)),
+                'body'  => $notice ? (string) $notice['text'] : '',
+                'url'   => $base . 'workspace_wtables.php?scope=mine',
+                'icon'  => 'bi-table',
+            );
+
         // Without a card in a channel, the list of scheduled actions: the
         // flow list, which ends with them, when Flows lists them
         // (ws_flows_scheduled()).
@@ -960,9 +977,10 @@ function ws_inbox_describe($viewer, $row)
         // The guest of a room wrote (guests.php): one line until the room is
         // read, with the last of what they wrote and how many messages wait.
         case 'guest_message':
-            $last = (int) db_value("SELECT id FROM ws_messages
+            $last = ws_row_ahead('guest_last', $row['channel_id']);
+            $last = (int) (($last !== false) ? $last : db_value("SELECT id FROM ws_messages
                 WHERE channel_id = '" . (int) $row['channel_id'] . "' AND sender_kind = 'guest' AND deleted_at = 0
-                ORDER BY id DESC LIMIT 1");
+                ORDER BY id DESC LIMIT 1"));
             $message = ($last > 0) ? ws_message($last) : null;
 
             // The guest who wrote it: a shared channel may have more than one.
@@ -992,7 +1010,7 @@ function ws_inbox_describe($viewer, $row)
 
             return array(
                 'title' => lang(array('string' => '{var:1} asks you in {var:2}', 'vars' => array($asker, $channel_name))),
-                'body'  => $message ? ws_voice_excerpt($viewer, $message, 140) : '',
+                'body'  => $message ? ws_voice_excerpt($viewer, ws_rows_as_read($viewer, array($message))[0], 140) : '',
                 'url'   => $base . 'workspace.php?channel=' . (int) $row['channel_id'] . '&message=' . (int) $row['message_id'],
                 'icon'  => 'bi-ui-checks',
                 'who'   => $asker,
@@ -1102,7 +1120,7 @@ function ws_inbox_describe($viewer, $row)
                 'title' => $place['thread']
                     ? lang(array('string' => '{var:1} asked you to say you read a message in a discussion in {var:2}', 'vars' => array($actor, $channel_name)))
                     : lang(array('string' => '{var:1} asked you to say you read a message in {var:2}', 'vars' => array($actor, $channel_name))),
-                'body'  => $message ? ws_voice_excerpt($viewer, $message, 140) : '',
+                'body'  => $message ? ws_voice_excerpt($viewer, ws_rows_as_read($viewer, array($message))[0], 140) : '',
                 'url'   => $base . 'workspace.php?channel=' . (int) $row['channel_id'] . '&message=' . (int) $row['message_id'],
                 'icon'  => 'bi-eye',
                 'who'   => $actor,
@@ -1111,9 +1129,13 @@ function ws_inbox_describe($viewer, $row)
 
         case 'note_answer_ai':
             $note = function_exists('ws_note') ? ws_note((int) ($row['note_id'] ?? 0)) : null;
+            $agent = $note ? ws_row_ahead('note_agent', (int) ($row['id'] ?? 0)) : '';
+            $model = ($agent === false) ? ws_note_answered_model((int) $note['id'], (int) $row['user_id']) : ((ws_talk_model_id($agent) > 0) ? $agent : '');
 
             return array(
-                'title' => lang('Pinegrap AI answered in your note'),
+                'title' => ($model !== '')
+                    ? lang(array('string' => '{var:1} answered in your note', 'vars' => ws_talk_assistant_name($model)))
+                    : lang('Pinegrap AI answered in your note'),
                 'body'  => $note ? ws_note_lock_name($viewer, $note) : '',
                 'url'   => $base . 'workspace_notes.php' . ($note ? '?note=' . (int) $note['id'] : ''),
                 'icon'  => 'bi-cpu',
@@ -1123,11 +1145,14 @@ function ws_inbox_describe($viewer, $row)
         // or an application proposed changes on it: the latest of them names
         // the assistant or the application and how it ended.
         case 'task_assistant':
-            $run = (($task !== null) && function_exists('ws_delegation_ready') && ws_delegation_ready())
-                ? db_item("SELECT agent, status" . ws_delegation_server_column() . " FROM ws_ai_requests
+            $run = ($task !== null) ? ws_row_ahead('task_run', (int) ($row['id'] ?? 0)) : null;
+
+            if ($run === false) {
+                $run = (function_exists('ws_delegation_ready') && ws_delegation_ready()) ? db_item("SELECT agent, status" . ws_delegation_server_column() . " FROM ws_ai_requests
                     WHERE task_id = '" . (int) $task['id'] . "' AND requested_by = '" . (int) $row['user_id'] . "' AND status IN ('answered', 'failed')
-                    ORDER BY id DESC LIMIT 1")
-                : null;
+                    ORDER BY id DESC LIMIT 1") : null;
+            }
+
             // An MCP server's alias is named by its alias.
             $agent = is_array($run) ? ws_task_run_key($run) : 'claude';
             $name = function_exists('ws_assistant_name') ? ws_assistant_name($agent) : 'Claude';
@@ -1135,7 +1160,13 @@ function ws_inbox_describe($viewer, $row)
 
             // What it proposed and still waits for the person to apply
             // (changes.php), counted when the banner is drawn.
-            $waiting = ($task && function_exists('ws_task_delegation_waiting_map')) ? (int) (ws_task_delegation_waiting_map(array($task['id']))[(int) $task['id']] ?? 0) : 0;
+            $waiting = $task ? ws_row_ahead('task_waiting', $task['id']) : 0;
+
+            if ($waiting === false) {
+                $waiting = function_exists('ws_task_delegation_waiting_map') ? (ws_task_delegation_waiting_map(array($task['id']))[(int) $task['id']] ?? 0) : 0;
+            }
+
+            $waiting = (int) $waiting;
 
             // An application's proposal on the task (proposals.php) asked
             // nothing, so it is not an answer.
@@ -1173,12 +1204,15 @@ function ws_inbox_describe($viewer, $row)
         // (task_work.php). The newest note not of the reader's own names who
         // wrote and what: notes that came while the line was unread share it.
         case 'task_note':
-            $last = ($task && function_exists('ws_task_work_ready') && ws_task_work_ready())
-                ? db_item("SELECT sender_kind, sender_id, body FROM ws_task_notes
+            $last = $task ? ws_row_ahead('task_last_note', (int) ($row['id'] ?? 0)) : null;
+
+            if ($last === false) {
+                $last = (function_exists('ws_task_work_ready') && ws_task_work_ready()) ? db_item("SELECT sender_kind, sender_id, body FROM ws_task_notes
                     WHERE task_id = '" . (int) $task['id'] . "' AND deleted_at = 0
                     AND NOT (sender_kind = 'user' AND sender_id = '" . (int) $row['user_id'] . "')
-                    ORDER BY id DESC LIMIT 1")
-                : null;
+                    ORDER BY id DESC LIMIT 1") : null;
+            }
+
             $writer = $actor;
 
             if (is_array($last)) {
@@ -1233,7 +1267,8 @@ function ws_inbox_describe($viewer, $row)
         // line opens the item on the calendar, where Join is; the inbox list
         // also offers the link itself (join).
         case 'meeting_soon':
-            $event = ((int) ($row['event_id'] ?? 0) > 0) ? db_item("SELECT * FROM ws_events WHERE id = '" . (int) $row['event_id'] . "'") : null;
+            $event = ((int) ($row['event_id'] ?? 0) > 0) ? ws_row_ahead('event', $row['event_id']) : null;
+            $event = ($event === false) ? db_item("SELECT * FROM ws_events WHERE id = '" . (int) $row['event_id'] . "'") : $event;
 
             // Read after the meeting, as by somebody back from leave: when
             // it was, and no call to join.
@@ -1861,7 +1896,8 @@ function ws_inbox_delete($where)
 
     db("DELETE FROM ws_inbox WHERE " . $where);
 
-    if (!empty($bell) && function_exists('pg_notification_delete')) {
+    if (!empty($bell)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
         pg_notification_delete($bell);
     }
 }
@@ -2048,6 +2084,12 @@ function ws_inbox_guest_waiting($row)
         return 0;
     }
 
+    $waiting = ws_row_ahead('guest_waiting', (int) ($row['id'] ?? 0));
+
+    if ($waiting !== false) {
+        return (int) $waiting;
+    }
+
     $channel_id = (int) $row['channel_id'];
     $read_id = (int) db_value("SELECT last_read_id FROM ws_channel_members
         WHERE channel_id = '" . $channel_id . "' AND user_id = '" . (int) $row['user_id'] . "'");
@@ -2113,16 +2155,21 @@ function ws_bell_reader($user_id)
 }
 
 /**
- * The same account as a viewer (ws_viewer()).
+ * The same account as a viewer (ws_viewer()). What an application reads
+ * names a record only with the scope that reads it.
  *
- * @param int $user_id
+ * @param int              $user_id
+ * @param array|null|false $user ws_bell_reader() when the caller has it
  * @return array
  */
-function ws_bell_viewer($user_id)
+function ws_bell_viewer($user_id, $user = false)
 {
-    $user = ws_bell_reader($user_id);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
 
-    return $user ? ws_viewer($user) : ws_rights_for_id($user_id) + array('ecommerce' => false, 'contacts' => false, 'erp' => false);
+    $user = ($user === false) ? ws_bell_reader($user_id) : $user;
+
+    return ws_viewer_scoped($user ? ws_viewer($user) : ws_rights_for_id($user_id) + array('ecommerce' => false, 'contacts' => false, 'erp' => false),
+        ws_change_reader_scopes());
 }
 
 /**
@@ -2145,7 +2192,7 @@ function ws_bell_lines_ahead($user_id, $inbox_ids, $describe = false)
         $rows[(int) $row['id']] = $row;
     }
 
-    if (!ws_inbox_rows_ahead($reader ? ws_viewer($reader) : ws_rights_for_id($user_id), $rows, $describe)) {
+    if (!ws_inbox_rows_ahead(ws_bell_viewer($user_id, $reader), $rows, $describe)) {
         return false;
     }
 
@@ -2194,6 +2241,8 @@ function ws_bell_describe($inbox_id, $user_id)
         'url'   => $described['url'],
         'kind'  => $kind,
         'icon'  => (string) ($described['icon'] ?? ''),
+        // The row's button when it is not its kind's own, '' otherwise.
+        'button' => (string) ($described['button'] ?? ''),
         'join'  => (string) ($described['join'] ?? ''),
         // A missed call's Call back (ws_call_notice_back_url()).
         'call_back' => (string) ($described['call_back'] ?? ''),
@@ -2232,7 +2281,7 @@ function ws_bell_act_kind($kind, $run_status = '')
 /**
  * The in-place action of a bell row, offered only when the reader may run
  * it: the dry-run checks of the actions it calls (ws_approval_decide_check(),
- * ws_flow_step_mend_check(), ws_task_set_status_check()), so the row never
+ * ws_flow_run_mend_refusal(), ws_task_set_status_check()), so the row never
  * shows a button the action would refuse. An approval that asks for an
  * answer is approved where it was asked, not from the bell.
  *
@@ -2248,7 +2297,10 @@ function ws_bell_act($viewer, $row)
 
     if ($kind === 'flow_finished') {
         $known = ws_inbox_flow_run((int) $row['id']);
-        $run = is_array($known) ? ws_flow_run((int) $known['id']) : null;
+        // A run that did not fail offers nothing: it is not read whole.
+        $failed = is_array($known) && (ws_bell_act_kind($kind, (string) $known['status']) !== '');
+        $brief = $failed ? ws_row_ahead('flow_run_brief', $known['id']) : null;
+        $run = ($failed && ($brief === false)) ? ws_flow_run((int) $known['id']) : $brief;
     }
 
     switch (ws_bell_act_kind($kind, is_array($run) ? (string) $run['status'] : '')) {
@@ -2262,9 +2314,14 @@ function ws_bell_act($viewer, $row)
             return array('kind' => 'approve', 'approval_id' => (int) $approval['id']);
 
         case 'retry':
-            $step = db_item("SELECT node_id FROM ws_flow_run_steps WHERE run_id = '" . (int) $run['id'] . "' AND status = 'failed' ORDER BY id DESC LIMIT 1");
+            $step = ws_row_ahead('flow_run_failed', $run['id']);
+            $step = ($step !== false) ? $step : db_item("SELECT node_id FROM ws_flow_run_steps WHERE run_id = '" . (int) $run['id'] . "' AND status = 'failed' ORDER BY id DESC LIMIT 1");
+            $flow = ws_row_ahead('flow_brief', $run['flow_id']);
+            $flow = ($flow !== false) ? $flow : ws_flow((int) $run['flow_id']);
 
-            if (!is_array($step) || !ws_flow_step_mend_check($viewer, $run, (string) $step['node_id'])['ok']) {
+            // A box that failed in a run that failed: all that is left of
+            // ws_flow_step_mend_check() is who asks. Its owner alone may.
+            if (!is_array($step) || !is_array($flow) || ((int) $flow['owner_id'] !== (int) $viewer['id']) || ws_flow_run_mend_refusal($viewer, $flow, $run)) {
                 return null;
             }
 
@@ -2342,7 +2399,13 @@ function ws_bell_fold_key($kind, $run)
  */
 function ws_bell_sync_read($user_id)
 {
-    if (!ws_bell_ready() || !function_exists('pg_notification_reads_available') || !pg_notification_reads_available()) {
+    if (!ws_bell_ready()) {
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
+
+    if (!pg_notification_reads_available()) {
         return;
     }
 

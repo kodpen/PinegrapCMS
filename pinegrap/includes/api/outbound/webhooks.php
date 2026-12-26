@@ -48,13 +48,13 @@ function api_webhook_core_events() {
 		'order.created'        => 'A new order was placed',
 		'order.status_changed' => 'An order moved to another status',
 		'order.shipped'        => 'A tracking number was recorded for an order',
-		'order.delivered'      => 'A delivery date was recorded for an order',
+		'order.delivered'      => 'The last goods of an order arrived at an address',
 		'order.cancelled'      => 'An order was cancelled',
 		// A parcel checked on the Pack screen (includes/fn/pack.php): every
 		// unit of the address scanned into the box. id is the order's; the
 		// address, its wave, the packer and the units follow, never the
 		// customer.
-		'order.packed'         => 'Every unit of an order\'s address was scanned into its box on the Pack screen, once per address (a pack closed short is not announced as packed)',
+		'order.packed'         => 'A parcel of an order\'s address was checked into its box on the Pack screen, once for each parcel; ships_later counts the units that were not in the shop yet and go in another one (a pack closed short is not announced as packed)',
 		// The same data when the packer closes the pack short: missing
 		// lists the units not scanned by product.
 		'order.pack_short'     => 'An order\'s address was closed on the Pack screen with units missing; it waits until the pack is finished',
@@ -648,7 +648,9 @@ function api_webhook_enqueue($event, $payload, $recorded = false) {
 
 	}
 
-	$body = api_webhook_body($event, $payload, gmdate('Y-m-d\TH:i:s\Z'));
+	$created_at = gmdate('Y-m-d\TH:i:s\Z');
+
+	$body = api_webhook_body($event, $payload, $created_at);
 
 	if ($body === null) {
 
@@ -657,6 +659,8 @@ function api_webhook_enqueue($event, $payload, $recorded = false) {
 	}
 
 	$queued = 0;
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_titles.php');
 
 	// The groups the event's channel is in, read once for all the narrowed
 	// subscriptions and only when there is one.
@@ -698,12 +702,36 @@ function api_webhook_enqueue($event, $payload, $recorded = false) {
 
 		}
 
+		// A stored title that names a record is told by the application's scopes.
+		$read = ws_app_answer_as_read($payload, function () use ($hook) {
+
+			return api_webhook_app_scopes(api_webhook_hook_app($hook));
+
+		});
+
+		// So is the box a flow's run tells of.
+		if (strncmp((string)$event, 'workspace.flow.run.', 19) === 0) {
+
+			require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_scopes.php');
+
+			$read = ws_flow_event_as_read($read, api_webhook_app_scopes(api_webhook_hook_app($hook)));
+
+		}
+
+		$told = ($read === $payload) ? $body : api_webhook_body($event, $read, $created_at);
+
+		if ($told === null) {
+
+			continue;
+
+		}
+
 		db("INSERT INTO api_webhook_queue
 			(webhook_id, event, payload, attempts, next_attempt_at, created_timestamp)
 			VALUES (
 				'" . (int)$hook['id'] . "',
 				'" . escape($event) . "',
-				'" . escape($body) . "',
+				'" . escape($told) . "',
 				'0',
 				" . (api_webhook_queue_hold($hook['status']) ? "'0'" : "UNIX_TIMESTAMP()") . ",
 				UNIX_TIMESTAMP()

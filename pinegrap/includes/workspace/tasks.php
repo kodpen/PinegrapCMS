@@ -362,6 +362,81 @@ function ws_tasks_with_parts($rows)
 }
 
 /**
+ * Reads what a list of tasks asks of each of its channels - the rows, the
+ * reader's memberships, the columns and the task fields - one query a kind,
+ * so that asking task by task reads nothing more. The rules are asked as
+ * ever. Only while none of it is written; ws_tasks_ahead_end() ends it.
+ *
+ * @param array      $viewer
+ * @param array[]    $rows      ws_tasks rows
+ * @param array|null $assignees ws_task_assignees_map() of the rows, for a
+ *                              caller that asks for the people of each task
+ *                              by its number
+ * @param bool       $drawn     false for a caller that asks who may see the
+ *                              tasks and draws no column and no field
+ * @return array what ws_tasks_ahead_end() puts back
+ */
+function ws_tasks_ahead($viewer, $rows, $assignees = null, $drawn = true)
+{
+    $store = &ws_rows_ahead_store();
+    $before = array('store' => $store, 'channels' => ws_channel_rows_held());
+
+    // Nobody outside the team sees a task: nothing is read for them.
+    if (empty($viewer['member']) || empty($rows)) {
+        return $before;
+    }
+
+    if ($assignees !== null) {
+        ws_rows_ahead_keep('task_people', array_column($rows, 'id'), $assignees, array());
+    }
+
+    $of_tasks = ws_rows_ahead_ids(array_column($rows, 'channel_id'));
+    $channel_ids = $of_tasks;
+
+    if (empty($of_tasks)) {
+        return $before;
+    }
+
+    $channels = ws_channels_by_ids($of_tasks);
+    $held = &ws_channel_rows_held();
+    $held = $channels + $held;
+
+    // A discussion is read by whoever reads the channel it is about.
+    $threads = array_keys(array_filter($channels, function ($channel) {
+        return $channel['kind'] === 'thread';
+    }));
+
+    if ($threads && function_exists('ws_threads_ready') && ws_threads_ready()) {
+        $threads = ws_rows_ahead_read('thread', "SELECT * FROM ws_threads", 'channel_id', $threads, '', 'channel_id');
+        $channel_ids = ws_rows_ahead_ids(array_merge($channel_ids, array_column($threads, 'parent_channel_id')));
+    }
+
+    ws_channels_hold($channel_ids, (int) $viewer['id']);
+    ws_rows_ahead_keep('channel', array_diff($channel_ids, array_keys($held)), array());
+
+    if ($drawn) {
+        ws_channel_stages_read($of_tasks);
+        ws_task_fields_read($of_tasks);
+    }
+
+    return $before;
+}
+
+/**
+ * Forgets what ws_tasks_ahead() read: from here on each row is read as
+ * before it.
+ *
+ * @param array $before ws_tasks_ahead()
+ */
+function ws_tasks_ahead_end($before)
+{
+    $store = &ws_rows_ahead_store();
+    $held = &ws_channel_rows_held();
+    $store = $before['store'];
+    $held = $before['channels'];
+}
+
+/**
  * The shape a task has in lists, on the board and in the API.
  *
  * @param array $task
@@ -453,6 +528,7 @@ function ws_task_brief($task, $assignees)
 function ws_task_detail($viewer, $task)
 {
     $assignees = ws_task_assignee_ids($task['id']);
+    $before = ws_tasks_ahead($viewer, array($task), array((int) $task['id'] => $assignees));
     $detail = ws_task_brief($task, $assignees);
 
     $tokens = array();
@@ -539,6 +615,7 @@ function ws_task_detail($viewer, $task)
     // The channel's own task fields as value rows after "Labels", and the
     // quiet "Fields" link for who may define them (task_fields.php).
     $detail['field_drawer'] = ws_task_field_drawer($viewer, $task);
+    ws_tasks_ahead_end($before);
 
     return $detail;
 }
@@ -2035,6 +2112,8 @@ function ws_tasks_list($viewer, $filters, &$more = null)
     }
 
     $assignees = ws_task_assignees_map($ids);
+    $before = ws_tasks_ahead($viewer, $rows);
+    ws_people($assignees ? array_merge(...array_values($assignees)) : array());
     $rows = ws_tasks_with_parts($rows);
     $out = array();
     $read = 0;
@@ -2059,6 +2138,8 @@ function ws_tasks_list($viewer, $filters, &$more = null)
             break;
         }
     }
+
+    ws_tasks_ahead_end($before);
 
     // Rows past the last one read, hidden ones included, are the next page.
     if (($read > 0) && (($read < count($rows)) || $beyond)) {
@@ -2404,6 +2485,41 @@ function ws_tasks_stage_sql($stage, $stages)
 }
 
 /**
+ * The cards of tasks inside a channel, what they are drawn from read for all
+ * of them at once. Who may see and change each is asked a task at a time.
+ *
+ * @param array   $viewer
+ * @param array[] $rows ws_tasks rows
+ * @return array task id => html (ws_task_card_html()), can_delete
+ *               (ws_task_can_delete())
+ */
+function ws_task_cards($viewer, $rows)
+{
+    if (empty($rows)) {
+        return array();
+    }
+
+    $assignees = ws_task_assignees_map(array_column($rows, 'id'));
+    $before = ws_tasks_ahead($viewer, $rows);
+    ws_people($assignees ? array_merge(...array_values($assignees)) : array());
+    $covers = ws_task_covers_map($viewer, $rows);
+    $cards = array();
+
+    foreach (ws_tasks_with_parts($rows) as $task) {
+        $task_id = (int) $task['id'];
+        $task['_ws_cover'] = $covers[$task_id] ?? null;
+        $cards[$task_id] = array(
+            'html'       => ws_task_card_html($viewer, $task, $assignees[$task_id] ?? array()),
+            'can_delete' => ws_task_can_delete($viewer, $task),
+        );
+    }
+
+    ws_tasks_ahead_end($before);
+
+    return $cards;
+}
+
+/**
  * A task as a card inside a channel: title, people, due date and the buttons
  * that move it along, drawn for this reader.
  *
@@ -2435,7 +2551,7 @@ function ws_task_card_html($viewer, $task, $assignees)
 
     if ($brief['progress'] !== null) {
         $share = $brief['progress'];
-        $share_label = lang(array('string' => '{var:1} of {var:2} items done', 'vars' => array($share['done'], $share['total'])));
+        $share_label = lang(array('string' => '{var:1} of {var:2} item{suffix:2} done', 'vars' => array($share['done'], $share['total']), 'suffix' => array('', ((int) $share['total'] === 1) ? '' : 's')));
 
         // The bar is named with the sentence; the wrapper's title only
         // serves the mouse.
@@ -2450,7 +2566,7 @@ function ws_task_card_html($viewer, $task, $assignees)
     }
 
     if ((int) ($task['notes_count'] ?? 0) > 0) {
-        $progress .= '<div class="ws-task-card-notes"><i class="bi bi-journal-text me-1"></i>' . h(lang(array('string' => '{var:1} notes', 'vars' => (int) $task['notes_count']))) . '</div>';
+        $progress .= '<div class="ws-task-card-notes"><i class="bi bi-journal-text me-1"></i>' . h(lang(array('string' => '{var:1} note{suffix:1}', 'vars' => (int) $task['notes_count'], 'suffix' => ((int) $task['notes_count'] === 1) ? '' : 's'))) . '</div>';
     }
 
     // Waiting for open tasks (task_links.php): said on the card, and asked
@@ -2483,9 +2599,10 @@ function ws_task_card_html($viewer, $task, $assignees)
             . '<i class="bi ' . $part[2] . '" aria-hidden="true"></i>' . h($part[3]) . '</button>';
     }
 
-    // The cover the Board shows (ws_task_files.php); hidden where the
-    // browser turned the Board's "Show covers" off.
-    $cover = ws_task_covers_map($viewer, array($task))[(int) $task['id']] ?? null;
+    // The cover the Board shows (ws_task_files.php), handed in by
+    // ws_task_cards(); hidden where the browser turned the Board's "Show
+    // covers" off.
+    $cover = array_key_exists('_ws_cover', $task) ? $task['_ws_cover'] : (ws_task_covers_map($viewer, array($task))[(int) $task['id']] ?? null);
     $cover = $cover ? '<img class="ws-task-card-cover" src="' . h($cover['url']) . '" alt="" loading="lazy">' : '';
 
     // The status pill reads the channel's own column where it is named apart

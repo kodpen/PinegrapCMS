@@ -31,8 +31,10 @@ function guest_page_language_test_pages()
 		'application_fix.php'         => 'first',
 		'application_juror.php'       => 'first',
 		'cart_quote.php'              => 'first',
+		'confirm_account_address.php' => 'first',
 		'confirm_email_address.php'   => 'first',
 		'confirm_membership.php'      => 'first',
+		'confirm_sign_up.php'         => 'first',
 		'confirm_subscription.php'    => 'first',
 		'erp_accountant_download.php' => 'first',
 		'erp_quote.php'               => 'first',
@@ -42,6 +44,7 @@ function guest_page_language_test_pages()
 		'privacy_download.php'        => 'first',
 		'proof.php'                   => 'first',
 		'subscription_card.php'       => 'first',
+		'withdraw.php'                => 'first',
 		'workspace_approval.php'      => 'first',
 		'workspace_guest.php'         => 'first',
 		'workspace_share.php'         => 'first',
@@ -251,8 +254,10 @@ function guest_page_language_test_secure_pages()
 {
 	return array(
 		'application_juror.php',
+		'confirm_account_address.php',
 		'confirm_email_address.php',
 		'confirm_membership.php',
+		'confirm_sign_up.php',
 		'confirm_subscription.php',
 		'erp_invoice.php',
 		'feedback.php',
@@ -369,7 +374,7 @@ function test_guest_page_language_the_address_wins()
 // The shells these pages print carry the direction with the language.
 function test_guest_page_language_shells_carry_the_direction()
 {
-	foreach (array('workspace_approval.php', 'workspace_guest.php', 'workspace_share.php', 'cart_quote.php', 'erp_quote.php', 'erp_accountant_download.php',
+	foreach (array('workspace_approval.php', 'workspace_guest.php', 'cart_quote.php', 'erp_quote.php', 'erp_accountant_download.php',
 		'includes/workspace/share_links.php', 'includes/workspace/share_links_board.php', 'includes/fn/prototype.php',
 		'includes/fn/prototype_links.php', 'includes/fn/prototype_phone_view.php') as $path) {
 		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);

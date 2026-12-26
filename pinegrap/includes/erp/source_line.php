@@ -22,15 +22,33 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The task whose hours a line bills, 0 for any other line. An order's own
- * keys are hexadecimal, so none of them reads as a task. Pure.
+ * The task whose hours a line bills, 0 for any other line: "task12", or
+ * "t0000000u0000000" with the task and the person in base 36 for a line of
+ * one person's hours. An order's own keys are hexadecimal, so none of them
+ * reads as a task. Pure.
  *
  * @param mixed $source_line erp_invoice_items.source_line
  * @return int
  */
 function erp_source_line_task($source_line)
 {
+    if (preg_match('/^t([0-9a-z]{7})u[0-9a-z]{7}$/Di', (string) $source_line, $found) === 1) {
+        return (int) base_convert($found[1], 36, 10);
+    }
+
     return (preg_match('/^task([1-9][0-9]*)$/D', (string) $source_line, $found) === 1) ? (int) $found[1] : 0;
+}
+
+/**
+ * The person whose hours alone a line bills, 0 for a line of everybody's and
+ * for any other line. Pure.
+ *
+ * @param mixed $source_line erp_invoice_items.source_line
+ * @return int
+ */
+function erp_source_line_person($source_line)
+{
+    return (preg_match('/^t[0-9a-z]{7}u([0-9a-z]{7})$/Di', (string) $source_line, $found) === 1) ? (int) base_convert($found[1], 36, 10) : 0;
 }
 
 /**

@@ -580,6 +580,16 @@ function test_workspace_flow_quick_js_wiring()
 	}
 }
 
+// A start at a time: its day, hour and repeat are set on the first stage
+// with the canvas's own fields, and what is set there is what is sent.
+function test_workspace_flow_quick_js_start_at_a_time()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_quick.js');
+
+	pg_assert_contains("box.classList.toggle('d-none', !fields.length && !timed);", $source);
+	pg_assert_same(1, preg_match("~node: 'start',\s+onChange: function \(node\) \{\s+state\.chosen\.config = node\.config;~", $source));
+}
+
 // A form's start narrowed to one form keeps it, and its Read a record box
 // reads that form's answers; no other start keeps a form.
 function test_workspace_flow_quick_js_start_form()

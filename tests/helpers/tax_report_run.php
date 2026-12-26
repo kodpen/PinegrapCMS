@@ -5,8 +5,9 @@
  * Reads the Tax Report of a period from an in-memory SQLite database with the
  * product's own functions and prints its table, its CSV and the sum of the
  * orders' tax. The rows of each table and the period are the first argument,
- * as JSON; for tests/tax_report_test.php. A process of its own, because a
- * shop is made of constants.
+ * as JSON; for tests/tax_report_test.php. With 'oss' it reads the One-Stop
+ * Shop Report instead, for tests/tax_oss_report_test.php. A process of its
+ * own, because a shop is made of constants.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -42,7 +43,7 @@ $tables = array(
 		tax_country, recurring_payment_period DEFAULT '', recurring_start_date DEFAULT '0000-00-00', saved_for_later INTEGER DEFAULT 0",
 	'order_tax_parts' => 'id INTEGER PRIMARY KEY, order_id INTEGER, order_item_id INTEGER, name, rate, amount INTEGER, position INTEGER DEFAULT 0',
 	'ship_tos' => 'id INTEGER, order_id INTEGER, country, shipping_cost INTEGER DEFAULT 0',
-	'products' => "id INTEGER, start INTEGER DEFAULT 0, selection_type DEFAULT '', taxable INTEGER DEFAULT 1, tax_rate",
+	'products' => "id INTEGER, start INTEGER DEFAULT 0, selection_type DEFAULT '', taxable INTEGER DEFAULT 1, tax_rate, shippable INTEGER DEFAULT 1",
 	'config' => 'erp_shipping_tax',
 	'countries' => 'id INTEGER, code, default_selected INTEGER',
 	'applied_gift_cards' => 'order_id INTEGER, code, amount INTEGER, old_balance INTEGER, new_balance INTEGER',
@@ -99,6 +100,13 @@ foreach (array('pg_csv_formula_signs', 'pg_csv_formula_starts', 'pg_csv_formula_
 	eval($found[0]);
 }
 
+if ($case['oss'] ?? false) {
+	$queries = 0;
+	$report = pg_oss_report_read($case['from'], $case['to']);
+	echo json_encode(array('queries' => $queries, 'stored' => pg_oss_report_rows($report['stored'], 1.0), 'apart' => pg_oss_report_rows($report['apart'], 1.0)));
+	exit;
+}
+
 $queries = 0;
 $report = pg_tax_report_read($case['from'], $case['to']);
 $made = $queries;
@@ -149,5 +157,6 @@ echo json_encode(array(
 	'orders' => $report['orders'],
 	'rows' => $table['rows'],
 	'total' => $table['total'],
-	'csv' => pg_tax_report_csv_rows($table, array('country' => 'Country', 'name' => 'Name', 'rate' => 'Rate', 'taxable' => 'Taxable', 'tax' => 'Tax', 'charges' => 'Charges', 'back' => 'Back', 'rest' => 'Left', 'word' => 'Tax', 'total' => 'Total')),
+	'unnamed' => $table['unnamed'] ?? null,
+	'csv' => pg_tax_report_csv_rows($table, array('unnamed' => 'The line about VAT', 'country' => 'Country', 'name' => 'Name', 'rate' => 'Rate', 'taxable' => 'Taxable', 'tax' => 'Tax', 'charges' => 'Charges', 'back' => 'Back', 'rest' => 'Left', 'word' => 'VAT', 'total' => 'Total')),
 ));

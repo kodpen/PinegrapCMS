@@ -638,6 +638,39 @@ function pg_order_proof_send($order_item_id, $file_id, $note, $user_id, $now = 0
 }
 
 /**
+ * Whether an answer to a version would be taken now; nothing is written.
+ *
+ * @param int    $proof_id
+ * @param string $answer
+ * @param string $name
+ * @param string $note
+ * @param int    $user_id
+ * @param int    $now
+ * @return array of pg_order_proof_answer(); when ok also line
+ *               (pg_order_proof_line()), name and note as they are stored
+ */
+function pg_order_proof_answer_check($proof_id, $answer, $name, $note, $user_id, $now)
+{
+    if (!pg_order_proofs_ready()) {
+        return pg_order_proof_refused('not_ready');
+    }
+
+    $name = mb_substr(trim((string) $name), 0, PG_ORDER_PROOF_NAME_MAX, 'UTF-8');
+    $note = trim((string) $note);
+    $proof = db_item("SELECT * FROM order_item_proofs WHERE id = '" . (int) $proof_id . "'");
+
+    if (!$proof) {
+        return pg_order_proof_refused('gone');
+    }
+
+    $line = pg_order_proof_line($proof['order_item_id']);
+    $problem = pg_order_proof_answer_problem($line, $proof, $answer, $user_id, $name, $note, pg_order_proof_answers_since($proof['order_item_id'], (int) $now - 3600));
+
+    return ($problem !== '') ? pg_order_proof_refused($problem)
+        : array('ok' => true, 'code' => '', 'error' => '', 'proof' => $proof, 'line' => $line, 'name' => $name, 'note' => $note);
+}
+
+/**
  * Writes the answer to a version. Only the newest one takes it, and once: of
  * two answers, or an answer and a new version, of the same moment the first
  * counts.
@@ -656,31 +689,20 @@ function pg_order_proof_send($order_item_id, $file_id, $note, $user_id, $now = 0
  */
 function pg_order_proof_answer($proof_id, $answer, $name, $note, $user_id = 0, $now = 0)
 {
-    if (!pg_order_proofs_ready()) {
-        return pg_order_proof_refused('not_ready');
-    }
-
     $now = ((int) $now > 0) ? (int) $now : time();
-    $name = mb_substr(trim((string) $name), 0, PG_ORDER_PROOF_NAME_MAX, 'UTF-8');
-    $note = trim((string) $note);
-    $proof = db_item("SELECT * FROM order_item_proofs WHERE id = '" . (int) $proof_id . "'");
+    $checked = pg_order_proof_answer_check($proof_id, $answer, $name, $note, $user_id, $now);
 
-    if (!$proof) {
-        return pg_order_proof_refused('gone');
+    if (!$checked['ok']) {
+        return $checked;
     }
 
-    $line = pg_order_proof_line($proof['order_item_id']);
-    $problem = pg_order_proof_answer_problem($line, $proof, $answer, $user_id, $name, $note, pg_order_proof_answers_since($proof['order_item_id'], $now - 3600));
-
-    if ($problem !== '') {
-        return pg_order_proof_refused($problem);
-    }
+    $proof = $checked['proof'];
 
     $written = db_q(
         "UPDATE order_item_proofs
         SET status = ?, answered_by = ?, answer_name = ?, answer_note = ?, answered_at = ?, updated_at = ?
         WHERE (id = ?) AND (status = 'sent')",
-        array($answer, max(0, (int) $user_id), $name, $note, $now, $now, (int) $proof['id']));
+        array($answer, max(0, (int) $user_id), $checked['name'], $checked['note'], $now, $now, (int) $proof['id']));
 
     if (!$written) {
         return pg_order_proof_refused('failed');
@@ -694,7 +716,7 @@ function pg_order_proof_answer($proof_id, $answer, $name, $note, $user_id = 0, $
     }
 
     pg_order_proof_touch($proof['order_id']);
-    pg_order_proof_announce($after, $line['order_number']);
+    pg_order_proof_announce($after, $checked['line']['order_number']);
 
     return array('ok' => true, 'code' => '', 'error' => '', 'proof' => $after);
 }
