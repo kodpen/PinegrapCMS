@@ -11,8 +11,12 @@ module: install_first_day
 - Still written for a backup too: `config.software_language`, `url_scheme`/`hostname`/`path`, `config.last_modified_user_id`, the administrator (`install-run-screen.md`).
 
 ## Which encryption key does a restore write into data/config.php?
-- `pg_install_encryption_key()`: a restore keeps the `ENCRYPTION_KEY` the existing `data/config.php` defines; a new site, or a server with no key, gets `generate_encryption_key()`.
-- A backup does not carry config.php, so a backup restored on another server still gets that server's key or a new one: its sealed values (`core/sealed-values-census.md`) are then unreadable and are entered again.
+- `pg_install_encryption_key()`: a restore keeps the `ENCRYPTION_KEY` the existing `data/config.php` defines; a new site, or a server with no key, gets the key typed for the backup, else `generate_encryption_key()`.
+- A backup does not carry config.php; on another server its key can be given: `restore-site-key.md`.
+
+## What does a restore without the backup's key lose?
+- The sealed values (`core/sealed-values-census.md`): they are entered again.
+- The marketing refusals and erasures of people who are no longer in the contacts: their marks are made with the key (`core/person-marks-outlive-key-reset.md`). The result screen says both.
 
 ## Why?
 - Bug hunt of backup and restore (2026-12-18). Before it a restored backup had every notification address replaced by the administrator's, every submitted form dated the restore's day, and a new key that left the backup destination's secrets, mail and payment keys unreadable on the site it was taken from.

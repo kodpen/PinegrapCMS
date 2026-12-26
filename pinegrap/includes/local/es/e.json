@@ -1061,6 +1061,7 @@
     "Encryption Key": "Clave de cifrado",
     "Encryption key": "Clave de cifrado",
     "Encryption key is too large.": "La clave de cifrado es demasiado grande.",
+    "Encryption key of the site the backup was taken from": "Clave de cifrado del sitio del que se tomó la copia",
     "Enctype": "Tipo de codificación",
     "End": "Fin",
     "End Date": "Fecha de fin",

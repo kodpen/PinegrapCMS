@@ -76,6 +76,12 @@ if (!defined('SET_ERROR_REPORTING') or SET_ERROR_REPORTING) {
 
 pg_ini_set('max_execution_time', '9999');
 pg_ini_set('default_charset', 'utf-8');
+
+// The key given for a backup is read by the restore alone. The form keeps every posted field in
+// the session, so it is taken out before anything reads the post.
+$install_site_key_post = array_intersect_key($_POST, array('backup_site_key' => ''));
+unset($_POST['backup_site_key'], $_REQUEST['backup_site_key']);
+
 define('VERSION', true);
 // Turn off mysqli error reporting, because we will handle errors manually.
 mysqli_report(MYSQLI_REPORT_OFF);
@@ -2693,6 +2699,15 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 	$output_backup_source = pg_install_ui_backup_rows($install_backup_rows, $install_backup_selected);
 
+	// A server whose config.php has no key of its own takes the one of the backup's site.
+	if ((count($install_backup_rows) > 0) && (pg_encryption_key_own() === '')) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_key_check.php');
+
+		$output_backup_source .= pg_site_key_field_html($install_backup_selected !== '');
+
+	}
+
 	$output_source_warning = '';
 
 	if ((count($install_starter_sites) == 0) && (count($install_backups) == 0)) {
@@ -2892,6 +2907,12 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		}
 
 		if ($liveform->check_field_error('install_country') == true) {
+
+			$install_error_step = 1;
+
+		}
+
+		if ($liveform->check_field_error('backup_site_key') == true) {
 
 			$install_error_step = 1;
 
@@ -3189,6 +3210,8 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			var panel = $(".pg-step-panel[data-panel=5]");
 			if (panel.length === 0) { return; }
 			panel.addClass("pg-install-running");
+			// what the try before this one answered must not stand above the answer of this one
+			$("#content > .pg-install-column > [role=alert]").remove();
 			$(".pg-install-top-language").addClass("d-none");
 			panel.find(".pg-install-lead").removeClass("d-none");
 			panel.find(".pg-install-heading").text("' . escape_javascript(lang('The installation is running')) . '");
@@ -4266,6 +4289,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			$(element).addClass("selected");
 			$(element).find(".pg-choice-input").prop("checked", true);
 			$("#pg_site_name_row").toggleClass("d-none", source !== "starter");
+			$("#pg_backup_key_row").toggleClass("d-none", source !== "backup");
 			if (source === "starter") {
 				$("#install_from_folder").val($(element).attr("data-folder"));
 			} else if (source === "backup") {
@@ -5752,6 +5776,42 @@ else {
 
 		}
 
+		// The key the backup's stored values need, while the loaded tables still wait beside the
+		// site; again when only config.php is missing, as that request brings the key anew.
+		$install_site_key = '';
+
+		if (($install_new_site_language === '') && (in_array($install_restore['phase'], array('loaded', 'swapped'), true))) {
+
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_key_check.php');
+
+			$install_site_key = pg_site_key_posted($install_site_key_post, pg_encryption_key_own());
+
+			$install_site_key_prefix = ($install_restore['phase'] === 'loaded') ? pg_restore_prefix_new() : '';
+
+			$install_site_key_verdict = pg_site_key_of_tables($install_site_key_prefix, pg_restore_tables($install_site_key_prefix), ($install_site_key !== '') ? $install_site_key : pg_encryption_key_own());
+
+			$install_site_key_refusal = pg_site_key_refusal($install_site_key, $install_site_key_verdict);
+
+			if ($install_site_key_refusal !== '') {
+
+				$install_restore_save();
+
+				$liveform->mark_error('backup_site_key', h($install_site_key_refusal) . (($install_restore['phase'] === 'loaded') ? '<br>' . lang('The site was not changed. The loaded backup waits beside it, so trying again goes on from here.') : ''));
+
+				return_to_form();
+
+			}
+
+			$install_restore['key_missing'] = pg_site_key_missing($install_site_key, pg_encryption_key_own(), $install_site_key_verdict);
+
+			if (($install_site_key !== '') && ($install_site_key_verdict === 'unknown') && ($install_restore['phase'] === 'loaded')) {
+
+				add_install_step(lang('The encryption key could not be checked'), lang('The backup was taken by a version that wrote nothing to check a key with. The key you gave is used; sign in and look whether the stored passwords and keys can be read.'), 'warning');
+
+			}
+
+		}
+
 		// A request cut after the rename left the rest to this one: the tables of an earlier
 		// site go first, then the site is set up as it was going to be.
 		$install_swapped_before = ($install_restore['phase'] === 'swapped');
@@ -6349,8 +6409,8 @@ else {
 		// or a closing tag in it is written as the installer used it to connect,
 		// and the command-line installation (includes/install_cli.php) writes
 		// the same file from the same fields. A restore keeps the site's key
-		// (pg_install_encryption_key()).
-		$install_encryption_key = pg_install_encryption_key($install_new_site_language, defined('ENCRYPTION_KEY') ? ENCRYPTION_KEY : '', generate_encryption_key());
+		// (pg_install_encryption_key()), or takes the one given for the backup.
+		$install_encryption_key = pg_install_encryption_key($install_new_site_language, defined('ENCRYPTION_KEY') ? ENCRYPTION_KEY : '', ($install_site_key !== '') ? $install_site_key : generate_encryption_key());
 
 		$config_data = pg_config_install_content(function ($field) use ($liveform, $install_new_site_language) {
 
@@ -6545,6 +6605,14 @@ else {
 		if ($install_cli == false) {
 
 			$_SESSION['software']['install']['continue_id'] = $install_restore['id'];
+
+		}
+
+		// This request still holds the shipped key config.php had when it began; the versions and
+		// the last steps run in the next one, which reads the key just written.
+		if (($install_cli == false) && ($install_new_site_language === '') && (ENCRYPTION_KEY !== $install_encryption_key)) {
+
+			$install_restore_continue();
 
 		}
 
@@ -6876,6 +6944,14 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 			}
 
 			$install_result_moved = array_map('h', $install_result_moved);
+
+		}
+
+		if (!empty($install_restore['key_missing'])) {
+
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_key_check.php');
+
+			$install_result_moved = array_merge($install_result_moved, array_map('h', pg_site_key_missing_lines()));
 
 		}
 

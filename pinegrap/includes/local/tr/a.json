@@ -139,6 +139,7 @@
     "A background is #rrggbb or transparent.": "Arka plan #rrggbb ya da transparent olur.",
     "A backstage tour once a year": "Yılda bir kulis turu",
     "A backup can only be uploaded here after an administrator has unlocked this screen.": "Buraya yedek yükleyebilmek için önce bir yöneticinin bu ekranın kilidini açması gerekir.",
+    "A backup does not hold the site's encryption key. Keep the ENCRYPTION_KEY line of data/config.php in a safe place apart from the backups: restored on another server without it, the site comes back, but not what the key keeps, such as stored passwords and marketing refusals of people who are no longer in the contacts.": "Yedek, sitenin şifreleme anahtarını içermez. data/config.php dosyasındaki ENCRYPTION_KEY satırını yedeklerden ayrı, güvenli bir yerde saklayın: başka bir sunucuya onsuz geri yüklenen site geri gelir ama anahtarın koruduğu şeyler, örneğin saklı parolalar ve artık kişilerde olmayan insanların pazarlama retleri gelmez.",
     "A backup named {var:1} already exists. Replace it with a new backup?": "{var:1} adlı bir yedek zaten var. Yeni yedekle değiştirilsin mi?",
     "A backup named {var:1} is already on this server.": "{var:1} adlı bir yedek bu sunucuda zaten var.",
     "A backup of more than 2 GB needs 64-bit PHP on the server.": "2 GB'tan büyük bir yedek için sunucuda 64 bit PHP gerekir.",
