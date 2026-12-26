@@ -12,7 +12,7 @@ description: What functions.php must load and what a caller loads itself: the te
 - A family that calls itself gets one loader function in a small module that stays in the list (`pg_office_load()`, `pg_picture_load()`; `pg_widget_load('<family>')` takes the family's name); the test follows it.
 
 ## What does the test say?
-- A module never in the list or taken out: a call, constant, class, a callback's name in a string or a `function_exists()` that has no load before it. A guard that finds nothing leaves its check out without an error, so it counts as a use. Take the guard out and load the file.
+- A module never in the list or taken out: a call, constant, class, a callback's name in a string or a `function_exists()` that has no load before it. A guard that finds nothing leaves its check out without an error: take it out and load the file.
 - For a module taken out, a called function that may return before its load leaves nothing loaded (`file_loads_strict()`); for the others it still counts as loading.
 - For a module taken out the load has to stand on the same way; for the others too, or under an `if` the call asks again (`function-file-every-path.md`).
 - `functions_manifest_load_test_known()` holds the places read and found right, with the reason. A line there that is loaded now fails too: take it off.
