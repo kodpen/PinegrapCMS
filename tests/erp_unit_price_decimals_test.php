@@ -73,7 +73,7 @@ function test_erp_account_price_refuses_a_third_decimal()
 // The three doors a price is typed at ask the rule.
 function test_erp_price_doors_ask_the_decimals_rule()
 {
-	foreach (array('includes/erp/invoice_form.php', 'includes/erp/price_lists.php', 'includes/workspace/task_time_rates.php') as $file) {
+	foreach (array('includes/erp/invoice_form.php', 'includes/erp/price_lists.php', 'includes/workspace/time_rates.php') as $file) {
 		pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), 'erp_price_decimals_refusal(') !== false, $file);
 	}
 }

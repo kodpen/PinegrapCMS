@@ -23,7 +23,7 @@ description: Stored hourly rates of tracked time (ws_time_rates, time_rates.php)
 - No API route or MCP tool gives one: `ws_person_card()` is the API's too, so the rate is added in `ws_person_card_action()`. The boxes carry `data-pg-secret`, so the assistant's look at the screen leaves them out.
 
 ## When does a row go?
-- With the account and at an erasure: `pg_user_doors_close_queries()`; the export lists it. With a discussion deleted for good: `ws_time_rates_forget()`. Current accounts and channels have no other delete; one that is added calls it.
+- With the account and at an erasure: `pg_user_doors_close_queries()`; the dry run counts it under "Hourly rates" and the export lists it. With a discussion deleted for good: `ws_time_rates_forget()`. Current accounts and channels have no other delete; one that is added calls it.
 
 ## What of another base currency?
 - After the base currency moves, the rows in the old one stay and fill nothing; the cards show the new currency's boxes, empty.
