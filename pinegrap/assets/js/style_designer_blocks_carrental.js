@@ -55,7 +55,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     var _SD_BLOCK_CSS_NEEDS = {
         'carrental-hero':    ['pg-carrental-slip', 'pg-carrental-photo', 'pg-carrental-trip', 'pg-carrental-figure'],
         'carrental-lineup':  ['pg-carrental-lineup', 'pg-carrental-figure', 'pg-ratio-16x9'],
-        'carrental-cover':   ['pg-carrental-figure'],
+        'carrental-cover':   ['pg-carrental-figure', 'pg-progress-fill'],
         'carrental-quote':   ['pg-carrental-receipt', 'pg-carrental-figure']
     };
 
@@ -244,7 +244,8 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 var _ccCover = function (n, name, text, price, excess, bar, lines, chosen) {
                     var head = [ kit.h('h3', name, 'h4 fw-bold mb-0') ];
                     if (chosen) head.push(kit.h('span', _sdT('Most chosen'), 'badge rounded-pill text-bg-primary text-wrap'));
-                    var meter = bar ? [ fx(kit.div('progress-bar ' + bar, _sdT('Bar')), { effect: 'slide-right', trigger: 'view', duration: 1400, delay: 300 + n * 150, easing: 'ease-in-out' }) ] : [];
+                    // The full cover's bar is there with no width: it keeps the empty track open.
+                    var meter = bar ? [ fx(kit.div('progress-bar ' + bar, _sdT('Bar')), { effect: 'slide-right', trigger: 'view', duration: 1400, delay: 300 + n * 150, easing: 'ease-in-out' }) ] : [ kit.div('progress-bar', _sdT('Bar')) ];
                     return kit.div('col', _sdT('Card {var}', n), [
                         kit.tag('article', 'card h-100 p-4 ' + (chosen ? 'border-primary border-2 shadow-lg' : 'border-0'), _sdT('Card'), [
                             kit.div('d-flex flex-wrap align-items-center gap-2 mb-2', _sdT('Title'), head),
@@ -256,7 +257,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                                     kit.tag('dd', 'pg-carrental-figure fs-5 fw-semibold mb-0', _sdT('Amount'), [ kit.h('span', excess) ])
                                 ])
                             ]),
-                            kit.div('progress mb-4', _sdT('Progress Bar'), meter, hidden),
+                            kit.div('progress pg-progress-fill mb-4', _sdT('Progress Bar'), meter, hidden),
                             kit.tag('ul', 'list-unstyled small mb-0', _sdT('Lines'), lines)
                         ])
                     ]);

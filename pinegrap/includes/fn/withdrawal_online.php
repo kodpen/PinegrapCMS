@@ -29,20 +29,98 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/encryption_key.php');
 
+// How many orders of a shop that is switched off are asked one by one whether
+// they can still be withdrawn from.
+define('PG_WITHDRAWAL_OPEN_ASKED', 100);
+
 /* ---------------------------------------------------------------------------
    The switch
    --------------------------------------------------------------------------- */
 
 /**
- * Whether buyers can withdraw online: the shop and the switch are on, the
- * tables are there and a legal period is set.
+ * Whether buyers can withdraw online: the switch is on, the tables are there
+ * and a legal period is set. A shop that is switched off keeps the function
+ * while an order it took can still be withdrawn from.
  *
  * @return bool
  */
 function pg_withdrawal_online_on()
 {
-    return defined('ECOMMERCE') && (ECOMMERCE === true) && (pg_config_text('withdrawal_online') === '1')
-        && pg_withdrawals_ready() && pg_withdrawal_period_set();
+    return (pg_config_text('withdrawal_online') === '1') && pg_withdrawals_ready() && pg_withdrawal_period_set()
+        && (!pg_shop_off() || pg_withdrawal_order_still_open(time()));
+}
+
+/**
+ * Whether an order of a shop that is switched off can still be withdrawn
+ * from. The orders are looked through once a day at most: the answer is kept
+ * in config_text as "yes <day>", which holds that day, or "no <time> <days>
+ * <order>", which holds an hour while the legal period and the newest order
+ * are the same. A changed delivery date and the switch take the row away
+ * (pg_shop_off_delivery_changed()).
+ *
+ * @param int $now
+ * @return bool
+ */
+function pg_withdrawal_order_still_open($now)
+{
+    $kept = pg_config_text('withdrawal_order_open');
+    $today = date('Y-m-d', $now);
+
+    if ($kept === 'yes ' . $today) {
+        return true;
+    }
+
+    $stands = pg_return_period()['legal'] . ' ' . (int) db_value("SELECT MAX(id) FROM orders");
+
+    if ((preg_match('/^no (\d+) (\d+ \d+)\z/', $kept, $match) === 1) && ((int) $match[1] <= $now) && ((int) $match[1] > $now - 3600) && ($match[2] === $stands)) {
+        return false;
+    }
+
+    $open = pg_withdrawal_open_order_id($now) > 0;
+    pg_config_text_save('withdrawal_order_open', $open ? 'yes ' . $today : 'no ' . (int) $now . ' ' . $stands);
+
+    return $open;
+}
+
+/**
+ * The newest order that can still be withdrawn from. One query leaves out
+ * the orders whose goods were all announced as delivered before the period
+ * began and those none of whose lines carries the right; the model then says
+ * of each that is left (pg_withdrawal_order_state()), the newest first. After
+ * PG_WITHDRAWAL_OPEN_ASKED of them the next one is taken as open: a buyer is
+ * sooner let in for nothing than kept out.
+ *
+ * @param int $now
+ * @return int 0 for none
+ */
+function pg_withdrawal_open_order_id($now)
+{
+    $today = date('Y-m-d', $now);
+    $days = (int) round((strtotime(pg_return_period_days_of($today)['legal'] . ' 12:00:00') - strtotime($today . ' 12:00:00')) / 86400);
+    $since = strtotime($today . ' 00:00:00 -' . $days . ' days');
+    $shipping_on = defined('ECOMMERCE_SHIPPING') && (ECOMMERCE_SHIPPING == true);
+
+    $ids = (array) db_values(
+        "SELECT orders.id
+        FROM orders
+        WHERE (orders.status IN ('complete', 'exported')) AND (orders.type NOT IN ('local', 'marketplace'))
+            AND ((orders.order_date >= '" . $since . "')
+                OR EXISTS (SELECT 1 FROM ship_tos WHERE (ship_tos.order_id = orders.id)"
+                    . (pg_schema_has('ship_tos', 'delivered_told_at') ? " AND ((ship_tos.delivered_told_at = 0) OR (ship_tos.delivered_told_at >= '" . $since . "'))" : "") . ")"
+                . ($shipping_on ? "" : "
+                OR EXISTS (SELECT 1 FROM order_items WHERE (order_items.order_id = orders.id) AND (order_items.ship_to_id = 0))") . ")
+            AND EXISTS (SELECT 1 FROM order_items LEFT JOIN products ON products.id = order_items.product_id
+                WHERE (order_items.order_id = orders.id) AND (COALESCE(products.withdrawal_exempt, '') = ''))
+        ORDER BY orders.id DESC
+        LIMIT " . (PG_WITHDRAWAL_OPEN_ASKED + 1));
+
+    foreach ($ids as $asked => $id) {
+        if (($asked === PG_WITHDRAWAL_OPEN_ASKED) || pg_withdrawal_order_state($id, $today)['open']) {
+            return (int) $id;
+        }
+    }
+
+    return 0;
 }
 
 /**

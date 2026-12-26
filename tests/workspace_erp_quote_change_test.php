@@ -297,7 +297,7 @@ function test_workspace_erp_quote_invoice_is_checked_and_written_by_the_erp()
 
 	$inputs = workspace_erp_quote_change_test_source('ws_changes_input');
 
-	pg_assert_contains("\$action === 'invoice'", $inputs, 'the invoice action is proposed with no field');
+	pg_assert_contains("array('invoice', 'edocument', 'unbill', 'return_inv')", $inputs, 'the invoice action is proposed with no field');
 	pg_assert_contains('<#invoice:', workspace_erp_quote_change_test_source('ws_change_decision_text'), 'the decision tags the invoice draft');
 }
 
@@ -309,7 +309,7 @@ function test_workspace_erp_quote_invoice_is_offered_to_every_proposer()
 	$claude = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/claude.php');
 	$ai = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 
-	pg_assert_contains('invoice (erp_quote only', $api, 'the API\'s changes parameter');
+	pg_assert_contains('invoice (of an erp_quote', $api, 'the API\'s changes parameter');
 	pg_assert_contains('erp_quote (create, invoice)', $claude, 'Claude\'s guide');
-	pg_assert_contains("array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship')", $ai, 'Pinegrap AI\'s propose_change');
+	pg_assert_contains("array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', ", $ai, 'Pinegrap AI\'s propose_change');
 }

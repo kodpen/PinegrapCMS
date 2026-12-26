@@ -5615,6 +5615,13 @@ function ws_handle_action($action, $request)
 
             return $result['ok'] ? ws_action_ok(array('decision_id' => $result['decision_id'], 'changed' => ws_action_changed(array((int) $request['change_id'])))) : ws_action_error($result['error']);
 
+        // "Fix what is found" on an applied card in a channel.
+        case 'ws_ai_found_fix':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
+            $result = ws_after_look_fix($viewer, (int) ($request['request_id'] ?? 0));
+
+            return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
+
         // A person's own account on an MCP server (mcp.php): connecting one
         // sends them to the service and back to the channel they were in, or
         // to the task whose drawer offered it.
