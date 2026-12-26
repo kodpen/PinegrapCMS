@@ -3315,7 +3315,7 @@ function pg_pb_render_attribute_card($attribute, $selected_option_ids = array(),
         $option_selected = (((int) $default_option_id) === (int) $option['id']) ? ' selected="selected"' : '';
 
         $output_default_options .=
-            '<option value="' . h($option['id']) . '"' . $option_selected . '>' . h($option['label']) . '</option>';
+            '<option value="' . h($option['id']) . '"' . $option_selected . '>' . h(pg_product_attribute_value_text($setting, $option['label'])) . '</option>';
 
         $output_options .= pg_pb_render_option_chip($option, in_array((int) $option['id'], $selected_option_ids), $setting);
     }

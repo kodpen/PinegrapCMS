@@ -190,5 +190,9 @@ function test_product_meanings_import()
 	}
 
 	pg_assert_same(array('Renk' => 'color', 'Size' => '', 'Ayak' => ''), $out['meanings'], 'made by the import: its meaning; there before or unnamed: as it was');
-	pg_assert_same(4, $out['options'], 'every option written');
+	pg_assert_same(6, $out['options'], 'every option written');
+	$ids = array_map('intval', array_column($out['chosen'], 0));
+	pg_assert_same(array(81, 81, 91, 91), array($ids[0], $ids[1], $ids[4], $ids[5]), 'the same number and a yes are the option there is');
+	pg_assert_true(($ids[2] > 91) && ($ids[3] === $ids[2]) && ($out['chosen'][2][1]['amount'] == 12), 'a new number once, with its amount');
+	pg_assert_true(($ids[6] > 91) && ($ids[7] === $ids[6]) && ($out['chosen'][6][1]['no_value'] == 1), 'a no is an option of no value, never the tick');
 }

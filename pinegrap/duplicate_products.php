@@ -819,7 +819,7 @@ if (!$_POST) {
                     $attribute_id = $attribute_option['product_attribute_id'];
                 }
 
-                $output_option_groups .= '<option value="' . (int) $attribute_option['id'] . '">' . h($attribute_option['label']) . '</option>';
+                $output_option_groups .= '<option value="' . (int) $attribute_option['id'] . '">' . h(pg_product_attribute_value_text($attribute_option['product_attribute_id'], $attribute_option['label'])) . '</option>';
             }
 
             $output_option_field = '

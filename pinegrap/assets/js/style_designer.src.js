@@ -56160,6 +56160,23 @@ const StyleDesigner = (function () {
     };
     var SD_CATALOG_FILTER_PICKED = { 1: 11 };
 
+    // The sample's length and tick, in a shop with a number or a yes or no
+    // attribute (pg_product_attribute_canvas_sample()), with its styles.
+    function _sdCatalogRangeSample() {
+        var choice = (typeof sdDesign !== 'undefined' && sdDesign && sdDesign.siteWords && sdDesign.siteWords.attribute_choice) || {};
+        var kinds = choice.filters || {}, out = { attrs: {}, looks: {}, styles: choice.filter_styles || '' };
+        if (kinds.number) {
+            out.attrs[3] = { attr_label: _sdT('Length'), options: [] };
+            out.looks[3] = { kind: 'number', hidden: '', unit: 'cm', min: '', max: '', low: '10', high: '120',
+                slide: { low: '10', high: '120', step: '1', from: '10', to: '120', mark: '.' } };
+        }
+        if (kinds.yesno) {
+            out.attrs[4] = { attr_label: _sdT('Dishwasher safe'), options: [] };
+            out.looks[4] = { kind: 'yesno', hidden: '', value: 41, ticked: true };
+        }
+        return out;
+    }
+
     // One level of the group tree (pg_catalog_group_tree_level()): `groups`
     // [{ id, name, url, children }], `active` the visitor's group.
     /* @pg-site-output */
@@ -56175,16 +56192,52 @@ const StyleDesigner = (function () {
         return out + '</ul>';
     }
 
+    // A filter by a range (pg_catalog_range_form_html()); `boxes` are two of
+    // name, value, placeholder, accessible name.
+    /* @pg-site-output */
+    function _sdCatalogRangeFormHtml(cls, attributes, hidden, before, boxes, after, end) {
+        return '<form method="get" class="' + cls + ' d-flex align-items-center gap-2 flex-wrap"' + attributes + '>' + hidden + before
+            + boxes.map(function (b) {
+                return '<input type="text" inputmode="decimal" autocomplete="off" class="form-control form-control-sm" name="' + esc(b[0]) + '" value="' + esc(b[1]) + '" placeholder="' + esc(b[2]) + '" aria-label="' + esc(b[3]) + '" style="max-width:100px">';
+            }).join('<span class="text-muted" aria-hidden="true">–</span>')
+            + (after || '') + '<button type="submit" class="btn btn-sm btn-outline-secondary">' + esc(_sdT('Apply')) + '</button>' + (end || '')
+            + '</form>';
+    }
+
     // The price filter form (pg_catalog_price_filter_html()).
     /* @pg-site-output */
     function _sdCatalogPriceFilterHtml(hidden, min, max) {
-        return '<form method="get" class="pg-sw-price-filter mb-3 d-flex align-items-center gap-2 flex-wrap">' + hidden
-            + '<span class="form-label mb-0 small text-muted">' + esc(_sdT('Price')) + ':</span>'
-            + '<input type="text" inputmode="decimal" autocomplete="off" class="form-control form-control-sm" name="pmin" value="' + esc(min) + '" placeholder="' + esc(_sdT('Min')) + '" aria-label="' + esc(_sdT('Minimum price')) + '" style="max-width:100px">'
-            + '<span class="text-muted" aria-hidden="true">–</span>'
-            + '<input type="text" inputmode="decimal" autocomplete="off" class="form-control form-control-sm" name="pmax" value="' + esc(max) + '" placeholder="' + esc(_sdT('Max')) + '" aria-label="' + esc(_sdT('Maximum price')) + '" style="max-width:100px">'
-            + '<button type="submit" class="btn btn-sm btn-outline-secondary">' + esc(_sdT('Apply')) + '</button>'
-            + '</form>';
+        return _sdCatalogRangeFormHtml('pg-sw-price-filter mb-3', '', hidden,
+            '<span class="form-label mb-0 small text-muted">' + esc(_sdT('Price')) + ':</span>', [
+                ['pmin', min, _sdT('Min'), _sdT('Minimum price')],
+                ['pmax', max, _sdT('Max'), _sdT('Maximum price')]
+            ]);
+    }
+
+    // The filter of a number or a yes or no attribute
+    // (pg_catalog_range_filter_html()): two boxes and a slider, or one tick.
+    /* @pg-site-output */
+    function _sdCatalogRangeFilterHtml(aid, def, look, widgetId) {
+        var param = 'pg_attr_' + aid, title = String(def.attr_label), bare = title.replace(/[: ]+$/, '');
+        if (look.kind === 'yesno') {
+            var id = 'pg-af-' + (parseInt(widgetId, 10) || 0) + '-' + aid;
+            return '<form method="get" class="pg-sw-yesno-filter">' + look.hidden
+                + '<div class="form-check"><input class="form-check-input" type="checkbox" name="' + param + '" value="' + (parseInt(look.value, 10) || 0) + '" id="' + id + '"' + (look.ticked ? ' checked' : '') + ' onchange="this.form.submit()">'
+                + '<label class="form-check-label" for="' + id + '">' + esc(bare) + '</label></div>'
+                + '<noscript><button type="submit" class="btn btn-sm btn-outline-secondary">' + esc(_sdT('Apply')) + '</button></noscript></form>';
+        }
+        var slider = '', data = '', slide = look.slide;
+        if (slide) {
+            data = ' data-pg-range="' + esc(slide.mark) + '"';
+            slider = '<div class="pg-range-slider">' + [['from', _sdT('Minimum')], ['to', _sdT('Maximum')]].map(function (e) {
+                return '<input type="range" min="' + esc(slide.low) + '" max="' + esc(slide.high) + '" step="' + esc(slide.step) + '" value="' + esc(slide[e[0]]) + '" autocomplete="off" aria-label="' + esc(e[1]) + '">';
+            }).join('') + '</div>';
+        }
+        return '<div class="small fw-semibold mb-1">' + esc(title) + '</div>'
+            + _sdCatalogRangeFormHtml('pg-sw-range-filter', ' role="group" aria-label="' + esc(bare) + '"' + data, look.hidden, '', [
+                [param + '[min]', look.min, look.low, _sdT('Minimum')],
+                [param + '[max]', look.max, look.high, _sdT('Maximum')]
+            ], look.unit === '' ? '' : '<span class="small text-muted" data-pg-unit>' + esc(look.unit) + '</span>', slider);
     }
 
     // The in-stock filter (pg_catalog_stock_filter_html()).
@@ -56230,7 +56283,9 @@ const StyleDesigner = (function () {
             var act = (picked && picked[aid] != null) ? (parseInt(picked[aid], 10) || 0) : 0;
             out += '<div class="pg-sw-attr-group mb-2">';
             if (looks && looks[aid]) {
-                out += _sdCatalogChoiceFilterHtml(def, act, looks[aid], function (v) { return query(pk, v); }) + '</div>';
+                out += ((looks[aid].kind === 'number' || looks[aid].kind === 'yesno')
+                    ? _sdCatalogRangeFilterHtml(aid, def, looks[aid], widgetId)
+                    : _sdCatalogChoiceFilterHtml(def, act, looks[aid], function (v) { return query(pk, v); })) + '</div>';
                 return;
             }
             out += '<div class="small fw-semibold mb-1">' + esc(String(def.attr_label)) + '</div>';
@@ -56283,8 +56338,9 @@ const StyleDesigner = (function () {
     function _sdCatalogSectionHtml(section, cfg) {
         var c = cfg || {};
         var attrs = function () {
-            return c.show_attribute_filters ? _sdVariantAttrStyles() + _sdCatalogAttrFiltersHtml(SD_CATALOG_FILTER_ATTRS, SD_CATALOG_FILTER_PICKED,
-                c.attribute_filter_style === 'buttons' ? 'buttons' : 'checkboxes', _sdCatalogSampleQuery, 0, _sdVariantAttrLooks()) : '';
+            var range = _sdCatalogRangeSample();
+            return c.show_attribute_filters ? _sdVariantAttrStyles() + range.styles + _sdCatalogAttrFiltersHtml(Object.assign({}, SD_CATALOG_FILTER_ATTRS, range.attrs), SD_CATALOG_FILTER_PICKED,
+                c.attribute_filter_style === 'buttons' ? 'buttons' : 'checkboxes', _sdCatalogSampleQuery, 0, Object.assign({}, _sdVariantAttrLooks(), range.looks)) : '';
         };
         if (section === 'group_tree') {
             return (c.group_navigation === 'none') ? '' : _sdCatalogGroupTreeHtml(SD_CATALOG_GROUPS_SAMPLE, SD_CATALOG_ACTIVE_GROUP, 0);
