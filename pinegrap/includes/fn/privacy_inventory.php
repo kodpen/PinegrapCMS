@@ -209,6 +209,10 @@ function pg_privacy_inventory()
             'purpose' => 'Proof that an order\'s legal documents were accepted', 'ground' => 'legal_obligation', 'retention' => 'until_erased'),
         'order_returns' => array('categories' => array('identity', 'order_payment', 'messages'), 'subjects' => array('customer'),
             'purpose' => 'Returns and their notes', 'ground' => 'contract', 'retention' => array('orders', 'amazon_orders', 'tiktok_shop_orders')),
+        // The buyer's order, and until the refund is settled the shop's
+        // sentence to them.
+        'order_refund_attempts' => array('categories' => array('order_payment', 'messages'), 'subjects' => array('customer'),
+            'purpose' => 'Refunds asked of the payment services', 'ground' => 'contract', 'retention' => array('orders', 'amazon_orders', 'tiktok_shop_orders')),
         'shipment_labels' => array('categories' => array('identity', 'address'), 'subjects' => array('customer'),
             'purpose' => 'Shipping labels', 'ground' => 'contract', 'retention' => array('orders', 'amazon_orders', 'tiktok_shop_orders')),
         'order_item_proofs' => array('categories' => array('identity', 'messages', 'uploads'), 'subjects' => array('customer'),

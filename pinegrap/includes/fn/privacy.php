@@ -1085,6 +1085,12 @@ function pg_privacy_erase_tables()
             'decision_note' => '',
             'requested_by'  => 0,
         )),
+        // What a refund was for is emptied when it is settled; one that waits
+        // loses the shop's sentence to the buyer alone
+        // (_pg_privacy_erase_apply_order_refund_attempts()).
+        'order_refund_attempts' => array('find' => array('order_id' => 'order_ids'), 'action' => 'anonymise', 'fields' => array(
+            'message' => '',
+        )),
         'order_refunds' => array('find' => array('order_id' => 'order_ids'), 'action' => 'anonymise', 'fields' => array(
             'notes' => '',
         )),
@@ -1702,6 +1708,7 @@ function pg_privacy_erase_labels()
         'ship_tos'                     => lang('Shipping addresses'),
         'order_documents'              => lang('Accepted documents'),
         'order_returns'                => lang('Returns'),
+        'order_refund_attempts'        => lang('Refunds asked of the payment service'),
         'order_refunds'                => lang('Refunds'),
         'shipment_labels'              => lang('Shipping labels'),
         'ad_conversion_events'         => lang('Ad service events'),
@@ -3863,6 +3870,18 @@ function _pg_privacy_erase_apply_subscriptions($where, array $fields, array $sco
     }
 
     _pg_privacy_erase_write('subscriptions', $where, $fields, $name);
+}
+
+/**
+ * A refund that waits for a clear answer keeps its lines, which its booking
+ * needs, and loses the sentence written to the buyer.
+ */
+function _pg_privacy_erase_apply_order_refund_attempts($where, array $fields, array $scope, $name)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
+
+    pg_refund_attempts_forget_message($where);
+    _pg_privacy_erase_write('order_refund_attempts', $where, $fields, $name);
 }
 
 /**

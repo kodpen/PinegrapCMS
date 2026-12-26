@@ -113,7 +113,7 @@ function test_privacy_erase_tables_are_pinned()
 	pg_assert_same(
 		array(
 			'ship_tos' => 'anonymise', 'order_documents' => 'anonymise',
-			'order_returns' => 'anonymise', 'order_refunds' => 'anonymise', 'shipment_labels' => 'anonymise', 'ad_conversion_events' => 'delete', 'gift_cards' => 'anonymise', 'order_item_gift_cards' => 'anonymise', 'store_credit' => 'anonymise', 'subscriptions' => 'anonymise', 'site_log' => 'anonymise', 'product_audit' => 'anonymise', 'public_addresses' => 'delete', 'import_reports' => 'anonymise', 'import_items' => 'anonymise', 'import_files' => 'delete', 'key_code_notes' => 'anonymise', 'erp_reconciliation_log' => 'anonymise', 'order_vat_ids' => 'anonymise', 'subscription_vat_checks' => 'anonymise', 'invoice_vat_notes' => 'anonymise', 'order_line_watchers' => 'anonymise', 'webhook_queue' => 'anonymise', 'erp_audit_log' => 'anonymise', 'erp_bank_ledger' => 'anonymise', 'erp_bank_cash' => 'anonymise', 'erp_accounts' => 'anonymise',
+			'order_returns' => 'anonymise', 'order_refund_attempts' => 'anonymise', 'order_refunds' => 'anonymise', 'shipment_labels' => 'anonymise', 'ad_conversion_events' => 'delete', 'gift_cards' => 'anonymise', 'order_item_gift_cards' => 'anonymise', 'store_credit' => 'anonymise', 'subscriptions' => 'anonymise', 'site_log' => 'anonymise', 'product_audit' => 'anonymise', 'public_addresses' => 'delete', 'import_reports' => 'anonymise', 'import_items' => 'anonymise', 'import_files' => 'delete', 'key_code_notes' => 'anonymise', 'erp_reconciliation_log' => 'anonymise', 'order_vat_ids' => 'anonymise', 'subscription_vat_checks' => 'anonymise', 'invoice_vat_notes' => 'anonymise', 'order_line_watchers' => 'anonymise', 'webhook_queue' => 'anonymise', 'erp_audit_log' => 'anonymise', 'erp_bank_ledger' => 'anonymise', 'erp_bank_cash' => 'anonymise', 'erp_accounts' => 'anonymise',
 			'erp_invoices' => 'anonymise', 'erp_quotes' => 'anonymise', 'erp_waybills' => 'anonymise', 'erp_cash_transactions' => 'anonymise', 'erp_cheques' => 'anonymise', 'erp_document_mails' => 'anonymise',
 			'order_item_proofs' => 'anonymise',
 			'comments' => 'anonymise', 'prototype_comments' => 'anonymise', 'prototype_verdicts' => 'anonymise', 'prototype_link_approvers' => 'anonymise', 'remote_comments' => 'delete', 'ap_followers' => 'delete', 'ap_reactions' => 'delete', 'consent_log' => 'anonymise', 'ws_approval_guests' => 'anonymise', 'ws_events' => 'anonymise', 'ws_personal_plans' => 'anonymise', 'cart_quotes' => 'anonymise', 'privacy_requests' => 'anonymise',
@@ -156,6 +156,7 @@ function test_privacy_erase_tables_are_pinned()
 			),
 			'order_documents' => array('ip' => '', 'user_agent' => ''),
 			'order_returns' => array('customer_note' => '', 'decision_note' => '', 'requested_by' => 0),
+			'order_refund_attempts' => array('message' => ''),
 			'order_refunds' => array('notes' => ''),
 			'order_vat_ids' => array('vat_id' => '*erased*', 'vat_request_id' => ''),
 			'subscription_vat_checks' => array('detail' => '*erased*'),
@@ -245,6 +246,7 @@ function test_privacy_erase_find_columns_are_pinned()
 			'ship_tos' => array('order_id' => 'order_ids'),
 			'order_documents' => array('order_id' => 'order_ids'),
 			'order_returns' => array('order_id' => 'order_ids'),
+			'order_refund_attempts' => array('order_id' => 'order_ids'),
 			'order_refunds' => array('order_id' => 'order_ids'),
 			'order_vat_ids' => array('id' => 'order_ids'),
 			'subscription_vat_checks' => array('id' => 'vat_check_ids'),

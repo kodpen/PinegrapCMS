@@ -1341,6 +1341,15 @@ function api_orders_update($params) {
 
 		}
 
+		if ($restore_refusal === 'refund_unclear') {
+
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
+			$attempt = pg_refund_attempt_open($id);
+
+			api_fail(409, 'refund_unclear', pg_order_restore_unclear_message(), 'status', null, ($attempt !== null) ? (int)$attempt['id'] : null);
+
+		}
+
 		if ($restore_refusal === 'busy') {
 
 			api_fail(409, 'order_busy', pg_order_cancel_busy_message(), 'status');

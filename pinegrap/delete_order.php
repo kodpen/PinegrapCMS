@@ -126,6 +126,10 @@ function delete_order_locked($order_id, $put_stock_back) {
     // The order's return requests and their lines name its order lines by id.
     pg_returns_delete_for_order($order['id']);
 
+    // The refunds of the order that were asked of its payment service.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
+    pg_refund_attempts_delete_for_order($order['id']);
+
     // The proofs of its lines and their files.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
     pg_order_proofs_delete_for_order($order['id']);

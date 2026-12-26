@@ -5853,6 +5853,8 @@
     "call-out fee, travel charge": "gelme ücreti, yol ücreti",
     "call-out fee, travel charge, distance, outside the city": "gelme ücreti, yol ücreti, mesafe, şehir dışı",
     "call-out fee, travel charge, distance, outside the city, zone": "gelme ücreti, yol ücreti, mesafe, şehir dışı, bölge",
+    "came back on {var:1}": "{var:1} tarihinde geri geldi",
+    "came back on {var:1}, sent again since": "{var:1} tarihinde geri geldi, sonra yeniden gönderildi",
     "camera specs, lenses, megapixels, zoom, video": "kamera özellikleri, lensler, megapiksel, yakınlaştırma, video",
     "camera traps in the forest": "ormanda fotokapan",
     "camera, photo, video, zoom, night mode, portrait": "kamera, fotoğraf, video, yakınlaştırma, gece modu, portre",

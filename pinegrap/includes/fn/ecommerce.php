@@ -15514,17 +15514,39 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     $refund_columns_exist  = _orders_has_refund_columns();
 
     $void_lock = '';
+    $void_attempt = null;
 
     if ($payment_plan['action'] === 'void') {
         // The service's refund message (Stripe charge.refunded) can arrive
         // before refund_status is written; payment_callback.php waits for
         // this lock, then reads the order again, so the void counts as known.
-        // Not waited for: one held elsewhere leaves the void unlocked.
+        // Every refund of the order takes it: one held elsewhere, or that
+        // wrote its amount or its attempt since the order was read, leaves
+        // the payment to staff.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
         $void_lock = pg_payment_refund_lock_name((int) $order_id);
-        if ((int) db_value("SELECT GET_LOCK('" . e($void_lock) . "', 0)") !== 1) {
+        $void_free = false;
+
+        if (!pg_payment_refund_locks_take(array($void_lock), 0)) {
             $void_lock = '';
+        } else {
+            $refunded_now = pg_schema_has('orders', 'refunded_amount') ? (int) db_value("SELECT COALESCE(refunded_amount, 0) FROM orders WHERE id = '" . $order_id . "'") : 0;
+            $payment_plan['attempt'] = pg_refund_attempt_open($order_id);
+            $void_free = ($payment_plan['attempt'] === null) && ($refunded_now === (int) $order['refunded_amount']);
         }
 
+        // Written down before the service is asked.
+        if ($void_free && pg_refund_attempts_ready()) {
+            $void_attempt = pg_refund_attempt_start($order, $cancel_driver, (int) $payment_plan['remaining'], 'cancel', (int) $user_id);
+            $void_free = ($void_attempt !== null);
+        }
+
+        if (!$void_free) {
+            $payment_plan['action'] = 'manual';
+        }
+    }
+
+    if ($payment_plan['action'] === 'void') {
         // The driver is given the orders row as the cancellation left it, so
         // the reason just typed goes to the service as the description.
         $cancelled_order = db_item("SELECT * FROM orders WHERE id = '" . e($order_id) . "' LIMIT 1");
@@ -15535,10 +15557,11 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
 
         // pg_payment_call() never throws: an exception inside the driver comes
         // back as a failure, which the outcome logs as an EXCEPTION line.
+        $cancel_answer = pg_payment_call($cancel_driver, 'cancel', array(pg_refund_attempt_order($cancelled_order, $void_attempt), (string) $order['transaction_id']));
         $cancel_outcome = pg_payment_cancel_outcome(
             $order_log_number,
             (string) $order['transaction_id'],
-            pg_payment_call($cancel_driver, 'cancel', array($cancelled_order, (string) $order['transaction_id'])),
+            $cancel_answer,
             pg_payment_log_name($cancel_driver)
         );
 
@@ -15553,6 +15576,10 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         $refund_status_outcome = $cancel_outcome['refund_status'];
         $refund_reference      = $cancel_outcome['refund_reference'];
         $refund_refusal        = $cancel_outcome['refusal'];
+
+        if (($void_attempt !== null) && !$cancel_answer['success'] && $cancel_answer['unclear']) {
+            pg_refund_attempt_unclear($void_attempt, $cancel_answer, $order);
+        }
     } elseif ($payment_plan['action'] === 'manual') {
         // No auto-refund — but money did change hands, so flag for the operator.
         // The amounts are named in the currency the order was charged in
@@ -15569,6 +15596,11 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
             log_activity(pg_log_lang(array(
                 'string' => 'Order #{var:1}: {var:2} of the payment was refunded before the cancellation, so the payment was not voided; only the amount above is still to return.',
                 'vars'   => array($order_log_number, pg_order_money($order, $payment_plan['refunded'])))));
+        }
+        if (is_array($payment_plan['attempt'] ?? null)) {
+            log_activity(pg_log_lang(array(
+                'string' => 'Order #{var:1}: its payment was not refunded by itself, because refund attempt {var:2} of {var:3} has no clear answer yet. Settle it on the order\'s screen before the money is given back another way.',
+                'vars'   => array($order_log_number, (int) $payment_plan['attempt']['id'], pg_order_money($order, (int) $payment_plan['attempt']['amount'])))));
         }
         if ($elsewhere['amount'] > 0) {
             log_activity(pg_log_lang(array(
@@ -15618,8 +15650,15 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         );
     }
 
+    // The order says how the void ended before its attempt does: a process
+    // that ends in between leaves the attempt open.
+    if (($void_attempt !== null) && ($cancel_answer['success'] || !$cancel_answer['unclear'])) {
+        pg_refund_attempt_close($void_attempt, $cancel_answer['success'] ? 'done' : 'refused',
+            $cancel_answer['success'] ? array('reference' => (string) $refund_reference) : array('message' => pg_refund_attempt_words($cancel_answer)));
+    }
+
     if ($void_lock !== '') {
-        db_value("SELECT RELEASE_LOCK('" . e($void_lock) . "')");
+        pg_payment_refund_locks_release(array($void_lock));
     }
 
     // A payment given back leaves the till its automatic receipt came into.
@@ -16017,7 +16056,8 @@ function pg_order_cancel_row($order_id)
 //  'driver'    the driver that cancels the payment, '' for none;
 //  'unread'    the refund is staff's only because of $unread;
 //  'elsewhere' pg_refund_elsewhere(), amount 0 when nothing was looked for;
-//  'asks'      the refund is staff's unless somebody confirms that amount.
+//  'asks'      the refund is staff's unless somebody confirms that amount;
+//  'attempt'   the open refund attempt that keeps the void from being sent.
 function pg_order_cancel_settle(array $order, $unread = false, $attempt_refund = null, $money_elsewhere = null)
 {
     $auto_refund = ($attempt_refund === null)
@@ -16036,6 +16076,15 @@ function pg_order_cancel_settle(array $order, $unread = false, $attempt_refund =
         pg_order_card_uncharged($order),
         pg_order_cancel_received($order)
     ) + array('driver' => $driver, 'unread' => false, 'elsewhere' => array('amount' => 0), 'asks' => false);
+
+    // A refund nobody knows the end of may have sent this money already, so
+    // no void is sent, and whoever gives it back by hand is told of it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
+    $plan['attempt'] = ($plan['action'] !== 'none') ? pg_refund_attempt_open((int) $order['id']) : null;
+
+    if (($plan['action'] === 'void') && ($plan['attempt'] !== null)) {
+        $plan['action'] = 'manual';
+    }
 
     if ($plan['action'] !== 'void') {
         return $plan;
@@ -16178,6 +16227,12 @@ function pg_order_restore_refused($order_id)
     return is_array($row) && pg_order_refunded_in_full($row);
 }
 
+// Why an order whose refund attempt has no clear answer is not restored.
+function pg_order_restore_unclear_message()
+{
+    return lang('A refund of this order got no clear answer yet, so the order cannot be restored. Settle that refund attempt first.');
+}
+
 // What Restore answers on a cancelled order refunded in full, on the order
 // screen, in the API and in the Workspace.
 function pg_order_restore_refunded_message()
@@ -16239,6 +16294,14 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
     $order_id = (int) $order_id;
     $status   = ($status === 'exported') ? 'exported' : 'complete';
     $refusal  = '';
+
+    // While nobody knows whether a refund of it went out, neither side can be
+    // written.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
+    if (pg_refund_attempt_open($order_id) !== null) {
+        $refusal = 'refund_unclear';
+        return false;
+    }
 
     // A cancelled order whose money went back in full is not completed
     // again: the stock, tickets, access and commissions would come back while

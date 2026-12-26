@@ -299,10 +299,11 @@ function pg_privacy_rules_catalogue()
         'tiktok_shop_orders' => array('unit' => 'days', 'default' => 30, 'min' => 1, 'max' => 30, 'table' => 'orders', 'entries' => array('ship_tos', 'order_returns', 'shipment_labels', 'orders'), 'needs' => array('marketplace' => 'tiktok_shop')),
     );
 
-    // The proofs of an order's lines go where its shipping labels go.
+    // The proofs of an order's lines and what its refunds were asked with go
+    // where its shipping labels go.
     foreach ($rules as $key => $rule) {
         if (in_array('shipment_labels', (array) $rule['entries'], true)) {
-            array_splice($rules[$key]['entries'], -1, 0, array('order_item_proofs'));
+            array_splice($rules[$key]['entries'], -1, 0, array('order_item_proofs', 'order_refund_attempts'));
         }
     }
 
