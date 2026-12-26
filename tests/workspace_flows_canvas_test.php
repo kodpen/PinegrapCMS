@@ -906,7 +906,7 @@ function test_workspace_flows_canvas_list_start_sentence_per_kind()
 function test_workspace_flows_canvas_list_carries_sentence_and_channel()
 {
 	$actions = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
-	$list = substr($actions, strpos($actions, "case 'ws_flow_list':"), 4000);
+	$list = substr($actions, strpos($actions, "case 'ws_flow_list':"), 5000);
 
 	pg_assert_contains('ws_flows_starts($viewer, $rows)', $list, 'starts read once for the list');
 	pg_assert_contains("'start_text'", $list, 'the start sentence');

@@ -7430,8 +7430,6 @@
     "The owner of the flow is no longer on the staff, so the task was not opened.": "Le propriétaire du scénario ne fait plus partie du personnel, la tâche n’a donc pas été ouverte.",
     "The owner of the flow may not use this kind of box in their own flows, so it did not run.": "Le propriétaire du scénario ne peut pas utiliser ce type de bloc dans ses propres scénarios, il n’a donc pas été exécuté.",
     "The owner of the plot, or someone with their written consent": "Le propriétaire du terrain, ou une personne avec son accord écrit",
-    "The owner of the table “{var:1}” has left the team: no row is read from it until they are back.": "Le propriétaire du tableau « {var:1} » a quitté l’équipe : aucune ligne n’y est lue jusqu’à son retour.",
-    "The owner of the table “{var:1}” has left the team: nothing is written in it until they are back.": "Le propriétaire du tableau « {var:1} » a quitté l’équipe : rien n’y est écrit jusqu’à son retour.",
     "The owner of this application has no contact group to file a customer in, so it could not open the customer again.": "Le propriétaire de cette application n’a pas de groupe de contacts où classer un client, il ne pourrait donc pas rouvrir ce client.",
     "The owner of this application is not a member of the workspace.": "Le propriétaire de cette application n’est pas membre de l’espace de travail.",
     "The owner of this flow is no longer on the staff, so it cannot run.": "Le propriétaire de ce scénario ne fait plus partie du personnel, il ne peut donc pas être exécuté.",

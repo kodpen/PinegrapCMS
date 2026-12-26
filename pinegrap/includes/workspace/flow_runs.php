@@ -1839,8 +1839,35 @@ function ws_flow_run_starter_said($run)
 }
 
 /**
+ * Did this run act for an owner the flow had before (flow_takeover.php)? It
+ * holds what that owner could read, and its boxes would act in their name.
+ * Pure.
+ *
+ * @param array $flow ws_flows row
+ * @param array $run  ws_flow_runs row: actor_id
+ * @return bool
+ */
+function ws_flow_run_before_owner($flow, $run)
+{
+    return ((int) ($run['actor_id'] ?? 0) > 0) && ((int) $run['actor_id'] !== (int) $flow['owner_id']);
+}
+
+/**
+ * Has the flow runs of an owner it had before (ws_flow_run_before_owner())?
+ *
+ * @param array $flow ws_flows row
+ * @return bool
+ */
+function ws_flow_runs_before_owner($flow)
+{
+    return (bool) db_value("SELECT id FROM ws_flow_runs WHERE flow_id = '" . (int) $flow['id'] . "' AND actor_id > 0 AND actor_id <> '" . (int) $flow['owner_id'] . "' LIMIT 1");
+}
+
+/**
  * What the person may do with a run (ws_flow_run_access_from()). Nobody
- * reaches the runs of a deleted flow.
+ * reaches the runs of a deleted flow. Whoever may change the flow reads a
+ * run of an earlier owner only as somebody who may run the flow does:
+ * through the channel it was started in, or having started it.
  *
  * @param array      $viewer
  * @param array|null $flow
@@ -1854,6 +1881,11 @@ function ws_flow_run_access($viewer, $flow, $run)
     }
 
     $flow_access = ws_flow_access($viewer, $flow);
+
+    if (($flow_access === 'edit') && ws_flow_run_before_owner($flow, $run)) {
+        $flow_access = 'run';
+    }
+
     $starter = ((int) $run['started_by'] === (int) $viewer['id']);
     $own_run = $starter && ($flow_access === 'run') && ws_flow_run_own_reach($viewer, $flow, $run);
 
@@ -2304,7 +2336,7 @@ function ws_flows_running_count($viewer)
 
     $runs = array();
 
-    foreach ((array) db_items("SELECT id, flow_id, started_by FROM ws_flow_runs
+    foreach ((array) db_items("SELECT id, flow_id, started_by, actor_id FROM ws_flow_runs
         WHERE status IN ('running', 'waiting') ORDER BY id DESC LIMIT " . WS_FLOW_LIST_SCAN) as $run) {
         $runs[(int) $run['flow_id']][] = $run;
     }
@@ -2347,7 +2379,7 @@ function ws_flows_running_count($viewer)
 
     $read = array();
 
-    foreach ((array) db_items("SELECT id, flow_id, started_by, context FROM ws_flow_runs
+    foreach ((array) db_items("SELECT id, flow_id, started_by, actor_id, context FROM ws_flow_runs
         WHERE id IN (" . implode(',', $wanted) . ")") as $run) {
         $flow_id = (int) $run['flow_id'];
 
@@ -4562,6 +4594,10 @@ function ws_flow_step_mend_check($viewer, $run, $node_id)
         return ws_flow_refusal(lang('Only the owner of the flow can try a box again or skip it.'), 403);
     }
 
+    if (ws_flow_run_before_owner($flow, $run)) {
+        return ws_flow_refusal(lang('This run belongs to an earlier owner of the flow, so nothing of it is done again.'));
+    }
+
     // Emptied with the person it was about (includes/fn/privacy_flows.php):
     // its boxes would work with nobody's name and values.
     if (!empty(ws_flow_run_context($run)['erased'])) {
@@ -4733,7 +4769,7 @@ function ws_flow_runs_cancel_ids($ids, $text)
  * @param array $flow
  * @return int how many runs ended
  */
-function ws_flow_runs_cancel_for_flow($flow)
+function ws_flow_runs_cancel_for_flow($flow, $text = '')
 {
     if (!ws_flows_ready()) {
         return 0;
@@ -4746,7 +4782,7 @@ function ws_flow_runs_cancel_for_flow($flow)
         $ids = array_map('intval', (array) db_values("SELECT id FROM ws_flow_runs
             WHERE flow_id = '" . (int) $flow['id'] . "' AND status IN ('running', 'waiting') ORDER BY id LIMIT 500"));
 
-        ws_flow_runs_cancel_ids($ids, lang('Cancelled: the flow was deleted.'));
+        ws_flow_runs_cancel_ids($ids, ($text !== '') ? $text : lang('Cancelled: the flow was deleted.'));
         $ended += count($ids);
     } while ((count($ids) === 500) && (++$rounds < 100));
 

@@ -669,6 +669,7 @@
     "Cancelled with the run by {var:1}; its task stays as it is.": "Çalıştırmayla birlikte {var:1} tarafından iptal edildi; görevi olduğu gibi kalır.",
     "Cancelled, taken out": "İptal edildi, çıkarıldı",
     "Cancelled: the flow was deleted.": "İptal edildi: akış silindi.",
+    "Cancelled: the flow was taken over.": "İptal edildi: akış devralındı.",
     "Cancelled: the person this run was about was erased.": "İptal edildi: bu çalıştırmanın ilgili olduğu kişi silindi.",
     "Cancelled; nothing to pay.": "İptal edildi; ödenecek bir şey yok.",
     "Cancelling": "İptal ediliyor",

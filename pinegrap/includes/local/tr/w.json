@@ -4400,6 +4400,7 @@
     "workspace flow ({var:1}) was started by its web address, run {var:2}": "çalışma alanı akışı ({var:1}) web adresiyle başlatıldı, çalışma {var:2}",
     "workspace flow ({var:1}) was started by the flow ({var:2}), run {var:3}": "çalışma alanı akışı ({var:1}), ({var:2}) akışı tarafından başlatıldı, çalışma {var:3}",
     "workspace flow ({var:1}) was started, run {var:2}": "çalışma alanı akışı ({var:1}) başlatıldı, {var:2} numaralı çalıştırma",
+    "workspace flow ({var:1}) was taken over; its owner was {var:2}": "çalışma alanı akışı ({var:1}) devralındı; sahibi {var:2} idi",
     "workspace flow ({var:1}): its conditions and values on the column {var:2} of the table {var:3} follow the rows of a choice taken away": "çalışma alanı akışı ({var:1}): {var:3} tablosunun {var:2} sütunundaki koşulları ve değerleri, kaldırılan bir seçeneğin satırlarını izledi",
     "workspace flow ({var:1}): its conditions and values on the column {var:2} of the table {var:3} were converted to the column's new type": "çalışma alanı akışı ({var:1}): {var:3} tablosunun {var:2} sütunundaki koşulları ve değerleri sütunun yeni türüne dönüştürüldü",
     "workspace flow ({var:1}): the box {var:2} is tried again in {var:3} failed runs": "çalışma alanı akışı ({var:1}): {var:2} kutusu {var:3} başarısız çalıştırmada tekrar deneniyor",

@@ -1301,6 +1301,7 @@
     "Flow “{var:1}” did not start on its own: {var:2}": "“{var:1}” akışı kendiliğinden başlamadı: {var:2}",
     "Flow “{var:1}” does not start now. {var:2}": "“{var:1}” akışı şu anda başlamıyor. {var:2}",
     "Flow “{var:1}” has {var:2} runs open. Those who joined after that wait and start once some of the runs end, in the order they joined.": "“{var:1}” akışının {var:2} açık çalıştırması var. Sonradan katılanlar bekliyor; çalıştırmaların bir kısmı bitince katılma sırasıyla başlayacak.",
+    "Flow “{var:1}” is paused until its new owner publishes it.": "“{var:1}” akışı yeni sahibi yayınlayana kadar duraklatıldı.",
     "Flow “{var:1}” no longer starts on its own: you may no longer see the records it starts on.": "“{var:1}” akışı artık kendiliğinden başlamıyor: onu başlatan kayıtları artık göremiyorsunuz.",
     "Flow “{var:1}” proposes this change and waits for {var:2} to approve it. It is made with their rights.": "“{var:1}” akışı bu değişikliği öneriyor ve {var:2} onaylayana kadar bekliyor. Değişiklik onun yetkileriyle yapılır.",
     "Flow “{var:1}” starts no more. {var:2}": "“{var:1}” akışı artık başlamıyor. {var:2}",

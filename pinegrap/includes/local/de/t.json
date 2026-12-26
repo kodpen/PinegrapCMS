@@ -7430,8 +7430,6 @@
     "The owner of the flow is no longer on the staff, so the task was not opened.": "Der Besitzer des Ablaufs gehört nicht mehr zu den Mitarbeitern, daher wurde die Aufgabe nicht geöffnet.",
     "The owner of the flow may not use this kind of box in their own flows, so it did not run.": "Der Besitzer des Ablaufs darf diese Art von Baustein in seinen eigenen Abläufen nicht verwenden, daher ist er nicht gelaufen.",
     "The owner of the plot, or someone with their written consent": "Der Eigentümer des Grundstücks oder jemand mit seiner schriftlichen Zustimmung",
-    "The owner of the table “{var:1}” has left the team: no row is read from it until they are back.": "Der Besitzer der Tabelle „{var:1}“ hat das Team verlassen: Es wird keine Zeile daraus gelesen, bis er zurück ist.",
-    "The owner of the table “{var:1}” has left the team: nothing is written in it until they are back.": "Der Besitzer der Tabelle „{var:1}“ hat das Team verlassen: Es wird nichts hineingeschrieben, bis er zurück ist.",
     "The owner of this application has no contact group to file a customer in, so it could not open the customer again.": "Der Besitzer dieser Anwendung hat keine Kontaktgruppe, in die ein Kunde eingeordnet werden kann, daher konnte der Kunde nicht wieder eröffnet werden.",
     "The owner of this application is not a member of the workspace.": "Der Besitzer dieser Anwendung ist kein Mitglied des Arbeitsbereichs.",
     "The owner of this flow is no longer on the staff, so it cannot run.": "Der Besitzer dieses Ablaufs gehört nicht mehr zu den Mitarbeitern, daher kann er nicht laufen.",

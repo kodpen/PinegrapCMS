@@ -3186,6 +3186,7 @@
     "{var:1} took back the approval request: {var:2}": "{var:1} onay isteğini geri çekti: {var:2}",
     "{var:1} took it back.": "{var:1} geri çekti.",
     "{var:1} took its part, but the ERP card could not be saved: {var:2}": "{var:1} kendi tarafını yazdı ama ERP carisi kaydedilemedi: {var:2}",
+    "{var:1} took over a flow shared with you": "{var:1} sizinle paylaşılan bir akışı devraldı",
     "{var:1} took over a task of yours": "{var:1} bir görevinizi devraldı",
     "{var:1} took over your work": "{var:1} işlerinizi devraldı",
     "{var:1} took over {var:2} of your tasks": "{var:1}, {var:2} görevinizi devraldı",
