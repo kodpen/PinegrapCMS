@@ -9,7 +9,7 @@ description: The stack of open agent questions on a phone, under 576 px (AQS3): 
 - The fold button, a press beside it, Escape or Back close it, and so does the last answer. The focus goes back to the line; without one to the button beside the field, so no keyboard comes up.
 
 ## How is it built?
-- `openQuestionSheet()`, `closeQuestionSheet(then)`, `leaveQuestionSheet()`, `fitQuestionSheet()` in `workspace.js`; `.ws-qs-sheet`. While it is open `stack.root` is the card in the `<dialog>` and `stack.line` the line in the page; closed, `stack.root` is the line again. `stack.wide` says the form that is drawn.
+- `openQuestionSheet()`, `closeQuestionSheet(then)`, `leaveQuestionSheet()`, `fitQuestionSheet()` in `pg_question_stack.js`; `.ws-qs-sheet`. While it is open `stack.root` is the card in the `<dialog>` and `stack.line` the line in the page; closed, `stack.root` is the line again. `stack.wide` says the form that is drawn.
 - What acts on the page (Open in the conversation, "Put my words in the message box") runs in `closeQuestionSheet(then)`: under an open dialog the page is inert, its live region too, so the sheet has one of its own (`sayQuestions()`).
 - `questionSheetRoom()` (pure): 85% of what is seen; with the keyboard up the sheet stands on it and takes what is left. The keyboard takes from `visualViewport` alone, not from the page.
 - For 500 ms after it opened no press answers: it slides in under a finger that taps twice.

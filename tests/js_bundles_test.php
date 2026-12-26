@@ -49,6 +49,9 @@ function test_js_bundles_list_each_source_once()
 	// of a write sent again (the Workspace and the guest page).
 	$shared = array('assets/js/pg_google_fonts.js' => true, 'assets/js/workspace_calls.js' => true, 'assets/js/workspace_call_background.js' => true, 'assets/js/workspace_highlights.js' => true, 'assets/js/pg_assistant_ask.js' => true, 'assets/js/pg_assistant_permission.js' => true, 'assets/js/pg_assistant_cards.js' => true, 'assets/js/pg_assistant_feedback.js' => true, 'assets/js/workspace_dates.js' => true, 'assets/js/workspace_send_key.js' => true);
 
+	// The stack of an assistant's questions: a channel and a talk draw it.
+	$shared['assets/js/pg_question_stack.js'] = true;
+
 	foreach (pg_js_bundles() as $bundle => $sources) {
 		foreach ($sources as $source) {
 			if (isset($shared[$source])) {
