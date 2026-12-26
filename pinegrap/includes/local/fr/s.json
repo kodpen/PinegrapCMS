@@ -7429,7 +7429,7 @@
     "Switched on, but no usable Hostname is saved: nothing is redirected.": "Activé, mais aucun nom d’hôte utilisable n’est enregistré : rien n’est redirigé.",
     "Switched on, but the account cannot be used": "Activé, mais le compte ne peut pas être utilisé",
     "Switched on, but the provider is not connected": "Activé, mais le fournisseur n’est pas connecté",
-    "Switching a rule or changing its period asks for a new dry run and your yes.": "Activer une règle ou changer sa durée demande un nouvel essai à blanc et votre accord.",
+    "Switching a rule, changing its period or its ticks asks for a new dry run and your yes.": "Activer une règle, changer sa durée ou ses cases demande un nouvel essai à blanc et votre accord.",
     "Switzerland": "Suisse",
     "Switzerland VAT": "TVA Suisse",
     "Syllabus Row": "Ligne du programme de cours",

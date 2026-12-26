@@ -216,6 +216,7 @@
     "Kept {var:1} day{suffix:1} after their last change: a fixed period, the agenda keeps the rest": "Son değişikliklerinden sonra {var:1} gün tutuluyor: sabit bir süre, gerisini ajanda tutar",
     "Kept {var:1} day{suffix:1}, at most {var:2} rows": "{var:1} gün tutuluyor, en çok {var:2} satır",
     "Kept {var:1} year{suffix:1}": "{var:1} yıl tutuluyor",
+    "Kept {var:1} year{suffix:1} after they arrived: a fixed period": "Geldikten sonra {var:1} yıl tutuluyor: sabit bir süre",
     "Kept {var:1} year{suffix:1}, the answer in force always: a fixed period, as proof of consent": "{var:1} yıl tutuluyor, geçerli yanıt her zaman: onayın kanıtı olarak sabit bir süre",
     "Kept {var:1} year{suffix:1}; the answer in force always": "{var:1} yıl tutuluyor; geçerli yanıt her zaman",
     "Kept: leave empty to keep it": "Saklanıyor: korumak için boş bırakın",

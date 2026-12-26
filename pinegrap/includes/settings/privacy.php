@@ -100,6 +100,7 @@ $privacy_parts['analytics'] = array('html' => '
 // The visitor records' periods and their daily summary, then one value row a
 // period set elsewhere (pg_privacy_retention_overview()): its value today and
 // Change opening the card that sets it; a fixed period has no Change.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_webhook.php');
 $retention_overview = pg_privacy_retention_overview(array(
     'audit_years'   => $audit_retention_ready ? $audit_retention_years : null,
     'consent_years' => pg_privacy_retention_limits()['consent_years'],
@@ -107,6 +108,7 @@ $retention_overview = pg_privacy_retention_overview(array(
     'waf_rows'      => $waf_log_max_rows,
     'api_days'      => $api_log_retention_days,
     'booking_days'  => pg_booking_ready() ? pg_booking_retention_limits()['days'] : null,
+    'whatsapp_years' => pg_schema_has('whatsapp_inbox') ? (int) round(PG_WHATSAPP_INBOX_KEEP / 31536000) : null,
     'rules'         => pg_privacy_rules(),
 ));
 $retention_rows = '';

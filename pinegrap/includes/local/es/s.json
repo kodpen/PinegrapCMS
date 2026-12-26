@@ -7429,7 +7429,7 @@
     "Switched on, but no usable Hostname is saved: nothing is redirected.": "Activado, pero no hay guardado un nombre de host utilizable: no se redirige nada.",
     "Switched on, but the account cannot be used": "Activada, pero la cuenta no se puede usar",
     "Switched on, but the provider is not connected": "Activado, pero el proveedor no está conectado",
-    "Switching a rule or changing its period asks for a new dry run and your yes.": "Activar una regla o cambiar su periodo pide una nueva simulación y su sí.",
+    "Switching a rule, changing its period or its ticks asks for a new dry run and your yes.": "Activar una regla, o cambiar su periodo o sus casillas, pide una nueva simulación y su sí.",
     "Switzerland": "Suiza",
     "Switzerland VAT": "IVA Suiza",
     "Syllabus Row": "Fila del temario",

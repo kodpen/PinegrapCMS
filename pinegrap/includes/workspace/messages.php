@@ -522,6 +522,11 @@ function ws_message_payload($viewer, $row, $refs, $people, $task_cards, $extra =
 
     if ($mail) {
         $sender = ws_mail_sender($extra['mail'][(int) $row['sender_id']] ?? null);
+
+        // The card a retention rule left names nobody.
+        if ((int) $row['sender_id'] === 0) {
+            $sender = ws_mail_sender(array('from_email' => '', 'from_name' => lang('Customer')));
+        }
     }
 
     // An MCP agent's answer is kept in the name of the person who asked
@@ -1062,6 +1067,8 @@ function ws_message_row_sender($row, $people, $mail = array())
         case 'guest':
             return function_exists('ws_guest_sender') ? ws_guest_sender($id) : null;
         case 'mail':
+            // The card a retention rule left names no mail.
+            $mail += array(0 => array('from_email' => '', 'from_name' => lang('Customer')));
             return function_exists('ws_mail_sender') ? ws_mail_sender($mail[$id] ?? null, $people) : null;
     }
 

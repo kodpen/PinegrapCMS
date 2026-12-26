@@ -212,6 +212,7 @@
     "Kept {var:1} day{suffix:1} after their last change: a fixed period, the agenda keeps the rest": "Se conserva {var:1} día(s) después de su último cambio: un plazo fijo; la agenda conserva el resto",
     "Kept {var:1} day{suffix:1}, at most {var:2} rows": "Se conserva {var:1} día(s), como máximo {var:2} filas",
     "Kept {var:1} year{suffix:1}": "Se conserva {var:1} año(s)",
+    "Kept {var:1} year{suffix:1} after they arrived: a fixed period": "Se conservan {var:1} año(s) desde su llegada: un plazo fijo",
     "Kept {var:1} year{suffix:1}, the answer in force always: a fixed period, as proof of consent": "Se conserva {var:1} año(s); la respuesta vigente, siempre: un plazo fijo, como prueba del consentimiento",
     "Kept {var:1} year{suffix:1}; the answer in force always": "Se conserva {var:1} año(s); la respuesta vigente, siempre",
     "Kept: leave empty to keep it": "Guardado: deje vacío para conservarlo",
