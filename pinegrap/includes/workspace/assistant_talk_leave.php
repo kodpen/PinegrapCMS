@@ -203,7 +203,7 @@ function ws_talk_leave_kinds()
  * Whether a proposed change may be applied at once under a leave: its kind
  * is classed "may" and ws_change_tier() keeps it below tier 3 (a deletion,
  * an invoice, a money field, an order's status, a field it does not know).
- * A new product put on sale is asked. Pure but for the catalogue.
+ * A change asked every time (ws_change_asks_always()) is asked. Pure but for the catalogue.
  *
  * @param string     $type   a kind of ws_change_types()
  * @param string     $action
@@ -219,7 +219,7 @@ function ws_talk_leave_may($type, $action, $fields = array(), $types = null)
         return false;
     }
 
-    if (function_exists('ws_assist_rn_on_sale') && ws_assist_rn_on_sale($type, $action, $fields)) {
+    if (ws_change_asks_always($type, $action, $fields, $types)) {
         return false;
     }
 
@@ -1116,10 +1116,12 @@ function ws_talk_leave_lines($viewer, $requests, $cards)
 
         if ($entry['stands']) {
             foreach ($waiting as $change) {
-                // A kind a person presses every time says so itself: it can
-                // be taken back, which the line under these would deny.
+                // A kind a person presses every time says so itself, and so
+                // does a change asked every time: it can be taken back,
+                // which the line under these would deny.
                 if (((int) $change['request_id'] === (int) $row['id']) && !ws_talk_leave_row_may($change, $types)
-                    && !ws_change_person_only((string) ($change['record_type'] ?? ''), $types)) {
+                    && !ws_change_person_only((string) ($change['record_type'] ?? ''), $types)
+                    && !(ws_change_row_asks_always($change, $types) && (ws_change_row_tier($change, $types) === WS_TIER_REVERSIBLE))) {
                     $entry['asks'][] = (int) $change['id'];
                 }
             }

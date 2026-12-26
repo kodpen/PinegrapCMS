@@ -11,6 +11,7 @@ description: The change box of a role-3 member's flow (R3 #3438, decided in #334
 
 ## How does it ask and wait?
 - A record that already holds the values asks nobody and ends done (`workspace-flows-change-box-held.md`).
+- Anybody's box that writes a field of `sale-flags-ask-a-person.md` may ask the same way.
 - Run (`ws_step_run()`): `ws_step_change_ask()` makes an approval request in that channel (title "Approve the change: …", text `ws_step_change_ask_text()`: flow, owner, starter, the change as a decision would tell it, `workspace-channel-told-changes.md`), notifies the owner, who alone reads its values, writes nothing; `ws_flow_approval_wait(…, 'change')` waits on `approval:<id>`, the F8c propose-and-wait path. No new table or column.
 
 ## What happens once it is decided?

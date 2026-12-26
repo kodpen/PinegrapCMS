@@ -548,7 +548,7 @@
         };
 
         if (data.can_apply) {
-            buttons.push({rank: "yes", text: words.apply, run: function () {
+            buttons.push({rank: "yes", text: data.yes || words.apply, run: function () {
                 var missing = choices ? choices.querySelector("[data-ws-choice][required]:not(:checked)") : null;
                 if (missing) {
                     missing.reportValidity();
@@ -587,7 +587,7 @@
             buttons.push({rank: "other", text: data.open, href: data.open_url});
         }
         if (data.can_dismiss) {
-            buttons.push({rank: "no", text: words.dismiss, run: function () {
+            buttons.push({rank: "no", text: data.no || words.dismiss, run: function () {
                 act("dismiss", deciding());
             }});
         }

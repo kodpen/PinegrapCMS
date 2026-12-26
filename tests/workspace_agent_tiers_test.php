@@ -107,8 +107,8 @@ function test_workspace_changes_tier_and_allows()
 
 // What a sale is made of, by the real catalogue: a price alone and over many
 // products, a new offer, and the flags that put a product or an offer on sale.
-// The two flags are pinned as they answer today, not as a rule: their tier is
-// an open question.
+// The two flags can be taken back, so their tier is 2, and a person is asked
+// about them every time all the same (ws_change_asks_always()).
 function test_workspace_change_tier_of_a_sale()
 {
 	$t = pg_test_ws_change_types();
@@ -116,6 +116,7 @@ function test_workspace_change_tier_of_a_sale()
 	pg_assert_same(3, ws_change_tier('product', 'update', array('price'), $t), 'a price');
 	pg_assert_same(3, ws_change_tier('product', 'update', array('compare_at_price'), $t), 'a compare-at price');
 	pg_assert_same(2, ws_change_tier('product', 'update', array('enabled'), $t), 'on sale or off');
+	pg_assert_true(ws_change_asks_always('product', 'update', array('enabled'), $t), 'on sale or off is asked');
 	pg_assert_same(3, ws_change_row_tier(array(
 		'record_type' => 'product',
 		'action'      => 'bulk',
@@ -123,6 +124,7 @@ function test_workspace_change_tier_of_a_sale()
 	), $t), 'a price changed in bulk by percent');
 	pg_assert_same(3, ws_change_tier('offer', 'create', array('code', 'actions'), $t), 'an offer made');
 	pg_assert_same(2, ws_change_tier('offer', 'update', array('status'), $t), 'an offer turned on or off');
+	pg_assert_true(ws_change_asks_always('offer', 'update', array('status'), $t), 'an offer turned on or off is asked');
 }
 
 // The kinds held irreversible as a whole are kinds of the catalogue.

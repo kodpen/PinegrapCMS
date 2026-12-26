@@ -8392,6 +8392,11 @@ function ws_api_change_refused($result, $change = null)
  */
 function ws_api_proposal_decision_gate($change)
 {
+    // A field asked every time is a person's press too (agent_tiers.php).
+    if (ws_change_row_asks_always($change)) {
+        ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can apply or set aside this change; an application key or an OAuth connection cannot.'));
+    }
+
     // A kind a person presses every time takes no connection either,
     // whoever proposed it.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');

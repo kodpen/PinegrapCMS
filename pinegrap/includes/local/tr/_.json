@@ -3221,6 +3221,7 @@
     "{var:1} time{suffix:1}": "{var:1} kez",
     "{var:1} time{suffix:1}, {var:2} from search engines": "{var:1} kez, {var:2} tanesi arama motorlarından",
     "{var:1} to be added": "{var:1} eklenecek",
+    "{var:1} to be answered on their own row.": "{var:1} tanesi kendi satırında yanıtlanacak.",
     "{var:1} to be changed": "{var:1} değiştirilecek",
     "{var:1} to be deleted": "{var:1} silinecek",
     "{var:1} to be moved to the Recycle Bin": "{var:1} Geri Dönüşüm Kutusu’na taşınacak",
