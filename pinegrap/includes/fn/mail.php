@@ -3149,9 +3149,15 @@ function email($properties)
         // VERP: a queued or campaign message to one recipient carries a
         // signed token in its return path, so the bounce mailbox can tell
         // whose delivery failed (includes/fn/mail_bounces.php). Not through
-        // a connected account, whose provider sets its own return path.
+        // a connected account, whose provider sets its own return path. With
+        // PHP's mail() the token stands in a header (pg_mail_bounce_way()).
         if (!$connection && !empty($properties['bounce_ref']) && function_exists('pg_mail_bounce_return_path_for')) {
-            $mail->Sender = pg_mail_bounce_envelope($mail->Sender, pg_mail_bounce_return_path_for((string) $properties['bounce_ref'], $to));
+            $bounce_way = pg_mail_bounce_way($mail->Sender, pg_mail_bounce_return_path_for((string) $properties['bounce_ref'], $to), $mail->Mailer === 'mail');
+            $mail->Sender = $bounce_way['sender'];
+
+            if ($bounce_way['header'] !== '') {
+                $mail->addCustomHeader(pg_mail_bounce_header_name(), $bounce_way['header']);
+            }
         }
         if (!empty($header_reply_to)) {
             $mail->addReplyTo($header_reply_to);
