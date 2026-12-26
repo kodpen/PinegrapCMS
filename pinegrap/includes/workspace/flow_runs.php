@@ -63,6 +63,12 @@ define('WS_FLOW_STARTS_HOURLY', 60);
 /** The most boxes one run carries out, a box tried again counted twice. */
 define('WS_FLOW_MAX_BOX_RUNS', 200);
 
+/** The most messages one flow writes into channels in an hour, all its runs together (flow_message_ceiling.php). */
+define('WS_FLOW_MESSAGES_HOURLY', 1200);
+
+/** The effect of the box its run stopped at, whole (ws_flow_run_stop()): it is the reason the run gives, whatever failed before it. */
+define('WS_FLOW_STOPPED', 'stopped');
+
 /**
  * The largest result one box keeps, in bytes of JSON: what the TEXT column
  * ws_flow_run_steps.result holds, so a webhook's answer of
@@ -1709,9 +1715,9 @@ function ws_flow_run_result_pick($run_status, $lines)
         $id = (int) ($line['id'] ?? 0);
 
         if (($run_status === 'failed') && ((string) ($line['status'] ?? '') === 'failed')) {
-            // The first failure: the earliest settled, a failed box never
-            // being open.
-            $key = array(0, -$finished, -$id);
+            // The box the run stopped at, else the first failure: the
+            // earliest settled, a failed box never being open.
+            $key = array(!empty($line['stopped']) ? 1 : 0, -$finished, -$id);
         } elseif ((string) ($line['status'] ?? '') === 'skipped') {
             $key = array(-2, $finished, $id);
         } else {
@@ -2084,6 +2090,7 @@ function ws_flow_run_result_of($run, $steps, $graph)
             'text'        => ws_flow_text_with_reason(ws_step_result_shown(is_array($node) ? (string) $node['kind'] : '', (string) $step['outcome'], ws_flow_result_text($step['result']), $edit), (string) $step['status'], (string) $step['result'], $edit),
             'finished_at' => (int) $step['finished_at'],
             'id'          => (int) ($step['id'] ?? 0),
+            'stopped'     => ((string) ($step['effect'] ?? '') === WS_FLOW_STOPPED),
         );
     }
 
@@ -2112,7 +2119,7 @@ function ws_flow_runs_results($runs)
         return $out;
     }
 
-    $rows = (array) db_items("SELECT id, run_id, node_id, status, outcome, result, finished_at FROM ws_flow_run_steps
+    $rows = (array) db_items("SELECT id, run_id, node_id, status, outcome, effect, result, finished_at FROM ws_flow_run_steps
         WHERE run_id IN (" . implode(',', array_keys($by_id)) . ") AND result IS NOT NULL AND result <> ''");
 
     foreach ($rows as $row) {
@@ -2753,7 +2760,22 @@ function ws_flow_run_refresh($run_id)
         return $state;
     }
 
-    db("UPDATE ws_flow_runs SET status = '" . e($state) . "', finished_at = '" . $now . "', updated_at = '" . $now . "'
+    ws_flow_run_end($run, $state, $now);
+
+    return $state;
+}
+
+/**
+ * Ends an open run and tells whoever is told of it, once: by the request
+ * whose UPDATE ended it.
+ *
+ * @param array  $run
+ * @param string $state done | failed
+ * @param int    $now
+ */
+function ws_flow_run_end($run, $state, $now)
+{
+    db("UPDATE ws_flow_runs SET status = '" . e($state) . "', finished_at = '" . (int) $now . "', updated_at = '" . (int) $now . "'
         WHERE id = '" . (int) $run['id'] . "' AND status IN ('running', 'waiting')");
 
     if ((int) mysqli_affected_rows(db::$con) === 1) {
@@ -2761,8 +2783,6 @@ function ws_flow_run_refresh($run_id)
         ws_flow_run_announce_end((int) $run['id'], $state);
         ws_flow_anchor_run_ended($run, $state);
     }
-
-    return $state;
 }
 
 /**
@@ -2882,6 +2902,8 @@ function ws_flow_run_touch($run_id)
  * state it was read in: a box another request settled, or a run cancelled
  * meanwhile, is left as it is. The run is walked again either way, so a
  * request that lost the box puts back the state its mark of the run changed.
+ * A box let go because its run ended is held instead when the run stopped at
+ * a box (flow_message_ceiling.php): Try again on that box goes on with it.
  *
  * @param array  $step    ws_flow_run_steps row
  * @param string $from    the state it was in (running, waiting)
@@ -2893,6 +2915,16 @@ function ws_flow_run_touch($run_id)
  */
 function ws_flow_step_settle($step, $from, $status, $outcome, $text, $data = array())
 {
+    if ($status === 'skipped') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_message_ceiling.php');
+
+        if (ws_flow_run_held((int) $step['run_id'])) {
+            ws_flow_step_hold($step, $from);
+
+            return false;
+        }
+    }
+
     ws_flow_run_touch((int) $step['run_id']);
 
     db("UPDATE ws_flow_run_steps SET status = '" . e($status) . "', outcome = '" . e($outcome) . "',
@@ -3504,7 +3536,10 @@ function ws_flow_step_run($step)
             return;
         }
 
+        // What the box writes meanwhile is the flow's (ws_messages_of_flow_lately()).
+        $writing = ws_flow_writing((int) $run['flow_id']);
         ws_step_run($run, $step, $node, ws_flow_run_graph($run), $owner);
+        ws_flow_writing($writing);
         return;
     }
 
@@ -4610,7 +4645,8 @@ function ws_flow_step_mend_check($viewer, $run, $node_id)
  * back and the run, reopened when it had failed, is walked again. A task
  * box tried again opens a new task: one its earlier tries opened stays as it
  * is. The box keeps the sentence it failed with in its result until it
- * settles again, and the activity log gets a line.
+ * settles again, and the activity log gets a line. The held boxes of a run
+ * that stopped whole go on with it (ws_flow_run_resume()).
  *
  * @param array  $viewer
  * @param array  $run
@@ -4630,6 +4666,9 @@ function ws_flow_step_mend($viewer, $run, $node_id, $how)
     $step = $check['step'];
     $name = ws_person_name($viewer['id']);
     $was = ws_flow_result_text($step['result']);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_message_ceiling.php');
+    $held = ws_flow_run_held((int) $run['id']);
 
     if ($how === 'retry') {
         $text = lang(array('string' => 'Tried again by {var:1} after: {var:2}', 'vars' => array($name, $was)));
@@ -4665,6 +4704,10 @@ function ws_flow_step_mend($viewer, $run, $node_id, $how)
 
     db("UPDATE ws_flow_runs SET status = 'running', finished_at = 0, updated_at = '" . $now . "'
         WHERE id = '" . (int) $run['id'] . "' AND status IN ('running', 'waiting', 'failed')");
+
+    if ($held) {
+        ws_flow_run_resume((int) $run['id']);
+    }
 
     ws_flow_run_refresh((int) $run['id']);
 

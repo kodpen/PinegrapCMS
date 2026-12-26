@@ -12434,6 +12434,7 @@
     "This flow has no page to show.": "Este flujo no tiene ninguna página que mostrar.",
     "This flow has no published version to resume. Publish it instead.": "Este flujo no tiene ninguna versión publicada que reanudar. Publíquelo en su lugar.",
     "This flow has not run yet.": "Este flujo aún no se ha ejecutado.",
+    "This flow has written {var:1} messages in the last hour; the run stopped here.": "Este flujo ha escrito {var:1} mensajes en la última hora; la ejecución se detuvo aquí.",
     "This flow has {var:1} runs open already; it starts again once some of them end.": "Este flujo ya tiene {var:1} ejecuciones abiertas; vuelve a iniciarse cuando terminen algunas.",
     "This flow has {var:1} runs open already; try the failed ones again once some of them end.": "Este flujo ya tiene {var:1} ejecuciones abiertas; reintente las fallidas cuando terminen algunas.",
     "This flow is not started by a web address.": "Este flujo no se inicia con una dirección web.",

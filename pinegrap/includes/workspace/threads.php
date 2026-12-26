@@ -1807,7 +1807,7 @@ function ws_thread_copy_sync($message_id)
     }
 
     $now = time();
-    $unattended = ((string) ($message['asked_place'] ?? '') === WS_MESSAGE_UNATTENDED);
+    $unattended = (strpos((string) ($message['asked_place'] ?? ''), WS_MESSAGE_UNATTENDED) === 0);
 
     db("INSERT INTO ws_messages (channel_id, parent_id, sender_kind, sender_id, kind, body, task_id, file_id, file_name,
             marked_by, marked_at, created_at" . ($locked ? ', locked' : '') . ($unattended ? ', asked_place' : '') . ")
