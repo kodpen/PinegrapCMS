@@ -425,8 +425,7 @@ function pg_product_attribute_create($name, $label, $options, $user_id, $setting
 }
 
 /**
- * One option added to an attribute, with the value its label is a known word
- * for where $option says none (pg_product_attribute_option_new()).
+ * One option added to an attribute.
  *
  * @param int   $attribute_id
  * @param array $option label, no_value, and the fields of
@@ -438,8 +437,7 @@ function pg_product_attribute_insert_option($attribute_id, $option, $sort_order)
     db("INSERT INTO product_attribute_options (product_attribute_id, label, no_value, sort_order)
         VALUES ('" . (int) $attribute_id . "', '" . e((string) $option['label']) . "', '" . (!empty($option['no_value']) ? '1' : '0') . "', '" . (int) $sort_order . "')");
 
-    $setting = pg_product_attribute_setting($attribute_id);
-    pg_product_attribute_option_fields_write(mysqli_insert_id(db::$con), pg_product_attribute_option_new($option, $setting['meaning']), $setting['kind']);
+    pg_product_attribute_option_fields_write(mysqli_insert_id(db::$con), $option, pg_product_attribute_setting($attribute_id)['kind']);
 }
 
 /**

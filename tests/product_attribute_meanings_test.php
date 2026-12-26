@@ -86,6 +86,9 @@ function test_product_meanings_google_takes()
 		array('size', array('42,5'), '42.5'),
 		array('size', array('7,5 UK', '8'), '7.5 UK/8'),
 		array('size', array('42,5, 43'), null),
+		array('size', array('32,34'), null),
+		array('size', array('8,10'), null),
+		array('size', array('42,50 EU'), null),
 		array('size', array('1,5,2'), null),
 		array('size', array('42, 5'), null),
 		array('size', array('S,5'), null),
@@ -199,6 +202,7 @@ function test_product_meanings_import()
 	}
 
 	pg_assert_same(array('Renk' => 'color', 'Size' => '', 'Ayak' => '', 'Cinsiyet' => 'gender'), $out['meanings'], 'made by the import: its meaning; there before or unnamed: as it was');
-	pg_assert_same(6, $out['options'], 'every option written');
-	pg_assert_same(array('Kadın' => 'female', 'Başka' => ''), $out['values'], 'a known word brings its value');
+	pg_assert_same(7, $out['options'], 'every option written');
+	pg_assert_same(array('Kadın' => '', 'Başka' => ''), $out['values'], 'no value a person did not see');
+	pg_assert_same(array('Kadın', 'Başka'), $out['open'], 'and the import names them');
 }

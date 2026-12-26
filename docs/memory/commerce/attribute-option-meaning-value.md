@@ -23,9 +23,9 @@ module: product_attribute_meaning_values
 - A copied product has the same options, so its copy needs nothing.
 - API `meaning_value` of an option; Workspace `option_meanings`, a line "Kadın: female".
 
-## What fills in a new option's value?
-- `pg_product_attribute_option_new()`: the known word its whole label is, in about 40 languages, where the writer says nothing of the value (API, Workspace, import, Edit Product's quick add). `null` or `''` sent stays empty.
-- On the form the list follows the label of a new row until a person chooses. A stored option without a value is never filled in on opening, only when the meaning is changed: a save of the name alone must send nothing new.
+## What fills in an option's value?
+- Only a list a person sees: on the form it follows the label of a new row until a person chooses, and is filled when the meaning is changed or with the button "Fill in the known words" (whole label, about 40 languages). A stored option without a value is not filled in on opening: a save of the name alone must send nothing new.
+- No other writer stores a known word: Edit Product's quick add, the API, the Workspace and the import leave the column empty. The API and `search_records` name such options in `options_not_chosen` with a suggestion, the import in its note (`pg_product_attribute_meaning_open()`).
 - A word is one value of a meaning (tested). A baby is an infant; a girl is female and kids.
 
 ## What does the form show?

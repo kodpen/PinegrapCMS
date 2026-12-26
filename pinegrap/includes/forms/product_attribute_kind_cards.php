@@ -457,7 +457,8 @@ function pg_product_attribute_form_meaning_lines()
 {
     return !pg_product_attribute_meaning_value_ready() ? '' : '
                                         <div id="option_meaning_help" class="pg-field-help" hidden>' . h(lang('Google takes only fixed values here. Choose which of them each option is; what it is called in your shop stays as it is.')) . '</div>
-                                        <div id="option_meaning_open" class="pg-field-help" hidden>' . h(lang('No value chosen yet, so these are not sent to Google:')) . ' <strong></strong></div>';
+                                        <div id="option_meaning_open" class="pg-field-help" hidden>' . h(lang('No value chosen yet, so these are not sent to Google:')) . ' <strong></strong></div>
+                                        <button type="button" id="option_meaning_fill" class="pg-button pg-button-quiet pg-button-sm mt-3" hidden>' . h(lang('Fill in the known words')) . '</button>';
 }
 
 /**

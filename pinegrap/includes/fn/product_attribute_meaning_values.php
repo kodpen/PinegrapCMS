@@ -8,7 +8,7 @@
  * PG_ATTRIBUTE_VALUE_NOT_SENT where a person said that the option goes out as
  * none. An empty column says nothing was chosen: the label counts then, where
  * it is one of the words itself. The words shops write such options with are
- * here too, to fill in the value of a new option.
+ * here too, to suggest a value: none is stored that a person did not see.
  *
  * Loaded by what writes an option and by what sends a product out
  * (require_once), not by every page.
@@ -151,23 +151,35 @@ function pg_product_attribute_meaning_known($meaning, $label)
 }
 
 /**
- * A new option with the value its label is a known word for, where its writer
- * says nothing of the value. One said to be empty stays so.
+ * The options of an attribute whose meaning takes fixed values that are tied
+ * to none: nothing was chosen and the label is none of the values itself. Each
+ * with the value its label is a known word for, for a person to say yes to.
+ * Pure.
  *
- * @param array  $option
- * @param string $meaning its attribute's
- * @return array
+ * @param string $meaning
+ * @param array  $options id, label, no_value, meaning_value
+ * @return array list of id, label, suggestion (null for none)
  */
-function pg_product_attribute_option_new($option, $meaning)
+function pg_product_attribute_meaning_open($meaning, $options)
 {
-    $known = (array_key_exists('meaning_value', $option) || !empty($option['no_value'])) ? '' : pg_product_attribute_meaning_known($meaning, $option['label']);
+    $values = pg_product_attribute_meaning_values()[$meaning] ?? array();
+    $open = array();
 
-    return ($known === '') ? $option : $option + array('meaning_value' => $known);
+    foreach ($values ? $options : array() as $option) {
+        $said = pg_product_attribute_meaning_said($meaning, trim((string) $option['label']), $option['meaning_value'] ?? '');
+
+        if (empty($option['no_value']) && ($said !== PG_ATTRIBUTE_VALUE_NOT_SENT) && !in_array(strtolower($said), $values, true)) {
+            $known = pg_product_attribute_meaning_known($meaning, $option['label']);
+            $open[] = array('id' => (int) ($option['id'] ?? 0), 'label' => (string) $option['label'], 'suggestion' => ($known === '') ? null : $known);
+        }
+    }
+
+    return $open;
 }
 
 /**
  * The words shops write a gender or an age group with, in small letters. They
- * only fill in a new option's value, which a person can change; a word that
+ * only fill in a list a person sees, or are suggested; a word that
  * names two values in two languages is left out. A baby is an infant, a girl
  * and a boy are kids.
  *

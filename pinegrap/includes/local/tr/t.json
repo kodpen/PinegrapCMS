@@ -11988,6 +11988,7 @@
     "These new products have the GTIN of a product you already had, which is named after each: {var:1}. If you changed the ID of that product, it now exists twice: delete the new one and write the changed ID in the file.": "Şu yeni ürünler, yanlarında adı yazan ve zaten var olan bir ürünün GTIN numarasını taşıyor: {var:1}. O ürünün kodunu değiştirdiyseniz ürün artık iki kez var: yenisini silin ve dosyaya değişen kodu yazın.",
     "These notes are on more than one line. Change them on the key code's screen.": "Bu notlar birden fazla satırda. Onları anahtar kod ekranında değiştirin.",
     "These notes take more than one line. Change them in the gift card.": "Bu notlar birden çok satırdan oluşuyor. Hediye kartının kendisinden değiştirin.",
+    "These options are not sent to Google until their value is chosen on Edit Product Attribute: {var:1}.": "Şu seçenekler, Ürün Özelliğini Düzenle ekranında değerleri seçilene kadar Google'a gönderilmez: {var:1}.",
     "These orders are not in the file.": "Bu siparişler dosyada yer almaz.",
     "These orders keep it as their pickup place, and their customers are not told that it closed.": "Bu siparişlerin teslim alma yeri burası olarak kalır; kapandığı müşterilere bildirilmez.",
     "These pages are included in the built-in site search but have missing or too few keywords, so visitors have a hard time finding them.": "Bu sayfalar yerleşik site aramasına dahil ama anahtar kelimeleri eksik veya az; ziyaretçiler onları bulmakta zorlanıyor.",

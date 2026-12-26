@@ -78,6 +78,17 @@ function api_product_attribute_option_schema() {
 
 }
 
+// A row of options_not_chosen (pg_product_attribute_meaning_open()).
+function api_product_attribute_option_not_chosen_schema() {
+
+	return array(
+		'id'         => 'integer',
+		'label'      => 'string',
+		'suggestion' => 'string?'
+	);
+
+}
+
 function api_product_attribute_present($row, $extras) {
 
 	$id = (int)$row['id'];
@@ -97,6 +108,8 @@ function api_product_attribute_present($row, $extras) {
 		'view_list'       => $settings['view_list'],
 		'view_product'    => $settings['view_product'],
 		'options'         => isset($extras['options'][$id]) ? $extras['options'][$id] : array(),
+		// The options a person has yet to tie to a value of the meaning.
+		'options_not_chosen' => pg_product_attribute_meaning_value_ready() ? pg_product_attribute_meaning_open($settings['meaning'], $extras['options'][$id] ?? array()) : array(),
 		// How many products carry one of its options, and how many product
 		// groups pick their variants by it, Recycle Bin included.
 		'products'        => isset($extras['products'][$id]) ? (int)$extras['products'][$id] : 0,
@@ -123,6 +136,7 @@ function api_product_attribute_schema() {
 		'view_list'       => 'string',
 		'view_product'    => 'boolean',
 		'options'         => 'ProductAttributeOption[]',
+		'options_not_chosen' => 'ProductAttributeOptionNotChosen[]',
 		'products'        => 'integer',
 		'product_groups'  => 'integer',
 		'created_at'      => 'datetime?',

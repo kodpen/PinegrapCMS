@@ -109,16 +109,16 @@ function pg_product_meaning_amount($label, $amount)
 }
 
 /**
- * A label as it goes out: its one comma, where a digit stands on each side of
- * it, is a decimal mark and goes out as a full stop ("42,5"). Any other comma
- * stays. Pure.
+ * A label as it goes out: its one comma, between a digit and exactly one digit
+ * after it, is a decimal mark and goes out as a full stop ("42,5"). Any other
+ * comma stays: "32,34" and "8,10" are as well two sizes. Pure.
  *
  * @param string $label
  * @return string
  */
 function pg_product_meaning_decimal($label)
 {
-    return (substr_count($label, ',') === 1) ? preg_replace('/(?<=[0-9]),(?=[0-9])/', '.', $label) : $label;
+    return (substr_count($label, ',') === 1) ? preg_replace('/(?<=[0-9]),(?=[0-9](?![0-9]))/', '.', $label) : $label;
 }
 
 /**

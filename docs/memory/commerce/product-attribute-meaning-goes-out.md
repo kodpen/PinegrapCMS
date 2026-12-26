@@ -22,7 +22,7 @@ module: product_attribute_meanings
 ## What is left out?
 - A value Google refuses, and the whole meaning when one of its values is refused or there are more than it holds: which of five colours come first is not known.
 - A gender or an age group whose option has no value and no label that is Google's own word (`attribute-option-meaning-value.md`).
-- A label with a comma, but for one comma alone between two digits: a decimal mark, sent as a full stop ("42,5" as "42.5"). An option of the kind number sends its amount.
+- A label with a comma, but for one comma with exactly one digit after it: "42,5" goes as "42.5", "32,34" may be two sizes. An option of the kind number sends its amount.
 
 ## And the OpenAI feed? (developers.openai.com/commerce/specs/feed, read 2026-12-26)
 - `color`, `size`, `material` are free text; `gender` and `age_group` take Google's words: all five from the same reader. No field for a pattern.

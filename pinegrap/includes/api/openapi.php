@@ -1164,6 +1164,7 @@ function api_openapi_objects()
         'KeyCode'      => 'api_key_code_schema',
         'ProductAttribute' => 'api_product_attribute_schema',
         'ProductAttributeOption' => 'api_product_attribute_option_schema',
+        'ProductAttributeOptionNotChosen' => 'api_product_attribute_option_not_chosen_schema',
         'File'         => 'api_file_schema',
         'Offer'        => 'api_offer_schema',
         'Webhook'      => 'api_webhook_schema',

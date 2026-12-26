@@ -58,7 +58,7 @@ function test_product_meaning_values_go_out()
 
 function test_product_meaning_values_numbers()
 {
-	foreach (array(array('42,5', '42.5000', '42.5'), array('1.500', '1500.0000', '1500'), array('0', '0.0000', '0'), array('large', '0.0000', 'large'), array('42', null, '42'), array('100', '100', '100')) as $case) {
+	foreach (array(array('42,5', '42.5000', '42.5'), array('1.500', '1500.0000', '1500'), array('0', '0.0000', '0'), array('large', '0.0000', 'large'), array('42', null, '42'), array('100', '100', '100'), array('32,34', '32.3400', '32.34')) as $case) {
 		pg_assert_same($case[2], pg_product_meaning_amount($case[0], $case[1]), $case[0]);
 	}
 
@@ -88,18 +88,18 @@ function test_product_meaning_values_words()
 	}
 }
 
-function test_product_meaning_values_of_a_new_option()
+// No writer without a screen stores a value nobody saw: the answer names the
+// options tied to none and what their label suggests.
+function test_product_meaning_values_not_chosen()
 {
-	pg_assert_same(array('label' => 'Kadın', 'meaning_value' => 'female'), pg_product_attribute_option_new(array('label' => 'Kadın'), 'gender'));
+	$options = array(array('id' => 1, 'label' => 'Kadın'), array('id' => 2, 'label' => 'Other', 'meaning_value' => ''), array('id' => 3, 'label' => 'Male'),
+		array('id' => 4, 'label' => 'Erkek', 'meaning_value' => 'male'), array('id' => 5, 'label' => 'Damen', 'meaning_value' => 'not_sent'), array('id' => 6, 'label' => 'None', 'no_value' => 1));
 
-	foreach (array(array('label' => 'Kadın', 'meaning_value' => ''), array('label' => 'Kadın', 'no_value' => true), array('label' => 'Other')) as $option) {
-		pg_assert_same($option, pg_product_attribute_option_new($option, 'gender'));
-	}
-
-	pg_assert_same(array('label' => 'Kadın'), pg_product_attribute_option_new(array('label' => 'Kadın'), ''));
+	pg_assert_same(array(array('id' => 1, 'label' => 'Kadın', 'suggestion' => 'female'), array('id' => 2, 'label' => 'Other', 'suggestion' => null)), pg_product_attribute_meaning_open('gender', $options));
+	pg_assert_same(array(), pg_product_attribute_meaning_open('size', $options));
 
 	foreach (array('product_attribute_action.php', 'includes/fn/product_attribute_write.php', 'includes/import/write_product.php') as $file) {
-		pg_assert_contains('pg_product_attribute_option_new(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file);
+		pg_assert_same(false, strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), 'pg_product_attribute_meaning_known('), $file);
 	}
 }
 

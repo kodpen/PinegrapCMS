@@ -6680,6 +6680,12 @@ function init_product_attribute_options(properties) {
             $(this).closest('.option').data('meaning_chosen', true);
             update_meaning_open();
         });
+        form.on('click', '#option_meaning_fill', function () {
+            var fields = open_meanings().filter(function () { return known_of(this) !== ''; });
+            fields.each(function () { $(this).val(known_of(this)); });
+            update_meaning_open();
+            fields.first().focus();
+        });
         form.on('input', '.option_label', function () { fill_meaning($(this).closest('.option')); update_meaning_open(); });
         form.on('change', '.option_no_value', function () { show_meaning($(this).closest('.option'), true); update_meaning_open(); });
         form.on('input', '.pg-color-box', function () {
@@ -6903,20 +6909,26 @@ function init_product_attribute_options(properties) {
         }
     }
 
-    // Names the options tied to no value under the list.
+    // What the label beside a list is a known word for.
+    function known_of(field) {
+        return known_value(meaning_of().words, $('.option_label', field.closest('.option')).val());
+    }
+
+    // The lists of the options that have a label and no value.
+    function open_meanings() {
+        return $('.option_meaning', form).filter(function () {
+            return meaning_of() && !this.hidden && !this.value && $.trim($('.option_label', this.closest('.option')).val());
+        });
+    }
+
+    // Names the options tied to no value under the list, and offers to fill in
+    // those whose label is a known word.
     function update_meaning_open() {
         var spec = meaning_of();
-        var open = [];
+        var fields = open_meanings();
+        var open = fields.map(function () { return $.trim($('.option_label', this.closest('.option')).val()); }).get();
 
-        $('.option', form).each(function () {
-            var field = $('.option_meaning', this);
-            var text = $.trim($('.option_label', this).val());
-
-            if (spec && text && !field.prop('hidden') && !field.val()) {
-                open.push(text);
-            }
-        });
-
+        $('#option_meaning_fill').prop('hidden', !fields.filter(function () { return known_of(this) !== ''; }).length);
         $('#option_meaning_help').prop('hidden', !spec);
         $('#option_meaning_open').prop('hidden', !open.length).find('strong').text(open.join(', '));
     }

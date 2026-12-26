@@ -227,7 +227,7 @@ function ws_ai_store_kinds()
             // An option removed or renamed leaves or changes every product
             // that comes in it; a delete takes the attribute off all of them.
             'tier3'    => array('options', 'remove_options'),
-            'guide'    => 'What variants are told apart by (Size) and the options they come in (S, M, L). name is its unique code, label what the shop shows. A new one names name and options (one label a line). An update adds an option by its label, renames one as "id: new label", and removes one in remove_options (its label, or "id: label"); options not named stay. Removing an option takes it off every product that came in it; delete takes the attribute off every product and group. several is true for a quality a product can have several of (the models a part fits), which no shopper chooses by and no variant is told apart by. role says what it is for: choice (shoppers pick by it), quality or view (a way to look at the product, lit or unlit). kind is how options are drawn (number takes numbers alone and a unit, yesno one option), meaning what they are to search engines. option_colors has a line an option, "Red: D32F2F" or "Red: D32F2F / FFFFFF", option_pictures "Oak: oak.jpg" with a file of the file manager, option_meanings, for the meaning gender or age_group alone, "Kadın: female": male, female or unisex; newborn, infant, toddler, kids or adult; not_sent for none; nothing after the colon takes it off. Find the id with search_records (type product_attribute)',
+            'guide'    => 'What variants are told apart by (Size) and the options they come in (S, M, L). name is its unique code, label what the shop shows. A new one names name and options (one label a line). An update adds an option by its label, renames one as "id: new label", and removes one in remove_options (its label, or "id: label"); options not named stay. Removing an option takes it off every product that came in it; delete takes the attribute off every product and group. several is true for a quality a product can have several of (the models a part fits), which no shopper chooses by and no variant is told apart by. role says what it is for: choice (shoppers pick by it), quality or view (a way to look at the product, lit or unlit). kind is how options are drawn (number takes numbers alone and a unit, yesno one option), meaning what they are to search engines. option_colors has a line an option, "Red: D32F2F" or "Red: D32F2F / FFFFFF", option_pictures "Oak: oak.jpg" with a file of the file manager, option_meanings, for the meaning gender or age_group alone, "Kadın: female": male, female or unisex; newborn, infant, toddler, kids or adult; not_sent for none; search_records names the options tied to none yet in options_not_chosen, with the value their label suggests; nothing after the colon takes it off. Find the id with search_records (type product_attribute)',
         );
     }
 
@@ -1741,6 +1741,11 @@ function ws_ai_store_read_line($kind, $row)
             'option_meanings' => $lines(function ($option) {
                 return (string) ($option['meaning_value'] ?? '');
             }),
+            // Those tied to no value yet, as option_meanings takes them: what
+            // the label suggests stands after it, nothing where it is no word.
+            'options_not_chosen' => array_map(function ($open) {
+                return $open['id'] . ': ' . $open['label'] . ': ' . $open['suggestion'];
+            }, pg_product_attribute_meaning_value_ready() ? pg_product_attribute_meaning_open(pg_product_attribute_setting((int) $row['id'])['meaning'], $options) : array()),
         );
     }
 
