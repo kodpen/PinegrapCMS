@@ -13,7 +13,7 @@ description: Decisions made, product part 405 (2026-12-26, owner; architect): th
 
 ## How does the open version's migration carry it? (owner, 2026-12-26)
 - His words: "betalara dağıtılan tablo artık geçersiz olacaksa migration içinden kaldır ve yeni tabloyu ekle ... migration u şişirmeyelim", and: no code that adds a table, then drops it, then adds a second one.
-- So here: no table is replaced. `ws_channel_memory` stays under its name with its rows; the new columns stand in the CREATE of their tables and one catch-up step adds them where the earlier shape ran (`decisions-made-schema-129.md`, `release/open-version-creates-last-shape.md`). Where a later job does make a table of the open version void, its create step is taken out and the new table's put in; no drop step is written for beta sites.
+- So here: no table is replaced. `ws_channel_memory` stays under its name with its rows; its new columns stand in its CREATE and one catch-up step adds them where the earlier shape ran (`decisions-made-schema-129.md`, `release/open-version-creates-last-shape.md`). Where a later job does make a table of the open version void, its create step is taken out and the new table's put in; no drop step is written for beta sites.
 
 ## When do the add-on hooks come? (owner, 2026-12-26)
 - "Eklenti kancaları gerçekten de 2027.xx.x sürümüne kalacak": AH4 to AH8 of `plans/addon-hook-system.md` are not started before the release.

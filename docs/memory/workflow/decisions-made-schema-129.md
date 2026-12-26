@@ -1,6 +1,6 @@
 ---
 name: decisions-made-schema-129
-description: Decisions made, schema part 129 (2026-12-26, owner's plan, architect's columns): ws_channel_memory.user_id and written_via, ws_profiles.assistant_memory, each in its table's CREATE
+description: Decisions made, schema part 129 (2026-12-26, owner's plan, architect's columns): ws_channel_memory.user_id and written_via in the table's CREATE, ws_profiles.assistant_memory
 ---
 
 ## Where are the rules and the other parts?
@@ -13,5 +13,5 @@ description: Decisions made, schema part 129 (2026-12-26, owner's plan, architec
 - The owner agreed to the plan with one column named; the second and third are the architect's and were told to him the same day.
 
 ## How are they written into the migration? (owner, 2026-12-26)
-- Each column stands in the CREATE of its table, as the open version made both tables, and one catch-up step adds them with the idempotent helpers where the earlier shape ran; run twice. No table is dropped, renamed or made a second time: a site's stored channel and general memory stays in place (`decisions-made-product-405.md`).
+- `ws_channel_memory` is a table of the open version: its two columns and the key stand in its CREATE, and one catch-up step adds them with the idempotent helpers where the earlier shape ran; run twice. `ws_profiles` came with 2026.4.4, a released version: its column is added by the same step and nowhere else. No table is dropped, renamed or made a second time: a site's stored channel and general memory stays in place (`decisions-made-product-405.md`).
 - The step takes the next free number at its merge.
