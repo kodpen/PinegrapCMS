@@ -226,7 +226,7 @@
 - erp-order-refund-lines-noted.md: The order screen's refund by lines notes the lines it gave back on order_refunds.notes (lines:, or lines@<invoice>: when invoiced), so no line is refunded twice (#7129, #17070) [decision: decisions-made-product-32.md]
 - erp-order-refund-method.md: The Payment Method "Record the refund" opens Record a Payment with: the one the order's receipt came in with, of several the one most of the money came in with (#20963)
 - erp-order-reverse-hunt.md: Bug hunt of a cancelled or refunded order's way into Accounting (order_refund.php, the reverse steps of order_flow.php): what was fixed, what read clean, what was left
-- erp-order-tax-number-difference.md: Contact card's tax number not on the order's ERP account: automatic invoice held, documents card shows both numbers, bell and log neither (owner decision 2026-10-23, #1307) [decision: here]
+- erp-order-tax-number-difference.md: The order's tax number not on its ERP account: automatic invoice held, documents card shows both numbers, bell and log neither (owner decision 2026-10-23, #1307) [decision: here]
 - erp-order-waits-again.md: A paid bank transfer order goes back to awaiting payment when its ERP invoice stops being paid, or by hand with Take Back Payment Received; gates, refusals, what stays
 - erp-overdue-hunt.md: Bug hunt of the ERP overdue reminders and notices (notify.php, alerts.php, PR #17594): six faults fixed, the device-only digest's timeless read mark, what read clean, what was left
 - erp-overdue-menu-count.md: The ERP row's overdue count in the main menu, and the Workspace's scheduled overdue count and amount, read only settlements and live returns dated up to today
