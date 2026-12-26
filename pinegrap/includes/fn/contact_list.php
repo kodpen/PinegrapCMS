@@ -899,7 +899,9 @@ function pg_contact_list_filter($user, $filter, $groups, $whole = false)
             if ($value !== '') {
                 $box_where = in_array($box, array('business_phone', 'home_phone', 'mobile_phone'), true)
                     ? pg_phone_search_where('contacts.' . $box, $value)
-                    : pg_list_search_where(array($value), array('contacts.' . $box));
+                    : pg_list_search_where(array($value), array(in_array($box, array('first_name', 'last_name', 'nickname', 'company'), true)
+                        ? pg_name_search_column('contacts.' . $box)
+                        : 'contacts.' . $box));
                 $conditions[] = $box_where['sql'];
                 $params = array_merge($params, $box_where['params']);
                 $few = true;
@@ -1123,13 +1125,13 @@ function pg_contact_list_search_columns($filter, $shows_groups, $groups)
 {
     // The users whose name has the word are read once, as a set: joined, the
     // list had to be grouped again and each contact looked up two users.
-    $columns = array('contacts.first_name', 'contacts.last_name', 'contacts.company',
-        array('expr' => 'search_editor.user_username', 'in' => 'contacts.user IN (SELECT search_editor.user_id FROM user AS search_editor WHERE (search_editor.user_id > 0)'));
+    $columns = array_merge(pg_name_search_columns(array('contacts.first_name', 'contacts.last_name', 'contacts.company')), array(
+        pg_name_search_column('search_editor.user_username', 'contacts.user IN (SELECT search_editor.user_id FROM user AS search_editor WHERE (search_editor.user_id > 0)')));
     $prefix = pg_contact_list_address_prefix($filter);
 
     if ($prefix === '') {
         $columns = array_merge($columns, array('contacts.email_address', 'contacts.business_phone', 'contacts.home_phone', 'contacts.mobile_phone',
-            array('expr' => 'search_account.user_username', 'in' => 'contacts.id IN (SELECT search_account.user_contact FROM user AS search_account WHERE (search_account.user_contact > 0)')));
+            pg_name_search_column('search_account.user_username', 'contacts.id IN (SELECT search_account.user_contact FROM user AS search_account WHERE (search_account.user_contact > 0)')));
 
         foreach (array('business_phone', 'home_phone', 'mobile_phone') as $column) {
             $columns[] = pg_phone_search_column('contacts.' . $column);

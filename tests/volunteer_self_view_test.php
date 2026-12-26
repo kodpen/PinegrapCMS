@@ -23,7 +23,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_volunteering.php');
 function _volunteer_self_view_test_html(array $mine, array $documents = array())
 {
 	$view = array(
-		'programme' => array('id' => 1, 'name' => 'Food bank', 'state' => 'paused', 'roles' => array('r1' => array('name' => 'Driver')), 'call_channels' => array()),
+		'programme' => array('id' => 1, 'name' => 'Food bank', 'state' => 'paused', 'roles' => array('r1' => array('name' => 'Driver')), 'call_channels' => array()), 'call_channels' => array(),
 		'volunteer' => array('id' => 4, 'state' => 'applied'),
 		'mine'      => $mine,
 		'open'      => array(),

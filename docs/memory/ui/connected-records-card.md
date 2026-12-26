@@ -8,7 +8,7 @@ module: person_records
 - `pg_person_records_card_html($records, $options)` in `includes/fn/person_records.php` (PN2 of the plan `features-merged-2`). Edit Contact draws the contact's users with it, Edit User the user's contact.
 - Header: the title and "Open contact"; under the rows the ledger line, one account a line (in the header two of them wrapped under the title); a row is `pg-contact-card` (`pg_person_rows_html()`), the frame `pg_person_card_shell_html()`: picture or a person icon, the name, the kind, and for a contact the e-mail and member number.
 - It replaced the card "Connected Account of this Contact", the card "Contact" and the ledger button in Edit Contact's toolbar. The screens read the ties once, with `pg_person_records()`, and write no query of their own.
-- Options: `class` (the margin of the screen's other cards), `missing` (what stands there when no record is tied: "Create a user for this contact" or "Create Contact"), `send_to` (where Edit Contact returns to), `open_account` (`pg_person_may_open_account()`).
+- Options: `class` (the margin of the screen's other cards), `missing` (what stands there when no record is tied: "Create a user for this contact" or "Create Contact"), `below` (HTML under the record, `user-own-contact.md`), `send_to` (where Edit Contact returns to), `open_account` (`pg_person_may_open_account()`).
 
 ## What does somebody see who may not open the record?
 - Its name as plain text, no link, no e-mail. Architect's rule: a merging step changes nothing anybody sees beyond what the step says, and a name is not hidden.

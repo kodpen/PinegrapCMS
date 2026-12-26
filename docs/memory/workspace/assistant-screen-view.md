@@ -6,7 +6,7 @@ module: assistant_panel
 
 ## What is it?
 - Owner (2026-12-21, `workflow/decisions-made-product-271.md`): the assistant sees the screen by the person's own switch. This is its text part (PP10).
-- Head of the panel's Assistant column: an eye icon button "Watch my screen" before "Open in Workspace" (`pg_assistant_panel_column()`, `data-pg-assistant-watch`, `aria-pressed`).
+- Head of the panel's Assistant column: an eye icon button "Watch my screen" (not on the Workspace) (`pg_assistant_panel_column()`, `data-pg-assistant-watch`, `aria-pressed`).
 - Off at first; kept for the session (`assistant-screen-view-switch.md`).
 - While on, the Context row shows the pill "Watching this screen" (look A's `.pg-pill.pg-tone-teal`) with a quiet "Stop" (`.pg-assistant-watching`, drawn by `pg_assistant_panel.js` after each mount).
 - Off, only the screen block is told (`assistant-screen-block.md`).

@@ -7,7 +7,7 @@ module: assistant_panel
 ## What is it?
 - Owner (2026-12-21, `workflow/decisions-made-product-276.md`): with the person's own permission, only in their own talk. Built as step PP20 of `plans/pinegrap-ai-claude-parity.md`.
 - "Read my plans" is a checked item with its help line in the "…" menu of the panel's Assistant column and of the talk with Pinegrap AI in the Workspace (`assets/js/pg_assistant_plans.js`). Claude's talk has none.
-- While on, the Context row of every place that draws the talk shows the pill "Reading my plans" with "Stop" (`.pg-assistant-reading-plans`); the Workspace's talk has no Context row, so the script makes one for the pill. `mount()` calls `pgAssistantPlans.detach()` first, so a talk drawn into the same place (Claude's) gets neither.
+- While on, the Context row of every place that draws the talk shows the pill "Reading my plans" with "Stop" (`.pg-assistant-reading-plans`); a holder without a Context row gets one for the pill. `mount()` calls `pgAssistantPlans.detach()` first, so a talk drawn into the same place (Claude's) gets neither.
 - `workspace.js` draws the Workspace's menu and disables its button until the talk has a line; the script adds its item from outside, opens the button and leaves New conversation disabled.
 
 ## Where is the switch kept?

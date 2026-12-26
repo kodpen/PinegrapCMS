@@ -962,6 +962,67 @@ function pg_user_form_keep_unchanged($post, $stored)
 }
 
 /**
+ * The posted username and e-mail address as the save uses them: a name nobody
+ * changed is the stored one byte for byte, a changed address is read as
+ * pasted text (pg_email_address_pasted()). The other account fields go
+ * through pg_user_form_keep_unchanged() with them.
+ *
+ * @param array $post
+ * @param array $stored pg_user_form_opened_row()
+ * @return array
+ */
+function pg_user_form_posted_names($post, $stored)
+{
+    foreach (array('username', 'email') as $field) {
+        $post[$field] = trim((string) ($post[$field] ?? ''));
+    }
+
+    $post = pg_user_form_keep_unchanged($post, $stored);
+
+    if ($post['email'] !== (string) ($stored['email'] ?? '')) {
+        $post['email'] = pg_email_address_pasted($post['email']);
+    }
+
+    return $post;
+}
+
+/**
+ * The names a save of Edit User changes, for pg_user_write_problem(): a
+ * stored username or address that would be refused today does not stop a
+ * save that leaves it alone. Pure.
+ *
+ * @param array $post   pg_user_form_posted_names()
+ * @param array $stored pg_user_form_opened_row()
+ * @return string[] 'username', 'email' or both
+ */
+function pg_user_form_names_to_check($post, $stored)
+{
+    return array_values(array_filter(array('username', 'email'), function ($field) use ($post, $stored) {
+        return (string) ($post[$field] ?? '') !== (string) ($stored[$field] ?? '');
+    }));
+}
+
+/**
+ * The attributes of Edit User's e-mail box that depend on what is stored. A
+ * stored value that is not an address is drawn as plain text, or the browser
+ * would hold every save back and the mask would rewrite it; a stored empty
+ * one may stay empty. The save checks what is typed instead. Pure.
+ *
+ * @param string $stored
+ * @return string HTML attributes with a space before them
+ */
+function pg_user_form_email_attributes($stored)
+{
+    $stored = (string) $stored;
+
+    if (($stored !== '') && !validate_email_address($stored)) {
+        return ' type="text" inputmode="email" required';
+    }
+
+    return ' type="email" inputmode="email" data-inputmask-alias="email"' . (($stored !== '') ? ' required' : '');
+}
+
+/**
  * The fields Edit User keeps as typed when its save is refused because the
  * account's rights changed meanwhile: none that gives a right, so the rights
  * drawn are the stored ones.

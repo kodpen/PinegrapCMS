@@ -1521,7 +1521,7 @@ function api_schema() {
 			'returns' => 'FeedbackSummary',
 			'summary' => 'Satisfaction survey figures for a month or a year',
 			'description' => 'The figures of Communication > Surveys > Results: the surveys sent in a month (or the twelve months ending with it), their answers, answer rate, low answers, the score, open follow-ups, a row per group and the frequent words of the comments. One kind at a time, since an NPS and a CSAT do not add up: kind, or a survey_id, which uses its own kind. Read only.',
-			'details' => 'A month is the site\'s, YYYY-MM; a later one reads as the current month. score is the NPS (-100 to 100, with promoters, passives and detractors) or the share of satisfied (CSAT 4-5) or easy (effort 1-2) answers in percent; average is the CSAT or effort mean. rate is answers of the sends in percent. group: touchpoint (the default), service, staff, course, event, form or month; staff is refused with 403 below the manager role. A staff member with fewer than staff_min answers has few true and only sent and answered. rows come with the most answers first, months in time order. words lists the 20 words found in the most comments, each counted once a comment, without stop words; no AI. open_followups counts low answers whose follow-up task has no outcome yet. Before the update with surveys ready is false and every figure is empty.',
+			'details' => 'A month is the site\'s, YYYY-MM; a later one reads as the current month. score is the NPS (-100 to 100, with promoters, passives and detractors) or the share of satisfied (CSAT 4-5) or easy (effort 1-2) answers in percent; average is the CSAT or effort mean. rate is answers of the sends in percent. group: touchpoint (the default), service, staff, course, event, form or month; staff is refused with 403 below the manager role. A row with held true gives only sent and answered. few is true for a staff member with fewer than staff_min answers and, in another group, for a row of fewer than staff_min answers that all belong to one staff member held back; held without few is a further row held back so that nobody\'s score can be reckoned from the total. When no one else has answers, total_held is true, total gives only sent and answered, and open_followups is null. rows come with the most answers first, months in time order. words lists the 20 words found in the most comments, each counted once a comment, without stop words; no AI. open_followups counts low answers whose follow-up task has no outcome yet. Before the update with surveys ready is false and every figure is empty.',
 			'params'  => array(
 				array('name' => 'month',      'in' => 'query', 'type' => 'string', 'max_length' => 7, 'description' => 'The month as YYYY-MM; with period=year, the last of the twelve. Defaults to the current month.'),
 				array('name' => 'period',     'in' => 'query', 'type' => 'enum', 'values' => array('month', 'year'), 'default' => 'month'),
@@ -4835,6 +4835,21 @@ function api_schema() {
 				array('name' => 'reward_points', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 4294967295),
 				array('name' => 'permissions',   'in' => 'body', 'type' => 'object', 'description' => 'For the user role only (the other roles hold every right by their role; 422 otherwise): the rights as GET /users names them, each true or false, and page_types, the list of page types the account may give a page (replacing the stored list). A right or page type of a module switched off on this site is refused with 422, and so is a manage_workspace_ right given without manage_workspace. Rights left out keep their value.'),
 				array('name' => 'disabled',      'in' => 'body', 'type' => 'bool', 'description' => 'true switches the account off, false back on: the screen\'s Account enabled switch.')
+			)
+		),
+
+		array(
+			'id'      => 'users.own_contact',
+			'method'  => 'POST',
+			'path'    => '/users/{id}/own-contact',
+			'scope'   => 'users:write',
+			'handler' => 'api_users_own_contact',
+			'dry_run' => true,
+			'returns' => 'UserUpdated',
+			'summary' => 'Give an account a customer record of its own',
+			'description' => 'For an account whose customer record is another account\'s too, as "Give this account its own contact" on the user screen: a new customer record with the account\'s e-mail address is made and linked. The one it leaves stays with the other accounts, with its membership and every counter sale made to it. A marketing refusal of the address comes along; no consent is made up. 409 customer_not_shared when no other account has the record. The key also needs customers:write.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
 		),
 

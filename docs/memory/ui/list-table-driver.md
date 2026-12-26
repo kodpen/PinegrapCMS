@@ -12,7 +12,7 @@ module: list_table
 ## How do the rows come?
 - `pg_list_table_html()` prints the first batch (100, `pg_list_table_batch()`) with the column model, params, sort, next cursor and total on `data-pg-list-*` attributes, roles `table`/`row`/`cell`, `aria-sort` on the leading sort, an empty line and a live region.
 - The `list_table_rows` action (`includes/panel/lists.php`, any_role + token) looks the list up in `pg_list_table_definitions()` (name => `file`, `source`); the source function is the screen's gate and answers null to refuse (403). It applies `sort` (a heading click, no reload) and keeps it in the session, then answers `pg_list_table_answer()`: `rows`, `next`, `total` only on the first batch (counted once per condition), `restarted` when a cursor could not be read.
-- Keyset, not offset: the cursor (base64url JSON) holds the sort key, the last row's sort values and id; a cursor of another sort restarts. NULL sorts lowest in MySQL, so `pg_list_table_keyset_where()` writes `IS NOT NULL` / `IS NULL` alternatives; the id gets none.
+- Keyset, not offset: the cursor (base64url JSON) holds the sort key, the last row's sort values and id; a cursor of another sort restarts. NULL sorts lowest in MySQL, so `pg_list_table_keyset_where()` writes `IS NOT NULL` / `<=> NULL` alternatives (`list-table-zero-date-cursor.md`); the id gets none.
 
 ## What does a selection resolve to?
 - `pg_list_table_selection_parse()`: `{ids}` or `{condition: {search, params}, except, as_of, up_to}` (`list-table-select-all.md`); at most 10,000 ids.

@@ -35,9 +35,19 @@ function _new_contact_starts_off($part)
 	pg_assert_false(strpos($part, 'pg_email_keep_opt_out('), 'no other contact of the address is written');
 }
 
+// Edit User's asks the address first: a refusal outlives the contact it was
+// given for. What it writes is run in tests/user_own_contact_test.php.
 function test_create_contact_on_edit_user_starts_off()
 {
-	_new_contact_starts_off(_new_contact_part('edit_user.php', "== 'Create Contact')", "pg_audit_record('update', 'user'"));
+	pg_assert_contains('pg_user_contact_make(', _new_contact_part('edit_user.php', "== 'Create Contact')", "header('Location: '"));
+
+	$part = _new_contact_part('includes/fn/user_own_contact.php', 'function pg_user_contact_make(', "\n}");
+	$asked = strpos($part, 'pg_contact_form_address_refused($email)');
+	$made = strpos($part, 'INSERT INTO contacts');
+	$kept = strpos($part, "pg_contact_form_new_opt_in_keep(\$contact_id, \$email, '')");
+
+	pg_assert_contains("pg_contact_form_new_opt_in_columns('', \$address_refused)", $part, 'a question nobody asked');
+	pg_assert_true(($asked !== false) && ($asked < $made) && ($made < $kept) && ($kept < strpos($part, 'pg_announce_contact_created(')), 'asked before the row, kept before the event');
 }
 
 function test_account_menu_name_starts_off()
