@@ -790,7 +790,7 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
             'label' => lang('Record the refund'),
             'icon' => 'bi-box-arrow-up',
             'url' => 'add_erp_receipt.php?direction=payment&account_id=' . (int) $invoice['account_id'] . '&amount=' . $money['owed'] . '&currency=' . rawurlencode($money['currency'])
-                . '&method=' . rawurlencode(erp_order_flow_refund_method($money['receipts'], $order)) . '&back_order=' . $order_id
+                . '&method=' . rawurlencode(erp_order_flow_refund_method($money['receipts'], $money['refunds'], $order)) . '&back_order=' . $order_id
                 . '&description=' . rawurlencode(lang(array('string' => 'Refund for order {var:1}', 'vars' => (string) $order['order_number'])))
         );
         $step['reason'] = lang(array('string' => '{var:1} came in for this order and the store owes it back. Once the money has gone, record which till or bank it left.', 'vars' => erp_money_out_currency($money['owed'], $money['currency'])));
@@ -833,14 +833,16 @@ function erp_order_flow_refund_cover_reason($refunded, $returned, $currency)
 /**
  * The method the payment form opens with for an order's refund: the one its
  * money came in with. The form takes one, so of several receipts it is the
- * method most of the money came in with, of two alike the later receipt's.
- * Only an order no receipt is tied to goes by its own payment method. Pure.
+ * method with the most money still to give back, what was paid back by it
+ * taken off; of two alike the later receipt's. Only an order no receipt is
+ * tied to goes by its own payment method. Pure.
  *
  * @param array $receipts erp_order_flow_money()'s
+ * @param array $refunds  erp_order_flow_money()'s
  * @param array $order    transaction_id, payment_method
  * @return string one of erp_cash_payment_methods()
  */
-function erp_order_flow_refund_method(array $receipts, $order)
+function erp_order_flow_refund_method(array $receipts, array $refunds, $order)
 {
     $methods = array();
 
@@ -850,6 +852,14 @@ function erp_order_flow_refund_method(array $receipts, $order)
         if (($method !== '') && ((int) $receipt['amount_base'] > 0)) {
             $sum = $methods[$method] ?? array(0, '');
             $methods[$method] = array($sum[0] + (int) $receipt['amount_base'], max($sum[1], (string) $receipt['doc_date']));
+        }
+    }
+
+    foreach ($refunds as $refund) {
+        $method = (string) ($refund['payment_method'] ?? '');
+
+        if (isset($methods[$method])) {
+            $methods[$method][0] -= (int) $refund['amount_base'];
         }
     }
 
