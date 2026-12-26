@@ -86,6 +86,12 @@ function pg_tr_owner_groups()
             'icon'  => 'bi-ui-checks',
             'types' => array('form', 'form_records'),
         ),
+        // What a photo gallery shows (photo_gallery.php).
+        'gallery' => array(
+            'label' => lang('Photo Gallery'),
+            'icon'  => 'bi-images',
+            'types' => array('gallery_album', 'gallery_photo'),
+        ),
         // The texts of Design Canvas pictures (owner type 'file',
         // includes/fn/picture_translation.php): only those of a picture a
         // page in another language has shown, i.e. one with a row in
@@ -1734,7 +1740,8 @@ function pg_tr_extract_named_rows($owner_type, $owner_id = 0)
 
 /**
  * Reads one product, product group, offer, form, bookable service, shipping
- * method, mailing list, automatic e-mail, calendar event or menu again, as
+ * method, mailing list, automatic e-mail, calendar event, photo gallery
+ * album or photo, or menu again, as
  * its save left it, and replaces only its own uses: the rest of its group is not read. A
  * disabled or deleted one keeps no uses. A menu no translatable page shows
  * is not read (pg_tr_menu_shown()).
@@ -1757,6 +1764,10 @@ function pg_tr_extract_owner($owner_type, $owner_id)
 
     if ($owner_type === 'menu') {
         return pg_tr_menu_shown($owner_id) ? pg_tr_extract_menu($owner_id) : 0;
+    }
+
+    if (in_array($owner_type, array('gallery_album', 'gallery_photo'), true)) {
+        return pg_tr_extract_gallery($owner_type, $owner_id)['segments'];
     }
 
     if ($owner_type === 'calendar_event') {

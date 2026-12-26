@@ -957,6 +957,8 @@ function api_files_update($params) {
 
 	pg_audit_record('update', 'files', $id, $audit_before);
 
+	pg_tr_owner_auto_saved('gallery_photo', $id, (int)$app['owner']['id']);
+
 	log_activity(lang(array(
 		'string' => 'File ({var:1}) was changed through the API by the application {var:2} (key {var:3}).',
 		'vars'   => array($file['name'], $app['name'], $app['api_key'])

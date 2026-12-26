@@ -919,6 +919,7 @@ function ws_change_write_folder($viewer, $action, $record, $values)
         }
 
         ws_change_log(lang(array('string' => 'Folder ({var:1}) was created in the Workspace.', 'vars' => array($name))));
+        pg_tr_owner_auto_saved('gallery_album', $id, $user_id);
 
         return array('ok' => true, 'error' => '', 'id' => $id);
     }
@@ -952,6 +953,7 @@ function ws_change_write_folder($viewer, $action, $record, $values)
     if (isset($values['name'])) {
         db("UPDATE folder SET folder_name = '" . e(trim((string) $values['name'])) . "', folder_timestamp = UNIX_TIMESTAMP(), folder_user = '" . $user_id . "'
             WHERE folder_id = '" . $id . "'");
+        pg_tr_owner_auto_saved('gallery_album', $id, $user_id);
     }
 
     ws_change_log(lang(array('string' => 'Folder ({var:1}) was modified in the Workspace.', 'vars' => array(trim((string) ($values['name'] ?? $record['folder_name']))))));
