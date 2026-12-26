@@ -8997,6 +8997,8 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 /* The place gives way before the step's words do. */
 .sd-ai-lr small { flex: 0 8 auto; margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--sd-icon-quiet); font-size: 10.5px; }
 .sd-ai-lr-run { color: var(--sd-text); }
+.sd-ai-lr-waits { padding-block: 5px; align-items: flex-start; white-space: normal; }
+.sd-ai-lr-waits > .sd-ai-lr-what { flex: 1 1 auto; max-width: none; }
 .sd-ai-lr-run > .bi { color: var(--sd-accent); animation: sd-ai-turn 1.1s linear infinite; }
 .sd-ai-lr-bad > .bi { color: var(--sd-danger); }
 .sd-ai-lr-wr > .bi { color: var(--sd-warning); }

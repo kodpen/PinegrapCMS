@@ -455,6 +455,21 @@ function ws_talk_held_name($open)
 }
 
 /**
+ * Why the talk's assistant does not work on the open requests yet
+ * (ws_request_waits_line() of the first), '' while nothing holds it.
+ *
+ * @param array $viewer ws_viewer()
+ * @param int[] $open   ws_talk_open_requests()
+ * @return string
+ */
+function ws_talk_waits_line($viewer, $open)
+{
+    $row = $open ? db_item("SELECT * FROM ws_ai_requests WHERE id = '" . (int) reset($open) . "'") : null;
+
+    return is_array($row) ? ws_request_waits_line($viewer, $row) : '';
+}
+
+/**
  * Stops the open requests of a talk its person asked, with the line a
  * stopped request carries. An assistant that already took one is refused
  * when it answers.

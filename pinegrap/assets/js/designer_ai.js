@@ -3131,6 +3131,9 @@
         if (asked && !consoleDone[asked.id] && !consoleGrant.session) {
             html += '<div class="sd-ai-lr sd-ai-lr-run"><span class="bi bi-hourglass-split" aria-hidden="true"></span><span class="sd-ai-lr-what">' +
                 esc(t('console_waiting')) + '</span></div>';
+        } else if (req.waiting && req.waits) {
+            html += '<div class="sd-ai-lr sd-ai-lr-wr sd-ai-lr-waits"><span class="bi bi-hourglass-split" aria-hidden="true"></span><span class="sd-ai-lr-what">' +
+                esc(req.waits) + '</span></div>';
         } else if (req.waiting) {
             html += '<div class="sd-ai-lr sd-ai-lr-run"><span class="bi bi-arrow-repeat" aria-hidden="true"></span><span class="sd-ai-lr-what">' +
                 esc(req.status === 'queued' ? t('queued') : t('working')) + '</span></div>';

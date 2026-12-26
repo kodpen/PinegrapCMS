@@ -1354,6 +1354,31 @@ function ws_ai_request_state($viewer, $row)
 }
 
 /**
+ * Why an open request waits, while its assistant is held: the label of
+ * ws_ai_request_state(), or Claude's own for its hold. '' when nothing holds
+ * it. For the places that say "working" in words of their own.
+ *
+ * @param array $viewer
+ * @param array $row
+ * @return string
+ */
+function ws_request_waits_line($viewer, $row)
+{
+    $agent = (string) ($row['agent'] ?? 'claude');
+    $open = array('queued');
+    $hold = 0;
+
+    if ($agent === 'ai') {
+        $open = array('queued', 'sent', 'running');
+        $hold = ws_ai_config()['hold_until'];
+    } elseif (ws_claude_request_is_claudes($agent)) {
+        $hold = ws_claude_config()['hold_until'];
+    }
+
+    return (($hold > time()) && in_array((string) $row['status'], $open, true)) ? ws_claude_request_state_own($viewer, $row)['label'] : '';
+}
+
+/**
  * Gives up on requests that stopped moving and on the ones that could not
  * be started in a day.
  */
@@ -1495,8 +1520,15 @@ function ws_ai_kick($budget = WS_AI_BUDGET)
         return array('status' => 'idle');
     }
 
-    if (ws_ai_config(true)['hold_until'] > time()) {
-        return array('status' => 'held');
+    $hold = ws_ai_config(true)['hold_until'];
+
+    if ($hold > time()) {
+        // The day's allowance may have been raised since (ai_allowance.php).
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_allowance.php');
+
+        if (!ws_ai_allowance_holds($hold) || !ws_ai_allowance_ask()) {
+            return array('status' => 'held');
+        }
     }
 
     // One call at a time, site-wide. The lock goes with the database
@@ -2425,6 +2457,12 @@ function ws_ai_quota_problem($response, $refusal)
     }
 
     ws_ai_hold(($refusal['retry_after'] > 0) ? $refusal['retry_after'] : 3600, $sentence);
+
+    if ($refusal['reason'] === 'daily_tokens_used') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_allowance.php');
+        ws_ai_allowance_hold_keep(ws_ai_config()['hold_until'], time());
+    }
+
     ws_ai_quota_close_waiting($sentence);
 
     return 'quota';

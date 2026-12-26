@@ -14,6 +14,10 @@
  * the Studio, to a flow's job, an MCP server's alias or a model assistant,
  * whose tokens are not the licence's.
  *
+ * While the day's count is spent, the licence is asked again every few
+ * minutes, and an allowance raised meanwhile ends the hold
+ * (ws_ai_allowance_ask()).
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -22,6 +26,14 @@
 
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
+}
+
+/**
+ * How often, in seconds, the site asks the licence for the day's count while
+ * it is spent (ws_ai_allowance_ask()).
+ */
+if (!defined('WS_AI_ALLOWANCE_ASK_EVERY')) {
+    define('WS_AI_ALLOWANCE_ASK_EVERY', 300);
 }
 
 /**
@@ -191,4 +203,141 @@ function ws_ai_allowance_tool_run($row, $asker)
     ws_ai_quota_refresh();
 
     return ws_ai_allowance_told(pg_ai_quota(), time());
+}
+
+/**
+ * How many tokens of the day are left, by a kept count. Pure.
+ *
+ * @param array|null $quota pg_ai_quota()
+ * @param int        $now
+ * @return int|null PHP_INT_MAX with no daily limit; null while not known or
+ *                  while AI is not part of the licence
+ */
+function ws_ai_allowance_room($quota, $now)
+{
+    $view = pg_ai_quota_view($quota, $now);
+
+    if (!is_array($view)) {
+        return null;
+    }
+
+    return ((int) $view['limit'] > 0) ? max(0, (int) $view['limit'] - (int) $view['used']) : PHP_INT_MAX;
+}
+
+/**
+ * What is kept of the day's hold (config_text row ws_ai_allowance_hold). Pure.
+ *
+ * @param string $text
+ * @return array until (config.ws_ai_hold_until as the refusal wrote it, 0 for
+ *               none), room (the tokens left at the refusal), asked (when the
+ *               licence was last asked)
+ */
+function ws_ai_allowance_hold_read($text)
+{
+    $data = json_decode((string) $text, true);
+    $data = is_array($data) ? $data : array();
+
+    return array(
+        'until' => max(0, (int) ($data['until'] ?? 0)),
+        'room'  => max(0, (int) ($data['room'] ?? 0)),
+        'asked' => max(0, (int) ($data['asked'] ?? 0)),
+    );
+}
+
+/**
+ * After the day's tokens were refused: which hold is the day's, and how much
+ * was left then. A call that does not fit is refused with tokens still left,
+ * so only more than that is room.
+ *
+ * @param int $until config.ws_ai_hold_until
+ * @param int $now
+ */
+function ws_ai_allowance_hold_keep($until, $now)
+{
+    $room = (int) ws_ai_allowance_room(pg_ai_quota(), $now);
+
+    pg_config_text_save('ws_ai_allowance_hold', json_encode(array(
+        'until' => (int) $until,
+        // "No limit" is an old count: the refusal says there is one.
+        'room'  => ($room === PHP_INT_MAX) ? 0 : $room,
+        'asked' => (int) $now,
+    )));
+}
+
+/**
+ * May the licence be asked now? Not within WS_AI_ALLOWANCE_ASK_EVERY of the
+ * refusal or of the last asking, answered or not. Pure.
+ *
+ * @param array $kept ws_ai_allowance_hold_read()
+ * @param int   $now
+ * @return bool
+ */
+function ws_ai_allowance_ask_due($kept, $now)
+{
+    return ((int) $now - (int) $kept['asked']) >= WS_AI_ALLOWANCE_ASK_EVERY;
+}
+
+/**
+ * Does an answer end the day's hold? Only one read now, and only with more
+ * left than when the call was refused. Pure.
+ *
+ * @param array      $kept  ws_ai_allowance_hold_read()
+ * @param int        $hold  config.ws_ai_hold_until
+ * @param array|null $quota pg_ai_quota() after the asking
+ * @param int        $now   when it was asked
+ * @return bool
+ */
+function ws_ai_allowance_hold_ends($kept, $hold, $quota, $now)
+{
+    return ((int) $hold > (int) $now) && ((int) $kept['until'] === (int) $hold)
+        && is_array($quota) && ((int) $quota['checked'] >= (int) $now)
+        && ((int) ws_ai_allowance_room($quota, $now) > (int) $kept['room']);
+}
+
+/**
+ * Asks the licence for the day's count again while it is spent, once in
+ * WS_AI_ALLOWANCE_ASK_EVERY for the whole site, and lifts the day's hold when
+ * the allowance was raised. A hold for any other reason stays as it is.
+ *
+ * @return bool the hold was lifted
+ */
+function ws_ai_allowance_ask()
+{
+    $now = time();
+    $text = pg_config_text('ws_ai_allowance_hold');
+    $kept = ws_ai_allowance_hold_read($text);
+
+    if (!ws_ai_allowance_ask_due($kept, $now)
+        // Of two screens that wait, one asks.
+        || !pg_config_text_claim('ws_ai_allowance_hold', $text, json_encode(array('asked' => $now) + $kept))) {
+        return false;
+    }
+
+    ws_ai_quota_refresh(true);
+    $hold = ws_ai_config(true)['hold_until'];
+
+    if (!ws_ai_allowance_hold_ends($kept, $hold, pg_ai_quota(), $now)) {
+        return false;
+    }
+
+    db("UPDATE config SET ws_ai_error = '', ws_ai_hold_until = 0 WHERE ws_ai_hold_until = '" . (int) $hold . "'");
+    ws_ai_config(true);
+
+    // The lines that said when it is tried next are drawn again.
+    foreach ((array) db_values("SELECT message_id FROM ws_ai_requests WHERE agent = 'ai' AND status IN ('queued', 'running')") as $message_id) {
+        ws_message_touch($message_id);
+    }
+
+    return true;
+}
+
+/**
+ * Is the hold that stands the day's allowance's own?
+ *
+ * @param int $hold config.ws_ai_hold_until
+ * @return bool
+ */
+function ws_ai_allowance_holds($hold)
+{
+    return ((int) $hold > 0) && (ws_ai_allowance_hold_read(pg_config_text('ws_ai_allowance_hold'))['until'] === (int) $hold);
 }

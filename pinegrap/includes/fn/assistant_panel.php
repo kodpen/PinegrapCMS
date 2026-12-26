@@ -646,6 +646,8 @@ function pg_assistant_talk_open($user, $request)
     $data['work'] = array_merge(ws_talk_work_running($open), $pieces['rows']);
     // The assistant waits while its person edits the line that asked it.
     $data['held'] = ws_talk_held_name($open);
+    // Held for the day's allowance, or because it was not reached: why, and until when.
+    $data['waits'] = ws_talk_waits_line($viewer, $open);
     $data['assistants'] = pg_assistant_panel_lasts($viewer, $assistants);
 
     if ($talk && ws_talk_questions_on()) {
@@ -984,7 +986,7 @@ function pg_assistant_talk_again($given)
  * @param array $request assistant, after_id, kind, id, view; drawing (the
  *                       piece this tab draws: piece, done, failed); look
  *                       (the screen's text, answering a look)
- * @return array a respond() answer: lines, running, work, held, pieces; again (the lines its again names, read once more)
+ * @return array a respond() answer: lines, running, work, held, waits, pieces; again (the lines its again names, read once more)
  *               (those this tab may take), context (once ended), look (a
  *               look waits for the screen's text)
  */
@@ -1023,6 +1025,7 @@ function pg_assistant_talk_sync($user, $request)
         'resting' => (count($open) === 0) && $pieces['waiting'] && (count($lines) >= count($read)),
         'work'    => array_merge(ws_talk_work_running($open), $pieces['rows']),
         'held'    => ws_talk_held_name($open),
+        'waits'   => ws_talk_waits_line($viewer, $open),
         'pieces'  => $pieces['offered'],
     );
 

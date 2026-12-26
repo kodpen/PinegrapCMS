@@ -4288,6 +4288,8 @@ function pg_design_ai_request_present($row, $viewer_id = 0, $line = null)
         'agent'        => (string) $row['agent'],
         'status'       => $status,
         'waiting'      => in_array($status, array('queued', 'sent', 'running'), true),
+        // Why it is not worked on yet, '' while nothing holds it.
+        'waits'        => function_exists('ws_request_waits_line') ? ws_request_waits_line(array('id' => (int) $viewer_id), $row) : '',
         'prompt'       => (string) $row['note_text'],
         'scope'        => pg_design_ai_is_site_request($row) ? 'site' : 'page',
         'node_id'      => pg_design_ai_is_site_request($row) ? '' : (string) $row['node_id'],

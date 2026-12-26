@@ -375,6 +375,8 @@
         // waiting while a line that asked it is edited (the server's).
         var editing = null;
         var held = data.held || "";
+        // Why the assistant does not work on it yet, and until when.
+        var waitsFor = data.waits || "";
         // How often the edit box holds the request again while typed in.
         var BEAT = 20000;
 
@@ -1783,6 +1785,9 @@
                 if (held) {
                     wait.appendChild(icon("bi-pencil"));
                     wait.appendChild(el("span", "", String(words.edit_waiting || "").replace("{name}", held)));
+                } else if (waitsFor) {
+                    wait.appendChild(icon("bi-hourglass-split"));
+                    wait.appendChild(el("span", "", waitsFor));
                 } else {
                     if (!late) {
                         var spin = el("span", "spinner-border spinner-border-sm");
@@ -2058,6 +2063,7 @@
                 running = !!got.running;
                 resting = !!got.resting;
                 held = got.held || "";
+                waitsFor = got.waits || "";
                 previous = got.previous || null;
                 past = [];
                 pastRead = false;
@@ -2253,6 +2259,7 @@
                     pieces.take(got.pieces);
                 }
                 held = got.held || "";
+                waitsFor = got.waits || "";
                 lookWanted = !!got.look && (typeof opts.look === "function");
                 if (context && got.context) {
                     context.set(got.context);
@@ -2324,6 +2331,7 @@
                 resting = !!got.resting;
                 work = got.work || [];
                 held = got.held || "";
+                waitsFor = got.waits || "";
 
                 takeQuestions(got);
                 if (cards) {

@@ -13,7 +13,7 @@ description: The hold of a spent daily Pinegrap AI allowance is asked again befo
 - Never on the way to a screen that only opens.
 
 ## How often?
-- At most once in `WS_AI_ALLOWANCE_ASK_EVERY` (300 s) for the site, counted from the refusal, the last asking or the last figure read, whichever is newest: 12 calls an hour at most, however many questions wait.
+- At most once in `WS_AI_ALLOWANCE_ASK_EVERY` (300 s) for the site, counted from the refusal or the last asking: 12 calls an hour at most, however many questions wait.
 - `config_text` row `ws_ai_allowance_hold` (JSON: `until`, `room`, `asked`). `pg_config_text_claim()` takes the turn, so two screens at once make one call. The turn is spent also when the server does not answer.
 
 ## When is the hold lifted?
@@ -22,7 +22,7 @@ description: The hold of a spent daily Pinegrap AI allowance is asked again befo
 - Lifted: the waiting questions run in the order they were asked. Spent again: the next refusal writes a new hold with its own `room`.
 
 ## Which screens say why a question waits?
-- `ws_request_waits_line()` gives the label of `ws_ai_request_state()` (Claude's own line for its hold) while the hold lasts, '' otherwise. Read by the Assistant column and every screen that mounts `pg_assistant_talk.js` (`waits` of `_open`, `_send`, `_sync`), the Studio's Assistant tab (`waits` of a request) and a note's line.
+- `ws_request_waits_line()` gives the label of `ws_ai_request_state()` (Claude's own line for its hold) while the hold lasts, '' otherwise. Read by the Assistant column and every screen that mounts `pg_assistant_talk.js` (`waits` of `_open` and `_sync`), the Studio's Assistant tab (`waits` of a request) and a note's line; the note's row in the list says "Waiting" with the line as its tooltip.
 - A channel, a direct conversation and a task read the state's label themselves.
 
 ## Tests
