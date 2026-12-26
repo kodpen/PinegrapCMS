@@ -6,7 +6,7 @@ module: legacy_to_designer_plan
 
 ## Which page types does the run convert?
 - None. Architect (2026-12-25): in this release the step converts a page of a type only where a measurement has shown the page unchanged, in a classic theme and in a design on Bootstrap alike. `pg_ltd_type_kinds_measured()` lists those kinds; it is empty.
-- Every other page that would convert has the state `look` (`pg_ltd_type_target()`): it stays a System region, under "Stays code, drawn as on the site". The way there is by hand: "Convert to design elements" in the editor, where the designer sees the page before saving.
+- Every other page that would convert has the state `look` (`pg_ltd_type_target()`): it stays a System region, under "Stays code, drawn as on the site". The dry run gives the reason and the way by hand: "Convert to design elements" in the editor, where the designer sees the page before saving.
 - Measured on the English starting site's home-1 set (148 pages, 2026-12-25, signed out, 1,440 px), with the starters let through: 71 pages converted, 53 looked different. Stock layout 34 pages, 24 different; own layout file 37 pages, 29 different.
 - Pages with their own file that stayed the same (8): login, forgot password, my account profile, two order previews, two photo galleries, one order form; other galleries and order forms changed, so no kind is safe by its name.
 - Lost, not only restyled: the three full-width shop pages drew no product (#21130), and a record page opened with no record answered 200 for 404 (the designed pages' rule, `visitors/item-view-bare-noindex.md`).
