@@ -2405,6 +2405,7 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     }
 
     $check = ws_step_check($owner, $kind, $config, ws_flow_starts_on_join($graph));
+    $check = ws_step_person_check($check, $owner, $graph, $node, ws_flow_run_by_agent(ws_flow_run_context($run)), ws_flow_run_channel_id($run));
 
     if (!$check['ok']) {
         if (!empty($check['paused'])) {
@@ -2883,13 +2884,17 @@ function ws_flow_box_try($viewer, $flow, $data)
         }
 
         $check = ws_step_check($owner, $kind, $config, ws_flow_starts_on_join($graph));
+        $ran = is_array($run ?? null) ? $run : array();
+        $check = ws_step_person_check($check, $owner, $graph, $node, ws_flow_run_by_agent(ws_flow_run_context($ran)), ws_flow_run_channel_id($ran) ?: (int) ($flow['channel_id'] ?? 0));
 
         if (!$check['ok']) {
             return array('outcome' => 'failed', 'refusal' => (string) $check['error']) + $answer;
         }
 
         if ($later) {
-            return array('outcome' => 'done', 'said' => lang('Changes the record a value of the run names: choose a run to see which.')) + $answer;
+            $said = lang('Changes the record a value of the run names: choose a run to see which.');
+
+            return array('outcome' => 'done', 'said' => !empty($check['action']['asks']) ? ws_step_change_ask_said($said, (string) $check['action']['channel_name']) : $said) + $answer;
         }
 
         // Without a run the address's values are only empty, as the texts'
@@ -3709,6 +3714,52 @@ function ws_step_change_ask_check($viewer, $config, $action)
 }
 
 /**
+ * A checked box as it runs when a person is asked first
+ * (ws_flow_box_asks_person()): its change asks the flow's owner, as a role-3
+ * member's does, in the box's channel, else the run's; with no channel to
+ * ask in it is refused, so nothing is written. A scheduled action has nobody
+ * to ask, so an agent's run starts none that makes such a change. Any other
+ * box, and one that asks already, stays as checked.
+ *
+ * @param array $check      ws_step_check()
+ * @param array $owner      the flow's owner
+ * @param array $graph
+ * @param array $node       the box as the flow keeps it, its record not filled in
+ * @param bool  $by_agent   ws_flow_run_by_agent()
+ * @param int   $channel_id the run's channel, 0 for none
+ * @return array as $check
+ */
+function ws_step_person_check($check, $owner, $graph, $node, $by_agent, $channel_id)
+{
+    $kind = (string) $node['kind'];
+
+    if (empty($check['ok']) || !empty($check['action']['asks']) || !in_array($kind, array('change', 'start_action'), true)) {
+        return $check;
+    }
+
+    $types = ws_change_types();
+
+    if ($kind === 'start_action') {
+        return ($by_agent && ws_flow_action_asks((int) ($node['config']['target_id'] ?? 0), $types, array()))
+            ? array('ok' => false, 'error' => lang('This scheduled action puts a product on sale or takes it off, or switches an offer: a person starts it.'), 'action' => null)
+            : $check;
+    }
+
+    if (!ws_flow_box_asks_person($graph, $node, $by_agent, $types)) {
+        return $check;
+    }
+
+    $config = $node['config'];
+    $config['channel_id'] = ((int) ($config['channel_id'] ?? 0) > 0) ? (int) $config['channel_id'] : (int) $channel_id;
+
+    if (!ws_channel($config['channel_id'])) {
+        return array('ok' => false, 'error' => lang('A person is asked before this change is made: choose the home channel of the flow to ask in.'), 'action' => null);
+    }
+
+    return ws_step_change_ask_check($owner, $config, $check['action']);
+}
+
+/**
  * Checks the change of a change box with somebody's rights, without where
  * it is asked: what the run's starter must be able to make
  * (ws_step_starter_refusal()), and what is checked again as an approved
@@ -3978,8 +4029,9 @@ function ws_step_change_asked_read($viewer, $action)
 }
 
 /**
- * A change box's settings with the record a value names read again, as the
- * box read it when it asked.
+ * A change box's settings with the record it asked about: the number its
+ * waiting result keeps (ws_step_change_ask()), else, for one that asked
+ * before the number was kept, the value it names read again.
  *
  * @param array $run
  * @param array $step
@@ -3993,7 +4045,9 @@ function ws_step_change_config_now($run, $step, $node, $graph, $owner)
     $config = $node['config'];
 
     if (is_string($config['id'] ?? null)) {
-        $config['id'] = ws_step_change_id($config['id'], ws_step_run_values($run, $graph, $owner, ws_flow_run_context($run), $step));
+        $kept = json_decode((string) ($step['result'] ?? ''), true);
+        $asked = (int) ($kept['data']['call']['id'] ?? 0);
+        $config['id'] = ($asked > 0) ? $asked : ws_step_change_id($config['id'], ws_step_run_values($run, $graph, $owner, ws_flow_run_context($run), $step));
     }
 
     return $config;
@@ -4068,6 +4122,8 @@ function ws_step_change_ask($owner, $action, $flow_name, $starter_id)
         'data'        => array(),
         'approval_id' => (int) $created['approval_id'],
         'message_id'  => (int) $created['message_id'],
+        // The record asked about, which is the one written.
+        'call'        => array('id' => (int) $action['id']),
     );
 }
 

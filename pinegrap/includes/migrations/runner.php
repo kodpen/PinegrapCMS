@@ -2226,7 +2226,8 @@ function install_heavy_tables() {
 		// campaign recipients and the Workspace messages; writes go on where
 		// the server builds an index in place, else the table is copied.
 		// comments.remote_actor and remote_id (11.0.420) copy the comments of
-		// a site that ran an earlier shape of this version.
+		// a site that ran an earlier shape of this version. The index of
+		// 11.0.432 is built over the order lines.
 		// form_data.part_product_id (11.0.434) copies every submitted form's
 		// and order's answers, one row per field; order_item_components takes
 		// product_title in the same step.

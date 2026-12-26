@@ -69,6 +69,8 @@ function thing_said($set, $facts) { return $set ? 'Told: ' . $facts['told'] : 'N
 function ws_change_write_thing($viewer, $action, $record, $values) { $GLOBALS['did'][] = 'write'; return array('ok' => empty($GLOBALS['fails']), 'error' => 'no', 'id' => 7); }
 function ws_change_allowed($viewer, $type, $id) { return true; }
 function ws_change_person_only($type, $types = null) { return false; }
+function ws_change_row_asks_always($change, $types = null) { return false; }
+function ws_agent_undo_asked($change, $types = null) { return false; }
 function ws_change_erp_readonly_refusal($viewer, $type) { return ''; }
 function ws_channel($id) { return array('id' => $id); }
 function ws_can_post_channel($viewer, $channel) { return true; }
