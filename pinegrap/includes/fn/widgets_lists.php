@@ -869,6 +869,11 @@ function pg_sw_lists_expand($html, $nonce, $scope, $published, &$cut)
             $spec = $t['spec'];
             $key  = $span[7];
             $list = ($key !== '' && isset($rows[$spec['source']][$key][$spec['arg']])) ? $rows[$spec['source']][$key][$spec['arg']] : array();
+            if ($spec['limit'] && $spec['source'] === 'account.subscriptions') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_newest.php');
+                $list = pg_acct_newest_subscriptions($list, $spec['limit']);
+                $spec['limit'] = 0;
+            }
             $list = pg_sw_list_order($list, $spec['order'], $spec['limit']);
             if (!$list) {
                 $cut  = true;

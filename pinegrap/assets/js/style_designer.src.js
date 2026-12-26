@@ -18006,7 +18006,8 @@ const StyleDesigner = (function () {
         var series = (name === 'data.series') ? _sdDataViewSeriesRows(node) : null;
         var rows = series ? series.slice(1) : _SD_ORDER_LINE_LISTS[name] ? [_sdOrderSampleLineTwo((_sysWidgetRenderCfg || {}).regionType)]
             : (_SD_ONE_ROW_LISTS[name] ? [] : (SD_LIST_SAMPLE_ROWS[name] || [{}, {}]));
-        var limit = parseInt(node.props.limit, 10);
+        // The sample subscriptions can all still charge, so no limit cuts them.
+        var limit = (name === 'account.subscriptions') ? 0 : parseInt(node.props.limit, 10);
         return (limit > 0) ? rows.slice(0, limit - 1) : rows;
     }
 
@@ -46712,7 +46713,9 @@ const StyleDesigner = (function () {
             var limit = parseInt(p.limit, 10);
             html += row(esc(_sdT('Rows to show')),
                 '<input type="number" min="0" max="100" step="1" class="form-control form-control-sm sd-list-limit" value="' + ((limit > 0 && limit <= 100) ? limit : 0) + '" aria-label="' + esc(_sdT('Rows to show')) + '">' +
-                note(_sdT('0 shows every row; at most 100.'), false));
+                note(p.source === 'account.subscriptions'
+                    ? _sdT('Counts the cancelled and ended subscriptions alone, as every one that can still charge is always shown; 0 shows them all, at most 100.')
+                    : _sdT('0 shows every row; at most 100.'), false));
             var oOpts = '';
             SW_LIST_ORDERS.forEach(function (o) {
                 oOpts += '<option value="' + o[0] + '"' + (o[0] === (p.order || '') ? ' selected' : '') + '>' + esc(o[1]) + '</option>';

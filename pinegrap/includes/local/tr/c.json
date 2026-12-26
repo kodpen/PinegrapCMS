@@ -5069,6 +5069,7 @@
     "Counts failed sign-ins against both the visitor's address and the account being tried, and locks that pair out for a while once the limit is passed. Successful sign-ins are never counted.": "Başarısız girişleri hem ziyaretçinin adresine hem de denenen hesaba yazar; sınır aşılınca o ikiliyi bir süre kilitler. Başarılı girişler sayılmaz.",
     "Counts hidden.": "Sayılar gizlendi.",
     "Counts listed": "Listelenen sayılar",
+    "Counts the cancelled and ended subscriptions alone, as every one that can still charge is always shown; 0 shows them all, at most 100.": "Yalnızca iptal edilen ve sona eren abonelikleri sayar, çünkü hâlâ tahsilat yapabilecek olanların hepsi her zaman gösterilir; 0 hepsini gösterir, en çok 100.",
     "Counts the cells that hold a number.": "Kaç sayı olduğunu sayar.",
     "Counts the items of the loop of {var:1} done and failed; it gathers no value.": "{var:1} döngüsünün tamamlanan ve başarısız olan öğelerini sayar; değer toplamaz.",
     "Counts the requests people asked; those of applications and flows are left out.": "Kişilerin sorduğu istekleri sayar; uygulamaların ve akışların istekleri dışarıda kalır.",
