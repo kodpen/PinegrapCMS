@@ -394,7 +394,7 @@ function test_workspace_flow_assist_jobs_decisions_tell_the_job()
 	pg_assert_contains('ws_change_told_job($change)', workspace_flow_assist_jobs_test_source('ws_change_dismiss'));
 	pg_assert_same(3, substr_count(workspace_flow_assist_jobs_test_source('ws_change_apply'), 'ws_change_told_job($change)'), 'applied, stale or failed');
 	pg_assert_contains('ws_change_told_job($row)', workspace_flow_assist_jobs_test_source('ws_change_sweep_stuck'));
-	pg_assert_contains("(\$job_id > 0) ? ', assist_job_id' : ''", workspace_flow_assist_jobs_test_source('ws_changes_store'));
+	pg_assert_contains("(\$job_id > 0) ? ', assist_job_id' : ''", workspace_flow_assist_jobs_test_source('ws_change_store_row'));
 	pg_assert_true(in_array('assist', ws_flow_trial_person_kinds(), true), 'a trial lets the person choose its outcome');
 	pg_assert_same('The assistant\'s job ended.', ws_step_result_shown('assist', 'changed', 'Page 4 retitled.', false));
 	pg_assert_same('The assistant\'s job gave no result.', ws_step_result_shown('assist', 'failed', 'x', false));

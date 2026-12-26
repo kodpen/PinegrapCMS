@@ -2426,6 +2426,7 @@
     "it is removed from all of them.": "hepsinden kaldırılacak.",
     "it is with WhatsApp already.": "şablon zaten WhatsApp'ta.",
     "it no longer shortens another pick list": "başka bir seçim listesini artık daraltmaz",
+    "it was already there": "zaten vardı",
     "item(s)": "öğe",
     "items is needed: which units of which line are fit for sale.": "items gerekli: hangi satırın kaç adedi satılabilir.",
     "items must list objects of {product_id, quantity} with whole numbers.": "items, tam sayılarla {product_id, quantity} nesnelerini listelemelidir.",

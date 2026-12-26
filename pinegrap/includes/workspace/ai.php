@@ -3747,6 +3747,11 @@ function ws_ai_flow_rows($proposals)
  */
 function ws_ai_change_out($change)
 {
+    // Several changes in order (change_chain_steps.php).
+    if (isset($change['chain'])) {
+        return array('chain' => (array) $change['chain']);
+    }
+
     $out = array('type' => (string) $change['type'], 'action' => (string) $change['action']);
 
     // Many records at once (bulk.php): the rule as it was proposed.
@@ -3784,6 +3789,102 @@ function ws_ai_change_out($change)
 }
 
 /**
+ * Why Pinegrap AI may not propose this change whatever it holds: a permission
+ * its application lacks, a place the kind is not proposed from, or a record
+ * the conversation never read.
+ *
+ * @param array  $row
+ * @param array  $state  the conversation: seen
+ * @param string $type   a kind of ws_change_types()
+ * @param string $action
+ * @param int    $id
+ * @param string $field
+ * @param mixed  $value
+ * @return string '' when it may
+ */
+function ws_ai_propose_refusal($row, $state, $type, $action, $id, $field, $value)
+{
+    $types = ws_change_types();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
+    // A store kind its application lacks the permission for (ai_store_kinds.php).
+    $lacks = function_exists('ws_ai_store_scope_refusal') ? ws_ai_store_scope_refusal($type, (array) (ws_ai_app()['scopes'] ?? array())) : '';
+
+    if ($lacks !== '') {
+        return $lacks;
+    }
+
+    // A Workspace kind its application lacks the permission for (ai_ws_kinds.php).
+    $lacks_ws = function_exists('ws_ai_wk_scope_refusal') ? ws_ai_wk_scope_refusal($type, $field, $value, (array) (ws_ai_app()['scopes'] ?? array())) : '';
+
+    if ($lacks_ws !== '') {
+        return $lacks_ws;
+    }
+
+    // The asker's own status, quiet hours and plans, outside their own talk (ai_plan_kinds.php).
+    $elsewhere = function_exists('ws_ai_pk_place_refusal') ? ws_ai_pk_place_refusal($row, $type) : '';
+
+    if ($elsewhere !== '') {
+        return $elsewhere;
+    }
+
+    // A channel's file its application lacks the permission for (ai_file_kinds.php).
+    $lacks_file = function_exists('ws_ai_wf_scope_refusal') ? ws_ai_wf_scope_refusal($type, (array) (ws_ai_app()['scopes'] ?? array())) : '';
+
+    if ($lacks_file !== '') {
+        return $lacks_file;
+    }
+
+    // An existing record must be one the conversation named or the tools
+    // found: an id made up would change the wrong record.
+    if ($action !== 'create') {
+        $seen = (array) ($state['seen'] ?? array());
+        $tag = ($type === 'stock') ? 'product' : (string) $types[$type]['tag'];
+
+        // A kind with no tag (a comment, a logged address) is known by its
+        // kind and id, as the reading tools mark it (ws_ai_seen_record()).
+        $tag = ($tag === '') ? $type : $tag;
+        $known = in_array($tag . ':' . $id, $seen, true) || (($type === 'user') && in_array('user:' . $id, $seen, true));
+
+        if (($id <= 0) || !$known) {
+            if ($type === 'mail_state') {
+                return 'Do not guess ids. Call list_mail first, then call propose_change again with the id it gives.';
+            }
+
+            if (isset(ws_ai_tw_scopes()[$type])) {
+                return 'Do not guess ids. Read the message first (read_channel, search_messages, or read_module decisions), then call propose_change again with its id.';
+            }
+
+            if ($type === 'own_plan') {
+                return 'Do not guess ids. Call read_my_plans first, then call propose_change again with the id it gives.';
+            }
+
+            return 'Do not guess ids. Call search_records first (for a product: type "product" and a word from its name), then call propose_change again with the id it gives.';
+        }
+    }
+
+    // A task or a note its application lacks the permission for (ai_ws_writes.php).
+    return ws_ai_ws_writes_scope_refusal($type, (array) (ws_ai_app()['scopes'] ?? array()));
+}
+
+/**
+ * How many changes an answer proposes, each step of a chain counted. Pure.
+ *
+ * @param array $changes
+ * @return int
+ */
+function ws_ai_changes_count($changes)
+{
+    $count = 0;
+
+    foreach ((array) $changes as $change) {
+        $count += max(1, count((array) ($change['chain'] ?? array())));
+    }
+
+    return $count;
+}
+
+/**
  * Adds a proposed value for one field of a record to the answer being put
  * together. Calls for the same record make one change, a new record known by
  * its name (ai_new_records.php); each is checked as the answer will be, so a
@@ -3792,11 +3893,18 @@ function ws_ai_change_out($change)
  * @param array $row
  * @param array $state the conversation, by reference: proposals, seen
  * @param array $args  type, action, id, field, value, reason; fields, a task's
- *                     in one call; new, again, replaces
+ *                     in one call; new, again, replaces; chain, several
+ *                     changes in order (ai_chain.php)
  * @return array what the model is told
  */
 function ws_ai_propose_change($row, &$state, $args)
 {
+    if (!empty($args['chain'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain.php');
+
+        return ws_ai_propose_chain($row, $state, $args);
+    }
+
     $types = ws_change_types();
     $type = strtolower(trim((string) ($args['type'] ?? '')));
     $action = strtolower(trim((string) ($args['action'] ?? 'update')));
@@ -3854,66 +3962,7 @@ function ws_ai_propose_change($row, &$state, $args)
         return array('error' => 'A ' . $type . ' takes these actions: ' . implode(', ', $types[$type]['actions']) . '.');
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
-
-    // A store kind its application lacks the permission for (ai_store_kinds.php).
-    $lacks = function_exists('ws_ai_store_scope_refusal') ? ws_ai_store_scope_refusal($type, (array) (ws_ai_app()['scopes'] ?? array())) : '';
-
-    if ($lacks !== '') {
-        return array('error' => $lacks);
-    }
-
-    // A Workspace kind its application lacks the permission for (ai_ws_kinds.php).
-    $lacks_ws = function_exists('ws_ai_wk_scope_refusal') ? ws_ai_wk_scope_refusal($type, $field, $value, (array) (ws_ai_app()['scopes'] ?? array())) : '';
-
-    if ($lacks_ws !== '') {
-        return array('error' => $lacks_ws);
-    }
-
-    // The asker's own status, quiet hours and plans, outside their own talk (ai_plan_kinds.php).
-    $elsewhere = function_exists('ws_ai_pk_place_refusal') ? ws_ai_pk_place_refusal($row, $type) : '';
-
-    if ($elsewhere !== '') {
-        return array('error' => $elsewhere);
-    }
-
-    // A channel's file its application lacks the permission for (ai_file_kinds.php).
-    $lacks_file = function_exists('ws_ai_wf_scope_refusal') ? ws_ai_wf_scope_refusal($type, (array) (ws_ai_app()['scopes'] ?? array())) : '';
-
-    if ($lacks_file !== '') {
-        return array('error' => $lacks_file);
-    }
-
-    // An existing record must be one the conversation named or the tools
-    // found: an id made up would change the wrong record.
-    if ($action !== 'create') {
-        $seen = (array) ($state['seen'] ?? array());
-        $tag = ($type === 'stock') ? 'product' : (string) $types[$type]['tag'];
-
-        // A kind with no tag (a comment, a logged address) is known by its
-        // kind and id, as the reading tools mark it (ws_ai_seen_record()).
-        $tag = ($tag === '') ? $type : $tag;
-        $known = in_array($tag . ':' . $id, $seen, true) || (($type === 'user') && in_array('user:' . $id, $seen, true));
-
-        if (($id <= 0) || !$known) {
-            if ($type === 'mail_state') {
-                return array('error' => 'Do not guess ids. Call list_mail first, then call propose_change again with the id it gives.');
-            }
-
-            if (isset(ws_ai_tw_scopes()[$type])) {
-                return array('error' => 'Do not guess ids. Read the message first (read_channel, search_messages, or read_module decisions), then call propose_change again with its id.');
-            }
-
-            if ($type === 'own_plan') {
-                return array('error' => 'Do not guess ids. Call read_my_plans first, then call propose_change again with the id it gives.');
-            }
-
-            return array('error' => 'Do not guess ids. Call search_records first (for a product: type "product" and a word from its name), then call propose_change again with the id it gives.');
-        }
-    }
-
-    // A task or a note its application lacks the permission for (ai_ws_writes.php).
-    $refused = ws_ai_ws_writes_scope_refusal($type, (array) (ws_ai_app()['scopes'] ?? array()));
+    $refused = ws_ai_propose_refusal($row, $state, $type, $action, $id, $field, $value);
 
     if ($refused !== '') {
         return array('error' => $refused);
@@ -3951,7 +4000,7 @@ function ws_ai_propose_change($row, &$state, $args)
     // An assistant's job sets its own limit (assist_jobs.php).
     $most = (int) ($state['changes_max'] ?? 10);
 
-    if (!isset($state['proposals']['changes'][$key]) && (count((array) ($state['proposals']['changes'] ?? array())) >= $most)) {
+    if (!isset($state['proposals']['changes'][$key]) && (ws_ai_changes_count($state['proposals']['changes'] ?? array()) >= $most)) {
         $state['changes_over'] = $most;
 
         return array('error' => 'An answer takes at most ' . $most . ' changes.');
@@ -4074,7 +4123,7 @@ function ws_ai_propose_change($row, &$state, $args)
  */
 function ws_ai_propose_bulk($row, &$state, $args)
 {
-    if (count((array) ($state['proposals']['changes'] ?? array())) >= 10) {
+    if (ws_ai_changes_count($state['proposals']['changes'] ?? array()) >= 10) {
         $state['changes_over'] = 10;
 
         return array('error' => 'An answer takes at most 10 changes.');
@@ -6077,11 +6126,12 @@ function ws_ai_tools($row)
     if ($proposes) {
         $tools[] = $tool('propose_change', 'Propose a new value for one field of a record, only when the request asks to change, add or delete records. Call it once per field; calls for the same record make one change, and each new record of the answer has a name in new. The person who asked applies it with one click.', array(
             'type'   => array('type' => 'string', 'description' => 'The kind of record, from the list in the instructions.'),
-            'action' => array('type' => 'string', 'enum' => array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship')),
+            'action' => array('type' => 'string', 'enum' => array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', 'chain')),
             'id'     => array('type' => 'integer', 'description' => 'The record id, as read; 0 for create.'),
             'field'  => array('type' => 'string', 'description' => 'The field to set; empty for delete and invoice, and for ship with nothing to name; product_ids for add and remove.'),
             'value'  => array('type' => 'string', 'description' => 'The new value as text; a list as comma-separated items; a sales quote\'s lines, or a variant set\'s variants, axes and price_rules, as a JSON list of objects.'),
             'fields' => array('type' => 'string', 'description' => 'type task only, in place of field and value: everything the task changes in one call, a JSON object of field => value.'),
+            'chain'  => array('type' => 'string', 'description' => 'action chain only: 2 to 8 changes of one record and what hangs on it, in order, when one asks for them together: a JSON list of {type, action, id, fields, reason}. A record an earlier step makes is step:1, in an id field or as id.'),
             'reason' => array('type' => 'string', 'description' => 'One line on why.'),
         ) + ws_ai_new_params($talk), array('type', 'action'));
 
@@ -6937,6 +6987,11 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
             if (empty($present['error'])) {
                 ws_ai_seen_add($state, '<#' . $type . ':' . (int) ($args['id'] ?? 0) . '>');
+            }
+
+            if ($type === 'order') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_order.php');
+                $present = ws_change_order_now_added($present, $asker, $type, (int) ($args['id'] ?? 0), (array) (ws_ai_app()['scopes'] ?? array()));
             }
 
             return $present;

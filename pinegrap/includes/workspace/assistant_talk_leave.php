@@ -241,6 +241,11 @@ function ws_talk_leave_may($type, $action, $fields = array(), $types = null)
  */
 function ws_talk_leave_row_may($row, $types = null)
 {
+    // A chain always asks the person, step by step.
+    if ((int) ($row['chain_id'] ?? 0) > 0) {
+        return false;
+    }
+
     // Many tasks or plan items: undone together, so held to what one is.
     if (ws_bulk_work_row_is($row)) {
         return ws_bulk_work_leave_may($row, $types);
