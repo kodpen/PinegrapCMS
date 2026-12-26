@@ -173,7 +173,7 @@ $out = array(
 	pg_assert_contains('JPY', $yen['terms']);
 	pg_assert_same('', $yen['terms_kept']);
 	pg_assert_same('', $yen['terms_api'], 'the API stores what it is sent');
-	pg_assert_same('500', $yen['terms_box']);
+	pg_assert_same('500.00', $yen['terms_box'], 'as the price box writes itself out');
 	pg_assert_same(array(7), $yen['opening']);
 
 	$euro = whole_typed_test_shop('EUR', $code);
