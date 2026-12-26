@@ -45812,6 +45812,23 @@ body.erp_aging .pg-report-table th[scope="row"] {
 .pg-report-table > tfoot > tr:last-child > * {
   border-bottom: 0;
 }
+/* The orders of the Order Report that are not listed yet: the button under a
+   group's last listed order, or in the row of a group none of whose are. */
+.pg-report-table tr.pg-report-detail:focus {
+  outline: 0;
+}
+.pg-report-table tr.pg-report-detail:focus > * {
+  background: var(--pg-hover);
+}
+@media print {
+  .pg-report-table [data-pg-report-orders] {
+    display: none;
+  }
+  .pg-report-part {
+    margin: 0;
+    padding: 6px 18px;
+  }
+}
 /* The shipping report's day columns: fourteen of them fit at 1440 px;
    a longer period scrolls inside the frame. */
 .pg-report-table .pg-report-day {

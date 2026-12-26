@@ -779,8 +779,10 @@ function pg_order_report_offer_paths(array $levels, array $names, array $offers)
  * @param array $index   pg_order_report_group_keys()'s index, updated
  * @param array $paths   the group values of each place the order stands in
  * @param array $order   pg_order_report_order()
+ * @param mixed $kept    what the last level keeps of the order: null for the
+ *                       order itself, false for nothing, else this value
  */
-function pg_order_report_file(array &$results, array &$index, array $paths, array $order)
+function pg_order_report_file(array &$results, array &$index, array $paths, array $order, $kept = null)
 {
     $counted = array();
 
@@ -801,8 +803,8 @@ function pg_order_report_file(array &$results, array &$index, array $paths, arra
                 $counted[$place] = true;
                 $groups[$key] = pg_order_report_add($groups[$key], $order);
 
-                if ($level === $last) {
-                    $groups[$key]['orders'][] = $order;
+                if (($level === $last) && ($kept !== false)) {
+                    $groups[$key]['orders'][] = ($kept === null) ? $order : $kept;
                 }
             }
 

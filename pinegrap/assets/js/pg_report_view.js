@@ -11,6 +11,11 @@
  * #pg_report_view_data (includes/fn/report_view.php); every text is
  * written with textContent.
  *
+ * It also brings the orders of the Order Report's groups a part at a time
+ * (includes/fn/order_report_rows.php): a button holds the ids of its group's
+ * orders that are not listed yet. The sums are the server's, over every
+ * order; nothing is added up here.
+ *
  * It also opens the report's settings drawer at once where the server asked
  * for it (data-pg-open-at-load: "new", a plain new report the person has
  * just come to; "error", a save that came back with an error), and when a save from outside the drawer meets a field
@@ -546,9 +551,121 @@
         }, true);
     }
 
+    // The orders one request brings (pg_order_report_batch()).
+    var ORDERS = 100;
+
+    // The ids of pg_order_report_pack_ids(): each the distance from the one
+    // before, in base 36.
+    function unpackIds(text) {
+        var id = 0;
+        return String(text || "").split(" ").filter(Boolean).map(function (step) {
+            id += parseInt(step, 36);
+            return id;
+        });
+    }
+
+    function packIds(ids) {
+        var before = 0;
+        return ids.map(function (id) {
+            var step = (id - before).toString(36);
+            before = id;
+            return step;
+        }).join(" ");
+    }
+
+    // The next orders of the button's group, under its last listed one, or
+    // under the group's own row. The button stays, and can be pressed again,
+    // when they did not come.
+    function moreOrders(table, button) {
+        var row = button.closest("tr");
+        var more = row.classList.contains("pg-report-more");
+        var ids = unpackIds(button.getAttribute("data-pg-report-orders"));
+        var whole = button.getAttribute("data-pg-report-whole");
+        var body = JSON.parse(table.getAttribute("data-pg-report-rows"));
+        body.action = "order_report_orders";
+        body.ids = ids.slice(0, ORDERS);
+        body.whole = whole;
+        button.disabled = true;
+        row.setAttribute("aria-busy", "true");
+
+        window.pgTokenFetch(body).catch(function () {
+            return null;
+        }).then(function (answer) {
+            button.disabled = false;
+            row.removeAttribute("aria-busy");
+            if (!answer || (answer.status !== "success")) {
+                if (window.pgToast) {
+                    window.pgToast({message: (answer && answer.message) || table.getAttribute("data-pg-report-failed"), variant: "danger"});
+                }
+                return;
+            }
+            var holder = document.createElement("template");
+            holder.innerHTML = answer.html;
+            var first = holder.content.querySelector("tr");
+            var left = ids.slice(ORDERS);
+            if (more) {
+                row.before(holder.content);
+            } else {
+                row.after(holder.content);
+            }
+            if (left.length) {
+                var last = row;
+                if (!more) {
+                    last = document.querySelector("template[data-pg-report-more]").content.querySelector("tr").cloneNode(true);
+                    var place = row;
+                    while (place.nextElementSibling && place.nextElementSibling.classList.contains("pg-report-detail")) {
+                        place = place.nextElementSibling;
+                    }
+                    place.after(last);
+                }
+                var next = last.querySelector("[data-pg-report-orders]");
+                next.setAttribute("data-pg-report-orders", packIds(left));
+                next.setAttribute("data-pg-report-whole", whole);
+                countLeft(last.querySelector("[data-pg-report-left]"), left.length);
+            } else if (more) {
+                row.remove();
+            }
+            if (!more) {
+                button.remove();
+            }
+            // The button that held the focus went, or moved below what it
+            // brought: reading goes on at the first new order.
+            if (first) {
+                first.tabIndex = -1;
+                first.focus({preventScroll: true});
+            }
+            if (!table.querySelector("[data-pg-report-orders]")) {
+                document.querySelectorAll("[data-pg-report-part]").forEach(function (node) {
+                    node.remove();
+                });
+            }
+        });
+    }
+
+    // "1.234 left" in the page's language: the number is written as the
+    // server wrote the first one, in the page's own grouping.
+    function countLeft(node, count) {
+        var language = document.documentElement.lang || undefined;
+        node.textContent = node.getAttribute("data-pg-report-left").replace("{n}", Number(count).toLocaleString(language));
+    }
+
+    function watchOrders() {
+        var table = document.querySelector("table[data-pg-report-rows]");
+        if (!table) {
+            return;
+        }
+        table.addEventListener("click", function (event) {
+            var button = event.target.closest("[data-pg-report-orders]");
+            if (button && !button.disabled) {
+                moreOrders(table, button);
+            }
+        });
+    }
+
     function start() {
         openSettings();
         watchSettings();
+        watchOrders();
         var root = document.getElementById("pg_report_view");
         var node = document.getElementById("pg_report_view_data");
         if (!root || !node) {
@@ -563,7 +680,7 @@
         draw(root, data);
     }
 
-    window.pgReportView = {axisTicks: axisTicks};
+    window.pgReportView = {axisTicks: axisTicks, unpackIds: unpackIds, packIds: packIds};
 
     if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", start);
