@@ -735,6 +735,8 @@ function erp_stock_record($move)
             $exact = $tracked && ((float) $cost['costed_quantity'] > 0) && !erp_stock_average_moved_since($purchase, $product_id);
             $uncounted = $tracked ? erp_stock_purchase_uncounted($purchase, $product_id, $move_id) : array('units' => 0.0, 'parts' => false);
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_supplier_held.php');
+
             if ($uncounted['parts'] && pg_stock_supplier_held(array($product_id))) {
                 $uncounted['units'] = 0.0;
             }

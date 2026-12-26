@@ -3060,6 +3060,7 @@ function get_express_order_content($properties) {
             
             // If gift cards are enabled and there is at least one applied gift card, then output them.
             if ((ECOMMERCE_GIFT_CARD == true) && (count($applied_gift_cards) > 0)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
                 $output_applied_gift_cards =
                     '<div class="applied_gift_cards" style="margin-bottom: 1em">
                         <div class="heading">' . h(pg_credit_applied_heading(pg_credit_applied_cards((int) ($_SESSION['ecommerce']['order_id'] ?? 0)))) . '</div>

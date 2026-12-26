@@ -29,6 +29,10 @@
  * reference for correct behaviour.
  */
 
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
 // Guard against double include: add_product.php and edit_product.php may both
 // be pulled in by a future shared controller.
 if (defined('PG_PRODUCT_BUILDER')) {
