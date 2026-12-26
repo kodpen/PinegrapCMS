@@ -574,16 +574,16 @@ function pg_form_finish_message($message, $record)
 }
 
 /**
- * The fee of a record staff complete, as one they type in: an unpaid order
- * to be paid offline, nothing charged. None for a record that has an order
- * or was sent before, or whose answers owe nothing.
+ * The fee a record is owed when staff complete it, null when there is none:
+ * the form takes no fee, the record has its order, or was given its due
+ * already.
  *
- * @param int $page_id
- * @param int $form_id
- * @param int $contact_id forms.contact_id
- * @return array|null pg_form_finish()'s; null when no order was written
+ * @param int   $page_id
+ * @param int   $form_id
+ * @param array $given field id => the value being saved, over the stored one
+ * @return array|null record, fee
  */
-function pg_form_finish_staff_fee($page_id, $form_id, $contact_id)
+function pg_form_finish_staff_owed($page_id, $form_id, array $given = array())
 {
     $settings = pg_typed_fee_settings($page_id);
     $record = ($settings === null) ? null : db_item("SELECT reference_code, order_id, user_id, ip_address FROM forms WHERE id = '" . (int) $form_id . "'");
@@ -595,8 +595,8 @@ function pg_form_finish_staff_fee($page_id, $form_id, $contact_id)
 
     $fields = (array) db_items("SELECT id, name, type FROM form_fields WHERE (page_id = '" . (int) $page_id . "') AND (type != 'information')");
     $values = array_diff_key(
-        pg_cf_quiz_stored_values($fields, (array) db_items("SELECT form_field_id, data, file_id FROM form_data WHERE form_id = '" . (int) $form_id . "' ORDER BY id")),
-        pg_submitted_form_rule_hidden($page_id, $form_id));
+        $given + pg_cf_quiz_stored_values($fields, (array) db_items("SELECT form_field_id, data, file_id FROM form_data WHERE form_id = '" . (int) $form_id . "' ORDER BY id")),
+        pg_submitted_form_rule_hidden($page_id, $form_id, $given));
     $named = array();
 
     foreach ($fields as $field) {
@@ -605,15 +605,32 @@ function pg_form_finish_staff_fee($page_id, $form_id, $contact_id)
 
     $fee = pg_typed_fee_owed($settings, $named);
 
-    if (($fee === null) || !$fee['ok'] || !pg_typed_fee_write($form_id, $fee, array('id' => (int) USER_ID, 'username' => (string) USER_USERNAME), false)) {
+    return (($fee !== null) && $fee['ok']) ? array('record' => $record, 'fee' => $fee) : null;
+}
+
+/**
+ * The fee of a record staff complete, as one they type in: an unpaid order
+ * to be paid offline, nothing charged. None for a record that has an order
+ * or was sent before, or whose answers owe nothing.
+ *
+ * @param int $page_id
+ * @param int $form_id
+ * @param int $contact_id forms.contact_id
+ * @return array|null pg_form_finish()'s; null when no order was written
+ */
+function pg_form_finish_staff_fee($page_id, $form_id, $contact_id)
+{
+    $owed = pg_form_finish_staff_owed($page_id, $form_id);
+
+    if (($owed === null) || !pg_typed_fee_write($form_id, $owed['fee'], array('id' => (int) USER_ID, 'username' => (string) USER_USERNAME), false)) {
         return null;
     }
 
-    if (!pg_form_finish_was_given($form_id, $record['reference_code'])) {
-        pg_form_finish_staff_keep($page_id, $form_id, $record, (int) $contact_id);
+    if (!pg_form_finish_was_given($form_id, $owed['record']['reference_code'])) {
+        pg_form_finish_staff_keep($page_id, $form_id, $owed['record'], (int) $contact_id);
     }
 
-    return array('contact_id' => (int) $contact_id, 'email' => '', 'key_code' => '', 'fee' => $fee, 'outcome' => '');
+    return array('contact_id' => (int) $contact_id, 'email' => '', 'key_code' => '', 'fee' => $owed['fee'], 'outcome' => '');
 }
 
 /**

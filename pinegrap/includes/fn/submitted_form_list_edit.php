@@ -215,25 +215,111 @@ function pg_submitted_form_completed_actions($page_id, $form_id, $contact_id, $f
 }
 
 /**
+ * Why a record cannot be completed yet: the first required field that is
+ * empty, those the form's rules hide left out.
+ *
+ * @param int   $id
+ * @param int   $page_id the form's page
+ * @param array $given   field id => the value being saved, over the stored one
+ * @return string '' when every required field is filled
+ */
+function pg_submitted_form_complete_missing($id, $page_id, array $given = array())
+{
+    $data = pg_submitted_form_quick_stored_fields($id, $page_id);
+
+    return pg_submitted_form_quick_missing($data['fields'], $given + $data['stored'], pg_submitted_form_rule_hidden($page_id, $id, $given));
+}
+
+/**
+ * Whether completing a record of a form sends an e-mail: to the sender, to
+ * the staff, or of an automatic campaign. Read as
+ * pg_submitted_form_completed_actions() sends them.
+ *
+ * @param int   $page_id
+ * @param int   $id
+ * @param int   $contact_id
+ * @param array $given field id => the value being saved, over the stored one
+ * @return bool
+ */
+function pg_submitted_form_completing_sends($page_id, $id, $contact_id, array $given = array())
+{
+    $page_id = (int) $page_id;
+    $form = db_item("SELECT enabled, save, submitter_email, administrator_email, administrator_email_to_email_address, administrator_email_bcc_email_address
+        FROM custom_form_pages WHERE page_id = '" . $page_id . "'");
+
+    if (!$form || !$form['enabled']) {
+        return false;
+    }
+
+    // While a fee is owed the form's own e-mails wait for its payment.
+    $owed = (pg_form_finish_staff_owed($page_id, $id, $given) !== null);
+
+    if (!$owed && !$form['save']) {
+        return false;
+    }
+
+    if (!$owed && $form['administrator_email']) {
+        if (($form['administrator_email_to_email_address'] != '') || ($form['administrator_email_bcc_email_address'] != '')) {
+            return true;
+        }
+
+        // The staff an answer names.
+        $answered = db_values("SELECT DISTINCT form_field_options.form_field_id
+            FROM form_field_options
+            INNER JOIN form_data ON form_field_options.form_field_id = form_data.form_field_id
+            WHERE (form_field_options.page_id = '" . $page_id . "') AND (form_data.form_id = '" . (int) $id . "')
+                AND (form_field_options.email_address != '') AND " . pg_cf_option_answer_sql($page_id));
+
+        if (array_diff((array) $answered, array_keys($given))) {
+            return true;
+        }
+
+        foreach ($given ? (array) db_items("SELECT form_field_id, value FROM form_field_options WHERE (page_id = '" . $page_id . "') AND (email_address != '')") : array() as $option) {
+            if (isset($given[$option['form_field_id']]) && ((string) $given[$option['form_field_id']] === (string) $option['value'])) {
+                return true;
+            }
+        }
+    }
+
+    if (!$owed && $form['submitter_email']) {
+        $addresses = $given ? db_values("SELECT id FROM form_fields WHERE (page_id = '" . $page_id . "') AND ((type = 'email address') OR (contact_field = 'email_address'))") : array();
+
+        if ((get_submitter_email_address($id) !== '') || array_filter(array_intersect_key($given, array_flip((array) $addresses)), 'strlen')) {
+            return true;
+        }
+    }
+
+    return ((int) $contact_id > 0)
+        && ((int) db_value("SELECT COUNT(*) FROM email_campaign_profiles
+            WHERE (enabled = '1') AND (action = 'custom_form_submitted') AND (action_item_id = '" . $page_id . "')") > 0);
+}
+
+/**
  * Marks a record that is not complete as complete, as the screen's Convert
  * Complete button and the list's Status do: every required field filled,
  * then the status, the modifier and time, the record's revision under
  * $source and what a completed record sends. Rights are the caller's.
  *
+ * Answers saved together with it come in $with, so they count as filled and
+ * are written once nothing refuses, in the same revision and before anything
+ * is sent.
+ *
  * @param array  $form    forms row: id, page_id, contact_id, complete
  * @param int    $user_id
- * @param string $source  the revision's source (edit, designer)
+ * @param string $source  the revision's source (edit, designer, workspace)
+ * @param array  $with    given: field id => value; write: a callable that
+ *                        stores them; leave: a callable that takes the
+ *                        sender off the record, after the revision
  * @return string '' when completed (or complete already), else why not
  */
-function pg_submitted_form_complete(array $form, $user_id, $source = 'edit')
+function pg_submitted_form_complete(array $form, $user_id, $source = 'edit', array $with = array())
 {
     if (!empty($form['complete'])) {
         return '';
     }
 
     $id = (int) $form['id'];
-    $data = pg_submitted_form_quick_stored_fields($id, $form['page_id']);
-    $missing = pg_submitted_form_quick_missing($data['fields'], $data['stored'], pg_submitted_form_rule_hidden($form['page_id'], $id));
+    $missing = pg_submitted_form_complete_missing($id, $form['page_id'], (array) ($with['given'] ?? array()));
 
     if ($missing !== '') {
         return $missing;
@@ -244,8 +330,15 @@ function pg_submitted_form_complete(array $form, $user_id, $source = 'edit')
     $revision_before = pg_record_revision_before($id);
 
     // Completed by somebody else since $form was read: its e-mails are out.
-    if (!pg_submitted_form_take_complete($id)) {
+    // Answers saved with it are still kept.
+    $taken = pg_submitted_form_take_complete($id);
+
+    if (!$taken && !isset($with['write'])) {
         return '';
+    }
+
+    if (isset($with['write'])) {
+        $with['write']();
     }
 
     $updated = db_q(
@@ -259,8 +352,19 @@ function pg_submitted_form_complete(array $form, $user_id, $source = 'edit')
     }
 
     pg_record_revision_after($id, $revision_before, (string) $source, (int) $user_id);
-    pg_form_status_keep($id, (string) ($form['reference_code'] ?? db_value("SELECT reference_code FROM forms WHERE id = '" . $id . "'")), 0, 1);
-    pg_submitted_form_completed_actions((int) $form['page_id'], $id, (int) ($form['contact_id'] ?? 0));
+    $contact_id = (int) ($form['contact_id'] ?? 0);
+
+    // Before what a completed record sends, so that goes to the record's
+    // account and contact as they are now.
+    if (isset($with['leave'])) {
+        $with['leave']();
+        $contact_id = (int) db_value("SELECT contact_id FROM forms WHERE id = '" . $id . "'");
+    }
+
+    if ($taken) {
+        pg_form_status_keep($id, (string) ($form['reference_code'] ?? db_value("SELECT reference_code FROM forms WHERE id = '" . $id . "'")), 0, 1);
+        pg_submitted_form_completed_actions((int) $form['page_id'], $id, $contact_id);
+    }
 
     return '';
 }

@@ -4045,6 +4045,7 @@
     "Completed orders without an invoice": "Pedidos completados sin factura",
     "Completed the course {var:1}": "Completó el curso {var:1}",
     "Completing a form sends its e-mails, as it does for a single form. A form with an empty required field is left as it is.": "Completar un formulario envía sus correos, igual que con un solo formulario. Un formulario con un campo obligatorio vacío se deja como está.",
+    "Completing it sends the form's e-mails.": "Al completarlo se envían los correos del formulario.",
     "Completing…": "Completando…",
     "Completions": "Finalizaciones",
     "Component": "Componente",

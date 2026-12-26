@@ -1940,6 +1940,7 @@
     "What was not sent to an address can be returned once the payment is recorded. Record the payment on the order first, or cancel the order.": "Bir adrese gönderilmeyenler, ödeme kaydedildikten sonra iade alınabilir. Önce siparişte ödemeyi kaydedin ya da siparişi iptal edin.",
     "What was paid by gift card or store credit is returned separately, by hand. Please contact us about it.": "Hediye kartı veya mağaza kredisiyle ödenen kısım ayrıca, elle iade edilir. Bunun için lütfen bizimle iletişime geçin.",
     "What was sent in the last week, and the last 50 events. No personal data is shown.": "Son bir haftada gönderilenler ve son 50 olay. Kişisel veri gösterilmez.",
+    "What was sent when it was completed is not called back.": "Tamamlandığında gönderilenler geri alınmaz.",
     "What was sold, what it cost and what is left, in {var:1} and without tax.": "Ne satıldı, maliyeti ne oldu, geriye ne kaldı; {var:1} cinsinden ve vergisiz.",
     "What was spent": "Harcama",
     "What was ticked": "İşaretlenen kutu",

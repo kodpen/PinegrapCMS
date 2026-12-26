@@ -644,6 +644,7 @@ function ws_agent_change_undo($viewer, $change_id)
     }
 
     $back = $change;
+    $back['undo'] = true;
     $back['action'] = $reverse['action'];
     $back['fields'] = json_encode($reverse['fields'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
