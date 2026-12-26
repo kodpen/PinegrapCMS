@@ -268,6 +268,8 @@ function test_design_base_doors()
 	pg_assert_true(($asked !== false) && ($asked < strpos($screen, 'save_system_style($style_data)')), 'the question comes before the write');
 	pg_assert_contains("&& \$_POST['design_seen'] === pg_design_base_text(\$design_stored)", $screen, 'an answer counts for what it was given on');
 
+	pg_assert_contains("if (!pg_designer_is_full(\$user)) \$shared_held = array_filter(\$shared_held);", $screen, 'a content editor learns no version they did not hold');
+
 	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/shared_component.php');
 	pg_assert_same(2, substr_count($panel, 'pg_shared_component_base_refusal($sc_id'), 'update and content_update');
 	pg_assert_same(null, pg_shared_component_base_refusal(1, null), 'no base: not compared');

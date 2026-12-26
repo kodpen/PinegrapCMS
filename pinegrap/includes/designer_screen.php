@@ -4220,6 +4220,9 @@ function pg_designer_screen_post($ctx)
     // may write into their trees below (a form's field ids, a new page's id).
     $shared_held = json_decode(isset($_POST['shared_bases']) ? (string)$_POST['shared_bases'] : '', true);
     $shared_held = is_array($shared_held) ? $shared_held : array();
+    // One whose version the window does not know is answered to a designer
+    // alone: a content editor may name one that is not theirs to read.
+    if (!pg_designer_is_full($user)) $shared_held = array_filter($shared_held);
     $shared_before = pg_shared_component_bases(array_keys($shared_held));
 
     // ── Write: style first (pages need its id and body classes) ───────────

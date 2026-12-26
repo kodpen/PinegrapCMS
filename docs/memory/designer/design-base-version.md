@@ -20,7 +20,7 @@ module: design_base_version
 
 ## And a shared component?
 - `prefetch`, `create`, `update` and `content_update` answer `base_hash` (SHA1 of the stored tree); a push sends it back and a component written since is refused with `component_changed`. The window "A shared component was changed meanwhile" asks the same three ways, for the whole component.
-- A page save may write into component trees itself (a form's field ids, a new page's id): its answer `shared_bases` names their new versions, or the window would be refused its own next push.
+- A page save may write into component trees itself (a form's field ids, a new page's id): its answer `shared_bases` names their new versions, or the window would be refused its own next push. A content editor is answered only for versions the window already held.
 - When the stored tree replaces the cached one, undo steps forget the older tree.
 
 ## What is not covered?
