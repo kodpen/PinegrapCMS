@@ -201,9 +201,9 @@ function test_workspace_flow_quick_assist_is_told_whatever_the_end()
 
 	// The daily job is the person's to type, and the channel theirs to pick.
 	$recipe = workspace_flow_quick_assist_test_recipe($catalogue, 'assist_daily');
-	$asked = ws_flow_quick_problems($catalogue, array('start' => 'schedule', 'config' => $recipe['config'], 'steps' => $recipe['steps']));
+	$asked = ws_flow_quick_graph($catalogue, array('start' => 'schedule', 'config' => $recipe['config'], 'steps' => $recipe['steps']));
 
-	pg_assert_same(array('step1'), array_values(array_unique(array_column($asked['problems'], 'node'))));
+	pg_assert_same(array('step1'), array_values(array_unique(array_column(ws_flow_problems($asked['graph']), 'node'))));
 }
 
 function test_workspace_flow_quick_assist_post_and_answer_stay_inside()
