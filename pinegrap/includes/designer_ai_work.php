@@ -248,6 +248,10 @@ function pg_design_ai_work_line_of($name, $args, $result, $where = '')
             if (!in_array($name, pg_design_ai_tool_names(), true)) {
                 $line['kind'] = 'talk';
                 $line['where'] = '';
+
+                if (($name === 'read_page_as_visitor') && $ok) {
+                    $line['of'] = mb_substr((string) ($result['page'] ?? ''), 0, 100);
+                }
             }
     }
 

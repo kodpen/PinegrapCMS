@@ -171,7 +171,7 @@ function ws_talk_work_append($lines, $line)
  * @param array  $args   what it was called with
  * @param mixed  $result what the model was told
  * @param int    $now
- * @return array|null tool, ok, report, at; page, from, to for the page report
+ * @return array|null tool, ok, report, at; page, from, to for the page report; of for a page read as a visitor
  */
 function ws_talk_work_line($name, $args, $result, $now)
 {
@@ -198,6 +198,11 @@ function ws_talk_work_line($name, $args, $result, $now)
         $line['page'] = (int) ($figures['page_id'] ?? 0);
         $line['from'] = preg_match($day, (string) ($figures['from'] ?? '')) ? (string) $figures['from'] : '';
         $line['to'] = preg_match($day, (string) ($figures['to'] ?? '')) ? (string) $figures['to'] : '';
+    }
+
+    // The page read as a visitor is named in its row.
+    if (($name === 'read_page_as_visitor') && $ok) {
+        $line['of'] = mb_substr((string) ($result['page'] ?? ''), 0, 100);
     }
 
     return $line;
@@ -256,10 +261,15 @@ function ws_talk_work_tool($row, $name, $args, $result)
  * lang().
  *
  * @param string $tool
+ * @param string $of   the page a call read as a visitor
  * @return string
  */
-function ws_talk_work_label($tool)
+function ws_talk_work_label($tool, $of = '')
 {
+    if ($tool === 'read_page_as_visitor') {
+        return ($of !== '') ? lang(array('string' => 'Read the page {var:1} as a visitor', 'vars' => $of)) : lang('Read a page as a visitor');
+    }
+
     $read = array('read_channel', 'read_task', 'read_record', 'read_flow', 'read_page', 'read_canvas', 'read_live_page', 'read_mail_conversation', 'read_flow_runs', 'read_talk', 'read_site', 'read_module');
     $propose = array('propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow');
 
@@ -404,7 +414,7 @@ function ws_talk_work_rows($lines)
             continue;
         }
 
-        $out[] = array('text' => ws_talk_work_label((string) ($line['tool'] ?? '')), 'ok' => !empty($line['ok']));
+        $out[] = array('text' => ws_talk_work_label((string) ($line['tool'] ?? ''), (string) ($line['of'] ?? '')), 'ok' => !empty($line['ok']));
     }
 
     return $out;
