@@ -52,9 +52,12 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
 /**
- * Where Pinegrap AI answers.
+ * Where Pinegrap AI answers; data/config.php names another address for a
+ * test server.
  */
-define('WS_AI_ENDPOINT', 'https://ai.pinegrap.com/v1');
+if (!defined('WS_AI_ENDPOINT')) {
+    define('WS_AI_ENDPOINT', 'https://ai.pinegrap.com/v1');
+}
 
 /**
  * How long one model call may take, in seconds (pure): 500, or what
