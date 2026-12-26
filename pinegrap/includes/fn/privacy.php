@@ -1366,6 +1366,24 @@ function pg_privacy_erase_tables()
         'ws_events' => array('find' => array('contact_id' => 'contact_ids'), 'action' => 'anonymise', 'fields' => array(
             'contact_id' => 0,
         )),
+        // The person's rooms in the Workspace stay with what was said in
+        // them; the names the software wrote there and the tie to the record
+        // that goes do not (pg_privacy_ws_names_scope()). An e-mail, SMS or
+        // WhatsApp conversation stays whole, so ws_mail_conversations and
+        // ws_mail_items are no entries.
+        // The lines read the guest's name and the room, the channel's name the
+        // guest's, the room is found by the channel's tie: hence the marks.
+        'ws_own_lines' => array('table' => 'ws_messages', 'find' => array('id' => 'ws_line_ids'), 'action' => 'anonymise', 'fields' => array(
+            'body' => '{name}',
+        )),
+        'ws_guest_sessions' => array('find' => array('guest_id' => 'ws_room_guest_ids'), 'action' => 'delete', 'fields' => array()),
+        'ws_channels' => array('last' => 1, 'find' => array('id' => 'ws_channel_ids'), 'action' => 'anonymise', 'fields' => array(
+            'name'       => '{name}',
+            'contact_id' => 0,
+        )),
+        'ws_guests' => array('last' => 2, 'find' => array('id' => 'ws_guest_ids'), 'action' => 'anonymise', 'fields' => array(
+            'name' => '{name}',
+        )),
         // A person's own plan made for the customer stays its owner's; it no
         // longer names the person.
         'ws_personal_plans' => array('find' => array('contact_id' => 'contact_ids'), 'action' => 'anonymise', 'fields' => array(
@@ -1791,6 +1809,10 @@ function pg_privacy_erase_labels()
         'consent_log'                  => lang('Consents'),
         'ws_approval_guests'           => lang('Workspace approvals'),
         'ws_events'                    => lang('Customer visits'),
+        'ws_own_lines'                 => lang('Lines the Workspace wrote with the name'),
+        'ws_guest_sessions'            => lang('Browser sessions of Workspace guests'),
+        'ws_channels'                  => lang('Workspace channels about the person'),
+        'ws_guests'                    => lang('Workspace guests'),
         'ws_personal_plans'            => lang('Roadmaps'),
         'cart_quotes'                  => lang('Cart quotes'),
         'privacy_requests'             => lang('Privacy requests'),

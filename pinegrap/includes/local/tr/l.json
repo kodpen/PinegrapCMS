@@ -1347,6 +1347,7 @@
     "Lines repriced for the new account: {var:1}.": "Yeni cari için yeniden fiyatlanan satır: {var:1}.",
     "Lines that keep a price or discount other than the new account's terms: {var:1}.": "Yeni carinin koşullarından farklı fiyat veya iskonto taşıyan satır: {var:1}.",
     "Lines that start with - [ ] become the task's checklist.": "Başında - [ ] olan satırlar görevin kontrol listesi olur.",
+    "Lines the Workspace wrote with the name": "Workspace'in adla yazdığı satırlar",
     "Lines without a product": "Ürünü olmayan satırlar",
     "Lines without a product (services, shipping)": "Ürünsüz satırlar (hizmet, kargo)",
     "Lines without a stored member state": "Üye devleti saklanmamış satırlar",

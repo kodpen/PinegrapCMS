@@ -125,7 +125,8 @@ function test_privacy_erase_order_of_the_marks()
 
 	// The record before the one that finds it.
 	foreach (array('files' => 'record_revisions', 'form_data' => 'orders', 'erp_audit_log' => 'erp_accounts', 'site_log' => 'audit_log', 'sms_outbox' => 'bookings', 'volunteer_documents' => 'volunteers', 'chat_messages' => 'chat_conversations',
-		'public_addresses' => 'cart_quotes', 'erp_bank_ledger' => 'erp_bank_cash', 'orders' => 'contacts', 'bookings' => 'user', 'contacts' => 'privacy_requests', 'user' => 'privacy_requests') as $first => $then) {
+		'public_addresses' => 'cart_quotes', 'erp_bank_ledger' => 'erp_bank_cash', 'orders' => 'contacts', 'bookings' => 'user', 'contacts' => 'privacy_requests', 'user' => 'privacy_requests',
+		'ws_own_lines' => 'ws_channels', 'ws_guest_sessions' => 'ws_channels', 'ws_channels' => 'ws_guests', 'ws_guests' => 'contacts') as $first => $then) {
 		pg_assert_true($order[$first] < $order[$then], $first . ' before ' . $then);
 	}
 }

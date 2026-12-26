@@ -1328,6 +1328,7 @@
     "Lines repriced for the new account: {var:1}.": "Líneas con nuevo precio para la nueva cuenta: {var:1}.",
     "Lines that keep a price or discount other than the new account's terms: {var:1}.": "Líneas que conservan un precio o descuento distinto de las condiciones de la nueva cuenta: {var:1}.",
     "Lines that start with - [ ] become the task's checklist.": "Las líneas que empiezan con - [ ] pasan a la lista de comprobación de la tarea.",
+    "Lines the Workspace wrote with the name": "Líneas que el Workspace escribió con el nombre",
     "Lines without a product": "Líneas sin producto",
     "Lines without a product (services, shipping)": "Líneas sin producto (servicios, envío)",
     "Lines without a stored member state": "Líneas sin estado miembro guardado",
