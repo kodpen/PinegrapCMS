@@ -45,7 +45,8 @@ $now = array('name' => $values['name'], 'code' => $values['code'], 'zip_code_req
 if ($_POST) {
     validate_token_field();
 
-    $values = pg_country_form_values(pg_form_opened_post($_POST, $now));
+    $_POST = pg_form_opened_post($_POST, $now);
+    $values = pg_country_form_values($_POST);
 
     if (($_POST['submit_delete'] ?? '') != 'Delete') {
         $errors = pg_country_form_required_errors($values);
@@ -81,7 +82,7 @@ if (!$_POST || $errors) {
         ]) . '
 <main id="content" class="container-fluid">
                     <form name="form" action="edit_country.php" method="post"' . pg_record_form_attributes('country', $id, (bool) $errors) . '>
-                        ' . get_token_field() . pg_form_opened_fields($now) . '
+                        ' . get_token_field() . pg_form_opened_fields($now, array(), $_POST['opened_values'] ?? '') . '
                         <input type="hidden" name="id" value="' . $id . '">
                         ' . pg_country_form_layout(
                             pg_country_form_card($values, $errors, $status_rows),

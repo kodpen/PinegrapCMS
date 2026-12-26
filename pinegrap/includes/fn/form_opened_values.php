@@ -88,6 +88,10 @@ function pg_form_opened_digest($value, $kind)
         // As typed in the panel's separators.
         $value = pg_normalize_amount($value);
         $value = is_numeric($value) ? number_format((float) $value, 4, '.', '') : $value;
+    } elseif ($kind === 'html') {
+        // The rich text editor's own spacing, entities and closed tags.
+        $value = preg_replace('/[\s\x{00A0}]+/u', '', html_entity_decode((string) $value, ENT_QUOTES, 'UTF-8')) ?? $value;
+        $value = str_replace('/>', '>', $value);
     }
 
     $value = is_bool($value) ? ($value ? '1' : '0') : trim(str_replace(array("\r\n", "\r"), "\n", (string) $value));
@@ -186,8 +190,8 @@ function pg_form_opened_untouched($opened, array $values, array $kinds, array $g
  * number a number, else text. Pure.
  *
  * @param array $now
- * @param array $own field => 'amount' (a money box) or 'rows' (a list whose
- *                   order counts)
+ * @param array $own field => 'amount' (a money box), 'rows' (a list whose
+ *                   order counts) or 'html' (a rich text box)
  * @return array field => kind
  */
 function pg_form_opened_field_kinds(array $now, array $own = array())
@@ -214,7 +218,9 @@ function pg_form_opened_fields(array $now, array $own = array(), $carried = '')
 
 /**
  * The fields of a save that take the value stored now: those nobody changed
- * on the form, and those the form was not drawn with. Pure.
+ * on the form while the record did, and those the form was not drawn with. An
+ * untouched field whose record did not change is not named: what the form
+ * posts for it is what is stored. Pure.
  *
  * @param mixed $opened the posted opened_values; without them no field is named
  * @param array $values field => value the save would write; one left out was
@@ -234,20 +240,21 @@ function pg_form_opened_names($opened, array $values, array $now, array $own = a
     $values = array_intersect_key($values, $kinds) + array_map(function ($kind) {
         return in_array($kind, array('list', 'rows'), true) ? array() : '';
     }, $kinds);
-    $drawn = array_map(function ($part) {
-        return explode(':', $part)[0];
-    }, explode(',', $opened));
-
     $untouched = pg_form_opened_untouched($opened, $values, $kinds, $groups);
+    $drawn = explode(',', $opened);
+    $names = array_map(function ($part) {
+        return explode(':', $part)[0];
+    }, $drawn);
 
-    return array_values(array_filter(array_keys($now), function ($field) use ($untouched, $drawn) {
-        return in_array($field, $untouched, true) || !in_array($field, $drawn, true);
+    return array_values(array_filter(array_keys($now), function ($field) use ($now, $kinds, $untouched, $drawn, $names) {
+        return !in_array($field, $names, true)
+            || (in_array($field, $untouched, true) && !in_array(pg_form_opened_text($now, array($field => $kinds[$field])), $drawn, true));
     }));
 }
 
 /**
- * The posted form, with every field nobody changed as the form would post it
- * now, so its checks and its save run over the record as it is stored. Its
+ * The posted form, with every field of pg_form_opened_names() as the form
+ * would post it now, so its checks and its save run over the record as it is stored. Its
  * opened values follow, for a form drawn again after a refusal. Without them
  * it is returned as posted. Pure.
  *
@@ -261,7 +268,9 @@ function pg_form_opened_post(array $post, array $now, array $own = array(), arra
 {
     $opened = $post['opened_values'] ?? null;
 
-    foreach (pg_form_opened_names($opened, $post, $now, $own, $groups) as $field) {
+    $taken = pg_form_opened_names($opened, $post, $now, $own, $groups);
+
+    foreach ($taken as $field) {
         unset($post[$field]);
 
         if (!is_bool($now[$field])) {
@@ -271,8 +280,12 @@ function pg_form_opened_post(array $post, array $now, array $own = array(), arra
         }
     }
 
-    if (is_string($opened) && ($opened !== '')) {
-        $post['opened_values'] = pg_form_opened_text($now, pg_form_opened_field_kinds($now, $own));
+    // A field somebody typed in keeps the value it was drawn with, so one
+    // set back to that is untouched still.
+    if ($taken) {
+        $post['opened_values'] = implode(',', array_filter(explode(',', $opened), function ($part) use ($taken) {
+            return !in_array(explode(':', $part)[0], $taken, true);
+        })) . ',' . pg_form_opened_text($now, array_intersect_key(pg_form_opened_field_kinds($now, $own), array_flip($taken)));
     }
 
     return $post;

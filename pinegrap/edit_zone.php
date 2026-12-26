@@ -87,7 +87,7 @@ if (!$_POST || $errors) {
         ]) . '
 <main id="content" class="container-fluid">
     <form name="form" action="edit_zone.php" method="post"' . pg_record_form_attributes('shipping_zone', $id, (bool) $errors) . '>
-        ' . get_token_field() . pg_form_opened_fields($now, $money) . '
+        ' . get_token_field() . pg_form_opened_fields($now, $money, $_POST['opened_values'] ?? '') . '
         ' . pg_zone_form_layout(
             pg_zone_form_cards($values, $choices['countries'], $choices['states'], $errors, array('countries' => $choices['country_count'], 'states' => $choices['state_count'], 'products' => $usage[0], 'methods' => $usage[1], 'no_method' => pg_product_list_ships() && !db_value("SELECT " . pg_zone_served_sql() . " FROM zones WHERE zones.id = '" . $id . "'")), pg_country_states_zone_hint('shipping', (int) $id)),
             '

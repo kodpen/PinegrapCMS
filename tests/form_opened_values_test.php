@@ -126,6 +126,20 @@ function test_a_second_change_before_the_second_save_is_kept_too()
 	pg_assert_contains('value="' . $again['opened_values'] . '"', pg_form_opened_fields($third, $own, $again['opened_values']), 'the form carries on what the refused save left');
 	$saved = pg_form_opened_post($again, $third, $own);
 	pg_assert_same(array('Typed', '3,00', '3'), array($saved['name'], $saved['rate'], $saved['days']));
+
+	// The typed word taken back before the second save: the name is untouched again.
+	$saved = pg_form_opened_post(array('name' => 'A') + $again, array('name' => 'Renamed') + $third, $own);
+	pg_assert_same('Renamed', $saved['name']);
+}
+
+function test_the_editors_own_spelling_of_a_text_is_no_change()
+{
+	$stored = '<p>Tea &amp; café "now"</p><p>One<br>two</p>';
+	$digest = function ($html) { return pg_form_opened_digest($html, 'html'); };
+
+	pg_assert_same($digest($stored), $digest("<p>Tea&nbsp;&amp; caf&eacute; &quot;now&quot;</p>\r\n\r\n<p>One<br />\r\n\ttwo</p>\r\n"));
+	pg_assert_true($digest($stored) !== $digest(str_replace('two', 'two more', $stored)), 'one word more');
+	pg_assert_true($digest($stored) !== $digest(str_replace('<p>One', '<p class="lead">One', $stored)), 'another look');
 }
 
 function test_the_names_alone_with_groups_and_blank_numbers()
@@ -134,6 +148,8 @@ function test_the_names_alone_with_groups_and_blank_numbers()
 	$opened = pg_form_opened_text($now, pg_form_opened_field_kinds($now));
 	$groups = array(array('all_day', 'start', 'end'));
 
+	pg_assert_same(array(), pg_form_opened_names($opened, array('start' => '10:00', 'end' => '12:00', 'sort_order' => ''), $now, array(), $groups), 'the record did not change: what is posted is what is stored');
+	$now = array('all_day' => true, 'start' => '', 'end' => '', 'sort_order' => 5);
 	pg_assert_same(array('all_day', 'start', 'end', 'sort_order'), pg_form_opened_names($opened, array('start' => '10:00', 'end' => '12:00', 'sort_order' => ''), $now, array(), $groups), 'a blank number is 0');
 	pg_assert_same(array('sort_order'), pg_form_opened_names($opened, array('start' => '10:00', 'end' => '13:00', 'sort_order' => ''), $now, array(), $groups), 'one of a group changed: the group is written as posted');
 	pg_assert_same(array(), pg_form_opened_names(null, array(), $now), 'a form without the hidden field');

@@ -47,7 +47,8 @@ $now = array('name' => $row['name'], 'code' => $row['code'], 'country_id' => (in
 if ($_POST) {
     validate_token_field();
 
-    $values = pg_state_form_values(pg_form_opened_post($_POST, $now));
+    $_POST = pg_form_opened_post($_POST, $now);
+    $values = pg_state_form_values($_POST);
 
     if (($_POST['submit_delete'] ?? '') != 'Delete') {
         $errors = pg_state_form_required_errors($values);
@@ -102,7 +103,7 @@ if (!$_POST || $errors) {
         ]) . '
 <main id="content" class="container-fluid">
                 <form name="form" action="edit_state.php" method="post"' . pg_record_form_attributes('state', $id, $_POST && $errors) . '>
-                    ' . get_token_field() . pg_form_opened_fields($now) . '
+                    ' . get_token_field() . pg_form_opened_fields($now, array(), $_POST['opened_values'] ?? '') . '
                     <input type="hidden" name="id" value="' . $id . '">
                     ' . pg_state_form_layout(
                         pg_state_form_cards($values, $errors, $status_rows),

@@ -105,7 +105,7 @@ if (!$_POST || $errors) {
                     
                     ' . $overlap_box . '
                     <form name="form" action="edit_tax_zone.php" method="post"' . pg_record_form_attributes('tax_zone', $id, (bool) $errors) . '>
-                        ' . get_token_field() . pg_form_opened_fields($now, $ordered) . '
+                        ' . get_token_field() . pg_form_opened_fields($now, $ordered, $_POST['opened_values'] ?? '') . '
                         <input type="hidden" name="id" value="' . $id . '">
                         ' . pg_tax_zone_form_layout(
                             pg_tax_zone_form_cards($values, $choices['countries'], $choices['states'], $errors, $status_rows, pg_country_states_zone_hint('tax', (int) $id)),
