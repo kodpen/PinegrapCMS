@@ -171,7 +171,7 @@ function test_shop_owed_api_writes_are_all_known()
 
 	sort($sells);
 	pg_assert_same(array('cart_quotes.cancel', 'cart_quotes.create', 'cart_quotes.link', 'orders.create'), $sells);
-	pg_assert_true(count($ids) === 13, 'a new route is sorted here: ' . implode(', ', $ids));
+	pg_assert_true(count($ids) === 15, 'a new route is sorted here: ' . implode(', ', $ids));
 
 	foreach (array('/includes/api/bootstrap.php', '/includes/mcp/tools.php') as $file) {
 		pg_assert_contains('api_require_route($route);', pg_test_read_source(PG_FUNCTIONS_DIR . $file), $file);

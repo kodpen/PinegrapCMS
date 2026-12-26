@@ -1195,6 +1195,14 @@ function pg_privacy_erase_tables()
             'to_address' => '{token}',
             'message'    => '',
         )),
+        // The proofs of the order's lines keep their versions, states and
+        // days; what was written and the files, which may show the person's
+        // own words, go (_pg_privacy_erase_apply_order_item_proofs()).
+        'order_item_proofs' => array('find' => array('order_id' => 'order_ids'), 'action' => 'anonymise', 'fields' => array(
+            'note'        => '',
+            'answer_name' => '',
+            'answer_note' => '',
+        )),
         'comments' => array('find' => array('created_user_id' => 'user_ids'), 'action' => 'anonymise', 'fields' => array(
             'name'            => '',
             'created_user_id' => 0,
@@ -1616,6 +1624,7 @@ function pg_privacy_erase_labels()
         'erp_cash_transactions'        => lang('Receipts and payments'),
         'erp_cheques'                  => lang('Cheques and notes'),
         'erp_document_mails'           => lang('E-mails sent with accounting documents'),
+        'order_item_proofs'            => lang('Proofs of order lines'),
         'comments'                     => lang('Comments and reviews'),
         'prototype_comments'           => lang('Prototype comment answers'),
         'prototype_verdicts'           => lang('Prototype approvals'),
@@ -3025,7 +3034,9 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
  *                requests (the open ones that hold the erasure), links (see
  *                pg_privacy_erase_live_links()), erp_audit_left (the ERP
  *                audit trail lines that keep a shared address), names_left
- *                (pg_privacy_names_left()), scope (what it was read with)
+ *                (pg_privacy_names_left()), scope (what it was read with),
+ *                gifts (pg_privacy_gifts(); with refused in it nothing was
+ *                erased)
  */
 function pg_privacy_erase(array $input, array $operator, $apply = false, $let_through = 0)
 {
@@ -3102,6 +3113,11 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     $result['erp_audit_left'] = $trail['left'];
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_names_left.php');
     $result['names_left'] = pg_privacy_names_left($scope);
+    // Other people's orders that went to them; a tick that is none of these
+    // stops the erasure before anything is written.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_gift_recipients.php');
+    $result['gifts'] = pg_privacy_gifts($scope, $found, (array) ($input['gift_recipients'] ?? array()));
+    $apply = $apply && !$result['gifts']['refused'];
     $result['scope'] = $scope;
     $result['wtables'] = $scope['wtable_form_rows'];
     $result['threads'] = $scope['threads'];
@@ -3123,6 +3139,7 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     if (!$result['tables']) {
         $result['status'] = 'not_found';
     } elseif ($apply) {
+        pg_privacy_gift_write($result['gifts']['chosen'], true, lang('Deleted customer'));
         $result['tables'] = pg_privacy_erase_run($scope, true);
         _pg_privacy_erase_apply_webhook_queue('', array(), $scope, '');
         _pg_privacy_erase_unproven_requests($scope);
@@ -3133,7 +3150,7 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
         pg_consent_log_erasure($scope, $marks);
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/lone_box_people.php');
         pg_lone_box_forget($scope);
-        pg_audit('erase', 'person', 0, array(), pg_privacy_erase_audit_entry($scope, $result['tables'], $left, $marks, pg_privacy_names_left_entry($result['names_left'])), '');
+        pg_audit('erase', 'person', 0, array(), pg_privacy_erase_audit_entry($scope, $result['tables'], $left, $marks, pg_privacy_names_left_entry($result['names_left']) + pg_privacy_gift_entry($result['gifts'])), '');
     }
 
     return $result;
@@ -3862,6 +3879,18 @@ function _pg_privacy_erase_apply_shipment_labels($where, array $fields, array $s
 {
     pg_shipment_label_remove_files($where);
     _pg_privacy_erase_write('shipment_labels', $where, $fields, $name);
+}
+
+/**
+ * The files of an order's proofs are made for them alone, so they go with
+ * what was written on them; the versions stay with the order.
+ */
+function _pg_privacy_erase_apply_order_item_proofs($where, array $fields, array $scope, $name)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+
+    pg_order_proof_files_delete($where);
+    _pg_privacy_erase_write('order_item_proofs', $where, $fields, $name);
 }
 
 /**

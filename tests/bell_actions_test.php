@@ -60,7 +60,7 @@ function test_bell_actions_need_the_right()
 	pg_assert_contains("if (!\$task || ((string) \$task['status'] === 'done') || !ws_can_see_task(\$viewer, \$task) || !ws_task_set_status_check(\$viewer, \$task, 'done')['ok']) {\n                return null;", $act, 'done: a task the person may change');
 
 	// The reader's own row, which they may see.
-	pg_assert_contains("AND user_id = '\" . (int) \$user_id . \"'", $row_act);
+	pg_assert_contains('ws_inbox_row($inbox_id, $user_id)', $row_act, 'the person\'s own line alone (tests/bell_lines_ahead_test.php)');
 	pg_assert_contains('return ws_inbox_row_visible($viewer, $row) ? ws_bell_act($viewer, $row) : null;', $row_act);
 
 	$endpoint = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/notifications.php');

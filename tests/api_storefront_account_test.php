@@ -76,17 +76,18 @@ function _storefront_account_order()
 		'billing_address' => array('line_1' => 'Hauptstr. 1', 'line_2' => '', 'city' => 'Berlin', 'state' => '', 'zip' => '10115', 'country' => 'DE'),
 		'currency' => 'EUR',
 		'totals' => array('subtotal' => 2000, 'discount' => 0, 'tax' => 380, 'shipping' => 500, 'surcharge' => 0, 'gift_card_discount' => 0, 'installment_charges' => 0, 'total' => 2880, 'commission' => 'STAFF', 'cost' => 'STAFF'),
+		'tax_lines' => array(array('name' => 'GST', 'rate' => 5.0, 'amount' => 100), array('name' => 'QST', 'rate' => 9.975, 'amount' => 280)),
 		'payment' => array('method' => 'STAFF', 'transaction_id' => 'STAFF', 'paid_with' => 'Visa', 'provider' => 'STAFF', 'paid_at' => null, 'awaiting_payment' => false, 'to_record' => 'STAFF',
 			'shown' => 'Credit/Debit Card', 'card' => '************1111'),
 		'offer_code' => '', 'payment_installment' => 1, 'type' => 'STAFF', 'cancelled_at' => null, 'cancellation_reason' => '',
 		'refund_status' => 'STAFF', 'refunded_amount' => 0, 'tax_exempt' => 'STAFF', 'vat_id' => 'STAFF', 'vat_checked_at' => 'STAFF', 'vat_request_id' => 'STAFF',
 		'notes' => 'STAFF', 'commission' => 'STAFF', 'anything_added_later' => 'STAFF', 'booking' => 'STAFF',
 		'items' => array(array(
-			'id' => 11, 'product_id' => 41, 'name' => 'CGB-076', 'catalogue_name' => 'STAFF', 'ship_to_id' => 21, 'quantity' => 2, 'price' => 1000, 'tax' => 380, 'shipping' => 'STAFF', 'cost' => 'STAFF', 'access_from' => null,
+			'id' => 11, 'product_id' => 41, 'name' => 'CGB-076', 'catalogue_name' => 'STAFF', 'ship_to_id' => 21, 'quantity' => 2, 'price' => 1000, 'tax' => 380, 'tax_lines' => array(array('name' => 'GST', 'rate' => 5.0, 'amount' => 100), array('name' => 'QST', 'rate' => 9.975, 'amount' => 280)), 'shipping' => 'STAFF', 'cost' => 'STAFF', 'access_from' => null,
 			'answers' => array(array('unit' => 1, 'field_id' => 'STAFF', 'name' => 'engraving', 'label' => null, 'value' => 'Hi', 'file' => null)),
 			'components' => array(array('product_id' => 42, 'name' => 'STAFF', 'description' => 'Mug', 'quantity' => 1))
 		), array(
-			'id' => 12, 'product_id' => null, 'name' => 'GONE', 'catalogue_name' => 'STAFF', 'ship_to_id' => 22, 'quantity' => 1, 'price' => 0, 'tax' => 0, 'shipping' => 0, 'access_from' => null, 'answers' => array(), 'components' => array()
+			'id' => 12, 'product_id' => null, 'name' => 'GONE', 'catalogue_name' => 'STAFF', 'ship_to_id' => 22, 'quantity' => 1, 'price' => 0, 'tax' => 0, 'tax_lines' => array(), 'shipping' => 0, 'access_from' => null, 'answers' => array(), 'components' => array()
 		)),
 		'shipments' => array(
 			_storefront_account_shipment(21, true),

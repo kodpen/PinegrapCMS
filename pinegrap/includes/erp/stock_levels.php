@@ -225,8 +225,9 @@ function erp_stock_minimum_edit_columns()
 /**
  * Whether a product is low: on sale, with a minimum set and its count at or
  * under it. A product off sale is not bought again, so it is never low. The
- * one rule of the Minimum stock screen and the ERP API; erp_stock_low_sql()
- * is its SQL twin and changes with it.
+ * one rule of the Minimum stock screen and the ERP API, answered by the
+ * panel's own function (pg_product_stock_low()) without the shop's threshold;
+ * erp_stock_low_sql() is its SQL twin and changes with it.
  *
  * @param array $row inventory_quantity, min_quantity and enabled of a product
  *                   (a row without enabled counts as on sale)
@@ -234,11 +235,7 @@ function erp_stock_minimum_edit_columns()
  */
 function erp_stock_level_low($row)
 {
-    $quantity = (int) $row['inventory_quantity'];
-    $minimum = (int) $row['min_quantity'];
-    $on_sale = !isset($row['enabled']) || ((string) $row['enabled'] === '1');
-
-    return $on_sale && ($minimum > 0) && ($quantity <= $minimum);
+    return pg_product_stock_low($row, 0);
 }
 
 /**

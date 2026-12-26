@@ -48,6 +48,9 @@ define('PG_STOCK_NAME_LENGTH', 100);
 define('PG_STOCK_REF_LENGTH', 64);
 define('PG_STOCK_NOTE_LENGTH', 255);
 
+/** Seconds pg_stock_locations() answers from the rows it read before it reads them again. */
+define('PG_STOCK_LOCATIONS_KEEP_SECONDS', 1);
+
 /**
  * Whether the upgrade has created the stock location tables.
  *
@@ -176,7 +179,8 @@ function pg_stock_reason_lowers_closed($reason)
 
 /**
  * Whether the site keeps stock per location: at least one location exists.
- * Read once per request; pass true to read again after a location is added.
+ * Read once per request; pass true to read again after a location is added,
+ * the kept rows of pg_stock_locations() too.
  *
  * @param bool $reset
  * @return bool
@@ -187,6 +191,7 @@ function pg_stock_has_locations($reset = false)
 
     if ($reset) {
         $answer = null;
+        pg_stock_locations_forget();
     }
 
     if ($answer === null) {
@@ -474,22 +479,73 @@ function pg_stock_total_sql($product_id, $delta)
  * The locations, default first, then in their order. One closed to sale is
  * among them: pg_stock_location_sells() says where units may be sold from.
  *
+ * Screens ask once a line, so the rows are kept for the request, for
+ * PG_STOCK_LOCATIONS_KEEP_SECONDS at most: a job that runs for minutes goes
+ * on seeing what others change. Whatever writes a location drops them with
+ * pg_stock_locations_forget(). Quantities are never among them.
+ *
  * @param bool $enabled_only
+ * @param bool $fresh read them now, for a writer of stock
  * @return array rows with id, name, address, enabled, is_default,
  *               sort_order, closed_to_sale (0 before its column exists)
  */
-function pg_stock_locations($enabled_only = false)
+function pg_stock_locations($enabled_only = false, $fresh = false)
 {
     if (!pg_stock_ready()) {
         return array();
     }
 
-    return db_items(
-        "SELECT id, name, address, enabled, is_default, sort_order, "
-            . (pg_stock_closed_ready() ? 'closed_to_sale' : '0 AS closed_to_sale') . "
-        FROM stock_locations
-        " . ($enabled_only ? "WHERE enabled = '1'" : "") . "
-        ORDER BY is_default DESC, sort_order, id");
+    $kept = &pg_stock_locations_kept();
+    $age = $kept ? (microtime(true) - $kept['read_at']) : 0;
+
+    // A negative age is a clock that was set back.
+    if (!$kept || $fresh || ($age < 0) || ($age >= PG_STOCK_LOCATIONS_KEEP_SECONDS)) {
+        // Timed before the query: the rows age from its start.
+        $read_at = microtime(true);
+        $rows = db_items(
+            "SELECT id, name, address, enabled, is_default, sort_order, "
+                . (pg_stock_closed_ready() ? 'closed_to_sale' : '0 AS closed_to_sale') . "
+            FROM stock_locations
+            ORDER BY is_default DESC, sort_order, id");
+
+        // No rows may be a read that failed, so that answer is not kept.
+        $kept = $rows ? array('read_at' => $read_at, 'rows' => $rows) : null;
+    } else {
+        $rows = $kept['rows'];
+    }
+
+    if (!$enabled_only) {
+        return $rows;
+    }
+
+    return array_values(array_filter($rows, function ($row) {
+        return (int) $row['enabled'] === 1;
+    }));
+}
+
+/**
+ * Where pg_stock_locations() keeps its rows.
+ *
+ * @return array|null by reference: read_at, rows
+ */
+function &pg_stock_locations_kept()
+{
+    static $kept = null;
+
+    return $kept;
+}
+
+/**
+ * Drop the kept rows, so that the next pg_stock_locations() reads them.
+ * Called after every write of stock_locations, or after the commit or the
+ * rollback that ends it.
+ *
+ * @return void
+ */
+function pg_stock_locations_forget()
+{
+    $kept = &pg_stock_locations_kept();
+    $kept = null;
 }
 
 /**
@@ -754,7 +810,7 @@ function pg_stock_change($product_id, $location_id, $delta, $reason, $ref = '', 
         return $refuse('untracked');
     }
 
-    $locations = pg_stock_locations();
+    $locations = pg_stock_locations(false, true);
     $location_id = pg_stock_resolve_location($locations, $location_id);
 
     if (!$location_id) {
@@ -891,7 +947,7 @@ function pg_stock_set($product_id, $location_id, $quantity, $reason, $ref = '', 
         return pg_stock_change($product_id, 0, $quantity - $current, $reason, $ref, $options);
     }
 
-    $locations = pg_stock_locations();
+    $locations = pg_stock_locations(false, true);
     $resolved = pg_stock_resolve_location($locations, $location_id);
 
     // A product with no row yet gets its default row first, so the

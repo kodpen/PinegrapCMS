@@ -111,7 +111,9 @@ function test_counter_sale_order_history_lists_ask_the_buyer()
 	$designed = _csoh_function('includes/fn/widgets_account.php', '_pg_my_account_extras');
 	$classic = _csoh_source('get_my_account.php');
 
-	pg_assert_contains('WHERE " . pg_order_history_sql($viewer[\'id\']) . "', $designed, 'the designed My Account');
+	pg_assert_contains('$history_sql = pg_order_history_sql($viewer[\'id\']);', $designed, 'the designed My Account');
+	pg_assert_same(2, substr_count($designed, 'FROM orders'), 'the list and its count');
+	pg_assert_same(2, substr_count($designed, 'WHERE " . $history_sql'), 'by the one condition');
 	pg_assert_contains('pg_order_rights_orders_sql($user_id) . " AND (orders.status IN (\'complete\', \'exported\', \'cancelled\'))', _csoh_function('includes/fn/order_completion.php', 'pg_order_history_sql'), 'its condition');
 	pg_assert_contains('$own_orders_sql = pg_order_rights_orders_sql(USER_ID);', $classic, 'the classic page');
 	pg_assert_same(2, substr_count($classic, '" . $own_orders_sql . "'), 'its placed and its cancelled orders');

@@ -59,6 +59,7 @@
 - api-connected-accounts-own-endpoints.md: Connect providers whose authorize page or token address is not OAuth's: the authorize_builder and token_request hooks of a provider file, and auth_denied
 - api-connected-accounts-pasted.md: Connected accounts made from a pasted refresh token ('connect_by' => 'refresh_token', Amazon): the form in the provider's drawer, pg_connect_paste(), paste_identity, what the redirect path refuses
 - api-connected-accounts-redirect-issuer.md: Connected accounts and the redirect's iss parameter (RFC 9207): the issuers and iss_required keys of a provider, the activity log line of a refused issuer, which providers name themselves
+- api-connected-accounts-renewal-refused.md: Connected accounts, "Renewal refused" (TikTok Shop, #19426): a refusal with the provider's own number once the access token's time is over; the row stays active, how it is kept, shown and cleared [decision: here]
 - api-connected-accounts-renewal.md: Connected accounts: renewal only under the connection's lock (a waiter that timed out gets busy), a refused application shown without reauth, Google not revoked while another row holds the account
 - api-connected-accounts-stopped.md: Who is told that a connected account stopped (reauth, connect it again): the operations alert connection_stopped, a person's own bell row, which other warnings stay silent [decision: here]
 - api-connected-accounts-usage.md: Connected accounts at work: mail through Gmail or Microsoft 365, cloud backups to Drive, OneDrive or Dropbox, a Connect button inside a settings form, response headers, what api_http_request() refuses
@@ -312,6 +313,7 @@
 - github-link-disabled-maker.md: A GitHub repository link whose maker's account is disabled writes nothing in the channel: the delivery answers 500, the card says to link the repository again, enabling the account brings it back
 - google-analytics-card.md: GA4 dashboard card (widget 32, #3275): purpose google_analytics, property pick on its Connections page, batchRunReports cached by an hourly job, state in a sealed service entry [decision: decisions-made-product-5.md]
 - google-analytics-hunt.md: Google Analytics bug hunt (PR #16928): receipt purchase currency, a disconnected account, retry after a failed reading, tag ID case; what read clean
+- http-failure-words.md: How a call to an outside address that got no answer is said (api_http_failure_text(), #21089): time-out, no connection, unknown name, certificate; where it is used and where curl's text stays
 - mail-account-token-hosts.md: A connected Google or Microsoft account's mail token goes only to its provider's own IMAP and SMTP hosts: fixed lists, the save's refusal, a stored box that stops, the filtered select [decision: here]
 - mail-one-account-hunt.md: Bug hunt of the one Google or Microsoft mail account (mail_accounts.php): a box refuses an account of another provider; what read clean
 - mail-one-account.md: One Google or Microsoft account sends the site's e-mail and reads mailboxes (EM4): "Connected for a mailbox", Allow reading mail, Disconnect naming both uses [decision: here]

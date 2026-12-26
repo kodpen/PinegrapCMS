@@ -43,6 +43,7 @@ require_once(dirname(__FILE__) . '/includes/api/app_agent_view.php');
 require_once(dirname(__FILE__) . '/includes/api/app_mail_send_view.php');
 require_once(dirname(__FILE__) . '/includes/api/scopes.php');
 require_once(dirname(__FILE__) . '/includes/api/schema.php');
+require_once(dirname(__FILE__) . '/includes/api/outbound/http.php');
 require_once(dirname(__FILE__) . '/includes/api/outbound/webhooks.php');
 require_once(dirname(__FILE__) . '/includes/api/resources/webhooks.php');
 require_once(dirname(__FILE__) . '/includes/fn/automation_contract.php');
@@ -1324,8 +1325,9 @@ if (is_array($hooks) && !empty($hooks)) {
 
 					if (!isset($queue_state[$key])) { continue; }
 
+					// Kept as curl or the receiver's status said it.
 					$queue_state[$key]['error'] = ($row['last_error'] !== '')
-						? $row['last_error']
+						? lang(array('string' => 'Last try: {var:1}', 'vars' => api_http_failure_text(array('error' => $row['last_error']), true)))
 						: (((int)$row['last_status_code'] > 0) ? 'HTTP ' . (int)$row['last_status_code'] : '');
 
 				}

@@ -119,6 +119,8 @@ function db($sql) { return pg_rows_query($sql); }
 function db_items($sql, $key = '') { $rows = pg_rows_query($sql)->fetchAll(PDO::FETCH_ASSOC); return ($key === '') ? $rows : array_column($rows, null, $key); }
 function db_item($sql) { return db_items($sql)[0] ?? null; }
 function db_value($sql) { $row = pg_rows_query($sql)->fetch(PDO::FETCH_NUM); return $row ? $row[0] : null; }
+function db_page_value($sql) { return db_value($sql); }
+function db_page_items($sql) { return db_items($sql); }
 function db_values($sql) { return pg_rows_query($sql)->fetchAll(PDO::FETCH_COLUMN); }
 function pg_schema_has($table, $column = '') { return in_array($table . '.' . $column, array('form_fields.collection_kind', 'form_fields.reference_page_id', 'custom_form_pages.collection', 'config_text.'), true); }
 

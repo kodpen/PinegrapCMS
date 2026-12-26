@@ -1977,37 +1977,75 @@ function ws_threads_for($viewer)
     }
 
     $me = (int) $viewer['id'];
-    $out = array();
-
-    foreach ((array) db_items("SELECT c.id, c.name, c.last_message_at, m.last_read_id, t.parent_channel_id, t.message_id, p.name AS parent_name, p.kind AS parent_kind
+    $rows = (array) db_items("SELECT c.id, c.name, c.last_message_at, m.last_read_id, t.parent_channel_id, t.message_id, p.name AS parent_name, p.kind AS parent_kind
         FROM ws_channel_members m
         INNER JOIN ws_channels c ON c.id = m.channel_id AND c.kind = 'thread' AND c.archived_at = 0
         INNER JOIN ws_threads t ON t.channel_id = c.id AND t.closed_at = 0
         INNER JOIN ws_channels p ON p.id = t.parent_channel_id AND p.archived_at = 0
         WHERE m.user_id = '" . $me . "'
         ORDER BY c.last_message_at DESC, c.id DESC
-        LIMIT 50") as $row) {
+        LIMIT 50");
 
-        // A discussion of a channel the person no longer reads waits until
-        // they read it again.
-        if (!ws_can_read_channel($viewer, ws_channel((int) $row['parent_channel_id']))) {
-            continue;
-        }
+    // The channels the discussions are about and the person's membership of
+    // them are read together, before each is asked for.
+    $parents = ws_channels_by_ids(array_column($rows, 'parent_channel_id'));
+    ws_channels_can_read_ahead($viewer, $parents);
 
+    // A discussion of a channel the person no longer reads waits until they
+    // read it again.
+    $rows = array_values(array_filter($rows, function ($row) use ($viewer, $parents) {
+        return ws_can_read_channel($viewer, $parents[(int) $row['parent_channel_id']] ?? null);
+    }));
+
+    $unread = ws_threads_unread($me, array_column($rows, 'last_read_id', 'id'));
+    $out = array();
+
+    foreach ($rows as $row) {
         $out[] = array(
             'id'         => (int) $row['id'],
             'title'      => (string) $row['name'],
             'channel_id' => (int) $row['parent_channel_id'],
             'channel'    => (string) $row['parent_name'],
             'message_id' => (int) $row['message_id'],
-            'unread'     => (int) db_value("SELECT COUNT(*) FROM ws_messages
-                WHERE channel_id = '" . (int) $row['id'] . "' AND id > '" . (int) $row['last_read_id'] . "' AND deleted_at = 0
-                AND sender_kind <> 'system' AND NOT (sender_kind = 'user' AND sender_id = '" . $me . "')" . ws_file_group_counted_sql() . ws_unread_hidden_sql($me)),
+            'unread'     => $unread[(int) $row['id']] ?? 0,
             'last_message_at' => (int) $row['last_message_at'],
         );
     }
 
     return $out;
+}
+
+/**
+ * How many messages of each discussion a person has not read, in one
+ * statement however many are asked: a count for each discussion, joined with
+ * UNION ALL, so that each walks idx_channel from the person's own place. One
+ * grouped count over all of them leaves that index for the whole table when
+ * a single discussion holds very many unread messages.
+ *
+ * @param int            $user_id
+ * @param array<int,int> $last_read discussion id => the person's last_read_id
+ * @return array<int,int> discussion id => unread
+ */
+function ws_threads_unread($user_id, $last_read)
+{
+    $user_id = (int) $user_id;
+    $where = "deleted_at = 0 AND sender_kind <> 'system' AND NOT (sender_kind = 'user' AND sender_id = '" . $user_id . "')"
+        // A group of files counts once, by its head.
+        . ws_file_group_counted_sql()
+        // A message deleted for oneself is no longer there to read.
+        . ws_unread_hidden_sql($user_id);
+    $counts = array();
+
+    foreach ((array) $last_read as $channel_id => $read_id) {
+        $counts[] = "SELECT " . (int) $channel_id . " AS channel_id, COUNT(*) AS unread FROM ws_messages
+            WHERE channel_id = '" . (int) $channel_id . "' AND id > '" . (int) $read_id . "' AND " . $where;
+    }
+
+    if (!$counts) {
+        return array();
+    }
+
+    return array_map('intval', array_column((array) db_items(implode("\nUNION ALL\n", $counts)), 'unread', 'channel_id'));
 }
 
 /**
@@ -2076,14 +2114,16 @@ function ws_thread_copy_sync($message_id)
     }
 
     $now = time();
+    $unattended = ((string) ($message['asked_place'] ?? '') === WS_MESSAGE_UNATTENDED);
 
     db("INSERT INTO ws_messages (channel_id, parent_id, sender_kind, sender_id, kind, body, task_id, file_id, file_name,
-            marked_by, marked_at, created_at" . ($locked ? ', locked' : '') . ")
+            marked_by, marked_at, created_at" . ($locked ? ', locked' : '') . ($unattended ? ', asked_place' : '') . ")
         VALUES ('" . (int) $parent['id'] . "', 0, '" . e($message['sender_kind']) . "', '" . (int) $message['sender_id'] . "',
             '" . e($message['kind']) . "', '" . e($message['body']) . "', '" . (int) $message['task_id'] . "',
             '" . (int) $message['file_id'] . "', '" . e($message['file_name']) . "',
             '" . (int) $message['marked_by'] . "', '" . (int) $message['marked_at'] . "', '" . $now . "'"
-            . ($locked ? ", '" . (int) ($message['locked'] ?? 0) . "'" : '') . ")");
+            . ($locked ? ", '" . (int) ($message['locked'] ?? 0) . "'" : '')
+            . ($unattended ? ", '" . WS_MESSAGE_UNATTENDED . "'" : '') . ")");
 
     $copy_id = (int) mysqli_insert_id(db::$con);
 

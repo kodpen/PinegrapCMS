@@ -293,6 +293,7 @@
 - install-existing-site-warning.md: The installer on a database that holds a Pinegrap site warns above the first step, not on the run that applies owed last steps (#12655); first card "Language" [decision: decisions-made-product-327.md]
 - install-five-steps.md: The installer in five steps (#12678): Language with a new site or a backup, Database, Administrator, Design, Summary; a backup skips Design; no starter folder shown [decision: decisions-made-product-151.md]
 - install-language-date-format.md: A new site's date order and clock by its language (pg_software_language_catalog(), CLDR); an English site's date order by its country (month_first in countries.php) [decision: decisions-made-product-295.md]
+- install-load-failure.md: The installer when loading the starter site or a backup fails (no CREATE right, full disk): the form returns with the server's reason and statement; the site log line never ends the request
 - install-memory-limit.md: The installer under the default memory_limit of 128 MB: the index of the templates the Design step reads (index.json), who builds it, the measured peaks, the test that warns early
 - install-new-path-hunt.md: Bug hunt of the installer's new path (2026-12-11): the URL scheme a baseline site lacked, what was installed through the screen and read clean, what was left for a decision
 - install-new-site-hunt.md: Bug hunt of installing a new site from the baseline (2026-12-12): what was fixed, what read clean, what was left as an issue
@@ -509,9 +510,12 @@
 - page-cache-gate.md: Anonymous page cache gate (PR #1382): PAGE_CACHE_TTL, which page answers a CDN or proxy may keep, the pg_nc marker, bypass reasons, the header callback slot
 - page-cache-hunt.md: Bug hunt of the anonymous page cache (2026-12-19, #16675): the writers that left stored pages old, the disk floor, what read clean and what was left open
 - page-cache-invalidation.md: Which writes make every page the file cache keeps old (PR #1402): the generation number, the request, panel, MCP and announce rules, what waits for the TTL
+- page-cache-overview.md: Start here for the anonymous page cache (PAGE_CACHE_TTL, X-Pinegrap-Cache, data/cache/page): which file answers what - gate, copies, addresses, invalidation, feeds, proxies, starter sites
 - page-cache-own-address.md: Page cache, one copy per page: /About, /ABOUT and /about/ open the page but only its own address (stored name spelling) stores the copy; item pages keep one per item [decision: here]
 - page-cache-proxy-rules.md: Cache rules for a CDN or reverse proxy in front of Pinegrap (Cloudflare, nginx, Varnish) that follow the page cache gate: what to pass, what to keep, and what a hit skips
 - page-cache-record-address.md: Page cache on a news site (#19354 A, B): a session with only an unsent form's CAPTCHA stays anonymous; a public record's own address (?r= alone, or its name) is kept, by our file cache only
+- page-cache-starter-figures.md: Page cache figures per shipped template (2026-12-25): pages kept of the sitemap's addresses and what keeps the others out (site form, cart button, event address or calendar), and how to measure again
+- page-cache-starter-sites.md: Page cache on the shipped starter sites (#19354): how many public pages each template keeps, the forms that keep the others out, proven by taking them away; a look at a calendar and the visit [decision: here]
 - page-file-cache.md: Pinegrap's own page cache on disk (PR #1402): router serving, the key, when a page is stored, stale copies, the sweep, what a hit skips
 - page-number-in-request.md: A script given a page's number names the page only to a visitor who may open it, else one "not found" (404): pg_page_for_visitor(), which root scripts ask it, which read a number otherwise [decision: here]
 - page-rename-follow.md: What takes a renamed page's new name (pg_page_rename_follow()): widget settings by page name, promoted search results, Cookie Policy Address, Canonical Address; what does not
@@ -563,7 +567,7 @@
 - release-signature-slh-dsa-verifier.md: pg_slh_dsa_verify() and twin da_slh_dsa_verify(): SLH-DSA-SHA2-192s (FIPS 205) in plain PHP, raw or PEM key, NIST vectors; verifies line 2 of every release signature file
 - renamed-records-hunt.md: Bug hunt (2026-12-23) of a page, product, category, file, form, offer code or contact group renamed: what was fixed, read clean, left [decision: here]
 - request-memory-limit.md: What an ordinary request takes under the default memory_limit of 128 MB without OPcache, the one function that raises it, the words read from an index, the tests that warn early [decision: decisions-made-product-370.md]
-- restore-files-placement.md: The install-screen restore replaces data/files and data/layouts only when the disk holds the backup's files, and names files it could not write (pg_restore_place_folder())
+- restore-files-placement.md: The install-screen restore replaces data/files and data/layouts only when the disk holds the backup's files, and names files it could not write (pg_restore_place_folder()) [decision: decisions-made-product-386.md]
 - restore-keeps-site-state.md: A restore keeps the backup's e-mail addresses and row times and the site's encryption key; a new site's run state is written only for a starter folder or the baseline [decision: decisions-made-product-289.md]
 - restore-newer-version-refused.md: The install-screen restore refuses a backup taken with a newer software version, after loading and before the swap, so the site is never changed (pg_restore_version_newer())
 - return-address-send-to.md: send_to of the Sign in, Forgot password, Sign up and Log out links: one return address, never a nested one (pg_visitor_return_url()); the 301 of old nested addresses of membership pages [decision: here]
@@ -691,7 +695,7 @@
 - update-channel-stable-beta.md: Update channel (stable/beta): config key, pg_update_channel() for every caller, a beta site also follows stable, download_assistant stays stable, switching, version format. [decision: decisions-made-product-119.md]
 - update-check-errors.md: How the software update check reports a failed answer (HTTP status, cURL, invalid), the checks-off state, its single Site Log line, and the one "update available" bell row.
 - update-member-post-kept.md: A signed-in member's cart, checkout or site form sent between an update's files and its database steps: kept in the session with a 503 notice, never stored; payment returns go on (PR #18391)
-- update-package-extraction.md: How update packages must be downloaded and extracted (pg_extract_archive, pg_looks_like_zip) so a partial install is never reported as success.
+- update-package-extraction.md: How update packages must be downloaded and extracted (pg_extract_archive, pg_looks_like_zip) so a partial install is never reported as success. [decision: decisions-made-product-385.md, decisions-made-product-386.md]
 - update-replace-resumable.md: The replace step of an update, Repair and the rollback in 20 s calls: phases, signed state, who may go on, the claim between calls, a cut call, what a given-up run leaves
 - update-replace-window.md: How an update, Repair or rollback writes its files without a cut or missing file (staged, changed files renamed in, entry points last); the old window and its fatals [decision: here]
 - update-rollback-installer.md: Rolling back to a pre-update archive from the installer when the upgrade after an update failed and every panel screen goes to install/index.php (#12631) [decision: here]
@@ -711,7 +715,7 @@
 - vendor-api-update-download.md: Download, backup and replace of a signed update (PR #3632): pg_vendor_update_steps(), fetch order, package file, refusals, security log, manifest shape [decision: decisions-made-product-45.md]
 - vendor-api-update-file-unavailable.md: Update download: a manifest, signature or package the server did not give (not 200, empty) is told as not downloaded with its HTTP status, apart from signature_invalid and download_refused (#13076)
 - vendor-api-update-two-signatures.md: Updates verify two signatures (P-384, SLH-DSA-SHA2-192s) from one two-line file; without openssl_verify() the second alone, with a System Status warning [decision: here]
-- vendor-api-update.md: The Kodpen API's release check (GET /releases/latest, PR #3282): how an answer is read, what it offers, the pin the later steps read, flag and notification, screen texts [decision: decisions-made-product-5.md]
+- vendor-api-update.md: The Kodpen API's release check (GET /releases/latest, PR #3282): how an answer is read, what it offers, the pin the later steps read, flag and notification, screen texts [decision: decisions-made-product-386.md, decisions-made-product-5.md]
 - video-frame-facts.md: A video's frame and facts (length, size, codecs) by the host's ffmpeg (#14731): ?w=&f=webp on an MP4 or WebM in Files, data/cache/img, 404 without ffmpeg [decision: here]
 - video-frame-hunt.md: Bug hunt of the video frame (2026-12-11, #15049): frames lost to busy encode slots, a portrait tile's length pill, the picker's pill without a lock; what read clean on screen and in code
 - video-frame-lists.md: A video's frame, play mark and length in the File Manager, the picker (Workspace paperclip too) and the Artifact Canvas's video list (#14733); where the length comes from, the fallback icon

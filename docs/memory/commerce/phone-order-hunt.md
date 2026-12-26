@@ -22,7 +22,7 @@ module: privacy, session_install
 
 ## What was left?
 - Contract and pre-information accepted by staff are kept as the buyer's acceptance with the clerk's IP and browser: issue #20751.
-- A cart left by staff gets the abandoned-cart e-mail: the customer for a cart of a "log in as" session, the clerk for a test cart of their own. The ad conversion row of such an order takes the ids of the clerk's browser: issue #20752.
+- A cart staff leave and its ad conversion row: mended, `staff-filled-cart.md`. The clerk is still reminded of a test cart of their own.
 - An order typed without "Log in as User" is the clerk's own: with "Update my contact info" ticked it renames the clerk's contact.
 
 ## What is missing for telephone orders?

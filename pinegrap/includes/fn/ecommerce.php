@@ -3375,42 +3375,201 @@ function pg_marketplace_products_changed($product_ids)
 
 
 /**
- * The low-stock line this site runs, 0 when it runs none.
+ * The shop's low-stock threshold, 0 when it has none: how many units left
+ * make a product low that has no minimum of its own, and what the cart's
+ * "Last N left" goes by for every product.
  *
- * ECOMMERCE_LOW_STOCK_THRESHOLD is set by hand in data/config.php and has no
- * settings screen; the cart widget's warning reads the same constant.
+ * ECOMMERCE_LOW_STOCK_THRESHOLD in data/config.php wins where it is set; else
+ * the box in Site Settings (config_text ecommerce_low_stock_threshold).
  *
  * @return int
  */
 function pg_product_stock_threshold()
 {
-    return (defined('ECOMMERCE_LOW_STOCK_THRESHOLD') && ((int) ECOMMERCE_LOW_STOCK_THRESHOLD > 0))
-        ? (int) ECOMMERCE_LOW_STOCK_THRESHOLD
-        : 0;
+    $fixed = pg_product_stock_threshold_fixed() ? ECOMMERCE_LOW_STOCK_THRESHOLD : null;
+
+    return pg_product_stock_threshold_pick($fixed, (($fixed === null) && function_exists('pg_config_text')) ? pg_config_text('ecommerce_low_stock_threshold') : '');
 }
 
 
 /**
- * The condition of a product running low under a threshold, or '' for no
- * threshold: what the dashboard's "Running low" counts and the products
- * list's "Running low" view shows. Products on backorder never run out, and
- * ones that do not track stock have no level to run low on; a product at 0
- * is out of stock, not low. A product off sale is left out, as the low-stock
- * bell leaves it out. Pure.
+ * Whether data/config.php sets the threshold, so that the box in Site
+ * Settings only shows it.
  *
- * @param int $threshold the low-stock line, pg_product_stock_threshold()
- * @return string SQL over products, or ''
+ * @return bool
  */
-function pg_product_low_stock_where($threshold)
+function pg_product_stock_threshold_fixed()
 {
-    $threshold = (int) $threshold;
+    return defined('ECOMMERCE_LOW_STOCK_THRESHOLD');
+}
 
-    if ($threshold <= 0) {
-        return '';
+
+/**
+ * The threshold out of the two places it can be set in. Pure.
+ *
+ * @param mixed  $fixed  config.php's value, null where it sets none
+ * @param string $stored the box's value, '' for none
+ * @return int
+ */
+function pg_product_stock_threshold_pick($fixed, $stored)
+{
+    return max(0, (int) (($fixed === null) ? $stored : $fixed));
+}
+
+
+/**
+ * Whether a product's own minimum (erp_stock_minimums) counts: only while the
+ * ERP is on, and once its table is there.
+ *
+ * @return bool
+ */
+function pg_product_stock_minimums_on()
+{
+    return defined('ERP_ENABLED') && ERP_ENABLED && pg_schema_has('erp_stock_minimums');
+}
+
+
+/**
+ * Whether any product has a minimum that counts, asked once a request: a shop
+ * without one keeps the plain condition of its threshold.
+ *
+ * @return bool
+ */
+function pg_product_stock_minimums_used()
+{
+    static $used = null;
+
+    if ($used === null) {
+        $used = pg_product_stock_minimums_on() && (db_value("SELECT product_id FROM erp_stock_minimums WHERE min_quantity > 0 LIMIT 1") != '');
     }
 
-    return "(products.enabled = '1' AND products.inventory = '1' AND products.backorder != '1'"
-        . " AND products.inventory_quantity BETWEEN 1 AND " . $threshold . ')';
+    return $used;
+}
+
+
+/**
+ * A product's own minimum as a column of a query over products, 0 for none.
+ *
+ * @param bool|null $on null asks pg_product_stock_minimums_on()
+ * @return string
+ */
+function pg_product_stock_minimum_sql($on = null)
+{
+    if (!(($on === null) ? pg_product_stock_minimums_on() : $on)) {
+        return '0';
+    }
+
+    return "COALESCE((SELECT own_minimum.min_quantity FROM erp_stock_minimums AS own_minimum WHERE own_minimum.product_id = products.id), 0)";
+}
+
+
+/**
+ * Whether a product is low in stock: the one answer of the panel and of the
+ * ERP's Low badge. On sale and tracked, a product with a minimum of its own is
+ * low at or under it, whatever the threshold says; one without a minimum is
+ * low from the shop's threshold down to one unit, unless it is sold on
+ * backorder. pg_product_low_stock_where() is its SQL twin and changes with
+ * it. What a shopper reads goes by the threshold alone, not by this. Pure.
+ *
+ * @param array $product   inventory_quantity; min_quantity (0 or absent for
+ *                         none), backorder, and enabled and inventory, which
+ *                         count as on when absent
+ * @param int   $threshold pg_product_stock_threshold(), 0 for none
+ * @return bool
+ */
+function pg_product_stock_low($product, $threshold)
+{
+    if (((string) ($product['enabled'] ?? '1') !== '1') || ((string) ($product['inventory'] ?? '1') !== '1')) {
+        return false;
+    }
+
+    $quantity = (int) $product['inventory_quantity'];
+    $minimum = (int) ($product['min_quantity'] ?? 0);
+
+    if ($minimum > 0) {
+        return $quantity <= $minimum;
+    }
+
+    return ((string) ($product['backorder'] ?? '0') !== '1') && ($quantity >= 1) && ($quantity <= (int) $threshold);
+}
+
+
+/**
+ * pg_product_stock_low() as a condition over products, or '' when neither a
+ * threshold nor a minimum is in use. Pure.
+ *
+ * @param int  $threshold pg_product_stock_threshold(), 0 for none
+ * @param bool $minimums  pg_product_stock_minimums_used()
+ * @return string SQL over products, or ''
+ */
+function pg_product_low_stock_where($threshold, $minimums = false)
+{
+    $threshold = (int) $threshold;
+    $base = "products.enabled = '1' AND products.inventory = '1'";
+    $under = ($threshold > 0) ? "products.backorder != '1' AND products.inventory_quantity BETWEEN 1 AND " . $threshold : '';
+
+    if (!$minimums) {
+        return ($under !== '') ? '(' . $base . ' AND ' . $under . ')' : '';
+    }
+
+    $own = "EXISTS (SELECT 1 FROM erp_stock_minimums AS low_minimum WHERE low_minimum.product_id = products.id"
+        . " AND low_minimum.min_quantity > 0 AND low_minimum.min_quantity >= products.inventory_quantity)";
+
+    if ($under === '') {
+        return '(' . $base . ' AND ' . $own . ')';
+    }
+
+    return '(' . $base . ' AND (' . $own . ' OR (' . $under
+        . " AND NOT EXISTS (SELECT 1 FROM erp_stock_minimums AS any_minimum WHERE any_minimum.product_id = products.id AND any_minimum.min_quantity > 0))))";
+}
+
+
+/**
+ * This site's condition of a product low in stock, or '' when nothing can
+ * be: what the dashboards count and the products list's "Running low" shows.
+ *
+ * @return string SQL over products, or ''
+ */
+function pg_product_low_stock_site_where()
+{
+    return pg_product_low_stock_where(pg_product_stock_threshold(), pg_product_stock_minimums_used());
+}
+
+
+/**
+ * The line a stock write is held against for stock.low: the product's own
+ * minimum, else the shop's threshold; 0 for none. A product off sale is never
+ * low by its minimum. Pure.
+ *
+ * @param int  $minimum   the product's own minimum, 0 for none
+ * @param int  $threshold pg_product_stock_threshold(), 0 for none
+ * @param bool $on_sale   products.enabled
+ * @return int
+ */
+function pg_product_stock_low_line($minimum, $threshold, $on_sale = true)
+{
+    if ((int) $minimum > 0) {
+        return $on_sale ? (int) $minimum : 0;
+    }
+
+    return max(0, (int) $threshold);
+}
+
+
+/**
+ * pg_product_stock_low_line() of a stored product, for a writer that has not
+ * read its minimum. Reads nothing while no minimum counts.
+ *
+ * @param int $product_id
+ * @return int
+ */
+function pg_product_stock_low_line_of($product_id)
+{
+    $row = pg_product_stock_minimums_on()
+        ? db_item("SELECT enabled, " . pg_product_stock_minimum_sql(true) . " AS min_quantity FROM products WHERE id = '" . (int) $product_id . "' LIMIT 1")
+        : null;
+
+    return pg_product_stock_low_line($row ? $row['min_quantity'] : 0, pg_product_stock_threshold(), $row ? ((string) $row['enabled'] === '1') : true);
 }
 
 
@@ -3459,7 +3618,7 @@ function pg_product_stock_low_crossed($threshold, $before, $after)
  * @param bool     $tracked    products.inventory after the write
  * @param int|null $before     stock before the write; null when it was not tracked
  * @param int      $after      stock left after the write
- * @param int      $threshold  the low-stock line, 0 for none (pg_product_stock_threshold())
+ * @param int      $threshold  the low-stock line, 0 for none (pg_product_stock_low_line())
  * @param string   $source     the writer: checkout, local_sale, panel, barcode, bulk_edit
  * @param array|null $location id, name, quantity (left there) when the site keeps
  *                             stock per location; adds location_id, location_name
@@ -3624,7 +3783,7 @@ function pg_product_stock_changed($product_id, $before, $after, $source, $locati
         }
     }
 
-    $row = db_item("SELECT name, inventory, inventory_quantity FROM products WHERE id = '" . $product_id . "' LIMIT 1");
+    $row = db_item("SELECT name, enabled, inventory, inventory_quantity, " . pg_product_stock_minimum_sql() . " AS min_quantity FROM products WHERE id = '" . $product_id . "' LIMIT 1");
 
     if (!$row) {
         return null;
@@ -3640,7 +3799,7 @@ function pg_product_stock_changed($product_id, $before, $after, $source, $locati
         ((string) $row['inventory'] === '1'),
         ($before === null) ? null : (int) $before,
         $after,
-        pg_product_stock_threshold(),
+        pg_product_stock_low_line($row['min_quantity'], pg_product_stock_threshold(), (string) $row['enabled'] === '1'),
         $source,
         $location);
 
@@ -10585,7 +10744,9 @@ function add_pending_offers($liveform, $redirect = true)
         }
     }
 }
-function initialize_order()
+// $view: a page that only shows the cart brings its owner up to date; it changes
+// nothing in it.
+function initialize_order($view = false)
 {
     // A visit without a cart goes on with the one the visitor left.
     pg_cart_saved_before_write();
@@ -10706,6 +10867,10 @@ function initialize_order()
         }
     }
     pg_cart_saved_after_write();
+
+    if (!$view) {
+        pg_cart_staff_unreminded((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+    }
 }
 // $read: the groups and products of several groups read together
 // (_pg_sw_search_groups_read()), so that a list asks once for all of its groups;
@@ -11265,6 +11430,50 @@ function get_discounted_product_prices($for_member = true, &$offer_ends = null)
     }
     return $discounted_product_prices;
 }
+
+/**
+ * get_discounted_product_prices() for the parts of a drawn page (the product,
+ * the products beside it, its structured data), worked out once a page
+ * (pg_page_read()). A visitor with no account, no cart and no offer code sees
+ * the prices everybody gets, so one answer serves the page and its structured
+ * data.
+ *
+ * @param bool       $for_member false: the prices everybody gets
+ * @param array|null $offer_ends filled with product id => end date (Y-m-d)
+ * @return array product id => minor units
+ */
+function pg_page_offer_prices($for_member = true, &$offer_ends = null)
+{
+    $visitor = array(
+        defined('USER_ID') ? (int) USER_ID : 0,
+        (string) ($_SESSION['ecommerce']['order_id'] ?? ''),
+        (string) ($_SESSION['ecommerce']['special_offer_code'] ?? ''),
+    );
+    $everybody = !$for_member || ($visitor === array(0, '', ''));
+
+    // The tables the prices come from, for pg_page_read().
+    $answer = pg_page_read(
+        'offers offer_actions offers_offer_actions_xref offer_rules offer_rules_products_xref offer_conditions key_codes'
+            . ' products product_groups products_groups_xref orders order_items ship_tos user contacts_contact_groups_xref'
+            . ' erp_accounts erp_account_prices currencies ' . ($everybody ? 'everybody' : json_encode($visitor)),
+        function () use ($everybody) {
+            $ends = array();
+            $prices = get_discounted_product_prices(!$everybody, $ends);
+
+            return array(is_array($prices) ? $prices : array(), (array) $ends);
+        }
+    );
+
+    // The visitor's own offers in a market are the same rows then.
+    if ($for_member && $everybody) {
+        pg_market_visitor_offers(true, pg_market_visitor_offers(false));
+    }
+
+    $offer_ends = $answer[1];
+
+    return $answer[0];
+}
+
 // ── Money and number display ────────────────────────────────────────────
 //
 // One rule for every figure a person reads, the one the ERP uses too
@@ -14070,6 +14279,7 @@ function duplicate_product($id)
 
                 '" . escape($submit_form_field['value']) . "')");
     }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_kinds_write.php');
     // Get product attributes in order to duplicate them.
     $attributes = db_items("SELECT
 
@@ -14077,7 +14287,7 @@ function duplicate_product($id)
 
             option_id,
 
-            sort_order
+            sort_order" . (pg_product_attribute_kinds_ready() ? ", image_name" : "") . "
 
         FROM products_attributes_xref
 
@@ -14102,6 +14312,8 @@ function duplicate_product($id)
                 '" . $attribute['option_id'] . "',
 
                 '" . $attribute['sort_order'] . "')");
+
+        pg_product_option_picture_copy($new_product_id, $attribute);
     }
 
     // Get product groups in order to duplicate them.
@@ -16556,7 +16768,7 @@ function iyzipay_cancel_payment($options, $payment_id, $conversation_id, $reason
     $reason = (string) $reason;
 
     if ($payment_id === '') {
-        log_activity(pg_log_lang(array('string' => 'Iyzipay payment could not be cancelled because the payment id is empty ({var:1}).', 'vars' => array($reason))));
+        log_activity(pg_log_lang(array('string' => 'iyzico payment could not be cancelled because the payment id is empty ({var:1}).', 'vars' => array($reason))));
         return false;
     }
 
@@ -16574,16 +16786,16 @@ function iyzipay_cancel_payment($options, $payment_id, $conversation_id, $reason
         $cancel = \Iyzipay\Model\Cancel::create($request, $options);
 
         if ($cancel->getStatus() == 'success') {
-            log_activity(pg_log_lang(array('string' => 'Iyzipay payment {var:1} was cancelled: {var:2}.', 'vars' => array($payment_id, $reason))));
+            log_activity(pg_log_lang(array('string' => 'iyzico payment {var:1} was cancelled: {var:2}.', 'vars' => array($payment_id, $reason))));
             return true;
         }
 
         $error_message = method_exists($cancel, 'getErrorMessage') ? (string) $cancel->getErrorMessage() : '';
         log_activity(pg_log_lang(array(
-            'string' => 'Iyzipay payment {var:1} could not be cancelled ({var:2}). MANUAL REFUND REQUIRED. Gateway message: {var:3}',
+            'string' => 'iyzico payment {var:1} could not be cancelled ({var:2}). MANUAL REFUND REQUIRED. Gateway message: {var:3}',
             'vars' => array($payment_id, $reason, ($error_message !== '') ? $error_message : pg_log_lang(array('string' => '(no message)'))))));
     } catch (\Throwable $e) {
-        log_activity(pg_log_lang(array('string' => 'Iyzipay payment {var:1} could not be cancelled ({var:2}). MANUAL REFUND REQUIRED. {var:3}', 'vars' => array($payment_id, $reason, $e->getMessage()))));
+        log_activity(pg_log_lang(array('string' => 'iyzico payment {var:1} could not be cancelled ({var:2}). MANUAL REFUND REQUIRED. {var:3}', 'vars' => array($payment_id, $reason, $e->getMessage()))));
     }
 
     return false;
@@ -17716,7 +17928,7 @@ function pg_product_more_images($product_ids)
 
     $images = array();
 
-    foreach (db_items(
+    foreach (db_page_items(
         "SELECT product, file_name
         FROM products_images_xref
         WHERE product IN (" . implode(',', $ids) . ") AND file_name != ''") as $row) {

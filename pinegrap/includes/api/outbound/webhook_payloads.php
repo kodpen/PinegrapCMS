@@ -77,6 +77,18 @@ function api_webhook_event_payloads() {
 		return $order_sample + array('return_id' => 77, 'ship_to_id' => 1290, 'status' => $status, 'source' => 'account', 'reason' => 'damaged', 'without_goods' => false, 'items' => array(array('order_item_id' => 5521, 'quantity' => 1, 'pieces' => array(2))));
 	};
 
+	$proof = $order + array(
+		'proof_id'      => array('integer', 'The version (GET /orders/{id}/proofs/{proof_id}); its file, note and answer are read there.'),
+		'order_item_id' => array('integer', 'The order line the proof is of.'),
+		'version'       => array('integer', 'The version\'s number on the line, from 1.'),
+		'state'         => array('string', 'The version\'s status now: sent, approved or changes.'),
+		'answered_by'   => array('string?', 'Who answered: buyer or staff; null while nobody has.')
+	);
+
+	$proof_sample = function ($state, $by) use ($order_sample) {
+		return $order_sample + array('proof_id' => 58, 'order_item_id' => 5521, 'version' => 2, 'state' => $state, 'answered_by' => $by);
+	};
+
 	$marketplace = $order + array(
 		'account_id'        => array('integer', 'The marketplace account the package came through.'),
 		'provider'          => array('string', 'The marketplace, such as trendyol or hepsiburada.'),
@@ -312,6 +324,10 @@ function api_webhook_event_payloads() {
 		'order.return.approved'  => array('fields' => $return, 'sample' => $return_sample('approved')),
 		'order.return.received'  => array('fields' => $return, 'sample' => $return_sample('received')),
 
+		'order.proof.sent'     => array('fields' => $proof, 'sample' => $proof_sample('sent', null)),
+		'order.proof.approved' => array('fields' => $proof, 'sample' => $proof_sample('approved', 'buyer')),
+		'order.proof.changes_requested' => array('fields' => $proof, 'sample' => $proof_sample('changes', 'buyer')),
+
 		'order.return.refunded' => array(
 			'fields' => $return + array(
 				'amount'        => array('integer', 'The amount refunded, in minor units (cents).'),
@@ -491,7 +507,7 @@ function api_webhook_event_payloads() {
 				'product_id' => array('integer', 'The product (GET /products/{id}).'),
 				'name'       => array('string', 'The product\'s name.'),
 				'quantity'   => array('integer', 'The stock left, all locations open to sale together.'),
-				'threshold'  => array('integer', 'The low-stock threshold it fell to or below.')
+				'threshold'  => array('integer', 'The line it fell to or below: the product\'s own minimum, or the shop\'s low-stock threshold for a product without one.')
 			) + $location,
 			'sample' => array('product_id' => 215, 'name' => 'Ceramic mug', 'quantity' => 4, 'threshold' => 5) + $location_sample
 		)

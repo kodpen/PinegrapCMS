@@ -72,6 +72,13 @@ function api_webhook_core_events() {
 		'order.return.approved'  => 'A return request was approved, one event per request a bulk approval takes (a rejection is not announced)',
 		'order.return.received'  => 'The goods of a return arrived back at the shop (the customer saying the parcel left is not announced)',
 		'order.return.refunded'  => 'A received return, or one approved without the goods, was refunded through the payment service, recorded as refunded another way, or given as store credit (refund_method credit); unclear: true when the service gave no clear answer and the refund is booked unconfirmed (closing a return is not announced)',
+		// A proof of an order line (includes/fn/order_proofs.php). id is the
+		// order's. Announced by the model as a version is sent or answered,
+		// so from View Order, the buyer's page and the API alike; a reminder
+		// and a version replaced by the next one are not.
+		'order.proof.sent'       => 'A version of an order line\'s proof was sent to the buyer, by staff or through the API (a reminder is not announced)',
+		'order.proof.approved'   => 'The newest version of a proof was approved: by the buyer, or by staff for them (answered_by says which)',
+		'order.proof.changes_requested' => 'The buyer asked for changes to a proof; the shop sends the next version',
 		// A marketplace package (includes/api/outbound/orders.php, sync.php).
 		// id is the order's, as in every order.* event; the account, the
 		// provider and the marketplace's own order and package ids follow.
@@ -199,10 +206,9 @@ function api_webhook_core_events() {
 		// total as it was and is not announced (GET /inventory reads it),
 		// unless one of the two is closed to sale.
 		'inventory.changed'    => 'A product stock level changed: a sale, a scan, a screen, the API, the Workspace or an ERP document (not product imports, marketplace order imports or a stock count; those products are listed by GET /products?updated_since=). quantity is the total; on a site with stock locations location_id, location_name and location_quantity name the location that changed. Units at a location closed to sale are not in quantity. A transfer between locations is announced only when one of the two is closed to sale: otherwise the total stays the same',
-		// Only where the site has set ECOMMERCE_LOW_STOCK_THRESHOLD by hand: it
-		// has no settings screen yet, and without a threshold there is no low to
-		// cross. The cart widget reads the same constant for its own warning.
-		'stock.low'            => 'A product fell to or below the low-stock threshold (a site that sets one)',
+		// The line is pg_product_stock_low_line(): without a minimum and
+		// without a threshold there is no low to cross.
+		'stock.low'            => 'A product fell to or below its low-stock line: its own minimum in the ERP, or the shop\'s low-stock threshold for a product without one',
 		// The address book is written from eight places - the checkout, express
 		// checkout, the custom forms, the affiliate sign-up, the e-mail
 		// preferences screen, a Google sign-in, the panel's contact screen and
@@ -380,6 +386,9 @@ function api_webhook_core_event_scopes() {
 		'order.return.approved'          => 'orders:read',
 		'order.return.received'          => 'orders:read',
 		'order.return.refunded'          => 'orders:read',
+		'order.proof.sent'               => 'orders:read',
+		'order.proof.approved'           => 'orders:read',
+		'order.proof.changes_requested'  => 'orders:read',
 		'marketplace.order.imported'     => 'orders:read',
 		'marketplace.order.cancelled'    => 'orders:read',
 		'marketplace.order.shipped'      => 'orders:read',

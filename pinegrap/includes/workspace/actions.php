@@ -599,7 +599,8 @@ function ws_handle_action($action, $request)
             }
 
             // A board import a press began (ai_board_kinds.php).
-            if (function_exists('ws_ai_bk_import_continue')) {
+            if (ws_ai_bk_import_waiting()) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
                 ws_ai_bk_import_continue(1);
             }
 
@@ -662,7 +663,7 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('That scheduled action could not be found.'));
             }
 
-            $ran = ws_scheduled_execute($scheduled['id'], true);
+            $ran = ws_scheduled_execute($scheduled['id'], true, array('by_user' => (int) $viewer['id']));
 
             if ($ran === '') {
                 return ws_action_error(lang('It is running already, or it cannot run any more.'));
@@ -3918,7 +3919,7 @@ function ws_handle_action($action, $request)
                 $form = ws_mail_answer_form($viewer, $conversation_id);
 
                 return $form['ok']
-                    ? ws_action_ok(array('to' => $form['to'], 'name' => $form['name'], 'others' => $form['others'], 'seen' => $form['seen'], 'file_field' => ws_mail_file_field('ws-mail-reply-file'),
+                    ? ws_action_ok(array('to' => $form['to'], 'name' => $form['name'], 'others' => $form['others'], 'notice' => $form['notice'], 'seen' => $form['seen'], 'file_field' => ws_mail_file_field('ws-mail-reply-file'),
                         'box' => $form['box'], 'writer' => ws_person_name((int) $viewer['id']), 'own_signature' => ws_mail_own_signature((int) $viewer['id'])))
                     : ws_action_error(ws_mail_reply_error_text($form['error']));
             }
@@ -5189,6 +5190,8 @@ function ws_handle_action($action, $request)
         // A document card's "Save as a draft post": the document written in
         // one of the reader's homes as a draft, never live (ai_posts.php).
         case 'ws_talk_post_draft':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
+
             if (!function_exists('ws_ai_posts_document_draft')) {
                 return ws_action_error(lang('Posts cannot be written here.'));
             }

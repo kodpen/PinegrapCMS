@@ -94,6 +94,12 @@ if (pg_schema_has('config_text')) {
     );
 }
 
+// Prices that hold their tax (includes/fn/prices_with_tax_setting.php): a
+// config_text row under Tax, saved only when turned on the screen itself; the
+// column of the orders it is written to comes with the same version.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/prices_with_tax_setting.php');
+$prices_with_tax_row = (pg_schema_has('config_text') && pg_schema_has('orders', 'prices_include_tax')) ? pg_prices_with_tax_row() : '';
+
 // Tax-exempt for customers with a certificate only (tax_exemption.php): a
 // config_text row under Allow tax-exempt, drawn and saved the same way.
 $tax_exempt_certificate_row = pg_schema_has('config_text')
@@ -118,6 +124,12 @@ $free_products_alone_row = pg_schema_has('config_text')
         '',
         '
                         <input type="hidden" name="ecommerce_free_products_alone_card" value="1"/>')
+    : '';
+
+// The shop's low-stock threshold (pg_product_stock_threshold()): a
+// config_text row, shown but not changeable where config.php sets it.
+$low_stock_row = (pg_schema_has('config_text') || pg_product_stock_threshold_fixed())
+    ? pg_low_stock_threshold_field(pg_product_stock_threshold(), pg_product_stock_threshold_fixed())
     : '';
 
 // What a customer may do with an order from their account
@@ -180,8 +192,9 @@ $commerce_parts['store'] = array('html' => '
                     . pg_commerce_settings_switch('ecommerce_tax', $ecommerce_tax_checked !== '', lang('Tax'))
                     . ($commerce_tax_set ? '' : '
                     <div class="col-12 form-text mt-0">' . lang('No tax zone covers a country yet, so no tax is charged, not even a product\'s own rate.') . ' <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_tax_zones.php') . '">' . lang('All Tax Zones') . '</a></div>')
+                    . $prices_with_tax_row
                     . $tax_by_country_row
-                    . pg_commerce_settings_switch('ecommerce_tax_exempt', $ecommerce_tax_exempt_checked !== '', lang('Allow tax-exempt'))
+                    . pg_commerce_settings_switch('ecommerce_tax_exempt', $ecommerce_tax_exempt_checked !== '', lang('Allow tax-exempt'), lang('Turning this off takes the box away and ends nothing that runs: a subscription sold without tax goes on so while its certificate holds.'))
                     . $tax_exempt_certificate_row . '
                     <div class="pg-f-md">
                         <label for="ecommerce_tax_exempt_label" class="form-label">' . lang('Tax-exempt label') . '</label>
@@ -190,6 +203,7 @@ $commerce_parts['store'] = array('html' => '
                     . pg_commerce_settings_switch('ecommerce_show_product_images', $ecommerce_show_product_images_checked !== '', lang('Show product images in tables'))
                     . ($review_photos_ready ? pg_commerce_settings_switch('review_photos', $review_photos_checked !== '', lang('Photo reviews'), lang('A customer may add one image (JPG, PNG, GIF or WebP) to a product review. Other files are never taken on a review, whatever the page allows.')) : '')
                     . $free_products_alone_row
+                    . $low_stock_row
                     . pg_commerce_settings_switch('barcode_enabled', $barcode_enabled_checked !== '', lang('Barcodes')) . '
                     <div class="pg-f-sm">
                         <label class="form-label" for="barcode_default_type">' . lang('Default barcode type') . '</label>
@@ -627,7 +641,7 @@ $commerce_parts['payments'] = array('html' => '
                             <option value="PayPal Payments Pro"' . $ecommerce_payment_gateway_paypal_payments_pro . '>PayPal Payments Pro</option>
                             <option value="Sage"' . $ecommerce_payment_gateway_sage . '>Sage</option>
                             <option value="Stripe"' . $ecommerce_payment_gateway_stripe . '>' . h(lang('Stripe (classic)')) . '</option>
-                            <option value="Iyzipay"' . $ecommerce_payment_gateway_iyzipay . '>Iyzipay</option>' . pg_payment_settings_gateway_options($ecommerce_payment_gateway) . '
+                            <option value="Iyzipay"' . $ecommerce_payment_gateway_iyzipay . '>iyzico</option>' . pg_payment_settings_gateway_options($ecommerce_payment_gateway) . '
                         </select>' . pg_subscription_left_drivers_html($ecommerce_payment_gateway) . '
                     </div>
                     <div class="col-12" id="ecommerce_payment_gateway_transaction_type_row" style="' . $ecommerce_payment_gateway_transaction_type_row_style . '">' . pg_commerce_settings_seg(lang('Transaction type'), 'ecommerce_payment_gateway_transaction_type', $commerce_seg_options('ecommerce_payment_gateway_transaction_type', array(
@@ -662,7 +676,7 @@ $commerce_parts['payments'] = array('html' => '
                         </div>
                     </div>
                     <div class="col-12" id="ecommerce_iyzipay_protected_currency_row" style="' . $ecommerce_iyzipay_protected_currency_row_style . '">
-                        <div class="row gy-5">' . pg_commerce_settings_switch('enable_iyzipay_protected_currency', $enable_iyzipay_protected_currency_checked !== '', lang('Iyzipay protected currency')) . (($output_iyzipay_protected_currency_select !== '') ? '
+                        <div class="row gy-5">' . pg_commerce_settings_switch('enable_iyzipay_protected_currency', $enable_iyzipay_protected_currency_checked !== '', lang('iyzico protected currency')) . (($output_iyzipay_protected_currency_select !== '') ? '
                             <div class="pg-f-md">
                                 <label class="form-label" for="iyzipay_protected_currency_code">' . lang('Currency to be converted in submiting order for currency protection') . '</label>
                                 ' . $output_iyzipay_protected_currency_select . '

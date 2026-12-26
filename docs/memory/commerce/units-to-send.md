@@ -30,8 +30,8 @@ module: units_to_send
 - Nothing typed and no number that left on an order older than `PG_PICK_WAITING_DAYS` (90) days: `known` is false and `to_send` 0. A newer one waits: its units are still here. A pre-order line counts from its own day (`order_items.preorder_date`), up to 365 days (#20527).
 
 ## What of refunds?
-- The order screen's refunds by lines and refunded returns, as `pg_credit_points_lines_counted()` reads them. A returned unit had been sent, as far as so many were: a refunded return of goods still in the shop counts as given back before sending, so they are not picked. An invoiced order's refund written before the `points-lines` marker names no lines and counts none.
+- The order screen's refunds by lines and refunded returns, as `pg_credit_points_orders_counted()` reads them (two queries for 500 orders). A returned unit had been sent, as far as so many were: a refunded return of goods still in the shop counts as given back before sending: not picked. An invoiced order's refund from before the `points-lines` marker names no lines.
 
-Tests: `tests/units_to_send_test.php`.
+Tests: `units_to_send_test.php`, `orders_units_refunded_test.php`.
 
 Related: `order-delete.md`

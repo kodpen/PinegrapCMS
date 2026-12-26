@@ -20,6 +20,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_list.php');
+
 /**
  * The permissions of the application each kind of the design is read and
  * written under: the scopes of the Site API's /design routes. Pure.
@@ -93,36 +95,6 @@ function ws_ai_dk_kinds($ready = null)
     }
 
     return $kinds + ws_ai_dp_kinds();
-}
-
-/**
- * Whether only a person's own press applies a kind: no leave given for a
- * job, no agent's tier, no flow and no scheduled change. Pure but for the
- * catalogue.
- *
- * @param string     $type
- * @param array|null $types ws_change_types()
- * @return bool
- */
-function ws_change_person_only($type, $types = null)
-{
-    $types = ($types === null) ? ws_change_types() : $types;
-
-    return !empty($types[(string) $type]['person_only']);
-}
-
-/**
- * The kinds a flow's boxes may offer, from a list keyed by kind: the ones
- * only a person applies are left out. Pure but for the catalogue.
- *
- * @param array $kinds
- * @return array
- */
-function ws_change_flow_kinds($kinds)
-{
-    return array_filter((array) $kinds, function ($type) {
-        return !ws_change_person_only($type);
-    }, ARRAY_FILTER_USE_KEY);
 }
 
 /**

@@ -756,6 +756,21 @@ function pg_profile_flow_report_lines($plan, $profiles, $stats, $events = array(
 }
 
 /**
+ * The seconds from an automatic campaign's making to its send time, in SQL
+ * over email_campaigns; 0 for one that starts before it was made (a campaign
+ * due at once can, by the second that turned between the two readings).
+ * created_timestamp is unsigned, and an unsigned difference below zero fails
+ * the query (error 1690) even inside GREATEST(0, ...), so the larger of the
+ * two is taken first. Pure.
+ *
+ * @return string SQL
+ */
+function pg_profile_flow_ahead_sql()
+{
+    return '(GREATEST(UNIX_TIMESTAMP(start_time), created_timestamp) - created_timestamp)';
+}
+
+/**
  * What the conversion needs to know besides the profiles, read from the
  * rows, nothing written: each profile's texts (a page's regions), its last
  * 30 days, the start values of each event, each head's owner. Needs the
@@ -792,8 +807,8 @@ function pg_profile_flow_facts($profiles, $now)
             'waiting'    => (int) db_value("SELECT COUNT(*) FROM email_campaigns WHERE email_campaign_profile_id = '" . (int) $id . "' AND status IN ('ready', 'paused')"),
             // Minutes from a campaign's making to its send time: how long a
             // wait until the calendar event's start would hold the run.
-            'ahead'      => (int) db_value("SELECT ROUND(AVG(GREATEST(0, UNIX_TIMESTAMP(start_time) - created_timestamp)) / 60) " . $made),
-            'farthest'   => (int) db_value("SELECT ROUND(MAX(GREATEST(0, UNIX_TIMESTAMP(start_time) - created_timestamp)) / 60) " . $made),
+            'ahead'      => (int) db_value("SELECT ROUND(AVG(" . pg_profile_flow_ahead_sql() . ") / 60) " . $made),
+            'farthest'   => (int) db_value("SELECT ROUND(MAX(" . pg_profile_flow_ahead_sql() . ") / 60) " . $made),
             'no_contact' => (int) db_value("SELECT COUNT(DISTINCT " . pg_email_address_exact_sql('r.email_address') . ") FROM email_recipients r
                 JOIN email_campaigns c ON c.id = r.email_campaign_id
                 LEFT JOIN contacts k ON " . pg_email_address_columns_sql('k.email_address', 'r.email_address') . "
