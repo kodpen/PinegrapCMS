@@ -239,7 +239,7 @@ function ws_model_list_action($request)
     $response = ws_model_http($agent, 'GET', $path, null, 20);
 
     if ($response['http'] !== 200) {
-        return ws_action_error(ws_model_http_error($agent, $response) . ' ' . lang('The model\'s name can also be typed.'));
+        return ws_action_error(rtrim(ws_model_http_error($agent, $response), '. ') . '. ' . lang('The model\'s name can also be typed.'));
     }
 
     $names = ws_model_list_names($response['json']);
@@ -328,6 +328,20 @@ function ws_model_setup_script()
                 return document.getElementById('ws-agent-' + id + '-' + name);
             }
 
+            // The dialog puts back a value nobody typed, as a password
+            // manager's: one written here is said to be the form's own.
+            function write(input, value) {
+                if (input.value === value) {
+                    return;
+                }
+
+                input.value = value;
+
+                if (window.pgSettingsAdopt) {
+                    window.pgSettingsAdopt([input]);
+                }
+            }
+
             // A new agent's title follows its kind; a model assistant's name
             // and handle are proposed while they are empty or still the ones
             // proposed before.
@@ -352,10 +366,59 @@ function ws_model_setup_script()
                     var input = typed(0, key);
 
                     if (input && ((input.value === '') || (input.value === input.getAttribute('data-ws-proposed')))) {
-                        input.value = now[key];
                         input.setAttribute('data-ws-proposed', now[key]);
+                        write(input, now[key]);
                     }
                 });
+            }
+
+            function first(select) {
+                return Math.max(0, Array.prototype.findIndex.call(select.options, function (option) { return option.defaultSelected; }));
+            }
+
+            // A new agent's drawer shut with nothing chosen or typed in it is
+            // as it was before: a look at it is no change to be saved.
+            function leave(box) {
+                var kind = field(box, 'kind');
+                var changed = Array.prototype.some.call(box.querySelectorAll('input[name], select[name], textarea[name]'), function (control) {
+                    if (control === kind) {
+                        return false;
+                    }
+
+                    if (control.tagName === 'SELECT') {
+                        return control.selectedIndex !== first(control);
+                    }
+
+                    if ((control.type === 'checkbox') || (control.type === 'radio')) {
+                        return control.checked !== control.defaultChecked;
+                    }
+
+                    return control.value !== (control.getAttribute('data-ws-proposed') || control.defaultValue);
+                });
+
+                if (!changed && (kind.selectedIndex !== first(kind))) {
+                    kind.selectedIndex = first(kind);
+                    kind.dispatchEvent(new Event('change', { bubbles: true }));
+
+                    if (window.pgSettingsAdopt) {
+                        window.pgSettingsAdopt([kind]);
+                    }
+                }
+            }
+
+            function watch(kind) {
+                var drawer = kind.closest('#pgset-ws-agent-0');
+
+                if (!drawer || drawer.wsWatched) {
+                    return;
+                }
+
+                drawer.wsWatched = true;
+                new MutationObserver(function () {
+                    if (!drawer.open && !drawer.classList.contains('is-open')) {
+                        leave(kind.closest('.ws-agent-form'));
+                    }
+                }).observe(drawer, { attributes: true, attributeFilter: ['class', 'open'] });
             }
 
             // Back to the button: the list belongs to the provider, the
@@ -391,7 +454,7 @@ function ws_model_setup_script()
                     event.stopPropagation();
 
                     if (input && select.value) {
-                        input.value = select.value;
+                        write(input, select.value);
                         input.dispatchEvent(new Event('input', { bubbles: true }));
                         input.dispatchEvent(new Event('change', { bubbles: true }));
                     }
@@ -417,6 +480,7 @@ function ws_model_setup_script()
                     var kind = document.querySelector('#pgset-ws-agent-0 [data-ws-agent-field="kind"]');
 
                     if (kind) {
+                        watch(kind);
                         kind.value = add.getAttribute('data-ws-agent-add');
                         kind.dispatchEvent(new Event('change', { bubbles: true }));
                     }
