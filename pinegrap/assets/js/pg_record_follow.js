@@ -24,12 +24,25 @@
  *   with follow too. An element marked data-pg-records-part="name" (a head,
  *   a card that only shows) is exchanged whole; a time told from now in it
  *   stands in an element marked data-pg-records-time.
- * - "menu_item:4 menu_item:7" on anything else (a menu's table): only the
- *   line with "Reload" is shown.
  *
  * With something typed and not saved, or where the screen cannot follow in
  * place (a row more or less, a window it did not have), nothing is written:
  * a line above the form says so and offers "Reload".
+ *
+ * A screen that is no form of fields joins with the same attribute and an
+ * object of its own on that element:
+ *
+ * - el.pgRecordsList = {again: function (ids, gone) {}} for a list that is
+ *   not the list table (the Catalog Manager).
+ * - el.pgRecordScreen = {typed: function () {}, follow: function (fresh) {},
+ *   gone: function () {}} for an editor that draws one record from its own
+ *   data (the offer editor): is something typed, take the values of the page
+ *   as read again (false when it cannot, null when they are the same), leave
+ *   no way to save.
+ *
+ * Without such an object a table takes its rows (tr[data-pg-id]) from the
+ * page as read again, and any other element that shows one record by many
+ * small forms (View Return) gets the line with "Reload".
  *
  * A form's own script may take over a field it draws itself:
  * form.pgRecordOwn = {"field name": function (freshForm) {}}, says of work it
@@ -70,9 +83,11 @@
 
     // What of the records an element shows: {ids, gone} of a list's kinds,
     // the ids as its rows have them, {id, gone} of a form's one record, null
-    // when none is its. Pure.
+    // when none is its. An element that names several records (a menu's
+    // items) changed when one of them went, it is not gone itself. Pure.
     function mine(shows, records) {
         var kinds = String(shows || '').split(/\s+/).filter(Boolean);
+        var several = (kinds.length > 1) && (kinds[0].indexOf(':') > 0);
         var own = [];
 
         records.forEach(function (one) {
@@ -82,7 +97,7 @@
                 if ((kind !== one.kind) && (kind !== one.kind + ':' + one.id) && (!made || (made[1] !== one.kind))) {
                     return false;
                 }
-                own.push({ id: made ? (one.id * made[2]) + (+made[3] || 0) : one.id, gone: one.gone });
+                own.push({ id: made ? (one.id * made[2]) + (+made[3] || 0) : one.id, gone: one.gone && !several });
 
                 return true;
             });
@@ -104,8 +119,8 @@
     // ------------------------------------------------------- a form's fields
 
     // The boxes that are written one by one: not those of a part that is
-    // exchanged whole, nor what a script draws for itself in an element
-    // marked data-pg-records-own (its hidden field tells its value).
+    // exchanged whole, nor rows the screen's script draws from the data it
+    // is given (data-pg-records-own), which given() compares.
     function controls(form) {
         return Array.prototype.filter.call(form.elements, function (el) {
             return /^(input|select|textarea)$/i.test(el.tagName) && !el.closest('[data-pg-records-part], [data-pg-records-own]') && !/^(submit|button|image|reset|file|password)$/.test(el.type)
@@ -298,26 +313,35 @@
         this.line(window.pgLang('This record has changed.'), true);
     };
 
+    // The line of an earlier change no longer holds.
+    Form.prototype.unline = function () {
+        if (this.bar && this.bar.isConnected) {
+            this.bar.parentNode.removeChild(this.bar);
+        }
+    };
+
+    // There is nothing left to save into: no button and no Enter.
+    // The page's other small forms (a status, an e-mail) go with it.
+    Form.prototype.gone = function () {
+        this.line(window.pgLang('This record was deleted or put in the Recycle Bin.'), false);
+        Array.prototype.slice.call(this.form.elements || []).concat(Array.prototype.slice.call(this.root.querySelectorAll('button, input'))).forEach(function (el) {
+            if ((el.type === 'submit') || (el.type === 'image')) {
+                el.disabled = true;
+                el.hidden = true;
+                el.classList.add('d-none');
+            }
+        });
+        // A save bar with nothing left in it.
+        Array.prototype.forEach.call(this.root.querySelectorAll('nav.buttons'), function (bar) {
+            bar.classList.toggle('d-none', !bar.querySelector('a, button:not([hidden])'));
+        });
+    };
+
     Form.prototype.again = function (gone) {
         var self = this;
 
         if (gone) {
-            this.line(window.pgLang('This record was deleted or put in the Recycle Bin.'), false);
-            // There is nothing left to save into: no button and no Enter.
-            Array.prototype.forEach.call(this.form.elements, function (el) {
-                if ((el.type === 'submit') || (el.type === 'image')) {
-                    el.disabled = true;
-                    el.hidden = true;
-                    el.classList.add('d-none');
-
-                    var bar = el.closest('nav.buttons');
-
-                    // A save bar with nothing left in it goes too.
-                    if (bar && !bar.querySelector('a[href], button:not([disabled])')) {
-                        bar.classList.add('d-none');
-                    }
-                }
-            });
+            this.gone();
 
             return Promise.resolve();
         }
@@ -458,11 +482,7 @@
                 });
             });
             self.given = scripts;
-            // The line of an earlier change no longer holds.
-            if (self.bar && self.bar.isConnected) {
-                self.bar.parentNode.removeChild(self.bar);
-            }
-
+            self.unline();
             window.pgFormKeeper.saved(self.form);
             // Those among its cards were drawn anew with them.
             swap.forEach(function (name) {
@@ -496,6 +516,98 @@
             node.focus({ preventScroll: true });
         }
     };
+
+    // ------------------------------------- an editor that draws its own data
+
+    // The same line and the same rule as a form's, over the element's own
+    // el.pgRecordScreen. An element without one cannot follow in place: it
+    // only knows whether the page says something else than it did.
+    function Editor(el) {
+        var was = el.pgRecordScreen ? '' : says(el);
+
+        this.form = el;
+        this.root = el;
+        this.own = el.pgRecordScreen || {
+            typed: function () { return false; },
+            follow: function (fresh) {
+                var now = fresh.querySelector('[data-pg-records="' + el.getAttribute('data-pg-records') + '"]');
+
+                return (now && (says(now) === was)) ? null : false;
+            },
+            gone: function () {}
+        };
+    }
+
+    Editor.prototype.line = Form.prototype.line;
+    Editor.prototype.changed = Form.prototype.changed;
+    Editor.prototype.unline = Form.prototype.unline;
+    Editor.prototype.gone = Form.prototype.gone;
+
+    Editor.prototype.again = function (gone) {
+        var self = this;
+
+        if (gone) {
+            this.gone();
+            this.own.gone();
+
+            return Promise.resolve();
+        }
+        if (this.own.typed()) {
+            this.changed();
+
+            return Promise.resolve();
+        }
+
+        return page().then(function (fresh) {
+            var took = (fresh && !self.own.typed()) ? self.own.follow(fresh) : false;
+
+            if (took === null) {
+                return;
+            }
+            if (took === false) {
+                self.changed();
+                return;
+            }
+
+            self.unline();
+            window.pgAnnounce(window.pgLang('This record has changed. The screen shows the new values.'));
+        }).catch(function () {
+            self.changed();
+        });
+    };
+
+    function editor(el) {
+        el.pgRecordEditor = el.pgRecordEditor || new Editor(el);
+
+        return el.pgRecordEditor;
+    }
+
+    // A plain table: the rows of these records as the page draws them now. A
+    // row the page no longer has (deleted, out of the filter) goes.
+    function rowsAgain(table, ids) {
+        var row = function (root, id) {
+            return root.querySelector('tr[data-pg-id="' + id + '"]');
+        };
+
+        if (!ids.some(function (id) { return row(table, id); })) {
+            return null;
+        }
+
+        return page().then(function (fresh) {
+            var now = fresh && fresh.querySelector('main');
+
+            ids.forEach(function (id) {
+                var old = now ? row(table, id) : null;
+                var next = old ? row(now, id) : null;
+
+                if (next) {
+                    old.parentNode.replaceChild(document.importNode(next, true), old);
+                } else if (old) {
+                    old.parentNode.removeChild(old);
+                }
+            });
+        });
+    }
 
     // -------------------------------------------------- the page, once more
 
@@ -542,23 +654,16 @@
                 if (!own) {
                     return null;
                 }
-                if (el.pgListTable) {
-                    return el.pgListTable.again(own.ids, own.gone);
+                if (el.pgListTable || el.pgRecordsList) {
+                    return (el.pgListTable || el.pgRecordsList).again(own.ids, own.gone);
+                }
+                if (el.tagName === 'TABLE') {
+                    return rowsAgain(el, own.ids);
                 }
 
                 var form = forms.filter(function (one) { return one.form === el; })[0];
 
-                if (form) {
-                    return form.again(own.gone.length > 0);
-                }
-
-                // Neither a form nor a list of the driver: the line alone.
-                if (!el.classList.contains('pg-list-table')) {
-                    el.pgRecordLine = el.pgRecordLine || Object.create(Form.prototype, { form: { value: el } });
-                    el.pgRecordLine.changed();
-                }
-
-                return null;
+                return ((form && !el.pgRecordScreen) ? form : editor(el)).again(own.gone.length > 0);
             }));
         }).catch(function () {});
     }
@@ -596,6 +701,12 @@
     function start() {
         Array.prototype.forEach.call(document.querySelectorAll('form[data-pg-records]'), function (form) {
             forms.push(new Form(form));
+        });
+        // What an element that is no form, table or list said at first.
+        Array.prototype.forEach.call(document.querySelectorAll('[data-pg-records]:not(form):not(table):not(.pg-list-table)'), function (el) {
+            if (!el.pgRecordsList && !forms.some(function (one) { return one.form === el; })) {
+                editor(el);
+            }
         });
         document.addEventListener(EVENT, function (event) {
             hear(event.detail && event.detail.records);

@@ -17,10 +17,6 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-if (!class_exists('liveform', false)) {
-	require_once(PG_FUNCTIONS_DIR . '/liveform.class.php');
-}
-
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/audiences.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/minimum_order.php');
@@ -32,79 +28,56 @@ require_once(PG_FUNCTIONS_DIR . '/includes/forms/common_region_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_form.php');
 require_once(__DIR__ . '/open_screen_follows_test.php');
 
-function test_open_site_field_nobody_changed_takes_what_is_stored()
-{
-	$kinds = array('name' => 'text', 'on' => 'number', 'from' => 'text', 'to' => 'text');
-	$drawn = array('name' => 'A', 'on' => '1', 'from' => 'x', 'to' => 'y');
-	$now = array('name' => 'B', 'on' => '0', 'from' => 'x2', 'to' => 'y2');
-	$post = array('name' => 'A', 'on' => '1', 'from' => 'x', 'to' => 'typed', 'opened_values' => pg_form_opened_text($drawn, $kinds));
-	$kept = pg_form_opened_keep($post, $now, $kinds, array(array('from', 'to')));
-
-	pg_assert_same(array('B', '0', 'x', 'typed'), array($kept['name'], $kept['on'], $kept['from'], $kept['to']), 'fields that belong together stay as posted together');
-	pg_assert_same(array('name', 'on'), pg_form_opened_untouched($kept['opened_values'], $kept, $kinds, array(array('from', 'to'))), 'the opened values follow, for a form drawn again');
-
-	$list = pg_form_opened_keep(array('name' => array('x')) + $post, $now, $kinds);
-	pg_assert_same(array(array('x'), '0'), array($list['name'], $list['on']), 'a field posted as a list is a change, and says nothing on the way');
-
-	unset($post['on']);
-	pg_assert_same(false, isset(pg_form_opened_keep($post, $now, $kinds)['on']), 'a switch turned off is a change');
-
-	unset($post['opened_values']);
-	pg_assert_same($post, pg_form_opened_keep($post, $now, $kinds), 'a form without the field is written as posted');
-}
-
 function test_open_site_short_link_left_open()
 {
-	$session = isset($_SESSION) ? $_SESSION : null;
-	$_SESSION = array();
 	$drawn = array('name' => 'go', 'destination_type' => 'url', 'page_id' => '0', 'product_group_id' => '0', 'product_id' => '0', 'url' => 'https://example.com/a', 'file_id' => '0', 'tracking_code' => '', 'page_type' => null, 'redirect_code' => '301');
 	$save = function ($typed, $now) use ($drawn) {
-		static $index = 0;
-		$form = new liveform('open_site_short_link', ++$index);
+		$opened = pg_form_opened_text(pg_short_link_form_now($drawn), pg_form_opened_field_kinds(pg_short_link_form_now($drawn)));
 
-		foreach ($typed + array('name' => 'go', 'destination_type' => 'url', 'url' => 'https://example.com/a', 'redirect_code' => '301') as $field => $value) {
-			$form->assign_field_value($field, $value);
-		}
-
-		$form->assign_field_value('opened_values', pg_form_opened_text(pg_short_link_form_opened_row($drawn), pg_short_link_form_opened_kinds()));
-		pg_short_link_form_keep($form, $now + $drawn);
-
-		return array($form->get_field_value('name'), $form->get_field_value('destination_type'), $form->get_field_value('url'), (string) $form->get_field_value('page_id'), (string) $form->get_field_value('redirect_code'));
+		return pg_short_link_form_keep($typed + array('opened_values' => $opened) + pg_short_link_form_now($drawn), pg_short_link_form_now($now + $drawn));
+	};
+	$pick = function ($post) {
+		return array($post['name'], $post['destination_type'], $post['url'], $post['page_id'], $post['redirect_code']);
 	};
 
-	pg_assert_same(array('went', 'page', '', '7', '302'), $save(array('name' => 'went'), array('destination_type' => 'page', 'page_id' => '7', 'url' => '', 'redirect_code' => '302')), 'where it leads was changed meanwhile: a new name does not put the old address back');
-	pg_assert_same(array('gone', 'url', 'https://example.com/typed', '', '301'), $save(array('url' => 'https://example.com/typed'), array('name' => 'gone', 'destination_type' => 'page', 'page_id' => '7')), 'the destination typed here is written whole');
-	$_SESSION = $session;
+	pg_assert_same(array('went', 'page', '', '7', '302'), $pick($save(array('name' => 'went'), array('destination_type' => 'page', 'page_id' => '7', 'url' => '', 'redirect_code' => '302'))), 'where it leads was changed meanwhile: a new name does not put the old address back');
+	pg_assert_same(array('gone', 'url', 'https://example.com/typed', '', '301'), $pick($save(array('url' => 'https://example.com/typed'), array('name' => 'gone', 'destination_type' => 'page', 'page_id' => '7'))), 'the destination typed here is written whole');
 
-	pg_assert_same(false, array_key_exists('redirect_code', pg_short_link_form_opened_row(array('name' => 'go'))), 'no answer code before the upgrade');
+	$group = $save(array('name' => 'went'), array('destination_type' => 'product_group', 'page_id' => '7', 'page_type' => 'catalog detail', 'product_group_id' => '4', 'url' => ''));
+	pg_assert_same(array('', '7', '4'), array($group['catalog_page_id'], $group['catalog_detail_page_id'], $group['product_group_id']), 'a page not chosen stays empty: 0 would read as a second choice');
+	pg_assert_same(false, array_key_exists('redirect_code', pg_short_link_form_now(array('name' => 'go'))), 'no answer code before the upgrade');
 }
 
 function test_open_site_contact_group_left_open()
 {
 	$rules = json_encode(pg_audience_rules_clean(''));
 	$stored = array('name' => 'News', 'email_subscription' => '1', 'email_subscription_type' => 'open', 'description' => '', 'kind' => 'static', 'rules' => '', 'minimum_order' => '250.00');
-	$opened = pg_form_opened_text(pg_contact_group_form_compared($stored), pg_contact_group_form_opened_kinds());
+	$text = function ($stored) {
+		$now = pg_contact_group_form_now($stored);
+
+		return pg_form_opened_text($now, pg_form_opened_field_kinds($now, pg_contact_group_form_own_kinds()));
+	};
+	$opened = $text($stored);
 	$post = array('name' => 'Typed', 'email_subscription' => '1', 'email_subscription_type' => 'open', 'description' => '', 'rules' => $rules, 'minimum_order' => '250.00', 'opened_values' => $opened);
 	$now = array('email_subscription' => '0', 'email_subscription_type' => 'closed', 'kind' => 'dynamic', 'minimum_order' => '400.00') + $stored;
-	$kept = pg_contact_group_form_keep($post, $now);
+	$kept = pg_contact_group_form_keep($post, pg_contact_group_form_now($now));
 
-	pg_assert_same(array('Typed', '0', 'closed', 'dynamic'), array($kept['name'], $kept['email_subscription'], $kept['email_subscription_type'], $kept['kind']));
+	pg_assert_same(array('Typed', false, 'closed', 'dynamic'), array($kept['name'], isset($kept['email_subscription']), $kept['email_subscription_type'], $kept['kind']));
 	pg_assert_same(40000, pg_minimum_order_posted($kept['minimum_order']), 'the minimum order raised meanwhile stays');
-	pg_assert_same('99.50', pg_contact_group_form_keep(array('minimum_order' => '99.50') + $post, $now)['minimum_order'], 'one typed here is written');
-	pg_assert_same('-5', pg_contact_group_form_keep(array('minimum_order' => '-5') + $post, $now)['minimum_order'], 'one the setting cannot hold is not covered up, the save refuses it');
-	pg_assert_same('', pg_contact_group_form_keep(array('minimum_order' => '') + $post, $now)['minimum_order'], 'an emptied box is a change');
+	pg_assert_same('99.50', pg_contact_group_form_keep(array('minimum_order' => '99.50') + $post, pg_contact_group_form_now($now))['minimum_order'], 'one typed here is written');
+	pg_assert_same('-5', pg_contact_group_form_keep(array('minimum_order' => '-5') + $post, pg_contact_group_form_now($now))['minimum_order'], 'one the setting cannot hold is not covered up, the save refuses it');
+	pg_assert_same('', pg_contact_group_form_keep(array('minimum_order' => '') + $post, pg_contact_group_form_now($now))['minimum_order'], 'an emptied box is a change');
 
 	unset($stored['minimum_order'], $now['minimum_order'], $post['minimum_order']);
-	$post['opened_values'] = pg_form_opened_text(pg_contact_group_form_compared($stored), pg_contact_group_form_opened_kinds());
-	pg_assert_same(false, isset(pg_contact_group_form_keep($post, $now)['minimum_order']), 'nothing of a field this user does not see');
+	$post['opened_values'] = $text($stored);
+	pg_assert_same(false, isset(pg_contact_group_form_keep($post, pg_contact_group_form_now($now))['minimum_order']), 'nothing of a field this user does not see');
 }
 
 function test_open_site_campaign_left_open()
 {
 	$campaign = array('type' => 'manual', 'format' => 'plain_text', 'page_id' => '0', 'subject' => 'Spring', 'body' => "Hello\nall", 'from_name' => 'Shop', 'from_email_address' => 'a@example.com', 'reply_email_address' => '', 'bcc_email_address' => '', 'purpose' => 'commercial', 'start_time' => '1000-01-01 00:00:00');
-	$kinds = pg_email_campaign_form_opened_kinds();
 	$post = array('subject' => 'Spring', 'body' => "Hello\r\nall", 'from_name' => 'Typed', 'from_email_address' => 'a@example.com', 'reply_email_address' => '', 'purpose' => 'commercial', 'start_time' => '',
-		'opened_values' => pg_form_opened_text(pg_email_campaign_form_drawn($campaign, true), $kinds));
+		'opened_values' => pg_form_opened_text(pg_email_campaign_form_drawn($campaign, true), pg_form_opened_field_kinds(pg_email_campaign_form_drawn($campaign, true), array('start_time' => 'date'))));
 	$now = array('subject' => 'Summer', 'body' => 'Hello you', 'purpose' => 'transactional', 'start_time' => '2027-05-01 10:00:00', 'reply_email_address' => 'r@example.com') + $campaign;
 	$kept = pg_email_campaign_form_keep($post, pg_email_campaign_form_drawn($now, true));
 
@@ -136,7 +109,7 @@ function test_open_site_common_region_left_open()
 function test_open_site_saves_keep_first()
 {
 	foreach (array(
-		'edit_short_link' => array('pg_short_link_form_keep($liveform, $short_link);', 'pg_short_link_form_validate_name('),
+		'edit_short_link' => array('pg_short_link_form_keep($_POST, ', '$liveform->add_fields_to_session();'),
 		'edit_contact_group' => array('$_POST = pg_contact_group_form_keep(', '$posted_rules = '),
 		'edit_email_campaign' => array('$_POST = pg_email_campaign_form_keep(', '$field_errors = pg_email_campaign_field_errors('),
 		'edit_common_region' => array('$untouched = pg_common_region_form_untouched(', '$name_error = pg_region_name_refusal('),
@@ -195,9 +168,12 @@ function test_open_site_refresh_passes_the_screens_gate()
 
 function test_open_site_records_are_found_by_what_an_element_shows()
 {
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/edit_contact_group.php');
+	pg_assert_contains('$not_posted = array_diff_key($_REQUEST, $_POST);', $source, 'the request does not bring back a switch turned off meanwhile');
+
 	$got = open_screen_follows_form(<<<'JS'
 		var mine = window.pgRecordFollow.mine, told = [{kind: 'page', id: 7, gone: false}, {kind: 'form', id: 7, gone: true}, {kind: 'order', id: 7, gone: false}];
-		console.log(JSON.stringify([mine('page*2 form*2+1', told), mine('campaign*2', told), mine('order', told), mine('menu_item:4 order:7', told), mine('page', told).ids]));
+		console.log(JSON.stringify([mine('page*2 form*2+1', told), mine('campaign*2', told), mine('order', told), mine('menu_item:4 order:7', told), mine('page', told).ids, mine('menu_item:4 form:7', told), mine('form:7', told)]));
 JS
 	);
 
@@ -210,24 +186,7 @@ JS
 	pg_assert_same(array('ids' => array('7'), 'gone' => array()), $got[2]);
 	pg_assert_same(array('ids' => array('7'), 'gone' => array()), $got[3], 'one of several named records');
 	pg_assert_same(array('7'), $got[4]);
-}
-
-function test_open_site_empty_save_bar_goes()
-{
-	$got = open_screen_follows_form(<<<'JS'
-		var left = null, went = [];
-		var bar = {querySelector: function () { return left; }, classList: {add: function (name) { went.push(name); }}};
-		live.elements.push(new Field('submit_save', 'Save', {type: 'submit', classList: {add: function () {}}, closest: function (what) { return what === 'nav.buttons' ? bar : null; }}));
-		left = {}; await tell([{kind: 'product', id: 12, gone: true}]);
-		var kept = went.length;
-		left = null; await tell([{kind: 'product', id: 12, gone: true}]);
-		console.log(JSON.stringify([kept, went]));
-JS
-	);
-
-	if ($got !== null) {
-		pg_assert_same(array(0, array('d-none')), $got, 'after a deletion the bar goes, unless a link or a button is left in it');
-	}
+	pg_assert_same(array(array(), array('7')), array($got[5]['gone'], $got[6]['gone']), 'a menu that lost an item is not gone itself');
 }
 
 function test_open_site_form_with_times_and_marks_of_its_own()

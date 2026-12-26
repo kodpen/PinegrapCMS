@@ -499,19 +499,8 @@ function pg_email_campaign_refusals_alert($errors)
 }
 
 /**
- * The fields of Edit Campaign compared with what the form was drawn with; the
- * status has a field of its own (status_was).
- *
- * @return array field => kind (includes/fn/form_opened_values.php)
- */
-function pg_email_campaign_form_opened_kinds()
-{
-    return array('subject' => 'text', 'from_name' => 'text', 'from_email_address' => 'text', 'reply_email_address' => 'text', 'bcc_email_address' => 'text',
-        'purpose' => 'text', 'start_time' => 'date', 'body' => 'text', 'html_body' => 'text');
-}
-
-/**
- * What the form of a stored campaign holds, only the fields it draws.
+ * What the form of a stored campaign holds, only the fields it draws;
+ * the status has a hidden field of its own (status_was).
  *
  * @param array $campaign  email_campaigns row
  * @param bool  $scheduled the form has a send time (email_campaign_job_enabled())
@@ -537,12 +526,11 @@ function pg_email_campaign_form_drawn($campaign, $scheduled)
         $drawn['html_body'] = pg_campaign_content_without_footer($campaign['body']);
     }
 
-    return $drawn;
+    return array_map('strval', $drawn);
 }
 
 /**
- * The posted campaign with each field nobody changed on the form holding
- * what is stored now.
+ * The posted campaign with what is stored now in each field nobody changed.
  *
  * @param array $post
  * @param array $drawn pg_email_campaign_form_drawn() of the campaign as it is now
@@ -550,18 +538,22 @@ function pg_email_campaign_form_drawn($campaign, $scheduled)
  */
 function pg_email_campaign_form_keep($post, $drawn)
 {
-    $compared = $post;
-    $time = pg_email_campaign_start_time($post['start_time'] ?? '');
-
-    // A text that is no date and time counts as changed, and is refused.
-    $compared['start_time'] = ($time['error'] === '') ? $time['value'] : $post['start_time'];
-    $kept = pg_form_opened_keep($compared, $drawn, pg_email_campaign_form_opened_kinds());
-
-    foreach ($kept as $field => $value) {
-        if ($value !== ($compared[$field] ?? null)) {
-            $post[$field] = (($field === 'start_time') && ($value !== '')) ? prepare_form_data_for_output($value, 'date and time') : $value;
-        }
+    if (!isset($drawn['start_time'])) {
+        return pg_form_opened_post($post, $drawn);
     }
 
-    return $post;
+    // The box holds the time in the site's order, the column its own. A text
+    // that is no date and time counts as changed, and is refused.
+    $typed = pg_email_campaign_posted_text($post, 'start_time');
+    $time = pg_email_campaign_start_time($typed);
+    $posted = ($time['error'] === '') ? $time['value'] : $typed;
+    $kept = pg_form_opened_post(array('start_time' => $posted) + $post, $drawn, array('start_time' => 'date'));
+
+    if ($kept['start_time'] === $posted) {
+        $kept['start_time'] = $typed;
+    } elseif ($kept['start_time'] !== '') {
+        $kept['start_time'] = prepare_form_data_for_output($kept['start_time'], 'date and time');
+    }
+
+    return $kept;
 }

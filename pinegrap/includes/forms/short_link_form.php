@@ -939,7 +939,7 @@ function pg_short_link_form_answer($liveform, $short_link_id, $name, $current_co
  */
 function pg_short_link_form_fill($liveform, $short_link)
 {
-    foreach (pg_short_link_form_values($short_link) as $field => $value) {
+    foreach (pg_short_link_form_now($short_link) as $field => $value) {
         $liveform->assign_field_value($field, $value);
     }
 }
@@ -1047,45 +1047,33 @@ function pg_short_link_form_save($liveform, $id, $name, $page_id, $answer, $user
 }
 
 /**
- * The fields of Edit Short Link compared with what the form was drawn with.
- *
- * @return array field => kind (includes/fn/form_opened_values.php)
- */
-function pg_short_link_form_opened_kinds()
-{
-    return array_fill_keys(array('name', 'tracking_code', 'destination_type', 'url'), 'text')
-        + array_fill_keys(array('redirect_code', 'page_id', 'catalog_page_id', 'catalog_detail_page_id', 'product_group_id', 'product_id', 'file'), 'number');
-}
-
-/**
- * What those fields hold when the form is drawn from a stored link: a
- * destination it does not have is an empty field.
+ * What the form of a stored link holds, every field of it: one the link does
+ * not have is empty, never 0, which the checks would read as a choice.
  *
  * @param array $short_link pg_short_link_form_values()
  * @return array field => value
  */
-function pg_short_link_form_opened_row($short_link)
+function pg_short_link_form_now($short_link)
 {
-    $row = pg_short_link_form_values($short_link) + array_fill_keys(array_keys(pg_short_link_form_opened_kinds()), '');
+    $now = array_map('strval', pg_short_link_form_values($short_link));
 
-    // Drawn only where the upgrade has added the column.
-    if (!isset($short_link['redirect_code'])) {
-        unset($row['redirect_code']);
+    foreach (array('page_id', 'catalog_page_id', 'catalog_detail_page_id', 'product_group_id', 'product_id', 'url', 'file') as $field) {
+        $now[$field] = empty($now[$field]) ? '' : $now[$field];
     }
 
-    return $row;
+    return $now;
 }
 
 /**
- * Puts what is stored now into each posted field nobody changed on the form.
+ * The posted form with what is stored now in each field nobody changed.
  * Where the link leads is one choice of several fields.
  *
- * @param liveform $liveform the posted form
- * @param array $short_link  the stored link, as the form is filled from it
- * @return void
+ * @param array $post
+ * @param array $now pg_short_link_form_now()
+ * @return array
  */
-function pg_short_link_form_keep($liveform, $short_link)
+function pg_short_link_form_keep($post, $now)
 {
-    pg_form_opened_keep_liveform($liveform, pg_short_link_form_opened_row($short_link), pg_short_link_form_opened_kinds(),
+    return pg_form_opened_post($post, $now, array(),
         array(array('destination_type', 'page_id', 'catalog_page_id', 'catalog_detail_page_id', 'product_group_id', 'product_id', 'url', 'file')));
 }

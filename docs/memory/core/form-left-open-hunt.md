@@ -20,7 +20,6 @@ module: form_opened_values
 - Edit Account (ERP): credit limit, status, payment days, tax number, linked contact.
 - Edit Comment: a comment taken off the site was published again. Published, its date and its end are one choice.
 - Edit User: a save leaves the account fields nobody changed on the form as they are stored.
-
 - From #21729 also Edit Short Link, Edit Contact Group, Edit Campaign and Edit Common Region (`ui/open-screen-site-records.md`).
 
 ## What read clean?
@@ -30,6 +29,7 @@ module: form_opened_values
 
 ## What was left?
 - A bundle's Backorder box and the Bundle card are written as the screen shows them.
+- A plain text where the last save wins is no fault: a short link's address, for one.
 - Not followed: an offer's end date, the site settings panes, My Account in two tabs, the cart in two tabs, the designer beside a page's settings, a folder's rights, ERP till and waybill, ads, shipping methods, supplier feeds.
 
 Tests: `form_opened_values_test.php`, `*_form_left_open_test.php`, `erp_account_left_open_test.php`. Related: docs/memory/ui/two-people-one-record-hunt.md, docs/memory/commerce/product-price-edit-was.md, docs/memory/commerce/order-screen-opened-earlier.md.

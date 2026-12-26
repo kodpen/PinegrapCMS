@@ -220,8 +220,8 @@ foreach ($menu_items as $menu_item) {
             <td class="align-middle" style="padding-left: ' . (8 + $indentation_padding) . 'px"><a href="' . $output_link_url . '">' . h($menu_item['name']) . '</a></td>
             <td class="align-middle text-break">' . h($link_to_value) . $output_link_note . '</td>
             <td class="align-middle">' . $output_security_check_mark . '</td>
-            <td class="align-middle d-none md:d-table-cell">' . get_relative_time(array('timestamp' => $menu_item['created_timestamp'])) . $output_created_user . '</td>
-            <td class="align-middle d-none md:d-table-cell">' . get_relative_time(array('timestamp' => $menu_item['last_modified_timestamp'])) . $output_last_modifier_user . '</td>
+            <td class="align-middle d-none md:d-table-cell" data-pg-records-time>' . get_relative_time(array('timestamp' => $menu_item['created_timestamp'])) . $output_created_user . '</td>
+            <td class="align-middle d-none md:d-table-cell" data-pg-records-time>' . get_relative_time(array('timestamp' => $menu_item['last_modified_timestamp'])) . $output_last_modifier_user . '</td>
         </tr>';
 }
 

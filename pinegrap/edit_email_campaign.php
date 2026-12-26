@@ -282,9 +282,7 @@ if (!$_POST || $drawn_again) {
     $result = db_q($query, array((string) $id)) or output_error('Query failed.');
     $row = mysqli_fetch_assoc($result);
     
-    $opened_values = $drawn_again
-        ? pg_email_campaign_posted_text($_POST, 'opened_values')
-        : pg_form_opened_text(pg_email_campaign_form_drawn($row, email_campaign_job_enabled()), pg_email_campaign_form_opened_kinds());
+    $output_opened_values = pg_form_opened_fields(pg_email_campaign_form_drawn($row, email_campaign_job_enabled()), array('start_time' => 'date'), $_POST['opened_values'] ?? '');
     $type = $row['type'];
     $subject = $row['subject'];
     $format = $row['format'];
@@ -376,7 +374,7 @@ if (!$_POST || $drawn_again) {
         $output_form_start =
             '<form name="form" action="edit_email_campaign.php?id=' . $id . '" method="post"' . pg_record_form_attributes('campaign', $id, $drawn_again) . '>
                 ' . get_token_field() . '
-                ' . pg_form_opened_field($opened_values) . '
+                ' . $output_opened_values . '
                 <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true"></button>
                 <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
                 <input type="hidden" name="id" value="' . $id . '">

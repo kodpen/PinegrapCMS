@@ -122,8 +122,6 @@ if (!$_POST) {
         foreach ($stored_fields + array('kind' => $group_rules['kind'], 'rules' => (string) $group_rules['rules']) as $field => $value) {
             $liveform->assign_field_value($field, $value);
         }
-
-        $liveform->assign_field_value('opened_values', pg_form_opened_text(pg_contact_group_form_compared($stored_fields), pg_contact_group_form_opened_kinds()));
     }
     
     // A static group's hand, form and product rows, reviewed when it is
@@ -163,7 +161,7 @@ if (!$_POST) {
                 
                 <form name="form" action="edit_contact_group.php" method="post"' . pg_record_form_attributes('contact_group', $id, $typed) . '>
                     ' . get_token_field() . '
-                    ' . pg_form_opened_field($liveform->get_field_value('opened_values')) . '
+                    ' . pg_form_opened_fields(pg_contact_group_form_now($stored_fields), pg_contact_group_form_own_kinds(), $liveform->get_field_value('opened_values')) . '
                     ' . pg_contact_group_form_layout(
                         pg_contact_group_form_cards($liveform, array(
                             'required' => true,
@@ -260,18 +258,12 @@ if (!$_POST) {
         
     // else contact group was not selected for delete
     } else {
-        $liveform->add_fields_to_session();
-
         // A field nobody changed here stands for what is stored now, in the
-        // checks and in the save.
-        $posted_fields = $_POST;
-        $_POST = pg_contact_group_form_keep($_POST, $stored_fields);
-
-        foreach ($_POST as $field => $value) {
-            if ($value !== ($posted_fields[$field] ?? null)) {
-                $liveform->assign_field_value($field, $value);
-            }
-        }
+        // checks and in the save. A switch turned off meanwhile has no field.
+        $not_posted = array_diff_key($_REQUEST, $_POST);
+        $_POST = pg_contact_group_form_keep($_POST, pg_contact_group_form_now($stored_fields));
+        $_REQUEST = $_POST + $not_posted;
+        $liveform->add_fields_to_session();
 
         pg_contact_group_form_validate_name($liveform, (string) $id);
         pg_contact_group_form_validate_description($liveform);

@@ -415,60 +415,42 @@ function pg_contact_group_rules_scripts()
 }
 
 /**
- * The fields of Edit Contact Group compared with what the form was drawn
- * with.
+ * What the form holds for a stored group, for its opened values: who is in
+ * it as a save cleans the rules.
  *
- * @return array field => kind (includes/fn/form_opened_values.php)
+ * @param array $stored field => stored value, without the fields this user
+ *                      does not see
+ * @return array field => value
  */
-function pg_contact_group_form_opened_kinds()
+function pg_contact_group_form_now($stored)
 {
-    return array_fill_keys(array('name', 'description', 'email_subscription_type', 'kind', 'rules', 'minimum_order'), 'text')
-        + array('email_subscription' => 'number');
+    $now = array('email_subscription' => !empty($stored['email_subscription'])) + array_map('strval', $stored);
+
+    return isset($now['rules']) ? array_intersect_key(pg_audience_editor_posted($now), $now) + $now : $now;
 }
 
 /**
- * The fields as they are compared: the rules as a save cleans them, the
- * minimum order as its amount in minor units. An amount the setting cannot
- * hold stays as it was typed, so it counts as changed and is refused.
- *
- * @param array $fields field => value, posted or stored
- * @return array
- */
-function pg_contact_group_form_compared($fields)
-{
-    if (isset($fields['rules'])) {
-        $rules = pg_audience_editor_posted($fields);
-        $fields['kind'] = $rules['kind'];
-        $fields['rules'] = $rules['rules'];
-    }
-
-    if (isset($fields['minimum_order'])) {
-        $amount = pg_minimum_order_posted($fields['minimum_order']);
-        $fields['minimum_order'] = ($amount === null) ? 'typed ' . $fields['minimum_order'] : (string) $amount;
-    }
-
-    return $fields;
-}
-
-/**
- * The posted group with each field nobody changed on the form holding what
- * is stored now. Who is in the group is one choice: its kind and its rules.
+ * The posted group with what is stored now in each field nobody changed. Its
+ * kind and its rules are one choice.
  *
  * @param array $post
- * @param array $stored field => what a form drawn now holds, without the
- *                      fields this user does not see
+ * @param array $now pg_contact_group_form_now()
  * @return array
  */
-function pg_contact_group_form_keep($post, $stored)
+function pg_contact_group_form_keep($post, $now)
 {
-    $compared = pg_contact_group_form_compared($post);
-    $kept = pg_form_opened_keep($compared, pg_contact_group_form_compared($stored), pg_contact_group_form_opened_kinds(), array(array('kind', 'rules')));
-
-    foreach ($kept as $field => $value) {
-        if ($value !== ($compared[$field] ?? null)) {
-            $post[$field] = $stored[$field] ?? $value;
-        }
+    if (isset($now['rules'])) {
+        $rules = pg_audience_editor_posted($post);
+        $post = array('kind' => $rules['kind'], 'rules' => $rules['rules']) + $post;
     }
 
-    return $post;
+    return pg_form_opened_post($post, $now, pg_contact_group_form_own_kinds(), array(array('kind', 'rules')));
+}
+
+/**
+ * @return array field => kind (pg_form_opened_field_kinds())
+ */
+function pg_contact_group_form_own_kinds()
+{
+    return array('minimum_order' => 'amount');
 }

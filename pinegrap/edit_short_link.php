@@ -95,7 +95,6 @@ if (!$_POST) {
 
     if (!$typed) {
         pg_short_link_form_fill($liveform, $short_link);
-        $liveform->assign_field_value('opened_values', pg_form_opened_text(pg_short_link_form_opened_row($short_link), pg_short_link_form_opened_kinds()));
     }
 
     // A name with a * stands for many addresses: there is no one address to
@@ -167,7 +166,7 @@ if (!$_POST) {
                 )) . '
     <form name="form" action="edit_short_link.php" method="post"' . pg_record_form_attributes('short_link', $id, $typed) . '>
         ' . get_token_field() . '
-        ' . pg_form_opened_field($liveform->get_field_value('opened_values')) . '
+        ' . pg_form_opened_fields(pg_short_link_form_now($short_link), array(), $liveform->get_field_value('opened_values')) . '
         ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'id', 'value'=>$_GET['id'])) . '
         <input type="hidden" name="send_to" value="' . h(pg_send_to_url('')) . '">
         ' . pg_short_link_form_layout(
@@ -195,15 +194,14 @@ if (!$_POST) {
 } else {
     validate_token_field();
     
+    // A field nobody changed here stands for what is stored now, in the
+    // checks and in the save.
+    $_REQUEST = pg_short_link_form_keep($_POST, pg_short_link_form_now($short_link)) + $_REQUEST;
     $liveform->add_fields_to_session();
 
     // A field posted as a list (product_id[]=x) counts as not given: the
     // escaping and the checks below stopped the request on it with a 500.
     pg_liveform_single_values($liveform, array('name', 'destination_type', 'page_id', 'catalog_page_id', 'catalog_detail_page_id', 'product_group_id', 'product_id', 'url', 'file', 'tracking_code', 'redirect_code'));
-
-    // A field nobody changed here stands for what is stored now, in the
-    // checks and in the save.
-    pg_short_link_form_keep($liveform, $short_link);
 
     // A refused save comes back here with send_to, so its arrow and Save
     // still lead where the screen was opened from.
