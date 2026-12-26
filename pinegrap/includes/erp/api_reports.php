@@ -53,6 +53,7 @@ function erp_api_profit_figures_present($figures)
         'cogs' => api_money($figures['cogs']),
         'cogs_estimated' => api_money($figures['cogs_estimated']),
         'goods_lost' => api_money($figures['goods_lost']),
+        'goods_sent_again' => api_money($figures['goods_sent_again']),
         'gross' => api_money($figures['gross']),
         'purchase_costs' => api_money($figures['purchase_costs']),
         'expenses' => api_money($figures['expenses']),
@@ -76,6 +77,7 @@ function erp_api_profit_figures_schema()
         'cogs' => 'integer',
         'cogs_estimated' => 'integer',
         'goods_lost' => 'integer',
+        'goods_sent_again' => 'integer',
         'gross' => 'integer',
         'purchase_costs' => 'integer',
         'expenses' => 'integer',
@@ -139,9 +141,19 @@ function erp_api_profit_category_present($category)
     );
 }
 
+// An order whose goods were sent again at no price.
+function erp_api_profit_sent_again_present($order)
+{
+    return array(
+        'order_id' => (int) $order['id'],
+        'order_number' => (string) $order['number'],
+        'cost' => api_money($order['amount']),
+    );
+}
+
 /**
  * @param array $report  erp_profit_report()
- * @param int   $limit   How many product and account rows to list
+ * @param int   $limit   How many product, account and sent-again order rows to list
  * @return array
  */
 function erp_api_profit_report_present($report, $limit)
@@ -169,6 +181,8 @@ function erp_api_profit_report_present($report, $limit)
             'stock_counts' => api_money($report['goods_lost']['counts']['amount']),
             'short_picks' => api_money($report['goods_lost']['picks']['amount']),
         ),
+        'goods_sent_again_orders' => array_map('erp_api_profit_sent_again_present', array_slice($report['goods_sent_again']['orders'], 0, $limit)),
+        'goods_sent_again_orders_count' => count($report['goods_sent_again']['orders']),
         'uninvoiced_orders' => array(
             'included' => !empty($report['orders']['included']),
             'count' => (int) $report['orders']['count'],
@@ -242,6 +256,12 @@ function erp_api_profit_report_schema()
             'stock_counts' => 'integer',
             'short_picks' => 'integer',
         ),
+        'goods_sent_again_orders' => array(array(
+            'order_id' => 'integer',
+            'order_number' => 'string',
+            'cost' => 'integer',
+        )),
+        'goods_sent_again_orders_count' => 'integer',
         'uninvoiced_orders' => array(
             'included' => 'boolean',
             'count' => 'integer',
@@ -963,6 +983,7 @@ function erp_api_dashboard_present($data)
             'to' => (string) $month['to'],
             'revenue' => api_money($month['totals']['revenue']),
             'goods_lost' => api_money($month['totals']['goods_lost']),
+            'goods_sent_again' => api_money($month['totals']['goods_sent_again']),
             'gross' => api_money($month['totals']['gross']),
             'net' => api_money($month['totals']['net']),
             'net_margin' => erp_profit_margin($month['totals']['net'], $month['totals']['revenue']),
@@ -1006,6 +1027,7 @@ function erp_api_dashboard_schema()
             'to' => 'date',
             'revenue' => 'integer',
             'goods_lost' => 'integer',
+            'goods_sent_again' => 'integer',
             'gross' => 'integer',
             'net' => 'integer',
             'net_margin' => 'number?',
