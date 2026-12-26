@@ -12,7 +12,7 @@ module: application_jurors
 ## How is the screen shared with "My reviews"?
 - `pg_application_review_cards_html()`, `pg_application_review_screen_html()` and `pg_application_review_post()` in `application_my_reviews.php` draw and save for both pages; each page passes its own address builder (review id => URL, 0 => the list).
 - `pg_application_juror_review($review_id, $reviewer_id)` reads by the link's reviewer row (`user_id` 0, `revoked_at` 0, status 0 to 2); `pg_application_my_review()` by the signed-in user. Both go through `_pg_application_review_context()` (no draft programme).
-- A card whose reviews are all sent says "Every entry given to you is sent. Thank you."
+- A card whose reviews are all sent says "Every application given to you is sent. Thank you."
 
 ## What is the link?
 - `pg_application_juror_token()`: HMAC-SHA256 of `application-juror:<reviewer id>:<created_at>` under `ENCRYPTION_KEY` (`pg_booking_key()`), 64 hex. Only its sha256 is in `application_reviewers.token_hash`, written the first time the URL is built (`pg_application_juror_url()`), so jurors added in AR3a get one too.

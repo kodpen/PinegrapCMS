@@ -325,8 +325,8 @@ function api_webhook_core_events() {
 		// reviewer's sent review (application_my_reviews.php), and each
 		// decision change, one by one or for ticked rows, and the waitlist
 		// call (application_decisions.php).
-		'application.scored'   => 'A reviewer sent their scores on an application programme entry (the reviewer and notes are never sent)',
-		'application.decided'  => 'An application programme entry was accepted, rejected, waitlisted or declined, or its decision taken back, by a manager or the waitlist call',
+		'application.scored'   => 'A reviewer sent their scores on an application to a programme (the reviewer and notes are never sent)',
+		'application.decided'  => 'An application to a programme was accepted, rejected, waitlisted or declined, or its decision taken back, by a manager or the waitlist call',
 		// The order's completion when the payment service confirmed it, or the
 		// payment staff recorded for an offline one.
 		'form.paid'            => 'The fee of a designed form\'s record was paid',

@@ -1656,7 +1656,7 @@ function pg_privacy_erase_labels()
         'form_old_file'                => lang('Earlier file names of records'),
         'seo_record'                   => lang('SEO audit of records'),
         'application_reviews'          => lang('Reviews of applications'),
-        'application_entries'          => lang('Applications'),
+        'application_entries'          => (lang(array('string' => 'Applications (to a programme)', 'if_known' => true)) ?? lang('Applications')),
         'application_reviewers'        => lang('Application reviewers'),
         'kept_forms'                   => lang('Form submissions other people answered'),
         'forms'                        => lang('Form submissions'),
