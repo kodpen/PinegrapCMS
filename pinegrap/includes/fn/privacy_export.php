@@ -44,6 +44,7 @@ function pg_privacy_export_sections()
         'two_step'           => lang('Two-step verification'),
         'identities'         => lang('Connected sign-in accounts'),
         'passkeys'           => lang('Passkeys'),
+        'email_confirmations' => lang('Sign-ups waiting for confirmation'),
         'push_subscriptions' => lang('Device notifications'),
         'site_push'          => lang('Site notifications'),
         'contact'            => lang('Contact'),
@@ -1329,6 +1330,16 @@ function pg_privacy_export_collect(array $found, $operator_id = 0)
         );
     }
 
+    // A sign-up that waits for the link of its e-mail, without the links.
+    if (pg_schema_has('email_confirmations')) {
+        $waiting_where = _pg_privacy_export_any(array(
+            _pg_privacy_export_in('user_id', $user_ids),
+            pg_privacy_address_where('email_confirmations', 'email', $emails, $meant),
+        ));
+
+        $sections['email_confirmations'] = _pg_privacy_export_select("SELECT id, kind, user_id, email, data, created_at, expires_at FROM email_confirmations WHERE " . $waiting_where . " ORDER BY id", ($waiting_where !== '') ? array(1) : array());
+    }
+
     $watch_where = _pg_privacy_export_any(array(
         _pg_privacy_export_in('user_id', $user_ids),
         pg_privacy_address_where('watchers', 'email_address', $emails, $meant),
@@ -1535,10 +1546,11 @@ function pg_privacy_export_collect(array $found, $operator_id = 0)
     // Consents: by token, user or contact; the token itself is a pseudonym
     // of the address and says nothing to the person.
     if (pg_consent_log_ready()) {
-        $tokens = array_values(array_filter(array_map('pg_privacy_person_token', $emails), 'strlen'));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
+        $tokens = pg_person_marks($emails);
 
         $consent_where = _pg_privacy_export_any(array(
-            pg_privacy_address_where('consent_log', 'person_token', $tokens, is_array($meant) ? array('own' => array_values(array_filter(array_map('pg_privacy_person_token', $meant['own']), 'strlen'))) + $meant : null),
+            pg_privacy_address_where('consent_log', 'person_token', $tokens, is_array($meant) ? array('own' => pg_person_marks($meant['own'])) + $meant : null),
             _pg_privacy_export_in('user_id', $user_ids),
             _pg_privacy_export_in('contact_id', $contact_ids),
         ));

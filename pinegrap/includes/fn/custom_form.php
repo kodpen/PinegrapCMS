@@ -7724,6 +7724,11 @@ function pg_cf_new_account_email($form_id)
 {
     $entry = pg_form_account_note('custom_form_auto_registration', (int) $form_id);
 
+    // A note that says the same for every address names one to staff alone.
+    if (!empty($entry['one_answer']) && !pg_tr_suspend()) {
+        return '';
+    }
+
     return (is_array($entry) && isset($entry['email_address'])) ? (string) $entry['email_address'] : '';
 }
 
@@ -7779,7 +7784,7 @@ function pg_cf_new_account_link($form_id)
 {
     $entry = pg_form_account_note('custom_form_auto_registration', (int) $form_id);
 
-    if (!is_array($entry) || empty($entry['user_id']) || !pg_cf_new_account_for_submitter()) {
+    if (!is_array($entry) || empty($entry['user_id']) || !empty($entry['one_answer']) || !pg_cf_new_account_for_submitter()) {
         return '';
     }
 
