@@ -114,6 +114,14 @@ function pg_sw_list_calendar_sources()
     );
 }
 
+// The tokens that hold an address on the event's own page: both are empty
+// where the site has no such page, and a link to either is then drawn as text
+// (pg_sw_lists_unlink()), by the event loop and by the events list.
+function pg_sw_calendar_event_addresses()
+{
+    return array('__event_url', '__event_ical_url');
+}
+
 // The English day names from the first day of the week ('monday' or
 // 'sunday').
 function _pg_sw_list_calendar_day_names($week_start)
@@ -257,9 +265,9 @@ function pg_sw_list_calendar_rows($grid_start, $grid_end, $focus_month, $events_
         $list    = array();
         if (!$outside && isset($events_by_day[$key]) && is_array($events_by_day[$key])) {
             foreach ($events_by_day[$key] as $vals) {
-                // As the event loop draws it: an event without a page links
-                // nowhere rather than to this page.
-                if (isset($vals['__event_url']) && $vals['__event_url'] === '') $vals['__event_url'] = '#';
+                // As the event loop draws it: an event without a page is
+                // text, not a link.
+                if (isset($vals['__event_url']) && $vals['__event_url'] === '') $vals['unlinked'] = pg_sw_calendar_event_addresses();
                 $list[] = $vals;
             }
         }

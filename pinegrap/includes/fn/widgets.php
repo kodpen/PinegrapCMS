@@ -12431,8 +12431,11 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
 
     $loop_rendered = '';
     if ($loop_template !== '' && $static_html !== '') {
+        // No page opens an event: its name is text, as in the month grid.
+        if ($link_base === '') {
+            foreach (pg_sw_calendar_event_addresses() as $name) $loop_template = pg_sw_lists_unlink($loop_template, '^^' . $name . '^^');
+        }
         foreach ($rows as $i => $vals) {
-            if ($vals['__event_url'] === '') $vals['__event_url'] = '#';
             // A date format after the event's date formats the occurrence
             // itself, with its start time unless it lasts all day.
             $row_event = $row_events[$i];
