@@ -26,10 +26,11 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * The corrected rules: the rule's selector and every old text of it, as the
- * editor and pg_designer_block_css() wrote it into User Styles (one line,
- * both write the same bytes; a text only one of them wrote is one more entry
- * of 'old'). The new text is not kept here: it is read from the block's
- * source, so a rule corrected twice goes straight to its last text.
+ * editor and pg_designer_block_css() wrote it into User Styles (on as many
+ * lines as the source has, both write the same bytes; a text only one of
+ * them wrote is one more entry of 'old'). The new text is not kept here: it
+ * is read from the block's source, so a rule corrected twice goes straight
+ * to its last text.
  *
  * 'with' names a rule, in a row above, that took over a part of this one: the
  * old text goes only where that rule's text of today is, or the part would be
@@ -123,6 +124,13 @@ function pg_designer_block_rule_fixes()
         // A place card is never wider than its list: a narrow phone with a large text size.
         array('selector' => '.pg-map-list', 'old' => array(
             '.pg-map-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1rem; padding: 0; margin: 0; list-style: none; } .pg-map-list .pg-map-card { padding: 1rem; border: var(--bs-border-width) solid var(--bs-border-color); border-radius: var(--bs-border-radius-lg); background: var(--bs-body-bg); }',
+        )),
+        // The bar's fill keeps the track open where a theme file sets its height to auto.
+        array('selector' => '.pg-progress-8', 'old' => array(
+            '.pg-progress-8 { height: 8px; }',
+        )),
+        array('selector' => '.pg-scroll-progress', 'old' => array(
+            ".pg-scroll-progress { --bs-progress-height: .25rem; z-index: 1035; }\n.pg-scroll-progress .progress-bar { transition: none; }",
         )),
     );
 }
