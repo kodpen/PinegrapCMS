@@ -104,11 +104,9 @@ function ws_assist_job_settings($job)
  * @param string|null $area     for a reading that is no kind of record
  *                              ($record_type is ''): the area that holds
  *                              it, '' for none (assist_reading.php)
- * @param bool     $allowed     answer as if a person had allowed this
- *                              change for good (standing_leave.php)
  * @return string off | read | propose | apply
  */
-function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array(), $area = null, $allowed = false)
+function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array(), $area = null)
 {
     $actor = ws_ai_viewer((int) ($job['actor_id'] ?? 0));
     $type = strtolower(trim((string) $record_type));
@@ -167,9 +165,10 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     );
 
     // So does every field asked every time (agent_tiers.php), unless the
-    // person the job runs for, or the site, allowed it for good.
+    // person the job runs for, or the site, allowed it for good. as_allowed
+    // is no column: standing_leave.php asks what is left to stand in the way.
     $facts['person'] = $facts['person'] || ($change && ws_change_asks_always($type, $action, (array) $fields, $types)
-        && !$allowed && !ws_assist_gate_standing($job, $type, $action, $id, (array) $fields));
+        && empty($job['as_allowed']) && !ws_assist_gate_standing($job, $type, $action, $id, (array) $fields));
 
     // An app agent's job: no more than the lower of its tier and this.
     return function_exists('ws_assist_agents_cap') ? ws_assist_agents_cap($job, ws_assist_gate_answer($facts), (int) $facts['tier']) : ws_assist_gate_answer($facts);

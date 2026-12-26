@@ -99,18 +99,20 @@ function ws_standing_alone($row, $types = null)
 }
 
 /**
- * What was asked, by whom and of which assistant, by request id. None of it
- * changes once asked, so each is read once: a page of cards reads its own
- * together (ws_changes_map()). The permissions themselves are never kept.
+ * What was asked, by whom and of which assistant, by request id: a page of
+ * cards reads its own together (ws_changes_map()). Where a change is written
+ * it is read again, and the permissions themselves are never kept.
  *
- * @param int[] $ids ws_ai_requests
+ * @param int[] $ids   ws_ai_requests
+ * @param bool  $fresh read again
  * @return array id => row
  */
-function ws_standing_requests($ids)
+function ws_standing_requests($ids, $fresh = false)
 {
     static $read = array();
 
     $ids = array_filter(array_map('intval', $ids));
+    $read = $fresh ? array() : $read;
     $missing = array_diff($ids, array_keys($read));
 
     if ($missing) {
@@ -132,12 +134,13 @@ function ws_standing_requests($ids)
  * the person did not write themselves, an application with no agent in the
  * channel.
  *
- * @param array $row ws_ai_changes
+ * @param array $row   ws_ai_changes
+ * @param bool  $fresh the request is read again
  * @return array|null person (whom it works for), user_id and channel_id (the
  *                    row it reads: one of them is 0), assistant, job (an
  *                    assistant's job of a flow, or null)
  */
-function ws_standing_place($row)
+function ws_standing_place($row, $fresh = false)
 {
     $person = (int) ($row['requested_by'] ?? 0);
     $request_id = (int) ($row['request_id'] ?? 0);
@@ -146,7 +149,7 @@ function ws_standing_place($row)
         return null;
     }
 
-    $request = ws_standing_requests(array($request_id))[$request_id] ?? null;
+    $request = ws_standing_requests(array($request_id), $fresh)[$request_id] ?? null;
 
     if (!is_array($request) || ((int) $request['requested_by'] !== $person)) {
         return null;
@@ -234,7 +237,7 @@ function ws_standing_of_row($row, $fresh = false, $types = null)
         return null;
     }
 
-    $place = ws_standing_place($row);
+    $place = ws_standing_place($row, $fresh);
 
     return $place ? ws_standing_find($place, (string) $row['record_type'], (int) $row['record_id'], $fresh) : null;
 }
@@ -393,7 +396,7 @@ function ws_standing_offer_place($viewer, $row, $types = null)
             return null;
         }
 
-        return (ws_assist_gate($place['job'], $type, 'update', (int) $row['record_id'], ws_change_row_names($row), null, true) === 'apply') ? $place : null;
+        return (ws_assist_gate(array('as_allowed' => true) + $place['job'], $type, 'update', (int) $row['record_id'], ws_change_row_names($row)) === 'apply') ? $place : null;
     }
 
     return $place;

@@ -142,7 +142,7 @@ function ws_assistant($key) { return ws_assistants()[$key] ?? null; }
 function ws_day_label($day, $year = false) { return 'today'; }
 function ws_agent_undo_ready() { return true; }
 function ws_assist_decide_context($row) { return $GLOBALS['deciders'] ?? null; }
-function ws_assist_gate($job, $type, $action, $id, $fields, $area, $allowed) { return $allowed ? ($GLOBALS['box'] ?? 'apply') : 'propose'; }
+function ws_assist_gate($job, $type, $action, $id, $fields) { return !empty($job['as_allowed']) ? ($GLOBALS['box'] ?? 'apply') : 'propose'; }
 function ws_change_apply($viewer, $id, $by = false, $choices = array()) { $GLOBALS['applied'][] = array($viewer['id'], $id, $by); $GLOBALS['pending'][$id]['status'] = 'applied'; return array('ok' => empty($GLOBALS['refused']), 'error' => ''); }
 function allow($user, $channel, $assistant, $kind, $by) { $id = $GLOBALS['next']++; $GLOBALS['leaves'][$id] = array('id' => $id, 'user_id' => $user, 'channel_id' => $channel, 'assistant' => $assistant, 'kind' => $kind, 'given_by' => $by, 'given_at' => 100); return $id; }
 function change($request, $fields = array('enabled'), $type = 'product', $more = array()) {
@@ -318,7 +318,7 @@ PHP
 	}
 
 	pg_assert_same(array('person' => false, 'nobody' => true, 'trial' => true, 'before' => 3, 'before nobody' => null, 'before other kind' => null, 'before bulk' => null), $ran);
-	pg_assert_contains('!$allowed && !ws_assist_gate_standing($job, $type, $action, $id, (array) $fields)', pg_test_function_source('ws_assist_gate'));
+	pg_assert_contains("empty(\$job['as_allowed']) && !ws_assist_gate_standing(\$job, \$type, \$action, \$id, (array) \$fields)", pg_test_function_source('ws_assist_gate'));
 }
 
 // A change with something else in it goes only where that would go too.
@@ -377,6 +377,8 @@ PHP
 	// What was asked is read once; no permission and no right ever is kept.
 	$kept = pg_test_function_source('ws_standing_requests');
 	pg_assert_contains('static $read', $kept);
+	pg_assert_contains('$read = $fresh ? array() : $read;', $kept, 'read again where a change is written');
+	pg_assert_contains('ws_standing_place($row, $fresh)', pg_test_function_source('ws_standing_of_row'));
 	pg_assert_false(strpos($kept, 'ws_standing_leaves') !== false);
 	pg_assert_same(1, substr_count((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php'), 'static $'), 'no answer is kept');
 }
@@ -529,7 +531,7 @@ function test_standing_leave_the_settings()
 {
 	$card = '';
 
-	foreach (array('ws_standing_site_card_values', 'ws_standing_site_card_save') as $name) {
+	foreach (array('ws_standing_site_card_values', 'ws_standing_site_card_save', 'ws_assistants_fold_standing') as $name) {
 		$card .= pg_test_function_source($name) . "\n";
 	}
 
@@ -545,7 +547,10 @@ $out['unknown'] = array(ws_standing_site_card_save($people[1], array('agent:77' 
 $out['as drawn'] = array(ws_standing_site_card_save($people[1], $was, array()), count($leaves));
 allow(3, 0, 'ai', 'product', 3); allow(0, 8, 'ai', 'product', 3);
 $out['off'] = array(ws_standing_site_card_save($people[1], array('ai' => array('product' => '1')), array()), count($leaves));
-allow(0, 0, 'ai', 'offer', 5); $out['resting'] = ws_standing_site_card_values($people[1])['assistants'][0]['switches']['offer']['on'];
+allow(0, 0, 'ai', 'offer', 5); $rest = ws_standing_site_card_values($people[1]);
+$out['resting'] = array($rest['assistants'][0]['switches']['offer']['on'], $rest['assistants'][0]['switches']['offer']['rests'], $rest['assistants'][0]['switches']['offer']['may'], strpos($rest['assistants'][0]['switches']['offer']['line'], 'Not in force now') === 0, ws_assistants_fold_standing($rest)['line']);
+$out['rest off'] = array(ws_standing_site_card_save($people[1], array('ai' => array('offer' => '1')), array()), ws_standing_site_card_values($people[1])['assistants'][0]['switches']['offer']['on']);
+allow(0, 0, 'ai', 'offer', 5);
 ws_standing_site_card_save($people[1], array('ai' => array('offer' => '0')), array('ai' => array('offer' => '1')));
 $out['given anew'] = ws_standing_site_card_values($people[1])['assistants'][0]['switches']['offer']['on'];
 $out['nothing posted'] = ws_standing_site_card_save($people[3], null, null);
@@ -566,7 +571,8 @@ PHP
 	pg_assert_same(array(false, 1), $ran['unknown']);
 	pg_assert_same(array(true, 1), $ran['as drawn'], 'one drawn off and posted off leaves what was given meanwhile');
 	pg_assert_same(array(true, 2), $ran['off'], 'the person\'s and the channel\'s rows stay');
-	pg_assert_false($ran['resting']);
+	pg_assert_same(array(true, true, true, true, 'Putting a product on sale and switching an offer are asked every time'), $ran['resting'], 'one whose giver may no longer give it is seen, and counts for nothing');
+	pg_assert_same(array(true, false), $ran['rest off'], 'and its switch takes it back');
 	pg_assert_true($ran['given anew']);
 	pg_assert_true($ran['nothing posted']);
 	pg_assert_true($ran['odd']);
@@ -599,5 +605,44 @@ function test_standing_leave_goes_with_its_person()
 
 	foreach (array('agents.php', 'mcp.php', 'threads.php') as $file) {
 		pg_assert_contains('ws_standing_forget(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file), $file);
+	}
+}
+
+function test_standing_leave_the_press_and_the_question_are_each_at_one_place()
+{
+	$gives = array();
+	$asks = array();
+
+	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR . '/includes', FilesystemIterator::SKIP_DOTS)) as $file) {
+		if ($file->getExtension() !== 'php') {
+			continue;
+		}
+
+		$source = (string) file_get_contents($file->getPathname());
+
+		if (preg_match('/(?<!function )ws_standing_allow\(/', $source)) {
+			$gives[] = $file->getFilename();
+		}
+
+		if (strpos($source, "'as_allowed' =>") !== false) {
+			$asks[] = $file->getFilename();
+		}
+	}
+
+	pg_assert_same(array('actions.php'), $gives, 'a press on the card alone gives one');
+	pg_assert_same(array('standing_leave.php'), $asks, 'asked only to know whether the button is shown');
+	pg_assert_same(1, substr_count((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php'), "'as_allowed'"));
+	pg_assert_same(1, substr_count(pg_test_function_source('ws_standing_offer_place'), "'as_allowed'"), 'and never where a change is let through');
+}
+
+function test_standing_leave_never_covers_a_file()
+{
+	// A file a save deletes for good is asked of a person every time.
+	pg_assert_same(array('offer', 'product'), (function ($kinds) { sort($kinds); return $kinds; })(array_keys(ws_change_standing_kinds())));
+
+	foreach (ws_change_standing_kinds() as $type => $field) {
+		foreach (array('form', 'file', 'image', 'images', 'image_name') as $name) {
+			pg_assert_false(($type === $name) || in_array($name, (array) $field, true), $type . ' ' . $name);
+		}
 	}
 }

@@ -25,7 +25,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php');
  *
  * @param array $viewer
  * @return array|null assistants (key, name, handle, switches: kind => label,
- *                    on, may, line)
+ *                    on, rests, may, line)
  */
 function ws_standing_site_card_values($viewer)
 {
@@ -59,10 +59,15 @@ function ws_standing_site_card_values($viewer)
                 $holds[$by] = array(ws_standing_holds($leave, $kind), ws_standing_person_name((int) $leave['given_by']));
             }
 
-            $on = ($by !== '') && $holds[$by][0];
+            // One whose giver may no longer give it is drawn as given: it would
+            // hold again with their right, and is taken back by its switch.
+            $on = ($by !== '');
+            $rests = $on && !$holds[$by][0];
             $line = '';
 
-            if ($on) {
+            if ($rests) {
+                $line = lang(array('string' => 'Not in force now: {var:1} allowed it and may not make this change any more. Switch it off to take it back.', 'vars' => $holds[$by][1]));
+            } elseif ($on) {
                 $line = lang(array('string' => 'Allowed by {var:1} on {var:2}', 'vars' => array($holds[$by][1], ws_standing_day((int) $leave['given_at']))));
             } elseif (!$allowed) {
                 $line = lang('You may not make this change yourself.');
@@ -71,6 +76,7 @@ function ws_standing_site_card_values($viewer)
             $switches[$kind] = array(
                 'label' => ws_standing_kind_label($kind),
                 'on'    => $on,
+                'rests' => $rests,
                 // Switched off by any of them; switched on by who may make it.
                 'may'   => $on || $allowed,
                 'line'  => $line,
@@ -181,7 +187,7 @@ function ws_standing_site_card_save($viewer, $was, $posted)
 }
 
 /**
- * The card's folded row: how many switches are on. Pure but for lang().
+ * The card's folded row: how many permissions stand. Pure but for lang().
  *
  * @param array $v ws_standing_site_card_values()
  * @return array line, pill, attention
@@ -191,7 +197,9 @@ function ws_assistants_fold_standing($v)
     $on = 0;
 
     foreach ((array) $v['assistants'] as $assistant) {
-        $on += count(array_filter(array_column($assistant['switches'], 'on')));
+        foreach ($assistant['switches'] as $switch) {
+            $on += ($switch['on'] && empty($switch['rests'])) ? 1 : 0;
+        }
     }
 
     return array(

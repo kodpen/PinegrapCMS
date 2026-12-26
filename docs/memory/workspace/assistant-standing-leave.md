@@ -13,19 +13,20 @@ module: user_write, assistant_panel_context
 ## Whose permission counts?
 - Table `ws_standing_leaves`, one row a permission: a person's (`user_id`), a channel's (`channel_id`), the site's (both 0). The unique key makes two presses one row.
 - A person's: their own talks, jobs and flows' jobs with that assistant. Somebody else with the same assistant is asked.
-- A channel's: an application working by itself there; its tier still decides, a permission lifts none.
+- A channel's: an application working by itself there; a permission lifts no tier.
 - The site's: the work of everybody who may make the change themself.
 - A run on a task or in a note, and a message an application or a connection wrote, always ask: the request does not say that the person asked.
 
 ## When does it hold?
 - `ws_standing_holds()` looks when it is used: the giver may still make the change, still manages the channel, still has role 0, 1 or 2 for the site's. The person the assistant works for must be able to make it too.
-- Nothing is kept: `ws_change_apply()` reads it again where the change is written, so one taken back meanwhile stops a waiting change.
+- Nothing is kept (`ws_standing_requests()` keeps only what was asked, for drawing): `ws_change_apply()` reads it again where the change is written, so one taken back meanwhile stops a waiting change.
 - What cannot be read is no permission, and the change is asked.
-- A change with other fields goes only where those would go without asking (`ws_talk_leave_standing()`, the tier, the flow's box).
+- It covers its own field only: a change with other fields is judged by those as well (`ws_talk_leave_standing()`).
 
 ## How is it given?
 - The card's "Allow for good", beside "Allow" (`ws_standing_offer()`): on a change of that field alone, to who may give it; it applies the change first, then writes the row (`ws_standing_allow()`). In a channel a channel manager gives it.
 - Settings, Assistants, "Changes without asking": two switches an assistant, roles 0, 1 and 2 (`standing_site_card.php`). The save acts only on switches that were moved.
+- A site's row whose giver may no longer give it is drawn on, "Not in force now": it would hold again with their right, so it is seen and its switch takes it back.
 - No API or MCP file writes the table; a test holds the list of the files that do.
 
 ## How is it taken back?

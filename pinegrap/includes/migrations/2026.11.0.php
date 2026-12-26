@@ -419,7 +419,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_order_staff_note();       // 11.0.430
 	upgrade_2026_11_0_content_date_index();     // 11.0.431
 	upgrade_2026_11_0_order_item_preorder_index(); // 11.0.432
-	upgrade_2026_11_0_standing_leaves();  // 11.0.NNN
+	upgrade_2026_11_0_standing_leaves();        // 11.0.436
 
 }
 
@@ -15540,7 +15540,7 @@ function upgrade_2026_11_0_order_item_preorder_index() {
 
 }
 
-// 11.0.NNN - What an assistant was allowed for good. user_id is whose work it
+// 11.0.436 - What an assistant was allowed for good. user_id is whose work it
 // is for, channel_id the channel of an application working by itself, both 0
 // on the whole site's row; assistant is its key ("ai", "claude", "mcp:<id>",
 // "agent:<id>", "model:<id>"). Taking it back deletes the row.
