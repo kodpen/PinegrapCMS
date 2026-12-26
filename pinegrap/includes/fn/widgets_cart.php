@@ -3817,8 +3817,12 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         // customer_quantity_label: the most for one customer, '' without one.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_screens.php');
         $_eo_customer_quantity = pg_customer_quantity_line_labels($order_id);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+        $_eo_part_forms = pg_bundle_order_part_forms($order_id);
         foreach (is_array($items) ? $items : array() as $_eo_key => $_eo_item) {
             $items[$_eo_key]['customer_quantity_label'] = $_eo_customer_quantity[(int) $_eo_item['item_id']] ?? '';
+            // part_forms: the forms the parts of a set ask.
+            $items[$_eo_key]['part_forms'] = $_eo_part_forms[(int) $_eo_item['item_id']] ?? array();
         }
         // No picture whose file was deleted, asked once for the page.
         if (is_array($items)) $items = pg_shop_rows_pictures($items, 'product_id');
