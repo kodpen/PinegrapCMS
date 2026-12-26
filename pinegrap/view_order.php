@@ -1336,13 +1336,22 @@ if (!$_POST) {
                 // with the line saying whether the customer is e-mailed.
                 $ship_mark = pg_order_ship_mark_read($id, $ship_to_id);
 
+                $ship_mark_waits = (is_array($ship_mark) && ($ship_mark['waits'] > 0))
+                    ? '<p class="form-text fg-secondary mb-0" data-pg-ship-waits><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>' . h(pg_units_waiting_text($ship_mark['waits'])) . '</p>'
+                    : '';
+
+                // Nothing of it can go: the sentence stands without the button.
+                if (is_array($ship_mark) && $ship_mark['not_in'] && ($ship_mark_waits !== '')) {
+                    $output_ship_mark = '<div class="pg-shipment-mark pg-print-none mt-5">' . $ship_mark_waits . '</div>';
+                }
+
                 if (is_array($ship_mark) && $ship_mark['offered']) {
                     $ship_mark_shown = true;
                     $output_ship_mark =
                         '<div class="pg-shipment-mark pg-print-none mt-5">
                             <button type="submit" name="submit_mark_shipped" value="' . $ship_to_id . '" class="pg-button pg-button-quiet pg-button-sm" aria-describedby="pg_ship_mark_help_' . $ship_to_id . '"' . pg_order_ship_mark_ask_attribute($ship_mark['ask']) . '><i class="bi bi-truck" aria-hidden="true"></i>' . h(lang('Mark as shipped')) . '</button>
                             <p class="form-text fg-secondary mb-0 mt-2" id="pg_ship_mark_help_' . $ship_to_id . '">' . h(lang('Saves today as the ship date with the tracking numbers and stays on this order.')) . '</p>
-                            ' . (($ship_mark['waits'] > 0) ? '<p class="form-text fg-secondary mb-0" data-pg-ship-waits><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>' . h(pg_units_waiting_text($ship_mark['waits'])) . '</p>' : '') . '
+                            ' . $ship_mark_waits . '
                             ' . pg_order_ship_mark_mail_line(pg_order_shipped_mail_status(), pg_order_cancellation_mails_customer($head_order), $ship_mark_address) . '
                         </div>';
                 }
@@ -3024,12 +3033,16 @@ if (!$_POST) {
         $output_workspace_button = ws_record_button($user, 'order', $id, lang('Order') . ' ' . $order_number, 'menu-item pg-link-body-emphasis');
     }
 
+    // Goods that arrived broken, were lost or were the wrong ones.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_send_again.php');
+    list($output_send_again_menu_item, $output_send_again_modal) = pg_order_send_again_panel($head_order, $liveform);
+
     // The bar keeps the everyday work (Mark as paid, Refund, Print, Cancel
     // Order); the payment provider's panel, the integrations and the
     // workspace go into the three-dots menu, so the bar never holds more
     // than four buttons beside the primary one.
     $toolbar_more = array_values(array_filter(array_merge(
-        array($output_send_cards_menu_item, $output_undo_paid_menu_item, $output_gateway_menu_item),
+        array($output_send_again_menu_item, $output_send_cards_menu_item, $output_undo_paid_menu_item, $output_gateway_menu_item),
         $output_parasut_menu_items,
         $output_erp_menu_items,
         array($output_workspace_button)
@@ -3253,6 +3266,7 @@ if (!$_POST) {
             (($status == 'cancelled') && ($order_cancellation_reason !== ''))
                 ? h(lang(array('string' => 'Cancellation reason: {var:1}', 'vars' => array($order_cancellation_reason))))
                 : '',
+            implode(' · ', pg_order_follow_head($head_order)),
         ),
         'actions' => pg_screen_toolbar(array(
                     'primary' => $output_mark_paid_button,
@@ -3358,6 +3372,7 @@ if (!$_POST) {
     ' .
         $output_payment_refund_modal .
         $output_cancel_modal .
+        $output_send_again_modal .
         $output_refund_modal .
         $output_erp_forms .
         $output_parasut_forms .
@@ -3729,6 +3744,28 @@ if (!$_POST) {
 
         go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
 
+    // if goods of the order are sent again
+    } elseif ($liveform->get_field_value('submit_send_again') == 'send') {
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_send_again_make.php');
+
+        $order_id = $id;
+        $send_again = pg_order_send_again_make(db_item("SELECT * FROM orders WHERE id = '" . $order_id . "'"), $_POST);
+
+        foreach ($send_again['errors'] as $send_again_field => $send_again_error) {
+            $liveform->mark_error($send_again_field, h($send_again_error));
+        }
+
+        if (!$send_again['errors']) {
+            $liveform->remove_form();
+            $order_id = $send_again['order_id'] ?: $send_again['before'];
+            $liveform->add_notice(($send_again['order_id'] < 1)
+                ? lang('The goods had already been sent again: this is the order that was made. No other was made.')
+                : (lang('The goods are sent again with this order.') . ' ' . ($send_again['mailed'] ? lang('The customer is told by e-mail.') : lang('The customer was not told: no e-mail could be sent.'))));
+        }
+
+        go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . ($order_id ?: $id) . '&send_to=' . urlencode(is_scalar($_POST['send_to'] ?? null) ? (string) $_POST['send_to'] : ''));
+
     // if the operator sends the gift cards of an order that is not paid yet
     } elseif ($liveform->get_field_value('submit_send_gift_cards') == 'send') {
 
@@ -3919,7 +3956,7 @@ if (!$_POST) {
         // person's, would mail the customer again.
         if (!is_array($ship_mark) || !$ship_mark['offered']
             || ($ship_mark['rest'] && !pg_order_ship_mark_seen($ship_mark['items'], $_POST))) {
-            $liveform->mark_error('_error', h(lang('This shipment can no longer be marked shipped.')));
+            $liveform->mark_error('_error', h(pg_order_ship_mark_refused_text($ship_mark)));
             go($back);
         }
 

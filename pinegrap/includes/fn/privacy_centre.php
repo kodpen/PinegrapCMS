@@ -422,6 +422,7 @@ function pg_privacy_centre_rule_faces()
         'orders'   => array('bi-bag', 'pg-tone-violet'),
         'requests' => array('bi-envelope-check', 'pg-tone-rose'),
         'chats'    => array('bi-chat-dots', 'pg-tone-blue'),
+        'conversations' => array('bi-chat-left-text', 'pg-tone-teal'),
         'amazon_orders' => array('bi-box-seam', 'pg-tone-amber'),
         'tiktok_shop_orders' => array('bi-box-seam', 'pg-tone-rose'),
     );
@@ -470,6 +471,7 @@ function pg_privacy_centre_rule_sample_url($key, $id)
         'amazon_orders' => 'view_order.php?id=',
         'tiktok_shop_orders' => 'view_order.php?id=',
         'requests' => 'privacy_centre.php?view=requests&request=',
+        'conversations' => 'messages_mail.php?conversation=',
     );
 
     return isset($screens[$key]) ? $screens[$key] . (int) $id : '';
@@ -481,12 +483,14 @@ function pg_privacy_centre_rule_sample_url($key, $id)
  * Pure but for lang().
  *
  * The marketplace order rules add what their orders are counted from (delivery,
- * shipping, cancellation) and how many have no day to count from.
+ * shipping, cancellation) and how many have no day to count from; the
+ * conversations rule how many are e-mail, SMS and WhatsApp, and which tasks
+ * and answers keep words of them.
  *
  * @param array $dry     pg_privacy_rule_dry_run()
  * @param array $skips   reason => label (pg_privacy_rules_labels()['skips'])
  * @param array $entries erase entry => label (pg_privacy_erase_labels())
- * @param array $bases   base => label (pg_privacy_rules_labels()['bases'])
+ * @param array $bases   base => label (pg_privacy_rules_labels()['bases'], ['kinds'] and ['kept'])
  * @return array list of kind (go | keep | info), text, line
  */
 function pg_privacy_centre_dry_run_effects(array $dry, array $skips, array $entries, array $bases = array())
@@ -555,6 +559,12 @@ function pg_privacy_centre_dry_run_effects(array $dry, array $skips, array $entr
 
     if (($checked > 0) && ((int) ($counts['changed'] ?? 0) === 0) && empty($counts['skipped'])) {
         $effects[] = array('kind' => 'info', 'text' => lang('None of them would change.'), 'line' => '');
+    }
+
+    foreach ((array) ($dry['kept'] ?? array()) as $what => $rows) {
+        if ((int) $rows > 0) {
+            $effects[] = array('kind' => 'keep', 'text' => lang(array('string' => '{var:1}: {var:2}', 'vars' => array(isset($bases[$what]) ? $bases[$what] : $what, $number($rows)))), 'line' => '');
+        }
     }
 
     return array_merge($effects, $none);
@@ -660,9 +670,23 @@ function pg_privacy_centre_rules_card(array $card)
             $on = !empty($typed[$key]['on']);
         }
 
+        // The kinds a rule is ticked for stand under its line.
+        $kinds = '';
+
+        if (isset($rule['kinds'])) {
+            $ticked = ($typed !== null) ? array_keys(array_filter((array) ($typed[$key]['kinds'] ?? array()))) : $rule['kinds'];
+
+            foreach ($labels['kinds'] as $kind => $label) {
+                $kinds .= '<span class="d-inline-flex align-items-center gap-2"><input type="checkbox" class="pg-checkbox" name="rules[' . h($key) . '][kinds][' . h($kind) . ']" value="1" id="' . $id . '_' . h($kind) . '"' . (in_array($kind, $ticked, true) ? ' checked' : '') . $off . '>'
+                    . '<label class="pg-text-2" for="' . $id . '_' . h($kind) . '">' . h($label) . '</label></span>';
+            }
+
+            $kinds = '<span class="d-flex flex-wrap gap-4 mt-3" role="group" aria-label="' . h($name) . '">' . $kinds . '</span>';
+        }
+
         $rows .= '<div class="pg-set-switch-row" id="' . $id . '">'
             . '<span class="pg-icon-tile pg-icon-tile-lg ' . h($face[1]) . '" aria-hidden="true"><i class="bi ' . h($face[0]) . '"></i></span>'
-            . '<span class="pg-set-fold-text"><label class="pg-set-fold-name" for="' . $id . '_on">' . h($name) . '</label><span class="pg-set-fold-line" id="' . $id . '_line">' . h($state['line']) . '</span></span>'
+            . '<span class="pg-set-fold-text"><label class="pg-set-fold-name" for="' . $id . '_on">' . h($name) . '</label><span class="pg-set-fold-line" id="' . $id . '_line">' . h($state['line']) . '</span>' . $kinds . '</span>'
             . ($state['pill'] ? '<span class="pg-pill ' . h($state['pill'][0]) . '">' . h($state['pill'][1]) . '</span>' : '')
             . (($state['state'] !== 'off') ? '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h('privacy_centre.php?view=rules&dry_run=' . $key) . '#privacy_rules_dry_run" aria-label="' . h(lang('Dry run') . ': ' . $name) . '">' . h(lang('Dry run')) . '</a>' : '')
             . '<span class="pg-input pg-input-sm" style="width:8.5rem"><input type="text" inputmode="numeric" name="rules[' . h($key) . '][period]" id="' . $id . '_period" value="' . h($period) . '"'
@@ -711,6 +735,7 @@ function pg_privacy_centre_rules_card(array $card)
                         <input type="hidden" name="action" value="rules_save">
                         <div class="pg-set-fold">' . $rows . '</div>
                         <div class="pg-field-help">' . h(lang('Never removed by a rule: invoices, accounting records, order documents, and anyone with an open order or return, a gift card or store credit balance, a booking ahead or a panel role.')) . '</div>
+                        <div class="pg-field-help">' . h(lang('Customer conversations: the period counts from the last message. The messages go with the customer\'s name and address or number, the files and unsent drafts. The card stays in its channel with one line saying so, and the team\'s notes under it stay.') . ' ' . lang('A task made from a message keeps the text it was made with, and an assistant\'s answer the team asked for may quote the customer.')) . '</div>
 ' . (isset($shown['amazon_orders']) ? '
                         <div class="pg-field-help">' . h(lang('Amazon orders: only the order\'s own open return or a refund not settled holds one; only the order is anonymised, never the person or their account.')) . '</div>' : '')
         . (isset($shown['tiktok_shop_orders']) ? '
@@ -725,7 +750,7 @@ function pg_privacy_centre_rules_card(array $card)
             ? '
                         <div class="d-flex align-items-center flex-wrap gap-3 mt-5">
                             <button type="submit" class="pg-button pg-button-fill">' . h(lang('Save')) . '</button>
-                            <span class="pg-text-meta">' . h(lang('Switching a rule or changing its period asks for a new dry run and your yes.')) . '</span>
+                            <span class="pg-text-meta">' . h(lang('Switching a rule, changing its period or its ticks asks for a new dry run and your yes.')) . '</span>
                         </div>'
             : '
                         <div class="pg-text-meta mt-5">' . h(lang('Your role reads the rules; the role that saves Site Settings changes them.')) . '</div>') . '
@@ -743,7 +768,7 @@ function pg_privacy_centre_rules_card(array $card)
  * lang().
  *
  * @param string $key     a rule key, or 'interval'
- * @param string $error   period | pages | interval
+ * @param string $error   period | pages | kinds | interval
  * @param array  $labels  pg_privacy_rules_labels()
  * @return string
  */
@@ -782,7 +807,7 @@ function pg_privacy_centre_dry_run_card(array $card)
     $effects = '';
     $icons = array('go' => 'bi-x-circle-fill', 'keep' => 'bi-check-circle-fill', 'info' => 'bi-info-circle-fill');
 
-    foreach (pg_privacy_centre_dry_run_effects($result, $card['labels']['skips'], $card['entries'], isset($card['labels']['bases']) ? $card['labels']['bases'] : array()) as $effect) {
+    foreach (pg_privacy_centre_dry_run_effects($result, $card['labels']['skips'], $card['entries'], ($card['labels']['bases'] ?? array()) + ($card['labels']['kinds'] ?? array()) + ($card['labels']['kept'] ?? array())) as $effect) {
         $effects .= '<li class="pg-effect pg-effect-' . $effect['kind'] . '"><i class="bi ' . $icons[$effect['kind']] . '" aria-hidden="true"></i>'
             . '<div>' . h($effect['text']) . (($effect['line'] !== '') ? '<span class="pg-effect-line">' . h($effect['line']) . '</span>' : '') . '</div></li>';
     }

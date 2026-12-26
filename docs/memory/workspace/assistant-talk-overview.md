@@ -1,6 +1,6 @@
 ---
 name: assistant-talk-overview
-description: Start file of the assistant talk: one private talk between a person and an assistant in every place that has one; the decisions, which file holds each part, what was left out
+description: Start of the assistant talk: a person's one private talk with it everywhere; decisions, which file holds each part, what was left out
 ---
 
 ## What is it?
@@ -21,9 +21,9 @@ description: Start file of the assistant talk: one private talk between a person
 - The panel's column: `ui/assistant-panel.md` (states and actions `-talk.md`, Context row and commands `-context.md`, cards and picker `-cards.md`, "Apply all" `-cards-all.md`, what a screen names `-screen.md`); the writing box: `ui/assistant-writing-box.md`; the dashboard's field: `ui/dashboard-v2-ai-card-ask.md`.
 - The Studio's tab: `designer/assistant-page-conversation.md`; a page's design asked in a talk: `designer/assistant-talk-page-design.md`.
 - The Artifact Canvas's tab: `ui/image-editor-assistant.md`, its steps `ui/image-editor-assistant-steps.md`; the outline and `change_canvas`: `assistant-talk-canvas.md`.
-- Leave for a job: `assistant-job-leave.md`. What it makes: a picture `assistant-picture-card.md`, a video and a document `assistant-result-cards.md`, a design and Download `assistant-design-card.md`; drawn in the background: `assistant-background-pieces.md`. In a channel: `assistant-channel-made-cards.md`; on a task: `assistant-task-made-cards.md`; from a note: `assistant-note-made-cards.md`. The Studio: `assistant-studio-records.md`.
+- Leave for a job: `assistant-job-leave.md`. What it makes: a picture `assistant-picture-card.md`, a video and a document `assistant-result-cards.md`, a design and Download `assistant-design-card.md`; drawn in the background: `assistant-background-pieces.md`. In a channel: `assistant-channel-made-cards.md`; on a task: `assistant-task-made-cards.md`; from a note: `assistant-note-made-cards.md`; a voice message: `workspace-voice-own-talk.md`. The Studio: `assistant-studio-records.md`.
 - On Design examples: `ui/look-design-examples-talk.md`.
-- Questions before a job: `assistant-job-questions.md`, Claude's `claude-job-questions.md`, the stack `assistant-question-stack.md`.
+- Questions before a job: `assistant-job-questions.md`, `claude-job-questions.md`, the stack `assistant-question-stack.md`.
 - The right: `core/assistant-right.md`; "Use by person": `assistant-use-by-person.md`. The drawing: `ui/assistant-talk-drawing.md`.
 
 ## What was left out?

@@ -429,7 +429,7 @@ switch ((string) ($argv[1] ?? '')) {
 		break;
 
 	case 'claude_begun':
-		foreach (array('documents' => true, 'canvas' => true, 'feedback' => true, 'change' => true, 'draft' => true, 'page_design' => true, 'lines' => false, 'screen_view' => false, 'own_plans' => false) as $made => $begun) {
+		foreach (array('documents' => true, 'canvas' => true, 'feedback' => true, 'voices' => true, 'change' => true, 'draft' => true, 'page_design' => true, 'lines' => false, 'screen_view' => false, 'own_plans' => false) as $made => $begun) {
 			db('DELETE FROM ws_polls');
 			$row = job_questions_request(array('channel_id' => 3, 'agent' => 'claude'));
 

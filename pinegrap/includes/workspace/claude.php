@@ -2385,7 +2385,10 @@ Work through the queue:
           valid_until (YYYY-MM-DD; today and 30 days later when left out),
           currency (three letters; the store's when left out), notes, lines (a
           list of objects as POST /erp/quotes takes them: product_id,
-          description, quantity, unit, unit_price in minor units, discount_rate,
+          description, quantity, unit, unit_price in minor units or
+          unit_price_exact, the price as text with a point and at most four
+          decimals ("0.085"), for one finer than a minor unit (both only for
+          the same price), discount_rate,
           tax_rate, tax2_rate, withholding_code, withholding_rate, on_behalf
           (true: paid on the customer's behalf and passed on, without tax); a
           line with a product_id takes the product's name, VAT rate and
@@ -2507,7 +2510,9 @@ Work through the queue:
       described there and in GET /openapi; a 422 names the operation to fix. Keep
       data-pg on every element you keep, leave it off new ones; styling that
       classes cannot express goes into one {"op": "css"} for the page. Never
-      write <script>, event handlers, frames or forms. The page is not changed
+      write <script>, event handlers, frames or forms. The answer's "look" says
+      what a check found ("warnings"): mend it at once, sending the page's whole
+      list of operations with "replaces": the proposal's id. The page is not changed
       until a designer previews and applies the proposal. Then answer as in c;
       a request from the editor is answered in one or two sentences on what you
       propose. When it also asks to change the site's records or for tasks (a

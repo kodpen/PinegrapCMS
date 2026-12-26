@@ -156,6 +156,24 @@ function ws_claude_api_routes()
         ),
 
         array(
+            'id'          => 'workspace.claude.requests.voice',
+            'method'      => 'POST',
+            'path'        => '/workspace/claude/requests/{id}/voice',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_claude_voice',
+            'mcp'         => false,
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceClaudeVoice',
+            'summary'     => 'Send a voice message into the person\'s talk',
+            'description' => 'For a request asked in the person\'s talk with Claude or in the Page Design Studio, as Pinegrap AI\'s send_voice_message there: only when the message that asks says in so many words that a voice message is wanted. The site speaks the text with its speech service, which is sent this text alone, and the sound stands with its player under the answer. Plain sentences, no tags, no Markdown; text past 1,500 characters is spoken up to the sentence that fits. Then answer as usual. An answer carries at most four. 409 voice_not_asked when the message does not ask for one, voice_unavailable when the site has no speech service; 503 voice_failed when the service refuses; 422 on text when there is nothing to say; 409 when the request is closed or not of a talk. In a channel use POST /workspace/messages/voice.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 4000, 'required' => true, 'description' => 'What is said, in the language of the request.'),
+                array('name' => 'voice', 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'A voice of the service in place of the site\'s, only when the request names one.'),
+            ),
+        ),
+
+        array(
             'id'          => 'workspace.claude.requests.feedback',
             'method'      => 'POST',
             'path'        => '/workspace/claude/requests/{id}/feedback',
@@ -525,6 +543,7 @@ function ws_api_claude_session_routes()
         'workspace.claude.requests.drawing_draft',
         'workspace.claude.requests.drawing_picture',
         'workspace.claude.requests.document',
+        'workspace.claude.requests.voice',
         'workspace.claude.requests.feedback',
         'workspace.claude.requests.work',
         'workspace.claude.change_types',

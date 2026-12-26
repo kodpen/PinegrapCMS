@@ -195,7 +195,7 @@ function ws_talk_questions_begun($state)
  */
 function ws_talk_questions_claude_begun($row, $file)
 {
-    foreach (array('documents', 'pictures', 'designs', 'drawings3d', 'videos', 'pages', 'posts', 'canvas', 'screen_fill', 'screen_filled', 'feedback') as $key) {
+    foreach (array('documents', 'pictures', 'designs', 'drawings3d', 'videos', 'pages', 'posts', 'canvas', 'screen_fill', 'screen_filled', 'feedback', 'voices') as $key) {
         if (!empty($file[$key])) {
             return true;
         }

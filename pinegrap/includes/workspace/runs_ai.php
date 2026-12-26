@@ -119,9 +119,13 @@ function ws_runs_ai_waiting_offered($row, $asker)
  */
 function ws_runs_ai_flow_tool($tool)
 {
-    return $tool('read_flow', 'Read a flow the person who asked reaches, with its boxes and arrows (id), or find flows by a word of their name (query).', array(
+    return $tool('read_flow', 'Read a flow the person who asked reaches, with its boxes and arrows (id), or find flows by a word of their name (query). '
+        . 'With ready true it looks instead at what is ready to start from: the ready setups and templates offered to them, with what each does and whether this site can run it, by words (query), by area, or one whole (key).', array(
         'id'    => array('type' => 'integer'),
-        'query' => array('type' => 'string'),
+        'query' => array('type' => 'string', 'description' => 'With ready, words of what it should do, in the language of the person who asked.'),
+        'ready' => array('type' => 'boolean'),
+        'area'  => array('type' => 'string', 'description' => 'With ready, an area the answer lists.'),
+        'key'   => array('type' => 'string', 'description' => 'With ready, the entry to read whole.'),
     ), array());
 }
 

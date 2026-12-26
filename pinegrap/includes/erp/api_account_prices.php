@@ -79,6 +79,8 @@ function erp_api_account_discount_rate($value)
  */
 function erp_api_account_price_present($row, $account_rate, $currency)
 {
+    $exact = erp_price_exact($row, 'price');
+
     return array(
         'product_id' => (int) $row['product_id'],
         'sku' => (string) $row['product_sku'],
@@ -86,7 +88,8 @@ function erp_api_account_price_present($row, $account_rate, $currency)
         'enabled' => ((int) $row['enabled'] === 1),
         'currency' => (string) $currency,
         'list_price' => api_money($row['list_price']),
-        'price' => ((int) $row['price'] > 0) ? api_money($row['price']) : null,
+        'price' => ($exact !== '0') ? api_money($row['price']) : null,
+        'price_exact' => ($exact !== '0') ? $exact : null,
         'discount_rate' => (float) $row['discount_rate'],
         'net_price' => api_money(erp_account_price_net($row, $account_rate, pg_currency_minor_step($currency))),
         'updated_at' => api_time($row['updated_at']),
@@ -104,6 +107,7 @@ function erp_api_account_price_schema()
         'currency' => 'string',
         'list_price' => 'integer',
         'price' => 'integer?',
+        'price_exact' => 'string?',
         'discount_rate' => 'number',
         'net_price' => 'integer',
         'updated_at' => 'datetime?',
@@ -167,14 +171,19 @@ function erp_api_account_prices_list($params)
  * @param array $items  the body's prices
  * @return array ['values' => product id => terms as erp_account_prices_save()
  *               takes them, 'fields' => product id => the item's product_id
- *               field, 'error' => string, 'field' => the field refused]
+ *               field, 'alone' => product id => hundredths of a price sent
+ *               without price_exact, 'error' => string, 'field' => the field
+ *               refused]
  */
 function erp_api_account_prices_read(array $items)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/line_price_sent.php');
+
     $values = array();
     $fields = array();
+    $alone = array();
     $refuse = function ($error, $field) {
-        return array('values' => array(), 'fields' => array(), 'error' => $error, 'field' => $field);
+        return array('values' => array(), 'fields' => array(), 'alone' => array(), 'error' => $error, 'field' => $field);
     };
 
     foreach (array_values($items) as $index => $item) {
@@ -185,7 +194,7 @@ function erp_api_account_prices_read(array $items)
         }
 
         foreach (array_keys($item) as $key) {
-            if (!in_array((string) $key, array('product_id', 'price', 'discount_rate'), true)) {
+            if (!in_array((string) $key, array('product_id', 'price', 'price_exact', 'discount_rate'), true)) {
                 $key = mb_substr((string) $key, 0, 60);
 
                 return $refuse(lang(array('string' => 'An item does not take a field called {var:1}.', 'vars' => $key)), $at . '.' . $key);
@@ -210,7 +219,20 @@ function erp_api_account_prices_read(array $items)
             return $refuse(lang('A discount runs from 0 to 100.'), $at . '.discount_rate');
         }
 
-        $terms = erp_account_price_terms_text((int) ($item['price'] ?? 0), round($rate, 3));
+        // Neither is a product with a discount alone.
+        $price = erp_line_price_sent((isset($item['price']) || isset($item['price_exact'])) ? $item : array('price' => 0), $at, 'price');
+
+        if ($price['error'] !== '') {
+            return $refuse($price['error'], $price['field']);
+        }
+
+        $pair = erp_price_pair($price['price']);
+
+        if (($price['price'][0] === '-') || ((float) $pair['price'] > 2147483647)) {
+            return $refuse(lang(array('string' => '{var:1} must be between {var:2} and {var:3}.', 'vars' => array($at . '.price_exact', 0, '21474836.47'))), $at . '.price_exact');
+        }
+
+        $terms = erp_account_price_terms_text((int) $pair['price'], round($rate, 3), $pair['fine']);
 
         if (($terms['price'] === '') && ($terms['discount'] === '')) {
             return $refuse(lang('Give the product a price or a discount.'), $at);
@@ -223,6 +245,11 @@ function erp_api_account_prices_read(array $items)
         }
 
         $values[$product_id] = $terms;
+
+        if ($price['alone'] && ($pair['price'] > 0)) {
+            $alone[$product_id] = (int) $pair['price'];
+        }
+
         $fields[$product_id] = $at . '.product_id';
     }
 
@@ -230,7 +257,32 @@ function erp_api_account_prices_read(array $items)
         return $refuse(lang(array('string' => '{var:1} is required.', 'vars' => 'prices')), 'prices');
     }
 
-    return array('values' => $values, 'fields' => $fields, 'error' => '', 'field' => '');
+    return array('values' => $values, 'fields' => $fields, 'alone' => $alone, 'error' => '', 'field' => '');
+}
+
+/**
+ * The terms a call sets, with the exact price kept where price came alone and
+ * says the rounded price the account already has, as a document's line keeps
+ * its own (erp_line_prices_keep()). Pure.
+ *
+ * @param array $read  erp_api_account_prices_read()
+ * @param array $rows  The account's rows: product_id, price, price_fine
+ * @return array  product id => terms
+ */
+function erp_api_account_prices_keep(array $read, array $rows)
+{
+    $values = $read['values'];
+
+    foreach ($rows as $row) {
+        $product_id = (int) $row['product_id'];
+        $fine = erp_price_fine_of($row, 'price');
+
+        if (!empty($fine) && (($read['alone'][$product_id] ?? 0) === (int) $row['price'])) {
+            $values[$product_id]['price'] = erp_account_price_terms_text((int) $row['price'], 0, $fine['price_fine'])['price'];
+        }
+    }
+
+    return $values;
 }
 
 /**
@@ -276,7 +328,9 @@ function erp_api_account_prices_set($params)
 
     api_dry_run_stop('changed', 'erp_account_price', array('id' => (int) $account['id'], 'products' => count($ids)));
 
-    $saved = erp_account_prices_save((int) $account['id'], $read['values'], erp_api_owner()['id']);
+    $rows = empty($read['alone']) ? array() : (array) db_items(erp_account_price_rows_select() . "
+        WHERE e.account_id = '" . (int) $account['id'] . "' AND e.product_id IN (" . implode(',', array_keys($read['alone'])) . ")");
+    $saved = erp_account_prices_save((int) $account['id'], erp_api_account_prices_keep($read, $rows), erp_api_owner()['id']);
 
     if (!$saved['success']) {
         api_fail_validation((string) $saved['error'], 'prices');

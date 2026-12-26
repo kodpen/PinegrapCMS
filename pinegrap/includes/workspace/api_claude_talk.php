@@ -12,12 +12,15 @@
  *   under the answer (what was read, searched, proposed); a report read
  *   gives the answer its link button to the report's screen, as
  *   read_report does for Pinegrap AI;
+ * - POST /workspace/claude/requests/{id}/voice: a voice message, as
+ *   send_voice_message sends it into the talk (voice_talk.php), when the
+ *   person's message asks for one;
  * - POST /workspace/claude/requests/{id}/feedback: a message to Kodpen, as
  *   draft_feedback drafts it (ai_feedback.php); the person sends it.
  *
- * These write only the request's work file; ws_talk_extras() draws the
- * cards, the work list and the link buttons from it with the same code for
- * either assistant.
+ * These write the request's work file, the voice message a line of the talk
+ * too; ws_talk_extras() draws the cards, the work list and the link buttons
+ * from it with the same code for either assistant.
  *
  * - POST /workspace/claude/requests/{id}/questions: a round of questions
  *   before the job, as ask_person asks it (assistant_talk_questions.php);
@@ -203,6 +206,60 @@ function ws_api_claude_document($params)
 function ws_api_claude_document_schema()
 {
     return array('request_id' => 'integer', 'title' => 'string', 'length' => 'integer');
+}
+
+/**
+ * POST /workspace/claude/requests/{id}/voice: send_voice_message for Claude
+ * in the person's talk, asked in the Studio's tab too. The rehearsal meets
+ * every refusal but the speech service's own.
+ */
+function ws_api_claude_voice($params)
+{
+    $viewer = ws_api_claude_guard('workspace.claude.requests.voice');
+    $talk = ws_api_claude_talk_request($viewer, $params['id'], lang('A voice message is sent this way only for a request of a talk with an assistant or of the Page Design Studio; in a channel, use POST /workspace/messages/voice.'), array('talk', 'studio'));
+    $row = ws_api_claude_made_row($talk['row']);
+    $channel = $talk['channel'];
+    $app = ws_claude_app();
+    $writer = $app ? ws_assistant_writer(null, $talk['asker'], $channel) : null;
+
+    if (!$writer) {
+        api_fail(403, 'forbidden', lang('You cannot post in that channel.'));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/voice_talk.php');
+
+    $text = (string) $params['text'];
+    $options = array('app_id' => (int) $app['id'], 'voice' => (string) ($params['voice'] ?? ''));
+    $checked = ws_talk_answering($channel, function () use ($writer, $channel, $text, $options, $row) {
+        return ws_voice_message_check($writer, $channel, $text, $options + array('request' => $row, 'parent_id' => (int) $row['message_id']));
+    });
+
+    if (!$checked['ok']) {
+        ws_api_voice_message_refuse($checked);
+    }
+
+    api_dry_run_stop('created', 'workspace_claude_request', array('id' => (int) $row['id'], 'characters' => mb_strlen($checked['text'])));
+
+    $sent = ws_voice_talk_send($row, $writer, $channel, $text, $options);
+    ws_api_claude_made_listed($talk['row'], 'send_voice_message', array(), $sent['ok'] ? array('ok' => true) : array('error' => $sent['error']));
+
+    if (!$sent['ok']) {
+        ws_api_voice_message_refuse($sent);
+    }
+
+    ws_api_log(lang('Claude sent a voice message'));
+
+    api_ok(array('request_id' => (int) $row['id'], 'message_id' => (int) $sent['message_id'], 'characters' => mb_strlen($checked['text'])));
+}
+
+/**
+ * What POST /workspace/claude/requests/{id}/voice returns.
+ *
+ * @return array
+ */
+function ws_api_claude_voice_schema()
+{
+    return array('request_id' => 'integer', 'message_id' => 'integer', 'characters' => 'integer');
 }
 
 /**

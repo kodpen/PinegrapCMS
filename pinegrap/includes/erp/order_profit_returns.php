@@ -173,7 +173,7 @@ function erp_order_profit_returns_read_chunk($by_invoice, $items)
     $costs = array();
 
     if (function_exists('erp_stock_ready') && erp_stock_ready()) {
-        $costs = erp_profit_move_costs(db_items("SELECT line_id, kind, cost_total FROM erp_stock_moves
+        $costs = erp_profit_move_costs(db_items("SELECT line_id, kind, cost_total, " . pg_stock_cost_columns('unit_cost') . " FROM erp_stock_moves
             WHERE invoice_id IN (" . $in . ") AND kind IN ('sale', 'sales_return')"));
     }
 

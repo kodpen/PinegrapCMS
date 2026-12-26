@@ -71,7 +71,7 @@ function ws_ai_parity()
             'routes' => array('workspace.files.*', 'workspace.messages.file.*', 'workspace.channels.files.list', 'workspace.channels.library_files.create', 'workspace.channels.office_files.create'),
             'tools'  => array('read_file', 'propose_change'),
         ),
-        'voice' => array('channel_tool' => 'voice', 'label' => 'Voice message', 'area' => 'inputs'),
+        'voice' => array('channel_tool' => 'voice', 'label' => 'Voice message', 'area' => 'inputs', 'routes' => array('workspace.claude.requests.voice')),
         'screen' => array('label' => 'Looking at the screen again', 'area' => 'inputs', 'routes' => array('workspace.claude.requests.screen', 'workspace.screen.*'), 'tools' => array('look_at_screen', 'fill_screen')),
 
         // ── Workspace ──
@@ -207,7 +207,7 @@ function ws_ai_parity()
             'label'  => 'Pages, menus, folders and files',
             'area'   => 'content',
             'routes' => array('pages.*', 'menus.*', 'short_links.*', 'comments.*', 'folders.*', 'files.*', 'seo.*', 'content_review.*', 'fediverse.*'),
-            'tools'  => array('read_page', 'read_site', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'propose_change'),
+            'tools'  => array('read_page', 'read_page_as_visitor', 'read_site', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'propose_change'),
         ),
         'design' => array(
             'label'  => 'Design',

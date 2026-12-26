@@ -256,7 +256,7 @@ function api_openapi_example_text($name, $max_length = 0)
  */
 function api_openapi_example_said()
 {
-    $line = array(array('product_id' => 1, 'description' => 'Installation', 'quantity' => 1, 'unit_price' => 1999, 'tax_rate' => 20));
+    $line = array(array('product_id' => 1, 'description' => 'Installation', 'quantity' => 1, 'unit_price' => 1999, 'unit_price_exact' => '19.99', 'tax_rate' => 20));
 
     // What a product takes only where the shop has set it up, and its places
     // among records the shop may not have.

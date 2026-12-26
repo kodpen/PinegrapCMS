@@ -11,6 +11,7 @@ description: Claude's halves of the talk tools (PP18): POST …/document (write_
 - `POST /workspace/claude/requests/{id}/document` (title ≤ 120, text ≤ 20,000): `ws_talk_document_write()`, the same work file, plus the "Wrote a document" row.
 - `POST /workspace/claude/requests/{id}/work` (steps, ≤ 10 a call): each `{kind, ok, report, page_id, from, to}` becomes the row of a Pinegrap AI tool (`ws_claude_talk_work_kinds()`: read → read_record, search → search_records, report → read_report, proposal → propose_change), so the rows read alike.
 - `POST …/{id}/questions`, for the talk alone and Claude's key alone: `claude-job-questions.md`.
+- `POST /workspace/claude/requests/{id}/voice`: a voice message the person asked for (`workspace-voice-own-talk.md`).
 
 ## When does a report step give a link button?
 - Only when done and its key is one `ws_claude_talk_reports()` gives: offered to Pinegrap AI for the request (`ws_report_ai_offered()`), opened by the asker's own scopes (`ws_report_ai_scopes()`), with a screen in `ws_talk_report_screens()`. Otherwise the row stays, with no button.
