@@ -13,6 +13,9 @@ description: A toast never covers what the person presses next: in the Workspace
 - `toastLift(box, feet, whole)` in `assets/js/workspace.js` (pure, `tests/workspace_toast_stand_test.php`): a foot that meets the corner lifts it to the foot's top; a second one met on the way up lifts it again; the corner never leaves the window.
 - `toastStand()` sets the container's `bottom`. A `ResizeObserver` on the container and on every `.ws-composer-wrap`, `.drawer-footer`, `.dialog-footer` of its host, and the window's `resize`, call it again: the box grows with its words, a closing drawer gives the container back to the body.
 
+## Where does it stand when a phone's keyboard is up?
+- Above the keyboard: while the page is not zoomed in, the height is measured from the visual viewport's bottom edge, because iOS and Chrome on Android shorten only the visual viewport. `toastStand()` is called again on that viewport's `resize` and `scroll` (#21442).
+
 ## Which screens have it?
 - Every Workspace screen that calls `toast()` or `uploadCard()`. Other panel screens' toasts (`pgToast()` with no `container`) keep their corner: `backend.src.js` is read on every load and does not measure.
 - Design examples › "Toasts" shows a toast's look, not its place, so it says nothing of this rule.
