@@ -130,6 +130,7 @@
     "E-mail, 600 px wide": "E-Mail, 600 px breit",
     "E-mail, phone or text message": "E-Mail, Telefon oder SMS",
     "E-mail, phone, address, tax number and tax office left empty are filled in from the contact when the account is created.": "Leer gelassene Angaben zu E-Mail, Telefon, Adresse, Steuernummer und Finanzamt werden beim Erstellen des Kontos aus dem Kontakt übernommen.",
+    "E-mail, when no message can go to a phone": "E-Mail, wenn keine Nachricht an ein Telefon gehen kann",
     "E-mail, when only an e-mail is given": "E-Mail, wenn nur eine E-Mail angegeben ist",
     "E-mail: Button": "E-Mail: Schaltfläche",
     "E-mail: Divider": "E-Mail: Trennlinie",
