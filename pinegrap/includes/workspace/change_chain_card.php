@@ -155,6 +155,19 @@ function ws_change_chain_marks($row, $types)
         }
     } elseif (($type === 'return') && in_array($values['status'] ?? '', array('approved', 'without_goods', 'rejected', 'refunded'), true)) {
         $keys[] = 'mail';
+    } elseif (($type === 'form') && ($action === 'update') && ((int) $row['record_id'] > 0)) {
+        // Completing a submission may write to its visitor.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
+        $record = ws_change_form_row_finishes($row) ? ws_change_record('form', (int) $row['record_id']) : null;
+
+        if (is_array($record) && ws_change_form_completes($record, $values)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
+            $sends = pg_submitted_form_completing_sends($record['page_id'], $record['id'], $record['contact_id'], ws_change_form_given($record, $values));
+
+            if ($sends['visitor']) {
+                $keys[] = 'mail';
+            }
+        }
     }
 
     $marks = array();
