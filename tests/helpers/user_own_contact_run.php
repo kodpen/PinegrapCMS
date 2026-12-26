@@ -30,7 +30,8 @@ foreach (array(
 	'GET_LOCK' => function ($name, $wait) { return empty($GLOBALS['busy']) ? 1 : 0; },
 	'RELEASE_LOCK' => function ($name) { return 1; },
 ) as $name => $does) {
-	$pdo->sqliteCreateFunction($name, $does);
+	// PDO's own sqliteCreateFunction() is deprecated from PHP 8.5 on.
+	$pdo->{method_exists($pdo, 'createFunction') ? 'createFunction' : 'sqliteCreateFunction'}($name, $does);
 }
 
 $pdo->exec("ALTER TABLE contacts ADD COLUMN user INTEGER");
