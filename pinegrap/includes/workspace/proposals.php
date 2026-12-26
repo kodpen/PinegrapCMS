@@ -178,7 +178,7 @@ function ws_proposal_scopes($changes, $types)
         $type = is_array($change) ? (string) ($change['type'] ?? '') : '';
 
         if (isset($types[$type])) {
-            $out[] = ws_change_own_scope($types[$type]);
+            $out[] = (string) ($types[$type]['propose'] ?? ws_change_own_scope($types[$type]));
         }
 
         // The card's answer names the customer of a new submission.
@@ -564,7 +564,7 @@ function ws_proposal_retry_after($agent, $user_id)
  */
 function ws_proposal_limit_text($seconds)
 {
-    return lang(array('string' => 'This application has made {var:1} proposals for this person in the last hour. Try again in {var:2} seconds.', 'vars' => array(WS_PROPOSALS_PER_HOUR, max(1, (int) $seconds))));
+    return lang(array('string' => 'This application has made {var:1} proposals for this person in the last hour. Try again in {var:2} second{suffix:2}.', 'vars' => array(WS_PROPOSALS_PER_HOUR, max(1, (int) $seconds)), 'suffix' => array('', ((int) $seconds > 1) ? 's' : '')));
 }
 
 /**

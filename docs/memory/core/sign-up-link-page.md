@@ -13,8 +13,10 @@ module: email_confirmation
 - "This was not me" ends the request.
 
 ## How are the consents recorded?
-- `pg_sign_up_consents()`: a yes left standing is a `pending` row on the day it was entered and a `granted` row on the day of the link; a no left standing is one row of its own day.
+- The link proves the address, so nothing waits for a later proof ([[email-answers-unproven]]): `pg_sign_up_answers()` writes the e-mail answer to every contact of the address, over an earlier refusal too. A question the form did not ask changes no other contact.
+- `pg_sign_up_consents()`: a yes left standing is a `pending` row on the day it was entered and a `granted` row on the day of the link; a no left standing is one row of its own day. Rows of the first day carry no account, which was not there yet: a sign-up's no that names one is applied at the next proof.
+- A no that stands against a yes given since the form was sent is of the link's day, `signup_link`. What staff press while signed in as a customer is `panel`.
 - An answer changed there is one row of the link's day, source `signup_link`. A yes to SMS counts for the number entered with it: for another number it is of the link's day, without a number there is none.
-- A yes given there lifts a bounce block, as `signup_link` is a proving source. The notice's consent has no refusal row, as everywhere.
+- Any yes to e-mail standing at the button lifts a bounce or complaint block, also where the log said yes already. The notice's consent has no refusal row, as everywhere.
 
-Related: docs/memory/core/sign-up-by-link.md, docs/memory/core/consent-log-writers.md
+Tests: `tests/sign_up_same_answer_test.php`. Related: docs/memory/core/sign-up-by-link.md, docs/memory/core/consent-log-writers.md

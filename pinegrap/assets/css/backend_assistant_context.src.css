@@ -221,6 +221,9 @@
 .pg-assistant-pop-foot {
   margin: 10px 0 0;
 }
+.pg-assistant-pop-ring {
+  margin: 0 0 10px;
+}
 /* The commands typed with "/", above the writing box. */
 .pg-assistant-commands {
   margin-bottom: 6px;

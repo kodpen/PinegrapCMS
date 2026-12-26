@@ -447,7 +447,7 @@ function erp_api_routes()
                 array('name' => 'notes', 'in' => 'body', 'type' => 'string', 'max_length' => 2000),
                 array('name' => 'credit_limit', 'in' => 'body', 'type' => 'money', 'min' => 0, 'description' => 'The most the account may owe, in minor units of the store currency. 0 or left out is no limit.'),
                 array('name' => 'discount_rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 100, 'description' => 'The account\'s discount, as a percentage, on every product without a price or a discount agreed for it. Sales only.'),
-                array('name' => 'invoice_email', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Where invoices are e-mailed when that is not the main address.'),
+                array('name' => 'invoice_email', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Where invoices are e-mailed when that is not the main address. Quotes, purchase orders and reconciliation letters go there only when the account has no main address.'),
                 array('name' => 'language', 'in' => 'body', 'type' => 'string', 'max_length' => 16, 'description' => 'The language quotes, invoices without an order, purchase orders, payment reminders and reconciliation letters are written in, as one of the language codes the site is served in (its own included), such as en or pt-BR. Any other code is refused. Empty or left out is the site\'s own language.'),
                 array('name' => 'opening_balance', 'in' => 'body', 'type' => 'money', 'description' => 'Minor units, in the card currency. Positive: the account owes the store. Negative: the store owes the account.'),
                 array('name' => 'opening_date', 'in' => 'body', 'type' => 'datetime', 'description' => 'The day the opening balance is dated. Today when left out.'),
@@ -486,7 +486,7 @@ function erp_api_routes()
                 array('name' => 'status', 'in' => 'body', 'type' => 'enum', 'values' => array('active', 'passive'), 'description' => 'A passive card is kept with its history but offered nowhere new.'),
                 array('name' => 'notes', 'in' => 'body', 'type' => 'string', 'max_length' => 2000),
                 array('name' => 'credit_limit', 'in' => 'body', 'type' => 'money', 'min' => 0, 'description' => 'The most the account may owe, in minor units of the store currency. 0 is no limit.'),
-                array('name' => 'invoice_email', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Where invoices are e-mailed when that is not the main address. Empty clears it.'),
+                array('name' => 'invoice_email', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Where invoices are e-mailed when that is not the main address. Quotes, purchase orders and reconciliation letters go there only when the account has no main address. Empty clears it.'),
                 array('name' => 'language', 'in' => 'body', 'type' => 'string', 'max_length' => 16, 'description' => 'The language quotes, invoices without an order, purchase orders, payment reminders and reconciliation letters are written in, as one of the language codes the site is served in (its own included), such as en or pt-BR. Any other code is refused. Empty goes back to the site\'s own language.'),
                 array('name' => 'price_account_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'Uses the prices of: the account whose agreed prices and account discount this account buys at instead of its own; null or 0 uses its own. One hop only: refused when the chosen account uses another account\'s prices itself, or while other accounts use this account\'s prices.'),
                 array('name' => 'discount_rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 100, 'description' => 'The account\'s discount, as a percentage, on every product without a price or a discount agreed for it; 0 for none. Sales only.'),
@@ -692,10 +692,11 @@ function erp_api_routes()
             'dry_run' => true,
             'returns' => 'ErpInvoice',
             'summary' => 'Issue an invoice draft',
-            'description' => 'Issues the draft: it takes the next number of the series, is posted to the account, moves stock and cannot be edited afterwards; a mistake is put right with a return or a cancellation. The figures are worked out again from the stored lines. Refused with 422 period_locked (issue date in a locked period) and 422 credit_limit (a sale past an enforced credit limit); an issued invoice answers 409 invoice_not_draft. A foreign-currency draft without a rate takes its date\'s recorded rate. Try it with a dry run first.',
-            'details' => 'What the store does on its own once an invoice is issued (e-mailing it to the customer, where that is switched on) happens as it does from the panel; sending it to the e-document provider stays a step on the panel\'s invoice screen.',
+            'description' => 'Issues the draft: it takes the next number of the series, is posted to the account, moves stock and cannot be edited afterwards; a mistake is put right with a return or a cancellation. The figures are worked out again from the stored lines. Refused with 422 period_locked (date in a locked period) or credit_limit (past an enforced limit), with 409 zero_price (lines at 0, named) or invoice_not_draft. A foreign-currency draft without a rate takes its date\'s recorded rate. Try it with a dry run first.',
+            'details' => 'What the store does on its own once an invoice is issued (e-mailing it to the customer, where that is switched on) happens as it does from the panel; sending it to the e-document provider stays a step on the panel\'s invoice screen. warnings names the lines in a unit of measure (240 m²) that moved a stock counted in pieces.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'confirm_zero_price', 'in' => 'body', 'type' => 'bool', 'description' => 'true once the person confirmed that the lines which come to 0 before any discount are meant to be free, after a 409 zero_price, whose message names them.'),
             ),
         ),
 
@@ -709,7 +710,7 @@ function erp_api_routes()
             'returns' => 'ErpInvoice',
             'summary' => 'Cancel an issued invoice',
             'description' => 'Cancels an issued invoice or return for good: its movement on the account is reversed with an entry dated today, the stock goes back and the number stays used. Refused with 409 invoice_has_payments while money is allocated to it, 409 invoice_has_returns while a return stands against it, 409 invoice_at_provider once the e-document provider has it, and 422 period_locked when its date is locked. A draft answers 409 invoice_is_draft: delete it instead.',
-            'details' => 'It cannot be undone. An invoice the e-document provider has is taken back from the panel\'s invoice screen, or corrected with a return.',
+            'details' => 'It cannot be undone. An invoice the e-document provider has is taken back from the panel\'s invoice screen, or corrected with a return. warnings names the lines in a unit of measure (240 m²) that moved a stock counted in pieces.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -777,7 +778,7 @@ function erp_api_routes()
             'status' => 201,
             'summary' => 'Raise a return against an invoice',
             'description' => 'Issues a return invoice (its own number, in the return series) for the lines and quantities given: the account is credited for a sale or debited for a purchase, and the goods go back to stock. Only undone by cancelling the return. Name each line by its id on the invoice (lines[].line_id) with its quantity, or send all true. A draft answers 409 invoice_is_draft, a cancelled invoice 409 invoice_cancelled; 422 period_locked for a locked date. Paying an order whose gift cards wait is closed to a sign-in connection (403 moves_money_closed).',
-            'details' => 'The goods go back to stock the way the invoice moved them. A full return copies the invoice\'s figures to the kurus. Never more than was sold and not yet returned. The answer is the return.',
+            'details' => 'The goods go back to stock the way the invoice moved them. A full return copies the invoice\'s figures to the kurus. Never more than was sold and not yet returned. The answer is the return. warnings names the lines in a unit of measure (240 m²) that moved a stock counted in pieces.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'lines', 'in' => 'body', 'type' => 'list', 'max_items' => 200, 'of' => array('line_id' => 'integer', 'quantity' => 'number'), 'description' => 'Objects of {line_id, quantity}: the invoice line and how much of it comes back, as a decimal number. Lines left out do not come back, except a line below zero (a credit, from a product priced below zero): left out, it comes back with the goods in proportion and is in the answer. A quantity sent for it is kept. A return that would give back more than is left of the invoice, or less than nothing, answers 422 validation_failed.'),
@@ -832,7 +833,7 @@ function erp_api_routes()
             'handler' => 'erp_api_invoice_recurrences_list',
             'returns' => array('list' => 'ErpInvoiceRecurrence'),
             'summary' => 'List repeating invoices',
-            'description' => 'Sales invoices set to be written again every month, three months, six months or year: from which invoice, the next date, whether each one is left as a draft or issued straight away, and the last one written. grand_total is what the next invoice comes to at today\'s tax rates (the source invoice\'s total once stopped). last_error says why the last date could not be written, when it could not, or that a line kept its stored tax rate because its product is gone. Cursor paged by id.',
+            'description' => 'Sales invoices set to be written again every month, three months, six months or year: from which invoice, the next date, whether each one is left as a draft or issued straight away, and the last one written. grand_total is what the next invoice comes to at today\'s tax rates (the source invoice\'s total once stopped). last_error says why the last date could not be written, when it could not, that a line kept its stored tax rate because its product is gone, or what a line in a unit of measure took from the stock. Cursor paged by id.',
             'params' => array_merge(array(
                 array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('active', 'stopped')),
                 array('name' => 'account_id', 'in' => 'query', 'type' => 'int', 'min' => 1),
@@ -856,6 +857,7 @@ function erp_api_routes()
                 array('name' => 'first_date', 'in' => 'body', 'type' => 'datetime', 'required' => true, 'description' => 'The date of the first new invoice, after this one\'s date. Later ones fall on the same day of the month.'),
                 array('name' => 'end_date', 'in' => 'body', 'type' => 'datetime', 'description' => 'The last date it may write one. Runs until stopped when left out.'),
                 array('name' => 'mode', 'in' => 'body', 'type' => 'enum', 'values' => array('draft', 'issue'), 'description' => 'draft when left out.'),
+                array('name' => 'confirm_zero_price', 'in' => 'body', 'type' => 'bool', 'description' => 'With mode issue: true once the person confirmed that the lines which come to 0 before any discount are meant to be free, after a 409 zero_price, whose message names them.'),
             ),
         ),
 
@@ -1476,7 +1478,7 @@ function erp_api_routes()
             'description' => 'Sends the quote to the customer with its PDF attached, from the store\'s address, and records it with the quote the way the panel does. A rejected or cancelled quote answers 409 quote_not_sendable. An e-mail cannot be called back: try it with X-Dry-Run first. A send the mail server refuses answers 503 and is recorded as failed. warnings names the parts whose letters (Japanese, Thai) the PDF shows as empty boxes.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-                array('name' => 'to', 'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'Addresses, separated by commas. The account\'s invoice address, or its main address, when left out.'),
+                array('name' => 'to', 'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'Addresses, separated by commas. The account\'s main address, or its invoice address when it has no other, when left out.'),
                 array('name' => 'subject', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'The store\'s default subject when left out.'),
                 array('name' => 'message', 'in' => 'body', 'type' => 'string', 'max_length' => 5000, 'description' => 'The covering text. A sentence naming the valid-until date when left out.'),
             ),
@@ -1702,7 +1704,7 @@ function erp_api_routes()
             'description' => 'Sends the order to the supplier with its PDF attached, from the store\'s address, records it with the order the way the panel does and marks the order sent. A cancelled order answers 409 purchase_order_not_sendable. An e-mail cannot be called back: try it with X-Dry-Run first. A send the mail server refuses answers 503 and is recorded as failed. warnings names the parts whose letters (Japanese, Thai) the PDF shows as empty boxes.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-                array('name' => 'to', 'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'Addresses, separated by commas. The account\'s invoice address, or its main address, when left out.'),
+                array('name' => 'to', 'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'Addresses, separated by commas. The account\'s main address, or its invoice address when it has no other, when left out.'),
                 array('name' => 'subject', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'The store\'s default subject when left out.'),
                 array('name' => 'message', 'in' => 'body', 'type' => 'string', 'max_length' => 5000, 'description' => 'The covering text. A request to confirm the order, with the expected date, when left out.'),
             ),
@@ -1854,7 +1856,7 @@ function erp_api_routes()
             'handler' => 'erp_api_stock_moves',
             'returns' => array('list' => 'ErpStockMove'),
             'summary' => 'Stock movements from documents',
-            'description' => 'What purchase invoices, typed sales invoices, their returns and their cancellations did to stock and cost: one row per document line. unit_cost and cost_total are in the store currency. A sales invoice written from an order carries a movement for its cost only - the order already took the goods out - and says so with stock_effect none. Stock counts are not movements and do not appear here; see /erp/stock-counts. Cursor paged by id, oldest first.',
+            'description' => 'What purchase invoices, typed sales invoices, their returns and their cancellations did to stock and cost: one row per document line. unit_cost and cost_total are in the store currency; 0 on a sale or a sales return means that no cost was known. A sales invoice written from an order carries a movement for its cost only - the order already took the goods out - and says so with stock_effect none. Stock counts are not movements and do not appear here; see /erp/stock-counts. Cursor paged by id, oldest first.',
             'params' => array_merge(array(
                 array('name' => 'product_id', 'in' => 'query', 'type' => 'int', 'min' => 1),
                 array('name' => 'invoice_id', 'in' => 'query', 'type' => 'int', 'min' => 1),

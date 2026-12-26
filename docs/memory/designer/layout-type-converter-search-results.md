@@ -21,7 +21,7 @@ module: layout_convert
 - The flags are in the editor's "Show only when" list for `search_results`.
 
 ## Starting sites and tests?
-- Page 216 (both sites): converts with nothing dropped, so it converts in the move run; the stock template too. Before this step a search results file page was always a System region.
+- Page 216 (both sites): converts with nothing dropped, so the editor's Convert takes it whole, the stock template too (the run converts no kind yet: [[legacy-types-measured]]).
 - `tests/search_results_layout_test.php`.
 
 Related: docs/memory/designer/layout-type-overview.md, docs/memory/designer/layout-type-converter-photo-gallery.md

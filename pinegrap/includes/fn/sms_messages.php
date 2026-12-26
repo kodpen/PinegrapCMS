@@ -623,8 +623,10 @@ function pg_sms_order_texted($order)
  */
 function pg_sms_message_order($order_id, $ship_to_id = 0, $numbers = array())
 {
+    // id, status and order_date tell an order a move of the base currency has
+    // not reached yet (pg_order_in_move()): its total is in the old base.
     $order = db_item(
-        "SELECT order_number, billing_first_name, billing_phone_number, billing_country, total, type" . (pg_order_charged_ready() ? ", charged_currency" : "") . (pg_schema_has('orders', 'legal_acceptance') ? ", legal_acceptance" : "") . "
+        "SELECT id, status, order_date, order_number, billing_first_name, billing_phone_number, billing_country, total, type" . (pg_order_charged_ready() ? ", charged_currency" : "") . (pg_schema_has('orders', 'legal_acceptance') ? ", legal_acceptance" : "") . "
         FROM orders
         WHERE id = '" . (int) $order_id . "'");
 

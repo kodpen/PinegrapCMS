@@ -125,17 +125,18 @@ function pg_return_period_from($own, $legal, $country)
 
 /**
  * The country whose law the shop's returns are under: the organization's,
- * else the one told to Google Merchant.
+ * else the one typed for Google Merchant. A country the software does not
+ * know is passed over for the next one.
  *
  * @return string ISO code, '' when neither is set
  */
 function pg_return_shop_country()
 {
     foreach (array('ORGANIZATION_COUNTRY', 'MERCHANT_COUNTRY') as $constant) {
-        $country = defined($constant) ? trim((string) constant($constant)) : '';
+        $country = pg_shop_country_code(defined($constant) ? constant($constant) : '');
 
         if ($country !== '') {
-            return pg_address_country_code($country);
+            return $country;
         }
     }
 
@@ -433,6 +434,32 @@ function pg_return_shipping_terms($period = null, $payers = null)
 }
 
 /**
+ * The return sentence of the checkout's default order terms, in the language
+ * held at the moment. It names the days a buyer has, the longer of the two
+ * periods. "The right to withdraw" is said only of the days a listed law
+ * gives; any other number is what the shop allows of itself. A shop that
+ * takes nothing back names no number.
+ *
+ * @param array|null $period pg_return_period()'s, null to read them
+ * @return string plain text
+ */
+function pg_return_terms_text($period = null)
+{
+    $period = is_array($period) ? $period : pg_return_period();
+    $days = $period['days'];
+
+    if ($days <= 0) {
+        return lang('Digital products cannot be returned once downloaded. For physical products the rights the law gives you apply.');
+    }
+
+    $suffix = array(($days === 1) ? '' : 's');
+
+    return ($period['listed'] && ($days === $period['legal']))
+        ? lang(array('string' => 'Digital products cannot be returned once downloaded. For physical products you have the right to withdraw within {var:1} day{suffix:1} of delivery.', 'vars' => array($days), 'suffix' => $suffix))
+        : lang(array('string' => 'Digital products cannot be returned once downloaded. You can return physical products within {var:1} day{suffix:1} of delivery.', 'vars' => array($days), 'suffix' => $suffix));
+}
+
+/**
  * The settings' fields as the screen shows them: what is stored, or before
  * the first save what the old columns hold.
  *
@@ -512,12 +539,12 @@ function pg_return_period_settings_html()
                     <div class="col-12">
                         <div class="alert theme-warning mb-0 py-3 small">' . h(lang(array('string' => 'The return period below does not count yet: buyers have {var:1} days. Saving this screen puts it to use.', 'vars' => array($period['days'])))) . '</div>
                     </div>') . '
-                    <div class="pg-f-md">
+                    <div class="pg-f-xs">
                         <label for="return_legal_days" class="form-label">' . h(lang('Legal return period (days)')) . '</label>
                         <input type="text" inputmode="numeric" maxlength="4" class="form-control" id="return_legal_days"' . $locked . ' value="' . h($values['legal']) . '" aria-describedby="return_legal_days_help"/>
                         <div class="form-text" id="return_legal_days_help">' . h($legal_help) . '</div>
                     </div>
-                    <div class="pg-f-md">
+                    <div class="pg-f-xs">
                         <label for="return_period_days" class="form-label">' . h(lang('Your own return period (days)')) . '</label>
                         <input type="text" inputmode="numeric" maxlength="4" class="form-control" id="return_period_days" name="return_period_days" value="' . h($values['days']) . '" aria-describedby="return_period_days_help"/>
                         <div class="form-text" id="return_period_days_help">' . h(lang('Buyers can ask until the later of the two days, counted from delivery, and search engines are told the same number. Empty: the legal period alone, and search engines are told nothing.')) . '</div>

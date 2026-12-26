@@ -33,6 +33,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 // A label's file is kept this many days after the parcel was delivered or
 // the label cancelled...
 define('PG_SHIPMENT_LABEL_KEEP_DAYS', 30);
@@ -47,13 +49,16 @@ define('PG_SHIPMENT_LABEL_SWEEP_LIMIT', 500);
 /**
  * The states a label row takes. A failed row marks an address whose
  * automatic label could not be made (includes/fn/shipment_label_auto.php):
- * it has no number, no document and is never active.
+ * it has no number, no document and is never active. An asked row is written
+ * before the service is asked for a label (pg_shipment_label_ask()) and
+ * filled in from its answer; one that stands is a label the service did not
+ * say it made, or a request cut in the middle.
  *
  * @return array
  */
 function pg_shipment_label_states()
 {
-    return array('active', 'cancelled', 'failed');
+    return array('active', 'cancelled', 'failed', 'asked');
 }
 
 /**
@@ -488,7 +493,7 @@ function pg_shipment_label_shipment($order, $ship_to, $items, $state_code = '', 
         'recipient'    => array(
             'name'       => $name,
             'company'    => $company,
-            'email'      => $text($order, 'billing_email_address'),
+            'email'      => pg_privacy_shown_address($text($order, 'billing_email_address')),
             'phone'      => $text($ship_to, 'phone_number'),
             'address_1'  => $text($ship_to, 'address_1'),
             'address_2'  => $text($ship_to, 'address_2'),
@@ -946,14 +951,20 @@ function pg_shipment_label_create_refusal($ready, $order, $active, $driver, $ret
  *                       address with units refunded before they were sent in
  *                       its box, or with nothing left to send (asked and
  *                       given as the one before)
+ * @param bool   $confirm_unclear the person looked at the service for the
+ *                       label it did not say it made (asked as the two
+ *                       before, for a return label too); a create is told so
+ *                       with pg_shipment_label_asked_looked()
  * @return array ok, code, error (pg_shipment_label_create_refusal(),
+ *               proof_waits from pg_order_proof_ship_refusal(),
  *               not_packed from pg_shipment_label_pack_refusal(),
  *               cod_not_collected from pg_shipment_label_collect_refusal(),
+ *               asked_before from pg_shipment_label_asked_refusal(),
  *               or refunded_before_sending),
  *               ship_to (with method_carrier), order, driver, uncollected
  *               (minor units the label goes without collecting, 0 for none)
  */
-function pg_shipment_label_create_check($ship_to_id, $return = false, $chosen = '', $confirm_no_collection = false, $confirm_refunded = false)
+function pg_shipment_label_create_check($ship_to_id, $return = false, $chosen = '', $confirm_no_collection = false, $confirm_refunded = false, $confirm_unclear = false)
 {
     $out = array('ok' => false, 'code' => '', 'error' => '', 'ship_to' => null, 'order' => null, 'driver' => '', 'uncollected' => 0);
     $ready = pg_shipment_labels_ready();
@@ -1007,8 +1018,22 @@ function pg_shipment_label_create_check($ship_to_id, $return = false, $chosen = 
 
     $refusal = pg_shipment_label_create_refusal($ready, $order, $active, $driver, $return, $marketplace_name, $carried_name);
 
+    // Goods whose proof the buyer has not approved are not sent. A person's
+    // reason lets them go, past the Pack screen too, which does not open them.
+    $proof_lines = array();
+
+    if (($refusal['code'] === '') && !$return) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_ship.php');
+        $proof_lines = pg_order_proof_ship_lines((int) $order['id'], (int) $ship_to['id']);
+        $proof_refusal = pg_order_proof_ship_refusal($proof_lines);
+
+        if ($proof_refusal !== '') {
+            $refusal = array('code' => 'proof_waits', 'error' => $proof_refusal);
+        }
+    }
+
     // Asked last, so an address no service would label is still told so.
-    if (($refusal['code'] === '') && !$return && pg_shipment_label_pack_required()) {
+    if (($refusal['code'] === '') && !$proof_lines && !$return && pg_shipment_label_pack_required()) {
         $refusal = pg_shipment_label_pack_refusal(true, pg_shipment_label_pack_status((int) $ship_to['id']));
     }
 
@@ -1020,6 +1045,12 @@ function pg_shipment_label_create_check($ship_to_id, $return = false, $chosen = 
 
         $refusal = pg_shipment_label_collect_refusal($collect, $collects, $confirm_no_collection, pg_shipment_label_driver_name($driver), $collects ? '' : pg_order_money($order, $collect));
         $out['uncollected'] = (!$collects && ($refusal['code'] === '')) ? $collect : 0;
+    }
+
+    // A label the service was asked for and did not say it made: only a
+    // person who looked there asks for another.
+    if (($refusal['code'] === '') && !$confirm_unclear) {
+        $refusal = pg_shipment_label_asked_refusal(pg_shipment_label_asked_row((int) $ship_to['id'], $return));
     }
 
     // What was refunded since the box was packed is asked about last.
@@ -1139,7 +1170,8 @@ function pg_shipment_label_pack_refusal($required, $status)
  *                       label, the API)
  * @param bool   $confirm_no_collection as pg_shipment_label_create_check()
  * @param bool   $confirm_refunded as pg_shipment_label_create_check()
- * @return array ok, error, code (the check's or busy, '' past it), unclear,
+ * @return array ok, error, code (the check's, busy or
+ *               pg_shipment_label_open()'s, '' for the service's own), unclear,
  *               id (the label row), number, row; past the check also
  *               uncollected and uncollected_text (the amount a confirmed
  *               label goes without collecting, 0 and '' for none)
@@ -1227,7 +1259,7 @@ function pg_shipment_label_create_locked($ship_to_id, $user_id, $return = false,
             order_items.quantity,
             order_items.price,
             products.name AS sku,
-            products.short_description AS description,
+            " . pg_order_line_title_sql() . " AS description,
             products.weight,
             products.length,
             products.width,
@@ -1240,8 +1272,10 @@ function pg_shipment_label_create_locked($ship_to_id, $user_id, $return = false,
     // The parcel holds what is still to send; a return brings back what the
     // customer has.
     if (!$return) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
-        $items = pg_shipment_label_items_to_send($items, pg_pack_addresses_units(array((int) $ship_to['id']))[(int) $ship_to['id']]['lines'] ?? array());
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_left.php');
+        $items = pg_shipment_label_items_to_send($items, pg_units_parcel_label_lines(
+            pg_pack_addresses_units(array((int) $ship_to['id']))[(int) $ship_to['id']]['lines'] ?? array(),
+            pg_units_parcel_short($ship_to['id'])));
     }
 
     $ship_to['total'] = 0;
@@ -1265,7 +1299,7 @@ function pg_shipment_label_create_locked($ship_to_id, $user_id, $return = false,
     // person confirmed goes without collection.
     $shipment['collect'] = ($check['uncollected'] > 0) ? 0 : pg_shipment_label_collect_for((int) $order['id'], (int) $ship_to['id'], $return);
 
-    $result = pg_shipment_label_open($driver, $order, $ship_to, $shipment, $user_id, $return) + array('code' => '');
+    $result = pg_shipment_label_open($driver, $order, $ship_to, $shipment, $user_id, $return);
     $result['uncollected'] = 0;
     $result['uncollected_text'] = '';
 
@@ -1279,34 +1313,139 @@ function pg_shipment_label_create_locked($ship_to_id, $user_id, $return = false,
         )));
     }
 
-    // The service may have bought the label: the address keeps the failed
-    // row, so the automatic run never asks for it again; Create Label stays.
-    if (pg_shipment_label_unclear_mark_due($result, $return)) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_label_auto.php');
-
-        $values = array();
-
-        foreach (pg_shipment_label_failed_row($order['id'], $ship_to['id'], $driver, time(), $user_id) as $column => $value) {
-            $values[] = "`" . $column . "` = '" . e((string) $value) . "'";
-        }
-
-        db("INSERT IGNORE INTO shipment_labels SET " . implode(', ', $values));
-    }
-
     return $result;
 }
 
 /**
- * Whether a create leaves the failed row on its address: an outbound label
- * the service did not say it made. Pure.
+ * The row written before a label service is asked. Its reference is its own:
+ * the table allows a driver's reference once, and no service gives one of
+ * this shape. Pure.
  *
- * @param array $result pg_shipment_label_open()
- * @param bool  $return
- * @return bool
+ * @param int    $order_id
+ * @param int    $ship_to_id
+ * @param string $driver
+ * @param int    $user_id
+ * @param int    $now
+ * @param bool   $return
+ * @param int    $order_return_id
+ * @param string $token random, of this request
+ * @return array column => value
  */
-function pg_shipment_label_unclear_mark_due($result, $return)
+function pg_shipment_label_asked_values($order_id, $ship_to_id, $driver, $user_id, $now, $return, $order_return_id, $token)
 {
-    return !$return && empty($result['ok']) && !empty($result['unclear']);
+    return array('state' => 'asked') + pg_shipment_label_row($order_id, $ship_to_id, $driver, array('reference' => 'asked-' . $token), '', $user_id, $now, $return, $order_return_id);
+}
+
+/**
+ * Writes that row.
+ *
+ * @param array $values pg_shipment_label_asked_values()
+ * @return int its id, 0 when it could not be written: the service is then
+ *             not asked
+ */
+function pg_shipment_label_ask($values)
+{
+    $saved = db_q("INSERT INTO shipment_labels (`" . implode('`, `', array_keys($values)) . "`)
+        VALUES (" . implode(', ', array_fill(0, count($values), '?')) . ")", array_values($values));
+
+    return $saved ? (int) mysqli_insert_id(db::$con) : 0;
+}
+
+/**
+ * Fills the asked row in with the label the service made.
+ *
+ * @param int   $id
+ * @param array $row pg_shipment_label_row()
+ * @return bool false when the label is not recorded
+ */
+function pg_shipment_label_fill($id, $row)
+{
+    $saved = db_q("UPDATE shipment_labels SET `" . implode('` = ?, `', array_keys($row)) . "` = ? WHERE id = ? AND state = 'asked'",
+        array_merge(array_values($row), array((int) $id)));
+
+    return $saved && (mysqli_affected_rows(db::$con) === 1);
+}
+
+/**
+ * The newest label of an address, or of one return request, that a service
+ * was asked for and did not say it made.
+ *
+ * @param int  $ship_to_id
+ * @param bool $return
+ * @param int  $order_return_id 0 for a label of the order screen
+ * @return array|null
+ */
+function pg_shipment_label_asked_row($ship_to_id, $return, $order_return_id = 0)
+{
+    $row = db_item("SELECT * FROM shipment_labels WHERE " . pg_shipment_label_asked_where($ship_to_id, $return, $order_return_id) . " ORDER BY id DESC LIMIT 1");
+
+    return $row ? $row : null;
+}
+
+/**
+ * The rows pg_shipment_label_asked_row() reads.
+ *
+ * @param int  $ship_to_id
+ * @param bool $return
+ * @param int  $order_return_id
+ * @return string SQL
+ */
+function pg_shipment_label_asked_where($ship_to_id, $return, $order_return_id = 0)
+{
+    return "(ship_to_id = '" . (int) $ship_to_id . "') AND (state = 'asked') AND (is_return = '" . ($return ? 1 : 0) . "')"
+        . (pg_shipment_labels_link_returns() ? " AND (order_return_id = '" . (int) $order_return_id . "')" : "");
+}
+
+/**
+ * The refusal of another label while one asked for stands. Pure but for the
+ * driver's name.
+ *
+ * @param array|null $asked pg_shipment_label_asked_row()
+ * @return array code (asked_before, '' when nothing refuses), error
+ */
+function pg_shipment_label_asked_refusal($asked)
+{
+    if (!$asked) {
+        return array('code' => '', 'error' => '');
+    }
+
+    return array('code' => 'asked_before', 'error' => lang(array(
+        'string' => '{var:1} was asked for this label before and did not say whether it was created. Check the shipment there first: a second label may be charged.',
+        'vars'   => array(pg_shipment_label_driver_name($asked['driver'])),
+    )));
+}
+
+/**
+ * A person looked at the service: the asked rows stay as history and no
+ * longer stand in the way of another label.
+ *
+ * @param int  $ship_to_id
+ * @param bool $return
+ * @param int  $order_return_id
+ * @return void
+ */
+function pg_shipment_label_asked_settle($ship_to_id, $return, $order_return_id = 0)
+{
+    db_q("UPDATE shipment_labels SET state = 'failed' WHERE " . pg_shipment_label_asked_where($ship_to_id, $return, $order_return_id));
+}
+
+/**
+ * pg_shipment_label_asked_settle() for an address, before a person's create.
+ * It takes the address's lock, so the row of a create that runs right now is
+ * never touched; that create then answers this one as busy.
+ *
+ * @param int  $ship_to_id
+ * @param bool $return
+ * @return void
+ */
+function pg_shipment_label_asked_looked($ship_to_id, $return)
+{
+    $lock = pg_shipment_label_lock_name($ship_to_id);
+
+    if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 0)") === 1) {
+        pg_shipment_label_asked_settle($ship_to_id, $return);
+        db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
+    }
 }
 
 /**
@@ -1315,6 +1454,11 @@ function pg_shipment_label_unclear_mark_due($result, $return)
  * shipment write path. The caller has checked that no active label of the
  * same kind exists.
  *
+ * The row is written before the service is asked and filled in from the
+ * answer, so a request cut in the middle, or an answer that did not say,
+ * leaves a row the next run finds. A refusal takes the row away. When the
+ * row cannot be written the service is not asked.
+ *
  * @param string $driver
  * @param array  $order    id, order_number
  * @param array  $ship_to  id
@@ -1322,25 +1466,69 @@ function pg_shipment_label_unclear_mark_due($result, $return)
  * @param int    $user_id
  * @param bool   $return
  * @param int    $order_return_id the return request, 0 for the order screen
- * @return array ok, error, unclear (the service did not say), id (the label
- *               row), number, row, carrier (the service's carrier key, or ''),
+ * @return array ok, error, code (not_recorded: the service was not asked;
+ *               not_filled: it made the label and the row does not say so;
+ *               '' for its own answer), unclear (the service did not say),
+ *               id (the label row), number, row, carrier (the service's carrier key, or ''),
  *               collect (minor units collected on delivery, 0 for none),
  *               collect_text (that amount written with its currency)
  */
 function pg_shipment_label_open($driver, $order, $ship_to, $shipment, $user_id, $return = false, $order_return_id = 0)
 {
-    $out = array('ok' => false, 'error' => '', 'unclear' => false, 'id' => 0, 'number' => '', 'row' => array(), 'carrier' => '', 'collect' => 0, 'collect_text' => '');
+    $out = array('ok' => false, 'error' => '', 'code' => '', 'unclear' => false, 'id' => 0, 'number' => '', 'row' => array(), 'carrier' => '', 'collect' => 0, 'collect_text' => '');
+    $asked_id = pg_shipment_label_ask(pg_shipment_label_asked_values($order['id'], $ship_to['id'], $driver, $user_id, time(), $return, $order_return_id, bin2hex(random_bytes(8))));
+
+    if ($asked_id === 0) {
+        $out['code'] = 'not_recorded';
+        $out['error'] = lang('No label was asked for, because its record could not be written. Nothing was charged. Try again later.');
+
+        return $out;
+    }
+
     $account = pg_label_account(pg_label_fields($driver), pg_label_settings($driver));
     $answer = pg_label_call($driver, 'create', array($shipment, $account));
     $driver_name = pg_label_driver($driver)['label'];
 
+    // A database restarted while the service answered would leave the label
+    // unrecorded.
+    if (function_exists('pg_db_guard_wait_back')) {
+        pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
+    }
+
     if (!$answer['success']) {
         $out['unclear'] = !empty($answer['unclear']);
+
+        // Refused: there is no label to look for.
+        if (!$out['unclear']) {
+            db_q("DELETE FROM shipment_labels WHERE id = ? AND state = 'asked'", array($asked_id));
+        }
+
         $out['error'] = $answer['unclear']
             ? lang(array('string' => '{var:1} did not say whether the label was created. Check the shipment there before trying again.', 'vars' => array($driver_name)))
             : lang(array('string' => '{var:1} refused the label: {var:2}', 'vars' => array($driver_name, $answer['error'])));
 
         log_activity(lang(array('string' => 'A shipping label for order {var:1} could not be created: {var:2}', 'vars' => array($order['order_number'], $answer['error']))));
+
+        return $out;
+    }
+
+    // The label exists from here on: it is recorded before anything else is
+    // asked or stored.
+    $row = pg_shipment_label_row($order['id'], $ship_to['id'], $driver, $answer, '', $user_id, time(), $return, $order_return_id);
+
+    if (!pg_shipment_label_fill($asked_id, $row)) {
+        $out['code'] = 'not_filled';
+        $out['unclear'] = true;
+        $out['error'] = lang(array(
+            'string' => '{var:1} created a label that could not be recorded here. Do not create another: its tracking number is {var:2}, its reference there {var:3}.',
+            'vars'   => array($driver_name, $answer['tracking_number'], $answer['reference']),
+        ));
+
+        $line = lang(array('string' => 'The shipping label of order {var:1} is not recorded: {var:2}', 'vars' => array($order['order_number'], $out['error'])));
+
+        // The log is in the same database.
+        error_log('Pinegrap: ' . $line);
+        log_activity($line);
 
         return $out;
     }
@@ -1370,15 +1558,18 @@ function pg_shipment_label_open($driver, $order, $ship_to, $shipment, $user_id, 
     }
 
     $answer['label_format'] = $format;
-    $row = pg_shipment_label_row($order['id'], $ship_to['id'], $driver, $answer, $file, $user_id, time(), $return, $order_return_id);
-    $values = array();
+    $kept = pg_shipment_label_row($order['id'], $ship_to['id'], $driver, $answer, $file, $user_id, $row['created_at'], $return, $order_return_id);
 
-    foreach ($row as $column => $value) {
-        $values[] = "`" . $column . "` = '" . e((string) $value) . "'";
+    // A file no row names would never be swept; the reprint asks the service.
+    if (($kept !== $row) && !db_q("UPDATE shipment_labels SET label_file = ?, label_format = ? WHERE id = ?", array($kept['label_file'], $kept['label_format'], $asked_id))) {
+        if ($file !== '') {
+            @unlink(pg_shipment_label_path($file));
+        }
+    } else {
+        $row = $kept;
     }
 
-    db("INSERT INTO shipment_labels SET " . implode(', ', $values));
-    $out['id'] = (int) mysqli_insert_id(db::$con);
+    $out['id'] = $asked_id;
 
     // What the service charged becomes the order's shipping cost in
     // Accounting.
@@ -1414,10 +1605,11 @@ function pg_shipment_label_open($driver, $order, $ship_to, $shipment, $user_id, 
  * @param array $return  id, status, carrier of the order_returns row
  * @param array $labels  shipment_labels rows of the request's address
  * @param array $drivers pg_shipment_label_drivers()
+ * @param bool  $confirm_unclear as pg_shipment_label_create_check()
  * @return array driver ('' when no label is to be made), error, label_id
  *               (the request's active label, when it has one)
  */
-function pg_shipment_label_return_plan($return, $labels, $drivers)
+function pg_shipment_label_return_plan($return, $labels, $drivers, $confirm_unclear = false)
 {
     $out = array('driver' => '', 'error' => '', 'label_id' => 0);
 
@@ -1434,6 +1626,13 @@ function pg_shipment_label_return_plan($return, $labels, $drivers)
         }
     }
 
+    $asked = $confirm_unclear ? null : pg_shipment_label_asked_pick($labels, $return['id']);
+
+    if ($asked) {
+        $out['error'] = pg_shipment_label_asked_refusal($asked)['error'];
+        return $out;
+    }
+
     $carrier = (string) $return['carrier'];
     $out['driver'] = pg_shipment_label_driver_pick($carrier, $drivers);
 
@@ -1446,6 +1645,25 @@ function pg_shipment_label_return_plan($return, $labels, $drivers)
         : lang(array('string' => 'No carrier label service that ships with {var:1} is switched on. Give the customer the return code by hand.', 'vars' => array(pg_return_carrier_label($carrier))));
 
     return $out;
+}
+
+/**
+ * The label of a return request that the service was asked for and did not
+ * say it made. Pure.
+ *
+ * @param array $labels    shipment_labels rows, newest first
+ * @param int   $return_id
+ * @return array|null
+ */
+function pg_shipment_label_asked_pick($labels, $return_id)
+{
+    foreach ((array) $labels as $label) {
+        if (((int) $label['order_return_id'] === (int) $return_id) && !empty($label['is_return']) && ((string) $label['state'] === 'asked')) {
+            return $label;
+        }
+    }
+
+    return null;
 }
 
 /**
@@ -1474,10 +1692,11 @@ function pg_shipment_label_return_lock_name($return_id)
  *
  * @param array $return  pg_return_load()
  * @param int   $user_id
+ * @param bool  $confirm_unclear as pg_shipment_label_create_check()
  * @return array ok, error, id (the label row), code (what the customer gives
  *               the carrier), carrier (the service's carrier key, or '')
  */
-function pg_shipment_label_create_for_return($return, $user_id)
+function pg_shipment_label_create_for_return($return, $user_id, $confirm_unclear = false)
 {
     $out = array('ok' => false, 'error' => '', 'id' => 0, 'code' => '', 'carrier' => '');
 
@@ -1493,7 +1712,7 @@ function pg_shipment_label_create_for_return($return, $user_id)
         return $out;
     }
 
-    $result = pg_shipment_label_return_open($return, $user_id);
+    $result = pg_shipment_label_return_open($return, $user_id, $confirm_unclear);
 
     db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
 
@@ -1505,9 +1724,10 @@ function pg_shipment_label_create_for_return($return, $user_id)
  *
  * @param array $return
  * @param int   $user_id
+ * @param bool  $confirm_unclear
  * @return array as pg_shipment_label_create_for_return()
  */
-function pg_shipment_label_return_open($return, $user_id)
+function pg_shipment_label_return_open($return, $user_id, $confirm_unclear = false)
 {
     $out = array('ok' => false, 'error' => '', 'id' => 0, 'code' => '', 'carrier' => '');
     $ship_to_id = (int) $return['ship_to_id'];
@@ -1520,7 +1740,7 @@ function pg_shipment_label_return_open($return, $user_id)
         return $out;
     }
 
-    $plan = pg_shipment_label_return_plan($current, pg_shipment_label_rows($ship_to_id), pg_shipment_label_drivers());
+    $plan = pg_shipment_label_return_plan($current, pg_shipment_label_rows($ship_to_id), pg_shipment_label_drivers(), $confirm_unclear);
 
     if ($plan['driver'] === '') {
         $out['error'] = $plan['error'];
@@ -1546,7 +1766,7 @@ function pg_shipment_label_return_open($return, $user_id)
             order_return_items.quantity,
             order_items.price,
             products.name AS sku,
-            products.short_description AS description,
+            " . pg_order_line_title_sql() . " AS description,
             products.weight,
             products.length,
             products.width,
@@ -1572,6 +1792,10 @@ function pg_shipment_label_return_open($return, $user_id)
 
     $order['currency'] = defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '';
     $shipment = pg_shipment_label_shipment($order, $ship_to, $items, $state_code, true);
+
+    if ($confirm_unclear) {
+        pg_shipment_label_asked_settle($ship_to_id, true, (int) $return['id']);
+    }
 
     $opened = pg_shipment_label_open($plan['driver'], $order, $ship_to, $shipment, $user_id, true, (int) $return['id']);
 
@@ -1724,6 +1948,11 @@ function pg_shipment_label_document($row)
     // An automatic label that could not be made has no document anywhere.
     if ((string) $row['state'] === 'failed') {
         $out['error'] = lang('The automatic label could not be created, so there is no label to print.');
+        return $out;
+    }
+
+    if ((string) $row['state'] === 'asked') {
+        $out['error'] = lang('The service did not say whether this label was created, so there is no label to print. Check the shipment there.');
         return $out;
     }
 
@@ -2137,7 +2366,9 @@ function pg_shipment_label_cancel($id)
     $driver = (string) $row['driver'];
 
     if ($row['state'] !== 'active') {
-        $out['error'] = lang('This label is already cancelled.');
+        $out['error'] = ($row['state'] === 'asked')
+            ? lang('The service did not say whether this label was created. If the shipment is there, cancel it there.')
+            : lang('This label is already cancelled.');
         return $out;
     }
 
@@ -2990,7 +3221,7 @@ function pg_shipment_label_pickup_dialog($id, $form, $request, $note = '')
  * refusal replaces it.
  *
  * @param int    $order_id
- * @param string $request  create-<ship_to_id>
+ * @param string $request  create-<ship_to_id> or return-<ship_to_id>
  * @param string $chosen   the carrier chooser's driver, '' for none
  * @param string $question the refusal's sentence
  * @param array  $confirm  the confirmations a yes sends: those given
@@ -2999,12 +3230,17 @@ function pg_shipment_label_pickup_dialog($id, $form, $request, $note = '')
  */
 function pg_shipment_label_confirm_keep($order_id, $request, $chosen, $question, $confirm = array('confirm_no_collection'))
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_ship.php');
+
     $_SESSION['software']['shipment_label_confirm'] = array(
         'order_id' => (int) $order_id,
         'request'  => (string) $request,
         'driver'   => (string) $chosen,
         'question' => (string) $question,
         'confirm'  => array_values((array) $confirm),
+        // The reason that let goods go before their proof is approved goes
+        // along with the yes.
+        'proof_reason' => pg_order_proof_ship_release((int) substr((string) $request, strlen('create-'))),
     );
 }
 
@@ -3016,7 +3252,7 @@ function pg_shipment_label_confirm_keep($order_id, $request, $chosen, $question,
  */
 function pg_shipment_label_confirm_names()
 {
-    return array('cod_not_collected' => 'confirm_no_collection', 'refunded_before_sending' => 'confirm_refunded');
+    return array('cod_not_collected' => 'confirm_no_collection', 'asked_before' => 'confirm_unclear', 'refunded_before_sending' => 'confirm_refunded');
 }
 
 /**
@@ -3052,7 +3288,12 @@ function pg_shipment_label_confirm_take($order_id)
  */
 function pg_shipment_label_confirm_markup($kept, $token, $send_to)
 {
-    if (!is_array($kept) || !preg_match('/^create-[1-9][0-9]*$/', (string) ($kept['request'] ?? ''))) {
+    if (!is_array($kept) || !preg_match('/^(create|return)-[1-9][0-9]*$/', (string) ($kept['request'] ?? ''), $match)) {
+        return '';
+    }
+
+    // A return label is asked about for one reason only.
+    if (($match[1] === 'return') && !in_array('confirm_unclear', (array) ($kept['confirm'] ?? array()), true)) {
         return '';
     }
 
@@ -3072,6 +3313,11 @@ function pg_shipment_label_confirm_markup($kept, $token, $send_to)
             <input type="hidden" name="' . $name . '" value="1">';
     }
 
+    if ((string) ($kept['proof_reason'] ?? '') !== '') {
+        $confirm .= '
+            <input type="hidden" name="proof_reason" value="' . h($kept['proof_reason']) . '">';
+    }
+
     return '<form method="post" action="shipment_label.php" id="shipment-label-confirm-form" class="d-none">
             ' . $token . '
             <input type="hidden" name="send_to" value="' . h($send_to) . '">
@@ -3080,8 +3326,9 @@ function pg_shipment_label_confirm_markup($kept, $token, $send_to)
         </form>
         <script>
         (function () {
-            // A cash-on-delivery order whose carrier does not collect, or a
-            // box with refunded units: the label is created only after a yes.
+            // A cash-on-delivery order whose carrier does not collect, a box
+            // with refunded units, or a label asked for before without a clear
+            // answer: the label is created only after a yes.
             var ask = ' . json_encode($ask, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';
             function run() {
                 var form = document.getElementById("shipment-label-confirm-form");

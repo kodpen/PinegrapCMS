@@ -102,7 +102,7 @@ function test_widget_parts_breadcrumb_rows()
 // widget whose page shows $rows (null: no breadcrumb).
 function _parts_bc_render($tree, $kind, $rows)
 {
-	$tree = json_decode(pg_sw_default_parts_apply(json_encode($tree), $kind, array('regionType' => $kind)), true);
+	$tree = json_decode(pg_sw_say_labels(pg_sw_default_parts_apply(json_encode($tree), $kind, array('regionType' => $kind))), true);
 	$scope = pg_sw_finish_open(array('sid' => 46, 'kind' => $kind, 'email' => false));
 	try {
 		$html = trim(_render_tree_node($tree, 0, 0));
@@ -170,7 +170,7 @@ function test_widget_parts_breadcrumb_match_the_old_markup()
 			_parts_bc_loop(),
 		)), $kind, $rows);
 		_parts_bc_same('<div class="mb-2">' . _parts_bc_old_full($rows, $class) . '</div><div class="card">Card</div>', $bound, $kind . ' token');
-		pg_assert_contains('aria-label="breadcrumb"', $bound, $kind . ': said as breadcrumb');
+		pg_assert_contains('aria-label="' . h(lang('Breadcrumb')) . '"', $bound, $kind . ': said in the page\'s language');
 		$literal = _parts_bc_render(_parts_bc_root(array(
 			array('type' => 'content', 'props' => array('contentType' => 'custom_html', 'html' => '^^__breadcrumb_html^^'), 'children' => array()),
 			_parts_bc_loop(),

@@ -20,6 +20,8 @@ require_once(dirname(__FILE__) . '/includes/fn/shipment_correction.php');
 require_once(dirname(__FILE__) . '/includes/fn/shipment_later.php');
 require_once(dirname(__FILE__) . '/includes/fn/order_ship_mark.php');
 require_once(dirname(__FILE__) . '/includes/fn/units_to_send.php');
+require_once(dirname(__FILE__) . '/includes/fn/units_left.php');
+require_once(dirname(__FILE__) . '/includes/fn/order_proof_ship.php');
 
 // Updates an order (currently just supports updating shipping & tracking for completed order).
 //
@@ -131,6 +133,13 @@ function update_order($request, $locked = false) {
         return error_response($refusal);
     }
 
+    // Goods whose proof the buyer has not approved stay in the shop.
+    $proof_check = pg_order_proof_ship_check($order['id'], $request['order']['recipients']);
+
+    if ($proof_check['refusal'] !== '') {
+        return array('code' => 'proof_waits') + error_response($proof_check['refusal']);
+    }
+
     $order['recipients'] = array();
 
     $invoice_ship_date = pg_shipment_correction_invoice_date($order['id']);
@@ -155,6 +164,10 @@ function update_order($request, $locked = false) {
         // piece going back, a spare part) is not the shipment of the sale: it
         // starts nothing the sale's shipment starts once.
         $recipient['sent_later'] = pg_shipment_later_read($recipient['id']);
+
+        // Whether a parcel had left before this save: only the first one that
+        // does is written on lines the shop holds a part of.
+        $recipient['left_before'] = pg_units_address_left($recipient['id']);
 
         // What the address held before this save, to tell a correction by.
         $stored_ship_date = (string) $recipient['ship_date'];
@@ -386,11 +399,24 @@ function update_order($request, $locked = false) {
 
     log_activity(lang(array('string' => 'Shipping info for order ({var:1}) was updated.', 'vars' => array($order['order_number']))));
 
+    pg_order_proof_ship_log($order['id'], $proof_check['lines']);
+
     // Who changed which date, number or quantity, from what. A save that
     // changed none leaves no line.
     if ($audit_before !== null) {
         pg_audit('update', 'order', (int) $order['id'], $audit_before,
             pg_shipment_correction_audit_read($order['id']), pg_audit_label_of('orders', $order));
+    }
+
+    // A number typed here, or the arrival of a labelled parcel, sends off what
+    // the shop holds of a line, after the quantities typed in this save and on
+    // an audit line of its own. A file, the API and ShipWorks count the lines
+    // themselves.
+    foreach (($source === 'panel') ? $order['recipients'] : array() as $left_recipient) {
+        if (!$left_recipient['left_before']
+            && pg_units_address_left($left_recipient['id'], isset($deliveries[$left_recipient['id']]))) {
+            pg_units_left_record($order['id'], $left_recipient['id']);
+        }
     }
 
     // A shipment or delivery entered by mistake and taken back: what waits to

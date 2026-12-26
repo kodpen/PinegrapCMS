@@ -237,7 +237,7 @@ function test_workspace_side_branch_draws_under_the_channel()
 	pg_assert_same(lang('Hide discussions'), $strings['side_branch_hide'] ?? '');
 	pg_assert_same(lang('Show discussions'), $strings['side_branch_show'] ?? '');
 	pg_assert_same(lang('Show less'), $strings['side_branch_less'] ?? '');
-	pg_assert_same(ws_js_template('{var:1} more discussions', 1), $strings['side_branch_more'] ?? '');
+	pg_assert_same(ws_js_template('{var:1} more discussion{suffix:1}', 1), $strings['side_branch_more'] ?? '');
 }
 
 // A channel row is dragged with its branch: the channel screen moves the

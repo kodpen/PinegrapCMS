@@ -2194,7 +2194,7 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
  * @param array $poll  ws_polls_map() entry
  * @param bool  $agent the poll's message is an agent's
  * @param int   $now
- * @return array id, readonly, withdrawn, multiple, closed, closes, voters, voted, options
+ * @return array id, readonly, withdrawn, multiple, anonymous, closed, closes, voters, voted, options
  */
 function ws_guest_poll_view($poll, $agent, $now)
 {
@@ -2210,6 +2210,8 @@ function ws_guest_poll_view($poll, $agent, $now)
             'voters'  => array_map(function ($voter) { return (string) $voter['name']; }, (array) ($option['voters'] ?? array())),
             'other'   => !empty($option['other']),
             'my_text' => (string) ($option['my_text'] ?? ''),
+            // The words of an anonymous poll (poll_anonymous.php).
+            'words'   => array_values((array) ($option['words'] ?? array())),
         );
     }
 
@@ -2223,6 +2225,7 @@ function ws_guest_poll_view($poll, $agent, $now)
         'readonly'  => (bool) $agent || $withdrawn,
         'withdrawn' => $withdrawn,
         'multiple'  => !empty($poll['multiple']),
+        'anonymous' => !empty($poll['anonymous']),
         'closed'    => $closed,
         'closes'    => (string) ($poll['closes'] ?? ''),
         'voters'    => (int) ($poll['voters'] ?? 0),
@@ -2335,9 +2338,10 @@ function ws_guest_poll_reached($poll, $message, $channel_id, $floor)
  * @param int   $poll_id
  * @param int[] $option_ids
  * @param string $other_text the words on the "Other" row
+ * @param bool   $told       the page said that an anonymous poll shows them
  * @return array ok, error
  */
-function ws_guest_vote($context, $poll_id, $option_ids, $other_text = '')
+function ws_guest_vote($context, $poll_id, $option_ids, $other_text = '', $told = true)
 {
     $poll = function_exists('ws_poll') ? ws_poll((int) $poll_id) : null;
     $message = $poll ? db_item("SELECT id, channel_id, deleted_at FROM ws_messages WHERE id = '" . (int) $poll['message_id'] . "'") : null;
@@ -2381,11 +2385,17 @@ function ws_guest_vote($context, $poll_id, $option_ids, $other_text = '')
         return array('ok' => false, 'error' => $worded['error']);
     }
 
-    db("DELETE FROM ws_poll_votes WHERE poll_id = '" . (int) $poll['id'] . "' AND user_id = 0 AND guest_id = '" . $guest_id . "'");
+    $untold = ws_poll_words_untold($poll, $text, $told);
 
-    foreach ($chosen as $option_id) {
-        db("INSERT IGNORE INTO ws_poll_votes SET poll_id = '" . (int) $poll['id'] . "', option_id = '" . (int) $option_id . "', user_id = 0, guest_id = '" . $guest_id . "',
-            created_at = '" . time() . "'" . ((($other_id > 0) && ($option_id === $other_id)) ? ", other_text = '" . e($text) . "'" : ''));
+    if ($untold !== '') {
+        return array('ok' => false, 'error' => $untold);
+    }
+
+    require_once(dirname(__FILE__) . '/poll_vote_write.php');
+    $written = ws_poll_vote_write((int) $poll['id'], 0, $guest_id, $chosen, $other_id, $text);
+
+    if (!$written['ok']) {
+        return array('ok' => false, 'error' => $written['error']);
     }
 
     ws_message_touch($poll['message_id']);
@@ -2963,7 +2973,7 @@ function ws_guest_handle($action, $request)
             return $reacted['ok'] ? ws_guest_state($context, '', 0, $held) : array('status' => 'error', 'message' => $reacted['error']);
 
         case 'vote':
-            $voted = ws_guest_vote($context, (int) ($request['poll_id'] ?? 0), (array) ($request['option_ids'] ?? array()), ws_guest_request_text($request['other_text'] ?? ''));
+            $voted = ws_guest_vote($context, (int) ($request['poll_id'] ?? 0), (array) ($request['option_ids'] ?? array()), ws_guest_request_text($request['other_text'] ?? ''), !empty($request['other_shown']));
 
             return $voted['ok'] ? ws_guest_state($context, '', 0, $held) : array('status' => 'error', 'message' => $voted['error']);
 
@@ -3021,8 +3031,8 @@ function ws_guest_page_strings()
         'offline'      => lang('The connection was lost. Trying again…'),
         'hint'         => lang('Enter sends, Shift+Enter starts a new line.'),
         'download'     => lang('Download'),
-        'group_files'  => ws_js_template('{var:1} files', 1),
-        'group_more_files' => ws_js_template('{var:1} more files', 1),
+        'group_files'  => ws_js_template('{var:1} file{suffix:1}', 1),
+        'group_more_files' => ws_js_template('{var:1} more file{suffix:1}', 1),
         'task'         => lang('Task'),
         'preview_not_ready' => lang('The preview is not ready yet.'),
         'page_by'      => ws_js_template('Live page by @{var:1}. It is the agent\'s work, not the site\'s.', 1),
@@ -3030,11 +3040,13 @@ function ws_guest_page_strings()
         'page_close'   => lang('Close'),
         'page_full_screen' => lang('Full screen'),
         'poll_voters'  => ws_js_template('{var:1} people voted', 1),
+        'poll_voters_one' => lang('1 person voted'),
         'poll_closed'  => lang('The poll is closed.'),
         'poll_closes'  => ws_js_template('Closes {var:1}', 1),
         'poll_multiple' => lang('You can choose more than one.'),
         'poll_taken_back' => lang('The asker took this poll back.'),
         'poll_other'   => lang('Write your own answer'),
+        'poll_other_shown' => lang('Your words are shown to everyone without your name.'),
         'approval'     => lang('Approval request'),
         'privacy'      => lang('Only the people of the site in this conversation read what you write here.'),
         'read_only'    => lang('This conversation was shared with you to read only.'),

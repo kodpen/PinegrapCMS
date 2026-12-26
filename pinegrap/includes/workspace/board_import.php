@@ -453,6 +453,39 @@ function ws_board_import_stage_board($viewer, $board, $name, $token, $extra = ar
 }
 
 /**
+ * The line that counts what a board brings. The lists beside it count open
+ * cards alone, so archived ones among the cards are named. Pure.
+ *
+ * @param array $counts the reader's counts
+ * @return string
+ */
+function ws_board_import_summary($counts)
+{
+    $people = (int) $counts['members'];
+    $vars = array(
+        (int) $counts['lists'],
+        (int) $counts['cards'],
+        (int) $counts['labels'],
+        // "person" has a plural of its own, so its part comes as a whole.
+        ($people === 1) ? lang('1 person') : lang(array('string' => '{var:1} people', 'vars' => $people)),
+        (int) ($counts['fields'] ?? 0),
+    );
+    $suffixes = array();
+
+    foreach ($vars as $var) {
+        $suffixes[] = ($var === 1) ? '' : 's';
+    }
+
+    if (empty($counts['archived'])) {
+        return lang(array('string' => '{var:1} list{suffix:1}, {var:2} card{suffix:2}, {var:3} label{suffix:3}, {var:4}, {var:5} field{suffix:5}', 'vars' => $vars, 'suffix' => $suffixes));
+    }
+
+    $vars[] = (int) $counts['archived'];
+
+    return lang(array('string' => '{var:1} list{suffix:1}, {var:2} card{suffix:2} ({var:6} archived), {var:3} label{suffix:3}, {var:4}, {var:5} field{suffix:5}', 'vars' => $vars, 'suffix' => $suffixes));
+}
+
+/**
  * The preview's answer for a stage: the board's name and topic, counts,
  * the rows to correct, the labels and what is left out.
  *
@@ -474,7 +507,7 @@ function ws_board_import_preview($viewer, $stage, $token)
         'name'     => (string) $board['name'],
         'topic'    => (string) $board['topic'],
         'counts'   => $counts,
-        'summary'  => lang(array('string' => '{var:1} lists, {var:2} cards, {var:3} labels, {var:4} people, {var:5} fields', 'vars' => array((int) $counts['lists'], (int) $counts['cards'], (int) $counts['labels'], (int) $counts['members'], (int) ($counts['fields'] ?? 0)))),
+        'summary'  => ws_board_import_summary($counts),
         'lists'    => $rows['lists'],
         'members'  => $rows['members'],
         'statuses' => $rows['statuses'],

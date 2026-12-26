@@ -17,8 +17,10 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_fields_printed.php');
 
 $user = validate_user();
 $sees_orders = pg_pick_user_sees_orders($user);
@@ -138,8 +140,8 @@ $number_of_columns = 3;
 
 $output_custom_field_1_heading = '';
 
-// If the first custom product field is active, then output heading for it.
-if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL != '') {
+// If the first custom product field prints for the buyer, then output heading for it.
+if (pg_product_field_printed(1)) {
     $number_of_columns++;
 
     $output_custom_field_1_heading = '<th scope="col">' . h(ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL) . '</th>';
@@ -147,8 +149,8 @@ if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL != '') {
 
 $output_custom_field_2_heading = '';
 
-// If the second custom product field is active, then output heading for it.
-if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL != '') {
+// If the second custom product field prints for the buyer, then output heading for it.
+if (pg_product_field_printed(2)) {
     $number_of_columns++;
 
     $output_custom_field_2_heading = '<th scope="col">' . h(ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL) . '</th>';
@@ -156,8 +158,8 @@ if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL != '') {
 
 $output_custom_field_3_heading = '';
 
-// If the third custom product field is active, then output heading for it.
-if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL != '') {
+// If the third custom product field prints for the buyer, then output heading for it.
+if (pg_product_field_printed(3)) {
     $number_of_columns++;
 
     $output_custom_field_3_heading = '<th scope="col">' . h(ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL) . '</th>';
@@ -165,8 +167,8 @@ if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL != '') {
 
 $output_custom_field_4_heading = '';
 
-// If the fourth custom product field is active, then output heading for it.
-if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL != '') {
+// If the fourth custom product field prints for the buyer, then output heading for it.
+if (pg_product_field_printed(4)) {
     $number_of_columns++;
 
     $output_custom_field_4_heading = '<th scope="col">' . h(ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL) . '</th>';
@@ -177,7 +179,7 @@ $query =
     "SELECT
         order_items.id,
         order_items.product_name AS name,
-        products.short_description,
+        " . pg_order_line_title_sql() . " AS short_description,
         order_items.quantity,
         products.custom_field_1,
         products.custom_field_2,
@@ -217,6 +219,16 @@ if ($slip_units && $slip_units['all_refunded']) {
 
 // A box closed short holds less than the lines below say.
 $slip_missing = pg_pack_slip_missing((int) $ship_to['id']);
+// What is not in the shop is not in the box: each line says so.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
+$slip_states = array();
+
+if (pg_pick_waves_ready() && $slip_units && !$slip_units['done']) {
+    $line_states = pg_pack_line_states(array((int) $ship_to['id']));
+    $slip_pack = pg_pack_read(array('ship_to_id' => (int) $ship_to['id'], 'order_id' => 0, 'wave_id' => 0));
+    $slip_states = pg_pack_slip_states($line_states, pg_pack_lines_with_states($slip_pack['lines'], $line_states));
+}
+
 $output_slip_missing = ($slip_missing !== '') ? '<div class="slip_missing">' . h($slip_missing) . '</div>' : '';
 
 // Loop through all order items in order to output them.
@@ -231,37 +243,46 @@ foreach ($order_items as $order_item) {
 
     $output_custom_field_1_cell = '';
 
-    // If the first custom product field is active, then output cell for it.
-    if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL != '') {
+    // If the first custom product field prints for the buyer, then output cell for it.
+    if (pg_product_field_printed(1)) {
         $output_custom_field_1_cell = '<td>' . pg_rtl_isolate(h($order_item['custom_field_1'])) . '</td>';
     }
 
     $output_custom_field_2_cell = '';
 
-    // If the second custom product field is active, then output cell for it.
-    if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL != '') {
+    // If the second custom product field prints for the buyer, then output cell for it.
+    if (pg_product_field_printed(2)) {
         $output_custom_field_2_cell = '<td>' . pg_rtl_isolate(h($order_item['custom_field_2'])) . '</td>';
     }
 
     $output_custom_field_3_cell = '';
 
-    // If the third custom product field is active, then output cell for it.
-    if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL != '') {
+    // If the third custom product field prints for the buyer, then output cell for it.
+    if (pg_product_field_printed(3)) {
         $output_custom_field_3_cell = '<td>' . pg_rtl_isolate(h($order_item['custom_field_3'])) . '</td>';
     }
 
     $output_custom_field_4_cell = '';
 
-    // If the fourth custom product field is active, then output cell for it.
-    if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL != '') {
+    // If the fourth custom product field prints for the buyer, then output cell for it.
+    if (pg_product_field_printed(4)) {
         $output_custom_field_4_cell = '<td>' . pg_rtl_isolate(h($order_item['custom_field_4'])) . '</td>';
     }
 
     $output_contents = '';
+    $output_state = '';
+    $line_contents = pg_pick_bundle_contents($bundle_components[(int) $order_item['id']] ?? array(), $order_item['quantity']);
+    $line_state = array_map(function ($text) {
+        return ($text !== '') ? '<div class="slip_state">' . h($text) . '</div>' : '';
+    }, $slip_states[(int) $order_item['id']] ?? array());
 
-    foreach (pg_pick_bundle_contents($bundle_components[(int) $order_item['id']] ?? array(), $order_item['quantity']) as $content) {
+    if (!$line_contents) {
+        $output_state = implode('', $line_state);
+    }
+
+    foreach ($line_contents as $content_index => $content) {
         $output_contents .= '<li>' . pg_format_number($content['units'], 0) . ' × '
-            . pg_rtl_isolate(h(implode(' · ', array_filter(array($content['code'], $content['name']), 'strlen')) ?: lang('A removed product'))) . '</li>';
+            . pg_rtl_isolate(h(implode(' · ', array_filter(array($content['code'], $content['name']), 'strlen')) ?: lang('A removed product'))) . ($line_state[$content_index] ?? '') . '</li>';
     }
 
     if ($output_contents !== '') {
@@ -271,7 +292,7 @@ foreach ($order_items as $order_item) {
     $output_order_item_rows .=
         '<tr>
             <td>' . pg_rtl_isolate(h($order_item['name'])) . '</td>
-            <td>' . pg_rtl_isolate(h($order_item['short_description'])) . $output_contents . '</td>
+            <td>' . pg_rtl_isolate(h($order_item['short_description'])) . $output_state . $output_contents . '</td>
             <td class="item-quantity">' . pg_format_number($order_item['quantity'], 0) . '</td>
             ' . $output_custom_field_1_cell . '
             ' . $output_custom_field_2_cell . '
@@ -412,6 +433,11 @@ foreach ($order_items as $order_item) {
             margin-bottom: 1em;
             overflow-wrap: anywhere;
             padding: .3em;
+        }
+
+        .slip_state{
+            font-weight: bold;
+            margin-top: .2em;
         }
 
         .slip_contents{

@@ -24,5 +24,5 @@ description: People and content webhook events a flow can start on (PR #7416): u
 - Yes, through `pg_announce()`, which calls `pg_event_record()` itself. A second `pg_event_record()` beside it would keep the event twice and start each waiting flow twice.
 
 ## What do the start box's outputs give?
-- Single values only: a user's username, email, role; the consent fields; a bounce's address, kind, source, suppressed, contact_id, campaign_id; a campaign's id, channel, type; a page's name; a reservation's repeat, quantity, order id and number, contact_id; credit's customer_id, account_id, kind, reason, expires_at. Amounts in minor units are not offered.
+- Single values only: a user's username, email, role; the consent fields; a bounce's address, kind, source, suppressed, contact_id, campaign_id; a campaign's id, channel, type; a page's name; a reservation's repeat, quantity, order id and number, contact_id; credit's customer_id, account_id, kind, reason, expires_at, amount and balance in minor units; and as a text prints them `start_text`, `end_text`, `amount_text`, `last_day_text` ([[workspace-flows-trigger-values]]).
 - Tests: `tests/workspace_people_content_start_events_test.php`; parity lines in `tests/workspace_flows_parity_test.php`.

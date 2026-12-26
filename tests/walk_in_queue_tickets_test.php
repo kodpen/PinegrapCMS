@@ -4,7 +4,7 @@
  *
  * Tests for taking a walk-in queue number and the person's page
  * (includes/fn/walk_in_queue_tickets.php, queue.php): the join form read
- * back, the ways a number is taken, the notices' texts, channels and bits,
+ * back, the ways a number is taken, the notices' texts and bits,
  * what the person's page says, and the wiring of the page, the firewall
  * and the SMS kind.
  *
@@ -107,24 +107,6 @@ function test_walk_in_queue_tickets_notice_bits()
 	pg_assert_same(0, pg_waiting_notice_bit('other'));
 }
 
-function test_walk_in_queue_tickets_notice_channel()
-{
-	$notices = pg_waiting_place_settings(null)['notices'];
-
-	pg_assert_same('phone', pg_waiting_notice_channel($notices, '905321234567', 'a@example.com'));
-	pg_assert_same('email', pg_waiting_notice_channel($notices, '', 'a@example.com'), 'e-mail only when no phone is given');
-	pg_assert_same('', pg_waiting_notice_channel($notices, '', ''));
-
-	$notices['sms'] = 0;
-	pg_assert_same('', pg_waiting_notice_channel($notices, '905321234567', 'a@example.com'), 'a phone given, no phone message on: no e-mail either');
-
-	$notices['whatsapp'] = 1;
-	pg_assert_same('phone', pg_waiting_notice_channel($notices, '905321234567', ''));
-
-	$notices['email'] = 0;
-	pg_assert_same('', pg_waiting_notice_channel($notices, '', 'a@example.com'));
-}
-
 function test_walk_in_queue_tickets_ahead_notice_is_due_once_within_the_setting()
 {
 	pg_assert_true(pg_waiting_ahead_due(3, 3, 1));
@@ -173,6 +155,7 @@ function test_walk_in_queue_tickets_wiring()
 
 	foreach (array('queue_taken', 'queue_ahead', 'queue_called') as $event) {
 		pg_assert_same('queue', pg_whatsapp_message_events()[$event]['kind'], $event);
+		pg_assert_true(!empty(pg_whatsapp_message_events()[$event]['service']), $event . ' refuses a marketing template');
 	}
 }
 

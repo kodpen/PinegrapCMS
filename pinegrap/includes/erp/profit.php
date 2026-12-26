@@ -35,7 +35,8 @@
  * - On request, the completed orders no invoice has been raised for yet, by
  *   their order date: the lines the invoice would carry (erp_order_lines()),
  *   the goods costed at today's average. A store that invoices elsewhere, or
- *   later, otherwise sees almost no sales here.
+ *   later, otherwise sees almost no sales here. Units given back before they
+ *   were sent cost nothing: they stay with the shop or were never bought.
  * - A gift card's line is left out of all of it: the card's money counts when
  *   the card is spent, in the order it pays.
  *
@@ -50,6 +51,7 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_order.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/fiscal_year.php');
 
@@ -424,13 +426,18 @@ function erp_profit_blank()
 }
 
 /**
- * Work out the derived figures of one set.
+ * Work out the derived figures of one set. The cost of the goods, a unit cost
+ * times a quantity, is added up exact and rounded here once: a currency
+ * without decimals shows none.
  *
  * @param array $figures
+ * @param int   $unit     the base currency's smallest unit (erp_home_unit())
  * @return array
  */
-function erp_profit_finish($figures)
+function erp_profit_finish($figures, $unit = 1)
 {
+    $figures['cogs'] = pg_round_to_step($figures['cogs'], $unit);
+    $figures['cogs_estimated'] = pg_round_to_step($figures['cogs_estimated'], $unit);
     $figures['revenue'] = $figures['sales'] + $figures['order_sales'] - $figures['returns'];
     $figures['gross'] = $figures['revenue'] - $figures['cogs'] - $figures['goods_lost'];
     $figures['net'] = $figures['gross'] - $figures['purchase_costs'] - $figures['expenses'] - $figures['given_up']
@@ -907,10 +914,7 @@ function erp_profit_report($from, $to, $options = array())
             $cost = $stock ? erp_stock_cost($product_id) : null;
             $unit = is_array($cost) ? (int) $cost['avg_cost'] : 0;
 
-            if (($unit <= 0) && is_array($cost)) {
-                $unit = (int) $cost['last_cost'];
-            }
-
+            // The last purchase price is a hint for the next purchase, not a cost.
             $unit = ($unit > 0) ? $unit : null;
 
             if (($unit === null) && !is_array($cost) && function_exists('pg_bundle_items')) {
@@ -1119,7 +1123,8 @@ function erp_profit_report($from, $to, $options = array())
             $cost = 0;
             $costed = true;
 
-            if ($product_id > 0) {
+            // A line given back whole before it was sent needs no cost.
+            if (($product_id > 0) && ($quantity > 0)) {
                 $unit = $average($product_id);
 
                 if ($unit !== null) {
@@ -1229,11 +1234,13 @@ function erp_profit_report($from, $to, $options = array())
         }
     }
 
+    $unit = erp_home_unit();
+
     foreach ($months as $key => $figures) {
-        $months[$key] = erp_profit_finish($figures);
+        $months[$key] = erp_profit_finish($figures, $unit);
     }
 
-    $totals = erp_profit_finish($totals);
+    $totals = erp_profit_finish($totals, $unit);
 
     // Names of the products.
     $names = array();
@@ -1248,7 +1255,8 @@ function erp_profit_report($from, $to, $options = array())
         $products[$key]['name'] = ($key === 0)
             ? lang('Lines without a product (services, shipping)')
             : (isset($names[$key]) ? (((string) $names[$key]['short_description'] !== '') ? (string) $names[$key]['short_description'] : (string) $names[$key]['name']) : ('#' . $key));
-        $products[$key]['profit'] = $product['revenue'] - $product['cost'];
+        $products[$key]['cost'] = pg_round_to_step($product['cost'], $unit);
+        $products[$key]['profit'] = $product['revenue'] - $products[$key]['cost'];
         $products[$key]['margin'] = erp_profit_margin($products[$key]['profit'], $product['revenue']);
     }
 
@@ -1263,7 +1271,8 @@ function erp_profit_report($from, $to, $options = array())
 
     foreach ($accounts as $key => $account) {
         $accounts[$key]['documents'] = count($account['documents']);
-        $accounts[$key]['profit'] = $account['revenue'] - $account['cost'];
+        $accounts[$key]['cost'] = pg_round_to_step($account['cost'], $unit);
+        $accounts[$key]['profit'] = $account['revenue'] - $accounts[$key]['cost'];
         $accounts[$key]['margin'] = erp_profit_margin($accounts[$key]['profit'], $account['revenue']);
 
         if ($accounts[$key]['title'] === '') {
@@ -1445,8 +1454,12 @@ function erp_profit_order_batches(array $ids, $read, $size = 500)
  * the base currency: an order kept in another one is converted at its rate,
  * pg_order_base_amount(); charged_net is in the order's own). Only the lines the checkout
  * charged count (erp_order_charged_items()): a recurring line that starts
- * later took no money, and a refund comes off the lines by their amounts,
- * so the sum without the gift cards meets erp_profit_uninvoiced_orders(). The lines are given one by
+ * later took no money, and a refund comes off the lines by their amounts
+ * (charged_refund), except that one which names its lines is told apart between
+ * a gift card and the goods (erp_order_profit_given_back()), so the sum without
+ * the gift cards meets erp_profit_uninvoiced_orders(). The quantity
+ * is what was not given back before it was sent, by the order
+ * profit's reader (erp_order_profit_with_unsent()). The lines are given one by
  * one, so a year of a busy shop is never held in memory.
  *
  * @param string     $from
@@ -1464,15 +1477,17 @@ function erp_profit_order_lines($from, $to, $ids = null)
     $ids = array_map('intval', (array) $ids);
 
     $read = function (array $batch) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_profit.php');
+
         $in = implode(',', $batch);
         $found = array();
 
-        foreach ((array) db_items("SELECT orders.*
-            FROM orders WHERE orders.id IN (" . $in . ")") as $order) {
+        foreach (erp_order_profit_with_unsent(db_items("SELECT orders.*
+            FROM orders WHERE orders.id IN (" . $in . ")")) as $order) {
             $found[(int) $order['id']] = array('order' => $order, 'items' => array());
         }
 
-        foreach (erp_profit_mark_gift_cards(db_items("SELECT order_items.*, products.short_description, products.tax_rate AS product_tax_rate,
+        foreach (erp_profit_mark_gift_cards(db_items("SELECT order_items.*, " . pg_order_line_title_sql() . " AS short_description, products.tax_rate AS product_tax_rate,
                 products.start AS product_start, products.selection_type AS product_selection_type
             FROM order_items
             LEFT JOIN products ON order_items.product_id = products.id
@@ -1511,9 +1526,26 @@ function erp_profit_order_lines($from, $to, $ids = null)
         }
 
         $refunds = erp_allocate(erp_profit_order_refunded(array_sum($nets), $order), $nets);
+        $refunded = array_sum($refunds);
+
+        if (!empty($cards) && ($refunded > 0)) {
+            $card_nets = array();
+
+            foreach ($built['lines'] as $index => $line) {
+                if (isset($cards[(int) ($line['order_item_id'] ?? 0)])) {
+                    $card_nets[$index] = $nets[$index];
+                }
+            }
+
+            $charge_tax = (int) $order['total'] + (int) ($order['gift_card_discount'] ?? 0) - (int) $order['tax'] - array_sum($nets);
+            $goods = erp_order_profit_given_back($order, erp_order_profit_card_refunds_read($order, $order_items), $charge_tax, array_sum($card_nets))['amount'];
+            $of_cards = max(0, min(array_sum($card_nets), $refunded - $goods));
+            $refunds = erp_allocate($of_cards, $card_nets) + erp_allocate($refunded - $of_cards, array_diff_key($nets, $card_nets));
+        }
 
         foreach ($built['lines'] as $index => $line) {
             $net = $nets[$index] - (int) ($refunds[$index] ?? 0);
+            $unsent = (int) ($order['unsent'][(int) ($line['order_item_id'] ?? 0)] ?? 0);
 
             yield array(
                 'order_id' => (int) $order['id'],
@@ -1522,9 +1554,10 @@ function erp_profit_order_lines($from, $to, $ids = null)
                 'customer' => ($customer !== '') ? $customer : ('#' . (string) $order['order_number']),
                 'month' => $month,
                 'product_id' => (int) ($line['product_id'] ?? 0),
-                'quantity' => (float) ($line['quantity'] ?? 0),
+                'quantity' => max(0.0, (float) ($line['quantity'] ?? 0) - $unsent),
                 'net' => pg_order_base_amount($net, $order),
                 'charged_net' => $net,
+                'charged_refund' => (int) ($refunds[$index] ?? 0),
                 'gift_card' => isset($cards[(int) ($line['order_item_id'] ?? 0)]),
             );
         }

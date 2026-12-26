@@ -18,6 +18,7 @@
 include('init.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in_member.php');
 
 $request = (isset($_POST['request']) && is_string($_POST['request'])) ? $_POST['request'] : '';
 
@@ -75,8 +76,25 @@ if ($request !== '') {
 
     $pick = pg_check_in_pick_parse($_POST['pick'] ?? null);
 
-    if (($pick === null) || !pg_check_in_allowed((int) $pick['event_id'], $user, $event_access)) {
+    if (($pick === null) || !pg_check_in_pick_allowed($pick, $user, $event_access)) {
         event_check_in_json(array('ok' => false, 'code' => 'pick', 'message' => lang('Choose an event or a ticket product first.')), 400);
+    }
+
+    $pick = pg_check_in_pick_with_day($pick, $user);
+
+    // A page left open past midnight works on its day while one of the day's
+    // entries still runs; after that it is told of the new day.
+    if (($pick['kind'] === 'day') && !pg_check_in_day_open($pick, time())) {
+        $new_day = pg_check_in_day_pick(date('Y-m-d'), $user);
+
+        event_check_in_json(array(
+            'ok'      => false,
+            'code'    => 'day',
+            'message' => ($new_day !== null)
+                ? lang('The day has changed: this page still shows the entries of an earlier day.')
+                : lang('The day has changed, and no entry begins today. Choose an event date.'),
+            'day'     => $new_day,
+        ), 409);
     }
 
     $ticket_id = (isset($_POST['ticket_id']) && is_string($_POST['ticket_id']) && ctype_digit($_POST['ticket_id'])) ? (int) $_POST['ticket_id'] : 0;
@@ -91,8 +109,18 @@ if ($request !== '') {
         $ended = lang('This date was taken off the calendar: nobody can be checked in.');
     }
 
-    $counts_out = function () use ($pick, $ended) {
-        $counts = pg_check_in_counts($pick);
+    if (($pick['kind'] === 'day') && ($pick['day'] !== date('Y-m-d'))) {
+        $ended = lang('These are the entries of an earlier day: the last of them still run.');
+    }
+
+    $counts_out = function () use ($pick, $ended, $user) {
+        $counts = ($pick['kind'] === 'day') ? pg_check_in_day_counts($pick, $user, time()) : pg_check_in_counts($pick);
+
+        // While an earlier day still runs its page offers the new one too.
+        if (($pick['kind'] === 'day') && ($ended !== '')) {
+            $counts['day'] = pg_check_in_day_pick(date('Y-m-d'), $user);
+            $counts['day_text'] = $ended;
+        }
 
         return $counts + array('text' => pg_check_in_detail_join(array(
             lang(array('string' => '{var:1} of {var:2} checked in', 'vars' => array($counts['checked_in'], $counts['sold']))), $ended)));
@@ -117,6 +145,7 @@ if ($request !== '') {
             'closed' => $closed,
             'empty'  => pg_check_in_list_empty_text($show, $q),
             'notes'  => ($after_id === 0) ? pg_check_in_list_notes($pick) : array(),
+            'member' => ($after_id === 0) ? pg_check_in_member_asked($q, date('Y-m-d'), (int) $user['id'], time()) : null,
         ));
     }
 
@@ -147,7 +176,16 @@ if ($request !== '') {
 
         $text = pg_check_in_answer_text($result['answer'], $ticket,
             ($result['answer'] === 'other') ? pg_check_in_ticket_for($ticket) : '');
-        $text['detail'] = pg_check_in_detail_join(array($text['detail'], $ended));
+        $entry = is_array($ticket) ? pg_check_in_day_answer($result['answer'], $ticket, $pick, time()) : null;
+        $text['detail'] = pg_check_in_detail_join(array($entry['text'] ?? '', $text['detail'], $ended));
+        $text['timing'] = $entry['pill'] ?? '';
+
+        // A day has no entry of a date taken off the calendar: its ticket is
+        // told so, as under the date itself.
+        if (($pick['kind'] === 'day') && ($result['answer'] === 'other') && ((int) $ticket['calendar_event_id'] > 0) && empty($ticket['series_dates'])
+            && pg_calendar_event_date_gone_now((int) $ticket['calendar_event_id'], (int) $ticket['recurrence_number'])) {
+            $text['detail'] = pg_check_in_detail_join(array($text['detail'], lang('This date was taken off the calendar: nobody can be checked in.')));
+        }
 
         $of_pick = is_array($ticket) && pg_check_in_ticket_matches($ticket, $pick);
 
@@ -164,7 +202,8 @@ if ($request !== '') {
     if ($request === 'undo') {
         $ticket = pg_check_in_ticket_find('id', $ticket_id, $pick);
 
-        if (!pg_check_in_may_undo($user) || !is_array($ticket) || !pg_check_in_ticket_matches($ticket, $pick)) {
+        if (!pg_check_in_may_undo($user) || !is_array($ticket) || !pg_check_in_ticket_matches($ticket, $pick)
+            || !pg_check_in_allowed((int) $ticket['calendar_event_id'], $user, $event_access)) {
             event_check_in_json(array('ok' => false, 'code' => 'denied', 'message' => lang('Only a manager can undo a check-in.')), 403);
         }
 
@@ -193,19 +232,32 @@ if ($request !== '') {
     event_check_in_json(array('ok' => false, 'code' => 'request', 'message' => lang('Unknown request.')), 400);
 }
 
-$picks = pg_event_tickets_ready() ? pg_check_in_picks($user, $event_access) : array();
+$picks = pg_event_tickets_ready() ? pg_check_in_picks($user) : array();
 $selected = pg_event_tickets_ready() ? pg_check_in_pick_asked($_GET['pick'] ?? null, $_GET['event'] ?? null, $picks) : null;
+
+// The address of a day that is over opens the day that runs; its file can
+// still be read.
+if (($selected !== null) && ($selected['kind'] === 'day')) {
+    $selected = pg_check_in_pick_with_day($selected, $user);
+
+    if (!isset($_GET['csv']) && !pg_check_in_day_open($selected, time())) {
+        $selected = pg_check_in_pick_with_day(pg_check_in_pick_parse('d-' . date('Y-m-d')), $user);
+    }
+}
+
 $selected_value = ($selected !== null) ? pg_check_in_pick_value($selected) : '';
 $selected_show = pg_check_in_list_show($_GET['show'] ?? null);
 
 if (isset($_GET['csv'])) {
-    if (($selected === null) || !pg_check_in_allowed((int) $selected['event_id'], $user, $event_access)) {
+    if (($selected === null) || !pg_check_in_pick_allowed($selected, $user, $event_access)) {
         output_error(lang('Access denied.'), 403);
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_hold.php');
 
-    pg_list_excel_capture(array(3 => 'number', 4 => 'number', 6 => 'date'), lang('Guests'));
+    pg_list_excel_capture(($selected['kind'] === 'day')
+        ? array(4 => 'number', 5 => 'number', 7 => 'date')
+        : array(3 => 'number', 4 => 'number', 6 => 'date'), lang('Guests'));
     pg_export_hold_start();
 
     echo "\xEF\xBB\xBF";
@@ -221,7 +273,7 @@ if (isset($_GET['csv'])) {
 // A date asked for that the pick list leaves out is added to it: its guests
 // are read after the day too, and one off the calendar says so.
 if (($selected !== null) && !in_array($selected_value, array_column($picks, 'value'), true)
-    && pg_check_in_allowed((int) $selected['event_id'], $user, $event_access)) {
+    && pg_check_in_pick_allowed($selected, $user, $event_access)) {
     $outside = pg_check_in_pick_outside($selected);
 
     if ($outside !== null) {
@@ -254,6 +306,7 @@ $texts = array(
     'check_in'    => lang('Check in'),
     'undo'        => lang('Undo check-in'),
     'undone'      => lang('Not checked in'),
+    'entry_in'    => lang('{var:1} of {var:2} checked in'),
 );
 
 if (!pg_event_tickets_ready()) {
@@ -275,9 +328,14 @@ if (!pg_event_tickets_ready()) {
         <select class="pg-input" id="check_in_pick">' . $options . '</select>
         <p class="pg-text-2 mt-3 mb-0" id="check_in_counts" aria-live="polite"></p>
     </div>
+    <div class="pg-card p-5 mb-4 pg-print-none d-none" id="check_in_day_over" role="status">
+        <p class="mb-0" id="check_in_day_over_text"></p>
+        <button type="button" class="pg-button pg-button-fill w-100 mt-3" id="check_in_day_open">' . h(lang('Show today\'s entries')) . '</button>
+    </div>
     <div id="check_in_work" class="d-none" style="scroll-margin-top:5rem;">
         <div class="pg-card p-5 mb-4 pg-print-none d-none" id="check_in_answer" role="status" aria-live="assertive" style="scroll-margin-block:5rem 1rem;background-image:linear-gradient(color-mix(in srgb,var(--pg-tone) 24%,transparent),color-mix(in srgb,var(--pg-tone) 24%,transparent));">
             <span class="pg-pill" id="check_in_answer_pill"></span>
+            <span class="pg-pill pg-tone-amber d-none" id="check_in_answer_timing"></span>
             <span class="pg-pill pg-tone-gray d-none" id="check_in_answer_awaiting"></span>
             <h2 class="pg-title-screen mt-2 mb-1" id="check_in_answer_title"></h2>
             <p class="mb-0" id="check_in_answer_detail"></p>
@@ -297,18 +355,25 @@ if (!pg_event_tickets_ready()) {
             </form>
             <p class="pg-field-help mt-2 mb-0" id="check_in_hint" aria-live="polite"></p>
         </div>
+        <section class="pg-card p-5 mb-4 pg-print-none d-none" id="check_in_entries_card" aria-labelledby="check_in_entries_title">
+            <h2 class="pg-title-section mb-3" id="check_in_entries_title">' . h(lang('Entries of the day')) . '</h2>
+            <div id="check_in_entries" class="position-relative overflow-x-auto" role="region" tabindex="0" aria-labelledby="check_in_entries_title">
+                <ul class="list-unstyled d-flex gap-2 mb-0 p-1" id="check_in_entries_list"></ul>
+            </div>
+        </section>
         <section class="pg-card p-5 mb-4" aria-labelledby="check_in_list_title">
             <div class="d-flex align-items-center gap-2 mb-3">
                 <h2 class="pg-title-section flex-grow-1 mb-0" id="check_in_list_title">' . h(lang('Guests')) . '</h2>
                 <button type="button" class="pg-icon-button pg-print-none" id="check_in_reload" title="' . h(lang('Load again')) . '" aria-label="' . h(lang('Load again')) . '"><span class="bi bi-arrow-clockwise" aria-hidden="true"></span></button>
             </div>
-            <input type="search" class="pg-input mb-3" id="check_in_search" aria-label="' . h(lang('Search guests')) . '" placeholder="' . h(lang('Name, phone or order number')) . '" autocomplete="off">
+            <input type="search" class="pg-input mb-3" id="check_in_search" aria-label="' . h(lang('Search guests')) . '" placeholder="' . h(lang('Name, phone, order or member number')) . '" autocomplete="off">
             <div class="pg-seg pg-seg-tall pg-seg-wrap mb-3" role="group" aria-label="' . h(lang('Filter guests')) . '">' . $filters . '</div>
             <div id="check_in_notes" class="pg-text-2"></div>
             <p class="visually-hidden" id="check_in_said" role="status"></p>
             <div id="check_in_results"></div>
             <p class="pg-text-2 mt-3 mb-0 d-none" id="check_in_list_note" role="status"></p>
             <button type="button" class="pg-button pg-button-quiet w-100 mt-3 d-none" id="check_in_more">' . h($texts['more']) . '</button>
+            <div id="check_in_member" class="pg-print-none" role="status"></div>
             <div class="d-flex flex-wrap gap-2 mt-3 pg-print-none">
                 <a class="pg-button pg-button-ghost" id="check_in_csv" href="' . h($file_url) . '"><i class="bi bi-filetype-csv" aria-hidden="true"></i>' . h(lang('Download CSV')) . '</a>
                 <span id="check_in_excel">' . pg_list_excel_link($file_url, 'pg-button pg-button-ghost') . '</span>

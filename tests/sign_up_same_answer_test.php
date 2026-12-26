@@ -163,9 +163,10 @@ function test_sign_up_username_nobody_typed_is_settled_on_the_links_page()
 
 // The request of a widget that asks everything, and what the page holds when
 // nothing is touched. $change is what is touched.
-function _sign_up_same_link(array $change = array(), array $entered = array())
+// $site: others, log and session of the run.
+function _sign_up_same_link(array $change = array(), array $entered = array(), array $site = array())
 {
-	return _sign_up_same_run(array('door' => 'link', 'accounts' => array('taken'), 'form' => $entered + array(
+	return _sign_up_same_run($site + array('door' => 'link', 'accounts' => array('taken'), 'form' => $entered + array(
 		'first_name' => 'Ada', 'last_name' => 'Byron', 'username' => 'ada', 'opt_in' => '1', 'opt_in_sms' => '1',
 		'questions'  => array('opt_in' => 'News by e-mail?', 'opt_in_sms' => 'News by SMS?', 'legal_kvkk' => 'I agree.'),
 		'opts'       => array('opt_in_asked' => true, 'sms_opt_in_asked' => true, 'kvkk_consent' => true, 'contact_fields' => array('mobile_phone' => '05321112233', 'company' => 'Engines Ltd')),
@@ -206,6 +207,65 @@ function test_sign_up_link_answers_changed_there()
 
 	$no = _sign_up_same_link(array('opt_in' => '', 'opt_in_sms' => ''), array('opt_in' => '', 'opt_in_sms' => ''));
 	pg_assert_same(array('email:marketing refused signup then', 'sms:marketing refused signup then'), array_slice($no['consents'], 0, 2), 'a no left standing');
+}
+
+// The address is proven at the button: its owner's answer is every contact's
+// of the address, over an earlier refusal, and none waits for a later proof.
+function test_sign_up_link_answer_is_the_addresss()
+{
+	$refused = array('status' => 'refused', 'source' => 'unsubscribe', 'created_at' => 100);
+	$yes = _sign_up_same_link(array(), array(), array('others' => array(3 => '0', 4 => '1'), 'log' => array($refused)));
+
+	if (!empty($yes['skipped'])) {
+		return;
+	}
+
+	pg_assert_same(array(1, 1, 1), array_map('intval', $yes['opt_ins']), 'a yes, for the contact that refused too');
+	pg_assert_same(array('email:marketing pending signup then', 'email:marketing granted signup now'), array_values(preg_grep('/^email/', $yes['consents'])), 'written once');
+	pg_assert_same(array(), $yes['waits'], 'nothing waits');
+
+	$no = _sign_up_same_link(array('opt_in' => ''), array('opt_in' => ''), array('others' => array(3 => '1')));
+	pg_assert_same(array(0, 0), array_map('intval', $no['opt_ins']), 'a no');
+	pg_assert_same(array('email:marketing refused signup then'), array_values(preg_grep('/^email/', $no['consents'])));
+	pg_assert_same(array(), $no['waits'], 'nor does a no');
+
+	$opts = array('opt_in_asked' => false, 'sms_opt_in_asked' => false, 'kvkk_consent' => false, 'contact_fields' => array());
+	$unasked = _sign_up_same_link(array(), array('opt_in' => '', 'opt_in_sms' => '', 'questions' => array(), 'opts' => $opts), array('others' => array(3 => '1', 4 => '0')));
+	pg_assert_same(array(1, 0, 0), array_map('intval', $unasked['opt_ins']), 'not asked: the others keep theirs');
+	pg_assert_same(array(), $unasked['consents']);
+}
+
+// What stands at the button counts, so a no is newer than a yes given between
+// the form and the link.
+function test_sign_up_link_no_against_a_yes_given_since()
+{
+	$no = _sign_up_same_link(array('opt_in' => ''), array('opt_in' => ''), array('log' => array(array('status' => 'granted', 'source' => 'checkout', 'created_at' => 700))));
+
+	if (empty($no['skipped'])) {
+		pg_assert_same(array('email:marketing refused signup_link now'), array_values(preg_grep('/^email/', $no['consents'])));
+		pg_assert_same(array(), $no['waits']);
+	}
+}
+
+function test_sign_up_link_yes_lifts_a_block_whatever_was_recorded()
+{
+	$again = _sign_up_same_link(array(), array(), array('log' => array(array('status' => 'granted', 'source' => 'account', 'created_at' => 100))));
+
+	if (empty($again['skipped'])) {
+		pg_assert_same(array(), preg_grep('/^email/', $again['consents']), 'the same answer is not written again');
+		pg_assert_true(in_array('unblocked ada@example.org', $again['done'], true));
+		pg_assert_false(in_array('unblocked ada@example.org', _sign_up_same_link(array('opt_in' => ''))['done'], true), 'a no lifts none');
+	}
+}
+
+// What staff tick while signed in as a customer is recorded as theirs.
+function test_sign_up_link_opened_by_staff()
+{
+	$staff = _sign_up_same_link(array(), array('opt_in' => ''), array('session' => array('ghost' => true)));
+
+	if (empty($staff['skipped'])) {
+		pg_assert_same(array('email:marketing granted panel now'), array_values(preg_grep('/^email/', $staff['consents'])));
+	}
 }
 
 function test_sign_up_link_sms_is_for_the_number_shown()

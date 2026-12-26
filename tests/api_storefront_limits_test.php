@@ -127,7 +127,7 @@ function test_storefront_goes_through_the_websites_doors()
 	$register = substr($auth, strpos($auth, 'function pg_member_register_write('));
 	$register = substr($register, 0, strpos($register, "\n}\n"));
 	$leaves = strrpos($register, "if (!empty(\$opts['without_browser'])) {");
-	pg_assert_true(($leaves > strpos($register, "\$answers['contract:kvkk'] = true;")) && ($leaves < strpos($register, 'setcookie(')) && ($leaves < strpos($register, 'pg_session_sign_in(')));
+	pg_assert_true(($leaves > strpos($register, "'contract:kvkk' => true")) && ($leaves < strpos($register, 'setcookie(')) && ($leaves < strpos($register, 'pg_session_sign_in(')));
 }
 
 function test_storefront_reset_answers_one_thing()

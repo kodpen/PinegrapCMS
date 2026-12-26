@@ -5,9 +5,10 @@
  * Tests for what follows the money of some units going back, by the two ways
  * it does: the refund of a return (pg_return_refund()) and View Order's
  * refund by lines (pg_order_refund_send(), pg_order_refund_follow()). The
- * reward points, the event tickets, a referral's reward, the automatic
- * receipt, the affiliate commissions, the return invoice and the customer's
- * e-mail are asked by both, with the same units.
+ * reward points, the event tickets, the folder access and membership days, a
+ * referral's reward, the automatic receipt, the affiliate commissions, the
+ * return invoice and the customer's e-mail are asked by both, with the same
+ * units; a gift card, which no return holds, by the refund by lines alone.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -55,8 +56,12 @@ function pg_credit_points_marker($points) { return ''; }
 function pg_credit_points_lines_marker($lines) { return 'points-lines:11=2'; }
 function pg_credit_points_lines_refunded($id, $lines, $return = null) { $GLOBALS['followed']['points'] = $lines; return array('total' => 0); }
 function pg_event_tickets_return_refunded($id, $lines, $return = null) { $GLOBALS['followed']['tickets'] = $lines; $GLOBALS['followed']['noted_first'] = (count($GLOBALS['rows']) === 1); }
+function pg_order_refund_rights_back($id, $lines, $return = null) { $GLOBALS['followed']['rights'] = $lines; }
+function pg_order_refund_cards_stopped($order, $cards, $user = '') { $GLOBALS['followed']['cards'] = array_column($cards, 'id'); }
+function pg_order_refund_cards_marker($cards) { return 'gift-cards:31'; }
 function pg_referral_order_refunded($id) { $GLOBALS['followed']['referral'] = $id; }
 function pg_order_auto_receipt_back($id) { $GLOBALS['followed']['receipt'] = $id; }
+function pg_review_order_refunded($id) { $GLOBALS['followed']['reviews'] = $id; }
 function process_order_cancellation($id) { $GLOBALS['followed']['cancelled'] = $id; return array('status' => 'success'); }
 function pg_order_refund_mail_refusal($order, $to) { return ''; }
 function pg_order_refund_cancel_mails() { return true; }
@@ -67,7 +72,7 @@ function pg_order_refund_mail_send($order, $cents, $lines, $message) { $GLOBALS[
 eval(preg_replace(array('/^<\?php/', '/^\s*require_once\(.*$/m'), '', file_get_contents($pg_dir . '/includes/fn/order_refund.php')));
 function pg_refund_elsewhere_log($number, $elsewhere, $user) {}
 $plan = array('ok' => true, 'code' => '', 'field' => '', 'error' => '', 'order' => array('id' => 5, 'order_number' => '1042', 'total' => 5000), 'cents' => $cents, 'remaining' => 5000,
-	'driver' => 'bank', 'elsewhere' => array('amount' => 0), 'by_lines' => array('quantities' => array(1 => 2)), 'source' => array('source' => 'invoice', 'invoice_id' => 21, 'lines' => array()));
+	'driver' => 'bank', 'elsewhere' => array('amount' => 0), 'by_lines' => array('quantities' => array(1 => 2)), 'cards' => array(array('id' => 31)), 'source' => array('source' => 'invoice', 'invoice_id' => 21, 'lines' => array()));
 $done = pg_order_refund_send_locked($plan, '');
 pg_order_refund_follow($done, array('send' => true, 'message' => ''), 3, array());
 echo json_encode($followed);
@@ -86,7 +91,7 @@ function test_refund_follow_ups_of_a_return()
 	pg_assert_true(is_array($run), 'the helper ran: ' . substr($text, 0, 400));
 
 	foreach ($run['refund'] as $method => $done) {
-		pg_assert_same(array('points' => array(11 => 2), 'referral' => 5, 'tickets' => array(11 => 2), 'receipt' => 5), $done['followed'], $method . ': a part of the order moves no commission');
+		pg_assert_same(array('points' => array(11 => 2), 'referral' => 5, 'rights' => array(11 => 2), 'tickets' => array(11 => 2), 'receipt' => 5), $done['followed'], $method . ': a part of the order moves no commission');
 		pg_assert_same(1, count($done['mails']), $method . ': one mail');
 	}
 
@@ -101,13 +106,25 @@ function test_refund_follow_ups_of_a_refund_by_lines()
 		return;
 	}
 
-	pg_assert_same(array('points' => array(11 => 2), 'tickets' => array(11 => 2), 'noted_first' => true, 'referral' => 5, 'receipt' => 5, 'mail' => array(1 => 2)), $part);
+	pg_assert_same(array('points' => array(11 => 2), 'reviews' => 5, 'tickets' => array(11 => 2), 'noted_first' => true, 'rights' => array(11 => 2), 'cards' => array(31), 'referral' => 5, 'receipt' => 5, 'mail' => array(1 => 2)), $part);
 
 	// All of it cancels the order, whose cancellation voids the commissions
 	// and writes to the customer.
 	$whole = refund_follow_ups_test_by_lines(5000);
 	pg_assert_same(5, $whole['cancelled'] ?? 0);
 	pg_assert_false(isset($whole['mail']), 'one mail a refund');
+}
+
+// What the units had given, folder access and membership days, is left the
+// same by both ways, with the real functions over the same shop.
+function test_refund_follow_ups_leave_the_same_access_by_both_ways()
+{
+	require_once(__DIR__ . '/helpers/order_refund_rights.php');
+	$run = pg_test_order_refund_rights();
+
+	foreach (($run === null) ? array() : $run['both'] as $at => $left) {
+		pg_assert_same($left[0], $left[1], 'units ' . $at);
+	}
 }
 
 // The return invoice opens next with the same lines, from both screens.

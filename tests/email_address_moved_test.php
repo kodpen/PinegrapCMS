@@ -19,10 +19,10 @@ if (is_file(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php')) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 }
 
-function _email_moved_run($call, array $args, array $values = array(), array $items = array(), array $missing = array())
+function _email_moved_run($call, array $args, array $values = array(), array $items = array(), array $missing = array(), $user = 0)
 {
 	$output = shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/email_address_moved_run.php') . ' '
-		. escapeshellarg((string) json_encode(array('call' => $call, 'args' => $args, 'values' => $values, 'items' => $items, 'missing' => $missing))) . ' 2>&1');
+		. escapeshellarg((string) json_encode(array('call' => $call, 'args' => $args, 'values' => $values, 'items' => $items, 'missing' => $missing, 'user' => $user))) . ' 2>&1');
 	$seen = json_decode((string) $output, true);
 
 	return is_array($seen) ? $seen : array('answer' => $output, 'writes' => array(), 'audit' => array(), 'reads' => array());
@@ -62,9 +62,20 @@ function test_email_keep_opt_out_wins()
 	pg_assert_same(array(array('panel', array(9))), $seen['audit'], 'the contact written has its line from the caller');
 	pg_assert_same(array("refused panel 4 token of o'neil@example.com"), $seen['staff'], 'the refusal stands for the address');
 
-	$seen = _email_moved_run('pg_email_keep_opt_out', array(4, 'a@example.com', true), array(1));
-	pg_assert_same(array(array('site', array(9))), $seen['audit'], 'a visitor\'s change');
+	$seen = _email_moved_run('pg_email_keep_opt_out', array(4, 'a@example.com', true), array(1, 200, 'A@example.com'), array(), array(), 5);
+	pg_assert_same(array(array('site', array(9))), $seen['audit'], 'a member\'s change');
+	pg_assert_false(strpos($seen['writes'][0], "id = '4'"), 'reaches every contact of a proven address');
 	pg_assert_false(isset($seen['staff']), 'whose own answer the site keeps');
+
+	foreach (array(
+		'a guest' => array(array(1, 0), 0),
+		'an address not proven' => array(array(1, 0, 0), 5),
+		'another address than the account\'s' => array(array(1, 200, 'b@example.com', 0), 5),
+	) as $label => $case) {
+		$seen = _email_moved_run('pg_email_keep_opt_out', array(4, 'a@example.com', true), $case[0], array(), array(), $case[1]);
+		pg_assert_same(true, $seen['answer'], $label . ': the refusal holds');
+		pg_assert_contains("(id = '4')", $seen['writes'][0], $label . ': the visitor\'s own contact alone');
+	}
 
 	foreach (array(array(4, 'a@example.com'), array(4, ' ')) as $args) {
 		$seen = _email_moved_run('pg_email_keep_opt_out', $args, array(0));
@@ -97,7 +108,7 @@ function test_member_address_change_keeps_an_unsubscribe()
 	$source = _email_moved_source('email_preferences.php');
 
 	pg_assert_contains("\$stored_opt_in = (int) db_value(\"SELECT opt_in FROM contacts WHERE id = '\" . (int) \$contact_id . \"'\");", $source, 'the opt-in before the save');
-	pg_assert_contains("if ( (\$user_id > 0) && pg_email_given(\$current_email_address, \$liveform->get_field_value('email_address')) && !((\$opt_in_saved === '1') && (\$answer['ticked_now'] || pg_email_opt_in_answered(\$stored_opt_in, \$opt_in_saved))) ) { \$address_opted_out = pg_email_keep_opt_out((int) \$contact_id, \$liveform->get_field_value('email_address'), true, !\$contact_unasked); }", $source, 'the address keeps its opt-out');
+	pg_assert_contains("if ( (\$user_id > 0) && pg_email_given(\$current_email_address, \$liveform->get_field_value('email_address')) && !((\$opt_in_saved === '1') && (\$answer['ticked_now'] || pg_email_opt_in_answered(\$stored_opt_in, \$opt_in_saved))) ) { \$address_opted_out = pg_email_keep_opt_out((int) \$contact_id, \$liveform->get_field_value('email_address'), true, !\$contact_unasked && !in_array('marketing', \$answers_kept, true)); }", $source, 'the address keeps its opt-out');
 	pg_assert_contains("if ((\$opt_in_saved !== null) && !(\$address_opted_out && (\$opt_in_saved === '1'))) {", $source, 'no yes is recorded for it');
 }
 
@@ -105,14 +116,14 @@ function test_member_address_change_keeps_an_unsubscribe()
 // its own 0 is left out of the count, another contact's still holds.
 function test_email_keep_opt_out_leaves_out_an_unasked_start()
 {
-	$asked = _email_moved_run('pg_email_keep_opt_out', array(4, 'a@example.com', true), array(1));
-	pg_assert_false(strpos(implode(' ', $asked['values']), "id != '4'"), 'an answered 0 counts');
+	$asked = _email_moved_run('pg_email_keep_opt_out', array(4, 'a@example.com', true), array(1, 0));
+	pg_assert_false(strpos(implode(' ', array_slice($asked['values'], 0, 1)), "id != '4'"), 'an answered 0 counts');
 
 	$unasked = _email_moved_run('pg_email_keep_opt_out', array(4, 'a@example.com', true, false), array(0));
 	pg_assert_contains("id != '4'", implode(' ', $unasked['values']), 'its own 0 is left out');
 	pg_assert_same(array(), $unasked['writes'], 'the subscribed contacts stay');
 
-	$refused = _email_moved_run('pg_email_keep_opt_out', array(4, 'a@example.com', true, false), array(1));
+	$refused = _email_moved_run('pg_email_keep_opt_out', array(4, 'a@example.com', true, false), array(1, 0));
 	pg_assert_same(true, $refused['answer'], 'another contact\'s opt-out holds');
 }
 
@@ -301,13 +312,13 @@ function test_link_left_card_tells_nothing_about_the_new_address()
 function test_account_address_change_takes_its_coming_bookings()
 {
 	$seen = _email_moved_run('pg_email_move_bookings', array(7, 'old@example.com', "n'ew@example.com", 1000));
-	pg_assert_same(array("UPDATE bookings SET email = 'n\\'ew@example.com' WHERE (user_id = '7') AND (email = 'old@example.com') AND (end_at > '1000') AND (status IN ('held', 'requested', 'confirmed'))"), $seen['writes'], 'the account\'s own, still to come, made with the old address');
+	pg_assert_same("UPDATE bookings SET email = 'n\\'ew@example.com' WHERE (user_id = '7') AND (email = 'old@example.com') AND (end_at > '1000') AND (status IN ('held', 'requested', 'confirmed'))", $seen['writes'][0] ?? '', 'the account\'s own, still to come, made with the old address');
 
 	foreach (array(
 		'no account' => array(array(0, 'old@example.com', 'new@example.com', 1000), array()),
 		'the same address' => array(array(7, 'old@example.com', 'OLD@example.com', 1000), array()),
 		'none before' => array(array(7, '', 'new@example.com', 1000), array()),
-		'no bookings yet' => array(array(7, 'old@example.com', 'new@example.com', 1000), array('bookings.hold_until')),
+		'neither table yet' => array(array(7, 'old@example.com', 'new@example.com', 1000), array('bookings.hold_until', 'stock_notify.sent_at')),
 	) as $label => $case) {
 		$seen = _email_moved_run('pg_email_move_bookings', $case[0], array(), array(), $case[1]);
 		pg_assert_same(array(), $seen['writes'], $label);
@@ -316,6 +327,19 @@ function test_account_address_change_takes_its_coming_bookings()
 	pg_assert_contains('pg_email_move_bookings((int) $user_id, $current_email_address, $liveform->get_field_value(\'email_address\'));', _email_moved_source('email_preferences.php'), 'E-mail Preferences');
 	pg_assert_contains("pg_email_move_bookings(\$user_id, \$stored['user_email'], \$fields['email'] ?? '');", _email_moved_source('includes/fn/user_write.php'), 'Edit User and the /users API');
 	pg_assert_contains("pg_email_move_bookings(\$user_id, \$stored['email'], \$change['value']);", _email_moved_source('includes/fn/user_list_edit.php'), 'the Users list');
+}
+
+// A member's back-in-stock or waiting list request holds the address it was
+// made with, and the notice goes there: it takes the new one with the account.
+function test_account_address_change_takes_its_waiting_stock_requests()
+{
+	$update = "UPDATE stock_notify SET email_address = 'n\\'ew@example.com' WHERE (user_id = '7') AND (email_address = 'old@example.com') AND (sent_at = 0)";
+
+	$seen = _email_moved_run('pg_email_move_bookings', array(7, 'old@example.com', "n'ew@example.com", 1000));
+	pg_assert_same($update, $seen['writes'][1] ?? '', 'the account\'s own, still waiting, made with the old address');
+
+	$seen = _email_moved_run('pg_email_move_bookings', array(7, 'old@example.com', "n'ew@example.com", 1000), array(), array(), array('bookings.hold_until'));
+	pg_assert_same(array($update), $seen['writes'], 'on a site without bookings too');
 }
 
 // A campaign or an automatic e-mail made before the change waits with the old

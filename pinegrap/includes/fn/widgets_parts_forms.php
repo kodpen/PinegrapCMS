@@ -193,6 +193,64 @@ function pg_sw_part_order_cancel_form($cfg = array())
     )));
 }
 
+// Says $text (pg_order_cancel_cards_text(), '' for nothing) in the cancel
+// forms under $node: right after the design's refund warning, the element
+// shown by cancel_needs_refund, and in its look, so a page saved before the
+// sentence existed says it too. Called before the conditions are applied, as
+// an order without payment money to give back has the warning dropped. A
+// design that took the warning out has neither sentence, and one that shows
+// two elements by the condition has it once ($said).
+function pg_sw_order_cancel_cards_say(&$node, $text, &$said = false)
+{
+    if ((string)$text === '' || empty($node['children']) || !is_array($node['children'])) return;
+    $kept = array();
+    foreach ($node['children'] as $child) {
+        $b = (is_array($child) && isset($child['props']['_bindings']) && is_array($child['props']['_bindings'])) ? $child['props']['_bindings'] : array();
+        if (isset($b['eo_visible_if']) && $b['eo_visible_if'] === 'cancel_needs_refund') {
+            $kept[] = $child;
+            if (!$said) $kept[] = pg_sw_order_cancel_cards_node($child, (string)$text);
+            $said = true;
+            continue;
+        }
+        if (is_array($child)) {
+            if (isset($b['action']) && $b['action'] === 'order_cancel_form') {
+                $form_said = false;
+                pg_sw_order_cancel_cards_say($child, $text, $form_said);
+            } else {
+                pg_sw_order_cancel_cards_say($child, $text, $said);
+            }
+        }
+        $kept[] = $child;
+    }
+    $node['children'] = $kept;
+}
+
+// The card sentence as an element of its own: the refund warning $warning
+// without its condition and id, its icon kept and its words replaced; the
+// warning as the part draws it where the design made it of a component.
+function pg_sw_order_cancel_cards_node($warning, $text)
+{
+    if (!isset($warning['type']) || $warning['type'] !== 'semantic') {
+        $warning = pg_sw_part_el('div', 'alert alert-warning small mb-3', '', array('_attrs' => array(array('name' => 'role', 'value' => 'alert'))), array(
+            pg_sw_part_el('i', 'bi bi-exclamation-triangle me-1', 'Icon'),
+        ));
+    }
+    $node = $warning;
+    unset($node['id'], $node['props']['id'], $node['props']['_bindings'], $node['props']['_bindParams'], $node['props']['text']);
+    $node['props']['customName'] = 'Gift card warning';
+    $node['children'] = array();
+    foreach ((isset($warning['children']) && is_array($warning['children'])) ? $warning['children'] : array() as $child) {
+        if (isset($child['props']['tag']) && strtolower((string)$child['props']['tag']) === 'i') {
+            unset($child['id'], $child['props']['id']);
+            $node['children'][] = $child;
+            break;
+        }
+    }
+    $node['children'][] = pg_sw_part_el('span', '', 'Text', array('text' => $text));
+
+    return $node;
+}
+
 // Wires the cancel forms under $node: a form bound to order_cancel_form
 // posts to cancel_order.php with the CSRF token, the order and the page to
 // come back to, and asks to confirm; its reason box sends
@@ -421,6 +479,29 @@ function pg_sw_order_return_pieces_wire(&$node)
     return false;
 }
 
+// Beside the words saying the rest is already in a return, the row's own
+// reason (__return_item_none: not sent yet, refunded) in the same look, one
+// of the two shown. The system's, so a design saved before says it too.
+function pg_sw_order_return_none_wire(&$node)
+{
+    if (!isset($node['children']) || !is_array($node['children'])) return;
+    foreach ($node['children'] as $at => &$child) {
+        if (!is_array($child)) continue;
+        $b = (isset($child['props']['_bindings']) && is_array($child['props']['_bindings'])) ? $child['props']['_bindings'] : array();
+        if (!isset($b['show_if'], $b['show_if_2']) || $b['show_if'] !== '__return_item_left' || $b['show_if_2'] !== '__return_item_gift_card') {
+            pg_sw_order_return_none_wire($child);
+            continue;
+        }
+        if (isset($b['show_if_3'])) continue;
+        $child['props']['_bindings']['show_if_3'] = '__return_item_none';
+        $child['props']['_bindParams']['show_if_3'] = array('op' => 'empty');
+        array_splice($node['children'], $at + 1, 0, array(pg_sw_part_el('span', isset($child['props']['cssClass']) ? (string)$child['props']['cssClass'] : '', 'Reason',
+            pg_sw_part_value('__return_item_none', '', 'not_empty'))));
+        return;
+    }
+    unset($child);
+}
+
 // Wires the return request forms under $node: a form bound to
 // order_return_form posts a request to order_return.php with the CSRF
 // token, the order, its delivery (the order.return_deliveries row) and the
@@ -485,6 +566,7 @@ function pg_sw_order_return_form_wire(&$node, $ctx)
                 $node['children'][0]['children'][] = pg_sw_part_order_return_qty_cell();
             }
         }
+        if (!pg_sw_form_has_binding($node, 'text', '__return_item_none')) pg_sw_order_return_none_wire($node);
     } elseif ($sem && $tag === 'input' && $value === 'return_qty') {
         $add = array('type' => 'text', 'name' => 'qty[^^__return_item_id^^]', 'value' => '^^__return_item_qty^^',
                      'inputmode' => 'numeric', 'autocomplete' => 'off');

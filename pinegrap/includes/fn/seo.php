@@ -543,7 +543,7 @@ function pg_sync_mysql_timezone()
 
     $done = true;
 
-    db_q("SET time_zone = ?", array((string) date('P')));
+    pg_site_session_zone_set();
 }
 
 /**
@@ -1295,7 +1295,7 @@ function pg_page_tree_json($page_id)
 {
     $page_id = (int)$page_id;
     if ($page_id <= 0) return '';
-    $tree = db_value(
+    $tree = db_page_value(
         "SELECT " . pg_page_tree_sql_expr() . "
          FROM page
          INNER JOIN style ON page.page_style = style.style_id
@@ -1684,9 +1684,11 @@ function pg_file_open_to_everyone($file_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/record_files.php');
 
     // A folder a deleted note or conversation left behind opens to nobody by
-    // its own access.
+    // its own access, and a file a chat message carries to its two sides
+    // alone.
     return pg_record_file_anonymous_access($file_id)
-        && !pg_folders_left_ids(array((int) db_value("SELECT folder FROM files WHERE id = '" . $file_id . "'")));
+        && !pg_folders_left_ids(array((int) db_value("SELECT folder FROM files WHERE id = '" . $file_id . "'")))
+        && ((int) db_value("SELECT id FROM files WHERE id = '" . $file_id . "'" . pg_files_not_chat_sql('files.id')) === $file_id);
 }
 
 /**
@@ -1731,18 +1733,20 @@ function pg_record_media_field_ids($fields)
  * chosen as the share image field comes first and is read once, by the
  * media rule. Nothing else is guessed: without either the default share
  * image applies. The og:image and the record's JSON-LD image are the first
- * picture this list gives.
+ * picture this list gives. A field for office use only is not read, chosen or
+ * not.
  *
  * @param mixed $configured_field_id custom_form_pages.share_image_field_id
- * @param array $fields              The form's fields in field order: id, type, rss_field
+ * @param array $fields              The form's fields in field order: id, type, rss_field, office_use_only
  * @return array List of array('id' => int, 'file_only' => bool)
  */
 function pg_record_share_image_sources($configured_field_id, $fields)
 {
     $configured_field_id = (int) $configured_field_id;
     $configured = 0;
+    $fields = pg_form_list_view_search_fields(is_array($fields) ? $fields : array(), false);
 
-    foreach ((is_array($fields) ? $fields : array()) as $field) {
+    foreach ($fields as $field) {
         if (($configured_field_id > 0) && ((int) ($field['id'] ?? 0) === $configured_field_id) && (($field['type'] ?? '') === 'file upload')) {
             $configured = $configured_field_id;
         }
@@ -1857,7 +1861,7 @@ function pg_record_forms_sharing_default_image()
         }
 
         $fields = db_items(
-            "SELECT id, type, rss_field FROM form_fields
+            "SELECT id, type, rss_field, office_use_only FROM form_fields
             WHERE page_id = '" . (int) $form_page_id . "'");
 
         if (pg_record_share_image_uses_default($form['share_image_field_id'], $fields)) {
@@ -1940,7 +1944,7 @@ function pg_resolve_submitted_form_og_image($custom_form_page_id, $submitted_for
     }
 
     $fields = db_items(
-        "SELECT id, type, rss_field FROM form_fields
+        "SELECT id, type, rss_field, office_use_only FROM form_fields
         WHERE page_id = '" . $custom_form_page_id . "'
         ORDER BY sort_order ASC, id ASC");
 
@@ -2346,8 +2350,7 @@ function pg_form_page_schema_type($form_page_id)
  */
 function pg_merchant_jsonld_configured()
 {
-    return defined('MERCHANT_COUNTRY')
-        && (MERCHANT_COUNTRY !== '')
+    return (pg_merchant_country() !== '')
         && ((defined('MERCHANT_SHIPPING_RATE') && MERCHANT_SHIPPING_RATE >= 0)
             || (pg_return_period_told() >= 0));
 }
@@ -2370,7 +2373,9 @@ function pg_product_merchant_jsonld_parts($shippable)
 {
     $parts = array();
 
-    if (((int) $shippable) != 1 || !defined('MERCHANT_COUNTRY') || MERCHANT_COUNTRY === '') {
+    $country = (((int) $shippable) === 1) ? pg_merchant_country() : '';
+
+    if ($country === '') {
         return $parts;
     }
 
@@ -2384,7 +2389,7 @@ function pg_product_merchant_jsonld_parts($shippable)
             ),
             'shippingDestination' => array(
                 '@type'          => 'DefinedRegion',
-                'addressCountry' => MERCHANT_COUNTRY,
+                'addressCountry' => $country,
             ),
             'deliveryTime' => array(
                 '@type' => 'ShippingDeliveryTime',
@@ -2403,7 +2408,7 @@ function pg_product_merchant_jsonld_parts($shippable)
     if ($return_days >= 0) {
         $return_policy = array(
             '@type'             => 'MerchantReturnPolicy',
-            'applicableCountry' => MERCHANT_COUNTRY,
+            'applicableCountry' => $country,
         );
 
         // Zero is an answer, not an omission: returns are not accepted, and
@@ -2425,8 +2430,9 @@ function pg_product_merchant_jsonld_parts($shippable)
 
 /**
  * The labels of a record's category field (form_fields.rss_field 'category',
- * the first by order), as its feed items name them (pg_sw_feed_categories():
- * a reference, product or page field by its record's label). An article's
+ * the first by order that visitors may read), as its feed items name them
+ * (pg_sw_feed_categories(): a reference, product or page field by its
+ * record's label). An article's
  * articleSection. Empty when the form has no such field or the record holds
  * nothing in it.
  *
@@ -2443,11 +2449,11 @@ function pg_record_schema_sections($form_page_id, $submitted_form_id)
         return array();
     }
 
-    $field_id = (int) db_value(
-        "SELECT id FROM form_fields
+    $fields = pg_form_list_view_rss_fields((array) db_items(
+        "SELECT id, rss_field, office_use_only FROM form_fields
         WHERE page_id = '" . $form_page_id . "' AND rss_field = 'category'
-        ORDER BY sort_order ASC
-        LIMIT 1");
+        ORDER BY sort_order ASC"), 'category');
+    $field_id = (int) ($fields[0]['id'] ?? 0);
 
     if ($field_id <= 0) {
         return array();
@@ -2461,7 +2467,7 @@ function pg_record_schema_sections($form_page_id, $submitted_form_id)
     $kinds = pg_coll_field_kinds($form_page_id);
     $spec = isset($kinds[$field_id]) ? $kinds[$field_id] : array();
 
-    return pg_sw_feed_categories(array_column((array) $values, 'data'), $spec['kind'] ?? '', function ($code) use ($spec) {
+    return pg_sw_feed_categories(pg_sw_category_values_today($form_page_id, $field_id, array_column((array) $values, 'data')), $spec['kind'] ?? '', function ($code) use ($spec) {
         return pg_reference_told_label($spec, $code);
     });
 }
@@ -4004,12 +4010,28 @@ function pg_product_jsonld_price($product_id, $price, $offer_price, $offer_end, 
 }
 
 /**
+ * What a product's options mean, as properties of its Product block: color,
+ * size, material, pattern, and gender and age group as its audience. Empty
+ * where no attribute of the shop has a meaning.
+ *
+ * @param int $product_id
+ * @return array
+ */
+function pg_product_jsonld_meanings($product_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_meanings.php');
+
+    return pg_product_meanings_jsonld(pg_products_meanings_google(array($product_id))[(int) $product_id] ?? array());
+}
+
+/**
  * Puts the parts both Product builders share into a Product block: image
- * (a string or a list, left out when ''), category (left out when '') and
- * the offer's priceValidUntil (left out when ''). Pure.
+ * (a string or a list, left out when ''), category (left out when ''),
+ * the offer's priceValidUntil (left out when '') and what the product's
+ * options mean (pg_product_jsonld_meanings()). Pure.
  *
  * @param array $data  the Product block
- * @param array $parts image, category, price_valid_until
+ * @param array $parts image, category, price_valid_until, meanings
  * @return array
  */
 function pg_product_jsonld_apply_parts($data, $parts)
@@ -4034,7 +4056,7 @@ function pg_product_jsonld_apply_parts($data, $parts)
         $data['offers']['priceValidUntil'] = (string) $parts['price_valid_until'];
     }
 
-    return $data;
+    return $data + ($parts['meanings'] ?? array());
 }
 
 /**
@@ -5401,8 +5423,9 @@ function init_tracking()
 		return;
 	}
 
-	// A HEAD request asks for the headers alone: nobody saw a page.
-	if (pg_request_is_head($_SERVER)) {
+	// A HEAD request asks for the headers alone: nobody saw a page. Staff who
+	// act as the customer are no visit of the customer's.
+	if (pg_request_is_head($_SERVER) || pg_consent_staff_session($_SESSION['software'] ?? null)) {
 		return;
 	}
 
@@ -5963,7 +5986,7 @@ function update_visitor_page_data($page_name, $page_id = 0)
         return;
     }
 
-    if (pg_request_is_head($_SERVER)) {
+    if (pg_request_is_head($_SERVER) || pg_consent_staff_session($_SESSION['software'] ?? null)) {
         return;
     }
 
@@ -7626,6 +7649,12 @@ function pg_sw_page_item($page_id, $page_name, $home = false)
         $group = (($address !== '') && (strlen($address) <= 200))
             ? db_item("SELECT $group_columns FROM product_groups WHERE address_name = '" . e($address) . "' AND enabled = 1 LIMIT 1")
             : null;
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+
+        // A group that only pages closed to the visitor list is not there.
+        if (is_array($group) && pg_catalog_group_closed($group['id'])) {
+            $group = null;
+        }
 
         // The widget's own group is what the bare page already shows.
         if (is_array($group) && ((int) $group['id'] !== (int) $listing['product_group_id'])) {

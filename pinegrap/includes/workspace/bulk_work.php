@@ -589,10 +589,10 @@ function ws_bulk_work_count($what, $count)
         'task:update' => $one ? lang('Change 1 task') : lang(array('string' => 'Change {var:1} tasks', 'vars' => $count)),
         'plan_item:create' => $one ? lang('Add 1 item to the plan') : lang(array('string' => 'Add {var:1} items to the plan', 'vars' => $count)),
         'plan_item:update' => $one ? lang('Change 1 plan item') : lang(array('string' => 'Change {var:1} plan items', 'vars' => $count)),
-        'task:create:ask' => lang(array('string' => 'This opens {var:1} tasks at once. Go on?', 'vars' => $count)),
-        'task:update:ask' => lang(array('string' => 'This changes {var:1} tasks at once. Go on?', 'vars' => $count)),
-        'plan_item:create:ask' => lang(array('string' => 'This adds {var:1} items to the plan at once. Go on?', 'vars' => $count)),
-        'plan_item:update:ask' => lang(array('string' => 'This changes {var:1} plan items at once. Go on?', 'vars' => $count)),
+        'task:create:ask' => lang(array('string' => 'This opens {var:1} task{suffix:1} at once. Go on?', 'vars' => $count, 'suffix' => ((int) $count === 1) ? '' : 's')),
+        'task:update:ask' => lang(array('string' => 'This changes {var:1} task{suffix:1} at once. Go on?', 'vars' => $count, 'suffix' => ((int) $count === 1) ? '' : 's')),
+        'plan_item:create:ask' => lang(array('string' => 'This adds {var:1} item{suffix:1} to the plan at once. Go on?', 'vars' => $count, 'suffix' => ((int) $count === 1) ? '' : 's')),
+        'plan_item:update:ask' => lang(array('string' => 'This changes {var:1} plan item{suffix:1} at once. Go on?', 'vars' => $count, 'suffix' => ((int) $count === 1) ? '' : 's')),
         'task:create:done' => $one ? lang('1 task was opened.') : lang(array('string' => '{var:1} tasks were opened.', 'vars' => $count)),
         'task:update:done' => $one ? lang('1 task was changed.') : lang(array('string' => '{var:1} tasks were changed.', 'vars' => $count)),
         'plan_item:create:done' => $one ? lang('1 item was added to the plan.') : lang(array('string' => '{var:1} items were added to the plan.', 'vars' => $count)),
@@ -611,11 +611,15 @@ function ws_bulk_work_count($what, $count)
 
 /**
  * The card's heading and the decision's. Every member reads the decision, so
- * words a person wrote are not repeated.
+ * words a person wrote are not repeated, and without $values, where some of
+ * them could not open the records, only the fields are named.
  *
+ * @param array $spec
+ * @param int   $count
+ * @param bool  $values ws_change_decision_named() of the records
  * @return string
  */
-function ws_bulk_work_summary($spec, $count)
+function ws_bulk_work_summary($spec, $count, $values = true)
 {
     $type = (string) $spec['type'];
     $text = ws_bulk_work_count($type . ':' . $spec['action'], $count);
@@ -627,6 +631,10 @@ function ws_bulk_work_summary($spec, $count)
     $kind = ws_change_types()[$type] ?? array('fields' => array());
 
     if ((int) ($spec['from'] ?? 0) > 0) {
+        if (!$values) {
+            return $text . ' · ' . $kind['fields']['assignees'][2];
+        }
+
         return $text . ' · ' . $kind['fields']['assignees'][2] . ': ' . ws_person_name((int) $spec['from']) . ' → ' . ws_change_people_names((array) $spec['to']);
     }
 
@@ -638,10 +646,10 @@ function ws_bulk_work_summary($spec, $count)
         }
     }
 
-    foreach ($given as $name => $values) {
+    foreach ($given as $name => $held) {
         $field = ws_change_field($kind, $name);
-        $said = (count($values) === 1) && $field && (in_array($field[0], array('enum', 'date', 'bool'), true) || in_array($name, array('assignees', 'people', 'due_time', 'start_time', 'end_time', 'column'), true));
-        $value = reset($values);
+        $said = $values && (count($held) === 1) && $field && (in_array($field[0], array('enum', 'date', 'bool'), true) || in_array($name, array('assignees', 'people', 'due_time', 'start_time', 'end_time', 'column'), true));
+        $value = reset($held);
         $text .= ' · ' . ($field ? $field[2] : $name) . ($said ? ': ' . ((($name === 'assignees') && empty($value)) ? lang('Nobody') : ws_change_show($type, $name, $value, 80)) : '');
     }
 
@@ -1217,6 +1225,7 @@ function ws_bulk_work_sent($row, $bulk)
 function ws_bulk_work_refusal($bulk, $seen, $scopes)
 {
     $type = (string) $bulk['type'];
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     $refused = ($type === 'task') ? ws_ai_ws_writes_scope_refusal($type, $scopes) : ws_ai_wk_scope_refusal($type, '', '', $scopes);
     $values = is_string($bulk['values'] ?? null) ? json_decode($bulk['values'], true) : ($bulk['values'] ?? array());
     $ids = is_array($bulk['ids'] ?? null) ? $bulk['ids'] : preg_split('/[\s,;]+/', (string) ($bulk['ids'] ?? ''), -1, PREG_SPLIT_NO_EMPTY);

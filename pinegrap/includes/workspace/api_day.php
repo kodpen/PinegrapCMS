@@ -978,11 +978,7 @@ function ws_api_my_day_get_for($viewer, $params, $passes = null)
             }
         }
 
-        $known = ws_api_tasks_known($ids);
-
-        foreach ($ids as $id) {
-            $day['due'][] = ws_api_task_present($viewer, ws_task($id), array(), $known);
-        }
+        $day['due'] = ws_api_tasks_present($viewer, $ids);
 
         $running = ws_task_time_ready() ? ws_task_time_running($me) : null;
 

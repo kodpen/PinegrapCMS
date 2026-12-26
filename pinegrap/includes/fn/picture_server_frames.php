@@ -820,6 +820,8 @@ function pg_picture_tr_frames_row_held($row, $live, $can, $until, $ffmpeg = null
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw.php');
+
     if (!pg_image_draw_frames_fit($set['count'], $set['w'], $set['h'])) {
         return $left('frames');
     }
@@ -1017,6 +1019,8 @@ function pg_picture_tr_server_makes_from($can, $formats, $ffmpeg)
  */
 function pg_picture_tr_server_makes()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw.php');
+
     return pg_picture_tr_server_makes_from(pg_image_draw_can(), pg_anim_encode_formats(), pg_ffmpeg_can());
 }
 

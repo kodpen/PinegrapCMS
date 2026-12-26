@@ -163,7 +163,7 @@ function pg_panel_eo_get_installments($request, $action)
     // }
     // Errors return {"status":"error","message":"..."}.
     if (ECOMMERCE_PAYMENT_GATEWAY !== 'Iyzipay') {
-        echo encode_json(array('status'=>'error','message'=>'Iyzipay gateway is not active.'));
+        echo encode_json(array('status'=>'error','message'=>'iyzico gateway is not active.'));
         exit();
     }
     $eo_inst_card  = (isset($request['card']) && is_scalar($request['card']))   ? trim((string)$request['card'])  : '';
@@ -287,7 +287,7 @@ function pg_panel_eo_required_sections($request, $action)
         'eo_billing_country_select' => lang('Country list (filled by backend, 240 countries)'),
         'eo_payment'                => lang('Payment block, whole block (filled by backend)'),
         'eo_payment_methods'        => lang('Payment methods (radio buttons, per site setting)'),
-        'eo_installment'            => lang('Installment picker (Iyzipay BIN lookup)'),
+        'eo_installment'            => lang('Installment picker (iyzico BIN lookup)'),
         'eo_terms'                  => lang('Terms consent (legacy; the new tree uses a real checkbox + modal)'),
         'eo_saved_cart_link'        => lang('Saved cart link (the visitor can return to the cart with the order #)'),
         'eo_upsell_offers'          => lang('Upsell offers (view_offers.php alert strip)'),
@@ -336,7 +336,9 @@ function pg_panel_delete_order($request, $action)
  * out with (erp_order_refund_amount()). The order screen's refund dialog
  * asks as its quantities change: the taxes of lines given back in part are
  * taken per group of the return, so the whole is not the sum of the lines
- * priced one by one. Read only; open to whoever the dialog is shown to.
+ * priced one by one. With them what the lines take back from the buyer
+ * (pg_order_refund_back_texts()); with recordable, for a box that also records a
+ * refund that went out, a used gift card is told beside them. Read only; open to whoever the dialog is shown to.
  */
 function pg_panel_erp_refund_preview($request, $action)
 {
@@ -372,7 +374,15 @@ function pg_panel_erp_refund_preview($request, $action)
         respond(array('status' => 'error', 'message' => $refund['error']));
     }
 
-    respond(array('status' => 'success', 'data' => array('amount' => $refund['amount'], 'lines' => $refund['lines'])));
+    // What the chosen lines take back from the buyer besides the money.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_rights.php');
+    $back = pg_order_refund_back_texts((int) $request['order_id'], $source, (array) $refund['quantities'], !empty($request['recordable']));
+
+    if (($back['refusal'] !== '') && empty($request['recordable'])) {
+        respond(array('status' => 'error', 'message' => $back['refusal']));
+    }
+
+    respond(array('status' => 'success', 'data' => array('amount' => $refund['amount'], 'lines' => $refund['lines'], 'back' => $back['texts'], 'refusal' => $back['refusal'])));
 }
 
 function pg_panel_get_cross_sell_items($request, $action)
@@ -475,6 +485,7 @@ function pg_panel_get_product($request, $action)
     $product_id = $request['product']['id'] ?? '';
     $product_id = is_scalar($product_id) ? (int) $product_id : 0;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/renewal_words.php');
     $product_raw = ($product_id > 0) ? db_item(
         "SELECT
                 id,
@@ -506,7 +517,7 @@ function pg_panel_get_product($request, $action)
                 custom_field_3,
                 custom_field_4,
                 timestamp,
-                enabled" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . "
+                enabled" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . pg_renewal_product_select_sql('products') . "
             FROM products
             WHERE id = '" . $product_id . "'"
     ) : false;
@@ -514,8 +525,10 @@ function pg_panel_get_product($request, $action)
     // A missing or unknown id answers in JSON before any field is read. So
     // does a product that is switched off or in the Recycle Bin (binning
     // switches it off): it is not on the site, every variant chooser lists
-    // enabled products only, and its texts, price and stock stay unread.
-    if (!$product_raw || ((int) ($product_raw['enabled'] ?? 0) !== 1)) {
+    // enabled products only, and its texts, price and stock stay unread. So is
+    // one that only pages closed to the visitor list.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+    if (!$product_raw || ((int) ($product_raw['enabled'] ?? 0) !== 1) || pg_catalog_product_closed($product_id)) {
         echo encode_json(array('status' => 'error', 'message' => lang('Product not found.')));
         exit();
     }
@@ -666,6 +679,8 @@ function pg_panel_get_product($request, $action)
     // ('1' while it runs), preorder_date (as the site prints it) and
     // preorder_label, empty while it ships now (includes/fn/preorder.php).
     $product = array_merge($product, pg_preorder_variant_fields($product, pg_preorder_today()));
+    // The variant's payment schedule in words, '' for a product sold once.
+    $product['renewal_words'] = pg_renewal_product_words($product);
 
     // The page's script writes these in: their pictures get their versions
     // here, as the page's own output gives them.
@@ -750,11 +765,14 @@ function pg_panel_eo_tax_totals($request, $action)
         }
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_saved.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/renewal_words.php');
 
     respond(pg_express_order_live_tax_answer(
         pg_express_order_live_totals($order_id, pg_express_order_total_lines($items), $needs_shipping)
-    ) + array('card_saved' => pg_subscription_checkout_card_text($order_id, 'widget')));
+    ) + array(
+        'card_saved' => pg_subscription_checkout_card_text($order_id, 'widget'),
+        'renewals'   => array_filter(array_column($items, 'recurring')) ? pg_renewal_notice_html(pg_renewal_order_lines($order_id)) : '',
+    ));
 }
 
 function pg_panel_update_order($request, $action)

@@ -397,6 +397,9 @@ $news_css = implode("\n", array(
     '.pn-navlink:focus-visible{box-shadow:none;outline:2px solid currentColor;outline-offset:-4px}',
     // The phone's section pills, scrolled sideways.
     '.pn-strip{display:flex;gap:.5rem;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}',
+    // A gradient's angle does not turn with the direction: right to left the
+    // row goes on at its left end, so that end fades.
+    '[dir="rtl"] .pn-strip:not(:focus-within){-webkit-mask-image:linear-gradient(270deg,#000 85%,transparent);mask-image:linear-gradient(270deg,#000 85%,transparent)}',
     '.pn-strip::-webkit-scrollbar{display:none}',
     // A spacer as wide as the fade, so the last pill scrolls out of it.
     '.pn-strip::after{content:"";flex:0 0 15%}',
@@ -4612,7 +4615,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('News Portal'),
-    'version'     => '1.6.6',
+    'version'     => '1.6.8',
     'framework'   => 'bootstrap5',
     'order'       => 70,
     'icon'        => 'bi-newspaper',

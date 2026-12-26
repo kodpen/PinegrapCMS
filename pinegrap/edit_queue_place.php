@@ -29,6 +29,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_picker.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_home_lines.php');
 
 $user = validate_user();
 validate_area_access($user, 'manager');
@@ -209,8 +210,11 @@ $qp_values = ($qp_input !== null) ? ($qp_input['place'] + $qp_place) : $qp_place
 $qp_settings = $qp_values['settings'];
 $qp_missing = pg_waiting_place_missing($qp_values, $qp_desks);
 $qp_not_set = array(lang('Not set'), 'pg-tone-amber');
-$qp_switch = function ($name, $on, $label) {
-    return '<div class="d-flex align-items-center gap-3 mb-3"><input type="checkbox" class="pg-switch" id="qp_' . $name . '" name="' . $name . '" value="1"' . ($on ? ' checked' : '') . '><label class="pg-text-2" for="qp_' . $name . '">' . h($label) . '</label></div>';
+// $help is HTML: a line under the label.
+$qp_switch = function ($name, $on, $label, $help = '') {
+    return '<div class="d-flex ' . (($help === '') ? 'align-items-center' : 'align-items-start') . ' gap-3 mb-3"><input type="checkbox" class="pg-switch" id="qp_' . $name . '" name="' . $name . '" value="1"' . ($on ? ' checked' : '') . (($help === '') ? '' : ' aria-describedby="qp_' . $name . '_help"') . '>'
+        . (($help === '') ? '' : '<div>') . '<label class="pg-text-2' . (($help === '') ? '' : ' d-block') . '" for="qp_' . $name . '">' . h($label) . '</label>'
+        . (($help === '') ? '' : '<p class="pg-field-help mb-0" id="qp_' . $name . '_help">' . $help . '</p></div>') . '</div>';
 };
 $qp_number = function ($name, $value, $label, $min, $max, $end = '') {
     return '<div class="col-12 md:col-6"><label class="pg-field-label" for="qp_' . $name . '">' . h($label) . '</label>'
@@ -281,7 +285,8 @@ $qp_hours_html = '<p class="pg-field-help mb-3">' . h(lang(array('string' => 'In
     . '<div class="pg-card-inner mb-3" data-pg-queue-list="exception">' . $qp_exception_rows . '</div>'
     . '<template data-pg-queue-template="exception">' . $qp_exception_row(array()) . '</template>'
     . '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-queue-add="exception"><span class="bi bi-plus-lg" aria-hidden="true"></span>' . h(lang('Add days')) . '</button>'
-    . '<div class="pg-field-help mt-3">' . h(lang('A row is the first day, the last day (empty for one day) and the hours. Without hours the days are closed; with hours they replace the week\'s hours.')) . '</div>';
+    . '<div class="pg-field-help mt-3">' . h(lang('A row is the first day, the last day (empty for one day) and the hours. Without hours the days are closed; with hours they replace the week\'s hours.')) . '</div>'
+    . pg_settings_calendar_line($user);
 $qp_open_days = count($qp_values['hours']);
 $qp_hours_line = $qp_open_days
     ? lang(array('string' => 'Open {var:1} days a week.', 'vars' => array($qp_open_days)))
@@ -304,7 +309,13 @@ $qp_taking_line = $qp_ways_on
 // 4. Notices: the channels, when to tell, the three texts as tabs.
 $qp_notices = $qp_settings['notices'];
 $qp_channel_words = array('sms' => lang('SMS'), 'whatsapp' => lang('WhatsApp'), 'email' => lang('E-mail'));
-$qp_channels_on = array_values(array_intersect_key($qp_channel_words, array_filter(array_intersect_key($qp_notices, $qp_channel_words))));
+// A channel the site cannot send by says why beside its switch, with the way
+// to its settings, and is left out of the row's line.
+$qp_refusals = array_filter(array('sms' => pg_sms_site_refusal(), 'whatsapp' => pg_waiting_whatsapp_refusal()));
+$qp_channels_on = array_values(array_diff_key(array_intersect_key($qp_channel_words, array_filter(array_intersect_key($qp_notices, $qp_channel_words))), $qp_refusals));
+$qp_channel_help = function ($channel, $card, $link) use ($qp_refusals) {
+    return isset($qp_refusals[$channel]) ? h($qp_refusals[$channel]) . ' <a href="' . h(pg_settings_link('contact', $card)) . '">' . h($link) . '</a>' : '';
+};
 $qp_text_tabs = '';
 $qp_text_panes = '';
 
@@ -313,9 +324,9 @@ foreach (array('taken' => lang('Number taken'), 'ahead' => lang('Almost your tur
     $qp_text_panes .= '<div data-pg-queue-pane="' . $key . '"' . (($key === 'taken') ? '' : ' hidden') . '><textarea class="pg-input" name="notice_text[' . $key . ']" rows="3" maxlength="500" aria-label="' . h($label) . '">' . h($qp_notices['texts'][$key]) . '</textarea></div>';
 }
 
-$qp_notices_html = $qp_switch('notice_sms', $qp_notices['sms'], lang('SMS'))
-    . $qp_switch('notice_whatsapp', $qp_notices['whatsapp'], lang('WhatsApp'))
-    . $qp_switch('notice_email', $qp_notices['email'], lang('E-mail, when only an e-mail is given'))
+$qp_notices_html = $qp_switch('notice_sms', $qp_notices['sms'], lang('SMS'), $qp_channel_help('sms', 'pgset-sms', lang('SMS settings')))
+    . $qp_switch('notice_whatsapp', $qp_notices['whatsapp'], lang('WhatsApp'), $qp_channel_help('whatsapp', pg_whatsapp_ready() ? 'pgset-whatsapp-messages' : 'pgset-whatsapp', lang('WhatsApp settings')))
+    . $qp_switch('notice_email', $qp_notices['email'], lang('E-mail, when no message can go to a phone'))
     . '<div class="row gy-5 mt-0 mb-5">' . $qp_number('notice_ahead', $qp_notices['ahead'], lang('Tell when this many are ahead'), 1, 20) . '</div>'
     . '<span class="pg-seg mb-3" role="group" aria-label="' . h(lang('Message')) . '">' . $qp_text_tabs . '</span>' . $qp_text_panes
     . '<div class="pg-field-help mt-2">' . h(lang('Leave a text empty for the standard one. {number}, {desk} and {link} are filled in. Number taken and Almost your turn go once for a number; Called goes at each call.')) . '</div>';
@@ -501,13 +512,18 @@ foreach ($qp_place['settings']['priority'] as $group) {
 $qp_number_field = function ($name, $type, $label, $extra = '') {
     return '<div class="form-field mb-5"><label class="form-label pg-field-label" for="qp_number_' . $name . '">' . h($label) . '</label><input type="' . $type . '" class="pg-input" id="qp_number_' . $name . '" name="' . $name . '"' . $extra . '></div>';
 };
+$qp_number_lines = array(
+    'phone' => lang('For a person at the counter. With a phone they get the messages.'),
+    'email' => lang('For a person at the counter. With an e-mail address they get the messages.'),
+);
+$qp_number_line = $qp_number_lines[pg_waiting_notice_asks($qp_place['settings']['notices'], $qp_refusals)] ?? lang('For a person at the counter.');
 $qp_number_html = '<dialog class="drawer drawer-end" id="qp_number_add" aria-labelledby="qp_number_add_title" style="width:min(480px,100%);--pg-drawer-height:80vh">
         <form method="post" action="edit_queue_place.php" class="d-flex flex-column h-100">
             ' . get_token_field() . '<input type="hidden" name="id" value="' . $qp_id . '"><input type="hidden" name="view" value="' . $qp_view . '">
             <div class="drawer-header">
                 <div class="flex-grow-1 min-w-0">
                     <h5 class="drawer-title mb-0" id="qp_number_add_title">' . h(lang('Add a number')) . '</h5>
-                    <p class="small fg-2 mb-0 mt-1">' . h(lang('For a person at the counter. With a phone they get the messages.')) . '</p>
+                    <p class="small fg-2 mb-0 mt-1">' . h($qp_number_line) . '</p>
                 </div>
                 <button type="button" class="btn-close ms-auto" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>
             </div>

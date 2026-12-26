@@ -7,7 +7,7 @@ module: bundles
 ## Which catalog tokens does a bundle have?
 - `__is_bundle` (`1`/`0`) and `__bundle_saving_formatted` in `catalog_listing` and `catalog_item_view`, found and not-found maps alike: `_pg_catalog_bundle_values()` (`includes/fn/widgets_catalog.php`).
 - The saving is `pg_bundle_saving()` (`includes/fn/bundles.php`): the components' prices × quantities less the price the visitor pays (an offer included, `round()`), never negative; a component the visitor pays less for alone (offer, account price) counts at that price (#10680); `''` without a saving, written like `__discount_amount_formatted`.
-- The contents come from `pg_bundle_contents_of($ids)`: one query for every bundle on the page (`pg_bundle_ids_among()` first). A switched-off component counts in the saving, is not listed.
+- The contents come from `pg_bundle_contents_of($ids)`: one query for every bundle on the page (`pg_bundle_ids_among()` first). A switched-off component counts in the saving and is listed without a link ([[product-set-part-off-listed]]).
 
 ## How do the "Show only when" flags work?
 - `is_bundle` and `has_bundle_saving` (while the saving token holds a value), in `SW_VISIBILITY_FLAGS` of both kinds.
@@ -17,7 +17,7 @@ module: bundles
 
 ## What does the contents list give?
 - `product.bundle_items` (`widgets_lists_product.php`, family `product`, key `__id`, both catalog kinds): `__bundle_item_name` (SKU), `__bundle_item_short_description`, `__bundle_item_quantity`, `__bundle_item_url` (detail page of `pg_sw_catalog_detail_page_name()`, `#` without one), `__bundle_item_image_url`. Rows: `pg_sw_list_product_bundle_rows()`; a plain product lists nothing. `pg_sw_list_product_read()` takes the contents the renderer already read (4th argument).
-- Designer: palette item "Contents of the bundle", starter as a `ul` of quantity badge and linked name, `SW_LIST_SOURCES` twin, row previews; token group "Bundle" in both catalog palettes.
+- Designer: palette item "Contents of the bundle", shown in the starter product page and so in every design template that sells ([[product-set-shown-whole]]); a `ul` of quantity badge and linked name, `SW_LIST_SOURCES` twin, row previews; token group "Bundle" in both catalog palettes.
 
 ## Why is a bundle's stock a cache? (owner, #2425)
 - About thirty readers use `products.inventory_quantity` (catalog, `check_inventory()`, feeds, marketplaces, API, stock notices, dashboards); with the cache they all stay as they are. Also decided there: no nesting or choice inside a bundle, a component in a bundle cannot be deleted, one invoice line with the bundle's tax rate, no marketplace listing in the first version.

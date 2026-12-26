@@ -22,7 +22,7 @@
  * expenses list by someone who may change them, so a store without a crontab
  * still gets its rent written. A run catches up at most twelve missed
  * occurrences of one recurrence; a date inside a locked period is skipped and
- * said so on the recurrence.
+ * said so on the recurrence and on the bell.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -811,12 +811,13 @@ function erp_expense_recurring_skipped_text($dates)
  * @param array  $skipped  Dates this run has skipped before it, Y-m-d: kept
  *                         on the repeat beside the expense written after
  * @return array ['state' => 'written' | 'skipped' | 'failed' | 'gone',
- *               'next_date' => string, 'ended' => bool, 'error' => string]
+ *               'next_date' => string, 'ended' => bool, 'error' => string,
+ *               'tell' => string[] (what the bell says of the date, kinds of erp_alert_expense_repeat())]
  */
 function erp_expense_recurring_write($id, $date, $skipped = array())
 {
-    $answer = function ($state, $next_date = '', $ended = false, $error = '') {
-        return array('state' => $state, 'next_date' => $next_date, 'ended' => $ended, 'error' => $error);
+    $answer = function ($state, $next_date = '', $ended = false, $error = '', $tell = array()) {
+        return array('state' => $state, 'next_date' => $next_date, 'ended' => $ended, 'error' => $error, 'tell' => $tell);
     };
 
     if (!erp_tx_begin()) {
@@ -844,7 +845,7 @@ function erp_expense_recurring_write($id, $date, $skipped = array())
         db("UPDATE erp_expense_recurrences SET last_error = '" . escape(mb_substr($error, 0, 255)) . "', updated_at = '" . time() . "'
             WHERE id = '" . (int) $id . "' AND next_date = '" . escape($date) . "' AND status = 'active'");
 
-        return $answer('failed', '', false, $error);
+        return $answer('failed', '', false, $error, array('failed'));
     };
 
     if (erp_lock_refusal($date) !== '') {
@@ -852,7 +853,7 @@ function erp_expense_recurring_write($id, $date, $skipped = array())
         db("UPDATE erp_expense_recurrences SET " . $moved . ", last_error = '" . escape(erp_expense_recurring_skipped_text($skipped)) . "'
             WHERE id = '" . (int) $id . "'");
 
-        return erp_tx_commit() ? $answer('skipped', $following, $ended) : $fail(lang('The repeat could not be saved.'));
+        return erp_tx_commit() ? $answer('skipped', $following, $ended, '', $ended ? array('skipped', 'ended') : array('skipped')) : $fail(lang('The repeat could not be saved.'));
     }
 
     // The save would refuse both in the words of its form, which has a box
@@ -922,7 +923,7 @@ function erp_expense_recurring_write($id, $date, $skipped = array())
             last_error = '" . escape(erp_expense_recurring_skipped_text($skipped)) . "'
         WHERE id = '" . (int) $id . "'");
 
-    return erp_tx_commit() ? $answer('written', $following, $ended) : $fail(lang('The expense was not saved.'));
+    return erp_tx_commit() ? $answer('written', $following, $ended, '', $ended ? array('ended') : array()) : $fail(lang('The expense was not saved.'));
 }
 
 /**
@@ -960,14 +961,16 @@ function erp_expense_recurring_run($today = null, $limit = 50)
             } elseif ($made['state'] === 'skipped') {
                 $result['skipped']++;
                 $skipped[] = $date;
-            } else {
-                if ($made['state'] === 'failed') {
-                    $result['errors'][] = '#' . (int) $recurrence['id'] . ' ' . $date . ': ' . $made['error'];
-                }
-                break;
+            } elseif ($made['state'] === 'failed') {
+                $result['errors'][] = '#' . (int) $recurrence['id'] . ' ' . $date . ': ' . $made['error'];
             }
 
-            if ($made['ended']) {
+            // Said outside the transaction, once the date's fate is settled.
+            foreach ($made['tell'] as $kind) {
+                erp_alert_expense_repeat((int) $recurrence['id'], $kind, $date);
+            }
+
+            if ($made['ended'] || ($made['next_date'] === '')) {
                 break;
             }
 

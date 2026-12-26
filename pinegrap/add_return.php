@@ -25,6 +25,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
 
 if (pg_post_body_discarded()) {
     output_error(lang('The request was too large for this server and arrived empty.'), 413);
@@ -33,9 +34,7 @@ if (pg_post_body_discarded()) {
 $user = validate_user();
 validate_ecommerce_access($user);
 
-if (!defined('ECOMMERCE') || (ECOMMERCE !== true)) {
-    output_error(lang('E-commerce is not enabled on this site.'));
-}
+pg_shop_part_refuse('orders');
 
 // Each of these is one value: one sent as an array counts as not given.
 pg_request_single_values(array('order_id', 'order_number', 'ship_to_id', 'reason', 'note', 'notify'));
@@ -84,13 +83,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         go($back_url);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange.php');
+
     $recorded = pg_return_staff_record(
         $order_id,
         $ship_to_id,
         $quantities,
         isset($_POST['reason']) ? (string) $_POST['reason'] : '',
         isset($_POST['note']) ? (string) $_POST['note'] : '',
-        array('notify' => !empty($_POST['notify']), 'user_id' => (int) $user['id'], 'pieces' => pg_return_pieces_posted($lines, $_POST), 'stock' => ($ship_to_id === 0) ? $_POST : array()));
+        array('notify' => !empty($_POST['notify']), 'user_id' => (int) $user['id'], 'pieces' => pg_return_pieces_posted($lines, $_POST), 'exchange' => pg_return_exchange_posted($lines, $_POST), 'stock' => ($ship_to_id === 0) ? $_POST : array()));
 
     if (!$recorded['ok']) {
         $refusal = pg_return_staff_refusal($recorded['code'], $recorded['error']);
@@ -267,9 +268,11 @@ if ($order_id <= 0) {
     }
 
     // The lines of the delivery, each with a box up to what is left on it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange.php');
     $output_lines = '';
+    $exchange_rule = true;
 
-    foreach ($delivery['lines'] as $line) {
+    foreach (pg_return_exchange_lines($delivery['lines'], $order_id) as $line) {
         $id = (int) $line['id'];
         $left = (int) $line['returnable'];
 
@@ -278,14 +281,21 @@ if ($order_id <= 0) {
                 . $liveform->output_field(array('type' => 'text', 'name' => 'qty_' . $id, 'id' => 'qty_' . $id, 'value' => '0', 'maxlength' => '20', 'inputmode' => 'numeric', 'class' => 'form-control form-control-sm text-end', 'autocomplete' => 'off'))
             : '<span class="fg-secondary">&mdash;</span>';
 
+        // On its own row, as wide as the table: the quantity cell is narrow.
+        $output_exchange = pg_return_exchange_form_html($line, pg_return_exchange_kept($line, $liveform), true, $exchange_rule);
+        $exchange_rule = $exchange_rule && ($output_exchange === '');
+
         $output_lines .= '
-                                <tr>
+                                <tr' . (($output_exchange !== '') ? ' style="border-color:transparent"' : '') . '>
                                     <td class="text-break" style="min-width:6.5rem">' . h((string) $line['name']) . ((($line['code'] !== '') && ($line['code'] !== $line['name'])) ? '<div class="small fg-secondary">' . h((string) $line['code']) . '</div>' : '')
-                                        . pg_return_pieces_form_html($line, pg_return_pieces_kept($line, $liveform), true) . '</td>
+                                        . pg_return_sent_html($line, 'small fg-secondary') . pg_return_pieces_form_html($line, pg_return_pieces_kept($line, $liveform), true) . '</td>
                                     <td class="text-end">' . (int) $line['quantity'] . '</td>
                                     <td class="text-end">' . (((int) $line['held'] > 0) ? (int) $line['held'] : '<span class="fg-secondary">0</span>') . '</td>
                                     <td style="width:8rem">' . $output_box . '</td>
-                                </tr>';
+                                </tr>' . (($output_exchange !== '') ? '
+                                <tr>
+                                    <td colspan="4">' . $output_exchange . '</td>
+                                </tr>' : '');
     }
 
     // Why less is left of a line than was ordered, where a closed return

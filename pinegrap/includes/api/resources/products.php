@@ -284,7 +284,8 @@ function api_product_extras($ids) {
 			product_attributes.name AS attribute_name,
 			product_attributes.label AS attribute_label,
 			product_attribute_options.id AS option_id,
-			product_attribute_options.label AS option_label
+			product_attribute_options.label AS option_label" . (pg_product_attribute_kinds_ready() ? ",
+			products_attributes_xref.image_name" : "") . "
 		FROM products_attributes_xref
 		INNER JOIN product_attributes
 			ON product_attributes.id = products_attributes_xref.attribute_id
@@ -299,12 +300,17 @@ function api_product_extras($ids) {
 
 		if (!isset($extras['attributes'][$key])) { $extras['attributes'][$key] = array(); }
 
+		// The picture a view's option is bound to is one of the product's own,
+		// with the address images gives it.
+		$image = pg_product_picture_url(pg_product_picture_shown($row['image_name'] ?? '', $here), $base);
+
 		$extras['attributes'][$key][] = array(
 			'attribute_id' => (int)$row['attribute_id'],
 			'name'         => $row['attribute_name'],
 			'label'        => $row['attribute_label'],
 			'option_id'    => (int)$row['option_id'],
-			'option'       => $row['option_label']
+			'option'       => $row['option_label'],
+			'image'        => ($image !== '') ? $image : null
 		);
 
 	}
@@ -1236,9 +1242,8 @@ function api_products_create_variant_set_hold($attributes, $group_ids, $attribut
 // one attribute, and a product carrying option "Red" under attribute "Size"
 // would list correctly in the panel and mean nothing on a marketplace. One
 // value per attribute, because two answers to "what size is it" is not a thing
-// the shop can act on; an attribute marked "A product can have several of
-// these" (the models a part fits) takes a row for each of its options, as the
-// product is read.
+// the shop can act on; an attribute a product may hold several of (the models
+// a part fits) takes a row for each of its options, as the product is read.
 function api_products_create_attributes($params) {
 
 	if (!array_key_exists('attributes', $params)) {
@@ -1248,7 +1253,7 @@ function api_products_create_attributes($params) {
 	}
 
 	$pairs  = array();
-	$marked = pg_product_attribute_several_ids();
+	$marked = pg_product_attribute_hold_ids();
 	$seen   = array();
 	$sent   = array();
 
@@ -2534,6 +2539,8 @@ function api_price_batch_price($raw) {
 // not something a machine changes a hundred at a time without looking.
 function api_products_prices($params) {
 
+	require_once(dirname(__FILE__) . '/inventory.php');
+
 	$app = api_current_app();
 
 	// A dry run is worth more here than anywhere else in this API: two hundred
@@ -2821,6 +2828,8 @@ function api_products_price_history($params) {
 // options keeps its own under its id.
 function api_products_reviews($params) {
 
+	require_once(dirname(__FILE__) . '/comments.php');
+
 	$id = (int)$params['id'];
 
 	if (api_row("SELECT id FROM products WHERE id = '" . $id . "' LIMIT 1") === null) {
@@ -3018,7 +3027,9 @@ function api_product_schema() {
 			'name'         => 'string',
 			'label'        => 'string',
 			'option_id'    => 'integer',
-			'option'       => 'string'
+			'option'       => 'string',
+			// The product's picture that shows an option of a view.
+			'image'        => 'string?'
 		)),
 		'group_ids'         => 'integer[]',
 		'zone_ids'          => 'integer[]',

@@ -1,0 +1,24 @@
+---
+name: settings-tidy-census-since-november
+description: Second survey of Site Settings: what was added since 2026-11-21 that stands in two places, outside its group, in an old look or beside a second Save, with the category that mends it
+---
+
+## What is this?
+- The settings added since development 1c77838b32 (2026-11-21), read against what stays decided (`plans/settings-tidy-census-order.md`); all 21 panes opened on a sandbox at 1440 and 390 px. Paths under `pinegrap/includes/`. The plan that takes a line deletes it.
+- No pane has a second Save. No new setting lacks a place to live: they are `config_text` rows or have their column.
+
+## What is open in Visitors and privacy?
+- Group: Interest score › Advanced › "Keep the journey for" (`settings/privacy.php:298`, `pgset-interest-score`; read by `pg_lead_keep_months()`) is a keep period that "How long we keep data" (`pgset-retention`, `pg_privacy_retention_overview()`) does not show.
+- Look: Interest score's number boxes print the required star inside the field's line, after the unit; "Remember a tracking code for" has it on the label.
+
+## What is open in Assistants and agents?
+- Look: Daily digest (`workspace/digest.php:597`, `pgset-ws-digest`): "Written by", the hour and the channel are stacked selects 1071 px wide.
+- Look: Use by person › "Largest context a person may set" (`workspace/assistant_use.php:397`, `pgset-ws-use`) is a number box 1071 px wide, though its class asks for `w-auto`.
+
+## What is open in Maintenance scan?
+- Two places: Schedule (`settings/maintenance_scan.php:99`, `pgset-scan-schedule`) says "On · Every day" from its own choice, while the "Maintenance scan" job's switch in Updates and maintenance › Scheduled jobs (`pgset-cron`) can be off, and then nothing scans. `pg_maintenance_scan_schedule_line()` does not read the job. Left by `ui/maintenance-scan-hunt.md`.
+
+## What is open across the panes?
+- Look: a switch stands 8 px from its label with 13 px help (`form-text`) in General, Bookings and Visitors and privacy, 16 px with 12 px help (`pg-field-help`) in Ecommerce, Accounting and Updates and maintenance. One task for all.
+
+Related: docs/memory/plans/settings-tidy-census.md, docs/memory/plans/settings-tidy-census-order.md

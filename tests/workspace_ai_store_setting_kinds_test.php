@@ -27,6 +27,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/store.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/store_currencies.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // Kind => its routes' prefix, the setting's pg_* save and its delete.
@@ -204,6 +205,48 @@ function test_ws_ai_setting_prepare_is_the_routes_check()
 	pg_assert_same('14:00:00', $columns['available_on_monday_cutoff_time'] ?? null);
 	pg_assert_same('0', $columns['available_on_tuesday'] ?? null);
 	pg_assert_false($result['capturing'], 'answers are sent again afterwards');
+}
+
+// A tax zone's named taxes: the route and the assistant's change take them
+// alike, and a rate that is not their sum is refused.
+function test_ws_ai_setting_tax_zone_named_taxes()
+{
+	$names = array(array('name' => 'GST', 'rate' => '5.000'), array('name' => 'QST', 'rate' => '9.975'));
+	$sent = array(array('name' => 'GST', 'rate' => 5), array('name' => 'QST', 'rate' => 9.975));
+	$cases = array(
+		array('tax_zone', 'create', null, array('name' => 'Q', 'taxes' => array('GST: 5', 'QST: 9,975')), array('14.975', $names)),
+		array('tax_zone', 'create', null, array('name' => 'Q', 'taxes' => array('18')), array('18.000', array())),
+		array('tax_zone', 'create', null, array('name' => 'Q', 'taxes' => array('GST: 5', '9.975')), 'taxes[1].name: '),
+		array('tax_zone', 'create', null, array('name' => 'Q', 'taxes' => array('Levy: city: x')), 'taxes[0].rate: '),
+		array('tax_zone', 'create', null, array('name' => 'Q', 'taxes' => array()), lang('Enter a tax rate between 0 and 100.')),
+		// A zone without names is changed as before.
+		array('tax_zone_taxes', '', array(18, array()), array('rate' => 20), array('20.000', null)),
+		array('tax_zone_taxes', '', array(18, array()), array(), array(18, null)),
+		// One with names: by its names, never by a rate that is not their sum.
+		array('tax_zone_taxes', '', array(14.975, $names), array(), array(14.975, null)),
+		array('tax_zone_taxes', '', array(14.975, $names), array('rate' => 14.975), array('14.975', null)),
+		array('tax_zone_taxes', '', array(14.975, $names), array('rate' => 15), lang('This tax zone has named taxes and its rate is their sum. Send taxes with each name and its rate, or [] with the rate to have one tax without a name.')),
+		array('tax_zone_taxes', '', array(14.975, $names), array('rate' => 13, 'taxes' => array()), array('13.000', array())),
+		array('tax_zone_taxes', '', array(14.975, $names), array('taxes' => array()), array(14.975, array())),
+		array('tax_zone_taxes', '', array(18, array()), array('rate' => 14.975, 'taxes' => $sent), array('14.975', $names)),
+		array('tax_zone_taxes', '', array(18, array()), array('rate' => 15, 'taxes' => $sent), 'rate must be the sum of the rates in taxes, 14.975.'),
+	);
+	$result = workspace_ai_store_setting_test_run($cases);
+
+	foreach ($cases as $index => $case) {
+		$done = $result['cases'][$index];
+		$label = 'case ' . $index . ' ' . json_encode($case[3]);
+
+		if (is_string($case[4])) {
+			pg_assert_same(null, $done['value'], $label . ': nothing to save');
+			pg_assert_contains($case[4], $done['error'], $label . ' says why');
+			continue;
+		}
+
+		$value = $done['value']['data'] ?? $done['value'];
+		pg_assert_same('', $done['error'], $label . ' goes on');
+		pg_assert_same($case[4], array($value['tax_rate'] ?? null, $value['taxes'] ?? null), $label);
+	}
 }
 
 // A stored method reads as the lines a change takes, so what is stored is

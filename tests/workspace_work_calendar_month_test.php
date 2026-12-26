@@ -38,6 +38,7 @@ function workspace_work_calendar_test_run($asked)
 	$script = <<<'PHP'
 define('PG_FUNCTIONS_DIR', $argv[1]);
 define('WS_DEFAULT_TASK_MINUTES', 60);
+define('WS_SIDE_UNREAD_CAP', 100);
 $asked = json_decode(base64_decode($argv[2]), true);
 date_default_timezone_set($asked['zone'] ?? 'UTC');
 
@@ -101,6 +102,8 @@ function ws_task_assignees_map($ids)
 	return $out;
 }
 function ws_can_see_task($viewer, $task, $people = null) { return true; }
+function ws_tasks_ahead($viewer, $rows, $assignees = null, $drawn = true) { return array(); }
+function ws_tasks_ahead_end($before) { }
 function ws_task_is_open($status) { return in_array($status, array('todo', 'doing', 'waiting'), true); }
 function ws_task_number($id) { return 'T-' . $id; }
 function ws_user_department_ids($id) { return array(); }

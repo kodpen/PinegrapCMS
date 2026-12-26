@@ -5,8 +5,9 @@
  * What still hangs on a panel account when it is deleted: the running flows
  * and waiting messages that stop with it, the open tasks given to it, its
  * application keys, and the notes and tables only it could open. Edit User
- * names them in the question its Delete asks, and the user list's Delete in
- * its notice, as nothing else says why they stopped. A save that disables an
+ * names them in the question its Delete asks, each count a link to its records
+ * (user_held.php), and the user list's Delete in its notice, as nothing else
+ * says why they stopped. A save that disables an
  * account says what stops meanwhile.
  *
  * And what a customer still has with the shop: a running subscription, store
@@ -37,14 +38,44 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_shown_records.php');
  * @param string $last  its column of who saved it last
  * @param string $maker its column of who made it
  * @param int    $user_id
+ * @param string $columns
  * @return string SQL
  */
-function pg_user_scheduled_campaigns_sql($table, $last, $maker, $user_id)
+function pg_user_scheduled_campaigns_sql($table, $last, $maker, $user_id, $columns = 'COUNT(*)')
 {
     $id = "'" . (int) $user_id . "'";
 
-    return 'SELECT COUNT(*) FROM ' . $table . " WHERE status = 'ready'" . (($table === 'email_campaigns') ? " AND type = 'manual'" : '')
+    return 'SELECT ' . $columns . ' FROM ' . $table . " WHERE status = 'ready'" . (($table === 'email_campaigns') ? " AND type = 'manual'" : '')
         . ' AND (' . $last . ' = ' . $id . ' OR (' . $last . ' = 0 AND ' . $maker . ' = ' . $id . '))';
+}
+
+/**
+ * What hangs on an account, by kind: the table and column a kind needs, and
+ * its records from FROM on. The count and the list its link opens
+ * (user_held.php) read the same condition, so they agree.
+ *
+ * @param int  $user_id
+ * @param bool $workspace the Workspace module is loaded (pg_user_ws_load())
+ * @return array kind => array(table, column, SQL)
+ */
+function pg_user_left_behind_queries($user_id, $workspace)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_notes.php');
+    $id = (int) $user_id;
+
+    return array(
+        'bookings' => array('booking_staff', 'user_id', "FROM bookings INNER JOIN booking_staff ON booking_staff.id = bookings.staff_id
+            WHERE booking_staff.user_id = '" . $id . "' AND bookings.status IN ('requested', 'confirmed') AND bookings.end_at > '" . time() . "'"),
+        'visits'  => array('ws_event_people', 'user_id', "FROM ws_event_people p INNER JOIN ws_events e ON e.id = p.event_id
+            WHERE p.user_id = '" . $id . "' AND e.kind = 'visit' AND e.ends_at > '" . time() . "'"),
+        'flows'   => array('ws_flows', 'owner_id', "FROM ws_flows WHERE owner_id = '" . $id . "' AND status = 'live'"),
+        'waiting' => array('ws_scheduled_actions', 'flow_id', "FROM ws_scheduled_actions WHERE created_by = '" . $id . "' AND status IN ('active', 'paused') AND flow_id = 0"),
+        'tasks'   => array('ws_task_assignees', 'user_id', "FROM ws_task_assignees a INNER JOIN ws_tasks t ON t.id = a.task_id
+            WHERE a.user_id = '" . $id . "' AND t.status IN ('todo', 'doing', 'waiting')" . ($workspace ? ' AND ' . ws_task_live_sql('t') : '')),
+        'keys'    => array('api_apps', 'owner_user_id', "FROM api_apps WHERE owner_user_id = '" . $id . "' AND status = 'active'"),
+        'notes'   => array('ws_notes', 'owner_channel_id', 'FROM ws_notes WHERE ' . ((($id > 0) && $workspace) ? pg_privacy_own_notes_where(array($id), ws_note_channel_owner_ready()) : '1 = 0')),
+        'tables'  => array('ws_wtables', 'channel_id', "FROM ws_wtables WHERE user_id = '" . $id . "' AND channel_id = 0 AND deleted_at = 0"),
+    );
 }
 
 /**
@@ -53,37 +84,50 @@ function pg_user_scheduled_campaigns_sql($table, $last, $maker, $user_id)
  *
  * @param int $user_id
  * @return int[] bookings, visits, flows, waiting, campaigns, tasks, keys,
- *               notes, tables
+ *               notes, tables, named (running flows of other people that
+ *               name the person)
  */
 function pg_user_left_behind($user_id)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
     $workspace = pg_user_ws_load();
     $id = (int) $user_id;
-    $queries = array(
-        'bookings' => array('booking_staff', 'user_id', "SELECT COUNT(*) FROM bookings INNER JOIN booking_staff ON booking_staff.id = bookings.staff_id
-            WHERE booking_staff.user_id = '" . $id . "' AND bookings.status IN ('requested', 'confirmed') AND bookings.end_at > '" . time() . "'"),
-        'visits'  => array('ws_event_people', 'user_id', "SELECT COUNT(*) FROM ws_event_people p INNER JOIN ws_events e ON e.id = p.event_id
-            WHERE p.user_id = '" . $id . "' AND e.kind = 'visit' AND e.ends_at > '" . time() . "'"),
-        'flows'   => array('ws_flows', 'owner_id', "SELECT COUNT(*) FROM ws_flows WHERE owner_id = '" . $id . "' AND status = 'live'"),
-        'waiting' => array('ws_scheduled_actions', 'flow_id', "SELECT COUNT(*) FROM ws_scheduled_actions WHERE created_by = '" . $id . "' AND status IN ('active', 'paused') AND flow_id = 0"),
-        'tasks'   => array('ws_task_assignees', 'user_id', "SELECT COUNT(*) FROM ws_task_assignees a INNER JOIN ws_tasks t ON t.id = a.task_id
-            WHERE a.user_id = '" . $id . "' AND t.status IN ('todo', 'doing', 'waiting')" . ($workspace ? ' AND ' . ws_task_live_sql('t') : '')),
-        'keys'    => array('api_apps', 'owner_user_id', "SELECT COUNT(*) FROM api_apps WHERE owner_user_id = '" . $id . "' AND status = 'active'"),
-        'notes'   => array('ws_notes', 'owner_channel_id', "SELECT COUNT(*) FROM ws_notes n WHERE n.user_id = '" . $id . "'" . ($workspace ? ws_note_own_sql('n') : '') . "
-            AND NOT EXISTS (SELECT 1 FROM ws_note_shares s WHERE s.note_id = n.id)"),
-        'tables'  => array('ws_wtables', 'channel_id', "SELECT COUNT(*) FROM ws_wtables WHERE user_id = '" . $id . "' AND channel_id = 0 AND deleted_at = 0"),
-    );
     $counts = array();
 
-    foreach ($queries as $kind => $query) {
-        $counts[$kind] = pg_schema_has($query[0], $query[1]) ? (int) db_value($query[2]) : 0;
+    foreach (pg_user_left_behind_queries($id, $workspace) as $kind => $query) {
+        $counts[$kind] = pg_schema_has($query[0], $query[1]) ? (int) db_value('SELECT COUNT(*) ' . $query[2]) : 0;
     }
 
     $counts['campaigns'] = (int) db_value(pg_user_scheduled_campaigns_sql('email_campaigns', 'last_modified_user_id', 'created_user_id', $id))
         + (pg_schema_has('sms_campaigns', 'updated_by') ? (int) db_value(pg_user_scheduled_campaigns_sql('sms_campaigns', 'updated_by', 'created_by', $id)) : 0);
+    $counts['named'] = 0;
+
+    if ($workspace) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_people.php');
+        $counts['named'] = count(ws_flows_naming($id));
+    }
 
     return $counts;
+}
+
+/**
+ * How many notes nobody else can open these accounts have together, which
+ * go with them. Each account is asked by itself, as each is deleted by
+ * itself.
+ *
+ * @param int[] $user_ids
+ * @return int
+ */
+function pg_user_own_notes_count(array $user_ids)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_notes.php');
+    $count = 0;
+
+    foreach ($user_ids as $user_id) {
+        $count += pg_privacy_own_notes_erase(array($user_id), false);
+    }
+
+    return $count;
 }
 
 /**
@@ -106,34 +150,99 @@ function pg_user_left_behind_sum($all)
 }
 
 /**
+ * Each count in the words of the question before a delete ('delete') or
+ * before an account is disabled ('disable'), which leaves out what stays as
+ * it is with the person; a kind of which there is nothing is left out. Plain
+ * text. Pure.
+ *
+ * @param int[]  $counts pg_user_left_behind()
+ * @param string $when   delete or disable
+ * @param int[]  $hidden kind => how many of them stand in channels the asking
+ *                       person is not in
+ * @return string[] kind => words
+ */
+function pg_user_left_behind_phrases($counts, $when, $hidden = array())
+{
+    $labels = ($when === 'disable') ? array(
+        'flows'     => 'running flows: {var:1}',
+        'waiting'   => 'scheduled messages and actions: {var:1}',
+        'keys'      => 'the person\'s applications (Site API): {var:1}',
+        'campaigns' => 'Scheduled campaigns that are put on hold at their hour if the account is still disabled then: {var:1}.',
+        'bookings'  => 'Bookings ahead with this person, which stay as they are: {var:1}.',
+        'visits'    => 'Customer visits ahead with this person, which stay as they are: {var:1}.',
+        'tasks'     => 'Open tasks given to this person, which stay as they are: {var:1}.',
+        'named'     => 'Running flows of other people that name this person: {var:1}.',
+    ) : array(
+        'bookings'  => 'bookings ahead that lose their staff member: {var:1}',
+        'visits'    => 'customer visits ahead that lose this person: {var:1}',
+        'flows'     => 'running flows that stop: {var:1}',
+        'named'     => 'running flows of other people that name this person: {var:1}',
+        'waiting'   => 'scheduled messages and actions that will not run: {var:1}',
+        'campaigns' => 'scheduled campaigns that are put on hold: {var:1}',
+        'tasks'     => 'open tasks given to the account: {var:1}',
+        'keys'      => 'application keys that stop working: {var:1}',
+        'notes'     => 'Notes nobody else can open are deleted for good: {var:1}.',
+        'tables'    => 'tables nobody can open any more: {var:1}',
+    );
+    $phrases = array();
+
+    foreach ($labels as $kind => $label) {
+        $count = (int) ($counts[$kind] ?? 0);
+
+        if ($count <= 0) {
+            continue;
+        }
+
+        $number = pg_format_number($count, 0);
+
+        if ((int) ($hidden[$kind] ?? 0) > 0) {
+            $number = lang(array('string' => '{var:1} ({var:2} of them in channels you are not in)', 'vars' => array($number, pg_format_number((int) $hidden[$kind], 0))));
+        }
+
+        $phrases[$kind] = lang(array('string' => $label, 'vars' => $number));
+    }
+
+    return $phrases;
+}
+
+/**
  * The counts in words, '' when nothing hangs on the account. Plain text.
  * Pure.
  *
  * @param int[] $counts pg_user_left_behind()
+ * @param int[] $hidden as in pg_user_left_behind_phrases()
  * @return string
  */
-function pg_user_left_behind_text($counts)
+function pg_user_left_behind_text($counts, $hidden = array())
 {
-    $labels = array(
-        'bookings' => 'bookings ahead that lose their staff member: {var:1}',
-        'visits'  => 'customer visits ahead that lose this person: {var:1}',
-        'flows'   => 'running flows that stop: {var:1}',
-        'waiting' => 'scheduled messages and actions that will not run: {var:1}',
-        'campaigns' => 'scheduled campaigns that are put on hold: {var:1}',
-        'tasks'   => 'open tasks given to the account: {var:1}',
-        'keys'    => 'application keys that stop working: {var:1}',
-        'notes'   => 'notes nobody else can open: {var:1}',
-        'tables'  => 'tables nobody can open any more: {var:1}',
-    );
-    $parts = array();
+    $phrases = pg_user_left_behind_phrases($counts, 'delete', $hidden);
 
-    foreach ($labels as $kind => $label) {
-        if ((int) ($counts[$kind] ?? 0) > 0) {
-            $parts[] = lang(array('string' => $label, 'vars' => pg_format_number((int) $counts[$kind], 0)));
+    // The notes go with the account: a sentence of its own.
+    $notes = (string) ($phrases['notes'] ?? '');
+    unset($phrases['notes']);
+
+    return trim(($phrases ? lang(array('string' => 'What is left behind: {var:1}.', 'vars' => implode('; ', $phrases))) : '') . ' ' . $notes);
+}
+
+/**
+ * The words of a question that lead to their records, for the button's
+ * data-confirm-links: a pair of words and address each. Pure.
+ *
+ * @param string[] $phrases pg_user_left_behind_phrases()
+ * @param string[] $ways    kind => address (pg_user_held_ways())
+ * @return string JSON, '' for none
+ */
+function pg_user_left_behind_links(array $phrases, array $ways)
+{
+    $links = array();
+
+    foreach ($phrases as $kind => $phrase) {
+        if (($ways[$kind] ?? '') !== '') {
+            $links[] = array($phrase, $ways[$kind]);
         }
     }
 
-    return $parts ? lang(array('string' => 'What is left behind: {var:1}.', 'vars' => implode('; ', $parts))) : '';
+    return $links ? (string) json_encode($links, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : '';
 }
 
 /**
@@ -384,10 +493,17 @@ function pg_user_cancel_label($count)
  * @param string $left_text pg_user_left_behind_text() and where the address
  *                          is still a recipient
  * @param array  $has       pg_user_still_has()
+ * @param string $links     pg_user_left_behind_links()
  * @return string HTML
  */
-function pg_user_delete_question_button($button, $left_text, array $has)
+function pg_user_delete_question_button($button, $left_text, array $has, $links = '')
 {
+    if ($links !== '') {
+        $button = preg_replace_callback('/data-confirm-content="[^"]*"/', function ($match) use ($links) {
+            return $match[0] . ' data-confirm-links="' . h($links) . '"';
+        }, $button, 1);
+    }
+
     $way = pg_user_shown_records_way($has['records'] ?? null);
 
     if ($way['href'] !== '') {
@@ -512,6 +628,11 @@ function pg_user_delete_selected_question($editor, array $user_ids)
         $cancel_text = pg_user_still_have_text($has, 'cancel');
     }
 
+    // What cannot be undone is said before the delete; what is left behind is
+    // said after it.
+    $notes = pg_user_left_behind_text(array('notes' => pg_user_own_notes_count($ids)));
+    $text = trim($notes . ' ' . $text);
+    $cancel_text = trim($notes . ' ' . $cancel_text);
     $way = pg_user_shown_records_way($has['records']);
 
     return array(
@@ -527,43 +648,27 @@ function pg_user_delete_selected_question($editor, array $user_ids)
  * What a disabled account leaves, a sentence each: its flows, its scheduled
  * messages and its applications wait until it is enabled again, its scheduled
  * campaigns are put on hold when their hour comes meanwhile, its bookings
- * and customer visits ahead stay; tasks, notes and tables stay as they are and are not named.
+ * and customer visits ahead and its open tasks stay, and other people's flows
+ * go on naming it; notes and tables stay as they are and are not named.
  * The question before the save and the notice after it say the same. Plain
  * text. Pure.
  *
  * @param int[] $counts pg_user_left_behind()
+ * @param int[] $hidden as in pg_user_left_behind_phrases()
  * @return string[]
  */
-function pg_user_disabled_sentences(array $counts)
+function pg_user_disabled_sentences(array $counts, $hidden = array())
 {
-    $labels = array(
-        'flows'   => 'running flows: {var:1}',
-        'waiting' => 'scheduled messages and actions: {var:1}',
-        'keys'    => 'the person\'s applications (Site API): {var:1}',
-    );
-    $parts = array();
+    $phrases = pg_user_left_behind_phrases($counts, 'disable', $hidden);
+    $stops = array_intersect_key($phrases, array('flows' => 1, 'waiting' => 1, 'keys' => 1));
     $told = array();
 
-    foreach ($labels as $kind => $label) {
-        if ((int) ($counts[$kind] ?? 0) > 0) {
-            $parts[] = lang(array('string' => $label, 'vars' => pg_format_number((int) $counts[$kind], 0)));
-        }
+    if ($stops) {
+        $told[] = lang(array('string' => 'What stops while it is disabled: {var:1}. They go on when it is enabled again.', 'vars' => implode('; ', $stops)));
     }
 
-    if ($parts) {
-        $told[] = lang(array('string' => 'What stops while it is disabled: {var:1}. They go on when it is enabled again.', 'vars' => implode('; ', $parts)));
-    }
-
-    if ((int) ($counts['campaigns'] ?? 0) > 0) {
-        $told[] = lang(array('string' => 'Scheduled campaigns that are put on hold at their hour if the account is still disabled then: {var:1}.', 'vars' => pg_format_number((int) $counts['campaigns'], 0)));
-    }
-
-    if ((int) ($counts['bookings'] ?? 0) > 0) {
-        $told[] = lang(array('string' => 'Bookings ahead with this person, which stay as they are: {var:1}.', 'vars' => pg_format_number((int) $counts['bookings'], 0)));
-    }
-
-    if ((int) ($counts['visits'] ?? 0) > 0) {
-        $told[] = lang(array('string' => 'Customer visits ahead with this person, which stay as they are: {var:1}.', 'vars' => pg_format_number((int) $counts['visits'], 0)));
+    foreach (array_diff_key($phrases, $stops) as $phrase) {
+        $told[] = $phrase;
     }
 
     return $told;
@@ -641,11 +746,12 @@ function pg_user_disabled_bookings_told($user_id, $owner, $scopes)
  *
  * @param int[] $counts pg_user_left_behind()
  * @param array $has    pg_user_still_has()
+ * @param int[] $hidden as in pg_user_left_behind_phrases()
  * @return string
  */
-function pg_user_disable_question(array $counts, array $has)
+function pg_user_disable_question(array $counts, array $has, $hidden = array())
 {
-    $told = pg_user_disabled_sentences($counts);
+    $told = pg_user_disabled_sentences($counts, $hidden);
     $still_has = pg_user_still_has_text($has, 'disable');
 
     if ($still_has !== '') {

@@ -601,7 +601,7 @@ function ws_board_import_batch($viewer, $stage, $progress)
  */
 function ws_board_import_done_text($progress)
 {
-    return lang(array('string' => '{var:1} tasks in {var:2} columns', 'vars' => array((int) $progress['tasks'], (int) $progress['layout']['count'])));
+    return lang(array('string' => '{var:1} task{suffix:1} in {var:2} column{suffix:2}', 'vars' => array((int) $progress['tasks'], (int) $progress['layout']['count']), 'suffix' => array(((int) $progress['tasks'] === 1) ? '' : 's', ((int) $progress['layout']['count'] === 1) ? '' : 's')));
 }
 
 /**
@@ -616,9 +616,9 @@ function ws_board_import_done_text($progress)
  */
 function ws_board_import_finish($viewer, $stage, $progress)
 {
-    $parts = array(lang(array('string' => 'Brought in from the Trello board {var:1}: {var:2}, {var:3} labels, {var:4} comments.', 'vars' => array(
+    $parts = array(lang(array('string' => 'Brought in from the Trello board {var:1}: {var:2}, {var:3} label{suffix:3}, {var:4} comment{suffix:4}.', 'vars' => array(
         (string) $stage['board']['name'], ws_board_import_done_text($progress), count((array) $progress['labels']), (int) $progress['comments'],
-    ))));
+    ), 'suffix' => array('', '', (count((array) $progress['labels']) === 1) ? '' : 's', ((int) $progress['comments'] === 1) ? '' : 's'))));
 
     if (!empty($progress['fields'])) {
         $parts[] = lang(array('string' => 'Custom fields brought in as task fields: {var:1}.', 'vars' => count($progress['fields'])));
@@ -679,20 +679,22 @@ function ws_board_import_js_strings()
         'bi_too_large'      => lang('The file is too large for the server.'),
         'bi_reading'        => lang('Reading the board…'),
         'bi_request_failed' => lang('The request did not reach the server. Check the connection and try again.'),
-        'bi_lists'          => ws_js_template('{var:1} lists', 1),
-        'bi_cards'          => ws_js_template('{var:1} cards', 1),
-        'bi_labels'         => ws_js_template('{var:1} labels', 1),
-        'bi_fields'         => ws_js_template('{var:1} fields', 1),
+        'bi_lists'          => ws_js_template('{var:1} list{suffix:1}', 1),
+        'bi_cards'          => ws_js_template('{var:1} card{suffix:1}', 1),
+        'bi_cards_archived' => ws_js_template('{var:1} card{suffix:1} ({var:2} archived)', 2),
+        'bi_labels'         => ws_js_template('{var:1} label{suffix:1}', 1),
+        'bi_fields'         => ws_js_template('{var:1} field{suffix:1}', 1),
         'bi_people'         => ws_js_template('{var:1} people', 1),
+        'bi_people_one' => lang('1 person'),
         'bi_part_lists'     => lang('Lists'),
         'bi_part_people'    => lang('People'),
-        'bi_card_count'     => ws_js_template('{var:1} cards', 1),
+        'bi_card_count'     => ws_js_template('{var:1} card{suffix:1}', 1),
         'bi_more'           => ws_js_template('{var:1} more', 1),
         'bi_nobody'         => lang('Nobody'),
         'bi_archived'       => ws_js_template('Bring archived cards as cancelled ({var:1})', 1),
-        'bi_warnings'       => ws_js_template('{var:1} warnings', 1),
+        'bi_warnings'       => ws_js_template('{var:1} warning{suffix:1}', 1),
         'bi_import'         => lang('Import'),
-        'bi_progress'       => ws_js_template('{var:1} of {var:2} cards', 2),
+        'bi_progress'       => ws_js_template('{var:1} of {var:2} card{suffix:2}', 2),
         'bi_clashes'        => lang('Show clashes'),
         'bi_open'           => lang('Open the channel'),
     );

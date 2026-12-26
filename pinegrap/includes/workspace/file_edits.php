@@ -740,10 +740,10 @@ function ws_file_edit_js_strings()
         // The channel's Files tab: the mark beside its name and the
         // gallery's next page; Show more / Show less also open and close a
         // long decision on the Decisions tab.
-        'tab_files_count'      => ws_js_template('{var:1} files', 1),
+        'tab_files_count'      => ws_js_template('{var:1} file{suffix:1}', 1),
         'pane_show_more'       => lang('Show more'),
         'pane_show_less'       => lang('Show less'),
-        'files_more_pictures'  => ws_js_template('Show {var:1} more pictures', 1),
+        'files_more_pictures'  => ws_js_template('Show {var:1} more picture{suffix:1}', 1),
         'files_older'          => lang('Show older files'),
         'file_edit_image'      => lang('Edit in Artifact Canvas'),
         'file_edit_text'       => lang('Open the text'),

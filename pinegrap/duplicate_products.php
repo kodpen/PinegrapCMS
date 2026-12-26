@@ -801,6 +801,13 @@ if (!$_POST) {
             INNER JOIN product_attributes ON product_attributes.id = product_attribute_options.product_attribute_id
             ORDER BY product_attributes.name, product_attributes.id, product_attribute_options.sort_order, product_attribute_options.id");
 
+        // An option of a way to look at the product stands for one of its
+        // pictures, which no other option can take the place of.
+        $view_ids = pg_product_attribute_role_ids(PG_ATTRIBUTE_ROLE_VIEW);
+        $attribute_options = array_filter((array) $attribute_options, function ($attribute_option) use ($view_ids) {
+            return !in_array((int) $attribute_option['product_attribute_id'], $view_ids, true);
+        });
+
         if ($attribute_options) {
             $output_option_groups = '';
             $attribute_id = null;
@@ -1487,6 +1494,7 @@ if (!$_POST) {
     
                     '" . escape($submit_form_field['value']) . "')");
         }
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_kinds_write.php');
         // Get product attributes in order to duplicate them.
         $attributes = db_items("SELECT
     
@@ -1494,7 +1502,7 @@ if (!$_POST) {
     
                 option_id,
     
-                sort_order
+                sort_order" . (pg_product_attribute_kinds_ready() ? ", image_name" : "") . "
     
             FROM products_attributes_xref
     
@@ -1536,6 +1544,11 @@ if (!$_POST) {
                     '" . (int) $attribute_option_id . "',
     
                     '" . (int) $attribute['sort_order'] . "')");
+
+            // The picture is of the original's option, not of the chosen one.
+            if ((int) $attribute_option_id === (int) $attribute['option_id']) {
+                pg_product_option_picture_copy($new_product_id, $attribute);
+            }
         }
     
         // Get product groups in order to duplicate them.
@@ -1680,7 +1693,7 @@ if (!$_POST) {
                 WHERE id = '" . e($option_id) . "'");
         }
 
-        if (!$option) {
+        if (!$option || in_array((int) $option['product_attribute_id'], pg_product_attribute_role_ids(PG_ATTRIBUTE_ROLE_VIEW), true)) {
             $liveform->mark_error('option_id', lang('The selected assortment option could not be found, so no products were duplicated.'));
             go(PATH . SOFTWARE_DIRECTORY . '/duplicate_products.php');
         }

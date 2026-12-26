@@ -39,6 +39,8 @@ function api_storefront_require_ready() {
 // POST /storefront/customer/sign-in
 function api_storefront_customer_sign_in($params) {
 
+	require_once(dirname(__FILE__) . '/account.php');
+
 	api_storefront_require_ready();
 
 	$username = trim((string)$params['email']);
@@ -111,6 +113,8 @@ function api_storefront_second_step_refused($refusal) {
 // has no session (integration.php), so what the form keeps there ends with
 // the request, and it is emptied before the answer.
 function api_storefront_customer_sign_up($params) {
+
+	require_once(dirname(__FILE__) . '/account.php');
 
 	api_storefront_require_ready();
 
@@ -277,6 +281,8 @@ function api_storefront_customer_refresh($params) {
 // The exchange, or its refusal. The token is read as sent, so what is
 // compared is exactly what was presented.
 function api_storefront_refresh_run() {
+
+	require_once(dirname(__FILE__) . '/account.php');
 
 	api_storefront_require_ready();
 

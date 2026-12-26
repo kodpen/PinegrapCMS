@@ -350,6 +350,7 @@ if (!$_POST) {
     // A checked private folder whose date is not one stops here, before
     // anything is written; a date already gone is named after the import.
     $past_expiry_folders = pg_user_form_check_expiry_dates($_POST);
+    $rights_left_out = pg_user_form_rights_left_out(0, $_POST['role'] ?? 3, $_POST, $user);
 
     // The points and the badge label are checked here: a lenient server
     // would clamp or cut them and the import would still report success.
@@ -973,11 +974,18 @@ if (!$_POST) {
             }
         }
 
-        // insert data into aclfolder table
+        // insert data into aclfolder table, but for the folders whose files the
+        // person importing may not open (pg_folders_right_refused_ids())
+        $refused_folder_ids = $refused_folder_ids ?? pg_folders_right_refused_ids(db_values("SELECT folder_id FROM folder"), $user);
         $result = mysqli_query(db::$con, "SELECT folder_id FROM folder") or output_error('Query failed');
         while (!$rights_given && ($row = mysqli_fetch_array($result)))
         {
             $folder_id = $row['folder_id'];
+
+            if (in_array((int) $folder_id, $refused_folder_ids, true)) {
+                continue;
+            }
+
             $folder_rights = pg_user_form_folder_rights($_POST, $folder_id);
             $rights = $folder_rights['rights'];
             $sql_expiration_date = $folder_rights['expiration_date'];
@@ -1299,6 +1307,10 @@ if (!$_POST) {
 
     if ($past_expiry_folders) {
         $liveform_view_users->add_warning(pg_user_form_past_expiry_warning($past_expiry_folders));
+    }
+
+    if ($rights_left_out) {
+        $liveform_view_users->add_warning(pg_user_form_rights_left_out_warning());
     }
 
     // The first rows skipped, each with its line and reason.

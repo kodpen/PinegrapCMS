@@ -46,6 +46,9 @@ if (!$_POST) {
 
     $values = pg_shipping_method_form_row_values($shipping_method, implode(',', $excluded_transit_dates));
 
+    // Another name shows on the orders that used the method: the name says so.
+    $values['has_orders'] = pg_shipping_method_has_orders($id);
+
     // The line under the transit days when the carrier's measured days
     // differ from them by a day or more.
     $summary = pg_delivery_tower_summary();
@@ -72,7 +75,7 @@ if (!$_POST) {
         ' . get_token_field() . '
         <input type="hidden" name="id" value="' . $id . '">
         <div class="row">
-            ' . pg_shipping_method_form_cards($values, pg_shipping_method_zone_options_for($id)) . '
+            ' . pg_shipping_method_form_cards($values, pg_shipping_method_zone_options_for($id), pg_settings_calendar_line($user)) . '
             <div class="col-12 order-3 position-sticky" style="bottom:0; z-index:3;">
                 <nav class="buttons navigation text-center mb-7" aria-label="' . h(lang('data edit buttons')) . '">
                     <div class="container">
@@ -107,13 +110,19 @@ if (!$_POST) {
 
     // else shipping method was not selected for delete
     } else {
-        $columns = pg_shipping_method_form_columns($_POST, (array) db_item("SELECT * FROM shipping_methods WHERE id = '" . (int) $id . "'"));
+        $stored = (array) db_item("SELECT * FROM shipping_methods WHERE id = '" . (int) $id . "'");
+        $columns = pg_shipping_method_form_columns($_POST, $stored);
 
         $saved_id = pg_shipping_method_save($id, $columns, (array) ($_POST['allowed_zones'] ?? array()), pg_shipping_method_excluded_dates($_POST['excluded_transit_dates'] ?? ''), (int) $user['id']) or output_error('Query failed.');
 
         log_activity(lang(array('string'=>'shipping method ({var:1}) was modified','vars'=>$columns['name'])), $_SESSION['sessionusername']);
 
         (new liveform('view_shipping_methods'))->add_notice(lang('The shipping method has been saved.'));
+
+        // A browser without scripts could not say on the form what another name does.
+        if (pg_shipping_method_rename_unsaid($_POST, $stored['name'] ?? '', $columns['name']) && pg_shipping_method_has_orders($saved_id)) {
+            (new liveform('view_shipping_methods'))->add_notice(h($columns['name']) . ': ' . h(pg_shipping_method_rename_text()) . ' <a href="add_shipping_method.php">' . h(lang('Create Shipping Method')) . '</a>');
+        }
 
         // A method saved with no zone is offered to no address: the list says so.
         $no_zone_notice = pg_shipping_method_no_zone_notice(pg_shipping_method_stored_zone_ids($saved_id));

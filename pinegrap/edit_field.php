@@ -215,6 +215,26 @@ $pg_back_arrow_url = 'view_fields.php?' . $form_type_identifier_id . '=' . urlen
 // saved here would quietly come undone. The field is shown read-only with the
 // way to the editor, and a POST is refused.
 if ($designer_form) {
+    // A question taken off the page with its answers kept has no control the
+    // canvas could delete: it goes from here, with its answers, by whoever
+    // may take it off the page.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+    $page_rows = pg_cf_page_form_ready() && pg_schema_has('form_fields', 'rules')
+        ? (array) db_items("SELECT id, name, rules FROM form_fields WHERE page_id = '" . (int) $page_id . "' AND form_type = 'custom'") : array();
+    $retired = isset(pg_form_answers_retired($page_rows, (int) $page_id)[$id]);
+    $may_delete = $retired && pg_designer_is_full($user);
+
+    if ($may_delete && (($_POST['submit_delete'] ?? '') === 'Delete')) {
+        validate_token_field();
+        pg_form_answers_delete_field($id);
+        pg_field_form_touch_owner($form_type, $user['id'], 0, $page_id);
+        log_activity(lang(array('string'=>'{var:1} field ({var:2}) on {var:1} ({var:3}) was deleted','vars'=>array($form_type_name,$field_name,$form_name) )), $_SESSION['sessionusername']);
+        $liveform_view_fields = new liveform('view_fields');
+        $liveform_view_fields->add_notice(lang('The field has been deleted.'));
+        go(PATH . SOFTWARE_DIRECTORY . '/view_fields.php?page_id=' . (int) $page_id . '&send_to=' . urlencode((string) ($_POST['send_to'] ?? '')));
+    }
+
     if ($_POST) {
         $liveform->add_error(lang('The fields of this form are edited in the Page Design Studio.'));
         go(PATH . SOFTWARE_DIRECTORY . '/edit_field.php?id=' . $id);
@@ -276,6 +296,30 @@ if ($designer_form) {
             <dd class="sm:col-9">' . h($field['default_value']) . '</dd>';
     }
 
+    $output_retired = '';
+
+    if ($retired) {
+        $answers = pg_form_answers_counts(array($id))[$id] ?? 0;
+        $output_retired = '
+            <div class="alert theme-warning d-flex flex-wrap align-items-center gap-3 mt-5 mb-0" role="note">
+                <i class="bi bi-archive" aria-hidden="true"></i>
+                <span class="flex-grow-1">' . h(lang(array(
+                    'string' => 'This question is no longer asked: it was taken off the page and its answers were kept ({var:1} answer{suffix:1}). Put it back on the page under the same name and they are its answers again.',
+                    'vars' => array($answers),
+                    'suffix' => ($answers === 1) ? '' : 's'))) . '</span>'
+                . ($may_delete ? '
+                <form action="edit_field.php" method="post" class="m-0">
+                    ' . get_token_field() . '
+                    <input type="hidden" name="id" value="' . h($id) . '">
+                    <input type="hidden" name="send_to" value="' . h($_GET['send_to'] ?? '') . '">
+                    <button type="submit" name="submit_delete" value="Delete" class="pg-button pg-button-danger pg-button-sm" data-confirm-content="' . h(lang(array(
+                        'string' => 'Delete this question for good? Its {var:1} answer{suffix:1} and the files sent in them are deleted too.',
+                        'vars' => array($answers),
+                        'suffix' => ($answers === 1) ? '' : 's'))) . '"><i class="bi bi-trash me-1" aria-hidden="true"></i>' . lang('Delete the question and its answers') . '</button>
+                </form>' : '') . '
+            </div>';
+    }
+
     echo
     pg_page_shell([
         'title' => $output_form_designer_content_heading,
@@ -295,7 +339,7 @@ if ($designer_form) {
                 <i class="bi bi-info-circle" aria-hidden="true"></i>
                 <span class="flex-grow-1">' . lang('This form was drawn in the Page Design Studio. Its fields are added, changed and removed there; a change made on this screen would be overwritten by the next design save. A field\'s variable (^^name^^) puts its value into the form\'s e-mails.') . '</span>
                 <a class="btn btn-sm btn-outline theme-secondary" href="' . h(pg_page_edit_url_by_id($page_id)) . '"><i class="bi bi-brush me-1" aria-hidden="true"></i>' . lang('Open in the Page Design Studio') . '</a>
-            </div>
+            </div>' . $output_retired . '
             <div class="card my-7">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <span class="text-uppercase h5 fg-primary fw-bold mb-0">' . lang('Field') . '</span>
@@ -355,6 +399,8 @@ if (!$_POST) {
     $row = mysqli_fetch_assoc($result);
     $position = $row ? $row['id'] : 'top';
 
+    $contact_field_stored = (string) $field['contact_field'];
+
     // A form sent back by a refused save shows what was typed. Anything else
     // left in this screen's session (a post sent back for another field, a
     // name error without a value) is dropped, so it never empties this
@@ -403,6 +449,7 @@ if (!$_POST) {
                         pg_field_form_cards($liveform, $field, array(
                             'form_type' => $form_type,
                             'quiz' => $quiz ?? '',
+                            'contact_field_stored' => $contact_field_stored,
                             'position' => $position,
                             'form_id' => ${$form_type_identifier_id},
                             'page_type' => $page_type,
@@ -512,6 +559,7 @@ if (!$_POST) {
         pg_field_form_validate_type($liveform, $_POST['type'] ?? '', $form_type);
         $numbers = pg_field_form_validate_numbers($liveform, $_POST);
         pg_field_form_validate_quiz($liveform, $_POST);
+        pg_field_form_validate_contact_field($liveform, $_POST['contact_field'] ?? '', (string) db_value("SELECT contact_field FROM form_fields WHERE id = '" . (int) $id . "'"));
         $upload_rules = pg_field_form_validate_upload($liveform, $_POST, $form_type, pg_schema_has('form_fields', 'rules') ? db_value("SELECT rules FROM form_fields WHERE id = '" . (int) $id . "'") : null);
         
         // if there are errors in the liveform then send the user back to the edit field screen

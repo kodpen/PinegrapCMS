@@ -497,32 +497,6 @@ function pg_member_consent_answers($form, array $opts, $opt_in, $contact_id)
     return $answers;
 }
 
-// Whether the username on a sign-up form may be taken: not an e-mail address,
-// which says whose account it is and is an account's way in, and not in use
-// as a username or an address. Marks the form; $taken is true when another
-// account has it.
-function pg_member_username_free($form, &$taken = false)
-{
-    $username = trim((string) $form->get_field_value('username'));
-    $taken = false;
-
-    if (preg_match('/^[^\s@]+@[^\s@]+$/D', $username) === 1) {
-        $form->mark_error('username', lang('A username cannot be an e-mail address. Please enter a different username.'));
-
-        return false;
-    }
-
-    $taken = db_value(
-        "SELECT COUNT(*) FROM user
-        WHERE (" . pg_email_address_sql('user_username', $username) . ") OR (" . pg_email_address_sql('user_email', $username) . ")") > 0;
-
-    if ($taken) {
-        $form->mark_error('username', lang('The username you entered is already in use. Please enter a different username.'));
-    }
-
-    return !$taken;
-}
-
 // Register a member from the 'register' liveform: the validation and the
 // writes the registration entrance has always done, in one place, so the
 // legacy screen and a designed page (the registration widget) run the same
@@ -537,11 +511,10 @@ function pg_member_username_free($form, &$taken = false)
 //                     visitor).
 //   contact_group_id  group the contact joins; the site setting when absent.
 //   opt_in_asked      true when the screen that posted showed the marketing
-//                     question; only then is the answer written to the
-//                     contacts with this address and recorded in
-//                     consent_log. Without it the new contact starts at 0
-//                     and the others keep their opt_in
-//                     (pg_contact_opt_in_columns()).
+//                     question; only then is the answer written to the new
+//                     contact, and to the others with this address once it
+//                     is proven, and recorded in consent_log. Without it the
+//                     new contact starts at 0 (pg_contact_opt_in_columns()).
 //   sms_opt_in_asked  the same for the SMS question (opt_in_sms); recorded
 //                     only when the contact has a mobile number after the
 //                     save.
@@ -681,10 +654,10 @@ function pg_member_register($form, $opts = array())
 // The writes of a sign-up whose form is checked: the contact, the account,
 // the answers, the sign-in and the staff mail. Reads first_name, last_name,
 // username, password, password_hint, opt_in, opt_in_sms and remember_me from
-// $form. $opts: pg_member_register()'s, email_proven (the address was proven
-// by its link), answered_at (when the form was sent, where that was an
-// earlier request), answered_before (its consent answers) and changed_at_link
-// (whether something entered on it was changed since).
+// $form. $opts: pg_member_register()'s, and from the page behind the link of
+// the e-mail email_proven, answered_at (when the form was sent),
+// answered_before (its consent answers) and changed_at_link (whether
+// something entered on it was changed since).
 function pg_member_register_write($form, array $opts, $email)
 {
     $out = array('ok' => false, 'user_id' => 0, 'contact_id' => 0);
@@ -702,12 +675,16 @@ function pg_member_register_write($form, array $opts, $email)
     // Column names come from the caller (the widget's tree), never from the
     // visitor, and are checked against the address book's own field list.
     // The new contact takes the box's answer where it was asked and starts
-    // at 0 where it was not.
+    // at 0 where it was not. A yes for an address that refused waits until
+    // the address is proven.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_answers_unproven.php');
+    $proven = !empty($opts['email_proven']);
+    $opt_in_written = pg_email_unproven_opt_in(!empty($opts['opt_in_asked']), true, $opt_in, $email, $proven ? false : null);
     $columns = array(
         'first_name'    => (string) $form->get_field_value('first_name'),
         'last_name'     => (string) $form->get_field_value('last_name'),
         'email_address' => $email,
-    ) + pg_contact_opt_in_columns(!empty($opts['opt_in_asked']), true, $opt_in);
+    ) + $opt_in_written['columns'];
     if (!empty($opts['contact_fields']) && is_array($opts['contact_fields'])) {
         $allowed = function_exists('pg_cf_contact_fields') ? pg_cf_contact_fields() : array();
         foreach ($opts['contact_fields'] as $column => $value) {
@@ -729,17 +706,10 @@ function pg_member_register_write($form, array $opts, $email)
     db("INSERT INTO contacts (" . implode(', ', $sql_columns) . ") VALUES (" . implode(', ', $sql_values) . ")");
     $contact_id = (int) mysqli_insert_id(db::$con);
 
-    // Every contact with this address carries the answer the screen asked
-    // for. Without the box the contacts already there keep theirs.
+    // The other contacts that have the address keep their own answers until it
+    // is confirmed.
     pg_audit_site_record('create', 'contacts', $contact_id, array(), empty($opts['changed_at_link']) ? null
         : pg_audit_label_of('contacts', $columns) . ' · ' . pg_log_lang('values changed at the link of the e-mail'));
-    $same_address_opt_in = pg_contact_opt_in_sql(!empty($opts['opt_in_asked']), false, $opt_in);
-    if ($same_address_opt_in !== '') {
-        $audit_same_address = pg_audit_fetch_by('contacts', 'email_address', $email);
-        unset($audit_same_address[$contact_id]);
-        db("UPDATE contacts SET " . $same_address_opt_in . " WHERE " . pg_email_address_sql('email_address', $email) . " AND id <> '" . (int) $contact_id . "'");
-        pg_audit_site_record_many('update', 'contacts', $audit_same_address);
-    }
 
     $group_id = (isset($opts['contact_group_id']) && (int) $opts['contact_group_id'] > 0)
         ? (int) $opts['contact_group_id']
@@ -762,7 +732,7 @@ function pg_member_register_write($form, array $opts, $email)
     }
     $new_user_id = (int) create_member_user($create);
 
-    if (!empty($opts['email_proven'])) {
+    if ($proven) {
         pg_user_email_verified_stamp($new_user_id);
     }
 
@@ -775,18 +745,17 @@ function pg_member_register_write($form, array $opts, $email)
     // The marketing answers, once per sign-up however many contacts share the
     // address, and only when they differ from the person's last recorded ones.
     $person = array('email' => $email, 'user_id' => $new_user_id, 'contact_id' => $contact_id);
-    $answers = pg_member_consent_answers($form, $opts, $opt_in, $contact_id);
+
+    if ($proven) {
+        pg_sign_up_answers($form, $opts, $opt_in, $person);
+    } else {
+        pg_email_sign_up_answers($form, $opts, $opt_in, $opt_in_written['kept'], $person);
+    }
 
     // Explicit KVKK consent: only a ticked box is an answer (no refusal row),
     // and a person who gave it before adds nothing.
-    if (!empty($opts['kvkk_consent'])) {
-        $answers['contract:kvkk'] = true;
-    }
-
-    if (!empty($opts['answered_at'])) {
-        pg_sign_up_consents($person, $answers, $opts['answered_before'], $opts['answered_at']);
-    } else {
-        pg_consent_log_answers($person, $answers, 'signup');
+    if (!$proven && !empty($opts['kvkk_consent'])) {
+        pg_consent_log_answers($person, array('contract:kvkk' => true), 'signup');
     }
 
     if (!empty($opts['without_browser'])) {
@@ -805,7 +774,7 @@ function pg_member_register_write($form, array $opts, $email)
         setcookie('software[remember_me]', $remember ? 'true' : 'false', time() + 315360000, '/');
     }
 
-    pg_session_sign_in($new_user_id, $username);
+    pg_session_sign_in($new_user_id, $username, 'new_account');
 
     // The device token, remembered or a session one, is minted and bound to
     // this session in one place: a token minted beside it left the session
@@ -924,6 +893,8 @@ function pg_member_activate($form, $opts = array())
 
     $email = (string) $form->get_field_value($email_field);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_confirmation.php');
+
     if ($has_username && ($form->check_field_error('username') == false)) {
         pg_member_username_free($form);
     }
@@ -941,7 +912,6 @@ function pg_member_activate($form, $opts = array())
         $form->mark_error($email_field, lang('This email address cannot be used on this site.'));
         $form->mark_error($verify_field);
     }
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_confirmation.php');
     $known = false;
 
     if ($form->check_field_error($email_field) == false) {
@@ -1019,8 +989,13 @@ function pg_member_activate_write($form, array $opts, $contact_id, $email)
     $audit_before = pg_audit_fetch('contacts', $contact_id);
 
     // The box's answer where the screen asked it; without the box the
-    // member's contact and the others with this address keep theirs.
-    $contact_opt_in = pg_contact_opt_in_sql(!empty($opts['opt_in_asked']), false, $opt_in);
+    // member's contact and the others with this address keep theirs. A yes
+    // for an address that refused waits until the address is confirmed.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_answers_unproven.php');
+    $address_proven = pg_email_sign_up_proven($opts, $email);
+    $opt_in_kept = !$address_proven
+        && pg_email_unproven_opt_in(!empty($opts['opt_in_asked']), false, $opt_in, $email)['kept'];
+    $contact_opt_in = pg_contact_opt_in_sql(!empty($opts['opt_in_asked']) && !$opt_in_kept, false, $opt_in);
     $opt_in_set = ($contact_opt_in !== '') ? (', ' . $contact_opt_in) : '';
 
     if ($contact_id > 0) {
@@ -1032,7 +1007,8 @@ function pg_member_activate_write($form, array $opts, $contact_id, $email)
         pg_audit_site_record('update', 'contacts', $contact_id, $audit_before);
     }
 
-    if ($contact_opt_in !== '') {
+    // The others that have the address follow only when it is confirmed.
+    if ($address_proven && ($contact_opt_in !== '')) {
         $audit_same_address = pg_audit_fetch_by('contacts', 'email_address', $email);
         unset($audit_same_address[$contact_id]);
         db("UPDATE contacts SET " . $contact_opt_in . " WHERE " . pg_email_address_sql('email_address', $email) . " AND id <> '" . (int) $contact_id . "'");
@@ -1084,10 +1060,8 @@ function pg_member_activate_write($form, array $opts, $contact_id, $email)
     // The marketing answers (see pg_member_register()). The contact id and
     // the address the contact had before find what the member answered
     // earlier; a one-click unsubscribe is recorded under the address alone.
-    pg_consent_log_answers(
-        array('email' => $email, 'user_id' => $new_user_id, 'contact_id' => $contact_id, 'previous_email' => $previous_email),
-        pg_member_consent_answers($form, $opts, $opt_in, $contact_id),
-        'signup');
+    pg_email_sign_up_answers($form, $opts, $opt_in, $opt_in_kept,
+        array('email' => $email, 'user_id' => $new_user_id, 'contact_id' => $contact_id, 'previous_email' => $previous_email));
 
     // Explicit KVKK consent (see pg_member_register()).
     if (!empty($opts['kvkk_consent'])) {
@@ -1104,7 +1078,7 @@ function pg_member_activate_write($form, array $opts, $contact_id, $email)
         setcookie('software[remember_me]', $remember ? 'true' : 'false', time() + 315360000, '/');
     }
 
-    pg_session_sign_in($new_user_id, $username);
+    pg_session_sign_in($new_user_id, $username, 'new_account');
 
     // Minted and bound in one place, as in pg_member_register().
     pg_login_set_device_cookie($new_user_id, $remember);
@@ -2036,7 +2010,7 @@ function pg_post_password_signin($user_id, $username)
         return false;
     }
 
-    pg_session_sign_in($user_id, $username);
+    pg_session_sign_in($user_id, $username, 'reset_link');
     return true;
 }
 
@@ -2199,7 +2173,7 @@ function pg_require_owed_install_run($row)
     $state = pg_restore_state_read();
 
     if (!is_array($state) || !isset($state['phase'], $state['owed']) || ($state['phase'] !== 'upgrade')
-        || !pg_install_owed_outstanding($state['owed'], is_file(pg_install_owed_design_note_path()), time())) {
+        || !pg_install_owed_outstanding($state['owed'], pg_install_design_waits(pg_install_owed_design_note_path()), time())) {
         return;
     }
 
@@ -2332,7 +2306,8 @@ function pg_password_changed_sql()
 // address that differs only so is still a different string. An unchanged
 // address leaves a link the owner just asked for alone. A new address is
 // not proven yet either: user_email_verified_at goes back to 0 with it
-// (pg_user_email_verified_at_column()). $verified_column true/false says
+// (pg_user_email_verified_at_column()); the same address in another letter
+// case is no new one and stays proven. $verified_column true/false says
 // whether that column is there; null asks the schema. Pure when it is given.
 function pg_user_reset_link_clear_sql($new_email, $verified_column = null)
 {
@@ -2343,7 +2318,7 @@ function pg_user_reset_link_clear_sql($new_email, $verified_column = null)
     }
 
     return "token = IF(" . $same . ", token, NULL), token_timestamp = IF(" . $same . ", token_timestamp, 0),"
-        . ($verified_column ? " user_email_verified_at = IF(" . $same . ", user_email_verified_at, 0)," : '');
+        . ($verified_column ? " user_email_verified_at = IF(" . pg_email_address_exact_sql('user_email') . " = " . pg_email_address_exact_sql("'" . escape(pg_email_one_spelling($new_email)) . "'") . ", user_email_verified_at, 0)," : '');
 }
 
 // Does the user table carry user_email_verified_at yet (11.0.324)? 0 means
@@ -2361,8 +2336,9 @@ function pg_user_email_verified_at_column()
     return $has;
 }
 
-// Records that the account's address was proven now. Nothing before the
-// upgrade added the column.
+// Records that the account's address was proven now; its support requests
+// and the marketing answers kept back until now follow it. Nothing before
+// the upgrade added the column.
 function pg_user_email_verified_stamp($user_id)
 {
     if (((int) $user_id <= 0) || !pg_user_email_verified_at_column()) {
@@ -2370,6 +2346,12 @@ function pg_user_email_verified_stamp($user_id)
     }
 
     db("UPDATE user SET user_email_verified_at = UNIX_TIMESTAMP() WHERE user_id = '" . (int) $user_id . "'");
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_request_address.php');
+    pg_support_requests_follow_account((int) $user_id);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_answers_unproven.php');
+    pg_email_answers_kept_apply((int) $user_id);
 }
 
 // The columns the sign-in queries read, with or without the algo column, so
@@ -2637,7 +2619,8 @@ function pg_auth_token_pinned($selector)
 // Revoke every token a user holds, of every kind - what a password change and
 // a "sign out everywhere" both call. Its single-selector sibling lives in
 // includes/authentication.php with the rest of the token primitives.
-function pg_auth_token_revoke_user($user_id, $respect_pin = false)
+// $keep_device is the external API's device that stays signed in, 0 for none.
+function pg_auth_token_revoke_user($user_id, $respect_pin = false, $keep_device = 0)
 {
     $where = "user_id = '" . (int) $user_id . "'";
 
@@ -2670,7 +2653,7 @@ function pg_auth_token_revoke_user($user_id, $respect_pin = false)
     // would not be what either of them says.
     require_once(PG_FUNCTIONS_DIR . '/includes/api/devices.php');
 
-    api_devices_revoke_user($user_id);
+    api_devices_revoke_user($user_id, $keep_device);
 }
 
 /**
@@ -3286,27 +3269,23 @@ function validate_contact_access($user, $contact_id)
         return true;
         // else user does not have a role greater than user role, so do further checks to see if user has access
     } else {
-        // get all contact groups that contact is in
-        $query = "SELECT contact_group_id as id
+        // the contact is in one of the contact groups the user was given
+        $query = "SELECT contacts_contact_groups_xref.contact_group_id
 
             FROM contacts_contact_groups_xref
 
-            WHERE contact_id = ?";
-        $result = db_q($query, array((string) $contact_id)) or output_error(lang('Query failed.'));
-        $contact_groups = array();
-        // loop through all contact groups in order to add them to array
-        while ($row = mysqli_fetch_assoc($result)) {
-            $contact_groups[] = $row;
-        }
-        // loop through all contact groups in order to determine if user has access to contact group
-        foreach ($contact_groups as $contact_group) {
-            // if user has access to contact group, then user has access to contact, so return true
-            if (validate_contact_group_access($user, $contact_group['id'])) {
-                return true;
-            }
-        }
-        // we have not returned true by now, so user does not have access to contact, so return false
-        return false;
+            INNER JOIN users_contact_groups_xref ON users_contact_groups_xref.contact_group_id = contacts_contact_groups_xref.contact_group_id
+
+            WHERE
+
+                (contacts_contact_groups_xref.contact_id = ?)
+
+                AND (users_contact_groups_xref.user_id = ?)
+
+            LIMIT 1";
+        $result = db_q($query, array((string) $contact_id, (string) $user['id'])) or output_error(lang('Query failed.'));
+
+        return mysqli_num_rows($result) > 0;
     }
 }
 function validate_contacts_access($user, $only_return = false)
@@ -5411,17 +5390,23 @@ function initialize_user()
     // password was wrong, and hand the endpoint's token exemption to a request
     // that never proved anything.
     //
+    // Nor on a request that opens no session (PG_NO_SESSION: webhooks, feeds,
+    // the page speed beacon every page sends). Nothing would keep the sign-in,
+    // so each such request made it anew, and a browser's cookie must not
+    // decide what those addresses answer.
+    //
     // And only once the auth_tokens table exists (upgrade bridge): before
     // that there is nothing to verify against, and the cookie is left alone
     // rather than cleared - after the upgrade it is checked for real.
     if ((REMEMBER_ME == true)
         && (isset($_SESSION['sessionuserid']) == false)
         && !defined('API_USERNAME')
+        && !defined('PG_NO_SESSION')
         && !pg_auth_anonymous_run()
         && pg_auth_tokens_table_exists()
         && (pg_sign_in_cookie() !== '')) {
 
-        $token_user_id = pg_auth_token_verify(pg_sign_in_cookie());
+        $token_user_id = pg_auth_token_verify(pg_sign_in_cookie(), $returned);
 
         // What refuses a remembered device, asked from the one function
         // get_file.php asks too (includes/authentication.php), so a file
@@ -5460,9 +5445,8 @@ function initialize_user()
             }
 
             if (is_array($user) && isset($user['id'])) {
-                pg_session_sign_in($user['id'], $user['username']);
+                pg_session_sign_in($user['id'], $user['username'], $returned ? 'remembered' : 'same_return');
                 pg_session_bind_token(pg_sign_in_cookie_selector(), $user['id']);
-                log_activity(pg_log_lang(array('string' => 'user logged in')), $user['username']);
             } else {
                 $user = null;
             }

@@ -50,6 +50,9 @@ function pg_op_flags($d, $currencies = array())
         'has_discount'              => $filled('discount_info'),
         'has_tax'                   => $filled('tax_info'),
         'has_gift_card_discount'    => $filled('gift_card_discount_info'),
+        // Its two parts: the customer's store credit and the plain cards.
+        'has_store_credit_line'     => $filled('store_credit_info'),
+        'has_gift_card_line'        => $filled('plain_gift_card_info'),
         'has_surcharge'             => $on('show_surcharge'),
         'surcharge_message'         => $on('surcharge_message'),
         'has_currency_disclaimer'   => $on('total_disclaimer'),
@@ -697,7 +700,7 @@ function _pg_op_gift_cards_html($cards)
     foreach ((array)$cards as $card) {
         if (!isset($card['amount_info'])) continue;
         $html .= '<li class="list-group-item d-flex flex-wrap justify-content-between gap-2">'
-            . '<span>' . h(lang('Gift Card')) . ' ' . h((string)$card['protected_code'])
+            . '<span>' . h((string)$card['protected_code'])
             . ' <span class="small text-muted">(' . h(lang('Remaining Balance')) . ': ' . $card['remaining_balance_info'] . ')</span></span>'
             . '<span>-' . $card['amount_info'] . ' <a class="small ms-2" href="' . h((string)$card['remove_url']) . '">' . h(lang('Remove')) . '</a></span></li>';
     }
@@ -814,7 +817,7 @@ function pg_op_part($section)
             $list('checkout.gift_cards', array(
                 pg_sw_part_el('li', 'list-group-item d-flex flex-wrap justify-content-between gap-2', lang('Gift Card'), array(), array(
                     pg_sw_part_el('span', '', lang('Gift Card'), array(), array(
-                        pg_sw_part_sentence('span', '', lang('Gift card code (masked)'), lang('Gift Card') . ' {var:1}', '__gift_card_code'),
+                        pg_sw_part_sentence('span', '', lang('Gift card code (masked)'), '{var:1}', '__gift_card_code'),
                         pg_sw_part_sentence('span', 'small text-muted', lang('Remaining Balance'), '(' . lang('Remaining Balance') . ': {var:1})', '__gift_card_balance'),
                     )),
                     pg_sw_part_el('span', '', lang('Amount taken from the card'), array(), array(
@@ -1016,6 +1019,7 @@ function _render_system_widget_order_preview($tree_json, $widget_id, $cfg = arra
 
     $page_id = _pg_sa_page_id();
     _pg_op_page_settings($page_id, $cfg);
+    pg_checkout_page_drawn_note('order_preview', $page_id);
     if (!function_exists('get_order_preview')) require_once(PG_FUNCTIONS_DIR . '/get_order_preview.php');
     $posted = pg_op_posted_method(new liveform('order_preview'));
     $d = get_order_preview(array('page_id' => $page_id, 'device_type' => '', 'layout_data_only' => true));
@@ -1037,6 +1041,10 @@ function _render_system_widget_order_preview($tree_json, $widget_id, $cfg = arra
     $currencies = pg_sw_currency_rows();
     $op_flags = pg_op_flags($d, $currencies);
     if ($op_flags['many_payment_methods']) pg_op_add_method_rows($tree, pg_op_method_rows($d, $on_account));
+    // The gift card line names the store credit that pays it; where plain
+    // cards pay too, each has a line.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+    $gift_split = pg_credit_name_line($tree, '__cart_gift_card_discount', '__cart_store_credit', $op_flags['has_store_credit_line'], $op_flags['has_gift_card_line']);
     _eo_apply_visibility_bindings($tree, $op_flags);
     if (!$op_flags['many_payment_methods']) _pg_member_drop_control($tree, 'payment_method');
     if (!$op_flags['pays_by_card']) {
@@ -1111,7 +1119,8 @@ function _render_system_widget_order_preview($tree_json, $widget_id, $cfg = arra
         '__cart_discount'           => (string)$d['discount_info'],
         '__cart_tax'                => (string)$d['tax_info'],
         '__cart_shipping'           => (string)$d['shipping_info'],
-        '__cart_gift_card_discount' => (string)$d['gift_card_discount_info'],
+        '__cart_gift_card_discount' => (string)$d[$gift_split ? 'plain_gift_card_info' : 'gift_card_discount_info'],
+        '__cart_store_credit'       => (string)$d['store_credit_info'],
         '__cart_surcharge'          => (string)$d['surcharge_info'],
         '__surcharge_percentage'    => h((string)$d['surcharge_percentage']),
         '__cart_total'              => (string)$d['total_info'],
@@ -1160,7 +1169,10 @@ function _render_system_widget_order_preview($tree_json, $widget_id, $cfg = arra
         // told that an account will be opened.
         $rendered = (string)$d['access_account_line'] . '<form id="pg-op-form-w' . $widget_id . '" action="' . h(_pg_acct_software_path() . '/order_preview.php')
             . '" method="post" novalidate class="needs-validation pg-cf-form pg-order-preview-form">'
-            . $rendered . (string)$d['system'] . $script . '</form>';
+            . $rendered . (string)$d['system'] . pg_payment_button_script(array_keys(array_filter(array(
+                'PayPal Express Checkout' => $op_flags['pays_by_paypal'],
+                'Pay With Iyzico'         => $op_flags['pays_by_iyzico'],
+            ))), 'pg-op-form-w' . $widget_id) . $script . '</form>';
         // Values, options and required marks the classic computation set on
         // the form: the totals posted back, the payment method chosen; the
         // checkbox and radio values the visitor posted before.

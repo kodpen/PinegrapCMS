@@ -298,9 +298,11 @@ function pg_own_form_page_fields($page_id)
  * site runs: PHP stays as it is written.
  *
  * @param int|string $page_id
+ * @param bool       $signed_out  with what a login region shows a visitor
+ *                                who is not signed in
  * @return array
  */
-function pg_own_form_page_texts($page_id)
+function pg_own_form_page_texts($page_id, $signed_out = false)
 {
     $page_id = (int) $page_id;
     $page = db_item("SELECT * FROM page WHERE page_id = '" . $page_id . "'");
@@ -348,7 +350,7 @@ function pg_own_form_page_texts($page_id)
                 $text .= (string) ($style['style_head'] ?? '') . pg_own_form_design_scripts($scripts, $body_id);
             }
 
-            $texts[] = pg_own_form_regions_in($text, $page, (($style['collection'] ?? '') === 'b') ? 'b' : 'a') . $popups;
+            $texts[] = pg_own_form_regions_in($text, $page, (($style['collection'] ?? '') === 'b') ? 'b' : 'a', $signed_out) . $popups;
         }
     }
 
@@ -393,7 +395,8 @@ function pg_own_form_design_scripts($code, $body_id)
 
 /**
  * Shared components filled in, those nested in one and the widgets' own
- * layouts too, and custom PHP put back as code.
+ * layouts too, and custom PHP put back as code. A comment with a widget's id
+ * stands before its layout (pg_checkout_page_widgets_drawn()).
  *
  * @param string $text
  * @return string
@@ -412,7 +415,7 @@ function pg_own_form_components_in($text)
 
         foreach ((array) db_items("SELECT id, tree_json FROM shared_components WHERE (id IN (" . $ids . ")) AND (system_region_config != '')") as $row) {
             $tree = json_decode((string) $row['tree_json'], true);
-            $drawn[(int) $row['id']] = is_array($tree) ? _render_tree_node($tree, 0) : '';
+            $drawn[(int) $row['id']] = '<!--pg-widget-drawn:' . (int) $row['id'] . '-->' . (is_array($tree) ? _render_tree_node($tree, 0) : '');
         }
 
         $text = preg_replace_callback('/<!--pg-system-widget:(\d+)-->/', function ($match) use ($drawn) {
@@ -451,9 +454,10 @@ function pg_own_form_popup_text($page_name)
  * @param string $text
  * @param array  $page        page row
  * @param string $collection  a or b, the style's
+ * @param bool   $signed_out  see pg_own_form_page_texts()
  * @return string
  */
-function pg_own_form_regions_in($text, $page, $collection)
+function pg_own_form_regions_in($text, $page, $collection, $signed_out = false)
 {
     $page_id = (int) $page['page_id'];
     $text = pg_own_form_components_in($text);
@@ -480,16 +484,18 @@ function pg_own_form_regions_in($text, $page, $collection)
     }
 
     // Who saves is signed in.
-    $text = pg_own_form_region_in($text, 'login', function ($name) {
+    $login = 'logged_in_header, logged_in_footer' . ($signed_out ? ', not_logged_in_header, not_logged_in_footer' : '');
+    $text = pg_own_form_region_in($text, 'login', function ($name) use ($login) {
         return implode("\n", (array) db_item(
-            "SELECT logged_in_header, logged_in_footer FROM login_regions WHERE name = '" . e($name) . "' LIMIT 1"));
+            "SELECT " . $login . " FROM login_regions WHERE name = '" . e($name) . "' LIMIT 1"));
     });
 
     $text = pg_own_form_region_in($text, 'system', function ($name) use ($page, $page_id, $collection) {
         if (($name === '') || ($name === (string) $page['page_name'])) {
             return (string) db_value(
                 "SELECT layout FROM form_item_view_pages
-                WHERE (page_id = '" . $page_id . "') AND (collection = '" . $collection . "')");
+                WHERE (page_id = '" . $page_id . "') AND (collection = '" . $collection . "')")
+                . "\n" . ($page['system_region_header'] ?? '') . "\n" . ($page['system_region_footer'] ?? '');
         }
 
         return implode("\n", (array) db_item(

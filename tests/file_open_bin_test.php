@@ -44,11 +44,11 @@ function file_open_bin_test_place($folder, $origin = null, $deleted_by = 4)
 
 function test_file_open_bin_place()
 {
-	pg_assert_same(array('place' => 5, 'known' => true, 'chain' => array(5, 1), 'owned' => 0), file_open_bin_test_place(9, 5), 'thrown away on its own');
-	pg_assert_same(array('place' => 8, 'known' => true, 'chain' => array(8, 7, 5, 1), 'owned' => 0), file_open_bin_test_place(8), 'inside a thrown away folder: the folder\'s record speaks for it');
-	pg_assert_same(array('place' => 7, 'known' => true, 'chain' => array(7, 5, 1), 'owned' => 0), file_open_bin_test_place(9, 7), 'its folder was thrown away after it: its own record still says who deleted it');
-	pg_assert_same(60, file_open_bin_test_place(9, 60)['owned'], 'a conversation\'s folder');
-	pg_assert_same(70, file_open_bin_test_place(9, 70)['owned'], 'a note\'s');
+	pg_assert_same(array('place' => 5, 'known' => true, 'chain' => array(5, 1), 'owned' => 0, 'owned_in' => 0), file_open_bin_test_place(9, 5), 'thrown away on its own');
+	pg_assert_same(array('place' => 8, 'known' => true, 'chain' => array(8, 7, 5, 1), 'owned' => 0, 'owned_in' => 0), file_open_bin_test_place(8), 'inside a thrown away folder: the folder\'s record speaks for it');
+	pg_assert_same(array('place' => 7, 'known' => true, 'chain' => array(7, 5, 1), 'owned' => 0, 'owned_in' => 0), file_open_bin_test_place(9, 7), 'its folder was thrown away after it: its own record still says who deleted it');
+	pg_assert_same(array(60, 40), array_values(array_intersect_key(file_open_bin_test_place(9, 60), array('owned' => 1, 'owned_in' => 1))), 'a conversation\'s folder');
+	pg_assert_same(array(70, 41), array_values(array_intersect_key(file_open_bin_test_place(9, 70), array('owned' => 1, 'owned_in' => 1))), 'a note\'s');
 	pg_assert_same(0, file_open_bin_test_place(9, 41)['owned'], 'the notes\' own folder belongs to no one note');
 
 	foreach (array('no record' => array(9, null), 'an empty place' => array(9, 0), 'a folder that is gone' => array(9, 99), 'the bin itself' => array(9, 9),
@@ -119,6 +119,7 @@ function file_open_bin_test_answers()
 				"notes" => array(70 => array("id" => 1, "user_id" => 8, "owner_channel_id" => 0), 71 => array("id" => 2, "user_id" => 8, "owner_channel_id" => 3)),
 				"chat" => array($ids["chat"] => array(array("initiator_user_id" => "8", "target_user_id" => "50"))),
 				"product_form" => array($ids["product_form"] => array(array("order_id" => 4, "order_user_id" => 8))),
+				"order_proof" => array(),
 				"volunteer" => array($ids["volunteer"] => array(array("volunteer_id" => 1, "contact_id" => 33, "link_issued_at" => 0, "link_hash" => "", "state" => "active", "coordinators" => "[\"8\"]"))));
 			foreach ($files as $what => $file) {
 				$answer = pg_file_open_answer($file, $ask);

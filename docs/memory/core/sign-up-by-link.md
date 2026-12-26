@@ -22,7 +22,7 @@ module: email_confirmation, link_request
 - Every try counts: 20 an hour a visitor (`acc_new`), 10 an hour a typed address (`acc_adr`, `pg_visitor_typed_address_throttled()`), one refusal. The storefront API: its 5 an hour and the same `acc_adr`.
 
 ## What is shared with a membership's activation?
-- `includes/fn/link_request.php`: token, state, row, claim, sweep, the password rows and their check, `pg_link_request_address_known()`. `pg_link_request_tables()` names the tables; a new table of this kind is added there.
+- `includes/fn/link_request.php`: token, state, row, claim, sweep, the password rows and their check, `pg_link_request_address_known()`, `pg_member_username_free()`. `pg_link_request_tables()` names the tables; a new table of this kind is added there.
 
 ## Can a username be an e-mail address?
 - Not on a sign-up form, setting on or off (`pg_member_username_free()`); accounts that have one keep it.

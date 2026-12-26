@@ -57,8 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($stock_done['ok']) {
             $liveform->remove_form('view_stock_moves');
             $liveform = new liveform('view_stock_moves');
-            $liveform->add_notice(lang(array('string' => '{var:1} units of {var:2} were moved.', 'vars' => array((int) $_POST['transfer_quantity'], h($stock_product['name']))))
-                . pg_stock_transfer_total_html($stock_done)
+            $liveform->add_notice(pg_stock_transfer_notice_html((int) $_POST['transfer_quantity'], $stock_product['name'], $stock_done)
                 . h(' ' . implode(' ', pg_stock_waiting_texts())));
         } else {
             $liveform->mark_error(pg_stock_transfer_error_field($stock_done['error']), pg_stock_transfer_error_text($stock_done['error']));

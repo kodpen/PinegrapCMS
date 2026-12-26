@@ -271,10 +271,10 @@ $remember = (REMEMBER_ME == TRUE);
 // A provider is not a second factor: an account that has one (or whose
 // role requires one) is asked for it here exactly as after a password.
 list($step_origin, $step_return) = pg_signin_step_origin($signup_mode, $identity['back']);
-pg_mfa_gate($user_id, $username, $send_to, $remember, $step_origin, $step_return);
+pg_mfa_gate($user_id, $username, $send_to, $remember, $step_origin, $step_return, $label);
 pg_device_limit_gate($user_id, $username, $send_to, $remember);
 
-pg_session_sign_in($user_id, $username);
+pg_session_sign_in($user_id, $username, 'provider', array($label));
 
 // The operator's notice of a new member, as for a sign-up through the form.
 pg_signin_opened_notice($user_id);
@@ -284,8 +284,6 @@ pg_login_set_device_cookie($user_id, $remember);
 if (REMEMBER_ME == TRUE) {
     setcookie('software[remember_me]', 'true', time() + 315360000, '/');
 }
-
-log_activity(pg_log_lang(array('string' => 'user signed in with {var:1}', 'vars' => $label)), $username);
 
 require_once(dirname(__FILE__) . '/connect_user_to_order.php');
 connect_user_to_order();

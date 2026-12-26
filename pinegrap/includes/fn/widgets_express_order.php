@@ -176,12 +176,13 @@ function pg_express_order_quantity_steps($was, $now, $ship_to_id, $complete)
  * express_order.php wrote its quantity. Before, the page kept the files and
  * gift card recipients of units the line no longer held, and drew a
  * recipient's shipping for the old quantity, so the next "Complete Order"
- * was refused for a total that had changed.
+ * was refused for a total that had changed. The recipient is only named:
+ * pg_shipping_costs_update() charges each once, after the last line.
  *
  * @param int $order_item_id
  * @param int $was
  * @param int $now
- * @return void
+ * @return int the recipient whose shipping is due, 0 for none
  */
 function pg_express_order_quantity_written($order_item_id, $was, $now)
 {
@@ -190,8 +191,9 @@ function pg_express_order_quantity_written($order_item_id, $was, $now)
          FROM order_items
          LEFT JOIN ship_tos ON order_items.ship_to_id = ship_tos.id
          WHERE order_items.id = '" . (int) $order_item_id . "'");
+    $due = 0;
     if (!is_array($line)) {
-        return;
+        return $due;
     }
     foreach (pg_express_order_quantity_steps($was, $now, $line['ship_to_id'] ?? 0, $line['complete'] ?? 0) as $step) {
         if ($step === 'drop_units') {
@@ -201,10 +203,10 @@ function pg_express_order_quantity_written($order_item_id, $was, $now)
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_recipients.php');
             pg_order_item_gift_cards_trim($order_item_id, $now);
         } elseif ($step === 'shipping') {
-            require_once(PG_FUNCTIONS_DIR . '/shipping.php');
-            update_shipping_cost_for_ship_to($line['ship_to_id']);
+            $due = (int) $line['ship_to_id'];
         }
     }
+    return $due;
 }
 
 /**
@@ -512,6 +514,8 @@ function _eo_restore_cart_from_reference_code()
 //   ^^__legal_kvkk_consent_html^^           the KVKK consent sentence, line
 //                                           breaks as <br>; flags
 //                                           has_legal_kvkk(_notice|_consent)
+//   ^^__return_terms^^                      the order terms' return sentence,
+//                                           with the shop's return period
 //
 // Tokens — PER ITEM (replaced inside loop template for each cart item):
 //   ^^__item_id^^                    "612"            (order_items.id)
@@ -556,6 +560,9 @@ function _eo_compute_static_tokens($state)
         '^^__cart_shipping^^'           => $shipping_label,
         '^^__cart_discount^^'           => '-' . $fmt($disc),
         '^^__cart_gift_card_discount^^' => '-' . $fmt($gdsc),
+        // The part of the gift cards that is the customer's store credit; the
+        // line above is then the plain cards' alone.
+        '^^__cart_store_credit^^'       => '-' . $fmt((int)($state['store_credit_cents'] ?? 0)),
         '^^__cart_surcharge^^'          => $fmt($surc),
         '^^__cart_total^^'              => $fmt($tot),
         '^^__cart_total_with_surcharge^^' => $fmt($tws),
@@ -578,6 +585,7 @@ function _eo_compute_static_tokens($state)
         // (legal_document.php), for the links beside their acceptance boxes.
         '^^__legal_preinfo_url^^'            => h(pg_legal_document_cart_url('preinfo')),
         '^^__legal_contract_url^^'           => h(pg_legal_document_cart_url('contract')),
+        '^^__return_terms^^'                 => h(pg_return_terms_text()),
     ) + _eo_legal_kvkk_tokens($state['legal_kvkk'] ?? array());
 }
 
@@ -994,6 +1002,7 @@ function _eo_mark_summary_figures($html)
         '__cart_tax'                  => 'pg-eo-tax-formatted',
         '__cart_shipping'             => 'pg-eo-shipping-formatted',
         '__cart_gift_card_discount'   => 'pg-eo-gift-card-formatted',
+        '__cart_store_credit'         => 'pg-eo-store-credit-formatted',
         '__cart_surcharge'            => 'pg-eo-surcharge-formatted',
         '__cart_total'                => 'pg-eo-total-base-formatted',
         '__cart_total_with_surcharge' => 'pg-eo-total-formatted',
@@ -1044,6 +1053,9 @@ function _eo_keep_live_rows(&$tree, $context, $possible)
     if (!is_array($tree) || empty($tree['children']) || !is_array($tree['children'])) return;
     $rows = array(
         'has_gift_card'     => 'pg-eo-gift-card-row',
+        // The credit and the plain cards, where each has a line.
+        'has_store_credit_line' => 'pg-eo-store-credit-row',
+        'has_gift_card_line' => 'pg-eo-plain-gift-card-row',
         'has_surcharge'     => 'pg-eo-surcharge-row',
         'has_subtotal_line' => 'pg-eo-subtotal-row',
     );
@@ -1691,6 +1703,7 @@ function _eo_apply_field_bindings(&$tree, $lf, $ship_rid = 0, &$renamed = null)
         if ($renamed) _eo_point_labels_at($tree, $renamed);
         _eo_name_unlabelled_controls($tree);
         pg_address_lengths_tree_stamp($tree);
+        pg_address_phone_errors_tree_mark($tree, $lf);
     }
 }
 
@@ -3010,7 +3023,11 @@ function _eo_default_designer_tree()
                             $sem('h6', 'mb-3',         lang('1. General Terms')),
                             $sem('p',  'small',        lang('By confirming your order you agree that the amount is charged with the payment method you chose and that the products/services are supplied to you by us.')),
                             $sem('h6', 'mb-3 mt-4',    lang('2. Cancellation and Refund')),
-                            $sem('p',  'small',        lang('Digital products cannot be returned once downloaded. For physical products you have the right to withdraw within 14 days of delivery.')),
+                            // The shop's own return period, read at each draw
+                            // (pg_return_terms_text()); the text is what is
+                            // left to edit when the binding is taken off.
+                            $sem('p',  'small',        lang('Digital products cannot be returned once downloaded. For physical products the rights the law gives you apply.'),
+                                 array('bindings' => array('text' => '__return_terms'))),
                             $sem('h6', 'mb-3 mt-4',    lang('3. Delivery')),
                             $sem('p',  'small',        lang('Delivery time depends on the carrier you choose and on your address. Your tracking number is emailed to you once the order is confirmed.')),
                             $sem('h6', 'mb-3 mt-4',    lang('4. Protection of Personal Data')),
@@ -3363,15 +3380,17 @@ function _eo_render_billing_address($lf, $totals, $cfg)
     // A city row ($slot) takes the country's words, İlçe for Turkey
     // (pg_address_labels_html()).
     $country = ($get('billing_country') !== '') ? $get('billing_country') : _eo_default_country();
-    $row = function ($label, $name, $type = 'text', $value = '', $required = false, $extra = '', $slot = '', $star = null) use ($country) {
+    $row = function ($label, $name, $type = 'text', $value = '', $required = false, $extra = '', $slot = '', $star = null) use ($country, $lf) {
         $req = ($star !== null) ? $star : ($required ? ' <span class="text-danger">*</span>' : '');
         $req_attr = $required ? ' required' : '';
         $lab = ($slot !== '') ? pg_address_labels_html($label, $slot, 'billing_country', $country)
                               : array('text' => h($label), 'attrs' => '');
+        $marks = ($type === 'tel') ? pg_address_phone_box_marks($name, $lf) : array('', '', '');
         return '<div class="col-12 col-md-6 mb-3">'
              . '<label class="form-label small fw-semibold" for="' . h($name) . '"' . $lab['attrs'] . '>' . $lab['text'] . $req . '</label>'
-             . '<input type="' . h($type) . '" class="form-control" id="' . h($name) . '" name="' . h($name) . '"'
-             .   ' value="' . h($value) . '"' . $req_attr . ' ' . $extra . '>'
+             . '<input type="' . h($type) . '" class="form-control' . $marks[0] . '" id="' . h($name) . '" name="' . h($name) . '"'
+             .   ' value="' . h($value) . '"' . $req_attr . $marks[1] . ' ' . $extra . '>'
+             . $marks[2]
              . '</div>';
     };
 
@@ -3567,48 +3586,50 @@ function _eo_card_saved_html()
  */
 function _eo_hosted_card_html($amount_cents)
 {
-    $key = function_exists('pg_payment_hosted_card_driver') ? pg_payment_hosted_card_driver() : '';
+    return pg_db_not_keeping(function () use ($amount_cents) {
+        $key = function_exists('pg_payment_hosted_card_driver') ? pg_payment_hosted_card_driver() : '';
 
-    if ($key === '') {
-        return '';
-    }
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_saved.php');
-
-    $saves_card = pg_subscription_checkout_saves_card((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
-
-    if (((int) $amount_cents <= 0) && !$saves_card) {
-        return '';
-    }
-
-    $order = db_item("SELECT * FROM orders WHERE id = '" . (int) ($_SESSION['ecommerce']['order_id'] ?? 0) . "'");
-    $order = is_array($order) ? $order : array();
-    // A card kept for renewals is asked for before it is typed (Stripe's
-    // setup_future_usage), as the payment will ask for it.
-    $order['recurring'] = pg_payment_order_recurring((int) ($order['id'] ?? 0));
-    // The checkout shows a payment's waiting page (BLIK): submit_order.php
-    // echoes the page the driver answers.
-    $order['page_step'] = true;
-    $prepare = pg_payment_call($key, 'prepare', array($order, max(0, (int) $amount_cents)));
-    $client = (isset($prepare['client']) && is_array($prepare['client'])) ? $prepare['client'] : array();
-
-    // The total can fall to 0 or rise from it on the page itself (a shipping
-    // method, a tax): the service's other form goes along, and per_hundred,
-    // 100.00 in the service's units, from which the page's script works out
-    // the amount (assets/js/payment_hosted.js).
-    if ($saves_card && ($client !== array())) {
-        $other = pg_payment_call($key, 'prepare', array($order, ((int) $amount_cents > 0) ? 0 : 10000));
-
-        if ($other['success'] && ((int) $amount_cents > 0)) {
-            $prepare['client'] += array('other' => $other['client'], 'per_hundred' => ((int) ($client['amount'] ?? 0)) * 10000 / (int) $amount_cents);
-        } elseif ($other['success']) {
-            $prepare['client']['other'] = $other['client'] + array('per_hundred' => (int) ($other['client']['amount'] ?? 0));
+        if ($key === '') {
+            return '';
         }
-    }
 
-    return pg_payment_box($key, $prepare, null, !empty($client['blik'])
-        ? _eo_hosted_blik_choice_html(isset($client['payment_method_types']) ? (array) $client['payment_method_types'] : array())
-        : '');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_saved.php');
+
+        $saves_card = pg_subscription_checkout_saves_card((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+
+        if (((int) $amount_cents <= 0) && !$saves_card) {
+            return '';
+        }
+
+        $order = db_item("SELECT * FROM orders WHERE id = '" . (int) ($_SESSION['ecommerce']['order_id'] ?? 0) . "'");
+        $order = is_array($order) ? $order : array();
+        // A card kept for renewals is asked for before it is typed (Stripe's
+        // setup_future_usage), as the payment will ask for it.
+        $order['recurring'] = pg_payment_order_recurring((int) ($order['id'] ?? 0));
+        // The checkout shows a payment's waiting page (BLIK): submit_order.php
+        // echoes the page the driver answers.
+        $order['page_step'] = true;
+        $prepare = pg_payment_call($key, 'prepare', array($order, max(0, (int) $amount_cents)));
+        $client = (isset($prepare['client']) && is_array($prepare['client'])) ? $prepare['client'] : array();
+
+        // The total can fall to 0 or rise from it on the page itself (a shipping
+        // method, a tax): the service's other form goes along, and per_hundred,
+        // 100.00 in the service's units, from which the page's script works out
+        // the amount (assets/js/payment_hosted.js).
+        if ($saves_card && ($client !== array())) {
+            $other = pg_payment_call($key, 'prepare', array($order, ((int) $amount_cents > 0) ? 0 : 10000));
+
+            if ($other['success'] && ((int) $amount_cents > 0)) {
+                $prepare['client'] += array('other' => $other['client'], 'per_hundred' => ((int) ($client['amount'] ?? 0)) * 10000 / (int) $amount_cents);
+            } elseif ($other['success']) {
+                $prepare['client']['other'] = $other['client'] + array('per_hundred' => (int) ($other['client']['amount'] ?? 0));
+            }
+        }
+
+        return pg_payment_box($key, $prepare, null, !empty($client['blik'])
+            ? _eo_hosted_blik_choice_html(isset($client['payment_method_types']) ? (array) $client['payment_method_types'] : array())
+            : '');
+    });
 }
 
 /**
@@ -4031,20 +4052,24 @@ function _eo_render_terms_section($lf)
 // outer div carries `eo_visible_if='can_cancel'` so the visibility walker
 // removes it from the tree when site policy / order state disallows cancel.
 // $needs_refund is pg_order_cancel_leaves_refund(): staff will have to give
-// the payment back, and the form says so.
-function _eo_render_cancel_order_form($order_id, $needs_refund)
+// the payment back, and the form says so. $cards_text is
+// pg_order_cancel_cards_text(): what it says of gift card and store credit
+// money, '' for nothing.
+function _eo_render_cancel_order_form($order_id, $needs_refund, $cards_text = '')
 {
     $base_path = defined('PATH') ? PATH : '/';
     $sw_dir    = defined('SOFTWARE_DIRECTORY') ? SOFTWARE_DIRECTORY : 'software';
     $action    = $base_path . $sw_dir . '/cancel_order.php';
     $send_to   = isset($_SERVER['REQUEST_URI']) ? (string)$_SERVER['REQUEST_URI'] : $base_path;
     $token_field = function_exists('get_token_field') ? get_token_field() : '';
-    $warning_html = $needs_refund
-        ? '<div class="alert alert-warning small mb-3" role="alert">'
-        .   '<i class="bi bi-exclamation-triangle me-1"></i>'
-        .   h(lang('Payment refunds are processed manually. Please contact us for refund status.'))
-        . '</div>'
-        : '';
+    $warning_html = '';
+    foreach (array($needs_refund ? lang('Payment refunds are processed manually. Please contact us for refund status.') : '', (string)$cards_text) as $warning) {
+        if ($warning === '') continue;
+        $warning_html .= '<div class="alert alert-warning small mb-3" role="alert">'
+            . '<i class="bi bi-exclamation-triangle me-1"></i>'
+            . h($warning)
+            . '</div>';
+    }
     // The form sits inside a card with a destructive accent border (Bootstrap
     // border-danger). On submit it confirms via inline JS (window.confirm)
     // before the POST goes through — visitor double-opt-in for a destructive
@@ -4185,7 +4210,7 @@ function _eo_default_terms_html()
     return '<h6 class="mb-3">' . h(lang('1. General Terms')) . '</h6>'
          . '<p class="small">' . h(lang('By confirming your order you agree that the amount is charged with the payment method you chose and that the products/services are supplied to you by us.')) . '</p>'
          . '<h6 class="mb-3 mt-4">' . h(lang('2. Cancellation and Refund')) . '</h6>'
-         . '<p class="small">' . h(lang('Digital products cannot be returned once downloaded. For physical products you have the right to withdraw within 14 days of delivery.')) . '</p>'
+         . '<p class="small">' . h(pg_return_terms_text()) . '</p>'
          . '<h6 class="mb-3 mt-4">' . h(lang('3. Delivery')) . '</h6>'
          . '<p class="small">' . h(lang('Delivery time depends on the carrier you choose and on your address. Your tracking number is emailed to you once the order is confirmed.')) . '</p>'
          . '<h6 class="mb-3 mt-4">' . h(lang('4. Protection of Personal Data')) . '</h6>'
@@ -4538,8 +4563,16 @@ function _eo_render_order_totals($sub, $disc, $tax, $ship, $gc_disc, $total, $su
             '<span class="pg-eo-shipping-formatted">' . ($ship > 0 ? $fmt($ship) : '—') . '</span>');
     }
     if ($gc_disc > 0 || !empty($live['gift_card'])) {
-        $html .= $row(lang('Gift card'), '<span class="pg-eo-gift-card-formatted">-' . $fmt($gc_disc) . '</span>', false,
-            ' class="pg-eo-gift-card-row"' . ($gc_disc > 0 ? '' : $hidden));
+        $kinds = $live['gift_kinds'] ?? array('credit' => 0, 'cards' => 1);
+        $parts = $live['gift_parts'] ?? array('credit' => 0, 'cards' => $gc_disc);
+        if ($kinds['credit'] > 0) {
+            $html .= $row(lang('Store credit'), '<span class="pg-eo-store-credit-formatted">-' . $fmt($parts['credit']) . '</span>', false,
+                ' class="pg-eo-store-credit-row"' . ($parts['credit'] > 0 ? '' : $hidden));
+        }
+        if ($kinds['cards'] > 0 || $kinds['credit'] === 0) {
+            $html .= $row(lang('Gift card'), '<span class="pg-eo-gift-card-formatted">-' . $fmt($parts['cards']) . '</span>', false,
+                ' class="' . ($kinds['credit'] > 0 ? 'pg-eo-plain-gift-card-row' : 'pg-eo-gift-card-row') . '"' . ($parts['cards'] > 0 ? '' : $hidden));
+        }
     }
     // Surcharge — only on a site that takes one. The script hides the row
     // while a payment method other than the card is picked.
@@ -4623,7 +4656,7 @@ function _eo_prefill_billing_fields($lf, $order_id, $ghost)
         $contact = pg_preview_as_sample_account()['contact'];
     } elseif ($viewer['signed_in'] && !$ghost && $viewer['contact_id'] > 0) {
         $contact = db_item(
-            "SELECT salutation, first_name, last_name, company,
+            "SELECT id, salutation, first_name, last_name, company,
                     business_address_1, business_address_2, business_city,
                     business_state, business_zip_code, business_country,
                     business_phone, business_fax, email_address,
@@ -4689,7 +4722,7 @@ function _eo_prefill_billing_fields($lf, $order_id, $ghost)
         if ($rs !== '') $lf->assign_field_value('referral_source', $rs);
     }
     _eo_prefill_offer_code($lf, $order);
-    _eo_prefill_billing_boxes($lf, $order);
+    _eo_prefill_billing_boxes($lf, $order, $contact);
     // Identity / tax number and tax office: kept on the contact, not on the
     // order, so a member finds them filled in the next time.
     foreach (array('tax_number', 'tax_office') as $f) {
@@ -4697,13 +4730,34 @@ function _eo_prefill_billing_fields($lf, $order_id, $ghost)
         if (!empty($contact[$f])) $lf->assign_field_value($f, (string)$contact[$f]);
     }
     // "Billing address is the same as the shipping address" starts ticked on
-    // an order that has no billing address yet: most people have one
-    // address. Only before the visitor's first submit — after it the box
+    // an order that has no billing address yet and goes to the shopper: most
+    // people have one address. Only before the visitor's first submit — after it the box
     // says what they left it at (an unticked box posts nothing, so
     // field_in_session() cannot tell "unticked" from "never shown").
     if ($lf->prefill()) {
-        $lf->assign_field_value('billing_same_as_shipping', empty($order['billing_address_1']) ? '1' : '');
+        $lf->assign_field_value('billing_same_as_shipping', _eo_same_as_shipping_start($order, array_column((array)db_items(
+            "SELECT ship_to_name FROM ship_tos WHERE order_id = '" . (int)$order_id . "'" . pg_ship_to_active_sql()), 'ship_to_name')));
     }
+}
+
+/**
+ * Whether "My billing address is the same as my shipping address" starts
+ * ticked. Not for a present: the one who receives it does not pay, and a
+ * ticked box writes their name and address on the buyer's order, contact and
+ * invoice. A shop with one recipient names none ('').
+ *
+ * @param array    $order      the orders row
+ * @param string[] $recipients ship_tos.ship_to_name of its recipients
+ * @return string '1' or ''
+ */
+function _eo_same_as_shipping_start(array $order, array $recipients)
+{
+    if (!empty($order['billing_address_1'])) return '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_own_recipient.php');
+    foreach ($recipients as $name) {
+        if (trim((string)$name) !== '' && !pg_own_recipient_is($name)) return '';
+    }
+    return '1';
 }
 
 // The offer code box always shows the code the order holds, whatever an
@@ -4719,18 +4773,20 @@ function _eo_prefill_offer_code($lf, $order)
 }
 
 // The tick boxes of the billing part: opt_in and tax_exempt from the order,
-// opt_in_sms ticked as the e-mail box of a new order is, update_contact
+// opt_in_sms ticked as the e-mail box of a new order is, both empty over a
+// refusal of the signed-in buyer (pg_marketing_box_value()), update_contact
 // ticked unless the visitor turned it off earlier in the session. Only
 // before the visitor's first submit, as the classic express order page
 // fills them: an unticked box posts nothing, so field_in_session() cannot
 // tell "unticked" from "never shown", and a refused submit would bring an
 // unticked SMS or e-mail consent back ticked.
-function _eo_prefill_billing_boxes($lf, $order)
+function _eo_prefill_billing_boxes($lf, $order, $contact = array())
 {
     if (!$lf || !$lf->prefill()) return;
     $order = is_array($order) ? $order : array();
-    $lf->assign_field_value('opt_in', !empty($order['opt_in']) ? '1' : '');
-    $lf->assign_field_value('opt_in_sms', '1');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_opt_in.php');
+    $lf->assign_field_value('opt_in', pg_marketing_box_value('email', $contact, !empty($order['opt_in']) ? '1' : ''));
+    $lf->assign_field_value('opt_in_sms', pg_marketing_box_value('sms', $contact, '1'));
     // Never ticked by a reverse charge VIES confirmed (pg_tax_exempt_box_start()).
     $lf->assign_field_value('tax_exempt', pg_tax_exempt_box_start($order));
     $session_pref = isset($_SESSION['software']['update_contact']) ? $_SESSION['software']['update_contact'] : null;
@@ -5053,15 +5109,17 @@ function _eo_render_shipping_section($recipients, $lf, $form_id, $widget_id, $in
         // The city row takes the country's words, İlçe for Turkey
         // (pg_address_labels_html()).
         $ship_country = ($get('country') !== '') ? $get('country') : _eo_default_country();
-        $row = function ($label, $field, $type = 'text', $required = false, $col = '6') use ($rid, $get, $ship_country) {
+        $row = function ($label, $field, $type = 'text', $required = false, $col = '6') use ($rid, $get, $ship_country, $lf) {
             $name = 'shipping_' . $rid . '_' . $field;
             $req = $required ? ' <span class="text-danger">*</span>' : '';
             $req_attr = $required ? ' required' : '';
             $lab = ($field === 'city') ? pg_address_labels_html($label, 'city', 'shipping_' . $rid . '_country', $ship_country)
                                        : array('text' => h($label), 'attrs' => '');
+            $marks = ($type === 'tel') ? pg_address_phone_box_marks($name, $lf) : array('', '', '');
             return '<div class="col-12 col-md-' . h($col) . ' mb-3">'
                  . '<label class="form-label small fw-semibold" for="' . h($name) . '"' . $lab['attrs'] . '>' . $lab['text'] . $req . '</label>'
-                 . '<input type="' . h($type) . '" class="form-control" id="' . h($name) . '" name="' . h($name) . '" value="' . h($get($field)) . '"' . $req_attr . '>'
+                 . '<input type="' . h($type) . '" class="form-control' . $marks[0] . '" id="' . h($name) . '" name="' . h($name) . '" value="' . h($get($field)) . '"' . $req_attr . $marks[1] . '>'
+                 . $marks[2]
                  . '</div>';
         };
 
@@ -5214,9 +5272,14 @@ function _eo_render_shipping_section($recipients, $lf, $form_id, $widget_id, $in
         // script had not filled the choice in. Empty until one is picked.
         $_eo_method_val = $get('shipping_method_id');
         if ((int)$_eo_method_val <= 0) $_eo_method_val = '';
-        // A liveform value from the last submit wins over the stored one.
-        $_eo_posted_method = $get('method');
-        if ((int)$_eo_posted_method > 0) $_eo_method_val = $_eo_posted_method;
+        // A liveform value from the last submit wins over the stored one. The
+        // page posts the method the visitor chose beside an empty choice too
+        // (method_wanted), so it comes back with the date that offers it.
+        foreach (array('method_wanted', 'method') as $_eo_posted_field) {
+            $_eo_posted_method = $get($_eo_posted_field);
+            if ((int)$_eo_posted_method > 0) $_eo_method_val = (string)(int)$_eo_posted_method;
+        }
+        $_eo_method_own = $_eo_method_val;
 
         // Without the script nothing fills the list below, and no method can
         // be picked. When the country is already known (an earlier submit,
@@ -5242,14 +5305,19 @@ function _eo_render_shipping_section($recipients, $lf, $form_id, $widget_id, $in
                 'country'         => $_eo_country,
                 'arrival_date_id' => $_eo_aid,
                 'arrival_date'    => ($_eo_aid !== '') ? _eo_custom_arrival_value($get('custom_arrival_date_' . $_eo_aid), $r, $_eo_aid) : '',
+                'chosen_method_id' => $_eo_method_own,
             ));
             if (is_array($_eo_resp) && ($_eo_resp['status'] ?? '') === 'success' && !empty($_eo_resp['shipping_methods'])) {
                 $_eo_methods = array_values($_eo_resp['shipping_methods']);
-                // The script's rule: the previous pick while it is still on
-                // offer, otherwise the cheapest (the list comes sorted by cost).
-                $_eo_pick = (string)$_eo_methods[0]['id'];
-                foreach ($_eo_methods as $_m) {
-                    if ((string)$_m['id'] === (string)$_eo_method_val) { $_eo_pick = (string)$_m['id']; break; }
+                // The visitor's own method, or the default while they have
+                // none; nothing when theirs is gone (pg_shipping_method_choice()).
+                $_eo_choice = $_eo_resp['choice'];
+                $_eo_pick = ($_eo_choice['chosen'] !== '') ? $_eo_choice['chosen'] : $_eo_choice['default'];
+                $_eo_method_val = $_eo_pick;
+                if ($_eo_choice['notice'] !== '') {
+                    $_eo_status_html = '<div class="alert alert-' . ($_eo_choice['state'] === 'gone' ? 'warning' : 'info') . ' small mb-0" role="alert">' . h($_eo_choice['notice']) . '</div>';
+                } else {
+                    $_eo_status_text = ($_eo_pick === '') ? lang('Please select a shipping method.') : '';
                 }
                 foreach ($_eo_methods as $_m) {
                     $_mid  = (string)$_m['id'];
@@ -5278,10 +5346,11 @@ function _eo_render_shipping_section($recipients, $lf, $form_id, $widget_id, $in
         }
         $out .= '<div class="pg-eo-shipping-methods mt-3" data-pg-eo-rid="' . $rid . '">'
               . '<label class="form-label small fw-semibold d-block">' . h(lang('Shipping Method')) . '</label>'
-              . '<div class="text-muted small pg-eo-methods-status"' . ($_eo_server_list !== '' ? ' style="display:none"' : '') . '>' . ($_eo_status_html !== '' ? $_eo_status_html : h($_eo_status_text)) . '</div>'
+              . '<div class="text-muted small pg-eo-methods-status"' . (($_eo_status_html === '' && $_eo_status_text === '') ? ' style="display:none"' : '') . '>' . ($_eo_status_html !== '' ? $_eo_status_html : h($_eo_status_text)) . '</div>'
               . '<div class="pg-eo-methods-list mt-2">' . $_eo_server_list . '</div>'
               . '<input type="hidden" name="shipping_' . $rid . '_method" value="' . h($_eo_method_val) . '" class="pg-eo-method-input"'
               .   ($_eo_server_list !== '' ? ' disabled' : '') . '>'
+              . '<input type="hidden" name="shipping_' . $rid . '_method_wanted" value="' . h($_eo_method_own) . '" class="pg-eo-method-wanted">'
               . '</div>';
 
         $out .= '</div>'; // /pg-eo-recipient
@@ -5304,7 +5373,8 @@ function _eo_render_shipping_section($recipients, $lf, $form_id, $widget_id, $in
 // rates need it: pg_order_charges_reachable()), the total shown ('total'),
 // what the applied gift cards pay ('gift_card_discount') and what they could
 // ('gift_card_credit', 'gift_card_cards', 'gift_card_lines':
-// pg_express_order_live_totals()).
+// pg_express_order_live_totals()), and the applied cards in the order they
+// pay ('gift_card_rows': pg_credit_applied_cards()).
 function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients, $base_path, $totals = array())
 {
     // Always emit at minimum the gift-card delivery-date converter — gift
@@ -5339,6 +5409,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     // server gave replaces the placeholder (or the line goes).
     $_eo_no_ship_tpl        = json_encode(_eo_no_shipping_notice_html('__PG_EO_DETAIL__'));
     $_eo_label_network_err  = json_encode((string)lang('The shipping methods cannot be read now. They will be asked for again when there is a connection.'));
+    $_eo_label_pick_method  = json_encode((string)lang('Please select a shipping method.'));
     $_eo_label_free         = json_encode((string)lang('Free'));
     $_eo_label_credit_wait  = json_encode((string)lang('There is no connection now. Your choice will be sent when the connection is back.'));
     $_eo_label_pick_date    = json_encode((string)lang('Please pick an arrival date.'));
@@ -5354,6 +5425,9 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     $_eo_gift_credit  = (int)($totals['gift_card_credit'] ?? 0);
     $_eo_gift_cards   = (int)($totals['gift_card_cards'] ?? 0);
     $_eo_gift_lines   = (int)($totals['gift_card_lines'] ?? 0);
+    $_eo_gift_rows    = json_encode(array_map(function ($card) {
+        return array(!empty($card['credit']) ? 1 : 0, (int)$card['amount']);
+    }, (array)($totals['gift_card_rows'] ?? array())));
     $_eo_other_lines  = (int)($totals['discount'] ?? 0) + (int)($totals['tax'] ?? 0);
     // The "amount charged" row is written in the base currency with its code.
     $_eo_base_symbol  = json_encode(pg_plain_text_currency_symbol(defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : ''), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
@@ -5386,13 +5460,14 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     var TOTAL_SHOWN  = {$_eo_total_shown};
     // What the applied gift cards pay of the drawn total, what they hold
     // (store credit apart) and the part of the total credit cannot pay.
-    var GIFT_DRAWN = {$_eo_gift_drawn}, GIFT_CREDIT = {$_eo_gift_credit}, GIFT_CARDS = {$_eo_gift_cards}, GIFT_LINES = {$_eo_gift_lines};
+    var GIFT_DRAWN = {$_eo_gift_drawn}, GIFT_CREDIT = {$_eo_gift_credit}, GIFT_CARDS = {$_eo_gift_cards}, GIFT_LINES = {$_eo_gift_lines}, GIFT_ROWS = {$_eo_gift_rows};
     var SURCHARGE_UNITS = {$_eo_surcharge_units};
     var MONEY_STEP = {$_eo_money_step};
     var AS_KEPT = {$_eo_as_kept};
     // The discount and the tax of the drawn total.
     var OTHER_LINES = {$_eo_other_lines};
-    // The recipients no shipping method serves at the address on the page.
+    // The recipients without a shipping method on the page: none serves the
+    // address, or the visitor has to choose one.
     var NO_METHODS = {};
     var form = document.getElementById(FORM_ID);
     if (!form) return;
@@ -5657,6 +5732,21 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         drawFigure('subtotal', visitorMoney(json.subtotal));
         drawFigure('discount', '-' + visitorMoney(json.discount));
         drawFigure('tax', json.tax_included || visitorMoney(json.tax));
+        // The tax by name, as pg_tax_lines_html() draws it.
+        (json.tax_lines || []).forEach(function (line, i, lines) {
+            document.querySelectorAll('.pg-eo-tax-formatted').forEach(function (el) {
+                var row = document.createElement('small');
+                row.className = 'pg-tax-line';
+                row.style.cssText = 'display: block; text-align: end; min-width: 9em; overflow-wrap: anywhere';
+                row.appendChild(document.createElement('bdi')).textContent = line.name;
+                if (lines.length > 1) {
+                    row.appendChild(document.createTextNode(' '));
+                    row.appendChild(document.createElement('bdi')).textContent = visitorMoney(line.amount);
+                    row.lastChild.style.whiteSpace = 'nowrap';
+                }
+                el.appendChild(row);
+            });
+        });
         if (json.tax_taken_out) {
             document.querySelectorAll('.pg-eo-tax-formatted').forEach(function (el) {
                 var note = document.createElement('small');
@@ -5686,6 +5776,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         if (hTws) hTws.value = (json.total_with_surcharge / 100).toFixed(2);
         // The renewals' amounts hold the tax too.
         if (json.card_saved) form.querySelectorAll('[data-pg-eo-card-saved]').forEach(function (el) { el.textContent = json.card_saved; });
+        if (json.renewals) form.querySelectorAll('[data-pg-renewal]').forEach(function (el) { el.innerHTML = json.renewals; });
         syncPayment();
         // A method picked on the page is not stored yet: it is counted
         // again on the new baselines.
@@ -5889,7 +5980,8 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
             arrival_date_id: arrivalId,
             // Convert ISO YYYY-MM-DD from the date input → server's
             // DATE_FORMAT-aware format. Server's validate_date rejects ISO.
-            arrival_date:    isoToServerDate(arrivalDate)
+            arrival_date:    isoToServerDate(arrivalDate),
+            chosen_method_id: wantedInput(rid).value
         };
 
         fetch(API_URL, {
@@ -5922,8 +6014,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
                     detail ? '<div class="mt-1">' + escapeHtml(detail) + '</div>' : '');
                 return;
             }
-            statusEl.style.display = 'none';
-            renderMethods(rid, json.shipping_methods);
+            renderMethods(rid, json.shipping_methods, json.choice);
         })
         .catch(function () {
             if (seq !== methodSeq[rid]) return;
@@ -5934,34 +6025,31 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
             if (!reached) debounceTimers[rid] = setTimeout(function () { askAgain(rid); }, 10000);
         });
     }
-    function renderMethods(rid, methods) {
+    // Holds the method the visitor chose, '' while the page's default is
+    // ticked; it stays when that method is not offered, so it comes back with
+    // the date or the address that offers it.
+    function wantedInput(rid) {
+        return form.querySelector('.pg-eo-shipping-methods[data-pg-eo-rid="' + rid + '"] .pg-eo-method-wanted') || { value: '' };
+    }
+    function renderMethods(rid, methods, choice) {
         var listEl = form.querySelector('.pg-eo-shipping-methods[data-pg-eo-rid="' + rid + '"] .pg-eo-methods-list');
         var hidEl  = form.querySelector('.pg-eo-shipping-methods[data-pg-eo-rid="' + rid + '"] .pg-eo-method-input');
-        if (!listEl || !hidEl) return;
-        delete NO_METHODS[rid];
-        var prevPick = hidEl.value;
-        // Which entry gets the default tick when there's nothing to restore:
-        // the cheapest, falling back to the first when costs tie or are
-        // missing. Leaving the group blank meant the visitor could reach
-        // "Siparişi Tamamla" with no shipping method chosen and get bounced
-        // by the server, and a stale hidden value that no longer matches any
-        // offered method produced exactly that state.
-        var defaultIdx = 0;
-        for (var di = 1; di < methods.length; di++) {
-            var c  = parseFloat(methods[di].cost);
-            var cb = parseFloat(methods[defaultIdx].cost);
-            if (!isNaN(c) && (isNaN(cb) || c < cb)) defaultIdx = di;
+        var statusEl = form.querySelector('.pg-eo-shipping-methods[data-pg-eo-rid="' + rid + '"] .pg-eo-methods-status');
+        if (!listEl || !hidEl || !statusEl) return;
+        // The server says which one is ticked (pg_shipping_method_choice()):
+        // the visitor's own, or the default while they have none; nothing when
+        // theirs is gone, and the page asks for another.
+        var pick = choice.chosen || choice.default;
+        if (choice.notice) {
+            statusEl.innerHTML = '<div class="alert alert-' + (choice.state === 'gone' ? 'warning' : 'info') + ' small mb-0" role="alert">' + escapeHtml(choice.notice) + '</div>';
+        } else {
+            statusEl.textContent = pick ? '' : {$_eo_label_pick_method};
         }
-        var prevStillOffered = false;
-        for (var pi = 0; pi < methods.length; pi++) {
-            if (prevPick === String(methods[pi].id)) { prevStillOffered = true; break; }
-        }
+        statusEl.style.display = (choice.notice || !pick) ? '' : 'none';
         var html = '';
-        methods.forEach(function (m, i) {
+        methods.forEach(function (m) {
             var id = 'pg_eo_ship_' + rid + '_' + m.id;
-            // Re-pick the visitor's previous choice when it's still on offer;
-            // otherwise tick the default worked out above.
-            var sel = prevStillOffered ? (prevPick === String(m.id)) : (i === defaultIdx);
+            var sel = (pick === String(m.id));
             var cost = (m.cost === 0) ? {$_eo_label_free} : (m.cost_info || (m.cost + ''));
             html += '<div class="form-check d-flex align-items-center justify-content-between border-bottom py-2">'
                  +   '<div>'
@@ -5978,14 +6066,14 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
                  + '</div>';
         });
         listEl.innerHTML = html;
-        // Sync the initial pick into the hidden input + sidebar cost.
-        var picked = listEl.querySelector('input.pg-eo-method-radio:checked');
-        if (picked) updateMethodSelection(rid, picked);
+        updateMethodSelection(rid, pick);
     }
-    function updateMethodSelection(rid, radio) {
+    // Puts the ticked method ('' for none) in the posted field and in the totals.
+    function updateMethodSelection(rid, id) {
         var hidEl = form.querySelector('.pg-eo-shipping-methods[data-pg-eo-rid="' + rid + '"] .pg-eo-method-input');
         if (!hidEl) return;
-        hidEl.value = radio.value;
+        hidEl.value = id;
+        if (id) delete NO_METHODS[rid]; else NO_METHODS[rid] = true;
         redrawShipping();
     }
     // Shows the shipping of the methods picked and moves the totals with it:
@@ -5993,8 +6081,8 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     // units. While the methods picked are the ones the page was drawn with,
     // the shipping is the one the order is charged: a minor unit lower where
     // the order's tax rates need it (pg_order_charges_reachable() on the
-    // server). With none picked it is the stored one, or none where no
-    // method serves the address.
+    // server). With none picked it is the stored one, or none where the page
+    // has no method for a recipient.
     // The line under the shipping that says it is without tax, as the server
     // worded it; it goes while nothing is charged.
     function drawUntaxedNote(show) {
@@ -6018,10 +6106,21 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         var shipCents = Math.round(total * 100);
         if (picked.length ? shipCents === SHIP_DRAWN : !Object.keys(NO_METHODS).length) shipCents = SHIP_CHARGED;
         if (RIDS.length) {
-            drawFigure('shipping', shipCents > 0 ? visitorMoney(shipCents) : (picked.length ? {$_eo_label_free} : '—'));
+            drawFigure('shipping', shipCents > 0 ? visitorMoney(shipCents) : (picked.length && !Object.keys(NO_METHODS).length ? {$_eo_label_free} : '—'));
         }
         drawUntaxedNote(SHIP_UNTAXED !== '' && shipCents > 0);
         recomputeSidebarTotal(shipCents);
+    }
+    // The store credit in what the applied cards pay, each paying in its turn
+    // (pg_credit_discount_split()).
+    function creditPart(gift) {
+        var left = gift, credit = 0, plain = false;
+        GIFT_ROWS.forEach(function (row) {
+            var take = Math.min(left, row[1]);
+            if (row[0]) credit += take; else plain = true;
+            left -= take;
+        });
+        return plain ? credit : gift;
     }
     function recomputeSidebarTotal(shipCents) {
         // A page that shows no total keeps the posted one as drawn, so
@@ -6051,8 +6150,13 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
                 cents += Math.round(base * SURCHARGE_UNITS / 100000 / MONEY_STEP) * MONEY_STEP;
             }
         }
-        drawFigure('gift-card', '-' + visitorMoney(gift));
+        // Store credit on a line of its own: the plain cards' line is the rest.
+        var ofCredit = document.querySelector('.pg-eo-store-credit-formatted') ? creditPart(gift) : 0;
+        drawFigure('store-credit', '-' + visitorMoney(ofCredit));
+        showRow('.pg-eo-store-credit-row', creditPart(gift) > 0);
+        drawFigure('gift-card', '-' + visitorMoney(gift - ofCredit));
         showRow('.pg-eo-gift-card-row', gift > 0);
+        showRow('.pg-eo-plain-gift-card-row', gift - creditPart(gift) > 0);
         // A classic layout's subtotal line, hidden while it repeats the total.
         showRow('.pg-eo-subtotal-row', OTHER_LINES + shipCents + gift > 0);
         drawFigure('total-base', visitorMoney(base));
@@ -6155,12 +6259,20 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
             inp.addEventListener('change', function () { fetchMethods(rid); });
         });
         // Method picker → update hidden input + sidebar
-        form.addEventListener('change', function (e) {
+        // A click on the method the page has ticked already is a choice too, and sends no change.
+        var pickMethod = function (e) {
             if (e.target && e.target.classList && e.target.classList.contains('pg-eo-method-radio')) {
                 var trid = e.target.getAttribute('data-pg-eo-rid');
-                if (String(trid) === String(rid)) updateMethodSelection(rid, e.target);
+                if (String(trid) !== String(rid)) return;
+                // Only the visitor's own tick is a choice; it answers what the page asked.
+                wantedInput(rid).value = e.target.value;
+                var asked = form.querySelector('.pg-eo-shipping-methods[data-pg-eo-rid="' + rid + '"] .pg-eo-methods-status');
+                if (asked) asked.style.display = 'none';
+                updateMethodSelection(rid, e.target.value);
             }
-        });
+        };
+        form.addEventListener('change', pickMethod);
+        form.addEventListener('click', pickMethod);
         // The page may already carry the list (worked out on the server for
         // visitors without the script): adopt it — the radios become the
         // picker and the hidden input posts the choice — instead of asking
@@ -6171,7 +6283,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         if (served.length) {
             served.forEach(function (r) { r.name = 'pg_eo_ship_picker_' + rid; });
             var servedPick = form.querySelector('.pg-eo-shipping-methods[data-pg-eo-rid="' + rid + '"] input.pg-eo-method-radio:checked');
-            if (servedPick) updateMethodSelection(rid, servedPick);
+            updateMethodSelection(rid, servedPick ? servedPick.value : '');
         // Initial fetch as soon as a country is set (covers the prefilled
         // case — visitor lands on the page with country=TR already chosen
         // from address_book / orders, so we surface methods immediately

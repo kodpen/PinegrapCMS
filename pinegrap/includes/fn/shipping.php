@@ -361,7 +361,7 @@ function pg_shipment_number_shapes()
  * Whether a tracking number looks wrong for its carrier.
  *
  * A warning only: the row is written either way and still counts as shipped
- * (_order_has_shipped() reads the number, never this). What is checked:
+ * (pg_order_parcels_left() reads the number, never this). What is checked:
  *
  *   every number   letters, digits, spaces and hyphens, 5 to 40 of them and
  *                  starting with a letter or digit - a pasted link, a note
@@ -2942,6 +2942,8 @@ function pg_shipment_timeline_steps($addresses)
  */
 function pg_shipment_address_progress($address)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_returned.php');
+
     $parcels = isset($address['parcels']) ? (array) $address['parcels'] : array();
     $lines = isset($address['lines']) ? (array) $address['lines'] : array();
     $left = array_filter($parcels, function ($parcel) { return $parcel['left'] ?? true; });

@@ -51,7 +51,7 @@ if ($shop['include']) {
 	$pdo->exec("INSERT INTO config_text VALUES ('ecommerce_prices_include_tax', '1')");
 }
 
-function pg_schema_has($table, $column = '') { return $table !== 'product_bundle_items'; }
+function pg_schema_has($table, $column = '') { return ($table !== 'product_bundle_items') && ($column !== 'product_title'); }
 function waf_table_has_column($table, $column) { return false; }
 function e($value) { return str_replace("'", "''", (string) $value); }
 function escape($value) { return e($value); }

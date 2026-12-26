@@ -302,6 +302,12 @@ function pg_products_import_picture_after($product_id, $picture, $user_id)
         return false;
     }
 
+    // The main picture before it may be one a view's option was bound to.
+    if ($picture['cell'] !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_view_pictures.php');
+        pg_product_view_pictures_keep($product_id);
+    }
+
     $slots = ($picture['url'] === '') ? array() : array_merge(
         array(array('url' => $picture['url'])),
         pg_product_picture_list((array) db_values("SELECT file_name FROM products_images_xref WHERE product = '" . (int) $product_id . "'")));
@@ -467,14 +473,16 @@ function pg_products_import_submit_form_write($product_id, $fields, $row)
 
 // The columns of a row whose cell is only what a spreadsheet left of the
 // product's stored number (pg_sheet_damaged_number()): a GTIN of 0012345678905
-// comes back as 12345678905 or 1,23457E+10. $positions are the number columns
+// comes back as 12345678905 or 1,23457E+10, and an MPN of 10-12 as the date
+// 10.Ara (pg_sheet_damaged_date()). $positions are the number columns
 // of the file by name, $stored the product's row.
 function pg_products_import_damaged_numbers($row, $positions, $stored)
 {
     $damaged = array();
 
     foreach ($positions as $column => $position) {
-        if (isset($row[$position], $stored[$column]) && pg_sheet_damaged_number($row[$position], $stored[$column])) {
+        if (isset($row[$position], $stored[$column])
+            && (pg_sheet_damaged_number($row[$position], $stored[$column]) || pg_sheet_damaged_date($row[$position], $stored[$column]))) {
             $damaged[] = $column;
         }
     }
@@ -498,6 +506,74 @@ function pg_products_import_shortened_numbers($row, $positions, $stored = array(
     }
 
     return $shortened;
+}
+
+// What to do about a file a spreadsheet broke.
+function pg_products_import_excel_advice()
+{
+    return lang('Export the products again as an Excel workbook (.xlsx) and make your change in that file.') . pg_products_import_excel_hint();
+}
+
+// Where the products are exported as a workbook, which the Products list does
+// not do: the end of each sentence that asks for one.
+function pg_products_import_excel_hint()
+{
+    return ' ' . lang('The Excel file is in Catalog Manager: open the Import / Export menu and choose Export Products (Excel).');
+}
+
+// Whether one of a row's price cells is a date: a spreadsheet took the price
+// for one (pg_sheet_date_cell()). $positions are the places of the price
+// columns, those of the markets too.
+function pg_products_import_price_is_date($row, $positions)
+{
+    foreach ($positions as $position) {
+        if (pg_sheet_date_cell($row[$position] ?? '')) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// The first row, by its number among the rows read (the headings are 1), that
+// is the rest of a product's text and no product, 0 for none. A spreadsheet
+// that opened the export with another separator ends the row at a line break
+// inside a description; once its first column is split at the commas, the
+// product's row stops there and the rest of the text stands where the names
+// do, closed by the quote that ended the cell. Imported, it cut the stored
+// description short and made a product of the rest.
+//
+// Told only in a file with the columns the export fills on every row: a row
+// that has none of them stops short. $names is the file's columns by position.
+// The handle is left where it was.
+function pg_products_import_broken_row($handle, $separator, $names)
+{
+    $filled = array_keys(array_intersect($names, array('minimum_quantity', 'recurring', 'gift_card', 'shippable')));
+
+    if (count($filled) < 4) {
+        return 0;
+    }
+
+    $start = ftell($handle);
+    $number = 1;
+    $short = false;
+    $broken = 0;
+
+    while ($row = pg_products_import_read_row($handle, $separator)) {
+        $number++;
+        $first = trim((string) $row[0]);
+
+        if ($short && (substr($first, -1) === '"') && (substr_count($first, '"') % 2 === 1)) {
+            $broken = $number;
+            break;
+        }
+
+        $short = (trim(implode('', array_intersect_key($row, array_flip($filled)))) === '');
+    }
+
+    fseek($handle, $start);
+
+    return $broken;
 }
 
 // The site's labels of the four custom product fields, by number.
@@ -670,6 +746,18 @@ function pg_products_import_units_answer($convert)
 
     $read = null;
 
+    // The first part of a long file may end inside a product's text, so what
+    // it says about rows kept in one cell is left to the import.
+    $told = function ($read) use ($whole) {
+        $error = $read['error'] ?? '';
+
+        if ($error === 'rows') {
+            return $whole ? pg_csv_open_message($error, $read, pg_products_import_excel_advice()) : '';
+        }
+
+        return ($whole || ($error !== '')) ? pg_csv_set_told($read) : '';
+    };
+
     foreach (pg_contact_import_headings($upload['tmp_name'], (string) $upload['name'], pg_csv_set_posted(), $read) as $sheet => $headings) {
         $sheets[(string) ($names[$sheet] ?? '')] = $headings;
     }
@@ -679,7 +767,7 @@ function pg_products_import_units_answer($convert)
         'html' => pg_products_import_units_html($sheets, $convert, pg_products_import_custom_labels(), pg_site_metric_units()),
         // Another part of a long file may be in another set than its first:
         // only a file read whole says what it was read as.
-        'set' => ($whole || (($read['error'] ?? '') !== '')) ? pg_csv_set_told($read) : ''));
+        'set' => $told($read)));
     exit();
 }
 

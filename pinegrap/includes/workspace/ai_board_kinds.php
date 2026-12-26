@@ -323,8 +323,9 @@ function ws_ai_bk_pairs($pairs, $word)
  */
 function ws_ai_bk_brief_text($brief)
 {
-    $lines = array(lang(array('string' => '{var:1} tasks in {var:2} columns, {var:3} labels, {var:4} comments.',
-        'vars' => array((int) ($brief['tasks'] ?? 0), (int) ($brief['columns'] ?? 0), (int) ($brief['labels'] ?? 0), (int) ($brief['comments'] ?? 0)))));
+    $lines = array(lang(array('string' => '{var:1} task{suffix:1} in {var:2} column{suffix:2}, {var:3} label{suffix:3}, {var:4} comment{suffix:4}.',
+        'vars' => array((int) ($brief['tasks'] ?? 0), (int) ($brief['columns'] ?? 0), (int) ($brief['labels'] ?? 0), (int) ($brief['comments'] ?? 0)),
+        'suffix' => array((((int) ($brief['tasks'] ?? 0)) === 1) ? '' : 's', (((int) ($brief['columns'] ?? 0)) === 1) ? '' : 's', (((int) ($brief['labels'] ?? 0)) === 1) ? '' : 's', (((int) ($brief['comments'] ?? 0)) === 1) ? '' : 's'))));
 
     if ((int) ($brief['fields'] ?? 0) > 0) {
         $lines[] = lang(array('string' => 'Custom fields brought in as task fields: {var:1}.', 'vars' => (int) $brief['fields']));
@@ -392,31 +393,9 @@ function ws_ai_bk_sees($viewer, $type, $row)
 }
 
 /**
- * Whether a decision may name a column or a field and list its values: the
- * people who read it read the board too. Else only that a change was made is
- * told (ws_change_decision_left_out()).
- *
- * @param array      $viewer  the person who applies the change
- * @param string     $type
- * @param array|null $record  the record, a new one's values
- * @param array|null $channel where the decision is posted
- * @return bool
- */
-function ws_ai_bk_named($viewer, $type, $record, $channel)
-{
-    $id = (int) ($record[((string) $type === 'board_statuses') ? 'id' : 'channel_id'] ?? 0);
-
-    if (($id > 0) && ($id === (int) ($channel['id'] ?? 0))) {
-        return true;
-    }
-
-    return ws_ai_pk_own_talk($channel, (int) $viewer['id']) || (($id > 0) && ((string) (ws_channel($id)['kind'] ?? '') === 'public'));
-}
-
-/**
  * The fields a decision of these kinds leaves out: an import's file, names
  * and people always, since the channel it makes may be private; a board's
- * all where its readers are not the board's (ws_ai_bk_named()). Pure but for
+ * all where its readers are not the board's (ws_change_readers_open()). Pure but for
  * lang().
  *
  * @param string $type
@@ -1093,10 +1072,7 @@ function ws_ai_bk_import_step($viewer, $stage, $progress)
  */
 function ws_ai_bk_import_continue($limit = 1)
 {
-    $directory = ws_note_import_temp_dir();
-    $waiting = ($directory === '') ? array() : (array) glob($directory . '/ws_board_import_*/change.txt');
-
-    foreach ($waiting as $mark) {
+    foreach (ws_ai_bk_import_waiting() as $mark) {
         $dir = dirname($mark);
 
         if (($limit <= 0) || !is_file($dir . '/write.json') || !ws_ai_bk_import_lock_ready()) {

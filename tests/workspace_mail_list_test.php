@@ -408,7 +408,7 @@ function test_workspace_mail_list_held_channels_send_no_query()
 
 	foreach (array(910001 => 'public', 910002 => 'private', 910003 => 'mailbox', 910004 => 'mailbox') as $id => $kind) {
 		$rows[$id] = array('id' => $id, 'name' => 'c' . $id, 'kind' => $kind);
-		$members[$generation . ':' . $id . ':77'] = ($id === 910003) ? array('channel_id' => $id, 'user_id' => 77) : null;
+		$members[$generation . ':' . $id . ':' . ws_person_key(77)] = ($id === 910003) ? array('channel_id' => $id, 'user_id' => 77) : null;
 	}
 
 	$before = pg_db_stats()['count'];

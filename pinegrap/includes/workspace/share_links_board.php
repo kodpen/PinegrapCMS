@@ -300,7 +300,7 @@ function ws_share_link_board_html($site, $name, $columns, $until_at)
         }
 
         if ($column['count'] > count($column['cards'])) {
-            $html .= '<div class="pg-sb-part">' . h(lang(array('string' => '{var:1} of {var:2} tasks', 'vars' => array(count($column['cards']), (int) $column['count'])))) . '</div>';
+            $html .= '<div class="pg-sb-part">' . h(lang(array('string' => '{var:1} of {var:2} task{suffix:2}', 'vars' => array(count($column['cards']), (int) $column['count']), 'suffix' => array('', ((int) $column['count'] === 1) ? '' : 's')))) . '</div>';
         }
 
         $html .= '</div></section>';
@@ -344,7 +344,7 @@ function ws_share_link_board_card_html($card)
 
     if (is_array($card['steps'])) {
         $steps = $card['steps'];
-        $meta .= '<span class="pg-sb-steps" title="' . h(lang(array('string' => '{var:1} of {var:2} steps', 'vars' => array($steps['done'], $steps['total'])))) . '">'
+        $meta .= '<span class="pg-sb-steps" title="' . h(lang(array('string' => '{var:1} of {var:2} step{suffix:2}', 'vars' => array($steps['done'], $steps['total']), 'suffix' => array('', ((int) $steps['total'] === 1) ? '' : 's')))) . '">'
             . '<span class="pg-sb-bar"><span style="width:' . (int) $steps['percent'] . '%"></span></span>'
             . (int) $steps['done'] . '/' . (int) $steps['total'] . '</span>';
     }

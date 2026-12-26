@@ -42,6 +42,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ini_set.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_language.php');
 
 // ─── Disabled functions ──────────────────────────────────────────────────────
 //
@@ -840,6 +841,34 @@ function install_pass_spent() {
 
 }
 
+// True once a data walk that began at $since (install_pass_seconds() then) may end its
+// pass: the budget is spent, and the walk had ten seconds of its own. Steps before it may
+// have read past the budget already; without a share of its own the walk would then do one
+// record a pass.
+function install_slice_spent($since) {
+
+	return (install_pass_seconds() >= install_pause_budget())
+		&& ((install_pass_seconds() - $since) >= 10);
+
+}
+
+// Where a data step got to, in a config_text row: '' before it began. The place goes into
+// a backup and comes back with it, so a restored database never skips a record, as a place
+// in a file would. config_text is there from 11.0.48 on.
+function install_place($name) {
+
+	return install_table_exists('config_text') ? (string) db_value("SELECT value FROM config_text WHERE name = '" . e($name) . "'") : '';
+
+}
+
+// Keeps it, before the step pauses and when it is done. A write that fails stops the
+// version (install_query_failed()): a step that pauses with no place kept never ends.
+function install_place_keep($name, $value) {
+
+	db("INSERT INTO config_text (name, value) VALUES ('" . e($name) . "', '" . e($value) . "') ON DUPLICATE KEY UPDATE value = VALUES(value)");
+
+}
+
 // Ends this pass of the version: the note says where it got to, and the loop runs the
 // same version again, in a new request when the screen drives the upgrade one version at
 // a time. Never returns.
@@ -1116,7 +1145,7 @@ function install_lock_message() {
 
 	if (is_array($marker) && !empty($marker['started'])) {
 
-		$since = date('H:i:s', (int) $marker['started']);
+		$since = pg_install_short_time_text((int) $marker['started']);
 
 	}
 
@@ -1735,17 +1764,7 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 
 			if ($has_function) {
 
-				if (function_exists('get_install_schema_note')) {
-
-					$detail = get_install_schema_note($number);
-
-				}
-
-				if ($detail == '') {
-
-					$detail = lang('the database is updated');
-
-				}
+				$detail = pg_install_schema_note($number);
 
 				$counts = $install_runner['executed'] + $install_runner['skipped'];
 
@@ -1958,7 +1977,19 @@ function install_heavy_tables() {
 		// visitors.ip_match and its index (11.0.375), and
 		// erp_stock_moves.stock_changed (11.0.376), one row per stock move,
 		// copy their tables where the server cannot add them in place.
-		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book', 'visitors', 'erp_stock_moves'),
+		// On a site installed or restored before the installer kept the
+		// columns' own character sets, the tables of pg_exact_columns() are
+		// copied once (11.0.392); those that grow with visits, searches,
+		// orders and messages are listed. iyzipay_3ds_state, a row per
+		// payment, is copied where its created_at takes NULL.
+		// erp_invoice_items.unit_price_fine and on_behalf (11.0.397, 11.0.399)
+		// and erp_expenses.on_behalf copy their tables there too, and so does
+		// the new unique key of erp_settlements (11.0.395) and
+		// order_item_components.unit_price (11.0.413), one row a part of a set.
+		// The indexes of 11.0.416 are built over the page views per hour, the
+		// campaign recipients and the Workspace messages; writes go on where
+		// the server builds an index in place, else the table is copied.
+		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book', 'visitors', 'erp_stock_moves', 'seo_search_daily', 'page_click_daily', 'lead_browsers', 'erp_order_profit', 'ws_reactions', 'iyzipay_3ds_state', 'visitor_content_hourly', 'email_recipients', 'ws_messages', 'erp_invoice_items', 'erp_expenses', 'erp_settlements', 'order_item_components'),
 	);
 
 }
@@ -2007,7 +2038,8 @@ function install_count_label($count) {
 }
 
 // Whether the user the site connects with may change the schema. SHOW GRANTS answers for
-// the current user; ALL PRIVILEGES on everything or on this database is the usual case.
+// the current user; ALL PRIVILEGES on everything or on this database is the usual case,
+// on a name pattern (`shop\_%`) what phpMyAdmin gives (includes/fn/install_grants.php).
 // Returns array('state' => ok|warning|unknown, 'missing' => array()).
 function install_check_grants() {
 
@@ -2029,97 +2061,32 @@ function install_check_grants() {
 
 	}
 
-	$required = array('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'DROP', 'ALTER', 'INDEX');
+	// How the server compares the database name of a grant.
+	$settings = array('lower_case_table_names' => '0', 'partial_revokes' => 'OFF');
 
-	$found = array();
+	try {
 
-	$through_role = false;
+		foreach (db_items("SHOW VARIABLES WHERE Variable_name IN ('lower_case_table_names', 'partial_revokes')") as $setting) {
 
-	$database = defined('DB_DATABASE') ? DB_DATABASE : '';
-
-	foreach ($rows as $row) {
-
-		$row = (string) $row;
-
-		// GRANT `role`@`%` TO `user`@`host`: the privileges live in the role
-		if (preg_match('/^GRANT\s+`[^`]*`@`[^`]*`(\s*,\s*`[^`]*`@`[^`]*`)*\s+TO\s/i', $row)) {
-
-			$through_role = true;
-
-			continue;
+			$settings[strtolower($setting['Variable_name'])] = (string) $setting['Value'];
 
 		}
 
-		if (!preg_match('/^GRANT\s+(.+?)\s+ON\s+(.+?)\s+TO\s/i', $row, $match)) {
+	} catch (Throwable $e) {
 
-			continue;
-
-		}
-
-		$privileges = strtoupper($match[1]);
-
-		$scope = trim($match[2]);
-
-		// the scope is *.*, `db`.* or `db`.`table`; underscores in the name come back escaped
-		$scope_database = '';
-
-		if ($scope == '*.*') {
-
-			$scope_database = '*';
-
-		} elseif (preg_match('/^`?([^`]+)`?\.\*$/', $scope, $scope_match)) {
-
-			$scope_database = str_replace('\\', '', $scope_match[1]);
-
-		}
-
-		if (($scope_database != '*') && (strcasecmp($scope_database, $database) != 0)) {
-
-			continue;
-
-		}
-
-		if (strpos($privileges, 'ALL PRIVILEGES') !== false) {
-
-			return array('state' => 'ok', 'missing' => array());
-
-		}
-
-		foreach (preg_split('/\s*,\s*/', $privileges) as $privilege) {
-
-			$privilege = trim(preg_replace('/\s*\(.*$/', '', $privilege));
-
-			$found[$privilege] = true;
-
-		}
+		// a server that does not tell is read as one with its defaults
 
 	}
 
-	$missing = array();
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_grants.php');
 
-	foreach ($required as $privilege) {
-
-		if (!isset($found[$privilege])) {
-
-			$missing[] = $privilege;
-
-		}
-
-	}
-
-	if (count($missing) == 0) {
-
-		return array('state' => 'ok', 'missing' => array());
-
-	}
-
-	if ($through_role) {
-
-		return array('state' => 'unknown', 'missing' => $missing);
-
-	}
-
-	return array('state' => 'warning', 'missing' => $missing);
+	return pg_install_grants_state(
+		$rows,
+		defined('DB_DATABASE') ? DB_DATABASE : '',
+		array('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'DROP', 'ALTER', 'INDEX'),
+		((int) $settings['lower_case_table_names'] !== 0),
+		(strtoupper($settings['partial_revokes']) === 'ON')
+	);
 
 }
 
@@ -2528,7 +2495,13 @@ function install_backup_database($database_version) {
 
 	if ((!is_dir($path)) && (!@mkdir($path, 0755, true))) {
 
-		$result['error'] = lang(array('string' => 'The folder {var:1} could not be created under data/backups.', 'vars' => $folder));
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+
+		pg_backup_full_disk_look(dirname($path));
+
+		$full = pg_backup_full_disk_text(pg_backup_needed_bytes(null, false), lang('The backup was not made and nothing half-made was kept.'));
+
+		$result['error'] = ($full !== '') ? $full : lang(array('string' => 'The folder {var:1} could not be created under data/backups.', 'vars' => $folder));
 
 		return $result;
 
@@ -2551,13 +2524,17 @@ function install_backup_database($database_version) {
 
 	} catch (\Throwable $e) {
 
-		$result['error'] = $e->getMessage();
-
 		@unlink($path . '/sql.sql');
 
 		@unlink($path . '/.htaccess');
 
 		@rmdir($path);
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+
+		$full = pg_backup_full_disk_text(pg_backup_needed_bytes(null, false), lang('The backup was not made and nothing half-made was kept.'));
+
+		$result['error'] = ($full !== '') ? $full : $e->getMessage();
 
 		return $result;
 

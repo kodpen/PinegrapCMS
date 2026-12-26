@@ -148,10 +148,10 @@ function ws_status_facts($viewer, $channel)
 
     $decisions = array();
 
-    foreach ((array) db_items("SELECT id, body FROM ws_messages
+    foreach (ws_rows_as_read($viewer, (array) db_items("SELECT id, body FROM ws_messages
         WHERE channel_id = '" . $channel_id . "' AND kind = 'decision' AND deleted_at = 0
             AND GREATEST(marked_at, created_at) >= '" . $week_ago . "'
-        ORDER BY id DESC LIMIT 5") as $row) {
+        ORDER BY id DESC LIMIT 5")) as $row) {
         $lines = preg_split('/\r?\n/', trim((string) $row['body']));
         $line = ws_plain_excerpt($viewer, (string) $lines[0], 160);
 
@@ -201,14 +201,14 @@ function ws_status_facts($viewer, $channel)
 function ws_status_draft($facts)
 {
     $counts = $facts['counts'];
-    $lines = array(lang(array('string' => 'This week {var:1} tasks were finished; {var:2} are open, {var:3} of them overdue.', 'vars' => array($counts['done'], $counts['open'], $counts['overdue']))));
+    $lines = array(lang(array('string' => 'This week: {var:1} task{suffix:1} finished, {var:2} open, {var:3} of them overdue.', 'vars' => array($counts['done'], $counts['open'], $counts['overdue']), 'suffix' => ((int) $counts['done'] === 1) ? '' : 's')));
 
     foreach ($facts['overdue'] as $task) {
         $lines[] = '- ' . lang(array('string' => 'Overdue: {var:1} (due {var:2})', 'vars' => array($task['title'], $task['due'])));
     }
 
     foreach ($facts['stale'] as $task) {
-        $lines[] = '- ' . lang(array('string' => 'Untouched for {var:1} days: {var:2}', 'vars' => array($task['days'], $task['title'])));
+        $lines[] = '- ' . lang(array('string' => 'Untouched for {var:1} day{suffix:1}: {var:2}', 'vars' => array($task['days'], $task['title']), 'suffix' => ((int) $task['days'] === 1) ? '' : 's'));
     }
 
     foreach ($facts['decisions'] as $decision) {
@@ -216,7 +216,7 @@ function ws_status_draft($facts)
     }
 
     if ($counts['approvals'] > 0) {
-        $lines[] = '- ' . lang(array('string' => '{var:1} approval requests are waiting for an answer.', 'vars' => $counts['approvals']));
+        $lines[] = '- ' . (((int) $counts['approvals'] === 1) ? lang('1 approval request is waiting for an answer.') : lang(array('string' => '{var:1} approval requests are waiting for an answer.', 'vars' => $counts['approvals'])));
     }
 
     return implode("\n", $lines);
@@ -513,11 +513,12 @@ function ws_checkin_start_check($viewer, $channel, $question, $options = array()
  * @param string $question
  * @param int    $app_id        the application it is asked as, 0 for the person
  * @param int    $via_client_id the OAuth client a person's question is asked through
+ * @param bool   $unattended    a flow or a scheduled action asks it (ws_message_send())
  * @return array ok, error, message_id, checkin_id
  */
-function ws_checkin_start($viewer, $channel, $question, $app_id = 0, $via_client_id = 0)
+function ws_checkin_start($viewer, $channel, $question, $app_id = 0, $via_client_id = 0, $unattended = false)
 {
-    $options = array('app_id' => (int) $app_id, 'via_client_id' => (int) $via_client_id);
+    $options = array('app_id' => (int) $app_id, 'via_client_id' => (int) $via_client_id, 'unattended' => (bool) $unattended);
     $checked = ws_checkin_start_check($viewer, $channel, $question, $options);
 
     if (!$checked['ok']) {
@@ -972,15 +973,15 @@ function ws_status_js_strings()
         'st_ai_busy'       => lang('Pinegrap AI is writing…'),
         'st_send'          => lang('Post the update'),
         'st_facts'         => lang('This channel now'),
-        'st_open'          => ws_js_template('{var:1} open tasks', 1),
+        'st_open'          => ws_js_template('{var:1} open task{suffix:1}', 1),
         'st_overdue'       => ws_js_template('{var:1} overdue', 1),
         'st_done'          => ws_js_template('{var:1} finished this week', 1),
         'st_stale'         => ws_js_template('{var:1} untouched for {var:2}+ days', 2),
-        'st_decisions'     => ws_js_template('{var:1} decisions this week', 1),
-        'st_approvals'     => ws_js_template('{var:1} approvals waiting', 1),
+        'st_decisions'     => ws_js_template('{var:1} decision{suffix:1} this week', 1),
+        'st_approvals'     => ws_js_template('{var:1} approval{suffix:1} waiting', 1),
         'st_last'          => ws_js_template('Last message {var:1}', 1),
         'st_stale_list'    => ws_js_template('Untouched for {var:1}+ days', 1),
-        'st_days'          => ws_js_template('{var:1} days', 1),
+        'st_days'          => ws_js_template('{var:1} day{suffix:1}', 1),
         'st_pill_title'    => lang('The latest status update; click to read it'),
         'st_on_track'      => lang('On track'),
         'st_at_risk'       => lang('At risk'),

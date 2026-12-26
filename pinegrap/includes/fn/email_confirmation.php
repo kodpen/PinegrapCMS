@@ -700,11 +700,44 @@ function pg_sign_up_refuse(array $row, $token)
 }
 
 /**
- * Records the answers that stood on the link's page at the button. A yes left
- * standing waits for confirmation from the day it was entered and is given on
- * the day of the link; a no left standing counts from its own day. An answer
- * changed there is of the link's day and has the page as its source. The
- * first request's address and browser are not kept.
+ * Writes the answers that stood on the link's page at the button. The link
+ * proved the address: its owner's answer goes to every contact of the address
+ * (pg_email_contacts_where()), over an earlier refusal too, a yes lifts a
+ * block a bounce or a complaint left on it, and nothing waits for a later
+ * proof.
+ *
+ * @param object $form
+ * @param array  $opts   pg_member_register_write()'s
+ * @param string $opt_in '1' or '0', the e-mail answer
+ * @param array  $person pg_consent_log_answers()'s
+ * @return void
+ */
+function pg_sign_up_answers($form, array $opts, $opt_in, array $person)
+{
+    $answers = pg_member_consent_answers($form, $opts, $opt_in, $person['contact_id']);
+
+    if (isset($answers['email:marketing'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_preference_lists.php');
+        pg_email_opt_in_write(pg_email_contacts_where($person['contact_id'], $person['email'], true), $answers['email:marketing']);
+    }
+
+    if (!empty($opts['kvkk_consent'])) {
+        $answers['contract:kvkk'] = true;
+    }
+
+    pg_sign_up_consents($person, $answers, $opts['answered_before'], $opts['answered_at']);
+
+    if (!empty($answers['email:marketing'])) {
+        pg_mail_bounce_clear($person['email']);
+    }
+}
+
+/**
+ * Records those answers. A yes left standing waits for confirmation from the
+ * day it was entered and is given on the day of the link; a no left standing
+ * counts from its own day. An answer changed there, and a no that stands
+ * against a yes given since, is of the link's day and has the page as its
+ * source. The first request's address and browser are not kept.
  *
  * @param array $person      pg_consent_log_answers()'s
  * @param array $answers     "channel:purpose" => bool, at the button
@@ -714,24 +747,26 @@ function pg_sign_up_refuse(array $row, $token)
  */
 function pg_sign_up_consents(array $person, array $answers, array $before, $answered_at)
 {
-    $then = array('created_at' => (int) $answered_at, 'ip' => '', 'user_agent' => '');
+    // The account was not there yet, so no row of that day names it: a no of
+    // an account waits for the proof (pg_email_answers_kept()), which this
+    // one had.
+    $then = array('created_at' => (int) $answered_at, 'ip' => '', 'user_agent' => '', 'user_id' => 0);
+    $origin = function ($source) {
+        return pg_consent_answer_origin($source, $_SESSION['software'] ?? null);
+    };
+    $current = pg_consent_log_current(pg_consent_log_rows($person));
 
-    foreach (pg_consent_log_changes(pg_consent_log_current(pg_consent_log_rows($person)), $answers) as $change) {
+    foreach (pg_consent_log_changes($current, $answers) as $change) {
+        $key = $change['channel'] . ':' . $change['purpose'];
         $yes = ($change['status'] === 'granted');
 
-        if ($yes !== !empty($before[$change['channel'] . ':' . $change['purpose']])) {
-            pg_consent_log_record($change + array('source' => 'signup_link') + $person);
+        if (($yes !== !empty($before[$key])) || (!$yes && ((int) ($current[$key]['created_at'] ?? 0) > (int) $answered_at))) {
+            pg_consent_log_record($change + $origin('signup_link') + $person);
         } elseif ($yes) {
             pg_consent_log_record(array('status' => 'pending', 'announce' => false, 'source' => 'signup') + $change + $then + $person);
-            pg_consent_log_record($change + array('source' => 'signup') + $person);
+            pg_consent_log_record($change + $origin('signup') + $person);
         } else {
             pg_consent_log_record($change + array('source' => 'signup') + $then + $person);
-        }
-
-        // The person proved the address with the link: their yes lifts a
-        // block a bounce or a complaint left on it.
-        if (pg_consent_log_resubscribes($change)) {
-            pg_mail_bounce_clear($person['email']);
         }
     }
 }

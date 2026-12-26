@@ -32,6 +32,7 @@ class db
 
 require_once(dirname(dirname(__DIR__)) . '/pinegrap/functions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 require_once(__DIR__ . '/source_reader.php');
 
 // Loaded with the firewall on a site; asked for by name.
@@ -98,7 +99,7 @@ foreach (PgTestEveryKind\ws_change_types() as $kind => $entry) {
 		}
 	}
 
-	$out[$kind] = array('tag' => (string) $entry['tag'], 'fields' => $fields) + array_intersect_key($entry, array('scope' => 1));
+	$out[$kind] = array('tag' => (string) $entry['tag'], 'fields' => $fields) + array_intersect_key($entry, array('scope' => 1, 'actions' => 1));
 }
 
 echo json_encode($out);

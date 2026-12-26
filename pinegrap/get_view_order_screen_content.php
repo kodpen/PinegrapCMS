@@ -19,6 +19,7 @@
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_past.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
@@ -181,7 +182,7 @@ function get_view_order_screen_body($properties)
     $billing_country = pg_geo_country_label_site($billing_country_code);
     $billing_phone_number = $row['billing_phone_number'];
     $billing_fax_number = $row['billing_fax_number'];
-    $billing_email_address = $row['billing_email_address'];
+    $billing_email_address = pg_privacy_shown_address($row['billing_email_address'], 'words');
     $custom_field_1 = $row['custom_field_1'];
     $custom_field_2 = $row['custom_field_2'];
     $po_number = $row['po_number'];
@@ -269,6 +270,14 @@ function get_view_order_screen_body($properties)
         $output_returns = pg_return_classic_block($order_id, REQUEST_URL, $return_sent);
     }
 
+    // The proofs of the order's lines, for the same reader as its returns.
+    $output_proofs = '';
+
+    if (pg_return_classic_visible(defined('USER_ID') ? USER_ID : 0, $order_user_id, !empty($render_context['email']))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs_buyer.php');
+        $output_proofs = pg_order_proofs_classic_block(pg_order_proof_buyer_rows($order_id, !pg_shop_off()));
+    }
+
     // prepare shipped quantity variables
     $shipped_quantities_exist = FALSE;
     $output_shipped_quantity_heading_cell = '';
@@ -345,6 +354,9 @@ function get_view_order_screen_body($properties)
 
             // What each address's shipping method says about its parcels' carrier.
             $shipment_methods = ($status != 'incomplete') ? pg_shipment_methods($ship_tos) : array();
+
+            // The product form answers, asked once for all lines.
+            $forms_answered = pg_product_form_order_answered($order_id);
             
             // loop through all ship tos
             foreach ($ship_tos as $ship_to_id) {
@@ -431,7 +443,7 @@ function get_view_order_screen_body($properties)
                         order_items.show_shipped_quantity,
                         order_items.shipped_quantity,
                         order_items.recurrence_number,
-                        products.short_description,
+                        " . pg_order_line_title_sql() . " AS short_description,
                         products.full_description,
                         products.price as product_price,
                         " . pg_order_line_recurring_sql('order_items') . " AS recurring,
@@ -688,7 +700,7 @@ function get_view_order_screen_body($properties)
                     $output_forms = '';
                     
                     // What the buyer answered, whatever became of the product's form since.
-                    $number_of_forms = pg_product_form_order_pieces($order_item_id, $form_quantity_type, $quantity);
+                    $number_of_forms = pg_product_form_order_pieces($order_item_id, $form_quantity_type, $quantity, $forms_answered);
 
                     if ($number_of_forms > 0) {
                         // create loop in order to output all forms
@@ -1147,11 +1159,19 @@ function get_view_order_screen_body($properties)
             
             $grand_total += $include_tax ? 0 : $grand_tax;
 
-            $output_grand_tax =
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+            $money = function ($cents) use ($include_tax) {
+                return pg_order_tax_words_html($include_tax, $cents, prepare_price_for_output($cents, false, '', 'html'));
+            };
+            $output_grand_tax = '';
+
+            foreach (pg_tax_rows(pg_order_tax_lines($order_id, (int) round($grand_tax * 100), ($status === 'incomplete') ? (int) round($order_discount * 100) : null), lang('Tax'), pg_order_tax_words_html($include_tax, (int) round($grand_tax * 100), prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'html')) . (($status === 'incomplete') ? pg_cart_tax_taken_out_html($order_id) : ''), $money) as $tax_row) {
+                $output_grand_tax .=
                     '<tr class="order_totals data">
-                        <td class="mobile_left" colspan="' . (4 + $number_of_shipped_quantity_columns) . '" style="text-align: right">' . h(lang('Tax')) . ':</td>
-                        <td class="mobile_right" style="text-align: right">' . pg_order_tax_words_html($include_tax, (int) round($grand_tax * 100), prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'html')) . (($status === 'incomplete') ? pg_cart_tax_taken_out_html($order_id) : '') . '</td>
+                        <td class="mobile_left" colspan="' . (4 + $number_of_shipped_quantity_columns) . '" style="text-align: right">' . $tax_row['label_html'] . ':</td>
+                        <td class="mobile_right" style="text-align: right">' . $tax_row['amount'] . '</td>
                     </tr>';
+            }
         }
 
         // if there was at least one shipping recipient for this order, output grand shipping total
@@ -1173,6 +1193,7 @@ function get_view_order_screen_body($properties)
             // get applied gift cards in order to output them
             $query =
                 "SELECT
+                    id,
                     code,
                     new_balance,
                     givex
@@ -1188,13 +1209,6 @@ function get_view_order_screen_body($properties)
                 $applied_gift_cards[] = $row;
             }
             
-            $output_gift_card_label = h(lang('Gift Card'));
-            
-            // if there is more than 1 applied gift card, then name them in the plural
-            if (count($applied_gift_cards) > 1) {
-                $output_gift_card_label = h(lang('Gift Cards'));
-            }
-            
             // update the grand total
             $grand_total = $grand_total - $gift_card_discount;
             
@@ -1205,11 +1219,15 @@ function get_view_order_screen_body($properties)
                 $grand_total = 0;
             }
             
-            $output_gift_card_discount =
-                '<tr class="gift_card_discount">
-                    <td class="mobile_left" colspan="' . (4 + $number_of_shipped_quantity_columns) . '" style="text-align: right">' . $output_gift_card_label . ':</td>
-                    <td class="mobile_right" style="text-align: right; white-space: nowrap">-' . prepare_price_for_output($gift_card_discount * 100, FALSE, $discounted_price = '', 'html') . '</td>
-                </tr>';
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+
+            foreach (pg_credit_order_totals_lines($order_id, $gift_card_discount * 100) as $totals_line) {
+                $output_gift_card_discount .=
+                    '<tr class="gift_card_discount">
+                        <td class="mobile_left" colspan="' . (4 + $number_of_shipped_quantity_columns) . '" style="text-align: right">' . h($totals_line['label']) . ':</td>
+                        <td class="mobile_right" style="text-align: right; white-space: nowrap">-' . prepare_price_for_output($totals_line['amount'], FALSE, $discounted_price = '', 'html') . '</td>
+                    </tr>';
+            }
         }
 
         $output_surcharge = '';
@@ -1469,17 +1487,16 @@ function get_view_order_screen_body($properties)
         if (($gift_card_discount > 0)  && (count($applied_gift_cards) > 0)) {
             $output_applied_gift_cards =
                 '<div class="applied_gift_cards" style="margin-bottom: 1em">
-                    <div class="heading">' . h(lang('Applied Gift Cards')) . '</div>
+                    <div class="heading">' . h(pg_credit_applied_heading(pg_credit_applied_cards($order_id))) . '</div>
                     <div class="data">
                     <ul style="margin-top: 0em">';
             
+            // A customer's store credit is named as such, not by a code they never saw.
+            $store_credit_ids = pg_credit_applied_ids($order_id);
+
             // loop through applied gift cards in order to prepare to output them
             foreach ($applied_gift_cards as $applied_gift_card) {
-                if ($applied_gift_card['givex'] == 0) {
-                    $protected_gift_card_code = protect_gift_card_code($applied_gift_card['code']);
-                } else {
-                    $protected_gift_card_code = protect_givex_gift_card_code($applied_gift_card['code']);
-                }
+                $protected_gift_card_code = pg_credit_applied_name($applied_gift_card, $store_credit_ids);
                 
                 $output_applied_gift_cards .= '<li>' . h($protected_gift_card_code) . ' (' . h(lang('Remaining Balance')) . ': ' . pg_base_move_past_card_text($order_id, $applied_gift_card['new_balance']) . ')</li>';
             }
@@ -1582,7 +1599,7 @@ function get_view_order_screen_body($properties)
 
         return
             '<div class="software_order_view">
-                '  . $output_order_state . $output_return_messages . $output . $output_returns . '
+                '  . $output_order_state . $output_return_messages . $output . $output_proofs . $output_returns . '
             </div>
             <div>' . $output_primary_button . '<a href="' . h(pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY)) . '" class="software_button_secondary back_button">' . h(lang('Back')) . '</a>' . $output_delete_button . '</div>';
 
@@ -1727,6 +1744,9 @@ function get_view_order_screen_body($properties)
         // was deleted.
         $line_pictures = pg_shop_order_pictures($order_id);
 
+        // The product form answers, asked once for all lines.
+        $forms_answered = pg_product_form_order_answered($order_id);
+
         foreach ($recipients as $key => $recipient) {
 
             $recipient['shipping'] = false;
@@ -1819,7 +1839,7 @@ function get_view_order_screen_body($properties)
                     order_items.show_shipped_quantity,
                     order_items.shipped_quantity,
                     products.image_name,
-                    products.short_description,
+                    " . pg_order_line_title_sql() . " AS short_description,
                     products.full_description,
                     products.inventory,
                     products.inventory_quantity,
@@ -1980,7 +2000,7 @@ function get_view_order_screen_body($properties)
                 }
 
                 // What the buyer answered, whatever became of the product's form since.
-                $item['number_of_forms'] = pg_product_form_order_pieces($item['id'], $item['form_quantity_type'], $item['quantity']);
+                $item['number_of_forms'] = pg_product_form_order_pieces($item['id'], $item['form_quantity_type'], $item['quantity'], $forms_answered);
                 $item['form'] = ($item['number_of_forms'] > 0);
 
                 if ($item['form']) {
@@ -2111,7 +2131,11 @@ function get_view_order_screen_body($properties)
 
             $total += $include_tax ? 0 : $tax;
 
-            $tax_info = pg_order_tax_words_html($include_tax, (int) round($tax * 100), prepare_price_for_output($tax * 100, false, $discounted_price = '', 'html')) . (($status === 'incomplete') ? pg_cart_tax_taken_out_html($order_id) : '');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+            $tax_info = pg_tax_lines_html(pg_order_tax_lines($order_id, (int) round($tax * 100), ($status === 'incomplete') ? (int) round($discount * 100) : null),
+                pg_order_tax_words_html($include_tax, (int) round($tax * 100), prepare_price_for_output($tax * 100, false, $discounted_price = '', 'html')), function ($cents) {
+                    return prepare_price_for_output($cents, false, '', 'html');
+                }) . (($status === 'incomplete') ? pg_cart_tax_taken_out_html($order_id) : '');
         }
 
         // The cost counts also when its product no longer ships or is gone.
@@ -2150,6 +2174,9 @@ function get_view_order_screen_body($properties)
                 ORDER BY id ASC");
                 
             // Loop through the applied gift cards to prepare info for each one.
+            // A customer's store credit is named as such, not by a code they never saw.
+            $store_credit_ids = pg_credit_applied_ids($order_id);
+
             foreach ($applied_gift_cards as $key => $gift_card) {
 
                 $gift_card['amount_info'] = prepare_price_for_output($gift_card['amount'] * 100, false, $discounted_price = '', 'html');
@@ -2158,11 +2185,7 @@ function get_view_order_screen_body($properties)
 
                 $gift_card['new_balance_info'] = pg_base_move_past_card_text($order_id, round($gift_card['new_balance'] * 100));
 
-                if ($gift_card['givex'] == 0) {
-                    $gift_card['protected_code'] = protect_gift_card_code($gift_card['code']);
-                } else {
-                    $gift_card['protected_code'] = protect_givex_gift_card_code($gift_card['code']);
-                }
+                $gift_card['protected_code'] = pg_credit_applied_name($gift_card, $store_credit_ids);
 
                 $applied_gift_cards[$key] = $gift_card;
 
@@ -2419,6 +2442,10 @@ function get_view_order_screen_body($properties)
             $output_order_state .= pg_order_note_mail_html($order_note, $own_layout, 'order_note', lang('Your note'));
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+        $gift_card_fields = pg_credit_layout_fields($order_id, (float) $gift_card_discount * 100,
+            function ($minor) { return prepare_price_for_output($minor, false, $discounted_price = '', 'html'); });
+
         $content = render_layout(array(
             'page_id' => $page_id,
             'messages' => $form->get_messages(),
@@ -2445,6 +2472,11 @@ function get_view_order_screen_body($properties)
             'number_of_applied_gift_cards' => count($applied_gift_cards),
             'gift_card_discount' => $gift_card_discount,
             'gift_card_discount_info' => $gift_card_discount_info,
+            // Its two parts by name: the customer's store credit and the plain cards.
+            'store_credit_info' => $gift_card_fields['store_credit_info'],
+            'plain_gift_card_info' => $gift_card_fields['plain_gift_card_info'],
+            'gift_card_label' => $gift_card_fields['gift_card_label'],
+            'applied_gift_cards_label' => $gift_card_fields['applied_gift_cards_label'],
             'number_of_installment' => $number_of_installment,
             'installment_charges' => $installment_charges,
             'installment_charges_info' => $installment_charges_info,
@@ -2518,7 +2550,7 @@ function get_view_order_screen_body($properties)
 
         return
             '<div class="software_order_view">
-                '  . $output_order_state . $output_return_messages . $content . $output_returns . '
+                '  . $output_order_state . $output_return_messages . $content . $output_proofs . $output_returns . '
             </div>';
 
     }

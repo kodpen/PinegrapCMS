@@ -105,6 +105,42 @@ function test_workspace_flow_assist_card_states()
 	pg_assert_same(array('label' => 'Failed', 'tone' => 'rose'), ws_assist_card_pill('failed', 'failed', array()));
 }
 
+// A record the reader could not open goes by "A record", without what was
+// asked, noted, proposed and checked of it; the others stay as they are.
+function test_workspace_flow_assist_card_records_not_the_readers()
+{
+	$items = workspace_flow_assist_card_test_items(array(array('proposed'), array('question'), array('proposed')));
+	$changes = array();
+	$entries = array();
+
+	foreach ($items as $n => $item) {
+		$items[$n] = array('title' => 'Title-' . $n, 'question' => json_encode(array('text' => 'Ask-' . $n, 'choices' => array('Pick-' . $n))), 'note' => 'Note-' . $n) + $item;
+
+		if ((string) $item['status'] === 'proposed') {
+			$changes[] = array('id' => 40 + $n, 'record_type' => $item['record_type'], 'record_id' => $item['record_id'], 'status' => 'pending', 'error' => '');
+			$entries[40 + $n] = array('id' => 40 + $n, 'type_label' => 'Kind', 'reason' => 'Why-' . $n);
+		}
+	}
+
+	$job = workspace_flow_assist_card_test_job(array('status' => 'waiting'));
+	$closed = array((string) $items[0]['record_type'] => array((int) $items[0]['record_id'], (int) $items[1]['record_id']));
+	$html = function ($reader) use ($job, $items, $changes, $entries) {
+		return ws_assist_card_html(ws_assist_card_data($job, $items, $changes, $entries, workspace_flow_assist_card_test_reader($reader), 2000));
+	};
+
+	$all = $html(array());
+	$some = $html(array('closed' => $closed));
+
+	foreach (array('Title-0', 'Why-0', 'Title-1', 'Ask-1', 'Pick-1') as $words) {
+		pg_assert_contains($words, $all);
+		pg_assert_false(strpos($some, $words) !== false, $words);
+	}
+
+	pg_assert_contains(lang('A record'), $some);
+	pg_assert_contains('Title-2', $some);
+	pg_assert_contains('Why-2', $some);
+}
+
 // Working: the progress, the record in hand, a row for each record
 // touched, the unchanged ones folded, Stop for who may stop it.
 function test_workspace_flow_assist_card_working()
@@ -158,7 +194,7 @@ function test_workspace_flow_assist_card_waiting()
 
 	pg_assert_same('waiting', $card['state']);
 	pg_assert_same('3 proposals · 1 question', $card['pill']['label']);
-	pg_assert_same('Looked at 20 records: 3 changes wait for a yes, 16 are up to date.', $card['line']);
+	pg_assert_same('Looked at 20 records: 3 waiting for a yes, 16 up to date.', $card['line']);
 	pg_assert_same(3, count($card['rows']), 'a row a proposal, the unchanged ones in the sentence');
 	pg_assert_same(array('diff', 'apply', 'dismiss'), $card['rows'][0]['buttons']);
 	pg_assert_same(array('diff', 'dismiss'), $card['rows'][2]['buttons'], 'only what the reader may do');
@@ -417,7 +453,7 @@ function test_workspace_flow_assist_card_wiring()
 	pg_assert_contains("\$job = ((int) (\$row['assist_job_id'] ?? 0) > 0);", workspace_flow_assist_card_test_source('ws_ai_finish_fail'));
 	pg_assert_contains("'feedback'    => (\$deleted || isset(\$extra['assist'][\$id])) ? null", pg_test_function_source('ws_message_payload'), 'no Right or Wrong under a card');
 
-	pg_assert_contains("ws_assist_card_touch((int) \$job_id, in_array((string) \$kind, array('record_read', 'skipped', 'memory_read'), true));", workspace_flow_assist_card_test_source('ws_assist_log'), 'each step draws the card again');
+	pg_assert_contains("ws_assist_card_touch((int) \$job_id, in_array((string) \$kind, array('record_read', 'skipped', 'memory_read', 'looked'), true));", workspace_flow_assist_card_test_source('ws_assist_log'), 'each step draws the card again');
 	pg_assert_contains('ws_assist_card_touch((int) $job[\'id\'], true);', workspace_flow_assist_card_test_source('ws_assist_job_advance'), 'and the record taken up');
 
 	$payloads = workspace_flow_assist_card_test_source('ws_message_payloads');

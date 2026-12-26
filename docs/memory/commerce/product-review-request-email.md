@@ -15,7 +15,7 @@ description: The e-mail asking a buyer for a review (order_review_request; 2026.
 - Every item reviewed already, or a renewal whose subscription was asked: [[product-review-request-left-out]].
 
 ## Which items does it ask about?
-- `pg_review_request_targets()`: lines with a product, saved-for-later left out (`pg_order_item_active_sql()`), in line order. A product in an enabled `display_type = 'select'` group is reviewed on the group (lowest id), as its page takes reviews; else the product, if enabled. One entry per item; none without an address or for a donation. Name: `short_description`, else `name` (a product's SKU).
+- `pg_review_request_targets()`: lines with a product, saved-for-later and refunded ones left out, in line order. A product in an enabled `display_type = 'select'` group is reviewed on the group (lowest id), as its page takes reviews; else the product, if enabled. One entry per item; none without an address or for a donation. Name: `short_description`, else `name` (a product's SKU).
 
 ## Which mail-merge fields are there?
 - `^^order_number^^`; `^^review_url^^`: first item's form, `<site>/<product page>/<address>#software_add_comment`; `^^review_links^^`: one `Name: address` line per item. The body page also gets `order_id` and `review_targets`.
@@ -27,7 +27,7 @@ description: The e-mail asking a buyer for a review (order_review_request; 2026.
 ## What cancels it?
 - `delete_order()` cancels the order's `ready`/`paused` `order_abandoned` and `order_review_request` campaigns.
 - `process_order_cancellation()`, in the request whose write cancelled the order, calls `pg_review_request_cancel()`. A restored order gets none: the cancelled row ends it.
-- `pg_return_refund()`, once refunded returns gave back every unit of the order (`pg_return_order_fully_refunded()`; owner decision #7202: no purchase is left), calls it too; a partly refunded order keeps its request (#10651).
+- A refund of a return or by lines, once every unit of the order is refunded (`pg_review_order_refunded()`; owner decision #7202: no purchase is left), calls it too; a partly refunded order keeps its request (#10651).
 - Shipment undone: `mistake-put-right-hunt.md`. Every parcel came back: `parcel-not-collected-hunt.md`.
 
 ## How does Comment Moderation filter reviews?

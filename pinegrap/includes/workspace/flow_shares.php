@@ -199,7 +199,7 @@ function ws_flow_share_manages($is_owner, $access)
  * own flow is theirs alone (flow_member.php), and shares made while they were
  * on the staff no longer show to them to be taken back. Pure.
  *
- * @param string $owner_kind staff | member | ''
+ * @param string $owner_kind ws_flow_share_owner_kind()
  * @return bool
  */
 function ws_flow_share_reach_holds($owner_kind)
@@ -251,6 +251,13 @@ function ws_flow_share_input_problem($target_type, $target_id, $level)
 function &ws_flow_share_cache()
 {
     static $cache = array();
+    static $read_at = 0;
+
+    // Read anew after ws_person_ask_again().
+    if ($read_at !== (int) ($GLOBALS['ws_person_asks'] ?? 0)) {
+        $read_at = (int) ($GLOBALS['ws_person_asks'] ?? 0);
+        $cache = array();
+    }
 
     return $cache;
 }
@@ -356,7 +363,7 @@ function ws_flow_channel_readable($viewer, $channel_id, $also = array())
     }
 
     $prefix = (int) ($GLOBALS['ws_membership_generation'] ?? 0)
-        . ':' . (int) ($viewer['id'] ?? 0)
+        . ':' . ws_person_key($viewer['id'] ?? 0)
         . ':' . (int) ($viewer['role'] ?? 3)
         . ':' . (empty($viewer['member']) ? 0 : 1)
         . ':';
@@ -382,7 +389,8 @@ function ws_flow_channel_readable($viewer, $channel_id, $also = array())
 
 /**
  * What kind of builder a flow's owner is now (ws_flow_owner_builder_kind()),
- * read once a request per owner: a list asks it for every shared flow.
+ * read once a request per owner, as a list asks it for every shared flow, and
+ * anew once an assistant's request asks again (ws_person_ask_again()).
  *
  * @param array $viewer
  * @param array $flow
@@ -398,11 +406,18 @@ function ws_flow_share_owner_kind($viewer, $flow)
         return ws_flow_builder_kind($viewer);
     }
 
-    if (!isset($kinds[$owner_id])) {
-        $kinds[$owner_id] = ws_flow_owner_builder_kind($viewer, $flow);
+    $key = $owner_id . '.' . (int) ($GLOBALS['ws_person_asks'] ?? 0) . '.' . (int) ws_request_carried();
+
+    if (!isset($kinds[$key])) {
+        // The owner's rights are kept by their own round (ws_person_key()).
+        if (ws_request_carried()) {
+            $GLOBALS['ws_person_rounds'][$owner_id] = (int) ($GLOBALS['ws_person_rounds'][$owner_id] ?? 0) + 1;
+        }
+
+        $kinds[$key] = ws_flow_owner_builder_kind($viewer, $flow);
     }
 
-    return $kinds[$owner_id];
+    return $kinds[$key];
 }
 
 /**

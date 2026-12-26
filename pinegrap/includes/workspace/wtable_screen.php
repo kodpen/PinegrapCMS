@@ -1131,6 +1131,41 @@ function ws_wtable_screen_action_button($data, $label, $icon, $confirm)
 }
 
 /**
+ * The one form the .ws-wt-action buttons of the tables screen post through,
+ * on the list of tables and on a table's page. The click handler sets every
+ * field by name, and a name the form does not hold stops it before anything
+ * is sent: a field the handler sets stands between the form's own tags.
+ *
+ * @param string $url      the screen's address
+ * @param int    $table_id 0 on the list of tables
+ * @param int    $after    the position the page starts after
+ * @param int    $after_id the id of that row
+ * @param string $page_qs  a table's page, filter and sort, kept over the action
+ * @param string $scope    the list's scope, not sent from a table's page
+ * @return string
+ */
+function ws_wtable_screen_action_form($url, $table_id, $after, $after_id, $page_qs, $scope)
+{
+    return '<form method="post" action="' . h($url) . '" id="ws_wt_action_form" class="disable_shortcut d-none">
+        ' . get_token_field() . '
+        <input type="hidden" name="wt_action" value="">
+        <input type="hidden" name="wt_table" value="' . (int) $table_id . '">
+        <input type="hidden" name="wt_column" value="">
+        <input type="hidden" name="wt_row" value="">
+        <input type="hidden" name="wt_share" value="">
+        <input type="hidden" name="wt_bin" value="">
+        <input type="hidden" name="wt_kept" value="">
+        <input type="hidden" name="revision" value="">
+        <input type="hidden" name="position" value="">
+        <input type="hidden" name="after" value="' . (int) $after . '">
+        <input type="hidden" name="after_id" value="' . (int) $after_id . '">
+        <input type="hidden" name="wt_back" value="' . h($table_id ? ltrim((string) $page_qs, '&') : '') . '">
+        <input type="hidden" name="target" value="' . h($table_id ? '' : (string) $scope) . '">
+        <span class="ws-wt-bulk-ids"></span>
+    </form>';
+}
+
+/**
  * A binned row in a line: the first cells that hold something, as
  * "Column: value", so the person knows which row it was. Pure.
  *
@@ -1297,6 +1332,44 @@ function ws_wtable_screen_column_refused_html($refused)
     $listed = !empty($refused['faults']) || !empty($refused['flows']['faults']) || !empty($refused['flows']['post']);
 
     return !$listed ? '<div class="alert theme-danger small mt-3 mb-0" role="alert">' . h((string) ($refused['text'] ?? '')) . '</div>' : '';
+}
+
+/**
+ * What was typed into a form the store refused, kept for the page drawn
+ * next, whose script puts it back into the form by field name and marks the
+ * field at fault. Pure but for lang().
+ *
+ * @param array $post   the form as posted
+ * @param array $result a store refusal; field names the field at fault
+ * @param bool  $told   whether the page says the reason beside the form itself
+ * @return array table, action, column, field, text, values (field name => value)
+ */
+function ws_wtable_screen_typed($post, $result, $told = false)
+{
+    $values = array();
+
+    foreach ((array) $post as $name => $value) {
+        if (($name === 'token') || (strpos((string) $name, 'wt_') === 0)) {
+            continue;
+        }
+
+        // One level of array fields: options[decimals], col_name[3].
+        foreach (is_array($value) ? $value : array('' => $value) as $key => $item) {
+            if (is_scalar($item) && (count($values) < 1000)) {
+                $values[$name . (is_array($value) ? '[' . $key . ']' : '')] = mb_substr((string) $item, 0, 20000);
+            }
+        }
+    }
+
+    return array(
+        'table'  => (int) ($post['wt_table'] ?? 0),
+        'action' => (string) ($post['wt_action'] ?? ''),
+        'column' => (int) ($post['wt_column'] ?? 0),
+        // A refusal that names a column of a file is not about the field.
+        'field'  => isset($result['column']) ? '' : (string) ($result['field'] ?? ''),
+        'text'   => $told ? '' : (isset($result['column']) ? $result['column'] . ': ' : '') . ws_wtable_screen_refusal_text($result),
+        'values' => $values,
+    );
 }
 
 /**

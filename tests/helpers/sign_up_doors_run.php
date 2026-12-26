@@ -8,7 +8,8 @@
  * prints what the form holds and what was done as JSON. A process of its own,
  * because the stand-ins take names the test runner has.
  * Usage: php sign_up_doors_run.php <json: on, table, door, form, accounts, contact, held;
- *        door username: form is the request's data; door link: and stands>
+ *        door username: form is the request's data; door link: and stands,
+ *        others (contacts of the address), log (its consent rows), session>
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -117,7 +118,7 @@ function sign_up_doors_source($code) { return (string) preg_replace('/^\s*requir
 foreach (array(
 	'includes/authentication.php' => array('pg_email_fold', 'pg_email_idn_ready', 'pg_email_domain_ascii', 'pg_email_one_spelling', 'pg_email_domain_spellings', 'pg_email_address_matches'),
 	'includes/fn/forms.php'       => array('pg_liveform_single_values'),
-	'includes/fn/auth.php'        => array('pg_liveform_email_spelling', 'pg_member_register', 'pg_member_username_free', 'pg_member_email_repeat_ok', 'pg_member_text_lengths', 'pg_member_activate'),
+	'includes/fn/auth.php'        => array('pg_liveform_email_spelling', 'pg_member_register', 'pg_member_email_repeat_ok', 'pg_member_text_lengths', 'pg_member_activate'),
 ) as $file => $names) {
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
@@ -148,12 +149,13 @@ if (S::$in['door'] === 'link') {
 		exit;
 	}
 
+	define('ENCRYPTION_KEY', 'a key of the test');
 	define('REGISTRATION_CONTACT_GROUP_ID', 0);
 	define('REMEMBER_ME', false);
 
-	S::$pdo = new PDO('sqlite::memory:');
-	S::$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-	S::$pdo->sqliteCreateFunction('UNIX_TIMESTAMP', function () { return 900; }, 0);
+	require_once __DIR__ . '/sqlite.php';
+	S::$pdo = pg_test_sqlite(array('UNIX_TIMESTAMP' => function () { return 900; }));
+	$_SESSION['software'] += S::$in['session'] ?? array();
 	S::$pdo->exec("CREATE TABLE contacts (id INTEGER PRIMARY KEY, first_name TEXT, last_name TEXT, email_address TEXT, opt_in TEXT, mobile_phone TEXT DEFAULT '', company TEXT DEFAULT '', timestamp INT)");
 	S::$pdo->exec('CREATE TABLE consent_log (id INTEGER PRIMARY KEY, created_at INT, person_token TEXT, user_id INT, contact_id INT, channel TEXT, purpose TEXT, status TEXT, source TEXT, ip TEXT, user_agent TEXT)');
 
@@ -165,8 +167,9 @@ if (S::$in['door'] === 'link') {
 	function pg_audit_label_of($table, $row) { return $row['email_address']; }
 	function pg_log_lang($text) { return lang($text); }
 	function pg_audit_site_record($action, $table, $id, $before = array(), $label = null) { S::$done[] = 'audit ' . $action . ' ' . $table . ' ' . $label; }
-	function pg_audit_fetch_by($table, $column, $value) { return array(); }
-	function pg_audit_site_record_many($action, $table, $rows) {}
+	function pg_audit_fetch($table, $id) { return array(); }
+	function pg_lead_session_is_staff($software, $panel_access) { return !empty($software['ghost']); }
+	function get_token_field() { return ''; }
 	function pg_audience_door_join($contact_id, $group_id) {}
 	function pg_sign_up_start_page_id() { return 0; }
 	function create_member_user($data) { S::$done[] = 'account ' . $data['username']; return 9; }
@@ -182,9 +185,11 @@ if (S::$in['door'] === 'link') {
 	function pg_consent_sms_contact_known($contact_id) { return strlen((string) S::$pdo->query('SELECT mobile_phone FROM contacts WHERE id = ' . (int) $contact_id)->fetchColumn()) > 9; }
 
 	foreach (array(
-		'includes/fn/privacy.php'         => array('pg_privacy_normalize_email', 'pg_privacy_person_token', 'pg_privacy_is_person_token', 'pg_consent_log_purposes', 'pg_consent_log_purpose_valid', 'pg_consent_log_statuses', 'pg_consent_log_sources', 'pg_consent_log_row', 'pg_consent_log_record', 'pg_consent_log_person_where', 'pg_consent_log_rows', 'pg_consent_log_current', 'pg_consent_log_change', 'pg_consent_log_changes', 'pg_consent_log_resubscribes', 'pg_consent_contact_opt_in', 'pg_consent_sms_answers'),
-		'includes/fn/contact_unasked.php' => array('pg_contact_opt_in_columns', 'pg_contact_opt_in_sql'),
+		'includes/fn/privacy.php'         => array('pg_privacy_normalize_email', 'pg_privacy_person_token', 'pg_privacy_is_person_token', 'pg_consent_log_purposes', 'pg_consent_log_purpose_valid', 'pg_consent_log_statuses', 'pg_consent_log_sources', 'pg_consent_log_row', 'pg_consent_log_record', 'pg_consent_log_person_where', 'pg_consent_log_rows', 'pg_consent_log_current', 'pg_consent_log_change', 'pg_consent_log_changes', 'pg_consent_log_resubscribes', 'pg_consent_contact_opt_in', 'pg_consent_sms_answers', 'pg_consent_log_source_valid', 'pg_consent_log_submission', 'pg_consent_log_mail_waits', 'pg_consent_answer_origin', 'pg_consent_staff_session', 'pg_consent_log_answers', 'pg_consent_log_proving_sources'),
+		'includes/fn/contact_unasked.php' => array('pg_contact_opt_in_columns', 'pg_contact_opt_in_sql', 'pg_contact_answered_sql', 'pg_contact_refused_sql'),
 		'includes/fn/auth.php'            => array('pg_member_consent_answers', 'pg_member_register_write'),
+		'includes/fn/email_answers_unproven.php' => array('pg_email_unproven_opt_in', 'pg_email_opt_in_write', 'pg_email_answers_kept'),
+		'includes/fn/email_preference_lists.php' => array('pg_email_contacts_where'),
 	) as $file => $names) {
 		$source = str_replace('mysqli_insert_id(db::$con)', 'mysqli_insert_id_stand_in()', pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file));
 
@@ -194,6 +199,15 @@ if (S::$in['door'] === 'link') {
 		}
 	}
 
+	foreach (S::$in['others'] ?? array() as $id => $opt_in) {
+		S::$pdo->exec("INSERT INTO contacts (id, email_address, opt_in) VALUES (" . (int) $id . ", 'ada@example.org', '" . $opt_in . "')");
+	}
+
+	foreach (S::$in['log'] ?? array() as $said) {
+		pg_consent_log_record($said + array('channel' => 'email', 'purpose' => 'marketing', 'email' => 'ada@example.org', 'announce' => false));
+	}
+
+	$said_before = count(S::$in['log'] ?? array());
 	$row = array('id' => 1, 'email' => 'ada@example.org', 'created_at' => 500, 'data' => S::$in['form'] + array('address' => 'ada@example.org', 'answered_at' => 500));
 	$form = new liveform('sign_up_confirmation');
 
@@ -209,10 +223,12 @@ if (S::$in['door'] === 'link') {
 	pg_sign_up_confirm($row, str_repeat('a', 64), $form);
 
 	echo json_encode(array(
-		'contact'  => S::$pdo->query('SELECT first_name, last_name, opt_in, mobile_phone, company FROM contacts')->fetch(PDO::FETCH_ASSOC),
+		'contact'  => S::$pdo->query('SELECT first_name, last_name, opt_in, mobile_phone, company FROM contacts WHERE id = (SELECT MAX(id) FROM contacts)')->fetch(PDO::FETCH_ASSOC),
+		'opt_ins'  => S::$pdo->query('SELECT opt_in FROM contacts ORDER BY id')->fetchAll(PDO::FETCH_COLUMN),
+		'waits'    => pg_email_answers_kept(S::$pdo->query('SELECT * FROM consent_log')->fetchAll(PDO::FETCH_ASSOC), 9),
 		'consents' => array_map(function ($consent) {
 			return $consent['channel'] . ':' . $consent['purpose'] . ' ' . $consent['status'] . ' ' . $consent['source'] . ' ' . (((int) $consent['created_at'] === 500) ? 'then' : 'now');
-		}, S::$pdo->query('SELECT * FROM consent_log ORDER BY id')->fetchAll(PDO::FETCH_ASSOC)),
+		}, S::$pdo->query('SELECT * FROM consent_log WHERE id > ' . $said_before . ' ORDER BY id')->fetchAll(PDO::FETCH_ASSOC)),
 		'done'     => S::$done,
 	));
 	exit;

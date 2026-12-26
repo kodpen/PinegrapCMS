@@ -3,10 +3,10 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The page behind the two links of a sign-up's e-mail
- * (includes/fn/email_confirmation.php): one shows what was entered on
- * the form, to be corrected, and opens the account with what stands there at
- * the button and a password chosen here, the other ends the request. Opening the page changes nothing,
- * as mail scanners open links; its button does.
+ * (includes/fn/email_confirmation.php): one shows what was entered on the
+ * form, to be corrected, and opens the account with what stands there at the
+ * button and a password chosen here, the other ends the request. Opening the
+ * page changes nothing, as mail scanners open links; its button does.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com

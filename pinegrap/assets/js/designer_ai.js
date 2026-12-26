@@ -125,7 +125,7 @@
 
     // The Context row's figures for the next request: Conversation is the
     // talk's (its told tokens against the assistant's window); Pages read,
-    // Recipes and Tools are the newest card's, unless it was asked before
+    // Recipes, Tools and Instructions are the newest card's, unless it was asked before
     // the talk's last New conversation.
     function listContext(req, talk) {
         var fresh = !req || (talk && talk.floor && req.message_id && req.message_id <= talk.floor);
@@ -135,9 +135,10 @@
             conversation: (talk && talk.context) ? told : (Number(own.kinds.conversation) || 0),
             pages: Number(own.kinds.pages) || 0,
             recipes: Number(own.kinds.recipes) || 0,
-            tools: Number(own.kinds.tools) || 0
+            tools: Number(own.kinds.tools) || 0,
+            rules: Number(own.kinds.rules) || 0
         };
-        var sum = kinds.conversation + kinds.pages + kinds.recipes + kinds.tools;
+        var sum = kinds.conversation + kinds.pages + kinds.recipes + kinds.tools + kinds.rules;
 
         return { percent: Math.min(100, sum), kinds: kinds, summarised: !!own.summarised || !!(talk && talk.context && talk.context.shortened), fresh: !!fresh };
     }
@@ -2222,8 +2223,31 @@
         return danger ? 'sd-ai-bad-tone' : (pct(percent) >= 80 ? 'sd-ai-warn-tone' : '');
     }
 
-    // The Context row, its four kinds, and the ring beside Send with its
-    // popover: Today, This month (Pinegrap AI's licence) and Context.
+    // The ring: the fullest of Context, Today and This month and which one
+    // that is, as the panel's column has it (pg_assistant_context.js). Pure.
+    function ringOf(percent, usage) {
+        var out = { percent: pct(percent), spent: false, which: 'context' };
+
+        ['today', 'month'].forEach(function (key) {
+            var one = (usage && usage[key]) || {};
+
+            if (out.spent || !((Number(one.limit) || 0) > 0)) {
+                return;
+            }
+
+            if (one.tone === 'danger') {
+                out = { percent: 100, spent: true, which: key };
+            } else if (pct(one.percent) > out.percent) {
+                out = { percent: pct(one.percent), spent: false, which: key };
+            }
+        });
+
+        return out;
+    }
+
+    // The Context row, its five kinds, and the ring beside Send with its
+    // popover: Today, This month (Pinegrap AI's licence), Context and the
+    // conversation against the size at which it is shortened.
     function drawContext() {
         if (!el.ctx) {
             return;
@@ -2244,7 +2268,7 @@
 
         var open = '';
 
-        [['conversation', 'ctx_conversation'], ['pages', 'ctx_pages'], ['recipes', 'ctx_recipes'], ['tools', 'ctx_tools']].forEach(function (k) {
+        [['conversation', 'ctx_conversation'], ['pages', 'ctx_pages'], ['recipes', 'ctx_recipes'], ['tools', 'ctx_tools'], ['rules', 'ctx_rules']].forEach(function (k) {
             open += '<span>' + esc(t(k[1])) + '</span><em>' + pct(kinds[k[0]]) + '%</em>';
         });
 
@@ -2259,18 +2283,13 @@
         // of the three, red once an allowance is used up.
         var rows = [];
         var u = claude ? null : state.usage;
-        var ringP = pct(ctx.percent);
-        var danger = false;
+        var ring = ringOf(ctx.percent, u);
+        var ringText = t('ring_shows', { k: t(ring.which) + ' ' + ring.percent + '%' });
 
         if (u && u.today) {
             [['today', u.today], ['month', u.month]].forEach(function (r) {
                 var limited = (Number(r[1].limit) || 0) > 0;
                 var spent = limited && r[1].tone === 'danger';
-
-                if (limited) {
-                    ringP = Math.max(ringP, pct(r[1].percent));
-                    danger = danger || spent;
-                }
 
                 rows.push(row(t(r[0] === 'today' ? 'today' : 'month'), r[1].restart || '',
                     limited ? pct(r[1].percent) + '%' : t('tokens', { n: r[1].figure }), limited ? bar(r[1].percent, toneOf(r[1].percent, spent)) : ''));
@@ -2279,14 +2298,20 @@
 
         rows.push(row(t('context'), t('ctx_sub'), pct(ctx.percent) + '%', bar(ctx.percent, tone)));
 
-        el.ring.setAttribute('style', '--p:' + (danger ? 100 : ringP));
-        el.ring.className = 'sd-ai-ring' + (danger ? ' sd-ai-bad-tone' : (ringP >= 80 ? ' sd-ai-warn-tone' : ''));
+        var told = state.talk && state.talk.context;
+
+        if (told && told.limit) {
+            rows.push(row(t('ctx_conversation'), '', t('tokens', { n: Number(told.kinds.conversation || 0).toLocaleString() + ' / ' + Number(told.limit).toLocaleString() }), bar(told.told, '') + '<small class="sd-ai-usg-n">' + esc(t('ctx_limit')) + '</small>'));
+        }
+
+        el.ring.setAttribute('style', '--p:' + ring.percent);
+        el.ring.className = 'sd-ai-ring' + (ring.spent ? ' sd-ai-bad-tone' : (ring.percent >= 80 ? ' sd-ai-warn-tone' : ''));
         el.ring.setAttribute('aria-expanded', state.ringOpen ? 'true' : 'false');
-        el.ring.setAttribute('aria-label', t('usage_hint') + ': ' + (danger ? 100 : ringP) + '%');
-        el.ring.title = t('usage_hint');
+        el.ring.setAttribute('aria-label', t('usage_hint') + ': ' + t(ring.which) + ' ' + ring.percent + '%');
+        el.ring.title = ringText;
 
         el.usage.innerHTML = '<div class="sd-ai-usg-t">' + esc(claude ? agentLabel('claude') : agentLabel('ai')) +
-            (u ? '<small>' + esc(t('usage_sub')) + '</small>' : '') + '</div>' + rows.join('') +
+            (u ? '<small>' + esc(t('usage_sub')) + '</small>' : '') + '</div><div class="sd-ai-usg-k">' + esc(ringText) + '</div>' + rows.join('') +
             (u && u.today && (Number(u.today.limit) || 0) > 0 ? '<div class="sd-ai-usg-f">' + esc(t('usage_foot')) + '</div>' : '');
         el.usage.hidden = !state.ringOpen;
     }
@@ -2442,7 +2467,7 @@
     // waits there or was made there (pictures, results, links) is named
     // under it with a link to the Workspace's talk, where it is finished.
     function lineHtml(l) {
-        var text = esc(l.text).replace(/\n/g, '<br>');
+        var text = words(l.text);
 
         if (l.from === 'me') {
             return '<div class="sd-ai-me">' + text + '</div>';
@@ -2760,6 +2785,7 @@
 
         el.list.innerHTML = html;
         placePermissions();
+        placeRecords();
         el.list.scrollTop = listScrollAfter(before, el.list.scrollHeight, state.toEnd);
         state.toEnd = false;
     }
@@ -2777,7 +2803,12 @@
     }
 
     function placePermissions() {
-        var look = { card: 'sd-ai-ask', title: '', titleTag: 'b', foot: 'sd-ai-prop-btns', button: 'sd-ai-btn-primary', line: '', lineTag: 'small', error: 'sd-ai-note' };
+        var look = {
+            card: 'sd-ai-ask', decided: 'sd-ai-ask sd-ai-ask-decided', body: 'sd-ai-ask-body',
+            title: '', titleTag: 'b', does: '', why: '', foot: 'sd-ai-prop-btns',
+            yes: 'sd-ai-btn-primary', other: 'sd-ai-btn-ghost', no: 'sd-ai-quiet sd-ai-ask-no',
+            line: '', lineTag: 'small', way: 'sd-ai-quiet', arrow: 'sd-ai-ask-arrow', error: 'sd-ai-note'
+        };
 
         Array.prototype.forEach.call(el.list.querySelectorAll('[data-permission]'), function (place) {
             place.appendChild(window.pgAssistantPermission.card(permissions[place.getAttribute('data-permission')], null, load, look));
@@ -2821,7 +2852,7 @@
         }
 
         if (req.answer) {
-            html += '<div class="sd-ai-answer">' + esc(req.answer).replace(/\n/g, '<br>') + '</div>';
+            html += '<div class="sd-ai-answer">' + words(req.answer) + '</div>';
         }
 
         if (req.scope === 'site' && (req.proposals || []).length) {
@@ -2832,11 +2863,103 @@
             });
         }
 
-        if (!req.waiting && req.status === 'answered' && !(req.proposals || []).length) {
+        if (!req.waiting && req.status === 'answered' && !(req.proposals || []).length && !req.records) {
             html += '<div class="sd-ai-muted">' + esc(t('no_proposal')) + '</div>';
         }
 
-        return html + permissionPlace(req.permission) + '</article>';
+        // The cards of the records stand under the request's card, not in
+        // it: the design's Apply and theirs are never one press.
+        return html + permissionPlace(req.permission) + '</article>' +
+            (req.records ? '<div class="sd-ai-records" data-bs-theme="dark" data-records="' + req.id + '"></div>' : '');
+    }
+
+    // An answer's words: the line ends kept, a link to a screen of this
+    // site ("[Orders](address)") as a link that leaves the Studio open.
+    function words(text) {
+        return esc(text).replace(/\[([^\]\n]{1,160})\]\((https?:\/\/[^\s()]+|\/[^\s()]+)\)/g, function (all, name, address) {
+            var url;
+
+            try {
+                url = new URL(address.replace(/&amp;/g, '&'), window.location.href);
+            } catch (err) {
+                return all;
+            }
+
+            return url.origin === window.location.origin
+                ? '<a class="sd-ai-link" href="' + esc(url.href) + '" target="_blank" rel="noopener">' + name + '</a>' : all;
+        }).replace(/\n/g, '<br>');
+    }
+
+    // The talk's own cards (pg_assistant_cards.js) are nodes with their
+    // buttons: a place is left for them in the list's markup.
+    function placeRecords() {
+        Array.prototype.forEach.call(el.list.querySelectorAll('[data-records]'), function (place) {
+            var req = requestById(Number(place.getAttribute('data-records')));
+            var item = req && req.records;
+
+            if (!item || !window.pgAssistantCards) {
+                return;
+            }
+
+            place.appendChild(window.pgAssistantCards.under(item, cfg.cardWords || {}, function (id, decision) {
+                return decideRecord(req, { change_id: id, decision: decision });
+            }, function (answer, decision) {
+                return decideRecord(req, { all: 1, decision: decision });
+            }, { post: window.pgAssistantCards.post }));
+            // A record opens beside the Studio, whose page may hold unsaved work.
+            place.addEventListener('click', function (e) {
+                var link = e.target.closest ? e.target.closest('a[href]') : null;
+
+                if (link) {
+                    link.target = '_blank';
+                    link.rel = 'noopener';
+                }
+            }, true);
+        });
+    }
+
+    // A press on a card of the talk, decided as in the panel's column. What
+    // stands after is kept on the request, so the next drawing shows it.
+    function decideRecord(req, press) {
+        press.action = 'assistant_talk_decide';
+        press.assistant = req.agent;
+        press.message_id = req.records.id;
+
+        return window.pgAssistantCards.post(press).then(function (data) {
+            var item = req.records;
+            var after = data.card;
+
+            if (data.cards) {
+                // A page's card is drawn by the request, not here.
+                item.cards = data.cards.filter(function (one) { return String(one.id).indexOf('design:') !== 0; });
+            } else if (after) {
+                item.cards = item.cards.map(function (one) { return one.id === after.id ? after : one; });
+            }
+
+            if ('bulk' in data) {
+                item.bulk = data.bulk || null;
+            }
+
+            if (press.all) {
+                return { cards: item.cards, bulk: item.bulk, sentence: data.sentence };
+            }
+
+            if (!after) {
+                throw '';
+            }
+
+            // A flow opens beside the Studio, whose page may hold unsaved work.
+            if (data.flow_url) {
+                window.open(data.flow_url, '_blank', 'noopener');
+                after.left = data.left || [];
+            }
+
+            if (data.cards) {
+                window.setTimeout(drawList, 0);
+            }
+
+            return after;
+        });
     }
 
     // The work's list: a line a tool call, a turning mark while it runs, a

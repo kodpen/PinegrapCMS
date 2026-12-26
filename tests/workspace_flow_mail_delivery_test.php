@@ -65,8 +65,10 @@ function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function db_items($sql) { global $pdo; return $pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_value($sql) { global $pdo; $value = $pdo->query($sql)->fetchColumn(); return ($value === false) ? '' : $value; }
 function pg_shipment_rows_ready() { return true; }
+function pg_returns_ready() { return true; }
+function pg_schema_has($table, $column) { return false; }
 function ws_flow_run_context($run) { return (array) json_decode((string) $run['context'], true); }
-foreach (array('returns.php' => array('pg_return_order_refunded_whole', 'pg_return_order_fully_refunded'), 'shipping.php' => array('pg_shipment_date')) as $file => $names) {
+foreach (array('returns.php' => array('pg_return_order_refunded_whole', 'pg_return_order_fully_refunded'), 'order_list.php' => array('pg_order_line_returned_sql', 'pg_order_line_given_back_sql'), 'shipping.php' => array('pg_shipment_date')) as $file => $names) {
 	$source = file_get_contents($pg_dir . '/includes/fn/' . $file);
 	foreach ($names as $name) {
 		if (!preg_match('/^function ' . $name . '\(.*?^}/ms', $source, $match)) { throw new Exception($name); }

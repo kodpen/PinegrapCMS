@@ -76,6 +76,17 @@ function delete_order_locked($order_id, $put_stock_back) {
 
     $audit_before = pg_audit_fetch('orders', $order['id']);
 
+    // A form's record reads its fee from the order: whether the money went
+    // back is kept for it, or the record would read Paid again.
+    if (pg_form_payment_ready()) {
+        $fee_ended = (string) db_value("SELECT " . pg_form_payment_ended_sql('forms') . " FROM forms WHERE forms.order_id = '" . e($order['id']) . "' LIMIT 1");
+
+        if ($fee_ended !== '') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/config_text.php');
+            pg_config_text_save('form_fee_ended_' . (int) $order['id'], $fee_ended);
+        }
+    }
+
     db("DELETE FROM orders WHERE id = '" . e($order['id']) . "'");
 
     pg_audit_record('delete', 'orders', (int) $order['id'], $audit_before);
@@ -84,6 +95,8 @@ function delete_order_locked($order_id, $put_stock_back) {
     // invoice it did not get) and their read marks.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
     pg_notification_delete_for_record('order_id', (int) $order['id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_forms.php');
+    pg_order_made_forms_forget('order_id', (int) $order['id']);
     db("DELETE FROM order_items WHERE order_id = '" . e($order['id']) . "'");
     pg_site_push_order_drop((int) $order['id']);
     db("DELETE FROM ship_tos WHERE order_id = '" . e($order['id']) . "'");

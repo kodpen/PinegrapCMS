@@ -54,6 +54,25 @@ function pg_email_opt_in_answered($stored, $saved)
 }
 
 /**
+ * Whether an account has proven that an address is its own.
+ *
+ * @param int    $user_id
+ * @param string $email
+ * @return bool
+ */
+function pg_email_address_proven_by($user_id, $email)
+{
+    if ((int) $user_id <= 0) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_preference_lists.php');
+
+    return pg_email_account_proven($user_id)
+        && pg_email_address_matches($email, db_value("SELECT user_email FROM user WHERE user_id = '" . (int) $user_id . "'"));
+}
+
+/**
  * Keeps the opt-out of an address a contact was just written to: with one
  * of its contacts opted out, all of them are. A contact that is off only
  * because nobody asked it (pg_contact_refused_sql()) is no such one, but a
@@ -62,6 +81,10 @@ function pg_email_opt_in_answered($stored, $saved)
  * unsubscribed is mailed again through the contact that took it, and a
  * person who unsubscribed under the old address through a contact that held
  * the new one. Call it after the contact's own write.
+ *
+ * A visitor's save writes the visitor's contact alone: the refusal that
+ * contact brings reaches the others of the address when the account has
+ * proven it, at once or at the proof (pg_email_answers_kept_apply()).
  *
  * @param int    $contact_id the contact written; its audit line is the caller's
  * @param string $email      its address now
@@ -88,11 +111,27 @@ function pg_email_keep_opt_out($contact_id, $email, $site = false, $own_counts =
         return false;
     }
 
+    $reached = pg_email_address_sql('email_address', $email);
+
+    if ($site) {
+        $user_id = pg_session_signed_in() ? (int) pg_session_user_id($_SESSION) : 0;
+
+        if (!pg_email_address_proven_by($user_id, $email)) {
+            $reached = "(" . $reached . ") AND (id = '" . (int) $contact_id . "')";
+            $own = $own_counts && db_value("SELECT COUNT(*) FROM contacts WHERE (id = '" . (int) $contact_id . "') AND " . pg_contact_refused_sql());
+
+            if ($own) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_answers_unproven.php');
+                pg_email_answer_keep($user_id, $contact_id, $email, 'marketing', false);
+            }
+        }
+    }
+
     $audit_before = pg_audit_fetch_by('contacts', 'email_address', $email);
     unset($audit_before[(int) $contact_id]);
 
-    db("UPDATE contacts SET opt_in = '0'" . pg_contact_answered_sql() . " WHERE (" . pg_email_address_sql('email_address', $email) . ") AND (opt_in = '1')");
-    pg_contact_answered(pg_email_address_sql('email_address', $email));
+    db("UPDATE contacts SET opt_in = '0'" . pg_contact_answered_sql() . " WHERE (" . $reached . ") AND (opt_in = '1')");
+    pg_contact_answered($reached);
 
     if ($site) {
         pg_audit_site_record_many('update', 'contacts', $audit_before);
@@ -236,7 +275,8 @@ function pg_email_last_given_addresses(array $ids)
 
     $addresses = array();
 
-    foreach ((array) db_items("SELECT DISTINCT email_address FROM contacts WHERE " . pg_email_addresses_sql('email_address', $last)) as $row) {
+    // By the bytes: two addresses may differ by an accent alone.
+    foreach ((array) db_items("SELECT DISTINCT CAST(email_address AS BINARY) AS email_address FROM contacts WHERE " . pg_email_addresses_sql('email_address', $last)) as $row) {
         $addresses[] = (string) $row['email_address'];
     }
 
@@ -455,9 +495,11 @@ function pg_email_link_left_page($email, $id, $signature, $done = false)
 }
 
 /**
- * Gives an account's coming bookings its new address, so that their mails
- * go there. One made with another address than the account's keeps that;
- * past bookings are left as they were.
+ * Gives an account's coming bookings, its waiting back-in-stock and waiting
+ * list requests and its unfinished carts its new address, so that their mails
+ * go there. One
+ * made with another address than the account's keeps that; past bookings and
+ * requests already answered are left as they were.
  *
  * @param int      $user_id
  * @param string   $old the account's address before
@@ -470,17 +512,32 @@ function pg_email_move_bookings($user_id, $old, $new, $now = null)
     $old = trim((string) $old);
     $new = trim((string) $new);
 
-    if (((int) $user_id <= 0) || ($old === '') || !pg_email_given($old, $new) || !pg_booking_ready()) {
+    if (((int) $user_id <= 0) || ($old === '') || !pg_email_given($old, $new)) {
         return;
     }
 
-    db("UPDATE bookings
-        SET email = '" . e($new) . "'
-        WHERE
-            (user_id = '" . (int) $user_id . "')
-            AND (" . pg_email_address_sql('email', $old) . ")
-            AND (end_at > '" . (($now === null) ? time() : (int) $now) . "')
-            AND (status IN ('held', 'requested', 'confirmed'))");
+    if (pg_booking_ready()) {
+        db("UPDATE bookings
+            SET email = '" . e($new) . "'
+            WHERE
+                (user_id = '" . (int) $user_id . "')
+                AND (" . pg_email_address_sql('email', $old) . ")
+                AND (end_at > '" . (($now === null) ? time() : (int) $now) . "')
+                AND (status IN ('held', 'requested', 'confirmed'))");
+    }
+
+    // The send prefers the request's own address to the account's.
+    if (pg_stock_notify_ready()) {
+        db("UPDATE stock_notify
+            SET email_address = '" . e($new) . "'
+            WHERE
+                (user_id = '" . (int) $user_id . "')
+                AND (" . pg_email_address_sql('email_address', $old) . ")
+                AND (sent_at = 0)");
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_details_moved.php');
+    pg_carts_take_details(array((int) $user_id), array('email_address' => $old), array('email_address' => $new));
 }
 
 /**

@@ -104,8 +104,18 @@ $query = "SELECT " . pg_order_contact_list_columns_sql(pg_order_charged_ready(),
     ORDER BY order_date DESC";
 $result = db_q($query, array((string) $id)) or output_error('Query failed.');
 
+$contact_orders = array();
+
 while ($row = mysqli_fetch_assoc($result)) {
+    $contact_orders[] = $row;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+$proofs_waiting = pg_order_proofs_waiting(array_column($contact_orders, 'id'));
+
+foreach ($contact_orders as $row) {
     $order_id = (int) $row['id'];
+    $row['proof_waits'] = isset($proofs_waiting[$order_id]);
     $status = (string) $row['status'];
     $list_rows[] = array(
         'id' => $order_id,

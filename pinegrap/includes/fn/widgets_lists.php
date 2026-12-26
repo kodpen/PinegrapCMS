@@ -789,6 +789,41 @@ function pg_sw_lists_guard_addresses($html, $map)
     return $out . substr($html, $pos);
 }
 
+// $html (a list row's template) with every link to $token as plain text:
+// the <a> becomes a <span> with its classes and its content, without the
+// attributes that belong to a link. A link drawn as a button keeps its look,
+// switched off. For a row whose record has no page open to the visitor; any
+// other link of the row, and the same token elsewhere, stay.
+function pg_sw_lists_unlink($html, $token)
+{
+    if (strpos($html, $token) === false) return $html;
+    $attrs = '(?:[^<>"\']|"[^"]*"|\'[^\']*\')*';
+    $out = preg_replace_callback('/<a\b(' . $attrs . ')>(.*?)<\/a\s*>/is', function ($m) use ($token) {
+        if (!preg_match('/\shref\s*=\s*(?:"[^"]*' . preg_quote($token, '/') . '|\'[^\']*' . preg_quote($token, '/') . '|' . preg_quote($token, '/') . ')/i', $m[1])) return $m[0];
+        $button = preg_match('/\sclass\s*=\s*["\'](?:[^"\']*\s)?btn(?=[\s"\'])/i', $m[1]) === 1;
+        $left = (string)preg_replace('/\s(?:href|target|rel|download|hreflang|ping|type|role|data-pg-bind)(?:\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s"\'>]+))?(?=\s|\/|$)/i', '', $m[1]);
+        if ($button) $left = preg_replace('/(\sclass\s*=\s*["\'])/i', '$1disabled ', $left, 1) . ' aria-disabled="true"';
+        return '<span' . rtrim($left, " /\n\t") . '>' . $m[2] . '</span>';
+    }, $html);
+    return ($out === null) ? $html : $out;
+}
+
+// $html (a list row's template) with $token written as $drawn where it
+// stands as text: not inside a tag, not before a format, and not in an
+// element that holds text alone. Those keep the plain value.
+function pg_sw_lists_draw_values($html, $token, $drawn)
+{
+    if (strpos($html, $token) === false) return $html;
+    $parts = preg_split('/(<(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>)/', $html, -1, PREG_SPLIT_DELIM_CAPTURE);
+    if ($parts === false) return $html;
+    foreach ($parts as $i => $part) {
+        if (($i % 2) || strpos($part, $token) === false) continue;
+        if ($i && preg_match('/^<(?:option|textarea|title|script|style)\b/i', $parts[$i - 1])) continue;
+        $parts[$i] = preg_replace('/' . preg_quote($token, '/') . '(?!%%)/', $drawn, $part);
+    }
+    return implode('', $parts);
+}
+
 // The pass half (stage 2 of pg_sw_finish_widget_html()): every list span
 // of $nonce drawn from $published (pg_sw_list_take()), level by level, at
 // most four levels of lists in lists. Each row is the template filled in
@@ -853,6 +888,11 @@ function pg_sw_lists_expand($html, $nonce, $scope, $published, &$cut)
             $spec = $t['spec'];
             $key  = $span[7];
             $list = ($key !== '' && isset($rows[$spec['source']][$key][$spec['arg']])) ? $rows[$spec['source']][$key][$spec['arg']] : array();
+            if ($spec['limit'] && $spec['source'] === 'account.subscriptions') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_newest.php');
+                $list = pg_acct_newest_subscriptions($list, $spec['limit']);
+                $spec['limit'] = 0;
+            }
             $list = pg_sw_list_order($list, $spec['order'], $spec['limit']);
             if (!$list) {
                 $cut  = true;
@@ -863,6 +903,16 @@ function pg_sw_lists_expand($html, $nonce, $scope, $published, &$cut)
             $count = count($list);
             foreach ($list as $i => $row) {
                 $map = array();
+                // A value with its markup made by the source: where the row's
+                // template writes it as text, nowhere else.
+                $drawn = isset($row['attr_value_drawn']) ? (string)$row['attr_value_drawn'] : '';
+                unset($row['attr_value_drawn']);
+                $template = ($drawn === '') ? $t['html'] : pg_sw_lists_draw_values($t['html'], '^^__attr_value^^', '^^attr_value_drawn^^');
+                if ($drawn !== '') $map['^^attr_value_drawn^^'] = $drawn;
+                // A row whose record has no page open to the visitor names the
+                // address that is not to be a link.
+                if (isset($row['unlinked'])) $template = pg_sw_lists_unlink($template, '^^' . $row['unlinked'] . '^^');
+                unset($row['unlinked']);
                 foreach (pg_sw_escape_token_values($row) + pg_sw_finish_position_values($i, $count) as $name => $value) {
                     $map['^^' . $name . '^^'] = (string)$value;
                 }
@@ -876,7 +926,7 @@ function pg_sw_lists_expand($html, $nonce, $scope, $published, &$cut)
                     $url = pg_sw_page_link_row_value($map[$text], $nonce, $row);
                     if ($url !== '') $map[$text] = $url;
                 }
-                $filled = pg_sw_sweep_tokens(pg_sw_lists_fill_row(pg_sw_lists_guard_addresses($t['html'], $map), $map));
+                $filled = pg_sw_sweep_tokens(pg_sw_lists_fill_row(pg_sw_lists_guard_addresses($template, $map), $map));
                 if ($breaks) $filled = pg_sw_order_long_words($filled);
                 $out   .= pg_sw_uniquify_row_ids(pg_sw_uniquify_row_ids($filled, $t['n'], $i + 1), $sid, $copy + 1);
             }

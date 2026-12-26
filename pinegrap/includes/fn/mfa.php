@@ -763,7 +763,9 @@ function pg_mfa_pending_clear()
 // code or a passkey; 'setup' mode is for an account whose role must have a
 // second factor and has neither yet. $return_to is the designed sign-in page
 // the form was posted from (pg_mfa_return_to()), '' for the classic screens.
-function pg_mfa_gate($user_id, $username, $send_to, $remember, $origin, $return_to = '')
+// $provider is the sign-in provider that vouched in place of a password, for
+// the site log's line.
+function pg_mfa_gate($user_id, $username, $send_to, $remember, $origin, $return_to = '', $provider = '')
 {
     $totp_on = pg_mfa_enabled($user_id);
     $passkey = !$totp_on && pg_mfa_has_passkey($user_id);
@@ -773,7 +775,7 @@ function pg_mfa_gate($user_id, $username, $send_to, $remember, $origin, $return_
         return false;
     }
 
-    pg_mfa_pending_begin($user_id, $username, $send_to, $remember, $mode, $origin, $return_to);
+    pg_mfa_pending_begin($user_id, $username, $send_to, $remember, $mode, $origin, $return_to, $provider);
 
     header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/mfa.php');
     exit();
@@ -785,7 +787,7 @@ function pg_mfa_gate($user_id, $username, $send_to, $remember, $origin, $return_
 // session id that may have been planted before it was typed must not carry
 // the half-signed-in state; pg_session_sign_in() renews the id once more when
 // the sign-in completes.
-function pg_mfa_pending_begin($user_id, $username, $send_to, $remember, $mode, $origin, $return_to = '')
+function pg_mfa_pending_begin($user_id, $username, $send_to, $remember, $mode, $origin, $return_to = '', $provider = '')
 {
     if ((session_status() === PHP_SESSION_ACTIVE) && !headers_sent()) {
         session_regenerate_id(true);
@@ -799,8 +801,26 @@ function pg_mfa_pending_begin($user_id, $username, $send_to, $remember, $mode, $
         'mode'      => (string) $mode,
         'origin'    => (string) $origin,
         'return_to' => pg_mfa_return_to($return_to),
+        'provider'  => (string) $provider,
         'time'      => time(),
     );
+}
+
+/**
+ * What a pending second step came after, for the site log's line
+ * (pg_sign_in_log_text()): the provider's name, 'remember_me' for a remembered
+ * browser, or '' for a password.
+ *
+ * @param array $pending the record of pg_mfa_pending_begin()
+ * @return string
+ */
+function pg_mfa_first_step($pending)
+{
+    if ((string) ($pending['provider'] ?? '') !== '') {
+        return (string) $pending['provider'];
+    }
+
+    return (($pending['origin'] ?? '') === 'remember_me') ? 'remember_me' : '';
 }
 
 /**
@@ -1024,7 +1044,9 @@ function pg_mfa_recovery_forget($user_id)
  * does) races the browser's own requests in flight: one that still carries
  * the old cookie finds its token gone and ends the session - with the
  * recovery codes the account screen was about to show in it. The person
- * just proved the second factor in this browser, so its token stays.
+ * just proved the second factor in this browser, so its token stays. A
+ * member's own change of the account's e-mail address ends the others the
+ * same way (pg_account_address_end_sessions()).
  *
  * @param int $user_id
  */

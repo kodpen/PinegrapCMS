@@ -366,6 +366,9 @@
             if ($container.children('.item').length > count) {
                 var $new = $container.children('.item').last();
 
+                /* A view's slot bound to the picture follows it
+                   (product_view_pictures.js). */
+                $container.trigger('pg:picture-replaced', [tileStoredName($item), tileStoredName($new)]);
                 $item.replaceWith($new);
                 refreshCoverBadge();
                 footSay('ok', label('pics_replaced').replace('{file}', name), '');
@@ -2120,6 +2123,8 @@
                 options.push({
                     attr_id:   String($card.data('attr-id')),
                     attr_name: String($card.data('attr-name')),
+                    // The title shoppers read; attr_name is the panel's.
+                    attr_title: String($card.data('attr-title')),
                     option_id: $(this).val(),
                     label:     $(this).data('label')
                 });
@@ -3522,15 +3527,18 @@
            The first version listed each combination as a chip. Sixteen variants
            produced sixteen chips on one nowrap line, which ran out of the panel
            and across the form — and it was describing a page that never looks
-           like that. */
-        var dimensions = selectedDimensions();
+           like that. A quality of the product is chosen here and by no
+           shopper. */
+        var dimensions = $.grep(selectedDimensions(), function (options) {
+            return !$('.pg-pb-attribute[data-attr-id="' + options[0].attr_id + '"]').is('[data-pg-no-choice]');
+        });
         var picks      = '';
         var shown      = Math.min(dimensions.length, 3);
         var i;
 
         for (i = 0; i < shown; i++) {
             picks += '<div class="pg-pb-wf-select">' +
-                '<span class="text-truncate">' + esc(dimensions[i][0].attr_name) + '</span>' +
+                '<span class="text-truncate">' + esc(dimensions[i][0].attr_title) + '</span>' +
                 '<i class="bi bi-chevron-down"></i></div>';
         }
 
@@ -4036,6 +4044,13 @@
        opened it takes the focus. Not when the operator has moved on while an
        option was being saved. */
     function closeOptionAdd($wrap) {
+
+        /* The number box stays open, empty for the next one. */
+        if ($wrap.is('[data-pg-number]')) {
+            $wrap.find('.pg-pb-option-add-input').val('').removeClass('is-invalid').trigger('focus');
+            return;
+        }
+
         var active = document.activeElement;
         var mine = !active || active === document.body || $wrap[0].contains(active);
 
@@ -4082,15 +4097,27 @@
             label:        value
         }).done(function (option) {
 
-            /* Insert before the add control so the "+" stays at the end. */
-            $wrap.before(option.html);
+            if (!option.found) {
+
+                /* Insert before the add control so the "+" stays at the end. */
+                if ($wrap.is('[data-pg-number]')) {
+                    $card.find('.pg-pb-chiprow').append(option.html);
+                } else {
+                    $wrap.before(option.html);
+                }
+
+                /* The default-option select is a second list of the same options. */
+                $card.find('.pg-pb-attr-default').append(
+                    $('<option>').attr('value', option.id).text(option.label));
+            }
+
             closeOptionAdd($wrap);
 
-            /* The default-option select is a second list of the same options. */
-            $card.find('.pg-pb-attr-default').append(
-                $('<option>').attr('value', option.id).text(option.label));
-
-            renderMatrix();
+            /* Ticked as a hand would: on Edit Product it takes the place of
+               the option the product had, and the variants are drawn again. */
+            $card.find('.pg-pb-option').filter(function () {
+                return this.value === String(option.id);
+            }).prop('checked', true).trigger('change');
 
         }).fail(function (message) {
             $input.addClass('is-invalid');
@@ -4435,7 +4462,8 @@
             rows:      typedValues,
             recurring: recurring,
             pictures:  keptPictures(),
-            bundle:    window.pgBundleCard ? window.pgBundleCard.rows() : []
+            bundle:    window.pgBundleCard ? window.pgBundleCard.rows() : [],
+            views:     window.pgViewPictures ? window.pgViewPictures.values() : {}
         };
     }
 
@@ -4989,6 +5017,15 @@
             return stopSubmit(event, $discount, '');
         }
 
+        /* A number typed and not used yet would be left out without a word. */
+        var $number = $('[data-pg-number] .pg-pb-option-add-input:visible').filter(function () {
+            return this.value.trim() !== '';
+        }).first();
+
+        if ($number.length) {
+            return stopSubmit(event, $number, label('number_not_used'));
+        }
+
         $('#variants_json').val(JSON.stringify(collectVariants()));
         /* Says the ticks above were read: an empty list then means "no
            attribute", which the edit save writes, rather than a post that
@@ -5142,6 +5179,10 @@
 
         if (window.pgBundleCard) {
             window.pgBundleCard.put(kept.bundle);
+        }
+
+        if (window.pgViewPictures) {
+            window.pgViewPictures.put(kept.views || {});
         }
 
         /* With the variants switch off no tick may stand behind its closed

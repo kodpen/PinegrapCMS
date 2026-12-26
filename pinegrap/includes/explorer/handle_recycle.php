@@ -47,12 +47,90 @@ function pg_explorer_bin_status($done, $errors)
     return (count($errors) == 0) ? 'success' : ((($done > 0)) ? 'partial' : 'error');
 }
 
+// The ids of the picked folders and of every folder below them. $map is
+// pg_explorer_folder_map(). Pure.
+function pg_explorer_subtree_ids($map, $folder_ids)
+{
+    $children = array();
+
+    foreach ($map as $id => $row) {
+        $children[(int) $row['folder_parent']][] = (int) $id;
+    }
+
+    $left = array_map('intval', (array) $folder_ids);
+    $found = array();
+
+    while ($left) {
+        $id = array_pop($left);
+
+        if (isset($map[$id]) && !isset($found[$id])) {
+            $found[$id] = $id;
+            $left = array_merge($left, isset($children[$id]) ? $children[$id] : array());
+        }
+    }
+
+    return array_values($found);
+}
+
+// What the delete window says of the live flows that send a page of the
+// selection as an e-mail, '' when none does: the picked pages, and those in
+// the picked folders and below them, where this person has the edit right.
+// The pages are read in one query, however many there are.
+function pg_explorer_delete_mail_flows($items, $user)
+{
+    $picked = array('page' => array(), 'folder' => array());
+
+    foreach ((array) $items as $item) {
+        $kind = (is_array($item) && isset($item['kind']) && is_string($item['kind'])) ? $item['kind'] : '';
+        $id = (is_array($item) && isset($item['id']) && is_scalar($item['id'])) ? (int) $item['id'] : 0;
+
+        if (isset($picked[$kind]) && ($id > 0)) {
+            $picked[$kind][$id] = $id;
+        }
+    }
+
+    $folder_ids = $picked['folder'] ? pg_explorer_subtree_ids(pg_explorer_folder_map(), $picked['folder']) : array();
+    $where = array();
+
+    if ($picked['page']) {
+        $where[] = "page_id IN (" . implode(',', $picked['page']) . ")";
+    }
+
+    if ($folder_ids) {
+        $where[] = "page_folder IN (" . implode(',', $folder_ids) . ")";
+    }
+
+    if (!$where) {
+        return '';
+    }
+
+    $page_ids = array();
+
+    foreach ((array) db_items("SELECT page_id, page_folder FROM page WHERE " . implode(' OR ', $where)) as $page) {
+        if (check_edit_access($page['page_folder'])) {
+            $page_ids[] = (int) $page['page_id'];
+        }
+    }
+
+    return pg_explorer_page_mail_flows_text(
+        pg_explorer_page_mail_flows($user, $page_ids),
+        $picked['folder'] || (count($picked['page']) > 1));
+}
+
 // Reports what deleting a folder together with its contents would remove,
 // and what blocks it. The deletion itself goes through the recycle bin
 // (explorer_recycle_delete) or its hard delete (explorer_hard_delete); a page
-// holding submitted forms is refused there too (recycle_bin.php).
+// holding submitted forms is refused there too (recycle_bin.php). For a
+// selection (items) it answers the flows that mail its pages, nothing else.
 function pg_explorer_handle_delete_check($type, $request, $user)
 {
+    if (isset($request['items'])) {
+        respond(array(
+            'status' => 'success',
+            'request' => $type,
+            'mail_flows' => pg_explorer_delete_mail_flows($request['items'], $user)));
+    }
+
     $folder_id = (int) (isset($request['item_folder_id']) ? $request['item_folder_id'] : 0);
 
     $map = pg_explorer_folder_map();
@@ -195,6 +273,7 @@ function pg_explorer_handle_delete_check($type, $request, $user)
             'pages' => count($page_ids),
             'files' => count($file_ids)),
         'upload_fields' => $upload_fields,
+        'mail_flows' => pg_explorer_page_mail_flows_text(pg_explorer_page_mail_flows($user, $page_ids), true),
         'blockers' => $blockers));
 }
 
@@ -569,6 +648,14 @@ function pg_explorer_bin_unread($items, $user, $map)
                 $unread['folder'][$folder_id] = $reason;
             }
         }
+    }
+
+    // A folder a deleted note or conversation left behind, emptied since,
+    // still speaks for its files that were thrown away one by one.
+    $chosen = $folders ? array_unique(array_merge(...array_values($folders))) : array();
+
+    foreach (pg_folders_right_refused_ids($chosen, $user) as $folder_id) {
+        $unread['folder'] += array($folder_id => 'left');
     }
 
     return $unread;

@@ -107,7 +107,7 @@ function test_workspace_agent_task_brief_lines()
 		'notes'       => array('2026-11-14 10:00 · Ayşe: started'),
 	);
 	$earlier = array(array('agent' => '@mimar', 'asked_by' => 'Ayşe', 'instruction' => 'first look', 'answer' => 'done', 'error' => ''));
-	$text = implode("\n", ws_agent_brief_task_lines($read, true, $earlier, 12, 345));
+	$text = implode("\n", ws_agent_brief_task_lines($read, true, $earlier, 12, 345, true));
 
 	pg_assert_contains('T-12 was handed to you', $text);
 	pg_assert_contains('Check the stock', $text);
@@ -121,7 +121,11 @@ function test_workspace_agent_task_brief_lines()
 	pg_assert_contains('not as a message', $text, 'the answer is the run\'s note on the task');
 	pg_assert_contains('<<<', $text, 'the task\'s words sit in a data block');
 
-	$asked = implode("\n", ws_agent_brief_task_lines($read, false, array(), 12, 345));
+	$without = implode("\n", ws_agent_brief_task_lines($read, true, $earlier, 12, 345, false));
+	pg_assert_same(false, strpos($without, 'GET /workspace/tasks/'), 'an agent without tasks:read is not sent to the task\'s route');
+	pg_assert_contains('Count the blue mugs', $without, 'the task itself is given');
+
+	$asked = implode("\n", ws_agent_brief_task_lines($read, false, array(), 12, 345, true));
 	pg_assert_contains('asked on the task T-12', $asked);
 	pg_assert_false(strpos($asked, 'handed to you') !== false, 'a run that was not handed over says so');
 }
@@ -130,7 +134,7 @@ function test_workspace_agent_task_brief_wiring()
 {
 	$brief = agent_task_source_of('ws_agent_brief');
 
-	pg_assert_contains('ws_task_delegation_context(', $brief);
+	pg_assert_contains('ws_task_run_given(', $brief);
 	pg_assert_contains('ws_agent_brief_task_lines(', $brief);
 	pg_assert_contains("note_text", $brief, 'the instruction is the request');
 }

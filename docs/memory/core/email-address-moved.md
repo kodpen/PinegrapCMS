@@ -9,8 +9,7 @@ module: email_address_moved
 - `pg_email_given($old, $new)`: another address, or one written into an empty box; letter case and spaces are no change.
 
 ## Does an unsubscribe hold for the new address?
-- Yes. `pg_email_keep_opt_out()`: when any contact of the new address refused ([[new-contact-keeps-opt-out]]), all go off. Campaigns go to an address while one of its contacts is opted in.
-- Before, Edit Contact and the Contacts list gave the address the moved contact's own status: a contact moved to an address that had unsubscribed switched its e-mails on again.
+- Yes. `pg_email_keep_opt_out()`: when any contact of the new address refused ([[new-contact-keeps-opt-out]]), all go off (a visitor's unconfirmed address: [[email-answers-unproven]]). Campaigns go to an address while one of its contacts is opted in.
 - A contact changed or made in the Workspace (`ws_change_contact_address_kept()`), one made by `POST /customers` without `opt_in` and the affiliate sign-up form keep it as well (#18333, #18334).
 - A new contact's own yes goes to the whole address.
 - A switch turned in the same save is an answer: Edit Contact gives it to the whole address, and a member's own yes on E-mail Preferences stands (`pg_email_opt_in_answered()`). A box that only stood ticked is no yes; `consent_log` gets none.
@@ -20,9 +19,9 @@ module: email_address_moved
 - Only lines with source `site` are followed (E-mail Preferences, the confirmation link, checkout, the affiliate sign-up). An address staff corrected may have been a stranger's.
 
 ## Which address do later e-mails go to?
-- Bookings: `pg_email_move_bookings()` gives an account's coming bookings made with its old address the new one (E-mail Preferences, the affiliate sign-up, Edit User, the Users list, the `/users` API, a user's address changed in the Workspace). One made with another address, a past one and a guest's stay.
+- Bookings: `pg_email_move_bookings()` gives an account's coming bookings and waiting back-in-stock and waiting list requests made with its old address the new one (E-mail Preferences, affiliate sign-up, Edit User, Users list, `/users` API, Workspace). One made with another address, a past one and a guest's stay.
 - Campaigns not sent yet: `pg_email_move_waiting_mail()` moves the recipient row of a contact (Edit Contact, the Contacts list, the API's customers, the Workspace, the affiliate sign-up, E-mail Preferences and `pg_eap_confirm()`). Others who share the old address keep a row there ([[member-moves-shared-address]]).
-- Subscriptions, membership warnings and back-in-stock notices read the account's or contact's address at the send.
+- Subscriptions and membership warnings read the account's or contact's address at the send.
 
 ## What read clean?
 - Orders, subscriptions, store credit, wish list, comments, courses and private folders are kept by user id.

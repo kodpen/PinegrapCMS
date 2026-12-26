@@ -21,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/consent_trail.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/iys/client.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
 
 function _consent_staff_row($id, $status, $source, $token = 'A', $contact_id = 5, $at = 0)
 {
@@ -33,6 +34,7 @@ function test_consent_staff_writes_only_what_changes()
 	pg_assert_same(true, pg_consent_staff_due(array(), 'A', 5, true));
 	pg_assert_same(false, pg_consent_staff_due(array(_consent_staff_row(1, 'refused', 'unsubscribe')), 'A', 5, false), 'the person said so');
 	pg_assert_same(true, pg_consent_staff_due(array(_consent_staff_row(1, 'refused', 'unsubscribe')), 'A', 5, true));
+	pg_assert_same(true, pg_consent_staff_due(array(_consent_staff_row(1, 'refused', 'unsubscribe'), array('purpose' => 'group:6') + _consent_staff_row(2, 'pending', 'form')), 'A', 5, false), 'the same no, after a confirmation mail');
 	pg_assert_same(true, pg_consent_staff_due(array(_consent_staff_row(1, 'refused', 'import')), 'A', 5, false), 'a file\'s no gives way, staff\'s does not');
 	pg_assert_same(false, pg_consent_staff_due(array(_consent_staff_row(1, 'granted', 'import')), 'A', 5, true));
 	pg_assert_same(true, pg_consent_staff_due(array(_consent_staff_row(1, 'refused', 'panel', 'B')), 'A', 5, false), 'the contact had another address');
@@ -90,7 +92,8 @@ function test_consent_staff_answers_are_not_iys_answers()
 	$rows = array(_consent_staff_row(1, 'granted', 'signup'), _consent_staff_row(2, 'granted', 'panel'), _consent_staff_row(3, 'refused', 'api'), _consent_staff_row(4, 'refused', 'erasure'), _consent_staff_row(5, 'refused', 'iys'));
 
 	pg_assert_same(array(1, 5), array_column(pg_iys_own_answers($rows), 'id'));
-	pg_assert_contains('pg_iys_own_answers(pg_consent_log_rows(', pg_test_function_source('pg_iys_apply_change'));
+	pg_assert_contains('$rows = pg_consent_log_rows(', pg_test_function_source('pg_iys_apply_change'));
+	pg_assert_contains('pg_consent_log_current(pg_iys_own_answers($rows))', pg_test_function_source('pg_iys_apply_change'));
 }
 
 // Whoever writes contacts.opt_in for staff or an application keeps the answer.
@@ -133,7 +136,9 @@ function test_consent_erasure_is_written_after_the_engine()
 {
 	$erase = pg_test_function_source('pg_privacy_erase');
 
-	pg_assert_true(strpos($erase, 'pg_privacy_erase_run($scope, true)') < strpos($erase, 'pg_consent_log_erasure($scope, $marks)'));
+	pg_assert_contains('$work->steps = pg_privacy_erase_steps($scope, $marks);', $erase);
+	pg_assert_contains('pg_consent_log_erasure($scope, $marks);', pg_test_function_source('pg_privacy_erase_steps'));
+	pg_assert_false(isset(pg_privacy_erase_tables()['consent_log']['last']), 'the log is through before the steps, which run before the entries marked 3');
 	pg_assert_false(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy_retention.php'), 'pg_consent_log_erasure(') !== false);
 	pg_assert_false(strpos(pg_test_function_source('pg_privacy_erase_run'), 'pg_consent_log_erasure(') !== false);
 }

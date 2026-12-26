@@ -14,12 +14,12 @@ description: Decisions made, product part 376 (2026-12-25, architect), rules onl
 - A transcript or notice e-mailed to the visitor names a file without a link that would end dead. A file staff saved into the file library follows its folder from then on.
 
 ## What does an erasure replace in texts nobody typed? (architect, 2026-12-25)
-- The person's name in what the system copied by itself: a payment's and an account movement's description taken from a bank line, the audit and site log lines that carry it, a bank statement's rows whose columns were not chosen yet, and a webhook payload still waiting or to be tried again.
+- The person's name in what the system copied by itself: a payment's and an account movement's description taken from a bank line, the audit and site log lines that carry it, and a webhook payload still waiting or to be tried again.
 - An import's key that is the person's address becomes a keyed one-way hash; the importer looks for both, so the same file does not bring the person back.
 - The uploaded file of a finished import goes with the erasure; the import's result rows stay.
 
 ## What does an erasure leave, and how is that said? (architect, 2026-12-25)
-- The bank's own statement line, hand-written fields (a product's custom field and notes, accounting notes), accountant packs already handed over, a running import's file, and Site Log lines that go by themselves after six months.
+- The bank's own statement line, a statement's rows whose columns were not chosen yet (changed words would let the same statement in twice), hand-written fields (a product's custom field and notes, accounting notes), accountant packs already handed over, a running import's file, and Site Log lines that go by themselves after six months.
 - The result screen names every kind it left, each record with a link and, where it has one, the day it goes. One function lists where a name may still stand, for the screen and the erasure's own record.
 - Guest comments that carry exactly the person's name are listed as "may be somebody else with this name"; none is changed by itself. A comment written with the account or the address goes with the erasure.
 

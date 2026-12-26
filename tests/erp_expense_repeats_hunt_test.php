@@ -55,13 +55,14 @@ $GLOBALS['rate'] = array('rate' => 40.0, 'rate_date' => '2026-01-01', 'source' =
 $GLOBALS['category'] = array('id' => 2, 'name' => 'Rent', 'is_active' => 1);
 $GLOBALS['on_save'] = function ($data) { return ''; };
 $GLOBALS['on_list'] = function () { };
+$GLOBALS['told'] = array();
 
 // What a connection that closes inside a transaction leaves behind.
 register_shutdown_function(function () {
 	if ($GLOBALS['depth'] > 0) {
 		erp_tx_rollback();
 	}
-	print json_encode(array('row' => $GLOBALS['row'], 'expenses' => $GLOBALS['expenses'], 'result' => $GLOBALS['result']));
+	print json_encode(array('row' => $GLOBALS['row'], 'expenses' => $GLOBALS['expenses'], 'result' => $GLOBALS['result'], 'told' => $GLOBALS['told']));
 });
 
 function lang($text)
@@ -72,6 +73,7 @@ function lang($text)
 	return $out;
 }
 function escape($value) { return (string) $value; }
+function erp_alert_expense_repeat($id, $kind, $date) { $GLOBALS['told'][] = $GLOBALS['depth'] . ' #' . $id . ' ' . $kind . ' ' . $date; return 1; }
 function prepare_form_data_for_output($value, $type) { return (string) $value; }
 function get_month_name_from_number($number) { return date('F', mktime(0, 0, 0, (int) $number, 1, 2026)); }
 function waf_table_has_column($table, $column) { return true; }
@@ -253,6 +255,75 @@ function test_erp_expense_repeats_hunt_skipped_dates_stay_said()
 	pg_assert_same(array('2026-12-05'), array_column($run['expenses'], 'date'), 'only the open month is written');
 	pg_assert_same(2, $run['result']['skipped'], 'two are skipped');
 	pg_assert_same('2026-10-05, 2026-11-05 were not written: the books are locked up to 2026-11-30.', $run['row']['last_error'], 'both are named');
+}
+
+// The skipped dates stood on the repeat's card alone: the bell says each of
+// them once, after its commit, and the next run has nothing left to say.
+function test_erp_expense_repeats_hunt_skipped_dates_ring_once()
+{
+	if (($run = erp_expense_repeats_hunt_run(array('next_date' => '2026-10-05'), '2026-12-22', '$GLOBALS["lock"] = "2026-11-30";')) === null) {
+		return;
+	}
+
+	pg_assert_same(array('0 #5 skipped 2026-10-05', '0 #5 skipped 2026-11-05'), $run['told'], 'each date, outside the transaction');
+
+	$again = erp_expense_repeats_hunt_run(array('next_date' => $run['row']['next_date'], 'last_error' => $run['row']['last_error']), '2026-12-22', '$GLOBALS["lock"] = "2026-11-30";');
+	pg_assert_same(array(), $again['told'], 'a second run says nothing again');
+
+	$last = erp_expense_repeats_hunt_run(array('next_date' => '2026-11-05', 'end_date' => '2026-11-30'), '2026-12-22', '$GLOBALS["lock"] = "2026-11-30";');
+	pg_assert_same(array('0 #5 skipped 2026-11-05', '0 #5 ended 2026-11-05'), $last['told'], 'the last date of a repeat, and its end');
+	pg_assert_same('stopped', $last['row']['status'], 'which ends with it');
+}
+
+function test_erp_expense_repeats_hunt_written_date_does_not_ring()
+{
+	if (($run = erp_expense_repeats_hunt_run(array('end_date' => '2027-01-31'), '2026-12-22')) === null) {
+		return;
+	}
+
+	pg_assert_same('2027-01-05', $run['row']['next_date'], 'the repeat goes on');
+	pg_assert_same(array(), $run['told'], 'and there is nothing to say');
+}
+
+// A date that waits stood on the repeat's card alone: a rent missing from the
+// books was seen by nobody who did not open that expense.
+function test_erp_expense_repeats_hunt_refused_dates_ring()
+{
+	foreach (array(
+		'the save refuses it' => array(array(), '$GLOBALS["on_save"] = function ($data) { return "no money"; };'),
+		'its category is off' => array(array(), '$GLOBALS["category"]["is_active"] = 0;'),
+		'no rate is recorded' => array(array('currency' => 'USD'), '$GLOBALS["rate"] = false;'),
+	) as $why => $case) {
+		if (($run = erp_expense_repeats_hunt_run($case[0] + array('end_date' => '2026-12-31'), '2026-12-22', $case[1])) === null) {
+			return;
+		}
+
+		pg_assert_same(array('0 #5 failed 2026-12-05'), $run['told'], $why . ': said after the rollback, and not as an end');
+	}
+}
+
+function test_erp_expense_repeats_hunt_end_rings_after_the_commit()
+{
+	if (($run = erp_expense_repeats_hunt_run(array('next_date' => '2026-11-05', 'end_date' => '2026-12-31'), '2026-12-22')) === null) {
+		return;
+	}
+
+	pg_assert_same(array('2026-11-05', '2026-12-05'), array_column($run['expenses'], 'date'), 'both are written');
+	pg_assert_same(array('0 #5 ended 2026-12-05'), $run['told'], 'the end is said once, at the last date');
+	pg_assert_same('stopped', $run['row']['status'], 'the repeat is over');
+}
+
+// A repeat stopped by hand, and a date another run took meanwhile.
+function test_erp_expense_repeats_hunt_gone_dates_do_not_ring()
+{
+	if (($run = erp_expense_repeats_hunt_run(array(), '2026-12-22', '$GLOBALS["on_list"] = function () { $GLOBALS["row"]["status"] = "stopped"; };')) === null) {
+		return;
+	}
+
+	pg_assert_same(array(), $run['told'], 'stopped by somebody');
+
+	$run = erp_expense_repeats_hunt_run(array('end_date' => '2026-12-31'), '2026-12-22', '$GLOBALS["on_list"] = function () { $GLOBALS["row"]["next_date"] = "2027-01-05"; };');
+	pg_assert_same(array(), $run['told'], 'written by another run');
 }
 
 function test_erp_expense_repeats_hunt_next_run_clears_the_notice()

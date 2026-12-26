@@ -37,9 +37,9 @@ function csv_set_on_import_forms_doors()
 	return array(
 		'import_contacts.php'                 => array('import_contacts.php', 'includes/fn/list_import_run_screen.php'),
 		'import_users.php'                    => array('import_users.php', 'includes/fn/list_import_run_screen.php'),
-		'import_products.php'                 => array('import_products.php', 'import_products.php'),
-		'import_submitted_forms.php'          => array('import_submitted_forms.php', 'import_submitted_forms.php'),
-		'import_key_codes.php'                => array('import_key_codes.php', 'import_key_codes.php'),
+		'import_products.php'                 => array('import_products.php', 'includes/fn/list_import_run_screen.php'),
+		'import_submitted_forms.php'          => array('import_submitted_forms.php', 'includes/fn/list_import_run_screen.php'),
+		'import_key_codes.php'                => array('import_key_codes.php', 'includes/fn/list_import_run_screen.php'),
 		'import_email_campaign_profiles.php'  => array('import_email_campaign_profiles.php', 'import_email_campaign_profiles.php'),
 		'includes/fn/shipping_import.php'     => array('import_shipments.php', 'includes/fn/shipping_import.php'),
 		'includes/fn/order_payments_file.php' => array('import_payments.php', 'import_payments.php'),
@@ -47,14 +47,15 @@ function csv_set_on_import_forms_doors()
 		// The questions a form asks about the chosen file before the import.
 		'includes/fn/import_dates.php'        => array('import_key_codes.php', 'includes/fn/import_dates.php'),
 		'includes/fn/contact_import.php'      => array('import_products.php', 'import_products_f.php'),
+		'includes/fn/supplier_feed.php'       => array('edit_supplier_feed.php', 'edit_supplier_feed.php'),
 	);
 }
 
-// The files whose upload has no choice, with the reason.
+// The files that open a CSV and have no form, with the reason.
 function csv_set_on_import_forms_left_out()
 {
 	return array(
-		'includes/fn/supplier_feed.php' => 'a feed is fetched from an address, not chosen on a form',
+		'includes/workspace/api_office_files.php' => 'an API route with an encoding parameter (csv_set_of_feeds_and_api_test.php)',
 	);
 }
 

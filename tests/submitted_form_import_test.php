@@ -145,7 +145,7 @@ function test_submitted_form_import_screen_reads_rows_without_a_length_cap()
 	$source = submitted_form_import_test_source();
 
 	pg_assert_true(strpos($source, 'fgetcsv(') === false, 'the screen reads no row through a capped fgetcsv()');
-	pg_assert_true(substr_count($source, 'pg_submitted_form_import_row($handle, $separator') === 2, 'the header and the records are read with pg_submitted_form_import_row()');
+	pg_assert_true((strpos($source, 'pg_submitted_form_import_row($handle, $separator') !== false) && (strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_records.php'), 'pg_submitted_form_import_row($handle, $separator, count($columns))') !== false), 'the header and the records are read with pg_submitted_form_import_row()');
 }
 
 function test_submitted_form_import_heading_never_fills_an_information_block()

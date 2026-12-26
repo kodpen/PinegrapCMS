@@ -67,6 +67,23 @@ function test_canvas_form_field_samples_by_kind()
 		'Two or three sentences in my own words: what I need, by when, and anything else that helps.'), $got);
 }
 
+// A Number field: its default when that is a number, else a stored number,
+// whatever its label and its place in the feed.
+function test_canvas_number_field_sample()
+{
+	$got = _canvas_form_samples(array(
+		array('type' => 'text box', 'label' => 'Model number', 'collection_kind' => 'number'),
+		array('type' => 'text box', 'label' => 'Mileage', 'collection_kind' => 'number', 'rss_field' => 'title'),
+		array('type' => 'text box', 'label' => 'Mileage', 'collection_kind' => 'number', 'default_value' => '125000'),
+		array('type' => 'text box', 'label' => 'Mileage', 'collection_kind' => 'number', 'default_value' => '^^name^^'),
+		array('type' => 'text box', 'label' => 'Model Yılı', 'name' => 'model', 'collection_kind' => 'number'),
+		array('type' => 'text box', 'label' => 'Built', 'name' => 'year', 'collection_kind' => 'number'),
+		array('type' => 'text box', 'label' => 'Years of experience', 'collection_kind' => 'number'),
+	));
+	if ($got === null) return;
+	pg_assert_same(array('12500.50', '12500.50', '125000', '12500.50', date('Y'), date('Y'), '12500.50'), $got);
+}
+
 // A text box: its default first, then its label's words (Turkish too), its
 // RSS title role, else the label as a sample.
 function test_canvas_form_field_samples_text_box()

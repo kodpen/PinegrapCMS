@@ -47,6 +47,7 @@ function pg_panel_search_viewer_gates($user)
         'calendar'                 => ($role == 3) && validate_calendars_access($user, true),
         'ad_region'                => ($role == 3) && (ADS === true) && (count(get_items_user_can_edit('ad_regions', $user['id'])) > 0),
         'ecommerce_module'         => (ECOMMERCE === true),
+        'orders_open'              => (($role < 3) || ($user['manage_ecommerce'] == 'yes')) && pg_shop_part_open('orders'),
         'calendars_module'         => (CALENDARS === true),
         'forms_module'             => (FORMS === true),
         'ads_module'               => (ADS === true),
@@ -82,7 +83,7 @@ function pg_panel_search_screens()
         array('manage', 'Pages', 'Auto Dialogs', 'bi-chat-square-text', 'view_auto_dialogs.php', array('dialog', 'auto', 'oto', 'diy')),
         array('folders', 'Files', 'Files', 'bi-folder2-open', 'view_folders.php?view=files', array('dosya', 'dosyalar', 'file', 'files', 'fil', 'dos')),
         array('folders', 'Files', 'Add File', 'bi-file-earmark-arrow-up', 'view_folders.php?view=files&upload=1', array('dosya yukle', 'dosya ekle', 'upload', 'add file', 'yukle')),
-        array('ecommerce', 'Store', 'Orders', 'bi-receipt', 'view_orders.php', array('siparis', 'siparisler', 'order', 'orders', 'ord', 'sip')),
+        array('orders', 'Store', 'Orders', 'bi-receipt', 'view_orders.php', array('siparis', 'siparisler', 'order', 'orders', 'ord', 'sip')),
         array('ecommerce', 'Store', 'Products', 'bi-box-seam', 'view_products.php', array('urun', 'urunler', 'product', 'products', 'pro', 'uru')),
         array('ecommerce', 'Store', 'Create {var:1}', 'bi-box-seam', 'add_product.php', array('urun ekle', 'urun olustur', 'add product', 'create product', 'yeni urun', 'urunek'), 'Product'),
         array('ecommerce', 'Store', 'Supplier feeds', 'bi-cloud-download', 'view_supplier_feeds.php', array('tedarikci', 'tedarikçi', 'xml', 'supplier', 'feed', 'besleme', 'stok senkron', 'bayi')),
@@ -96,6 +97,7 @@ function pg_panel_search_screens()
         array('ecommerce', 'Store', 'Markets', 'bi-globe-americas', 'view_markets.php', array('pazar', 'pazarlar', 'market', 'markets', 'ulke fiyat', 'yurt disi', 'yurt dışı', 'mar')),
         array('ecommerce', 'Store', 'Countries', 'bi-globe2', 'view_countries.php', array('ulke', 'ülke', 'country', 'countries', 'ulk')),
         array('ecommerce', 'Store', 'Tax Zones', 'bi-receipt-cutoff', 'view_tax_zones.php', array('vergi', 'kdv', 'tax', 'ver')),
+        array('ecommerce', 'Store', 'Tax Report', 'bi-percent', 'tax_report.php', array('vergi raporu', 'vergi rapor', 'tax report', 'sales tax', 'satis vergisi', 'satış vergisi', 'gst', 'qst', 'hst', 'pst')),
         array('ecommerce', 'Store', 'One-Stop Shop Report', 'bi-globe-europe-africa', 'oss_report.php', array('oss', 'tek durak', 'kdv beyan', 'vat return', 'one-stop', 'ab kdv', 'eu vat')),
         array('shipping', 'Store', 'Shipping Zones', 'bi-map', 'view_zones.php', array('nakliye bolge', 'nakliye bölge', 'kargo bolge', 'bolge', 'bölge', 'shipping zone', 'zone', 'zon', 'böl')),
         array('ecommerce', 'Store', 'States/Provinces', 'bi-geo-alt', 'view_states.php', array('iller', 'eyalet', 'eyaletler', 'sehir', 'şehir', 'state', 'province', 'seh')),
@@ -189,7 +191,7 @@ function pg_panel_search_chip_gates($rights)
         'role' => 3, 'create_pages' => false, 'manage_visitors' => false,
         'manage_forms' => false, 'manage_emails' => false, 'manage_ecommerce' => false,
         'manage_ecommerce_reports' => false, 'folder_edit' => false, 'contact_group' => false,
-        'calendar' => false, 'ad_region' => false, 'ecommerce_module' => false,
+        'calendar' => false, 'ad_region' => false, 'ecommerce_module' => false, 'orders_open' => false,
         'calendars_module' => false, 'forms_module' => false, 'ads_module' => false,
         'shipping_module' => false, 'dynamic_regions_module' => false, 'not_found_log_ready' => false,
     ), (array) $rights);
@@ -206,6 +208,8 @@ function pg_panel_search_chip_gates($rights)
         'manage'          => $below_user,
         'not_found_log'   => $below_user && $r['not_found_log_ready'],
         'ecommerce'       => $r['ecommerce_module'] && ($below_user || $r['manage_ecommerce']),
+        // The orders alone stay open while the shop is off and holds some.
+        'orders'          => ($r['ecommerce_module'] || $r['orders_open']) && ($below_user || $r['manage_ecommerce']),
         // The menu lists Shipping Methods and Shipping Zones only while
         // shipping is on (ECOMMERCE_SHIPPING).
         'shipping'        => $r['ecommerce_module'] && $r['shipping_module'] && ($below_user || $r['manage_ecommerce']),

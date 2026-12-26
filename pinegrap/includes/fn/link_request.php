@@ -164,6 +164,35 @@ function pg_link_request_address_known($email)
 }
 
 /**
+ * Whether the username on a sign-up form may be taken: not an e-mail address,
+ * which says whose account it is and is an account's way in, and not in use
+ * as a username or an address. Marks the form.
+ *
+ * @param object $form
+ * @param bool   $taken set to true when another account has it
+ * @return bool
+ */
+function pg_member_username_free($form, &$taken = false)
+{
+    $username = trim((string) $form->get_field_value('username'));
+    $taken = false;
+
+    if (preg_match('/^[^\s@]+@[^\s@]+$/D', $username) === 1) {
+        $form->mark_error('username', lang('A username cannot be an e-mail address. Please enter a different username.'));
+
+        return false;
+    }
+
+    $taken = pg_link_request_address_known($username);
+
+    if ($taken) {
+        $form->mark_error('username', lang('The username you entered is already in use. Please enter a different username.'));
+    }
+
+    return !$taken;
+}
+
+/**
  * The entrance page of a site's own layout without the password boxes of its
  * sign-up form: each with its label, and the element around the two when
  * nothing else stands in it. The sign-in form and any other form stay. Pure.

@@ -35,7 +35,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_permission.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_permission_needs.php');
 
 /** A permission card's id: this and its request's. */
 if (!defined('WS_AI_PERMISSION_CARD')) {
@@ -390,6 +389,7 @@ function ws_ai_permission_card($request_id, $kept, $app, $groups, $may_give)
             'give'       => lang('Give the permission'),
             'question'   => ($kept['by'] ?? '') === 'claude' ? lang('Give Claude\'s application this permission?') : lang('Give Pinegrap AI\'s application this permission?'),
             'failed'     => lang('The permission could not be given.'),
+            'open'       => lang('Show the card'),
         ),
     );
 }
@@ -622,6 +622,8 @@ function ws_ai_permission_give($user, $card_id)
  */
 function ws_ai_permission_ask_again($row)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+
     $agent = (string) ($row['agent'] ?? 'claude');
     $origin = ws_ai_permission_origin($row);
     $asker = ws_ai_viewer((int) $row['requested_by']);

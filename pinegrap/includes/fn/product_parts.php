@@ -48,7 +48,8 @@ function pg_product_images_statements($product_id, $images)
  * given. Pure.
  *
  * @param int   $product_id
- * @param array $pairs each attribute_id, option_id
+ * @param array $pairs each attribute_id, option_id, and image_name where the
+ *                     option has a picture of the product
  * @return string[]
  */
 function pg_product_options_statements($product_id, $pairs)
@@ -59,29 +60,36 @@ function pg_product_options_statements($product_id, $pairs)
 
     foreach ((array) $pairs as $pair) {
         $sort_order++;
-        $out[] = "INSERT INTO products_attributes_xref (product_id, attribute_id, option_id, sort_order)
-            VALUES ('" . $product_id . "', '" . (int) $pair['attribute_id'] . "', '" . (int) $pair['option_id'] . "', '" . $sort_order . "')";
+        $image = (string) ($pair['image_name'] ?? '');
+        $out[] = "INSERT INTO products_attributes_xref (product_id, attribute_id, option_id, sort_order" . (($image !== '') ? ', image_name' : '') . ")
+            VALUES ('" . $product_id . "', '" . (int) $pair['attribute_id'] . "', '" . (int) $pair['option_id'] . "', '" . $sort_order . "'" . (($image !== '') ? ", '" . e($image) . "'" : '') . ")";
     }
 
     return $out;
 }
 
 /**
- * Rewrites a product's pictures.
+ * Rewrites a product's pictures; an option bound to one that is gone loses
+ * it (product_view_pictures.php).
  *
  * @param int      $product_id
  * @param string[] $images
- * @param callable $exec runs one statement: db(), or api_exec() for the API
+ * @param callable $exec  runs one statement: db(), or api_exec() for the API
+ * @param array    $moved old name => the name a picture is kept under now
  */
-function pg_product_images_write($product_id, $images, $exec = 'db')
+function pg_product_images_write($product_id, $images, $exec = 'db', $moved = array())
 {
     foreach (pg_product_images_statements($product_id, $images) as $sql) {
         call_user_func($exec, $sql);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_view_pictures.php');
+    pg_product_view_pictures_keep($product_id, $images, $moved, $exec);
 }
 
 /**
- * Rewrites a product's options.
+ * Rewrites a product's options. An option that stays keeps its picture
+ * unless the pair names one.
  *
  * @param int      $product_id
  * @param array    $pairs
@@ -89,6 +97,17 @@ function pg_product_images_write($product_id, $images, $exec = 'db')
  */
 function pg_product_options_write($product_id, $pairs, $exec = 'db')
 {
+    $pictures = array();
+
+    foreach (pg_product_attribute_kinds_ready() ? (array) db_items("SELECT attribute_id, option_id, image_name FROM products_attributes_xref
+        WHERE product_id = '" . (int) $product_id . "' AND image_name <> ''") : array() as $row) {
+        $pictures[(int) $row['attribute_id'] . ':' . (int) $row['option_id']] = array('image_name' => $row['image_name']);
+    }
+
+    $pairs = array_map(function ($pair) use ($pictures) {
+        return $pair + ($pictures[(int) $pair['attribute_id'] . ':' . (int) $pair['option_id']] ?? array());
+    }, (array) $pairs);
+
     foreach (pg_product_options_statements($product_id, $pairs) as $sql) {
         call_user_func($exec, $sql);
     }

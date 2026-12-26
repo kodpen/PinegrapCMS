@@ -48,6 +48,9 @@ define('WAF_MAX_VALUE_BYTES', 8192);
 define('WAF_MAX_VALUES', 250);
 define('WAF_MIN_VALUE_BYTES', 3);
 
+// Honest mentions one request may have read past (waf_read_past()).
+define('WAF_MAX_MENTIONS', 30);
+
 // Deliveries a single address may make to the ActivityPub inbox in a
 // minute; see waf_handle_rate_ap_inbox().
 if (!defined('WAF_AP_INBOX_RATE_LIMIT')) {
@@ -1891,7 +1894,7 @@ function waf_good_bots()
 
         // Payment gateways and platform callbacks. These must never be
         // blocked: a 403 on a webhook loses an order.
-        'iyzico'               => array('name' => 'Iyzico',   'verify' => array()),
+        'iyzico'               => array('name' => 'iyzico',   'verify' => array()),
         'stripe'               => array('name' => 'Stripe',   'verify' => array()),
         'paypal'               => array('name' => 'PayPal',   'verify' => array()),
         'garanti'              => array('name' => 'Garanti',  'verify' => array()),
@@ -2691,6 +2694,294 @@ function waf_rules()
 }
 
 /**
+ * The honest shapes a rule reads past in a form post.
+ *
+ * A message to a shop, a support desk or a forum names a path, a tag or a
+ * command that is an attack where it stands alone. Each entry is keyed by the
+ * rule it belongs to and describes one such mention by what surrounds it:
+ *
+ * - sign: the mention, met on one line of the value;
+ * - words: the line must be a sentence with at least this many words beside
+ *   the mention (waf_line_is_sentence()); 0 where the sign is exact enough;
+ * - check: a function given the match, or
+ * - when: a function given the whole value, which must return true;
+ * - check_line: a function given the line without its mentions;
+ * - alone: what the rest of the value must not hold;
+ * - path: true when a command's name straight before the mention makes it an
+ *   argument ("please cat /etc/hosts");
+ * - encoded: true when the value may carry percent-encoding.
+ *
+ * A mention stands free: a space, a bracket, the line's end or a full stop,
+ * comma, colon, question or exclamation mark beside it, never a quote, a
+ * comment mark, a semicolon or an operator.
+ *
+ * waf_read_past() takes the mentions out and the rule reads what is left, so
+ * an attack beside an honest mention is still met. Texts that are the same as
+ * an attack (UNION SELECT, a script tag, a handler, a stylesheet link) have
+ * no entry on purpose.
+ *
+ * @return array rule id => array of entries
+ */
+function waf_honest_mentions()
+{
+    static $mentions = null;
+
+    if ($mentions !== null) {
+        return $mentions;
+    }
+
+    // A word an SQL expression or a statement goes on from. After any other
+    // word neither a number nor a call can stand in SQL.
+    $sql = '(?:and|or|x?or|not|in|is(?=\s+not)|like|rlike|regexp|between|div|mod|binary|where|having|on|when|then|else|case|if|while'
+         . '|select|distinct|distinctrow|all|by|limit|offset|values?|set|interval|escape|as|do|call|return|exists|any|some|from|union'
+         . '|echo|print|exec|eval)';
+    $letters = '[a-z\x80-\xff]';
+    $before = '(?:^|(?<=[\s(]))';
+    $after = '(?=[\s,.!?:)]|$)';
+
+    $attribute = '(?:\s+(?:(?:width|height|frameborder|marginwidth|marginheight|scrolling)="[\w%.]{0,10}"|style="border:\s?0;?"'
+               . '|allowfullscreen(?:="(?:true|allowfullscreen)?")?|loading="(?:lazy|eager)"|referrerpolicy="[a-z\-]{0,40}"'
+               . '|title="[^"<>&]{0,150}"|allow="[a-z0-9\-; ]{0,200}"))*+';
+
+    $mentions = array(
+        // "Is 2 and 2 = 4": a sum after a word. An injection appended to a
+        // name ("Room 1 and 1=2") is written without the spaces.
+        'sqli-numeq' => array(
+            array('sign' => '/(?:^|(?<=[\s(]))(?!' . $sql . '\s)' . $letters . '{2,}\s+\K(\d{1,6})\s+and\s+(\d{1,6})\s+=\s+(\d{1,7})' . $after . '/i',
+                  'words' => 1, 'check' => 'waf_mention_is_sum'),
+        ),
+        // in "Red" or "red" = "dark red": every quote opens and closes
+        // around words, and the two sides differ.
+        'sqli-tauto' => array(
+            array('sign' => '/(?<=\s)"(?!' . $sql . '\b)[a-z\x80-\xff][\w \x80-\xff]{0,30}"\s+(?:or|and)\s+"([a-z\x80-\xff][\w \x80-\xff]{0,11})"\s*=\s*"(?!\1")[a-z\x80-\xff][\w \x80-\xff]{0,30}"' . $after . '/i',
+                  'words' => 3),
+        ),
+        // "can sleep(8) hours": a word on both sides.
+        'sqli-timing' => array(
+            array('sign' => '/(?:^|(?<=\s))(?!' . $sql . '\s)' . $letters . '{2,}\s+\Ksleep\s?\(\d{1,2}(?:[.,]\d)?\)(?=\s+(?!' . $sql . '\b)' . $letters . '{3,})/i',
+                  'words' => 3),
+        ),
+        // A map or a video as the service hands it out to be pasted, and a
+        // bare tag name in a sentence. Any other markup beside it ends that.
+        'xss-tag' => array(
+            array('sign' => '/' . $before . '<iframe' . $attribute . '\s+src="https:\/\/(?:www\.google\.com\/maps\/embed(?:\/v1\/[a-z]+)?\?[^"<>]{1,4000}|www\.youtube(?:-nocookie)?\.com\/embed\/[\w\-]{1,40}(?:\?[\w=&;%.\-]{0,200})?)"' . $attribute . '\s*>\s*<\/iframe>' . $after . '/i',
+                  'words' => 0, 'alone' => '/<\s*[a-z!\/?]/i', 'encoded' => true),
+            array('sign' => '/' . $before . '<(?:svg|iframe|object|embed|math|marquee|applet|frameset)>' . $after . '/i',
+                  'words' => 3, 'alone' => '/<\s*[a-z!\/?]/i'),
+        ),
+        // A path inside a sentence. As a file name the sentence leads
+        // nowhere; the account files are never read past.
+        'lfi-unix' => array(
+            array('sign' => '/' . $before . '(`?)\/(?:etc\/(?:hosts|my\.cnf)|var\/log(?:\/(?!\.)[\w.\-]+)*+\/?)(?<!-)\1' . $after . '/',
+                  'words' => 3, 'path' => true),
+        ),
+        'lfi-windows' => array(
+            array('sign' => '/' . $before . '[a-z]:\\\\windows\\\\system32(?![\w.\-\\\\]*\.(?:exe|com|bat|cmd|ps1|vbs|msc)\b)(?:\\\\(?!config\b)(?!\.)[\w.\-]+)*+\\\\?(?<!-)' . $after . '/i',
+                  'words' => 3, 'path' => true),
+            array('sign' => '/' . $before . 'cmd\.exe' . $after . '/i',
+                  'words' => 3, 'path' => true),
+        ),
+        // A picture, style or script file of a page, and words after it.
+        'lfi-traverse' => array(
+            array('sign' => '/' . $before . '(?:\.\.\/){2,5}[\w\-]+(?:[\/.][\w\-]+)*\.(?:png|jpe?g|gif|webp|svg|ico|css|js|woff2?|ttf)' . $after . '/i',
+                  'words' => 3, 'path' => true),
+        ),
+        // `id` or `python` as a name: no argument, in a sentence that names
+        // no address and no other command.
+        'rce-shell' => array(
+            array('sign' => '/' . $before . '`(?:ls|id|pwd|wget|curl|bash|sh|python|perl|ruby|chmod|chown|rm|mv|cp|nslookup|dig)[\d.]*`' . $after . '/',
+                  'words' => 3, 'check_line' => 'waf_line_names_no_target'),
+        ),
+        // A JavaScript function whose body is empty or begins with a call:
+        // a shell cannot parse either.
+        'rce-shellshock' => array(
+            array('sign' => '/' . $before . 'function(?:\s+\w+)?\s*\(\s*\)\s*\{\s*(?:(?:return\s+)?[a-z_][\w.]*\([^(){}|&`\/$]{0,40}\)\s*(?:;[^{}|&`\/$]{0,40})?)?\}\s*;' . $after . '/i',
+                  'words' => 0),
+        ),
+        // The Content-Type line of a mail pasted with its headers.
+        'proto-crlf' => array(
+            array('sign' => '/^content-type:[ \t]*[a-z]+\/[\w.+\-]+(?:[ \t]*;[ \t]*[a-z\-]+="?[\w.+=\/:\-]+"?)*+(?<!-)[ \t]*$/i',
+                  'words' => 0, 'when' => 'waf_value_is_pasted_mail'),
+        ),
+    );
+
+    return $mentions;
+}
+
+/**
+ * Whether a matched "a and b = c" adds up.
+ *
+ * @param array $match the three numbers at 1, 2 and 3
+ * @return bool
+ */
+function waf_mention_is_sum(array $match)
+{
+    return ((int) $match[1] + (int) $match[2]) === (int) $match[3];
+}
+
+/**
+ * Whether a line around a command's name is without an IP address and a
+ * command that prints or runs what follows.
+ *
+ * @param string $line
+ * @return bool
+ */
+function waf_line_names_no_target($line)
+{
+    return preg_match('/\d+\.\d+\.\d+\.\d+|(?<![\w\x80-\xff])(?:echo|printf|print|eval|exec|xargs|sudo|ping|cat)(?![\w\x80-\xff])/i', $line) === 0;
+}
+
+/**
+ * Whether the value holds the header lines a delivered mail has: From,
+ * Subject and one that only the delivery adds. Lines pushed into a mail
+ * through an address or a subject field follow that field's own short text
+ * and name a Bcc instead.
+ *
+ * @param string $value
+ * @return bool
+ */
+function waf_value_is_pasted_mail($value)
+{
+    foreach (array('from', 'subject', '(?:date|received|message-id)') as $header) {
+        if (preg_match('/^' . $header . ':[ \t]*\S/mi', $value) !== 1) {
+            return false;
+        }
+    }
+
+    if (preg_match('/^\s*bcc\s*:/mi', $value) !== 0) {
+        return false;
+    }
+
+    // The first line is a header itself or a person's words, not an address.
+    $first = (string) strtok(ltrim($value), "\r\n");
+
+    return (preg_match('/^(?:from|to|cc|subject|date|received|return-path|delivered-to|message-id|mime-version|reply-to):/i', $first) === 1)
+        || ((strpos($first, '@') === false) && waf_line_is_sentence($first, 3));
+}
+
+/**
+ * Whether a line, its mentions taken out, is a sentence: enough words, no
+ * sign that SQL, a shell or markup needs, and no command as its first word (a
+ * line break ends a shell command, so "head notes list /etc/hosts" on a line of
+ * its own runs).
+ *
+ * @param string $line
+ * @param int    $words the least number of words
+ * @return bool
+ */
+function waf_line_is_sentence($line, $words)
+{
+    $signs = '/[;|&<>{}\[\]\\\\=`"*^~\x00]|\$(?!\d)|#(?!\d)|--|\/\*|\.\.[\/\\\\]|%[0-9a-f]{2}'
+           . '|[\w)]\(|(?<![a-z\x80-\xff])\'|\'(?![a-z\x80-\xff])|(?:^|\s)(?:\.?\/\w|-[a-z])/i';
+
+    if (preg_match($signs, $line) !== 0) {
+        return false;
+    }
+
+    // The second half are ordinary words with a capital letter.
+    $commands = '/^[^a-z\x80-\xff]*(?:(?i:cat|tac|tail|nl|sed|awk|gawk|grep|egrep|fgrep|zcat|xxd|od|hexdump|strings|cp|mv|rm|ln|ls|dir|vi|vim|nano|ed'
+              . '|sudo|su|doas|env|nohup|busybox|xargs|exec|eval|source|echo|printf|php|perl|python\d*|ruby|node|bash|sh|zsh|dash|ksh|curl|wget|nc|scp|rsync'
+              . '|tar|zip|gzip|base64|base32|chmod|chown|tee|dd|diff|cmp|wc|uniq|powershell|cmd|type|copy|move|del|start|xcopy|robocopy|certutil|findstr|include|require)'
+              . '|more|less|head|sort|cut|paste|find|file|time|timeout|command|call|open|install|touch|stat|join|split|fold|look|rev|pr|column|date|watch|nice|set)(?![\w\x80-\xff\'])/';
+
+    if (preg_match($commands, $line) !== 0) {
+        return false;
+    }
+
+    return preg_match_all('/[a-z\x80-\xff]{2,}/i', $line) >= $words;
+}
+
+/**
+ * Whether a command that reads, writes or fetches a file stands straight
+ * before a mention. Command names that sentences put there as words ("the
+ * file /etc/hosts", "I cannot open /etc/hosts") are not among them.
+ *
+ * @param string $line the line, each mention replaced by "\x02"
+ * @return bool
+ */
+function waf_command_before_mention($line)
+{
+    return preg_match('/(?<![\w\x80-\xff])(?:cat|tac|more|less|head|tail|nl|sed|awk|gawk|[efz]?grep|zcat|bat|batcat|xxd|od|hexdump|strings|sort|uniq|cut|paste|rev|fold|pr|wc'
+        . '|vi|vim|view|nano|pico|emacs|ed|ex|notepad|type|copy|xcopy|robocopy|move|del|erase|cp|mv|rm|ln|ls|dir|dd|tee|touch|stat|chmod|chown|shred|truncate'
+        . '|curl|wget|fetch|nc|scp|rsync|ftp|certutil|findstr|diff|cmp|base32|base64|tar|zip|unzip|gzip|gunzip|xargs|echo|printf|source|exec|eval|sudo|doas|start|cmd|powershell'
+        . '|bash|sh|zsh|dash|ksh|php|perl|python|ruby|node|include|include_once|require|require_once|readfile|infile)[\d.]*[\s(`]*\x02/i', $line) !== 0;
+}
+
+/**
+ * A form value without the honest mentions a rule reads past
+ * (waf_honest_mentions()), or the value itself when it holds none. A pattern
+ * that fails leaves the value as it is, so the rule's own answer stands. So
+ * does a used-up allowance: the reading costs more than the rule itself, and
+ * no message holds that many mentions.
+ *
+ * @param string $rule_id
+ * @param string $value
+ * @param bool   $encoded whether the value carried percent-encoding
+ * @param int    $left    how many mentions the request may still have; each
+ *                        call and each mention met takes one
+ * @return string
+ */
+function waf_read_past($rule_id, $value, $encoded, &$left = WAF_MAX_MENTIONS)
+{
+    $mentions = waf_honest_mentions();
+
+    if (!isset($mentions[$rule_id]) || (--$left < 0)) {
+        return $value;
+    }
+
+    $whole = $value;
+
+    foreach ($mentions[$rule_id] as $mention) {
+        if ($encoded && empty($mention['encoded'])) {
+            continue;
+        }
+
+        if (isset($mention['when']) && !$mention['when']($value)) {
+            continue;
+        }
+
+        $parts = preg_split('/(\r\n|\r|\n)/', $value, -1, PREG_SPLIT_DELIM_CAPTURE);
+
+        // Two entries a line; a message has not that many lines.
+        if (($parts === false) || (count($parts) > 1000)) {
+            continue;
+        }
+
+        foreach ($parts as $index => $line) {
+            $rest = @preg_replace_callback($mention['sign'], function ($match) use ($mention, &$left) {
+                $left--;
+
+                return (isset($mention['check']) && !$mention['check']($match)) ? $match[0] : "\x02";
+            }, $line);
+
+            if ($left < 0) {
+                return $whole;
+            }
+
+            if (!is_string($rest) || ($rest === $line)
+                || (!empty($mention['path']) && waf_command_before_mention($rest))
+                || (isset($mention['check_line']) && !$mention['check_line']($rest))) {
+                continue;
+            }
+
+            $rest = str_replace("\x02", ' ', $rest);
+
+            if (($mention['words'] === 0) || waf_line_is_sentence($rest, $mention['words'])) {
+                $parts[$index] = $rest;
+            }
+        }
+
+        $read = implode('', $parts);
+
+        if (!isset($mention['alone']) || (preg_match($mention['alone'], $read) === 0)) {
+            $value = $read;
+        }
+    }
+
+    return $value;
+}
+
+/**
  * The addresses another service posts a person's words to as a form, each
  * with the file and the function that say whether the post carries that
  * service's signature. A webhook that sends JSON is not here: its raw body
@@ -2742,6 +3033,114 @@ function waf_form_is_signed($script)
 }
 
 /**
+ * The save of one common region, one ad or one new ad, when that is what this request is,
+ * with the fields that hold its markup.
+ *
+ * Pure: the script and the form come from the caller.
+ *
+ * @param string $script waf_script_name()
+ * @param array  $post   the posted form
+ * @return array|null array(kind: 'common_region', 'ad' or 'ad_region', id of
+ *                    the region or the ad, field names), null for any other
+ *                    request
+ */
+function waf_region_save($script, $post)
+{
+    if (!is_array($post)) {
+        return null;
+    }
+
+    if ($script === 'save_region_content.php') {
+        $kind = (isset($post['region_type']) && ($post['region_type'] === 'cregion')) ? 'common_region' : '';
+        $id = isset($post['region_id']) ? $post['region_id'] : null;
+        $fields = array('region_content');
+    } elseif ($script === 'edit_ad.php') {
+        $kind = 'ad';
+        $id = isset($post['id']) ? $post['id'] : null;
+        $fields = array('content', 'caption');
+    } elseif ($script === 'add_ad.php') {
+        // No ad yet: the region it is created in is the one that is posted.
+        $kind = 'ad_region';
+        $id = isset($post['ad_region_id']) ? $post['ad_region_id'] : null;
+        $fields = array('content', 'caption');
+    } else {
+        return null;
+    }
+
+    if (($kind === '') || !is_string($id) || !preg_match('/^[1-9]\d{0,9}$/D', $id)) {
+        return null;
+    }
+
+    return array($kind, (int) $id, $fields);
+}
+
+/**
+ * Whether the signed-in account holds the grant for the region a save is
+ * about: the common region itself, the ad region the ad is in now, or the one
+ * a new ad is created in. The same rows the scripts check (get_items_user_can_edit()).
+ *
+ * Fails closed: no session, no connection or a failed query is no grant.
+ *
+ * @param string $kind 'common_region', 'ad' or 'ad_region'
+ * @param int    $id
+ * @return bool
+ */
+function waf_region_save_granted($kind, $id)
+{
+    $user_id = isset($_SESSION['sessionuserid']) ? (int) $_SESSION['sessionuserid'] : 0;
+
+    if (($user_id <= 0) || !isset(db::$con) || !db::$con) {
+        return false;
+    }
+
+    if ($kind === 'common_region') {
+        $query = "SELECT user_id FROM users_common_regions_xref WHERE user_id = '" . $user_id . "' AND common_region_id = '" . (int) $id . "' LIMIT 1";
+    } elseif ($kind === 'ad') {
+        $query = "SELECT users_ad_regions_xref.user_id FROM users_ad_regions_xref INNER JOIN ads ON ads.ad_region_id = users_ad_regions_xref.ad_region_id WHERE users_ad_regions_xref.user_id = '" . $user_id . "' AND ads.id = '" . (int) $id . "' LIMIT 1";
+    } elseif ($kind === 'ad_region') {
+        $query = "SELECT user_id FROM users_ad_regions_xref WHERE user_id = '" . $user_id . "' AND ad_region_id = '" . (int) $id . "' LIMIT 1";
+    } else {
+        return false;
+    }
+
+    $result = @mysqli_query(db::$con, $query);
+
+    return ($result && (@mysqli_num_rows($result) > 0));
+}
+
+/**
+ * The posted form as the signature scan reads it.
+ *
+ * Someone given one common region or one ad region to edit, and nothing else,
+ * is not staff (waf_panel_access_from_row()), but the markup of that region
+ * is their work as a page is a designer's: an icon, a map or a video embed.
+ * On the save of that very region its markup is left out. The form's other
+ * fields, the address, the cookies and the headers are scanned as ever.
+ *
+ * @param string        $script  waf_script_name()
+ * @param array         $post    the posted form
+ * @param callable|null $granted ($kind, $id) => bool, waf_region_save_granted()
+ *                               when null; a test passes its own
+ * @return array
+ */
+function waf_form_scanned($script, $post, $granted = null)
+{
+    $save = waf_region_save($script, $post);
+
+    if ($save === null) {
+        return $post;
+    }
+
+    list($kind, $id, $fields) = $save;
+
+    if (($granted === null) ? !waf_region_save_granted($kind, $id) : !call_user_func($granted, $kind, $id)) {
+        return $post;
+    }
+
+    return array_diff_key($post, array_flip($fields));
+}
+
+/**
  * Collect every value worth inspecting, keyed by a human-readable target
  * name so the log entry says WHERE the hit was, not just that there was one.
  */
@@ -2751,7 +3150,7 @@ function waf_collect_targets()
 
     $sources = array(
         'ARGS'   => isset($_GET) ? $_GET : array(),
-        'BODY'   => (isset($_POST) && !waf_form_is_signed(waf_script_name())) ? $_POST : array(),
+        'BODY'   => (isset($_POST) && !waf_form_is_signed(waf_script_name())) ? waf_form_scanned(waf_script_name(), $_POST) : array(),
         'COOKIE' => isset($_COOKIE) ? $_COOKIE : array(),
     );
 
@@ -2891,7 +3290,9 @@ function waf_scan_request()
  * $name is the target as waf_collect_targets() names it (BODY:message,
  * ARGS:q, REQUEST_URI); its prefix decides which scoped rules apply. A rule's
  * 'unless' pattern, when it matches the whole value, lets that rule pass the
- * value by.
+ * value by. In a form field a rule reads past the honest mentions of
+ * waf_honest_mentions(), but only while nothing else in the value is refused
+ * or suspected: beside another sign each mention counts in full.
  *
  * @param string $name   target name
  * @param string $value  the value
@@ -2916,6 +3317,15 @@ function waf_scan_value($name, $value, array &$result)
         $prefix = substr($prefix, 0, $colon);
     }
 
+    // A field's name is no message.
+    $form_text = ($prefix === 'BODY') && (substr((string) $name, -6) !== ' (key)');
+    $hits = array();
+    $honest = true;
+
+    if (!isset($result['mentions_left'])) {
+        $result['mentions_left'] = WAF_MAX_MENTIONS;
+    }
+
     foreach (waf_rules() as $rule) {
         if (isset($rule['targets'])
             && !in_array($prefix, $rule['targets'], true)
@@ -2938,15 +3348,18 @@ function waf_scan_value($name, $value, array &$result)
                 continue;
             }
 
-            // An ambiguous rule corroborates another one, never itself: its
-            // score counts once a request. A search word is read again in the
-            // request line and the referrer, and a site's cookies repeat
-            // their format, so one weak signal added up to a refusal.
-            if (($rule['score'] > WAF_THRESHOLD_HIGH) || !in_array($rule['id'], array_column($result['hits'], 'id'), true)) {
-                $result['score'] += $rule['score'];
+            // Every form of the value has to read as honest, not only the
+            // one that matched first.
+            foreach ($honest ? $variants : array() as $read) {
+                $left = $form_text ? waf_read_past($rule['id'], $read, $decoded !== $value, $result['mentions_left']) : $read;
+
+                if (@preg_match($rule['re'], $left) !== 0) {
+                    $honest = false;
+                    break;
+                }
             }
 
-            $result['hits'][] = array(
+            $hits[] = array(
                 'id'      => $rule['id'],
                 'cat'     => $rule['cat'],
                 'score'   => $rule['score'],
@@ -2958,6 +3371,22 @@ function waf_scan_value($name, $value, array &$result)
             // string should not inflate the score.
             break;
         }
+    }
+
+    if ($honest) {
+        return;
+    }
+
+    foreach ($hits as $hit) {
+        // An ambiguous rule corroborates another one, never itself: its
+        // score counts once a request. A search word is read again in the
+        // request line and the referrer, and a site's cookies repeat
+        // their format, so one weak signal added up to a refusal.
+        if (($hit['score'] > WAF_THRESHOLD_HIGH) || !in_array($hit['id'], array_column($result['hits'], 'id'), true)) {
+            $result['score'] += $hit['score'];
+        }
+
+        $result['hits'][] = $hit;
     }
 }
 
@@ -2974,7 +3403,7 @@ function waf_scan_value($name, $value, array &$result)
  * number spam and number link guessing, and the guessing of an application
  * programme's juror and correction links, of a Workspace share or approval
  * link, of an accounting pack's download link and of the signed links that
- * confirm an address or renew a subscription's card.
+ * confirm an address, renew a subscription's card or open an order's proof.
  */
 function waf_sensitive_scripts()
 {
@@ -2993,6 +3422,8 @@ function waf_sensitive_scripts()
         'workspace_approval.php', 'erp_accountant_download.php',
         'subscription_card.php', 'confirm_subscription.php', 'confirm_email_address.php', 'confirm_membership.php',
         'confirm_sign_up.php',
+        'proof.php',
+        'open_paid_form.php',
     );
 }
 
@@ -3929,6 +4360,7 @@ function waf_credential_params($script)
         'subscription_card.php'     => array('k'),
         'confirm_subscription.php'  => array('s'),
         'confirm_email_address.php' => array('s'),
+        'open_paid_form.php'        => array('s'),
         'privacy_request.php'       => array('s'),
         'connect.php'               => array('code', 'state'),
         'get_oauth_token.php'       => array('code', 'state'),
@@ -5302,6 +5734,8 @@ function waf_deny($status, $reference, $always = false)
 
     list($title, $body) = waf_deny_texts($kind, $end);
 
+    $body .= waf_deny_form_hint($kind, isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : '');
+
     $reference_label = waf_text('Reference');
     $page_language = function_exists('lang') ? lang(array('info' => true)) : 'en';
 
@@ -5475,6 +5909,23 @@ function waf_deny_texts($kind, $end = 0)
         waf_text('Request Blocked'),
         waf_text('This request was blocked by the site firewall. If you believe this is a mistake, please contact the site owner and quote the reference below.'),
     );
+}
+
+/**
+ * What a person whose form was refused for its content can do about it. The
+ * same words whatever was matched, so they tell nothing about the rules.
+ *
+ * @param string $kind   waf_deny_kind()
+ * @param string $method the request's method
+ * @return string a sentence with its leading space, or ''
+ */
+function waf_deny_form_hint($kind, $method)
+{
+    if (($kind !== 'content') || (strtoupper((string) $method) !== 'POST')) {
+        return '';
+    }
+
+    return ' ' . waf_text('What you typed is usually still in the form when you go back in your browser. If it contains code, send the code as a picture or a file instead.');
 }
 
 /**
@@ -5705,24 +6156,6 @@ function waf_reference()
    ───────────────────────────────────────────────────────────────────────── */
 
 /**
- * A logged-in software user is exempt from content inspection.
- *
- * This is not laziness, it is a correctness requirement. A designer's region
- * saves (save_region_content.php), dynamic regions, custom styles and hook
- * code are literally HTML, JavaScript and SQL. Scanning an authenticated
- * designer saving a <script> block would make the product unusable while
- * catching nothing: whoever is logged in as a designer can already execute
- * code by design.
- *
- * The login screen itself has no session yet, so it is always inspected -
- * which is where credential attacks actually arrive.
- */
-function waf_user_is_authenticated()
-{
-    return (!empty($_SESSION['sessionusername']) || !empty($_SESSION['sessionuserid']));
-}
-
-/**
  * Whether a user row has work in the control panel: an administrator,
  * designer or manager (role below 3), or a role-3 user given a panel area
  * (contacts, visitors, ecommerce, forms, calendars, campaigns, ecommerce
@@ -5766,10 +6199,14 @@ function waf_panel_access_from_row($user_row, $has_edit_folder)
  * control panel (waf_panel_access_from_row()). The site's own members are
  * not staff, whatever their account holds.
  *
- * Staff are exempt from the sensitive rate limit, the concurrency ceiling,
- * the CAPTCHA and the form submission limits; a member signed in through a
- * form's auto-registration is not, or signing in would be the way around
- * every one of them.
+ * Staff are exempt from the signature scan, the rate limits, the concurrency
+ * ceiling, the CAPTCHA and the form submission limits; a member signed in
+ * through a form's auto-registration is not, or signing in would be the way
+ * around every one of them.
+ *
+ * For the scan this is a correctness requirement: region saves
+ * (save_region_content.php), dynamic regions, custom styles and hook code are
+ * literally HTML, JavaScript and SQL, written by people whose work it is.
  *
  * One user query and, for role 3, one folder query per account and request.
  * Fails closed: no session, no connection or no row is not staff.
@@ -6461,7 +6898,7 @@ function waf_run($stage = 'init')
         // The global limit is generous, so it runs at the router stage and
         // covers get_file.php, which never reaches init.php. The price: a
         // routed page or file is counted before the session starts, and the
-        // latch keeps the init stage from asking again, so the signed-in
+        // latch keeps the init stage from asking again, so the staff
         // exemption in waf_handle_rate_global() reaches only directly
         // requested scripts (api.php, save_region_content.php, the panel). A
         // signed-in designer hard-reloading a media-heavy page can meet the
@@ -6524,14 +6961,15 @@ function waf_run($stage = 'init')
 
         // ── Signature inspection ─────────────────────────────────────────
         // Init stage only: the session is what distinguishes a designer
-        // saving markup from an attacker sending the same bytes.
+        // saving markup from an attacker sending the same bytes. Staff alone
+        // are spared; a signed-in member is read like any visitor.
         if ($stage === 'init'
             && empty($done['scan'])
             && waf_setting('waf_signature_scan', 1)
         ) {
             $done['scan'] = true;
 
-            if (!waf_user_is_authenticated()) {
+            if (!waf_user_is_staff()) {
                 waf_handle_scan($ip, $blocking);
             }
         }
@@ -7969,10 +8407,10 @@ function waf_handle_rate_global($ip, $blocking)
         return;
     }
 
-    // Any session is exempt. The test is only ever true on a directly
+    // Signed-in staff are exempt. The test is only ever true on a directly
     // requested script: a routed page or file is counted at the router
     // stage, before the session starts, and latched (see waf_run()).
-    if (waf_user_is_authenticated()) {
+    if (waf_user_is_staff()) {
         return;
     }
 

@@ -186,8 +186,13 @@ if (is_array($privacy_export_result) && ($privacy_export_result['status'] === 'r
                         <tbody>' . $privacy_export_rows . '
                         </tbody>
                     </table>
-                </div>' : '') . $privacy_export_empty . '
+                </div>' : '') . (!empty($privacy_export_document['own_notes']) ? '
+                <div class="card-body small fg-secondary">' . h($privacy_export_document['own_notes']) . '</div>' : '') . (!empty($privacy_export_document['closed_conversations']) ? '
+                <div class="card-body small fg-secondary">' . h($privacy_export_document['closed_conversations']) . '</div>' : '') . $privacy_export_empty . '
             </div>';
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_gift_recipients.php');
+    $privacy_export_body .= pg_privacy_gift_card(pg_privacy_gifts_export($privacy_export_found), 'export');
 
     if (!empty($privacy_export_document['unsure_forms'])) {
         $privacy_export_body .= pg_privacy_unsure_forms_card($privacy_export_document['unsure_forms'], 'export', time());

@@ -212,6 +212,10 @@ function ws_ai_campaign_group_refusal($action, $values, $role, $taken = false, $
             return lang('The contact group could not be read.');
         }
 
+        if ((int) $holding === 1) {
+            return lang('This contact group holds 1 contact. Take it out first on the contact screen.');
+        }
+
         return ((int) $holding > 0)
             ? lang(array('string' => 'This contact group holds {var:1} contacts. Take them out first on the contact screen.', 'vars' => array((int) $holding)))
             : '';

@@ -103,6 +103,11 @@ function test_form_mails_paid_record_confirm_group()
 	pg_assert_same(0, pg_cf_paid_mail_confirm_group(array('contact_group_id' => '0', 'double_opt_in' => '1'), false), 'no group: no link');
 	pg_assert_same(0, pg_cf_paid_mail_confirm_group(array(), false), 'before the column: no link');
 
+	$quiz = array('contact_group_id' => '12', 'double_opt_in' => '1', 'quiz' => '1', 'quiz_pass_percentage' => '50');
+	pg_assert_same(12, pg_cf_paid_mail_confirm_group($quiz + array('quiz_score' => '50'), false), 'quiz passed: the link for the form group');
+	pg_assert_same(0, pg_cf_paid_mail_confirm_group($quiz + array('quiz_score' => '49'), false), 'quiz not passed: no link for the group');
+	pg_assert_same(12, pg_cf_paid_mail_confirm_group(array('quiz' => '0', 'quiz_score' => null) + $quiz, false), 'no quiz: the link for the form group');
+
 	$mails = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/form_mails.php');
 	$link = strpos($mails, 'pg_cf_form_mails_confirm_link($form_id, $page_id, (int) ($record[\'contact_id\'] ?? 0));');
 	pg_assert_true(($link !== false) && ($link < strpos($mails, "'fee_owed'                      => false,")), 'the link is made before the held mail goes');

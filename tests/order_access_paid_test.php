@@ -16,12 +16,17 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
+
 function _order_access_paid_run()
 {
 	static $result = null;
 
 	if ($result === null) {
-		$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/order_access_paid_run.php') . ' 2>&1');
+		// The helper and the code it runs each read today's date.
+		$output = pg_test_in_one(PG_TEST_ONE_DAY, function () {
+			return (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/order_access_paid_run.php') . ' 2>&1');
+		});
 		$parts = explode('@@RESULT@@', $output);
 		$result = (count($parts) === 2) ? json_decode($parts[1], true) : null;
 

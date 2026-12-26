@@ -10,7 +10,8 @@ module: privacy
 - The legacy registration and membership screens ask for no number, so they draw no SMS box.
 - E-mail preferences: the legacy layouts draw it under `$sms_opt_in` with a hidden `opt_in_sms_shown=1`; the widget fills or drops `opt_in_sms`. Both use the contact's stored number.
 - Custom forms (PR #3715): a field bound to `opt_in_sms`, see `sms-consent-custom-form.md`.
-- Checkout (PR #3694): billing information and express order, classic table, layouts (`$opt_in_sms`, `$opt_in_sms_label`) and widgets. The checkout asks the billing phone, so offered = `pg_sms_ready()`; drawn unless the buyer's last `sms:marketing` row is `granted` (`pg_consent_sms_checkout_shown()`, as the e-mail box only for a contact not opted in). Starts ticked. Widgets: flag `shows_opt_in_sms`; the billing widget drops `opt_in_sms`, the express order default trees bind the row to the flag (PHP `_eo_default_designer_tree()`, JS starters).
+- Checkout (PR #3694): billing information and express order, classic table, layouts (`$opt_in_sms`, `$opt_in_sms_label`) and widgets. The checkout asks the billing phone, so offered = `pg_sms_ready()`; drawn unless the buyer's last `sms:marketing` row is `granted` (`pg_consent_sms_checkout_shown()`, as the e-mail box only for a contact not opted in).
+- It starts empty over a recorded refusal, else ticked ([[checkout-marketing-boxes]]). Widgets: flag `shows_opt_in_sms`; the billing widget drops `opt_in_sms`, the express order default trees bind the row to the flag (PHP `_eo_default_designer_tree()`, JS starters).
 
 ## How does it start, where is the answer kept?
 - The answer is a `consent_log` row, channel `sms`, purpose `marketing`; no column holds it (`contacts.iys_sms_status` is İYS's own answer, `platform/iys-sms-channel.md`).

@@ -5,6 +5,7 @@ description: The block page names the kind of refusal (ban with its end, rate, c
 
 ## What does the block page say?
 - `waf_deny()` takes the kind from `waf_deny_kind($status, waf_last_rule(), waf_last_category())` and the title and sentence from `waf_deny_texts($kind, $end)`: `ban` (rule `ip-list`) "Access Paused" with "…blocked by the site firewall until {time}…", `rate` (429) "Too Many Requests", `country` "Not Available in Your Region", `content` (sqli, xss, lfi, rce, protocol) "Request Blocked" asking to reword, `bot` (bot, tool) "Automated Access Blocked". The Reference line stays under each.
+- A `content` refusal of a POST adds `waf_deny_form_hint()`: go back in the browser, send code as a picture or a file (#21225).
 - `other-429` (rule `concurrent`, the open-at-once cap) and `other` (a wrong key and the rest) keep the texts from before.
 - Owner (2026-11-13, agent channel message 2060, recorded on #9125): the five texts approved as written in English and Turkish; a ban without an end drops the time; the shield page stays English-only.
 

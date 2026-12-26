@@ -819,7 +819,8 @@ function ws_fold($text)
  * A word with ß or ss is looked for in both spellings.
  * The scan is the same, a '%…%' pattern uses no index either way.
  *
- * @param string      $column  a column name the caller wrote, never input
+ * @param string|array $column a column name the caller wrote, never input, or
+ *                             a pg_name_search_column()
  * @param string      $query
  * @param string|null $charset connection charset for CONVERT; null reads it
  *                             (pg_list_search_connection_charset())
@@ -828,6 +829,10 @@ function ws_fold($text)
 function ws_text_like_sql($column, $query, $charset = null)
 {
     $query = (string) $query;
+
+    if (pg_name_search_is_column($column)) {
+        return pg_name_search_sql($column['expr'], $query);
+    }
 
     if ($charset === null) {
         $charset = function_exists('pg_list_search_connection_charset') ? pg_list_search_connection_charset() : '';
@@ -3652,9 +3657,13 @@ function ws_command_run_leave($viewer, $channel, $rest, $options)
 
     $result = ws_channel_leave($viewer, $channel);
 
-    return $result['ok']
-        ? array('type' => 'left')
-        : array('type' => 'error', 'error' => $result['error']);
+    if (!$result['ok']) {
+        return array('type' => 'error', 'error' => $result['error']);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_channel.php');
+
+    return array('type' => 'left', 'stays_on' => ws_channel_left_tasks($viewer, $channel, (int) $viewer['id']));
 }
 
 /**
