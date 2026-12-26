@@ -18,7 +18,7 @@ module: user_left_behind
 ## What read clean?
 - Tried: channels and their owner, approvals, a repeating task whose setter and people are gone (it ends with a line in its channel), the settings' departments, the clashes, an open panel session after a switch-off and after a deletion.
 - Tried: 120 lists and 11 detail screens before and after the author of every sample record was deleted: no list loses a row, the name alone goes ("[Unknown]" where a sentence names it).
-- A table of the person's own, shared with others: open while the account is disabled, closed to everybody once it is deleted, as the question says ("tables nobody can open any more").
+- A table of the person's own, shared with others: open while the account is disabled, closed to everybody once it is deleted; the deletion asks who gets each (`data-tables-of-deleted-account.md`).
 - Only read: delivery problems, content review, survey follow-ups, applications, privacy requests, reminders, mail holders: none waits for somebody who is gone.
 
 ## What was left?

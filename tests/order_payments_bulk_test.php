@@ -142,6 +142,7 @@ function erp_tx_rollback() { if ($GLOBALS['depth'] > 0) { $GLOBALS['db'] = $GLOB
 function erp_tx_error() { return 'tx'; }
 function erp_db_error() { return 'db'; }
 function erp_lock_rows($table, array $ids) { return true; }
+function erp_receipt_series_lock($doc_kind, $date) { return true; }
 function erp_post_receipt($data) {
 	if (in_array($data['order_id'], $GLOBALS['refuse'], true)) { return array('success' => false, 'error' => 'refused'); }
 	$GLOBALS['db']['receipts'][] = implode('|', array($data['order_id'], $data['invoice_id'], $data['account_id'], $data['cash_account_id'], $data['amount'], $data['currency'], $data['doc_date'], $data['payment_method'], $data['created_by']));

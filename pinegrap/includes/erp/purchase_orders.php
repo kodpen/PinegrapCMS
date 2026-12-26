@@ -33,6 +33,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf.php');
+
 /**
  * Whether the 10.58 table is there.
  *
@@ -286,7 +288,9 @@ function erp_purchase_order_save($data, $order_id, $user_id, $shown_hash = '')
         return $fail($account_refusal, 'account_id');
     }
 
-    $built = erp_manual_lines_build($data['lines'] ?? array(), pg_currency_minor_step($header['currency']));
+    // A caller that does not know the on-behalf mark leaves the stored one.
+    $lines_in = erp_on_behalf_fill_lines($data['lines'] ?? array(), is_array($stored) ? erp_purchase_order_lines($stored) : array());
+    $built = erp_manual_lines_build($lines_in, pg_currency_minor_step($header['currency']), 'purchase');
 
     if ($built['error'] !== '') {
         return $fail($built['error'], $built['field']);
@@ -1497,6 +1501,7 @@ function erp_purchase_order_invoice_data($order, $progress, $user_id)
             'withholding_code' => (string) ($line['withholding_code'] ?? ''),
             'withholding_rate' => (float) ($line['withholding_rate'] ?? 0),
             'source_line' => (string) ($line['source_line'] ?? ''),
+            'on_behalf' => erp_on_behalf_marked($line) ? 1 : 0,
         );
     }
 

@@ -2073,6 +2073,8 @@ function pg_csv_set_told($read)
 // under it, for a form that takes no CSV file.
 function pg_csv_set_field($picked = '', $told = false, $small = false, $help = '')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/office.php');
+
     $help = ($help === '') ? lang('For a CSV file whose letters come out wrong: choose the set it was saved in. A workbook needs no choice.') : $help;
     $picked = is_string($picked) ? strtolower($picked) : '';
     $sets = array_merge(array(array('encoding' => 'utf-8', 'label' => 'UTF-8')), pg_office_csv_sets());
@@ -2243,6 +2245,8 @@ function pg_csv_utf8_handle($handle, $encoding = '', &$read = null)
 // or 'utf-8': '' when nothing was picked, null for a name that is neither.
 function pg_csv_picked_set($encoding)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/office.php');
+
     $encoding = strtolower((string) $encoding);
 
     if (($encoding === '') || ($encoding === 'utf-8')) {

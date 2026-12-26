@@ -134,7 +134,7 @@ function pg_products_import_row_has_text($row)
 function pg_products_import_flag_columns()
 {
     return array(
-        'enabled', 'taxable', 'inventory', 'backorder', 'form', 'shippable',
+        'enabled', 'taxable', 'on_behalf', 'inventory', 'backorder', 'form', 'shippable',
         'container_required', 'free_shipping', 'commissionable', 'recurring',
         'recurring_schedule_editable_by_customer',
         'recurring_profile_disabled_perform_actions',
@@ -205,6 +205,25 @@ function pg_products_import_flag_row($row, $positions)
     }
 
     return $row;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
+
+// A row with its withdrawal_exempt cell read ($position in the row, false
+// when the file has no such column), or false when the cell is no reason
+// there is. "0" and "none" take the reason off; an empty cell is left empty,
+// which leaves the product as it is, the rule of every column. 'none' stands
+// in the row for that, as an empty cell is not written.
+function pg_products_import_withdrawal_row($row, $position)
+{
+    if (($position === false) || !isset($row[$position])) {
+        return $row;
+    }
+
+    $cell = strtolower(trim((string) $row[$position]));
+    $row[$position] = in_array($cell, array('0', 'none'), true) ? 'none' : pg_withdrawal_exempt_code($cell);
+
+    return ($row[$position] === null) ? false : $row;
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures.php');
@@ -1211,6 +1230,8 @@ function pg_products_import_xlsx_date($serial, $date1904 = false)
 // Turn a .xlsx into the CSV the importer reads, and return its path.
 function pg_products_import_xlsx_to_csv($source_path, &$error, $sheet = 0, $comma = false)
 {
+    pg_office_load();
+
     $error = '';
 
     $zip = new ZipArchive();

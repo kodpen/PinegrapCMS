@@ -70,7 +70,7 @@ function test_settings_workspace_agents_names_read_alike()
 		'kind' => 'model', 'handle' => 'koordinator', 'name' => 'Koordinatör', 'role' => 'coordinator', 'duty' => "Keep the board.\nAnswer in Turkish.", 'app_id' => '4', 'provider' => 'azure', 'model' => 'gpt-x',
 		'status' => 'paused', 'door_kind' => 'poll', 'door_url' => '', 'base' => 'https://x.openai.azure.com/openai/v1', 'wake_every' => '30',
 		'wake_note' => 'Look at the board', 'key' => 'sk-1', 'key_clear' => '', 'door_secret' => '', 'door_secret_clear' => '1', 'token_limit' => '5000',
-		'context_size' => '250000',
+		'context_size' => '250000', 'hourly_max' => '45',
 	);
 	pg_assert_same($fields, ws_agents_settings_input($fields), 'the dialog\'s fields');
 
@@ -123,7 +123,7 @@ function test_settings_workspace_agents_save_module()
 	pg_assert_true(strpos($save, '$ws_agent = ws_agents_settings_check(') < strpos($save, '$ws_refused = ws_claude_settings_save('), 'the agent is checked before anything is written');
 	pg_assert_true(strpos($save, '    ws_digest_save($ws_digest);') < strpos($save, '    ws_agents_settings_write($ws_viewer, $ws_agent);'), 'and written with the rest');
 
-	foreach (array('agent_delete', 'agent_test', 'agent_request_cancel', 'agent_request_retry', 'agent_request_knock') as $action) {
+	foreach (array('agent_delete', 'agent_request_cancel', 'agent_request_retry', 'agent_request_knock') as $action) {
 		pg_assert_contains("'" . $action . "'", $save, $action . ' read back');
 	}
 

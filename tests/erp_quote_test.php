@@ -15,12 +15,15 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/quotes.php');
 
 // An open quote still running stays open.
 function test_erp_quote_state_open_running()
 {
-	pg_assert_same('open', erp_quote_state(array('status' => 'open', 'valid_until' => date('Y-m-d'), 'invoice_status' => '')));
+	pg_assert_same('open', pg_test_in_one(PG_TEST_ONE_DAY, function () {
+		return erp_quote_state(array('status' => 'open', 'valid_until' => date('Y-m-d'), 'invoice_status' => ''));
+	}));
 }
 
 // An open quote past its date reads as expired.
