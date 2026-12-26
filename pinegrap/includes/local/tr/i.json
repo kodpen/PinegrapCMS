@@ -2051,6 +2051,7 @@
     "Its PHP could not be cut into separate blocks, so the region is one PHP block that prints it as before.": "PHP kodu ayrı bloklara bölünemediği için bölge, içeriği eskisi gibi yazdıran tek bir PHP bloğu oldu.",
     "Its action never fires for the item it names, so it sends nothing today.": "Eylemi adlandırdığı öğe için hiç tetiklenmiyor, bu yüzden bugün hiçbir şey göndermiyor.",
     "Its address and sign-in are on its page in Connections.": "Adresi ve girişi Bağlantılar'daki sayfasındadır.",
+    "Its address reads:": "Adresinde yazan:",
     "Its amount was converted from {var:1} to {var:2}.": "Tutarı {var:1} iken {var:2} olarak çevrildi.",
     "Its answer is written to everyone who reads this channel.": "Yanıtını bu kanalı okuyan herkes görür.",
     "Its application cannot change pages yet": "Uygulaması henüz sayfaları değiştiremiyor",

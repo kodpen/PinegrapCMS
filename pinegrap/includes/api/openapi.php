@@ -1157,6 +1157,7 @@ function api_openapi_objects()
         'AuditLogEntry' => 'api_audit_log_schema',
         'DeletedRecord' => 'api_changes_deleted_schema',
         'Campaign'     => 'api_campaign_schema',
+        'CampaignUnfilledField' => 'api_campaign_unfilled_field_schema',
         'CampaignRecipient' => 'api_campaign_recipient_schema',
         'CampaignProfile' => 'api_campaign_profile_schema',
         'ContactGroup' => 'api_contact_group_schema',

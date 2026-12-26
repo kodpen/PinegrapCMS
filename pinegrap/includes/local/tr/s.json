@@ -2731,6 +2731,7 @@
     "Sent as an e-mail campaign: a marketing e-mail reaches only those who opted in, and every e-mail carries the unsubscribe link.": "E-posta kampanyası olarak gönderilir: pazarlama e-postası yalnız izin verenlere ulaşır ve her e-postada abonelikten çıkma bağlantısı bulunur.",
     "Sent as plain text, without pictures or links that are not written out.": "Düz metin olarak gönderilir; görsel olmaz, bağlantılar yalnızca yazıldığı gibi görünür.",
     "Sent as the e-mail campaigns send a page. Without a subject, the page title is the subject.": "Sayfa, e-posta kampanyalarındaki gibi gönderilir. Konu boşsa sayfanın başlığı konu olur.",
+    "Sent as they are written": "Yazıldığı gibi gönderilecekler",
     "Sent as {var:1}, once a day. It is changed under {var:2}.": "Günde bir kez gönderiliyor ({var:1}). {var:2} altında değiştirilir.",
     "Sent back": "Geri gönderildi",
     "Sent back to Legacy": "Legacy'ye geri gönderildi",

@@ -7448,6 +7448,7 @@
     "An SMS answer can be sent for {var:1} h {var:2} min more.": "SMS ile yanıt {var:1} saat {var:2} dakika daha gönderilebilir.",
     "An SMS answer can be sent for {var:1} min more.": "SMS ile yanıt {var:1} dakika daha gönderilebilir.",
     "An SMS answer holds at most {var:1} characters.": "Bir SMS yanıtı en fazla {var:1} karakter olabilir.",
+    "An SMS campaign fills no fields: ^^first_name^^ would reach everybody as it is written.": "SMS kampanyası hiçbir alanı doldurmaz: ^^first_name^^ herkese yazıldığı gibi gider.",
     "An SMS campaign that was queued or cancelled can no longer be changed.": "Gönderim kuyruğuna alınan veya iptal edilen SMS kampanyası artık değiştirilemez.",
     "An SMS from {var:1} came into {var:2}: {var:3}": "{var:1} adlı kişiden {var:2} kanalına bir SMS geldi: {var:3}",
     "An X button that closes a window, a message or a panel.": "Bir pencereyi, mesajı ya da paneli kapatan X düğmesi.",
