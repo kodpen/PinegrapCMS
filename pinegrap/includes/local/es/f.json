@@ -883,6 +883,7 @@
     "Firewall is on": "El cortafuegos está activado",
     "Firewall log": "Registro del cortafuegos",
     "Firewall log data has been cleared.": "Se han borrado los datos del registro del cortafuegos.",
+    "Firewall log entries are grouped, and the log has a row limit.": "Las entradas del registro del cortafuegos se agrupan y el registro tiene un límite de filas.",
     "Firewall off": "Cortafuegos desactivado",
     "Firewall settings": "Configuración del cortafuegos",
     "Firmware updated": "Firmware actualizado",

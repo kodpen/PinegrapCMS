@@ -1411,6 +1411,7 @@
     "Bot IP lists": "Listas de IP de bots",
     "Bot IP lists refreshed: {var:1} list{suffix:1} updated.": "Listas de IP de bots renovadas: {var:1} lista(s) actualizada(s).",
     "Bot IP lists: {var:1} updated, {var:2} could not be fetched. The stored copies were kept.": "Listas de IP de bots: {var:1} actualizadas, {var:2} no se pudieron obtener. Se conservaron las copias guardadas.",
+    "Bot filter settings: a list of allowed bots and an option to block unknown ones.": "Ajustes del filtro de bots: una lista de bots permitidos y una opción para bloquear los desconocidos.",
     "Bot token": "Token del bot",
     "Both": "Ambos",
     "Both Sides": "Ambos lados",

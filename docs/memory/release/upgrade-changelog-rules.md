@@ -33,6 +33,8 @@ description: changelog.txt format (English, only plan-driven major features as [
   - a schema change: the area to name in the open version's `[SCHEME]` line.
 - In the open version the file describes the final state: a fix to something added in the same version changes nothing here.
 
+- The first `[NEW]` line of a version needs that version's sentence in `pg_install_version_news_texts()`, translated; `tests/install_version_news_test.php` fails without it (`platform/install-version-news.md`).
+
 ## Where do details go?
 - In the matching `docs/memory/` topic file (what changed, why, root cause, rejected alternatives, PR number); there is no developer change log. See docs/memory/workflow/owner-rules.md "How are changes recorded?".
 - Write the symptom there too: "IPv6 bans did not work" alone is not searchable; "dozens of duplicate ban rows for one address while it is never blocked" is.

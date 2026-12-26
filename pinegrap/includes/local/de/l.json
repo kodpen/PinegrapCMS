@@ -1419,6 +1419,7 @@
     "Links bound to \"{var}\" open the page chosen here.": "An „{var}“ gebundene Links öffnen die hier gewählte Seite.",
     "Links in": "Eingehende Links",
     "Links in the text": "Links im Text",
+    "Links inside paragraphs and headings are edited in the visual page editor, and every admin screen opens its documentation.": "Links in Absätzen und Überschriften werden im visuellen Seiteneditor bearbeitet, und jede Verwaltungsseite öffnet ihre Dokumentation.",
     "Links not followed": "Links nicht verfolgt",
     "Links of the selected page": "Links der ausgewählten Seite",
     "Links open": "Links öffnen",

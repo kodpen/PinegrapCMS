@@ -1116,7 +1116,7 @@ function install_lock_message() {
 
 	if (is_array($marker) && !empty($marker['started'])) {
 
-		$since = date('H:i:s', (int) $marker['started']);
+		$since = pg_install_short_time_text((int) $marker['started']);
 
 	}
 
