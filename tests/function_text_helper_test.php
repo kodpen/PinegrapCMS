@@ -63,8 +63,7 @@ function test_function_text_helper_follows_the_calls()
 
 function test_function_text_helper_keeps_the_tests_own()
 {
-	$code = "function asked()\n{\n\treturn first() . \$this_is_not ?? '';\n}\n\nfunction first()\n{\n\treturn 'real' . behind();\n}\n\nfunction behind()\n{\n\treturn 'behind';\n}\n";
-	$code = str_replace(' . $this_is_not ?? \'\'', '', $code);
+	$code = "function asked()\n{\n\treturn first();\n}\n\nfunction first()\n{\n\treturn 'real' . behind();\n}\n\nfunction behind()\n{\n\treturn 'behind';\n}\n";
 
 	$got = function_text_helper_run($code, '
 		function first() { return "own"; }
