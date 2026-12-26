@@ -907,6 +907,8 @@ function pg_look_examples_talk_samples($now)
     $asked['cards'] = array(
         pg_design_ai_talk_card($page, false, '', $base . 'design_examples.php') + array('asks' => ''),
         $change(6, '', array(array('label' => lang('Site name'), 'from' => lang('Mug shop'), 'to' => lang('Winter mug shop'))), array('type' => 'setting', 'type_label' => lang('Site Settings'), 'icon' => 'bi-gear', 'action_label' => '', 'alone' => true)),
+        // Asked every time, and taken back for 7 days.
+        $change(8, lang('Ceramic mug'), array(array('label' => lang('On sale'), 'from' => lang('No'), 'to' => lang('Yes'))), array('alone' => true, 'takes_back' => true, 'words' => ws_change_asks_words())),
         $change(7, lang('Remind late payers'), array(array('label' => lang('Runs'), 'from' => '', 'to' => lang('Every day'))), array('type' => 'flow', 'type_label' => lang('Flow'), 'icon' => 'bi-diagram-3', 'action' => 'draft', 'action_label' => '', 'can_apply' => false, 'draft' => array('can_dismiss' => true))),
         ws_talk_task_card($task) + array('asks' => ''),
         pg_design_ai_talk_card(array('id' => 2, 'status' => 'applied', 'applied_to' => 'page', 'summary' => lang('The banner links to the winter mugs.'), 'ops_count' => 1) + $page, true, pg_short_time_text($now - 20, 'time'), '', true, 'Pinegrap') + array('asks' => ''),

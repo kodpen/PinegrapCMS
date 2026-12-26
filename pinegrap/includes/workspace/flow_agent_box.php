@@ -748,6 +748,113 @@ function ws_flow_graph_tier($graph, $types = null)
 }
 
 /**
+ * Whether a flow holds a change box that writes a field asked of a person
+ * every time (ws_change_asks_always()), in itself or in a flow or a
+ * scheduled action one of its boxes starts: what a person typed into it is
+ * that person's word, so a person starts such a flow, not an agent.
+ *
+ * @param array      $graph nodes
+ * @param array|null $types ws_change_types()
+ * @param array      $seen  what the walk has passed, as keys
+ * @return bool
+ */
+function ws_flow_graph_asks($graph, $types = null, $seen = array())
+{
+    $types = ($types === null) ? ws_change_types() : $types;
+
+    foreach ((array) ($graph['nodes'] ?? array()) as $node) {
+        $config = is_array($node['config'] ?? null) ? $node['config'] : array();
+        $kind = (string) ($node['kind'] ?? '');
+
+        if (($kind === 'change') && ws_flow_box_change_asks($config, $types)) {
+            return true;
+        }
+
+        if (($kind === 'start_flow') && ws_flow_asks((int) ($config['flow_id'] ?? 0), $types, $seen)) {
+            return true;
+        }
+
+        if (($kind === 'start_action') && ws_flow_action_asks((int) ($config['target_id'] ?? 0), $types, $seen)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether a change step (a box's settings, a scheduled action) writes a
+ * field asked every time. Pure but for the catalogue.
+ *
+ * @param array $config record, action, fields
+ * @param array $types
+ * @return bool
+ */
+function ws_flow_box_change_asks($config, $types)
+{
+    return ws_change_asks_always((string) ($config['record'] ?? ''), (($config['action'] ?? '') === 'delete') ? 'delete' : 'update',
+        array_keys(is_array($config['fields'] ?? null) ? $config['fields'] : array()), $types);
+}
+
+/**
+ * ws_flow_graph_asks() of a flow's live version; one that is not live
+ * starts nothing.
+ *
+ * @param int        $flow_id
+ * @param array|null $types
+ * @param array      $seen
+ * @return bool
+ */
+function ws_flow_asks($flow_id, $types = null, $seen = array())
+{
+    if (isset($seen['flow' . (int) $flow_id])) {
+        return false;
+    }
+
+    $flow = ws_flow($flow_id);
+    $version = $flow ? ws_flow_version((int) $flow['version_id']) : null;
+
+    return $version && ws_flow_graph_asks(ws_flow_graph_of($version), $types, $seen + array('flow' . (int) $flow_id => true));
+}
+
+/**
+ * Whether a scheduled action, or one it starts, writes a field asked every
+ * time.
+ *
+ * @param int   $id
+ * @param array $types
+ * @param array $seen
+ * @return bool
+ */
+function ws_flow_action_asks($id, $types, $seen)
+{
+    $row = isset($seen['action' . (int) $id]) ? null : ws_scheduled_action($id);
+
+    if (!$row) {
+        return false;
+    }
+
+    $seen['action' . (int) $id] = true;
+    $steps = array($row['action'] ?? null, $row['then_action'] ?? null);
+
+    foreach ((array) ($row['follow'] ?? array()) as $follow) {
+        $steps[] = $follow['do'] ?? null;
+    }
+
+    foreach ($steps as $step) {
+        $type = is_array($step) ? (string) ($step['type'] ?? '') : '';
+
+        if ((($type === 'change') && ws_flow_box_change_asks($step, $types))
+            || (($type === 'trigger') && ws_flow_action_asks((int) ($step['target_id'] ?? 0), $types, $seen))) {
+            return true;
+        }
+    }
+
+    // One kept as a flow runs that flow.
+    return ((int) ($row['flow_id'] ?? 0) > 0) && ws_flow_asks((int) $row['flow_id'], $types, $seen);
+}
+
+/**
  * Why an agent may not start a run, '' when it may: it must be allowed in
  * the channel the run is in, and the flow's tier within the one it is
  * allowed there. Pure.

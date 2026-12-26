@@ -13012,6 +13012,7 @@
     "This flow is not started by a web address.": "Bu akış bir web adresiyle başlamıyor.",
     "This flow is not started by hand.": "Bu akış elle başlatılmıyor.",
     "This flow is not started on its own.": "Bu akış kendiliğinden başlamıyor.",
+    "This flow puts a product on sale or takes it off, or switches an offer: a person starts it.": "Bu akış bir ürünü satışa açıyor veya satıştan kaldırıyor ya da bir teklifi açıp kapatıyor: onu bir kişi başlatır.",
     "This flow was changed meanwhile, on another screen or device. Load it again.": "Bu akış bu arada başka bir ekranda ya da cihazda değiştirildi. Yeniden yükleyin.",
     "This flow was published meanwhile.": "Bu akış bu arada yayımlandı.",
     "This flow was started {var:1} times in the last hour; try again later.": "Bu akış son bir saatte {var:1} kez başlatıldı; daha sonra yeniden deneyin.",

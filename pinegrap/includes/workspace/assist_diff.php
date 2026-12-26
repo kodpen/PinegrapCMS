@@ -741,6 +741,7 @@ function ws_assist_diff_data($viewer, $change_id)
         'warning'   => (string) ($entry['warning'] ?? ''),
         'approvals' => (string) ($entry['approvals'] ?? ''),
         'may_apply' => !empty($entry['can_apply']) && ((string) $change['status'] === 'pending'),
+        'words'     => $entry['words'] ?? null,
         'may_dismiss' => !empty($entry['can_dismiss']) && ((string) $change['status'] === 'pending'),
         'may_edit'  => !$hidden && !empty($entry['can_apply']) && ((string) $change['status'] === 'pending') && ($approvals === 0),
         // A decider's reply under the card corrects it (assist_answers.php).
@@ -861,7 +862,7 @@ function ws_assist_diff_html($data)
     $foot = '';
 
     if ($data['may_apply']) {
-        $foot .= '<button type="button" class="pg-button pg-button-fill" data-ws-diff="apply"><i class="bi bi-check2" aria-hidden="true"></i>' . h(lang('Approve and apply')) . '</button>';
+        $foot .= '<button type="button" class="pg-button pg-button-fill" data-ws-diff="apply"><i class="bi bi-check2" aria-hidden="true"></i>' . h((string) ($data['words']['apply'] ?? lang('Approve and apply'))) . '</button>';
     }
 
     if ($data['may_edit'] && !empty(array_filter(array_column($data['tabs'], 'editable')))) {
@@ -879,7 +880,7 @@ function ws_assist_diff_html($data)
     $foot .= '<span class="flex-grow-1"></span>';
 
     if ($data['may_dismiss']) {
-        $foot .= '<button type="button" class="pg-button pg-button-ghost" data-ws-diff="dismiss">' . h(lang('Dismiss')) . '</button>';
+        $foot .= '<button type="button" class="pg-button pg-button-ghost" data-ws-diff="dismiss">' . h((string) ($data['words']['dismiss'] ?? lang('Dismiss'))) . '</button>';
     }
 
     if ($data['url'] !== '') {

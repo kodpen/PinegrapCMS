@@ -853,6 +853,8 @@ function api_offers_create($params) {
 
 	}
 
+	api_sale_flag_stop($payload['offer'], true);
+
 	$clean = api_offer_create_checked($payload);
 
 	$code = $clean['offer']['code'];
@@ -891,6 +893,8 @@ function api_offers_duplicate($params) {
 		api_fail_validation($error, $field);
 
 	}
+
+	api_sale_flag_stop($payload['offer'], true);
 
 	$clean = api_offer_create_checked($payload);
 

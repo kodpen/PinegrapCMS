@@ -24077,11 +24077,13 @@
                 var actions = el('div', 'ws-draft-actions');
 
                 if (change.can_apply) {
-                    var apply = button('pg-button pg-button-fill pg-button-sm', t('change_apply'), 'bi-check2');
+                    // A change asked every time has its own two answers.
+                    var allow = (change.words && change.words.apply) || t('change_apply');
+                    var apply = button('pg-button pg-button-fill pg-button-sm', allow, 'bi-check2');
 
                     apply.addEventListener('click', function () {
                         var question = (change.bulk && change.bulk.work) ? change.bulk.confirm : change.bulk ? t(change.bulk.delete ? 'bulk_delete_warning' : (change.bulk.create ? 'bulk_create_warning' : 'bulk_warning'), change.bulk.total) : change.warning;
-                        var go = question ? ask(question, t('change_apply'), true) : Promise.resolve(true);
+                        var go = question ? ask(question, allow, true) : Promise.resolve(true);
 
                         go.then(function (yes) {
                             if (!yes) {
@@ -24138,7 +24140,7 @@
                 var dismiss = null;
 
                 if (change.can_dismiss) {
-                    dismiss = button('pg-button pg-button-ghost pg-button-sm', t('change_dismiss'), 'bi-x-lg');
+                    dismiss = button('pg-button pg-button-ghost pg-button-sm', (change.words && change.words.dismiss) || t('change_dismiss'), 'bi-x-lg');
 
                     dismiss.addEventListener('click', function () {
                         dismiss.disabled = true;

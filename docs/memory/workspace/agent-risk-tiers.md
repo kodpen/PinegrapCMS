@@ -12,8 +12,9 @@ description: Agent risk tiers (agent_tiers.php, A7): the tier of a change, when 
 
 ## When is a change applied at once?
 - Only on `workspace.changes.propose` in a channel, with the key of a `kind = 'app'` agent's application that has an allowed row in that channel while active (`ws_channel_agent_tier_of()`: highest row). A paused or off agent's stay cards. OAuth, assistants and task proposals stay cards.
-- An active app agent's application is in `ws_assistants()`, so `ws_api_is_assistant()` holds for its key; on this route only, `ws_api_agent_key_proposes()` lets it through when every assistant of that application is an `agent:` one (no Claude, Pinegrap AI or model agent). The task route and handing a task over still refuse it. Before #8452 the key got 403.
-- `ws_agent_apply_within_tier()` runs after `ws_proposal_store()`: when every change of the call is within the tier (`ws_agent_applies_at_once()`, tier at least 2), each goes through `ws_change_apply($owner, $id, true)`, as the person the key acts for, with all checks. One change above the tier keeps the whole call a proposal. The decision says it was applied and may be undone; the row gets `applied_by_kind = 'app'`; the API answer gives the changes as applied.
+- An active app agent's application is in `ws_assistants()`, so `ws_api_is_assistant()` holds for its key; on this route only, `ws_api_agent_key_proposes()` lets it through when every assistant of that application is an `agent:` one (no Claude, Pinegrap AI or model agent). The task route and handing over still refuse it.
+- `ws_agent_apply_within_tier()` runs after `ws_proposal_store()`: when every change of the call is within the tier (`ws_agent_applies_at_once()`, tier at least 2), each goes through `ws_change_apply($owner, $id, true)`, as the person the key acts for, with all checks. One above it, or asked every time (`sale-flags-ask-a-person.md`), keeps the whole call a proposal.
+- The decision says it was applied and may be undone; the row gets `applied_by_kind = 'app'`; the API answer gives the changes as applied.
 
 ## How is it undone?
 - Journal: the `ws_ai_changes` row itself (decision #8243, `workflow/decisions-made-schema-13.md`): `status` gains `undone`, `applied_by_kind`, `undone_by`, `undone_at` (`upgrade_2026_11_0_ws_agent_undo()`, enum widened from what is there). Before values: `fields`.

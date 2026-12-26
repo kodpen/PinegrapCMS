@@ -5090,7 +5090,7 @@ function ws_flow_js_strings()
         'fl_assist_on_close'     => lang('When the time ends'),
         'fl_assist_on_close_dismiss' => lang('Close'),
         'fl_assist_on_close_apply' => lang('Apply'),
-        'fl_assist_on_close_help' => lang('With "Apply", a proposal nobody refused is applied when the time ends, where its area reaches "Applies"; never a change that cannot be undone.'),
+        'fl_assist_on_close_help' => lang('With "Apply", a proposal nobody refused is applied when the time ends, where its area reaches "Applies"; never a change that cannot be undone, a product\'s "on sale" or an offer\'s status.'),
         'fl_assist_on_close_none' => lang('"Apply" is offered once an area on the Permissions tab reaches "Applies".'),
         'fl_assist_partial'      => lang('Partial approval'),
         'fl_assist_partial_go'   => lang('Go on with the approved'),
