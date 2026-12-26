@@ -421,20 +421,19 @@ function pg_consent_log_person_where(array $person)
 {
     $conditions = array();
 
-    $token = (isset($person['person_token']) && pg_privacy_is_person_token($person['person_token']))
-        ? $person['person_token']
-        : pg_privacy_person_token(isset($person['email']) ? $person['email'] : '');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
 
-    if ($token !== '') {
-        $conditions[] = "person_token = '" . $token . "'";
+    // An address stands under the mark of each key the site has had.
+    $marks = array();
+
+    foreach (array('person_token' => 'email', 'previous_token' => 'previous_email') as $token => $email) {
+        $marks = array_merge($marks, (isset($person[$token]) && pg_privacy_is_person_token($person[$token]))
+            ? array($person[$token])
+            : pg_person_marks(isset($person[$email]) ? $person[$email] : ''));
     }
 
-    $previous = (isset($person['previous_token']) && pg_privacy_is_person_token($person['previous_token']))
-        ? $person['previous_token']
-        : pg_privacy_person_token(isset($person['previous_email']) ? $person['previous_email'] : '');
-
-    if (($previous !== '') && ($previous !== $token)) {
-        $conditions[] = "person_token = '" . $previous . "'";
+    foreach (array_unique($marks) as $mark) {
+        $conditions[] = "person_token = '" . $mark . "'";
     }
 
     foreach (array('user_id', 'contact_id') as $column) {
@@ -2074,6 +2073,7 @@ function pg_privacy_erase_scope(array $found, $listed = false)
     // stand for them alone where a record says nothing else.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_forms.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
     $meant = isset($found['meant']) ? $found['meant'] : null;
     $plain = (is_array($meant) && !$meant['address_only']) ? $meant['own'] : $person['emails'];
 
@@ -2083,8 +2083,9 @@ function pg_privacy_erase_scope(array $found, $listed = false)
         'member_ids'       => pg_privacy_member_accounts($person['user_ids']),
         'contact_ids'      => $person['contact_ids'],
         'emails'           => $person['emails'],
+        'kept_tokens'      => array_values(array_diff(pg_person_marks($person['emails']), array_map('pg_privacy_person_token', $person['emails']))),
         'actors'           => isset($person['actors']) ? $person['actors'] : array(),
-        'tokens'           => array_values(array_unique(array_filter(array_map('pg_privacy_person_token', $person['emails']), 'strlen'))),
+        'tokens'           => pg_person_marks($person['emails']),
         'phones'           => array(),
         'order_ids'        => array(),
         'form_ids'         => array(),
@@ -2118,7 +2119,7 @@ function pg_privacy_erase_scope(array $found, $listed = false)
     );
 
     if (is_array($meant)) {
-        $scope['own'] = array('emails' => $meant['own'], 'tokens' => array_values(array_filter(array_map('pg_privacy_person_token', $meant['own']), 'strlen')), 'phones' => array(), 'feedback_hashes' => array());
+        $scope['own'] = array('emails' => $meant['own'], 'tokens' => pg_person_marks($meant['own']), 'phones' => array(), 'feedback_hashes' => array());
     }
 
     $scope['order_ids'] = pg_privacy_erase_order_ids($scope);
@@ -3346,8 +3347,11 @@ function pg_privacy_erase_audit_entry(array $scope, array $tables, $left = 0, ar
         $entry[($done['action'] === 'delete') ? 'deleted' : 'anonymised'][$table] = (int) $done['rows'];
     }
 
-    if (count($scope['tokens']) > 1) {
-        $entry['others'] = array_values(array_slice($scope['tokens'], 1));
+    // The line is written under the site's own key alone.
+    $others = array_values(array_diff(array_slice($scope['tokens'], 1), $scope['kept_tokens'] ?? array()));
+
+    if ($others) {
+        $entry['others'] = $others;
     }
 
     if ($names_left) {

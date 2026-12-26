@@ -263,7 +263,7 @@ function encryption_key_reset_test_write($own, array $refused = array())
 	$calls = array();
 	$io = array();
 
-	foreach (array('begin', 'remake', 'write', 'commit', 'rollback') as $step) {
+	foreach (array('keep', 'begin', 'remake', 'write', 'commit', 'rollback', 'kept') as $step) {
 		$io[$step] = function () use (&$calls, $step, $refused) {
 			$calls[] = $step;
 
@@ -276,18 +276,25 @@ function encryption_key_reset_test_write($own, array $refused = array())
 
 function test_encryption_key_reset_links_and_key_are_written_together()
 {
-	pg_assert_same(array('written', array('begin', 'remake', 'write', 'commit')), encryption_key_reset_test_write(true));
-	pg_assert_same(array('unwritable', array('begin', 'remake', 'write', 'rollback')), encryption_key_reset_test_write(true, array('write')), 'no hash made with a key that is not on disk');
-	pg_assert_same(array('failed', array('begin', 'remake', 'rollback')), encryption_key_reset_test_write(true, array('remake')), 'no key where the hashes did not follow');
-	pg_assert_same(array('failed', array('begin')), encryption_key_reset_test_write(true, array('begin')));
-	pg_assert_same(array('written', array('begin', 'remake', 'write', 'commit', 'remake')), encryption_key_reset_test_write(true, array('commit')), 'the key is on disk: the hashes are made once more');
+	pg_assert_same(array('written', array('keep', 'begin', 'remake', 'write', 'commit', 'kept')), encryption_key_reset_test_write(true));
+	pg_assert_same(array('unwritable', array('keep', 'begin', 'remake', 'write', 'rollback')), encryption_key_reset_test_write(true, array('write')), 'no hash made with a key that is not on disk');
+	pg_assert_same(array('failed', array('keep', 'begin', 'remake', 'rollback')), encryption_key_reset_test_write(true, array('remake')), 'no key where the hashes did not follow');
+	pg_assert_same(array('failed', array('keep', 'begin')), encryption_key_reset_test_write(true, array('begin')));
+	pg_assert_same(array('written', array('keep', 'begin', 'remake', 'write', 'commit', 'remake', 'kept')), encryption_key_reset_test_write(true, array('commit')), 'the key is on disk: the hashes are made once more');
 }
 
 function test_encryption_key_reset_without_an_own_key_makes_the_links_first()
 {
-	pg_assert_same(array('written', array('remake', 'write')), encryption_key_reset_test_write(false));
-	pg_assert_same(array('unwritable', array('remake', 'write')), encryption_key_reset_test_write(false, array('write')));
-	pg_assert_same(array('failed', array('remake')), encryption_key_reset_test_write(false, array('remake')));
+	pg_assert_same(array('written', array('keep', 'remake', 'write', 'kept')), encryption_key_reset_test_write(false));
+	pg_assert_same(array('unwritable', array('keep', 'remake', 'write')), encryption_key_reset_test_write(false, array('write')));
+	pg_assert_same(array('failed', array('keep', 'remake')), encryption_key_reset_test_write(false, array('remake')));
+}
+
+function test_encryption_key_reset_writes_no_key_where_the_old_one_was_not_kept()
+{
+	foreach (array(true, false) as $own) {
+		pg_assert_same(array('unkept', array('keep')), encryption_key_reset_test_write($own, array('keep')));
+	}
 }
 
 function test_encryption_key_reset_counts_the_links_that_stop()
