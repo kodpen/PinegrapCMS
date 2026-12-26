@@ -3536,6 +3536,7 @@ CREATE TABLE `form_data` (
   `name` varchar(100) NOT NULL DEFAULT '',
   `type` enum('standard','date','date and time','html','time') NOT NULL DEFAULT 'standard',
   `ship_to_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `part_product_id` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `form_id` (`form_id`),
   KEY `form_field_id` (`form_field_id`),
@@ -4455,6 +4456,7 @@ CREATE TABLE `order_item_components` (
   `stock_taken` int(10) unsigned DEFAULT NULL,
   `stock_returned` int(10) unsigned DEFAULT NULL,
   `unit_price` bigint(20) NOT NULL DEFAULT 0,
+  `product_title` varchar(255) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`),
   KEY `idx_order_item` (`order_item_id`),
   KEY `idx_order` (`order_id`)

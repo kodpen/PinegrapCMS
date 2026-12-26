@@ -641,7 +641,7 @@ foreach ($lines as $line) {
 }
 
 if ($output_lines === '') {
-    $output_lines = '<tr data-pg-sort-fixed><td colspan="' . $output_line_columns . '" class="text-center fg-secondary py-7">' . lang('This invoice has no lines.') . '</td></tr>';
+    $output_lines = pg_table_empty_row($output_line_columns, lang('This invoice has no lines.'));
 }
 
 // What the document did to stock and cost (includes/erp/stock.php). A move

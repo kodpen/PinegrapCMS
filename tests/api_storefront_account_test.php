@@ -86,7 +86,7 @@ function _storefront_account_order()
 		'items' => array(array(
 			'id' => 11, 'product_id' => 41, 'name' => 'CGB-076', 'catalogue_name' => 'STAFF', 'ship_to_id' => 21, 'quantity' => 2, 'price' => 1000, 'tax' => 380, 'tax_lines' => array(array('name' => 'GST', 'rate' => 5.0, 'amount' => 100), array('name' => 'QST', 'rate' => 9.975, 'amount' => 280)), 'shipping' => 'STAFF', 'cost' => 'STAFF', 'access_from' => null,
 			'answers' => array(array('unit' => 1, 'field_id' => 'STAFF', 'name' => 'engraving', 'label' => null, 'value' => 'Hi', 'file' => null)),
-			'components' => array(array('product_id' => 42, 'name' => 'STAFF', 'description' => 'Mug', 'quantity' => 1))
+			'components' => array(array('product_id' => 42, 'name' => 'STAFF', 'description' => 'Mug today', 'product_title' => 'Mug', 'quantity' => 1))
 		), array(
 			'id' => 12, 'product_id' => null, 'name' => 'GONE', 'catalogue_name' => 'STAFF', 'ship_to_id' => 22, 'quantity' => 1, 'price' => 0, 'tax' => 0, 'tax_lines' => array(), 'shipping' => 0, 'access_from' => null, 'answers' => array(), 'components' => array()
 		)),

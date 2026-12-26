@@ -25244,7 +25244,7 @@
 
             function finish() {
                 if (poll.again_of_message) {
-                    var earlier = button('pg-button pg-button-ghost pg-button-sm', t('poll_earlier'), 'bi-arrow-up');
+                    var earlier = button('pg-button pg-button-ghost pg-button-sm', t('aq_earlier'), 'bi-arrow-up');
                     earlier.addEventListener('click', function () { self.jumpTo(poll.again_of_message); });
                     foot.appendChild(earlier);
                 }

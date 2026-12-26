@@ -245,6 +245,7 @@
     "ERP quote {var:1} was written through the API.": "ERP teklifi {var:1} API üzerinden yazıldı.",
     "ERP receipt #{var:1} for account #{var:2} was recorded through the API.": "#{var:2} numaralı cariye #{var:1} numaralı tahsilat API üzerinden kaydedildi.",
     "ERP receipt #{var:1} was cancelled through the API: {var:2}": "#{var:1} numaralı tahsilat API üzerinden iptal edildi: {var:2}",
+    "ERP receipt {var:1} was e-mailed to {var:2} through the API.": "ERP makbuzu {var:1} API üzerinden {var:2} adresine e-postayla gönderildi.",
     "ERP return {var:1} was raised against invoice {var:2} through the API.": "{var:2} faturasına karşı {var:1} iade faturası API üzerinden kesildi.",
     "ERP stock count #{var:1} was started through the API.": "ERP stok sayımı #{var:1} API üzerinden başlatıldı.",
     "ERP stock count {var:1} was applied through the API: {var:2} of {var:3} product(s) changed.": "ERP stok sayımı {var:1} API üzerinden uygulandı: {var:3} üründen {var:2} tanesinin stoku değişti.",
