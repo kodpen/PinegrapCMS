@@ -261,6 +261,10 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     $member_id_label = $row['member_id_label'];
     $membership_contact_group_id = $row['membership_contact_group_id'];
     $membership_email_address = $row['membership_email_address'];
+    // Off and not drawn while config_text is missing (before the upgrade).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_existence.php');
+    $account_existence_offered = pg_account_existence_offered();
+    $account_existence_hidden = $account_existence_offered && pg_account_existence_hidden();
     $membership_expiration_warning_email = $row['membership_expiration_warning_email'];
     $membership_expiration_warning_email_subject = $row['membership_expiration_warning_email_subject'];
     $membership_expiration_warning_email_page_id = $row['membership_expiration_warning_email_page_id'];
@@ -835,7 +839,8 @@ if (!defined('PG_SETTINGS_ENTRY')) {
                                             <div class="row gy-5">
                                                 <div class="col-12 md:col-6"><div>
                                                     <label for="merchant_country" class="form-label">' . lang('Merchant Country (2-letter code)') . '</label>
-                                                    <input type="text" name="merchant_country" id="merchant_country" maxlength="2" class="form-control text-uppercase" value="' . h($merchant_country) . '" placeholder="TR"/>
+                                                    <input type="text" name="merchant_country" id="merchant_country" maxlength="2" class="form-control text-uppercase" value="' . h($merchant_country) . '" placeholder="' . h(pg_shop_country_code($organization_country)) . '" aria-describedby="merchant_country_help"/>
+                                                    <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="merchant_country_help">' . pg_merchant_country_help($organization_country) . '</p>
                                                 </div></div>
                                                 <div class="col-12 md:col-6"><div>
                                                     <label for="merchant_shipping_rate" class="form-label">' . lang('Standard Shipping Rate') . '</label>
@@ -850,6 +855,9 @@ if (!defined('PG_SETTINGS_ENTRY')) {
                                                     <label for="merchant_transit_days_max" class="form-label">' . lang('Transit Time Max (days)') . '</label>
                                                     <input type="number" name="merchant_transit_days_max" id="merchant_transit_days_max" min="0" max="60" class="form-control" value="' . (int) $merchant_transit_days_max . '"/>
                                                 </div></div>
+                                                <div class="col-12">
+                                                    <p class="pg-field-help pg-text-meta fg-secondary mb-0">' . lang('Google is told this rate and time; the checkout charges by the shipping methods. Keep the two alike.') . ' <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_shipping_methods.php') . '">' . lang('All Shipping Methods') . '</a></p>
+                                                </div>
                                                 <div class="col-12">
                                                     <p class="pg-field-help pg-text-meta fg-secondary mb-0">' . lang('The return period and who pays the return shipping are set beside the return switches.') . ' <a href="' . h(pg_settings_link('commerce', 'pgset-store')) . '">' . lang('Returns and cancellation') . '</a></p>
                                                 </div>

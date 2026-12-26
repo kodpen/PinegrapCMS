@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+require_once(__DIR__ . '/helpers/shipped_units_columns.php');
 
 /**
  * The sample orders: each order row with its addresses (ship_to_id =>
@@ -219,9 +220,11 @@ function _order_list_quick_db(array $orders)
 	if (class_exists($driver_class)) {
 		$db = new $driver_class('sqlite::memory:');
 		$db->createFunction('CONCAT', $concat);
+		$db->createFunction('UNIX_TIMESTAMP', 'strtotime');
 	} else {
 		$db = new PDO('sqlite::memory:');
 		$db->sqliteCreateFunction('CONCAT', $concat);
+		$db->sqliteCreateFunction('UNIX_TIMESTAMP', 'strtotime');
 	}
 
 	$db->exec('CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INT, refunded_at INT)');
@@ -230,7 +233,7 @@ function _order_list_quick_db(array $orders)
 	$db->exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, payment_method TEXT, transaction_id TEXT, paid_at INT, total INT, order_date INT)');
 	$db->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, quantity INT, shipped_quantity INT, show_shipped_quantity INT)');
 	$db->exec('CREATE TABLE ship_tos (id INTEGER PRIMARY KEY, ship_date TEXT, delivery_date TEXT)');
-	$db->exec('CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, status TEXT, source TEXT, delivered_at INT DEFAULT 0)');
+	$db->exec('CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, status TEXT, source TEXT, delivered_at INT DEFAULT 0, status_at INT DEFAULT 0, shipped_at INT DEFAULT 0)');
 
 	foreach ($orders as $id => $order) {
 		$db->prepare('INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?, ?)')->execute(array($id, $order['status'], $order['payment_method'], $order['transaction_id'], $order['paid_at'], $order['total'], 1000 + $id));
@@ -260,6 +263,8 @@ function _order_list_quick_db(array $orders)
 		// A line with no address belongs to no address.
 		$db->prepare('INSERT INTO order_items (order_id, ship_to_id, quantity, shipped_quantity, show_shipped_quantity) VALUES (?, 0, 1, 0, 0)')->execute(array($id));
 	}
+
+	pg_test_shipped_units_columns($db);
 
 	return $db;
 }
@@ -460,9 +465,68 @@ function test_order_line_shipped_units_agree_with_the_address()
 	pg_assert_same(array(3, 3), $units[391], 'the carrier scanned it: the line went');
 	pg_assert_same(array(1, 0), $units[261], 'the estimates of today ship no unit');
 
-	$report = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_shipping_report.php');
-	pg_assert_contains('pg_order_line_shipped_units_sql()', $report, 'the report counts by it');
-	pg_assert_false(strpos($report, 'order_items.shipped_quantity') !== false, 'and by nothing else');
+	// Its sums are held equal to it by tests/shipping_report_sum_test.php.
+	$report = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipping_report.php');
+	pg_assert_contains('pg_order_line_shipped_units_sql(', $report, 'the report counts by it');
+}
+
+// A line with only a tracking number: every count refunded before the parcel
+// and after it, returned with money and without, and every time a parcel can
+// have. The Shipping Report's SQL counts what the function counts.
+function test_order_line_shipped_units_leave_what_was_refunded_before_the_parcel()
+{
+	$db = _order_list_quick_db(array());
+
+	if ($db === null) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	$parcel = 1800000000;
+	$times = array('typed' => array($parcel, $parcel), 'corrected later' => array($parcel + 5000, $parcel), 'not known' => array(0, 0));
+	$expected = array();
+	$id = 0;
+
+	foreach ($times as $name => $time) {
+		for ($mix = 0; $mix < 81; $mix++) {
+			list($before, $after, $paid, $recorded) = array($mix % 3, (int) ($mix / 3) % 3, (int) ($mix / 9) % 3, (int) ($mix / 27));
+			$id++;
+			$db->exec("INSERT INTO order_items VALUES ($id, $id, $id, 3, 0, 0)");
+			$db->exec("INSERT INTO shipping_tracking_numbers (order_id, ship_to_id, number, status, source, created_at, shipped_at) VALUES ($id, $id, 'N', 'created', 'panel', $time[0], $time[1])");
+			$notes = array();
+
+			foreach (array(array($before, -60), array($after, 60)) as $refund) {
+				if ($refund[0] > 0) {
+					$note = 'lines:' . $id . '=' . $refund[0];
+					$db->exec("INSERT INTO order_refunds (order_id, refund_type, notes, created_at) VALUES ($id, 'refund', '$note', '" . date('Y-m-d H:i:s', $parcel + $refund[1]) . "')");
+					$notes[] = array('at' => $parcel + $refund[1], 'lines' => pg_credit_points_screen_noted(array($note)));
+				}
+			}
+
+			foreach (array(array($id * 2, $paid, 5), array($id * 2 + 1, $recorded, 0)) as $return) {
+				$db->exec("INSERT INTO order_returns (id, order_id, refunded_at, refund_amount) VALUES ($return[0], $id, 1, $return[2])");
+				$db->exec("INSERT INTO order_return_items VALUES ($return[0], $id, $return[1])");
+			}
+
+			$line = array('id' => $id, 'quantity' => 3, 'tracked' => true, 'refunded' => $before + $after, 'returned' => $paid + $recorded, 'recorded' => $recorded,
+				'refunded_before' => pg_units_refunded_before($notes, $id, min($time)));
+			$expected[$id] = pg_units_to_send(array(), array($line), 0, 0)[$id]['sent'];
+
+			if (($paid + $recorded === 0) && ($after === 0)) {
+				pg_assert_same(($name === 'not known') ? 3 : 3 - $before, $expected[$id], $name . ', ' . $before . ' refunded before');
+			}
+		}
+	}
+
+	$read = array();
+
+	foreach ($db->query('SELECT id, ' . pg_order_line_shipped_units_sql(true, true) . ' AS sent FROM order_items ORDER BY id')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+		$read[(int) $row['id']] = (int) $row['sent'];
+	}
+
+	pg_assert_same($expected, $read);
+	pg_assert_same(array(3), array_values(array_unique(array_map('intval', $db->query('SELECT ' . pg_order_line_shipped_units_sql(true, false) . ' FROM order_items')->fetchAll(PDO::FETCH_COLUMN)))), 'without the refunds the whole line');
+	pg_assert_same(array(0), array_values(array_unique(array_map('intval', $db->query('SELECT ' . pg_order_line_units_to_send_sql(true, true) . ' FROM order_items AS l')->fetchAll(PDO::FETCH_COLUMN)))), 'and nothing is left to send either way');
 }
 
 function test_order_list_quick_sql_without_paid_at()
@@ -486,6 +550,9 @@ function test_order_list_quick_value_and_html()
 	pg_assert_contains('href="view_orders.php?quick="', $html, 'All clears the filter');
 	pg_assert_contains('<span class="pg-seg-count pg-tabular">' . pg_format_number(1234, 0) . '</span>', $html, 'each filter\'s count');
 	pg_assert_same(5, substr_count($html, 'pg-seg-item'), 'All and the four filters');
+	pg_assert_contains('href="view_orders.php?quick=proof">' . h(lang('Waiting for proof approval')) . ' <span class="pg-seg-count pg-tabular">2<', pg_order_list_quick_html('', array('n_proof' => 2)), 'the proofs\' filter while an order waits');
+	pg_assert_contains('is-active" aria-current="true" href="view_orders.php?quick=proof"', pg_order_list_quick_html('proof', array('n_proof' => 0)), 'and while it is on');
+	pg_assert_false(strpos(pg_order_list_quick_html('', array('n_proof' => 0)), 'quick=proof') !== false, 'a shop that sends no proofs is not offered it');
 	pg_assert_false(strpos(pg_order_list_quick_html('', array()), 'pg-seg-count') !== false, 'no counts, none drawn');
 }
 
@@ -524,7 +591,7 @@ function test_order_list_screen_wires_the_quick_filters()
 {
 	$screen = file_get_contents(dirname(__DIR__) . '/pinegrap/view_orders.php');
 	pg_assert_contains('pg_order_list_quick_value($_SESSION[\'software\'][\'ecommerce\'][\'view_orders\'][\'quick\'] ?? \'\')', $screen, 'the choice kept in the session, as the status select\'s');
-	pg_assert_contains('pg_order_list_quick_counts_sql($orders_quick_base_sql,', $screen, 'counted over the list without the quick filter');
+	pg_assert_contains('pg_order_list_quick_html($quick_filter, $list_figures[\'quick\'], $list_tab)', $screen, 'counted with the figures, over the list without the quick filter');
 	$filters = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/order_page_list.php');
 	pg_assert_contains('$filter[\'type\'] .= \' AND \' . $quick;', $filters, 'every query of the list narrowed by it');
 	pg_assert_contains('pg_order_list_change_html($filter_totals_minor,', $screen, 'the total\'s change');
@@ -816,7 +883,7 @@ function test_order_list_units_agree_however_many_came_back()
 		$db->exec("INSERT INTO orders VALUES (" . $id . ", 'complete', 'Credit/Debit Card', 't', 1, 100, 1)");
 		$db->exec("INSERT INTO order_items VALUES (" . $id . ", " . $id . ", " . $id . ", " . $quantity . ", " . $sent . ", 1)");
 		$db->exec("INSERT INTO order_refunds (order_id, refund_type, notes) VALUES (" . $id . ", 'refund', 'lines:" . $id . "=" . $refunded . "')");
-		$db->exec("INSERT INTO order_returns VALUES (" . $id . ", " . $id . ", 1)");
+		$db->exec("INSERT INTO order_returns (id, order_id, refunded_at) VALUES (" . $id . ", " . $id . ", 1)");
 		$db->exec("INSERT INTO order_return_items VALUES (" . $id . ", " . $id . ", " . $returned . ")");
 		$line = array('id' => $id, 'quantity' => $quantity, 'shipped_quantity' => $sent, 'show_shipped_quantity' => 1, 'refunded' => $refunded, 'returned' => $returned);
 		$units[$id] = pg_units_to_send(array('order_date' => 1), array($line), 1, 90)[$id]['to_send'];
@@ -981,4 +1048,75 @@ function test_order_list_counts_read_each_order_once()
 	pg_assert_contains('GROUP BY orders.id', $sql, 'the reading is kept, not run for each sum');
 	pg_assert_same(false, strpos($sql, 'p.order_id = orders.id'), 'no parcel by the outer order');
 	pg_assert_same(false, strpos(pg_order_to_ship_menu_sql('2026-11-22', true, true, true), 'p.order_id = orders.id'), 'nor in the menu\'s count');
+}
+
+// The list's filter, the line's own question and the menu's count and oldest
+// date are one rule: the same orders as the former question, joined by AND.
+function test_order_list_to_ship_by_line_is_the_same_rule()
+{
+	foreach (array(_order_list_quick_samples(), _order_list_quick_states()[0], _order_list_goods_seeded(600)) as $set => $orders) {
+		$db = _order_list_quick_db($orders);
+
+		if ($db === null) {
+			pg_assert_true(true, 'no pdo_sqlite on this runner');
+			return;
+		}
+
+		// A line whose order is gone is no order to ship.
+		$db->exec('INSERT INTO order_items (order_id, ship_to_id, quantity, shipped_quantity, show_shipped_quantity) VALUES (999999, 9999990, 1, 0, 0)');
+		$ids = function ($sql) use ($db) {
+			return array_map('intval', $db->query($sql)->fetchAll(PDO::FETCH_COLUMN));
+		};
+
+		foreach (array(true, false) as $status_ready) {
+			foreach (array(true, false) as $refunds_known) {
+				$quick = function ($code) use ($status_ready, $refunds_known) {
+					return pg_order_list_quick_sql($code, '2026-11-22', true, $status_ready, false, false, false, $refunds_known, false);
+				};
+				$case = 'set ' . $set . ($status_ready ? '' : ', no parcel status') . ($refunds_known ? '' : ', no refunds');
+				$kept = $ids("SELECT orders.id FROM orders WHERE orders.status IN ('complete', 'exported') AND NOT " . $quick('awaiting_payment')
+					. ' AND ' . _order_list_goods_former_sql('unshipped', $status_ready, $refunds_known) . ' ORDER BY orders.id');
+
+				pg_assert_same($kept, $ids('SELECT orders.id FROM orders WHERE ' . $quick('to_ship') . ' ORDER BY orders.id'), $case . ': the list');
+				pg_assert_same($kept, $ids('SELECT DISTINCT orders.id FROM order_items AS a LEFT JOIN orders ON orders.id = a.order_id WHERE ' . $quick('to_ship_line') . ' ORDER BY orders.id'), $case . ': by its lines');
+
+				$menu = $db->query(pg_order_to_ship_menu_sql('2026-11-22', true, $status_ready, $refunds_known))->fetch(PDO::FETCH_ASSOC);
+				pg_assert_same(count($kept), (int) $menu['n'], $case . ': the menu\'s number');
+				pg_assert_same($kept ? 1000 + min($kept) : 0, (int) $menu['oldest'], $case . ': the oldest');
+
+				if ($set === 2) {
+					pg_assert_true((count($kept) > 5) && (count($kept) < 560), $case . ': the seeded orders hold both answers');
+				}
+			}
+		}
+	}
+}
+
+// Over a million orders the count took 16 seconds on MySQL: it asked the
+// refunds and the pre-orders of every line before its parcels.
+function test_order_to_ship_asks_the_dear_questions_last()
+{
+	$menu = pg_order_to_ship_menu_sql('2026-11-22', true, true, true);
+
+	pg_assert_contains('FROM order_items AS a', $menu, 'it starts at the lines');
+	pg_assert_contains('LEFT JOIN orders ON', $menu, 'which the server may not turn round');
+
+	$inside = 'a.quantity > a.shipped_quantity AND CASE WHEN (a.order_id, a.ship_to_id) IN (';
+	$at = function ($sql, $part) {
+		$found = strpos($sql, $part);
+		pg_assert_true($found !== false, $part . ' is asked');
+
+		return (int) $found;
+	};
+
+	foreach (array('to_ship', 'to_ship_line') as $code) {
+		$sql = pg_order_list_quick_sql($code, '2026-11-22', true, true, false, false, false, true, true);
+
+		pg_assert_contains($inside, $sql, $code . ': the parcels inside a CASE, whose order the server keeps');
+		pg_assert_true($at($sql, $inside) < $at($sql, 'FROM order_refunds'), $code . ': the refunds after the parcels');
+		pg_assert_true($at($sql, 'FROM order_refunds') < $at($sql, 'LEFT JOIN products'), $code . ': the pre-orders last');
+	}
+
+	$line = pg_order_list_quick_sql('to_ship_line', '2026-11-22', true, true, false, false, false, true, true);
+	pg_assert_true($at($line, "CASE WHEN (orders.status IN ('complete', 'exported'))") < $at($line, 'FROM order_refunds'), 'a line of an open cart is not asked for its refunds');
 }

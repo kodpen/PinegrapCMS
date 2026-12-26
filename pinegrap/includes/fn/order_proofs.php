@@ -10,10 +10,12 @@
  *
  *   pg_order_proof_mark_lines()    what the completion of an order writes
  *   pg_order_proof_line_state()    where a line stands, from its versions
- *   pg_order_proof_waits_sql()     the same rule as a condition on orders
+ *   pg_order_proof_line_waits_sql()  whether it waits, as a condition
+ *   pg_order_proof_waits_sql()     the same of an order
  *   pg_order_proofs_of_orders()    both read for a list of orders
  *   pg_order_proof_send()          the next version of a line
  *   pg_order_proof_answer()        the buyer's answer, or staff's for them
+ *   pg_order_proof_announce()      the event of a version sent or answered
  *   pg_order_proof_link_token()    what the buyer's link carries
  *
  * That an order waits is worked out here at every reading and stored nowhere;
@@ -177,34 +179,110 @@ function pg_order_proof_state_label($state)
    --------------------------------------------------------------------------- */
 
 /**
- * The condition an order meets while it waits for a proof, for a query that
- * reads orders: pg_order_proof_line_state() and pg_order_proof_order_open()
- * in SQL. '(1 = 0)' before the upgrade.
+ * The condition a line meets once nothing of it is left to make or send: what
+ * has been sent, or given back, waits for nobody. A quantity typed on the
+ * line says what left, else a parcel that left its address
+ * (pg_shipment_left_shop_sql()), as pg_units_to_send() reads it, with two
+ * differences:
+ *
+ * - a marketplace hands its cargo number with a package still open, so its
+ *   own number counts once the package is shipped, which is when the address
+ *   gets its ship date (mp_order_mark_dates());
+ * - a counter sale is paid at the till, and its piece made later: only a
+ *   quantity given back ends its wait.
+ *
+ * @param string $line   the alias of the order_items row in the query
+ * @param string $orders the name or alias of its orders row
+ * @return string
+ */
+function pg_order_proof_line_done_sql($line, $orders)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
+    $dated = "(" . $orders . ".type = 'marketplace' AND EXISTS (SELECT 1 FROM ship_tos AS proof_address WHERE proof_address.id = " . $line . ".ship_to_id AND proof_address.ship_date > '0000-00-00'))";
+    $parcel = "EXISTS (SELECT 1 FROM shipping_tracking_numbers AS proof_parcel WHERE proof_parcel.order_id = " . $line . ".order_id AND proof_parcel.ship_to_id = " . $line . ".ship_to_id"
+        . " AND " . pg_shipment_left_shop_sql('proof_parcel') . (pg_shipment_rows_ready() ? " AND proof_parcel.source <> 'marketplace'" : '') . ")";
+    $sent = "(CASE WHEN " . $orders . ".type = 'local' THEN 0"
+        . " WHEN " . $line . ".show_shipped_quantity <> 0 OR " . $line . ".shipped_quantity > 0 THEN " . $line . ".shipped_quantity"
+        . " WHEN " . $dated . " OR " . $parcel . " THEN " . $line . ".quantity ELSE 0 END)";
+    $done = array($line . ".quantity <= " . $sent);
+    $refunded = pg_schema_has('order_refunds', 'notes') ? pg_order_line_refunded_sql($line) : '';
+    $returned = pg_returns_ready() ? pg_order_line_returned_sql($line) : '';
+
+    if ($refunded !== '') {
+        $done[] = $line . ".quantity <= " . $refunded;
+        // A unit refunded by lines that also came back as a return had been sent.
+        $done[] = $line . ".quantity" . (($returned !== '') ? " + " . $returned : '') . " <= " . $sent . " + " . $refunded;
+    }
+
+    if ($returned !== '') {
+        $done[] = $line . ".quantity <= " . $returned;
+    }
+
+    return "(" . implode(' OR ', $done) . ")";
+}
+
+/**
+ * The condition a line meets while it waits for a proof:
+ * pg_order_proof_line_state(), pg_order_proof_order_open() and
+ * pg_order_proof_line_done_sql() in one. '(1 = 0)' before the upgrade.
+ *
+ * @param string $line   the alias of the order_items row in the query
+ * @param string $orders the name or alias of its orders row
+ * @return string
+ */
+function pg_order_proof_line_waits_sql($line, $orders = 'orders')
+{
+    foreach (array($line, $orders) as $name) {
+        if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', (string) $name) !== 1) {
+            return '(1 = 0)';
+        }
+    }
+
+    if (!pg_order_proofs_ready()) {
+        return '(1 = 0)';
+    }
+
+    // Every version but the newest is approved or replaced, so one that is
+    // sent or came back is the newest.
+    return "((" . $orders . ".status NOT IN ('incomplete', 'cancelled', 'canceled'))" . pg_order_item_active_sql($line) . "
+        AND (
+            ((" . $line . ".proof_required = 1) AND NOT EXISTS (
+                SELECT 1 FROM order_item_proofs AS proof_approved
+                WHERE (proof_approved.order_item_id = " . $line . ".id) AND (proof_approved.status = 'approved')))
+            OR EXISTS (
+                SELECT 1 FROM order_item_proofs AS proof_open
+                WHERE (proof_open.order_item_id = " . $line . ".id) AND (proof_open.status IN ('sent', 'changes')))
+        )
+        AND NOT " . pg_order_proof_line_done_sql($line, $orders) . ")";
+}
+
+/**
+ * The condition an order meets while a line of it waits for a proof, for a
+ * query that reads orders. '(1 = 0)' before the upgrade.
  *
  * @param string $table the name or alias orders has in the query
  * @return string
  */
 function pg_order_proof_waits_sql($table = 'orders')
 {
-    if (!pg_order_proofs_ready() || (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', (string) $table) !== 1)) {
-        return '(1 = 0)';
-    }
+    $waits = pg_order_proof_line_waits_sql('proof_lines', $table);
 
-    // Every version but the newest is approved or replaced, so one that is
-    // sent or came back is the newest.
-    return "((" . $table . ".status NOT IN ('incomplete', 'cancelled', 'canceled')) AND EXISTS (
-        SELECT 1
-        FROM order_items AS proof_lines
-        WHERE
-            (proof_lines.order_id = " . $table . ".id)" . pg_order_item_active_sql('proof_lines') . "
-            AND (
-                ((proof_lines.proof_required = 1) AND NOT EXISTS (
-                    SELECT 1 FROM order_item_proofs AS proof_approved
-                    WHERE (proof_approved.order_item_id = proof_lines.id) AND (proof_approved.status = 'approved')))
-                OR EXISTS (
-                    SELECT 1 FROM order_item_proofs AS proof_open
-                    WHERE (proof_open.order_item_id = proof_lines.id) AND (proof_open.status IN ('sent', 'changes')))
-            )))";
+    return ($waits === '(1 = 0)') ? $waits : "EXISTS (SELECT 1 FROM order_items AS proof_lines WHERE (proof_lines.order_id = " . $table . ".id) AND " . $waits . ")";
+}
+
+/**
+ * The same of one address of an order, for a query that reads ship_tos beside
+ * its orders row.
+ *
+ * @return string
+ */
+function pg_order_proof_address_waits_sql()
+{
+    $waits = pg_order_proof_line_waits_sql('proof_lines', 'orders');
+
+    return ($waits === '(1 = 0)') ? $waits : "EXISTS (SELECT 1 FROM order_items AS proof_lines WHERE (proof_lines.order_id = ship_tos.order_id) AND (proof_lines.ship_to_id = ship_tos.id) AND " . $waits . ")";
 }
 
 /**
@@ -212,11 +290,13 @@ function pg_order_proof_waits_sql($table = 'orders')
  * Order, the buyer's order page and the API read this one.
  *
  * A line is listed when it is marked or has a version; an order
- * without such a line is not in the answer.
+ * without such a line is not in the answer. A line that is sent or given
+ * back keeps its state and waits no more.
  *
  * @param array|int $order_ids
  * @return array order id => waits (bool) and lines: order item id => state,
- *               waits, marked, proofs (order_item_proofs rows, newest first)
+ *               waits, marked, ship_to_id, proofs (order_item_proofs rows,
+ *               newest first)
  */
 function pg_order_proofs_of_orders($order_ids)
 {
@@ -240,8 +320,9 @@ function pg_order_proofs_of_orders($order_ids)
         "SELECT
             order_items.id,
             order_items.order_id,
-            orders.status AS order_status,
-            order_items.proof_required
+            order_items.ship_to_id,
+            order_items.proof_required,
+            " . pg_order_proof_line_waits_sql('order_items') . " AS waits
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
         WHERE
@@ -257,17 +338,30 @@ function pg_order_proofs_of_orders($order_ids)
         $marked = ((int) $line['proof_required'] === 1);
         $line_proofs = $proofs[$id] ?? array();
         $state = pg_order_proof_line_state($marked, $line_proofs);
-        $waits = pg_order_proof_order_open($line['order_status']) && pg_order_proof_state_waits($state);
+        $waits = ((int) $line['waits'] === 1);
 
         if (!isset($orders[$order_id])) {
             $orders[$order_id] = array('waits' => false, 'lines' => array());
         }
 
         $orders[$order_id]['waits'] = $orders[$order_id]['waits'] || $waits;
-        $orders[$order_id]['lines'][$id] = array('state' => $state, 'waits' => $waits, 'marked' => $marked, 'proofs' => $line_proofs);
+        $orders[$order_id]['lines'][$id] = array('state' => $state, 'waits' => $waits, 'marked' => $marked, 'ship_to_id' => (int) $line['ship_to_id'], 'proofs' => $line_proofs);
     }
 
     return $orders;
+}
+
+/**
+ * The orders among these that wait for a proof, for a list's badge.
+ *
+ * @param array $order_ids
+ * @return array order id => true
+ */
+function pg_order_proofs_waiting($order_ids)
+{
+    return array_map(function () { return true; }, array_filter(pg_order_proofs_of_orders($order_ids), function ($order) {
+        return $order['waits'];
+    }));
 }
 
 /**
@@ -288,7 +382,9 @@ function pg_order_proof_line($order_item_id)
             order_items.order_id,
             orders.status AS order_status,
             orders.order_number,
-            orders.reference_code
+            orders.reference_code,
+            orders.billing_email_address,
+            orders.billing_first_name
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
         WHERE (order_items.id = '" . (int) $order_item_id . "')" . pg_order_item_active_sql());
@@ -361,6 +457,7 @@ function pg_order_proof_refusal($code)
         'answer' => lang('A proof is approved or sent back for changes.'),
         'staff' => lang('Only the buyer can ask for changes. Send a new version instead.'),
         'newer' => lang('There is a newer version of this proof.'),
+        'meanwhile' => lang('Somebody else sent a version of this proof meanwhile. Look at it first.'),
         'answered' => lang('This proof was already answered.'),
         'often' => lang('This proof was answered many times in the last hour. Try again later.'),
         'failed' => lang('The proof could not be saved. Try again.'),
@@ -477,7 +574,8 @@ function pg_order_proof_answer_problem($line, array $proof, $answer, $user_id, $
  * The caller has checked the person's right and hands in a file made for the
  * proof: a file picked from Files is copied first, because the proof's file
  * must stay as it was approved and goes with the order. The caller tells the
- * buyer. Runs in a transaction of its own.
+ * buyer; the event is announced here, as every door ends here. Runs in a
+ * transaction of its own.
  *
  * @param int    $order_item_id
  * @param int    $file_id files.id
@@ -526,6 +624,9 @@ function pg_order_proof_send($order_item_id, $file_id, $note, $user_id, $now = 0
                 array($now, (int) $line['id'], (int) $proof['version']));
 
             if ($replaced && db_q("COMMIT")) {
+                pg_order_proof_touch($line['order_id']);
+                pg_order_proof_announce($proof, $line['order_number']);
+
                 return array('ok' => true, 'code' => '', 'error' => '', 'proof' => $proof);
             }
         }
@@ -537,12 +638,45 @@ function pg_order_proof_send($order_item_id, $file_id, $note, $user_id, $now = 0
 }
 
 /**
+ * Whether an answer to a version would be taken now; nothing is written.
+ *
+ * @param int    $proof_id
+ * @param string $answer
+ * @param string $name
+ * @param string $note
+ * @param int    $user_id
+ * @param int    $now
+ * @return array of pg_order_proof_answer(); when ok also line
+ *               (pg_order_proof_line()), name and note as they are stored
+ */
+function pg_order_proof_answer_check($proof_id, $answer, $name, $note, $user_id, $now)
+{
+    if (!pg_order_proofs_ready()) {
+        return pg_order_proof_refused('not_ready');
+    }
+
+    $name = mb_substr(trim((string) $name), 0, PG_ORDER_PROOF_NAME_MAX, 'UTF-8');
+    $note = trim((string) $note);
+    $proof = db_item("SELECT * FROM order_item_proofs WHERE id = '" . (int) $proof_id . "'");
+
+    if (!$proof) {
+        return pg_order_proof_refused('gone');
+    }
+
+    $line = pg_order_proof_line($proof['order_item_id']);
+    $problem = pg_order_proof_answer_problem($line, $proof, $answer, $user_id, $name, $note, pg_order_proof_answers_since($proof['order_item_id'], (int) $now - 3600));
+
+    return ($problem !== '') ? pg_order_proof_refused($problem)
+        : array('ok' => true, 'code' => '', 'error' => '', 'proof' => $proof, 'line' => $line, 'name' => $name, 'note' => $note);
+}
+
+/**
  * Writes the answer to a version. Only the newest one takes it, and once: of
  * two answers, or an answer and a new version, of the same moment the first
  * counts.
  *
  * The caller has checked the link, the buyer's account or the person's right,
- * and tells the other side.
+ * and tells the other side; the event is announced here.
  *
  * @param int    $proof_id
  * @param string $answer  approved or changes
@@ -555,33 +689,20 @@ function pg_order_proof_send($order_item_id, $file_id, $note, $user_id, $now = 0
  */
 function pg_order_proof_answer($proof_id, $answer, $name, $note, $user_id = 0, $now = 0)
 {
-    if (!pg_order_proofs_ready()) {
-        return pg_order_proof_refused('not_ready');
-    }
-
     $now = ((int) $now > 0) ? (int) $now : time();
-    $name = mb_substr(trim((string) $name), 0, PG_ORDER_PROOF_NAME_MAX, 'UTF-8');
-    $note = trim((string) $note);
-    $proof = db_item("SELECT * FROM order_item_proofs WHERE id = '" . (int) $proof_id . "'");
+    $checked = pg_order_proof_answer_check($proof_id, $answer, $name, $note, $user_id, $now);
 
-    if (!$proof) {
-        return pg_order_proof_refused('gone');
+    if (!$checked['ok']) {
+        return $checked;
     }
 
-    $answers = (int) db_value(
-        "SELECT COUNT(*) FROM order_item_proofs
-        WHERE (order_item_id = '" . (int) $proof['order_item_id'] . "') AND (answered_at > '" . ($now - 3600) . "')");
-    $problem = pg_order_proof_answer_problem(pg_order_proof_line($proof['order_item_id']), $proof, $answer, $user_id, $name, $note, $answers);
-
-    if ($problem !== '') {
-        return pg_order_proof_refused($problem);
-    }
+    $proof = $checked['proof'];
 
     $written = db_q(
         "UPDATE order_item_proofs
         SET status = ?, answered_by = ?, answer_name = ?, answer_note = ?, answered_at = ?, updated_at = ?
         WHERE (id = ?) AND (status = 'sent')",
-        array($answer, max(0, (int) $user_id), $name, $note, $now, $now, (int) $proof['id']));
+        array($answer, max(0, (int) $user_id), $checked['name'], $checked['note'], $now, $now, (int) $proof['id']));
 
     if (!$written) {
         return pg_order_proof_refused('failed');
@@ -594,7 +715,107 @@ function pg_order_proof_answer($proof_id, $answer, $name, $note, $user_id = 0, $
         return pg_order_proof_refused(($after && ((string) $after['status'] === 'replaced')) ? 'newer' : 'answered');
     }
 
+    pg_order_proof_touch($proof['order_id']);
+    pg_order_proof_announce($after, $checked['line']['order_number']);
+
     return array('ok' => true, 'code' => '', 'error' => '', 'proof' => $after);
+}
+
+/**
+ * The answers a line was given since a moment.
+ *
+ * @param int $order_item_id
+ * @param int $since
+ * @return int
+ */
+function pg_order_proof_answers_since($order_item_id, $since)
+{
+    return (int) db_value(
+        "SELECT COUNT(*) FROM order_item_proofs
+        WHERE (order_item_id = '" . (int) $order_item_id . "') AND (answered_at > '" . (int) $since . "')");
+}
+
+/**
+ * Who answered a version: buyer, staff, or '' while nobody has. Pure.
+ *
+ * @param array $proof order_item_proofs row
+ * @return string
+ */
+function pg_order_proof_answered_by(array $proof)
+{
+    if ((int) $proof['answered_at'] <= 0) {
+        return '';
+    }
+
+    return ((int) $proof['answered_by'] > 0) ? 'staff' : 'buyer';
+}
+
+/**
+ * The event a version announces in the state it was just given, '' for none.
+ * Pure.
+ *
+ * @param string $status order_item_proofs.status
+ * @return string
+ */
+function pg_order_proof_event($status)
+{
+    $events = array('sent' => 'order.proof.sent', 'approved' => 'order.proof.approved', 'changes' => 'order.proof.changes_requested');
+
+    return $events[(string) $status] ?? '';
+}
+
+/**
+ * What the event carries. id is the order's, as in every order.* event. The
+ * name and the words of the buyer and the shop's note are left out, as a
+ * return's event leaves them out: whoever may read the order reads them there.
+ * Pure.
+ *
+ * @param array  $proof order_item_proofs row
+ * @param string $order_number
+ * @return array
+ */
+function pg_order_proof_event_payload(array $proof, $order_number)
+{
+    $by = pg_order_proof_answered_by($proof);
+
+    return array(
+        'id' => (int) $proof['order_id'],
+        'order_number' => (string) $order_number,
+        'proof_id' => (int) $proof['id'],
+        'order_item_id' => (int) $proof['order_item_id'],
+        'version' => (int) $proof['version'],
+        'state' => (string) $proof['status'],
+        'answered_by' => ($by !== '') ? $by : null,
+    );
+}
+
+/**
+ * Announces a version that was just sent or answered to the webhooks and the
+ * flows. The two writers above call it, so the panel, the buyer's page and the
+ * API announce alike, and once.
+ *
+ * @param array  $proof order_item_proofs row as it stands
+ * @param string $order_number
+ */
+function pg_order_proof_announce(array $proof, $order_number)
+{
+    $event = pg_order_proof_event($proof['status']);
+
+    if ($event !== '') {
+        pg_announce($event, pg_order_proof_event_payload($proof, $order_number));
+    }
+}
+
+/**
+ * Moves the order's stamp: whoever reads the orders changed since a moment
+ * (the API's modified_since, ShipWorks) reads one whose proof was sent or
+ * answered again.
+ *
+ * @param int $order_id
+ */
+function pg_order_proof_touch($order_id)
+{
+    db("UPDATE orders SET " . pg_order_touch_sql() . " WHERE id = '" . (int) $order_id . "'");
 }
 
 /**
@@ -609,15 +830,21 @@ function pg_order_proofs_delete_for_order($order_id)
         return;
     }
 
+    pg_order_proof_files_delete("order_id = '" . (int) $order_id . "'");
+    db("DELETE FROM order_item_proofs WHERE order_id = '" . (int) $order_id . "'");
+}
+
+/**
+ * Removes the files of these versions, from the disk too. A file another
+ * proof or a product form answer holds stays.
+ *
+ * @param string $where a condition on order_item_proofs, escaped
+ */
+function pg_order_proof_files_delete($where)
+{
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
 
-    $rows = (array) db_items(
-        "SELECT order_item_proofs.file_id, files.name
-        FROM order_item_proofs
-        INNER JOIN files ON files.id = order_item_proofs.file_id
-        WHERE order_item_proofs.order_id = '" . (int) $order_id . "'");
-
-    db("DELETE FROM order_item_proofs WHERE order_id = '" . (int) $order_id . "'");
+    $rows = (array) db_items("SELECT id AS file_id, name FROM files WHERE id IN (SELECT file_id FROM order_item_proofs WHERE (" . $where . "))");
 
     if (!$rows) {
         return;
@@ -625,18 +852,44 @@ function pg_order_proofs_delete_for_order($order_id)
 
     $ids = implode(', ', array_map('intval', array_column($rows, 'file_id')));
     $files = pg_pfu_files_to_remove($rows, array_merge(
-        (array) db_values("SELECT file_id FROM order_item_proofs WHERE file_id IN (" . $ids . ")"),
+        (array) db_values("SELECT file_id FROM order_item_proofs WHERE (file_id IN (" . $ids . ")) AND NOT (" . $where . ")"),
         (array) db_values("SELECT file_id FROM form_data WHERE file_id IN (" . $ids . ")")));
 
     if (!$files) {
         return;
     }
 
+    pg_image_derivative_forget(array_keys($files));
     db("DELETE FROM files WHERE id IN (" . implode(', ', array_keys($files)) . ")");
 
     if (defined('FILE_DIRECTORY_PATH')) {
         pg_pfu_unlink_files(array_values($files), FILE_DIRECTORY_PATH);
     }
+}
+
+/**
+ * The bell row of an order that was placed with a marked line: a proof is to
+ * be sent. One an order, whatever the number of its lines; none for an order
+ * nothing of which waits.
+ *
+ * @param int $order_id
+ * @return int|false the notification id, false for none
+ */
+function pg_order_proof_notify_staff($order_id)
+{
+    if (!isset(pg_order_proofs_waiting(array($order_id))[(int) $order_id])) {
+        return false;
+    }
+
+    $number = (string) db_value("SELECT order_number FROM orders WHERE id = '" . (int) $order_id . "'");
+
+    return create_notification(array(
+        'action' => 'order_proof',
+        'type' => 'info',
+        'title' => (($number !== '') && ($number !== '0')) ? $number : (string) (int) $order_id,
+        'order_id' => (int) $order_id,
+        'user' => 'system',
+    ));
 }
 
 /* ---------------------------------------------------------------------------
@@ -646,7 +899,8 @@ function pg_order_proofs_delete_for_order($order_id)
 /**
  * The mark a line's link carries: an HMAC of the line and its order under the
  * site's own key. The order's reference code is in it, so an order that later
- * gets the same ids is not opened by an old link. Pure.
+ * gets the same ids is not opened by an old link; nor is the order of a
+ * person erased since. Pure but for the panel's words.
  *
  * @param array  $line pg_order_proof_line()
  * @param string $key  pg_encryption_key_own()
@@ -658,7 +912,8 @@ function pg_order_proof_link_token(array $line, $key)
         return '';
     }
 
-    return hash_hmac('sha256', "order-line-proof\n" . (int) $line['order_id'] . "\n" . (int) $line['id'] . "\n" . (string) ($line['reference_code'] ?? ''), (string) $key);
+    return hash_hmac('sha256', "order-line-proof\n" . (int) $line['order_id'] . "\n" . (int) $line['id'] . "\n" . (string) ($line['reference_code'] ?? '')
+        . (pg_privacy_order_erased($line) ? "\nerased" : ''), (string) $key);
 }
 
 /**

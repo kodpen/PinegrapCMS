@@ -30,6 +30,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/vendor_feedback.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/problem_report.php');
 
@@ -141,19 +142,19 @@ function ws_ai_feedback_tools($tool, $row)
 
 /**
  * A draft as the card shows it: its line ends made \n, one first line that
- * names who wrote it. Pure.
+ * names who wrote it. Pure but for a model assistant's name.
  *
  * @param mixed  $text
- * @param string $by   ai | claude
+ * @param string $by   ai | claude | model:<id>
  * @return string '' for no text
  */
 function ws_ai_feedback_text($text, $by)
 {
-    $who = ($by === 'claude') ? 'Claude:' : 'Pinegrap AI:';
+    $name = (ws_talk_model_id($by) > 0) ? ws_talk_assistant_name($by) : (($by === 'claude') ? 'Claude' : 'Pinegrap AI');
     $text = trim(str_replace(array("\r\n", "\r"), "\n", is_string($text) ? $text : ''));
-    $text = trim(preg_replace('/^(?:Pinegrap AI|Claude):[ \t]*/iu', '', $text) ?? '');
+    $text = trim(preg_replace('/^(?:Pinegrap AI|Claude|' . preg_quote($name, '/') . '):[ \t]*/iu', '', $text) ?? '');
 
-    return ($text !== '') ? $who . "\n" . $text : '';
+    return ($text !== '') ? $name . ":\n" . $text : '';
 }
 
 /**
@@ -271,7 +272,7 @@ function ws_ai_feedback_talk_files($channel_id)
  *
  * @param int    $request_id
  * @param string $text ws_ai_feedback_text(), let through by ws_ai_feedback_refused()
- * @param string $by   ai | claude
+ * @param string $by   ai | claude | model:<id>
  * @return array error, or ok and note; second when a card is already there
  */
 function ws_ai_feedback_keep($request_id, $text, $by)
@@ -316,10 +317,11 @@ function ws_ai_feedback_tool_run($row, $args)
             : 'This site sends no feedback to Kodpen. Do not offer it.');
     }
 
-    $text = ws_ai_feedback_text($args['text'] ?? '', 'ai');
+    $by = (string) ($row['agent'] ?? 'ai');
+    $text = ws_ai_feedback_text($args['text'] ?? '', $by);
     $refused = ws_ai_feedback_refused($text, ws_ai_feedback_leaks($text), ws_ai_feedback_dismissed(ws_ai_feedback_talk_files((int) $channel['id'])), !empty($args['asked_again']));
 
-    return ($refused !== '') ? array('error' => $refused) : ws_ai_feedback_keep((int) $row['id'], $text, 'ai');
+    return ($refused !== '') ? array('error' => $refused) : ws_ai_feedback_keep((int) $row['id'], $text, $by);
 }
 
 /* ---------------------------------------------------------------------------
@@ -359,7 +361,7 @@ function ws_ai_feedback_card($request_id, $feedback, $shown, $leaks)
 
     return array(
         'id'        => WS_AI_FEEDBACK_CARD . (int) $request_id,
-        'assistant' => ((string) ($feedback['by'] ?? '') === 'claude') ? 'claude' : 'ai',
+        'assistant' => ws_talk_assistant_known((string) ($feedback['by'] ?? '')) ? (string) $feedback['by'] : 'ai',
         'state'     => $state,
         'title'     => lang('Feedback to Kodpen'),
         'text'      => ($state === 'draft') ? $text : '',

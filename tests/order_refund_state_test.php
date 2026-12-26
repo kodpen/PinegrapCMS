@@ -231,10 +231,11 @@ function test_order_refund_state_form_fee()
 
 	$orders = _order_refund_state_rows();
 	$samples = _order_refund_state_samples();
-	foreach ($db->query('SELECT id, ' . pg_form_payment_ended_sql('forms') . ' AS ended FROM forms') as $row) {
+	foreach ($db->query('SELECT id, ' . pg_form_payment_ended_sql('forms') . ' AS ended, ' . pg_form_payment_taken_back_sql('forms') . ' AS taken_back FROM forms') as $row) {
 		$id = (int) $row['id'];
 		$want = ($samples[$id][3] === 'refunded') ? 'refunded' : (($orders[$id]['status'] === 'cancelled') ? 'cancelled' : '');
 		pg_assert_same($want, $row['ended'], 'the fee of ' . $id);
+		pg_assert_same(empty($orders[$id]['paid_at']) ? 1 : 0, intval($row['taken_back']), 'its payment is there, or not: ' . $id);
 	}
 }
 

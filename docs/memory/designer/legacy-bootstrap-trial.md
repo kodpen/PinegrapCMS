@@ -18,7 +18,7 @@ description: The LB1 hand trial (#8940): a Legacy page with Bootstrap 5.3.8 in p
 - `bg-secondary` sections turn dark grey with faint text: 5.3.8's `!important` utility beats the theme's light grey (census: 92 uses).
 - The image-edge part overlaps its text: its image column sits outside a `.row` and was moved by `col-md-push-6`; `order-md-last` does nothing there and the columns no longer float.
 - Phone: the menu button is gone. It carries `visible-sm visible-xs`; renamed one by one they give `d-none … d-block d-sm-none` and `d-none` wins.
-- Background photos are missing in both columns: the open `.background-image-holder` fault (`legacy-overview.md`), not the framework.
+- Background photos were missing in both columns: the `.background-image-holder` fault mended since (`legacy-moved-look.md`), not the framework.
 
 ## What does it mean for the plan?
 - The map alone is not enough for the page to run: the theme's `scripts.js` needs the tooltip line changed or a jQuery tooltip shim, or nothing animated starts.

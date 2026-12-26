@@ -399,6 +399,8 @@ function pg_field_form_validate_type($liveform, $type, $form_type)
  */
 function pg_field_form_validate_contact_field($liveform, $value, $stored = '')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_binding_save.php');
+
     if (!pg_cf_contact_field_takes($value, $stored)) {
         $liveform->mark_error('contact_field', lang('The choice in "Connect to Contact" is not one of the list, so nothing was saved. Please choose one from the list.'));
     }
@@ -415,6 +417,8 @@ function pg_field_form_validate_contact_field($liveform, $value, $stored = '')
  */
 function pg_field_form_contact_field_options($value, $stored = '')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_binding_save.php');
+
     $chosen = pg_cf_contact_field_takes($value, $stored) ? (string) $value : (string) $stored;
     $list = pg_cf_contact_fields();
 

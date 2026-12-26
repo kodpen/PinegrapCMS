@@ -1,6 +1,6 @@
 ---
 name: product-review-request-left-out
-description: Whom the review request e-mail leaves alone (#20548): items the buyer already reviewed, an order with nothing left, a renewal whose subscription was asked; asked at the start and again at sending
+description: Whom the review request e-mail leaves alone (#20548): items reviewed or refunded, an order with nothing left, a renewal whose subscription was asked; asked at the start and again at sending
 module: reviews
 ---
 
@@ -23,8 +23,14 @@ module: reviews
 - At sending: `email_campaign_job.php` calls `pg_review_requests_close_reviewed()`, which cancels a due request whose items are all reviewed; the present text (`core/campaign-waiting-present-text.md`) lists only what is left. "Send Campaign" in the panel closes such a request too and says why.
 - A waiting request changed by hand, or one whose profile is off, keeps the links it was made with while one item is left; so does one sent by hand from the panel before the job or a preview wrote its present text. A mail that went out keeps its links; its page is unchanged.
 
+## And what was refunded?
+- An item whose every unit went back, by a return or by lines, is not asked about, whether refunded before the start or while it waits (`pg_review_request_targets()`): it is no purchase, so the page takes no review. One unit left, or another variant of its group, keeps it.
+
+## And when the goods went off sale while it waited?
+- Everything it asks about is off sale or refunded: `pg_review_request_close_reviewed()` cancels it, as the page would say "not on sale" and take no review. One product still on sale is asked about alone. Deleted products decide nothing: no row is also what a failed read gives.
+
 ## Where does it not apply?
-- The survey's review invitation (`pg_feedback_review_url_of()`) is another message and links the order's first item as before.
+- The survey's review invitation (`pg_feedback_review_url_of()`) is another message and links the order's first item that was not refunded, reviewed or not.
 - No flow starts a review request (`core/campaign-profile-flow-gaps.md`); the API's shipment with `notify` goes through the same start.
 
 Tests: `tests/review_request_left_out_test.php`.

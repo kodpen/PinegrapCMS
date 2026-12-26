@@ -58,11 +58,12 @@ function test_subscriptions_screen_counts_the_waiting_ones_only_while_the_shop_i
 	pg_assert_contains('pg_shop_off_subscriptions_line()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_subscriptions.php'));
 }
 
-// Nothing is sold at the counter or offered on a marketplace either.
+// Without the ERP nothing is sold at the counter, and nothing is offered on a
+// marketplace.
 function test_shop_off_closes_the_counter_and_the_marketplace_stock()
 {
 	$counter = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_order.php');
-	$closed = strpos($counter, "pg_shop_off() && ($" . "request !== 'search_products')");
+	$closed = strpos($counter, "!pg_shop_part_open('counter') && ($" . "request !== 'search_products')");
 	pg_assert_true($closed !== false);
 	pg_assert_true($closed < strpos($counter, "$" . "action !== ''"), 'before any action');
 

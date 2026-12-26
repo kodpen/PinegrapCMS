@@ -55,8 +55,8 @@ function ws_talk_picture_load()
 }
 
 /**
- * Loads the cards of what an answer in a channel and a run on a task made.
- * Neither file comes with the module (bootstrap.php): whoever draws, attaches
+ * Loads the cards of what an answer in a channel, a run on a task and a
+ * request asked in a note made. No file of them comes with the module (bootstrap.php): whoever draws, attaches
  * or reads a card calls this first, so a job and a call that touch none do
  * not carry them (tests/assistant_cards_load_test.php).
  */
@@ -64,6 +64,8 @@ function ws_ai_cards_load()
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_channel_cards.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_task_cards.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_note_cards.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_page_proposals.php');
 }
 
 /**
@@ -321,7 +323,9 @@ function ws_talk_picture_card($picture, $name, $base, $site)
     return array(
         'file_id' => $file_id,
         'name'    => pg_row_own_name((string) $name, $file_id),
-        'url'     => $site . (function_exists('encode_url_path') ? encode_url_path((string) $name) : rawurlencode((string) $name)),
+        // A picture still to be drawn has an address of its own: the browser
+        // that kept its blank asks again once it is drawn.
+        'url'     => $site . (function_exists('encode_url_path') ? encode_url_path((string) $name) : rawurlencode((string) $name)) . (!empty($picture['pending']) ? '?v=p' : ''),
         'width'   => $width,
         'height'  => $height,
         'size'    => lang(array('string' => '{var:1} × {var:2}, saved to Files', 'vars' => array($width, $height))),

@@ -129,7 +129,7 @@ function api_openapi_example_within($param, $number)
 function api_openapi_example_off()
 {
     return array(
-        'permanent', 'force', 'overwrite', 'all', 'send_anyway', 'confirm_no_collection', 'remove_picture',
+        'permanent', 'force', 'overwrite', 'all', 'send_anyway', 'confirm_no_collection', 'confirm_zero_price', 'remove_picture',
         'disabled', 'archived', 'notify', 'notify_reserved', 'send_notifications'
     );
 }
@@ -266,7 +266,10 @@ function api_openapi_example_said()
 
     $change = array(array('type' => 'product', 'action' => 'update', 'id' => 1, 'fields' => array('price' => 1999), 'reason' => 'New price list'));
 
+    $certificate = array(array('country' => 'US', 'state' => 'TX', 'certificate_number' => 'TX-12-3456', 'valid_until' => '2027-12-31'));
+
     // A box that starts the flow by hand.
+    $taxes = array(array('name' => 'GST', 'rate' => 5), array('name' => 'QST', 'rate' => 9.975));
     $boxes = array(array('id' => 'start', 'kind' => 'manual', 'label' => 'Start'));
 
     return array(
@@ -277,14 +280,17 @@ function api_openapi_example_said()
         'inventory.bulk'                => array('items' => array(array('id' => 1, 'op' => 'adjust', 'quantity' => 1))),
         'products.prices'               => array('items' => array(array('id' => 1, 'price' => 1999))),
         'products.shelf'                => array('location' => null),
-        'product_attributes.update'     => array('options' => array(array('id' => null, 'label' => 'Red')), 'remove_option_ids' => null),
+        // A color to choose by: the use, the mark and what goes with a view
+        // are left out, since not every one of them goes with every other.
+        'product_attributes.create'     => array('role' => null, 'several' => null, 'kind' => 'color', 'unit' => null, 'meaning' => 'color', 'view_list' => null, 'view_product' => null, 'options' => array(array('label' => 'Red', 'color' => 'D32F2F'))),
+        'product_attributes.update'     => array('role' => null, 'several' => null, 'kind' => 'color', 'unit' => null, 'meaning' => 'color', 'view_list' => null, 'view_product' => null, 'options' => array(array('id' => null, 'label' => 'Red', 'color' => 'D32F2F')), 'remove_option_ids' => null),
         'orders.create'                 => array('account_id' => null, 'tax_exempt' => null, 'payment_method' => 'cash', 'received' => null, 'payment_parts' => null),
         'campaigns.update'              => array('status' => 'paused', 'bcc' => null),
         'campaigns.profiles.create'     => array('schedule_period' => 'after'),
         'campaigns.profiles.update'     => array('schedule_period' => 'after'),
         'contact_groups.members_update' => array('remove' => null),
-        'customers.create'              => array('lead_source' => null),
-        'customers.update'              => array('lead_source' => null),
+        'customers.create'              => array('lead_source' => null, 'tax_exemptions' => $certificate),
+        'customers.update'              => array('lead_source' => null, 'tax_exemptions' => $certificate),
         'files.create'                  => array('source_url' => null),
         'files.drawings.create'         => array('layers' => null, 'file' => null),
         'offers.create'                 => array('conditions' => array(array('type' => 'subtotal', 'amount' => 1999)), 'actions' => array(array('type' => 'discount_order', 'percentage' => 10))),
@@ -296,8 +302,8 @@ function api_openapi_example_said()
         'store.ship_date_adjustments.update' => array('zip_code_prefix' => '100'),
         'store.shipping_methods.create' => array('base_rates' => array(array('from_subtotal' => 0, 'rate' => 1999)), 'offered_on' => array(array('day' => 'mon', 'until' => '17:00')), 'label_driver' => null, 'label_service' => null, 'realtime_service' => null, 'realtime_rate' => null, 'excluded_transit_dates' => array('2026-12-25'), 'end_of_day' => '17:00'),
         'store.shipping_methods.update' => array('base_rates' => array(array('from_subtotal' => 0, 'rate' => 1999)), 'offered_on' => array(array('day' => 'mon', 'until' => '17:00')), 'label_driver' => null, 'label_service' => null, 'realtime_service' => null, 'realtime_rate' => null, 'excluded_transit_dates' => array('2026-12-25'), 'end_of_day' => '17:00'),
-        'store.tax_zones.create'        => array('states' => $states),
-        'store.tax_zones.update'        => array('states' => $states),
+        'store.tax_zones.create'        => array('rate' => 14.975, 'taxes' => $taxes, 'states' => $states),
+        'store.tax_zones.update'        => array('rate' => 14.975, 'taxes' => $taxes, 'states' => $states),
         'store.zones.create'            => array('states' => $states),
         'store.zones.update'            => array('states' => $states),
         'users.create'                  => array('start_page_id' => null),

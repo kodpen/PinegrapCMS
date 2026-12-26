@@ -67,9 +67,10 @@ $liveform = new liveform('add_order');
 $user = validate_user();
 validate_ecommerce_access($user);
 
-// Nothing is sold while the shop is switched off, at the counter either. The
-// product search still answers: the Bundle card of the product screen asks it.
-if (pg_shop_off() && ($request !== 'search_products')) {
+// The counter sells while the shop is on, and while it is off on a site that
+// keeps its books here (the ERP). The product search answers either way: the
+// Bundle card of the product screen asks it.
+if (!pg_shop_part_open('counter') && ($request !== 'search_products')) {
     if ($ajax) {
         add_order_json(array('ok' => false, 'code' => 'shop_off', 'message' => lang('E-commerce is not enabled on this site.')), 403);
     }

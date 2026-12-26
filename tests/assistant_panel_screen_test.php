@@ -44,8 +44,8 @@ function test_assistant_panel_screen_header_draws_it()
 	// Not in the toolbar over a site page nor in the Page Design Studio,
 	// whose bar stands in the menu's drawer.
 	pg_assert_contains("if ((\$toolbar != true) && !\$bar_in_drawer && \$output_workspace_rights && !empty(\$output_workspace_rights['member'])) {", $source, 'the gate of the button');
-	pg_assert_contains("pg_assistant_panel_shown(true, \$user)\n            && (pg_assistant_panel_offered(\$output_workspace_rights, \$output_ask_config, false) || pg_assistant_panel_agents());", $source, 'the right off the row validate_user() loaded first, then the config row, the agents only when it says no');
-	pg_assert_contains("(\$output_assistant_screen !== 'workspace.php')", $source, 'not on the Workspace screen');
+	pg_assert_contains("\$output_ask_shown = pg_assistant_panel_shown(true, \$user)\n            && (pg_assistant_panel_offered(\$output_workspace_rights, \$output_ask_config, false) || pg_assistant_panel_agents());", $source, 'the right off the row validate_user() loaded first, then the config row, the agents only when it says no');
+	pg_assert_false(strpos($source, "(\$output_assistant_screen !== 'workspace.php')") !== false, 'on the Workspace screen as on every other');
 
 	// Just before the bell in the bar; never in the drawer's tools.
 	pg_assert_contains("' . \$output_ask_button . '\n                ' . \$output_bell_button . '", $source, 'the button before the bell');

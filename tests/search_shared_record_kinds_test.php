@@ -82,7 +82,8 @@ function test_search_shared_kinds_columns()
 
 	foreach ($expected as $kind => $entry) {
 		foreach (search_shared_record_kinds_test_sql($kind, 'kupa') as $box => $sql) {
-			preg_match_all("/([a-z_.]+) LIKE '%kupa%'/", $sql, $found);
+			// A name of a person or a company is asked with its marks folded.
+			preg_match_all("/([a-z_.]+)(?: USING utf8mb4\) COLLATE utf8mb4_unicode_520_ci)? LIKE '%kupa%'/", $sql, $found);
 			$columns = $found[1];
 			$wanted = $entry[0];
 			sort($columns);
@@ -113,13 +114,13 @@ function test_search_shared_kinds_person_and_empty()
 	$billed = ws_record_name_sql('orders.billing_first_name', 'orders.billing_last_name');
 
 	foreach (search_shared_record_kinds_test_sql('contact', "Ada  Moss") as $box => $sql) {
-		pg_assert_contains($contact . " LIKE '%Ada Moss%'", $sql, 'the two names joined, ' . $box);
-		pg_assert_contains("contacts.company LIKE '%Ada  Moss%'", $sql, 'the other columns as typed, ' . $box);
+		pg_assert_contains(pg_name_search_sql($contact, 'Ada Moss'), $sql, 'the two names joined, ' . $box);
+		pg_assert_contains(pg_name_search_sql('contacts.company', 'Ada  Moss'), $sql, 'the other columns as typed, ' . $box);
 	}
 
 	foreach (search_shared_record_kinds_test_sql('order', 'Ada Moss') as $box => $sql) {
-		pg_assert_contains($contact . " LIKE '%Ada Moss%'", $sql, 'an order by its contact, ' . $box);
-		pg_assert_contains($billed . " LIKE '%Ada Moss%'", $sql, 'an order by who was billed, ' . $box);
+		pg_assert_contains(pg_name_search_sql($contact, 'Ada Moss'), $sql, 'an order by its contact, ' . $box);
+		pg_assert_contains(pg_name_search_sql($billed, 'Ada Moss'), $sql, 'an order by who was billed, ' . $box);
 	}
 
 	pg_assert_same('(1 = 1)', search_shared_record_kinds_test_sql('contact', '')['workspace'], 'a kind picked and nothing typed: the latest');

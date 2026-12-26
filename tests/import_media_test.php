@@ -186,6 +186,8 @@ function test_import_page_name()
 // submissions after the import) and names it; it never counts it removed.
 function test_import_page_unwrite_answer()
 {
+	require_once(PG_FUNCTIONS_DIR . '/includes/import/write_page.php');
+
 	pg_assert_same(true, pg_import_page_unwrite_answer(array('status' => 'success', 'message' => ''), 'about'), 'deleted');
 	pg_assert_same(array('kept' => 'contact'), pg_import_page_unwrite_answer(array('status' => 'error', 'message' => 'Has submissions'), 'contact'), 'refused');
 	pg_assert_same(true, pg_import_page_unwrite_answer(null, 'gone'), 'no answer');

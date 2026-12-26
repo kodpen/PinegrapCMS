@@ -12,8 +12,9 @@
  *
  * A note stays text: it is read and printed by people who may not do what a
  * card does. The cards of a request asked in a note stand in the asker's own
- * talk with that assistant, under a line that names the note, and the answer
- * in the note ends with one line that links it. The request's
+ * talk with that assistant, under a line that names the note, with what it
+ * made (assistant_note_cards.php), and the answer in the note ends with one
+ * line that links it. The request's
  * reply_message_id is that line of the talk; the card "Permission needed"
  * stands under it as well.
  *
@@ -57,10 +58,19 @@ function ws_ai_request_channel_id($row, $asker = null)
  */
 function ws_ai_request_proposes($row, $asker)
 {
-    if ((int) ($row['note_id'] ?? 0) <= 0) {
-        return true;
-    }
+    return ((int) ($row['note_id'] ?? 0) <= 0) || ws_ai_talk_holds($row, $asker);
+}
 
+/**
+ * Whether the person who asked has a talk with the request's assistant, where
+ * a card can stand.
+ *
+ * @param array      $row
+ * @param array|null $asker ws_ai_viewer() of the person who asked
+ * @return bool
+ */
+function ws_ai_talk_holds($row, $asker)
+{
     $assistant = (string) ($row['agent'] ?? 'claude');
 
     return is_array($asker) && ws_changes_ready() && ws_talk_ready()
@@ -116,8 +126,9 @@ function ws_ai_drafts_as_changes($drafts, $asker_id)
    ------------------------------------------------------------------------ */
 
 /**
- * Writes the line of the asker's talk a note's cards stand under, and the
- * cards.
+ * The line of the asker's talk a note's cards stand under, with the cards of
+ * what is proposed: the one something was made under already
+ * (assistant_note_cards.php), else written now.
  *
  * @param array   $row     ws_ai_requests, of a note
  * @param array[] $rows    ws_changes_input() rows, flow drafts among them
@@ -128,18 +139,23 @@ function ws_ai_drafts_as_changes($drafts, $asker_id)
 function ws_ai_note_talk_post($row, $rows, $options, $said = '')
 {
     $asker = ws_ai_viewer((int) $row['requested_by']);
-    $note = ws_note((int) $row['note_id']);
+    $line = ws_message((int) (ws_talk_work_file((int) $row['id'])['note_line'] ?? 0));
 
-    // A note locked after it asked is not named (note_lock.php).
-    if (!$note || ws_note_locked_by_owner($note) || !ws_ai_request_proposes($row, $asker)) {
-        return 0;
+    if ($line && ((int) $line['deleted_at'] <= 0)) {
+        if ($said !== '') {
+            db("UPDATE ws_messages SET body = '" . e((string) $line['body'] . "\n\n" . $said) . "' WHERE id = '" . (int) $line['id'] . "'");
+        }
+
+        ws_changes_store(array('channel_id' => (int) $line['channel_id']) + $row, (int) $line['id'], $rows);
+
+        return (int) $line['id'];
     }
 
-    $opened = ws_talk_open($asker, (string) ($row['agent'] ?? 'claude'));
-    $talk = $opened['ok'] ? ws_channel($opened['channel_id']) : null;
-    $writer = $talk ? ws_talk_answer_writer($asker, $talk) : null;
+    // A note the asker may no longer read, or locked after it asked, is not
+    // named (note_lock.php).
+    $note = $asker ? ws_note_for($asker, (int) $row['note_id'], 'view') : null;
 
-    if (!$writer) {
+    if (!$note || ws_note_locked_by_owner($note) || !ws_ai_request_proposes($row, $asker)) {
         return 0;
     }
 
@@ -148,34 +164,93 @@ function ws_ai_note_talk_post($row, $rows, $options, $said = '')
     $text = lang(array('string' => 'Asked in the note {var:1}: {var:2}', 'vars' => array(
         '[' . $title . '](' . ws_talk_screens_base() . 'workspace_notes.php?note=' . (int) $note['id'] . ')', $asked)));
 
-    // Without the talk's own bell line (ws_talk_answer_send()): the asker is
-    // told of the note's answer, which links here.
-    $sent = ws_talk_answering($talk, function () use ($writer, $talk, $text, $said, $options) {
-        return ws_message_send($writer, $talk, $text . (($said !== '') ? "\n\n" . $said : ''), array('parent_id' => 0) + $options);
-    });
+    $line = ws_ai_talk_line_send($row, $asker, $text . (($said !== '') ? "\n\n" . $said : ''), $options);
 
-    if (empty($sent['ok'])) {
+    if ($line <= 0) {
         return 0;
     }
 
-    ws_changes_store(array('channel_id' => (int) $talk['id']) + $row, (int) $sent['message_id'], $rows);
+    ws_talk_work_file_change((int) $row['id'], function ($file) use ($line) {
+        $file['note_line'] = $line;
 
-    return (int) $sent['message_id'];
+        return $file;
+    });
+    ws_changes_store(array('channel_id' => (int) (ws_message($line)['channel_id'] ?? 0)) + $row, $line, $rows);
+
+    return $line;
+}
+
+/**
+ * Writes a line of the asker's talk that says where something was asked.
+ * Without the talk's own bell line (ws_talk_answer_send()): the asker is
+ * told of the note's or the task's answer, which links here.
+ *
+ * @param array  $row     ws_ai_requests
+ * @param array  $asker
+ * @param string $text
+ * @param array  $options app_id, via_client_id of the assistant's words
+ * @return int the line's message id, 0 when it could not be written
+ */
+function ws_ai_talk_line_send($row, $asker, $text, $options)
+{
+    $opened = ws_talk_open($asker, (string) ($row['agent'] ?? 'claude'));
+    $talk = $opened['ok'] ? ws_channel($opened['channel_id']) : null;
+    $writer = $talk ? ws_talk_answer_writer($asker, $talk) : null;
+
+    if (!$writer) {
+        return 0;
+    }
+
+    $sent = ws_talk_answering($talk, function () use ($writer, $talk, $text, $options) {
+        return ws_message_send($writer, $talk, $text, array('parent_id' => 0) + $options);
+    });
+
+    return empty($sent['ok']) ? 0 : (int) $sent['message_id'];
+}
+
+/**
+ * How many things a note's request made (assistant_note_cards.php).
+ *
+ * @param array $row
+ * @return int
+ */
+function ws_ai_note_made_of($row)
+{
+    ws_ai_cards_load();
+
+    return ws_ai_note_made_count(ws_talk_work_file((int) $row['id']), ws_talk_pieces_read((int) $row['requested_by']), (int) $row['id']);
+}
+
+/**
+ * Takes away the talk's line of a note's request that made nothing after
+ * all: a drawing was refused once its line stood.
+ *
+ * @param array $row
+ */
+function ws_ai_note_line_drop($row)
+{
+    $line = (int) (ws_talk_work_file((int) $row['id'])['note_line'] ?? 0);
+
+    if ($line > 0) {
+        db("UPDATE ws_messages SET body = '', deleted_at = '" . time() . "' WHERE id = '" . $line . "' AND deleted_at = 0");
+        db("DELETE FROM ws_refs WHERE source_type = 'message' AND source_id = '" . $line . "'");
+    }
 }
 
 /**
  * Closes a request asked in a note with its answer, once: the words are kept
- * for the note, what it proposes and a missing permission go to the asker's
- * talk first, so the note is never written without its link.
+ * for the note; what it proposes and made and a missing permission go to the
+ * asker's talk first, so the note is never written without its link.
  *
  * @param array   $row
  * @param string  $text
  * @param array[] $rows    ws_changes_input() rows
  * @param array   $options ws_ai_note_talk_post()
+ * @param array[] $pages   Pinegrap AI's page proposals; Claude's are kept already
  * @return array ok, closed (this call closed it), error (what is proposed
  *               has no place to stand)
  */
-function ws_ai_note_answer($row, $text, $rows, $options)
+function ws_ai_note_answer($row, $text, $rows, $options, $pages = array())
 {
     $id = (int) $row['id'];
     $lock = 'pg_ws_note_answer_' . $id;
@@ -190,14 +265,25 @@ function ws_ai_note_answer($row, $text, $rows, $options)
             return array('ok' => true, 'closed' => false, 'error' => '');
         }
 
+        ws_ai_cards_load();
         $line = 0;
+        $kept = ws_ai_pages_unplaced($id);
 
-        if ($rows || !empty(ws_talk_work_file($id)['permission'])) {
+        if ($rows || $pages || ($kept > 0) || !empty(ws_talk_work_file($id)['permission']) || (ws_ai_note_made_of($row) > 0)) {
             $line = ws_ai_note_talk_post($row, $rows, $options);
 
-            if (($line === 0) && $rows) {
+            if (($line === 0) && ($rows || $pages)) {
                 return array('ok' => false, 'closed' => false, 'error' => lang('What is proposed has no place to stand: the person who asked has no talk with the assistant. Answer with text only.'));
             }
+
+            ws_ai_pages_place($row, $text, $pages, $line, (int) ($options['app_id'] ?? 0));
+
+            if (($line === 0) && ($kept > 0)) {
+                ws_ai_pages_drop($id);
+                $text = ws_ai_new_worded($text, lang('No proposal stands under this answer.'));
+            }
+        } else {
+            ws_ai_note_line_drop($row);
         }
 
         db("UPDATE ws_ai_requests SET status = 'answered', note_reply = '" . e(ws_tokens_normalise(trim((string) $text))) . "', reply_message_id = '" . $line . "',
@@ -211,9 +297,10 @@ function ws_ai_note_answer($row, $text, $rows, $options)
 }
 
 /**
- * A request asked in a note that was given up for a missing permission: its
- * card stands in the asker's talk, and the reason the note's screen shows
- * says so. Any other failure stays the note's alone.
+ * A request asked in a note that was given up: the card of a missing
+ * permission and what was made before stand in the asker's talk, and the
+ * reason the note's screen shows says so. Any other failure stays the note's
+ * alone.
  *
  * @param array  $row
  * @param string $reason
@@ -221,7 +308,15 @@ function ws_ai_note_answer($row, $text, $rows, $options)
  */
 function ws_ai_note_failed($row, $reason, $options)
 {
-    if (((int) ($row['note_id'] ?? 0) <= 0) || empty(ws_talk_work_file((int) $row['id'])['permission'])) {
+    if ((int) ($row['note_id'] ?? 0) <= 0) {
+        return;
+    }
+
+    $made = ws_ai_note_made_of($row);
+
+    if (($made === 0) && empty(ws_talk_work_file((int) $row['id'])['permission'])) {
+        ws_ai_note_line_drop($row);
+
         return;
     }
 
@@ -229,7 +324,7 @@ function ws_ai_note_failed($row, $reason, $options)
 
     if ($line > 0) {
         db("UPDATE ws_ai_requests SET reply_message_id = '" . $line . "',
-                error = '" . e(mb_substr(trim($reason . ' ' . ws_ai_note_line_words($row, 0) . '.'), 0, 250)) . "'
+                error = '" . e(mb_substr(trim($reason . ' ' . ws_ai_note_line_words($row, 0, $made) . '.'), 0, 250)) . "'
             WHERE id = '" . (int) $row['id'] . "' AND status = 'failed'");
     }
 }
@@ -239,13 +334,20 @@ function ws_ai_note_failed($row, $reason, $options)
  * note is read by others too.
  *
  * @param array $row
- * @param int   $count how many proposals stand there, 0 for a permission
- *                     asked for alone
+ * @param int   $count how many proposals stand there
+ * @param int   $made  how many things made stand there; 0 and no proposal is
+ *                     a permission asked for alone
  * @return string
  */
-function ws_ai_note_line_words($row, $count)
+function ws_ai_note_line_words($row, $count, $made = 0)
 {
-    $vars = array(str_replace(array('[', ']'), array('(', ')'), ws_person_name((int) $row['requested_by'])), ((string) ($row['agent'] ?? 'claude') === 'ai') ? 'Pinegrap AI' : 'Claude', (int) $count);
+    $vars = array(str_replace(array('[', ']'), array('(', ')'), ws_person_name((int) $row['requested_by'])), ws_talk_assistant_name((string) ($row['agent'] ?? 'claude')), (int) $count, (int) $made);
+
+    if ((int) $made > 0) {
+        return ((int) $count > 0)
+            ? lang(array('string' => 'In the talk of {var:1} with {var:2}: proposals ({var:3}) and what was made ({var:4})', 'vars' => $vars))
+            : lang(array('string' => 'Made in the talk of {var:1} with {var:2}: {var:3}', 'vars' => array($vars[0], $vars[1], (int) $made)));
+    }
 
     return ((int) $count > 0)
         ? lang(array('string' => 'Proposals in the talk of {var:1} with {var:2}: {var:3}', 'vars' => $vars))
@@ -267,7 +369,23 @@ function ws_ai_note_line($row)
         return '';
     }
 
-    $count = (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE request_id = '" . (int) $row['id'] . "' AND message_id = '" . (int) $line['id'] . "'");
+    ws_ai_cards_load();
+    $made = ws_ai_note_made_of($row);
+    $count = (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE request_id = '" . (int) $row['id'] . "' AND message_id = '" . (int) $line['id'] . "'")
+        + (int) (ws_ai_pages_places(array((int) $row['id']))[(int) $row['id']]['count'] ?? 0);
 
-    return '[' . ws_ai_note_line_words($row, $count) . '](' . ws_talk_screens_base() . 'workspace.php?channel=' . (int) $line['channel_id'] . '&message=' . (int) $line['id'] . ')';
+    return ws_ai_talk_line_link(ws_ai_note_line_words($row, $count, $made), (int) $line['channel_id'], (int) $line['id']);
+}
+
+/**
+ * A Markdown link to a line of a talk.
+ *
+ * @param string $words
+ * @param int    $channel_id
+ * @param int    $message_id
+ * @return string
+ */
+function ws_ai_talk_line_link($words, $channel_id, $message_id)
+{
+    return '[' . $words . '](' . ws_talk_screens_base() . 'workspace.php?channel=' . (int) $channel_id . '&message=' . (int) $message_id . ')';
 }

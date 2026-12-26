@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The card files of the assistants (assistant_channel_cards.php,
- * assistant_task_cards.php) stay out of the Workspace module's load, and
+ * assistant_task_cards.php, assistant_note_cards.php) stay out of the Workspace module's load, and
  * every function that calls one of theirs loads them first
  * (ws_ai_cards_load()): a call without it ends the request.
  *
@@ -18,7 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 /**
- * The names of the two files: their functions and constants, lower case.
+ * The names of these files: their functions and constants, lower case.
  *
  * @return array name => true
  */
@@ -26,7 +26,7 @@ function assistant_cards_load_names()
 {
 	$names = array();
 
-	foreach (array('assistant_channel_cards.php', 'assistant_task_cards.php') as $file) {
+	foreach (array('assistant_channel_cards.php', 'assistant_task_cards.php', 'assistant_note_cards.php', 'assistant_page_proposals.php') as $file) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
 		preg_match_all('/^function\s+(\w+)\s*\(/m', $source, $functions);
 		preg_match_all('/^\s*define\(\'(\w+)\'/m', $source, $constants);
@@ -133,13 +133,13 @@ function test_assistant_cards_load_before_each_call()
 	foreach ($files as $file) {
 		$path = $file->getPathname();
 
-		if ((substr($path, -4) !== '.php') || in_array(basename($path), array('assistant_channel_cards.php', 'assistant_task_cards.php'), true)) {
+		if ((substr($path, -4) !== '.php') || in_array(basename($path), array('assistant_channel_cards.php', 'assistant_task_cards.php', 'assistant_note_cards.php', 'assistant_page_proposals.php'), true)) {
 			continue;
 		}
 
 		$code = (string) file_get_contents($path);
 
-		if (!preg_match('/ws_ai_(made|task)_|ws_claude_task_made/i', $code)) {
+		if (!preg_match('/ws_ai_(made|task|note|pages?)_|ws_claude_(task|note)_made/i', $code)) {
 			continue;
 		}
 
@@ -152,11 +152,11 @@ function test_assistant_cards_load_before_each_call()
 	pg_assert_true($uses > 40, 'the calls are found');
 }
 
-// The module does not bring the two files, and the loader brings both.
+// The module does not bring the files, and the loader brings them.
 function test_assistant_cards_load_not_with_the_module()
 {
 	$code = 'define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . '); define("ECOMMERCE", true); require PG_FUNCTIONS_DIR . "/functions.php"; require PG_FUNCTIONS_DIR . "/includes/workspace/bootstrap.php"; '
-		. '$before = function_exists("ws_ai_made_of") || function_exists("ws_ai_task_add_refusal"); ws_ai_cards_load(); echo json_encode(array($before, function_exists("ws_ai_made_of") && function_exists("ws_ai_task_add_refusal")));';
+		. '$before = function_exists("ws_ai_made_of") || function_exists("ws_ai_task_add_refusal") || function_exists("ws_ai_note_made_run"); ws_ai_cards_load(); echo json_encode(array($before, function_exists("ws_ai_made_of") && function_exists("ws_ai_task_add_refusal") && function_exists("ws_ai_note_made_run")));';
 	$lines = array();
 	exec(escapeshellarg(PHP_BINARY) . ' -d memory_limit=1G -r ' . escapeshellarg($code) . ' 2>&1', $lines);
 

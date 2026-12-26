@@ -71,7 +71,14 @@ function api_webhook_core_events() {
 		'order.return.requested' => 'A return was requested for an order: by the customer in My Account, recorded by staff on the panel, or recorded through the API (a withdrawn request is not announced)',
 		'order.return.approved'  => 'A return request was approved, one event per request a bulk approval takes (a rejection is not announced)',
 		'order.return.received'  => 'The goods of a return arrived back at the shop (the customer saying the parcel left is not announced)',
-		'order.return.refunded'  => 'A received return was refunded through the payment service, recorded as refunded another way, or given as store credit (refund_method credit); unclear: true when the service gave no clear answer and the refund is booked unconfirmed (closing a return is not announced)',
+		'order.return.refunded'  => 'A received return, or one approved without the goods, was refunded through the payment service, recorded as refunded another way, or given as store credit (refund_method credit); unclear: true when the service gave no clear answer and the refund is booked unconfirmed (closing a return is not announced)',
+		// A proof of an order line (includes/fn/order_proofs.php). id is the
+		// order's. Announced by the model as a version is sent or answered,
+		// so from View Order, the buyer's page and the API alike; a reminder
+		// and a version replaced by the next one are not.
+		'order.proof.sent'       => 'A version of an order line\'s proof was sent to the buyer, by staff or through the API (a reminder is not announced)',
+		'order.proof.approved'   => 'The newest version of a proof was approved: by the buyer, or by staff for them (answered_by says which)',
+		'order.proof.changes_requested' => 'The buyer asked for changes to a proof; the shop sends the next version',
 		// A marketplace package (includes/api/outbound/orders.php, sync.php).
 		// id is the order's, as in every order.* event; the account, the
 		// provider and the marketplace's own order and package ids follow.
@@ -199,10 +206,9 @@ function api_webhook_core_events() {
 		// total as it was and is not announced (GET /inventory reads it),
 		// unless one of the two is closed to sale.
 		'inventory.changed'    => 'A product stock level changed: a sale, a scan, a screen, the API, the Workspace or an ERP document (not product imports, marketplace order imports or a stock count; those products are listed by GET /products?updated_since=). quantity is the total; on a site with stock locations location_id, location_name and location_quantity name the location that changed. Units at a location closed to sale are not in quantity. A transfer between locations is announced only when one of the two is closed to sale: otherwise the total stays the same',
-		// Only where the site has set ECOMMERCE_LOW_STOCK_THRESHOLD by hand: it
-		// has no settings screen yet, and without a threshold there is no low to
-		// cross. The cart widget reads the same constant for its own warning.
-		'stock.low'            => 'A product fell to or below the low-stock threshold (a site that sets one)',
+		// The line is pg_product_stock_low_line(): without a minimum and
+		// without a threshold there is no low to cross.
+		'stock.low'            => 'A product fell to or below its low-stock line: its own minimum in the ERP, or the shop\'s low-stock threshold for a product without one',
 		// The address book is written from eight places - the checkout, express
 		// checkout, the custom forms, the affiliate sign-up, the e-mail
 		// preferences screen, a Google sign-in, the panel's contact screen and
@@ -319,8 +325,8 @@ function api_webhook_core_events() {
 		// reviewer's sent review (application_my_reviews.php), and each
 		// decision change, one by one or for ticked rows, and the waitlist
 		// call (application_decisions.php).
-		'application.scored'   => 'A reviewer sent their scores on an application programme entry (the reviewer and notes are never sent)',
-		'application.decided'  => 'An application programme entry was accepted, rejected, waitlisted or declined, or its decision taken back, by a manager or the waitlist call',
+		'application.scored'   => 'A reviewer sent their scores on an application to a programme (the reviewer and notes are never sent)',
+		'application.decided'  => 'An application to a programme was accepted, rejected, waitlisted or declined, or its decision taken back, by a manager or the waitlist call',
 		// The order's completion when the payment service confirmed it, or the
 		// payment staff recorded for an offline one.
 		'form.paid'            => 'The fee of a designed form\'s record was paid',
@@ -380,6 +386,9 @@ function api_webhook_core_event_scopes() {
 		'order.return.approved'          => 'orders:read',
 		'order.return.received'          => 'orders:read',
 		'order.return.refunded'          => 'orders:read',
+		'order.proof.sent'               => 'orders:read',
+		'order.proof.approved'           => 'orders:read',
+		'order.proof.changes_requested'  => 'orders:read',
 		'marketplace.order.imported'     => 'orders:read',
 		'marketplace.order.cancelled'    => 'orders:read',
 		'marketplace.order.shipped'      => 'orders:read',
@@ -1078,6 +1087,68 @@ function api_webhook_given_up_note($url, $attempts, $error) {
 
 }
 
+// Gives up, without sending, the due rows whose claims alone have used up the
+// attempts: api_webhook_dispatch() counts an attempt in the claim, so a row
+// comes here when the outcome of its last attempt was never written (the
+// write failed, or the process ended during the send). The row is kept and
+// marked as any other given-up one, with its line in the activity log. The
+// subscription's status is left as the deliveries wrote it: nothing says the
+// receiver refused. A row whose subscription or chat target is gone is
+// dropped, as at delivery.
+function api_webhook_give_up_spent() {
+
+	$rows = db_items("SELECT id, webhook_id, attempts, next_attempt_at, last_error
+		FROM api_webhook_queue
+		WHERE next_attempt_at > 0 AND next_attempt_at <= UNIX_TIMESTAMP()
+		  AND attempts >= '" . api_webhook_max_attempts() . "'
+		ORDER BY next_attempt_at ASC, id ASC
+		LIMIT 100");
+
+	foreach ((array)$rows as $row) {
+
+		$error = ((string)$row['last_error'] !== '')
+			? (string)$row['last_error']
+			: lang('The outcome of the last attempt was not recorded.');
+
+		if ((int)$row['webhook_id'] === 0) {
+
+			$note = pg_notify_given_up_note(pg_notify_row_target($row['id']), $row['attempts'], $error);
+
+		} else {
+
+			$hook = db_item("SELECT url, status FROM api_webhooks WHERE id = '" . (int)$row['webhook_id'] . "' LIMIT 1");
+
+			$note = ($hook && ($hook['status'] !== 'disabled'))
+				? api_webhook_given_up_note($hook['url'], $row['attempts'], $error)
+				: '';
+
+		}
+
+		if ($note === '') {
+
+			db("DELETE FROM api_webhook_queue WHERE id = '" . (int)$row['id'] . "'");
+
+			continue;
+
+		}
+
+		// Only the run that marks the row writes its line.
+		$marked = db("UPDATE api_webhook_queue SET
+				next_attempt_at = 0,
+				last_error = '" . escape(substr($error, 0, 500)) . "'
+			WHERE id = '" . (int)$row['id'] . "' AND next_attempt_at = '" . (int)$row['next_attempt_at'] . "'
+			  AND attempts = '" . (int)$row['attempts'] . "'");
+
+		if ($marked && (mysqli_affected_rows(db::$con) === 1)) {
+
+			log_activity($note, 'SYSTEM');
+
+		}
+
+	}
+
+}
+
 // The write a delivery's outcome makes to its subscription: 'active' with the
 // time of the success, or 'failing' after api_webhook_failing_after() attempts. A subscription
 // switched off while the delivery was on its way (Stop on the Events tab, a
@@ -1114,7 +1185,7 @@ function api_webhook_due_row_sql($skipped, $skip_chat = false) {
 
 	}
 
-	return "SELECT id, webhook_id, event, payload, attempts, next_attempt_at
+	return "SELECT id, webhook_id, event, attempts, next_attempt_at
 		FROM api_webhook_queue
 		WHERE next_attempt_at > 0 AND next_attempt_at <= UNIX_TIMESTAMP()
 		  AND attempts < '" . api_webhook_max_attempts() . "'"
@@ -1127,8 +1198,10 @@ function api_webhook_due_row_sql($skipped, $skip_chat = false) {
 
 }
 
-// Send one queued row. Answers true when it is done with - delivered, or given
-// up on - and false when it is waiting for another attempt. $reached is set
+// Send one queued row, as it was read before its claim: the claim has already
+// counted this attempt, and the outcome writes that same number. Answers true
+// when it is done with - delivered, or given up on - and false when it is
+// waiting for another attempt. $reached is set
 // to whether the receiver took the row: false after a failed attempt, given
 // up or not, so the dispatcher can leave that receiver for the rest of its
 // run.
@@ -1278,6 +1351,8 @@ function api_webhook_dispatch($seconds = 20) {
 	// failed chat row the run leaves them all to its next pass.
 	$skip_chat = false;
 
+	api_webhook_give_up_spent();
+
 	while (microtime(true) < $deadline) {
 
 		$row = db_item(api_webhook_due_row_sql($skipped, $skip_chat));
@@ -1291,11 +1366,31 @@ function api_webhook_dispatch($seconds = 20) {
 		// Claimed before it is sent, so a second cron overlapping this one does
 		// not deliver the same row twice. The claim holds only while the row
 		// still has the time this run read: a run that read it too and claimed
-		// it first has moved it on, and this one leaves it.
-		db("UPDATE api_webhook_queue SET next_attempt_at = UNIX_TIMESTAMP() + 120
-			WHERE id = '" . (int)$row['id'] . "' AND next_attempt_at = '" . (int)$row['next_attempt_at'] . "'");
+		// it first has moved it on, and this one leaves it. The attempt is
+		// counted here, before the send, so the limit holds when the outcome
+		// cannot be written or the process ends during the send.
+		$claimed = db("UPDATE api_webhook_queue SET next_attempt_at = UNIX_TIMESTAMP() + 120, attempts = attempts + 1
+			WHERE id = '" . (int)$row['id'] . "' AND next_attempt_at = '" . (int)$row['next_attempt_at'] . "'
+			  AND attempts = '" . (int)$row['attempts'] . "'");
+
+		// The same row would be read again at once.
+		if (!$claimed) {
+
+			break;
+
+		}
 
 		if (mysqli_affected_rows(db::$con) !== 1) {
+
+			continue;
+
+		}
+
+		// Read once the row is this run's: an erasure may have taken a
+		// person out of it since it was found due.
+		$row['payload'] = db_value("SELECT payload FROM api_webhook_queue WHERE id = '" . (int)$row['id'] . "'");
+
+		if (!is_string($row['payload'])) {
 
 			continue;
 

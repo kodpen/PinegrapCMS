@@ -108,6 +108,7 @@ function pg_panel_assistant_talk_plans($request, $action)
     validate_token();
     $user = pg_panel_assistant_gate(true);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
     respond(array('status' => 'success', 'data' => array('on' => ws_ai_own_plans_keep_switch(!empty($request['on']), (int) $user['id']))));
 }
 
@@ -130,6 +131,8 @@ function pg_panel_assistant_line_fields($answer, $request)
 {
     global $user;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_fill.php');
+
     if ((($answer['status'] ?? '') === 'success') && function_exists('ws_ai_fill_line_keep')) {
         ws_ai_fill_line_keep((int) ($answer['data']['message_id'] ?? 0), (int) ($user['id'] ?? 0), $request);
     }
@@ -142,6 +145,7 @@ function pg_panel_assistant_talk_filled($request, $action)
     pg_panel_assistant_session();
     validate_token();
     $user = pg_panel_assistant_gate();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_fill.php');
     respond(ws_ai_fill_report(ws_viewer($user), $request));
 }
 
@@ -150,6 +154,7 @@ function pg_panel_assistant_screen($request, $action)
     pg_panel_assistant_session();
     validate_token();
     $user = pg_panel_assistant_gate();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_outside.php');
     respond(ws_ai_outside_act(ws_viewer($user), $request));
 }
 
@@ -200,6 +205,13 @@ function pg_panel_assistant_permission_give($request, $action)
     respond($done['ok']
         ? array('status' => 'success', 'data' => array('card' => $done['card']))
         : array('status' => $done['card'] ? 'success' : 'error', 'message' => $done['error'], 'data' => array('card' => $done['card'], 'refused' => $done['error'])));
+}
+
+function pg_panel_assistant_talk_answers($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    respond(pg_assistant_talk_answers(pg_panel_assistant_gate(), $request));
 }
 
 function pg_panel_assistant_talk_leave($request, $action)

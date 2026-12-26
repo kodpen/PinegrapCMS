@@ -896,7 +896,10 @@ if (!defined('PG_DB_GUARD_LOADED')) {
         db::$con = $attempt[0];
         init_mysql_charset();
         @mysqli_query(db::$con, "SET SESSION sql_mode = 'NO_ENGINE_SUBSTITUTION'");
-        @mysqli_query(db::$con, "SET time_zone = '" . date('P') . "'");
+
+        if (function_exists('pg_site_session_zone_set')) {
+            pg_site_session_zone_set();
+        }
 
         return true;
     }
@@ -1828,6 +1831,18 @@ if (!defined('PG_DB_GUARD_LOADED')) {
     }
 
     /**
+     * The note that keeps the site closed while a restore swaps it: written
+     * before the backup's tables are renamed into place, removed when its
+     * files are in place too (includes/fn/backup_restore.php).
+     *
+     * @return string
+     */
+    function pg_db_guard_restore_note()
+    {
+        return pg_db_guard_dir() . '/restore_swap';
+    }
+
+    /**
      * Fail fast when the breaker is open, then when the address is mirrored.
      *
      * Called at the top of init.php and router.php rather than next to the
@@ -1848,6 +1863,14 @@ if (!defined('PG_DB_GUARD_LOADED')) {
      */
     function pg_db_guard_check()
     {
+        // The tables of a restored backup with the files of the site before
+        // it are neither site. It stays closed however long the restore
+        // waits; install/index.php does not come through here and goes on
+        // with it.
+        if (@is_file(pg_db_guard_restore_note())) {
+            pg_db_guard_unavailable(60);
+        }
+
         static $done = false;
 
         if ($done) {

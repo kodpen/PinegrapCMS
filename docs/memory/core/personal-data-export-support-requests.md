@@ -16,4 +16,5 @@ module: privacy_export
 ## What does a row carry?
 - `pg_privacy_export_request_row()` (pure): `number` as the customer sees it in a subject (`#T<id>`), `box` (the box's name), then id, box_id, subject, status, customer_email, customer_name, contact_id, user_id and the times `first_in_at`, `first_reply_at`, `last_in_at`, `last_out_at`, `closed_at`, then `mails`.
 - `mails`: the conversation's `ws_mail_items` in and out (an automatic answer included), drafts (`send_state` draft) left out: id, direction, from, to, cc, subject, `body_text`, sent_at, created_at. Not read: the kept HTML, raw file, headers, `auth`.
+- A mail with files has `files`: name, description and size of each (`pg_privacy_export_mail_files()`). The other sections give a row's `file_id` or `attachment_file_id` a `file` with the same three (`pg_privacy_export_name_files()`).
 - The team's notes under a request are channel messages, never mails, and are never read. The section is cut at the row limit like the others; mails at 20 times it.

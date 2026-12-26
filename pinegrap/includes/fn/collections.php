@@ -302,6 +302,7 @@ function pg_coll_ref_load($page_id, $codes)
                     form_fields.type    AS field_type,
                     form_fields.wysiwyg AS field_wysiwyg,"
                     . (pg_coll_ready() ? " form_fields.collection_kind AS field_coll_kind," : "")
+                    . (pg_schema_has('form_fields', 'rules') ? " form_fields.rules AS field_rules," : "")
                     . (pg_schema_has('form_fields', 'translate_values') ? " form_fields.translate_values AS field_translate," : "") . "
                     files.name          AS file_name
                  FROM form_data
@@ -310,7 +311,8 @@ function pg_coll_ref_load($page_id, $codes)
                  WHERE form_data.form_id IN (" . implode(',', $ids) . ")
                    AND form_fields.office_use_only = 0"
             );
-            $have['records'] = pg_sw_index_form_data($data_rows) + $have['records'];
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_option_answers.php');
+            $have['records'] = pg_sw_index_form_data(pg_cf_option_rows_today($data_rows)) + $have['records'];
         }
     }
 
@@ -375,6 +377,10 @@ function pg_coll_ref_load_products($ids)
     $detail = pg_sw_catalog_detail_page_name(0);
     $prefix = ($detail !== '') ? $base . encode_url_path($detail) . '/' : '';
     $binned = pg_schema_has('products', 'recycled') ? "AND recycled = '0'" : '';
+    // Without what only pages closed to the visitor list.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+    $ids = array_values(array_diff($ids, array_keys(pg_catalog_closed_products($ids))));
+    if (!$ids) return $out;
     pg_market_prices_read($ids);
     // No picture whose file was deleted, asked once for all of them.
     foreach (pg_shop_rows_pictures(db_items(
@@ -521,9 +527,10 @@ function pg_coll_field_kind($kind, $type)
 
 /**
  * The text a record's address name is made from: the first non-blank value
- * of a slug field, else the first non-blank value of the Title field (RSS
- * title). $rows are the record's values in field order, each with 'data',
- * 'kind' (form_fields.collection_kind) and 'rss' (form_fields.rss_field).
+ * of a slug field, else the first non-blank value of a Title field (RSS
+ * title) that is not for office use only. $rows are the record's values in
+ * field order, each with 'data', 'kind' (form_fields.collection_kind), 'rss'
+ * (form_fields.rss_field) and 'office_use_only'.
  *
  * @param array $rows
  * @return string
@@ -537,13 +544,17 @@ function pg_coll_address_source($rows)
 /**
  * The field a record's address name is made from, by the rule of
  * pg_coll_address_source(): array('id', 'data') of the first non-blank slug
- * field, else of the first non-blank Title field, else null. Each row may
+ * field, else of the first non-blank Title field visitors may read, else
+ * null: the record then opens by its reference code. A slug field is picked
+ * for the address itself, so it counts for office use only too. Each row may
  * carry 'id' (form_fields.id); 'data' comes back trimmed.
  *
  * @param array $rows
+ * @param bool  $office whether a Title field for office use only counts, for
+ *                      pg_coll_address_stays() alone
  * @return array|null
  */
-function pg_coll_address_field($rows)
+function pg_coll_address_field($rows, $office = false)
 {
     $title = null;
     foreach ((array)$rows as $row) {
@@ -551,9 +562,23 @@ function pg_coll_address_field($rows)
         if ($data === '') continue;
         $id = isset($row['id']) ? $row['id'] : null;
         if (isset($row['kind']) && $row['kind'] === 'slug') return array('id' => $id, 'data' => $data);
-        if ($title === null && isset($row['rss']) && $row['rss'] === 'title') $title = array('id' => $id, 'data' => $data);
+        if ($title === null && isset($row['rss']) && $row['rss'] === 'title' && ($office || empty($row['office_use_only']))) $title = array('id' => $id, 'data' => $data);
     }
     return $title;
+}
+
+/**
+ * Whether a record keeps the address name it has: its first Title value is
+ * of a field for office use only, which gives no new address, and no slug
+ * field has a value. Pure.
+ *
+ * @param string $stored forms.address_name
+ * @param array  $rows   as pg_coll_address_field() reads them
+ * @return bool
+ */
+function pg_coll_address_stays($stored, $rows)
+{
+    return ((string)$stored !== '') && (pg_coll_address_field($rows, true) !== pg_coll_address_field($rows));
 }
 
 /**
@@ -1030,7 +1055,8 @@ function pg_coll_field_kinds($page_id)
  * given another file, a reference to a record the form it points into does
  * not have, a product or a page the visitor may not pick
  * (pg_coll_kind_options()), a rows field naming what is not a record of its
- * child collection (pg_coll_rows_value_ok()). Run after the field's own checks; a field
+ * child collection, or a row another record lists
+ * (pg_coll_rows_outside_refusal()). Run after the field's own checks; a field
  * already marked is left alone. A newly typed number that can be read two
  * ways (pg_submitted_form_number_ways()) is refused: the value the screen
  * opened with ("<field id>_was") and the form's own default pass.
@@ -1042,8 +1068,9 @@ function pg_coll_field_kinds($page_id)
  * @param array     $kinds  pg_coll_field_kinds()
  * @param bool|null $comma  whether the page's decimal mark is a comma, null
  *                          to read it
+ * @param int|string $form_id  the record written, '' or 0 for a new one
  */
-function pg_coll_check_field($liveform, $field, $kinds, $comma = null)
+function pg_coll_check_field($liveform, $field, $kinds, $comma = null, $form_id = 0)
 {
     $id = (int)$field['id'];
     if (!isset($kinds[$id]) || $liveform->check_field_error($field['id'])) return;
@@ -1059,12 +1086,11 @@ function pg_coll_check_field($liveform, $field, $kinds, $comma = null)
     $value = $liveform->get_field_value($field['id']);
 
     // A rows field holds codes of its child collection's records, in order,
-    // at most pg_coll_rows_max(); its rows editor writes them through
-    // pg_coll_rows_write().
+    // each in one record's list only, by the API's rule and in its words;
+    // its rows editor writes them through pg_coll_rows_write().
     if ($kind === 'rows') {
-        if (!pg_coll_rows_value_ok($value, (int)$kinds[$id]['reference_page_id'])) {
-            $liveform->mark_error($field['id'], lang(array('string' => 'Please keep only rows of this record in {var:1}', 'vars' => $label)));
-        }
+        $refusal = pg_coll_rows_outside_refusal($value, (int)$kinds[$id]['reference_page_id'], (int)$form_id, $id, function_exists('pg_tr_label') ? pg_tr_label($field['label']) : $field['label']);
+        if ($refusal !== '') $liveform->mark_error($field['id'], h($refusal));
         return;
     }
 

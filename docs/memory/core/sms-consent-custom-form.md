@@ -9,6 +9,9 @@ module: custom_form
 - Every reader or writer of `contacts.<contact_field>` asks `pg_cf_contact_column()`: the submit's contact update, the prefill in `get_form_info()`, the custom layout screen and `pg_cf_field_initial_value()`, and the member widgets' `contact_fields` (`pg_member_widget_register_opts()`, which `pg_member_register()` / `pg_member_activate()` write). The panel, API and copy paths only carry the binding's name.
 - The binding is stored in `form_fields.contact_field`, plain text since PR #20789; as an ENUM the column lost it and no answer was recorded (`form-field-binding-text.md`).
 
+## Is the binding stored?
+- No (found 2026-12-25): `form_fields.contact_field` is an ENUM without `opt_in_sms`, and the non-strict session stores '' for it, from the designer and Edit Field alike. So no custom form asks the SMS question yet; what follows describes the code once the column can hold it.
+
 ## When is it drawn?
 - No SMS, no number, no box: outside the editor and edit mode the field is left out unless `pg_cf_sms_question_drawn()`, i.e. `pg_sms_ready()` and a visible field bound to `mobile_phone` (not office use only, not hidden by `?show_<id>=false`, `pg_cf_fields_ask_mobile()`) or the visitor's contact holds a mobile number.
 - `pg_cf_drop_sms_question()` removes it in `get_form_info()` and on the custom layout screen; a designed form marks its row `_pg_cf_sms_dropped` and the field is dropped with its label as an office-use-only one is. A generated custom layout wraps the field in `isset($field[<id>])`; a hand-written one draws what it draws.

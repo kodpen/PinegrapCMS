@@ -149,16 +149,18 @@ function test_site_push_wake_before_the_sender_marks_the_push()
 	$now = 1794868200;
 	$db = _site_push_wake_test_db(array(array(1, PG_SITE_PUSH_WAITING, 0, 0)));
 
-	list($sql, $params) = pg_site_push_flight_query(array(array('message_id' => 1, 'subscription_id' => 7), array('message_id' => 2, 'subscription_id' => 9)), $now);
+	list($sql, $params) = pg_site_push_flight_query(array(array('message_id' => 1, 'subscription_id' => 7, 'attempts' => 0), array('message_id' => 2, 'subscription_id' => 9, 'attempts' => 0)), $now);
 	pg_assert_contains('SET sent_at = ?', $sql, 'the rows of a group are stamped before their pushes go');
 	pg_assert_contains('status = ?', $sql, 'only waiting rows');
-	pg_assert_same(array((string) $now, (string) PG_SITE_PUSH_WAITING, '1', '7', '2', '9'), $params, 'each row by its key');
+	pg_assert_same(array((string) $now, (string) PG_SITE_PUSH_WAITING, '1', '7', '0', '2', '9', '0'), $params, 'each row by its key and the count it was read with');
 
 	list($sql) = pg_site_push_waiting_query(7, $now);
 	pg_assert_contains('q.status = ? AND q.sent_at >= ?', $sql, 'a row on its way is read as unread');
 
 	$run = pg_test_function_source('pg_site_push_queue_run');
-	pg_assert_true(strpos($run, 'pg_site_push_flight_query(') < strpos($run, 'pg_site_push_deliver_many('), 'the stamp is written before the pushes go out');
+	$claim = strpos($run, 'pg_site_push_claim(');
+	pg_assert_true(($claim !== false) && ($claim < strpos($run, 'pg_site_push_deliver_many(')), 'the stamp is written before the pushes go out');
+	pg_assert_contains('pg_site_push_flight_query($rows, $time)', pg_test_function_source('pg_site_push_claim'));
 	pg_assert_contains('pg_site_push_sent_query(', $run, 'an accepted push keeps a row already read');
 	pg_assert_contains('pg_site_push_retry_query(', $run, 'a failed push leaves a row already read');
 
@@ -176,7 +178,7 @@ function test_site_push_wake_before_the_sender_marks_the_push()
 
 	// The push service delivers the push and the worker asks before the
 	// sender has written the accepted answer.
-	$exec(pg_site_push_flight_query(array(array('message_id' => 1, 'subscription_id' => 7)), $now));
+	$exec(pg_site_push_flight_query(array(array('message_id' => 1, 'subscription_id' => 7, 'attempts' => 0)), $now));
 	$row = pg_site_push_read_claim($select, $claim);
 	pg_assert_same('News A', $row ? $row['title'] : null, 'the wake shows the news, not the fixed notice');
 
@@ -264,7 +266,7 @@ function test_site_push_wake_failed_push_is_not_on_its_way()
 	foreach (array('retry' => pg_site_push_retry_query(1, 7, PG_SITE_PUSH_WAITING, $now + 60), 'hold' => pg_site_push_grounded_query(1, 7)) as $case => $query) {
 		$db->exec('UPDATE site_push_queue SET status = ' . PG_SITE_PUSH_WAITING . ', fetched_at = 0 WHERE message_id = 1');
 		$db->exec('UPDATE site_push_queue SET status = ' . PG_SITE_PUSH_PUSHED . ', fetched_at = 0 WHERE message_id = 2');
-		$exec(pg_site_push_flight_query(array(array('message_id' => 1, 'subscription_id' => 7)), $now));
+		$exec(pg_site_push_flight_query(array(array('message_id' => 1, 'subscription_id' => 7, 'attempts' => 0)), $now));
 		$exec($query);
 
 		// Stock B's push wakes the worker.

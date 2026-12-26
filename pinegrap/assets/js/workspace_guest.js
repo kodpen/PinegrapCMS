@@ -964,11 +964,13 @@
 
         var list = el('div', 'pg-guest-poll-options');
         var words = el('div', 'pg-guest-poll-other');
-        var field = el('input', 'pg-input');
+        var field = el('textarea', 'pg-input pg-guest-words');
         var send = el('button', 'pg-button pg-button-quiet', t('send'));
+        var shown = null;
 
-        field.type = 'text';
+        field.rows = 1;
         field.maxLength = 255;
+        field.setAttribute('enterkeyhint', touchScreen() ? 'enter' : 'send');
         field.placeholder = t('poll_other');
         field.setAttribute('aria-label', t('poll_other'));
         field.value = otherText;
@@ -978,6 +980,10 @@
 
         function showWords() {
             words.hidden = !(other && chosen[other.id]);
+
+            if (shown) {
+                shown.hidden = words.hidden;
+            }
         }
 
         // The "Other" row goes only with words; without them the field asks.
@@ -991,16 +997,20 @@
                 return;
             }
 
-            vote(poll.id, chosen, (other && chosen[other.id]) ? text : '');
+            vote(poll.id, chosen, (other && chosen[other.id]) ? text : '', poll.anonymous);
         }
 
         send.addEventListener('click', submit);
         field.addEventListener('keydown', function (event) {
-            if (event.key === 'Enter') {
+            if (enterSends(event, touchScreen())) {
                 event.preventDefault();
-                submit();
+
+                if (!event.repeat) {
+                    submit();
+                }
             }
         });
+        growWords(field);
 
         poll.options.forEach(function (option) {
             var row = el(open ? 'label' : 'div', 'pg-guest-poll-option' + (option.leading && total ? ' leading' : ''));
@@ -1032,6 +1042,11 @@
             }
 
             var text = el('span', 'pg-guest-poll-label', option.label);
+
+            // An anonymous poll's words, nobody's name with them.
+            (option.words || []).forEach(function (line) {
+                text.appendChild(el('span', 'pg-guest-poll-word', line));
+            });
             row.appendChild(text);
             row.appendChild(el('span', 'pg-guest-poll-count', option.count + (total ? ' · %' + share : '')));
 
@@ -1051,6 +1066,14 @@
         if (open && other) {
             showWords();
             box.appendChild(words);
+
+            if (poll.anonymous) {
+                shown = el('div', 'pg-guest-poll-shown', t('poll_other_shown'));
+                shown.id = 'pg-guest-poll-shown-' + poll.id;
+                field.setAttribute('aria-describedby', shown.id);
+                shown.hidden = words.hidden;
+                box.appendChild(shown);
+            }
         }
 
         var foot = [t('poll_voters', poll.voters)];
@@ -1074,10 +1097,11 @@
         return box;
     }
 
-    function vote(pollId, chosen, otherText) {
+    // told: the words field stood over the sentence that says they are shown.
+    function vote(pollId, chosen, otherText, told) {
         var ids = Object.keys(chosen).filter(function (key) { return chosen[key]; }).map(Number);
 
-        post('vote', { poll_id: pollId, option_ids: ids, other_text: otherText || '' }).then(function (data) {
+        post('vote', { poll_id: pollId, option_ids: ids, other_text: otherText || '', other_shown: told ? 1 : 0 }).then(function (data) {
             if (data && data.status === 'ok') {
                 state.signature = '';
             }
@@ -1496,11 +1520,40 @@
         return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
     }
 
+    // Whether a key sends, in the message box and in a poll's "Other" field:
+    // Enter without Shift, not on a touch screen, where the button sends.
+    // Safari marks the Enter that ends a word of an input method by its
+    // keyCode alone. Pure.
+    function enterSends(event, touch) {
+        return (event.key === 'Enter') && !event.shiftKey && !event.isComposing && (event.keyCode !== 229) && !touch;
+    }
+
+    // A browser that sizes no field by its content is told the height of the
+    // "Other" field; the stylesheet stops it at four lines.
+    function growWords(field) {
+        var width = 0;
+
+        if (!window.ResizeObserver || (window.CSS && CSS.supports && CSS.supports('field-sizing', 'content'))) {
+            return;
+        }
+
+        function fit() {
+            field.style.height = 'auto';
+            field.style.height = (field.scrollHeight + field.offsetHeight - field.clientHeight) + 'px';
+        }
+
+        field.addEventListener('input', fit);
+        new ResizeObserver(function () {
+            if (field.offsetWidth !== width) {
+                width = field.offsetWidth;
+                fit();
+            }
+        }).observe(field);
+    }
+
     text.addEventListener('input', grow);
     text.addEventListener('keydown', function (event) {
-        // Safari marks the Enter that ends a word of an input method by its
-        // keyCode alone.
-        if ((event.key === 'Enter') && !event.shiftKey && !event.isComposing && (event.keyCode !== 229) && !touchScreen()) {
+        if (enterSends(event, touchScreen())) {
             event.preventDefault();
             send();
         }

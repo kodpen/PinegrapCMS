@@ -23,6 +23,7 @@ if (!validate_erp_access($user)) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/account_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/statement_print.php');
 include_once('liveform.class.php');
 $liveform = new liveform('edit_erp_account');
@@ -57,7 +58,7 @@ if (!$_POST) {
         $liveform->assign_field_value('is_person', ((int) $account['is_person'] === 1) ? '1' : '0');
         $liveform->assign_field_value('tax_number', $account['tax_number']);
         $liveform->assign_field_value('tax_office', $account['tax_office']);
-        $liveform->assign_field_value('email', $account['email']);
+        $liveform->assign_field_value('email', pg_privacy_shown_address($account['email']));
         $liveform->assign_field_value('phone', $account['phone']);
         $liveform->assign_field_value('address', $account['address']);
         $liveform->assign_field_value('district', $account['district']);
@@ -77,6 +78,7 @@ if (!$_POST) {
         $liveform->assign_field_value('credit_limit', function_exists('erp_credit_input_value') ? erp_credit_input_value((int) ($account['credit_limit'] ?? 0)) : '');
         $liveform->assign_field_value('currency', strtoupper(trim((string) $account['currency'])));
         $liveform->assign_field_value('contact_id', (string) (int) $account['contact_id']);
+        $liveform->assign_field_value('opened_values', pg_form_opened_text($account, erp_account_form_opened_kinds()));
     }
 
     // The contact the form is carrying: the linked one on a fresh visit, the
@@ -338,6 +340,7 @@ if (!$_POST) {
     <form name="form" id="erp_account_form" action="' . $self_action . '" method="post">
         ' . get_token_field() . '
         ' . $liveform->field(array('type' => 'hidden', 'name' => 'id')) . '
+        ' . pg_form_opened_field($liveform->get_field_value('opened_values')) . '
         ' . ($readonly
             // The read-only accountant reads the card: every field disabled,
             // no contact search, no Save. The fieldset holds the whole row,
@@ -518,6 +521,14 @@ if (!$_POST) {
         go(pg_send_to_url(PATH . SOFTWARE_DIRECTORY . '/erp_accounts.php'));
     }
 
+    // The two the checks below read: one nobody changed here is the stored one.
+    foreach (erp_account_form_untouched($liveform, array(
+        'currency' => strtoupper(trim((string) $liveform->get_field_value('currency'))),
+        'contact_id' => (int) $liveform->get_field_value('contact_id'),
+    )) as $column) {
+        $liveform->assign_field_value($column, (string) $account[$column]);
+    }
+
     $liveform->validate_required_field('title', lang(array('string' => '{var:1} is required', 'vars' => lang('Name'))));
     $country_code = erp_account_form_country($liveform);
     erp_account_form_check_formats($liveform, $country_code, $account['credit_limit'] ?? null);
@@ -563,8 +574,17 @@ if (!$_POST) {
     }
 
     // An empty country choice is saved as empty: the store's country applies.
-    $result = erp_account_save(array('id' => $account_id) + erp_account_form_save_fields($liveform, $country_code, $currency, $contact_id,
-        $payment_days, $overdue_notify_days, '') + array('created_by' => (int) $user['id']));
+    $fields = erp_account_form_save_fields($liveform, $country_code, $currency, $contact_id, $payment_days, $overdue_notify_days, '');
+
+    // A field nobody changed here goes back as it is stored now: the credit
+    // limit or the status may have moved while the screen was open.
+    foreach (erp_account_form_untouched($liveform, $fields) as $column) {
+        $fields[$column] = $account[$column];
+    }
+
+    $fields['email'] = pg_privacy_kept_address($fields['email'], $account['email']);
+
+    $result = erp_account_save(array('id' => $account_id) + $fields + array('created_by' => (int) $user['id']));
 
     if (!$result['success']) {
         $liveform->mark_error('_error', h($result['error']));

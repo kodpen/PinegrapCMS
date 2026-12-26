@@ -232,6 +232,10 @@ if (!$enabled) {
     output_error(pg_cf_late_refusal_html($drawn_on));
 }
 
+// Two devices of one member are asked one after the other.
+require_once(dirname(__FILE__) . '/includes/fn/form_one_answer.php');
+pg_form_one_answer_hold((int) $_POST['page_id'], $return_settings, (int) $user_id);
+
 // A signed-in visitor who already sent the form is not shown it again ("If User
 // has already submitted form in the past, then show"), so a second answer is not
 // stored either: the visitor goes to the page or the message the form shows. Staff
@@ -315,6 +319,9 @@ $fields = array();
 while ($row = mysqli_fetch_assoc($result)) {
     $fields[] = $row;
 }
+
+// A question taken off the page with its answers kept is not asked here.
+$fields = array_values(pg_cf_asked_fields($fields, is_string($_POST['page_id'] ?? null) ? (int) $_POST['page_id'] : 0));
 
 // The hidden fields the form carries, the CAPTCHA answer, and every field but a
 // check box group or a multi-select post a single value. The CAPTCHA honeypot
@@ -621,7 +628,8 @@ foreach ($fields as $field_key => $field) {
                     'id' => $row['id'],
                     'data' => is_scalar($liveform->get_field_value($row['id'])) ? (string) $liveform->get_field_value($row['id']) : '',
                     'kind' => $collection_kinds[(int) $row['id']]['kind'] ?? '',
-                    'rss' => $row['rss_field']);
+                    'rss' => $row['rss_field'],
+                    'office_use_only' => $row['office_use_only']);
             }, $fields)))
             && ((string) $address_field['id'] === (string) $field['id'])
         ) {
@@ -889,6 +897,10 @@ if ($liveform->check_form_errors() == false) {
     // answer: set by the last field bound to opt_in, as that one is stored.
     $contact_opt_in_asked = false;
 
+    // A yes that is not written here: with double opt-in the press on the
+    // mailed link writes it.
+    $contact_opt_in_waits = false;
+
     // The same for the SMS marketing question, a field bound to opt_in_sms:
     // no contacts column holds it, so its posted value is kept here for the
     // consent log.
@@ -1035,9 +1047,12 @@ if ($liveform->check_form_errors() == false) {
                     && pg_cf_type_has_options($field['type'])
                     && !(isset($send_to_query['show_' . $field['id']]) && ($send_to_query['show_' . $field['id']] === 'false'));
 
-                if (!pg_cf_contact_column($field['contact_field'])) {
+                if (pg_cf_contact_sms($field['contact_field'])) {
                     $contact_sms_opt_in_asked = $field_asked && !isset($sms_question_dropped[$field_key]);
                     $contact_sms_opt_in = $contact_answer;
+
+                } elseif (!pg_cf_contact_column($field['contact_field'])) {
+                    // Not a binding of the list: the answer stays in the submission alone.
 
                 // if contact_field is image and type is file upload we can use file id for connect to contact image
                 } else if(($field['contact_field'] == 'image') && ($field['type'] == 'file upload')){
@@ -1049,16 +1064,24 @@ if ($liveform->check_form_errors() == false) {
                     if($field['contact_field'] == 'image'){
                         $sql_update_contact .= "file_id = '0', ";
                     }
-                    $sql_update_contact .= $field['contact_field'] . " = '" . escape($contact_answer) . "', ";
+                    $contact_opt_in_by_staff = ($field['office_use_only'] == 1) && $office_use_only;
+                    $contact_opt_in_held = ($field['contact_field'] == 'opt_in')
+                        && pg_fs_opt_in_waits($double_opt_in, $contact_group_id, $field_asked, (int) $contact_answer === 1, $contact_opt_in_by_staff);
+
+                    if (!$contact_opt_in_held) {
+                        $sql_update_contact .= $field['contact_field'] . " = '" . escape($contact_answer) . "', ";
+                    }
 
                     if ($field['contact_field'] == 'opt_in') {
                         $contact_opt_in_asked = $field_asked;
+                        $contact_opt_in_waits = $contact_opt_in_held && $field_asked;
 
                         // A 0 out of a field the visitor did not see is no
                         // answer, unless staff filled the field in.
                         if (
-                            pg_contact_unasked_ready()
-                            && ($field_asked || (($field['office_use_only'] == 1) && $office_use_only) || ((int) $contact_answer === 1))
+                            !$contact_opt_in_held
+                            && pg_contact_unasked_ready()
+                            && ($field_asked || $contact_opt_in_by_staff || ((int) $contact_answer === 1))
                         ) {
                             $sql_update_contact .= "opt_in_unasked = '0', ";
                         }
@@ -1367,7 +1390,7 @@ if ($liveform->check_form_errors() == false) {
             // A kiosk's browser is the next visitor's too and stays signed out:
             // the set password link goes by e-mail (pg_form_account_kiosk_mail()).
             if (!USER_LOGGED_IN && !pg_form_account_in_kiosk($_SESSION)) {
-                pg_session_sign_in($user_id, $username);
+                pg_session_sign_in($user_id, $username, 'form');
                 pg_form_account_mark($user_id);
 
                 // Bind this fresh session to a device token, so it is in the
@@ -1378,8 +1401,6 @@ if ($liveform->check_form_errors() == false) {
 
                 require_once(dirname(__FILE__) . '/connect_user_to_order.php');
                 connect_user_to_order();
-
-                log_activity(pg_log_lang(array('string' => 'user was auto-logged in by custom form auto-registration')), $_SESSION['sessionusername']);
             }
 
             // Update the submitter for the submitted form, so it matches
@@ -1424,6 +1445,7 @@ if ($liveform->check_form_errors() == false) {
         'private_folder_id'        => $private_folder_id,
         'private_days'             => $private_days,
         'private_start_page_id'    => $private_start_page_id,
+        'fee_owed'                 => ($form_fee !== null),
     ), array(
         'user_id'             => $user_id,
         'contact_id'          => $contact_id,
@@ -1433,9 +1455,11 @@ if ($liveform->check_form_errors() == false) {
         'existing_user_found' => $auto_registration_existing_user_found,
         'contact_groups'      => $contact_groups,
         'address_over'        => ($form_address_outcome !== ''),
+        'own_contact'         => USER_LOGGED_IN && !$contact_for_someone_else,
     ), array(
         'sql'              => $sql_update_contact,
         'opt_in_asked'     => $contact_opt_in_asked,
+        'opt_in_waits'     => $contact_opt_in_waits,
         'sms_opt_in_asked' => $contact_sms_opt_in_asked,
         'sms_opt_in'       => $contact_sms_opt_in,
     ));

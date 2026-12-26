@@ -20,6 +20,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/local_sale.php');
@@ -123,6 +125,48 @@ function pg_local_order_tax_exempt($contact_id, $switched)
     $state = (local_sale_erp_on() && function_exists('erp_store_tax_state')) ? (string) erp_store_tax_state() : '';
 
     return pg_contact_tax_exempt($contact_id, (string) pg_erp_store_country(), $state, date('Y-m-d'), $switched, true);
+}
+
+/**
+ * Writes the named parts of the lines' tax beside it, by the zone the shop
+ * stands in, the one the sale's rate comes from (local_sale_line_rate()).
+ * Nothing is written with the Commerce tax off.
+ *
+ * @param int   $order_id
+ * @param array $lines  pg_local_order_lines(), with their ids
+ * @return void
+ */
+function pg_local_order_tax_parts_save($order_id, array $lines)
+{
+    if (!pg_tax_switched_on()) {
+        return;
+    }
+
+    $place = array((string) pg_erp_store_country(), (local_sale_erp_on() && function_exists('erp_store_tax_state')) ? (string) erp_store_tax_state() : '');
+    $taxed = array();
+
+    foreach ($lines as $line) {
+        $taxed[(int) $line['id']] = array('rate' => $line['rate'], 'place' => $place);
+    }
+
+    pg_order_line_tax_parts_save($order_id, $taxed, array_column($lines, 'tax', 'id'), pg_local_order_step());
+}
+
+/**
+ * Why a sale here now to this contact cannot be without tax: the shop does
+ * not offer it, or keeps it to customers with a certificate and this one has
+ * none that holds here today.
+ *
+ * @param int $contact_id 0 for a walk-in sale
+ * @return string '' when it can be
+ */
+function pg_local_order_exempt_refusal($contact_id)
+{
+    if (!pg_tax_exempt_offered()) {
+        return lang('This shop does not sell without tax: Allow tax-exempt is off in the Commerce settings.');
+    }
+
+    return pg_local_order_tax_exempt($contact_id, true) ? '' : lang('This shop sells without tax only to customers with a tax exemption certificate that holds here today.');
 }
 
 /**
@@ -482,10 +526,12 @@ function pg_local_order_credit($account_id, $owed, $figures, $mode)
  * The lines an API call asks for: a list of {product_id, quantity}, each a
  * whole number (quantity 1 to 9999, as a cart line's own box takes it). A
  * product named twice becomes one line of both quantities, the way the
- * counter's cart adds a second scan to the line already there.
+ * counter's cart adds a second scan to the line already there, under the
+ * first name given.
  *
  * @param mixed $raw
- * @return array  items (product_id => quantity), error ('' | shape |
+ * @return array  items (product_id => quantity), titles (product_id =>
+ *                product_title, cut to the column), error ('' | shape |
  *                quantity), index (the item at fault, 0-based; -1 none)
  */
 function pg_local_order_items_input($raw)
@@ -499,29 +545,37 @@ function pg_local_order_items_input($raw)
     };
 
     $items = array();
+    $titles = array();
 
     if (!is_array($raw) || empty($raw)) {
-        return array('items' => array(), 'error' => 'shape', 'index' => -1);
+        return array('items' => array(), 'titles' => array(), 'error' => 'shape', 'index' => -1);
     }
 
     foreach (array_values($raw) as $index => $item) {
         $product_id = is_array($item) ? $whole($item['product_id'] ?? null) : null;
         $quantity = is_array($item) ? $whole($item['quantity'] ?? null) : null;
 
-        if (($product_id === null) || ($product_id < 1) || ($quantity === null)) {
-            return array('items' => array(), 'error' => 'shape', 'index' => $index);
+        $title = is_array($item) ? ($item['product_title'] ?? '') : '';
+
+        if (($product_id === null) || ($product_id < 1) || ($quantity === null) || !is_string($title)) {
+            return array('items' => array(), 'titles' => array(), 'error' => 'shape', 'index' => $index);
         }
 
         $total = ($items[$product_id] ?? 0) + $quantity;
 
         if (($quantity < 1) || ($total > 9999)) {
-            return array('items' => array(), 'error' => 'quantity', 'index' => $index);
+            return array('items' => array(), 'titles' => array(), 'error' => 'quantity', 'index' => $index);
         }
 
         $items[$product_id] = $total;
+        $title = pg_order_line_title_cut($title);
+
+        if (($title !== '') && !isset($titles[$product_id])) {
+            $titles[$product_id] = $title;
+        }
     }
 
-    return array('items' => $items, 'error' => '', 'index' => -1);
+    return array('items' => $items, 'titles' => $titles, 'error' => '', 'index' => -1);
 }
 
 /**
@@ -531,7 +585,8 @@ function pg_local_order_items_input($raw)
  * sale is handed over at the till), the store's base currency.
  *
  * @param int   $user_id
- * @param array $items  product_id => [quantity, name (the SKU), price]
+ * @param array $items  product_id => [quantity, name (the SKU), price, title
+ *                      (the line's name, '' for the product's own)]
  * @return int  the order id, 0 when it could not be written
  */
 function pg_local_order_open($user_id, $items)
@@ -550,6 +605,8 @@ function pg_local_order_open($user_id, $items)
         return 0;
     }
 
+    $title = pg_order_line_title_ready();
+
     foreach ($items as $product_id => $item) {
         db("INSERT INTO order_items SET
                 order_id = '" . $order_id . "',
@@ -557,7 +614,8 @@ function pg_local_order_open($user_id, $items)
                 product_id = '" . (int) $product_id . "',
                 product_name = '" . escape((string) $item['name']) . "',
                 quantity = '" . (int) $item['quantity'] . "',
-                price = '" . (int) $item['price'] . "'");
+                price = '" . (int) $item['price'] . "'"
+            . (($title && ((string) ($item['title'] ?? '') !== '')) ? ", product_title = '" . escape((string) $item['title']) . "'" : ''));
     }
 
     return $order_id;
@@ -1060,6 +1118,10 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
         return local_sale_fail(lang('The order number could not be taken. Try again.'), array('code' => 'order_number'));
     }
 
+    // Each line keeps the product's name of this moment, unless it was
+    // written with one.
+    pg_order_line_titles_keep($order_id);
+
     // 4. The figures. tax_total is the line's VAT; tax stays 0 (see
     // update_order_item_taxes()); tax_rate the rate it was taken at (11.0.59).
     // With the Commerce tax off the checkout takes none and never writes a
@@ -1073,6 +1135,8 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
             . ($with_rate ? ", tax_rate = '" . number_format((float) $line['rate'], 3, '.', '') . "'" : "")
             . " WHERE id = '" . (int) $line['id'] . "'");
     }
+
+    pg_local_order_tax_parts_save($order_id, $lines);
 
     // Who the sale is for: the picked contact and account, or nobody (a
     // walk-in), billed to the walk-in account while the ERP is on.

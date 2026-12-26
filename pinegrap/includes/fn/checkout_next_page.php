@@ -11,6 +11,9 @@
  * cart finds the checkout's first step the same way, and a placed order its
  * receipt page.
  *
+ * Also whether a page is a checkout page now (pg_checkout_page_now()), what a
+ * submit from one that is no longer gets, and where its buyer is led back.
+ *
  * Also which page a step may be posted from (pg_checkout_step_page_known())
  * and which next page a posted id may choose (pg_checkout_posted_next_page_id()).
  *
@@ -142,7 +145,21 @@ function pg_checkout_next_page_id($step, $page_id, $next_page_id)
     if (!$missing) return $next_page_id;
 
     $from_cart = ($step === 'shopping_cart') || ($step === 'shopping_cart_shipping');
-    $targets = pg_checkout_next_step_targets($step, $from_cart && pg_checkout_page_is_express($next_page_id));
+
+    return pg_checkout_target_page_id(pg_checkout_next_step_targets($step, $from_cart && pg_checkout_page_is_express($next_page_id)), $page_id);
+}
+
+/**
+ * The first page of the site that is one of the given steps: a designed page
+ * carrying the step's widget, of page $page_id's own design first, else the
+ * classic page of the step's type.
+ *
+ * @param array $targets list of array('widget' => kind, 'page_type' => type)
+ * @param int   $page_id
+ * @return int 0 for none
+ */
+function pg_checkout_target_page_id($targets, $page_id)
+{
     if (!$targets) return 0;
 
     $designed = !function_exists('pg_multi_page_design_ready') || pg_multi_page_design_ready();
@@ -155,7 +172,7 @@ function pg_checkout_next_page_id($step, $page_id, $next_page_id)
             $designed_id = (int)db_value("SELECT page_id FROM page WHERE page_name = '" . e($name) . "' LIMIT 1");
         }
         $classic_id = ($designed_id > 0) ? 0 : pg_checkout_classic_page_id($target['page_type']);
-        $found = pg_checkout_next_page_pick($next_page_id, true, $designed_id, $classic_id);
+        $found = pg_checkout_next_page_pick(0, true, $designed_id, $classic_id);
         if ($found > 0) return $found;
     }
 
@@ -164,7 +181,8 @@ function pg_checkout_next_page_id($step, $page_id, $next_page_id)
 
 /**
  * The settings of a system widget a page carries, on the page itself or inside
- * a component placed on it, or null.
+ * a component placed on it, or null. The page's layout is read once per
+ * request.
  *
  * @param int    $page_id
  * @param string $kind the widget's regionType
@@ -172,11 +190,32 @@ function pg_checkout_next_page_id($step, $page_id, $next_page_id)
  */
 function pg_checkout_page_widget($page_id, $kind)
 {
+    static $read = array();
+
     if (function_exists('pg_multi_page_design_ready') && !pg_multi_page_design_ready()) {
         return null;
     }
 
-    $ask = pg_sw_tree_shared_ids(pg_page_tree_json((int) $page_id));
+    $page_id = (int) $page_id;
+
+    if (!isset($read[$page_id])) {
+        $read[$page_id] = pg_checkout_page_widgets_read($page_id);
+    }
+
+    return $read[$page_id][$kind] ?? null;
+}
+
+/**
+ * The settings of the system widgets on a page's layout, by kind, the first of
+ * a kind: on the page, in a component placed on it or in one inside that.
+ *
+ * @param int $page_id
+ * @return array regionType => system_region_config
+ */
+function pg_checkout_page_widgets_read($page_id)
+{
+    $found = array();
+    $ask = pg_sw_tree_shared_ids(pg_page_tree_json($page_id));
     $seen = array();
 
     // Components are drawn eight deep at most (_expand_shared_refs()).
@@ -186,19 +225,248 @@ function pg_checkout_page_widget($page_id, $kind)
         $inside = array();
 
         foreach ($rows as $row) {
-            $settings = json_decode((string) $row['system_region_config'], true);
-
-            if (is_array($settings) && (($settings['regionType'] ?? '') === $kind)) {
-                return $settings;
-            }
-
+            $found += pg_checkout_widget_kind((string) $row['system_region_config']);
             $inside = array_merge($inside, pg_sw_tree_shared_ids((string) $row['tree_json']));
         }
 
         $ask = array_values(array_diff(array_unique($inside), $seen));
     }
 
-    return null;
+    return $found;
+}
+
+/**
+ * A component's widget settings under its kind; empty for a component that is
+ * no system widget. Pure.
+ *
+ * @param string $config system_region_config
+ * @return array
+ */
+function pg_checkout_widget_kind($config)
+{
+    $settings = json_decode($config, true);
+
+    return (is_array($settings) && is_string($settings['regionType'] ?? null)) ? array($settings['regionType'] => $settings) : array();
+}
+
+/**
+ * The settings of every system widget a page can draw for a buyer, by kind,
+ * wherever a site owner can place one: pg_own_form_page_texts() puts together
+ * the page's texts as get_page_content.php does (the desktop and mobile
+ * design or style, a running experiment's variants, components, designer,
+ * common, dynamic, ad and login regions, the system region's header and
+ * footer, the pop-ups that open on it). A new kind of container is added
+ * there. A region tag typed into a page region is drawn by neither. Costs more than the layout alone, so it is asked only when that one
+ * has no such widget. Read once per request, as a background render: a
+ * layout's messages part would otherwise use up the errors and notices the
+ * visitor's own page has still to show.
+ *
+ * @param int $page_id
+ * @return array regionType => system_region_config
+ */
+function pg_checkout_page_widgets_drawn($page_id)
+{
+    static $read = array();
+
+    if (!isset($read[$page_id])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_page_own_form.php');
+        $read[$page_id] = array();
+        $rendering = pg_seo_rendering();
+        pg_seo_rendering(true);
+
+        try {
+            $texts = pg_own_form_page_texts($page_id, true);
+        } finally {
+            pg_seo_rendering($rendering);
+        }
+
+        preg_match_all('/<!--pg-widget-drawn:(\d+)-->/', implode("\n", $texts), $match);
+        $ids = array_unique(array_map('intval', $match[1]));
+
+        foreach ($ids ? (array) db_items("SELECT system_region_config FROM shared_components WHERE id IN (" . implode(', ', $ids) . ") ORDER BY id") : array() as $row) {
+            $read[$page_id] += pg_checkout_widget_kind((string) $row['system_region_config']);
+        }
+    }
+
+    return $read[$page_id];
+}
+
+/**
+ * Whether a page's folder is off the site: Drafts or the Recycle Bin.
+ *
+ * @param int $page_id
+ * @return bool
+ */
+function pg_checkout_page_off_site($page_id)
+{
+    return in_array((int) db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $page_id . "'"), pg_page_off_site_folder_ids(), true);
+}
+
+/**
+ * What makes a page a checkout page of a type now, or null when nothing does:
+ * its own page type, or the type's widget anywhere the live page can draw it
+ * (pg_checkout_page_widgets_drawn()). A page in Drafts or in the Recycle Bin
+ * is none. The settings row does not count: it stays when the page stops being
+ * a checkout. A page whose own code drew the checkout for this visit is one
+ * too (pg_checkout_page_drawn_note()).
+ *
+ * @param string $type_value express_order or order_preview
+ * @param mixed  $page_id
+ * @return array|null widget: the widget's settings, null on a classic page
+ */
+function pg_checkout_page_now($type_value, $page_id)
+{
+    $page_id = pg_order_checkout_page_id($page_id);
+    $found = pg_checkout_page_found($type_value, $page_id);
+
+    if (($found === null) && !empty($_SESSION['ecommerce']['checkout_drawn'][$type_value][$page_id]) && !pg_checkout_page_off_site($page_id)) {
+        return array('widget' => array('regionType' => $type_value));
+    }
+
+    return $found;
+}
+
+/**
+ * pg_checkout_page_now() by what the site has stored. Asked once per request.
+ *
+ * @param string $type_value express_order or order_preview
+ * @param int    $page_id
+ * @return array|null
+ */
+function pg_checkout_page_found($type_value, $page_id)
+{
+    static $read = array();
+
+    $page_id = (int) $page_id;
+    $key = $type_value . ' ' . $page_id;
+
+    if (!array_key_exists($key, $read)) {
+        $read[$key] = null;
+        $page_type = ($page_id > 0) ? db_value("SELECT page_type FROM page WHERE page_id = '" . $page_id . "'") : null;
+
+        if (is_string($page_type) && !pg_checkout_page_off_site($page_id)) {
+            $classic = (pg_order_checkout_type_value($page_type) === $type_value);
+            $widget = pg_checkout_page_widget($page_id, $type_value);
+
+            if (($widget === null) && !$classic) {
+                $widget = pg_checkout_page_widgets_drawn($page_id)[$type_value] ?? null;
+            }
+
+            if (($widget !== null) || $classic) {
+                $read[$key] = array('widget' => $widget);
+            }
+        }
+    }
+
+    return $read[$key];
+}
+
+/**
+ * Notes for the visit that a page drew the checkout although nothing stored
+ * says so: the site's own PHP printed it, or a record's text named the region
+ * it stands in. The order sent from it is then served by the page as before.
+ *
+ * @param string $type_value express_order or order_preview
+ * @param int    $page_id the page drawn
+ * @return void
+ */
+function pg_checkout_page_drawn_note($type_value, $page_id)
+{
+    $page_id = (int) $page_id;
+
+    if (($page_id <= 0) || !pg_preview_as_may_write()) {
+        return;
+    }
+
+    if (pg_checkout_page_found($type_value, $page_id) === null) {
+        $_SESSION['ecommerce']['checkout_drawn'][$type_value][$page_id] = true;
+    } else {
+        unset($_SESSION['ecommerce']['checkout_drawn'][$type_value][$page_id]);
+    }
+}
+
+/**
+ * Whether a submit is served by the settings of the page it names: the page
+ * is a checkout page now, or the visitor comes back from a payment service
+ * with an order whose submit was. Any other order gets the site's rule.
+ *
+ * @param string $type_value express_order or order_preview
+ * @param mixed  $page_id
+ * @return bool
+ */
+function pg_checkout_page_serves($type_value, $page_id)
+{
+    if (pg_checkout_page_now($type_value, $page_id) !== null) {
+        return true;
+    }
+
+    $page_id = pg_order_checkout_page_id($page_id);
+
+    return ($page_id > 0) && pg_payment_is_return_mode($_GET['mode'] ?? '')
+        && ($page_id === (int) ($_SESSION['ecommerce']['placed_by_page_id'] ?? 0));
+}
+
+/**
+ * The page a submit leads its buyer back to: the page it names while that is
+ * a checkout page, else the site's page of the same step, whose form holds
+ * what was typed, else the cart, which then says what is wrong
+ * (pg_checkout_gone_tell()).
+ *
+ * @param string $type_value express_order or order_preview
+ * @param mixed  $page_id
+ * @return mixed the given value, or a page's id
+ */
+function pg_checkout_back_page_id($type_value, $page_id)
+{
+    if ((pg_order_checkout_page_id($page_id) <= 0) || (pg_checkout_page_now($type_value, $page_id) !== null)) {
+        return $page_id;
+    }
+
+    $found_id = pg_checkout_target_page_id(array(array('widget' => $type_value, 'page_type' => str_replace('_', ' ', $type_value))), $page_id);
+
+    if (($found_id > 0) && (pg_checkout_page_now($type_value, $found_id) !== null)) {
+        return $found_id;
+    }
+
+    $found_id = pg_checkout_target_page_id(array(array('widget' => 'shopping_cart', 'page_type' => 'shopping cart')), $page_id);
+
+    if ($found_id <= 0) {
+        return $page_id;
+    }
+
+    $_SESSION['ecommerce']['checkout_page_gone'] = $type_value;
+
+    return $found_id;
+}
+
+/**
+ * Says on the cart what a submit from a page that is no checkout any more was
+ * turned back for, once. What was typed stays in the checkout's own form.
+ *
+ * @param liveform|null $form the cart's form
+ * @return void
+ */
+function pg_checkout_gone_tell($form)
+{
+    $type_value = $_SESSION['ecommerce']['checkout_page_gone'] ?? '';
+
+    if (!$form || !is_string($type_value) || ($type_value === '')) {
+        return;
+    }
+
+    unset($_SESSION['ecommerce']['checkout_page_gone']);
+    $checkout = new liveform($type_value);
+
+    foreach ($checkout->get_errors() as $index => $message) {
+        $form->mark_error('checkout_' . $index, $message);
+    }
+
+    foreach ($checkout->get_notices() as $notice) {
+        $form->add_notice($notice);
+    }
+
+    $checkout->unmark_errors();
+    $checkout->clear_notices();
 }
 
 /**
@@ -294,6 +562,8 @@ function pg_checkout_step_page_known($page_type, $returning)
     }
 
     $_SESSION['ecommerce']['placed_from_page_id'] = $page['page_id'];
+    // Whose settings the order is placed with; 0 for the site's rule.
+    $_SESSION['ecommerce']['placed_by_page_id'] = (pg_checkout_page_now(str_replace(' ', '_', $page_type), $page['page_id']) !== null) ? $page['page_id'] : 0;
 
     return true;
 }

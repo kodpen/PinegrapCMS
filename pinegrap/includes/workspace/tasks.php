@@ -137,6 +137,12 @@ function ws_tasks_due_counts($user_id, $today = '')
  */
 function ws_task($task_id)
 {
+    $ahead = ws_row_ahead('task', $task_id);
+
+    if ($ahead !== false) {
+        return $ahead;
+    }
+
     $row = db_item("SELECT * FROM ws_tasks WHERE id = '" . (int) $task_id . "' AND " . ws_task_live_sql());
 
     return is_array($row) ? $row : null;
@@ -356,6 +362,76 @@ function ws_tasks_with_parts($rows)
 }
 
 /**
+ * Reads what a list of tasks asks of each of its channels - the rows, the
+ * reader's memberships, the columns and the task fields - one query a kind,
+ * so that asking task by task reads nothing more. The rules are asked as
+ * ever. Only while none of it is written; ws_tasks_ahead_end() ends it.
+ *
+ * @param array      $viewer
+ * @param array[]    $rows      ws_tasks rows
+ * @param array|null $assignees ws_task_assignees_map() of the rows, for a
+ *                              caller that asks for the people of each task
+ *                              by its number
+ * @return array what ws_tasks_ahead_end() puts back
+ */
+function ws_tasks_ahead($viewer, $rows, $assignees = null)
+{
+    $store = &ws_rows_ahead_store();
+    $before = array('store' => $store, 'channels' => ws_channel_rows_held());
+
+    // Nobody outside the team sees a task: nothing is read for them.
+    if (empty($viewer['member']) || empty($rows)) {
+        return $before;
+    }
+
+    if ($assignees !== null) {
+        ws_rows_ahead_keep('task_people', array_column($rows, 'id'), $assignees, array());
+    }
+
+    $of_tasks = ws_rows_ahead_ids(array_column($rows, 'channel_id'));
+    $channel_ids = $of_tasks;
+
+    if (empty($of_tasks)) {
+        return $before;
+    }
+
+    $channels = ws_channels_by_ids($of_tasks);
+    $held = &ws_channel_rows_held();
+    $held = $channels + $held;
+
+    // A discussion is read by whoever reads the channel it is about.
+    $threads = array_keys(array_filter($channels, function ($channel) {
+        return $channel['kind'] === 'thread';
+    }));
+
+    if ($threads && function_exists('ws_threads_ready') && ws_threads_ready()) {
+        $threads = ws_rows_ahead_read('thread', "SELECT * FROM ws_threads", 'channel_id', $threads, '', 'channel_id');
+        $channel_ids = ws_rows_ahead_ids(array_merge($channel_ids, array_column($threads, 'parent_channel_id')));
+    }
+
+    ws_channels_hold($channel_ids, (int) $viewer['id']);
+    ws_rows_ahead_keep('channel', array_diff($channel_ids, array_keys($held)), array());
+    ws_channel_stages_read($of_tasks);
+    ws_task_fields_read($of_tasks);
+
+    return $before;
+}
+
+/**
+ * Forgets what ws_tasks_ahead() read: from here on each row is read as
+ * before it.
+ *
+ * @param array $before ws_tasks_ahead()
+ */
+function ws_tasks_ahead_end($before)
+{
+    $store = &ws_rows_ahead_store();
+    $held = &ws_channel_rows_held();
+    $store = $before['store'];
+    $held = $before['channels'];
+}
+
+/**
  * The shape a task has in lists, on the board and in the API.
  *
  * @param array $task
@@ -447,6 +523,7 @@ function ws_task_brief($task, $assignees)
 function ws_task_detail($viewer, $task)
 {
     $assignees = ws_task_assignee_ids($task['id']);
+    $before = ws_tasks_ahead($viewer, array($task), array((int) $task['id'] => $assignees));
     $detail = ws_task_brief($task, $assignees);
 
     $tokens = array();
@@ -533,6 +610,7 @@ function ws_task_detail($viewer, $task)
     // The channel's own task fields as value rows after "Labels", and the
     // quiet "Fields" link for who may define them (task_fields.php).
     $detail['field_drawer'] = ws_task_field_drawer($viewer, $task);
+    ws_tasks_ahead_end($before);
 
     return $detail;
 }
@@ -635,6 +713,47 @@ function ws_date_or_null($value)
 }
 
 /**
+ * The channel a write asks for a task, checked: a task is taken out of its
+ * channel by somebody who can read that channel, and put into one they may
+ * post in. A write that names the channel the task is in is no change, and
+ * asks for neither.
+ *
+ * @param array      $viewer
+ * @param int        $channel_id 0 for no channel
+ * @param array|null $current    the task as it is, for an update
+ * @param bool       $archived   an archived channel may take it too
+ * @return array error, channel_id
+ */
+function ws_task_channel_change($viewer, $channel_id, $current = null, $archived = false)
+{
+    $channel = ($channel_id > 0) ? ws_channel($channel_id) : null;
+    $from = is_array($current) ? (int) ($current['channel_id'] ?? 0) : 0;
+    $to = max(0, (int) $channel_id);
+
+    // Opened in a discussion, a task is a task of its channel
+    // (threads.php): it stays when the discussion is gone.
+    if ($channel && function_exists('ws_thread_parent_id') && (ws_thread_parent_id($channel) > 0)) {
+        $to = ws_thread_parent_id($channel);
+    }
+
+    if (is_array($current) && ($to === $from)) {
+        return array('error' => '', 'channel_id' => $to);
+    }
+
+    if (($from > 0) && !ws_can_read_channel($viewer, ws_channel($from))) {
+        return array('error' => lang('Only somebody who can read the channel a task is in can change its channel.'), 'channel_id' => $from);
+    }
+
+    // A repeating task's copy stays in its channel through the archive
+    // (ws_recurrence_spawn()); nothing else is made there.
+    if (($to > 0) && !ws_can_post_channel($viewer, $archived ? ws_channel_unarchived($channel) : $channel)) {
+        return array('error' => lang('You cannot post in that channel.'), 'channel_id' => $from);
+    }
+
+    return array('error' => '', 'channel_id' => $to);
+}
+
+/**
  * Checks and cleans the fields of a task being written. What is not in $data
  * is not touched - the same function serves a create and a partial update.
  *
@@ -714,27 +833,13 @@ function ws_task_validate($viewer, $data, $current = null)
     }
 
     if (array_key_exists('channel_id', $data)) {
-        $channel_id = (int) $data['channel_id'];
+        $moved = ws_task_channel_change($viewer, (int) $data['channel_id'], $current, !empty($data['channel_archived']));
 
-        if ($channel_id > 0) {
-            $channel = ws_channel($channel_id);
-
-            // A repeating task's copy stays in its channel through the
-            // archive (ws_recurrence_spawn()); nothing else is made there.
-            $asked = empty($data['channel_archived']) ? $channel : ws_channel_unarchived($channel);
-
-            if (!ws_can_post_channel($viewer, $asked)) {
-                return $fail(lang('You cannot post in that channel.'), 'channel_id');
-            }
-
-            // Opened in a discussion, a task is a task of its channel
-            // (threads.php): it stays when the discussion is gone.
-            if (function_exists('ws_thread_parent_id') && (ws_thread_parent_id($channel) > 0)) {
-                $channel_id = ws_thread_parent_id($channel);
-            }
+        if ($moved['error'] !== '') {
+            return $fail($moved['error'], 'channel_id');
         }
 
-        $clean['channel_id'] = $channel_id;
+        $clean['channel_id'] = $moved['channel_id'];
     }
 
     if (array_key_exists('assignees', $data)) {
@@ -937,6 +1042,25 @@ function ws_task_ref_tokens($refs)
 }
 
 /**
+ * Keeps the bell from ringing for each task while a person's work is handed
+ * over: whoever does it tells the colleague once (work_handed.php). Webhooks
+ * and flows still hear of every task.
+ *
+ * @param bool|null $on null asks alone
+ * @return bool
+ */
+function ws_task_given_hold($on = null)
+{
+    static $held = false;
+
+    if ($on !== null) {
+        $held = (bool) $on;
+    }
+
+    return $held;
+}
+
+/**
  * Replaces the people on a task and tells the ones who were added, and in
  * the bell those somebody else took off it (task_taken.php).
  *
@@ -965,7 +1089,7 @@ function ws_task_set_assignees($viewer, $task_id, $user_ids, $is_new = false)
         db("INSERT IGNORE INTO ws_task_assignees (task_id, user_id, assigned_by, assigned_at)
             VALUES ('" . $task_id . "', '" . (int) $user_id . "', '" . (int) $viewer['id'] . "', '" . $now . "')");
 
-        if ((int) $user_id !== (int) $viewer['id']) {
+        if (((int) $user_id !== (int) $viewer['id']) && !ws_task_given_hold()) {
             ws_notify($user_id, 'assigned', array('task_id' => $task_id, 'actor_id' => $viewer['id']));
         }
     }
@@ -1110,6 +1234,13 @@ function ws_task_update($viewer, $task, $data, $app_id = 0)
         db("UPDATE ws_tasks SET " . implode(', ', $set) . ", updated_at = '" . time() . "' WHERE id = '" . (int) $task['id'] . "'");
     } elseif (!empty($added) || array_key_exists('assignees', $clean)) {
         db("UPDATE ws_tasks SET updated_at = '" . time() . "' WHERE id = '" . (int) $task['id'] . "'");
+    }
+
+    // The channel it left says where it went.
+    if (array_key_exists('channel_id', $clean) && ((int) $clean['channel_id'] !== (int) $task['channel_id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_channel.php');
+
+        ws_task_channel_left_say($viewer, (int) $task['id'], (int) $task['channel_id'], (int) $clean['channel_id']);
     }
 
     // A new date, time or reminder: the reminder goes when they say.
@@ -1976,6 +2107,8 @@ function ws_tasks_list($viewer, $filters, &$more = null)
     }
 
     $assignees = ws_task_assignees_map($ids);
+    $before = ws_tasks_ahead($viewer, $rows);
+    ws_people($assignees ? array_merge(...array_values($assignees)) : array());
     $rows = ws_tasks_with_parts($rows);
     $out = array();
     $read = 0;
@@ -2000,6 +2133,8 @@ function ws_tasks_list($viewer, $filters, &$more = null)
             break;
         }
     }
+
+    ws_tasks_ahead_end($before);
 
     // Rows past the last one read, hidden ones included, are the next page.
     if (($read > 0) && (($read < count($rows)) || $beyond)) {

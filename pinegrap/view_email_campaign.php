@@ -147,16 +147,6 @@ if (!$_GET['r'] && ($user['role'] == 3) && ($created_user_id != $user['id'])) {
 
 // if there is a reference code
 if ($_GET['r']) {
-    // Create an array that will store the fields for variables that need to be replaced.
-    $fields = array();
-
-    // setup variables
-    $mail_merge_first_name = '';
-    $mail_merge_last_name = '';
-    $mail_merge_nickname = '';
-    $mail_merge_salutation = '';
-    $mail_merge_suffix = '';
-    
     // get contact information for email recipient
     $query =
         "SELECT
@@ -170,108 +160,26 @@ if ($_GET['r']) {
     $result = db_q($query, array((string) $contact_id)) or output_error('Query failed.');
 
     // A recipient whose contact was deleted since the send has no name to merge.
-    $row = mysqli_fetch_assoc($result) ?: array('first_name' => '', 'last_name' => '', 'nickname' => '', 'salutation' => '', 'suffix' => '');
+    $contact = mysqli_fetch_assoc($result);
 
-    $first_name = trim($row['first_name']);
-    $last_name = trim($row['last_name']);
-    
-    // if there is a first name in the database, update the variable
-    if ($row['first_name'] != '') {
-        $mail_merge_first_name = ' ' . trim($row['first_name']);
-    }
-    
-    // if there is a last name in the database, update the variable
-    if ($row['last_name'] != '') {
-        $mail_merge_last_name = ' ' . trim($row['last_name']);
-    }
-    
-    // if there is a nickname in the database, update the variable
-    if ($row['nickname'] != '') {
-        $mail_merge_nickname = trim($row['nickname']);
-    }
-    
-    // if there is a salutation in the database, update the variable
-    if ($row['salutation'] != '') {
-        $mail_merge_salutation = trim($row['salutation']);
-    }
-    
-    // if there is a suffix in the database, update the variable
-    if ($row['suffix'] != '') {
-        $mail_merge_suffix = ', ' . trim($row['suffix']);
-    }
-    
-    // if there is a nickname for the current email recipient, use that for the dynamic data
-    if ($mail_merge_nickname != '') {
-        $mail_merge_dynamic_data = trim($mail_merge_nickname);
-        
-    // else, there was not a nickname, so display the users full name
-    } else {
-        $mail_merge_dynamic_data = trim($mail_merge_salutation . $mail_merge_first_name . $mail_merge_last_name . $mail_merge_suffix);
-    }
-    
-    // Add name field so that variable is replaced.
-    $fields[] = array(
-        'name' => 'name',
-        'data' => $mail_merge_dynamic_data,
-        'type' => '');
+    // What the send filled in this kind of campaign: an abandoned cart's
+    // mail names the order.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_merge_fields.php');
+    $fields = pg_campaign_merge_fields(array(
+        'type'                             => $type,
+        'action'                           => $action,
+        'action_item_id'                   => $action_item_id,
+        'calendar_event_recurrence_number' => $calendar_event_recurrence_number,
+        'created_timestamp'                => $created_timestamp,
+        'order_reference_code'             => (($action == 'order_abandoned') && ($order_id > 0)) ? db_value("SELECT reference_code FROM orders WHERE id = '" . $order_id . "'") : '',
+    ), $contact ? $contact : null);
 
-    // Add first_name field so that variable is replaced.
-    $fields[] = array(
-        'name' => 'first_name',
-        'data' => $first_name,
-        'type' => '');
+    // The event was deleted since: its dates are empty, and the e-mail says
+    // why.
+    $dates = array_column($fields, 'data', 'name');
 
-    // Add last_name field so that variable is replaced.
-    $fields[] = array(
-        'name' => 'last_name',
-        'data' => $last_name,
-        'type' => '');
-
-    // If this is an auto email campaign, then add fields for that type of campaign.
-    if ($type == 'automatic') {
-        // Add field for action date and time.
-        $fields[] = array(
-            'name' => 'action_date_and_time',
-            'data' => date('Y-m-d H:i:s', $created_timestamp),
-            'type' => 'date and time');
-
-        // If this email campaign was created due to a calendar event being reserved, then add fields for that.
-        if ($action == 'calendar_event_reserved') {
-            $calendar_event = pg_calendar_event_reserved($action_item_id, $calendar_event_recurrence_number);
-
-            // The event was deleted since: its dates are empty below, and the
-            // e-mail says why.
-            if (!$calendar_event) {
-                $calendar_event = array();
-                $body = pg_mail_web_version_event_note($body);
-            }
-
-            // Add field for calendar event date and time range.
-            $fields[] = array(
-                'name' => 'calendar_event_date_and_time_range',
-                'data' => $calendar_event['date_and_time_range'] ?? '',
-                'type' => '');
-
-            // Add field for calendar event start date and time.
-            $fields[] = array(
-                'name' => 'calendar_event_start_date_and_time',
-                'data' => $calendar_event['start_date_and_time'] ?? '',
-                'type' => 'date and time');
-
-            // Add field for calendar event end date and time.
-            $fields[] = array(
-                'name' => 'calendar_event_end_date_and_time',
-                'data' => $calendar_event['end_date_and_time'] ?? '',
-                'type' => 'date and time');
-
-        // An abandoned cart's mail names the order, as the send filled it:
-        // the web version showed ^^order_reference_code^^ as typed.
-        } else if (($action == 'order_abandoned') && ($order_id > 0)) {
-            $fields[] = array(
-                'name' => 'order_reference_code',
-                'data' => (string) db_value("SELECT reference_code FROM orders WHERE id = '" . $order_id . "'"),
-                'type' => '');
-        }
+    if (($dates['calendar_event_start_date_and_time'] ?? null) === '') {
+        $body = pg_mail_web_version_event_note($body);
     }
 
     // Replace variables in body (e.g. ^^name^^).

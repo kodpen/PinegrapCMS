@@ -17,7 +17,7 @@ description: Key code CSV import and export (import_key_codes.php, view_key_code
 - Pure helpers in `includes/fn/ecommerce.php`, tested in `tests/key_code_import_test.php`: `pg_key_code_import_column()` (export headings, case, spaces, `_`/`-`, a BOM), `pg_key_code_import_separator()` (comma, semicolon or tab, whichever the header line holds most: Excel in Turkish writes `;`), `pg_key_code_import_flag()`, `pg_key_code_import_date()`, `pg_key_code_import_row()`.
 - A UTF-8 BOM is stepped over by `pg_csv_open()` (core/csv-exports.md); the script reads the header line for the separator and seeks back to where that line started, never to 0, which would land on the mark (left in front of a quoted heading it kept the quotes in the name: "A key code column could not be found").
 - Yes/no (enabled, single_use): 1/0, yes/no, true/false, Excel's TRUE/FALSE and DOĞRU/YANLIŞ, evet/hayır; empty leaves the column out.
-- Expiration date: the export's Y-m-d; day.month.year with dots; slashes or dashes in `DATE_FORMAT` order, else the other order when that one is not a date; empty or 0000-00-00 is "does not expire". A two-digit year or a time is refused (before, MySQL stored it as 0000-00-00: never expires).
+- Expiration date: the export's Y-m-d; day.month.year with dots; slashes or dashes in `DATE_FORMAT` order, else the other order when that one is not a date; empty or zeros (`core/import-zero-dates.md`) is "does not expire". A two-digit year or a time is refused (MySQL stored "never").
 - Report: key_code or offer_code; empty leaves it out. Code and offer code: at most 50 characters (the column), not cut.
 - Every cell goes through `pg_csv_formula_unguard()` first: the export (`pg_key_code_export_line()`) writes code, offer code, notes and user name through `csv_cell()` since #5728 (a code `=1+1` ran in Excel; affiliate codes are visitor-typed), so an unchanged export still reads back "unchanged".
 - A bad yes/no cell names the column by its label (Enabled, Single-Use), not `enabled`/`single_use` (#5729).
@@ -29,6 +29,6 @@ description: Key code CSV import and export (import_key_codes.php, view_key_code
 - "Line n" is the file line the row starts on (breaks inside a quoted note count).
 
 ## How was it checked?
-- Sandbox: re-import keeps a used code used; an Excel-style file reads; the export imports back unchanged.
+- Sandbox: a used code stays used; an export imports unchanged.
 
-Related: docs/memory/commerce/key-code-form-checks.md
+Related: docs/memory/core/list-import-key-codes-and-forms.md, docs/memory/commerce/key-code-form-checks.md

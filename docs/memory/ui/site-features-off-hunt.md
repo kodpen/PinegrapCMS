@@ -13,7 +13,7 @@ module: page_type_pane, cron, widgets_catalog
 - A Search Results page saved with the shop off lost "Search Products", its group, its detail page and the tag cloud keywords: `pg_page_type_search_results_post()` puts the stored values back.
 - sitemap.xml listed products, product groups and events of a closed module, the site search index the events: pages that draw nothing.
 - Back-in-stock and expiring store credit mails wait while the shop is off (`pg_cron_waits_for_shop()`); a due abandoned order mail is cancelled.
-- The API said "does not hold the orders:read permission" to a key that holds it. A shop or calendar route now answers 503 "The shop is switched off on this site." / "Calendars are switched off on this site." (`api_scope_module_off()`).
+- The API said "does not hold the orders:read permission" to a key that holds it. A shop or calendar route answers 503 (an order route only while the shop holds no order, or when it sells: `shop-off-what-is-owed.md`) "The shop is switched off on this site." / "Calendars are switched off on this site." (`api_scope_module_off()`).
 - A designed product page (Catalog Detail) still drew the product with "Add to Cart": it is in `pg_sw_feature_off()` now.
 
 ## What read clean?

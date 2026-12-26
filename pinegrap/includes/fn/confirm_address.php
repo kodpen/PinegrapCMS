@@ -150,6 +150,8 @@ function pg_confirm_address_outcomes($role)
  */
 function pg_confirm_address_send($user_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/outside_mail_language.php');
+
     $account = pg_confirm_address_account($user_id);
 
     if ($account === null) {

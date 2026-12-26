@@ -208,16 +208,6 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
         pg_site_copy_seen();
     }
 
-    // The site's purpose and whether the set-up card shows: only from an
-    // administrator's form, which alone carries the fields.
-    if (defined('USER_ROLE') && ((int) USER_ROLE === 0) && (post_value('launch_form') === '1')) {
-        $launch_changes = array('closed' => (post_value('launch_show') !== '1'));
-        if (in_array(post_value('launch_purpose'), pg_launch_journey_purposes(), true)) {
-            $launch_changes['purpose'] = post_value('launch_purpose');
-        }
-        pg_launch_journey_store($launch_changes);
-    }
-
     // Pinegrap AI sends this key to its gateway (includes/workspace/ai.php).
     // What the gateway said about the old key is forgotten with it: a key it
     // turned down is otherwise never asked about again.

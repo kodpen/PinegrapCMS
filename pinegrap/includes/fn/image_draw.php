@@ -705,6 +705,17 @@ function pg_image_draw_known($layer, $own)
 }
 
 /**
+ * The fields of a picture layer beside those every layer has: alt is what
+ * the picture shows in words, no part of what is drawn. Pure.
+ *
+ * @return string[]
+ */
+function pg_image_draw_picture_fields()
+{
+    return array('src', 'fileId', 'fileName', 'alt');
+}
+
+/**
  * The Bootstrap Icons code points.
  *
  * @return array code => true
@@ -793,6 +804,12 @@ function pg_image_draw_plan($doc, $can, $picture = null, $until = 0.0, $data = n
         }
 
         $type = (string) ($layer['type'] ?? '');
+
+        // A 3D drawing's loop plays over the drawing, which is the still.
+        if (($type === 'video') && !empty($layer['loop3d'])) {
+            continue;
+        }
+
         $item = array(
             'kind'    => $type,
             'x'       => pg_image_draw_number($layer, 'x', -100000, 100000),
@@ -922,7 +939,7 @@ function pg_image_draw_plan($doc, $can, $picture = null, $until = 0.0, $data = n
             $item['path'] = $path;
 
             if (!in_array($item['format'], (array) ($can['pictures'] ?? array()), true) || ($size[0] * $size[1] > $limits['picture'])
-                || !pg_image_draw_known($layer, array('src', 'fileId', 'fileName'))) {
+                || !pg_image_draw_known($layer, pg_image_draw_picture_fields())) {
                 return $fail('picture');
             }
 
@@ -2329,7 +2346,7 @@ function pg_image_draw_film_release(&$tiles)
  */
 function pg_image_draw_film_clip_box($layer)
 {
-    $own = array('fileId', 'src', 'length', 'width', 'height', 'sound', 'from', 'to', 'start', 'speed', 'volume', 'muted', 'row', 'fx', 'transition', 'radius', 'border');
+    $own = array('fileId', 'src', 'length', 'width', 'height', 'sound', 'from', 'to', 'start', 'speed', 'volume', 'muted', 'row', 'fx', 'transition', 'radius', 'border', 'loop3d');
     $box = array();
 
     foreach (array('x', 'y', 'w', 'h') as $key) {

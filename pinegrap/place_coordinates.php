@@ -29,6 +29,8 @@
 
 include('init.php');
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+
 /**
  * Sends the answer and ends the request.
  *

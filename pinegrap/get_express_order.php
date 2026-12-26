@@ -28,9 +28,13 @@ function get_express_order($properties) {
         return $completed_order_line;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_form_reads.php');
+
     // A cart in a market prints its amounts as they are, in its currency.
     $display = pg_market_cart_display_begin();
-    $output = get_express_order_content($properties);
+    $output = pg_db_keeping(function () use ($properties) {
+        return get_express_order_content($properties);
+    });
     pg_order_display_end($display);
 
     return $completed_order_line . $output;
@@ -66,7 +70,7 @@ function get_express_order_content($properties) {
     $custom_billing_form_name = $properties['form_name'];
     $custom_billing_form_label_column_width = $properties['form_label_column_width'];
     $card_verification_number_page_id = $properties['card_verification_number_page_id'];
-    $offline_payment_always_allowed = $properties['offline_payment_always_allowed'];
+    $offline_payment_always_allowed = pg_checkout_page_drawn_always($page_id, $properties['offline_payment_always_allowed']);
     $offline_payment_label = $properties['offline_payment_label'];
     $terms_page_id = $properties['terms_page_id'];
     $terms_page_name = get_page_name($properties['terms_page_id']);
@@ -123,6 +127,14 @@ function get_express_order_content($properties) {
     update_order_item_prices();
     
     // if tax is on, apply taxes to order
+    // The tax-exempt box is opened first: a certificate decides which lines are.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_exemption_box.php');
+    $exempt_open = pg_checkout_exempt_open($_SESSION['ecommerce']['order_id'] ?? 0);
+
+    if (!empty($exempt_open['changed'])) {
+        $form->assign_field_value('tax_exempt', $exempt_open['ticked']);
+    }
+
     if (ECOMMERCE_TAX == true) {
         update_order_item_taxes();
     }
@@ -491,12 +503,15 @@ function get_express_order_content($properties) {
                 </script>';
         }
 
+        // The method of a refused submit is the visitor's choice too; it is not stored.
+        $pg_chosen_method_id = (int) $form->get($prefix . 'method') ?: (int) $recipient['shipping_method_id'];
+
         $system .=
             '<script>
                 software.init_shipping({
                     ship_to_id: ' . $recipient['id'] . ',
                     prefix: "' . $prefix . '",
-                    selected_method_id: ' . $recipient['shipping_method_id'] . '})
+                    selected_method_id: ' . $pg_chosen_method_id . '})
             </script>';
 
         // If there is only one recipient or this is the shopper's own one, stored under the word of
@@ -1212,6 +1227,17 @@ function get_express_order_content($properties) {
                     $order_items[] = $row;
                 }
 
+                // The saved gift card details and product form answers of all
+                // these lines are read once; just after a submit the posted
+                // values stand and nothing is read.
+                $pg_gift_cards = array();
+                $pg_form_answers = array();
+
+                if (!$form->field_in_session('submit_update') && !$form->field_in_session('submit_purchase_now')) {
+                    $pg_gift_cards = pg_cart_form_gift_cards($order_items);
+                    $pg_form_answers = pg_cart_form_answers(pg_cart_form_item_ids($order_items, 'id'));
+                }
+
                 $output_products = '';
                 $output_recurring_products = '';
                 
@@ -1483,17 +1509,7 @@ function get_express_order_content($properties) {
                             // If screen was not just submitted, then prefill fields for this gift card.
                             if (($form->field_in_session('submit_update') == false) && ($form->field_in_session('submit_purchase_now') == false)) {
                                 // Get saved gift card data from database.
-                                $order_item_gift_card = db_item(
-                                    "SELECT
-                                        id,
-                                        from_name,
-                                        recipient_email_address,
-                                        message,
-                                        delivery_date
-                                    FROM order_item_gift_cards
-                                    WHERE
-                                        (order_item_id = '$order_item_id')
-                                        AND (quantity_number = '$quantity_number')");
+                                $order_item_gift_card = $pg_gift_cards[$order_item_id][$quantity_number] ?? array();
 
                                 // If gift card data was found in database, then prefill fields with data.
                                 if (!empty($order_item_gift_card['id'])) {
@@ -1588,47 +1604,8 @@ function get_express_order_content($properties) {
                         for ($quantity_number = 1; $quantity_number <= $number_of_forms; $quantity_number++) {
                             // if screen was not just submitted, then prefill fields for this product form
                             if (($form->field_in_session('submit_update') == false) && ($form->field_in_session('submit_purchase_now') == false)) {
-                                $query =
-                                    "SELECT
-                                        form_data.form_field_id,
-                                        form_data.data,
-                                        count(*) as number_of_values,
-                                        form_fields.type
-                                    FROM form_data
-                                    LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
-                                    WHERE
-                                        (form_data.order_item_id = ?)
-                                        AND (form_data.quantity_number = ?)
-                                    GROUP BY form_data.form_field_id";
-                                $result = db_q($query, array((string) $order_item_id, (string) $quantity_number)) or output_error('Query failed.');
-                                
-                                $fields = array();
-                                
-                                while ($row = mysqli_fetch_assoc($result)) {
-                                    $fields[] = $row;
-                                }
-                                
                                 // loop through all field data in order to prefill fields
-                                foreach ($fields as $field) {
-                                    // if there is more than one value, get all values
-                                    if ($field['number_of_values'] > 1) {
-                                        $query =
-                                            "SELECT data
-                                            FROM form_data
-                                            WHERE
-                                                (order_item_id = ?)
-                                                AND (quantity_number = ?)
-                                                AND (form_field_id = ?)
-                                            ORDER BY id";
-                                        $result = db_q($query, array((string) $order_item_id, (string) $quantity_number, (string) $field['form_field_id'])) or output_error('Query failed.');
-                                        
-                                        $field['data'] = array();
-                                        
-                                        while ($row = mysqli_fetch_assoc($result)) {
-                                            $field['data'][] = $row['data'];
-                                        }
-                                    }
-                                    
+                                foreach (($pg_form_answers[$order_item_id][$quantity_number] ?? array()) as $field) {
                                     $html_field_name = 'order_item_' . $order_item_id . '_quantity_number_' . $quantity_number . '_form_field_' . $field['form_field_id'];
                                     
                                     $form->assign_field_value($html_field_name, prepare_form_data_for_output($field['data'], $field['type'], $prepare_for_html = false));
@@ -2389,12 +2366,20 @@ function get_express_order_content($properties) {
                 
                 $grand_total = $grand_total + (pg_order_include_tax((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) ? 0 : $grand_tax);
                 
-                $output_grand_tax =
-                    '<tr class="order_totals data">
-                        <td class="mobile_left" colspan="4" style="text-align: right">' . h(lang('Tax')) . ':</td>
-                        <td class="mobile_right" style="text-align: right">' . pg_order_tax_amount_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'html'), (int) round($grand_tax * 100)) . '</td>
-                        <td class="mobile_hide">&nbsp;</td>
-                    </tr>';
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+                $money = function ($cents) {
+                    return pg_order_tax_words_html(pg_order_include_tax((int) ($_SESSION['ecommerce']['order_id'] ?? 0)), $cents, prepare_price_for_output($cents, false, '', 'html'));
+                };
+                $output_grand_tax = '';
+
+                foreach (pg_tax_rows(pg_order_tax_lines((int) ($_SESSION['ecommerce']['order_id'] ?? 0), (int) round($grand_tax * 100), (int) round($order_discount * 100)), lang('Tax'), pg_order_tax_amount_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'html'), (int) round($grand_tax * 100), true, array()), $money) as $tax_row) {
+                    $output_grand_tax .=
+                        '<tr class="order_totals data">
+                            <td class="mobile_left" colspan="4" style="text-align: right">' . $tax_row['label_html'] . ':</td>
+                            <td class="mobile_right" style="text-align: right">' . $tax_row['amount'] . '</td>
+                            <td class="mobile_hide">&nbsp;</td>
+                        </tr>';
+                }
             } else {
                 $output_grand_tax = '';
             }
@@ -2478,11 +2463,15 @@ function get_express_order_content($properties) {
                     // update the grand total
                     $grand_total = $grand_total - $gift_card_discount;
                     
-                    $output_gift_card_discount =
-                        '<tr class="gift_card_discount">
-                            <td class="mobile_left" colspan="4" style="text-align: right">' . h((count($applied_gift_cards) > 1) ? lang('Gift Cards') : lang('Gift Card')) . ':</td>
-                            <td class="mobile_right" style="text-align: right">-' . prepare_price_for_output($gift_card_discount * 100, FALSE, $discounted_price = '', 'html') . '</td>
-                        </tr>';
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+
+                    foreach (pg_credit_order_totals_lines((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $gift_card_discount * 100) as $totals_line) {
+                        $output_gift_card_discount .=
+                            '<tr class="gift_card_discount">
+                                <td class="mobile_left" colspan="4" style="text-align: right">' . h($totals_line['label']) . ':</td>
+                                <td class="mobile_right" style="text-align: right">-' . prepare_price_for_output($totals_line['amount'], FALSE, $discounted_price = '', 'html') . '</td>
+                            </tr>';
+                    }
                 }
             }
             
@@ -2927,17 +2916,15 @@ function get_express_order_content($properties) {
             
             // assume that the opt in field will not be displayed until we find out otherwise
             $output_opt_in = '';
-            $output_opt_in_displayed_value = 'false';
+            $output_opt_in_displayed_value = pg_consent_checkout_box($contact_id && ($contact['opt_in'] != 0));
             
             // if contact cannot be found or if contact is opted out, we are going to display opt-in field
-            if ((!$contact_id) || ($contact['opt_in'] == 0)) {
+            if ($output_opt_in_displayed_value === 'true') {
                 $output_opt_in =
                     '<tr>
                         <td>&nbsp;</td>
                         <td>' . $form->output_field(array('type'=>'checkbox', 'name'=>'opt_in', 'id'=>'opt_in', 'value' => '1', 'checked'=>'checked', 'class'=>'software_input_checkbox')) . '<label for="opt_in"> ' . h(OPT_IN_LABEL) . '</label></td>
                     </tr>';
-                
-                $output_opt_in_displayed_value = 'true';
             }
 
             // The SMS box beside it, while SMS is on and the buyer has not said yes.
@@ -2997,7 +2984,7 @@ function get_express_order_content($properties) {
             if (USER_LOGGED_IN and !$ghost) {
                 // If tax exempt area is going to be outputted below this area,
                 // then just output a little bottom margin.
-                if ((ECOMMERCE_TAX == true) && (ECOMMERCE_TAX_EXEMPT == true)) {
+                if (!empty($exempt_open['shown'])) {
                     $output_margin_bottom = '.7em';
 
                 // Otherwise the tax exempt area is not going to be outputted,
@@ -3021,7 +3008,7 @@ function get_express_order_content($properties) {
             $output_tax_exempt = '';
 
             // if tax is on and tax-exempt is allowed, prepare tax-exempt checkbox
-            if ((ECOMMERCE_TAX == true) && (ECOMMERCE_TAX_EXEMPT == true)) {
+            if (!empty($exempt_open['shown'])) {
                 if (ECOMMERCE_TAX_EXEMPT_LABEL) {
                     $output_tax_exempt_label = ECOMMERCE_TAX_EXEMPT_LABEL;
                 } else {
@@ -3078,7 +3065,7 @@ function get_express_order_content($properties) {
             if ((ECOMMERCE_GIFT_CARD == true) && (count($applied_gift_cards) > 0)) {
                 $output_applied_gift_cards =
                     '<div class="applied_gift_cards" style="margin-bottom: 1em">
-                        <div class="heading">' . h(lang('Applied Gift Cards')) . '</div>
+                        <div class="heading">' . h(pg_credit_applied_heading(pg_credit_applied_cards((int) ($_SESSION['ecommerce']['order_id'] ?? 0)))) . '</div>
                         <div class="data">
                         <ul style="margin-top: 0em">';
                 
@@ -3116,7 +3103,7 @@ function get_express_order_content($properties) {
             }
             
             // if PayPal Express Checkout payment method is active, then prepare PayPal Express Checkout purchase now button label
-            if (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == true) {
+            if (pg_payment_builtin_offered('PayPal Express Checkout')) {
                 $paypal_express_checkout_purchase_now_button_label = lang('Continue to PayPal');
             }
             
@@ -3163,7 +3150,7 @@ function get_express_order_content($properties) {
                 &&
                 (
                     ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && ((ECOMMERCE_AMERICAN_EXPRESS == true) || (ECOMMERCE_DINERS_CLUB == true) || (ECOMMERCE_DISCOVER_CARD == true) || (ECOMMERCE_MASTERCARD == true) || (ECOMMERCE_VISA == true)))
-                    || ((ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == TRUE) && ($recurring_transaction == FALSE))
+                    || (pg_payment_builtin_offered('PayPal Express Checkout') && ($recurring_transaction == FALSE))
                     || ($payment_driver_methods !== array())
                     ||
                     $offline_payment_offered
@@ -3177,7 +3164,7 @@ function get_express_order_content($properties) {
                 }
                 
                 // if the PayPal Express Checkout payment method is on and a recurring transaction is not required, then remember that the payment method should be shown
-                if ((ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == TRUE) && ($recurring_transaction == FALSE) && pg_payment_method_takes_order('PayPal Express Checkout')) {
+                if (pg_payment_builtin_offered('PayPal Express Checkout') && ($recurring_transaction == FALSE) && pg_payment_method_takes_order('PayPal Express Checkout')) {
                     $show_paypal_express_checkout_payment_method = TRUE;
                 }
 
@@ -3518,14 +3505,7 @@ function get_express_order_content($properties) {
                     && ($payment_driver_methods === array())
                     && ($on_account_option === null)
                     &&
-                    (
-                        (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == FALSE)
-                        ||
-                        (
-                            (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == TRUE)
-                            && ($recurring_transaction == TRUE)
-                        )
-                    )
+                    !(pg_payment_builtin_offered('PayPal Express Checkout') && ($recurring_transaction == FALSE))
                     &&
                     !$offline_payment_offered
                 )
@@ -3848,7 +3828,7 @@ function get_express_order_content($properties) {
             ' . $access_account_line . '
             ' . $output_special_offers . '
             ' . $output_quick_add . '
-            ' . $output_express_order . '
+            ' . pg_tax_exempt_box_finish($output_express_order, $exempt_open, $_SESSION['ecommerce']['order_id'] ?? 0) . '
             ' . get_update_currency_form();
         
         $form->remove();
@@ -4428,6 +4408,20 @@ function get_express_order_content($properties) {
                 // preorder_label: "Pre-order, ships from <date>", '' when none runs.
                 $recipient['items'] = pg_preorder_label_rows($recipient['items'], 'product_id');
 
+                // The product forms of all these lines are read once: their
+                // fields, the choices of the fields, and the saved answers and
+                // gift card details. Just after a submit the posted values
+                // stand and the saved ones are not read.
+                $pg_form_fields = pg_cart_form_fields(pg_cart_form_item_ids($recipient['items'], 'product_id'));
+                $pg_form_options = pg_cart_form_options($pg_form_fields);
+                $pg_gift_cards = array();
+                $pg_form_answers = array();
+
+                if (!$form->field_in_session('submit_update') and !$form->field_in_session('submit_purchase_now')) {
+                    $pg_gift_cards = pg_cart_form_gift_cards($recipient['items']);
+                    $pg_form_answers = pg_cart_form_answers(pg_cart_form_item_ids($recipient['items'], 'id'));
+                }
+
                 foreach ($recipient['items'] as $item_key => $item) {
 
                     $item['amount'] = $item['price'] * $item['quantity'];
@@ -4623,17 +4617,7 @@ function get_express_order_content($properties) {
                             // fields for this gift card.
                             if (!$form->field_in_session('submit_update') and !$form->field_in_session('submit_purchase_now')) {
                                 // Get saved gift card data from database.
-                                $order_item_gift_card = db_item(
-                                    "SELECT
-                                        id,
-                                        from_name,
-                                        recipient_email_address,
-                                        message,
-                                        delivery_date
-                                    FROM order_item_gift_cards
-                                    WHERE
-                                        (order_item_id = '" . $item['id'] . "')
-                                        AND (quantity_number = '$quantity_number')");
+                                $order_item_gift_card = $pg_gift_cards[$item['id']][$quantity_number] ?? array();
 
                                 // If gift card data was found in database, then prefill fields with data.
                                 if (!empty($order_item_gift_card['id'])) {
@@ -4701,26 +4685,7 @@ function get_express_order_content($properties) {
                             $item['number_of_forms'] = 1;
                         }
 
-                        $item['fields'] = db_items(
-                            "SELECT
-                                id,
-                                name,
-                                label,
-                                type,
-                                default_value,
-                                use_folder_name_for_default_value,
-                                multiple,
-                                required,
-                                size,
-                                maxlength,
-                                wysiwyg,
-                                `rows`, # Backticks for reserved word.
-                                cols,
-                                information,
-                                " . (pg_schema_has('form_fields', 'rules') ? 'rules' : 'NULL AS rules') . "
-                            FROM form_fields
-                            WHERE (product_id = '" . e($item['product_id']) . "') AND (form_type = 'product')
-                            ORDER BY sort_order");
+                        $item['fields'] = $pg_form_fields[$item['product_id']] ?? array();
 
                         // Loop through all fields to get options.
                         foreach ($item['fields'] as $field_key => $field) {
@@ -4733,14 +4698,7 @@ function get_express_order_content($properties) {
                                 || ($field['type'] == 'pick list')
                             ) {
 
-                                $field['options'] = db_items(
-                                    "SELECT
-                                        label,
-                                        value,
-                                        default_selected
-                                    FROM form_field_options
-                                    WHERE form_field_id = '" . $field['id'] . "'
-                                    ORDER BY sort_order");
+                                $field['options'] = $pg_form_options[$field['id']] ?? array();
 
                                 if ($field['type'] == 'pick list') {
 
@@ -4795,33 +4753,8 @@ function get_express_order_content($properties) {
                             // If the form was not just submitted, then prefill fields from db.
                             if (!$form->field_in_session('submit_update') and !$form->field_in_session('submit_purchase_now')) {
 
-                                $fields = db_items(
-                                    "SELECT
-                                        form_data.form_field_id,
-                                        form_data.data,
-                                        count(*) as number_of_values,
-                                        form_fields.type
-                                    FROM form_data
-                                    LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
-                                    WHERE
-                                        (form_data.order_item_id = '" . e($item['id']) . "')
-                                        AND (form_data.quantity_number = '$quantity_number')
-                                    GROUP BY form_data.form_field_id");
-                                
                                 // Loop through all field data in order to prefill fields.
-                                foreach ($fields as $field) {
-
-                                    // If there is more than one value, get all values.
-                                    if ($field['number_of_values'] > 1) {
-                                        $field['data'] = db_values(
-                                            "SELECT data
-                                            FROM form_data
-                                            WHERE
-                                                (order_item_id = '" . e($item['id']) . "')
-                                                AND (quantity_number = '$quantity_number')
-                                                AND (form_field_id = '" . $field['form_field_id'] . "')
-                                            ORDER BY id");
-                                    }
+                                foreach (($pg_form_answers[$item['id']][$quantity_number] ?? array()) as $field) {
 
                                     $html_name = 'order_item_' . $item['id'] . '_quantity_number_' . $quantity_number . '_form_field_' . $field['form_field_id'];
 
@@ -4944,6 +4877,7 @@ function get_express_order_content($properties) {
                                                 WHERE
                                                     page_id = '" . $submitted_form['page_id'] . "'
                                                     AND (rss_field = 'title')
+                                                    AND (office_use_only = 0)
                                                 ORDER BY sort_order");
 
                                             $title = get_submitted_form_title($submitted_form['id']);
@@ -5632,16 +5566,9 @@ function get_express_order_content($properties) {
             
             // If contact cannot be found or if contact is opted out,
             // we are going to display opt-in field.
-            if (!$contact['id'] || !$contact['opt_in']) {
-                $opt_in = true;
-                $opt_in_label = OPT_IN_LABEL;
-                $opt_in_displayed_value = 'true';
-
-            } else {
-                $opt_in = false;
-                $opt_in_label = '';
-                $opt_in_displayed_value = 'false';
-            }
+            $opt_in_displayed_value = pg_consent_checkout_box($contact['id'] && $contact['opt_in']);
+            $opt_in = ($opt_in_displayed_value === 'true');
+            $opt_in_label = $opt_in ? OPT_IN_LABEL : '';
 
             $system .= '<input type="hidden" name="opt_in_displayed" value="' . $opt_in_displayed_value . '">';
 
@@ -5693,7 +5620,7 @@ function get_express_order_content($properties) {
             }
             
             // If tax is on and tax-exempt is allowed, prepare tax-exempt checkbox.
-            if (ECOMMERCE_TAX && ECOMMERCE_TAX_EXEMPT) {
+            if (!empty($exempt_open['shown'])) {
                 $tax_exempt = true;
 
                 if (ECOMMERCE_TAX_EXEMPT_LABEL != '') {
@@ -5726,7 +5653,7 @@ function get_express_order_content($properties) {
                 &&
                 (
                     ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && ((ECOMMERCE_AMERICAN_EXPRESS == true) || (ECOMMERCE_DINERS_CLUB == true) || (ECOMMERCE_DISCOVER_CARD == true) || (ECOMMERCE_MASTERCARD == true) || (ECOMMERCE_VISA == true)))
-                    || ((ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == TRUE) && ($recurring_transaction == FALSE))
+                    || (pg_payment_builtin_offered('PayPal Express Checkout') && ($recurring_transaction == FALSE))
                     || (pg_payment_checkout_driver_methods($recurring_transaction == TRUE) !== array())
                     ||
                     $offline_payment_offered
@@ -5749,7 +5676,7 @@ function get_express_order_content($properties) {
                 // If the PayPal Express Checkout payment method is on
                 // and a recurring transaction is not required,
                 // then remember that the payment method should be shown
-                if (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT and !$recurring_transaction and pg_payment_method_takes_order('PayPal Express Checkout')) {
+                if (pg_payment_builtin_offered('PayPal Express Checkout') and !$recurring_transaction and pg_payment_method_takes_order('PayPal Express Checkout')) {
                     $paypal_express_checkout = true;
                     $number_of_payment_methods++;
                 }
@@ -6063,14 +5990,7 @@ function get_express_order_content($properties) {
                     && ($payment_driver_methods === array())
                     && ($on_account === null)
                     &&
-                    (
-                        (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == FALSE)
-                        ||
-                        (
-                            (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == TRUE)
-                            && ($recurring_transaction == TRUE)
-                        )
-                    )
+                    !(pg_payment_builtin_offered('PayPal Express Checkout') && ($recurring_transaction == FALSE))
                     &&
                     !$offline_payment_offered
                 )
@@ -6179,6 +6099,10 @@ function get_express_order_content($properties) {
         // the order.
         $card_saved_message = ($card_saved_text !== '') ? pg_subscription_card_saved_page_message($card_saved_text, $page_id, $number_of_payment_methods > 1) : '';
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+        $gift_card_fields = pg_credit_layout_fields((int) ($_SESSION['ecommerce']['order_id'] ?? 0), (float) $gift_card_discount * 100,
+            function ($minor) { return prepare_price_for_output($minor, false, $discounted_price = '', 'html'); });
+
         $content = render_layout(array(
             'page_id' => $page_id,
             'messages' => $form->get_messages() . $access_account_line . $card_saved_message,
@@ -6212,6 +6136,11 @@ function get_express_order_content($properties) {
             'number_of_applied_gift_cards' => count($applied_gift_cards),
             'gift_card_discount' => $gift_card_discount,
             'gift_card_discount_info' => $gift_card_discount_info,
+            // Its two parts by name: the customer's store credit and the plain cards.
+            'store_credit_info' => $gift_card_fields['store_credit_info'],
+            'plain_gift_card_info' => $gift_card_fields['plain_gift_card_info'],
+            'gift_card_label' => $gift_card_fields['gift_card_label'],
+            'applied_gift_cards_label' => $gift_card_fields['applied_gift_cards_label'],
             'show_surcharge' => $show_surcharge,
             'surcharge' => $surcharge,
             'surcharge_info' => $surcharge_info,
@@ -6297,6 +6226,7 @@ function get_express_order_content($properties) {
 
         $content = pg_layout_opt_in_marker($form->prepare($content));
         $content = pg_checkout_update_contact_marker($content);
+        $content = pg_tax_exempt_box_finish($content, $exempt_open, $_SESSION['ecommerce']['order_id'] ?? 0);
 
         $form->remove();
 

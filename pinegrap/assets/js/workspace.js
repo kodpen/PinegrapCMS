@@ -126,6 +126,58 @@
         return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
     }
 
+    // Whether a key sends the words of a question's "Other" field, as in the
+    // message box: Enter, alone or with Ctrl or Cmd. Shift+Enter never does,
+    // nor the Enter that ends a word of an input method (Safari marks it by
+    // its keyCode alone), nor Enter on a touch screen, where the button
+    // sends. Pure.
+    function wordsKeySends(event, touch) {
+        return (event.key === 'Enter') && !event.shiftKey && !event.isComposing && (event.keyCode !== 229) && !touch;
+    }
+
+    // The field of a question's "Other": one line high, growing with its
+    // text to four (.ws-words). send runs on the key that sends, once while
+    // it is held down.
+    function wordsField(value, label, send) {
+        var field = el('textarea', 'pg-input pg-input-sm ws-words');
+        var width = 0;
+
+        // A browser that sizes no field by its content is told the height.
+        function grow() {
+            field.style.height = 'auto';
+            field.style.height = (field.scrollHeight + field.offsetHeight - field.clientHeight) + 'px';
+        }
+
+        field.rows = 1;
+        field.maxLength = 255;
+        field.value = value;
+        field.placeholder = t('poll_other_placeholder');
+        field.setAttribute('aria-label', label);
+        field.setAttribute('enterkeyhint', touchScreen() ? 'enter' : 'send');
+        field.addEventListener('keydown', function (event) {
+            if (wordsKeySends(event, touchScreen())) {
+                event.preventDefault();
+
+                if (!event.repeat) {
+                    send();
+                }
+            }
+        });
+
+        if (window.ResizeObserver && !(window.CSS && CSS.supports && CSS.supports('field-sizing', 'content'))) {
+            field.addEventListener('input', grow);
+            // Drawn, shown or in a column of another width.
+            new ResizeObserver(function () {
+                if (field.offsetWidth !== width) {
+                    width = field.offsetWidth;
+                    grow();
+                }
+            }).observe(field);
+        }
+
+        return field;
+    }
+
     // A native date, time or datetime-local input on the panel's one
     // date-and-time control (assets/js/pg_fields.js): the input stays the
     // ISO store the posts read ('2026-10-26', '17:05', '2026-10-26T17:05');
@@ -303,6 +355,7 @@
         row_get: ['M1.5 2h9v8.5h-9z', 'M1.5 5.5h9M5 5.5v5', 'M10 12.25a2 2 0 1 0 4 0a2 2 0 1 0 -4 0', 'M13.5 13.75l1.25 1.25'],
         rows_get: ['M1.5 2h9v8.5h-9z', 'M1.5 4.75h9M1.5 7.5h9M5 4.75v5.75', 'M9.5 10.5h5.5l-2.25 2.5v2.25l-1-.75V13z'],
         record_get: ['M2.5 1.5h7l2.5 2.5v4.5', 'M2.5 1.5v13h6', 'M4.5 5.5h5M4.5 8h3', 'M10 12.25a2 2 0 1 0 4 0a2 2 0 1 0 -4 0', 'M13.5 13.75l1.25 1.25'],
+        records_find: ['M2.5 1.5h7l2.5 2.5v3', 'M2.5 1.5v13h4', 'M4.5 5h1M7 5h2.5M4.5 8h1M7 8h1M4.5 11h1', 'M8.5 11a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0', 'M12.75 12.75l1.75 1.75'],
         list_records: ['M2.5 3.5h1M2.5 8h1M2.5 12.5h1', 'M5.5 3.5h8M5.5 8h8M5.5 12.5h5', 'M12.5 11v3M11 12.5h3'],
         contact_group: ['M3 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0', 'M1.5 13c0-2 1.5-3.5 3.5-3.5s3.5 1.5 3.5 3.5', 'M9.5 4.5a1.75 1.75 0 1 0 3.5 0a1.75 1.75 0 1 0 -3.5 0', 'M10.5 8.5c1.75 0 3 1 3.5 2.5', 'M12.5 11.5v3.5M10.75 13.25h3.5'],
         ai: ['M6 2l1.25 3.25L10.5 6.5L7.25 7.75L6 11L4.75 7.75L1.5 6.5l3.25-1.25z', 'M12 9l.75 1.75l1.75.75l-1.75.75L12 14l-.75-1.75L9.5 11.5l1.75-.75z'],
@@ -898,6 +951,9 @@
     // choice in this browser wins; without one it starts folded on a phone
     // (under 576 px) and open wider. Pure: `kept` is what the browser holds.
     var THREAD_SOURCE_KEY = 'ws-thread-source';
+    // The least width of the channel between the Workspace's own panel and the
+    // docked Assistant column, in pixels (bindColumn()).
+    var CENTER_LEAST = 400;
 
     function threadSourceFolded(kept, narrow) {
         if ((kept === 'folded') || (kept === 'open')) {
@@ -1642,6 +1698,15 @@
         made.element.setAttribute('aria-live', 'polite');
 
         return { hide: made.hide };
+    }
+
+    // Somebody went out of a private channel: the open tasks they stay
+    // assigned to there, with the list that holds them
+    // (ws_channel_left_tasks()). It stays long enough to be read.
+    function staysOn(stays) {
+        if (stays) {
+            toast(stays.text, 'warning', { href: stays.url, label: stays.label, delay: 20000 });
+        }
     }
 
     function fail(error) {
@@ -4521,6 +4586,45 @@
             .replace(/â/g, 'a').replace(/î/g, 'i').replace(/û/g, 'u');
     }
 
+    // How a name's marked letters are written with two (ö as oe): the pairs
+    // of pg_name_search_rules(), all languages at once.
+    var NAME_PAIRS = { ae: 'äæ', oe: 'öø', ue: 'ü', ss: 'ß', aa: 'å', th: 'þ' };
+
+    // The marked letters of the given pairs written with two.
+    function namePairs(text, pairs) {
+        pairs.forEach(function (pair) {
+            text = text.replace(new RegExp('[' + NAME_PAIRS[pair] + ']', 'g'), pair);
+        });
+
+        return text;
+    }
+
+    function nameLower(text) {
+        return String(text || '').normalize('NFC').replace(/[İIı]/g, 'i').toLowerCase();
+    }
+
+    function namePlain(text) {
+        return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .replace(/ø/g, 'o').replace(/ł/g, 'l').replace(/[đð]/g, 'd').replace(/ħ/g, 'h');
+    }
+
+    // Whether a name holds the word typed, with its marks, without them or
+    // in the two-letter form: "Ozturk" and "Oeztuerk" find "Öztürk". For
+    // names alone; the twin of pg_name_search_matches().
+    function nameHolds(name, word) {
+        var every = Object.keys(NAME_PAIRS);
+        var typed = namePairs(nameLower(word).trim(), ['ss']);
+        var lower = nameLower(name);
+
+        return [typed, namePairs(typed, every)].some(function (form) {
+            var held = every.filter(function (pair) {
+                return form.indexOf(pair) !== -1;
+            });
+
+            return namePlain(namePairs(lower, held)).indexOf(namePlain(form)) !== -1;
+        });
+    }
+
     var emojiIndex = null;
 
     // The emoji with a word starting with every word typed, in the order of
@@ -5500,7 +5604,7 @@
         list.appendChild(el('div', 'pg-text-meta py-3', t('loading')));
 
         function matches(person, needle) {
-            return !needle || (foldText(person.name).indexOf(needle) !== -1) || (foldText(person.username || '').indexOf(needle) !== -1);
+            return !needle || nameHolds(person.name, needle) || nameHolds(person.username, needle);
         }
 
         function pickRow(person, go) {
@@ -5519,7 +5623,7 @@
         }
 
         function drawList() {
-            var needle = foldText(find.value.trim());
+            var needle = find.value.trim();
             var shown = (people || []).filter(function (person) {
                 return matches(person, needle);
             });
@@ -5714,30 +5818,30 @@
         return items;
     }
 
-    // "Ask the assistant" of a record's menu: the Workspace talk opens with
-    // the record's tag in its field (workspace_ref_drag.js) where the
-    // Workspace screen is drawn and the reader may ask an assistant; on
-    // another panel screen the Assistant column does (pgAssistantPanel.ask(),
+    // Does the Assistant column lie over the page rather than beside it? Only
+    // while a panel of the Workspace's own (a discussion, Channel info)
+    // stands open and the docked column would leave the centre under its
+    // least width. left: the screen's left edge, after the main menu; all in
+    // pixels. Pure.
+    function columnOver(width, left, column, panel, least) {
+        return (panel > 0) && ((width - left - column - panel) < least);
+    }
+
+    // "Ask the assistant" of a record's menu: the Assistant column opens
+    // with the record's tag in its field (pgAssistantPanel.ask(),
     // pg_assistant_panel.js), once the drawer the menu stood in has closed;
-    // null where neither is. fields: the entry's place in its menu (group,
-    // rank).
+    // null where no column is drawn. fields: the entry's place in its menu
+    // (group, rank).
     function refAskItem(kind, id, label, iconName, fields) {
         var tag = window.PGWsRefDrag ? window.PGWsRefDrag.pure.token(kind, id) : '';
-        var talkHere = !!(app.center && BOOT.assistants && (BOOT.assistants.rows || []).length);
-        var column = !app.center && window.pgAssistantPanel && window.pgAssistantPanel.ask;
         var item = null;
 
-        if (!tag || (!talkHere && !column)) {
+        if (!tag || !window.pgAssistantPanel) {
             return null;
         }
 
         item = { icon: 'bi-stars', label: t('as_ask'), action: function () {
             var ref = { token: tag, label: String(label || ''), icon: iconName || '' };
-
-            if (talkHere) {
-                app.showAssistant(app.assistantKey || '', ref);
-                return;
-            }
 
             // A Bootstrap 6 drawer keeps the page inert till it has closed.
             Promise.all(Array.prototype.map.call(document.querySelectorAll('dialog.drawer[open]'), function (node) {
@@ -8614,7 +8718,7 @@
         // The width goes through the panel's variable: Bootstrap caps it at
         // the screen less the drawer's two gaps.
         node.style.setProperty('--pg-drawer-width', '34rem');
-        node.innerHTML = '<div class="drawer-header"><h5 class="drawer-title"></h5>'
+        node.innerHTML = '<div class="drawer-header"><h5 class="drawer-title text-break"></h5>'
             + '<button type="button" class="btn-close" data-bs-dismiss="drawer"></button></div>'
             + '<div class="drawer-body"></div><div class="drawer-footer d-none d-flex gap-3 justify-content-end"></div>';
         node.querySelector('.drawer-title').textContent = title || '';
@@ -11964,6 +12068,23 @@
                 wrap.appendChild(el('blockquote', 'small fg-secondary mt-1 mb-0 text-break', part.comment));
             }
 
+            // The extra questions answered with it.
+            if (part.answers && part.answers.length) {
+                var given = el('div', 'pg-gather mt-2 mb-3');
+
+                part.answers.forEach(function (answer) {
+                    var line = el('div', 'pg-gather-line flex-wrap row-gap-0');
+
+                    if (answer.question) {
+                        line.appendChild(el('b', '', answer.question));
+                    }
+
+                    line.appendChild(el('span', '', answer.answer));
+                    given.appendChild(line);
+                });
+                wrap.appendChild(given);
+            }
+
             wrap.appendChild(el('div', 'small fg-secondary mt-3 mb-1', part.label));
 
             var seg = this.outcomeSeg(part, part.outcome, function (value) {
@@ -12634,7 +12755,10 @@
                         mayOwn ? { icon: 'bi-person-check', label: t('make_owner'), action: function () { makeOwner(member); } } : null,
                         '-',
                         mayRemove ? { icon: 'bi-person-dash', label: t('member_remove_menu'), danger: true, action: function () {
-                            api('ws_channel_member_remove', { channel_id: channel.id, user_id: member.id }).then(refresh).catch(fail);
+                            api('ws_channel_member_remove', { channel_id: channel.id, user_id: member.id }).then(function (result) {
+                                staysOn(result.stays_on);
+                                refresh();
+                            }).catch(fail);
                         } } : null
                     ]);
                 });
@@ -13191,6 +13315,9 @@
 
             var request;
 
+            // One press, one request; a refusal gives the button back.
+            save.disabled = true;
+
             if (channel) {
                 data.channel_id = channel.id;
                 request = api('ws_channel_update', data);
@@ -13224,6 +13351,7 @@
                     onDone(channel ? channel.id : result.channel_id);
                 }
             }).catch(function (error) {
+                save.disabled = false;
                 fail(error);
 
                 if (error.field === 'name') {
@@ -13940,6 +14068,7 @@
             root.appendChild(self.center);
             self.bindDrop();
             self.bindFit();
+            self.bindColumn();
 
             // From here the list answers in place: a channel, a discussion,
             // the overview open on this screen.
@@ -13963,10 +14092,19 @@
                 }
             }
 
+            // A talk with an assistant asked for, by its tag (?assistant=ai)
+            // or by its channel's id (an old link): the screen is drawn as it
+            // is without it, the talk opens in the Assistant column.
+            var talk = CFG.assistant_talk || self.talkWith(target);
+
+            if (self.talkWith(target)) {
+                target = 0;
+            }
+
             // Straight into the first pinned channel; without one, or when it
             // is asked for, the overview. A talk of the chat's asked for
             // (?chat=N) takes the channel view's place instead.
-            if (!target && !CFG.chat_talk && !CFG.assistant_talk && query.view !== 'home' && query.view !== 'scheduled') {
+            if (!target && !CFG.chat_talk && query.view !== 'home' && query.view !== 'scheduled') {
                 var pinned = BOOT.channels.filter(function (channel) { return channel.joined && channel.pinned; });
                 target = pinned.length ? pinned[0].id : 0;
             }
@@ -13988,19 +14126,23 @@
                 self.pendingThread = { id: parseInt(query.thread, 10), message: 0, join: query.join === '1' };
             }
 
-            // The top bar's button: the talk with an assistant, opened here.
-            self.bindAssistantButton();
-
             if (CFG.chat_talk && !target) {
                 self.showChat(CFG.chat_talk);
-            } else if (CFG.assistant_talk && !target) {
-                self.showAssistant(CFG.assistant_talk);
             } else if (target) {
                 self.open(target, parseInt(query.message || 0, 10), parseInt(query.era || 0, 10));
             } else if ((query.view === 'scheduled') && (CFG.scheduled || CFG.scheduled_messages)) {
                 self.showScheduled(false, (query.part === 'messages') ? 'messages' : '');
             } else {
                 self.showHome(false);
+            }
+
+            if (talk) {
+                // Taken out of the address: a reload does not open it again.
+                if (window.history && window.history.replaceState) {
+                    window.history.replaceState(null, '', CFG.urls.workspace + (target ? '?channel=' + target : (CFG.talks ? '' : '?view=home')));
+                }
+
+                self.openAssistant(talk);
             }
 
             // What the list in the main menu leaves for from a page without
@@ -14151,7 +14293,7 @@
                     BOOT.notices = count;
                 },
                 current: function () {
-                    return { view: self.view || '', channel: self.channel ? self.channel.id : 0, thread: self.openThreadId(), assistant: self.assistantKey || '' };
+                    return { view: self.view || '', channel: self.channel ? self.channel.id : 0, thread: self.openThreadId() };
                 },
                 manage: manage,
                 nav: {
@@ -14164,8 +14306,6 @@
                 // The list asked for again after Mark all as read.
                 reload: function () { self.reloadChannels(0); },
                 openChannel: function (id) { self.open(id, 0); },
-                // A row of "Assistants": the person's talk with it.
-                openAssistant: function (key) { self.showAssistant(key); },
                 // A row the list adds for a notice of a discussion the
                 // reader is not in (mine false) joins it first.
                 openThread: function (thread) { self.threadGo({ id: thread.id, channel_id: thread.channel_id, mine: thread.mine !== false, can_join: !!thread.can_join }); },
@@ -16515,189 +16655,51 @@
             });
         },
 
-        // The person's talk with an assistant in the conversation's place
-        // (includes/workspace/assistant_talk_side.php): a head with the
-        // assistant's picture and name over the lock and "Only you see
-        // this", and a menu with New conversation; no members, Channel
-        // info, call, pin or discussion. The body is the talk the panel's
-        // Assistant draws (pgAssistantTalk.mount(), pg_assistant_talk.js),
-        // read through the same api.php actions; its lines carry the place
-        // "Workspace". Not the screen's composer, commands or mention list.
-        // ref ({token, label, icon}): a record's tag put in the field once
-        // the talk is drawn ("Ask the assistant" of a row's menu). guide
-        // ({text, examples}): what the talk opens with (New flow's card).
-        showAssistant: function (key, ref, guide) {
-            var self = this;
-            var rows = (BOOT.assistants && BOOT.assistants.rows) || [];
-            var row = null;
+        // The person's talk with an assistant opens in the panel's Assistant
+        // column (pg_assistant_panel.js); what the centre shows stays. Asked
+        // while the page loads, once the column's script has set it up.
+        openAssistant: function (key) {
+            window.setTimeout(function () {
+                var column = window.pgAssistantPanel;
 
-            rows.forEach(function (one) {
-                if (one.key === key) {
-                    row = one;
+                if (column) {
+                    column.open(null, false, key);
                 }
-            });
-
-            if (!row && rows.length) {
-                row = rows[0];
-            }
-
-            self.stop();
-            self.closeThread();
-            self.closeInfo();
-            self.channel = null;
-            self.view = 'assistant';
-            self.assistantKey = row ? row.key : '';
-
-            if (self.assistantTalk) {
-                self.assistantTalk.pause();
-                self.assistantTalk = null;
-            }
-
-            // Opened, an answer waiting is read: the row's dot goes.
-            if (row) {
-                row.unread = false;
-            }
-
-            self.drawSide();
-            screenHeading('channel');
-
-            if (row && window.history && window.history.replaceState) {
-                window.history.replaceState(null, '', CFG.urls.workspace + '?assistant=' + encodeURIComponent(row.key));
-            }
-
-            var center = clear(self.center);
-
-            if (!row || !window.pgAssistantTalk) {
-                center.appendChild(emptyState('inbox', CFG.talk_empty || '', 'ws-talk-none'));
-                return;
-            }
-
-            var card = el('div', 'ws-channel-card ws-assistant-card');
-            var head = el('div', 'ws-head ws-head-channel ws-head-assistant');
-            var title = el('div', 'ws-head-title ws-head-row');
-            var heading = el('h2', 'ws-assistant-heading');
-            var face = el('img', 'ws-assistant-head-face');
-            var names = el('span', 'ws-direct-names');
-            var sub = el('span', 'ws-direct-seen ws-assistant-private');
-            var actions = el('div', 'ws-head-actions');
-            var holder = el('div', 'ws-assistant-talk');
-            var channelId = 0;
-
-            head.appendChild(channelsToggle());
-            face.src = row.avatar || '';
-            face.alt = '';
-            heading.appendChild(face);
-            names.appendChild(el('span', 'ws-head-name', row.name));
-            sub.appendChild(icon('bi-lock'));
-            sub.appendChild(document.createTextNode(t('as_private')));
-            names.appendChild(sub);
-            heading.appendChild(names);
-            title.appendChild(heading);
-            head.appendChild(title);
-
-            // "…": New conversation, once the talk has a line.
-            var wrap = el('div', 'pg-menu-wrap');
-            var toggle = button('pg-icon-button pg-icon-button-sm', '', 'bi-three-dots-vertical', t('more'));
-            var menu = el('ul', 'menu pg-menu-end ws-head-menu');
-            var fresh = button('menu-item pg-link-body-emphasis', t('as_new'), 'bi-plus-circle');
-            var freshItem = el('li');
-
-            toggle.setAttribute('data-bs-toggle', 'menu');
-            toggle.setAttribute('data-bs-placement', 'bottom-end');
-            toggle.disabled = true;
-            fresh.addEventListener('click', function () {
-                if (!channelId) {
-                    return;
-                }
-
-                api('ws_talk_new', { channel_id: channelId }).then(function () {
-                    self.showAssistant(row.key);
-                }).catch(fail);
-            });
-            freshItem.appendChild(fresh);
-            menu.appendChild(freshItem);
-            wrap.appendChild(toggle);
-            wrap.appendChild(menu);
-            actions.appendChild(wrap);
-            head.appendChild(actions);
-            card.appendChild(head);
-            center.appendChild(card);
-
-            // The parts pgAssistantTalk.mount() draws into.
-            var about = el('div', 'pg-assistant-about');
-            var talk = el('div', 'pg-assistant-talk');
-            var foot = el('div', 'pg-assistant-foot');
-
-            about.hidden = true;
-            foot.hidden = true;
-            talk.appendChild(el('p', 'pg-text-meta pg-assistant-loading', t('loading')));
-            holder.appendChild(about);
-            holder.appendChild(talk);
-            holder.appendChild(foot);
-            center.appendChild(holder);
-
-            window.pgAssistantTalk.send({ action: 'assistant_talk_open', assistant: row.key }).done(function (answer) {
-                // Gone meanwhile: another view or talk took the place.
-                if ((self.view !== 'assistant') || (self.assistantKey !== row.key) || !holder.parentNode) {
-                    return;
-                }
-
-                var data = (answer && (answer.status === 'success')) ? answer.data : null;
-
-                if (!data) {
-                    clear(talk).appendChild(el('p', 'pg-text-2', (answer && answer.message) || t('error_generic')));
-                    return;
-                }
-
-                channelId = parseInt(data.channel_id || 0, 10) || 0;
-                toggle.disabled = !channelId;
-                // No screen is behind the question here: no about line.
-                delete data.about;
-                // The writing box's picker opens the other assistant's talk
-                // in place, as its row in the sidebar does.
-                self.assistantTalk = window.pgAssistantTalk.mount(holder, data, {
-                    id: 'ws_assistant',
-                    place: 'workspace',
-                    onPick: function (key) {
-                        self.showAssistant(key);
-                    }
-                });
-
-                if (self.assistantTalk) {
-                    if (guide) {
-                        self.assistantTalk.guide(guide);
-                    }
-
-                    self.assistantTalk.focus();
-                }
-
-                // "Ask the assistant" of a record's menu: its tag in the field.
-                if (ref && window.PGWsRefDrag) {
-                    window.PGWsRefDrag.intoTalk(document.getElementById('ws_assistant_field'), ref);
-                }
-            }).fail(function () {
-                clear(talk).appendChild(el('p', 'pg-text-2', t('error_generic')));
-            });
+            }, 0);
         },
 
-        // The top bar's "Ask the assistant" on this screen is a link to the
-        // talk (pg_assistant_panel_workspace_button()): answered in place.
-        bindAssistantButton: function () {
+        // Keeps body.pg-assistant-over, which lays the docked Assistant
+        // column over the page (backend.src.css), as columnOver() says. The
+        // answer does not depend on where the column stands now, so laying
+        // it over and docking it never take turns.
+        bindColumn: function () {
             var self = this;
-            var link = document.querySelector('a[data-pg-assistant-workspace]');
+            var column = document.getElementById('assistant_panel');
 
-            if (!link || !BOOT.assistants || !(BOOT.assistants.rows || []).length) {
+            if (!column || !window.ResizeObserver) {
                 return;
             }
 
-            link.addEventListener('click', function (event) {
-                if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
-                    return;
-                }
+            function fitColumn() {
+                var open = self.root.classList.contains('ws-thread-open') || self.root.classList.contains('ws-info-open');
+                var panel = open ? self.root.querySelector(self.root.classList.contains('ws-info-open') ? '.ws-info-panel' : '.ws-thread-panel') : null;
 
-                event.preventDefault();
-                self.showAssistant(self.assistantKey || BOOT.assistants.rows[0].key);
-            });
+                document.body.classList.toggle('pg-assistant-over', columnOver(document.documentElement.clientWidth, self.root.getBoundingClientRect().left,
+                    column.offsetWidth, panel ? panel.offsetWidth : 0, CENTER_LEAST));
+            }
+
+            // The centre changes its width with the window, the menu, a panel
+            // and the column alike.
+            (new window.ResizeObserver(fitColumn)).observe(self.center);
+        },
+
+        // The assistant whose talk has this channel id, '' for a channel.
+        talkWith: function (channelId) {
+            var row = ((BOOT.assistants && BOOT.assistants.rows) || []).filter(function (one) {
+                return !!channelId && (one.channel === channelId);
+            })[0];
+
+            return row ? row.key : '';
         },
 
         showHome: function (asked) {
@@ -17223,7 +17225,7 @@
 
                 // The time box is the start alone; under a timed title the
                 // span says it in full, so only "all day" is read from the box.
-                var when = el('span', 'ws-today-event-time' + (item.all_day ? ' is-all-day' : ''), item.all_day ? t('home_all_day') : window.PGWsDates.clock(item.time));
+                var when = el('span', 'ws-today-event-time' + (item.all_day ? ' is-all-day' : ''), item.all_day ? t('home_all_day') : window.PGWsDates.clock(item.time, item.time_zone));
 
                 if (!item.all_day) {
                     when.setAttribute('aria-hidden', 'true');
@@ -17242,7 +17244,7 @@
                 title.title = item.title;
                 main.appendChild(title);
 
-                var note = [item.all_day ? '' : window.PGWsDates.clock(item.time) + '–' + window.PGWsDates.clock(item.until), item.layer].filter(Boolean).join(' · ');
+                var note = [item.all_day ? '' : window.PGWsDates.clock(item.time, item.time_zone) + '–' + window.PGWsDates.clock(item.until, item.until_zone), item.layer].filter(Boolean).join(' · ');
 
                 if (note) {
                     main.appendChild(el('span', 'pg-dash-item-note', note));
@@ -17531,7 +17533,7 @@
             var center = clear(this.center);
             var empty = el('div', 'ws-empty m-auto');
             empty.appendChild(icon('bi-chat-square-text'));
-            empty.appendChild(document.createTextNode(t('pick_channel')));
+            empty.appendChild(el('div', '', t('pick_channel')));
 
             // Where the menu's list is out of sight, the way to it.
             var toggle = channelsToggle();
@@ -17545,6 +17547,13 @@
 
         open: function (channelId, messageId, eraId) {
             var self = this;
+
+            // A talk with an assistant is no channel to draw: the channel on
+            // the screen stays as it is.
+            if (self.talkWith(channelId)) {
+                self.openAssistant(self.talkWith(channelId));
+                return;
+            }
 
             self.stop();
 
@@ -17586,6 +17595,19 @@
                 if (data.thread_of) {
                     self.pendingThread = { id: data.thread_of.thread_id, message: data.thread_of.message_id };
                     self.open(data.thread_of.channel_id, 0);
+                    return;
+                }
+
+                // A talk the list does not hold yet (begun since the page
+                // was loaded): the column too, the screen as it was.
+                if (data.channel.assistant_talk) {
+                    self.openAssistant(data.channel.assistant_talk);
+
+                    if (self.channel) {
+                        self.schedule();
+                    } else if (!self.view) {
+                        self.showHome(false);
+                    }
                     return;
                 }
 
@@ -18163,11 +18185,11 @@
 
         // "Mark as unread" is offered on any message but a system line, to
         // a person in the channel (a reader who has not joined keeps no
-        // mark), never in an earlier version or a talk with an assistant.
+        // mark), never in an earlier version.
         unreadOffered: function (message) {
             var self = this;
 
-            return !!(self.channel && self.channel.joined && !self.channel.assistant_talk && !self.era
+            return !!(self.channel && self.channel.joined && !self.era
                 && !message.past && !message.deleted && (message.kind !== 'system') && (message.sender_kind !== 'system'));
         },
 
@@ -18206,13 +18228,6 @@
         drawCenter: function () {
             var self = this;
             var channel = self.channel;
-
-            // A talk with an assistant is drawn as the Workspace shows it,
-            // whatever address led to it.
-            if (channel.assistant_talk) {
-                self.showAssistant(channel.assistant_talk);
-                return;
-            }
 
             // A direct message has a head of its own and messages only.
             if (channel.direct) {
@@ -18720,7 +18735,9 @@
         channelMenu: function () {
             var self = this;
             var channel = self.channel;
-            var wrap = el('div', 'pg-menu-wrap');
+            // Found again by .ws-head-more: the share mark before it is a
+            // .pg-menu-wrap too (sharingButton()).
+            var wrap = el('div', 'pg-menu-wrap ws-head-more');
             var toggle = button('pg-icon-button pg-icon-button-sm', '', 'bi-three-dots-vertical', t('more'));
             toggle.setAttribute('data-bs-toggle', 'menu');
             toggle.setAttribute('data-bs-placement', 'bottom-end');
@@ -18813,7 +18830,7 @@
 
                         // The menu marks the new choice next time it opens.
                         var actions = self.center ? self.center.querySelector('.ws-head-channel .ws-head-actions') : null;
-                        var wrapNow = actions ? actions.querySelector(':scope > .pg-menu-wrap') : null;
+                        var wrapNow = actions ? actions.querySelector(':scope > .ws-head-more') : null;
 
                         if (wrapNow) {
                             actions.replaceChild(self.channelMenu(), wrapNow);
@@ -18990,7 +19007,12 @@
                 item(t('leave_channel'), 'bi-box-arrow-right', function () {
                     ask(channel.kind === 'private' ? t('leave_private_confirm') : t('leave_confirm'), t('leave_channel'), true).then(function (yes) {
                         if (yes) {
-                            api('ws_channel_leave', { channel_id: channel.id }).then(function () { self.reloadChannels(0); self.drawEmptyCenter(); }).catch(fail);
+                            api('ws_channel_leave', { channel_id: channel.id }).then(function (result) {
+                                self.channel = null;
+                                self.reloadChannels(0);
+                                self.drawEmptyCenter();
+                                staysOn(result.stays_on);
+                            }).catch(fail);
                         }
                     });
                 });
@@ -19852,7 +19874,7 @@
                 actions.insertBefore(sharingNew, faces || actions.firstChild);
             }
 
-            var menu = actions.querySelector(':scope > .pg-menu-wrap');
+            var menu = actions.querySelector(':scope > .ws-head-more');
 
             if (menu) {
                 actions.replaceChild(self.channelMenu(), menu);
@@ -19885,13 +19907,6 @@
                 pane.appendChild(older);
             }
 
-            if (!self.messages.length) {
-                var empty = el('div', 'ws-empty');
-                empty.appendChild(icon('bi-chat-dots'));
-                empty.appendChild(document.createTextNode((self.channel && self.channel.direct) ? t('dm_start', self.channel.direct.person.name) : t('no_messages')));
-                pane.appendChild(empty);
-            }
-
             var previous = null;
             var fresh = self.era ? null : newLineAt(self.messages, self.readMark, self.readMarkUpto, !self.hasMore, self.readNew);
 
@@ -19905,18 +19920,16 @@
                     return;
                 }
 
-                // The "New" line goes over the first new message, under its
-                // day; that message starts a run of its own.
-                if (fresh && (message.id === fresh.id)) {
-                    self.appendMessage(message, null, pane);
-                    pane.insertBefore(el('div', 'ws-new-line', (fresh.count === 1) ? t('new_line_one') : t('new_line', fresh.count)), pane.lastChild);
-                } else {
-                    self.appendMessage(message, previous, pane);
-                }
+                // The "New" line goes over the first new message.
+                var line = (fresh && (message.id === fresh.id))
+                    ? el('div', 'ws-new-line', (fresh.count === 1) ? t('new_line_one') : t('new_line', fresh.count))
+                    : null;
 
+                self.appendMessage(message, previous, pane, line);
                 previous = message;
             });
 
+            self.drawEmptyLine();
             self.foldAppLines();
             self.drawAppAnswers();
 
@@ -19928,6 +19941,53 @@
             }
 
             self.drawJump();
+        },
+
+        // Whether nobody has written in the conversation yet: no message is
+        // on the screen and none waits beyond it. In a discussion the
+        // system's own lines (who joined) are not writing.
+        nothingWritten: function () {
+            var self = this;
+
+            return !self.hasMore && !self.hasNewer && !self.messages.some(function (message) {
+                return (!message.deleted || message.trace) && !self.drawnInHead(message)
+                    && (!self.isThread || (message.kind !== 'system'));
+            });
+        },
+
+        // The line of a conversation nobody has written in, under whatever
+        // system lines it has. The one place that draws it and takes it
+        // away: called after a message is added to the pane or taken off it.
+        drawEmptyLine: function () {
+            var self = this;
+
+            // Another tab's list is in the pane: a message can be deleted
+            // from it, and the conversation is drawn anew when it is opened.
+            if (self.tab !== 'messages') {
+                return;
+            }
+
+            var line = self.pane.querySelector('[data-ws-nothing-written]');
+
+            if (line) {
+                line.remove();
+            }
+
+            if (!self.nothingWritten()) {
+                return;
+            }
+
+            line = el('div', self.isThread ? 'ws-empty small' : 'ws-empty');
+            line.setAttribute('data-ws-nothing-written', '');
+
+            if (self.isThread) {
+                line.textContent = t('th_empty');
+            } else {
+                line.appendChild(icon('bi-chat-dots'));
+                line.appendChild(document.createTextNode((self.channel && self.channel.direct) ? t('dm_start', self.channel.direct.person.name) : t('no_messages')));
+            }
+
+            self.pane.insertBefore(line, self.pane.querySelector('.ws-ephemeral'));
         },
 
         // ── Application lines (a run of an application's one-line messages) ──
@@ -20115,6 +20175,8 @@
                 before.remove();
             }
 
+            this.drawEmptyLine();
+
             for (i = 0; i < this.messages.length; i++) {
                 if (this.messages[i].id === messageId) {
                     index = i;
@@ -20177,13 +20239,21 @@
             return window.PGWsDates.words(timestamp, shape, CFG.timezone, CFG.locale);
         },
 
-        appendMessage: function (message, previous, pane) {
+        // Adds a message under the last one, after its day where a new day
+        // begins. line (or nothing) is a row that stands right over the
+        // message, under the day; the message then starts a run of its own.
+        appendMessage: function (message, previous, pane, line) {
             var self = this;
 
             pane = pane || self.pane;
 
             if (!previous || self.dayKey(previous) !== self.dayKey(message)) {
                 pane.appendChild(el('div', 'ws-day', self.dayLineText(message.timestamp)));
+                previous = null;
+            }
+
+            if (line) {
+                pane.appendChild(line);
                 previous = null;
             }
 
@@ -23832,7 +23902,12 @@
                 }
 
                 if (change.hidden) {
-                    card.appendChild(el('div', 'ws-draft-meta', t('change_hidden', change.count)));
+                    // A change of many counts its records, said above already
+                    // but for one decided row by row. A deletion has no
+                    // fields to count.
+                    if (change.bulk ? change.bulk.work : change.count) {
+                        card.appendChild(el('div', 'ws-draft-meta', change.bulk ? t('bulk_records', change.bulk.total) : t('change_hidden', change.count)));
+                    }
                 } else {
                     var list = el('dl', 'ws-change-fields');
 
@@ -24963,6 +25038,17 @@
                 text.appendChild(list);
             }
 
+            // An anonymous poll's words stand alone, nobody's name with them.
+            if (option.other && option.words && option.words.length) {
+                var alone = el('span', 'ws-poll-words');
+
+                option.words.forEach(function (line) {
+                    alone.appendChild(el('span', 'ws-poll-word ws-poll-word-alone', line));
+                });
+
+                text.appendChild(alone);
+            }
+
             return text;
         },
 
@@ -25185,23 +25271,22 @@
                 // The voter's own words, asked under the "Other" row.
                 if (option.other && poll.can_vote) {
                     otherBox = el('div', 'ws-poll-other' + (option.mine ? '' : ' d-none'));
-                    otherInput = el('input', 'pg-input pg-input-sm');
-                    otherInput.maxLength = 255;
-                    otherInput.value = option.my_text || '';
-                    otherInput.placeholder = t('poll_other_placeholder');
-                    otherInput.setAttribute('aria-label', t('poll_other_placeholder'));
-                    otherInput.addEventListener('keydown', function (event) {
-                        if ((event.key === 'Enter') && !event.isComposing) {
-                            event.preventDefault();
-                            send();
-                        }
-                    });
+                    otherInput = wordsField(option.my_text || '', t('poll_other_placeholder'), send);
 
                     var post = button('pg-button pg-button-fill pg-button-sm', t('send'));
 
                     post.addEventListener('click', send);
                     otherBox.appendChild(otherInput);
                     otherBox.appendChild(post);
+
+                    if (poll.anonymous) {
+                        var shown = el('div', 'form-text ws-poll-other-shown', t('poll_other_shown'));
+
+                        shown.id = nextId('ws-poll-shown-');
+                        otherInput.setAttribute('aria-describedby', shown.id);
+                        otherBox.appendChild(shown);
+                    }
+
                     list.appendChild(otherBox);
                 }
             });
@@ -25416,7 +25501,7 @@
             }
 
             function busy(on) {
-                Array.prototype.forEach.call(card.querySelectorAll('input, button.ws-poll-send-button'), function (field) {
+                Array.prototype.forEach.call(card.querySelectorAll('input, textarea, button.ws-poll-send-button'), function (field) {
                     field.disabled = on;
                 });
             }
@@ -25480,22 +25565,13 @@
                 var send = button('pg-button pg-button-fill pg-button-sm ws-poll-send-button', t('send'));
 
                 if (otherOption) {
-                    otherInput = el('input', 'pg-input pg-input-sm');
-                    otherInput.maxLength = 255;
-                    otherInput.placeholder = t('poll_other_placeholder');
-                    otherInput.setAttribute('aria-label', otherOption.label);
+                    otherInput = wordsField('', otherOption.label, function () { send.click(); });
                     otherInput.addEventListener('input', function () {
                         error.classList.add('d-none');
 
                         // One answer: the words take the place of a ticked option.
                         if (!poll.multiple && otherInput.value.trim()) {
                             Array.prototype.forEach.call(list.querySelectorAll('input:checked'), function (field) { field.checked = false; });
-                        }
-                    });
-                    otherInput.addEventListener('keydown', function (event) {
-                        if ((event.key === 'Enter') && !event.isComposing) {
-                            event.preventDefault();
-                            send.click();
                         }
                     });
                     sendRow.appendChild(otherInput);
@@ -26539,12 +26615,8 @@
                 var send = button('pg-button pg-button-fill pg-button-sm', t('send'));
 
                 if (other) {
-                    field = el('input', 'pg-input pg-input-sm');
-                    field.maxLength = 255;
-                    field.value = draft.words;
-                    field.placeholder = t('poll_other_placeholder');
+                    field = wordsField(draft.words, t('poll_other_placeholder'), function () { send.click(); });
                     field.disabled = busy;
-                    field.setAttribute('aria-label', t('poll_other_placeholder'));
                     field.setAttribute('data-ws-qs', 'words');
                     field.addEventListener('input', function () {
                         draft.words = field.value;
@@ -26556,6 +26628,8 @@
                         }
 
                         keep();
+                        // A field that grew takes its lines from the rows.
+                        self.fadeQuestions();
                     });
                     field.addEventListener('compositionstart', function () { self.stack.composing = true; });
                     field.addEventListener('compositionend', function () {
@@ -26564,12 +26638,6 @@
                         if (self.stack.waits) {
                             self.stack.waits = false;
                             window.setTimeout(function () { self.drawQuestions(); }, 0);
-                        }
-                    });
-                    field.addEventListener('keydown', function (event) {
-                        if ((event.key === 'Enter') && !event.isComposing && !event.repeat) {
-                            event.preventDefault();
-                            send.click();
                         }
                     });
                     line.appendChild(field);
@@ -26779,7 +26847,7 @@
             go.appendChild(mark);
             go.appendChild(el('span', 'ws-answered-who', t('qs_answered', line.by.name)));
             go.appendChild(el('span', 'ws-answered-question', line.question.replace(/\s+/g, ' ')));
-            go.appendChild(el('span', 'ws-answered-answer', words.join(', ')));
+            go.appendChild(el('span', 'ws-answered-answer', words.join(', ').replace(/\s+/g, ' ')));
             go.title = t('qs_go') + ' · ' + message.time;
             go.addEventListener('click', function () { self.jumpTo(line.message_id, true); });
             row.appendChild(go);
@@ -26855,7 +26923,8 @@
                 return parseInt(input.value, 10);
             });
 
-            api('ws_poll_vote', { poll_id: message.poll.id, option_ids: ids, other_text: words || '' }).then(function (data) {
+            // other_shown: the field stood over the sentence that says so.
+            api('ws_poll_vote', { poll_id: message.poll.id, option_ids: ids, other_text: words || '', other_shown: message.poll.anonymous ? 1 : 0 }).then(function (data) {
                 self.replaceMessage(data.message);
             }).catch(function (error) {
                 fail(error);
@@ -27807,7 +27876,9 @@
                 items.push({ icon: 'bi-box-arrow-right', label: t('leave_channel'), danger: true, action: function () {
                     ask(channel.kind === 'private' ? t('leave_private_confirm') : t('leave_confirm'), t('leave_channel'), true).then(function (yes) {
                         if (yes) {
-                            api('ws_channel_leave', { channel_id: channel.id }).then(function () {
+                            api('ws_channel_leave', { channel_id: channel.id }).then(function (result) {
+                                staysOn(result.stays_on);
+
                                 if (self.channel && self.channel.id === channel.id) {
                                     self.channel = null;
                                     self.drawEmptyCenter();
@@ -30094,8 +30165,10 @@
                 // without the channel and an empty centre.
                 if (result.command && result.command.type === 'left') {
                     self.clearInput();
+                    self.channel = null;
                     self.reloadChannels(0);
                     self.drawEmptyCenter();
+                    staysOn(result.command.stays_on);
                     return;
                 }
 
@@ -32164,6 +32237,16 @@
                     }
                 };
 
+                // The model assistants a person can talk with, asked in a
+                // note by the tag of their application.
+                var noteModels = function () {
+                    (BOOT.models || []).forEach(function (model) {
+                        if (!needle || foldText(model.handle.slice(1)).indexOf(needle) === 0 || foldText(model.name).indexOf(needle) !== -1) {
+                            items.push({ label: model.name, meta: model.handle, avatar: model.avatar, icon: 'bi-cpu', token: model.token, shown: model.handle });
+                        }
+                    });
+                };
+
                 // Other services' MCP servers, by their alias: written as
                 // text, and Pinegrap AI answers with the server's tools, or
                 // the server's own agent answers. Drawn with the avatar it
@@ -32176,9 +32259,10 @@
                     });
                 };
 
-                // In a note @ asks Claude; people are tagged with #.
+                // In a note @ asks an assistant; people are tagged with #.
                 if (self.notesMode) {
                     noteAssistants();
+                    noteModels();
                     self.drawPicker(items);
                     return;
                 }
@@ -32234,7 +32318,7 @@
                 }
 
                 BOOT.people.forEach(function (member) {
-                    if (!needle || foldText(member.name).indexOf(needle) !== -1 || foldText(member.username).indexOf(needle) !== -1) {
+                    if (!needle || nameHolds(member.name, query) || nameHolds(member.username, query)) {
                         items.push({ label: member.name, meta: member.title, avatar: member.avatar, face: member, person: member, token: '<@user:' + member.id + '>', shown: shownLabel('@', member.name) });
                     }
                 });
@@ -32274,10 +32358,10 @@
             var people = [];
 
             if (self.notesMode && (type === 'all')) {
-                var wanted = foldText(search.trim());
+                var wanted = search.trim();
 
                 BOOT.people.forEach(function (member) {
-                    if ((people.length < 5) && (!wanted || foldText(member.name).indexOf(wanted) !== -1 || foldText(member.username).indexOf(wanted) !== -1)) {
+                    if ((people.length < 5) && (!wanted || nameHolds(member.name, wanted) || nameHolds(member.username, wanted))) {
                         people.push({ label: member.name, meta: t('notes_person'), avatar: member.avatar, face: member, token: '<@user:' + member.id + '>', shown: shownLabel('@', member.name) });
                     }
                 });
@@ -33949,13 +34033,16 @@
                     row.appendChild(head);
                     row.appendChild(el('small', '', self.plain(message.html)));
                     row.addEventListener('click', function () {
-                        hideOffcanvas(node);
-
+                        // The drawer keeps the page inert till it has closed.
                         if (message.assistant) {
-                            self.showAssistant(message.assistant);
-                        } else {
-                            self.open(message.channel_id, message.id);
+                            hideOffcanvas(node, function () {
+                                self.openAssistant(message.assistant);
+                            });
+                            return;
                         }
+
+                        hideOffcanvas(node);
+                        self.open(message.channel_id, message.id);
                     });
                     body.appendChild(row);
                 }
@@ -34160,12 +34247,6 @@
                 var arrived = 0;
 
                 if (self.tab === 'messages' && data.messages.length) {
-                    var empty = self.pane.querySelector('.ws-empty');
-
-                    if (empty) {
-                        empty.remove();
-                    }
-
                     var heads = {};
                     var heard = [];
 
@@ -34220,6 +34301,8 @@
                     Object.keys(heads).forEach(function (id) {
                         self.redrawMessage(parseInt(id, 10));
                     });
+
+                    self.drawEmptyLine();
 
                     // A line that arrives joins its run on the screen.
                     if (grew) {
@@ -35009,10 +35092,6 @@
             self.watchEnd(pane);
 
             self.drawMessages();
-
-            if (!self.messages.filter(function (message) { return message.kind !== 'system'; }).length) {
-                pane.appendChild(el('div', 'ws-empty small', t('th_empty')));
-            }
 
             if (channel.can_post) {
                 center.appendChild(self.composer());
@@ -36631,6 +36710,34 @@
             load();
         });
 
+        // Whose tasks: anybody's, one of the team's, or those of somebody
+        // who left while an open task still names them. A person is looked
+        // for in every task the reader sees, so a pick opens "Everyone".
+        // ?person= (a count on Edit User) sets it; one not offered is
+        // nobody the reader knows, and is left.
+        var people = BOOT.people.map(function (member) { return [member.id, member.name]; }).concat((CFG.people_left || []).map(function (member) {
+            return [member.id, member.name + ' (' + t('person_left') + ')'];
+        }));
+        var whose = formParts.select([[0, t('everyone')]].concat(people), 0, true);
+
+        state.person = 0;
+
+        function setPerson(id) {
+            state.person = people.some(function (option) { return option[0] === id; }) ? id : 0;
+            whose.value = String(state.person);
+
+            if (state.person && BOOT.me.rights.board) {
+                state.department_id = 0;
+                dept.value = '0';
+                setScope('all');
+            }
+        }
+
+        whose.addEventListener('change', function () {
+            setPerson(parseInt(whose.value, 10) || 0);
+            load();
+        });
+
         // At a glance: the urgent and high ones due within a week, overdue
         // included.
         var soon = formParts.switchRow(t('urgent_soon'), false);
@@ -36716,6 +36823,7 @@
         var filter = barFilter({
             fields: [
                 { label: t('task_status_filter'), control: status, tag: function () { return (state.status !== 'open') ? chosen(status) : ''; }, clear: function () { state.status = 'open'; status.value = 'open'; } },
+                { label: t('person'), control: whose, tag: function () { return state.person ? chosen(whose) : ''; }, clear: function () { setPerson(0); } },
                 { label: t('department'), control: dept, tag: function () { return state.department_id ? t('department') + ': ' + chosen(dept) : ''; }, clear: function () { state.department_id = 0; dept.value = '0'; } },
                 { label: t('priority'), control: priority, tag: function () { return (state.priority && !(state.soon && state.priority === 'hot')) ? t('priority') + ': ' + chosen(priority) : ''; }, clear: function () { state.priority = ''; priority.value = ''; } },
                 madeByField,
@@ -37216,6 +37324,8 @@
 
         var query = params();
 
+        setPerson(parseInt(query.person || 0, 10) || 0);
+
         // Linked from the overview: the pressing ones straight away.
         if (query.urgent) {
             setSoon(true);
@@ -37567,7 +37677,7 @@
                     var box = asCell(el('div', 'ws-board-cell' + (day.weekend ? ' ws-weekend' : '') + (away ? ' ws-cell-away' : '')), 'cell');
 
                     cell.events.forEach(function (event) {
-                        var item = button('ws-board-item ' + ((event.kind === 'leave' || event.kind === 'holiday') ? 'ws-item-leave' : 'ws-item-event'), (event.time ? window.PGWsDates.clock(event.time) + ' ' : '') + event.title);
+                        var item = button('ws-board-item ' + ((event.kind === 'leave' || event.kind === 'holiday') ? 'ws-item-leave' : 'ws-item-event'), (event.time ? window.PGWsDates.clock(event.time, event.time_zone) + ' ' : '') + event.title);
                         item.title = event.title;
 
                         if (event.meeting_url) {
@@ -38136,7 +38246,7 @@
         // An event's hour on a day; none on the later days of one that began
         // before, where event.time is only the day's midnight.
         function eventTime(event) {
-            return event.continues ? '' : window.PGWsDates.clock(event.time);
+            return event.continues ? '' : window.PGWsDates.clock(event.time, event.time_zone);
         }
 
         // The days an event covers, '' for one day.
@@ -41784,13 +41894,14 @@
 
         // ── Claude in the note ──
 
-        // The tags that ask an assistant in a note: Claude's and Pinegrap
-        // AI's, whichever are connected.
+        // The tags that ask an assistant in a note: Claude's, Pinegrap AI's
+        // and the model assistants', whichever are connected.
         function assistantTokens() {
-            return [BOOT.claude && BOOT.claude.token, BOOT.ai && BOOT.ai.token].filter(function (token) { return !!token; });
+            return [BOOT.claude && BOOT.claude.token, BOOT.ai && BOOT.ai.token].concat((BOOT.models || []).map(function (model) { return model.token; })).filter(function (token) { return !!token; });
         }
 
-        // Pinegrap AI answers only while a screen carries its work on.
+        // Pinegrap AI and a model assistant answer only while a screen
+        // carries their work on.
         function kickAiFromNote() {
             if (aiKicking || (Date.now() - aiKickAt) < 4000) {
                 return;
@@ -41845,7 +41956,7 @@
 
             claudeWaiting = waiting.length > 0;
 
-            var aiWaiting = waiting.filter(function (request) { return request.agent === 'ai'; });
+            var aiWaiting = waiting.filter(function (request) { return (request.agent === 'ai') || (String(request.agent).indexOf('model:') === 0); });
 
             if (aiWaiting.length) {
                 kickAiFromNote();
@@ -41854,11 +41965,14 @@
             if (line) {
                 line.classList.toggle('d-none', !claudeWaiting);
 
-                // Only Pinegrap AI on it: its own words on the line.
+                // Pinegrap AI or a model assistant alone on it: named on the
+                // line.
                 var words = line.querySelector('.ws-nb-claude-words');
 
                 if (words) {
-                    words.textContent = (aiWaiting.length && aiWaiting.length === waiting.length) ? t('notes_ai_waiting') : t('notes_claude_waiting');
+                    words.textContent = (aiWaiting.length && aiWaiting.length === waiting.length)
+                        ? (aiWaiting[0].name ? t('notes_model_waiting', aiWaiting[0].name) : t('notes_ai_waiting'))
+                        : t('notes_claude_waiting');
                 }
             }
 
@@ -42282,6 +42396,8 @@
             // Each { file, folder }, kept between the steps: a cancelled or
             // refused upload goes back to the same list.
             var picked = [];
+            // The character set picked for them, '' for none; kept as they are.
+            var charset = '';
             // The step on screen: pick, send, read, preview or run.
             var phase = 'pick';
             var uploadXhr = null;
@@ -42701,6 +42817,19 @@
                 });
 
                 body.appendChild(drop);
+
+                if (limits.set_field) {
+                    var setBox = el('div');
+
+                    // Markup of the server's own, the select of every import form.
+                    setBox.innerHTML = limits.set_field;
+
+                    var setSelect = setBox.querySelector('select');
+
+                    setSelect.value = charset;
+                    setSelect.addEventListener('change', function () { charset = setSelect.value; });
+                    body.appendChild(setBox);
+                }
 
                 if (picked.length) {
                     var head = el('div', 'd-flex align-items-baseline gap-3 mt-5 mb-1');
@@ -43324,6 +43453,7 @@
 
                 form.append('step', 'upload');
                 form.append('token', CFG.token);
+                form.append('encoding', charset);
                 result.files.forEach(function (file) { form.append('files[]', file, file.name); });
 
                 var view = drawSending();
@@ -43446,6 +43576,15 @@
                 if (data.more) {
                     body.appendChild(el('div', 'alert theme-warning small py-3', t('notes_import_more', data.more, rows.length)));
                 }
+
+                // The set files that are not UTF-8 were read in.
+                (data.read_as || []).forEach(function (sentence) {
+                    var said = el('p', 'small fg-secondary mb-3');
+
+                    said.appendChild(icon('bi-fonts', 'me-1'));
+                    said.appendChild(document.createTextNode(sentence));
+                    body.appendChild(said);
+                });
 
                 // Notion or OneNote pages that could not be fetched.
                 (data.warnings || []).forEach(function (warning) {
@@ -45079,12 +45218,13 @@
         open.layer.appendChild(open.body);
 
         // Escape is the editor's first: a box selected lets go, a field or
-        // a dialog keeps it; then it closes the layer.
+        // a dialog keeps it, and the Assistant column has its own; then it
+        // closes the layer.
         open.layer.addEventListener('keydown', function (event) {
             var target = event.target;
 
             if ((event.key !== 'Escape') || event.defaultPrevented || askUp || document.querySelector('dialog[open]')
-                || (target && target.closest && target.closest('input, textarea, select, [contenteditable="true"], [role="menu"], [role="listbox"]'))) {
+                || (target && target.closest && target.closest('input, textarea, select, [contenteditable="true"], [role="menu"], [role="listbox"], #assistant_panel'))) {
                 return;
             }
 
@@ -45104,6 +45244,13 @@
         document.body.appendChild(open.layer);
         document.documentElement.classList.add('ws-flow-layer-on');
         flowLayerOpen = open;
+
+        // The Assistant column stands in the layer while it is open, as in
+        // a modal window: the page beneath is inert.
+        if (window.pgAssistantPanel) {
+            window.pgAssistantPanel.place();
+        }
+
         close.focus({ preventScroll: true });
 
         Promise.all([flowScripts(), flowEditorConfig()]).then(function (done) {
@@ -45140,15 +45287,6 @@
                     if (!flowId) {
                         open.link.href = flowScreenAddress(flow.id);
                     }
-                },
-                // New flow's card asks for the assistant: the talk stands on
-                // the screen beneath, so the layer closes first.
-                onAssistant: function (guide) {
-                    flowLayerClose().then(function (gone) {
-                        if (gone) {
-                            app.showAssistant(app.assistantKey || '', null, guide);
-                        }
-                    });
                 },
                 onClose: function () {
                     flowLayerEnd(open);
@@ -45208,6 +45346,12 @@
             node.inert = false;
         });
         document.documentElement.classList.remove('ws-flow-layer-on');
+
+        // Out of the layer before it is taken away.
+        open.layer.classList.add('hiding');
+        if (window.pgAssistantPanel) {
+            window.pgAssistantPanel.place();
+        }
 
         if (open.layer.parentNode) {
             open.layer.parentNode.removeChild(open.layer);
@@ -45402,7 +45546,19 @@
 
         // The channels, groups, discussions and inbox count came with the
         // page when the menu's list printed them: not read twice.
-        api('ws_bootstrap', inline ? { lean: 1 } : {}).then(function (data) {
+        // On a record's screen a start-up without an answer is told in the
+        // drawer, and asked again from its "Try again" (workspace_record.js).
+        function boot() {
+            return api('ws_bootstrap', inline ? { lean: 1 } : {}).catch(function (error) {
+                if ((CFG.mode !== 'record') || !window.PGWsRecordFailed) {
+                    throw error;
+                }
+
+                return window.PGWsRecordFailed(error.lost ? '' : error.message).then(boot);
+            });
+        }
+
+        boot().then(function (data) {
             BOOT = data;
 
             if (inline) {
@@ -45481,7 +45637,7 @@
             });
 
             // On a record's screen this script is fetched by the click on its
-            // Workspace button (ws_record_loader(), screen.php): from here on
+            // Workspace button (workspace_record.js): from here on
             // the listener above answers, and the click that brought the
             // script in is answered now.
             window.PGWsRecordReady = true;

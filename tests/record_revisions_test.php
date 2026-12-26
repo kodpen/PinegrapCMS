@@ -175,9 +175,9 @@ function test_record_revisions_writers()
 function test_record_revisions_new_record_forgets_reused_id()
 {
 	$paths = array(
-		'import_submitted_forms.php'            => '$submitted_form_id = mysqli_insert_id(db::$con);',
+		'import_submitted_forms.php'            => 'return mysqli_insert_id(db::$con);',
 		'custom_form.php'                       => '$form_id = mysqli_insert_id(db::$con);',
-		'includes/fn/submitted_form_writes.php' => '$form_id = (int) mysqli_insert_id(db::$con);',
+		'includes/fn/submitted_form_writes.php' => '$form_id = $begun ? (int) $begun[\'id\'] : (int) mysqli_insert_id(db::$con);',
 		'includes/fn/collection_rows.php'       => '$id = (int)mysqli_insert_id(db::$con);',
 		'includes/fn/order_completion.php'      => '$submitted_form_id = mysqli_insert_id(db::$con);',
 		'includes/import/write_record.php'      => '$form_id = $saved ? (int) mysqli_insert_id(db::$con) : 0;',
@@ -193,6 +193,16 @@ function test_record_revisions_new_record_forgets_reused_id()
 		pg_assert_same($count, substr_count($source, $insert_id), $file . ' reads the new record id after each INSERT');
 		$at = -1;
 		while (($at = strpos($source, $insert_id, $at + 1)) !== false) {
+			// The import gives its insert to pg_list_run_form(), which drops
+			// them before it notes the id: also after a cut in between.
+			if ($file === 'import_submitted_forms.php') {
+				$form = pg_test_function_source('pg_list_run_form');
+				$forget = strpos($form, 'pg_record_revisions_forget($form_id);');
+				pg_assert_contains('pg_list_run_form($run, function ($reference_code)', substr($source, 0, $at));
+				pg_assert_true(($forget > strpos($form, '$add($code)')) && ($forget < strpos($form, "array('=', 'forms', \$form_id, 1)")), $file . ' drops the reused id\'s revisions');
+				continue;
+			}
+
 			$next = substr($source, $at + strlen($insert_id), 200);
 			pg_assert_true(strpos($next, 'pg_record_revisions_forget(') !== false, $file . ' drops the reused id\'s revisions');
 		}

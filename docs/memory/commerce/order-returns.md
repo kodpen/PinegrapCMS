@@ -10,12 +10,12 @@ description: Customer return model (includes/fn/returns.php; order_returns, orde
 - Built with PR #650; scope and rules: order-returns-scope.md. Customer: order-returns-customer.md; panel (PR #808): order-returns-panel.md; refund: order-returns-refund.md; API: order-returns-api.md; events: order-returns-events.md.
 
 ## Which statuses and moves are there?
-- requested → approved, rejected, closed; approved → shipped, received, closed; shipped → received, closed; received → refunded, closed, given_back; refunded → closed; closed → given_back, received ([[order-returns-closed-taken-up]]). Rejected and given_back are final.
+- requested → approved, rejected, closed; approved → shipped, received, closed, refunded ([[order-returns-without-goods]]); shipped → received, closed; received → refunded, closed, given_back; refunded → closed; closed → given_back, received ([[order-returns-closed-taken-up]]). Rejected and given_back are final.
 - A customer may only withdraw a request (requested → closed) and say the parcel left (approved → shipped). The caller says who asks (`by`).
 - `pg_return_move()` updates `WHERE status = <the status it read>`, so of two people at once one wins. Approve/reject write `decided_at`, `decided_by` and `decision_note`; the other statuses their own column.
 
 ## How much of a line can still be asked for?
-- Its quantity less what the order's returns hold. Every open status holds; rejected frees; closed frees only when nothing was sent, received or refunded, given_back always (`pg_return_holds_goods()`, [[order-returns-after-a-repair]]). Worked out in PHP (`pg_return_held()`), so there is one rule.
+- Its quantity less what the order's returns hold; for a customer, of the pieces sent ([[order-returns-only-what-was-sent]]). Every open status holds; rejected frees; closed frees only when nothing was sent, received or refunded, given_back always (`pg_return_holds_goods()`, [[order-returns-after-a-repair]]). One rule: `pg_return_held()`.
 - `pg_return_create()` takes `GET_LOCK('pg_return_<database hash>_<order id>', 5)` around the quantity check (re-run there after `pg_return_create_check()`) and the insert.
 
 ## How is the withdrawal window worked out?
@@ -29,5 +29,4 @@ description: Customer return model (includes/fn/returns.php; order_returns, orde
 - That the order is the customer's (`orders.user_id`), or the person's commerce rights; the activity log, the mails and the bell (`order_return.php` does all three).
 - Before the upgrade `pg_returns_ready()` is false: reads give nothing, create and move refuse with "not installed yet". `delete_order()` removes an order's returns (`pg_returns_delete_for_order()`).
 
-## Where are the tests?
-- `tests/returns_test.php` for the pure rules. The database paths were run on a sandbox.
+Tests: `tests/returns_test.php`.

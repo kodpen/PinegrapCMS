@@ -122,5 +122,5 @@ function test_order_view_status_badge_is_translated()
 	$w = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	pg_assert_contains("\$status_text  = \$_ov_state['text'];", $w, 'the badge text');
 	pg_assert_contains("\$status_stage = \$_ov_state['stage'];", $w, 'and its colour');
-	pg_assert_same(array('text' => lang('Exported'), 'stage' => 'complete'), pg_order_customer_state(array('status' => 'exported'), false), 'the colour still from the stored key');
+	pg_assert_same(array('text' => lang('Complete'), 'stage' => 'complete'), pg_order_customer_state(array('status' => 'exported'), false), 'the shop took its orders list: nothing the buyer waits for');
 }

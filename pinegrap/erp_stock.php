@@ -49,6 +49,10 @@ erp_stock_apply_pending();
 // first product's moves.
 $product_id = max(0, is_scalar($_GET['product_id'] ?? null) ? (int) $_GET['product_id'] : 0);
 $products = erp_stock_costed_products();
+// The products whose count is a supplier's are worth nothing here; ?show=supplier
+// lists them alone.
+$supplier_count = count(array_filter(array_column($products, 'supplier_held')));
+$only_supplier = (($_GET['show'] ?? '') === 'supplier') && ($product_id === 0);
 $moves = erp_stock_recent_moves($product_id, 200);
 $kinds = erp_stock_kinds();
 
@@ -57,6 +61,7 @@ $kinds = erp_stock_kinds();
 $list_rows = array();
 $total_value = 0;
 $total_closed = 0;
+$unit = erp_home_unit();
 $closed_units = array_sum(array_column($products, 'closed_quantity'));
 $product_title = '';
 
@@ -64,13 +69,18 @@ foreach ($products as $row) {
     $name = (trim((string) $row['product_name']) !== '') ? (string) $row['product_name'] : (string) $row['product_sku'];
     $tracked = ((int) $row['inventory'] === 1);
     $worth = erp_stock_worth($row);
-    $value = $worth['total'];
-    $total_value += $value;
+    $total_value += $worth['total'];
     $total_closed += $worth['closed'];
+    $worth = erp_stock_worth_whole($worth, $unit);
+    $value = $worth['total'];
     $dash = '<span class="fg-secondary">—</span>';
 
     if ((int) $row['product_id'] === $product_id) {
         $product_title = $name;
+    }
+
+    if ($only_supplier && empty($row['supplier_held'])) {
+        continue;
     }
 
     $list_rows[] = array(
@@ -78,7 +88,7 @@ foreach ($products as $row) {
         'cells' => erp_list_export_stock(array(
             'product' => pg_list_cell('<a href="erp_stock.php?product_id=' . (int) $row['product_id'] . '#erp_stock_moves" data-pg-open>' . h($name) . '</a>'
                 . ((trim((string) $row['product_sku']) !== '') ? '<div class="pg-text-meta font-monospace">' . h($row['product_sku']) . '</div>' : ''), 'align-middle text-wrap text-break', array('data-pg-sort-value' => $name)),
-            'stock' => pg_list_cell($tracked ? h(erp_quantity_text($row['inventory_quantity'])) : '<span class="fg-secondary">' . lang('Stock not tracked') . '</span>', 'align-middle', array('data-pg-sort-value' => (string) ($tracked ? (int) $row['inventory_quantity'] : -1))),
+            'stock' => pg_list_cell($tracked ? h(erp_quantity_text($row['inventory_quantity'])) . (!empty($row['supplier_held']) ? '<div class="pg-text-meta">' . h(lang('At the supplier')) . '</div>' : '') : '<span class="fg-secondary">' . lang('Stock not tracked') . '</span>', 'align-middle', array('data-pg-sort-value' => (string) ($tracked ? (int) $row['inventory_quantity'] : -1))),
             'avg_cost' => pg_list_cell(h(erp_money_out((int) $row['avg_cost'])), 'align-middle', array('data-pg-sort-value' => (string) (int) $row['avg_cost'])),
             'last_cost' => pg_list_cell((((int) $row['last_cost'] === 0) && ((string) $row['last_cost_date'] <= '0000-00-00')) ? '<span class="fg-secondary">—</span>' : h(erp_money_out((int) $row['last_cost']))
                 . (((string) $row['last_cost_date'] > '0000-00-00') ? '<div class="pg-text-meta">' . h(prepare_form_data_for_output((string) $row['last_cost_date'], 'date')) . '</div>' : ''), 'align-middle', array('data-pg-sort-value' => (string) (int) $row['last_cost'])),
@@ -90,6 +100,8 @@ foreach ($products as $row) {
         ) : array()), $row, $value, ($closed_units > 0) ? $worth : array()),
     );
 }
+
+$total = erp_stock_worth_whole(array('total' => $total_value, 'closed' => $total_closed), $unit);
 
 // What lies closed to sale has columns of its own only while something does.
 $columns = array(
@@ -131,10 +143,12 @@ if (($product_id > 0) && ($product_title === '')) {
 }
 
 $output_moves = '';
+$costless = erp_profit_costless_products(array_column($moves, 'product_id'));
 
 foreach ($moves as $move) {
     $name = (trim((string) $move['product_name']) !== '') ? (string) $move['product_name'] : (string) $move['product_sku'];
     $document = (trim((string) $move['full_number']) !== '') ? (string) $move['full_number'] : ('#' . (int) $move['invoice_id']);
+    $cost_texts = erp_stock_move_cost_texts($move, $costless);
 
     $output_moves .= '
         <tr>
@@ -143,13 +157,13 @@ foreach ($moves as $move) {
             <td class="align-middle">' . h($kinds[(string) $move['kind']] ?? (string) $move['kind']) . '</td>
             <td class="align-middle"><a class="pg-link-body-emphasis" href="erp_stock.php?product_id=' . (int) $move['product_id'] . '#erp_stock_moves">' . h($name) . '</a></td>
             <td class="align-middle" data-sort="' . sprintf('%.4F', (((string) $move['direction'] === 'in') ? 1 : -1) * (float) $move['quantity']) . '">' . h(erp_stock_effect_text($move)) . '</td>
-            <td class="align-middle text-end text-nowrap" data-sort="' . (int) $move['unit_cost'] . '">' . h(erp_money_out((int) $move['unit_cost'])) . '</td>
-            <td class="align-middle text-end text-nowrap" data-sort="' . (int) $move['cost_total'] . '">' . h(erp_money_out((int) $move['cost_total'])) . '</td>
+            <td class="align-middle text-end text-nowrap" data-sort="' . (int) $move['unit_cost'] . '">' . h($cost_texts['unit']) . '</td>
+            <td class="align-middle text-end text-nowrap" data-sort="' . (int) $move['cost_total'] . '">' . h($cost_texts['total']) . '</td>
         </tr>';
 }
 
 if ($output_moves === '') {
-    $output_moves = '<tr data-pg-sort-fixed><td colspan="7" class="text-center fg-secondary py-7">' . lang('No movement yet. A purchase invoice with lines linked to products brings goods in.') . '</td></tr>';
+    $output_moves = pg_table_empty_row(7, lang('No movement yet. A purchase invoice with lines linked to products brings goods in.'));
 }
 
 $uncosted = erp_stock_uncosted_count();
@@ -205,11 +219,14 @@ pg_page_shell(array(
         'heading' => lang('Stock and cost'),
         'heading_description' => lang('What each product has cost and what the stock on hand is worth at that cost, in the base currency; with the movements the documents made.'),
         // One product's movements go back to the whole stock.
-        'cancel' => ($product_id > 0) ? array('enable' => 'true', 'url' => 'erp_stock.php', 'title' => lang('Stock and cost')) : false,
+        'cancel' => (($product_id > 0) || $only_supplier) ? array('enable' => 'true', 'url' => 'erp_stock.php', 'title' => lang('Stock and cost')) : false,
         'breadcrumb' => ($product_id > 0) ? array(
             array('label' => lang('Stock and cost'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/erp_stock.php'),
             array('label' => $product_title),
-        ) : array(),
+        ) : ($only_supplier ? array(
+            array('label' => lang('Stock and cost'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/erp_stock.php'),
+            array('label' => lang('At the supplier')),
+        ) : array()),
     )) . '
 <main id="content" class="container-fluid">
     <div class="row">
@@ -223,9 +240,10 @@ pg_page_shell(array(
                 ' . ((!$readonly && erp_stock_ready()) ? '<a class="pg-button pg-button-quiet" href="erp_stock.php?view=costs"><i class="bi bi-tag" aria-hidden="true"></i>' . lang('Opening costs') . '</a>' : '') . '
                 ' . ((function_exists('erp_stock_minimums_ready') && erp_stock_minimums_ready()) ? '<a class="pg-button pg-button-quiet" href="erp_stock_minimums.php"><i class="bi bi-sliders" aria-hidden="true"></i>' . lang('Minimum stock') . '</a>' : '') . '
                 ' . ((function_exists('erp_stock_counts_ready') && erp_stock_counts_ready()) ? '<a class="pg-button pg-button-quiet" href="erp_stock_counts.php"><i class="bi bi-upc-scan" aria-hidden="true"></i>' . lang('Stock counts') . '</a>' : '') . '
-                <div class="pg-toolbar-grow pg-text-meta' . (($closed_units > 0) ? '' : ' text-truncate') . '">
-                    ' . h(lang(array('string' => '{var:1} product(s) with a cost; stock on hand worth {var:2}', 'vars' => array(count($products), erp_money_out($total_value))))) . '
-                    ' . (($closed_units > 0) ? '<div>' . h(pg_stock_closed_split_text(erp_money_out($total_value - $total_closed), erp_money_out($total_closed), $closed_units)) . '</div>' : '') . '
+                <div class="pg-toolbar-grow pg-text-meta' . ((($closed_units > 0) || ($supplier_count > 0)) ? '' : ' text-truncate') . '">
+                    ' . h(lang(array('string' => '{var:1} product(s) with a cost; stock on hand worth {var:2}', 'vars' => array(count($products), erp_money_out($total['total']))))) . '
+                    ' . (($closed_units > 0) ? '<div>' . h(pg_stock_closed_split_text(erp_money_out($total['sale']), erp_money_out($total['closed']), $closed_units)) . '</div>' : '') . '
+                    ' . (($supplier_count > 0) ? '<div><a class="pg-link-body-emphasis" href="erp_stock.php?show=supplier">' . h(erp_stock_supplier_note($supplier_count)) . '</a></div>' : '') . '
                 </div>
             </nav>
             ' . $output_low . '

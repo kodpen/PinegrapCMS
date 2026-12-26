@@ -22,7 +22,7 @@ module: user_left_behind
 - Only read: delivery problems, content review, survey follow-ups, applications, privacy requests, reminders, mail holders: none waits for somebody who is gone.
 
 ## What was left?
-- Work is handed over row by row, and nothing lists what hangs on a person: issue #20613.
+- Open tasks and customer visits go to one colleague in one press (`core/user-hand-over.md`); bookings are given one by one. What hangs on a person is listed: `core/user-held-records.md`.
 
 ## What was not walked?
 - A live mailbox, connected calendars and assistants, a flow run in the night (`flows-a-year-hunt.md`), bookings (`commerce/booking-staff-leaves-hunt.md`), affiliate commissions, a blog article's public page.

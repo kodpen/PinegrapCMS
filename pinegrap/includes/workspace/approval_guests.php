@@ -393,7 +393,7 @@ function ws_approval_guest_add($sender, $approval, $guest)
     $expires = ws_approval_guest_expiry($now, (int) $approval['closes_at']);
 
     db("INSERT INTO ws_approval_guests (approval_id, name, email, token_hash, token_hint, expires_at, sent_at, sent_by)
-        VALUES ('" . (int) $approval['id'] . "', '" . e((string) $guest['name']) . "', '" . e((string) $guest['email']) . "',
+        VALUES ('" . (int) $approval['id'] . "', '" . e((string) $guest['name']) . "', '" . e(pg_privacy_shown_address($guest['email'], 'words')) . "',
             '" . hash('sha256', $token) . "', '" . e(substr($token, 0, 6)) . "', '" . $expires . "', '" . $now . "', '" . (int) $sender['id'] . "')");
 
     $guest_id = (int) mysqli_insert_id(db::$con);
@@ -402,9 +402,9 @@ function ws_approval_guest_add($sender, $approval, $guest)
         return array('ok' => false, 'error' => lang('The approval request could not be sent.'), 'guest_id' => 0, 'sent' => false);
     }
 
-    $sent = ws_approval_guest_mail($approval, array('name' => (string) $guest['name'], 'email' => (string) $guest['email']), ws_approval_guest_url($token), $expires);
+    $sent = ws_approval_guest_mail($approval, array('name' => (string) $guest['name'], 'email' => pg_privacy_shown_address($guest['email'], 'words')), ws_approval_guest_url($token), $expires);
 
-    log_activity(lang(array('string' => 'a workspace approval link was sent to {var:1} ({var:2}): {var:3}', 'vars' => array((string) $guest['name'], (string) $guest['email'], (string) $approval['title']))));
+    log_activity(lang(array('string' => 'a workspace approval link was sent to {var:1} ({var:2}): {var:3}', 'vars' => array((string) $guest['name'], pg_privacy_shown_address($guest['email'], 'words'), (string) $approval['title']))));
 
     return array('ok' => true, 'error' => '', 'guest_id' => $guest_id, 'sent' => $sent);
 }
@@ -467,12 +467,12 @@ function ws_approval_guest_resend($viewer, $approval, $guest_id)
     if (!ws_approval_guest_mail($approval, $guest, ws_approval_guest_url($token), $expires)) {
         ws_message_touch($approval['message_id']);
 
-        return array('ok' => false, 'error' => lang(array('string' => 'The approval link for {var:1} could not be sent.', 'vars' => (string) $guest['email'])));
+        return array('ok' => false, 'error' => lang(array('string' => 'The approval link for {var:1} could not be sent.', 'vars' => pg_privacy_shown_address($guest['email'], 'words'))));
     }
 
     ws_message_touch($approval['message_id']);
 
-    log_activity(lang(array('string' => 'a new workspace approval link was sent to {var:1} ({var:2}): {var:3}', 'vars' => array((string) $guest['name'], (string) $guest['email'], (string) $approval['title']))));
+    log_activity(lang(array('string' => 'a new workspace approval link was sent to {var:1} ({var:2}): {var:3}', 'vars' => array((string) $guest['name'], pg_privacy_shown_address($guest['email'], 'words'), (string) $approval['title']))));
 
     return array('ok' => true, 'error' => '');
 }
@@ -533,7 +533,7 @@ function ws_approval_guest_mail($approval, $guest, $url, $expires)
     $words = ws_approval_guest_mail_words($guest, ws_person_name($approval['created_by']), $site, $approval['title'], $details, $url, $expires);
 
     $properties = array(
-        'to'                 => (string) $guest['email'],
+        'to'                 => pg_privacy_shown_address($guest['email']),
         'to_name'            => (string) $guest['name'],
         'from_name'          => $site,
         'from_email_address' => defined('EMAIL_ADDRESS') ? EMAIL_ADDRESS : '',
@@ -553,7 +553,7 @@ function ws_approval_guest_mail($approval, $guest, $url, $expires)
     $ok = (email($properties) !== false);
 
     if (!$ok) {
-        log_activity(lang(array('string' => 'The approval link for {var:1} could not be sent.', 'vars' => (string) $guest['email'])));
+        log_activity(lang(array('string' => 'The approval link for {var:1} could not be sent.', 'vars' => pg_privacy_shown_address($guest['email'], 'words'))));
     }
 
     return $ok;
@@ -706,7 +706,7 @@ function ws_approval_guest_decide($token, $decision, $note)
         return $fail(lang('You have already answered.'));
     }
 
-    $vars = array((string) $approval['title'], (string) $guest['name'], (string) $guest['email'], (string) $guest['token_hint']);
+    $vars = array((string) $approval['title'], (string) $guest['name'], pg_privacy_shown_address($guest['email'], 'words'), (string) $guest['token_hint']);
 
     log_activity(($decision === 'approve')
         ? pg_log_lang(array('string' => 'workspace approval request "{var:1}" was approved by {var:2} ({var:3}) from outside the team, through the link {var:4}…', 'vars' => $vars))

@@ -98,7 +98,7 @@ function test_shipping_report_screen_reads_lines_without_a_date()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_shipping_report.php');
 
-	pg_assert_false(strpos($source, "ship_tos.ship_date != '0000-00-00'") !== false, 'the query leaves no line out for its date');
+	pg_assert_false(strpos($source . (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipping_report.php'), "ship_tos.ship_date != '0000-00-00'") !== false, 'the query leaves no line out for its date');
 	pg_assert_contains("\$has_no_date = ((\$totals['no_date'] ?? 0) > 0);", $source);
 	pg_assert_contains("\$output_no_date_heading = '';\n\n    if (\$has_no_date) {", $source);
 	pg_assert_contains("(\$has_no_date ? '<p class=\"pg-report-frame-note", $source);

@@ -73,7 +73,7 @@ function shipment_method_test_run($steps)
 		$source .= pg_test_function_source($function) . "\n";
 	}
 
-	return pg_test_php_run($source . <<<'PHP'
+	return pg_test_php_run('define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ");\n" . $source . <<<'PHP'
 $ready = true;
 $asked = array();
 function e($text) { return addslashes($text); }

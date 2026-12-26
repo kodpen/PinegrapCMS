@@ -104,6 +104,8 @@ function pg_market_prices_read($products) {}
 function get_page_name($id) { return $GLOBALS['db']['page_name']; }
 function encode_url_path($path) { return str_replace('%2F', '/', rawurlencode((string) $path)); }
 function get_price_info($properties) { return ''; }
+// Staff: no page is closed to them, so the pages are not asked for.
+function pg_session_view_person() { return array('signed_in' => true, 'id' => 1, 'role' => 0, 'member' => false, 'guest' => false); }
 function pg_stock_web_sql($table) { return $table . '.inventory_quantity'; }
 
 // The products have no picture, so no file is asked for.

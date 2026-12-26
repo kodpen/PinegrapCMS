@@ -119,6 +119,42 @@ function pg_return_pieces_answers(array $rows)
 }
 
 /**
+ * The pieces of some order lines that returns name and hold.
+ *
+ * @param int[] $ids    order item ids
+ * @param int   $except the return whose own pieces are left out
+ * @return array order item id => int[]
+ */
+function pg_return_pieces_held(array $ids, $except = 0)
+{
+    $held = array();
+    $in = implode(',', array_filter(array_map('intval', $ids)));
+
+    if (($in === '') || !pg_return_pieces_ready()) {
+        return $held;
+    }
+
+    foreach ((array) db_items(
+        "SELECT order_returns.status, order_returns.shipped_at, order_returns.received_at, order_returns.refunded_at,
+            order_return_items.order_item_id, order_return_items.pieces
+        FROM order_return_items
+        INNER JOIN order_returns ON order_returns.id = order_return_items.return_id
+        WHERE (order_return_items.order_item_id IN (" . $in . "))
+            AND (order_return_items.return_id != '" . (int) $except . "')
+            AND (order_return_items.pieces IS NOT NULL)") as $row) {
+        if (pg_return_holds_goods($row)) {
+            $held[(int) $row['order_item_id']][] = $row['pieces'];
+        }
+    }
+
+    foreach ($held as $id => $lists) {
+        $held[$id] = pg_return_pieces_list(implode(',', $lists));
+    }
+
+    return $held;
+}
+
+/**
  * Lines with their pieces: forms, texts and pieces_held added to each.
  *
  * @param array $lines  any keys => order_item_id, or id
@@ -172,27 +208,14 @@ function pg_return_pieces_lines(array $lines, $except = 0)
         return $lines;
     }
 
-    $held = array();
-
-    foreach (pg_return_pieces_ready() ? (array) db_items(
-        "SELECT order_returns.status, order_returns.shipped_at, order_returns.received_at, order_returns.refunded_at,
-            order_return_items.order_item_id, order_return_items.pieces
-        FROM order_return_items
-        INNER JOIN order_returns ON order_returns.id = order_return_items.return_id
-        WHERE (order_return_items.order_item_id IN (" . implode(',', array_keys($rows)) . "))
-            AND (order_return_items.return_id != '" . (int) $except . "')
-            AND (order_return_items.pieces IS NOT NULL)") : array() as $row) {
-        if (pg_return_holds_goods($row)) {
-            $held[(int) $row['order_item_id']][] = $row['pieces'];
-        }
-    }
+    $held = pg_return_pieces_held(array_keys($rows), $except);
 
     foreach ($ids as $key => $id) {
         if (isset($rows[$id])) {
             $lines[$key]['forms'] = pg_product_form_pieces($rows[$id][0]['form_quantity_type'], $rows[$id][0]['quantity'],
                 max(array_map('intval', array_column($rows[$id], 'quantity_number'))));
             $lines[$key]['texts'] = pg_return_pieces_answers($rows[$id]);
-            $lines[$key]['pieces_held'] = pg_return_pieces_list(implode(',', $held[$id] ?? array()));
+            $lines[$key]['pieces_held'] = $held[$id] ?? array();
         }
     }
 
@@ -201,15 +224,18 @@ function pg_return_pieces_lines(array $lines, $except = 0)
 
 /**
  * The pieces of a line that can still be named: none when the pieces share
- * one form, or have none. Pure.
+ * one form, or have none, and never a void ticket
+ * (pg_return_tickets_line()). Pure.
  *
- * @param array $line forms, pieces_held
+ * @param array $line forms, pieces_held, tickets
  * @return int[]
  */
 function pg_return_pieces_open(array $line)
 {
-    return ((int) ($line['forms'] ?? 0) > 1)
-        ? array_values(array_diff(range(1, (int) $line['forms']), $line['pieces_held'] ?? array()))
+    $tickets = $line['tickets'] ?? array();
+
+    return ((int) ($line['forms'] ?? 0) > ($tickets ? 0 : 1))
+        ? array_values(array_diff(range(1, (int) $line['forms']), $line['pieces_held'] ?? array(), array_keys($tickets, 'void', true)))
         : array();
 }
 
@@ -307,13 +333,19 @@ function pg_return_pieces_differ($items, $sent)
 /**
  * A piece in words. Pure.
  *
- * @param array $line  texts
+ * @param array $line  texts, tickets
  * @param int   $piece
  * @return string plain text
  */
 function pg_return_piece_label(array $line, $piece)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+
     $text = (string) ($line['texts'][$piece] ?? '');
+
+    if (isset($line['tickets'][$piece])) {
+        return pg_return_ticket_label($line, $piece);
+    }
 
     return ($text !== '')
         ? lang(array('string' => 'Piece {var:1} – {var:2}', 'vars' => array((int) $piece, $text)))
@@ -322,16 +354,18 @@ function pg_return_piece_label(array $line, $piece)
 
 /**
  * What a returned line says of its pieces: the ones that come back, or the
- * answers of the one form they share. Nothing when it was not said. Pure.
+ * answers of the one form they share; for tickets both. Nothing when it was
+ * not said. Pure.
  *
- * @param array $line forms, texts, pieces (the ones that come back)
+ * @param array $line forms, texts, tickets, shared, pieces (the ones that
+ *                    come back)
  * @return string[] plain text
  */
 function pg_return_pieces_told(array $line)
 {
-    $told = array();
+    $told = array_filter(array((string) ($line['shared'] ?? '')), 'strlen');
 
-    if ((int) ($line['forms'] ?? 0) === 1) {
+    if (((int) ($line['forms'] ?? 0) === 1) && empty($line['tickets'])) {
         return array_values(array_filter(array((string) ($line['texts'][1] ?? '')), 'strlen'));
     }
 
@@ -390,7 +424,8 @@ function pg_return_pieces_site_classes()
  * another return holds only named; the answers of a form they share; '' for a
  * line without a form.
  *
- * @param array $line   id, returnable, forms, texts, pieces_held
+ * @param array $line   id, returnable, forms, texts, pieces_held, and for
+ *                      tickets what pg_return_tickets_line() adds
  * @param int[] $ticked the pieces already ticked
  * @param bool  $panel  the panel's markup, its fields named piece_<line>_<piece>
  *                      (liveform keeps flat names only)
@@ -407,16 +442,20 @@ function pg_return_pieces_form_html(array $line, array $ticked, $panel = false)
     $quiet = $class['quiet'];
 
     if ((int) ($line['forms'] ?? 0) <= 1) {
-        $told = pg_return_pieces_told($line);
+        // One ticket is named by itself; staff see whether it was used.
+        $told = pg_return_pieces_told(!empty($line['tickets']) ? array('pieces' => array(1)) + $line : $line);
 
         return $told ? '<div class="' . $quiet . '">' . h($told[0]) . '</div>' : '';
     }
 
+    $shared = ((string) ($line['shared'] ?? '') !== '') ? '<div class="' . $quiet . '">' . h($line['shared']) . '</div>' : '';
+
     if ((int) $line['returnable'] <= 0) {
-        return '';
+        return $shared;
     }
 
     $id = (int) $line['id'];
+    $open = pg_return_pieces_open($line);
     $html = '';
 
     for ($piece = 1; $piece <= (int) $line['forms']; $piece++) {
@@ -427,13 +466,18 @@ function pg_return_pieces_form_html(array $line, array $ticked, $panel = false)
             continue;
         }
 
+        if (!in_array($piece, $open, true)) {
+            $html .= '<div class="' . $quiet . '">' . $label . '</div>';
+            continue;
+        }
+
         $field = ($panel ? 'piece_' : 'pg-ov-return-piece-') . $id . ($panel ? '_' : '-') . $piece;
         $html .= '<div class="' . $class['row'] . '"><input type="checkbox" class="' . $class['input'] . '" id="' . $field . '" value="' . ($panel ? '1' : $piece) . '"'
             . ' name="' . ($panel ? $field : 'pieces[' . $id . '][]') . '"' . (in_array($piece, $ticked, true) ? ' checked' : '') . '>'
             . '<label class="' . $class['label'] . '" for="' . $field . '">' . $label . '</label></div>';
     }
 
-    return '<fieldset class="mt-2"><legend class="' . $quiet . ' mb-1" style="float:none;font-size:.875em">' . h(lang('Tick the pieces that come back:')) . '</legend>' . $html . '</fieldset>';
+    return $shared . '<fieldset class="mt-2"><legend class="' . $quiet . ' mb-1" style="float:none;font-size:.875em">' . h(!empty($line['tickets']) ? lang('Tick the tickets that come back:') : lang('Tick the pieces that come back:')) . '</legend>' . $html . '</fieldset>';
 }
 
 /**
@@ -491,13 +535,15 @@ function pg_return_pieces_kept(array $line, $liveform)
  */
 function pg_return_pieces_choosable(array $return)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+
     $lines = array();
 
     if (!pg_return_pieces_ready() || !in_array((string) $return['status'], pg_return_open_statuses(), true)) {
         return $lines;
     }
 
-    foreach (pg_return_pieces_lines($return['items'], (int) $return['id']) as $line) {
+    foreach (pg_return_tickets_lines(pg_return_pieces_lines($return['items'], (int) $return['id']), (int) $return['id']) as $line) {
         if (count(pg_return_pieces_open($line)) > (int) $line['quantity']) {
             $lines[(int) $line['order_item_id']] = $line + array('id' => (int) $line['order_item_id'], 'returnable' => (int) $line['quantity']);
         }

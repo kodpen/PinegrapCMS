@@ -27,7 +27,7 @@ module: assistant_panel
 
 ## What is left out?
 - Claude: it reads pictures over the API, so it needs a binary route as `canvas-picture` is; a route needs its row in `ws_ai_parity()` (`ai_parity.php`, held by other PRs when PP12 was built). Its brief says nothing of the frame until then.
-- The Workspace talk and the Studio's Assistant: a later step.
+- The column on the Workspace and the Studio's Assistant: a later step.
 
 ## Tests?
 - `tests/assistant_screen_picture_test.php` (scaling on both sides, the shape and the covers under Node, the secret rule, the words, keys).

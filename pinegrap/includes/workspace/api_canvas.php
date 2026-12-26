@@ -27,18 +27,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_svg.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_edit.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_split.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layer_write.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_save.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_template_fill.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_draw.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_guide.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layouts.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_design.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_photos.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_keys.php');
 
 /**
  * The canvas routes, merged into ws_api_routes().
@@ -47,6 +35,12 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_keys.php');
  */
 function ws_canvas_api_routes()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_guide.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layouts.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_photos.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/photo_route.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_empty_frames.php');
+
     return array(
         array(
             'id'          => 'workspace.channels.canvases.create',
@@ -90,7 +84,7 @@ function ws_canvas_api_routes()
             'returns'     => ws_api_canvas_returns(),
             'summary'     => 'Read the canvas of a message',
             'description' => 'The canvas a message carries: its artboard, the address of its picture (pending until the server or a member\'s browser has drawn it), its newest version and who made each version kept, and its layers from the bottom up - id, kind, box, name (null when none), grp, a text layer\'s text and colour, an svg layer\'s markup, a data layer\'s description. A canvas of two scenes or more lists them in scenes in playing order; its layers are the open scene\'s. A message whose picture is no canvas, or was changed outside the editor since, answers 404 not_found.',
-            'details'     => 'A Tabler icon\'s svg layer names it in tabler. A layer\'s grp lists the groups it is in, the outermost first ([] outside groups); a group\'s members lie next to each other. The canvas may be drawn by an agent or by a person in the image editor. An agent that sees pictures looks at the picture too. A canvas of two scenes or more is a presentation; each scene gives its id, name, whether it is open, its number of layers, background, duration in ms and the transition into the next one. scenes is empty for a canvas of one scene. A layer\'s keys are its animation keys in time order (null without): t in ms, x and y moved from where it rests, scale and opacity multiplied, rot added in degrees, ease into that key; groups lists the open scene\'s groups with their layers, own opacity and own keys, which move the members as one; motion is the open scene\'s length in ms (duration), its repeats (loop, 0 forever) and the picture\'s base move. Keys are set with POST /workspace/messages/{id}/canvas/motion. A layer\'s attached names the layer it moves with (its id) or group:<id>, null when none. A video layer\'s clip gives start (on the open scene), from and to (in its file), speed, sound (a sound track) and muted, null for another layer. sounds lists the canvas\'s sounds over the whole timeline: id, name, start, from, to, volume, muted.',
+            'details'     => 'A Tabler icon\'s svg layer names it in tabler. A layer\'s grp lists the groups it is in, the outermost first ([] outside groups); a group\'s members lie next to each other. The canvas may be drawn by an agent or by a person in the image editor. An agent that sees pictures looks at the picture too. A canvas of two scenes or more is a presentation; each scene gives its id, name, whether it is open, its number of layers, background, duration in ms and the transition into the next one. scenes is empty for a canvas of one scene. A layer\'s keys are its animation keys in time order (null without): t in ms, x and y moved from where it rests, scale and opacity multiplied, rot added in degrees, ease into that key; groups lists the open scene\'s groups with their layers, own opacity and own keys, which move the members as one; motion is the open scene\'s length in ms (duration), its repeats (loop, 0 forever) and the picture\'s base move. Keys are set with POST /workspace/messages/{id}/canvas/motion. A layer\'s attached names the layer it moves with (its id) or group:<id>, null when none. A video layer\'s clip gives start (on the open scene), from and to (in its file), speed, sound (a sound track) and muted, null for another layer. sounds lists the canvas\'s sounds over the whole timeline: id, name, start, from, to, volume, muted. empty_frames lists the picture frames of every scene that hold no picture yet (layer, name, scene: null on a canvas of one scene), hidden ones and those outside the artboard left out: each is drawn as a grey shape with the words Your picture, and warnings says so in a sentence.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -146,10 +140,10 @@ function ws_canvas_api_routes()
             'handler'     => 'ws_api_canvas_save',
             'dry_run'     => true,
             'status'      => 201,
-            'returns'     => array('saved' => 'boolean', 'file_id' => 'integer?', 'file_name' => 'string?', 'file_url' => 'string?', 'layers_kept' => 'boolean?', 'proposal' => 'WorkspaceProposal'),
+            'returns'     => array('saved' => 'boolean', 'file_id' => 'integer?', 'file_name' => 'string?', 'file_url' => 'string?', 'layers_kept' => 'boolean?', 'warnings' => 'string[]', 'proposal' => 'WorkspaceProposal'),
             'summary'     => 'Save a canvas into Files',
             'description' => 'Saves a drawn canvas of the channel as a new file in a Files folder, in the name of the person the application acts for. By the agent\'s tier: 2 or above saves at once (saved true, file_id, file_name, file_url); 1 makes a card the person saves (saved false). A png keeps the layers, its words translated with the site; jpeg, webp and avif are flat (layers_kept). A pending picture: 409 conflict. Only an application\'s agent of the channel saves (403 forbidden). Hourly limit: 429. A bad folder or format: 422 validation_failed on changes.',
-            'details'     => 'It is a change of the file kind, as POST /workspace/channels/{id}/changes proposes it with type file, action create, so it follows the tier the channel allows the agent; within tier 2 or above the channel is told by a decision naming the file. The picture must be drawn: a canvas whose picture is pending (canvas.picture of GET /workspace/messages/{id}/canvas) answers 409 conflict until the server or a member\'s browser has drawn it. format is one of the formats the server writes (jpeg and png always, webp and avif where the server has a library for them; png when left out). A png opens again in the Artifact Canvas with its layers and scenes, and its text layers enter the site\'s translation; jpeg, webp and avif are flat copies without them, so a picture for a translated page is saved as png. layers_kept in the answer is true when the saved file opens with its layers, false for a flat copy, null while the save waits on its card. pptx writes the canvas as a PowerPoint presentation, a slide per scene (a canvas of one scene is one slide), the open scene from the drawn picture and every other scene drawn by the server, so a server that cannot draw them refuses a presentation of several scenes (422 on changes) and a scene it cannot draw fails the save; the .pptx opens again in the Artifact Canvas as the canvas. name is the canvas\'s file name when left out, its extension the format\'s, and a name already taken gets a number. Claude proposes in its answer instead. The 422 refusals: no folder with that id, a folder in the recycle bin or one the person may not add files to, or a format this server does not write.',
+            'details'     => 'It is a change of the file kind, as POST /workspace/channels/{id}/changes proposes it with type file, action create, so it follows the tier the channel allows the agent; within tier 2 or above the channel is told by a decision naming the file. The picture must be drawn: a canvas whose picture is pending (canvas.picture of GET /workspace/messages/{id}/canvas) answers 409 conflict until the server or a member\'s browser has drawn it. format is one of the formats the server writes (jpeg and png always, webp and avif where the server has a library for them; png when left out). A png opens again in the Artifact Canvas with its layers and scenes, and its text layers enter the site\'s translation; jpeg, webp and avif are flat copies without them, so a picture for a translated page is saved as png. layers_kept in the answer is true when the saved file opens with its layers, false for a flat copy, null while the save waits on its card. warnings says how many picture frames of the canvas are still empty: they are saved as grey shapes. pptx writes the canvas as a PowerPoint presentation, a slide per scene (a canvas of one scene is one slide), the open scene from the drawn picture and every other scene drawn by the server, so a server that cannot draw them refuses a presentation of several scenes (422 on changes) and a scene it cannot draw fails the save; the .pptx opens again in the Artifact Canvas as the canvas. name is the canvas\'s file name when left out, its extension the format\'s, and a name already taken gets a number. Claude proposes in its answer instead. The 422 refusals: no folder with that id, a folder in the recycle bin or one the person may not add files to, or a format this server does not write.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'folder_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The folder of Files the picture is saved into.'),
@@ -312,6 +306,7 @@ function ws_api_canvas_returns()
             'keys'   => array(array('t' => 'integer', 'x' => 'number', 'y' => 'number', 'scale' => 'number', 'rot' => 'number', 'opacity' => 'number', 'ease' => 'string')),
             'attached' => 'string?',
             'clip'     => array('start' => 'number', 'from' => 'number', 'to' => 'number', 'speed' => 'number', 'sound' => 'boolean', 'muted' => 'boolean'),
+            'drawing3d' => 'object?',
         )),
         'groups'     => array(array(
             'id'      => 'string',
@@ -330,6 +325,8 @@ function ws_api_canvas_returns()
             'duration'   => 'integer',
             'transition' => array('kind' => 'string', 'ms' => 'integer'),
         )),
+        'empty_frames' => array(array('layer' => 'string', 'name' => 'string?', 'scene' => 'string?')),
+        'warnings'   => 'string[]',
         'versions'   => array(array(
             'version'    => 'integer',
             'source'     => 'string',
@@ -380,6 +377,8 @@ function ws_canvas_layer_read($layer)
     };
     $type = (string) $layer['type'];
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_files.php');
+
     return array(
         'id'     => (string) $layer['id'],
         'type'   => $type,
@@ -401,7 +400,26 @@ function ws_canvas_layer_read($layer)
         'keys'   => ws_canvas_key_list($layer['anim']['keys'] ?? null) ?: null,
         'attached' => (ws_canvas_attach_of($layer) !== '') ? ws_canvas_attach_of($layer) : null,
         'clip'     => ws_canvas_clip_read($layer),
+        'drawing3d' => ws_canvas_layer_drawing3d($layer),
     );
+}
+
+/**
+ * What a read tells of a 3D drawing's layer: its things and its free sides
+ * (ws_canvas_design3d_told()); null for any other layer. Pure.
+ *
+ * @param array $layer decoded as arrays
+ * @return array|null
+ */
+function ws_canvas_layer_drawing3d($layer)
+{
+    if (!is_string($layer['drawing3d']['scene'] ?? null)) {
+        return null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
+
+    return ws_canvas_design3d_told($layer['drawing3d']);
 }
 
 /**
@@ -417,7 +435,7 @@ function ws_canvas_layer_read($layer)
  *                          agent's document decoded as doc when it is one
  * @return array artboard, picture, version, layers (the open scene's),
  *               groups and motion (the open scene's), sounds, scenes,
- *               versions
+ *               empty_frames (every scene's), warnings, versions
  */
 function ws_canvas_read($doc, $versions)
 {
@@ -448,6 +466,11 @@ function ws_canvas_read($doc, $versions)
 
     $last = end($versions);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_keys.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_board.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_empty_frames.php');
+    $empty = ws_canvas_empty_frames($doc);
+
     return array(
         'artboard' => array(
             'width'      => (int) ($board['width'] ?? 0),
@@ -463,6 +486,8 @@ function ws_canvas_read($doc, $versions)
         'motion'   => ws_canvas_board_motion(is_array($doc) ? $doc : array()),
         'sounds'   => ws_canvas_sounds_read($doc),
         'scenes'   => ws_canvas_board_scenes_read($doc),
+        'empty_frames' => $empty,
+        'warnings' => ws_canvas_empty_frames_warnings($empty),
         'versions' => $made,
     );
 }
@@ -604,6 +629,8 @@ function ws_api_canvases_create($params)
         api_fail_validation(lang('Give svg, template, layout, chart or design, one of them.'), 'svg');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_files.php');
+
     if ($design > 0) {
         list($source, $read) = ws_api_canvas_design_read($channel, $design, $params['pages'] ?? null);
         $doc = ws_canvas_design_canvas($read, $source['path'], $source['name'], 0, $viewer);
@@ -677,6 +704,7 @@ function ws_api_canvases_create($params)
         'artboard'   => array('width' => (int) $doc->artboard->width, 'height' => (int) $doc->artboard->height, 'background' => (string) $doc->artboard->background),
         'layers'     => count($doc->layers),
         'parent_id'  => ($parent_id > 0) ? $parent_id : null,
+        'warnings'   => ws_canvas_empty_frames_warnings(ws_canvas_empty_frames($doc)),
     ) + $words);
 
     $result = ws_message_send_file_bytes($viewer, $channel, $text, $name, $png, array('app_id' => $app_id, 'parent_id' => $parent_id));
@@ -735,6 +763,7 @@ function ws_api_canvases_create($params)
  */
 function ws_api_canvas_design_read($channel, $design, $pages)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_design.php');
     $source = ws_canvas_design_source($channel, $design);
 
     if ($source === null) {
@@ -748,6 +777,7 @@ function ws_api_canvas_design_read($channel, $design, $pages)
     }
 
     if ($read['error'] === 'scenes') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_board.php');
         api_fail_validation(lang(array('string' => 'A canvas holds at most {var:1} scenes.', 'vars' => ws_canvas_board_scene_max())), 'pages');
     }
 
@@ -770,12 +800,14 @@ function ws_api_canvas_design_read($channel, $design, $pages)
  */
 function ws_api_canvas_from_template($template, $fill, $channel_id, $public)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_template_fill.php');
     $doc = ws_canvas_template_doc($template);
 
     if ($doc === null) {
         api_fail_validation(lang('That is not a canvas template: see GET /workspace/canvas/templates.'), 'template');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layer_write.php');
     $filled = ws_canvas_template_fill($doc, $fill, ws_canvas_write_file_resolver($channel_id, $public));
 
     if ($filled['error'] !== '') {
@@ -799,6 +831,8 @@ function ws_api_canvas_from_template($template, $fill, $channel_id, $public)
  */
 function ws_api_canvas_from_layout($layout, $theme, $fill)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layouts.php');
+
     if (!isset(ws_canvas_layouts()[$layout])) {
         api_fail_validation(lang('That is not a ready layout: see layouts of GET /workspace/canvas/templates.'), 'layout');
     }
@@ -829,6 +863,7 @@ function ws_api_canvas_templates($params)
         $list[] = array('id' => $row['id'], 'name' => $row['name']) + $row['summary'];
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layouts.php');
     api_ok(array('templates' => $list, 'layouts' => ws_canvas_layouts_list()));
 }
 
@@ -836,6 +871,7 @@ function ws_api_canvas_guide($params)
 {
     ws_api_viewer();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_guide.php');
     api_ok(array('text' => ws_canvas_guide_text(), 'values' => ws_canvas_guide_values()));
 }
 
@@ -843,6 +879,7 @@ function ws_api_canvas_styles($params)
 {
     ws_api_viewer();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_styles.php');
     api_ok(ws_canvas_styles_read());
 }
 
@@ -850,6 +887,7 @@ function ws_api_canvas_fonts($params)
 {
     ws_api_viewer();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layer_write.php');
     api_ok(array('fonts' => ws_canvas_write_fonts()));
 }
 
@@ -949,6 +987,7 @@ function ws_api_canvas_edit($params)
         api_fail(409, 'conflict', lang(array('string' => 'The canvas changed since: its newest version is {var:1}. Read it again.', 'vars' => $target['version'])));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_files.php');
     $edited = ws_canvas_edit_apply($target['doc'], $params['operations'] ?? null, ws_canvas_split_resolver((int) $target['channel']['id'], api_has_scope(api_current_scopes(), 'files:read')), ws_canvas_write_file_resolver((int) $target['channel']['id'], api_has_scope(api_current_scopes(), 'files:read')), ws_canvas_chart_channel_tone($target['channel']), ws_canvas_data_table_resolver($viewer));
 
     if ($edited['error'] !== '') {
@@ -964,6 +1003,7 @@ function ws_api_canvas_edit($params)
         'message_id' => (int) $message['id'],
         'version'    => $target['version'] + 1,
         'layers'     => count($doc->layers),
+        'warnings'   => ws_canvas_empty_frames_warnings(ws_canvas_empty_frames($doc)),
     ) + ($edited['words'] ?? array()));
 
     ws_api_canvas_edit_keep($viewer, $target, $doc);
@@ -980,6 +1020,8 @@ function ws_api_canvas_edit($params)
 function ws_api_canvas_motion($params)
 {
     foreach (is_array($params['operations'] ?? null) ? array_values($params['operations']) : array() as $i => $op) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_keys.php');
+
         if (!is_array($op) || !in_array((string) ($op['op'] ?? ''), ws_canvas_motion_ops(), true)) {
             api_fail_validation(lang(array('string' => 'Operation {var:1}', 'vars' => $i)) . ': ' . lang('Only key, key_move, key_remove, attach, detach, follow and detach_sound go to this route; other changes go to POST /workspace/messages/{id}/canvas.'), 'operations');
         }
@@ -998,6 +1040,7 @@ function ws_api_canvas_motion($params)
  */
 function ws_api_canvas_edited_doc($target, $edited)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_edit.php');
     $doc = ws_canvas_edit_doc_object($edited);
 
     if ($doc === null) {
@@ -1034,6 +1077,7 @@ function ws_api_canvas_edit_keep($viewer, $target, $doc)
     }
 
     pg_file_versions_prune((int) $message['file_id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_draw.php');
     ws_canvas_draw_now($message);
 
     // A person's canvas: its author hears that an agent changed it.
@@ -1117,6 +1161,7 @@ function ws_api_canvas_photos($params)
         api_fail_validation(lang('q is the words to search the free photos for.'), 'q');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_photos.php');
     $found = ws_canvas_photo_search($source, $q, $page, $key);
     ws_api_canvas_photo_down($found['error']);
 
@@ -1148,6 +1193,8 @@ function ws_api_canvas_photo_apply($target, $params, $picture)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_edit.php');
+
     return ws_canvas_edit_apply($target['doc'], array($op), null, function () use ($picture) {
         return $picture;
     });
@@ -1164,6 +1211,7 @@ function ws_api_canvas_photo_place($params)
 
     $source = (string) $params['source'];
     $key = ws_api_canvas_photo_key($source);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_photos.php');
     $found = ws_canvas_photo_find($source, (string) $params['photo'], $key);
 
     if ($found['error'] === 'missing') {
@@ -1177,6 +1225,8 @@ function ws_api_canvas_photo_place($params)
     // anything is downloaded or written.
     $checked = ws_api_canvas_photo_apply($target, $params, ws_canvas_photo_picture($source, $record, array()));
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_edit.php');
+
     if ($checked['error'] !== '') {
         api_fail_validation(ws_canvas_edit_error_text($checked['error']), (strpos($checked['error'], 'name') === 0) ? 'name' : 'x');
     }
@@ -1187,6 +1237,7 @@ function ws_api_canvas_photo_place($params)
         'message_id' => (int) $message['id'],
         'version'    => $target['version'] + 1,
         'layers'     => count($checked['doc']['layers']),
+        'warnings'   => ws_canvas_empty_frames_warnings(ws_canvas_empty_frames($checked['doc'])),
         'photo'      => array('source' => $source, 'id' => $record['id']),
     ));
 
@@ -1237,6 +1288,7 @@ function ws_api_canvas_photo_place($params)
 function ws_api_canvas_svg_doc($params, $channel, $agent, &$words = array())
 {
     $public = api_has_scope(api_current_scopes(), 'files:read');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_files.php');
     $mode = ws_canvas_split_mode($params['layers'] ?? null);
     $made = ($mode === null) ? array('error' => 'layers') : ws_canvas_from_svg($params['svg'] ?? '', (string) ($params['background'] ?? ''), ($mode === 'words') ? 'words' : ($mode === 'split'), ws_canvas_split_resolver((int) $channel['id'], $public));
     $words = $made['words'] ?? array();
@@ -1286,6 +1338,7 @@ function ws_api_canvas_new_version($viewer, $message, $channel, $params)
         'message_id' => (int) $message['id'],
         'version'    => $version + 1,
         'layers'     => count($doc->layers),
+        'warnings'   => ws_canvas_empty_frames_warnings(ws_canvas_empty_frames($doc)),
     ) + $words);
 
     $why = '';
@@ -1295,6 +1348,7 @@ function ws_api_canvas_new_version($viewer, $message, $channel, $params)
     }
 
     pg_file_versions_prune((int) $message['file_id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_draw.php');
     ws_canvas_draw_now($message);
 
     // A person's canvas: its author hears that an agent changed it.
@@ -1326,6 +1380,7 @@ function ws_api_canvas_save($params)
     }
 
     $format = (string) ($params['format'] ?? 'png');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_save.php');
     $name = ws_canvas_save_name($params['name'] ?? null, (string) $message['file_name'], $format);
     $change = ws_canvas_save_change((int) $message['id'], (int) $params['folder_id'], $name, $format);
 
@@ -1356,12 +1411,15 @@ function ws_api_canvas_save($params)
 
     ws_api_proposal_limit($agent, $viewer);
 
+    $warnings = ws_canvas_empty_frames_warnings(ws_canvas_empty_frames($target['doc']));
+
     api_dry_run_stop($at_once ? 'created' : 'proposed', 'workspace_canvas_save', array(
         'message_id' => (int) $message['id'],
         'folder_id'  => (int) $params['folder_id'],
         'name'       => $name,
         'format'     => $format,
         'at_once'    => $at_once,
+        'warnings'   => $warnings,
     ));
 
     $result = ws_proposal_store($viewer, $agent, array('channel' => $channel), $text, $rows, $app_id);
@@ -1385,6 +1443,7 @@ function ws_api_canvas_save($params)
         'file_name' => ($stored !== '') ? $stored : null,
         'file_url'  => ($stored !== '') ? URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path($stored) : null,
         'layers_kept' => ($stored !== '') ? ws_canvas_save_layers_kept($file_id) : null,
+        'warnings'  => $warnings,
         'proposal'  => ws_api_proposal_present($viewer, ws_api_proposal_or_404($result['request_id'])),
     ), 201);
 }

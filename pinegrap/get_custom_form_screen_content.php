@@ -352,13 +352,14 @@ function get_custom_form_screen_content($properties) {
                             wysiwyg,
                             `rows`, # Backticks for reserved word.
                             cols,
-                            information
+                            information" . (pg_schema_has('form_fields', 'rules') ? ', rules' : '') . "
                         FROM form_fields
                         WHERE
                             (page_id = '" . e($current_page_id) . "')
                             $sql_where_office_use_only
                         ORDER BY sort_order",
                         'id');
+                    $fields = pg_cf_asked_fields($fields, (int) $current_page_id);
 
                     $file_upload = false;
 
@@ -495,7 +496,7 @@ function get_custom_form_screen_content($properties) {
                             // The SMS question has no contacts column: it
                             // starts from the person's last answer in the
                             // consent log.
-                            } else if (!$editable && $field['contact_field'] && !pg_cf_contact_column($field['contact_field'])
+                            } else if (!$editable && pg_cf_contact_sms($field['contact_field'])
                                 && (($sms_start_value = pg_cf_sms_start_value($contact)) !== '')) {
                                 $attributes['value'] = $sms_start_value;
                                 

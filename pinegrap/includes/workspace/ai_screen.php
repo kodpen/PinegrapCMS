@@ -36,12 +36,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_fill_claude.php')
 // The same from outside a talk: a person's own connection over MCP.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_outside.php');
 
-// How long a look waits for the column's fresh text, seconds; how long an
-// ask stays wanted, and how long the switch's stamp holds without a sync.
-if (!defined('WS_AI_SCREEN_WAIT')) {
-    define('WS_AI_SCREEN_WAIT', 15);
-}
-
+// How long an ask stays wanted and how long the switch's stamp holds without
+// a sync, seconds; how long a look waits is WS_AI_SCREEN_WAIT (ai_list.php).
 if (!defined('WS_AI_SCREEN_ASK_TTL')) {
     define('WS_AI_SCREEN_ASK_TTL', 30);
 }

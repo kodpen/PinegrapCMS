@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once PG_FUNCTIONS_DIR . '/includes/fn/form_binding_fill.php';
+require_once PG_FUNCTIONS_DIR . '/includes/fn/form_binding_save.php';
 require_once PG_FUNCTIONS_DIR . '/includes/forms/field_form.php';
 
 // The column's type in the schema of a new site, and in the step.
@@ -162,4 +163,56 @@ function test_form_field_binding_control_finds_its_row()
 	);
 
 	pg_assert_same(array(21, 22), pg_form_binding_lost(_pg_cf_wanted_fields(array(array('tree' => $tree)), 7, $fields), $fields, 'opt_in_sms'), 'by its row id, else by its name, as the save');
+}
+
+// Only a binding of the list is the name of a contacts column.
+function test_form_field_binding_names_a_column_only_from_the_list()
+{
+	foreach (array_keys(pg_cf_contact_fields()) as $binding) {
+		pg_assert_same(!in_array($binding, array('', 'opt_in_sms'), true), pg_cf_contact_column($binding), 'binding "' . $binding . '"');
+	}
+
+	foreach (array('fax_of_old', 'member_id', 'Opt_In', ' opt_in', null) as $other) {
+		pg_assert_false(pg_cf_contact_column($other), 'not of the list: ' . var_export($other, true));
+	}
+}
+
+// A form finished later: an answer whose binding is not of the list goes to
+// no column and is no answer to the SMS question.
+function test_form_field_binding_finished_form_skips_what_is_not_listed()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/form_finish.php';
+
+	$field = function ($id, $type, $binding) {
+		return array('id' => $id, 'name' => 'f' . $id, 'type' => $type, 'contact_field' => $binding, 'office_use_only' => 0, 'multiple' => 0);
+	};
+	$fields = array($field(1, 'text box', 'company'), $field(2, 'text box', 'fax_of_old'), $field(3, 'check box', 'fax_of_old'));
+	$rows = array();
+
+	foreach (array(1 => 'Acme', 2 => '555', 3 => '1') as $id => $data) {
+		$rows[] = array('form_field_id' => $id, 'data' => $data, 'file_id' => 0);
+	}
+
+	$answers = pg_form_finish_answers($fields, $rows, array(), array(3 => 1), false, false);
+
+	pg_assert_same(array('company' => 'Acme'), $answers['columns']);
+	pg_assert_same(array(false, ''), array($answers['sms_opt_in_asked'], $answers['sms_opt_in']), 'no SMS answer');
+}
+
+// The readers tell the SMS question by its own name, not by "no column".
+function test_form_field_binding_readers_name_the_sms_question()
+{
+	$found = 0;
+
+	foreach (array('custom_form.php', 'generate_layout_content.php', 'get_custom_form_screen_content.php', 'includes/fn/content.php', 'includes/fn/custom_form.php', 'includes/fn/form_finish.php') as $file) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+		$found += substr_count($source, 'pg_cf_contact_sms(');
+		pg_assert_contains('pg_cf_contact_sms(', $source, $file);
+	}
+
+	$submit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/custom_form.php');
+	$gate = strpos($submit, "elseif (!pg_cf_contact_column(\$field['contact_field']))");
+	pg_assert_true(($gate !== false) && ($gate < strpos($submit, "\$sql_update_contact .= \$field['contact_field']")), 'the submit asks before it names the column');
+	pg_assert_same(1, substr_count($submit, "\$sql_update_contact .= \$field['contact_field']"), 'in one place');
+	pg_assert_true($found >= 7, 'every reader');
 }

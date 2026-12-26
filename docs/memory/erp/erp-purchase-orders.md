@@ -6,7 +6,7 @@ description: ERP purchase orders (10.58): own table and series, the line key tha
 ## Why a table of its own? (`includes/erp/purchase_orders.php`, `erp_purchase_orders`)
 - Like a quote it moves no money, stock or tax and is never written into `erp_invoices`; stock and cost move only with its purchase invoice (`includes/erp/stock.php`).
 - Number: `erp_next_number()`, series `ERP_PURCHASE_ORDER_SERIES` or the invoice series + `P` (`S` is the delivery notes'). Purchase invoices have their own: `erp_invoice_series('purchase')`, `ERP_PURCHASE_INVOICE_SERIES` or the invoice series + `A`.
-- Printed from `includes/erp/templates/purchase_order.html` (`get_erp_purchase_order_pdf.php`) and e-mailed to the supplier.
+- Printed from `includes/erp/templates/purchase_order.html` (`get_erp_purchase_order_pdf.php`) and e-mailed (erp-papers-recipient.md).
 - Typed in the shared editor: `erp_invoice_form_cards($liveform, ['purchase_order' => true])`. An empty expected date stays empty: read before `erp_invoice_form_read()`, which puts the payment term there. Two editors at once: `erp-purchase-order-double-press.md`.
 
 ## How do invoice lines point back to the order?

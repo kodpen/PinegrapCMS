@@ -681,6 +681,7 @@ function ws_board_import_js_strings()
         'bi_request_failed' => lang('The request did not reach the server. Check the connection and try again.'),
         'bi_lists'          => ws_js_template('{var:1} lists', 1),
         'bi_cards'          => ws_js_template('{var:1} cards', 1),
+        'bi_cards_archived' => ws_js_template('{var:1} cards ({var:2} archived)', 2),
         'bi_labels'         => ws_js_template('{var:1} labels', 1),
         'bi_fields'         => ws_js_template('{var:1} fields', 1),
         'bi_people'         => ws_js_template('{var:1} people', 1),

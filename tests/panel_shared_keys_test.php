@@ -6,7 +6,9 @@
  * cheque direction filter has its own key beside the cheque status, the
  * uptime note names uptime monitors, the audit trail's action has its own
  * "created" key, and the visitor report's order steps
- * and page views read as the order flow, not as data recovery.
+ * and page views read as the order flow, not as data recovery. The Page
+ * Design Studio's labels ask a key with their sense in brackets, and the
+ * plain word where a language has no such key.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -171,4 +173,207 @@ function test_panel_shared_keys_utm_medium_has_its_own_key()
 	foreach (array('view_visitor_report.php', 'view_order_report.php', 'view_visitor.php') as $path) {
 		pg_assert_false(strpos(panel_shared_keys_source($path), "lang('Medium')") !== false, $path . ' has no lang(\'Medium\')');
 	}
+}
+
+// key => array(the plain word, Turkish, how often each script asks it).
+function panel_shared_keys_studio_labels()
+{
+	$studio = 'style_designer.src.js';
+
+	return array(
+		'State (condition)' => array('State', 'Durum', array($studio => 3, 'style_designer_blocks_course.js' => 1)),
+		'Property (of a style)' => array('Property', 'Özellik', array($studio => 10)),
+		'Answer by (date)' => array('Answer by', 'Son yanıt tarihi', array($studio => 1)),
+		'Black (colour)' => array('Black', 'Siyah', array($studio => 1)),
+		'Contact (ways to get in touch)' => array('Contact', 'İletişim', array($studio => 3, 'style_designer_sketchbuild.js' => 1)),
+		'Near (when close)' => array('Near', 'Yakınken', array($studio => 1)),
+		'Frequency (of payments)' => array('Frequency', 'Ödeme sıklığı', array($studio => 5)),
+		'Visit (to the site)' => array('Visit', 'Ziyaret', array('style_designer_previewas.js' => 1)),
+		'First visit (to the site)' => array('First visit', 'İlk ziyaret', array('style_designer_previewas.js' => 1)),
+		'Returning (visitor)' => array('Returning', 'Tekrar gelen', array('style_designer_previewas.js' => 1)),
+		'Passes (a check)' => array('Passes', 'Yeterli', array('style_designer_styleguide.js' => 1)),
+		'Point (of an arrow)' => array('Point', 'Uç', array('style_designer_shape.js' => 2)),
+		'Points (which way)' => array('Points', 'Yön', array('style_designer_shape.js' => 2)),
+		'Cover (fill the box)' => array('Cover', 'Kapla', array('style_designer_shape.js' => 1, 'style_designer_bglayers.js' => 2)),
+		'Centre (position)' => array('Centre', 'Orta', array($studio => 2)),
+		'Parent (element)' => array('Parent', 'Üst öğe', array($studio => 1)),
+		'Origin (of a transform)' => array('Origin', 'Merkez', array($studio => 2, 'style_designer_states.js' => 1)),
+		'Scale (size)' => array('Scale', 'Ölçek', array($studio => 2, 'style_designer_states.js' => 1, 'style_designer_styleguide.js' => 1)),
+	);
+}
+
+function test_panel_shared_keys_studio_labels_ask_their_own_keys()
+{
+	$sources = array();
+	$maps = array();
+
+	foreach (array('tr', 'de', 'es', 'fr') as $code) {
+		$maps[$code] = pg_test_language_map($code);
+	}
+
+	foreach (panel_shared_keys_studio_labels() as $key => $label) {
+		list($plain, $turkish, $places) = $label;
+
+		pg_assert_same($turkish, $maps['tr'][$key] ?? null, $key);
+
+		foreach (array('de', 'es', 'fr') as $code) {
+			pg_assert_true(isset($maps[$code][$key]), $key . ' in ' . $code);
+			pg_assert_false(strpos($maps[$code][$key] ?? '', '(') !== false, $key . ' has no bracket in ' . $code);
+		}
+
+		foreach ($places as $file => $count) {
+			if (!isset($sources[$file])) {
+				$sources[$file] = panel_shared_keys_source('assets/js/' . $file);
+			}
+			pg_assert_same($count, substr_count($sources[$file], "_sdT('" . $key . "', null, '" . $plain . "')"), $key . ' in ' . $file);
+		}
+	}
+
+	// The address fields keep the province, the link target its frame, and the
+	// entrance animation its growth.
+	pg_assert_true(substr_count($sources['style_designer.src.js'], "_sdT('State')") >= 5, 'the address State fields');
+	pg_assert_contains("_sdT('Parent')", $sources['style_designer.src.js'], 'the link target');
+	pg_assert_contains("_sdT('Scale')", $sources['style_designer.src.js'], 'the entrance animation');
+	foreach (array('Property', 'Answer by', 'Black', 'Contact', 'Near', 'Frequency', 'Centre', 'Origin') as $plain) {
+		pg_assert_false(strpos($sources['style_designer.src.js'], "_sdT('" . $plain . "')") !== false, 'no plain ' . $plain . ' in the studio');
+	}
+}
+
+// The ready-made sections' labels with a sense of their own: key => the plain
+// word, its Turkish, and the section files that ask it and how often.
+function panel_shared_keys_section_labels()
+{
+	return array(
+		'Range (of a car)' => array('Range', 'Menzil', array('dealership' => 1)),
+		'Condition (new or used)' => array('Condition', 'Durum', array('dealership' => 1)),
+		'From (a place)' => array('From', 'Nereli', array('music' => 1)),
+		'Release (of a record)' => array('Release', 'Yayın', array('music' => 1)),
+		'Shows (concerts)' => array('Shows', 'Konserler', array('music' => 1)),
+		'Tour Links (of a band)' => array('Tour Links', 'Turne Bağlantıları', array('music' => 1)),
+		'From (a starting price)' => array('From', 'Başlangıç fiyatı', array('locations' => 1)),
+		'Clear (sky)' => array('Clear', 'Açık', array('planetarium' => 1)),
+		'About Link (what it is)' => array('About Link', 'Bilgi Bağlantısı', array('planetarium' => 1)),
+		'Show Facts (of a dome show)' => array('Show Facts', 'Gösteri Bilgileri', array('planetarium' => 1)),
+		'Object Card (in the sky)' => array('Object Card', 'Gök Cismi Kartı', array('planetarium' => 1)),
+		'Object Facts (in the sky)' => array('Object Facts', 'Gök Cismi Bilgileri', array('planetarium' => 1)),
+		'Legend (of signs)' => array('Legend', 'Açıklamalar', array('planetarium' => 1, 'campsite' => 1)),
+		'Wrap (for a gift)' => array('Wrap', 'Paket', array('boutique' => 3)),
+		'Number (in a list)' => array('Number', 'Numara', array('boutique' => 1, 'store' => 1)),
+		'Size Card (of a ring)' => array('Size Card', 'Ölçü Kartı', array('boutique' => 1)),
+		'Sizes Row (of rings)' => array('Sizes Row', 'Ölçüler Satırı', array('boutique' => 1)),
+		'Room (to stay in)' => array('Room', 'Oda', array('hotel' => 1)),
+		'View (from a room)' => array('View', 'Manzara', array('hotel' => 1)),
+		'Work (of art)' => array('Work', 'Eser', array('artgallery' => 1)),
+		'Availability (of a work)' => array('Availability', 'Satış Durumu', array('artgallery' => 1)),
+		'Available (work for sale)' => array('Available', 'Satışta', array('artgallery' => 3)),
+		'Sold (work)' => array('Sold', 'Satıldı', array('artgallery' => 1)),
+		'Rule (a drawn line)' => array('Rule', 'Çizgi', array('artgallery' => 1)),
+		'Chart (of ages)' => array('Chart', 'Yaş Tablosu', array('veterinary' => 1)),
+		'7 years (of age)' => array('7 years', '7 yaş', array('veterinary' => 1)),
+		'Points (in a list)' => array('Points', 'Maddeler', array('market' => 2)),
+		'Pin (on a picture)' => array('Pin', 'İşaret', array('store' => 1)),
+		'Scale (to compare on)' => array('Scale', 'Ölçek', array('campsite' => 1)),
+	);
+}
+
+function test_panel_shared_keys_section_labels_ask_their_own_keys()
+{
+	$maps = array();
+	foreach (array('tr', 'de', 'es', 'fr') as $code) {
+		$maps[$code] = pg_test_language_map($code);
+	}
+
+	foreach (panel_shared_keys_section_labels() as $key => $label) {
+		list($plain, $turkish, $places) = $label;
+
+		pg_assert_same($turkish, $maps['tr'][$key] ?? null, $key);
+		foreach (array('de', 'es', 'fr') as $code) {
+			pg_assert_true(isset($maps[$code][$key]), $key . ' in ' . $code);
+			pg_assert_false(strpos($maps[$code][$key] ?? '', '(') !== false, $key . ' has no bracket in ' . $code);
+		}
+
+		foreach ($places as $name => $count) {
+			$source = panel_shared_keys_source('assets/js/style_designer_blocks_' . $name . '.js');
+			pg_assert_same($count, substr_count($source, "_sdT('" . $key . "', null, '" . $plain . "')"), $key . ' in ' . $name);
+			pg_assert_false(strpos($source, "_sdT('" . $plain . "')") !== false, 'no plain ' . $plain . ' in ' . $name);
+		}
+	}
+
+	// Where German, Spanish and French had the other sense too.
+	$others = array(
+		array('de', 'Scale (to compare on)', 'Skala'), array('de', 'Clear (sky)', 'Klar'), array('de', 'From (a starting price)', 'Ab'),
+		array('es', 'Chart (of ages)', 'Tabla de edades'), array('es', 'Room (to stay in)', 'Habitación'), array('es', 'Clear (sky)', 'Despejado'),
+		array('fr', 'Chart (of ages)', 'Tableau des âges'), array('fr', 'Work (of art)', 'Œuvre'), array('fr', 'Clear (sky)', 'Dégagé'),
+	);
+	foreach ($others as $other) {
+		pg_assert_same($other[2], $maps[$other[0]][$other[1]] ?? null, $other[1] . ' in ' . $other[0]);
+	}
+}
+
+// The words the other screens read stay as they are.
+function test_panel_shared_keys_studio_leaves_the_shared_words()
+{
+	$map = pg_test_language_map();
+	$shared = array(
+		'Answer by' => 'Yanıt yolu', 'Black' => 'Siyah (900)', 'First visit' => 'İlk muayene',
+		'Parent' => 'Üst Çerçeve', 'Scale' => 'Büyüme', 'Cover' => 'Kapak',
+	);
+
+	foreach ($shared as $key => $value) {
+		pg_assert_same($value, $map[$key] ?? null, $key);
+	}
+}
+
+// The payment schedule is drawn twice, by the studio's canvas and by PHP: both
+// ask the same key, so a layer has one name.
+function test_panel_shared_keys_payment_frequency_is_one_key_on_both_sides()
+{
+	$asked = "(lang(array('string' => 'Frequency (of payments)', 'if_known' => true)) ?? lang('Frequency'))";
+	$places = array('widgets_cart.php' => 1, 'widgets_lists_cart.php' => 1, 'widgets_order_form.php' => 2, 'widgets_parts.php' => 1);
+
+	foreach ($places as $file => $count) {
+		$source = panel_shared_keys_source('includes/fn/' . $file);
+		pg_assert_same($count, substr_count($source, $asked), $file);
+		pg_assert_same($count, substr_count($source, "lang('Frequency')"), $file . ' asks the plain word only as the fallback');
+	}
+}
+
+// A key the language does not carry shows the plain word, never its bracket.
+function test_panel_shared_keys_studio_third_argument()
+{
+	$found = array();
+	$code = 1;
+	@exec('node --version 2>&1', $found, $code);
+	if ($code !== 0) {
+		return;
+	}
+
+	$source = panel_shared_keys_source('assets/js/style_designer.src.js');
+	$start = strpos($source, '    function _sdT(key, vars) {');
+	$body = substr($source, $start, strpos($source, "\n    }\n", $start) + 7 - $start);
+	$script = "var sdDesign = { i18n: { 'State': 'Eyalet', 'Near (close)': 'Yak\\u0131nken' } };\n" . $body
+		. "var out = [_sdT('State (condition)', null, 'State'), _sdT('Near (close)', null, 'Near'), _sdT('State')];\n"
+		. "sdDesign.i18n = [];\n"
+		. "out.push(_sdT('State (condition)', null, 'State'), _sdT('{var:1} left (days)', 3, '{var:1} left'), _sdT('Plain {var}', 'x'));\n"
+		. 'process.stdout.write(JSON.stringify(out));';
+	$out = json_decode((string) shell_exec('node -e ' . escapeshellarg($script) . ' 2>&1'), true);
+
+	pg_assert_same(array('Eyalet', 'Yakınken', 'Eyalet', 'State', '3 left', 'Plain x'), $out, 'the word shown');
+}
+
+// The History panel has one word for a snapshot.
+function test_panel_shared_keys_history_panel_has_one_word_for_a_snapshot()
+{
+	$map = pg_test_language_map();
+	$texts = array(
+		'Local snapshots' => 'Yerel anlık görüntüler', 'New Snapshot' => 'Yeni anlık görüntü', 'Snapshot name:' => 'Anlık görüntü adı:',
+		'There is no snapshot yet' => 'Henüz anlık görüntü yok', 'Take a Snapshot' => 'Anlık görüntü al',
+	);
+
+	foreach ($texts as $key => $value) {
+		pg_assert_same($value, $map[$key] ?? null, $key);
+	}
+
+	$german = pg_test_language_map('de');
+	pg_assert_same('Lokale Snapshots', $german['Local snapshots'] ?? null, 'Local snapshots in German');
 }

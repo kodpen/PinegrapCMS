@@ -17,6 +17,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/name_search.php');
+
 /**
  * A list's remembered filter value checked against the ids its pick list
  * offers. An id that is no longer offered (the record was deleted, or the
@@ -283,6 +285,21 @@ function pg_list_search_connection_charset()
 function pg_list_search_fold($text)
 {
     return mb_strtolower(str_replace(array('İ', 'I', 'ı'), 'i', (string) $text), 'UTF-8');
+}
+
+/**
+ * A search word as it may be written: with ß as ss and with ss as ß. The
+ * collation holds ß = ss for two whole values, but LIKE compares letter by
+ * letter, so "WEISSGERBER" never found "Weißgerber". Pure.
+ *
+ * @param string $term
+ * @return string[] the word as typed first
+ */
+function pg_list_search_spellings($term)
+{
+    $term = (string) $term;
+
+    return array_values(array_unique(array($term, str_replace(array('ß', 'ẞ'), 'ss', $term), (string) preg_replace('/ẞ|ss/iu', 'ß', $term))));
 }
 
 /**
@@ -733,8 +750,12 @@ function pg_list_search_text_sql($column, $query, $charset = null)
  *                       expression, 'term' => callable): the callable turns
  *                       the word into what the column holds (a shown amount
  *                       into stored digits), or answers '' when the word
- *                       cannot be in that column. A product code column is
- *                       written by pg_product_search_columns()
+ *                       cannot be in that column. A column of another table
+ *                       is array('expr' => its SQL, 'in' => 'id IN (SELECT …
+ *                       WHERE …'), the open subquery its condition is added
+ *                       to, read once instead of for each row. A product
+ *                       code column is written by pg_product_search_columns(),
+ *                       a column of names by pg_name_search_column()
  * @param array $labels  list of array('expr' => SQL expression,
  *                       'labels' => stored value => shown label)
  * @param string|null $turkish the connection charset ('utf8mb4' or 'utf8')
@@ -764,6 +785,23 @@ function pg_list_search_where($terms, $columns, $labels = array(), $turkish = nu
         $address = pg_email_search_spelling($term);
 
         foreach ($columns as $column) {
+            if (is_array($column) && isset($column['in']) && !isset($column['code'])) {
+                $in_where = pg_list_search_where(array($term), array(pg_name_search_is_column($column) ? pg_name_search_column($column['expr']) : $column['expr']), array(), $turkish);
+                $alternatives[] = $column['in'] . ' AND ' . $in_where['sql'] . ')';
+                $params = array_merge($params, $in_where['params']);
+
+                continue;
+            }
+
+            $names = pg_name_search_is_column($column);
+
+            if ($names) {
+                $column = $column['expr'];
+                $name_where = pg_name_search_where($column, $term);
+                $alternatives[] = $name_where['sql'];
+                $params = array_merge($params, $name_where['params']);
+            }
+
             if (is_array($column) && !isset($column['term'])) {
                 $code_where = pg_product_search_column_where($term, $column, $turkish);
 
@@ -791,15 +829,17 @@ function pg_list_search_where($terms, $columns, $labels = array(), $turkish = nu
             // "Yıldız". The plain LIKE stays: turkish_ci alone loses the ş/s and
             // ç/c folding and finds "iPhone" for "IPHONE" no more. CONVERT, not
             // COLLATE alone, so a numeric or utf8 (mb3) expression takes it too.
-            $alternatives[] = $column . ' LIKE ?';
-            $params[] = pg_list_like_pattern($column_term);
+            foreach ($names ? array() : ($plain ? pg_list_search_spellings($column_term) : array($column_term)) as $spelling) {
+                $alternatives[] = $column . ' LIKE ?';
+                $params[] = pg_list_like_pattern($spelling);
+            }
 
             if ($plain && ($address !== '') && ((strpos($address, '@') !== false) || (stripos($column, 'mail') !== false))) {
                 $alternatives[] = $column . ' LIKE ?';
                 $params[] = pg_list_like_pattern($address);
             }
 
-            if ($plain && ($turkish !== '') && preg_match('/[Iı]/u', $column_term)) {
+            if ($plain && !$names && ($turkish !== '') && preg_match('/[Iı]/u', $column_term)) {
                 $alternatives[] = 'CONVERT(' . $column . ' USING ' . $turkish . ') COLLATE ' . $turkish . '_turkish_ci LIKE ?';
                 $params[] = pg_list_like_pattern($column_term);
             }
@@ -809,7 +849,7 @@ function pg_list_search_where($terms, $columns, $labels = array(), $turkish = nu
             // REPLACE (case-sensitive, so İ and ı each need one; I already
             // equals i under the charset's case-insensitive collation). LIKE
             // '%…%' scans anyway, so no index is lost.
-            if ($plain && ($turkish !== '') && preg_match('/[iIıİ]/u', $column_term)) {
+            if ($plain && !$names && ($turkish !== '') && preg_match('/[iIıİ]/u', $column_term)) {
                 $alternatives[] = 'REPLACE(REPLACE(CONVERT(' . $column . ' USING ' . $turkish . "), 'İ', 'i'), 'ı', 'i') LIKE ?";
                 $params[] = pg_list_like_pattern(pg_list_search_fold($column_term));
             }

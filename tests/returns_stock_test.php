@@ -199,6 +199,13 @@ function test_returns_stock_who_is_not_asked()
 	pg_assert_same('ask', returns_stock_test_lines(array('order' => array('stock_returned' => 1), 'item' => array('fit_quantity' => 1, 'fit_location_id' => 1)))[50]['state'], 'said before the cancel: it can be put right');
 	pg_assert_same('final', returns_stock_test_lines(array('set' => array('fit_quantity' => 1), 'kept' => false, 'default' => 0))[51]['state']);
 
+	// Three sold, one sent: the cancel gave two back, the sent one is still
+	// out and may come back by its return.
+	pg_assert_false(pg_return_stock_cancelled(2, 1, 1), 'the sent unit is asked for');
+	pg_assert_true(pg_return_stock_cancelled(2, 1, 2), 'one of the two is back already');
+	pg_assert_true(pg_return_stock_cancelled(3, 0, 1), 'the cancel gave all');
+	pg_assert_false(pg_return_stock_cancelled(null, 3, 1), 'not cancelled');
+
 	foreach (array('bundle' => array('no_contents' => true), 'cancelled' => array('order' => array('stock_returned' => 3))) as $state => $changes) {
 		$lines = returns_stock_test_lines($changes);
 		$id = ($state === 'bundle') ? 51 : 50;
@@ -265,6 +272,47 @@ function test_returns_stock_screen_says_how_many_were_not_fit()
 
 	$set = returns_stock_test_lines(array('set' => array('fit_quantity' => 1), 'kept' => false, 'default' => 0));
 	pg_assert_contains('2', pg_return_stock_line_text($set[51]), 'one of two sets');
+}
+
+// The cups went to a location closed to sale, the pot is for sale again: the
+// reason belongs to the cups.
+function test_returns_stock_reason_stands_beside_the_unfit_units()
+{
+	$unfit = function ($units, $location_id) {
+		return lang(array('string' => '{var:1} not for sale at {var:2}', 'vars' => array($units, pg_stock_location_name($location_id))));
+	};
+	$fit = function ($units, $location_id) {
+		return lang(array('string' => '{var:1} for sale at {var:2}', 'vars' => array($units, pg_stock_location_name($location_id))));
+	};
+	$lines = returns_stock_test_lines(array(
+		'item'  => array('fit_quantity' => 2),
+		'set'   => array('fit_quantity' => 0),
+		'moves' => array(
+			returns_stock_test_move(70, 1, 2, 'return:12:50'),
+			returns_stock_test_move(70, 3, 1, 'return_unfit:12:50', 'Chipped'),
+			returns_stock_test_move(72, 3, 4, 'return_unfit:12:51', 'Glass cracked'),
+			returns_stock_test_move(73, 1, 2, 'return:12:51'),
+		),
+	));
+
+	pg_assert_same('Cup: ' . $unfit(4, 3) . ' (Glass cracked); Pot: ' . $fit(2, 1), pg_return_stock_line_text($lines[51]));
+	pg_assert_same($fit(2, 1) . ', ' . $unfit(1, 3) . ' (Chipped)', pg_return_stock_line_text($lines[50]), 'a line of one product');
+
+	// Thrown away, no move carries the reason: the audit trail is given it.
+	$nowhere = lang(array('string' => '{var:1} not fit for sale, in no stock', 'vars' => array(4)));
+	$lines = returns_stock_test_lines(array('set' => array('fit_quantity' => 0), 'moves' => array(returns_stock_test_move(73, 1, 2, 'return:12:51'))));
+	$audit = pg_return_stock_audit(array(51 => $lines[51]), array(51 => array('reason' => 'Glass cracked')));
+
+	$either = lang(array('string' => '{var:1} in no stock: kept by the buyer or thrown away', 'vars' => array(4)));
+	pg_assert_same('Cup: ' . $either . '; Pot: ' . $fit(2, 1), pg_return_stock_line_text($lines[51]), 'read back later, no move says which');
+	pg_assert_same('Cup: ' . $nowhere . ' (Glass cracked); Pot: ' . $fit(2, 1), $audit['stock'][51]);
+
+	// Sets counted without their parts have no words of their own for the
+	// units that are not fit: the reason ends the line.
+	$lines = returns_stock_test_lines(array('set' => array('fit_quantity' => 1), 'kept' => false, 'default' => 0));
+	$audit = pg_return_stock_audit(array(51 => $lines[51]), array(51 => array('reason' => 'Glass cracked')));
+
+	pg_assert_same(pg_return_stock_line_text($lines[51]) . ' (Glass cracked)', $audit['stock'][51]);
 }
 
 function test_returns_stock_one_writer_inside_one_transaction()

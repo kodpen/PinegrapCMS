@@ -236,6 +236,15 @@ function pg_explorer_handle_catalog_quick_edit($type, $request, $user)
     // is being edited here it is a published address -- rewriting it
     // from a typo correction would break every link to the page.
     $audit_before = pg_audit_fetch('products', $quick_id);
+
+    // A changed price says how many subscriptions follow it.
+    $price_renewed = array();
+
+    if (($quick_field === 'price') && $quick_changed) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_price_subscriptions.php');
+        $price_renewed = pg_product_price_renewed(array($quick_id));
+    }
+
     db(
         "UPDATE products
         SET " . $quick_sql . ",
@@ -272,9 +281,20 @@ function pg_explorer_handle_catalog_quick_edit($type, $request, $user)
 
     log_activity($quick_message, $_SESSION['sessionusername']);
 
+    // The text reads complete by itself; message_html is the same with the
+    // links in it, '' when no subscription follows.
+    $quick_message_html = '';
+    $price_told = $price_renewed ? pg_product_price_told($price_renewed, $user, $quick_id) : array('text' => '', 'html' => '');
+
+    if ($price_told['text'] !== '') {
+        $quick_message_html = h($quick_message) . ' ' . $price_told['html'];
+        $quick_message .= ' ' . $price_told['text'];
+    }
+
     respond(array(
         'status' => 'success',
         'request' => $type,
+        'message_html' => $quick_message_html,
         'message' => $quick_message));
 }
 
