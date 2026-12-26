@@ -46,9 +46,9 @@ function bell_notice_words_run($scenario)
 		'messages'      => array('ws_message'),
 		'tasks'         => array('ws_task', 'ws_task_assignees_map'),
 		'voice'         => array('ws_voice_excerpt', 'ws_voice_excerpt_text', 'ws_voice_transcript_clean'),
-		'approvals'     => array('ws_approval_inbox_describe'),
+		'approvals'     => array('ws_approval_scheduled', 'ws_approval_inbox_describe'),
 		'mcp_agent'     => array('ws_mcp_agent_inbox_describe'),
-		'steps'         => array('ws_step_change_asked_whole', 'ws_step_change_asked_read'),
+		'steps'         => array('ws_step_change_asked_whole', 'ws_step_change_asked_box', 'ws_step_change_asked_read'),
 		'personal_plans' => array('ws_personal_plan_inbox_describe', 'ws_personal_plan_app_words'),
 		'api_inbox'     => array('ws_api_inbox_present', 'ws_api_inbox_place', 'ws_api_inbox_url'),
 	) as $file => $names) {
@@ -93,6 +93,7 @@ function pg_contact_heading_name($contact) { return pg_person_name($contact['fir
 function ws_person_edit_url($viewer, $person) { return ''; }
 function pg_row_own_name($name) { return $name; }
 function encode_url_path($path) { return $path; }
+function pg_page_is_draft($folder) { return false; }
 function pg_folder_edit_access($folder, $user, $role) { return false; }
 function ws_scheduled_chains_ready() { return true; }
 function ws_mail_on() { return false; }
@@ -159,6 +160,9 @@ function ws_flow_approval_key($id) { return 'a' . (int) $id; }
 function ws_flow_run($id) { return array('id' => 1, 'flow_id' => 1); }
 function ws_flow($id) { return array('id' => 1, 'owner_id' => 1); }
 function ws_flow_run_graph($run) { return array(); }
+function ws_approval_waits($ids) { return array_fill_keys($ids, array(array('run_id' => 1, 'node_id' => 'n1', 'version_id' => 1))); }
+function ws_step_change_sends($action, $record) { return ''; }
+function ws_change_record($type, $id) { return array('id' => $id); }
 function ws_flow_graph_node($graph, $id) { return array('kind' => 'change', 'config' => array()); }
 function ws_step_change_config_now($run, $step, $node, $graph, $owner) { return array('id' => 1); }
 function ws_step_change_reach_check($viewer, $kind, $config) { return array('ok' => true, 'action' => array('type' => 'change', 'record' => 'contact', 'id' => 1, 'action' => 'update', 'fields' => $GLOBALS['asked'] ?? array('company' => 'Secret Ltd'))); }

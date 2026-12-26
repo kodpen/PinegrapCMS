@@ -16,6 +16,7 @@ description: The workspace-change-* files as a whole: which file answers which q
 - A field with no stored value, a late approval: `workspace-change-moves.md`.
 - Weights and sizes: `workspace-change-measures.md`. Text limits against the columns: `workspace-change-text-limits.md`.
 - A repeating calendar event moved to another day: `workspace-change-event-moved.md`.
+- A submitted form marked complete: `workspace-change-form-complete.md`.
 
 ## Where is the code?
 - `includes/workspace/changes.php` (kinds, check, write, card), `change_names.php` (people), `change_scopes.php` (applications), `proposals.php`, `api_proposals.php`, `bulk.php`.

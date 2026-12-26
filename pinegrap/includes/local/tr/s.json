@@ -807,6 +807,7 @@
     "Scheduled action": "Programlanmış işlem",
     "Scheduled action to start": "Başlatılacak programlanmış işlem",
     "Scheduled action “{var:1}” failed: {var:2}": "“{var:1}” programlanmış işlemi başarısız oldu: {var:2}",
+    "Scheduled action “{var:1}” proposes this change and waits for {var:2} to approve it. It is made with their rights.": "“{var:1}” programlanmış işlemi bu değişikliği öneriyor ve {var:2} onaylayana kadar bekliyor. Değişiklik onun yetkileriyle yapılır.",
     "Scheduled action “{var:1}” ran: {var:2}": "“{var:1}” programlanmış işlemi çalıştı: {var:2}",
     "Scheduled action “{var:1}” was skipped: {var:2}": "“{var:1}” programlanmış işlemi atlandı: {var:2}",
     "Scheduled actions": "Programlanmış işler",

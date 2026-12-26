@@ -37,7 +37,7 @@ function bell_words_ahead_run($scenario)
 
 	foreach (array(
 		'access'      => array('ws_rows_ahead_store', 'ws_row_ahead'),
-		'approvals'   => array('ws_approval_answer_rows', 'ws_approval_answers_keyed', 'ws_approval_answers', 'ws_approval_answer_problem', 'ws_approval_answers_asked', 'ws_approval_decide_check', 'ws_approval_decisions', 'ws_approval_due', 'ws_approval_ended_said', 'ws_approval_inbox_describe', 'ws_approval_of_message', 'ws_approval_outcome', 'ws_approval_people', 'ws_approval_waits'),
+		'approvals'   => array('ws_approval_answer_rows', 'ws_approval_answers_keyed', 'ws_approval_answers', 'ws_approval_answer_problem', 'ws_approval_answers_asked', 'ws_approval_decide_check', 'ws_approval_decisions', 'ws_approval_due', 'ws_approval_ended_said', 'ws_approval_inbox_describe', 'ws_approval_of_message', 'ws_approval_scheduled', 'ws_approval_outcome', 'ws_approval_people', 'ws_approval_waits'),
 		'eras'        => array('ws_channel_floor', 'ws_message_in_past'),
 		'flow_runs'   => array('ws_flow_run_access', 'ws_flow_run_access_from', 'ws_flow_run_before_owner', 'ws_flow_run_channel_id', 'ws_flow_run_channel_readable', 'ws_flow_run_context', 'ws_flow_run_mend_refusal', 'ws_flow_run_own_reach', 'ws_flow_step_mend_check', 'ws_flow_step_mend_refusal'),
 		'flow_shares' => array('ws_flow_share_manager', 'ws_flow_share_manages'),
