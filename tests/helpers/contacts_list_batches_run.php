@@ -67,7 +67,9 @@ function db_q($sql, array $params = array())
     global $pdo, $queries;
 
     $queries[] = $sql;
-    $query = $pdo->prepare($sql);
+
+    // SQLite has no <=>; its IS NULL is true for a real NULL only, as <=> is.
+    $query = $pdo->prepare(str_replace(' <=> NULL', ' IS NULL', $sql));
 
     // SQLite never finds a number equal to its text, MySQL does.
     foreach (array_values($params) as $at => $value) {
