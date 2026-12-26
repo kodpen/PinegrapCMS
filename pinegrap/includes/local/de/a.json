@@ -8275,6 +8275,7 @@
     "Answer a low review": "Eine niedrige Bewertung beantworten",
     "Answer as a number": "Antwort als Zahl",
     "Answer by": "Antwort bis",
+    "Answer by (date)": "Antwort bis",
     "Answer by cannot be in the past.": "Antwort bis darf nicht in der Vergangenheit liegen.",
     "Answer by cannot be later than the day the link runs out.": "Antwort bis darf nicht später als der Tag liegen, an dem der Link abläuft.",
     "Answer by must be a date.": "Antwort bis muss ein Datum sein.",

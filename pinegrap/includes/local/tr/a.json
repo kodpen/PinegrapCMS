@@ -8414,6 +8414,7 @@
     "Answer a low review": "Düşük bir yorumu yanıtla",
     "Answer as a number": "Sayı olarak cevap",
     "Answer by": "Yanıt yolu",
+    "Answer by (date)": "Son yanıt tarihi",
     "Answer by cannot be in the past.": "Son yanıt tarihi geçmişte olamaz.",
     "Answer by cannot be later than the day the link runs out.": "Son yanıt tarihi bağlantının süresinin dolduğu günden sonra olamaz.",
     "Answer by must be a date.": "Son yanıt tarihi bir tarih olmalıdır.",

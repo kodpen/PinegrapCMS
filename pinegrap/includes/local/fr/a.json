@@ -8275,6 +8275,7 @@
     "Answer a low review": "Répondre à un avis bas",
     "Answer as a number": "Réponse en nombre",
     "Answer by": "Réponse attendue",
+    "Answer by (date)": "Répondre avant le",
     "Answer by cannot be in the past.": "La date limite de réponse ne peut pas être passée.",
     "Answer by cannot be later than the day the link runs out.": "La date limite de réponse ne peut pas dépasser le jour d’expiration du lien.",
     "Answer by must be a date.": "La date limite de réponse doit être une date.",
