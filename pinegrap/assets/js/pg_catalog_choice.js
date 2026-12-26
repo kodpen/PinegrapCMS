@@ -10,7 +10,9 @@
  * the focus, and the card's own picture comes back when neither holds. The
  * picture is asked for at the size the card's own one was (the ?w= and ?f=
  * of a responsive copy), and is put in only once it has loaded: for a missing
- * file the card shows its own.
+ * file the card shows its own. While a dot has the picture the image is held
+ * (img.pgHeld) and pg_product_view.js leaves it; given back, that script draws
+ * it as the page's view says (img.pgRedraw()).
  *
  * A group of options is one stop of the Tab key: the arrows move in it (Home
  * and End to its ends), Enter and Space open the option.
@@ -91,14 +93,20 @@
 
     function restore(dots) {
         var kept = dots.pgPicture;
+        var img = kept ? kept.img : pictureOf(dots);
 
         dots.pgWanted = '';
-        if (!kept) return;
         dots.pgPicture = null;
-        kept.sources.forEach(function (one) { one.node.setAttribute('srcset', one.srcset); });
-        if (kept.sizes !== null) kept.img.setAttribute('sizes', kept.sizes);
-        if (kept.srcset !== null) kept.img.setAttribute('srcset', kept.srcset);
-        kept.img.setAttribute('src', kept.src);
+        if (kept) {
+            kept.sources.forEach(function (one) { one.node.setAttribute('srcset', one.srcset); });
+            if (kept.sizes !== null) img.setAttribute('sizes', kept.sizes);
+            if (kept.srcset !== null) img.setAttribute('srcset', kept.srcset);
+            img.setAttribute('src', kept.src);
+        }
+        if (img && img.pgHeld) {
+            img.pgHeld = false;
+            if (img.pgRedraw) img.pgRedraw();
+        }
     }
 
     function put(dots, img, address) {
@@ -129,6 +137,7 @@
         address = sized(address, dots.pgPicture ? dots.pgPicture.shown : (img.currentSrc || img.src));
         if (dots.pgWanted === address) return;
         dots.pgWanted = address;
+        img.pgHeld = true;
 
         var shown = dots.pgPicture ? dots.pgPicture.shown : (img.currentSrc || img.src);
         var next = new root.Image();

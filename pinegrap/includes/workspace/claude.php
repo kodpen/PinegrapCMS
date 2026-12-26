@@ -2368,8 +2368,13 @@ Work through the queue:
           state, postcode, country_code (two letters), currency (three letters),
           tax_number, tax_office, payment_days, credit_limit (minor units),
           invoice_email, invoice_mail, overdue_notify_days, overdue_notify_customer,
-          status (active|passive), notes. A new one also takes kind
-          (customer|supplier|both) and is_person, and needs title.
+          status (active|passive), notes, contact_id (a list of the one contact
+          it stands for), discount_rate (0-100, such as 12.5),
+          price_account_id (a list of the one account whose prices it uses);
+          an empty list clears either. A new one also takes kind
+          (customer|supplier|both) and is_person, and needs title or
+          contact_id, whose card fills what is left out. A contact has one
+          account.
         erp_quote (create, invoice): a sales quote, never a cart quote. account_id (a list
           of one active current account, not a supplier alone), issue_date and
           valid_until (YYYY-MM-DD; today and 30 days later when left out),

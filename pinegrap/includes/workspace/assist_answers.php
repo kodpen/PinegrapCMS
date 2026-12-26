@@ -294,8 +294,9 @@ function ws_assist_followup_add($job, $message_id, $text, $by)
 
 /**
  * The checks of answering a job's question, made before anything is
- * written: an open question of the job, a person who decides on it, an
- * answer, tokens left for a further request.
+ * written: an open question of the job, a person who decides on it and, but
+ * for "Leave it", opens its record, an answer, tokens left for a further
+ * request.
  *
  * @param array  $viewer
  * @param int    $job_id
@@ -319,6 +320,11 @@ function ws_assist_answer_check($viewer, $job_id, $item_id, $answer, $leave)
 
     if (!ws_assist_reply_may($viewer, $job, $item)) {
         return $refuse(lang('Only the people who decide on this job answer its questions.'), 403);
+    }
+
+    // Whoever is not told the question does not answer it.
+    if (!$input['leave'] && !ws_assist_record_open(array('sees' => ws_assist_record_kinds($viewer), 'closed' => ws_assist_card_closed($viewer, $job, array($item))), (string) $item['record_type'], (int) $item['record_id'])) {
+        return $refuse(lang('You cannot open the record this question is about, so you can only leave it.'), 403);
     }
 
     if ($input['answer'] === '') {

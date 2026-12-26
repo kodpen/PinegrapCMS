@@ -1,11 +1,11 @@
 ---
 name: model-provider-marks
-description: The marks of a model provider's row (tools, pictures, typed address, API shape, forced and parallel calls), the names people type, the order of the rows
+description: The marks of a model provider's row (tools, pictures, PDFs, typed address, API shape, forced and parallel calls), the names people type, the order of the rows
 ---
 
 ## What does a provider's row say beside its address?
 - Its marks, read through `ws_model_marks($provider)` (`includes/workspace/model_agents.php`, pure); no code asks for a brand. A new provider is a row of `ws_model_providers()`, of `pg_ai_connection_services()` and of the Connections registry (with its country), its terms read on its own page.
-- `tools`: its models call tools. `pictures`: `url` (an address) and/or `data` (the picture itself, a data URL). `typed_address`: each assistant gives the address (`base` is ''; `base_example` shows one in the help and the refusal).
+- `tools`: its models call tools. `pictures`: `url` (an address) and/or `data` (the picture itself, a data URL). `files`: the part a PDF goes in (`file`, `document`, `document_url`, '' for none): `model-assistant-pictures.md`. `typed_address`: each assistant gives the address (`base` is ''; `base_example` shows one in the help and the refusal).
 - `api`: the API it is called by, `chat`, `anthropic` or `responses`. `tools_api`: written `responses` on a row whose newest models call tools only there (OpenAI, xAI); every call of that provider then goes there.
 - `forced`: `tool_choice: required` may be sent; where false `ws_model_payload()` sends `auto`. `parallel`: `parallel_tool_calls` may be sent; nothing sends it yet.
 - True for Gemini's `forced` means "sent as it always was": its page shows only `auto`. False for Gemini's and DeepSeek's `parallel`: their pages do not name it.

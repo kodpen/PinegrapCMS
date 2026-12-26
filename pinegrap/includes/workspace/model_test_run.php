@@ -283,6 +283,14 @@ function ws_model_test_go_on($agent, $user_id, $token)
 
         $refused = ws_model_test_refusal($agent, $run);
 
+        // A service at fault over the picture alone: whether it answers at
+        // all shows at the next job.
+        if (($refused === '') && ($run['tries'] >= WS_MODEL_TEST_TRIES) && isset($left[(string) key($left)]['picture']) && (($run['http'] ?? 0) >= 500)) {
+            $run['done'][(string) key($left)] = 'no_picture';
+            $run['tries'] = 0;
+            continue;
+        }
+
         if (($refused === '') && ($run['tries'] >= WS_MODEL_TEST_TRIES)) {
             $refused = ($run['error'] !== '') ? $run['error'] : lang(array('string' => '{var:1} did not answer in time.', 'vars' => (string) $agent['name']));
         }
@@ -312,7 +320,14 @@ function ws_model_test_go_on($agent, $user_id, $token)
             return $stop($turn['refused']);
         }
 
+        // Refused for what it carries: a model that takes no picture.
+        if (($turn['error'] !== '') && isset($left[$key]['picture']) && in_array($turn['http'], array(400, 404, 413, 415, 422), true)) {
+            $turn['error'] = '';
+            $turn['end'] = 'no_picture';
+        }
+
         $run['error'] = $turn['error'];
+        $run['http'] = $turn['http'];
 
         if ($turn['error'] === '') {
             if (ws_model_error_clears($agent)) {
@@ -324,7 +339,7 @@ function ws_model_test_go_on($agent, $user_id, $token)
             $run['job'] = $turn['job'];
 
             if ($turn['end'] !== '') {
-                $run['done'][$key] = ws_model_test_judge($key, array('calls' => $turn['job']['calls'], 'end' => $turn['end'], 'text' => $turn['text']));
+                $run['done'][$key] = ($turn['end'] === 'no_picture') ? 'no_picture' : ws_model_test_judge($key, array('calls' => $turn['job']['calls'], 'end' => $turn['end'], 'text' => $turn['text']));
                 $run['job'] = null;
             }
         }
@@ -407,12 +422,13 @@ function &ws_model_test_now()
  * @param array $run
  * @return array job (as it goes on), end (how the job ended, '' while it goes
  *               on), text (the model's own words), error (the service's),
- *               refused (why the run may not go on)
+ *               http (the status it was answered with), refused (why the
+ *               run may not go on)
  */
 function ws_model_test_turn($agent, $run)
 {
     $now = &ws_model_test_now();
-    $now = array('run' => $run, 'job' => $run['job'], 'end' => '', 'text' => '', 'error' => '', 'refused' => '');
+    $now = array('run' => $run, 'job' => $run['job'], 'end' => '', 'text' => '', 'error' => '', 'http' => 0, 'refused' => '');
     $now['job']['turns']++;
 
     $row = array(
@@ -474,8 +490,15 @@ function ws_model_test_problem($agent, $response)
     $now = &ws_model_test_now();
     $problem = ws_model_response_problem($agent, $response, false);
 
+    // "The image does not match" reads like a call the service could not
+    // read, whose answer is asked for again.
+    if (($problem === 'format') && ($now['job']['key'] === 'picture') && ($now['job']['turns'] === 1)) {
+        $problem = 'error';
+    }
+
     if ($problem === 'error') {
         $now['error'] = ws_model_http_error($agent, $response);
+        $now['http'] = (int) ($response['http'] ?? 0);
         return $problem;
     }
 

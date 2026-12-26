@@ -10,7 +10,7 @@ description: Limits and approval tab of the assistant box: who decides, decision
 ## Which keys, which defaults and bounds?
 - `changes_max` 20 (1-`WS_ASSIST_CHANGES_MAX` 200), `time` seconds 1800 (60-7200, the tab shows minutes), `steps` 12 for one job / 6 a record of a list (2-12), `per_run` 20 (1-50, moved here from the Job tab, shown for a list only), `closes_in` 24 (1-720).
 - `tokens` {kind none|share|number, value}: a share 1-100 of Pinegrap AI's daily allowance, a number up to 10,000,000 for another assistant; none by default. `overlap` skip|queue, `hours` {days 1-7, from, to HH:MM}, `live` true, `quiet_nothing` false.
-- A box saved before has none of them and runs as it did: the defaults are the old constants, every day all day, Skip.
+- A box saved before runs as it did: old constants, every day all day, Skip.
 - `ws_step_assist_form()` hands the tab its bounds as `limits`.
 
 ## What stops a job?
@@ -28,7 +28,7 @@ description: Limits and approval tab of the assistant box: who decides, decision
 - Gate line eight (`ws_assist_gate_answer()`, fact `hours_open`): a change outside the box's hours is `propose` at most, so it waits on the card. `ws_step_assist_hours_open()` uses the zone PHP runs in (the site's); the same time twice is the whole day; an end before the start runs over midnight and belongs to the day it starts on. No day chosen: never applied at once.
 
 ## Report?
-- Report to (`channel_id`), from the Job tab; its problem leads here (`workspace-flows-assist-problem-go.md`).
+- Report to (`channel_id`), and the folder and number of what it makes (`-made.md`); its problem leads here (`workspace-flows-assist-problem-go.md`).
 - Show progress live off: the Working card shows only "The assistant is at work on the job." and Stop; a record read, skipped or handed over does not redraw it (`ws_assist_card_touch($id, true)`, `ws_assist_card_live()`). A job written before reads as live.
 - No card when there is nothing to do: a list posts its card only once it found a record; a job that ended on nothing has its card deleted (`ws_assist_card_remove()`, the message row kept as deleted) and `card` empty.
 

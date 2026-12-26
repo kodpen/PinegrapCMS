@@ -38,6 +38,7 @@ function test_form_submitted_mail_is_due_for_the_links_own_forms()
 		'saved for later' => array(array(array('complete' => false)), 6, array()),
 		'held back at the send' => array(array(array('held' => true)), 6, array()),
 		'staff typed it in or asked later' => array(array(array('by_staff' => true)), 6, array()),
+		'its fee is not paid: the payment starts it' => array(array(array('unpaid' => true)), 6, array()),
 		'the link\'s last second' => array(array(array('sent_at' => $now - pg_fs_ttl())), 6, array(4 => $now - pg_fs_ttl())),
 		'older than the link lives' => array(array(array('sent_at' => $now - pg_fs_ttl() - 1)), 6, array()),
 		'quiz not passed, the link of the group' => array(array(array('quiz_passed' => false)), 6, $form),

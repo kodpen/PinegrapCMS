@@ -22,6 +22,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
@@ -197,7 +198,8 @@ function test_workspace_assist_reading_person_gone()
 		pg_assert_same(array(), $GLOBALS['wart']['readers']);
 	}
 
-	pg_assert_contains('$actor ? array_merge($tools, ws_assist_reading_tools($row, $job, $actor)) : $tools', pg_test_function_source('ws_assist_job_tools'));
+	pg_assert_contains('if (!$actor) {
+        return $tools;', pg_test_function_source('ws_assist_job_tools'));
 }
 
 // An outside assistant is sent only the site's chosen areas.
@@ -265,10 +267,10 @@ function test_workspace_assist_reading_pick()
 	pg_assert_same(workspace_assist_reading_names($own), workspace_assist_reading_names(ws_assist_reading_pick($own, array('request' => 'x'))), 'nothing left to load, no load_tools');
 
 	$grouped = array_merge(...array_values(array_column(ws_assist_reading_groups(), 'tools')));
-	$all = array_keys(ws_assist_reading_rows());
+	$all = array_merge(array_keys(ws_assist_reading_rows()), ws_assist_making_names());
 	sort($grouped);
 	sort($all);
-	pg_assert_same($all, $grouped, 'every reading tool is in one group');
+	pg_assert_same($all, $grouped, 'every reading and making tool is in one group');
 }
 
 // load_tools stays a short line of the first step, and none of the ready
@@ -280,7 +282,7 @@ function test_workspace_assist_reading_first_step_small()
 		return $group['tools'];
 	}, $groups), $groups);
 
-	pg_assert_true(strlen(json_encode($load)) < 750, strlen(json_encode($load)) . ' bytes');
+	pg_assert_true(strlen(json_encode($load)) < 800, strlen(json_encode($load)) . ' bytes');
 
 	foreach (ws_assist_ready_instructions() as $ready) {
 		pg_assert_same(array(), ws_ai_tool_groups_called($ready['text'], false, array(), $groups), $ready['key']);
