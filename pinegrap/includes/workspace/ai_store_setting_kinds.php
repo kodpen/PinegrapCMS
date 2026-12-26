@@ -819,7 +819,7 @@ function ws_ai_setting_extras($type, $row)
  */
 function ws_ai_setting_method_extras($row, $zone_ids, $dates)
 {
-    ws_ai_setting_load();
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/store.php');
 
     $shown = api_store_shipping_method_present($row, $zone_ids, $dates);
     $moment = function ($column, $always) use ($shown, $row) {
