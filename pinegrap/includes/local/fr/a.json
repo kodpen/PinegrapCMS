@@ -3494,6 +3494,7 @@
     "A repeat counts from the due date, so it was set to {var:1}.": "Une répétition se compte à partir de l’échéance, elle a donc été définie au {var:1}.",
     "A repeat of my last one": "Le renouvellement de ma dernière",
     "A repeat prescription": "Une ordonnance renouvelable",
+    "A repeating expense was left out": "Une dépense récurrente a été laissée de côté",
     "A repeating invoice has ended": "Une facture récurrente est terminée",
     "A repeating invoice has stopped": "Une facture récurrente s’est arrêtée",
     "A repeating invoice was left out": "Une facture récurrente a été laissée de côté",

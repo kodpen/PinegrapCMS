@@ -3131,6 +3131,8 @@
     "No tier and no monthly payment: give once, whatever suits you, towards the next recordings.": "Ni niveau ni paiement mensuel : donnez une fois, ce qui vous convient, pour les prochains enregistrements.",
     "No till chosen": "Aucune caisse choisie",
     "No till is named yet": "Aucune caisse désignée pour l’instant",
+    "No till or bank account is kept in {var:1} yet.": "Aucune caisse ni aucun compte bancaire n’est encore tenu en {var:1}.",
+    "No till or bank account is kept in {var:1}. Switch foreign currencies on in the ERP settings to open one.": "Aucune caisse ni aucun compte bancaire n’est tenu en {var:1}. Activez les devises étrangères dans les paramètres ERP pour en ouvrir un.",
     "No till or bank account is set up yet.": "Aucune caisse ni aucun compte bancaire n’est configuré pour l’instant.",
     "No till or bank account is set up, so the money is not recorded; the invoice stays open.": "Aucune caisse ni aucun compte bancaire n’est configuré, l’argent n’est donc pas enregistré ; la facture reste ouverte.",
     "No till or bank account yet. Add one to start recording money.": "Aucune caisse ni aucun compte bancaire pour l’instant. Ajoutez-en un pour commencer à enregistrer de l’argent.",
