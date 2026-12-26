@@ -105,10 +105,14 @@ function _order_refund_state_db()
 	$db = new $class('sqlite::memory:');
 	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 	$db->$define('GREATEST', 'max', 2);
+	$db->$define('CONCAT', function ($a, $b) {
+		return $a . $b;
+	}, 2);
 	$columns = array_keys(_order_refund_state_row(1, array(array())));
 	$db->exec('CREATE TABLE applied_gift_cards (order_id INT, amount INT)');
 	$db->exec('CREATE TABLE order_refunds (order_id INT, amount_cents INT, refund_type TEXT)');
-	$db->exec('CREATE TABLE forms (id INT, order_id INT)');
+	$db->exec('CREATE TABLE forms (id INT, order_id INT, paid_at INT)');
+	$db->exec('CREATE TABLE config_text (name TEXT, value TEXT)');
 	$text = array('status', 'type', 'payment_method', 'transaction_id', 'refund_status', 'charged_currency');
 	$db->exec('CREATE TABLE orders (' . implode(', ', array_map(function ($column) use ($text) {
 		return $column . (in_array($column, $text, true) ? ' TEXT' : ' INT');
@@ -121,7 +125,7 @@ function _order_refund_state_db()
 			$values[] = $row[$column];
 		}
 		$db->prepare('INSERT INTO orders VALUES (?' . str_repeat(', ?', count($columns) - 1) . ')')->execute($values);
-		$db->exec('INSERT INTO forms VALUES (' . $id . ', ' . $id . ')');
+		$db->exec('INSERT INTO forms VALUES (' . $id . ', ' . $id . ', 1790000000)');
 		foreach ($sample[1] as $amount) {
 			$db->exec('INSERT INTO applied_gift_cards VALUES (' . $id . ', ' . $amount . ')');
 		}
@@ -233,10 +237,75 @@ function test_order_refund_state_form_fee()
 	$samples = _order_refund_state_samples();
 	foreach ($db->query('SELECT id, ' . pg_form_payment_ended_sql('forms') . ' AS ended, ' . pg_form_payment_taken_back_sql('forms') . ' AS taken_back FROM forms') as $row) {
 		$id = (int) $row['id'];
-		$want = ($samples[$id][3] === 'refunded') ? 'refunded' : (($orders[$id]['status'] === 'cancelled') ? 'cancelled' : '');
+		$want = ($samples[$id][3] === 'refunded') ? 'refunded' : (($orders[$id]['status'] === 'cancelled') ? 'cancelled' : (empty($orders[$id]['paid_at']) ? 'taken_back' : ''));
 		pg_assert_same($want, $row['ended'], 'the fee of ' . $id);
 		pg_assert_same(empty($orders[$id]['paid_at']) ? 1 : 0, intval($row['taken_back']), 'its payment is there, or not: ' . $id);
 	}
+}
+
+/** What a record's fee reads as, by the rule every screen asks. */
+function _order_refund_state_fee($db, $form_id)
+{
+	$row = $db->query('SELECT order_id, paid_at, ' . pg_form_payment_ended_sql('forms') . ' AS fee_ended, ' . pg_form_payment_unpaid_where('forms') . ' AS unpaid FROM forms WHERE id = ' . $form_id)->fetch(PDO::FETCH_ASSOC);
+	$state = pg_form_payment_state($row);
+
+	pg_assert_same($state === 'unpaid' ? 1 : 0, (int) $row['unpaid'], 'the Unpaid filter keeps what reads Unpaid');
+
+	return $state;
+}
+
+// One fee through its life. The record's paid_at stays from the first payment.
+function test_order_refund_state_form_fee_taken_back()
+{
+	$db = _order_refund_state_db();
+	if ($db === null) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	$order = function ($columns) use ($db) {
+		$db->exec('UPDATE orders SET ' . $columns . ' WHERE id = 12');
+	};
+
+	$order('paid_at = 0');
+	$db->exec('UPDATE forms SET paid_at = 0 WHERE id = 12');
+	pg_assert_same('unpaid', _order_refund_state_fee($db, 12), 'never paid');
+
+	$order('paid_at = 1790000000');
+	$db->exec('UPDATE forms SET paid_at = 1790000000 WHERE id = 12');
+	pg_assert_same('paid', _order_refund_state_fee($db, 12), 'paid');
+
+	$order('paid_at = 0');
+	pg_assert_same('unpaid', _order_refund_state_fee($db, 12), 'taken back');
+
+	$order('paid_at = 1790000500');
+	pg_assert_same('paid', _order_refund_state_fee($db, 12), 'paid again');
+
+	$order('refunded_amount = 2500');
+	pg_assert_same('paid', _order_refund_state_fee($db, 12), 'a part refunded');
+
+	$order('refunded_amount = 10000');
+	pg_assert_same('refunded', _order_refund_state_fee($db, 12), 'refunded in full');
+
+	$order("refunded_amount = 0, paid_at = 0, status = 'cancelled'");
+	pg_assert_same('cancelled', _order_refund_state_fee($db, 12), 'taken back, then cancelled');
+
+	$order("total = 0, status = 'complete'");
+	pg_assert_same('paid', _order_refund_state_fee($db, 12), 'nothing to pay: settled without a payment');
+
+	// Deleted: the record goes by what was kept of the order, else by its paid_at.
+	$db->exec('DELETE FROM orders WHERE id = 12');
+	pg_assert_same('paid', _order_refund_state_fee($db, 12), 'a paid order deleted');
+
+	foreach (array('taken_back' => 'unpaid', 'refunded' => 'refunded', 'cancelled' => 'cancelled') as $kept => $state) {
+		$db->exec('DELETE FROM config_text');
+		$db->exec("INSERT INTO config_text VALUES ('form_fee_ended_12', '" . $kept . "')");
+		pg_assert_same($state, _order_refund_state_fee($db, 12), 'deleted once ' . $kept);
+	}
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/delete_order.php');
+	$kept = strpos($source, "pg_config_text_save('form_fee_ended_' . (int) \$order['id'], \$fee_ended)");
+	pg_assert_true(($kept !== false) && ($kept < strpos($source, 'DELETE FROM orders WHERE')), 'read while the order is there');
 }
 
 function test_order_refund_state_commission_badge()
