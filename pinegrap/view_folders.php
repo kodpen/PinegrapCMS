@@ -11579,11 +11579,14 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // renaming it: the moment somebody knows what to call a link is the moment
     // they have just said where it points.
 
-    function shortLinkSelectHtml(id, label, list, note) {
+    // source: the address the choices are searched at while typing; the list
+    // then holds only the link's own.
+    function shortLinkSelectHtml(id, label, list, note, source) {
 
         var html = '<div class="mb-5">' +
             '<label class="form-label" for="' + id + '">' + esc(label) + '</label>' +
-            '<select class="form-control" id="' + id + '">' +
+            '<select class="form-control" id="' + id + '"' +
+                (source ? ' data-pg-combobox data-pg-min-length="1" data-pg-source="' + esc(source) + '"' : '') + '>' +
             '<option value="">- ' + esc(L.select_one) + ' -</option>';
 
         (list || []).forEach(function (option) {
@@ -11638,7 +11641,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
             case 'product':
                 html = shortLinkPageHtml('catalog_detail_page', L.catalog_detail_page) +
-                    shortLinkSelectHtml('sl_product', L.product, options.product);
+                    shortLinkSelectHtml('sl_product', L.product, options.product, '', options.product_source);
                 break;
 
             case 'url':
@@ -11925,6 +11928,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             lists.file_field = response.file_field || '';
             lists.url_note = response.url_note || '';
             lists.page_fields = response.page_fields || {};
+            lists.product_source = response.product_source || '';
 
             if (!response.kept) { shortLinkOptions = lists; }
 
@@ -12073,7 +12077,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
                 var focus = document.getElementById(fieldMap[response.field] || '');
 
-                if (focus) { focus.focus(); }
+                // A drawn combobox is reached at its toggle.
+                if (focus) { (focus.pgComboboxToggle || focus).focus(); }
 
                 return;
             }
