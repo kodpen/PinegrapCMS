@@ -1144,7 +1144,7 @@ function erp_fx_square_text($currency, $base, $doc_type = 'fx_square')
     } elseif ($doc_type === 'fx_square_held') {
         $words = 'Exchange difference, no deposit in {var:1} is held any more';
     } elseif ($doc_type === 'fx_square_own') {
-        $words = 'Exchange difference, the balance in {var:1} without the deposits is zero';
+        $words = 'Exchange difference, apart from the deposits the balance in {var:1} is zero';
     } else {
         $words = 'Exchange difference, the balance in {var:1} is zero';
     }
