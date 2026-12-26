@@ -40,8 +40,9 @@
 - assistant-asks-alike.md: Plan (owner 2026-12-26): everything an assistant asks a person in a talk looks alike, and Pinegrap AI asks questions before a job as a stack of cards like the channel's agent questions; AS1-AS6
 - assistant-chains-list.md: The chains the assistant chains plan wants, by area (orders, returns, quotes and invoices, bookings, forms, products, customers), and what the census step checks for each
 - assistant-chains-screen.md: How the chain card of the assistant chains plan is put together, in words: its head, the step lines, the press, what shows while it runs, the result, in a channel, on a phone
+- assistant-chains-steps-2.md: The assistant chains plan past the order: money steps in every area, what stays out, naming an earlier step's record, the choice at the press (CHN2a), steps CHN13 to CHN23
 - assistant-chains-steps.md: What each step of the assistant chains plan holds: the engine, the card, an order's documents, label, money, PDFs, the census, many orders, the API routes
-- assistant-chains.md: Plan (owner 2026-12-26): an assistant prepares several jobs on a record as one card, one approval applies them in order and the talk gets the links and files; steps CHN1-CHN12
+- assistant-chains.md: Plan (owner 2026-12-26): an assistant prepares several jobs on a record as one card, one approval applies them in order and the talk gets the links and files; steps CHN1-CHN23
 - assistant-conversations-screen.md: Screens of plans/assistant-conversations.md in words: the talk after New conversation, the Conversations list and its rows, reading a past one, Continue, "Continue with", the delete confirm
 - assistant-conversations-steps.md: Steps ACH1-ACH6 of plans/assistant-conversations.md: the readers, the list, continuing a past conversation, deleting one for good, the assistant's search in past conversations
 - assistant-conversations.md: Plan (owner 2026-12-26): New conversation starts clean, a person's past conversations with every assistant stand in one list, one is continued, searched or deleted for good; steps ACH1-ACH6

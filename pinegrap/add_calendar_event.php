@@ -284,6 +284,7 @@ if (!$_POST) {
             (string) $user['id']))) or output_error('Query failed.');
     
     $calendar_event_id = mysqli_insert_id(db::$con);
+    pg_calendar_event_form_kinds_save($liveform, $calendar_event_id, array('kinds' => array(), 'minutes' => 0)) or output_error('Query failed.');
     
     // loop through all calendars, in order to create cross reference records
     foreach ($calendars as $calendar) {

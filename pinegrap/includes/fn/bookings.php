@@ -331,7 +331,7 @@ function pg_booking_slots($service, $staff, $day, $busy, $now, $policy)
 
     $now = (int) $now;
     $earliest = $now + (isset($policy['lead_minutes']) ? max(0, (int) $policy['lead_minutes']) * 60 : 0);
-    $latest = !empty($policy['horizon_days']) ? $now + ((int) $policy['horizon_days'] * 86400) : null;
+    $latest = !empty($policy['horizon_days']) ? (new DateTime('@' . $now))->setTimezone($zone)->modify('+' . (int) $policy['horizon_days'] . ' days')->getTimestamp() : null;
     $slots = array();
 
     foreach ($ranges as $range) {

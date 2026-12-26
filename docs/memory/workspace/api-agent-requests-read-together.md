@@ -1,6 +1,6 @@
 ---
 name: api-agent-requests-read-together
-description: The API's lists of agent requests (agent-requests, claude/requests) read messages, files, transcripts, askers, places and tags by list; the functions, the figures, what is left
+description: The API lists of agent requests (agent-requests, claude/requests) read messages, askers, places, tags and the tasks of the requests by list; functions, figures, what is left
 ---
 
 ## How does the API read a list of requests?
@@ -10,15 +10,22 @@ description: The API's lists of agent requests (agent-requests, claude/requests)
 - `ws_request_places()` reads who asked with `ws_ai_viewers()` (rows of `pg_load_user_rows()`) and their channels with one `ws_channels_hold()` for all of them.
 - `ws_api_requests_waited_rows()`: one read tells whose own message was deleted; only those go through `ws_agent_waited_row()`, which writes.
 
+## How is the task of a request read?
+- `ws_api_requests_tasks_ahead()` reads for every open request on a task its last ten notes, the three runs before it, the agents of the channel and the people named; an ended request tells nothing of its task and nothing is read for it.
+- "The last few of each" is one read with its own `LIMIT` a task, 50 joined to a statement (`ws_rows_ahead_last()`, `rows_ahead.php`): MySQL 5.7 has no window functions.
+- The tags are read once for each person who asked, since each sees other records.
+- `ws_ai_task_words()` is the part of `ws_ai_task_present()` this answer has: title, description, people, notes. The labels, stage, fields, checks and links (`ws_ai_task_whole_present()`) were read for it and thrown away.
+
 ## Why, and what did it cost before?
 - A connected agent asks these lists again and again. Queries before → after, 45 rows: `agent-requests?status=open` 340 → 140, `running` 338 → 138, `claude/requests?status=open` 333 → 133; 50 rows of every state 275 → 106 and 277 → 100. Answers and stored rows are the same.
+- With 45 open requests on 45 tasks: `agent-requests` 514 → 78, `claude/requests` 854 → 83; 90 claims 2840 → 2420.
 
 ## What must a change here keep?
 - What was read ahead (`ws_rows_ahead_store()`) is put back as it was after the list: a row held longer would hide a change made later in the request.
 - The tags of a closed place are not read at all.
 - A list ends no request (`request-place-by-access.md`).
-- `tests/workspace_messages_read_together_test.php` runs the list over SQLite: 168 requests cost as many queries as 56, each as it is alone, for a person and for an application.
+- `tests/workspace_messages_read_together_test.php` runs the list over SQLite: 168 requests cost as many queries as 56, each as it is alone, for a person and for an application; 48 requests on tasks cost as many as 16.
 
 ## What still costs a query a row?
-- The task of a request: labels, stage, fields, checks, links, notes, hand-over, about ten a task.
+- The tagged records of tasks: three queries for each person who asked (channels, tasks, their people); the name of each application that wrote a note, once.
 - Requests made of several messages (`ws_agent_waited_messages()`, `agent_wait.php`): an application's name and the tagged records of each.
