@@ -333,11 +333,9 @@ function erp_storefront_documents_sql($account_id)
  */
 function erp_storefront_document_count($account_id, $listed, $limit)
 {
-    if ((int) $listed < (int) $limit) {
-        return (int) $listed;
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_newest.php');
 
-    return max((int) $listed, (int) db_value("SELECT COUNT(*) FROM erp_invoices i WHERE " . erp_storefront_documents_sql($account_id)));
+    return pg_acct_newest_total($listed, $limit, "SELECT COUNT(*) FROM erp_invoices i WHERE " . erp_storefront_documents_sql($account_id));
 }
 
 /**
@@ -349,11 +347,9 @@ function erp_storefront_document_count($account_id, $listed, $limit)
  */
 function erp_storefront_documents_note($listed, $total)
 {
-    if ((int) $total <= (int) $listed) {
-        return '';
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_newest.php');
 
-    return lang(array('string' => 'Showing the newest {var:1} of {var:2} documents.', 'vars' => array((int) $listed, (int) $total)));
+    return pg_acct_newest_note('documents', $listed, $total);
 }
 
 /**

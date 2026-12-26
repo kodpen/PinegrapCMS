@@ -242,7 +242,13 @@ function test_workspace_back_from_leave_a_settled_request_says_how_it_ended()
 {
 	$run = pg_test_php_run(workspace_back_from_leave_stubs() . '
 $approval = array();
+function ws_row_ahead($kind, $id) { return false; }
 function db_item($sql) { global $approval; return $approval; }
+function db_items($sql) { return array(array("who" => "user", "user_id" => "75", "name" => "", "decision" => "pending")); }
+function ws_people($ids) { return array(); }
+function ws_person_name($id) { return ""; }
+function ws_approval_guests_ready() { return false; }
+function ws_approval_agents_ready() { return false; }
 function ws_approvals_ready() { return true; }
 eval("?>" . str_replace("function ws_approvals_ready(", "function ws_approvals_ready_file(", (string) file_get_contents($pg_dir . "/includes/workspace/approvals.php")));
 $look = function ($kind, $closed_at, $outcome) use (&$approval) {

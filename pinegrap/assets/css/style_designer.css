@@ -677,6 +677,11 @@
    is the tab strip, which scrolls on its own, and a clipping toolbar
    swallowed the "Sayfa Ekle" dropdown. */
 .sd-toolbar.sd-toolbar-tabs { overflow: visible; position: relative; z-index: 12; }
+/* While one of its menus is open the strip stands over the editor's body:
+   the menu's own z-index counts inside the strip only, and the column
+   splitters (20), the docked panels (60) and the size badge (200) were
+   drawn over it. */
+.sd-toolbar.sd-toolbar-tabs:has([data-bs-toggle="menu"][aria-expanded="true"]) { z-index: 210; }
 .sd-toolbar-group { display:flex; align-items:center; gap:.3rem; flex-shrink:0; }
 .sd-toolbar-spacer { flex:1; min-width:0; }
 
@@ -1739,7 +1744,7 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
     background: var(--sd-input-bg); border-radius: 11px;
 }
 .sd-otab {
-    position: relative; flex: 1 1 0; min-width: 0; height: 30px; padding: 0 8px;
+    position: relative; flex: 1 1 auto; min-width: 0; height: 30px; padding: 0 5px;
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     border: 0; border-radius: 8px; background: transparent; cursor: pointer;
     color: var(--sd-text-muted); font-size: 12.5px; font-weight: 600; line-height: 1;
@@ -1756,6 +1761,8 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
     font-size: 10.5px; font-weight: 750; line-height: 1;
 }
 .sd-otab.active .sd-otab-count { background: var(--sd-accent); color: var(--sd-panel-bg); }
+/* Three badges leave no room for the icons beside the words. */
+.sd-otabs:not(:has(.sd-otab:not(:has(.sd-otab-count)))) .sd-otab .bi { display: none; }
 /* Under 300 px a tab carries no icon; its badge sits on its top right
    corner, 16 high in a ring of the holder's ground, and takes no width. */
 .sd-rcol-narrow .sd-otab .bi { display: none; }
@@ -1998,6 +2005,8 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
     -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); letter-spacing:.02em;
     border:1px solid rgba(255,255,255,.1);
 }
+/* The map of the Prototype view covers the canvas, not its badge (200). */
+.sd-proto-on .sd-canvas-size-badge { visibility: hidden; }
 .sd-canvas-wrapper { position:relative; }
 
 /* The link marks over the canvas (_sdLinkMarksDraw()): red on a broken
@@ -2962,7 +2971,7 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
     flex: 1 1 auto;
     min-width: 0;
     margin: 0;
-    padding: 0 6px;
+    padding: 0 3px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -2981,6 +2990,10 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
 #sd-panel-tabs .sd-panel-tab:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--sd-accent); }
 #sd-panel-tabs .sd-pal-tab-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #sd-panel-tabs .sd-pal-tab-ic { display: none; font-size: 12.5px; }
+/* A language whose words do not fit side by side (_sdTabsFit()). */
+#sd-panel-tabs.sd-tabs-tight .sd-panel-tab:not(.active) { flex: none; width: 30px; padding: 0; }
+#sd-panel-tabs.sd-tabs-tight .sd-panel-tab:not(.active) .sd-pal-tab-ic { display: inline-block; }
+#sd-panel-tabs.sd-tabs-tight .sd-panel-tab:not(.active) .sd-pal-tab-txt { display: none; }
 @container (max-width: 229.98px) {
     #sd-panel-tabs .sd-panel-tab:not(.active) { flex: none; width: 30px; padding: 0; }
     #sd-panel-tabs .sd-panel-tab:not(.active) .sd-pal-tab-ic { display: inline-block; }
@@ -10295,6 +10308,11 @@ body.sd-proto-on #sd-dock-backdrop { display: none !important; }
 /* Its two tabs, Links and Comments, in the right column's tab pattern
    (.sd-rcol-tab); each pane scrolls under them. */
 .sd-proto-side-head { flex: none; padding: 0; }
+/* Where the words do not fit (_sdTabsFit()) the tabs not chosen are their
+   icons; the word stays for a screen reader and in the tip. */
+.sd-proto-side-head .sd-tabs-tight .sd-rcol-tab:not(.active) .sd-rcol-tab-txt {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+}
 .sd-proto-tab-count { padding: 0 .35rem; border-radius: 999px; background: var(--sd-raised-bg-2); font-size: .68rem; font-weight: 600; }
 .sd-proto-tab-count[hidden] { display: none; }
 .sd-proto-tab-count.sd-bp-pc-new { background: var(--sd-warning); color: var(--sd-panel-bg); }

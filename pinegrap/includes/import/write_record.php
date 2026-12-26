@@ -520,7 +520,8 @@ function pg_import_record_column_rows($cell, $field, $prepared)
 
 /**
  * The fields of a form as the row builder reads them, with the choices of
- * an option field (value => label) or a reference field (code => label).
+ * an option field (value => label) or a reference field (code => label). A
+ * rows field is left out: its codes name rows another record may keep.
  *
  * @param int $page_id
  * @return array field id => row
@@ -535,6 +536,10 @@ function pg_import_record_form_fields($page_id)
         $id = (int) $row['id'];
         $kind = $kinds[$id] ?? array('kind' => '', 'reference_page_id' => 0);
         $options = null;
+
+        if ($kind['kind'] === 'rows') {
+            continue;
+        }
 
         if ($kind['kind'] !== '') {
             $options = pg_coll_kind_options(array('kind' => $kind['kind'], 'reference_page_id' => $kind['reference_page_id']));
