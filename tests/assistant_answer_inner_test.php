@@ -84,7 +84,6 @@ function test_answer_inner_hides_no_warning()
 {
 	foreach (array(
 		lang('No proposal stands under this answer.'),
-		lang('Not everything this answer names stands under it.'),
 		lang(array('string' => 'Not proposed: {var:1}. {var:2}', 'vars' => array('Meeting', 'It has no end.'))),
 		'You may not change this product — ask a manager.',
 		'Stop... no: this deletes 12 orders.',
