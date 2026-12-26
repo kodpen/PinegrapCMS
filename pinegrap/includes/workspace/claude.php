@@ -1628,6 +1628,10 @@ function ws_claude_drafts_map($viewer, $message_ids)
             'task_id'     => (int) $row['task_id'],
             'task_number' => ((int) $row['task_id'] > 0) ? ws_task_number($row['task_id']) : '',
             'decided_by'  => $stuck ? '' : (string) ($people[(int) $row['decided_by']]['name'] ?? ''),
+            // Set aside by nobody: another card opened the task, or a later
+            // answer corrected it (change_twins.php, change_new.php).
+            'closed'      => (($row['status'] === 'dismissed') && ((int) $row['decided_by'] === 0))
+                ? (((int) $row['task_id'] > 0) ? lang('Done by another card') : lang('Replaced')) : '',
             'can_decide'  => ws_claude_draft_open($row, $now) && !empty($can_post[$channel_id]),
         );
     }
@@ -1819,6 +1823,9 @@ function ws_claude_draft_accept($viewer, $draft_id)
 
     ws_message_touch($draft['message_id']);
     ws_change_new_decided('draft:' . (int) $draft['id'], (int) $draft['message_id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+    ws_change_twins_done(ws_change_twin_draft(array('task_id' => (int) $result['task_id'],
+        'requested_by' => (int) db_value("SELECT requested_by FROM ws_ai_requests WHERE id = '" . (int) $draft['request_id'] . "'")) + $draft));
 
     return array('ok' => true, 'error' => '', 'task_id' => (int) $result['task_id']);
 }

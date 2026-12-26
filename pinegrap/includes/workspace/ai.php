@@ -3387,7 +3387,7 @@ function ws_ai_drafts_input($tasks)
             'assignees'   => implode(',', array_slice($asked['people'], 0, 20)),
             'due_date'    => $due,
             'priority'    => in_array($priority, array('low', 'normal', 'high', 'urgent'), true) ? $priority : 'normal',
-        ) + array_intersect_key($task, array('new' => 1, 'replaces' => 1));
+        ) + array_intersect_key($task, array('new' => 1, 'replaces' => 1, 'again' => 1));
     }
 
     return array('ok' => true, 'error' => '', 'rows' => $rows);
@@ -3773,6 +3773,10 @@ function ws_ai_change_out($change)
         }
     }
 
+    if (!empty($change['again'])) {
+        $out['again'] = true;
+    }
+
     return $out;
 }
 
@@ -4044,11 +4048,14 @@ function ws_ai_propose_change($row, &$state, $args)
         $state['new_last'][$type] = $new;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+
     return array(
         'ok'   => true,
         'note' => 'Proposed, not done: it is shown under your answer and the person who asked applies it. '
             . ((((int) ($row['task_id'] ?? 0) > 0) || ((int) ($row['assist_job_id'] ?? 0) > 0) || in_array('task', ws_ai_new_names($state['proposals']), true)) ? '' : 'Before you answer: if the request also asks for a task, call propose_task for it now - a task only written in the answer cannot be opened. ')
             . 'Then call answer, saying that you propose it.'
+            . ws_change_twins_told($row, $checked['ok'] ? $checked['rows'] : array())
             . (($new !== '') ? ws_ai_new_told_name($new) : '')
             . ((!$checked['ok'] && ($action === 'create')) ? ' Still missing for the new record: ' . preg_replace('/^changes\[0\]: /', '', $checked['error']) : '')
             . (!empty($waits) ? ' Still missing for this change, call propose_change for it now: ' . implode(', ', $waits) . '.' : ''),
@@ -4123,6 +4130,20 @@ function ws_ai_propose_bulk($row, &$state, $args)
         return array('error' => $checked['error']);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+    $one = ws_change_twins_one($checked);
+
+    // One record is a card of its own: the tool for it is named, and its id
+    // counts as read, since the rule found it.
+    if ($one) {
+        ws_ai_seen_record($state, ($one['type'] === 'stock') ? 'product' : ((string) ws_change_types()[$one['type']]['tag'] ?: $one['type']), $one['id']);
+
+        return array('error' => 'This is one record alone, and one record is never a bulk change: call '
+            . ((($one['type'] === 'task') && ($one['action'] === 'create')) ? 'propose_task' : 'propose_change with type ' . $one['type'] . ', action ' . $one['action'] . (($one['id'] > 0) ? ', id ' . $one['id'] : ''))
+            . ' instead (load_tools brings it when you do not have it), unless you proposed it that way already in this answer: then its card stands and nothing more is needed.');
+    }
+
+    $told = ws_change_twins_told($row, array(array('type' => $bulk['type'], 'action' => 'bulk', 'record_id' => 0, 'fields' => $checked['spec'])));
     $state['proposals']['changes']['bulk:' . count((array) ($state['proposals']['changes'] ?? array()))] = array(
         'type'   => $bulk['type'],
         'action' => 'bulk',
@@ -4131,7 +4152,10 @@ function ws_ai_propose_bulk($row, &$state, $args)
     );
 
     if (ws_bulk_work_is($bulk)) {
-        return ws_bulk_work_told($checked);
+        $said = ws_bulk_work_told($checked);
+        $said['note'] .= $told;
+
+        return $said;
     }
 
     return array(
@@ -4139,7 +4163,7 @@ function ws_ai_propose_bulk($row, &$state, $args)
         'matched' => $checked['matched'],
         'note'    => ((($bulk['action'] ?? '') === 'create')
             ? 'Proposed, not done: it makes ' . $checked['matched'] . ' new ' . (($bulk['type'] === 'variant_set') ? 'variant products' : 'products') . ', off sale unless a row sets enabled, when the person who asked applies it. Then call answer, saying what you propose and how many products it makes.'
-            : 'Proposed, not done: it reaches ' . $checked['matched'] . ' records and the person who asked applies it. Then call answer, saying what you propose and how many records it reaches.'),
+            : 'Proposed, not done: it reaches ' . $checked['matched'] . ' records and the person who asked applies it. Then call answer, saying what you propose and how many records it reaches.') . $told,
     ) + ws_off_sale_told(array(array('action' => 'bulk', 'fields' => $checked['spec'])), $asker);
 }
 
@@ -4194,8 +4218,29 @@ function ws_ai_propose_task(&$state, $args, $row = array())
     return array(
         'ok'        => true,
         'assignees' => ($checked['rows'][0]['assignees'] !== '') ? $checked['rows'][0]['assignees'] : 'nobody (only members of the team can be given a task)',
-        'note'      => 'Proposed, not opened: it is shown under your answer and somebody in the channel opens it with one click. Next: whatever else the request asks for, then answer.' . ws_ai_new_told_name($args['new']),
+        'note'      => 'Proposed, not opened: it is shown under your answer and somebody in the channel opens it with one click. Next: whatever else the request asks for, then answer.' . ws_ai_new_told_name($args['new'])
+            . ws_ai_task_twins_told($row, $checked['rows'][0]),
     );
+}
+
+/**
+ * ws_change_twins_told() for a task proposed with propose_task.
+ *
+ * @param array $row  the request
+ * @param array $task ws_ai_drafts_input() row
+ * @return string
+ */
+function ws_ai_task_twins_told($row, $task)
+{
+    if (!$row) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+    $draft = ws_change_twin_draft(array('task_id' => 0) + $task);
+
+    return ws_change_twins_told($row, array(array('type' => 'task', 'action' => 'create', 'record_id' => 0,
+        'fields' => json_decode($draft['fields'], true), 'again' => !empty($task['again']))));
 }
 
 /**
