@@ -95,6 +95,7 @@ $ids = propose(array($move(21, "approved", array("note" => "Send it back")), $mo
 $out = array($ids, $meta(), array_map(function ($row) { return array_column(json_decode($row["fields"], true), "from", "name"); }, db_items("SELECT fields FROM ws_ai_changes ORDER BY chain_position")));
 foreach (array(1, 2, 3, 4) as $position) { $out[] = press($ids[0], "step", $position); }
 $out[] = db_item("SELECT status, decision_note, carrier, tracking_number FROM records WHERE id = 21");
+$out[] = $GLOBALS["told"];
 return $out;');
 
 	if ($ran === null) {
@@ -109,6 +110,9 @@ return $out;');
 	pg_assert_same(array('ok', 'ok', 'ok', 'ok'), array_column(array_slice($ran['out'], 3, 4), 0));
 	pg_assert_same(array('return 21 requested>approved', 'return 21 approved>shipped', 'return 21 shipped>received', 'return 21 received>refunded'), $ran['did']);
 	pg_assert_same(array('status' => 'refunded', 'decision_note' => 'Send it back', 'carrier' => 'dhl', 'tracking_number' => 'T1'), $ran['out'][7]);
+	pg_assert_same(1, count($ran['out'][8]), 'one result line for the chain');
+	pg_assert_contains("1. Return – approved\n2. Return – shipped\n3. Return – received\n4. Return – refunded", $ran['out'][8][0], 'each move is named, without its values');
+	pg_assert_true(strpos($ran['out'][8][0], '500') === false, 'no amount in it');
 }
 
 function test_workspace_change_chain_records_a_move_the_one_before_does_not_allow_is_refused()

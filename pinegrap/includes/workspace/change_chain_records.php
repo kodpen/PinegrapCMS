@@ -170,6 +170,19 @@ function ws_change_chain_return_stands($record, $values)
 }
 
 /**
+ * The move a return's step made, in the words its screen has for it.
+ *
+ * @param array $step ws_ai_changes
+ * @return string
+ */
+function ws_change_chain_moved_to($step)
+{
+    $to = (string) (array_column((array) json_decode((string) $step['fields'], true), 'to', 'name')['status'] ?? '');
+
+    return ($to !== '') ? ws_change_enum_label('return', $to) : lang('changed');
+}
+
+/**
  * What can be done to a return now: the moves its kind takes from here, and
  * whether its money can go back. The screen's own rules; a sum the payment
  * service would refuse is told when it is proposed.

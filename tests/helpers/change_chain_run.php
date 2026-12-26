@@ -107,6 +107,8 @@ function lang($text)
 
 function h($text) { return htmlspecialchars((string) $text); }
 
+function ws_change_enum_label($type, $value) { return $value; }
+
 function ws_change_types()
 {
 	return $GLOBALS['kinds'] + array(

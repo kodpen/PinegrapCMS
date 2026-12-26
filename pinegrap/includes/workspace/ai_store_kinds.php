@@ -815,7 +815,7 @@ function ws_change_write_return($viewer, $action, $record, $values)
         // refunded, but nobody knows whether the money went back: its words
         // (look on the service's own screen, do not send it again) are shown
         // as on the return's screen, never "applied".
-        return ws_ai_store_refund_answer($done, $id);
+        return ws_ai_store_refund_answer($done, $id) + ws_ai_store_return_unmailed(($options['amount'] > 0) ? $to : '', $done);
     }
 
     $options['status_was'] = (string) ($record['status'] ?? '');
@@ -829,7 +829,7 @@ function ws_change_write_return($viewer, $action, $record, $values)
     if ($to === 'without_goods') {
         $done = pg_return_waive_goods($id, $options + (isset($values['note']) ? array('note' => (string) $values['note']) : array()), (int) $viewer['id']);
 
-        return array('ok' => $done['ok'], 'error' => $done['error'], 'id' => $id);
+        return array('ok' => $done['ok'], 'error' => $done['error'], 'id' => $id) + ws_ai_store_return_unmailed($to, $done);
     }
 
     $options += ws_ai_store_return_options($to, $values,
@@ -848,7 +848,25 @@ function ws_change_write_return($viewer, $action, $record, $values)
 
     return empty($done['ok'])
         ? array('ok' => false, 'error' => (string) $done['error'], 'id' => $id)
-        : array('ok' => true, 'error' => '', 'id' => $id);
+        : array('ok' => true, 'error' => '', 'id' => $id) + ws_ai_store_return_unmailed($to, $done);
+}
+
+/**
+ * What the person who applied a return's move is told when the e-mail it
+ * sends did not go, as the return's screen says it.
+ *
+ * @param string $to   the move, '' for one that writes to nobody
+ * @param array  $done the answer of the return's function: ok, mailed,
+ *                     mail_error
+ * @return array told (lines), or empty
+ */
+function ws_ai_store_return_unmailed($to, $done)
+{
+    if (empty($done['ok']) || (($done['mailed'] ?? null) !== false) || !in_array($to, array('approved', 'rejected', 'without_goods', 'refunded'), true)) {
+        return array();
+    }
+
+    return array('told' => array(pg_return_mail_failure_text(lang('The customer could not be told by e-mail.'), (string) ($done['mail_error'] ?? ''))));
 }
 
 /**

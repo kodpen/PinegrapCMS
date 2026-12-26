@@ -20,6 +20,6 @@ description: The data of a chain's card (ws_change_chain_card): head, steps, mar
 - Each step as an ordinary change card with no button and "Step 1 of 3. The steps are applied together, in order, by …" (`ws_change_chain_entries()`), in a channel, a talk, a job's card and the API. No screen has a button that applies a chain yet.
 
 ## What is the result line?
-- One locked decision under the answer once the chain is done, or its rest left: a numbered line a step, with the record's tag, and "not applied" with the reason where every reader may know it. The person who asked is told once, at the end.
+- One locked decision under the answer once the chain is done, or its rest left: a numbered line a step, with the record's tag, and "not applied" with the reason where every reader may know it. A return's move is named ("Return approved"), its values are not. The person who asked is told once, at the end.
 
 Related: docs/memory/workspace/assistant-chain-apply.md, docs/memory/workspace/workspace-record-changes.md
