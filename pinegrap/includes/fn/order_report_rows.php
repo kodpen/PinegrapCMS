@@ -57,6 +57,7 @@ function pg_order_report_columns_sql()
             orders.installment_charges,
             orders.total,
             " . (pg_order_charged_ready() ? 'orders.charged_currency, orders.charged_rate,' : '') . "
+            " . (pg_schema_has('orders', 'return_paid') ? 'orders.return_paid, orders.follows_kind,' : '') . "
             " . (pg_schema_has('orders', 'prices_include_tax') ? 'orders.prices_include_tax,' : '') . "
             orders.status";
 }
@@ -122,11 +123,13 @@ function pg_order_report_read_orders(array $ids)
         ? pg_order_report_read_carts("SELECT orders.id FROM orders WHERE orders.id IN ($in) AND orders.status = 'incomplete'")
         : array();
     $sales = pg_gift_card_sales("SELECT orders.id FROM orders WHERE orders.id IN ($in)");
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_exchange_lines.php');
+    $taken_back = pg_order_exchange_lines_sum(pg_order_exchange_lines("orders.id IN ($in)"), 'order_id', 'net');
     $orders = array();
 
     foreach ($rows as $row) {
         $id = (int) $row['id'];
-        $orders[$id] = pg_order_report_order($row, $carts[$id] ?? null, $sales[$id]['sold'] ?? 0);
+        $orders[$id] = pg_order_report_order($row, $carts[$id] ?? null, $sales[$id]['sold'] ?? 0, $taken_back[$id] ?? 0);
     }
 
     return $orders;
@@ -220,7 +223,7 @@ function pg_order_report_rows_view($request)
     return array(
         'levels' => max(0, min(3, $number('levels'))),
         'whole' => $number('whole'),
-        'charge' => array_values(array_intersect(array('gift_card_discount', 'surcharge', 'installment_charges'), array_filter($charge, 'is_string'))),
+        'charge' => array_values(array_intersect(array('gift_card_discount', 'surcharge', 'installment_charges', 'return_paid'), array_filter($charge, 'is_string'))),
         'sale' => empty($request['sale']) ? array() : pg_order_report_sale_names(),
         'report' => max(0, $number('report')),
     );

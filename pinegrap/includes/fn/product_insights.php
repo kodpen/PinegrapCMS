@@ -142,12 +142,13 @@ function pg_product_insights_bounds($window)
 }
 
 /**
- * The sales figures folded from the grouped read. Pure.
+ * The sales figures folded from the grouped read. A row below zero is what
+ * an exchange took back; units_sold is the units without it. Pure.
  *
  * @param array $window  pg_product_insights_window()
  * @param array $rows    list of ['slot' => INTERVAL() index, 'units', 'revenue', 'orders',
  *                       'web_orders' (orders not from a marketplace; orders when missing)]
- * @return array ['units', 'revenue', 'orders', 'web_orders' (the period's only),
+ * @return array ['units', 'revenue', 'orders', 'web_orders', 'units_sold' (the period's only),
  *                'before' => [units, revenue, orders]|null,
  *                'chart' => list of ['start', 'units']]
  */
@@ -158,6 +159,7 @@ function pg_product_insights_sales_fold($window, $rows)
     $figures = array('units' => 0, 'revenue' => 0, 'orders' => 0);
     $before = $has_before ? $figures : null;
     $web_orders = 0;
+    $sold = 0;
     $chart = array();
 
     foreach (array_values((array) $window['buckets']) as $index => $start) {
@@ -186,6 +188,7 @@ function pg_product_insights_sales_fold($window, $rows)
         $figures['units'] += $units;
         $figures['revenue'] += $revenue;
         $figures['orders'] += $orders;
+        $sold += max(0, $units);
         $web_orders += isset($row['web_orders']) ? (int) $row['web_orders'] : $orders;
 
         if ($slot >= $first_bucket) {
@@ -193,7 +196,7 @@ function pg_product_insights_sales_fold($window, $rows)
         }
     }
 
-    return $figures + array('web_orders' => $web_orders, 'before' => $before, 'chart' => array_values($chart));
+    return $figures + array('web_orders' => $web_orders, 'units_sold' => $sold, 'before' => $before, 'chart' => array_values($chart));
 }
 
 /**
@@ -444,8 +447,9 @@ function pg_product_insights_revenue_sql($expr, $base, $has_type, $charged_ready
 /**
  * Units, revenue and orders of the period, the earlier period and the chart.
  * Revenue sums every line without its tax in base units
- * (pg_product_insights_revenue_sql()); units and orders count every sale of
- * its own (pg_order_own_sale_sql());
+ * (pg_product_insights_revenue_sql()); orders count every sale of its own
+ * (pg_order_own_sale_sql()), units an exchange's goods too. What an exchange
+ * took back is off units and revenue on its day (pg_order_exchange_lines());
  * web_orders, for the conversion, counts only orders placed on the site
  * (pg_product_insights_web_order_sql()).
  *
@@ -464,9 +468,11 @@ function pg_product_insights_sales($product_id, $window)
         defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', $has_type, pg_order_charged_ready());
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_exchange_lines.php');
     $own = "CASE WHEN 1 = 1" . pg_order_own_sale_sql() . " THEN ";
+    $gave = "CASE WHEN 1 = 1" . pg_order_gave_sql() . " THEN ";
 
-    $result = db_q("SELECT " . $slot . " AS slot, SUM(" . $own . "order_items.quantity ELSE 0 END) AS units,
+    $result = db_q("SELECT " . $slot . " AS slot, SUM(" . $gave . "order_items.quantity ELSE 0 END) AS units,
             SUM(" . $revenue . ") AS revenue,
             COUNT(DISTINCT " . $own . "order_items.order_id END) AS orders,
             COUNT(DISTINCT CASE WHEN " . pg_product_insights_web_order_sql($has_type) . pg_order_own_sale_sql() . " THEN order_items.order_id END) AS web_orders
@@ -481,6 +487,14 @@ function pg_product_insights_sales($product_id, $window)
 
     while ($row = mysqli_fetch_assoc($result)) {
         $rows[] = $row;
+    }
+
+    foreach (pg_order_exchange_lines("orders.order_date >= '" . $from . "' AND order_items.product_id = '" . (int) $product_id . "'") as $line) {
+        // INTERVAL() counts the bounds the date has reached.
+        $reached = array_filter($bounds, function ($bound) use ($line) {
+            return $bound <= $line['order_date'];
+        });
+        $rows[] = array('slot' => count($reached), 'units' => -$line['units'], 'revenue' => -$line['line'], 'orders' => 0);
     }
 
     return pg_product_insights_sales_fold($window, $rows);
@@ -510,7 +524,8 @@ function pg_product_insights_in_bundles_from($product_id, $from, $counted_sql, $
 
 /**
  * The product's pieces that went out inside bundles in the period. Like Units
- * sold, returned pieces stay counted; Units sold itself counts none of these.
+ * sold, returned pieces stay counted but for those of an exchange; Units sold
+ * itself counts none of these.
  *
  * @param int   $product_id
  * @param array $window  pg_product_insights_window()
@@ -525,10 +540,13 @@ function pg_product_insights_in_bundles($product_id, $window)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
     $pieces = (int) db_value("SELECT SUM(order_item_components.quantity * order_items.quantity) "
         . pg_product_insights_in_bundles_from($product_id, (int) $window['start'],
-            pg_product_insights_counted_sql(pg_schema_has('orders', 'cancelled_at'), pg_schema_has('orders', 'refunded_amount')) . pg_order_own_sale_sql(),
+            pg_product_insights_counted_sql(pg_schema_has('orders', 'cancelled_at'), pg_schema_has('orders', 'refunded_amount')) . pg_order_gave_sql(),
             pg_order_item_active_sql('order_items')));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_exchange_lines.php');
+    $back = pg_order_exchange_pieces($product_id, "orders.order_date >= '" . (int) $window['start'] . "'");
+    $pieces -= $back;
 
-    return (($pieces > 0) || pg_bundle_ids_containing($product_id)) ? $pieces : null;
+    return (($pieces !== 0) || ($back !== 0) || pg_bundle_ids_containing($product_id)) ? $pieces : null;
 }
 
 /**
@@ -898,7 +916,7 @@ function pg_product_insights_figures($window, $sales, $last_sale, $views, $retur
         'views_since' => ($view_count !== null) ? (string) $views['since'] : '',
         'conversion' => pg_product_insights_conversion((int) ($sales['web_orders'] ?? $sales['orders']), $view_count),
         'returns' => $returns,
-        'returns_share' => ($returns === null) ? null : pg_product_insights_share((int) $returns, (int) $sales['units']),
+        'returns_share' => ($returns === null) ? null : pg_product_insights_share((int) $returns, (int) ($sales['units_sold'] ?? $sales['units'])),
         'last_sale' => (int) $last_sale,
         'change' => array(
             'units' => pg_product_insights_change($sales['units'], ($before === null) ? null : $before['units']),
@@ -922,7 +940,7 @@ function pg_product_insights_figures($window, $sales, $last_sale, $views, $retur
         'unit' => (string) $window['unit'],
         'read_at' => (int) $now,
         'keep' => PG_PRODUCT_INSIGHTS_KEEP,
-        'no_sales' => ((int) $sales['units'] === 0) && ((int) $sales['orders'] === 0),
+        'no_sales' => ((int) $sales['units'] === 0) && ((int) $sales['orders'] === 0) && ((int) $sales['revenue'] === 0),
         'figures' => $figures,
         'chart' => $sales['chart'],
         'carts' => $carts,
