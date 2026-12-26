@@ -1577,7 +1577,7 @@ function ws_model_watchdog()
         });
     }
 
-    ws_model_requests_cancel(ws_model_queue_expired_where($now), lang('The assistant did not take it within a day.'));
+    ws_model_requests_cancel(ws_model_queue_expired_where($now), lang('The assistant did not take it within a day.'), false);
 }
 
 /**
@@ -1599,15 +1599,16 @@ function ws_model_queue_expired_where($now)
  *
  * @param string $where  SQL condition on ws_ai_requests
  * @param string $reason
+ * @param bool   $ended  false for requests nobody took up in time
  */
-function ws_model_requests_cancel($where, $reason)
+function ws_model_requests_cancel($where, $reason, $ended = true)
 {
     if (!function_exists('ws_agent_request_cancel')) {
         return;
     }
 
     foreach ((array) db_items("SELECT id, message_id FROM ws_ai_requests WHERE " . $where . " LIMIT 200") as $row) {
-        if (!ws_agent_request_cancel((int) $row['id'], $reason)) {
+        if (!ws_agent_request_cancel((int) $row['id'], $reason, $ended)) {
             continue;
         }
 

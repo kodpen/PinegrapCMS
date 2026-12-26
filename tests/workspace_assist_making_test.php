@@ -258,7 +258,7 @@ function test_workspace_assist_making_nothing_twice()
 	pg_assert_contains('took this step over', (string) workspace_assist_making_call('draw_picture', array('name' => 'A'))['error']);
 	pg_assert_same(array(array(101), array(102)), array(array_column(ws_assist_made_done($GLOBALS['wamt']['config']), 'file_id'), $GLOBALS['wamt']['thrown']));
 
-	pg_assert_contains('ws_assist_made_done($before)', pg_test_function_source('ws_assist_job_start'), 'the run\'s next job takes the list along');
+	pg_assert_contains('ws_assist_made_done(json_decode((string) $before[\'config\'], true))', pg_test_function_source('ws_assist_job_start'), 'the run\'s next job takes the list along');
 	pg_assert_contains('m2: a picture', ws_assist_made_brief($GLOBALS['wamt']['config']));
 	pg_assert_same('', ws_assist_made_brief(array()));
 }

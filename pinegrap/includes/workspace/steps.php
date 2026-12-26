@@ -2478,14 +2478,14 @@ function ws_step_run($run, $step, $node, $graph, $owner)
             return;
         }
 
-        ws_step_agent_ask($step, $owner, $action, $routed);
+        ws_step_agent_ask($step, $owner, $action);
         return;
     }
 
     // An assistant's job is written and handed over, and the box waits for
     // it (assist_jobs.php).
     if ($kind === 'assist') {
-        ws_assist_job_start($run, $step, $node, $owner, $action, $routed);
+        ws_assist_job_start($run, $step, $node, $owner, $action);
         return;
     }
 

@@ -3979,6 +3979,7 @@ function ws_flow_js_strings()
         'fl_delay_none'       => lang('No time set'),
         'fl_self_retry'       => lang('Tries again after a failure'),
         'fl_self_retry_help'  => lang('0 for never; at most 7 more tries, 8 in all. The arrow on failed is taken once they are used.'),
+        'fl_self_retry_work_help' => lang('0 for never; at most 7 more tries, 8 in all. The arrow on failed is taken once they are used. Work that may have changed something already is not done again.'),
         'fl_self_retry_after' => lang('Minutes before each try'),
         'fl_self_retry_after_help' => lang('At least a minute, at most a week (10,080 minutes). A try may post or send again.'),
         'fl_delay_minutes'    => ws_js_template('{var:1} minutes', 1),
@@ -4216,6 +4217,7 @@ function ws_flow_js_strings()
         'fl_on_partial'       => lang('Left unfinished'),
         'fl_assist_record'    => lang('Job record'),
         'fl_assist_record_head' => ws_js_template('Job record · {var:1} · version {var:2}', 2),
+        'fl_assist_record_try' => ws_js_template('Try {var:1}', 1),
         'fl_assist_record_log' => lang('The job\'s log'),
         'fl_assist_record_tokens' => ws_js_template('{var:1} tokens', 1),
         'fl_assist_record_card' => lang('Open the work card'),
@@ -5291,7 +5293,7 @@ function ws_flow_js_config($viewer, $mode)
 
     // The boxes that may try again on their own after a failure, and how
     // many times at most (flow_runs.php).
-    $steps['retry'] = array('kinds' => function_exists('ws_step_kinds') ? array_keys(ws_step_kinds()) : array(), 'max' => WS_FLOW_RETRY_MAX, 'after_max' => WS_FLOW_RETRY_AFTER_MAX);
+    $steps['retry'] = array('kinds' => function_exists('ws_step_kinds') ? array_keys(ws_step_kinds()) : array(), 'work' => array('assist', 'agent', 'write_post'), 'max' => WS_FLOW_RETRY_MAX, 'after_max' => WS_FLOW_RETRY_AFTER_MAX);
 
     // The boxes that take sending hours (flow_send_hours.php).
     $steps['hours_kinds'] = function_exists('ws_flow_hours_kinds') ? ws_flow_hours_kinds() : array();

@@ -145,11 +145,14 @@ function ws_agent_request_cleared_reason()
  *
  * @param int    $request_id
  * @param string $reason a sentence through lang()
+ * @param bool   $ended  a decision ended it; false for one nobody took up in
+ *                       time, which keeps no closing time, as an app agent's
+ *                       expired request, and which a flow's box may ask again
  * @return bool whether it was open and is now cancelled
  */
-function ws_agent_request_cancel($request_id, $reason)
+function ws_agent_request_cancel($request_id, $reason, $ended = true)
 {
-    db("UPDATE ws_ai_requests SET status = 'cancelled', error = '" . e(mb_substr((string) $reason, 0, 250)) . "', ai_state = NULL, answered_at = '" . time() . "'
+    db("UPDATE ws_ai_requests SET status = 'cancelled', error = '" . e(mb_substr((string) $reason, 0, 250)) . "', ai_state = NULL, answered_at = '" . ($ended ? time() : 0) . "'
         WHERE id = '" . (int) $request_id . "' AND status IN ('queued', 'sent', 'running')");
 
     if ((int) mysqli_affected_rows(db::$con) <= 0) {

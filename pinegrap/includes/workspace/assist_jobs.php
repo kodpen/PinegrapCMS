@@ -1192,13 +1192,12 @@ function ws_assist_item($job, $type, $record_id, $title, $status = '')
  * @param array $node   the box
  * @param array $actor  the run's actor (ws_change_viewer_for_id())
  * @param array $action ws_step_assist_check(), its instruction filled
- * @param bool  $routed an arrow leaves the box on failed
  */
-function ws_assist_job_start($run, $step, $node, $actor, $action, $routed)
+function ws_assist_job_start($run, $step, $node, $actor, $action)
 {
-    $fail = function ($said) use ($step, $routed) {
-        $end = ws_step_settlement(false, $routed);
-        ws_flow_step_settle($step, 'running', $end['status'], $end['outcome'], $said);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
+    $fail = function ($said, $refusal = '') use ($step) {
+        ws_flow_step_fail($step, 'running', $said, array(), $refusal);
     };
 
     if (!ws_assist_ready()) {
@@ -1267,8 +1266,32 @@ function ws_assist_job_start($run, $step, $node, $actor, $action, $routed)
     // A box tried again in the same run keeps what its earlier try made, so
     // the run makes nothing twice (assist_making.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
-    $before = json_decode((string) db_value("SELECT config FROM ws_assist_jobs WHERE run_id = '" . (int) $run['id'] . "' AND step_id = '" . (int) $step['id'] . "' ORDER BY id DESC LIMIT 1"), true);
-    $config += array_filter(array('made' => ws_assist_made_done($before)));
+    $before = db_item("SELECT * FROM ws_assist_jobs WHERE run_id = '" . (int) $run['id'] . "' AND step_id = '" . (int) $step['id'] . "' ORDER BY id DESC LIMIT 1");
+    $before = is_array($before) ? $before : array('config' => '', 'outcome' => '');
+    $config += array_filter(array('made' => ws_assist_made_done(json_decode((string) $before['config'], true))));
+
+    // Tried again on its own: the job before is asked once more, as an
+    // answer it was storing while it failed may have come after, and the
+    // tries share one token budget.
+    if (!empty(ws_flow_earlier_kept($step)) && isset($before['id'])) {
+        $why = ws_flow_again_job($before);
+
+        if ($why !== '') {
+            $fail((string) $before['error'], ws_flow_again_sentence($why));
+            return;
+        }
+
+        if ((int) $config['token_budget'] > 0) {
+            $config['token_budget'] = min((int) $config['token_budget'], max(1, ws_flow_again_budget($before)));
+        }
+    }
+
+    // A list that failed on every record takes the same ones again: its
+    // cursor stands behind them.
+    if ($list && ((string) $before['outcome'] === 'failed') && ((int) ($before['cursor_from'] ?? 0) > 0)) {
+        $config['list_after'] = (int) $before['cursor_from'] - 1;
+    }
+
     $now = time();
 
     $written = db_q("INSERT INTO ws_assist_jobs (flow_id, run_id, step_id, node_id, channel_id, actor_id, assistant, mode, status, config, log, created_at, started_at, updated_at)
@@ -1385,7 +1408,7 @@ function ws_assist_step_wait($step, $job_id, $said)
 
     db("UPDATE ws_flow_run_steps SET effect = '" . e($key) . "', status = 'waiting', wait_event = '', wait_key = '" . e($key) . "',
             wake_at = '" . ($now + WS_FLOW_RECHECK) . "',
-            result = '" . e(ws_flow_result_pack($said)) . "'
+            result = '" . e(ws_flow_result_pack($said, ws_flow_earlier_kept($step))) . "'
         WHERE id = '" . (int) $step['id'] . "' AND status = 'running'");
 
     if ((int) mysqli_affected_rows(db::$con) !== 1) {
@@ -2300,10 +2323,12 @@ function ws_assist_card_remove($job)
 
 /**
  * The box of an ended job leaves on its outcome with its values; a run that
- * ended meanwhile lets the box go.
+ * ended meanwhile lets the box go. One whose job failed tries again with a
+ * job of its own while it is set to (ws_flow_step_fail()), unless the job
+ * changed something, or may have (ws_flow_again_job()).
  *
  * @param array $job ws_assist_jobs, ended
- * @return bool whether the box settled now
+ * @return bool whether the box settled, or waits for its next try, now
  */
 function ws_assist_step_settle($job)
 {
@@ -2336,15 +2361,31 @@ function ws_assist_step_settle($job)
     }
 
     $outcome = (string) $job['outcome'];
-    $failed = ($outcome === 'failed');
-    $end = $failed ? ws_step_settlement(false, ws_flow_outcome_routed(ws_flow_run_graph($run), $step['node_id'], 'failed')) : array('status' => 'done', 'outcome' => $outcome);
     $labels = array('changed' => lang('Made changes'), 'question' => lang('Has a question'), 'partial' => lang('Left unfinished'), 'rejected' => lang('Rejected'));
     $label = $labels[$outcome] ?? lang('Nothing to do');
-    $said = $failed
-        ? trim(lang(array('string' => 'The assistant\'s job failed: {var:1}', 'vars' => (string) $job['error'])))
-        : lang(array('string' => 'The assistant\'s job ended: {var:1}.', 'vars' => $label));
 
-    return ws_flow_step_settle($step, 'waiting', $end['status'], $end['outcome'], $said, ws_assist_result_data($job, $items));
+    if ($outcome === 'failed') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
+
+        return ws_flow_step_fail($step, 'waiting', trim(lang(array('string' => 'The assistant\'s job failed: {var:1}', 'vars' => (string) $job['error']))),
+            ws_assist_result_data($job, $items), function () use ($job) {
+                return ws_flow_again_sentence(ws_flow_again_job($job));
+            });
+    }
+
+    return ws_flow_step_settle($step, 'waiting', 'done', $outcome, lang(array('string' => 'The assistant\'s job ended: {var:1}.', 'vars' => $label)), ws_assist_result_data($job, $items));
+}
+
+/**
+ * Does a box still wait on the job it was read with? One that waits for its
+ * next try, or for that try's job, does not.
+ *
+ * @param array $step ws_flow_run_steps row, read while it waited
+ * @return bool
+ */
+function ws_assist_step_waits($step)
+{
+    return (int) db_value("SELECT COUNT(*) FROM ws_flow_run_steps WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting'" . ws_flow_step_same_wait($step, 'waiting')) === 1;
 }
 
 /**
@@ -2374,18 +2415,20 @@ function ws_assist_recheck($step)
     }
 
     if (!$job) {
-        return ws_flow_step_settle($step, 'waiting', 'failed', 'failed', lang('The job of this box is gone.'));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
+
+        return ws_flow_step_fail($step, 'waiting', lang('The job of this box is gone.'), array(), ws_flow_again_sentence('unknown'));
     }
 
     // A queued job begins once its box is free; the look comes back later.
     if ((string) $job['status'] === 'queued') {
         ws_assist_queue_next((int) $job['flow_id'], (string) $job['node_id']);
 
-        if ((string) db_value("SELECT status FROM ws_flow_run_steps WHERE id = '" . (int) $step['id'] . "'") !== 'waiting') {
+        if (!ws_assist_step_waits($step)) {
             return true;
         }
 
-        db("UPDATE ws_flow_run_steps SET wake_at = '" . (time() + WS_FLOW_RECHECK) . "' WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting'");
+        db("UPDATE ws_flow_run_steps SET wake_at = '" . (time() + WS_FLOW_RECHECK) . "' WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting'" . ws_flow_step_same_wait($step, 'waiting'));
 
         return false;
     }
@@ -2422,7 +2465,7 @@ function ws_assist_recheck($step)
         ws_assist_job_settle((int) $job['id']);
     }
 
-    if ((string) db_value("SELECT status FROM ws_flow_run_steps WHERE id = '" . (int) $step['id'] . "'") !== 'waiting') {
+    if (!ws_assist_step_waits($step)) {
         return true;
     }
 
@@ -2430,7 +2473,7 @@ function ws_assist_recheck($step)
     $until = ($job && ((string) $job['status'] === 'waiting')) ? (int) $job['decide_until'] : $now + WS_FLOW_RECHECK;
 
     db("UPDATE ws_flow_run_steps SET wake_at = '" . max($now + 60, min($now + WS_FLOW_RECHECK, $until)) . "'
-        WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting'");
+        WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting'" . ws_flow_step_same_wait($step, 'waiting'));
     ws_assist_fallback_schedule((int) $job['id']);
 
     return false;

@@ -444,7 +444,7 @@ function test_workspace_flow_run_events_waiting_is_announced_once()
 	foreach ($sites as $function => $call) {
 		$source = ws_flow_run_events_test_source($function);
 		$write = strpos($source, "status = 'waiting'");
-		$guard = strpos($source, "AND status = 'running'\");", (int) $write);
+		$guard = strpos($source, ($function === 'ws_flow_retry_wait') ? "AND status = '\" . ((\$from === 'waiting') ? 'waiting' : 'running')" : "AND status = 'running'\");", (int) $write);
 		$counted = strpos($source, 'mysqli_affected_rows(db::$con)', (int) $guard);
 		$walked = strpos($source, 'ws_flow_run_refresh(', (int) $counted);
 		$announced = strpos($source, $call);

@@ -1,5 +1,6 @@
 {
     "0 for never; at most 7 more tries, 8 in all. The arrow on failed is taken once they are used.": "Hiç denememesi için 0; en fazla 7 yeniden deneme, toplam 8. Denemeler bitince başarısız okuna geçilir.",
+    "0 for never; at most 7 more tries, 8 in all. The arrow on failed is taken once they are used. Work that may have changed something already is not done again.": "Hiç denenmesin istiyorsanız 0 yazın; en çok 7 deneme daha, toplam 8. Başarısız oku, denemeler bitince izlenir. Bir şeyi değiştirmiş olabilecek iş yeniden yapılmaz.",
     "0 for no limit.": "Sınır yoksa 0.",
     "0 for none": "Eklenmemesi için 0 yazınız",
     "0 items": "0 adet",
