@@ -137,6 +137,7 @@ function ws_talk_picture_refusal($role, $may_edit)
 function ws_talk_picture_draw($asker, $row, $args)
 {
     ws_ai_cards_load();
+    pg_picture_load();
     $channel = ((int) ($row['channel_id'] ?? 0) > 0) ? ws_channel((int) $row['channel_id']) : null;
     $window = ws_ai_made_window($row, $channel);
 
@@ -193,8 +194,6 @@ function ws_talk_picture_draw($asker, $row, $args)
     if ($made['error'] !== '') {
         return array('error' => $made['error']);
     }
-
-    pg_picture_load();
 
     // Drawn here where this server draws every part, a font file its words
     // lack fetched first; else a blank of its size, marked pending for a
