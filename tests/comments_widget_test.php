@@ -2361,6 +2361,7 @@ function test_comments_widget_draw_datetime()
 		. "define('USER_LOGGED_IN', false);\n"
 		. "define('USER_TIMEZONE', '');\n"
 		. 'require ' . var_export(PG_FUNCTIONS_DIR . '/functions.php', true) . ";\n"
+		. "pg_widget_load('comments');\n"
 		. 'echo pg_comments_widget_draw(' . var_export(comments_widget_test_dated_tree(), true) . ', ' . var_export($data, true) . ");\n");
 
 	$out = array();
@@ -2378,7 +2379,7 @@ function test_comments_widget_draw_datetime()
 
 function test_comments_widget_module_wiring()
 {
-	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_comments.php');", comments_widget_test_source('functions.php'), 'loaded with the other widgets');
+	pg_assert_contains("'/includes/fn/widgets_comments.php',", comments_widget_test_source('includes/fn/widget_load.php'), 'a widget family of its own');
 
 	$designer = comments_widget_test_source('includes/fn/designer.php');
 	pg_assert_contains("if (\$region_type === 'comments') {", $designer, 'dispatched');

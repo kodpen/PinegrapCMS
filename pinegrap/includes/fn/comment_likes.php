@@ -136,6 +136,8 @@ function pg_comment_likes_switch($cfg)
  */
 function pg_comment_likes_page_decision($widgets, $blocks, $page_type, $switch = 'pg_comment_likes_switch')
 {
+    pg_widget_load('comments');
+
     if ((is_scalar($blocks) && ((int) $blocks > 0)) || pg_comments_widget_classic_thread($page_type, false)) {
         return false;
     }
@@ -209,6 +211,7 @@ function pg_comment_like_count_text($count)
  */
 function pg_comment_likes_page_widgets($page_id)
 {
+    pg_widget_load('comments');
     $census = pg_comments_tree_census(json_decode((string) pg_page_tree_json($page_id), true));
     $level = array_map('intval', array_keys($census['refs']));
     $asked = array();
@@ -322,6 +325,7 @@ function pg_comment_like_facts($comment_id)
     }
 
     if ($facts['may_read'] && ((string) $page['comments'] === '1')) {
+        pg_widget_load('comments');
         $facts['likes_on'] = pg_comment_likes_page_decision(
             pg_comment_likes_page_widgets($read_on),
             pg_comments_page_facts($read_on)['blocks'],

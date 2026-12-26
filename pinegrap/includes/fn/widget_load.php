@@ -38,6 +38,10 @@ function pg_widget_load($family)
         'accessibility' => array('/includes/fn/widgets_accessibility.php'),
         'ad_region' => array('/includes/fn/widgets_ad_region.php'),
         'calendar' => array('/includes/fn/widgets_calendar.php'),
+        'comments' => array(
+            '/includes/fn/widgets_comments.php',
+            '/includes/fn/widgets_comments_recent.php',
+        ),
         'data_view' => array('/includes/fn/widgets_data_view.php'),
         'error' => array('/includes/fn/widgets_error.php'),
         'folder_view' => array('/includes/fn/widgets_folder_view.php'),

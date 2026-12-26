@@ -6301,7 +6301,8 @@ function pg_civ_comments_block_draws($comments_on, $has_thread_widget)
 function _pg_civ_comments_block_will_draw($page_id)
 {
     $page_id = (int)$page_id;
-    if ($page_id <= 0 || !function_exists('_pg_comments_widget_page_row')) return null;
+    if ($page_id <= 0) return null;
+    pg_widget_load('comments');
     $row = _pg_comments_widget_page_row($page_id);
     if (!is_array($row)) return null;
     $settings = pg_comments_settings(pg_comments_page_override($row, pg_comments_preview_page()));

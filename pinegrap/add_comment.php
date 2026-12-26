@@ -654,6 +654,7 @@ if (
 
 // Staff's answer in a customer's conversation carries the site's name when
 // none was typed (includes/fn/comments.php).
+pg_widget_load('comments');
 $name_by_site = ($item_type == 'submitted_form') && pg_comment_signed_by_site(
     pg_comment_is_conversation($item_type, $comment_record, $form_item_view['submitter_security'] ?? 0),
     pg_comments_widget_name_mode(
