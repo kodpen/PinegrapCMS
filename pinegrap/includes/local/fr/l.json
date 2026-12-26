@@ -495,7 +495,6 @@
     "Lead sources": "Sources des prospects",
     "Lead sources: every contact with a tied visit before its first act already has its row": "Sources des prospects : chaque contact avec une visite liée avant sa première action a déjà sa ligne",
     "Lead sources: no contact with a tied visit lacks its lead or customer row": "Sources des prospects : à aucun contact avec une visite liée ne manque sa ligne de prospect ou de client",
-    "Lead sources: reading the contacts' first acts, {var:1} up to id {var:2}": "Sources des prospects : lecture des premières actions des contacts, {var:1} jusqu’à l’ID {var:2}",
     "Lead sources: writing the rows of the contacts passed over, up to contact {var:1}": "Sources des prospects : écriture des lignes des contacts omis, jusqu’au contact {var:1}",
     "Lead sources: {var:1} lead rows and {var:2} customer rows of contacts passed over written": "Sources des prospects : {var:1} lignes de prospects et {var:2} lignes de clients écrites pour les contacts omis",
     "Lead the design and technical drawings of a house or a workplace, and follow it on site.": "Diriger la conception et les plans techniques d’une maison ou d’un lieu de travail, et les suivre sur chantier.",

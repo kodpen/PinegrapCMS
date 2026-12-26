@@ -11547,7 +11547,7 @@ function upgrade_2026_11_0_lead_repair() {
 	}
 
 	$kept = json_decode($kept, true);
-	$place = array('after' => (int) ($kept['after'] ?? 0), 'lead' => (int) ($kept['lead'] ?? 0), 'customer' => (int) ($kept['customer'] ?? 0));
+	$place = array('after' => (int) ($kept['after'] ?? 0), 'lead' => (int) ($kept['lead'] ?? 0), 'customer' => (int) ($kept['customer'] ?? 0), 'again' => !empty($kept['again']));
 
 	// The contacts still lacking a row, read in batches of contact ids.
 	$wanted = array();
@@ -11569,7 +11569,6 @@ function upgrade_2026_11_0_lead_repair() {
 
 	$since = install_pass_seconds();
 	$judged = false;
-	$unsure = false;
 
 	foreach (array_chunk($ids, 200) as $chunk) {
 
@@ -11595,7 +11594,7 @@ function upgrade_2026_11_0_lead_repair() {
 
 				}
 
-				$unsure = $unsure || in_array($verdict, array('busy', 'not_ready'), true);
+				$place['again'] = $place['again'] || in_array($verdict, array('busy', 'not_ready'), true);
 
 			}
 
@@ -11608,7 +11607,7 @@ function upgrade_2026_11_0_lead_repair() {
 	}
 
 	// A contact another request held is judged again by the next run.
-	install_place_keep('lead_repair', $unsure ? '' : 'done');
+	install_place_keep('lead_repair', $place['again'] ? '' : 'done');
 
 	if (($place['lead'] + $place['customer']) > 0) {
 

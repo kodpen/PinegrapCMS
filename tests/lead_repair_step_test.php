@@ -135,12 +135,14 @@ function test_lead_repair_step_leaves_no_contact_out_of_a_restored_database()
 
 function test_lead_repair_step_is_not_done_while_a_contact_is_held()
 {
-	$run = lead_repair_step_test_pass(lead_repair_step_test_site(), 0, '5');
+	// Held in the first pass; the step ends in the second.
+	$run = lead_repair_step_test_pass(lead_repair_step_test_site(), 20, '5');
 
 	if ($run === null) {
 		return;
 	}
 
+	$run = lead_repair_step_test_pass($run['site'], 0, '5');
 	pg_assert_same(599, count($run['site']['rows']), 'one contact is held by another request');
 
 	$run = lead_repair_step_test_pass($run['site']);
