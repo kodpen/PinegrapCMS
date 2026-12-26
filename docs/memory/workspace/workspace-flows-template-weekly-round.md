@@ -8,6 +8,10 @@ description: Flow template "The shop's weekly round" (weekly_round): what it gat
 - Each message found becomes a task. One report is posted in the channel and sent by e-mail to a typed address; it is still mailed when the post fails.
 - The setup asks the time, form, person, channel and address.
 
+## Who reads the invoice figures?
+- Everybody in the channel, whatever their rights, so the template's help line says so. The e-mail holds the same report and no more. Its address starts as that of the person setting the flow up; it is never a customer's.
+- It asks an address, not a person: the box keeps plain addresses, and a colleague's address is shown nowhere in the Workspace.
+
 ## Why two to eight days?
 - Nothing in the software knows whether a form message was answered. Seven days of ages, read once a week, give each message to one round only, so no task is opened twice; the task says to finish it when the answer has gone. Change the ages and the weekly start together.
 

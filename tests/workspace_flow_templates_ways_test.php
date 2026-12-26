@@ -260,6 +260,13 @@ function test_flow_ways_weekly_round()
 	pg_assert_same(array('time', 'form', 'person', 'channel', 'address'), array_column($round['settings'], 'type'));
 	pg_assert_true(WS_FLOW_WAYS_ROUND_MAX <= WS_FLOW_LOOP_EFFECTS_MAX, 'every message listed may open its task');
 
+	// The e-mail starts with the address of whoever sets it up, goes to no
+	// customer, and says what the post says.
+	$own = flow_ways_test_boxes(flow_ways_test_marked(array(), array('email' => 'me@example.com'))['weekly_round']);
+	pg_assert_same('me@example.com', $own['mail']['config']['to']);
+	pg_assert_true(($own['mail']['config']['recipient'] ?? 'typed') !== 'record_person');
+	pg_assert_same($own['post']['config']['body'], $own['mail']['config']['subject'] . "\n\n" . $own['mail']['config']['body']);
+
 	// Each condition is one the box can read.
 	foreach (array('due' => 2, 'low' => 1, 'old' => 3) as $id => $rules) {
 		$config = $boxes[$id]['config'];

@@ -516,7 +516,7 @@ function ws_flow_templates_ways($fill, $days)
 
         $out[] = array('key' => 'weekly_round', 'category' => 'sales', 'icon' => 'bi-clipboard2-check',
             'title' => lang('The shop\'s weekly round'),
-            'help' => lang('Each Monday the overdue invoices are summed, the products running low are listed, and each message of a form left for two days becomes a task. One report goes to the channel and by e-mail. Up to 20 of each are taken.'),
+            'help' => lang('Each Monday the overdue invoices are summed, the products running low are listed, and each message of a form left for two days becomes a task, up to 20 of each. One report goes to the channel and by e-mail: everybody in the channel reads the invoice figures.'),
             'lack' => $lack,
             'boxes' => array(
                 'start'    => array('kind' => 'schedule', 'config' => array('date' => $days['monday'], 'time' => '08:30', 'repeat' => 'weekly', 'every' => 1, 'days' => array(1), 'until' => ''),
