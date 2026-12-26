@@ -98,12 +98,13 @@ function test_booking_resources_no_other_file_names_the_tables()
 			continue;
 		}
 
-		if (preg_match('/\bbooking_(resources|service_resources|resource_uses)\b(?!\.php)/', (string) file_get_contents($file->getPathname()))) {
+		if (preg_match('/(?<!\$)\bbooking_(resources|service_resources|resource_uses)\b(?!\.php)/', (string) file_get_contents($file->getPathname()))) {
 			$found[] = $path;
 		}
 	}
 
-	pg_assert_same(array('includes/fn/booking_resources.php'), $found);
+	sort($found);
+	pg_assert_same(array('includes/fn/booking_resource_settings.php', 'includes/fn/booking_resources.php'), $found);
 }
 
 function test_booking_resources_needs_from_rows()
