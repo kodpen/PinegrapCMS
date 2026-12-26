@@ -77,7 +77,7 @@ function test_contact_duplicates_what_is_no_number()
 
 	pg_assert_same('', pg_contact_phone_key('444 1 234', array('TR')), 'a short nationwide number');
 
-	pg_assert_same('905327777777', pg_contact_phone_key('0532 777 77 77', array('TR')), 'a number with a pattern is one');
+	pg_assert_same('905555555556', pg_contact_phone_key('0555 555 55 56', array('TR')), 'a number with a pattern is one');
 }
 
 function test_contact_duplicates_extension_is_part_of_the_number()

@@ -230,11 +230,11 @@ function test_api_sms_campaign_change_of_a_scheduled_one()
 // counted once, each refusal under its own reason.
 function test_sms_campaign_rehearse_three_countries()
 {
-	$audience = array('447911123456' => 1, '4917612345678' => 2, '905321112233' => 3, '905449998877' => 4, '447911000111' => 5);
+	$audience = array('447911123456' => 1, '4917612345678' => 2, '905321112233' => 3, '905555555555' => 4, '447911000111' => 5);
 	$none = lang('The recipient has not consented to marketing messages by SMS.');
 	$iys = lang('İYS records that the recipient refused marketing messages by SMS.');
 
-	$out = api_sms_campaign_write_test_rehearse('Spring sale', $audience, array('4917612345678' => $none, '905449998877' => $iys, '447911000111' => $none));
+	$out = api_sms_campaign_write_test_rehearse('Spring sale', $audience, array('4917612345678' => $none, '905555555555' => $iys, '447911000111' => $none));
 
 	pg_assert_same(2, $out['numbers']);
 	pg_assert_same(3, $out['refused']);

@@ -279,9 +279,9 @@ function test_sign_up_link_sms_is_for_the_number_shown()
 	pg_assert_same(array(), preg_grep('/^sms/', $emptied['consents']), 'no number, no yes');
 	pg_assert_same(array('mobile_phone' => '', 'company' => ''), array_slice($emptied['contact'], 3), 'the fields the page does not show are left out');
 
-	$other = _sign_up_same_link(array('mobile_phone' => '05339998877'));
+	$other = _sign_up_same_link(array('mobile_phone' => '05555555555'));
 	pg_assert_same(array('sms:marketing granted signup_link now'), array_values(preg_grep('/^sms/', $other['consents'])), 'a yes for another number is of the day of the link');
-	pg_assert_same(array('mobile_phone' => '05339998877', 'company' => ''), array_slice($other['contact'], 3));
+	pg_assert_same(array('mobile_phone' => '05555555555', 'company' => ''), array_slice($other['contact'], 3));
 }
 
 function test_sign_up_link_another_name_leaves_the_fields_not_shown_out()
