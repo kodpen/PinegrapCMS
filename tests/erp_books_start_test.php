@@ -227,7 +227,7 @@ function test_erp_books_start_every_place_asks_the_one_answer()
 	foreach (array(
 		'add_erp_invoice.php' => 'erp_order_to_invoice_sql(',
 		'includes/fn/erp_order_invoice_list.php' => 'erp_order_to_invoice_sql(',
-		'erp_waybills.php' => 'erp_order_kept_out(',
+		'includes/fn/erp_waybill_list.php' => 'erp_order_kept_out(',
 		'includes/erp/profit.php' => 'erp_order_before_books_sql(',
 		'includes/erp/vat_report.php' => 'erp_orders_kept_out_period(',
 		'includes/erp/storefront.php' => 'erp_order_outside_sql(',

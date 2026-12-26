@@ -40,7 +40,7 @@ function test_commerce_lists_names_countries_translated()
 
 	pg_assert_contains("countries.code AS country_code", $cells);
 	pg_assert_contains("foreach (pg_geo_state_option_labels(\$states, \$foreign_states) as \$state)", $source);
-	pg_assert_contains("pg_list_label_order('countries.code', \$country_labels)", $source);
+	pg_assert_contains("pg_list_label_order('countries.code', \$country_labels)", commerce_lists_names_source('includes/fn/verified_shipping_address_list.php'));
 	pg_assert_contains("h(pg_geo_country_label(\$row['country_name'], \$row['country_code']))", $cells);
 	pg_assert_true(strpos($cells, "h(\$row['country_name'])") === false, 'raw country name in the Country column');
 	pg_assert_true(strpos($source, "h(\$state['country_name'])") === false, 'raw country name in the state filter');
