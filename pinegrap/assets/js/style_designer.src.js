@@ -31,11 +31,17 @@ const StyleDesigner = (function () {
     // collects them by scanning this file for _sdT() calls). A key the map does not carry, or a
     // site whose language is English, comes back as the key itself.
     // {var:1}, {var:2} … and {var} are filled from `vars`, as lang() does.
+    // An English word with another sense on another screen carries its sense in
+    // the key, "State (condition)", and the word itself, "State", as the third
+    // argument, which is shown where the map has no such key.
     // A raw Turkish literal anywhere the operator can read it is a defect;
     // docs/_tools/designer_i18n.php lists them.
     function _sdT(key, vars) {
         var map = (typeof sdDesign !== 'undefined' && sdDesign && sdDesign.i18n) ? sdDesign.i18n : null;
-        var out = (map && Object.prototype.hasOwnProperty.call(map, key)) ? String(map[key]) : String(key);
+        var has = function (k) { return !!map && Object.prototype.hasOwnProperty.call(map, k); };
+        var plain = arguments[2];
+        if (plain !== undefined && !has(key)) key = plain;
+        var out = has(key) ? String(map[key]) : String(key);
         if (vars !== undefined && vars !== null) {
             var list = Array.isArray(vars) ? vars : [vars];
             out = out.replace(/\{var(?::(\d+))?\}/g, function (m, n) {
@@ -20151,7 +20157,7 @@ const StyleDesigner = (function () {
         '__item_recurring_schedule_html': function () {
             return '<fieldset class="pg-cart-recurring-set border rounded p-3 mb-3">' +
                    '<legend class="float-none w-auto px-2 fs-6 fw-semibold">' + esc(_sdT('Payment Schedule')) + '</legend>' +
-                   '<div class="mb-3"><label class="form-label">' + esc(_sdT('Frequency')) + ' <span class="text-danger">*</span></label>' +
+                   '<div class="mb-3"><label class="form-label">' + esc(_sdT('Frequency (of payments)', null, 'Frequency')) + ' <span class="text-danger">*</span></label>' +
                    '<select class="form-select" disabled><option>' + esc(_sdT('Monthly')) + '</option></select></div>' +
                    '<div class="mb-3"><label class="form-label">' + esc(_sdT('Number of Payments')) + '</label>' +
                    '<input type="number" class="form-control" value="12" disabled>' +
@@ -30158,7 +30164,7 @@ const StyleDesigner = (function () {
                             createNode('semantic', { tag: 'div', cssClass: 'row row-cols-2 row-cols-lg-4 g-4 mb-5', customName: _sdT('Footer Links') }, [
                                 _ftrLinkGroup(_sdT('Company'), [_sdT('About us'), _sdT('Careers'), 'Blog', _sdT('Press')]),
                                 _ftrLinkGroup(_sdT('Product'), [_sdT('Features'), _sdT('Pricing'), _sdT('Changelog'), _sdT('Docs')]),
-                                _ftrLinkGroup(_sdT('Support'), [_sdT('Help center'), _sdT('Contact'), _sdT('Status'), _sdT('Community')]),
+                                _ftrLinkGroup(_sdT('Support'), [_sdT('Help center'), _sdT('Contact (ways to get in touch)', null, 'Contact'), _sdT('Status'), _sdT('Community')]),
                                 _ftrLinkGroup(_sdT('Legal'), [_sdT('Privacy'), _sdT('Terms'), _sdT('Security'), _sdT('Cookies')])
                             ]),
                             createNode('semantic', { tag: 'div', cssClass: 'd-flex flex-wrap justify-content-between align-items-center pt-4 border-top', customName: _sdT('Footer Bar') }, [
@@ -31493,7 +31499,7 @@ const StyleDesigner = (function () {
                 (has ? '<span class="sd-state-ring" aria-hidden="true"></span>' : '') + '</button>';
         };
         return '<div class="sd-state-row" data-sd-state-row="1">' +
-            '<span class="sd-state-lbl" id="sd-state-lbl">' + esc(_sdT('State')) + '</span>' +
+            '<span class="sd-state-lbl" id="sd-state-lbl">' + esc(_sdT('State (condition)', null, 'State')) + '</span>' +
             '<div class="sd-state-grp" role="group" aria-labelledby="sd-state-lbl">' + seg('') + states.map(seg).join('') + '</div>' +
         '</div>';
     }
@@ -31938,7 +31944,7 @@ const StyleDesigner = (function () {
         var h = '<div class="sd-tf" data-sd-tf-box>' +
             '<div class="sd-trans-sub">' + esc(_sdT('Transform')) + '</div>' +
             tfRow('tx,ty', _sdT('Move'), '<div class="sd-tf-pair">' + field('tx', 'px', 'X', '0') + field('ty', 'px', 'Y', '0') + '</div>') +
-            tfRow('s', _sdT('Scale'), slider('s', 0.5, 1.5, 0.01, '', 1, _sdT('Scale'))) +
+            tfRow('s', _sdT('Scale (size)', null, 'Scale'), slider('s', 0.5, 1.5, 0.01, '', 1, _sdT('Scale (size)', null, 'Scale'))) +
             tfRow('r', _sdT('Rotate'), slider('r', -180, 180, 1, '°', 0, _sdT('Rotate')));
         var fx = node.props && node.props._fx ? _sdTfFxName(node.props._fx.effect) : '';
         if (fx) {
@@ -31953,7 +31959,7 @@ const StyleDesigner = (function () {
                     ' tabindex="' + (i === o ? '0' : '-1') + '" aria-label="' + esc(nm) + '"></button>';
             }).join('');
             h += tfRow('skx,sky', _sdT('Skew'), '<div class="sd-tf-pair">' + field('skx', '°', 'X', '0') + field('sky', '°', 'Y', '0') + '</div>') +
-                tfRow('o', _sdT('Origin'), '<div class="sd-tf-og' + (v.o === '' ? ' sd-trans-inh' : '') + '"><div class="sd-tf-grid" role="radiogroup" aria-label="' + esc(_sdT('Origin')) + '">' + cells + '</div>' +
+                tfRow('o', _sdT('Origin (of a transform)', null, 'Origin'), '<div class="sd-tf-og' + (v.o === '' ? ' sd-trans-inh' : '') + '"><div class="sd-tf-grid" role="radiogroup" aria-label="' + esc(_sdT('Origin (of a transform)', null, 'Origin')) + '">' + cells + '</div>' +
                     '<small><b>' + esc(names[o]) + '</b>' + (o % 3) * 50 + '% · ' + Math.floor(o / 3) * 50 + '%</small></div>') +
                 _sdEffRowsHtml(fv, finh) + (pt ? _sdPtRowsHtml(pt) : '') + '<div data-sd-shape-box></div>';
         }
@@ -32272,7 +32278,7 @@ const StyleDesigner = (function () {
             var track = typeof v.track === 'number' ? v.track : lookEm;
             var body = _sdTxFamily(_sdTxVar('--pg-font-body'));
             var head = _sdTxFamily(_sdTxVar('--pg-font-heading')) || body;
-            var colorNames = { primary: _sdT('Primary'), secondary: _sdT('Secondary'), dark: _sdT('Dark'), light: _sdT('Light'), white: _sdT('White'), black: _sdT('Black') };
+            var colorNames = { primary: _sdT('Primary'), secondary: _sdT('Secondary'), dark: _sdT('Dark'), light: _sdT('Light'), white: _sdT('White'), black: _sdT('Black (colour)', null, 'Black') };
             h += '<div class="sd-trans-sub">' + esc(_sdT('Text effect')) + '</div>' +
                 row('shadow', _sdT('Text shadow'), list('shadow', _sdT('Text shadow'),
                     [['', _sdT('None')], ['soft', _sdT('Soft')], ['medium', _sdT('Medium')], ['strong', _sdT('Strong')], ['glow', _sdT('Glow')]], v.shadow)) +
@@ -36684,14 +36690,14 @@ const StyleDesigner = (function () {
                 if (q && !_matchesQuery(d.name + ':' + d.value)) return;
                 html += '<div class="sd-styles-decl-row" data-decl-idx="' + i + '">' +
                             '<input type="checkbox" class="sd-styles-decl-toggle" data-decl-idx="' + i + '" checked aria-label="' + _stylesToggleName(d.name) + '">' +
-                            '<input type="text" class="sd-styles-decl-name-inp" data-decl-idx="' + i + '" value="' + _stylesEscape(d.name) + '" placeholder="' + esc(_sdT('Property')) + '" aria-label="' + esc(_sdT('Property')) + '">' +
+                            '<input type="text" class="sd-styles-decl-name-inp" data-decl-idx="' + i + '" value="' + _stylesEscape(d.name) + '" placeholder="' + esc(_sdT('Property (of a style)', null, 'Property')) + '" aria-label="' + esc(_sdT('Property (of a style)', null, 'Property')) + '">' +
                             '<span class="sd-styles-decl-sep">:</span>' +
                             '<input type="text" class="sd-styles-decl-value-inp" data-decl-idx="' + i + '" value="' + _stylesEscape(d.value) + '" placeholder="' + esc(_sdT('Value')) + '" aria-label="' + esc(_sdT('Value')) + '">' +
                             '<button type="button" class="sd-styles-decl-del" data-decl-idx="' + i + '" title="' + esc(_sdT('Delete')) + '"><span class="bi bi-x"></span></button>' +
                         '</div>';
             });
             html += '<div class="sd-styles-decl-add">' +
-                        '<input type="text" class="sd-styles-decl-add-name" placeholder="' + esc(_sdT('Property')) + '" aria-label="' + esc(_sdT('Property')) + '">' +
+                        '<input type="text" class="sd-styles-decl-add-name" placeholder="' + esc(_sdT('Property (of a style)', null, 'Property')) + '" aria-label="' + esc(_sdT('Property (of a style)', null, 'Property')) + '">' +
                         '<span class="sd-styles-decl-sep">:</span>' +
                         '<input type="text" class="sd-styles-decl-add-value" placeholder="' + esc(_sdT('Value')) + '" aria-label="' + esc(_sdT('Value')) + '">' +
                         '<button type="button" class="sd-styles-decl-add-btn" title="' + esc(_sdT('Add')) + '"><span class="bi bi-plus-lg"></span></button>' +
@@ -36740,7 +36746,7 @@ const StyleDesigner = (function () {
                     if (q && !_matchesQuery(d.name + ':' + d.value)) return;
                     html += '<div class="sd-styles-decl-row" data-ur-idx="' + fullIdx + '" data-decl-idx="' + di + '">' +
                                 '<input type="checkbox" class="sd-styles-ur-toggle" data-ur-idx="' + fullIdx + '" data-decl-idx="' + di + '" checked aria-label="' + _stylesToggleName(d.name) + '">' +
-                                '<input type="text" class="sd-styles-ur-name-inp" data-ur-idx="' + fullIdx + '" data-decl-idx="' + di + '" value="' + _stylesEscape(d.name) + '" placeholder="' + esc(_sdT('Property')) + '" aria-label="' + esc(_sdT('Property')) + '">' +
+                                '<input type="text" class="sd-styles-ur-name-inp" data-ur-idx="' + fullIdx + '" data-decl-idx="' + di + '" value="' + _stylesEscape(d.name) + '" placeholder="' + esc(_sdT('Property (of a style)', null, 'Property')) + '" aria-label="' + esc(_sdT('Property (of a style)', null, 'Property')) + '">' +
                                 '<span class="sd-styles-decl-sep">:</span>' +
                                 '<input type="text" class="sd-styles-ur-value-inp" data-ur-idx="' + fullIdx + '" data-decl-idx="' + di + '" value="' + _stylesEscape(d.value) + '" placeholder="' + esc(_sdT('Value')) + '" aria-label="' + esc(_sdT('Value')) + '">' +
                                 '<button type="button" class="sd-styles-ur-del-decl" data-ur-idx="' + fullIdx + '" data-decl-idx="' + di + '" title="' + esc(_sdT('Delete')) + '"><span class="bi bi-x"></span></button>' +
@@ -36748,7 +36754,7 @@ const StyleDesigner = (function () {
                 });
                 // Add-decl row (per rule)
                 html += '<div class="sd-styles-decl-add">' +
-                            '<input type="text" class="sd-styles-ur-add-name" data-ur-idx="' + fullIdx + '" placeholder="' + esc(_sdT('Property')) + '" aria-label="' + esc(_sdT('Property')) + '">' +
+                            '<input type="text" class="sd-styles-ur-add-name" data-ur-idx="' + fullIdx + '" placeholder="' + esc(_sdT('Property (of a style)', null, 'Property')) + '" aria-label="' + esc(_sdT('Property (of a style)', null, 'Property')) + '">' +
                             '<span class="sd-styles-decl-sep">:</span>' +
                             '<input type="text" class="sd-styles-ur-add-value" data-ur-idx="' + fullIdx + '" placeholder="' + esc(_sdT('Value')) + '" aria-label="' + esc(_sdT('Value')) + '">' +
                             '<button type="button" class="sd-styles-ur-add-decl" data-ur-idx="' + fullIdx + '" title="' + esc(_sdT('Add')) + '"><span class="bi bi-plus-lg"></span></button>' +
@@ -38329,7 +38335,7 @@ const StyleDesigner = (function () {
         n.props._styles.forEach(function (s, i) {
             rowsHtml +=
                 '<div class="sd-style-row" data-idx="' + i + '">' +
-                    '<input type="text" class="sd-style-prop" data-idx="' + i + '" value="' + esc(s.prop) + '" placeholder="' + esc(_sdT('Property')) + '" aria-label="' + esc(_sdT('Property')) + '" spellcheck="false">' +
+                    '<input type="text" class="sd-style-prop" data-idx="' + i + '" value="' + esc(s.prop) + '" placeholder="' + esc(_sdT('Property (of a style)', null, 'Property')) + '" aria-label="' + esc(_sdT('Property (of a style)', null, 'Property')) + '" spellcheck="false">' +
                     '<span class="sd-style-colon">:</span>' +
                     '<input type="text" class="sd-style-val" data-idx="' + i + '" value="' + esc(s.val) + '" placeholder="' + esc(_sdT('Value')) + '" aria-label="' + esc(_sdT('Value')) + '" spellcheck="false">' +
                     '<button type="button" class="sd-style-del bi bi-x" data-idx="' + i + '" title="' + esc(_sdT('Delete')) + '"></button>' +
@@ -56990,7 +56996,7 @@ const StyleDesigner = (function () {
         var input = function (name, label) {
             return _sdPartEl('input', 'form-control form-control-sm', label, { _attrs: [{ name: 'type', value: 'text' }, { name: 'name', value: name }] });
         };
-        var period = _sdT('Frequency'), count = _sdT('Number of Payments'), start = _sdT('Start Date');
+        var period = _sdT('Frequency (of payments)', null, 'Frequency'), count = _sdT('Number of Payments'), start = _sdT('Start Date');
         return [_sdPartEl('fieldset', 'border rounded p-3 mt-2', _sdT('Payment Schedule'), { _bindings: { eo_visible_if: 'has_recurring_schedule' } }, [
             _sdPartEl('legend', 'fs-6 fw-semibold w-auto px-1', _sdT('Heading'), { text: _sdT('Payment Schedule') }),
             _sdPartEl('div', 'row g-2', _sdT('Fields'), {}, [
@@ -57049,7 +57055,7 @@ const StyleDesigner = (function () {
         box.setAttribute('inert', '');
         box.style.cssText = 'pointer-events:none';
         box.innerHTML = '<fieldset class="border rounded p-3 mt-2"><legend class="fs-6 fw-semibold w-auto px-1">' + esc(_sdT('Payment Schedule')) + '</legend><div class="row g-2">' +
-            field(_sdT('Frequency') + '*', '<select class="form-select form-select-sm"><option>' + esc(_sdT('Filled by the server')) + '</option></select>') +
+            field(_sdT('Frequency (of payments)', null, 'Frequency') + '*', '<select class="form-select form-select-sm"><option>' + esc(_sdT('Filled by the server')) + '</option></select>') +
             field(_sdT('Number of Payments'), input + '<div class="form-text">(' + esc(_sdT('leave blank for no limit')) + ')</div>') +
             field(_sdT('Start Date') + '*', input) + '</div></fieldset>';
         return box;
@@ -57945,8 +57951,8 @@ const StyleDesigner = (function () {
         };
         // The badge's colour is a condition on the tone: a class takes no value.
         var badge = function (tone, sample) {
-            return sem('span', 'badge text-bg-' + tone, _sdT('State'), _sdPartWhen('__volunteering_tone', 'eq', tone),
-                [text('span', '', _sdT('State'), sample, '__volunteering_state_label')]);
+            return sem('span', 'badge text-bg-' + tone, _sdT('State (condition)', null, 'State'), _sdPartWhen('__volunteering_tone', 'eq', tone),
+                [text('span', '', _sdT('State (condition)', null, 'State'), sample, '__volunteering_state_label')]);
         };
         return sem('div', 'list-group', _sdT('Volunteer shifts of the member'), {}, [createNode('loop_area', { source: 'account.volunteering' }, [
             sem('div', 'list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2', _sdT('Shift'), {}, [
@@ -58928,7 +58934,7 @@ const StyleDesigner = (function () {
     // One schedule field of the cart (pg_sw_part_cart_schedule_field()).
     /* @pg-site-output */
     function _sdPartCartScheduleField(value) {
-        var labels = { schedule_period: _sdT('Frequency'), schedule_payments: _sdT('Number of Payments'),
+        var labels = { schedule_period: _sdT('Frequency (of payments)', null, 'Frequency'), schedule_payments: _sdT('Number of Payments'),
             schedule_start: _sdT('Start Date') };
         var label = labels[value] || '';
         var star = (value === 'schedule_payments') ? _sdPartWhen('__schedule_payments_required', 'not_empty') : {};
@@ -65357,7 +65363,7 @@ const StyleDesigner = (function () {
             ) +
             row(_sdT('Reference'),
                 '<select class="form-control form-control-sm" data-dropdown-trigger-prop="reference">' +
-                [['toggle',_sdT('Toggle (default)')],['parent',_sdT('Parent')],['#id…',_sdT('Element by id')]].map(function (opt) {
+                [['toggle',_sdT('Toggle (default)')],['parent',_sdT('Parent (element)', null, 'Parent')],['#id…',_sdT('Element by id')]].map(function (opt) {
                     return '<option value="' + opt[0] + '"' + (opt[0] === reference ? ' selected' : '') + '>' + opt[1] + '</option>';
                 }).join('') +
                 '</select>'
@@ -68443,7 +68449,7 @@ const StyleDesigner = (function () {
         // _sdPosPresetApply(); the one the element matches stands on.
         var _posOn = _sdPosPresetOf(p, cls);
         _posSubRows.unshift({ label: _sdT('Preset'), val: '', ctrl: '<div class="sd-seg-grp" role="group">' +
-            [['fill', _sdT('Fill the parent')], ['centre', _sdT('Centre')]].map(function (o) {
+            [['fill', _sdT('Fill the parent')], ['centre', _sdT('Centre (position)', null, 'Centre')]].map(function (o) {
                 return '<button type="button" class="sd-seg' + (_posOn === o[0] ? ' sd-seg-on' : '') + '" data-sd-pos-preset="' + o[0] + '" aria-pressed="' + (_posOn === o[0] ? 'true' : 'false') + '">' + esc(o[1]) + '</button>';
             }).join('') + '</div>' });
         var _posHasSub = _posSubRows.some(function(sr) { return !!sr.val; });
@@ -68567,8 +68573,8 @@ const StyleDesigner = (function () {
             fill:         [_sdT('Fill'),            'flex-',            fillValues],
             // Scroll snap (_SD_SNAP_CLASSES): one value for every size, None
             // writes nothing; its rule joins User Styles on first use.
-            snap:         [_sdT('Scroll snap'),     'pg-scroll-snap-',  [['always',_sdT('Always')],['near',_sdT('Near')]], _sdT('None')],
-            snapTo:       [_sdT('Snap to'),         'pg-snap-to-',      [['start',_sdT('Start')],['center',_sdT('Centre')],['end',_sdT('End')]], _sdT('Default')]
+            snap:         [_sdT('Scroll snap'),     'pg-scroll-snap-',  [['always',_sdT('Always')],['near',_sdT('Near (when close)', null, 'Near')]], _sdT('None')],
+            snapTo:       [_sdT('Snap to'),         'pg-snap-to-',      [['start',_sdT('Start')],['center',_sdT('Centre (position)', null, 'Centre')],['end',_sdT('End')]], _sdT('Default')]
         };
         var _layHeld = {};
         Object.keys(_layRows).forEach(function (id) { _layHeld[id] = _sdLayHeld(_layCls, _layRows[id][1], _layRows[id][2]); });
@@ -79009,7 +79015,7 @@ const StyleDesigner = (function () {
             kinds: ['shopping_cart'],
             rows: [
                 ['__schedule_item',                _sdT('Number of the cart line')],
-                ['__schedule_period',              _sdT('Frequency')],
+                ['__schedule_period',              _sdT('Frequency (of payments)', null, 'Frequency')],
                 ['__schedule_payments',            _sdT('Number of Payments')],
                 ['__schedule_start',               _sdT('Start Date')],
                 ['__schedule_payments_required',   _sdT('Whether the number of payments is required (1 / empty)')],
@@ -85130,7 +85136,7 @@ const StyleDesigner = (function () {
                         ]),
                         _swAcctField(_sdT('Zip / Postal Code'), biId + '_zip', 'text', 'billing_zip_code', { autocomplete: 'postal-code', colCss: 'col-sm-6', attrs: biMax(50) })
                     ]),
-                    createNode('semantic', { tag: 'div', cssClass: 'row', customName: _sdT('Contact') }, [
+                    createNode('semantic', { tag: 'div', cssClass: 'row', customName: _sdT('Contact (ways to get in touch)', null, 'Contact') }, [
                         _swAcctField(_sdT('Phone'), biId + '_phone', 'tel', 'billing_phone_number', { required: true, autocomplete: 'tel', colCss: 'col-sm-6', attrs: biMax(50) }),
                         _swAcctField(_sdT('Email'), biId + '_email', 'email', 'billing_email_address', { required: true, autocomplete: 'email', colCss: 'col-sm-6', attrs: biMax(100) })
                     ]),
@@ -85616,7 +85622,7 @@ const StyleDesigner = (function () {
                         asSection(_sdT('Feedback'), '', [
                             asPlain('h2', 'h4', _sdT('Feedback'), _sdT('Heading')),
                             asPlain('p', '', _sdT('We welcome your feedback on the accessibility of this site. Please let us know if you meet accessibility barriers.'), _sdT('Invitation')),
-                            asText('p', '', _sdT('Contact address'), _sdT('Contact'), '__a11y_contact', 'has_contact'),
+                            asText('p', '', _sdT('Contact address'), _sdT('Contact (ways to get in touch)', null, 'Contact'), '__a11y_contact', 'has_contact'),
                             asText('p', '', _sdT('Feedback mechanism'), _sdT('Feedback mechanism'), '__a11y_feedback', 'has_feedback')
                         ]),
                         asSection(_sdT('Assessment approach'), '', [
@@ -104643,7 +104649,7 @@ const StyleDesigner = (function () {
                                 '<div class="sm:col-6"><label class="form-label mb-1" for="ps-approver-email">' + esc(_sdT('Approver\'s e-mail (optional)')) + '</label>' +
                                     '<input type="email" class="form-control form-control-sm" id="ps-approver-email" data-ps-approver-email maxlength="255" autocomplete="off">' +
                                     '<div class="form-text">' + esc(_sdT('Sent the answers and a reminder')) + '</div></div>' +
-                                '<div class="sm:col-6"><label class="form-label mb-1" for="ps-answer-by">' + esc(_sdT('Answer by')) + '</label>' +
+                                '<div class="sm:col-6"><label class="form-label mb-1" for="ps-answer-by">' + esc(_sdT('Answer by (date)', null, 'Answer by')) + '</label>' +
                                     '<input type="date" class="form-control form-control-sm" id="ps-answer-by" data-ps-answer-by></div>' +
                                 '<div class="sm:col-6 d-flex align-items-end"><label class="form-field"><input class="check" type="checkbox" data-ps-publish-rule>' +
                                     '<span>' + esc(_sdT('Publish only after approval')) + '</span></label></div>' +

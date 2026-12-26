@@ -4981,7 +4981,7 @@ function _pg_render_cart_item_recurring_schedule($row, $lf, $form_attr)
 
     $html = '<fieldset class="pg-cart-recurring-set border rounded p-3 mb-3" data-pg-recurring-item="' . $s['item_id'] . '">'
           . '<legend class="float-none w-auto px-2 fs-6 fw-semibold">' . h(lang('Payment Schedule')) . '</legend>'
-          . $field($names['period'], lang('Frequency'),
+          . $field($names['period'], (lang(array('string' => 'Frequency (of payments)', 'if_known' => true)) ?? lang('Frequency')),
                 '<select class="form-select' . $invalid('period') . '" required' . $form_attr
               . ' id="' . h($names['period']) . '" name="' . h($names['period']) . '">' . $s['options_html'] . '</select>', true)
           . $field($names['payments'], lang('Number of Payments'),
