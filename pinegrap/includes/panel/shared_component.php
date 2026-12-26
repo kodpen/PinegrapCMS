@@ -55,7 +55,6 @@ function pg_panel_shared_component($request, $action)
                            'list_custom_forms', 'list_form_item_view_pages', 'list_product_groups',
                            'list_calendars', 'list_calendar_event_pages', 'list_regions');
     require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_base_version.php');
     if (((int)$user['role'] > 1) && !in_array($sub, $_sc_read_only, true) && ($sub !== 'content_update')) {
         respond(array('status' => 'error', 'message' => lang('Permission denied.')));
     }
@@ -179,6 +178,7 @@ function pg_panel_shared_component($request, $action)
             if (strpos($sc_cat, 'import:') !== 0) $sc_cat = '';
             $sc_cat = mb_substr($sc_cat, 0, 100);
             // The name gets a suffix when taken: "Hero [1]", "Hero [2]", ...
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_base_version.php');
             $sc_made = pg_shared_component_insert(array(
                 'name' => $sc_name,
                 'description' => $sc_desc,
@@ -213,6 +213,7 @@ function pg_panel_shared_component($request, $action)
             }
             // Written by another window since this one read it: asked about
             // there, never written over (includes/fn/design_base_version.php).
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_base_version.php');
             $sc_stale = pg_shared_component_base_refusal($sc_id, isset($request['base_hash']) ? $request['base_hash'] : null);
             if ($sc_stale !== null) {
                 respond($sc_stale);
@@ -279,6 +280,7 @@ function pg_panel_shared_component($request, $action)
             if (empty($sc_may[$sc_id])) {
                 respond(array('status' => 'error', 'message' => lang('You do not have access to edit this shared component.')));
             }
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_base_version.php');
             $sc_stale = pg_shared_component_base_refusal($sc_id, isset($request['base_hash']) ? $request['base_hash'] : null);
             if ($sc_stale !== null) {
                 respond($sc_stale);
