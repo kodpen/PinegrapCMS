@@ -159,7 +159,6 @@ function ws_assistant_window_kinds()
         'canvas'  => $talk + $studio + $job,
         'studio'  => $talk + $canvas + $job + array(
             'screen_look'  => 'left_out: the page being designed is read with read_page and the Console',
-            'own_plans'    => 'owed: the person\'s own plans cannot be read from here: their switch and its sign stand in the talk\'s other windows',
             'allowance'    => 'left_out: the tab\'s Context row shows the allowance (workspace-ai-allowance-left)',
             'page_start'   => 'left_out: the page tools themselves are here',
             'ask'          => 'left_out: the Studio\'s tab draws no questions; the person is asked in their talk',
