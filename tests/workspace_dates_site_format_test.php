@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/clock_turn.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
@@ -143,9 +144,14 @@ PHP;
 		. "define('TIME_FORMAT', " . var_export($time_format, true) . ");\n"
 		. $script . "\n");
 
-	$lines = array();
-	$code = 1;
-	@exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr -d error_reporting=-1 ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	// Some lines say the time to the minute, beside what is expected of them.
+	list($lines, $code) = pg_test_in_one(PG_TEST_ONE_MINUTE, function () use ($file) {
+		$lines = array();
+		$code = 1;
+		@exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr -d error_reporting=-1 ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+
+		return array($lines, $code);
+	});
 	@unlink($file);
 
 	$result = json_decode(implode("\n", $lines), true);

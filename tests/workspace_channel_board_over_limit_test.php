@@ -23,6 +23,7 @@ if (!defined('PG_API_PANEL')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(__DIR__ . '/helpers/clock_turn.php');
 
 // Runs $body in a PHP process of its own, over an in-memory SQLite copy of
 // the tables holding a channel of 1,460 live tasks and one in the bin:
@@ -196,8 +197,13 @@ function walk($options)
 PHP;
 
 	file_put_contents($file, "<?php\n" . $script . $body . "\necho json_encode(\$out);\n");
-	$output = array();
-	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' ' . escapeshellarg(PG_FUNCTIONS_DIR) . ' ' . ($stages ? '1' : '0') . ' 2>&1', $output);
+	// The due dates are laid out from today, and the views read it again.
+	$output = pg_test_in_one(PG_TEST_ONE_DAY, function () use ($file, $stages) {
+		$lines = array();
+		exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' ' . escapeshellarg(PG_FUNCTIONS_DIR) . ' ' . ($stages ? '1' : '0') . ' 2>&1', $lines);
+
+		return $lines;
+	});
 	@unlink($file);
 
 	$result = json_decode(implode("\n", $output), true);
