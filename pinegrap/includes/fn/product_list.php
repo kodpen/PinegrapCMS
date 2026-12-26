@@ -96,12 +96,15 @@ function pg_product_zones_reaching_sql()
  * (pg_product_zones_reaching_sql()). The checkout ships such a product to no
  * address.
  *
+ * @param int[] $ids the products asked about, when they are known: only
+ *                   their zones are then read
  * @return string SQL condition on products
  */
-function pg_product_no_zone_where()
+function pg_product_no_zone_where($ids = array())
 {
     return "products.shippable = '1' AND products.id NOT IN (SELECT products_zones_xref.product_id FROM products_zones_xref"
-        . ' WHERE products_zones_xref.zone_id IN (' . pg_product_zones_reaching_sql() . '))';
+        . ' WHERE products_zones_xref.zone_id IN (' . pg_product_zones_reaching_sql() . ')'
+        . ($ids ? ' AND products_zones_xref.product_id IN (' . implode(', ', array_map('intval', $ids)) . ')' : '') . ')';
 }
 
 /**
@@ -275,6 +278,25 @@ function pg_product_list_filters($ships = null)
     }
 
     return $filters;
+}
+
+/**
+ * The SELECT that counts the products of every view in one read of the
+ * table: a query for each view read all the products once a view.
+ *
+ * @param array  $filters  pg_product_list_filters()
+ * @param string $live_sql ' AND …' that leaves out the Recycle Bin, or ''
+ * @return string its columns are named after the views
+ */
+function pg_product_list_counts_sql($filters, $live_sql)
+{
+    $counts = array();
+
+    foreach ($filters as $option => $view) {
+        $counts[] = (($view['where'] !== '') ? 'COUNT(CASE WHEN ' . $view['where'] . ' THEN 1 END)' : 'COUNT(*)') . ' AS ' . $option;
+    }
+
+    return 'SELECT ' . implode(', ', $counts) . ' FROM products WHERE 1 = 1' . $live_sql;
 }
 
 /**
@@ -922,19 +944,27 @@ function pg_product_list_search_columns($view)
 }
 
 /**
- * The FROM of the list (without the word): the product with the names its cells show. Each
- * join finds one row at most, so a count over it counts products.
+ * The tables a list row's names come from beside products, and the traffic
+ * the impact figure sorts by. Every join finds one row at most and picks
+ * none, so the list table driver reads each only where the SQL names it.
  *
- * @return string
+ * The traffic is a sum over every product's visits: read for the sort alone.
+ * What a row prints is read for the rows of the batch
+ * (pg_product_list_impacts()).
+ *
+ * @return array alias => LEFT JOIN
  */
-function pg_product_list_from()
+function pg_product_list_joins()
 {
-    return 'products
-        LEFT JOIN user ON products.user = user.user_id
-        LEFT JOIN contact_groups ON contact_groups.id = products.contact_group_id
-        LEFT JOIN page AS email_page ON email_page.page_id = products.email_page
-        LEFT JOIN page ON page.page_id = products.send_to_page
-        LEFT JOIN folder ON folder.folder_id = products.private_folder';
+    $traffic = pg_seo_traffic_join('product', 'products.id');
+
+    return array(
+        'user' => 'LEFT JOIN user ON products.user = user.user_id',
+        'contact_groups' => 'LEFT JOIN contact_groups ON contact_groups.id = products.contact_group_id',
+        'email_page' => 'LEFT JOIN page AS email_page ON email_page.page_id = products.email_page',
+        'page' => 'LEFT JOIN page ON page.page_id = products.send_to_page',
+        'folder' => 'LEFT JOIN folder ON folder.folder_id = products.private_folder',
+    ) + (($traffic !== '') ? array('seo_traffic' => $traffic) : array());
 }
 
 /**
@@ -955,7 +985,6 @@ function pg_product_list_select($view)
         products.taxable, products.form_name, products.seo_score,
         ' . (pg_seo_schema_ready() ? 'products.seo_flags, products.seo_checked_at,' : "'0' AS seo_flags, '0' AS seo_checked_at,") . '
         products.seo_analysis_current,
-        ' . pg_seo_impact_select('products.seo_score', 'products.seo_checked_at') . ',
         products.shippable, products.selection_type, products.default_quantity,
         products.custom_field_1, products.custom_field_2, products.custom_field_3, products.custom_field_4,
         products.weight, products.primary_weight_points, products.secondary_weight_points,
@@ -971,6 +1000,28 @@ function pg_product_list_select($view)
         ' . $barcodes . ' AS barcode_count,
         user.user_username AS user,
         products.out_of_stock, products.out_of_stock_timestamp, products.timestamp';
+}
+
+/**
+ * The products of a page with what the impact column prints: the recent
+ * visits of each, read for these products alone, and the figure they make
+ * with the score (pg_seo_impact_sql() is the same figure for the sort).
+ *
+ * @param array $products rows of pg_product_list_select()
+ * @return array the rows with seo_views and seo_impact
+ */
+function pg_product_list_impacts($products)
+{
+    $views = pg_seo_traffic_views('product', array_column($products, 'id'));
+
+    foreach ($products as $key => $product) {
+        $seen = $views[(int) $product['id']] ?? 0;
+        $products[$key]['seo_views'] = $seen;
+        // A score never worked out is stored as 0, which is no figure.
+        $products[$key]['seo_impact'] = ((int) $product['seo_checked_at'] > 0) ? pg_seo_impact_value($product['seo_score'], $seen) : null;
+    }
+
+    return $products;
 }
 
 /**
@@ -1039,7 +1090,7 @@ function pg_product_list_no_zone_ids($products)
 
     $result = db_q(
         'SELECT products.id FROM products WHERE products.id IN (' . implode(', ', array_fill(0, count($ids), '?')) . ')'
-            . ' AND ' . pg_product_no_zone_where() . ' AND EXISTS (' . pg_product_zones_reaching_sql() . ')',
+            . ' AND ' . pg_product_no_zone_where($ids) . ' AND EXISTS (' . pg_product_zones_reaching_sql() . ')',
         $ids);
     $marked = array();
 
@@ -1176,6 +1227,7 @@ function pg_product_list_rows($view, $products, $choices = null)
         }), 'id');
     }
 
+    $products = pg_product_list_impacts($products);
     $more_images = ($view['show_image'] && $ids) ? pg_product_more_images($ids) : array();
 
     if ($view['show_image']) {
@@ -1537,11 +1589,11 @@ function pg_product_list_source($user, $params)
     $choices = array_intersect($view['columns'], pg_pb_quick_edit_choice_codes()) ? pg_pb_quick_edit_choices($user) : null;
     $quick_edit = pg_pb_quick_edit_columns($choices);
 
-    // The traffic behind the impact figure joins only the list's read.
     return pg_list_table_source(array(
         'list' => 'view_products',
         'columns' => pg_product_list_columns($view, $quick_edit),
-        'from' => pg_product_list_from() . ' ' . pg_seo_traffic_join('product', 'products.id'),
+        'from' => 'products',
+        'joins' => pg_product_list_joins(),
         'where' => $view['condition'],
         'id' => 'products.id',
         'id_order' => 'asc',
