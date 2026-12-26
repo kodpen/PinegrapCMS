@@ -127,19 +127,45 @@ function ws_api_canvas_drawings($channel, $drawing, $operations, $parent_id = 0)
         $placed = $known['placed'];
     }
 
+    $drafts = ws_api_canvas_drawing_drafts(array_diff($names, array_keys($drawn)), $drawing, api_current_app());
+
+    if (isset($drafts['error'])) {
+        api_fail_validation($drafts['error'], $drafts['field']);
+    }
+
+    $drawn += $drafts['drawn'];
+
+    return array('drawn' => $drawn, 'placed' => $placed, 'layout' => ws_canvas_drawing_layout(), 'request' => $request);
+}
+
+/**
+ * The drafts an application names by their ids, for the operations of a
+ * canvas or of a picture made for Files.
+ *
+ * @param string[] $names
+ * @param string   $drawing the one that is the ground
+ * @param array    $app
+ * @param array    $context pg_drawing_3d_call()'s
+ * @return array drawn (id => ws_canvas_ai_drawings_drawn()'s); or error,
+ *               field
+ */
+function ws_api_canvas_drawing_drafts($names, $drawing, $app, array $context = array())
+{
     require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/file_drawings_3d.php');
 
-    foreach (array_diff($names, array_keys($drawn)) as $id) {
-        $one = api_file_drawing_3d_drawn($id, api_current_app());
+    $drawn = array();
+
+    foreach ($names as $id) {
+        $one = api_file_drawing_3d_drawn($id, $app, $context);
 
         if (is_string($one)) {
-            api_fail_validation($one, ($id === $drawing) ? 'drawing' : 'operations');
+            return array('error' => $one, 'field' => ($id === $drawing) ? 'drawing' : 'operations');
         }
 
         $drawn[$id] = $one + array('as' => '');
     }
 
-    return array('drawn' => $drawn, 'placed' => $placed, 'layout' => ws_canvas_drawing_layout(), 'request' => $request);
+    return array('drawn' => $drawn);
 }
 
 /**

@@ -14,6 +14,6 @@ module: picture_drawing_3d
 - An unknown thing is refused by its name with the things words have a place on. Another application's draft reads as an unknown one.
 
 ## What does the answer say?
-- `laid`, in a rehearsal too: for each its `item`, `n`, `type`, `text` or `file`, and `x`, `y`, `w`, `h`, `rot` in pixels of the picture. `texts` counts the laid texts too.
+- `laid`, in a rehearsal too: for each its `item`, `n`, `type`, `text` or `file`, and `x`, `y`, `w`, `h`, `rot` in pixels of the picture; `inside` is false where the picture's edge cuts it (a `width` and `height` of another shape than the draft's `board` cut the drawing and what stands on it). `texts` counts the laid texts too.
 
 Related: docs/memory/api/api-file-drawings.md, docs/memory/api/api-3d-channel-canvas.md, docs/memory/ui/image-editor-drawing-3d-words.md
