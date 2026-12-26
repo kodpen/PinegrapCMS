@@ -23,6 +23,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(__DIR__ . '/flow_quick_assist.php');
+
 /**
  * What a flow_recipes/<area>.php file builds its setups with. mail() and
  * sms() write to the person of the run's record; task() and tell() go to the
@@ -35,15 +37,21 @@ final class WsFlowRecipeParts
     /** The person's id. @var int */
     public $me;
 
+    /** What a job preset needs to know: ws_flow_quick_assist_fill(). @var array|null */
+    private $assist;
+
     /** The day the setup is made, noon in UTC. @var DateTimeImmutable */
     private $day;
 
     /**
-     * @param array $fill me; today (YYYY-MM-DD, today when not given)
+     * @param array $fill me; today (YYYY-MM-DD, today when not given);
+     *                    assist (ws_flow_quick_assist_fill(), null for a
+     *                    person who may not add the box)
      */
     public function __construct($fill)
     {
         $this->me = (int) ($fill['me'] ?? 0);
+        $this->assist = $fill['assist'] ?? null;
 
         // A start's date is a day of the site's calendar, counted on the
         // date alone, as the gallery's templates count it (ws_flow_templates()).
@@ -71,7 +79,19 @@ final class WsFlowRecipeParts
      */
     public function recipe($key, $title, $icon, $fits, $steps, $help = '', $extra = array())
     {
-        return array('key' => $key, 'title' => $title, 'help' => $help, 'icon' => $icon, 'fits' => $fits, 'steps' => $steps,
+        $lacks = '';
+
+        // The dialog names an assistant's box by its setup's key: its
+        // settings are the setup's (ws_flow_quick_assist_steps()).
+        foreach ($steps as $at => $step) {
+            if ($step['kind'] === 'assist') {
+                $lacks = $step['lacks'];
+                unset($steps[$at]['lacks']);
+                $steps[$at]['preset'] = $key;
+            }
+        }
+
+        return array('key' => $key, 'title' => $title, 'help' => $help, 'icon' => $icon, 'fits' => $fits, 'steps' => $steps, 'lacks' => $lacks,
             'config' => (array) ($extra['config'] ?? array()), 'only_when' => (array) ($extra['only_when'] ?? array()));
     }
 
@@ -124,6 +144,29 @@ final class WsFlowRecipeParts
     public function tell($text)
     {
         return array('kind' => 'notify', 'config' => array('user_ids' => array($this->me), 'text' => $text));
+    }
+
+    /**
+     * "Complete with an assistant" with its job preset, one in a setup and
+     * not inside another box. The dialog asks what it should do ($instruction
+     * is what stands there first) and where it reports; the step after it
+     * comes however the job ended. It proposes and never applies, no higher
+     * than the site's highest level.
+     *
+     * A later step reads an earlier one's values by its place in the setup:
+     * {{node.step1.summary}} for the first.
+     *
+     * @param string $instruction
+     * @param array  $job proposes (the areas it proposes in, a key each of
+     *                    ws_assist_area_rows(); every area when not given),
+     *                    source (a list's records, one job when not given),
+     *                    record (the kind of record it is about, for who
+     *                    reads those only), closes_in (hours to decide)
+     * @return array
+     */
+    public function assist($instruction, $job = array())
+    {
+        return ws_flow_quick_assist_box($this->assist, $instruction, $job);
     }
 
     /**

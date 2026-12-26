@@ -3086,6 +3086,7 @@
     "Set the stock of every product on the count to what was counted, keeping what was sold or received after each product was counted? What it had before is kept on the count.": "Sayımdaki her ürünün stoğu, her ürün sayıldıktan sonra satılan ya da alınan korunarak sayılana getirilsin mi? Önceki stok sayımda saklanır.",
     "Set the stock of every product on the count to what was counted? What it had before is kept on the count.": "Sayımdaki her ürünün stoğu sayılana eşitlensin mi? Önceki stok sayımda saklanır.",
     "Set the tax rate to the value below": "Vergi oranını aşağıdaki değere ayarla",
+    "Set the “Highest level” of “Assistant jobs in flows” in Site Settings to “Proposes” to use this template.": "Bu şablonu kullanmak için Site Ayarları'nda “Akışlarda asistan işleri”nin “En yüksek kademe” ayarını “Önerir” yapın.",
     "Set these first: {var:1}.": "Önce bunları ayarlayın: {var:1}.",
     "Set this location's count to what was found": "Bu konumun sayımını bulunan adede ayarla",
     "Set to": "Şuna eşitle",

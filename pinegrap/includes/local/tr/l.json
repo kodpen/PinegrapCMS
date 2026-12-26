@@ -1983,6 +1983,8 @@
     "Looks each day for planted files, foreign scripts in stored content, new staff accounts and keys, and risky server settings. It only reads: a file moves only when you choose Quarantine.": "Her gün yerleştirilmiş dosyaları, kayıtlı içerikteki yabancı betikleri, yeni personel hesaplarını ve anahtarları, riskli sunucu ayarlarını arar. Yalnızca okur: bir dosya ancak siz Karantinaya al'ı seçtiğinizde taşınır.",
     "Looks in the name, the text, the class and the id · “ikon” also finds “İkon” · ↑ ↓ to move, Enter to select": "Ad, metin, sınıf ve id içinde arar · “ikon” yazınca “İkon” da bulunur · ↑ ↓ gez, Enter seç",
     "Looks into errors, issues and releases in Sentry.": "Sentry'deki hataları, kayıtları ve sürümleri inceler.",
+    "Looks on Mondays at the pages whose search title or description is missing or too long.": "Pazartesileri arama başlığı ya da açıklaması eksik veya çok uzun olan sayfalara bakar.",
+    "Looks on Tuesdays for products without a description.": "Salı günleri açıklaması olmayan ürünleri arar.",
     "Looks right on every screen": "Her ekranda düzgün görünür",
     "Looks up the next {var:1} records that have an address but no coordinates.": "Adresi olup koordinatı olmayan sonraki {var:1} kaydı arar.",
     "Lookup": "Bağlı satırdan değer",
