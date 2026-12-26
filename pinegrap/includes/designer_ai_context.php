@@ -320,7 +320,7 @@ function pg_design_ai_compress($user, $id)
 
     $row = pg_design_ai_request($id);
 
-    if (!$row || !pg_design_ai_is_design_request($row) || ((int) $row['requested_by'] !== (int) $user['id']) || ($row['agent'] !== 'ai')) {
+    if (!$row || !pg_design_ai_is_design_request($row) || ((int) $row['requested_by'] !== (int) $user['id']) || !pg_design_ai_in_steps($row['agent'])) {
         return array('ok' => false, 'error' => lang('The request was not found.'));
     }
 

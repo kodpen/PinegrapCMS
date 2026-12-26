@@ -172,9 +172,26 @@
         return before.top;
     }
 
+    // The assistant named in front of the words ("@name ..." or "/name ..."),
+    // '' for none: a listed one by its handle, Claude and Pinegrap AI by
+    // "claude" and "ai". The whole word counts: "@ai-helper" is not "@ai".
+    function namedAgent(text, agents) {
+        var m = /^\s*[@\/]([a-z][a-z0-9_-]*)(?![^\s,:.;!?])/i.exec(String(text || ''));
+        var word = m ? m[1].toLowerCase() : '';
+        var found = '';
+
+        (agents || []).forEach(function (a) {
+            if (word && word === String(a.handle || a.agent).toLowerCase()) {
+                found = a.agent;
+            }
+        });
+
+        return found;
+    }
+
     // The waiting request the next status call is for, and in how many ms:
-    // each at its own pace from its last call (Pinegrap AI's call carries
-    // it on, Claude is only looked in on), the one due first goes first, so
+    // each at its own pace from its last call (Pinegrap AI's and a model
+    // assistant's call carries it on, Claude is only looked in on), the one due first goes first, so
     // an older Claude request never holds a Pinegrap AI one up. `soon` (just
     // asked): in 400 ms, the one not looked in on yet first. `last` is
     // request id => the time of its last call. Null when nothing waits.
@@ -183,7 +200,7 @@
 
         (waiting || []).forEach(function (r) {
             var at = (last && last[r.id]) || 0;
-            var due = soon ? at : (at || now) + (r.agent === 'ai' ? 1500 : 12000);
+            var due = soon ? at : (at || now) + (r.agent === 'claude' ? 12000 : 1500);
 
             if (!best || due < best.due || (due === best.due && r.id < best.req.id)) {
                 best = { req: r, due: due };
@@ -672,22 +689,19 @@
             }
         });
 
-        // "@claude ..." / "@ai ..." at the start picks who answers.
+        // "@claude ...", "@ai ..." or a model assistant's own name at the
+        // start picks who answers.
         el.input.addEventListener('input', function () {
-            var m = /^\s*[@\/](claude|ai)\b/i.exec(el.input.value);
+            var agent = namedAgent(el.input.value, state.agents);
 
             if (state.found && !el.input.value.trim()) {
                 state.found = false;
                 drawChips();
             }
 
-            if (m) {
-                var agent = m[1].toLowerCase();
-
-                if (agent !== state.agent && agentReady(agent)) {
-                    state.agent = agent;
-                    drawAgents();
-                }
+            if (agent && agent !== state.agent && agentReady(agent)) {
+                state.agent = agent;
+                drawAgents();
             }
 
             el.form.classList.toggle('sd-ai-typed', el.input.value.trim() !== '');
@@ -1321,7 +1335,14 @@
             }
         }
 
-        return agent === 'claude' ? 'Claude' : 'Pinegrap AI';
+        // One not offered any more: the name its requests carry.
+        for (i = 0; i < state.requests.length; i++) {
+            if (state.requests[i].agent === agent && state.requests[i].agent_label) {
+                return state.requests[i].agent_label;
+            }
+        }
+
+        return agent === 'claude' ? 'Claude' : (agent === 'ai' ? 'Pinegrap AI' : '');
     }
 
     function target() {
@@ -1337,10 +1358,10 @@
         }
 
         var prompt = el.input.value.trim();
-        var m = /^\s*[@\/](claude|ai)\b/i.exec(prompt);
+        var named = namedAgent(prompt, state.agents);
 
-        if (m && agentReady(m[1].toLowerCase())) {
-            state.agent = m[1].toLowerCase();
+        if (named && agentReady(named)) {
+            state.agent = named;
         }
 
         if (!prompt || !state.agent) {
@@ -2234,7 +2255,7 @@
         var fresh = ctx.fresh;
         var kinds = ctx.kinds;
         var talked = !!(state.talk && state.talk.id) && (state.requests.length > 0 || state.lines.some(function (l) { return !l.mark; }));
-        var claude = (state.agent || (req && req.agent)) === 'claude';
+        var who = state.agent || (req && req.agent) || 'ai';
         var tone = toneOf(ctx.percent, false);
 
         el.ctx.innerHTML = '<b>' + esc(t('context')) + '</b>' + bar(ctx.percent, tone) + '<span>' + pct(ctx.percent) + '%</span>' +
@@ -2255,10 +2276,11 @@
         el.ctxOpen.innerHTML = open;
         el.ctxOpen.hidden = !state.ctxOpen;
 
-        // The ring: Context alone with Claude; with Pinegrap AI the highest
-        // of the three, red once an allowance is used up.
+        // The ring: with Pinegrap AI the highest of the three, red once an
+        // allowance is used up; Context alone with any other, which has no
+        // licence of the site's.
         var rows = [];
-        var u = claude ? null : state.usage;
+        var u = (who === 'ai') ? state.usage : null;
         var ringP = pct(ctx.percent);
         var danger = false;
 
@@ -2285,7 +2307,7 @@
         el.ring.setAttribute('aria-label', t('usage_hint') + ': ' + (danger ? 100 : ringP) + '%');
         el.ring.title = t('usage_hint');
 
-        el.usage.innerHTML = '<div class="sd-ai-usg-t">' + esc(claude ? agentLabel('claude') : agentLabel('ai')) +
+        el.usage.innerHTML = '<div class="sd-ai-usg-t">' + esc(agentLabel(who)) +
             (u ? '<small>' + esc(t('usage_sub')) + '</small>' : '') + '</div>' + rows.join('') +
             (u && u.today && (Number(u.today.limit) || 0) > 0 ? '<div class="sd-ai-usg-f">' + esc(t('usage_foot')) + '</div>' : '');
         el.usage.hidden = !state.ringOpen;
@@ -2536,7 +2558,7 @@
             var why = held ? '<small class="sd-ai-agent-why">' + esc(a.problem) + '</small>' +
                 (state.askAdmin === a.agent ? '<small class="sd-ai-agent-why">' + esc(t('ask_admin')) + '</small>' : '') : '';
 
-            html += '<button type="button" role="menuitemradio" class="sd-ai-agent' + (held ? ' sd-ai-agent-held' : '') + '" data-agent="' + esc(a.agent) + '"' +
+            html += '<button type="button" role="menuitemradio" class="sd-ai-agent" data-agent="' + esc(a.agent) + '"' +
                 ' aria-checked="' + (on ? 'true' : 'false') + '"' +
                 ((a.ready || held) ? '' : ' disabled title="' + esc(t('unavailable', { why: a.problem })) + '"') + '>' +
                 '<span class="bi ' + (a.agent === 'claude' ? 'bi-cloud' : 'bi-cpu') + '" aria-hidden="true"></span>' +
@@ -2545,7 +2567,7 @@
         });
 
         el.agentMenu.innerHTML = html;
-        // The ring shows Context alone with Claude.
+        // The ring shows the licence with Pinegrap AI alone.
         drawContext();
     }
 

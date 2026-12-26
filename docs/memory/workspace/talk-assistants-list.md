@@ -6,8 +6,8 @@ module: assistant_panel
 
 ## Which assistants can a person talk with?
 - `ws_talk_assistants()` (`includes/workspace/access.php`): `ai`, `claude`, then `model:<id>` of every active model assistant with an application whose test holds, by handle. `ws_talk_assistant_on()` says whether one can be asked now; `ws_talk_assistant_known()` only that a talk may carry the tag (#21236).
-- It is read by the Assistant column and its picker, the Workspace's group "Assistants", a note's question (`@`), the daily digest's "Written by". A new place that lists or checks a talk's assistants reads it too.
-- `ws_talk_assistants_own()` is Pinegrap AI and Claude alone: the click features, the Artifact Canvas's and the Studio's tab, the dashboard's Assistant card, the card that starts a flow, "Think deeply", the permission asked again, a channel's "Remember" card.
+- It is read by the Assistant column and its picker, the Workspace's group "Assistants", a note's question (`@`), the daily digest's "Written by", the Artifact Canvas's and the Studio's Assistant tab, the dashboard's Assistant card, the card that starts a flow (#21330, `model-assistant-canvases.md`). A new place that lists or checks a talk's assistants reads it too.
+- `ws_talk_assistants_own()` is Pinegrap AI and Claude alone: the click features, "Think deeply", the permission asked again, a channel's "Remember" card.
 
 ## Who says a test was passed?
 - `ws_model_test_passed($assistant, $part = '')` (`includes/workspace/model_test.php`), the one function asked. It answers no for everybody until the test itself is built, so no model assistant is offered yet.
@@ -23,6 +23,6 @@ module: assistant_panel
 - Removed, switched off or its test lost: the old talk stays in the list and opens to read, a sentence in the writing box's place says why (`ws_talk_closed_reason()`), no line, edit, reply or card's decision is taken. The talk names its assistant once, in the writing box's place (`ui/assistant-talk-drawing.md`). With no line yet the talk is not listed.
 
 ## What does it cost a panel page?
-- Counted on a sandbox with 0, 1 and 10 model assistants: the panel's frame asks no query more, passed or not; the Workspace and the column's opening ask one more once one has passed, the same for 1 and 10 (confirmed 1, 2026-12-26).
+- Counted on a sandbox with 0, 1 and 10 model assistants: the panel's frame asks no query more, passed or not; the Workspace and the column's opening ask one more once one has passed, the same for 1 and 10 (confirmed 2, 2026-12-26).
 
 Related: docs/memory/workspace/model-assistants.md, docs/memory/workspace/assistant-talk-overview.md
