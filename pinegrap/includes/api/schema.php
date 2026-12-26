@@ -1438,7 +1438,7 @@ function api_schema() {
 			'returns' => array('list' => 'OrderDocument'),
 			'summary' => 'The legal documents kept with an order',
 			'description' => 'The pre-information form and the distance sales contract the customer accepted at checkout, each as the HTML shown and stored with the order, with when and from which address it was accepted. The copy never changes after the order is placed. One page, at most one document per type; an order without them has an empty list. A kvkk copy is there only when the customer ticked the optional explicit consent box. Use ?fields=type,accepted,accepted_at to skip the HTML.',
-			'details' => 'The stored copy is the record of what was agreed to even after the templates are edited. An order placed before the documents were switched on, or on a store that never switched them on, has an empty list. A kvkk copy names the KVKK notice page the checkout linked and the explicit consent sentence.',
+			'details' => 'The stored copy is the record of what was agreed to even after the templates are edited. An order placed before the documents were switched on, or on a store that never switched them on, has an empty list. source is panel when staff accepted for the customer in a "Log in as User" session (an order taken on the phone), with ip and user_agent empty; it is empty when the buyer accepted. A kvkk copy names the KVKK notice page the checkout linked and the explicit consent sentence.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -3997,7 +3997,8 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'CalendarEvent',
 			'summary' => 'Change an event',
-			'description' => 'Only what is sent is changed. The times are worked out again from what is sent and what is stored whenever start, end or all_day is sent. A one-off event that books a room is checked against the room\'s other bookings (409 room_taken); a repeating one that books a room is moved on its own screen (409 repeating_event_books_room). calendar_ids replaces the calendars the owner may open; the others keep the event. A published event is closed to an owner without the publishing right (403). PATCH is accepted as well, but do not send it to an IIS server. Use POST.',
+			'description' => 'Only what is sent is changed. A one-off event that books a room is checked against the room\'s other bookings (409 room_taken); a repeating one that books a room is moved on its own screen (409 repeating_event_books_room). calendar_ids replaces the calendars the owner may open; the others keep the event. A published event is closed to an owner without the publishing right (403). PATCH is accepted as well, but do not send it to an IIS server. Use POST. A move, or its dry run, answers reserved_places: places held on dates to come.',
+			'details' => 'The times are worked out again from what is sent and what is stored whenever start, end or all_day is sent. reserved_places is answered when the start, the end, all_day or the location becomes another: how many places were reserved on the dates still to come before the change, with or without notify_reserved. A dry run gives it in detail. It is null while the shop is off.',
 			'params'  => array(
 				array('name' => 'id',                'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'name',              'in' => 'body', 'type' => 'string', 'max_length' => 100),
@@ -4023,9 +4024,9 @@ function api_schema() {
 			'scope'   => 'calendars:write',
 			'handler' => 'api_calendar_events_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'reserved_told' => 'CalendarReservedTold'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'reserved_told' => 'CalendarReservedTold', 'reserved_places' => 'integer?'),
 			'summary' => 'Remove an event',
-			'description' => 'With every repeat, its place on every calendar, the rooms it booked and the reservation spots left, as on the event screen. Reservations already sold stay with their orders.',
+			'description' => 'With every repeat, its place on every calendar, the rooms it booked and the reservation spots left, as on the event screen. Reservations already sold stay with their orders. reserved_places says how many places were reserved on its dates still to come, with or without notify_reserved; a dry run gives it in detail, so ask first and tell the person when it is above 0. It is null while the shop is off.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'notify_reserved', 'in' => 'query', 'type' => 'bool', 'description' => 'true tells the people who reserved a date still to come what changed, by e-mail, or by text message where their order has no e-mail address and the site texts its order notices: the old and new time and place of an event that moved, or that the date will not take place. A change of anything else tells nobody. The answer counts them in reserved_told. false when not sent: nobody is told.')
@@ -4039,7 +4040,7 @@ function api_schema() {
 			'scope'   => 'calendars:write',
 			'handler' => 'api_calendar_events_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'reserved_told' => 'CalendarReservedTold'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'reserved_told' => 'CalendarReservedTold', 'reserved_places' => 'integer?'),
 			'summary' => 'Remove an event, addressed as a POST',
 			'description' => 'The same removal as DELETE /calendars/events/{id}, for clients that cannot send DELETE.',
 			'params'  => array(
@@ -6868,7 +6869,7 @@ function api_schema() {
 			'handler' => 'api_design_pages_list',
 			'returns' => array('list' => 'DesignPage'),
 			'summary' => 'Pages of the visual designs',
-			'description' => 'The pages made with the Visual Page Editor, the only ones whose layout can be read and changed here: their layout is a tree of elements. A page made with a custom style keeps its content as HTML and is not listed. pending_proposals counts the changes waiting for a person to apply them. draft says the page is kept off the site; publish_at and unpublish_at are the times it is scheduled to go on and come off (POST /design/pages/{id}), null for none. Cursor paged.',
+			'description' => 'The pages made with the Visual Page Editor, the only ones whose layout can be read and changed here: their layout is a tree of elements. A page made with a custom style keeps its content as HTML and is not listed. pending_proposals counts the changes waiting for a person to apply them, of those GET /design/pages/{id}/proposals lists for you. draft says the page is kept off the site; publish_at and unpublish_at are the times it is scheduled to go on and come off (POST /design/pages/{id}), null for none. Cursor paged.',
 			'params'  => array(
 				array('name' => 'design_id',     'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the pages of this design.'),
 				array('name' => 'q',             'in' => 'query', 'type' => 'string', 'max_length' => 190, 'description' => 'Matches the page name or its title.'),
@@ -7262,7 +7263,7 @@ function api_schema() {
 			'handler' => 'api_design_proposals_list',
 			'returns' => array('list' => 'DesignProposal'),
 			'summary' => 'Proposed changes of a page',
-			'description' => 'The latest 50, newest first. status pending is waiting for a person; applied says where (applied_to editor: onto an open tab, saved from there; page: onto the saved page); stale no longer fits the page; reverted was taken back.',
+			'description' => 'The latest 50, newest first. status pending is waiting for a person; applied says where (applied_to editor: onto an open tab, saved from there; page: onto the saved page); stale no longer fits the page; reverted was taken back. Listed are the ones this application made and the ones its owner may read where they were left; summary is empty and message_id null where the owner does not read the channel.',
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('all', 'pending', 'applied', 'dismissed', 'stale', 'failed', 'reverted'), 'default' => 'all')
@@ -7277,6 +7278,7 @@ function api_schema() {
 			'handler' => 'api_design_proposals_get',
 			'returns' => 'DesignProposal',
 			'summary' => 'One proposed change',
+			'description' => 'One this application made, or one its owner may read where it was left; any other is 404, as an id that is not there. summary is empty and message_id null where the owner does not read the channel.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
