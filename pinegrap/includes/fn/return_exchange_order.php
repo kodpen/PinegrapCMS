@@ -18,6 +18,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange.php');
+
 /**
  * What an exchange order comes to: each piece costs what the buyer paid for
  * the returned one, plus or less today's difference of the two variants.
@@ -172,7 +174,6 @@ function pg_return_exchange_difference_charged($difference, $include, $charged, 
  */
 function pg_return_exchange_order_read($return, $now)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
 

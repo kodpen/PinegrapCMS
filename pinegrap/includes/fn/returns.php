@@ -6507,8 +6507,11 @@ function pg_return_refund($return_id, $options, $user_id = 0)
     // it stands as refunded already, and its goods were counted back then.
     $freed = pg_return_exchange_freed($return);
     $given = $freed ? (int) ($before['refund_amount'] ?? 0) : 0;
-    $moved = $freed ? array('ok' => true, 'error' => '', 'return' => $return)
-        : pg_return_move($return['id'], 'refunded', array('by' => 'staff', 'user_id' => (int) $user_id));
+    $moved = array('ok' => true, 'error' => '', 'return' => $return);
+
+    if (!$freed) {
+        $moved = pg_return_move($return['id'], 'refunded', array('by' => 'staff', 'user_id' => (int) $user_id));
+    }
 
     if (!$moved['ok']) {
         $release();
