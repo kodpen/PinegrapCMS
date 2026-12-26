@@ -17,6 +17,7 @@ module: event_tickets
 - `event-tickets-api.md`: `GET /calendars/events/{id}/tickets`, `ticket.checked_in`, the product's mark, the export (TK5, #10643).
 - `event-tickets-returns.md`: a refunded return or refund by lines voids its units' tickets and gives the places back (#10773).
 - `event-ticket-kinds.md`: kinds sharing places, "Bookings close".
+- `event-ticket-kinds-site.md`: how the site sells the kinds: the form, the waiting list by kind.
 - `event-tickets-series.md`: series tickets, one entry a date (#10755).
 
 ## Which feature is where?

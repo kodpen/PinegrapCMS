@@ -724,7 +724,7 @@ function pg_product_insights_interest($product_id)
 
     if (function_exists('pg_stock_notify_ready') && pg_stock_notify_ready()) {
         $out['waiting'] = (int) db_value("SELECT COUNT(*) FROM stock_notify
-            WHERE product_id = '" . $product_id . "' AND sent_at = 0");
+            WHERE " . pg_stock_notify_waiting_where('product', $product_id));
     }
 
     if (function_exists('pg_reviews_ready') && pg_reviews_ready()) {

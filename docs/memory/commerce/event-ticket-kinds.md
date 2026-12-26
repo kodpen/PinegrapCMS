@@ -25,7 +25,7 @@ module: event_ticket_kinds
 - A series that shares its places sells in the cart until its last date closes (`pg_event_sale_closed_for_line()`).
 
 ## What does the site offer with several kinds?
-- Until the reserve form lists the kinds (plan step TT2): the first kind on sale that takes a place (`pg_event_ticket_kind_offered()`). A product switched off, deleted or in the Recycle Bin is passed over; sold tickets stay valid.
+- A row a kind with a quantity each: `event-ticket-kinds-site.md`. A product switched off, deleted or in the Recycle Bin is passed over; sold tickets stay valid.
 - `GET /calendars/events` gives `reservations.ticket_kinds` and `close_minutes`, read only.
 
 ## How is the form posted?

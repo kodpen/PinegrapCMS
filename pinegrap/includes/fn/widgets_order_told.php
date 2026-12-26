@@ -167,6 +167,12 @@ function pg_order_view_told_events($order_id)
         }
     }
 
+    // Of an event with several kinds of ticket each line names its kind.
+    if ($events) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_form.php');
+        $events = array_replace($events, array_intersect_key(pg_event_ticket_order_lines($order_id), $events));
+    }
+
     return $events;
 }
 

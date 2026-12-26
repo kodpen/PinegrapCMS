@@ -348,9 +348,7 @@ function pg_sw_calendar_occurrence_details(array $occurrences)
         $events[(int) $row['id']] = $row;
     }
 
-    // The product fields are those of the ticket kind the event's page offers.
     pg_event_ticket_kinds_prime($ids);
-    $events = array_map('pg_event_ticket_offer_row', $events);
 
     $numbers = array_unique(array_merge(array(0), array_map('intval', array_column($occurrences, 'recurrence_number'))));
 
@@ -388,6 +386,9 @@ function pg_sw_calendar_occurrence_details(array $occurrences)
         $counted = (((int) $row['recurrence'] === 1) && ((int) $row['separate_reservations'] === 1)) ? $number : 0;
         $row['number_of_remaining_spots'] = (((int) $row['reservations'] === 1) && ((int) $row['limit_reservations'] === 1))
             ? ($left[$id][$counted] ?? $row['number_of_initial_spots']) : 0;
+        // The product fields are those of the ticket kind that can still be
+        // bought on the date, as get_calendar_event() gives them.
+        $row = pg_event_ticket_offer_row($row, (((int) $row['reservations'] === 1) && ((int) $row['limit_reservations'] === 1)) ? (int) $row['number_of_remaining_spots'] : null, $counted);
         $row['piece_places'] = $row['kind'] ? $row['kind']['places'] : 1;
         $row['kind_left'] = $row['kind'] ? pg_event_kind_left($row['kind'], $id, $counted) : null;
         $row['location'] = pg_calendar_event_place($rooms[$id] ?? array(), $row['location']);

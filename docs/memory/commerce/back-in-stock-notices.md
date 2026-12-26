@@ -5,7 +5,7 @@ module: stock_notify
 ---
 
 ## Where is it kept?
-- `stock_notify` (11.0.14): id, product_id, email_address VARCHAR(100), user_id, phone (SMS: [[back-in-stock-sms]]), created_at, sent_at (0 = waiting). KEY (product_id, sent_at); no unique key (duplicates refused in code). `product_id = 0`: an event's waiting row ([[event-tickets-waiting-list]]).
+- `stock_notify` (11.0.14): id, product_id, email_address VARCHAR(100), user_id, phone (SMS: [[back-in-stock-sms]]), created_at, sent_at (0 = waiting). KEY (product_id, sent_at); no unique key (duplicates refused in code). `calendar_event_id > 0`: an event's waiting row ([[event-tickets-waiting-list]]).
 - `includes/fn/stock_notify.php` (PR #1659); before the table, `pg_stock_notify_ready()` is false and all answers are empty.
 
 ## Which product can be asked for?
