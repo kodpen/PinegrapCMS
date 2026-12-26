@@ -66,6 +66,9 @@ function pg_product_rows_pictures_shown($rows)
 	}, $rows);
 }
 
+// The alt texts of product 2's pictures alone.
+function pg_shop_picture_text($id, $name) { return ((int) $id === 2) ? 'Lamp, lit' : ''; }
+
 foreach (file(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_kinds.php') as $line) {
 	if (preg_match("/^define\('PG_ATTRIBUTE_\w+', '\w+'\);/", $line)) {
 		eval($line);

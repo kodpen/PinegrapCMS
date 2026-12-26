@@ -1,0 +1,550 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - applies a chain of changes (change_chain_steps.php), one step
+ * a request, in order, by the person who asked for it and by nobody else:
+ * no tier, leave, job, flow or application applies a step.
+ *
+ * - The chain is locked for the press; a second one, from another window,
+ *   is told so and runs nothing. Each step is taken by its own row as any
+ *   proposal is (ws_change_apply()), so none is written twice.
+ * - A step is checked with the person's rights as they are now. One done
+ *   already counts as done and gives the record it found.
+ * - A step that fails, or whose record changed, stops the chain. What was
+ *   applied stays; "again" checks that step anew and goes on, "leave" closes
+ *   what was not applied.
+ * - A step that needs a tick, or an earlier one that was not applied, waits.
+ *
+ * What the chain shows is change_chain_card.php.
+ *
+ * Loaded with require_once where a chain is pressed or a step undone.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_steps.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_card.php');
+
+/**
+ * Writes what the chain keeps of a step into its row, beside whatever else
+ * the snapshot holds by now. An erased row is left as it is.
+ *
+ * @param int   $change_id
+ * @param array $meta      ws_change_chain_meta()
+ */
+function ws_change_chain_meta_keep($change_id, $meta)
+{
+    $row = db_item("SELECT record_type, snapshot FROM ws_ai_changes WHERE id = '" . (int) $change_id . "'");
+
+    if (!is_array($row) || ws_change_erased($row)) {
+        return;
+    }
+
+    $snapshot = json_decode((string) $row['snapshot'], true);
+    $snapshot = array('chain' => $meta) + (is_array($snapshot) ? $snapshot : array());
+    db_q("UPDATE ws_ai_changes SET snapshot = ? WHERE id = ?", array(json_encode($snapshot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR), (int) $change_id));
+}
+
+/**
+ * Moves a step from one of the states given to another; false when it is in
+ * none of them any more.
+ *
+ * @param array    $step   ws_ai_changes
+ * @param string[] $from
+ * @param string   $to
+ * @param int      $person decided_by
+ * @param string   $error
+ * @param int      $record_id its record, 0 to leave it
+ * @return bool
+ */
+function ws_change_chain_move($step, $from, $to, $person, $error = '', $record_id = 0)
+{
+    db_q("UPDATE ws_ai_changes SET status = ?, error = ?, decided_by = ?, decided_at = ?" . (($record_id > 0) ? ", record_id = '" . (int) $record_id . "'" : '') . "
+        WHERE id = ? AND status IN ('" . implode("','", array_map('e', $from)) . "')", array($to, mb_substr((string) $error, 0, 250), (int) $person, ($to === 'pending') ? 0 : time(), (int) $step['id']));
+
+    return (mysqli_affected_rows(db::$con) === 1);
+}
+
+/**
+ * Whether what a step does is done already, whoever did it: every value an
+ * update sets is there, the parcel was marked as shipped, the quote has its
+ * invoice. What cannot be read from the record is never taken for done.
+ *
+ * @param array $row ws_ai_changes
+ * @return array|null type and id of the record it found, or null
+ */
+function ws_change_chain_already($row)
+{
+    $type = (string) $row['record_type'];
+    $action = (string) $row['action'];
+    $kind = ws_change_types()[$type] ?? null;
+    $record = ($kind && ($action !== 'create') && ((int) $row['record_id'] > 0)) ? ws_change_record($type, (int) $row['record_id']) : null;
+    $fields = json_decode((string) $row['fields'], true);
+
+    if (!is_array($record) || !is_array($fields)) {
+        return null;
+    }
+
+    $same = array('type' => $type, 'id' => (int) $row['record_id']);
+
+    if (($type === 'order') && ($action === 'ship')) {
+        ws_order_ship_load();
+        $address = ws_order_ship_address_id(array_column($fields, 'to', 'name'), ws_order_ship_addresses((int) $record['id']));
+
+        return (($address > 0) && pg_order_ship_mark_has_told((int) $record['id'], $address)) ? $same : null;
+    }
+
+    if (($type === 'erp_quote') && ($action === 'invoice')) {
+        return ((int) ($record['invoice_id'] ?? 0) > 0) ? array('type' => 'invoice', 'id' => (int) $record['invoice_id']) : null;
+    }
+
+    if (($action !== 'update') || !$fields) {
+        return null;
+    }
+
+    foreach ($fields as $item) {
+        $field = ws_change_field($kind, (string) $item['name']);
+
+        // Why an order was cancelled is asked for beside its status alone.
+        if (($type === 'order') && ($item['name'] === 'cancellation_reason')) {
+            continue;
+        }
+
+        if (!$field || !empty($item['new']) || in_array($field[0], array('words', 'task_fields'), true)
+            || (($field[3] === '') ? !empty($item['to']) : (ws_change_current_value($field, $record) !== $item['to']))) {
+            return null;
+        }
+    }
+
+    return $same;
+}
+
+/**
+ * The step with its values read from the record as it is now, once its
+ * record changed under it: the card shows them, and only then may the person
+ * try again. A value that cannot be read alone keeps the old one, so the
+ * step stays stopped.
+ *
+ * @param array $row ws_ai_changes
+ */
+function ws_change_chain_relay($row)
+{
+    $kind = ws_change_types()[(string) $row['record_type']] ?? null;
+    $record = $kind ? ws_change_record((string) $row['record_type'], (int) $row['record_id']) : null;
+    $fields = json_decode((string) $row['fields'], true);
+
+    if (!is_array($record) || !is_array($fields) || ((string) $row['action'] !== 'update')) {
+        return;
+    }
+
+    foreach ($fields as $index => $item) {
+        $field = ws_change_field($kind, (string) $item['name']);
+
+        if ($field && ($field[3] !== '') && !in_array($field[0], array('words', 'task_fields'), true)) {
+            $fields[$index]['from'] = ws_change_current_value($field, $record);
+        }
+    }
+
+    db_q("UPDATE ws_ai_changes SET fields = ? WHERE id = ?", array(json_encode($fields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), (int) $row['id']));
+}
+
+/**
+ * Why a step waits for an earlier one, or ''.
+ *
+ * @param array   $step  ws_ai_changes
+ * @param array[] $steps the chain's
+ * @return string
+ */
+function ws_change_chain_waits($step, $steps)
+{
+    $states = array_column($steps, 'status', 'chain_position');
+
+    foreach ((array) (ws_change_chain_meta($step)['after'] ?? array()) as $position) {
+        if (($states[$position] ?? '') !== 'applied') {
+            return lang(array('string' => 'Step {var:1} was not applied, and this one needs it. Leave the rest.', 'vars' => (int) $position));
+        }
+    }
+
+    return '';
+}
+
+/**
+ * A step made on the record of an earlier one, laid on that record now it is
+ * there: checked whole, with the rights of the person who asked, and its row
+ * written as any other proposal's.
+ *
+ * @param array   $step  ws_ai_changes
+ * @param array[] $steps the chain's
+ * @param array   $viewer
+ * @return array ok, error, same (nothing in it differs any more), step
+ */
+function ws_change_chain_ready($step, $steps, $viewer)
+{
+    $meta = ws_change_chain_meta($step);
+
+    if (empty($meta['on']) || !is_array($meta['raw'] ?? null)) {
+        return array('ok' => true, 'error' => '', 'same' => false, 'step' => $step);
+    }
+
+    $made = array();
+
+    foreach ($steps as $other) {
+        $record = ws_change_chain_made($other);
+
+        if ($record) {
+            $made['new:step' . (int) $other['chain_position']] = $record['id'];
+        }
+    }
+
+    $one = function ($value) use ($made) {
+        return is_string($value) ? ($made[trim($value)] ?? $value) : $value;
+    };
+
+    $item = $meta['raw'];
+    $kind = ws_change_types()[(string) $step['record_type']] ?? array('fields' => array());
+
+    foreach ((array) $item['fields'] as $name => $value) {
+        if ((string) (ws_change_field($kind, (string) $name)[0] ?? '') === 'ids') {
+            $item['fields'][$name] = is_array($value) ? array_map($one, $value)
+                : (is_string($value) ? implode(', ', array_map($one, array_map('trim', explode(',', $value)))) : $value);
+        }
+    }
+
+    $item['id'] = (int) ($made['new:step' . (int) $meta['on']] ?? 0);
+    $checked = ws_changes_input(array($item), (int) $viewer['id'], (int) $step['channel_id'], (int) ($step['task_id'] ?? 0), true, false, array(), array());
+
+    if (!$checked['ok']) {
+        return array('ok' => false, 'error' => preg_replace('/^changes\[0\]: /', '', (string) $checked['error']), 'same' => !empty($checked['same']), 'step' => array('record_id' => $item['id']) + $step);
+    }
+
+    $row = $checked['rows'][0];
+    $step['record_id'] = (int) $row['record_id'];
+    $step['fields'] = json_encode($row['fields'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    db_q("UPDATE ws_ai_changes SET record_id = ?, fields = ? WHERE id = ? AND status = 'pending'", array($step['record_id'], $step['fields'], (int) $step['id']));
+
+    return array('ok' => true, 'error' => '', 'same' => false, 'step' => $step);
+}
+
+/**
+ * Whether a step whose write died before it answered may be run again: only
+ * a plain update, which sets the same values once more and does nothing
+ * beside.
+ *
+ * @param array $step ws_ai_changes
+ * @return bool
+ */
+function ws_change_chain_repeats($step)
+{
+    return ((string) $step['action'] === 'update') && (ws_change_row_tier($step) !== WS_TIER_IRREVERSIBLE);
+}
+
+/**
+ * Runs the step a chain stands at.
+ *
+ * @param array    $viewer  the person who asked
+ * @param array    $step    ws_ai_changes, pending
+ * @param array[]  $steps   the chain's
+ * @param string[] $choices what the person set for this step at the press
+ * @return array ok, error, warnings
+ */
+function ws_change_chain_run($viewer, $step, $steps, $choices)
+{
+    $answer = function ($error, $warnings = array()) {
+        return array('ok' => ($error === ''), 'error' => $error, 'warnings' => $warnings);
+    };
+
+    $waits = ws_change_chain_waits($step, $steps);
+
+    if ($waits !== '') {
+        return $answer($waits);
+    }
+
+    $ready = ws_change_chain_ready($step, $steps, $viewer);
+    $step = $ready['step'];
+    $meta = ws_change_chain_meta($step);
+    $check = $ready['ok'] ? ws_change_apply_check($viewer, (int) $step['id'], $choices, (int) $step['chain_id'])
+        : array('ok' => $ready['same'], 'error' => $ready['error']);
+
+    // Done before: the row says so and nothing is written. Asked before the
+    // tick, which there is nothing left to give for.
+    $found = ($check['ok'] || !empty($check['tick'])) ? ws_change_chain_already($step) : null;
+
+    if ($ready['same'] && !$found) {
+        $found = array('type' => (string) $step['record_type'], 'id' => (int) $step['record_id']);
+    }
+
+    if ($found) {
+        unset($meta['raw'], $meta['began']);
+        ws_change_chain_meta_keep((int) $step['id'], array('already' => true, 'made' => $found) + $meta);
+
+        if (!ws_change_chain_move($step, array('pending'), 'applied', (int) $viewer['id'], '', (int) $step['record_id'])) {
+            return $answer(lang('Somebody has already decided about this proposal.'));
+        }
+
+        ws_change_told_job($step);
+        ws_change_chain_logged($step, count($steps), lang('already done'));
+
+        return $answer('');
+    }
+
+    if (!$check['ok']) {
+        // Without its tick the step waits where it is.
+        if (empty($check['tick'])) {
+            ws_change_chain_move($step, array('pending'), 'failed', (int) $viewer['id'], $check['error']);
+            ws_change_chain_logged($step, count($steps), lang('not applied'));
+        }
+
+        return $answer($check['error']);
+    }
+
+    ws_change_chain_meta_keep((int) $step['id'], array('began' => time()) + $meta);
+    $done = ws_change_apply($viewer, (int) $step['id'], false, $choices, (int) $step['chain_id']);
+    unset($meta['began']);
+
+    if ($done['ok']) {
+        unset($meta['raw']);
+        $row = (array) db_item("SELECT record_type, action, record_id FROM ws_ai_changes WHERE id = '" . (int) $step['id'] . "'");
+
+        if (((string) $step['record_type'] === 'erp_quote') && ((int) ($done['done']['invoice_id'] ?? 0) > 0)) {
+            $meta['made'] = array('type' => 'invoice', 'id' => (int) $done['done']['invoice_id']);
+        } elseif (ws_change_chain_makes((string) $step['record_type'], (string) $step['action']) !== '') {
+            $meta['made'] = array('type' => (string) $step['record_type'], 'id' => (int) ($row['record_id'] ?? 0));
+        }
+    } elseif (!empty($done['stale'])) {
+        // The card says why and shows the record as it is now.
+        db_q("UPDATE ws_ai_changes SET error = ? WHERE id = ? AND status = 'stale'", array(mb_substr(lang('The record changed after this was proposed. Look at the values as they are now and try again.'), 0, 250), (int) $step['id']));
+        ws_change_chain_relay($step);
+        $done['error'] = lang('The record changed after this was proposed. Look at the values as they are now and try again.');
+    }
+
+    ws_change_chain_meta_keep((int) $step['id'], $meta);
+    ws_change_chain_logged($step, count($steps), $done['ok'] ? lang('applied') : lang('not applied'));
+
+    return $answer((string) $done['error'], (array) ($done['warnings'] ?? array()));
+}
+
+/**
+ * A step's end in the activity log, in the name of the person who pressed:
+ * the kind and its place in the chain, no value and no name.
+ *
+ * @param array  $step  ws_ai_changes
+ * @param int    $total
+ * @param string $end
+ */
+function ws_change_chain_logged($step, $total, $end)
+{
+    $kind = ws_change_types()[(string) $step['record_type']]['label'] ?? (string) $step['record_type'];
+    log_activity(lang(array('string' => 'Workspace: step {var:1} of {var:2} of proposed changes #{var:3} ({var:4}): {var:5}',
+        'vars' => array((int) $step['chain_position'], (int) $total, (int) $step['chain_id'], $kind, $end))));
+}
+
+/**
+ * The person's press on a chain.
+ *
+ * @param array    $viewer
+ * @param int      $chain_id
+ * @param string   $do       step: runs the step it stands at; again: runs
+ *                           the one that stopped it once more; skip: leaves
+ *                           the step it stands at out; leave: closes what was
+ *                           not applied, the whole chain when nothing was
+ * @param int      $position the step the person saw it stand at; a chain
+ *                           that moved on meanwhile runs nothing
+ * @param string[] $choices  what the person set for that step
+ * @return array ok, error, warnings, chain (ws_change_chain_card())
+ */
+function ws_change_chain_act($viewer, $chain_id, $do, $position = 0, $choices = array())
+{
+    $chain_id = (int) $chain_id;
+
+    $answer = function ($error, $warnings = array()) use ($viewer, $chain_id) {
+        return array('ok' => ($error === ''), 'error' => $error, 'warnings' => $warnings, 'chain' => ws_change_chain_card($viewer, $chain_id));
+    };
+
+    if (!ws_changes_ready() || !ws_change_chain_read($chain_id, (int) ($viewer['id'] ?? 0))) {
+        return array('ok' => false, 'error' => lang('Only the person who asked can apply these steps.'), 'warnings' => array(), 'chain' => null);
+    }
+
+    if (!in_array($do, array('step', 'again', 'skip', 'leave'), true)) {
+        return $answer(lang('Invalid request.'));
+    }
+
+    // Lock names belong to the whole database server.
+    $lock = 'pg_ws_chain_' . md5((defined('DB_DATABASE') ? DB_DATABASE . '@' . DB_HOST : (string) db_value("SELECT DATABASE()")) . '|' . $chain_id);
+
+    if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 0)") !== 1) {
+        return $answer(lang('These steps are being applied in another window. Look again in a moment.'));
+    }
+
+    try {
+        $steps = ws_change_chain_read($chain_id, (int) $viewer['id']);
+        $chain = ws_change_chain_state($steps);
+        $step = $chain['step'];
+        $wanted = array('step' => array('waiting'), 'skip' => array('waiting'), 'again' => array('stopped'), 'leave' => array('waiting', 'stopped'));
+
+        if ($chain['state'] === 'running') {
+            return $answer(lang('A step is being applied. Look again in a moment.'));
+        }
+
+        if (!in_array($chain['state'], $wanted[$do], true) || ((int) $step['chain_position'] !== (int) $position)) {
+            return $answer(lang('These steps have moved on since you looked: see where they stand now.'));
+        }
+
+        if ($do === 'leave') {
+            $error = ws_change_chain_leave($viewer, $steps, $chain['applied']);
+            $result = array('error' => $error, 'warnings' => array());
+        } elseif ($do === 'skip') {
+            $result = array('error' => ws_change_chain_skip($viewer, $step, $steps), 'warnings' => array());
+        } else {
+            if ($do === 'again') {
+                $refusal = ws_change_chain_again($viewer, $step);
+
+                if ($refusal !== '') {
+                    return $answer($refusal);
+                }
+
+                $steps = ws_change_chain_read($chain_id, (int) $viewer['id']);
+                $step = ws_change_chain_state($steps)['step'];
+            }
+
+            $result = ws_change_chain_run($viewer, $step, $steps, $choices);
+        }
+
+        $steps = ws_change_chain_read($chain_id, (int) $viewer['id']);
+        $chain = ws_change_chain_state($steps);
+
+        if (($chain['state'] === 'done') && ($chain['applied'] > 0)) {
+            ws_change_chain_told($viewer, $steps);
+        }
+
+        ws_message_touch($steps[0]['message_id']);
+    } finally {
+        db("SELECT RELEASE_LOCK('" . e($lock) . "')");
+    }
+
+    return $answer((string) $result['error'], $result['warnings']);
+}
+
+/**
+ * Puts the step that stopped the chain back to be run once more; the reason
+ * when it may not be.
+ *
+ * @param array $viewer
+ * @param array $step   ws_ai_changes, failed or stale
+ * @return string
+ */
+function ws_change_chain_again($viewer, $step)
+{
+    // A write that died may have done its work: it is run once more only
+    // where that is plain to see, or where it does no harm.
+    if (!empty(ws_change_chain_meta($step)['began']) && !ws_change_chain_repeats($step) && (ws_change_chain_already($step) === null)) {
+        return lang('This step stopped in the middle, so it is not run a second time. Check the record and leave the rest.');
+    }
+
+    return ws_change_chain_move($step, array('failed', 'stale'), 'pending', 0) ? '' : lang('Somebody has already decided about this proposal.');
+}
+
+/**
+ * Leaves the step the chain stands at out; the reason when a later one needs
+ * it.
+ *
+ * @param array   $viewer
+ * @param array   $step
+ * @param array[] $steps
+ * @return string
+ */
+function ws_change_chain_skip($viewer, $step, $steps)
+{
+    $needed = ws_change_chain_later_rest($step, $steps);
+
+    if ($needed > 0) {
+        return lang(array('string' => 'Step {var:1} needs this one, so it cannot be left out alone.', 'vars' => $needed));
+    }
+
+    if (!ws_change_chain_move($step, array('pending'), 'dismissed', (int) $viewer['id'])) {
+        return lang('Somebody has already decided about this proposal.');
+    }
+
+    ws_change_told_job($step);
+
+    return '';
+}
+
+/**
+ * Closes the steps that were not applied. The one that failed keeps its
+ * reason.
+ *
+ * @param array   $viewer
+ * @param array[] $steps
+ * @param int     $applied
+ * @return string the error, '' when they are closed
+ */
+function ws_change_chain_leave($viewer, $steps, $applied)
+{
+    foreach ($steps as $step) {
+        if (!in_array((string) $step['status'], array('pending', 'failed', 'stale'), true)
+            || !ws_change_chain_move($step, array((string) $step['status']), 'dismissed', (int) $viewer['id'], (string) $step['error'])) {
+            continue;
+        }
+
+        $meta = ws_change_chain_meta($step);
+        unset($meta['raw']);
+        ws_change_chain_meta_keep((int) $step['id'], $meta);
+        ws_change_told_job($step);
+        ws_change_chain_logged($step, count($steps), lang('left'));
+    }
+
+    return '';
+}
+
+/**
+ * Why an applied step may not be undone: a later one stands on it. '' when
+ * nothing does.
+ *
+ * @param array $change ws_ai_changes
+ * @return string
+ */
+function ws_change_chain_undo_refusal($change)
+{
+    $rests = ws_change_chain_later_rest($change, ws_change_chain_read((int) $change['chain_id'], (int) $change['requested_by']));
+
+    return ($rests > 0) ? lang(array('string' => 'Step {var:1} stands on this one, so it cannot be undone.', 'vars' => $rests)) : '';
+}
+
+/**
+ * Posts what became of the chain as one locked line under the answer. A
+ * chain on a task leaves it on the task's card.
+ *
+ * @param array   $viewer
+ * @param array[] $steps
+ */
+function ws_change_chain_told($viewer, $steps)
+{
+    $first = $steps[0];
+    $channel = ((int) $first['channel_id'] > 0) ? ws_channel($first['channel_id']) : null;
+
+    if (!$channel || array_filter(array_column($steps, 'decision_message_id'))) {
+        return;
+    }
+
+    $body = ws_change_chain_result_text($viewer, $steps, $channel);
+    // The one word of all these steps: never held back by how much the
+    // person wrote in the last minute.
+    $sent = ws_message_send($viewer, $channel, mb_substr(ws_ai_voice($body, $first), 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $first['message_id'], 'unattended' => true));
+
+    if (!$sent['ok']) {
+        return;
+    }
+
+    $decision_id = (int) $sent['message_id'];
+    db("UPDATE ws_messages SET locked = 1 WHERE id = '" . $decision_id . "'");
+    ws_thread_copy_sync($decision_id);
+    db("UPDATE ws_ai_changes SET decision_message_id = '" . $decision_id . "' WHERE chain_id = '" . (int) $first['chain_id'] . "' AND requested_by = '" . (int) $viewer['id'] . "'");
+}

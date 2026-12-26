@@ -82,6 +82,9 @@ choice_load('includes/fn/product_attribute_choice.php', array('pg_product_attrib
 choice_load('includes/fn/product_attribute_kinds.php', array('pg_product_attribute_option_drawn'));
 eval(preg_replace('/^(<\?php|require_once\(.*)$/m', '', str_replace("\r\n", "\n", file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/catalog_list_choice.php'))));
 
+// The alt texts of the members' pictures.
+function pg_shop_picture_text($id, $name) { return ((int) $id === 101) ? 'Red "mug"' : ''; }
+
 $settings = array(
 	1 => array('kind' => 'color', 'role' => 'choice'),
 	2 => array('kind' => 'button', 'role' => 'choice'),
