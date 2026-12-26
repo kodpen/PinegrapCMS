@@ -441,6 +441,7 @@
 - privacy-erase-after-information-answer.md: A live download link not yet used holds a person's erasure (owner, poll 48, #13111): status link of pg_privacy_erase(), what frees it, the two screens' warning, the passive contacts skip [decision: here]
 - privacy-erasure-as-deletion.md: Erasing a person's data removes what deleting the account removes: the account step runs the deletion's own list, and a test compares the two functions
 - privacy-erasure-requests-answered-together.md: A person's open erasure requests do not hold each other (architect, #13566): "Erase and send" on one erases once and closes the others as erased with the same answer [decision: decisions-made-product-142.md]
+- privacy-gift-recipients.md: Personal data erasure and export: other people's orders whose recipient has the person's name with their phone number or full address; how they are matched, ticked and what an erasure replaces on them [decision: decisions-made-product-381.md]
 - privacy-inventory.md: Personal data inventory (privacy_inventory.php): the catalogue beside the erase table list, live counts, transfers from the registry rows' country and data, the tests
 - privacy-log-retention.md: How long audit_log and consent_log keep lines: config.audit_log_retention_years (11.0.47), the Audit Trail settings card, the daily job pass, why the answer in force stays [decision: decisions-made-product-350.md]
 - privacy-request-answer.md: "Prepare the answer", the Answer tab of a privacy request's drawer (KV4b, #10894): four numbered steps, the gather (export counts or erase dry run), the kind's text, Send / Erase and send [decision: decisions-made-product-143.md]
@@ -577,6 +578,7 @@
 - volunteer-document-upload.md: "Upload a new one" under My documents (VS4c): who uploads, the kind, number and date checks, PDF or picture by first bytes, 10 MB cap, 20 documents, the stored row and the Open links
 - volunteer-documents-hunt.md: Bug hunt of volunteer documents (2026-12-17, #16127): the upload, get_file.php's volunteer door, the validity readers, the profile drawer, erasure; two faults fixed, what read clean, what was left
 - volunteer-events.md: Volunteer shift events (VS8): applied, approved, shift signed up and unfilled, checked in, hours approved; where each is announced, after the shift lock; the catalogues
+- volunteer-file-loads.md: A volunteer file loads the functions it calls: which volunteer files functions.php loads, which are loaded where needed, where a function several of them call stands
 - volunteer-hours-hunt.md: Bug hunt of volunteer check-in and hours (2026-12-06, PR #13879): what it fixed in volunteer_hours.php, the issues it opened, what read clean [decision: decisions-made-product-172.md]
 - volunteer-hours.md: Volunteer check-in and hours (VS6): a place's QR poster, volunteer_check_in.php, the Hours tab's list of the day, "Did not come" after 30 minutes, hours approval, hours outside a shift [decision: decisions-made-product-172.md]
 - volunteer-link-session.md: What a volunteer's signed link opened in a browser lets that session do, and how a new "Send sign-up link" ends it (#13882)

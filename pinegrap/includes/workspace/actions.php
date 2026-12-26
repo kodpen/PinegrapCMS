@@ -663,7 +663,7 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('That scheduled action could not be found.'));
             }
 
-            $ran = ws_scheduled_execute($scheduled['id'], true);
+            $ran = ws_scheduled_execute($scheduled['id'], true, array('by_user' => (int) $viewer['id']));
 
             if ($ran === '') {
                 return ws_action_error(lang('It is running already, or it cannot run any more.'));

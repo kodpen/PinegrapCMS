@@ -58,7 +58,8 @@ if ($requests_ready && ($_SERVER['REQUEST_METHOD'] === 'POST')) {
     } elseif ($requests_request !== null) {
         // A send or a refusal that fails brings the drawer back with the
         // text staff wrote, kept for that one drawing.
-        $requests_draft = pg_privacy_request_draft((int) $requests_request['id'], $_POST);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_gift_recipients.php');
+        $requests_draft = pg_privacy_request_draft((int) $requests_request['id'], $_POST) + array('gift_recipients' => pg_privacy_gift_ticked($_POST));
         $requests_back .= '&request=' . (int) $requests_request['id'] . ((($_POST['tab'] ?? '') === 'answer') ? '&tab=answer' : '');
 
         if ($requests_action === 'save') {
@@ -79,7 +80,7 @@ if ($requests_ready && ($_SERVER['REQUEST_METHOD'] === 'POST')) {
             $_SESSION['pg_privacy_request_draft'] = $requests_draft;
             $liveform->add_error(lang('The people ticked have changed. Look at their records, then send.'));
         } elseif ($requests_action === 'send') {
-            $requests_sent = pg_privacy_request_send($requests_request, is_string($_POST['answer'] ?? null) ? $_POST['answer'] : '', $requests_operator, false, pg_privacy_people_input($_POST));
+            $requests_sent = pg_privacy_request_send($requests_request, is_string($_POST['answer'] ?? null) ? $_POST['answer'] : '', $requests_operator, false, pg_privacy_people_input($_POST) + array('gift_recipients' => $requests_draft['gift_recipients']));
             $requests_errors = array(
                 'open'       => lang('This request is already closed.'),
                 'empty'      => lang('Write the answer.'),
@@ -90,6 +91,7 @@ if ($requests_ready && ($_SERVER['REQUEST_METHOD'] === 'POST')) {
                 'link'       => lang('The person has not downloaded the copy of their data sent to them yet. Erasing waits until it is downloaded, the link ends or the link is withdrawn.'),
                 'file'       => lang('The export file could not be written. Nothing was sent; try again.'),
                 'choose'     => pg_privacy_people_none_text(),
+                'gifts'      => lang('The orders sent to this person have changed. Nothing was erased; look at the list and tick again.'),
             );
 
             if ($requests_sent !== 'ok') {
@@ -186,7 +188,7 @@ unset($_SESSION['pg_privacy_request_draft']);
 if ($requests_open !== null) {
     // The gather step runs once who asks has been checked: the export's
     // counts or the erase dry run, nothing written.
-    $requests_gathered = (($requests_open['status'] === 'open') && ((int) $requests_open['verified_at'] > 0)) ? pg_privacy_request_gather($requests_open, $requests_operator, pg_privacy_request_people_kept((int) $requests_open['id'])) : null;
+    $requests_gathered = (($requests_open['status'] === 'open') && ((int) $requests_open['verified_at'] > 0)) ? pg_privacy_request_gather($requests_open, $requests_operator, pg_privacy_request_people_kept((int) $requests_open['id']) + array('gift_recipients' => $requests_draft['gift_recipients'] ?? array())) : null;
     $requests_tab = is_string($_GET['tab'] ?? null) ? $_GET['tab'] : 'request';
     $requests_drawers .= pg_privacy_request_drawer($requests_open, $requests_labels, $requests_now, $requests_tab, $requests_gathered, $requests_draft, $requests_messages);
 }

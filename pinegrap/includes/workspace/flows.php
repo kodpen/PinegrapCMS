@@ -4725,6 +4725,7 @@ function ws_flow_js_strings()
         'fl_run_name'         => ws_js_template('Run {var:1}', 1),
         'fl_run_version'      => ws_js_template('Version {var:1}', 1),
         'fl_run_by'           => ws_js_template('Started by {var:1}', 1),
+        'fl_run_alone'        => lang('Started on its own'),
         'fl_run_at'           => ws_js_template('Started at {var:1}', 1),
         'fl_run_ended'        => ws_js_template('Ended at {var:1}', 1),
         'fl_run_open'         => lang('Still going'),
