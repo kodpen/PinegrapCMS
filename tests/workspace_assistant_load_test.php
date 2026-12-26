@@ -23,14 +23,15 @@ if (!defined('PG_TEST_RUNNER')) {
 // ('' outside functions): 'declared' name => true, 'loads' function => list of
 // array(blocks, path under pinegrap/), 'names' function => list of array(name,
 // blocks, how many loads stand before it). A name is a call, a constant or a
-// string that could be a callback; the blocks it stands in are kept, so that
-// what one branch loads is not counted for another.
+// string that could be a callback; 'begins' the names put together of a string
+// and something else, where they are called or asked for. The blocks it stands
+// in are kept, so that what one branch loads is not counted for another.
 function workspace_assistant_load_test_read($path)
 {
 	$tokens = array_values(array_filter(token_get_all((string) file_get_contents($path)), function ($token) {
 		return !is_array($token) || !in_array($token[0], array(T_WHITESPACE, T_COMMENT, T_DOC_COMMENT), true);
 	}));
-	$out = array('declared' => array(), 'loads' => array(), 'names' => array());
+	$out = array('declared' => array(), 'loads' => array(), 'names' => array(), 'begins' => array());
 	$function = '';
 	$pending = null;
 	$blocks = array();
@@ -113,12 +114,16 @@ function workspace_assistant_load_test_read($path)
 			}
 		} elseif (($token[0] === T_CONSTANT_ENCAPSED_STRING) && preg_match('~^.(/includes/[a-z0-9_/]+\.php).$~', $token[1], $string)) {
 			$lists[$own][] = $string[1];
+		} elseif (($token[0] === T_CONSTANT_ENCAPSED_STRING) && (($tokens[$at + 1] ?? null) === '.') && preg_match('/^[\'"]((?:ws|pg)_[a-z0-9_]*)[\'"]$/i', $token[1], $string)
+			&& preg_match('/(?:call_user_func|call_user_func_array|function_exists|is_callable|defined|constant)\($/i', workspace_assistant_load_test_text($tokens, $at, 2))) {
+			// A name put together: any that begins so may be the one called.
+			$out['begins'][$own][] = array(strtolower($string[1]), $blocks, count($out['loads'][$own] ?? array()));
 		} elseif (($token[0] === T_CONSTANT_ENCAPSED_STRING) && preg_match('/^[\'"]((?:ws|pg)_[a-z0-9_]+)[\'"]$/i', $token[1], $string)) {
-			if (preg_match('/if\(!function_exists\($/', workspace_assistant_load_test_text($tokens, $at, 5))) {
-				continue;
-			}
+			// "Load it unless it is there": the load may stand in the block that
+			// follows, but it has to be there.
+			$asks = (bool) preg_match('/if\(!function_exists\($/', workspace_assistant_load_test_text($tokens, $at, 5));
 
-			$out['names'][$own][] = array(strtolower($string[1]), $blocks, count($out['loads'][$own] ?? array()));
+			$out['names'][$own][] = array(strtolower($string[1]), $blocks, count($out['loads'][$own] ?? array()), $asks);
 		}
 	}
 
@@ -169,7 +174,7 @@ function workspace_assistant_load_test_file($file)
 
 	if (!isset($read[$file])) {
 		$path = dirname(__DIR__) . '/pinegrap/' . $file;
-		$read[$file] = is_file($path) ? workspace_assistant_load_test_read($path) : array('declared' => array(), 'loads' => array(), 'names' => array());
+		$read[$file] = is_file($path) ? workspace_assistant_load_test_read($path) : array('declared' => array(), 'loads' => array(), 'names' => array(), 'begins' => array());
 	}
 
 	return $read[$file];
@@ -275,7 +280,19 @@ function test_what_names_the_assistants_files_loads_them_first()
 			$beside += (count($with) > 1) ? call_user_func_array('array_intersect_key', $with) : $with[0];
 		}
 
-		foreach ($read['names'] as $function => $names) {
+		$all = $read['names'];
+
+		foreach ($read['begins'] as $function => $begins) {
+			foreach ($begins as $begin) {
+				foreach (array_keys($home) as $name) {
+					if (strpos((string) $name, $begin[0]) === 0) {
+						$all[$function][] = array($name, $begin[1], $begin[2]);
+					}
+				}
+			}
+		}
+
+		foreach ($all as $function => $names) {
 			foreach ($names as $named) {
 				list($name, $blocks, $before) = $named;
 
@@ -295,6 +312,12 @@ function test_what_names_the_assistants_files_loads_them_first()
 
 					foreach (($call[0] !== $function) ? ($loaders[$call[0]] ?? array()) : array() as $path) {
 						$loads[] = array($call[1], $path);
+					}
+				}
+
+				if (!empty($named[3])) {
+					foreach (array_slice($read['loads'][$function] ?? array(), $before) as $load) {
+						$loaded += workspace_assistant_load_test_holds($blocks, $load[0]) ? workspace_assistant_load_test_reach($load[1]) : array();
 					}
 				}
 
