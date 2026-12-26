@@ -1443,8 +1443,9 @@ function pg_privacy_erase_tables()
         'ws_profiles'                  => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         // The notes nobody else reads (includes/fn/privacy_own_notes.php).
         'ws_notes'                     => array('files' => 'pg_privacy_own_notes_erase', 'find' => $user, 'action' => 'delete', 'fields' => array()),
-        // The Data tables nobody else opens (includes/fn/privacy_own_tables.php).
-        'ws_wtables'                   => array('files' => 'pg_privacy_own_tables_erase', 'find' => $user, 'action' => 'delete', 'fields' => array()),
+        // The Data tables nobody else opens (includes/fn/privacy_own_tables.php),
+        // after the rows in them that were found by their form or run.
+        'ws_wtables'                   => array('last' => 2, 'files' => 'pg_privacy_own_tables_erase', 'find' => $user, 'action' => 'delete', 'fields' => array()),
         'membership_activations'       => array('find' => array('contact_id' => 'contact_ids', 'user_id' => 'user_ids', 'email' => 'emails'), 'action' => 'delete', 'fields' => array()),
         'stock_notify'                 => array('find' => array('user_id' => 'user_ids', 'email_address' => 'emails'), 'action' => 'delete', 'fields' => array()),
         // The person's order rhythm, by the Customers Report's key of their
