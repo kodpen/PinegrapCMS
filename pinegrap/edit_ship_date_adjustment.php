@@ -31,6 +31,8 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM ship_date_adjustments WHE
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/ship_date_adjustment_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 $liveform = new liveform('edit_ship_date_adjustment');
 
 $ship_date_adjustment = db_item(
@@ -43,6 +45,10 @@ $ship_date_adjustment = db_item(
     FROM ship_date_adjustments
     LEFT JOIN user ON user.user_id = ship_date_adjustments.last_modified_user_id
     WHERE ship_date_adjustments.id = '" . $id . "'");
+
+// The days and their direction are one value.
+$now = array('zip_code_prefix' => (string) $ship_date_adjustment['zip_code_prefix'], 'shipping_method_id' => (int) $ship_date_adjustment['shipping_method_id'])
+    + array_map('strval', pg_ship_date_adjustment_form_fields($ship_date_adjustment['adjustment']));
 
 // If the form has not been submitted, then output it.
 if (!$_POST) {
@@ -73,8 +79,8 @@ if (!$_POST) {
         ]) . '
 <main id="content" class="container-fluid">
                     ' . $liveform->output_errors() . '
-                    <form action="edit_ship_date_adjustment.php" method="post">
-                        ' . get_token_field() . '
+                    <form action="edit_ship_date_adjustment.php" method="post"' . pg_record_form_attributes('ship_date_adjustment', $id, (bool) $liveform->check_form_errors()) . '>
+                        ' . get_token_field() . pg_form_opened_fields($now) . '
                         <input type="hidden" name="id" value="' . $id . '">
                         ' . pg_ship_date_adjustment_form_layout(
                             pg_ship_date_adjustment_form_card($liveform, pg_ship_date_adjustment_form_status_row(lang('Last Modified'), $last_modified)),
@@ -93,6 +99,7 @@ if (!$_POST) {
 } else {
     validate_token_field();
 
+    $_REQUEST = pg_form_opened_post($_POST, $now, array(), array(array('adjustment_days', 'adjustment_type'))) + $_REQUEST;
     $liveform->add_fields_to_session();
 
     if ($liveform->get_field_value('submit_delete') == 'Delete') {

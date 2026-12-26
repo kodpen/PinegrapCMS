@@ -18,6 +18,8 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/referral_source_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 $user = validate_user();
 validate_ecommerce_access($user);
 
@@ -28,6 +30,9 @@ $id = is_scalar($_REQUEST['id'] ?? null) ? (int) $_REQUEST['id'] : 0;
 if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM referral_sources WHERE id = '" . $id . "'") < 1)) {
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
+
+$stored = (array) db_item("SELECT name, code, sort_order FROM referral_sources WHERE id = '" . $id . "'");
+$now = array('name' => $stored['name'], 'code' => $stored['code'], 'sort_order' => (int) $stored['sort_order']);
 
 $output_breadcrumb_link = '<li class="breadcrumb-item"><a class="pg-link-secondary " href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_referral_sources.php">' . lang('All Referral Sources') . '</a></li>';
 
@@ -65,8 +70,8 @@ if (!$_POST) {
                     <div class="row">
                 <div class="col-12">
                     
-                    <form name="form" action="edit_referral_source.php" method="post">
-                        ' . get_token_field() . '
+                    <form name="form" action="edit_referral_source.php" method="post"' . pg_record_form_attributes('referral_source', $id) . '>
+                        ' . get_token_field() . pg_form_opened_fields($now) . '
                         <input type="hidden" id="send_to" name="send_to" value="' . (isset($_REQUEST['send_to']) ? h($_REQUEST['send_to']) : '') . '" />
                         <input type="hidden" name="id" value="' . $id . '">
                         ' . pg_referral_source_form_layout(
@@ -91,7 +96,7 @@ if (!$_POST) {
 
     include_once('liveform.class.php');
     $liveform_view = new liveform('view_referral_sources');
-    $stored_name = (string) db_value("SELECT name FROM referral_sources WHERE id = '" . $id . "'");
+    $stored_name = (string) $stored['name'];
 
     // if referral source was selected for delete
     if (($_POST['submit_delete'] ?? '') == 'Delete') {
@@ -100,7 +105,7 @@ if (!$_POST) {
         $liveform_view->add_notice(lang('The referral source has been deleted.'));
     // else referral source was not selected for delete
     } else {
-        $values = pg_referral_source_form_values($_POST);
+        $values = pg_referral_source_form_values(pg_form_opened_post($_POST, $now));
         $others = pg_store_referral_source_others($id);
         if ($others === false) {
             output_error('Query failed.');

@@ -19,6 +19,8 @@
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/state_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/zone_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 $user = validate_user();
 validate_ecommerce_access($user);
 
@@ -40,11 +42,12 @@ $row = mysqli_fetch_assoc($result);
 // under the field; nothing is written. Delete is never held back by them.
 $values = array('name' => $row['name'], 'code' => $row['code'], 'country_id' => $row['country_id']);
 $errors = array();
+$now = array('name' => $row['name'], 'code' => $row['code'], 'country_id' => (int) $row['country_id']);
 
 if ($_POST) {
     validate_token_field();
 
-    $values = pg_state_form_values($_POST);
+    $values = pg_state_form_values(pg_form_opened_post($_POST, $now));
 
     if (($_POST['submit_delete'] ?? '') != 'Delete') {
         $errors = pg_state_form_required_errors($values);
@@ -98,8 +101,8 @@ if (!$_POST || $errors) {
             'breadcrumb' => array(array('label' => lang('All States'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_states.php'), array('label' => lang(array('string'=>'Edit {var:1}','vars'=>lang('State'))))),
         ]) . '
 <main id="content" class="container-fluid">
-                <form name="form" action="edit_state.php" method="post">
-                    ' . get_token_field() . '
+                <form name="form" action="edit_state.php" method="post"' . pg_record_form_attributes('state', $id, $_POST && $errors) . '>
+                    ' . get_token_field() . pg_form_opened_fields($now) . '
                     <input type="hidden" name="id" value="' . $id . '">
                     ' . pg_state_form_layout(
                         pg_state_form_cards($values, $errors, $status_rows),

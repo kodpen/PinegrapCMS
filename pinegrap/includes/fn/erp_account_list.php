@@ -542,6 +542,7 @@ function pg_erp_account_list_source($user, $params)
 
     return pg_list_table_source(array(
         'list' => 'erp_accounts',
+        'records' => 'erp_account',
         'columns' => $columns,
         // Joined by its key, so an account stays one row.
         'from' => 'erp_accounts LEFT JOIN contacts ON contacts.id = erp_accounts.contact_id',

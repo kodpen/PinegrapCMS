@@ -20,6 +20,8 @@ include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/zone_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/zone_without_method.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/country_states_add.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 $user = validate_user();
 validate_ecommerce_access($user);
 
@@ -37,9 +39,14 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM zones WHERE id = '" . $id
 // back by it.
 $selected = null;
 $errors = array();
+$result = db_q("SELECT * FROM zones WHERE id = ?", array($id)) or output_error('Query failed.');
+$row = (array) mysqli_fetch_assoc($result);
+$now = pg_zone_form_now($row);
+$money = array_fill_keys(pg_store_zone_rate_columns(), 'amount');
 
 if ($_POST) {
     validate_token_field();
+    $_POST = pg_form_opened_post($_POST, $now, $money);
 
     if (($_POST['submit_delete'] ?? '') != 'Delete') {
         $values = pg_zone_form_post_values($_POST);
@@ -49,7 +56,7 @@ if ($_POST) {
             $errors['name'] = $name_error;
         }
 
-        $errors += pg_zone_form_rate_errors($values, (array) db_item("SELECT * FROM zones WHERE id = '" . (int) $id . "'"));
+        $errors += pg_zone_form_rate_errors($values, $row);
 
         if ($errors) {
             $selected = $values;
@@ -59,18 +66,7 @@ if ($_POST) {
 
 if (!$_POST || $errors) {
     if (!$errors) {
-        // get zone data
-        $query = "SELECT * FROM zones WHERE id = ?";
-        $result = db_q($query, array($id)) or output_error('Query failed.');
-        $row = mysqli_fetch_assoc($result);
-
-        $values = array(
-            'name' => $row['name'],
-            'base_rate' => pg_money_box($row['base_rate'], pg_shop_currency_code()),
-            'primary_weight_rate' => pg_money_box($row['primary_weight_rate'], pg_shop_currency_code()),
-            'secondary_weight_rate' => pg_money_box($row['secondary_weight_rate'], pg_shop_currency_code()),
-            'item_rate' => pg_money_box($row['item_rate'], pg_shop_currency_code()),
-        );
+        $values = $now;
     }
 
     $choices = pg_zone_form_choices($id, $selected);
@@ -90,8 +86,8 @@ if (!$_POST || $errors) {
             'breadcrumb' => array(array('label' => lang('All Shipping Zones'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_zones.php'), array('label' => lang('Edit Shipping Zone'))),
         ]) . '
 <main id="content" class="container-fluid">
-    <form name="form" action="edit_zone.php" method="post">
-        ' . get_token_field() . '
+    <form name="form" action="edit_zone.php" method="post"' . pg_record_form_attributes('shipping_zone', $id, (bool) $errors) . '>
+        ' . get_token_field() . pg_form_opened_fields($now, $money) . '
         ' . pg_zone_form_layout(
             pg_zone_form_cards($values, $choices['countries'], $choices['states'], $errors, array('countries' => $choices['country_count'], 'states' => $choices['state_count'], 'products' => $usage[0], 'methods' => $usage[1], 'no_method' => pg_product_list_ships() && !db_value("SELECT " . pg_zone_served_sql() . " FROM zones WHERE zones.id = '" . $id . "'")), pg_country_states_zone_hint('shipping', (int) $id)),
             '

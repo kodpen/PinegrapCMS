@@ -108,6 +108,7 @@ foreach ($state_rows as $row) {
 
 $list = pg_list_table_printed(array(
     'list' => 'view_states',
+    'records' => 'state',
     'columns' => pg_state_list_columns(true),
     'levels' => $sort_levels,
     'rows' => $list_rows,

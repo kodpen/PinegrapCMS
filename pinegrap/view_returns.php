@@ -160,7 +160,7 @@ foreach ($columns as $key => $spec) {
 }
 
 $list_state = pg_list_state('view_returns', $sort_columns, array('sort' => 'requested', 'order' => 'desc'));
-$list = pg_list_table_printed(array('list' => 'view_returns', 'columns' => $columns, 'levels' => $list_state['sorts'], 'rows' => $list_rows, 'ids_field' => 'returns[]'));
+$list = pg_list_table_printed(array('list' => 'view_returns', 'records' => 'return', 'columns' => $columns, 'levels' => $list_state['sorts'], 'rows' => $list_rows, 'ids_field' => 'returns[]'));
 
 $output_not_ready = $ready ? '' : '
                 <div class="alert theme-warning" role="status">' . h(lang('Returns are not installed yet: the database has to be updated first.')) . '</div>';

@@ -461,7 +461,7 @@ function pg_commission_edit_layout($cards, $record, $buttons)
                         </div>
                         <div class="col-12 lg:col-4 2xl:col-3 order-2">
                             <!-- 3.3rem: the fixed control panel header covers the top of the window. -->
-                            <div class="position-sticky" style="top:3.3rem;">' . pg_commission_edit_summary($record) . '
+                            <div class="position-sticky" style="top:3.3rem;" data-pg-records-part="summary">' . pg_commission_edit_summary($record) . '
                             </div>
                         </div>
                         <div class="col-12 order-3 position-sticky" style="bottom:0; z-index:3;">
@@ -585,6 +585,7 @@ function pg_commission_list_source($user, $params)
 
     return pg_list_table_source(array(
         'list' => 'view_commissions',
+        'records' => 'commission',
         'columns' => pg_commission_list_columns(),
         'from' => pg_commission_list_from(),
         'where' => '(commissions.created_timestamp >= ?) AND (commissions.created_timestamp <= ?)',

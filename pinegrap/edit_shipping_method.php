@@ -30,22 +30,21 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM shipping_methods WHERE id
 
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/shipping_method_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/zone_without_method.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+
+$result = db_q("SELECT * FROM shipping_methods WHERE id = ?", array($id)) or output_error('Query failed.');
+$shipping_method = (array) mysqli_fetch_assoc($result);
+
+// The excluded dates as the form shows them, comma separated.
+$excluded_transit_dates = array_map(function ($date) {
+    return prepare_form_data_for_output($date, 'date');
+}, array_column((array) db_q_rows("SELECT date FROM excluded_transit_dates WHERE shipping_method_id = ? ORDER BY date", array($id)), 'date'));
+$values = pg_shipping_method_form_row_values($shipping_method, implode(',', $excluded_transit_dates));
+$now = pg_shipping_method_form_now($values, pg_shipping_method_stored_zone_ids($id), pg_shipping_method_label_drivers());
+$money = pg_shipping_method_form_money();
 
 if (!$_POST) {
-    $result = db_q("SELECT * FROM shipping_methods WHERE id = ?", array($id)) or output_error('Query failed.');
-    $shipping_method = mysqli_fetch_assoc($result);
-
-    // The excluded dates as the form shows them, comma separated.
-    $result = db_q("SELECT date FROM excluded_transit_dates WHERE shipping_method_id = ? ORDER BY date", array($id)) or output_error('Query failed.');
-
-    $excluded_transit_dates = array();
-
-    while ($row = mysqli_fetch_assoc($result)) {
-        $excluded_transit_dates[] = prepare_form_data_for_output($row['date'], 'date');
-    }
-
-    $values = pg_shipping_method_form_row_values($shipping_method, implode(',', $excluded_transit_dates));
-
     // Another name shows on the orders that used the method: the name says so.
     $values['has_orders'] = pg_shipping_method_has_orders($id);
 
@@ -71,8 +70,8 @@ if (!$_POST) {
         ]) . '
 <main id="content" class="container-fluid">
     ' . get_date_picker_format() . get_date_time_picker_format() . get_time_picker_format() . pg_fields_script() . '
-    <form name="form" action="edit_shipping_method.php" method="post">
-        ' . get_token_field() . '
+    <form name="form" action="edit_shipping_method.php" method="post"' . pg_record_form_attributes('shipping_method', $id) . '>
+        ' . get_token_field() . pg_form_opened_fields($now, $money) . '
         <input type="hidden" name="id" value="' . $id . '">
         <div class="row">
             ' . pg_shipping_method_form_cards($values, pg_shipping_method_zone_options_for($id), pg_settings_calendar_line($user)) . '
@@ -110,7 +109,12 @@ if (!$_POST) {
 
     // else shipping method was not selected for delete
     } else {
-        $stored = (array) db_item("SELECT * FROM shipping_methods WHERE id = '" . (int) $id . "'");
+        $stored = $shipping_method;
+        $_POST = pg_form_opened_post($_POST, $now, $money, array(
+            // The rates by subtotal are one table; a carrier and its service one choice.
+            array_merge(array('variable_base_rate'), preg_grep('/^base_rate_/', array_keys($now))),
+            array('label_link', 'label_service_code'),
+        ));
         $columns = pg_shipping_method_form_columns($_POST, $stored);
 
         $saved_id = pg_shipping_method_save($id, $columns, (array) ($_POST['allowed_zones'] ?? array()), pg_shipping_method_excluded_dates($_POST['excluded_transit_dates'] ?? ''), (int) $user['id']) or output_error('Query failed.');

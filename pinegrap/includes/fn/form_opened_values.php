@@ -70,6 +70,26 @@ function pg_form_opened_kinds($table)
  */
 function pg_form_opened_digest($value, $kind)
 {
+    if (is_array($value)) {
+        $value = array_map(function ($one) {
+            return is_scalar($one) ? trim((string) $one) : '';
+        }, array_values($value));
+
+        // The ids of a picker, in whatever order they stand.
+        if ($kind === 'list') {
+            $value = array_unique($value);
+            sort($value, SORT_STRING);
+        }
+
+        $value = json_encode($value);
+    } elseif ($kind === 'switch') {
+        $value = empty($value) ? '0' : '1';
+    } elseif ($kind === 'amount') {
+        // As typed in the panel's separators.
+        $value = pg_normalize_amount($value);
+        $value = is_numeric($value) ? number_format((float) $value, 4, '.', '') : $value;
+    }
+
     $value = is_bool($value) ? ($value ? '1' : '0') : trim(str_replace(array("\r\n", "\r"), "\n", (string) $value));
 
     if (($kind === 'number') || (($kind === 'number_null') && ($value !== ''))) {
@@ -153,4 +173,68 @@ function pg_form_opened_untouched($opened, array $values, array $kinds, array $g
     }
 
     return array_values($untouched);
+}
+
+/*
+ * A form whose save reads the posted fields themselves: $now is what the
+ * form would show for the record as it is stored, field => value.
+ */
+
+/**
+ * The kinds of a form's fields, told by the values: true and false are a box
+ * that posts nothing while off, a list the choices of a picker, a whole
+ * number a number, else text. Pure.
+ *
+ * @param array $now
+ * @param array $own field => 'amount' (a money box) or 'rows' (a list whose
+ *                   order counts)
+ * @return array field => kind
+ */
+function pg_form_opened_field_kinds(array $now, array $own = array())
+{
+    return $own + array_map(function ($value) {
+        return is_bool($value) ? 'switch' : (is_array($value) ? 'list' : (is_int($value) ? 'number' : 'text'));
+    }, $now);
+}
+
+/**
+ * The hidden field for such a form.
+ *
+ * @param array $now
+ * @param array $own
+ * @return string HTML
+ */
+function pg_form_opened_fields(array $now, array $own = array())
+{
+    return pg_form_opened_field(pg_form_opened_text($now, pg_form_opened_field_kinds($now, $own)));
+}
+
+/**
+ * The posted form, with every field nobody changed as the form would post it
+ * now, so its checks and its save run over the record as it is stored. Pure.
+ *
+ * @param array $post   $_POST
+ * @param array $now
+ * @param array $own
+ * @param array $groups pg_form_opened_untouched()
+ * @return array
+ */
+function pg_form_opened_post(array $post, array $now, array $own = array(), array $groups = array())
+{
+    $kinds = pg_form_opened_field_kinds($now, $own);
+    $values = array_intersect_key($post, $kinds) + array_map(function ($kind) {
+        return in_array($kind, array('list', 'rows'), true) ? array() : '';
+    }, $kinds);
+
+    foreach (pg_form_opened_untouched($post['opened_values'] ?? null, $values, $kinds, $groups) as $field) {
+        unset($post[$field]);
+
+        if (!is_bool($now[$field])) {
+            $post[$field] = is_array($now[$field]) ? array_map('strval', $now[$field]) : (string) $now[$field];
+        } elseif ($now[$field]) {
+            $post[$field] = '1';
+        }
+    }
+
+    return $post;
 }

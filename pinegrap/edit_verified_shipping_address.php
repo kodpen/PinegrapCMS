@@ -36,6 +36,8 @@ pg_request_single_values(array('company', 'address_1', 'address_2', 'city', 'sta
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/verified_shipping_address_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 $liveform = new liveform('edit_verified_shipping_address');
 
 $verified_shipping_address = db_item(
@@ -58,6 +60,8 @@ $verified_shipping_address = db_item(
     WHERE verified_shipping_addresses.id = '" . $id . "'");
 
 $verified_shipping_address['name'] = pg_verified_shipping_address_form_name($verified_shipping_address['company'], $verified_shipping_address['address_1']);
+
+$now = array_map('strval', array_intersect_key($verified_shipping_address, array_flip(array('company', 'address_1', 'address_2', 'city', 'state_id', 'zip_code'))));
 
 // if the form has not been submitted, then output form
 if (!$_POST) {
@@ -91,8 +95,8 @@ if (!$_POST) {
                 <div class="col-12">
                     ' . $liveform->output_errors() . '
                     
-                    <form action="edit_verified_shipping_address.php" method="post">
-                        ' . get_token_field() . '
+                    <form action="edit_verified_shipping_address.php" method="post"' . pg_record_form_attributes('verified_address', $id, (bool) $liveform->check_form_errors()) . '>
+                        ' . get_token_field() . pg_form_opened_fields($now) . '
                         <input type="hidden" name="id" value="' . $id . '">
                         ' . pg_verified_shipping_address_form_layout(
                             pg_verified_shipping_address_form_card($liveform, $status_rows),
@@ -113,6 +117,7 @@ if (!$_POST) {
 } else {
     validate_token_field();
 
+    $_REQUEST = pg_form_opened_post($_POST, $now) + $_REQUEST;
     $liveform->add_fields_to_session();
 
     if ($liveform->get_field_value('submit_delete') == 'Delete') {

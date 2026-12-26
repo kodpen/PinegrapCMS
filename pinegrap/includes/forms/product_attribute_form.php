@@ -101,6 +101,56 @@ function pg_product_attribute_form_clean_options($options, $columns = array())
 }
 
 /**
+ * The posted options with what changed elsewhere since the form was opened:
+ * a row nobody touched is the option as it is stored now, or goes with one
+ * that was deleted, and an option added meanwhile is put at the end instead
+ * of being taken off the products that have it. An option the person took
+ * out of the list stays out. Pure.
+ *
+ * @param mixed      $posted JSON list of options
+ * @param mixed      $was    JSON list of the options the form opened with; a
+ *                           form without it is taken as posted
+ * @param array      $stored the options as they are now
+ * @return mixed JSON list, or $posted
+ */
+function pg_product_attribute_form_options_kept($posted, $was, array $stored)
+{
+    $options = is_string($posted) ? json_decode($posted, true) : null;
+    $was = is_string($was) ? json_decode($was, true) : null;
+
+    if (!is_array($options) || !is_array($was)) {
+        return $posted;
+    }
+
+    // Compared by the parts the form sends; the picture and the colors only
+    // where the kind of the attribute shows them.
+    $same = function ($option, $before) {
+        foreach (array_intersect_key($option, $before) as $part => $value) {
+            if (!is_scalar($value) || (($part === 'no_value') ? (empty($value) !== empty($before[$part])) : (trim((string) $value) !== trim((string) $before[$part])))) {
+                return false;
+            }
+        }
+
+        return true;
+    };
+    $was = array_column($was, null, 'id');
+    $stored = array_column($stored, null, 'id');
+    $kept = array();
+
+    foreach ($options as $option) {
+        $id = (is_array($option) && is_scalar($option['id'] ?? null)) ? (int) $option['id'] : 0;
+
+        if (!isset($was[$id]) || !$same($option, $was[$id])) {
+            $kept[] = $option;
+        } elseif (isset($stored[$id])) {
+            $kept[] = $stored[$id];
+        }
+    }
+
+    return json_encode(array_merge($kept, array_values(array_diff_key($stored, $was))), JSON_UNESCAPED_UNICODE);
+}
+
+/**
  * The first label given to a second option, compared without case: two
  * options with one label cannot be told apart in the variant picker.
  *
@@ -426,7 +476,7 @@ function pg_product_attribute_form_cards($liveform, $usage = null, $option_produ
                                     </div>
                                 </div>
                             </div>' . $output_kind . '
-                            <div class="card mb-7">
+                            <div class="card mb-7" data-pg-records-own>
                                 <h2 class="card-header bg-reset border-0 pg-title-section">
                                     ' . lang('Attribute Options') . '
                                 </h2>

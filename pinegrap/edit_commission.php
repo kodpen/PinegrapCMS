@@ -35,6 +35,7 @@ pg_base_move_settle('commissions', array($id));
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/commission_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 $liveform = new liveform('edit_commission');
 
 $liveform->add_fields_to_session();
@@ -116,7 +117,7 @@ if (!$_POST) {
     ' . $liveform->output_errors() . '
     ' . $liveform->get_warnings() . '
     ' . $liveform->output_notices() . '
-    <form action="edit_commission.php" method="post">
+    <form action="edit_commission.php" method="post"' . pg_record_form_attributes('commission', $id, (bool) $liveform->check_form_errors()) . '>
         ' . get_token_field() . '
         ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'id', 'value'=>$id)) . '
         <input type="hidden" name="status_was" value="' . h((string) $commission['status']) . '" autocomplete="off">

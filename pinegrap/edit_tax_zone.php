@@ -19,6 +19,8 @@
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/tax_zone_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/country_states_add.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 
 $user = validate_user();
 validate_ecommerce_access($user);
@@ -36,9 +38,12 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM tax_zones WHERE id = '" .
 // Delete is never held back by it.
 $values = null;
 $errors = array();
+$now = pg_tax_zone_form_now($id);
+$ordered = array('tax_names' => 'rows', 'tax_rates' => 'rows');
 
 if ($_POST) {
     validate_token_field();
+    $_POST = pg_form_opened_post($_POST, $now, $ordered, array(array('tax_names', 'tax_rates')));
 
     if (($_POST['submit_delete'] ?? '') != 'Delete') {
         $values = pg_tax_zone_form_post_values($_POST);
@@ -99,8 +104,8 @@ if (!$_POST || $errors) {
                 <div class="col-12">
                     
                     ' . $overlap_box . '
-                    <form name="form" action="edit_tax_zone.php" method="post">
-                        ' . get_token_field() . '
+                    <form name="form" action="edit_tax_zone.php" method="post"' . pg_record_form_attributes('tax_zone', $id, (bool) $errors) . '>
+                        ' . get_token_field() . pg_form_opened_fields($now, $ordered) . '
                         <input type="hidden" name="id" value="' . $id . '">
                         ' . pg_tax_zone_form_layout(
                             pg_tax_zone_form_cards($values, $choices['countries'], $choices['states'], $errors, $status_rows, pg_country_states_zone_hint('tax', (int) $id)),

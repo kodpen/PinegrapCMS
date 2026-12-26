@@ -1465,6 +1465,8 @@
         follow: function (fresh) {
             var el = fresh.getElementById('pg-offer-editor-data');
             if (!el) { return false; }
+            if (el.textContent === dataEl.textContent) { return null; }
+            dataEl.textContent = el.textContent;
             D = JSON.parse(el.textContent);
             S = D.state;
             C = D.context;
@@ -1477,6 +1479,7 @@
         },
         gone: function () {
             dirty = false;
+            // Its buttons are no submit buttons.
             $$('[data-on="save"], [data-on="delete"]').forEach(function (el) { el.disabled = true; show(el, false); });
         }
     };

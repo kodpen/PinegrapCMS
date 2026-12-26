@@ -78,6 +78,7 @@ foreach ((array) db_items(pg_referral_source_list_sql() . " ORDER BY " . $order_
 
 $list = pg_list_table_printed(array(
     'list' => 'view_referral_sources',
+    'records' => 'referral_source',
     'columns' => pg_referral_source_list_columns(true),
     'levels' => $sort_levels,
     'rows' => $list_rows,

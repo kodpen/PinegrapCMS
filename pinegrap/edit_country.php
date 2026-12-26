@@ -19,6 +19,8 @@
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/country_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/zone_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 $user = validate_user();
 validate_ecommerce_access($user);
 
@@ -37,11 +39,13 @@ if (!$row) {
 // nothing is written. Delete is never held back by them.
 $values = pg_country_form_values($row);
 $errors = array();
+$now = array('name' => $values['name'], 'code' => $values['code'], 'zip_code_required' => ((int) $row['zip_code_required'] === 1),
+    'transit_adjustment_days' => (int) $row['transit_adjustment_days'], 'default_selected' => ((int) $row['default_selected'] === 1));
 
 if ($_POST) {
     validate_token_field();
 
-    $values = pg_country_form_values($_POST);
+    $values = pg_country_form_values(pg_form_opened_post($_POST, $now));
 
     if (($_POST['submit_delete'] ?? '') != 'Delete') {
         $errors = pg_country_form_required_errors($values);
@@ -76,8 +80,8 @@ if (!$_POST || $errors) {
             'breadcrumb' => array(array('label' => lang('All Countries'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_countries.php'), array('label' => lang('Edit Country'))),
         ]) . '
 <main id="content" class="container-fluid">
-                    <form name="form" action="edit_country.php" method="post">
-                        ' . get_token_field() . '
+                    <form name="form" action="edit_country.php" method="post"' . pg_record_form_attributes('country', $id, (bool) $errors) . '>
+                        ' . get_token_field() . pg_form_opened_fields($now) . '
                         <input type="hidden" name="id" value="' . $id . '">
                         ' . pg_country_form_layout(
                             pg_country_form_card($values, $errors, $status_rows),

@@ -71,3 +71,33 @@ function test_the_hidden_field_is_escaped()
 {
 	pg_assert_contains('value="&quot;&gt;"', pg_form_opened_field('">'));
 }
+
+function test_a_posted_form_takes_what_nobody_changed_from_the_record()
+{
+	$opened = array('name' => 'Domestic', 'base_rate' => '5,00', 'enabled' => true, 'protected' => false, 'days' => 3, 'zones' => array('4', '9'), 'taxes' => array('GST', 'PST'));
+	$own = array('base_rate' => 'amount', 'taxes' => 'rows');
+	preg_match('/value="([^"]+)"/', pg_form_opened_fields($opened, $own), $match);
+
+	// What the browser sends of that form with one word typed.
+	$post = array('name' => 'Domestic mail', 'base_rate' => '5.00', 'enabled' => '1', 'days' => '3', 'zones' => array('9', '4'), 'taxes' => array('GST', 'PST'), 'other' => 'x', 'opened_values' => $match[1]);
+	$now = array('name' => 'Home', 'base_rate' => '7,50', 'enabled' => false, 'protected' => true, 'days' => 0, 'zones' => array(), 'taxes' => array('HST'));
+	$kept = pg_form_opened_post($post, $now, $own);
+	unset($kept['opened_values']);
+	ksort($kept);
+
+	pg_assert_same(array('base_rate' => '7,50', 'days' => '0', 'name' => 'Domestic mail', 'other' => 'x', 'protected' => '1', 'taxes' => array('HST'), 'zones' => array()), $kept,
+		'the typed word; the rest as the record says now, a box that is off posting nothing');
+
+	// Each one typed is the person's, and so is a list put in another order where that counts.
+	foreach (array('base_rate' => '6,00', 'days' => '4', 'zones' => array('4'), 'taxes' => array('PST', 'GST')) as $field => $typed) {
+		pg_assert_same($typed, pg_form_opened_post(array($field => $typed) + $post, $now, $own)[$field], $field);
+	}
+
+	$off = $post;
+	unset($off['enabled'], $off['zones']);
+	$kept = pg_form_opened_post($off, array('enabled' => true, 'zones' => array('1')) + $now, $own);
+	pg_assert_same(array(false, false), array(isset($kept['enabled']), isset($kept['zones'])), 'a box taken out and a picker emptied stay so');
+
+	unset($post['opened_values']);
+	pg_assert_same($post, pg_form_opened_post($post, $now, $own), 'a form opened before the field existed is taken as posted');
+}

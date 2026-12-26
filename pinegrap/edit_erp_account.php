@@ -376,7 +376,7 @@ if (!$_POST) {
         </div>
     </div>' . $output_address . '
 
-    <form name="form" id="erp_account_form" action="' . $self_action . '" method="post">
+    <form name="form" id="erp_account_form" action="' . $self_action . '" method="post"' . pg_record_form_attributes('erp_account', $account_id, (bool) $liveform->check_form_errors()) . '>
         ' . get_token_field() . '
         ' . $liveform->field(array('type' => 'hidden', 'name' => 'id')) . '
         ' . pg_form_opened_field($liveform->get_field_value('opened_values')) . '
