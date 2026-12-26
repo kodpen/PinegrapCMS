@@ -988,7 +988,7 @@ function ws_assist_card_post($job, $channel, $config)
     }
 
     $name = trim((string) ($config['flow_name'] ?? ''));
-    $sent = ws_message_send($writer['writer'], $channel, ($name !== '') ? $name : lang('Complete with an assistant'), array('app_id' => (int) $writer['app_id']));
+    $sent = ws_message_send($writer['writer'], $channel, ($name !== '') ? $name : lang('Complete with an assistant'), array('app_id' => (int) $writer['app_id'], 'flow_id' => (int) ($job['flow_id'] ?? 0)));
 
     if (!$sent['ok']) {
         return 0;

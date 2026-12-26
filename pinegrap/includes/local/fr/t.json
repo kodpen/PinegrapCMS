@@ -12455,6 +12455,7 @@
     "This flow has no page to show.": "Ce scénario n’a pas de page à afficher.",
     "This flow has no published version to resume. Publish it instead.": "Ce scénario n’a pas de version publiée à reprendre. Publiez-le plutôt.",
     "This flow has not run yet.": "Ce scénario ne s’est pas encore exécuté.",
+    "This flow has written {var:1} messages in the last hour; the run stopped here.": "Ce scénario a écrit {var:1} messages au cours de la dernière heure ; l’exécution s’est arrêtée ici.",
     "This flow has {var:1} runs open already; it starts again once some of them end.": "Ce scénario a déjà {var:1} exécutions ouvertes ; il redémarre une fois que certaines se terminent.",
     "This flow has {var:1} runs open already; try the failed ones again once some of them end.": "Ce scénario a déjà {var:1} exécutions ouvertes ; relancez celles en échec quand certaines seront terminées.",
     "This flow is not started by a web address.": "Ce scénario n’est pas lancé par une adresse web.",

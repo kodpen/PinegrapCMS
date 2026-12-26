@@ -2405,6 +2405,14 @@ function ws_step_run($run, $step, $node, $graph, $owner)
         return;
     }
 
+    // A flow writes so many messages in an hour: the box that would write the
+    // next one writes nothing and the run stops there, whole.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_message_ceiling.php');
+
+    if (ws_flow_messages_stop($run, $step, $kind, $check['action'], $row)) {
+        return;
+    }
+
     $action = ws_step_fill_action($kind, $check['action'], $values);
 
     // Pinegrap AI is asked after the response, with the box's filled texts

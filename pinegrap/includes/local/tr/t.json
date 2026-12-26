@@ -12856,6 +12856,7 @@
     "This flow has no page to show.": "Bu akışta gösterilecek sayfa yok.",
     "This flow has no published version to resume. Publish it instead.": "Bu akışın sürdürülecek yayımlanmış bir sürümü yok. Bunun yerine yayımlayın.",
     "This flow has not run yet.": "Bu akış henüz çalıştırılmadı.",
+    "This flow has written {var:1} messages in the last hour; the run stopped here.": "Bu akış son bir saatte {var:1} mesaj yazdı; çalıştırma burada durdu.",
     "This flow has {var:1} runs open already; it starts again once some of them end.": "Bu akışın zaten {var:1} açık çalıştırması var; bazıları bitince yeniden başlatılabilir.",
     "This flow has {var:1} runs open already; try the failed ones again once some of them end.": "Bu akışın {var:1} açık çalıştırması var; bir kısmı bitince başarısız olanları tekrar deneyin.",
     "This flow is not started by a web address.": "Bu akış bir web adresiyle başlamıyor.",

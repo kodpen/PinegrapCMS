@@ -12455,6 +12455,7 @@
     "This flow has no page to show.": "Dieser Ablauf hat keine Seite zum Anzeigen.",
     "This flow has no published version to resume. Publish it instead.": "Dieser Ablauf hat keine veröffentlichte Version zum Fortsetzen. Veröffentlichen Sie ihn stattdessen.",
     "This flow has not run yet.": "Dieser Ablauf ist noch nicht gelaufen.",
+    "This flow has written {var:1} messages in the last hour; the run stopped here.": "Dieser Ablauf hat in der letzten Stunde {var:1} Nachrichten geschrieben; der Lauf wurde hier angehalten.",
     "This flow has {var:1} runs open already; it starts again once some of them end.": "Dieser Ablauf hat bereits {var:1} offene Läufe; er startet erneut, sobald einige davon enden.",
     "This flow has {var:1} runs open already; try the failed ones again once some of them end.": "Dieser Ablauf hat bereits {var:1} offene Läufe; versuchen Sie die fehlgeschlagenen erneut, sobald einige davon enden.",
     "This flow is not started by a web address.": "Dieser Ablauf wird nicht über eine Webadresse gestartet.",

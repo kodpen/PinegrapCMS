@@ -1010,10 +1010,15 @@ function ws_message_system($channel_id, $body, $task_id = 0)
 /** The most messages a person writes by hand in a minute. */
 define('WS_MESSAGES_A_MINUTE', 20);
 
+/** How many of the newest ids a count of the last moments looks at first. */
+define('WS_MESSAGES_LOOK_BACK', 1000);
+
 /**
  * The tag ws_messages.asked_place keeps for a message nobody typed: a flow, a
- * scheduled action or a clock wrote it in the person's name. No place of a
- * talk reads like it (ws_talk_place_parse()), so no screen shows it.
+ * scheduled action or a clock wrote it in the person's name. What a flow's box
+ * wrote names its flow behind it, unattended:<flow id>
+ * (ws_message_unattended_tag()). No place of a talk reads like either
+ * (ws_talk_place_parse()), so no screen shows it.
  */
 define('WS_MESSAGE_UNATTENDED', 'unattended');
 
@@ -1029,31 +1034,128 @@ function ws_message_unattended_ready()
 }
 
 /**
+ * The flow whose box is at work in this request, 0 for none: the messages
+ * written meanwhile are the flow's. Given an id it takes that flow and answers
+ * the one before it, which the caller gives back when the box is done.
+ *
+ * @param int|null $flow_id null only asks
+ * @return int
+ */
+function ws_flow_writing($flow_id = null)
+{
+    static $writing = 0;
+
+    $was = $writing;
+
+    if ($flow_id !== null) {
+        $writing = max(0, (int) $flow_id);
+    }
+
+    return $was;
+}
+
+/**
+ * The tag of a message nobody typed: with the flow that wrote it, whoever it
+ * is written as; '' for a message of a person or of an application on its own.
+ *
+ * @param array $options of ws_message_send(): unattended, flow_id
+ * @param int   $app_id  the application it is written as, 0 for the person
+ * @return string
+ */
+function ws_message_unattended_tag($options, $app_id)
+{
+    if (!ws_message_unattended_ready()) {
+        return '';
+    }
+
+    $flow_id = ((int) ($options['flow_id'] ?? 0) > 0) ? (int) $options['flow_id'] : ws_flow_writing();
+
+    if ($flow_id > 0) {
+        return WS_MESSAGE_UNATTENDED . ':' . $flow_id;
+    }
+
+    return (((int) $app_id === 0) && !empty($options['unattended'])) ? WS_MESSAGE_UNATTENDED : '';
+}
+
+/**
+ * An id every message written after a moment stands above, so that a count of
+ * the last moments reads the newest rows by the primary key and costs the same
+ * however old the Workspace is; ws_messages has no key on its time. Ids rise
+ * with the time: the look goes back from the newest id, further each time,
+ * until it meets a stretch of rows that are all older. A stretch, not one row,
+ * since two requests may write in the other order than they took their time.
+ *
+ * @param int $since
+ * @return int 0 for the whole table
+ */
+function ws_messages_floor($since)
+{
+    $newest = (int) db_value("SELECT MAX(id) FROM ws_messages");
+
+    for ($back = WS_MESSAGES_LOOK_BACK; $back < $newest; $back *= 2) {
+        $floor = $newest - $back;
+        $last = (int) db_value("SELECT MAX(created_at) FROM ws_messages WHERE id > '" . ($floor - 100) . "' AND id <= '" . $floor . "'");
+
+        // 0 for a stretch of ids without a row, which says nothing.
+        if (($last > 0) && ($last <= (int) $since)) {
+            return $floor;
+        }
+    }
+
+    return 0;
+}
+
+/**
  * How many messages this person wrote by hand in the last minute. Files sent
  * together count once, by their group's head, so a large send is not cut off
  * midway; what a flow or a scheduled action wrote in their name is left out.
  *
- * @param int $user_id
+ * @param int      $user_id
+ * @param int|null $now     the moment, null for this one
  * @return int
  */
-function ws_messages_typed_lately($user_id)
+function ws_messages_typed_lately($user_id, $now = null)
 {
+    $since = (($now === null) ? time() : (int) $now) - 60;
+
     return (int) db_value("SELECT COUNT(*) FROM ws_messages
-        WHERE sender_kind = 'user' AND sender_id = '" . (int) $user_id . "' AND created_at > '" . (time() - 60) . "'"
-        . (ws_message_unattended_ready() ? " AND asked_place <> '" . WS_MESSAGE_UNATTENDED . "'" : '')
+        WHERE id > '" . ws_messages_floor($since) . "' AND created_at > '" . $since . "' AND sender_kind = 'user' AND sender_id = '" . (int) $user_id . "'"
+        . (ws_message_unattended_ready() ? " AND asked_place NOT LIKE '" . WS_MESSAGE_UNATTENDED . "%'" : '')
         . ws_file_group_counted_sql());
+}
+
+/**
+ * How many messages a flow wrote in the last hour, by the tag each carries
+ * (ws_message_unattended_tag()): those of its boxes tried again and of its
+ * runs swept since as well.
+ *
+ * @param int      $flow_id
+ * @param int|null $now     the moment, null for this one
+ * @return int
+ */
+function ws_messages_of_flow_lately($flow_id, $now = null)
+{
+    if (((int) $flow_id <= 0) || !ws_message_unattended_ready()) {
+        return 0;
+    }
+
+    $since = (($now === null) ? time() : (int) $now) - 3600;
+
+    return (int) db_value("SELECT COUNT(*) FROM ws_messages
+        WHERE id > '" . ws_messages_floor($since) . "' AND created_at > '" . $since . "' AND asked_place = '" . WS_MESSAGE_UNATTENDED . ':' . (int) $flow_id . "'");
 }
 
 /**
  * Is this person writing too fast? Twenty messages a minute is more than
  * anyone types; beyond it is a stuck key or a script.
  *
- * @param int $user_id
+ * @param int      $user_id
+ * @param int|null $now     the moment, null for this one
  * @return bool
  */
-function ws_rate_limited($user_id)
+function ws_rate_limited($user_id, $now = null)
 {
-    return ws_messages_typed_lately($user_id) >= WS_MESSAGES_A_MINUTE;
+    return ws_messages_typed_lately($user_id, $now) >= WS_MESSAGES_A_MINUTE;
 }
 
 /**
@@ -1154,7 +1256,9 @@ function ws_message_parent_check($channel, $parent_id)
  *                        unattended (nobody typed it: a flow, a scheduled
  *                        action or a clock writes it in $viewer's name; the
  *                        brake on typing neither stops nor counts it. Set by
- *                        that code alone, never from a request)
+ *                        that code alone, never from a request),
+ *                        flow_id (the flow whose job writes it, where no box
+ *                        of the flow is at work: ws_flow_writing())
  * @return array ok, error, message_id, apps_unread (the tags of the applications
  *               it mentions that may not read the channel, for the writer),
  *               apps_untold (the tags of those not told for another cause)
@@ -1205,9 +1309,8 @@ function ws_message_send($viewer, $channel, $body, $options = array())
     // built (ws_talk_place_for(), assistant_talk_ask.php).
     $place = (ws_channel_is_assistant_talk($channel) && function_exists('ws_talk_place_clean')) ? ws_talk_place_clean($options['asked_place'] ?? '') : '';
 
-    if (($app_id === 0) && !empty($options['unattended']) && ws_message_unattended_ready()) {
-        $place = WS_MESSAGE_UNATTENDED;
-    }
+    $unattended = ws_message_unattended_tag($options, $app_id);
+    $place = ($unattended !== '') ? $unattended : $place;
 
     db("INSERT INTO ws_messages (channel_id, parent_id, sender_kind, sender_id, kind, body, task_id, file_id, file_name,
             marked_by, marked_at, created_at" . ($app_mark ? ', marked_by_kind' : '') . (($via > 0) ? ', via_client_id' : '') . (($group > 0) ? ', file_group' : '') . (($place !== '') ? ', asked_place' : '') . ")
