@@ -69,7 +69,7 @@ function ws_ai_permission_tool_register()
             'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page',
             'pin_message', 'unpin_message', 'react_message', 'post_message', 'edit_message', 'delete_message', 'set_channel_summary', 'set_channel_topic', 'send_voice_message'),
         'none'    => array('answer', 'fail', 'load_tools', 'read_talk', 'read_card', 'find_screen', 'look_at_screen', 'fill_screen', 'change_canvas', 'find_photos', 'read_3d_guide', 'draw_3d',
-            'read_my_plans', 'read_ai_allowance', 'draft_feedback', 'match_product_pictures', 'draw_picture', 'make_video', 'write_document'),
+            'read_my_plans', 'read_ai_allowance', 'draft_feedback', 'match_product_pictures', 'draw_picture', 'make_video', 'write_document', 'ask_person'),
     );
 }
 

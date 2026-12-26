@@ -291,6 +291,10 @@ function ws_talk_work_label($tool)
         return lang('Wrote a document');
     }
 
+    if ($tool === 'ask_person') {
+        return lang('Asked you before the job');
+    }
+
     if ($tool === 'draft_feedback') {
         return lang('Drafted feedback to Kodpen');
     }

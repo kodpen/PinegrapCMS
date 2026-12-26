@@ -636,6 +636,10 @@ function pg_assistant_talk_open($user, $request)
     $data['held'] = ws_talk_held_name($open);
     $data['assistants'] = pg_assistant_panel_lasts($viewer, $assistants);
 
+    if ($talk && ws_talk_questions_on()) {
+        $data['questions'] = pg_assistant_talk_questions($viewer, $talk);
+    }
+
     // Shown, the talk is read: the Workspace row's unread dot goes.
     if ($talk && ((int) ($request['before_id'] ?? 0) <= 0)) {
         ws_talk_side_read($viewer, $talk);
@@ -1008,6 +1012,11 @@ function pg_assistant_talk_sync($user, $request)
         'pieces'  => $pieces['offered'],
     );
 
+    // The questions that wait, null while they are those the screen holds.
+    if (ws_talk_questions_on()) {
+        $data['questions'] = pg_assistant_talk_questions($viewer, $talk, is_string($request['questions'] ?? null) ? $request['questions'] : null);
+    }
+
     // A tab entered again: its answers with something left to decide, as
     // they stand now (another tab may have decided them).
     $again = pg_assistant_talk_again($request['again'] ?? null);
@@ -1256,6 +1265,59 @@ function pg_assistant_talk_leave($user, $request)
         : array();
 
     return array('status' => 'success', 'data' => array('applied' => (int) $done['applied'], 'lines' => ws_talk_view_lines($viewer, $rows)));
+}
+
+/**
+ * The questions that wait in a talk (ws_talk_questions_view()).
+ *
+ * @param array       $viewer
+ * @param array       $talk
+ * @param string|null $known the stamp the screen holds
+ * @return array|null
+ */
+function pg_assistant_talk_questions($viewer, $talk, $known = null)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_questions.php');
+
+    return ws_talk_questions_view($viewer, $talk, $known);
+}
+
+/**
+ * assistant_talk_answers: the answers to the questions an assistant asked
+ * before a job, all in one call (ws_talk_questions_send()).
+ *
+ * @param array $user    from validate_user()
+ * @param array $request assistant, request_id, answers (list of poll_id, option_ids, other_text), skip ("Go on without answering")
+ * @return array status, message, data (lines, questions, running; a refusal: poll_id, questions)
+ */
+function pg_assistant_talk_answers($user, $request)
+{
+    $viewer = ws_viewer($user);
+    $key = pg_assistant_panel_pick(pg_assistant_panel_assistants(ws_assistants()), $request['assistant'] ?? '');
+    $talk = (($key !== '') && ws_talk_questions_on()) ? ws_talk_find($viewer, $key) : null;
+
+    if (!$talk) {
+        return array('status' => 'error', 'message' => lang('This assistant is not available.'));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_questions.php');
+
+    $done = ws_talk_questions_send($viewer, $talk, (int) ($request['request_id'] ?? 0), $request['answers'] ?? null, !empty($request['skip']));
+
+    // A refusal brings the questions as they stand, for the screen to draw.
+    if (!$done['ok']) {
+        return array('status' => 'error', 'message' => $done['error'], 'data' => array('poll_id' => $done['poll_id'], 'questions' => ws_talk_questions_view($viewer, $talk)));
+    }
+
+    $rows = $done['messages']
+        ? (array) db_items("SELECT * FROM ws_messages WHERE channel_id = '" . (int) $talk['id'] . "' AND id IN (" . implode(',', array_map('intval', $done['messages'])) . ") ORDER BY id")
+        : array();
+
+    return array('status' => 'success', 'data' => array(
+        'lines'     => ws_talk_view_lines($viewer, $rows),
+        'questions' => ws_talk_questions_view($viewer, $talk),
+        'running'   => $done['request_id'] > 0,
+    ));
 }
 
 /**
