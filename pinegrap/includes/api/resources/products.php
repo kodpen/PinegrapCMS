@@ -74,6 +74,8 @@ function api_product_present($row, $extras = array(), $with_issues = false, $met
 		'gtin'              => $row['gtin'],
 		'mpn'               => $row['mpn'],
 		'images'            => isset($extras['images'][$id]) ? $extras['images'][$id] : array(),
+		// The same pictures with what each shows and its place, from 1.
+		'image_details'     => isset($extras['image_details'][$id]) ? $extras['image_details'][$id] : array(),
 		// Addresses given for images that are not in Files yet, or failed.
 		'images_pending'    => isset($extras['images_pending'][$id]) ? $extras['images_pending'][$id] : array(),
 		// What makes this row a variant rather than a product on its own.
@@ -224,7 +226,7 @@ function api_product_compare_at_price($row) {
 // one.
 function api_product_extras($ids) {
 
-	$extras = array('images' => array(), 'attributes' => array(), 'groups' => array(), 'zones' => array(), 'bundles' => array(), 'market_prices' => array());
+	$extras = array('images' => array(), 'image_details' => array(), 'attributes' => array(), 'groups' => array(), 'zones' => array(), 'bundles' => array(), 'market_prices' => array());
 
 	$ids = array_values(array_unique(array_map('intval', $ids)));
 
@@ -249,11 +251,13 @@ function api_product_extras($ids) {
 	// Asked once for the pictures of the whole page.
 	$here = pg_product_pictures_read(array_merge(array_column($main, 'image_name'), $gallery ? array_merge(...array_values($gallery)) : array()));
 
+	$shown = array();
+
 	foreach ($main as $row) {
 
 		$url = pg_product_picture_url(pg_product_picture_shown($row['image_name'], $here), $base);
 
-		if ($url !== '') { $extras['images'][(int)$row['id']] = array($url); }
+		if ($url !== '') { $extras['images'][(int)$row['id']] = array($url); $shown[(int)$row['id']][$row['image_name']] = $url; }
 
 	}
 
@@ -268,10 +272,19 @@ function api_product_extras($ids) {
 			if (($url !== '') && !in_array($url, $extras['images'][$key], true)) {
 
 				$extras['images'][$key][] = $url;
+				$shown[$key][$name] = $url;
 
 			}
 
 		}
+
+	}
+
+	$alts = pg_product_image_alts($ids);
+
+	foreach ($shown as $key => $pictures) {
+
+		$extras['image_details'][$key] = api_product_image_details($pictures, $alts[$key] ?? array());
 
 	}
 
@@ -1458,6 +1471,23 @@ function api_products_picture_names($product_id) {
 	}
 
 	return pg_product_images_stored($product_id);
+
+}
+
+// A product's pictures with their alt texts and places, in the order of
+// images. $pictures is file name => address, $alts pg_product_image_alts() of
+// the product. Pure.
+function api_product_image_details($pictures, $alts) {
+
+	$details = array();
+
+	foreach ($pictures as $name => $url) {
+
+		$details[] = array('url' => $url, 'alt' => (string)($alts[pg_product_picture_key($name)] ?? ''), 'position' => count($details) + 1);
+
+	}
+
+	return $details;
 
 }
 
@@ -3017,6 +3047,12 @@ function api_product_schema() {
 		'gtin'              => 'string',
 		'mpn'               => 'string',
 		'images'            => 'string[]',
+		'image_details'     => array(array(
+			'url'      => 'string',
+			// '' while none was written.
+			'alt'      => 'string',
+			'position' => 'integer'
+		)),
 		'images_pending'    => array(array(
 			'url'    => 'string',
 			// waiting or failed.

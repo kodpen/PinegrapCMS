@@ -558,6 +558,24 @@ function api_schema() {
 		),
 
 		array(
+			'id'      => 'products.image_details',
+			'method'  => 'POST',
+			'also_accepts' => array('PUT'),
+			'path'    => '/products/{id}/image-details',
+			'scope'   => 'products:write',
+			'handler' => 'api_products_image_details',
+			'dry_run' => true,
+			'returns' => 'Product',
+			'summary' => 'Set the alt texts of a product\'s pictures',
+			'description' => 'Writes what a picture shows, for people who cannot see it and for search engines. Only the pictures sent change; an empty alt removes the text. Pictures are added, taken off and put in order with images of products update, where a picture that stays keeps its text. 422 names a picture the product does not have.',
+			'details' => 'The image_details of a product (url, alt, position) can be sent back as they are read; position is not written. The text belongs to the picture of this product: the same file on another product has its own. 409 already_recycled: the product is in the Recycle Bin. 503 service_unavailable: the site has not been updated to the version that keeps alt texts.',
+			'params'  => array(
+				array('name' => 'id',            'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'image_details', 'in' => 'body', 'type' => 'list', 'of' => array('url' => 'string', 'alt' => 'string', 'position' => 'integer'), 'max_items' => 100, 'required' => true, 'description' => 'url: a picture of the product, by the address images gives or its file name; alt: at most 255 characters, in one line; position is not written.')
+			)
+		),
+
+		array(
 			'id'      => 'inventory.bulk',
 			'method'  => 'POST',
 			'path'    => '/products/inventory',

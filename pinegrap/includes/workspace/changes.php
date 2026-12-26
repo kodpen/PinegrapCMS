@@ -5734,6 +5734,11 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
         ws_change_calendar_event_dates_keep((int) $change['id'], $fields, $done['dates_was']);
     }
 
+    // The alt texts of the pictures it took off a product.
+    if (($by_kind !== '') && isset($done['alts_was'])) {
+        ws_pr_alts_keep((int) $change['id'], $fields, $done['alts_was']);
+    }
+
     // What every visitor reads of it, for who may not open the record.
     $site = ws_change_site_after($type, $action, $record_id, $site);
     ws_change_site_keep((int) $change['id'], $site);
@@ -6509,6 +6514,11 @@ function ws_change_write_product($viewer, $action, $record, $values)
 
     $fields = ws_change_types()['product']['fields'];
 
+    // What an Undo gives back beside the fields (ws_agent_change_undo()): no
+    // column, so it goes to the pictures' writer alone.
+    $alts_back = array_intersect_key($values, array('__alts_back' => 0));
+    $values = array_diff_key($values, $alts_back);
+
     // A picture drawn in the person's talk is private: a public copy of it
     // is what the product carries, made with the applying person's rights;
     // when it cannot be made, nothing of the change is written.
@@ -6661,7 +6671,7 @@ function ws_change_write_product($viewer, $action, $record, $values)
     db("UPDATE products SET " . implode(', ', $set) . " WHERE id = '" . (int) $record['id'] . "' LIMIT 1");
 
     if (!empty($reach)) {
-        ws_pr_write($record, $reach);
+        $alts_was = ws_pr_write($record, $reach + $alts_back);
     }
 
     $refused = ws_pf_write($record, $values);
@@ -6721,7 +6731,8 @@ function ws_change_write_product($viewer, $action, $record, $values)
         return array('ok' => false, 'error' => $refused, 'id' => (int) $record['id']);
     }
 
-    return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'notice' => pg_stock_closed_forgotten_text());
+    return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'notice' => pg_stock_closed_forgotten_text())
+        + (empty($alts_was) ? array() : array('alts_was' => $alts_was));
 }
 
 /**
