@@ -102,6 +102,7 @@ function ws_ai_store_kinds()
             'scope'      => $scopes['return']['read'],
             'table'      => 'order_returns',
             'hangs'      => array('order' => 'order_id'),
+            'follows'    => true,
             'actions'    => array('update'),
             'names'      => array(),
             'fields'     => array(
@@ -116,7 +117,7 @@ function ws_ai_store_kinds()
             ),
             'tier3'      => array('status', 'note', 'carrier', 'tracking_number', 'amount', 'method', 'reference', 'goods'),
             'ask_always' => true,
-            'guide'      => 'One move a change, as the return\'s screen makes it: status approved (note, carrier), without_goods (note; a request, or an approved return with nothing sent yet, whose goods the shop does not want back: they arrived dead or broken, say; it is approved, the customer is told that nothing has to be sent back, and it can be refunded at once; it counts for every line), rejected (note, the customer is told why), shipped (tracking_number, carrier), received (goods, only when the person said where they go: one entry a line of the return, "order_item_id fit=units fit for sale into=location id open to sale unfit_into=location id closed to sale reason=why the others are not fit"; into is left out on a site without stock locations, unfit_into for units thrown away; a set names complete sets, or each product as "order_item_id/product_id fit=units kept=units the buyer kept", kept left out when it is none, fit left out for a product whose stock is not tracked; left out, no stock moves; also on a closed return with shipped_at and no received_at whose parcel arrived after all), not_sent (such a closed return whose customer sent nothing: it stays closed and its goods can be returned again), closed (goods that were received stay with the shop), given_back (goods received, or closed since, that went back to the customer with no refund, a repaired piece: it can be returned again), or refunded (only a received return, or an approved one whose without_goods is true: amount in minor units, method driver (the payment service) or manual (recorded, with reference)). The customer is mailed on approved, without_goods, rejected and refunded',
+            'guide'      => 'One move a change, as the return\'s screen makes it; its moves may be steps of one chain, in order, with one refund an order: status approved (note, carrier), without_goods (note; a request, or an approved return with nothing sent yet, whose goods the shop does not want back: they arrived dead or broken, say; it is approved, the customer is told that nothing has to be sent back, and it can be refunded at once; it counts for every line), rejected (note, the customer is told why), shipped (tracking_number, carrier), received (goods, only when the person said where they go: one entry a line of the return, "order_item_id fit=units fit for sale into=location id open to sale unfit_into=location id closed to sale reason=why the others are not fit"; into is left out on a site without stock locations, unfit_into for units thrown away; a set names complete sets, or each product as "order_item_id/product_id fit=units kept=units the buyer kept", kept left out when it is none, fit left out for a product whose stock is not tracked; left out, no stock moves; also on a closed return with shipped_at and no received_at whose parcel arrived after all), not_sent (such a closed return whose customer sent nothing: it stays closed and its goods can be returned again), closed (goods that were received stay with the shop), given_back (goods received, or closed since, that went back to the customer with no refund, a repaired piece: it can be returned again), or refunded (only a received return, or an approved one whose without_goods is true: amount in minor units, method driver (the payment service) or manual (recorded, with reference)). The customer is mailed on approved, without_goods, rejected and refunded',
         );
     }
 
@@ -382,6 +383,18 @@ function ws_ai_store_gift_card_refusal($action, $record, $values)
 }
 
 /**
+ * The moves a return takes now, by the words its status field takes.
+ *
+ * @param array $record an order_returns row
+ * @return string[]
+ */
+function ws_ai_store_return_moves($record)
+{
+    return array_merge(pg_return_staff_actions((string) ($record['status'] ?? ''), $record), pg_return_can_take_up($record) ? array('not_sent') : array(),
+        pg_return_can_waive_goods($record) ? array('without_goods') : array(), pg_return_can_refund($record) ? array('refunded') : array());
+}
+
+/**
  * ws_change_check() for this file's kinds: asked when the change is
  * proposed and again when it is applied.
  *
@@ -412,9 +425,7 @@ function ws_ai_store_check($viewer, $type, $action, $record, $values)
 
         $status = (string) ($record['status'] ?? '');
 
-        $moves = array_merge(pg_return_staff_actions($status, $record), pg_return_can_take_up($record) ? array('not_sent') : array(),
-            pg_return_can_waive_goods($record) ? array('without_goods') : array(), pg_return_can_refund($record) ? array('refunded') : array());
-        $refusal = ws_ai_store_return_refusal($status, (array) $values, $moves);
+        $refusal = ws_ai_store_return_refusal($status, (array) $values, ws_ai_store_return_moves($record));
 
         if (($refusal !== '') || empty($values['goods'])) {
             return $refusal;

@@ -96,8 +96,8 @@ function ws_change_order_now($asker, $order_id, $scopes)
 }
 
 /**
- * An order as ws_ai_record_present() reads it, with what can be done to it
- * now beside its fields; every other record as it was read.
+ * An order or a sales quote as ws_ai_record_present() reads it, with what can
+ * be done to it now beside its fields; every other record as it was read.
  *
  * @param array    $present
  * @param array    $asker
@@ -108,11 +108,16 @@ function ws_change_order_now($asker, $order_id, $scopes)
  */
 function ws_change_order_now_added($present, $asker, $type, $id, $scopes)
 {
-    if (((string) $type !== 'order') || isset($present['error'])) {
+    if (!in_array((string) $type, array('order', 'erp_quote'), true) || isset($present['error'])) {
         return $present;
     }
 
-    $now = ws_change_order_now($asker, (int) $id, $scopes);
+    if ((string) $type === 'erp_quote') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_records.php');
+        $now = ws_change_quote_now($asker, (int) $id, $scopes);
+    } else {
+        $now = ws_change_order_now($asker, (int) $id, $scopes);
+    }
 
     return $now ? $present + array('can_now' => $now) : $present;
 }

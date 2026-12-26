@@ -41,6 +41,7 @@ $log = array();
 $rights = array();   // kind => false: a right taken away
 $holds = array();    // the rights to modules of whoever asks and presses
 $fails = array();    // kind.action => the writer's refusal
+$kinds = array();    // kinds a scene adds, each with check(record, values) and write(record, values) where it has its own
 $die_in = '';        // kind.action whose write ends the request half way
 $affected = 0;
 $cards = null;       // what ws_changes_map() answers, a function of its ids
@@ -108,7 +109,7 @@ function h($text) { return htmlspecialchars((string) $text); }
 
 function ws_change_types()
 {
-	return array(
+	return $GLOBALS['kinds'] + array(
 		// An order that is cancelled takes no change until it is open again.
 		'order'   => array('label' => 'Order', 'tag' => 'order', 'actions' => array_merge(array('update'), ws_order_document_actions()), 'names' => array('title'), 'fields' => array(
 			'title'  => array('text', 50, 'Title', 'title'),
@@ -187,6 +188,10 @@ function ws_change_check($viewer, $type, $action, $record, $values)
 		return 'No right to ' . $type . '.';
 	}
 
+	if (isset($GLOBALS['kinds'][$type]['check'])) {
+		return $GLOBALS['kinds'][$type]['check']($record, $values);
+	}
+
 	if (ws_order_document_is($type, $action)) {
 		return ws_order_documents_check($viewer, $action, $record, $values);
 	}
@@ -212,6 +217,10 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
 
 	if (ws_order_document_is($type, $action)) {
 		return ws_order_documents_write($viewer, $action, $record + array('order_number' => $record['id']), $values);
+	}
+
+	if (isset($GLOBALS['kinds'][$type]['write'])) {
+		return $GLOBALS['kinds'][$type]['write']($record, $values, $action);
 	}
 
 	$GLOBALS['did'][] = $at . ' ' . ($record['id'] ?? 'new') . ' ' . json_encode($values) . ($set ? ' +' . implode(',', $set) : '');

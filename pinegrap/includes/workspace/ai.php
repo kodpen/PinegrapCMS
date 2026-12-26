@@ -7292,7 +7292,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
                 ws_ai_seen_add($state, '<#' . $type . ':' . (int) ($args['id'] ?? 0) . '>');
             }
 
-            if ($type === 'order') {
+            if (in_array($type, array('order', 'erp_quote'), true)) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_order.php');
                 $present = ws_change_order_now_added($present, $asker, $type, (int) ($args['id'] ?? 0), (array) (ws_ai_app()['scopes'] ?? array()));
             }
