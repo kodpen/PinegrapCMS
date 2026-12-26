@@ -12915,6 +12915,7 @@
     "This decision records a change to a record: it cannot be edited, and people with the User role cannot delete it.": "Bu karar bir kayıt değişikliğinin izidir: düzenlenemez, Kullanıcı rolündekiler silemez.",
     "This deletes the column. Its tasks stay and keep their status.": "Bu, sütunu siler. İçindeki görevler kalır, durumları değişmez.",
     "This deletes the field for good, with the value every task holds in it.": "Bu, alanı görevlerin bu alandaki değerleriyle birlikte kalıcı olarak siler.",
+    "This deletes the record for good.": "Bu işlem kaydı kalıcı olarak siler.",
     "This deletes the record for good. What it held stays on this card and in the decision.": "Bu işlem kaydı kalıcı olarak siler. İçerdiği bilgiler bu kartta ve kararda kalır.",
     "This deletes the record for good. What it held stays on this card.": "Bu işlem kaydı kalıcı olarak siler. İçerdiği bilgiler bu kartta kalır.",
     "This deletes {var:1} record{suffix:1} at once. Records with a Recycle Bin go there; the others are deleted for good. Go on?": "Bu, {var:1} kaydı birden siler. Geri dönüşüm kutusu olan kayıtlar oraya gider; diğerleri kalıcı olarak silinir. Devam edilsin mi?",

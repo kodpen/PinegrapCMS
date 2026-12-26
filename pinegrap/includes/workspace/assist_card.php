@@ -369,6 +369,8 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
                 // Answered by a choice, a typed answer or "Leave it" by the
                 // box's deciders (assist_answers.php).
                 'may_answer' => !empty($reader['answers'][(int) ($item['id'] ?? 0)]),
+                // Of a record the reader does not open, only "Leave it".
+                'closed'     => !$seen,
                 'title'      => $title,
                 'text'    => $seen ? (string) ($question['text'] ?? '') : '',
                 'choices' => $seen ? array_values((array) ($question['choices'] ?? array())) : array(),
@@ -722,7 +724,8 @@ function ws_assist_card_html($card)
 
 /**
  * The answers a decider gives a question on the card: a button for each
- * choice, "Leave it", and a typed answer. Pure but for lang().
+ * choice, "Leave it", and a typed answer; "Leave it" alone where the record
+ * is closed to them. Pure but for lang().
  *
  * @param array $question ws_assist_card_data()'s questions entry
  * @return string
@@ -737,8 +740,13 @@ function ws_assist_card_answer_html($question)
     }
 
     $label = lang('Write an answer');
+    $html .= '<button type="button" class="pg-button pg-button-ghost pg-button-sm" data-ws-assist="leave" data-item="' . $item . '">' . h(lang('Leave it')) . '</button></div>';
 
-    return $html . '<button type="button" class="pg-button pg-button-ghost pg-button-sm" data-ws-assist="leave" data-item="' . $item . '">' . h(lang('Leave it')) . '</button></div>'
+    if (!empty($question['closed'])) {
+        return $html;
+    }
+
+    return $html
         . '<div class="ws-assist-answer-row"><input type="text" class="pg-input pg-input-sm ws-assist-answer-input" maxlength="500" data-ws-assist-input="' . $item . '" placeholder="' . h($label) . '" aria-label="' . h($label) . '">'
         . '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-assist="answer-text" data-item="' . $item . '">' . h(lang('Send')) . '</button></div>';
 }

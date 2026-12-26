@@ -2916,6 +2916,14 @@ function ws_flow_publish_check($viewer, $flow, $data = array())
         return ws_flow_refusal(lang('The database has to be updated first.'), 503);
     }
 
+    // Asked as the run will ask: without the inspections of the publisher's
+    // page (ws_audit_open()).
+    if (!ws_request_carried()) {
+        return ws_request_carry(function () use ($viewer, $flow, $data) {
+            return ws_flow_publish_check($viewer, $flow, $data);
+        });
+    }
+
     // A converted scheduled action's flow is published by any staff member,
     // as they saved the action; it keeps running as its owner.
     $converted = ws_flow_converted((int) $flow['id']) && (ws_flow_access($viewer, $flow) === 'edit');

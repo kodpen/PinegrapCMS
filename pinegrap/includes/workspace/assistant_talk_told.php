@@ -690,9 +690,9 @@ function ws_talk_told_turns($asker, $channel, $before = 0)
 
     $cards = array();
 
-    foreach ($answers ? (array) db_items("SELECT id, message_id, record_type, action, record_id, fields, status FROM ws_ai_changes
+    foreach ($answers ? (array) db_items("SELECT id, message_id, requested_by, record_type, action, record_id, fields, snapshot, status FROM ws_ai_changes
         WHERE channel_id = '" . (int) $channel['id'] . "' AND message_id IN (" . implode(',', $answers) . ") ORDER BY id") : array() as $change) {
-        $cards[(int) $change['message_id']][] = ws_talk_card($change);
+        $cards[(int) $change['message_id']][] = ws_talk_card(ws_change_values_read($asker, $change) ? $change : array('fields' => '') + $change);
     }
 
     foreach ($answers ? (array) db_items("SELECT * FROM ws_ai_drafts

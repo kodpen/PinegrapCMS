@@ -457,7 +457,9 @@ function ws_flow_trial($viewer, $flow, $data)
     $fill = array('viewer' => $owner, 'row' => ws_step_action_row($record['run'], $context, ws_step_run_anchor($context))) + ws_step_trigger_context($context);
 
     // The variables are read as they are now; the trial writes none.
-    $known = array(WS_STEP_TRIGGER => ws_step_trigger_values_for($owner, $context));
+    $known = array(WS_STEP_TRIGGER => ws_request_carry(function () use ($owner, $context) {
+        return ws_step_trigger_values_for($owner, $context);
+    }));
 
     if (function_exists('ws_flow_variables_for')) {
         $known[WS_FLOW_VARIABLES_KEY] = ws_flow_variables_for((int) $flow['id'], $graph);
@@ -473,7 +475,10 @@ function ws_flow_trial($viewer, $flow, $data)
             return $tried;
         }
 
-        $read = ws_flow_trial_data($flow, $graph, $owner, $node, $values);
+        // Read as the run reads it, as the box was looked at.
+        $read = ws_request_carry(function () use ($flow, $graph, $owner, $node, $values) {
+            return ws_flow_trial_data($flow, $graph, $owner, $node, $values);
+        });
 
         return $read['ok'] ? array('data' => $read['data'] + (array) ($tried['data'] ?? array())) + $tried : array('refusal' => $read['text']) + $tried;
     });

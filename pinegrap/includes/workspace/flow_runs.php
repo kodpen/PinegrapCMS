@@ -2131,12 +2131,14 @@ function ws_flow_run_result_of($run, $steps, $graph)
 
 /**
  * The results of a page of runs (ws_flow_run_result_of()) in one look at
- * their boxes: only the boxes that keep a sentence are read.
+ * their boxes: only the boxes that keep a sentence are read, and the titles
+ * an assistant box kept as the reader reads them (ws_assist_runs_as_read()).
  *
+ * @param array   $viewer
  * @param array[] $runs ws_flow_runs rows with access
  * @return array run id => text
  */
-function ws_flow_runs_results($runs)
+function ws_flow_runs_results($viewer, $runs)
 {
     $by_id = array();
     $steps = array();
@@ -2159,7 +2161,13 @@ function ws_flow_runs_results($runs)
     }
 
     foreach ($steps as $run_id => $list) {
-        $out[$run_id] = ws_flow_run_result_of($by_id[$run_id], $list, ws_flow_run_graph($by_id[$run_id]));
+        $steps[$run_id] = array('steps' => $list, 'graph' => ws_flow_run_graph($by_id[$run_id]));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
+
+    foreach ($steps ? ws_assist_runs_as_read($viewer, $steps) : array() as $run_id => $list) {
+        $out[$run_id] = ws_flow_run_result_of($by_id[$run_id], $list, $steps[$run_id]['graph']);
     }
 
     return $out;
@@ -2205,7 +2213,7 @@ function ws_flow_last_runs($viewer, $flows)
         }
     }
 
-    $results = ws_flow_runs_results($runs);
+    $results = ws_flow_runs_results($viewer, $runs);
 
     foreach ($runs as $id => $run) {
         $run['result'] = $results[$id];

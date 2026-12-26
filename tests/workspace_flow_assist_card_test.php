@@ -199,7 +199,7 @@ function test_workspace_flow_assist_card_waiting()
 	pg_assert_same(array('diff', 'apply', 'dismiss'), $card['rows'][0]['buttons']);
 	pg_assert_same(array('diff', 'dismiss'), $card['rows'][2]['buttons'], 'only what the reader may do');
 	pg_assert_same('Page · Shorter meta description', $card['rows'][0]['line']);
-	pg_assert_same(array(array('item_id' => 4, 'may_answer' => false, 'title' => 'Page 4', 'text' => 'Take it out of search?', 'choices' => array('Take out', 'Add a note'))), $card['questions']);
+	pg_assert_same(array(array('item_id' => 4, 'may_answer' => false, 'closed' => false, 'title' => 'Page 4', 'text' => 'Take it out of search?', 'choices' => array('Take out', 'Add a note'))), $card['questions']);
 	pg_assert_same(2, $card['foot']['approve']);
 	pg_assert_same(3, $card['foot']['dismiss']);
 	pg_assert_same('1 of them wait for another person.', $card['foot']['others']);
