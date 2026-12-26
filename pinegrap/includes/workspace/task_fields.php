@@ -700,7 +700,7 @@ function ws_task_field_error_text($error, $name = '')
  */
 function ws_task_fields($channel_id, $forget = false)
 {
-    static $cache = array();
+    $cache = &ws_task_fields_cache();
     $channel_id = (int) $channel_id;
 
     if ($forget) {
@@ -712,16 +712,46 @@ function ws_task_fields($channel_id, $forget = false)
     }
 
     if (!isset($cache[$channel_id])) {
-        $cache[$channel_id] = array();
-
-        foreach ((array) db_items("SELECT * FROM ws_channel_task_fields WHERE channel_id = '" . $channel_id . "' ORDER BY position, id") as $row) {
-            $options = json_decode((string) $row['options'], true);
-            $row['options'] = is_array($options) ? $options : array();
-            $cache[$channel_id][] = $row;
-        }
+        ws_task_fields_read(array($channel_id));
     }
 
     return $cache[$channel_id];
+}
+
+/**
+ * The request's kept fields, channel id => rows.
+ *
+ * @return array by reference
+ */
+function &ws_task_fields_cache()
+{
+    static $cache = array();
+
+    return $cache;
+}
+
+/**
+ * Reads the fields of several channels in one query and keeps them for the
+ * request; the ones kept already are not read again.
+ *
+ * @param int[] $channel_ids
+ */
+function ws_task_fields_read($channel_ids)
+{
+    $cache = &ws_task_fields_cache();
+    $wanted = array_diff(array_map('intval', (array) $channel_ids), array_keys($cache));
+
+    if (empty($wanted) || !ws_task_fields_ready()) {
+        return;
+    }
+
+    $cache += array_fill_keys($wanted, array());
+
+    foreach ((array) db_items("SELECT * FROM ws_channel_task_fields WHERE channel_id IN (" . implode(',', $wanted) . ") ORDER BY position, id") as $row) {
+        $options = json_decode((string) $row['options'], true);
+        $row['options'] = is_array($options) ? $options : array();
+        $cache[(int) $row['channel_id']][] = $row;
+    }
 }
 
 /**
