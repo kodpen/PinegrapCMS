@@ -24,4 +24,7 @@ module: privacy_order_texts, privacy_vat_ids
 ## What about the watcher of an order line?
 - `order_items.add_watcher` (a user name or address from a link) is emptied where it is one of the person's, on anybody's line. No index serves it: the table is walked by id.
 
+## In which order do the VAT ids go?
+- `invoice_vat_notes` before `order_vat_ids` and `subscription_vat_checks`, which carry `'last' => 1`: the notes are searched by the numbers those two hold (docs/memory/core/privacy-erasure-can-be-finished.md).
+
 Related: docs/memory/core/personal-data-erasure.md, docs/memory/core/erasure-sent-copies.md, docs/memory/commerce/eu-vat-checkout.md

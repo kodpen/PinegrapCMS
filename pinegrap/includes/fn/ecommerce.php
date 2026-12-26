@@ -2286,7 +2286,13 @@ function pg_order_list_status_html($order, $paid_known)
     // unsure mark a create with no answer leaves there is no invoice: the
     // order is marked to be checked at Paraşüt instead.
     $parasut_invoice_id = trim((string) ($order['parasut_invoice_id'] ?? ''));
-    $parasut_unsure = parasut_order_invoice_unsure($parasut_invoice_id);
+    $parasut_unsure = false;
+
+    if ($parasut_invoice_id !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+        $parasut_unsure = parasut_order_invoice_unsure($parasut_invoice_id);
+    }
+
     $parasut_invoiced = ($parasut_invoice_id !== '') && !$parasut_unsure;
 
     if (((int) ($order['parasut_exported'] ?? 0) != 0) || $parasut_invoiced) {
@@ -6397,8 +6403,12 @@ function pg_order_charges_taxed()
  */
 function pg_order_charges_settle_rates()
 {
-    $invoiced = (defined('ERP_ENABLED') && ERP_ENABLED)
-        || (function_exists('parasut_order_buttons_on') && parasut_order_buttons_on());
+    $invoiced = defined('ERP_ENABLED') && ERP_ENABLED;
+
+    if (!$invoiced) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+        $invoiced = parasut_order_buttons_on();
+    }
 
     return $invoiced
         && defined('ECOMMERCE_TAX') && (ECOMMERCE_TAX == true)

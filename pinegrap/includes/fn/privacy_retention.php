@@ -1134,18 +1134,21 @@ function pg_privacy_rules_night($now)
 /**
  * Empty counts of a run. Pure.
  *
- * @return array  checked, changed, skipped, deleted, anonymised
+ * @return array  checked, changed, skipped, deleted, anonymised, failed
+ *                (entry => the rows of the rule whose section did not run
+ *                to its end)
  */
 function pg_privacy_rule_counts()
 {
-    return array('checked' => 0, 'changed' => 0, 'skipped' => array(), 'deleted' => array(), 'anonymised' => array());
+    return array('checked' => 0, 'changed' => 0, 'skipped' => array(), 'deleted' => array(), 'anonymised' => array(), 'failed' => array());
 }
 
 /**
  * Counts with one row's outcome added. Pure.
  *
  * @param array $counts
- * @param array $one  skip (reason or ''), tables (pg_privacy_erase_run())
+ * @param array $one  skip (reason or ''), tables (pg_privacy_erase_run()),
+ *                    failed (entries)
  * @return array
  */
 function pg_privacy_rule_counts_add(array $counts, array $one)
@@ -1165,12 +1168,16 @@ function pg_privacy_rule_counts_add(array $counts, array $one)
         $counts[$side][$entry] = (isset($counts[$side][$entry]) ? $counts[$side][$entry] : 0) + (int) $done['rows'];
     }
 
+    foreach ((array) ($one['failed'] ?? array()) as $entry) {
+        $counts['failed'][$entry] = (isset($counts['failed'][$entry]) ? $counts['failed'][$entry] : 0) + 1;
+    }
+
     return $counts;
 }
 
 /**
  * The after side of a run's audit line: the rule, its period and the
- * counts; no person. Pure.
+ * counts; no person. With sections that failed also which. Pure.
  *
  * @param string $key
  * @param array  $rule
@@ -1190,7 +1197,7 @@ function pg_privacy_rule_audit_entry($key, array $rule, array $counts)
         'skipped'    => $counts['skipped'],
         'deleted'    => $counts['deleted'],
         'anonymised' => $counts['anonymised'],
-    );
+    ) + (!empty($counts['failed']) ? array('failed' => $counts['failed']) : array());
 }
 
 /**
@@ -1458,12 +1465,18 @@ function _pg_privacy_rule_scope(array $lists)
  * @param int    $cutoff
  * @param int    $now
  * @param bool   $apply
+ * @param stdClass|null $work  pg_privacy_erase_work(): what failed, and the
+ *                             rows of this row's sections an earlier pass
+ *                             has counted
  * @return array  skip (reason or ''), tables (pg_privacy_erase_run()), and
  *                wtables (pg_privacy_wtable_form_tables()) of a rule that
  *                deletes form submissions
  */
-function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply)
+function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply, $work = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+
+    $work = ($work !== null) ? $work : pg_privacy_erase_work();
     $id = (int) $id;
     $input = array();
     $lists = array();
@@ -1473,13 +1486,13 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply)
     if ($key === 'chats') {
         $files = pg_schema_has('chat_messages', 'attachment_file_id') ? db_values("SELECT attachment_file_id FROM chat_messages WHERE (attachment_file_id > 0) AND (conversation_id = '" . $id . "')") : array();
 
-        return array('skip' => '', 'tables' => pg_privacy_erase_run(_pg_privacy_rule_scope(array('conversation_ids' => array($id), 'file_ids' => _pg_privacy_export_ids($files))), $apply, pg_privacy_rule_entries($key)));
+        return array('skip' => '', 'tables' => pg_privacy_erase_run(_pg_privacy_rule_scope(array('conversation_ids' => array($id), 'file_ids' => _pg_privacy_export_ids($files))) + array('work' => $work), $apply, pg_privacy_rule_entries($key)));
     }
 
     // A closed request is the record of an answer, not a person's: nothing
     // holds it back, and only the request itself is anonymised.
     if ($key === 'requests') {
-        return array('skip' => '', 'tables' => pg_privacy_erase_run(_pg_privacy_rule_scope(array('request_ids' => array($id))), $apply, pg_privacy_rule_entries($key)));
+        return array('skip' => '', 'tables' => pg_privacy_erase_run(_pg_privacy_rule_scope(array('request_ids' => array($id))) + array('work' => $work), $apply, pg_privacy_rule_entries($key)));
     }
 
     // A volunteer who left long ago goes with their own rows only; the
@@ -1487,13 +1500,13 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply)
     if ($key === 'volunteers') {
         $files = pg_schema_has('volunteer_documents', 'file_id') ? db_values("SELECT file_id FROM volunteer_documents WHERE (file_id > 0) AND (volunteer_id = '" . $id . "')") : array();
 
-        return array('skip' => '', 'tables' => pg_privacy_erase_run(_pg_privacy_rule_scope(array('volunteer_ids' => array($id), 'file_ids' => _pg_privacy_export_ids($files))), $apply, pg_privacy_rule_entries($key)));
+        return array('skip' => '', 'tables' => pg_privacy_erase_run(_pg_privacy_rule_scope(array('volunteer_ids' => array($id), 'file_ids' => _pg_privacy_export_ids($files))) + array('work' => $work), $apply, pg_privacy_rule_entries($key)));
     }
 
     // A TikTok Shop order is held back and anonymised as an Amazon one: the
     // same entries, only its own return or refund holds it.
     if ($key === 'tiktok_shop_orders') {
-        return pg_privacy_rule_one('amazon_orders', $id, $cutoff, $now, $apply);
+        return pg_privacy_rule_one('amazon_orders', $id, $cutoff, $now, $apply, $work);
     }
 
     // An Amazon order owes the shop nothing once delivered (Amazon took the
@@ -1522,7 +1535,7 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply)
             return array('skip' => $skip, 'tables' => array());
         }
 
-        return array('skip' => '', 'tables' => pg_privacy_erase_run(_pg_privacy_rule_scope(array('order_ids' => array($id), 'return_ids' => $returns)), $apply, pg_privacy_rule_entries($key)));
+        return array('skip' => '', 'tables' => pg_privacy_erase_run(_pg_privacy_rule_scope(array('order_ids' => array($id), 'return_ids' => $returns)) + array('work' => $work), $apply, pg_privacy_rule_entries($key)));
     }
 
     if ($key === 'contacts') {
@@ -1585,10 +1598,11 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply)
     }
 
     $scope = ($key === 'contacts') ? $person : _pg_privacy_rule_scope($lists);
+    $scope['work'] = $work;
     $tables = pg_privacy_erase_run($scope, $apply, pg_privacy_rule_entries($key));
 
     // Nobody was asked whose the records of a shared address or number are.
-    if ($apply && ($key === 'contacts')) {
+    if ($apply && ($key === 'contacts') && $work->whole) {
         pg_contact_left_behind($found['contacts']);
     }
 
@@ -1637,6 +1651,29 @@ function pg_privacy_rule_wtables_line(array $deleted)
 }
 
 /**
+ * The Site Log line of a rule whose sections did not all run to their end:
+ * the sections by name and how many records of the rule wait for the next
+ * pass, nobody named. Pure but for lang().
+ *
+ * @param string $key     the rule
+ * @param array  $failed  entry => rows
+ * @param int    $rows    the records left
+ * @return string
+ */
+function pg_privacy_rule_failed_line($key, array $failed, $rows)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+
+    $labels = pg_privacy_erase_labels();
+
+    return lang(array('string' => 'general job left {var:1} records past their period unfinished (retention rule: {var:2}); the next pass goes on with them. Sections that could not be erased: {var:3}', 'vars' => array(
+        pg_format_number((int) $rows, 0),
+        (string) ($labels[pg_privacy_rules_catalogue()[$key]['table'] ?? ''] ?? $key),
+        pg_privacy_erase_section_names(array_keys($failed)),
+    )));
+}
+
+/**
  * A rule's dry run: how many rows it looks at, and for the first of them
  * what it would do and who it would skip, with a few ids to look at.
  * Nothing is written.
@@ -1644,12 +1681,15 @@ function pg_privacy_rule_wtables_line(array $deleted)
  * @param string   $key
  * @param array    $rule  null for the stored rule
  * @param int|null $now
- * @return array  total, counts (pg_privacy_rule_counts()), sample (ids);
+ * @return array  total, counts (pg_privacy_rule_counts()), sample (ids),
+ *                cannot (the entries that cannot run now);
  *                the marketplace order rules also bases
  *                (pg_privacy_rule_amazon_bases())
  */
 function pg_privacy_rule_dry_run($key, $rule = null, $now = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+
     $now = ($now === null) ? time() : (int) $now;
     $limits = pg_privacy_rules_interval_limits();
     $rule = is_array($rule) ? $rule : (pg_privacy_rules()[$key] ?? array('period' => null));
@@ -1672,8 +1712,10 @@ function pg_privacy_rule_dry_run($key, $rule = null, $now = null)
         $result['bases'] = pg_privacy_rule_amazon_bases($rule, $now, 'tiktok_shop');
     }
 
+    $work = pg_privacy_erase_work();
+
     foreach (db_values("SELECT id FROM `" . $table . "` WHERE " . $where . " ORDER BY id LIMIT " . (int) $limits['check']) as $id) {
-        $one = pg_privacy_rule_one($key, $id, $cutoff, $now, false);
+        $one = pg_privacy_rule_one($key, $id, $cutoff, $now, false, $work);
         $result['counts'] = pg_privacy_rule_counts_add($result['counts'], $one);
 
         if (($one['skip'] === '') && $one['tables'] && (count($result['sample']) < $limits['sample'])) {
@@ -1681,14 +1723,20 @@ function pg_privacy_rule_dry_run($key, $rule = null, $now = null)
         }
     }
 
+    // The sections that cannot run now: each would leave the records it
+    // stands in to the next pass.
+    $result['cannot'] = $work->cannot;
+
     return $result;
 }
 
 /**
  * The rules pass's state (config_text privacy_rules_state): per rule the last
- * pass, and of a pass under way its start, the last id done and its counts.
+ * pass, and of a pass under way its start, the last id done and its counts;
+ * left: the rows whose sections did not all succeed, with what is counted.
  *
- * @return array  key => last_run_at, started_at, cursor, counts
+ * @return array  key => last_run_at, started_at, cursor, counts, left (id =>
+ *                entry => rows)
  */
 function pg_privacy_rules_state()
 {
@@ -1702,6 +1750,7 @@ function pg_privacy_rules_state()
             'started_at'  => (int) ($row['started_at'] ?? 0),
             'cursor'      => (int) ($row['cursor'] ?? 0),
             'counts'      => (isset($row['counts']) && is_array($row['counts'])) ? array_merge(pg_privacy_rule_counts(), $row['counts']) : pg_privacy_rule_counts(),
+            'left'        => (isset($row['left']) && is_array($row['left'])) ? $row['left'] : array(),
         );
     }
 
@@ -1738,7 +1787,9 @@ function pg_privacy_rules_due($now = null)
  * The nightly rules pass: each rule due goes through its rows in slices,
  * from the last id done, within the time budget; a pass that reaches its
  * end writes its audit line (pg_privacy_rule_audit_entry()) and the time.
- * The Data table rows this call deleted get one Site Log line.
+ * The Data table rows this call deleted get one Site Log line, and so does a
+ * rule whose sections did not all succeed; its rows stay candidates, as the
+ * section that finds them runs last, and the next pass goes on with them.
  * A rule switched off or waiting for a new yes drops a pass under way.
  *
  * @param int      $seconds
@@ -1747,6 +1798,8 @@ function pg_privacy_rules_due($now = null)
  */
 function pg_privacy_rules_run($seconds = 5, $now = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+
     $now = ($now === null) ? time() : (int) $now;
     $deadline = microtime(true) + max(1, (int) $seconds);
     $limits = pg_privacy_rules_interval_limits();
@@ -1775,12 +1828,13 @@ function pg_privacy_rules_run($seconds = 5, $now = null)
         }
 
         if (!$st['started_at']) {
-            $st = array('last_run_at' => $st['last_run_at'], 'started_at' => $now, 'cursor' => 0, 'counts' => pg_privacy_rule_counts());
+            $st = array('last_run_at' => $st['last_run_at'], 'started_at' => $now, 'cursor' => 0, 'counts' => pg_privacy_rule_counts(), 'left' => $st['left']);
         }
 
         $where = _pg_privacy_rule_where($key, $rule, $now);
         $cutoff = pg_privacy_rule_cutoff($key, $rule['period'], $now);
         $done[$key] = pg_privacy_rule_counts();
+        $unfinished = 0;
         $through = ($where === '');
 
         while (!$through && (microtime(true) < $deadline)) {
@@ -1793,7 +1847,20 @@ function pg_privacy_rules_run($seconds = 5, $now = null)
                     break;
                 }
 
-                $one = pg_privacy_rule_one($key, $id, $cutoff, $now, true);
+                $work = pg_privacy_erase_work(array('done' => (array) ($st['left'][(int) $id] ?? array())));
+                $one = pg_privacy_rule_one($key, $id, $cutoff, $now, true, $work) + array('failed' => $work->failed);
+
+                // Held back since: what is counted stays known.
+                if ($one['skip'] === '') {
+                    unset($st['left'][(int) $id]);
+                }
+
+                // The first hundred are kept: beyond them a row counts again.
+                if ($work->failed && (count($st['left']) < 100)) {
+                    $st['left'][(int) $id] = $work->done;
+                }
+
+                $unfinished += $work->failed ? 1 : 0;
                 $st['counts'] = pg_privacy_rule_counts_add($st['counts'], $one);
                 $done[$key] = pg_privacy_rule_counts_add($done[$key], $one);
                 $wtables = pg_privacy_rule_wtables_add($wtables, isset($one['wtables']) ? $one['wtables'] : array());
@@ -1803,7 +1870,11 @@ function pg_privacy_rules_run($seconds = 5, $now = null)
 
         if ($through) {
             pg_audit('run', 'privacy_rule', 0, array(), pg_privacy_rule_audit_entry($key, $rule, $st['counts']), $key);
-            $st = array('last_run_at' => $now, 'started_at' => 0, 'cursor' => 0, 'counts' => pg_privacy_rule_counts());
+            $st = array('last_run_at' => $now, 'started_at' => 0, 'cursor' => 0, 'counts' => pg_privacy_rule_counts(), 'left' => $st['left']);
+        }
+
+        if ($unfinished) {
+            log_activity(pg_privacy_rule_failed_line($key, $done[$key]['failed'], $unfinished), 'UNKNOWN');
         }
 
         $state[$key] = $st;

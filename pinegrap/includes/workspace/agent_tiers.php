@@ -699,6 +699,9 @@ function ws_agent_change_undo($viewer, $change_id)
         }
     }
 
+    ws_change_open_load();
+    $site = ws_change_site_before($type, $reverse['action'], (int) $change['record_id']);
+
     if ($type === 'own_plan') {
         $done = ws_ai_pk_own_plan_back($viewer, $reverse['action'], $laid['record'], $values);
     } elseif (isset($reverse['task']) && ($reverse['action'] === 'update')) {
@@ -739,7 +742,11 @@ function ws_agent_change_undo($viewer, $change_id)
             : lang(array('string' => 'Undone: {var:1} is back as it was before {var:2} changed it.', 'vars' => array($tag, $proposer)));
     }
 
-    $body = implode("\n", array_merge(array($body), $named ? ws_change_notice_lines($done) : array()));
+    // What every visitor reads of it, for who may not open the record.
+    $site = $named ? array() : ws_change_site_after($type, $reverse['action'], (int) $change['record_id'], $site);
+    $shown = $site ? array(implode(' · ', ws_change_site_lines($types[$type], $type, $site))) : array();
+
+    $body = implode("\n", array_merge(array($body), $named ? ws_change_notice_lines($done) : $shown));
 
     // The undo took a product off sale: where it goes on being sold.
     $off_sale = $named ? ws_off_sale_said(ws_off_sale_facts_after($type, $reverse['action'], $laid['record'], $values, $done)) : '';

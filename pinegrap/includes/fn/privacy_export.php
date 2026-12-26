@@ -394,6 +394,7 @@ function pg_privacy_export_document(array $person, array $collected, array $meta
     }
 
     $time = isset($meta['time']) ? (int) $meta['time'] : time();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_notes.php');
     $own_notes = pg_privacy_own_notes_line(isset($sections['workspace']['rows']) ? $sections['workspace']['rows'] : array());
 
     return array(
@@ -916,6 +917,8 @@ function _pg_privacy_export_order_items_sql($where, $access)
  */
 function pg_privacy_export_collect(array $found)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+
     $person = $found['person'];
     $users = array_values($found['users']);
     $contacts = array_values($found['contacts']);
@@ -1720,6 +1723,7 @@ function pg_privacy_export_collect(array $found)
     }
 
     // The notes that go with the person's account.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_notes.php');
     $workspace[] = pg_privacy_own_notes_export($user_ids, $limit);
 
     $sections['workspace'] = pg_privacy_export_join($workspace);
@@ -1728,7 +1732,7 @@ function pg_privacy_export_collect(array $found)
     // An unproven row (its address never confirmed) is not read: it may
     // have been sent by someone else in the person's name.
     if (pg_schema_has('privacy_requests', 'received_at')) {
-        $request_sql = pg_privacy_export_requests_sql($user_ids, $contact_ids, $emails, $meant);
+        $request_sql = pg_privacy_export_requests_sql($user_ids, $contact_ids, $emails, $meant, pg_privacy_erase_held_requests());
         $sections['privacy_requests'] = _pg_privacy_export_select($request_sql, ($request_sql !== '') ? array(1) : array());
     }
 
@@ -1970,9 +1974,10 @@ function pg_privacy_export_named_rows(array $cells)
  * @param int[]    $contact_ids
  * @param string[] $emails
  * @param array|null $meant  who is meant when the address is shared
+ * @param int[]    $held  requests left out: kept for their answer alone
  * @return string  a SELECT without LIMIT, '' when the person has nothing to find them by
  */
-function pg_privacy_export_requests_sql(array $user_ids, array $contact_ids, array $emails, $meant = null)
+function pg_privacy_export_requests_sql(array $user_ids, array $contact_ids, array $emails, $meant = null, array $held = array())
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
 
@@ -1988,7 +1993,7 @@ function pg_privacy_export_requests_sql(array $user_ids, array $contact_ids, arr
     }
 
     return "SELECT id, kind, source, status, result, name, email, contact_id, user_id, message, answer, received_at, due_at, closed_at"
-        . " FROM privacy_requests WHERE (status <> 'unproven') AND (received_at > 0) AND " . $where . " ORDER BY received_at, id";
+        . " FROM privacy_requests WHERE (status <> 'unproven') AND (received_at > 0) AND " . $where . ($held ? " AND NOT " . _pg_privacy_export_in('id', $held) : '') . " ORDER BY received_at, id";
 }
 
 /**

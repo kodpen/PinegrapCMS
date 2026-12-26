@@ -7,6 +7,7 @@ module: privacy, privacy_export, privacy_names_left, collection_rows
 ## What does an erasure do with a row another record lists too?
 - It takes the row off the erased person's list and leaves the row, with its answers and files, where the other record keeps it, also when the row itself is under the erased person's account or contact (#21176).
 - The rows such a row lists itself stay with it.
+- The link is cut before the lists of the person's records go (`shared_rows` has no `last` mark, `form_data` has 1), so an erasure or a rule finished later leaves the same rows.
 - If every record that lists the row goes in the same run, the row goes too.
 - An ordinary record's rows are erased with it. A read that fails ends the search for rows: the submissions themselves go.
 - Where the row's own record carries the person's account or contact, that link is cut (entry `shared_rows` of `pg_privacy_erase_tables()`, `_pg_privacy_erase_apply_shared_rows()`): account, contact and last editor, each only where it is theirs; the visit (IP address, tracking codes, referrer) when they sent it. Another sender stays the sender. The report counts these rows as "Rows another record keeps".

@@ -1336,3 +1336,29 @@ function ws_change_reader_record($viewer, $type, $id)
 
     return is_array($record) ? $record : null;
 }
+
+/**
+ * The cards of ws_changes_map(), with what every visitor reads on the site
+ * told to a reader who may not open the record (ws_change_site_cards()). The
+ * rule is loaded only where a card keeps something from its reader.
+ *
+ * @param array[] $rows ws_ai_changes
+ * @param array   $out  the cards by message or request
+ * @return array
+ */
+function ws_change_cards_told($rows, $out)
+{
+    if (!array_intersect(array_column($rows, 'record_type'), array('product', 'calendar_event'))) {
+        return $out;
+    }
+
+    foreach ($out as $cards) {
+        if (in_array(true, array_column($cards, 'hidden'), true)) {
+            ws_change_open_load();
+
+            return ws_change_site_cards($rows, $out);
+        }
+    }
+
+    return $out;
+}

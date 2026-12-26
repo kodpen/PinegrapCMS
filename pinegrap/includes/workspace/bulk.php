@@ -1243,6 +1243,9 @@ function ws_bulk_start($viewer, $change)
     $state['started_by'] = (int) $viewer['id'];
     // The products it takes off sale, for the sentence at its end.
     $state['on_sale'] = ws_off_sale_bulk_before($spec, $viewer, $match['ids']);
+    // What every visitor reads of them, for who may not open the records.
+    ws_change_open_load();
+    $state += array_filter(array('site_before' => ws_change_site_bulk_before($spec, $match['ids'])));
 
     db("UPDATE ws_ai_changes SET snapshot = '" . e(json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "',
             decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'
@@ -1701,6 +1704,16 @@ function ws_bulk_finish($viewer, $change, $spec, $state)
 
     if (!empty($state['said']) && $named) {
         $body .= "\n" . implode("\n", $state['said']);
+    }
+
+    // What every visitor reads of them, said and kept for its card.
+    $site = ws_change_site_bulk_after($spec, ws_bulk_record_ids($spec, $state), (array) ($state['site_before'] ?? array()));
+    unset($state['site_before']);
+
+    if ($site) {
+        $state = array('site' => $site) + $state;
+        ws_bulk_save_state((int) $change['id'], $state);
+        $body .= $named ? '' : "\n" . ws_change_site_bulk_said(ws_change_types()[$spec['type']], $spec['type'], $site, (int) $state['total']);
     }
 
     // Kept as well for its card, which says it once it is applied.

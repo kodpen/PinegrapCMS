@@ -10,10 +10,9 @@
 
 // A module of functions.php: Parasut accounting integration.
 //
-// Loaded by functions.php through require_once, never on its own. The
-// functions were moved here from functions.php as they were; PG_FUNCTIONS_DIR
-// is the software directory (what dirname(__FILE__) was in functions.php),
-// see the note at the top of functions.php.
+// Loaded by the files that name its functions, through require_once before
+// they do, and not by functions.php: most requests never ask for Paraşüt.
+// PG_FUNCTIONS_DIR is the software directory.
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }

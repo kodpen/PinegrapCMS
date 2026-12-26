@@ -99,9 +99,18 @@ function pg_privacy_own_notes_erase(array $user_ids, $apply)
     $notes = (array) db_items("SELECT * FROM ws_notes WHERE " . $where . " ORDER BY id");
 
     foreach ($notes as $note) {
-        $folder_ids = _pg_privacy_own_note_folders(isset($note['folder_id']) ? (int) $note['folder_id'] : 0);
+        // What is found through the note goes before its row, so an erasure
+        // that ends in between finds the rest again. An emptied text names
+        // none of the note's files.
+        db("UPDATE ws_notes SET body = '' WHERE id = '" . (int) $note['id'] . "'");
 
-        ws_note_delete_rows($note, 0);
+        if (ws_note_versions_ready()) {
+            db("DELETE FROM ws_note_versions WHERE note_id = '" . (int) $note['id'] . "'");
+        }
+
+        if (function_exists('ws_blocks_index')) {
+            ws_blocks_index('note', (int) $note['id'], '');
+        }
 
         // The question asked of an assistant in the note is a copy of its text.
         if (pg_schema_has('ws_ai_requests', 'note_reply')) {
@@ -110,7 +119,8 @@ function pg_privacy_own_notes_erase(array $user_ids, $apply)
                 WHERE note_id = '" . (int) $note['id'] . "'");
         }
 
-        _pg_privacy_own_note_files_delete($folder_ids);
+        _pg_privacy_own_note_files_delete(_pg_privacy_own_note_folders(isset($note['folder_id']) ? (int) $note['folder_id'] : 0));
+        ws_note_delete_rows($note, 0);
     }
 
     _pg_privacy_own_notes_leftovers($user_ids);
@@ -150,7 +160,7 @@ function _pg_privacy_own_note_folders($folder_id)
 }
 
 /**
- * Deletes the files of a deleted note's folders that nothing else uses, then
+ * Deletes the files of a note's folders that nothing else uses, then
  * the folders left empty. A file in use stays where it is, open to an
  * administrator alone.
  *

@@ -22,6 +22,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // The list table driver is not loaded with every screen.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 
+// What is left of an erasure stands on the row of its request.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+
 $requests_labels = pg_privacy_request_labels();
 $requests_operator = array('role' => (int) $user['role'], 'id' => (int) $user['id']);
 $requests_now = time();
@@ -85,11 +88,14 @@ if ($requests_ready && ($_SERVER['REQUEST_METHOD'] === 'POST')) {
                 'open'       => lang('This request is already closed.'),
                 'empty'      => lang('Write the answer.'),
                 'unverified' => lang('Check who asks first.'),
-                'mail'       => lang('The e-mail could not be sent. Nothing was erased; try again.'),
+                'mail'       => lang('The e-mail could not be sent; try again.'),
                 'refused'    => lang('Your role may not see this person\'s data: someone with a higher role answers this request.'),
                 'request'    => lang('This person has another open privacy request. Answer or refuse it first, then erase.'),
                 'link'       => lang('The person has not downloaded the copy of their data sent to them yet. Erasing waits until it is downloaded, the link ends or the link is withdrawn.'),
                 'file'       => lang('The export file could not be written. Nothing was sent; try again.'),
+                'busy'       => lang('Another erasure is running now. Try again in a minute.'),
+                'unfinished' => lang('The erasure is not finished: the Answer tab says what is left.'),
+                'answer'     => lang('The person\'s data was erased, but the answer could not be sent. Send it again from the Answer tab.'),
                 'choose'     => pg_privacy_people_none_text(),
                 'gifts'      => lang('The orders sent to this person have changed. Nothing was erased; look at the list and tick again.'),
             );
@@ -101,6 +107,22 @@ if ($requests_ready && ($_SERVER['REQUEST_METHOD'] === 'POST')) {
             if ($requests_sent === 'ok') {
                 unset($_SESSION['pg_privacy_request_people']);
                 $liveform->add_notice(($requests_request['kind'] === 'erasure') ? lang('The answer was sent and the person\'s data erased.') : lang('The answer was sent.'));
+            } else {
+                $liveform->add_error($requests_errors[$requests_sent] ?? lang('The request could not be saved.'));
+            }
+        } elseif ($requests_action === 'finish_unsent') {
+            $requests_sent = pg_privacy_request_send($requests_request, '', $requests_operator, false, pg_privacy_people_input($_POST), true);
+            $requests_errors = array(
+                'open'       => lang('This request is already closed.'),
+                'busy'       => lang('Another erasure is running now. Try again in a minute.'),
+                'refused'    => lang('Your role may not see this person\'s data: someone with a higher role answers this request.'),
+                'request'    => lang('This person has another open privacy request. Answer or refuse it first, then erase.'),
+                'unfinished' => lang('The erasure is not finished: the Answer tab says what is left.'),
+            );
+
+            if ($requests_sent === 'ok') {
+                unset($_SESSION['pg_privacy_request_people']);
+                $liveform->add_notice(lang('The request was closed without an answer; the address is no longer kept.'));
             } else {
                 $liveform->add_error($requests_errors[$requests_sent] ?? lang('The request could not be saved.'));
             }
@@ -133,7 +155,9 @@ if ($requests_ready && ($_SERVER['REQUEST_METHOD'] === 'POST')) {
             $requests_errors = array(
                 'open'  => lang('This request is already closed.'),
                 'empty' => lang('Write why the request is refused.'),
-                'mail'  => lang('The e-mail could not be sent. Nothing was erased; try again.'),
+                'begun' => lang('The erasure of this person has begun: finish it on the Answer tab.'),
+                'busy'  => lang('Another erasure is running now. Try again in a minute.'),
+                'mail'  => lang('The e-mail could not be sent; try again.'),
             );
 
             if ($requests_sent !== 'ok') {
@@ -157,9 +181,10 @@ $requests_counts = pg_privacy_requests_counts($requests_now);
 
 // The list.
 $requests_rows = array();
+$requests_works = pg_privacy_erase_left_works();
 
 foreach (pg_privacy_requests_list($requests_filter) as $requests_row) {
-    $requests_rows[] = array('id' => (int) $requests_row['id'], 'cells' => pg_privacy_request_list_cells($requests_row, $requests_labels, $requests_now));
+    $requests_rows[] = array('id' => (int) $requests_row['id'], 'cells' => pg_privacy_request_list_cells($requests_row, $requests_labels, $requests_now, $requests_works));
 }
 
 $requests_list = pg_list_table_printed(array(

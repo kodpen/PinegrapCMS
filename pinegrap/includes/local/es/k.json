@@ -194,6 +194,7 @@
     "Kept in the notes when the status becomes Cancelled.": "Se guarda en las notas cuando el estado pasa a Cancelado.",
     "Kept in {var:1}; movements at their booked base value, the opening figure left out.": "Se lleva en {var:1}; los movimientos, a su valor base contabilizado, sin la cifra de apertura.",
     "Kept on {var:1}": "Conservado el {var:1}",
+    "Kept only to send the answer": "Guardada solo para enviar la respuesta",
     "Kept out of search results by the page's own setting": "Fuera de los resultados de búsqueda por la configuración de la propia página",
     "Kept out of search results in {var:1} by the page's own setting (\"Close to Search Engines\" in the page properties), whatever its translations.": "Fuera de los resultados de búsqueda en {var:1} por la configuración de la propia página (“Cerrar a los buscadores” en las propiedades de la página), sean cuales sean sus traducciones.",
     "Kept out of search results in {var:1}: when the page was last drawn, some of the texts on it had no approved translation.": "Fuera de los resultados de búsqueda en {var:1}: cuando la página se generó por última vez, algunos de sus textos no tenían una traducción aprobada.",
