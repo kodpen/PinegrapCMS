@@ -297,6 +297,15 @@ function pg_accounting_sync_quickbooks_line(array $line, $item_id, $tax_code)
         : (int) round((float) ($line['quantity'] ?? 1) * (int) ($line['unit_price'] ?? 0));
     $amount = $gross - (int) ($line['discount_amount'] ?? 0);
     $description = trim((string) ($line['description'] ?? ''));
+
+    // Intuit names no number of decimals for a UnitPrice: a price finer than
+    // a hundredth goes as one at the line's amount, quantity and price named.
+    if (!empty($line['unit_price_fine']) && (erp_price_fine_of($line, 'unit_price') !== array())) {
+        $description = erp_line_sent_text(array('description' => $description, 'one_piece' => array('quantity' => $line['quantity'] ?? 1, 'unit_code' => $line['unit_code'] ?? '',
+            'price' => erp_price_exact($line, 'unit_price'))), 4000);
+        $line['quantity'] = 1;
+    }
+
     $split = pg_accounting_sync_quickbooks_quantity($line['quantity'] ?? 1, $amount, ($description !== '') ? $description : '-');
 
     return array(

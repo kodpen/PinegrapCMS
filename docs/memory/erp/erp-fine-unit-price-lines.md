@@ -16,14 +16,12 @@ description: A document line priced finer than a hundredth (0.085) in the ERP: t
 - A line without a fine price gets no new key: a quote's signature and the digest of an open draft are over what is stored, and saving an unchanged quote must not change it.
 - `erp_manual_lines_build()` is the one place a typed line is totalled, `erp_return_build()` a returned one. A template in another currency empties both keys.
 
-## What are services sent? (tried 2026-12-26, functions on a sandbox, no live service)
-- `erp_line_at_its_price()`, for a service that multiplies: İşbaşı, Paraşüt and the ERP Export sheet get 8,430 x 0.09 with 42.15 off, so 716.55. The buyer's e-document then shows 0.09 and a discount nobody gave.
-- Xero and QuickBooks get one piece at 716.55, "8430 × Translation" in the description.
-- A line that comes to 0.00 whose rounded price would come to 0.01 goes at a price of 0.
+## What are services sent?
+- `erp-fine-unit-price-services.md`: the exact price at Xero, one piece at the line's total elsewhere, and what an incoming e-invoice keeps.
 
 ## What does the API say?
-- Both `unit_price` (9) and `unit_price_exact` ("0.085"), in and out; an assistant's proposed quote too: `erp-api-fine-unit-price.md`. The ERP's invoice CSV still writes the rounded one.
+- Both `unit_price` (9) and `unit_price_exact` ("0.085"), in and out; an assistant's proposed quote too: `erp-api-fine-unit-price.md`.
 
 Tests: `tests/erp_fine_price_lines_test.php`.
 
-Related: docs/memory/erp/erp-fine-unit-price-model.md, docs/memory/erp/erp-api-fine-unit-price.md, docs/memory/erp/erp-draft-invoice-stale-save.md, docs/memory/erp/prices-with-tax-books.md
+Related: docs/memory/erp/erp-fine-unit-price-model.md, docs/memory/erp/erp-api-fine-unit-price.md, docs/memory/erp/erp-fine-unit-price-services.md, docs/memory/erp/erp-draft-invoice-stale-save.md, docs/memory/erp/prices-with-tax-books.md

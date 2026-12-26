@@ -1004,16 +1004,20 @@ function erp_edoc_isbasi_line_discount($line)
  * The item code a line goes to İşbaşı with: the product's own code
  * (erp_edoc_product_code()), none for a line without a product (İşbaşı then
  * opens a card under a code of its own); a line with VAT withholding adds
- * -T<code>-<rate>.
+ * -T<code>-<rate>. A line sent as one piece (erp_line_at_its_price()) adds
+ * -SUM: İşbaşı keeps the unit and the stock on the card, and one piece at the
+ * line's total is neither the product's unit nor its count.
  *
  * @param int    $product_id        0 for a line without a product
  * @param string $withholding_code  GİB code, '' when the line has none
  * @param float  $withholding_rate  percentage of the VAT (4/10 = 40)
+ * @param bool   $one_piece         the line goes as one piece
  * @return string  At most ERP_EDOC_ISBASI_ITEM_CODE_LENGTH characters
  */
-function erp_edoc_isbasi_item_code($product_id, $withholding_code = '', $withholding_rate = 0)
+function erp_edoc_isbasi_item_code($product_id, $withholding_code = '', $withholding_rate = 0, $one_piece = false)
 {
     $code = erp_edoc_product_code($product_id);
+    $code .= ($one_piece && ($code !== '')) ? '-SUM' : '';
 
     $withholding_code = trim((string) $withholding_code);
 
@@ -1059,14 +1063,14 @@ function erp_edoc_isbasi_line_detail($line, $sku = '')
     $detail = array(
         'quantity' => (float) $line['quantity'],
         'taxRate' => (float) $line['tax_rate'],
-        'name' => (string) $line['description'],
+        'name' => erp_line_sent_text($line),
         'price' => ((int) $line['unit_price']) / 100,
         'discountRate' => $discount['rate'],
         'discountValue' => $discount['value'],
         'description' => erp_line_code_shown($sku, $line['description']),
         'productDetail' => array(
             'itemCode' => erp_edoc_isbasi_item_code($product_id,
-                $has_withholding ? (string) $line['withholding_code'] : '', $has_withholding ? (float) $line['withholding_rate'] : 0),
+                $has_withholding ? (string) $line['withholding_code'] : '', $has_withholding ? (float) $line['withholding_rate'] : 0, isset($line['one_piece'])),
             'itemType' => ($product_id > 0) ? 1 : 2,
             'name' => (string) $line['description'],
             'vat' => (int) round((float) $line['tax_rate']),
