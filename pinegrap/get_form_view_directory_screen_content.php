@@ -513,7 +513,7 @@ function get_form_view_directory_screen_content($properties) {
                             forms.reference_code,
                             forms.address_name,
                             submitted_form_info.number_of_comments,
-                            submitted_form_info.number_of_views,
+                            " . pg_record_views_sql() . " AS number_of_views,
                             GREATEST(forms.submitted_timestamp, IFNULL(newest_comment.created_timestamp, 0)) AS newest_activity_timestamp
                         FROM forms
                         LEFT JOIN submitted_form_info ON ((forms.id = submitted_form_info.submitted_form_id) AND (submitted_form_info.page_id = '" . $form_list_view['form_item_view_page_id'] . "'))
@@ -682,7 +682,7 @@ function get_form_view_directory_screen_content($properties) {
                             forms.reference_code,
                             forms.address_name,
                             submitted_form_info.number_of_comments,
-                            submitted_form_info.number_of_views,
+                            " . pg_record_views_sql() . " AS number_of_views,
                             GREATEST(forms.submitted_timestamp, IFNULL(newest_comment.created_timestamp, 0)) AS newest_activity_timestamp,
                             $sql_views_in_range AS number_of_views_for_date_range
                         FROM forms
@@ -812,7 +812,7 @@ function get_form_view_directory_screen_content($properties) {
                             forms.reference_code,
                             forms.address_name,
                             submitted_form_info.number_of_comments,
-                            submitted_form_info.number_of_views,
+                            " . pg_record_views_sql() . " AS number_of_views,
                             GREATEST(forms.submitted_timestamp, IFNULL(newest_comment.created_timestamp, 0)) AS newest_activity_timestamp,
                             (
                                 SELECT COUNT(*)
@@ -975,7 +975,7 @@ function get_form_view_directory_screen_content($properties) {
             "SELECT
                 COUNT(*) AS number_of_submitted_forms,
                 SUM(submitted_form_info.number_of_comments) AS number_of_comments,
-                SUM(submitted_form_info.number_of_views) AS number_of_views,
+                SUM(" . pg_record_views_sql() . ") AS number_of_views,
                 MAX(GREATEST(forms.submitted_timestamp, IFNULL(newest_comment.created_timestamp, 0))) AS newest_activity_timestamp
             FROM forms
             LEFT JOIN submitted_form_info ON ((forms.id = submitted_form_info.submitted_form_id) AND (submitted_form_info.page_id = '" . $form_list_view['form_item_view_page_id'] . "'))

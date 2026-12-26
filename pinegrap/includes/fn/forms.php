@@ -4430,6 +4430,23 @@ function pg_forms_request_problem($request)
     return '';
 }
 
+/**
+ * The SQL of a record's number of views, for a query over `forms`: those on
+ * every page of the form added up, since a record that moves to another page
+ * is counted there from 0 (#19424). NULL for a record nobody opened.
+ *
+ * submitted_form_info has no unique key: two rows of one page and record are
+ * both raised by each view, so each counts for its share. Pure.
+ *
+ * @return string
+ */
+function pg_record_views_sql()
+{
+    return "(SELECT ROUND(SUM(pg_seen.number_of_views / (SELECT COUNT(*) FROM submitted_form_info AS pg_twin
+            WHERE pg_twin.submitted_form_id = pg_seen.submitted_form_id AND pg_twin.page_id = pg_seen.page_id)))
+        FROM submitted_form_info AS pg_seen WHERE pg_seen.submitted_form_id = forms.id)";
+}
+
 function get_standard_fields_for_view()
 {
     $standard_fields = array(
@@ -4496,7 +4513,7 @@ function get_standard_fields_for_view()
         array(
             'name' => lang('Number of Views'),
             'value' => 'number_of_views',
-            'sql_name' => 'submitted_form_info.number_of_views',
+            'sql_name' => pg_record_views_sql(),
             'type' => ''
         ),
         array(
