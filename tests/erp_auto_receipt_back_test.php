@@ -255,6 +255,7 @@ function test_order_auto_receipt_back_is_asked_for_at_every_door()
 	ksort($writers);
 	pg_assert_same(array(
 		'includes/fn/order_refund.php' => true,
+		'includes/fn/order_refund_attempts.php' => true,
 		'includes/fn/order_refund_processed.php' => true,
 		'includes/fn/returns.php' => true,
 		// Store credit: no money leaves a till.

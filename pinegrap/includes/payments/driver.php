@@ -929,7 +929,8 @@ function pg_payment_answer($operation, $answer)
         || (($shape['status'] === 'redirect')
             && ($shape['html'] === '')
             && (preg_match('#^https://[^\s/]+#i', $shape['redirect_url']) !== 1))
-        || (($operation === 'notify') && ($shape['order_reference'] === ''));
+        // A refund that failed is found by its own name, not by the order's.
+        || (($operation === 'notify') && ($shape['order_reference'] === '') && (($shape['status'] !== 'failed') || ($shape['refund_reference'] === '')));
 
     if ($unreadable) {
         // The service said success in a shape the store cannot act on: it is

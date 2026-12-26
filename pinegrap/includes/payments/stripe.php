@@ -1970,6 +1970,12 @@ function pg_payment_stripe_refund_with($order, $amount, $settings, $http)
     // one.
     $call = pg_payment_stripe_call($http, $settings, 'POST', '/v1/refunds', $params, 'pg-refund-' . (($key !== '') ? $key : sha1(pg_payment_stripe_order_value($order, 'id') . '|' . $transaction_id . '|' . (int) $amount . '|' . pg_payment_stripe_order_value($order, 'refunded_amount'))));
 
+    // The request never left the server: nothing was refunded, and it can be
+    // asked again.
+    if ($call['unsent']) {
+        return pg_payment_failure(lang('The payment service could not be reached.'), array('message' => $call['message']));
+    }
+
     // No answer at all: the request may have reached Stripe and the money
     // may have gone back.
     if ($call['code'] === 'unreached') {

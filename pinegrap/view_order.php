@@ -2552,6 +2552,11 @@ if (!$_POST) {
 
     // An order refunded in full some other way (a refund or returns before
     // the cancellation) has no refund banner to carry the note.
+    // While nobody knows whether a refund went out, nothing asks for another.
+    if (pg_refund_attempt_open((int) $id) !== null) {
+        $output_refund_banner = '';
+    }
+
     if (($restore_refused_note !== '') && ($output_refund_banner === '')) {
         $output_refund_banner =
             '<div class="alert theme-info d-flex align-items-center gap-3 pg-print-none" role="alert">

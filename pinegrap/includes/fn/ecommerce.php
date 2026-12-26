@@ -15896,6 +15896,15 @@ function pg_order_cancel_settle(array $order, $unread = false, $attempt_refund =
         pg_order_cancel_received($order)
     ) + array('driver' => $driver, 'unread' => false, 'elsewhere' => array('amount' => 0), 'asks' => false);
 
+    // A refund nobody knows the end of may have sent this money already, so
+    // no void is sent, and whoever gives it back by hand is told of it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
+    $plan['attempt'] = ($plan['action'] !== 'none') ? pg_refund_attempt_open((int) $order['id']) : null;
+
+    if (($plan['action'] === 'void') && ($plan['attempt'] !== null)) {
+        $plan['action'] = 'manual';
+    }
+
     if ($plan['action'] !== 'void') {
         return $plan;
     }
@@ -15905,16 +15914,6 @@ function pg_order_cancel_settle(array $order, $unread = false, $attempt_refund =
     if ($unread) {
         $plan['action'] = 'manual';
         $plan['unread'] = true;
-
-        return $plan;
-    }
-
-    // A refund nobody knows the end of may have sent this money already.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
-    $plan['attempt'] = pg_refund_attempt_open((int) $order['id']);
-
-    if ($plan['attempt'] !== null) {
-        $plan['action'] = 'manual';
 
         return $plan;
     }
