@@ -83,7 +83,10 @@ function recurring_commissions_daily_claim_test_run($stored, $commissions)
 
 function test_recurring_commissions_the_request_that_claims_the_day_writes()
 {
-	pg_assert_same(3, recurring_commissions_daily_claim_test_run(1000, array()), 'one commission a period');
+	$count = pg_test_in_one(PG_TEST_ONE_DAY, function () {
+		return recurring_commissions_daily_claim_test_run(1000, array());
+	});
+	pg_assert_same(3, $count, 'one commission a period');
 }
 
 function test_recurring_commissions_the_other_request_writes_nothing()
