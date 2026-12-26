@@ -999,6 +999,22 @@ function pg_iys_pull($app, $pages = 10, $sms = false)
 }
 
 /**
+ * Whether a refusal given at İYS at $at came after a yes that still waits for
+ * the proof of its address (pg_email_answers_kept()). Pure.
+ *
+ * @param array[] $rows consent_log rows of the person
+ * @param int     $at   0 when İYS named no time
+ * @return bool
+ */
+function pg_iys_ends_waiting(array $rows, $at)
+{
+    $last = pg_consent_log_current($rows)['email:marketing'] ?? array();
+
+    return (($last['source'] ?? '') === 'account_unproven') && ($last['status'] !== 'refused')
+        && (((int) $at <= 0) || ((int) $at >= (int) $last['created_at']));
+}
+
+/**
  * Writes one pulled change to the contacts with its address, leaving out a
  * contact whose own answer here is newer than the change
  * (pg_iys_change_outdated()).
@@ -1012,7 +1028,8 @@ function pg_iys_apply_change($change)
     $logged = false;
 
     foreach ((array) db_items("SELECT id, opt_in FROM contacts WHERE " . pg_email_address_sql('email_address', $change['email']) . " ORDER BY id") as $contact) {
-        $current = pg_consent_log_current(pg_iys_own_answers(pg_consent_log_rows(array('contact_id' => (int) $contact['id'], 'email' => $change['email']))));
+        $rows = pg_consent_log_rows(array('contact_id' => (int) $contact['id'], 'email' => $change['email']));
+        $current = pg_consent_log_current(pg_iys_own_answers($rows));
 
         if (pg_iys_change_outdated($current, 'email:marketing', $change['at'])) {
             continue;
@@ -1020,8 +1037,9 @@ function pg_iys_apply_change($change)
 
         $ids[] = (int) $contact['id'];
 
-        // One refusal row, for the first contact the refusal opts out.
-        if (($change['status'] === 'refused') && ((string) $contact['opt_in'] === '1') && !$logged && function_exists('pg_consent_log_record')) {
+        // One refusal row, for the first contact the refusal opts out, or
+        // against an answer that waits for the proof of the address.
+        if (($change['status'] === 'refused') && (((string) $contact['opt_in'] === '1') || pg_iys_ends_waiting($rows, $change['at'])) && !$logged && function_exists('pg_consent_log_record')) {
             $logged = true;
             pg_consent_log_record(array(
                 'channel'    => 'email',

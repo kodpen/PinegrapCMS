@@ -33,12 +33,12 @@ require __DIR__ . '/sqlite.php';
 
 $pg_unproven_db = pg_test_sqlite();
 pg_test_sqlite_function($pg_unproven_db, 'UNIX_TIMESTAMP', function () { return 500; }, 0);
-$pg_unproven_db->exec('CREATE TABLE contacts (id INTEGER PRIMARY KEY, email_address TEXT, opt_in INT, opt_in_unasked INT DEFAULT 0, timestamp INT)');
+$pg_unproven_db->exec('CREATE TABLE contacts (id INTEGER PRIMARY KEY, email_address TEXT, opt_in INT, opt_in_unasked INT DEFAULT 0, timestamp INT, iys_email_status TEXT)');
 $pg_unproven_db->exec('CREATE TABLE user (user_id INT, user_contact INT, user_email TEXT, user_email_verified_at INT)');
 $pg_unproven_db->exec("CREATE TABLE contact_groups (id INT, email_subscription INT, email_subscription_type TEXT)");
 $pg_unproven_db->exec("INSERT INTO contact_groups VALUES (8, 1, 'open'), (9, 1, 'closed')");
 $pg_unproven_db->exec('CREATE TABLE opt_in (contact_id INT, contact_group_id INT, opt_in INT)');
-$pg_unproven_db->exec('CREATE TABLE consent_log (id INTEGER PRIMARY KEY, created_at INT, user_id INT, contact_id INT, person_token TEXT, channel TEXT, purpose TEXT, status TEXT, source TEXT)');
+$pg_unproven_db->exec('CREATE TABLE consent_log (id INTEGER PRIMARY KEY, created_at INT, user_id INT, contact_id INT, person_token TEXT, channel TEXT, purpose TEXT, status TEXT, source TEXT, ip TEXT, user_agent TEXT)');
 
 function e($value) { return str_replace("'", "''", (string) $value); }
 function escape($value) { return e($value); }
@@ -54,6 +54,8 @@ function pg_user_email_verified_at_column() { return true; }
 function pg_lead_session_is_staff($software, $strict) { return !empty($software['staff']); }
 function pg_audience_door_join($contact_id, $group_id) { return true; }
 function pg_mail_bounce_clear($email) { global $pg_unproven_out; $pg_unproven_out['lifted'][] = $email; }
+function pg_audit_fetch_many($table, $ids) { return array(); }
+function pg_audit_record_many($action, $table, $rows) { }
 function pg_audit_fetch($table, $id) { return array(); }
 function pg_audit_fetch_by($table, $column, $value) { return array(); }
 function pg_audit_site_record($action, $table, $id, $before) { global $pg_unproven_out; $pg_unproven_out['audit'][] = $id; }
@@ -66,7 +68,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_unasked.php');
 
 $pg_unproven_privacy = str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy.php'));
 
-foreach (array('pg_privacy_normalize_email', 'pg_privacy_person_token', 'pg_privacy_is_person_token', 'pg_consent_contact_opt_in', 'pg_consent_staff_session', 'pg_consent_log_rows', 'pg_consent_log_current') as $pg_unproven_name) {
+foreach (array('pg_privacy_normalize_email', 'pg_privacy_person_token', 'pg_privacy_is_person_token', 'pg_consent_contact_opt_in', 'pg_consent_staff_session', 'pg_consent_log_person_where', 'pg_consent_log_rows', 'pg_consent_log_current') as $pg_unproven_name) {
 	if (!function_exists($pg_unproven_name) && preg_match('/^function ' . $pg_unproven_name . '\(.*?^}/ms', $pg_unproven_privacy, $pg_unproven_found)) {
 		eval($pg_unproven_found[0]);
 	}
@@ -78,7 +80,7 @@ function pg_consent_log_ready() { return true; }
 function pg_consent_log_record(array $event)
 {
 	static $now = 1000;
-	db("INSERT INTO consent_log (created_at, user_id, contact_id, person_token, channel, purpose, status, source) VALUES ('" . (++$now) . "', '" . (int) ($event['user_id'] ?? 0) . "', '" . (int) ($event['contact_id'] ?? 0)
+	db("INSERT INTO consent_log (created_at, user_id, contact_id, person_token, channel, purpose, status, source) VALUES ('" . (int) ($event['created_at'] ?? ++$now) . "', '" . (int) ($event['user_id'] ?? 0) . "', '" . (int) ($event['contact_id'] ?? 0)
 		. "', '" . e(pg_privacy_person_token($event['email'])) . "', '" . e($event['channel']) . "', '" . e($event['purpose']) . "', '" . e($event['status']) . "', '" . e($event['source']) . "')");
 
 	return 1;
@@ -99,6 +101,13 @@ function prove()
 function logged($status, $source, $user_id = 0, $contact_id = 0)
 {
 	pg_consent_log_record(array('channel' => 'email', 'purpose' => 'marketing', 'status' => $status, 'email' => 'ada@example.com', 'user_id' => $user_id, 'contact_id' => $contact_id, 'source' => $source));
+}
+
+// A refusal IYS reports, given at that time.
+function iys_refusal($at)
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/iys/client.php');
+	pg_iys_apply_change(array('email' => 'ada@example.com', 'status' => 'refused', 'at' => $at));
 }
 
 function staff() { $_SESSION['software'] = array('staff' => true); }

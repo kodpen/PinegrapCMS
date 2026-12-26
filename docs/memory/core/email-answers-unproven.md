@@ -28,7 +28,7 @@ module: email_answers_unproven
 
 ## What does the source account_unproven keep out?
 - It is not in `pg_consent_log_proving_sources()`: it lifts no bounce or complaint block. The proof lifts it.
-- `pg_iys_push_rows()` and `pg_iys_own_answers()` leave it out, so İYS hears the answer at the proof. A registration's yes that was written goes to İYS as `signup`.
+- `pg_iys_push_rows()` and `pg_iys_own_answers()` leave it out, so İYS hears the answer at the proof. A refusal pulled from İYS that is newer than a waiting yes gets its row (`pg_iys_ends_waiting()`), also where the contact holds a no already, so the proof does not apply the yes. A registration's yes that was written goes to İYS as `signup`.
 - Read as no consent by the retention rules, form subscriptions and the Workspace's Undo.
 
 ## What does E-mail Preferences draw?

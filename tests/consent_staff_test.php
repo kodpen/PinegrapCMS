@@ -91,7 +91,8 @@ function test_consent_staff_answers_are_not_iys_answers()
 	$rows = array(_consent_staff_row(1, 'granted', 'signup'), _consent_staff_row(2, 'granted', 'panel'), _consent_staff_row(3, 'refused', 'api'), _consent_staff_row(4, 'refused', 'erasure'), _consent_staff_row(5, 'refused', 'iys'));
 
 	pg_assert_same(array(1, 5), array_column(pg_iys_own_answers($rows), 'id'));
-	pg_assert_contains('pg_iys_own_answers(pg_consent_log_rows(', pg_test_function_source('pg_iys_apply_change'));
+	pg_assert_contains('$rows = pg_consent_log_rows(', pg_test_function_source('pg_iys_apply_change'));
+	pg_assert_contains('pg_consent_log_current(pg_iys_own_answers($rows))', pg_test_function_source('pg_iys_apply_change'));
 }
 
 // Whoever writes contacts.opt_in for staff or an application keeps the answer.

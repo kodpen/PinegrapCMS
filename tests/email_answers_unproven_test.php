@@ -121,6 +121,26 @@ function test_email_unproven_newest_word_wins()
 	pg_assert_same(array(), _email_unproven_run(array(3 => 0), array(array('staff'), $yes))['log'], 'staff signed in as the member answer nothing');
 }
 
+// The waiting yes is written at 1001. The contact holds a no already, so the
+// change IYS reports alters nothing in it and is kept by its row alone.
+function test_email_unproven_refusal_at_iys_after_the_yes()
+{
+	$yes = array('pg_email_answer_keep', 5, 3, 'ada@example.com', 'marketing', true);
+	$no = array(1 => 0, 3 => 0);
+	$seen = _email_unproven_run($no, array($yes, array('iys_refusal', 1500), array('prove')));
+
+	if ($seen === null) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	pg_assert_same(array(1 => '0', 3 => '0'), $seen['contacts'], 'a later refusal at IYS stands');
+	pg_assert_same(array('marketing pending account_unproven', 'marketing refused iys'), $seen['log'], 'one row for the address');
+	pg_assert_same(array(1 => '1', 3 => '1'), _email_unproven_run($no, array($yes, array('iys_refusal', 900), array('prove')))['contacts'], 'an earlier one does not');
+	pg_assert_same($seen['log'], _email_unproven_run($no, array($yes, array('iys_refusal', 1500), array('iys_refusal', 1500)))['log'], 'read again, it adds nothing');
+	pg_assert_same(array(), _email_unproven_run($no, array(array('iys_refusal', 1500)))['log'], 'nothing waits, nothing is recorded');
+}
+
 function test_email_unproven_lists_wait_for_the_first_box()
 {
 	$list = array('pg_email_answer_keep', 5, 3, 'ada@example.com', 'group:8', true);
