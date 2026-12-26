@@ -1520,6 +1520,7 @@
     "{var:1} end{suffix:1} within the week; extend or let go, but decide.": "{var:1} bu hafta içinde bitiyor; uzatın ya da bırakın, ama bir karar verin.",
     "{var:1} entered a leave for you": "{var:1} sizin için izin girdi",
     "{var:1} entries were written to the site log today.": "Bugün site günlüğüne {var:1} kayıt yazıldı.",
+    "{var:1} entry": "{var:1} girişi",
     "{var:1} error_log file(s) deleted.": "{var:1} error_log dosyası silindi.",
     "{var:1} errors": "{var:1} hata",
     "{var:1} errors in the Console, the first: {var:2}": "Konsolda {var:1} hata, ilki: {var:2}",
