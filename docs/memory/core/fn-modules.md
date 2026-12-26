@@ -820,6 +820,8 @@ description: Generated from the module field of the memory files: each includes/
 - `passkeys`: [[buyer-on-a-train-hunt]], [[passkey-two-step-hunt]]
 - `password_reset_request`: [[api-storefront-customer-token]]
 - `pasted_address`: [[address-columns-joined-exactly]], [[address-written-differently-hunt]], [[email-address-one-spelling]], [[trade-fair-stand-hunt]]
+- `pasted_order_list`: [[pasted-order-list]]
+- `pasted_order_site`: [[pasted-order-list]]
 - `payment_current`: [[payment-current-reference]], [[paypal-express-current-token]]
 - `payment_earlier`: [[order-under-payment]], [[payment-asked-before-close]], [[payment-iyzico-earlier-payment]]
 - `payment_method_pages`: [[payment-method-pages]]
