@@ -115,6 +115,7 @@ function test_contact_group_counts_only_the_groups_asked()
 	}
 
 	pg_assert_same(array(2 => 3, 3 => 5), $answer['contacts']);
+	pg_assert_same(array(2 => 3, 3 => 5), $answer['whole_site'], 'other groups are left out');
 	pg_assert_same(array(3 => 5), $answer['dialog']);
 	pg_assert_same(2, count($answer['campaign']));
 	pg_assert_same(array(array(), array()), $answer['nothing'], 'no group, no count');
@@ -139,6 +140,9 @@ function test_contact_group_counts_one_read_for_any_number_of_groups()
 	pg_assert_same(68, count($answer['contacts']));
 	pg_assert_same(2, $answer['contacts_queries'], 'the counts, and the groups of the dialog');
 	pg_assert_same(1, $answer['campaign_queries']);
+	ksort($answer['whole_site']);
+	pg_assert_same($answer['contacts'], $answer['whole_site'], 'the count of the whole site gives the same numbers');
+	pg_assert_same(2, $answer['whole_site_queries'], 'the memberships, and those whose contact is gone');
 }
 
 function test_contact_group_counts_screens_use_them()

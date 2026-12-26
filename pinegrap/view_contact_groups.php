@@ -107,7 +107,7 @@ while ($row = mysqli_fetch_assoc($result)) {
 
 // Members per group, one query for the whole list: the number Contacts shows
 // for the group.
-$member_counts = pg_contact_group_counts(array_column($contact_groups, 'id'));
+$member_counts = pg_contact_group_counts(array_column($contact_groups, 'id'), $user['role'] < 3);
 
 // Every group the user may see is printed: the list table driver sorts and
 // searches them in the browser (browser mode) and keeps a heading's sort.
