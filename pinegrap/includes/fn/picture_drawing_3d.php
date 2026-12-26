@@ -5,7 +5,8 @@
  * A 3D draft under the words of a picture with layers: the ground of a file
  * POST /files/drawings makes (includes/api/resources/file_drawings_3d.php)
  * and of the Studio's draw_picture (designer_ai_picture.php), and the two
- * tools the Studio's request draws the draft with. The draft lies beneath the
+ * tools the Studio's request draws the draft with, for Pinegrap AI and, over
+ * its request's routes, for Claude. The draft lies beneath the
  * texts and shapes as on a canvas (canvas_ai_design3d.php): its full size is
  * waited for and kept as a file, and the layer keeps its recipe.
  *
@@ -190,4 +191,252 @@ function pg_picture_drawing_3d_asked($row, $name, array $context = array())
     $ground = pg_picture_drawing_3d_op($name, ws_canvas_ai_drawings_drawn(ws_talk_work_file((int) $row['id']), $context));
 
     return is_string($ground) ? pg_picture_drawing_3d_said($ground) : $ground;
+}
+
+/**
+ * Whether a request of the Studio still waits for its answer: the person may
+ * have pressed Stop while the assistant worked. Asked of the database at
+ * every call.
+ *
+ * @param array $row
+ * @param array $context status: function (request id), a request's status now
+ * @return bool
+ */
+function pg_picture_drawing_3d_waited($row, array $context = array())
+{
+    $status = $context['status'] ?? function ($id) {
+        return db_value("SELECT status FROM ws_ai_requests WHERE id = '" . (int) $id . "'");
+    };
+
+    return in_array((string) call_user_func($status, (int) $row['id']), array('queued', 'sent', 'running'), true);
+}
+
+/**
+ * The refusal of a call for a request that ended. Pure.
+ *
+ * @return array error, code
+ */
+function pg_picture_drawing_3d_closed()
+{
+    return array('error' => 'This request was stopped or has ended. Nothing was drawn.', 'code' => 'closed');
+}
+
+/**
+ * One of the two tools for a request of the Studio, for either assistant. A
+ * draft stands on the tab's work list from its order on: done, refused, or,
+ * when the request ends while it is drawn, as that end leaves it
+ * (pg_design_ai_work_present()).
+ *
+ * @param array  $row
+ * @param array  $state   by reference
+ * @param string $name
+ * @param array  $args
+ * @param array  $context ws_canvas_ai_drawing_answer()'s; status:
+ *                        pg_picture_drawing_3d_waited()'s
+ * @return array|string ws_canvas_ai_drawing_answer()'s, said for the Studio
+ */
+function pg_picture_drawing_3d_run($row, &$state, $name, $args, array $context = array())
+{
+    if ($name !== 'draw_3d') {
+        return pg_picture_drawing_3d_told(ws_canvas_ai_drawing_answer($row, $state, $name, $args, $context));
+    }
+
+    if (!pg_picture_drawing_3d_waited($row, $context)) {
+        return pg_picture_drawing_3d_closed();
+    }
+
+    $mark = pg_picture_drawing_3d_begun((int) $row['id'], $args);
+    // A picture of a page stands still.
+    $told = empty($args['turning']) ? pg_picture_drawing_3d_told(ws_canvas_ai_drawing_answer($row, $state, $name, $args, $context))
+        : array('error' => 'A picture of the page does not turn: draw it without turning. Nothing was drawn.', 'code' => 'invalid', 'field' => 'turning');
+
+    if (pg_picture_drawing_3d_waited($row, $context)) {
+        pg_picture_drawing_3d_ended((int) $row['id'], $mark, $told);
+    }
+
+    return $told;
+}
+
+/**
+ * What a call answers, its refusal and its note said for the Studio. Pure.
+ *
+ * @param array|string $told
+ * @return array|string
+ */
+function pg_picture_drawing_3d_told($told)
+{
+    foreach (is_array($told) ? array('error', 'note') : array() as $key) {
+        if (isset($told[$key])) {
+            $told[$key] = pg_picture_drawing_3d_said($told[$key]);
+        }
+    }
+
+    return $told;
+}
+
+/**
+ * Puts a draft on the request's work list as it is ordered; one asked for
+ * again while it was still being drawn keeps its row.
+ *
+ * @param int   $request_id
+ * @param array $args draw_3d's
+ * @return string the mark its row is found by
+ */
+function pg_picture_drawing_3d_begun($request_id, $args)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+
+    $from = (($args['change'] ?? '') === '') && is_string($args['from'] ?? null) ? trim($args['from']) : '';
+    $mark = 'o' . bin2hex(random_bytes(6));
+
+    pg_design_ai_work_change($request_id, function ($work) use ($from, $mark, $args) {
+        foreach ($work['lines'] as $i => $line) {
+            if (($from !== '') && (($line['run'] ?? '') === $from)) {
+                $work['lines'][$i]['run'] = $mark;
+
+                return $work;
+            }
+        }
+
+        $line = pg_design_ai_work_line_of('draw_3d', $args, null);
+        $work['lines'] = pg_design_ai_work_append($work['lines'], array('ok' => false, 'run' => $mark) + $line);
+
+        return $work;
+    });
+
+    return $mark;
+}
+
+/**
+ * Ends the row of a draft: drawn or refused. One still being drawn stays
+ * open under the draft's name, for the call that asks for it again.
+ *
+ * @param int    $request_id
+ * @param string $mark pg_picture_drawing_3d_begun()'s
+ * @param array  $told
+ * @return void
+ */
+function pg_picture_drawing_3d_ended($request_id, $mark, $told)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+
+    pg_design_ai_work_change($request_id, function ($work) use ($mark, $told) {
+        foreach ($work['lines'] as $i => $line) {
+            if (($line['run'] ?? '') !== $mark) {
+                continue;
+            }
+
+            if (($told['state'] ?? '') === 'running') {
+                $work['lines'][$i]['run'] = (string) $told['drawing'];
+            } else {
+                unset($work['lines'][$i]['run']);
+                $work['lines'][$i]['ok'] = !isset($told['error']);
+            }
+        }
+
+        return $work;
+    });
+}
+
+/**
+ * draw_picture with a 3D draft under its layers, for either assistant: one
+ * of the few drawings an answer places, given back when no picture was made.
+ *
+ * @param array $row
+ * @param array $asker   the person who asked
+ * @param array $page    pg_design_ai_page()
+ * @param array $tree
+ * @param array $args    pg_design_ai_picture_draw()'s, with drawing
+ * @param array $context pg_drawing_3d_call()'s; status:
+ *                       pg_picture_drawing_3d_waited()'s; draw: in place of
+ *                       pg_design_ai_picture_draw()
+ * @return array pg_design_ai_picture_draw()'s; a refusal that has to do with
+ *               the drawing has code and field too
+ */
+function pg_picture_drawing_3d_draw($row, $asker, $page, $tree, $args, array $context = array())
+{
+    if (!pg_picture_drawing_3d_waited($row, $context)) {
+        return pg_picture_drawing_3d_closed();
+    }
+
+    $ground = pg_picture_drawing_3d_asked($row, pg_design_ai_picture_arg($args, 'drawing'), $context);
+
+    // A draft made before the site stopped drawing is still placed.
+    if (is_string($ground)) {
+        return (empty(ws_talk_work_file((int) $row['id'])['drawings3d']) ? ws_canvas_ai_drawing_shut($context) : null)
+            ?? array('error' => $ground, 'code' => 'missing', 'field' => 'drawing');
+    }
+
+    $refused = ws_canvas_design3d_placed((int) $row['id'], 1);
+
+    if ($refused !== '') {
+        return array('error' => $refused, 'code' => 'limit');
+    }
+
+    $drawn = call_user_func($context['draw'] ?? 'pg_design_ai_picture_draw', $asker, $page, $tree, $args, $ground);
+
+    if (isset($drawn['error'])) {
+        ws_canvas_design3d_placed((int) $row['id'], -1);
+
+        return $drawn + (($drawn['error'] === ws_canvas_design3d_lost()) ? array('code' => 'away') : array());
+    }
+
+    return $drawn;
+}
+
+/* ---------------------------------------------------------------------------
+   Claude in the Studio, over its request's routes
+   ------------------------------------------------------------------------- */
+
+/**
+ * A text of the Studio's tools with the request's routes in their place.
+ * Pure.
+ *
+ * @param string $text
+ * @param int    $request_id
+ * @return string
+ */
+function pg_picture_drawing_3d_routed($text, $request_id)
+{
+    return strtr(ws_canvas_ai_drawing_routed(pg_picture_drawing_3d_said($text), $request_id), array(
+        'draw_picture' => 'POST /workspace/claude/requests/' . (int) $request_id . '/picture',
+    ));
+}
+
+/**
+ * The line of a Studio request's brief for Claude: that it can draw in 3D
+ * and where its guide is, whose note tells the rest.
+ *
+ * @param int   $request_id
+ * @param array $context pg_drawing_3d_call()'s
+ * @return string[] none while no drawing can be made
+ */
+function pg_picture_drawing_3d_brief($request_id, array $context = array())
+{
+    return (ws_canvas_ai_drawing_closed($context) !== '') ? array()
+        : array(pg_picture_drawing_3d_routed('A thing, a scene or a cover with the look of a 3D render can be drawn for a picture of this page: read_3d_guide first, its note tells how it is drawn and put on the page.', $request_id));
+}
+
+/**
+ * How Claude draws in 3D for a page: the Studio's two tools' own
+ * descriptions with the routes in place of the tools, and how the picture
+ * gets onto the page.
+ *
+ * @param int                $request_id
+ * @param string[]|null      $names pg_picture_drawing_3d_tools()'s
+ * @return string '' while no drawing can be made
+ */
+function pg_picture_drawing_3d_how($request_id, $names = null)
+{
+    $told = pg_picture_drawing_3d_tools(array(), function ($name, $description) {
+        return $name . ': ' . $description;
+    }, $names);
+
+    if (!$told) {
+        return '';
+    }
+
+    $told[] = 'scene and change are sent as a JSON object written as a text. read_3d_guide with layer d1 gives that draft\'s recipe. draw_picture takes node, the data-pg id of the picture element, and drawing; it answers the picture\'s url: put it in that element with POST /design/pages/{id}/proposals. The page changes only when the person applies that.';
+
+    return pg_picture_drawing_3d_routed(implode("\n", $told), $request_id);
 }

@@ -24,7 +24,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude_drawing3d.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude_drawing3d_answers.php');
 
 /**
  * The drafts a call names. Pure.
