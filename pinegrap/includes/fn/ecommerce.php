@@ -15733,6 +15733,10 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
     pg_delivery_told_order($order_id);
 
+    // The buyer's statements of withdrawal that waited have their answer.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_staff.php');
+    pg_withdrawals_order_cancelled($order_id, $user_id);
+
     // One place, so every cancellation reports itself: the panel, the customer's
     // own self-service, and the API all arrive here.
     require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhooks.php');

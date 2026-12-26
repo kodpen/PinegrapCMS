@@ -2891,6 +2891,7 @@
     "{var:1} refunded before sending": "{var:1} adet gönderilmeden iade edildi",
     "{var:1} refunded before sending: take them out of the box ({var:2}).": "{var:1} adet gönderilmeden iade edildi: kutudan çıkarın ({var:2}).",
     "{var:1} refunded earlier has no return invoice yet. Issue it before refunding more, so the same goods are not refunded twice.": "Daha önce iade edilen {var:1} için henüz iade faturası yok. Aynı ürünler iki kez iade edilmesin diye daha fazla iade yapmadan önce kesin.",
+    "{var:1} refunded on the order's screen": "{var:1} adedi sipariş ekranından iade edildi",
     "{var:1} refund{suffix:1}": "{var:1} iade",
     "{var:1} refund{suffix:1} waiting": "{var:1} iade bekliyor",
     "{var:1} refused": "{var:1} reddedildi",

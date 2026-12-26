@@ -5851,6 +5851,7 @@ function output_menu($properties = false)
         case 'view_parasut_inbox.php':
         case 'view_returns.php':
         case 'view_return.php':
+        case 'view_withdrawal.php':
         case 'view_delivery_problems.php':
         case 'add_return.php':
         case 'view_cart_quotes.php':

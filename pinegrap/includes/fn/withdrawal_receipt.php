@@ -148,13 +148,26 @@ function pg_withdrawal_receipt_body(array $rows, $name, $number, $from)
         $html .= '<p style="margin:0 0 12px;"><strong>' . h($label) . '</strong><br>' . implode('<br>', array_map('h', $lines)) . '</p>';
     }
 
-    return '<!doctype html><html><body style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222;background:#f7f7f7;padding:20px;">'
-        . '<div style="max-width:560px;margin:0 auto;background:#fff;padding:24px;border-radius:6px;border:1px solid #e5e5e5;overflow-wrap:anywhere;">'
-        . '<h2 style="margin:0 0 16px;font-size:18px;">' . h(lang('We received your withdrawal')) . '</h2>'
-        . '<p style="margin:0 0 12px;">' . h(trim(lang('Hello') . ' ' . $name)) . ',</p>'
+    return pg_withdrawal_mail_html(lang('We received your withdrawal'),
+        '<p style="margin:0 0 12px;">' . h(trim(lang('Hello') . ' ' . $name)) . ',</p>'
         . '<p style="margin:0 0 12px;">' . h(lang(array('string' => 'This confirms that your withdrawal from order #{var:1} reached us. Keep this e-mail: it is your receipt.', 'vars' => array($number)))) . '</p>'
         . '<div style="margin:0 0 12px;padding:12px 12px 1px;background:#f1f3f5;border-radius:4px;">' . $html . '</div>'
-        . '<p style="margin:0 0 12px;">' . h(lang('We will write to you about what happens next.')) . '</p>'
+        . '<p style="margin:0 0 12px;">' . h(lang('We will write to you about what happens next.')) . '</p>', $from);
+}
+
+/**
+ * The frame of a mail about a statement. Pure.
+ *
+ * @param string $title plain text
+ * @param string $html  what stands under it
+ * @param string $from  the shop
+ * @return string HTML
+ */
+function pg_withdrawal_mail_html($title, $html, $from)
+{
+    return '<!doctype html><html><body style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222;background:#f7f7f7;padding:20px;">'
+        . '<div style="max-width:560px;margin:0 auto;background:#fff;padding:24px;border-radius:6px;border:1px solid #e5e5e5;overflow-wrap:anywhere;">'
+        . '<h2 style="margin:0 0 16px;font-size:18px;">' . h($title) . '</h2>' . $html
         . '<p style="margin:16px 0 0;color:#666;font-size:12px;">' . h($from) . '</p>'
         . '</div></body></html>';
 }
@@ -163,20 +176,12 @@ function pg_withdrawal_receipt_body(array $rows, $name, $number, $from)
  * The messages of a statement's receipt, as email() takes them.
  *
  * @param array $statement pg_withdrawal_load()
- * @return array 'given' (to the address of the statement), 'order' (to the
- *               order's own, only when it is another one); empty when the
- *               site has no sender or the order is gone
+ * @return array pg_withdrawal_buyer_messages()'s, each with its answer from
+ *               the mail queue
  */
 function pg_withdrawal_receipt_messages(array $statement)
 {
-    $order = pg_withdrawal_order($statement['order_id']);
-
-    if (!$order || !defined('EMAIL_ADDRESS') || ((string) EMAIL_ADDRESS === '')) {
-        return array();
-    }
-
-    $from = (defined('ORGANIZATION_NAME') && ((string) ORGANIZATION_NAME !== '')) ? (string) ORGANIZATION_NAME : HOSTNAME_SETTING;
-    $build = function () use ($statement, $order, $from) {
+    $messages = pg_withdrawal_buyer_messages($statement, function ($order, $from) use ($statement) {
         $lines = pg_withdrawal_lines_text($statement['lines'], pg_withdrawal_line_names(array_keys($statement['lines'])));
 
         return array(
@@ -185,15 +190,48 @@ function pg_withdrawal_receipt_messages(array $statement)
                 pg_withdrawal_receipt_rows($statement, $order['order_number'], $lines, pg_withdrawal_time_text($statement['submitted_at'])),
                 $statement['name'], $order['order_number'], $from),
         );
+    });
+
+    foreach (array_keys($messages) as $which) {
+        $messages[$which] += array('on_outcome' => 'withdrawal_receipt', 'outcome_ref' => (int) $statement['id'] . ':' . $which);
+    }
+
+    return $messages;
+}
+
+/**
+ * A mail to the buyer about their statement, in the language it was made in,
+ * to the address it gives and to the order's own when that is another one. An
+ * address that was erased gets none.
+ *
+ * @param array    $statement pg_withdrawal_load()
+ * @param callable $build     (pg_withdrawal_order(), the shop's name) =>
+ *                            subject, body
+ * @return array 'given' (to the address of the statement), 'order' (to the
+ *               order's own), as email() takes them; empty when the site has
+ *               no sender or the order is gone
+ */
+function pg_withdrawal_buyer_messages(array $statement, callable $build)
+{
+    $order = pg_withdrawal_order($statement['order_id']);
+
+    if (!$order || !defined('EMAIL_ADDRESS') || ((string) EMAIL_ADDRESS === '')) {
+        return array();
+    }
+
+    $from = (defined('ORGANIZATION_NAME') && ((string) ORGANIZATION_NAME !== '')) ? (string) ORGANIZATION_NAME : HOSTNAME_SETTING;
+    $held = function () use ($build, $order, $from) {
+        return $build($order, $from);
     };
 
-    // The language the buyer made the statement in.
-    $mail = ((string) $statement['language'] !== '') ? pg_tr_hold_language($statement['language'], $build) : pg_site_lang($build);
-    $to = array('given' => (string) $statement['email'], 'order' => pg_order_mail_address((int) $order['id']));
+    $mail = ((string) $statement['language'] !== '') ? pg_tr_hold_language($statement['language'], $held) : pg_site_lang($held);
+    $to = array('given' => (string) pg_privacy_shown_address($statement['email']), 'order' => pg_order_mail_address((int) $order['id']));
 
     if (($to['order'] === '') || (pg_email_fold($to['order']) === pg_email_fold($to['given']))) {
         unset($to['order']);
     }
+
+    $to = array_filter($to, 'strlen');
 
     $messages = array();
 
@@ -208,8 +246,6 @@ function pg_withdrawal_receipt_messages(array $statement)
             'body' => $mail['body'],
             'type' => 'system',
             'source' => 'order:' . (int) $order['id'],
-            'on_outcome' => 'withdrawal_receipt',
-            'outcome_ref' => (int) $statement['id'] . ':' . $which,
         );
     }
 

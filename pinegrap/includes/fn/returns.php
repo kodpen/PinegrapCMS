@@ -878,7 +878,7 @@ function pg_return_timing($window, $requested_day)
  * only when the app asks (customer_rules, for an app acting for the
  * customer); staff never are, they decide.
  *
- * @param string $source  customer, panel or api
+ * @param string $source  customer, panel, api or withdrawal
  * @param array  $options pg_return_create()'s, customer_rules (bool)
  * @return bool
  */
@@ -1254,9 +1254,11 @@ function pg_return_repeat_of($recent, $reason, $note, $requested, $now, $pieces 
  * for in the same one.
  *
  * @param int $order_id
+ * @param int $withdrawal_id the statement a return is being opened from, whose
+ *                           own pieces hold nothing against it
  * @return array order item id => quantity
  */
-function pg_return_held($order_id)
+function pg_return_held($order_id, $withdrawal_id = 0)
 {
     $held = array();
     $stated = pg_schema_has('order_withdrawals') && pg_schema_has('order_returns', 'withdrawal_id');
@@ -1278,7 +1280,7 @@ function pg_return_held($order_id)
     if (in_array('stated', array_column((array) $rows, 'status'), true)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
 
-        return pg_withdrawal_taken_of_order($order_id, false);
+        return pg_withdrawal_taken_of_order($order_id, false, $withdrawal_id);
     }
 
     foreach ($rows as $row) {
@@ -1384,6 +1386,8 @@ function pg_return_counter_goods($product, $shipping_on)
  * @param int  $ship_to_id one delivery only, or 0 for all
  * @param bool $staff      true: the lines without a delivery staff can take
  *                         back too (pg_return_undelivered_line())
+ * @param int  $withdrawal_id the statement a return is being opened from
+ *                         (pg_return_held())
  * @return array order item id => id, ship_to_id (0 without a delivery),
  *               product_id, name, code,
  *               quantity, price, shipped_quantity, held, gift_card,
@@ -1392,7 +1396,7 @@ function pg_return_counter_goods($product, $shipping_on)
  *               (pg_return_sent_lines()), and its pieces
  *               (pg_return_pieces_lines())
  */
-function pg_return_order_lines($order_id, $ship_to_id = 0, $staff = false)
+function pg_return_order_lines($order_id, $ship_to_id = 0, $staff = false, $withdrawal_id = 0)
 {
     $order_id = (int) $order_id;
 
@@ -1433,7 +1437,7 @@ function pg_return_order_lines($order_id, $ship_to_id = 0, $staff = false)
             " . (($ship_to_id > 0) ? "AND (order_items.ship_to_id = '" . $ship_to_id . "')" : "") . "
         ORDER BY order_items.id");
 
-    $held = pg_return_held($order_id);
+    $held = pg_return_held($order_id, $withdrawal_id);
     $lines = array();
 
     $shipping_on = defined('ECOMMERCE_SHIPPING') && (ECOMMERCE_SHIPPING == true);
@@ -1802,6 +1806,12 @@ function pg_return_refund_lock_names($order_id, $database = null)
  */
 function pg_return_find_repeat($order_id, $ship_to_id, $source, $user_id, $reason, $note, $quantities, $now, $pieces = array(), $exchange = array())
 {
+    // A statement of withdrawal lets each of its pieces into one return
+    // (pg_withdrawal_return_lines()); two statements may read the same.
+    if ($source === 'withdrawal') {
+        return 0;
+    }
+
     $recent = db_items(
         "SELECT id, reason, customer_note, requested_at
         FROM order_returns
@@ -1845,6 +1855,7 @@ function pg_return_find_repeat($order_id, $ship_to_id, $source, $user_id, $reaso
  * A refusal names the request field it is about (ship_to_id, reason, note or
  * items; '' when it is about the order or the delivery's timing) and a code
  * a caller branches on rather than on the sentence: not_installed,
+ * withdrawal_missing (source withdrawal without its statement),
  * reason_missing, note_missing, order_missing, order_not_returnable,
  * delivery_not_in_order, order_unpaid (lines without a delivery of an order
  * whose payment is not recorded), not_sent, delivery_date_unknown,
@@ -1863,7 +1874,8 @@ function pg_return_find_repeat($order_id, $ship_to_id, $source, $user_id, $reaso
  *               id => the pieces that come back), exchange (order item id =>
  *               the variant wished for instead), counter (a counter
  *               sale's goods or lines without a delivery, received as the
- *               return is recorded)
+ *               return is recorded), withdrawal_id (0 for a return of its
+ *               own)
  */
 function pg_return_create_check($order_id, $ship_to_id, $quantities, $reason, $note, $options = array())
 {
@@ -1883,7 +1895,7 @@ function pg_return_create_check($order_id, $ship_to_id, $quantities, $reason, $n
         'error'   => '',
         'field'   => '',
         'code'    => '',
-        'source'  => (isset($options['source']) && in_array($options['source'], array('customer', 'panel', 'api'), true)) ? $options['source'] : 'panel',
+        'source'  => (isset($options['source']) && in_array($options['source'], array('customer', 'panel', 'api', 'withdrawal'), true)) ? $options['source'] : 'panel',
         'user_id' => isset($options['user_id']) ? max(0, (int) $options['user_id']) : 0,
         'time'    => $now,
         'today'   => (isset($options['today']) && (pg_return_date($options['today']) !== '')) ? $options['today'] : date('Y-m-d', $now),
@@ -1894,7 +1906,12 @@ function pg_return_create_check($order_id, $ship_to_id, $quantities, $reason, $n
         'pieces'  => array(),
         'exchange' => array(),
         'counter' => false,
+        'withdrawal_id' => 0,
     );
+
+    if (($result['source'] === 'withdrawal') && pg_schema_has('order_returns', 'withdrawal_id')) {
+        $result['withdrawal_id'] = max(0, (int) ($options['withdrawal_id'] ?? 0));
+    }
 
     $refuse = function ($error, $code, $field = '') use (&$result) {
         return array_merge($result, array('ok' => false, 'error' => $error, 'code' => $code, 'field' => $field));
@@ -1902,6 +1919,10 @@ function pg_return_create_check($order_id, $ship_to_id, $quantities, $reason, $n
 
     if (!pg_returns_ready()) {
         return $refuse(lang('Returns are not installed yet: the database has to be updated first.'), 'not_installed');
+    }
+
+    if (($result['source'] === 'withdrawal') && ($result['withdrawal_id'] === 0)) {
+        return $refuse(lang('The statement of withdrawal could not be found.'), 'withdrawal_missing');
     }
 
     $result['reason'] = pg_return_reason($reason);
@@ -1974,7 +1995,7 @@ function pg_return_create_check($order_id, $ship_to_id, $quantities, $reason, $n
         }
     }
 
-    $order_lines = $by_customer ? pg_return_order_lines($order_id, $ship_to_id) : pg_return_staff_lines($order_id, $ship_to_id);
+    $order_lines = $by_customer ? pg_return_order_lines($order_id, $ship_to_id) : pg_return_staff_lines($order_id, $ship_to_id, $result['withdrawal_id']);
     $checked = pg_return_pieces_check(pg_return_check_lines($quantities, $order_lines), $order_lines, $pieces, $by_customer);
     $checked = pg_return_exchange_check($checked, $order_lines, $exchange, $order_id);
 
@@ -2023,8 +2044,11 @@ function pg_return_create_check($order_id, $ship_to_id, $quantities, $reason, $n
  * @param array  $quantities order item id => quantity
  * @param string $reason     a code of pg_return_reasons()
  * @param string $note       the customer's words; needed for "other"
- * @param array  $options    source ('customer', 'panel' or 'api'; a customer
- *                           request must be in time), customer_rules (true:
+ * @param array  $options    source ('customer', 'panel', 'api' or
+ *                           'withdrawal'; a customer request must be in
+ *                           time), withdrawal_id (with 'withdrawal': the
+ *                           buyer's statement it is opened from, whose
+ *                           pieces are the most it takes), customer_rules (true:
  *                           an api request is held to the customer's timing
  *                           rules too, pg_return_customer_rules()), user_id
  *                           (who asked), time (unix time, defaults to now),
@@ -2086,7 +2110,7 @@ function pg_return_create($order_id, $ship_to_id, $quantities, $reason, $note, $
     }
 
     $by_customer = pg_return_customer_rules($source, $options);
-    $order_lines = $by_customer ? pg_return_order_lines($order_id, $ship_to_id) : pg_return_staff_lines($order_id, $ship_to_id);
+    $order_lines = $by_customer ? pg_return_order_lines($order_id, $ship_to_id) : pg_return_staff_lines($order_id, $ship_to_id, $checked['withdrawal_id']);
     $lines = pg_return_pieces_check(pg_return_check_lines($quantities, $order_lines), $order_lines, $pieces, $by_customer);
     $lines = pg_return_exchange_check($lines, $order_lines, $exchange, $order_id);
 
@@ -2105,7 +2129,7 @@ function pg_return_create($order_id, $ship_to_id, $quantities, $reason, $note, $
 
     $counter = $checked['counter'];
 
-    db("INSERT INTO order_returns (order_id, ship_to_id, status, reason, customer_note, decision_note, source, requested_by, requested_at" . ($stamped ? ", updated_at" : "") . ($counter ? ", decided_by, decided_at, received_at" : "") . ")
+    db("INSERT INTO order_returns (order_id, ship_to_id, status, reason, customer_note, decision_note, source, requested_by, requested_at" . ($stamped ? ", updated_at" : "") . (($checked['withdrawal_id'] > 0) ? ", withdrawal_id" : "") . ($counter ? ", decided_by, decided_at, received_at" : "") . ")
         VALUES (
             '" . $order_id . "',
             '" . $ship_to_id . "',
@@ -2115,7 +2139,7 @@ function pg_return_create($order_id, $ship_to_id, $quantities, $reason, $note, $
             '',
             '" . e($source) . "',
             '" . $user_id . "',
-            '" . $now . "'" . ($stamped ? ", '" . $now . "'" : "") . ($counter ? ", '" . $user_id . "', '" . $now . "', '" . $now . "'" : "") . ")");
+            '" . $now . "'" . ($stamped ? ", '" . $now . "'" : "") . (($checked['withdrawal_id'] > 0) ? ", '" . $checked['withdrawal_id'] . "'" : "") . ($counter ? ", '" . $user_id . "', '" . $now . "', '" . $now . "'" : "") . ")");
 
     $return_id = (int) mysqli_insert_id(db::$con);
     $values = array();
@@ -4767,18 +4791,20 @@ function pg_return_user_names($user_ids)
  * @param array  $rows    each: id, status, requested_at, items (pg_returns_of_order())
  * @param string $add_url the staff form for this order, or '' when it cannot
  *                        take a return
+ * @param string $waiting HTML, the order's statements of withdrawal that
+ *                        wait for an answer, above its returns
  * @return string HTML, or '' when the order has none and cannot take one
  */
-function pg_returns_panel_card_html($rows, $add_url = '')
+function pg_returns_panel_card_html($rows, $add_url = '', $waiting = '')
 {
     $rows = is_array($rows) ? $rows : array();
     $add_url = (string) $add_url;
 
-    if (empty($rows) && ($add_url === '')) {
+    if (empty($rows) && ($add_url === '') && ($waiting === '')) {
         return '';
     }
 
-    $lines = empty($rows) ? '<p class="small fg-secondary mb-0">' . h(lang('No returns yet.')) . '</p>' : '';
+    $lines = $waiting . ((empty($rows) && ($waiting === '')) ? '<p class="small fg-secondary mb-0">' . h(lang('No returns yet.')) . '</p>' : '');
 
     foreach ($rows as $row) {
         $quantity = 0;
@@ -4831,7 +4857,9 @@ function pg_returns_panel_card($order_id)
         }
     }
 
-    return pg_returns_panel_card_html(pg_returns_of_order($order_id), $add_url);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_panel.php');
+
+    return pg_returns_panel_card_html(pg_returns_of_order($order_id), $add_url, pg_withdrawals_order_lines_html($order_id));
 }
 
 /* ---------------------------------------------------------------------------

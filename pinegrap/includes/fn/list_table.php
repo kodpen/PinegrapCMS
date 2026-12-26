@@ -57,6 +57,7 @@ function pg_list_table_definitions()
         'duplicate_products' => array('file' => 'includes/fn/duplicate_product_list.php', 'source' => 'pg_duplicate_product_list_source'),
         'view_orders' => array('file' => 'includes/fn/order_page_list.php', 'source' => 'pg_order_page_list_source'),
         'view_orders_for_contact' => array('file' => 'includes/fn/contact_order_list.php', 'source' => 'pg_contact_order_list_source'),
+        'view_withdrawals' => array('file' => 'includes/fn/withdrawal_panel.php', 'source' => 'pg_withdrawal_list_source'),
         'view_gift_cards' => array('file' => 'includes/fn/gift_card_list.php', 'source' => 'pg_gift_card_list_source'),
         'view_key_codes' => array('file' => 'includes/fn/key_code_list.php', 'source' => 'pg_key_code_list_source'),
         'view_verified_shipping_addresses' => array('file' => 'includes/fn/verified_shipping_address_list.php', 'source' => 'pg_verified_address_list_source'),

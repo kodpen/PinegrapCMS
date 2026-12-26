@@ -41,7 +41,7 @@ function pg_notification_record_kinds()
 {
     $kinds = array(
         'form_id'           => array('table' => 'forms', 'actions' => array('form_submited')),
-        'order_id'          => array('table' => 'orders', 'actions' => array('new_order', 'oversold', 'order_return', 'access_waits', 'gift_cards_wait', 'order_proof', 'subscription_no_card', 'erp_auto_invoice')),
+        'order_id'          => array('table' => 'orders', 'actions' => array('new_order', 'oversold', 'order_return', 'order_withdrawal', 'access_waits', 'gift_cards_wait', 'order_proof', 'subscription_no_card', 'erp_auto_invoice')),
         'comment_id'        => array('table' => 'comments', 'actions' => array('new_comment')),
         'product_id'        => array('table' => 'products', 'actions' => array('out_stock')),
         'booking'           => array('column' => 'reference_id', 'table' => 'bookings', 'actions' => array('booking_refused', 'booking_customer')),
@@ -241,24 +241,25 @@ function pg_notification_record_orphan_sql($tables, $reads, $only = null)
  * return. An order_return row names its order in order_id and its return in
  * form_id and opens the return, so the order's screen leaves it unread (a
  * refund's reminder is not answered by a look at the order) and the kind
- * 'return' keeps it. '' for an unknown kind or no id. Pure.
+ * 'return' keeps it. An order_withdrawal row is kept by 'withdrawal' in the
+ * same way. '' for an unknown kind or no id. Pure.
  *
- * @param string $kind 'return' or a kind of pg_notification_record_kinds()
+ * @param string $kind 'return', 'withdrawal' or a kind of pg_notification_record_kinds()
  * @param mixed  $ids
  * @return string
  */
 function pg_notification_record_opened_where($kind, $ids)
 {
-    if ($kind === 'return') {
+    if (in_array($kind, array('return', 'withdrawal'), true)) {
         $ids = pg_notification_record_ids($ids);
 
-        return $ids ? "(action = 'order_return') AND (form_id IN ('" . implode("', '", $ids) . "'))" : '';
+        return $ids ? "(action = 'order_" . $kind . "') AND (form_id IN ('" . implode("', '", $ids) . "'))" : '';
     }
 
     $where = pg_notification_record_where($kind, $ids);
 
     if (($where !== '') && ($kind === 'order_id')) {
-        $where .= " AND NOT ((action = 'order_return') AND (COALESCE(form_id, '') NOT IN ('', '0')))";
+        $where .= " AND NOT ((action IN ('order_return', 'order_withdrawal')) AND (COALESCE(form_id, '') NOT IN ('', '0')))";
     }
 
     return $where;

@@ -438,6 +438,7 @@ function pg_audit_view_record_url($type, $id)
         // view_return.php asks for commerce access; every role that opens
         // the audit trail (Manager and above) has it.
         'order_return' => 'view_return.php?id=',
+        'order_withdrawal' => 'view_withdrawal.php?id=',
         'store_credit' => 'edit_gift_card.php?id=',
         'booking'      => 'edit_booking.php?id=',
     );
@@ -471,6 +472,7 @@ function pg_audit_view_record_tables()
         'offer'   => array('offers', 'id'),
         'contact' => array('contacts', 'id'),
         'order_return' => array('order_returns', 'id'),
+        'order_withdrawal' => array('order_withdrawals', 'id'),
         'store_credit' => array('gift_cards', 'id'),
         'booking'      => array('bookings', 'id'),
     );
@@ -634,6 +636,7 @@ function pg_audit_view_labels($kind)
             'page'         => lang('Page'),
             'order'        => lang('Order'),
             'order_return' => lang('Return request'),
+            'order_withdrawal' => lang('Withdrawal'),
             'store_credit' => lang('Store credit'),
             'booking'      => lang('Booking'),
             'application_program' => lang('Application programme'),

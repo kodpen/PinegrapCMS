@@ -908,6 +908,7 @@ function api_notification_subjects() {
 	return array(
 		'new_order'     => array('order', 'order_id'),
 		'order_return'  => array('order', 'order_id'),
+		'order_withdrawal' => array('order', 'order_id'),
 		'booking_customer' => array('booking', 'reference_id'),
 		'out_stock'     => array('product', 'product_id'),
 		'oversold'      => array('order', 'order_id'),

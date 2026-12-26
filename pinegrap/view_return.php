@@ -1057,7 +1057,12 @@ $sources = array(
     'customer' => lang('The customer, from their account'),
     'panel'    => lang('Staff, from the panel'),
     'api'      => lang('An app, through the API'),
+    'withdrawal' => lang('Staff, from the buyer\'s online withdrawal'),
 );
+
+// The buyer's statement a return was opened from.
+$output_statement = ((int) ($return['withdrawal_id'] ?? 0) > 0) ? '
+                        <p class="small mt-5 mb-0"><a href="view_withdrawal.php?id=' . (int) $return['withdrawal_id'] . '">' . h(lang(array('string' => 'Withdrawal #{var:1}', 'vars' => array((int) $return['withdrawal_id'])))) . '</a></p>' : '';
 
 $requested_by = isset($people[(int) $return['requested_by']]) ? $people[(int) $return['requested_by']] : '';
 $source = isset($sources[(string) $return['source']]) ? $sources[(string) $return['source']] : (string) $return['source'];
@@ -1285,7 +1290,7 @@ echo
                         </div>
                         ' . ($without_goods ? '<p class="small fg-secondary mb-5">' . h(lang('Without the goods')) . '</p>' : '') . '
                         <ul class="list-unstyled small mb-0">' . $stamp_rows . '
-                        </ul>
+                        </ul>' . $output_statement . '
                         ' . $output_refund . '
                         ' . $output_refund_due . '
                         ' . $output_close . '

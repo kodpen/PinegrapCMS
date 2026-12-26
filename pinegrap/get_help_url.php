@@ -287,6 +287,7 @@ function get_help_url($properties = array())
         'view_parasut_inbox'                 => 'commerce#parasut-inbox',
         'view_returns'                       => 'commerce#returns',
         'view_return'                        => 'commerce#view-return',
+        'view_withdrawal'                    => 'commerce#view-return',
         'add_return'                         => 'commerce#returns',
         'view_delivery_problems'             => 'commerce#orders',
         'view_pick_waves'                    => 'commerce#pick-waves',

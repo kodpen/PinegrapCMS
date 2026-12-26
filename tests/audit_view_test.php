@@ -242,6 +242,7 @@ function test_audit_view_record_url()
 	pg_assert_same('view_order.php?id=8', pg_audit_view_record_url('order', '8'), 'order');
 	pg_assert_same('edit_contact.php?id=12', pg_audit_view_record_url('contact', 12), 'contact');
 	pg_assert_same('view_return.php?id=10', pg_audit_view_record_url('order_return', 10), 'return request');
+	pg_assert_same('view_withdrawal.php?id=10', pg_audit_view_record_url('order_withdrawal', 10), 'statement of withdrawal');
 	pg_assert_same(array('order_returns', 'id'), pg_audit_view_record_tables()['order_return'], 'a deleted return request gets no link');
 	pg_assert_same('', pg_audit_view_record_url('product', 0), 'no id');
 	pg_assert_same('api_settings.php', pg_audit_view_record_url('api_key', 2), 'API keys');
