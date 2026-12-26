@@ -109,6 +109,7 @@ function api_route_files() {
 		'reports.traffic'                    => 'visitors',
 		'reports.visitors'                   => 'visitors',
 		'returns.'                           => 'returns',
+		'withdrawals.'                       => 'withdrawals',
 		'security_scan.'                     => 'security_scan',
 		'seo.'                               => 'seo',
 		'shipments.'                         => 'shipments',

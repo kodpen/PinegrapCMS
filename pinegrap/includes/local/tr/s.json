@@ -2424,6 +2424,7 @@
     "Send either live_page_id, to add a copy of a live page, or draft_page_id, to add a draft.": "Yayındaki bir sayfanın kopyasını eklemek için live_page_id, bir taslak eklemek için draft_page_id gönderin; ikisinden yalnızca birini.",
     "Send either scene or from, not both and not neither.": "scene veya from alanından birini gönderin; ikisini birden göndermeyin, ikisini de boş bırakmayın.",
     "Send either svg or layers, not both and not neither.": "svg ya da layers gönderin; ikisini birden göndermeyin, ikisini de boş bırakmayın.",
+    "Send either whole as true or the items.": "Ya whole alanını true olarak ya da items alanını gönderin.",
     "Send events without the person": "Olayları kişi olmadan gönder",
     "Send feedback": "Geri bildirimi gönder",
     "Send field with field_value: the id of the field the value is of.": "field_value ile birlikte field değerini de gönderin: değerin ait olduğu alanın kimliği.",

@@ -165,7 +165,7 @@ function ws_ai_parity()
         'orders' => array(
             'label'  => 'Orders, returns and shipping',
             'area'   => 'store',
-            'routes' => array('orders.*', 'returns.*', 'shipments.*', 'pick_waves.*', 'cart_quotes.*', 'subscriptions.*'),
+            'routes' => array('orders.*', 'returns.*', 'withdrawals.*', 'shipments.*', 'pick_waves.*', 'cart_quotes.*', 'subscriptions.*'),
             'tools'  => array('search_records', 'read_record', 'read_site', 'propose_change'),
         ),
         'customers' => array(

@@ -85,6 +85,20 @@ function api_webhook_event_payloads() {
 		return $order_sample + array('return_id' => 77, 'ship_to_id' => 1290, 'status' => $status, 'source' => 'account', 'reason' => 'damaged', 'without_goods' => false, 'items' => array(array('order_item_id' => 5521, 'quantity' => 1, 'pieces' => array(2), 'exchange_product_id' => null)));
 	};
 
+	$withdrawal = $order + array(
+		'withdrawal_id' => array('integer', 'The statement (GET /withdrawals/{id}), where the buyer\'s name, address and note are read.'),
+		'status'        => array('string', 'Where the statement stands: received, handled or refused.'),
+		'source'        => array('string', 'How it was made: link (from a mail), lookup (order number and address), account (My Account), panel or api.'),
+		'whole'         => array('boolean', 'True when the buyer withdrew from everything that could still be withdrawn from.'),
+		'items'         => array('object[]', 'The order lines it names: order_item_id and quantity.'),
+		'submitted_at'  => array('string', 'When the buyer made it, UTC.'),
+		'refund_due_by' => array('string', 'The day the money is due back (YYYY-MM-DD).')
+	);
+
+	$withdrawal_sample = function ($status) use ($order_sample) {
+		return $order_sample + array('withdrawal_id' => 31, 'status' => $status, 'source' => 'link', 'whole' => false, 'items' => array(array('order_item_id' => 5521, 'quantity' => 1)), 'submitted_at' => '2026-11-20T09:15:00Z', 'refund_due_by' => '2026-12-04');
+	};
+
 	$proof = $order + array(
 		'proof_id'      => array('integer', 'The version (GET /orders/{id}/proofs/{proof_id}); its file, note and answer are read there.'),
 		'order_item_id' => array('integer', 'The order line the proof is of.'),
@@ -332,6 +346,10 @@ function api_webhook_event_payloads() {
 		'order.return.requested' => array('fields' => $return, 'sample' => $return_sample('requested')),
 		'order.return.approved'  => array('fields' => $return, 'sample' => $return_sample('approved')),
 		'order.return.received'  => array('fields' => $return, 'sample' => $return_sample('received')),
+
+		'order.withdrawal.received' => array('fields' => $withdrawal, 'sample' => $withdrawal_sample('received')),
+		'order.withdrawal.handled'  => array('fields' => $withdrawal, 'sample' => $withdrawal_sample('handled')),
+		'order.withdrawal.refused'  => array('fields' => $withdrawal, 'sample' => $withdrawal_sample('refused')),
 
 		'order.proof.sent'     => array('fields' => $proof, 'sample' => $proof_sample('sent', null)),
 		'order.proof.approved' => array('fields' => $proof, 'sample' => $proof_sample('approved', 'buyer')),

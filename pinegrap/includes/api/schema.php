@@ -1716,6 +1716,86 @@ function api_schema() {
 			)
 		),
 
+		/* ----- Withdrawals -------------------------------------------------- */
+
+		array(
+			'id'      => 'withdrawals.list',
+			'method'  => 'GET',
+			'path'    => '/withdrawals',
+			'scope'   => 'orders:read',
+			'handler' => 'api_withdrawals_list',
+			'returns' => array('list' => 'OrderWithdrawal'),
+			'summary' => 'Buyers\' statements of withdrawal',
+			'description' => 'The statements by which buyers withdrew from the contract of an order, newest first, cursor paged: the order, the lines named, the buyer\'s name, address and note, the status (received, handled or refused), the day the money is due while it waits, and the returns opened from it. modified_since walks the changes oldest first; a cursor works only under the listing it was made for, else 400 invalid_cursor. period, moves and done are null here: GET /withdrawals/{id} has the first two.',
+			'details' => 'email is null once the buyer\'s personal data was erased. source is link (from a mail), lookup (order number and address), account (My Account), panel or api. On a site whose database has not been updated to keep statements every call here answers 503 service_unavailable, never an empty list. The statements are read whether or not the function is switched on.',
+			'params'  => array(
+				array('name' => 'status',   'in' => 'query', 'type' => 'enum', 'values' => array('received', 'handled', 'refused')),
+				array('name' => 'order_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the statements about this order.'),
+				array('name' => 'modified_since', 'in' => 'query', 'type' => 'datetime', 'description' => 'Only statements changed at or after this moment (modified_at), oldest change first.'),
+				array('name' => 'limit',    'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
+				array('name' => 'cursor',   'in' => 'query', 'type' => 'string', 'max_length' => 200)
+			)
+		),
+
+		array(
+			'id'      => 'withdrawals.get',
+			'method'  => 'GET',
+			'path'    => '/withdrawals/{id}',
+			'scope'   => 'orders:read',
+			'handler' => 'api_withdrawals_get',
+			'returns' => 'OrderWithdrawal',
+			'summary' => 'One statement of withdrawal',
+			'description' => 'One statement with period (the last day of the legal period, whether that day is estimated, whether the statement came late) and moves, what can be done with it now: open_return lists the deliveries a return can take back, and cancel_order, when nothing was sent and the whole order is withdrawn from, names the call that cancels the order. That call answers the statement by itself.',
+			'details' => 'waits_for_payment is true when goods sent to no address (event tickets) cannot be returned until the order is paid. cancel_order is null when a cancellation is not the way.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'withdrawals.create',
+			'method'  => 'POST',
+			'path'    => '/orders/{id}/withdrawals',
+			'scope'   => 'orders:write',
+			'handler' => 'api_withdrawals_create',
+			'dry_run' => true,
+			'returns' => 'OrderWithdrawal',
+			'status'  => array(201, 200),
+			'summary' => 'Record a statement of withdrawal for a buyer',
+			'description' => 'Records that a buyer withdrew from an order, as the shop\'s page does. The buyer is mailed the receipt the law asks for, staff are told. Send whole: true, or items. Without name and email the order\'s are used. The same statement again within 60 seconds is answered with 200 and the first one; nothing else happens. 409 withdrawals_off (switched off in Site Settings), order_not_withdrawable (the message says why: the period ended, nothing left, a marketplace order, ...), withdrawal_in_progress (retry), withdrawals_too_often.',
+			'details' => 'The receipt goes to the address sent and, when it is another one, to the order\'s address too. Announced as order.withdrawal.received, once a statement. A line that may not be withdrawn from, or more pieces than are left of it, is 422 on items.',
+			'params'  => array(
+				array('name' => 'id',    'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'whole', 'in' => 'body', 'type' => 'bool', 'description' => 'true: everything of the order that can still be withdrawn from. Not with items.'),
+				array('name' => 'items', 'in' => 'body', 'type' => 'list', 'of' => array('order_item_id' => 'integer', 'quantity' => 'integer'), 'max_items' => 200, 'description' => 'Objects of {order_item_id, quantity}: lines of GET /orders/{id}, each once. Not with whole.'),
+				array('name' => 'name',  'in' => 'body', 'type' => 'string', 'max_length' => 150, 'description' => 'Who withdraws; left out, the order\'s billing name.'),
+				array('name' => 'email', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Where the receipt goes; left out, the order\'s address.'),
+				array('name' => 'note',  'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'What the buyer wrote. No reason is needed.')
+			)
+		),
+
+		array(
+			'id'      => 'withdrawals.update',
+			'method'  => 'POST',
+			'path'    => '/withdrawals/{id}',
+			'scope'   => 'orders:write',
+			'handler' => 'api_withdrawals_update',
+			'dry_run' => true,
+			'returns' => 'OrderWithdrawal',
+			'summary' => 'Answer a statement of withdrawal',
+			'description' => 'The screen\'s moves on a statement that waits: open_return opens the return of one delivery and approves it, mark_handled closes the statement with a note for staff, refuse mails the buyer the reason in note. The answer\'s done says what happened. To cancel the order instead, make the call moves.cancel_order names (POST /orders/{id}). 409 withdrawal_changed (already answered), withdrawal_returned (refuse after a return was opened), nothing_to_return, withdrawal_in_progress (retry), return_refused.',
+			'details' => 'Made by the application\'s owner. No money moves here: POST /returns/{id} refunds the return. open_return without a carrier uses the screen\'s suggestion, a carrier alone its latest code; the statement is handled by itself once returns took everything it names. done.return_approved false: the return stands but was not approved, done.message says why, and POST /returns/{id} approves it. A withdrawal within the legal period needs no reason and may not be refused; that is for staff to judge. A field the action does not read is refused. Announced as order.withdrawal.handled or order.withdrawal.refused.',
+			'params'  => array(
+				array('name' => 'id',           'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'action',       'in' => 'body', 'type' => 'enum', 'values' => array('open_return', 'mark_handled', 'refuse'), 'required' => true, 'description' => 'The move to make.'),
+				array('name' => 'ship_to_id',   'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => 'open_return: the delivery, one of moves.open_return; 0 for goods sent to no address. May be left out while there is only one.'),
+				array('name' => 'carrier',      'in' => 'body', 'type' => 'string', 'max_length' => 32, 'description' => 'open_return: the carrier the goods go back with, a carrier key such as dhl or its name.'),
+				array('name' => 'carrier_code', 'in' => 'body', 'type' => 'string', 'max_length' => 64, 'description' => 'open_return: the code the buyer gives the carrier.'),
+				array('name' => 'note',         'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'open_return: words to the buyer, required without a carrier, a code and a site address. mark_handled: what was done, for staff, required. refuse: the reason the buyer is mailed, required.'),
+				array('name' => 'notify',       'in' => 'body', 'type' => 'bool', 'description' => 'open_return: false, the buyer is not mailed where the goods go.')
+			)
+		),
+
 		/* ----- Order proofs ------------------------------------------------- */
 
 		array(
