@@ -4,7 +4,8 @@
  *
  * Tests for the days counted ahead by the calendar next to a clock change:
  * the first charge a price notice may change (subscription_renewal.php), the
- * day a tax exemption is asked about (subscription_exemption.php), how far
+ * day a tax exemption is asked about (subscription_exemption.php), the
+ * charges whose VAT id is asked about (subscription_vat.php), how far
  * ahead a booking is offered (bookings.php, booking_manage.php,
  * widgets_booking.php) and the due date of a survey's follow-up task
  * (feedback_followup.php). In America/New_York the clocks go forward on
@@ -95,6 +96,52 @@ function test_days_ahead_exemption_day()
 	});
 }
 
+// The end of the window in which VAT ids are asked about at $now, and how
+// often the id of a charge at that very moment is asked about when the daily
+// job runs then and an hour and a half later.
+function days_ahead_test_vat_window($now)
+{
+	$now = strtotime($now);
+	$charge = strtotime('+17 days', $now);
+	$detail = null;
+	$asked = 0;
+	$ends = array();
+
+	foreach (array($now, $now + 5400) as $run) {
+		pg_subscription_vat_run($run, array('event' => function ($id, $kind, $order_id, $amount, $text) use (&$detail) {
+			$detail = $text;
+
+			return 1;
+		}), array(
+			'rows' => function ($until) use (&$ends, &$detail, $charge) {
+				$ends[] = date('Y-m-d H:i', $until);
+
+				return ($charge > $until) ? array() : array(array('id' => 7, 'next_charge_at' => (string) $charge, 'vat_detail' => $detail,
+					'tax_exempt' => '1', 'vat_id' => 'FR40303265045', 'vat_checked_at' => '1', 'vat_request_id' => '', 'tax_number' => '', 'billing_country' => 'FR'));
+			},
+			'check' => function ($id) use (&$asked, $run) {
+				$asked++;
+
+				return array('id' => $id, 'country' => 'FR', 'number' => substr($id, 2), 'status' => 'valid', 'name' => '',
+					'address' => '', 'request_id' => '', 'checked_at' => $run, 'error' => '', 'cached' => false);
+			},
+			'site_country' => function () { return 'DE'; },
+			'clock' => function () { return 0; },
+		), 90);
+	}
+
+	return $ends[0] . ', asked ' . $asked;
+}
+
+function test_days_ahead_vat_window()
+{
+	days_ahead_test_in_new_york(function () {
+		pg_assert_same('2026-11-17 00:30, asked 1', days_ahead_test_vat_window('2026-10-31 00:30'), 'clocks back');
+		pg_assert_same('2027-03-30 23:30, asked 1', days_ahead_test_vat_window('2027-03-13 23:30'), 'clocks forward');
+		pg_assert_same('2026-06-27 23:30, asked 1', days_ahead_test_vat_window('2026-06-10 23:30'), 'an ordinary day');
+	});
+}
+
 // The hours offered on $day at $now with a horizon of 7 days, for a service
 // of an hour between 09:00 and 13:00.
 function days_ahead_test_hours($now, $day)
@@ -112,9 +159,18 @@ function days_ahead_test_hours($now, $day)
 // The booking functions take the zone with the policy, whatever PHP's own is.
 function test_days_ahead_booking_times()
 {
-	pg_assert_same(array('09:00', '10:00'), days_ahead_test_hours('2026-10-28 10:00', '2026-11-04'), 'clocks back');
-	pg_assert_same(array('09:00', '10:00'), days_ahead_test_hours('2027-03-10 10:00', '2027-03-17'), 'clocks forward');
-	pg_assert_same(array('09:00', '10:00'), days_ahead_test_hours('2026-06-10 10:00', '2026-06-17'), 'an ordinary day');
+	$before = date_default_timezone_get();
+
+	try {
+		foreach (array('America/New_York', 'Europe/Istanbul') as $site) {
+			date_default_timezone_set($site);
+			pg_assert_same(array('09:00', '10:00'), days_ahead_test_hours('2026-10-28 10:00', '2026-11-04'), 'clocks back, PHP in ' . $site);
+			pg_assert_same(array('09:00', '10:00'), days_ahead_test_hours('2027-03-10 10:00', '2027-03-17'), 'clocks forward, PHP in ' . $site);
+			pg_assert_same(array('09:00', '10:00'), days_ahead_test_hours('2026-06-10 10:00', '2026-06-17'), 'an ordinary day, PHP in ' . $site);
+		}
+	} finally {
+		date_default_timezone_set($before);
+	}
 }
 
 function test_days_ahead_booking_months()
