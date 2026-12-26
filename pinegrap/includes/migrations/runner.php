@@ -702,6 +702,51 @@ function install_add_columns_instant($table, $columns) {
 
 }
 
+// The same columns, instantly where the server can, otherwise all of them in one
+// ALTER, so a large table is copied once and not once a column. The copy waits for
+// the next pass when this one has used its time.
+function install_add_columns($table, $columns) {
+
+	if (install_add_columns_instant($table, $columns)) {
+
+		return;
+
+	}
+
+	$missing = array();
+
+	foreach ($columns as $column => $definition) {
+
+		if (!install_column_exists($table, $column)) {
+
+			$missing[$column] = "ADD " . install_quote_name($column) . " " . $definition;
+
+		}
+
+	}
+
+	if (count($missing) == 0) {
+
+		return;
+
+	}
+
+	if (install_pass_spent()) {
+
+		install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => $table . '.' . key($missing))));
+
+	}
+
+	db("ALTER TABLE " . install_quote_name($table) . " " . implode(', ', $missing));
+
+	foreach (array_keys($missing) as $column) {
+
+		install_ran(lang(array('string' => '{var:1} added', 'vars' => $table . '.' . $column)));
+
+	}
+
+}
+
 // ALTER TABLE t ADD <definition>, where the definition names the index in full:
 // "INDEX idx_type (type)", "UNIQUE KEY uniq_entry (a, b)", "FULLTEXT ft (body)".
 function install_add_index($table, $index, $definition) {
@@ -2181,7 +2226,8 @@ function install_heavy_tables() {
 		// campaign recipients and the Workspace messages; writes go on where
 		// the server builds an index in place, else the table is copied.
 		// comments.remote_actor and remote_id (11.0.420) copy the comments of
-		// a site that ran an earlier shape of this version.
+		// a site that ran an earlier shape of this version. The index of
+		// 11.0.432 is built over the order lines.
 		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book', 'visitors', 'erp_stock_moves', 'seo_search_daily', 'page_click_daily', 'lead_browsers', 'erp_order_profit', 'ws_reactions', 'iyzipay_3ds_state', 'visitor_content_hourly', 'email_recipients', 'ws_messages', 'erp_invoice_items', 'erp_expenses', 'erp_settlements', 'order_item_components'),
 	);
 

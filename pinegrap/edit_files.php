@@ -23,6 +23,10 @@ pg_ini_set('max_execution_time', '9999');
 pg_ini_set('memory_limit', '-1');
 
 include_once('liveform.class.php');
+
+// The picture files are not in the general load (includes/fn/picture_load.php).
+pg_picture_load();
+
 // The screen the form is posted from: the design files list, the only one
 // left (the File Manager edits a selection of files itself). It is both the
 // liveform the notices are left for and the screen the user is sent back to.

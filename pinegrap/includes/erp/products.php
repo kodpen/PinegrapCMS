@@ -425,7 +425,7 @@ function erp_product_columns($alias = 'p')
 {
     return $alias . ".id, " . $alias . ".name, " . $alias . ".short_description, " . $alias . ".price, " . $alias . ".tax_rate,
         " . $alias . ".enabled, " . $alias . ".inventory, " . $alias . ".inventory_quantity, " . $alias . ".out_of_stock,
-        " . $alias . ".image_name";
+        " . $alias . ".image_name" . (erp_on_behalf_ready('products') ? ", " . $alias . ".on_behalf" : '');
 }
 
 /**
@@ -683,6 +683,8 @@ function erp_product_for_line($row, $account_id = 0)
         'price' => $price,
         'tax_rate' => $line_rate['rate'],
         'tax_rate_source' => $line_rate['source'],
+        // Whether a line of it starts marked (includes/erp/on_behalf.php).
+        'on_behalf' => !empty($row['on_behalf']),
         'enabled' => ((int) ($row['enabled'] ?? 1) === 1),
         'stock' => $tracked ? (int) $row['inventory_quantity'] : null,
         'out_of_stock' => $tracked ? (((int) ($row['out_of_stock'] ?? 0) === 1) || ((int) $row['inventory_quantity'] <= 0)) : false,

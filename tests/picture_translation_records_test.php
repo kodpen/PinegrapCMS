@@ -100,6 +100,7 @@ function pg_tr_engine($key) { return array('ready' => true); }
 function pg_tr_target_languages() { return pg_tr_languages(false); }
 function pg_tr_known_languages() { return array('de' => array('German', 'Deutsch', 'de_DE', '', '', 0)); }
 function pg_tr_load() {}
+function pg_picture_load() {}
 function pg_tr_field_segments($field, $html, &$position) { return array(); }
 
 // The modules without the functions stood in for above.
@@ -107,6 +108,7 @@ foreach (array('includes/fn/translate.php', 'includes/fn/picture_translation.php
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $module);
 	$source = preg_replace('/\nfunction (pg_tr_load|pg_tr_field_segments)\(/', "\nfunction real_$1(", $source);
 	$source = str_replace('(int) mysqli_affected_rows(db::$con)', '1', $source);
+	$source = str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');", '', $source);
 	$source = str_replace("function pg_picture_tr_mark_set(", "function real_mark_set(", $source);
 	eval('?>' . $source);
 }

@@ -276,6 +276,61 @@ function test_maintenance_scan_schedule_row_opened()
 	pg_assert_contains("post_value('maintenance_scan_schedule')", file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/maintenance_scan.save.php'), 'and saved under the same name');
 }
 
+function test_maintenance_scan_schedule_job_standing()
+{
+	$jobs = pg_cron_jobs();
+	$now = 1000000000;
+	$job = 'maintenance_scan_job';
+	$state = function ($runs, $dispatched, $enabled) use ($jobs, $now, $job) {
+		return pg_cron_job_standing($job, $jobs, $runs, $dispatched, $enabled, $now)['state'];
+	};
+	$old = $now - 30 * 86400;
+
+	pg_assert_same('ok', $state(array('job' => $now - 60), array($job), true), 'switched on and the general job runs');
+	pg_assert_same('ok', $state(array('job' => $now - 60, $job => $old), array($job), true), 'switched on again after a long time');
+	pg_assert_same('off', $state(array('job' => $now - 60), array('auto_backup'), true), 'switched off');
+	pg_assert_same('off', $state(array('job' => $now - 60, $job => $now - 3 * 3600), array(), true), 'switched off, last run three hours ago');
+	pg_assert_same('aside', $state(array('job' => $now - 60, $job => $now - 1800), array(), true), 'switched off, run within the last two hours');
+	pg_assert_same('general', $state(array(), array($job), true), 'switched on, the general job never ran');
+	pg_assert_same('general', $state(array('job' => $old, $job => $old), array($job), true), 'the general job stopped');
+	pg_assert_same('ok', $state(array($job => $now - 1800), array($job), true), 'a server task of its own runs it');
+	pg_assert_same('task', $state(array('job' => $now - 60), array(), false), 'no job started by the general job, no task of its own');
+	pg_assert_same('task', $state(array('job' => $now - 60, $job => $old), array(), false), 'its own task stopped');
+	pg_assert_same('ok', $state(array($job => $now - 86400), array(), false), 'its own task runs');
+	pg_assert_same('ok', $state(null, array(), true), 'before the run table');
+	pg_assert_same($old, pg_cron_job_standing($job, $jobs, array($job => $old), array(), true, $now)['last'], 'its last finish');
+}
+
+function test_maintenance_scan_schedule_says_nothing_scans()
+{
+	$now = mktime(12, 0, 0, 3, 10, 2027);
+
+	pg_assert_same('', pg_maintenance_scan_unkept_line(array('state' => 'ok', 'last' => 0), $now, 'H:i', 'j/n'), 'kept: nothing to say');
+	$off = pg_maintenance_scan_unkept_line(array('state' => 'off', 'last' => 0), $now, 'H:i', 'j/n');
+	pg_assert_same(lang('Nothing scans: the "Maintenance scan" job is off'), $off, 'the job is off');
+	pg_assert_same(lang('Nothing scans: the general job is not running'), pg_maintenance_scan_unkept_line(array('state' => 'general', 'last' => 0), $now, 'H:i', 'j/n'), 'the general job');
+	pg_assert_same(lang('Nothing scans: no server task runs the "Maintenance scan" job'), pg_maintenance_scan_unkept_line(array('state' => 'task', 'last' => 0), $now, 'H:i', 'j/n'), 'no task of its own');
+	pg_assert_same(lang(array('string' => 'The "Maintenance scan" job is off; it last ran {var:1}', 'vars' => '11:30')), pg_maintenance_scan_unkept_line(array('state' => 'aside', 'last' => $now - 1800), $now, 'H:i', 'j/n'), 'off, with its last run');
+
+	$face = pg_maintenance_scan_fold_schedule('daily', 0, $now, $off);
+	pg_assert_same($off, $face['line'], 'the row does not say every day');
+	pg_assert_same(array(lang('Off'), 'pg-tone-amber'), $face['pill'], 'nor On');
+	pg_assert_same(lang('By hand only'), pg_maintenance_scan_fold_schedule('manual', null, $now, $off)['line'], 'by hand only needs no job');
+
+	$html = pg_maintenance_scan_schedule_html('daily', true, $off);
+	pg_assert_contains(h(lang('The schedule is kept only while Scheduled jobs runs the "Maintenance scan" job.')), $html, 'opened: what the schedule needs');
+	pg_assert_contains('data-pg-settings="maintenance" data-pg-settings-section="pgset-cron"', $html, 'and the way to the switch');
+	pg_assert_contains('value="daily" checked="checked"', $html, 'the choice stays');
+	pg_assert_same(false, strpos(pg_maintenance_scan_schedule_html('daily', true), 'pgset-cron'), 'kept: no way');
+	pg_assert_same(false, strpos(pg_maintenance_scan_schedule_html('manual', true, $off), 'pgset-cron'), 'by hand only: no way');
+
+	$counts = pg_maintenance_scan_counts(array(), 26, 0);
+	$security = pg_security_scan_state(array('last_finished' => 100));
+	pg_assert_contains(lang('No scheduled scan'), pg_maintenance_scan_head_face($counts, 100, '', 'today', $security, 'daily', false)['line'], 'the head says it too');
+	pg_assert_true(pg_maintenance_scan_kept_by(array('state' => 'aside', 'last' => 1)), 'run a moment ago');
+	pg_assert_false(pg_maintenance_scan_kept_by(array('state' => 'general', 'last' => 0)), 'the general job stopped');
+}
+
 function test_maintenance_scan_schedule_head_says_no_scheduled_scan()
 {
 	$counts = pg_maintenance_scan_counts(array(), 26, 0);

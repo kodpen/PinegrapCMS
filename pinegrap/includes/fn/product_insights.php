@@ -724,7 +724,7 @@ function pg_product_insights_interest($product_id)
 
     if (function_exists('pg_stock_notify_ready') && pg_stock_notify_ready()) {
         $out['waiting'] = (int) db_value("SELECT COUNT(*) FROM stock_notify
-            WHERE product_id = '" . $product_id . "' AND sent_at = 0");
+            WHERE " . pg_stock_notify_waiting_where('product', $product_id));
     }
 
     if (function_exists('pg_reviews_ready') && pg_reviews_ready()) {
@@ -777,13 +777,13 @@ function pg_product_insights_margin($product_id, $window)
 
         $items = array();
 
-        foreach (erp_profit_mark_costless(erp_profit_mark_gift_cards(db_items("SELECT order_items.id, order_items.order_id, order_items.product_id, order_items.quantity,
+        foreach (erp_profit_mark_costless(erp_profit_mark_on_behalf(erp_profit_mark_gift_cards(db_items("SELECT order_items.id, order_items.order_id, order_items.product_id, order_items.quantity,
                 order_items.price, order_items.tax_total, order_items.recurring_payment_period,
                 order_items.recurring_start_date, products.start AS product_start" . pg_line_include_tax_select_sql() . "
             FROM order_items
             LEFT JOIN products ON products.id = order_items.product_id
             WHERE order_items.order_id IN (" . $in . ")" . pg_order_item_active_sql('order_items') . "
-            ORDER BY order_items.id ASC"))) as $item) {
+            ORDER BY order_items.id ASC")), null, true)) as $item) {
             $items[(int) $item['order_id']][] = $item;
         }
 

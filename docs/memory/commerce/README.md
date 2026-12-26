@@ -32,7 +32,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `customer-rhythm-*`: 11 files; start at `customer-rhythm.md`.
 - `customer-value-*`: 6 files.
 - `delivery-tower-*`: 9 files; start at `delivery-tower.md`.
-- `event-tickets-*`: 15 files; start at `event-tickets.md`.
+- `event-tickets-*`: 16 files; start at `event-tickets.md`.
 - `express-order-*`: 21 files; start at `express-order-overview.md`.
 - `gift-card-*`: 18 files; start at `gift-card-overview.md`.
 - `marketplace-order-*`: 6 files.
@@ -52,7 +52,8 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `product-bundles-*`: 10 files; start at `product-bundles.md`.
 - `product-feed-*`: 7 files; start at `product-feeds.md`.
 - `product-form-*`: 8 files.
-- `product-group-*`: 7 files.
+- `product-group-*`: 8 files.
+- `product-picture-*`: 6 files.
 - `product-price-*`: 7 files.
 - `product-review-*`: 9 files.
 - `sales-watch-*`: 6 files; start at `sales-watch.md`.

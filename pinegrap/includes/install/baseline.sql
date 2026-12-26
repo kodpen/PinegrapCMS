@@ -4539,7 +4539,8 @@ CREATE TABLE `order_items` (
   KEY `calendar_event_id` (`calendar_event_id`),
   KEY `recurrence_number` (`recurrence_number`),
   KEY `offer_action_id` (`offer_action_id`),
-  KEY `idx_saved_for_later` (`saved_for_later`)
+  KEY `idx_saved_for_later` (`saved_for_later`),
+  KEY `idx_preorder_date` (`preorder_date`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `order_packs` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -4851,6 +4852,8 @@ CREATE TABLE `orders` (
   `key_code` varchar(50) NOT NULL DEFAULT '',
   `tax_number` varchar(20) NOT NULL DEFAULT '',
   `tax_office` varchar(100) NOT NULL DEFAULT '',
+  `staff_note` text DEFAULT NULL,
+  `return_paid` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `reference_code` (`reference_code`),
   KEY `order_date` (`order_date`),
@@ -4945,7 +4948,8 @@ CREATE TABLE `page` (
   KEY `idx_seo_score` (`seo_score`),
   KEY `idx_publish_at` (`publish_at`),
   KEY `idx_unpublish_at` (`unpublish_at`),
-  KEY `idx_page_style` (`page_style`)
+  KEY `idx_page_style` (`page_style`),
+  KEY `idx_seo_stale` (`seo_analysis_current`,`page_timestamp`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `page_bundle` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -5478,6 +5482,7 @@ CREATE TABLE `products` (
   `maximum_quantity_scope` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `maximum_quantity_days` smallint(5) unsigned NOT NULL DEFAULT 0,
   `withdrawal_exempt` varchar(16) NOT NULL DEFAULT '',
+  `image_alt` varchar(255) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`),
   KEY `timestamp` (`timestamp`),
   KEY `name` (`name`),
@@ -5511,8 +5516,13 @@ CREATE TABLE `products_groups_xref` (
   KEY `product_group` (`product_group`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `products_images_xref` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `product` int(10) unsigned NOT NULL DEFAULT 0,
-  `file_name` varchar(255) DEFAULT ''
+  `file_name` varchar(255) DEFAULT '',
+  `sort_order` smallint(5) unsigned NOT NULL DEFAULT 0,
+  `alt` varchar(255) NOT NULL DEFAULT '',
+  PRIMARY KEY (`id`),
+  KEY `idx_product_sort` (`product`,`sort_order`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `products_zones_xref` (
   `product_id` int(10) unsigned NOT NULL DEFAULT 0,
@@ -6841,9 +6851,9 @@ CREATE TABLE `visitor_content_hourly` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uniq_bucket` (`bucket_key`),
   KEY `idx_date_hour` (`stat_date`,`stat_hour`),
-  KEY `idx_date_views` (`stat_date`,`views`),
   KEY `idx_page_date` (`page_id`,`stat_date`),
-  KEY `idx_item_date_views` (`item_type`,`item_id`,`stat_date`,`views`)
+  KEY `idx_item_date_views` (`item_type`,`item_id`,`stat_date`,`views`),
+  KEY `idx_date_content` (`stat_date`,`item_type`,`item_id`,`page_id`,`stat_hour`,`views`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `visitor_report_filters` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,

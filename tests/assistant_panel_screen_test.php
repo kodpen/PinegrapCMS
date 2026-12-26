@@ -30,7 +30,7 @@ function test_assistant_panel_screen_shown_when_an_assistant_is_on()
 
 	pg_assert_true(pg_assistant_panel_offered($member, $ai, false), 'Pinegrap AI on');
 	pg_assert_true(pg_assistant_panel_offered($member, $claude, false), 'Claude on');
-	pg_assert_true(pg_assistant_panel_offered($member, array(), true), 'a registered agent');
+	pg_assert_true(pg_assistant_panel_offered($member, array(), true), 'a model assistant to talk with');
 	pg_assert_false(pg_assistant_panel_offered($member, array('ws_ai_enabled' => 1, 'ws_ai_app_id' => 0, 'ws_claude_enabled' => 0, 'ws_claude_app_id' => 3), false), 'on without its application, or an application switched off');
 	pg_assert_false(pg_assistant_panel_offered($member, null, false), 'no assistant');
 	pg_assert_false(pg_assistant_panel_offered(array('member' => false), $ai, true), 'not a member of the team');
@@ -44,7 +44,8 @@ function test_assistant_panel_screen_header_draws_it()
 	// Not in the toolbar over a site page nor in the Page Design Studio,
 	// whose bar stands in the menu's drawer.
 	pg_assert_contains("if ((\$toolbar != true) && !\$bar_in_drawer && \$output_workspace_rights && !empty(\$output_workspace_rights['member'])) {", $source, 'the gate of the button');
-	pg_assert_contains("\$output_ask_shown = pg_assistant_panel_shown(true, \$user)\n            && (pg_assistant_panel_offered(\$output_workspace_rights, \$output_ask_config, false) || pg_assistant_panel_agents());", $source, 'the right off the row validate_user() loaded first, then the config row, the agents only when it says no');
+	pg_assert_contains("\$output_ask_shown = pg_assistant_panel_shown(true, \$user)\n            && (pg_assistant_panel_offered(\$output_workspace_rights, \$output_ask_config, false)\n                || pg_assistant_panel_offered(\$output_workspace_rights, \$output_ask_config, pg_assistant_panel_models()));", $source, 'the right off the row validate_user() loaded first, then the config row, the model assistants only when it says no');
+	pg_assert_contains('return (bool) ws_talk_model_rows();', pg_test_function_source('pg_assistant_panel_models'), 'the button reads the list the column draws');
 	pg_assert_false(strpos($source, "(\$output_assistant_screen !== 'workspace.php')") !== false, 'on the Workspace screen as on every other');
 
 	// Just before the bell in the bar; never in the drawer's tools.

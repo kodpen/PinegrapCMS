@@ -33,6 +33,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_screen_grid.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_kinds.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_calendar.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_gallery.php');
 // The Share window's Site access tab folds its groups with Site Settings'
@@ -44,6 +45,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_picker.php');
+pg_picture_load();
 
 // Data opens with the Workspace off too, once its tables are there.
 $viewer = ws_screen_gate($user, false, false, false, true);
@@ -1269,7 +1271,7 @@ if (!$table) {
     if (isset($_GET['wt_pick'])) {
         $pick_column = $columns[(string) (int) $_GET['wt_pick']] ?? null;
         $pick_kind = is_string($_GET['kind'] ?? null) ? (string) $_GET['kind'] : '';
-        $pick_kinds = $pick_column ? array_column(ws_wtable_pick_kinds($pick_column, ws_ref_types($viewer)), 'key') : array();
+        $pick_kinds = $pick_column ? array_column(ws_wtable_pick_kinds($pick_column, ws_wtable_kind_types($viewer)), 'key') : array();
         $pick_ok = $can_write && in_array($pick_kind, $pick_kinds, true);
 
         header('Content-Type: application/json; charset=utf-8');
@@ -1594,7 +1596,7 @@ if (!$table) {
     // it turns into fields.
     if ($can_write && !empty($columns)) {
         $grid_script = ws_wtable_pick_style() . pg_js_bundle_tags('assets/js/workspace_wtable_grid.min.js') . '
-<script type="application/json" id="ws-wt-grid-config">' . str_replace('</', '<\\/', (string) pg_json_encode_answer(ws_wtable_grid_script_config($self_url, $id, (string) ($_SESSION['software']['token'] ?? ''), $columns, ws_ref_types($viewer), $team, ltrim($page_qs, '&')))) . '</script>';
+<script type="application/json" id="ws-wt-grid-config">' . str_replace('</', '<\\/', (string) pg_json_encode_answer(ws_wtable_grid_script_config($self_url, $id, (string) ($_SESSION['software']['token'] ?? ''), $columns, ws_wtable_kind_types($viewer), $team, ltrim($page_qs, '&')))) . '</script>';
     }
 
     // "Filter" in the bar holds the query bar; what it sets is a tag under
@@ -1746,7 +1748,7 @@ if (!$table) {
                             : null;
                         $input = str_replace(' id="' . $field_id . '"', ' id="' . $field_id . '" data-ws-wt-pick="' . (int) $column_id . '" data-ws-wt-pick-label="'
                             . h(($pick_ref && !empty($pick_ref['known']) && empty($pick_ref['gone'])) ? (string) $pick_ref['label'] : '') . '"', $input);
-                        $hint = ws_wtable_link_hint($options);
+                        $hint = ws_wtable_kinds_hint($options, ws_wtable_site_kinds());
                     }
             }
 
@@ -1819,9 +1821,7 @@ if (!$table) {
                 break;
 
             case 'link':
-                $out .= '<div class="mb-3"><label class="pg-field-label" for="' . $prefix . '_kinds">' . h(lang('Record kinds')) . '</label>'
-                    . '<input type="text" class="pg-input pg-input-sm" name="options[kinds]" id="' . $prefix . '_kinds" placeholder="contact, product" value="' . h(implode(', ', (array) ($options['kinds'] ?? array()))) . '">'
-                    . '<div class="pg-field-help">' . h(lang('Empty for any kind.')) . '</div></div>';
+                $out .= ws_wtable_kinds_field($column, $viewer, $prefix);
                 break;
 
             case 'list':
@@ -1922,7 +1922,7 @@ if (!$table) {
 
             case 'formula':
                 $out .= '<div class="mb-3"><label class="pg-field-label" for="' . $prefix . '_expression">' . h(lang('Formula')) . '</label>'
-                    . '<input type="text" class="pg-input pg-input-sm font-monospace" name="options[expression]" id="' . $prefix . '_expression" placeholder="Price * Quantity" value="' . h((string) ($options['expression'] ?? '')) . '">'
+                    . '<input type="text" class="pg-input pg-input-sm font-monospace" name="options[expression]" id="' . $prefix . '_expression" placeholder="' . h(lang('Price * Quantity')) . '" value="' . h((string) ($options['expression'] ?? '')) . '">'
                     . '<div class="pg-field-help">' . h(lang('Name other columns by their names.')) . '</div></div>';
                 break;
         }

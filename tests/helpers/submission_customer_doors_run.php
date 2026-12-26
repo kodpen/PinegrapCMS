@@ -203,7 +203,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_subscription.php');
 
 // The doors, the write and the contact rights, out of the files they are in.
 foreach (array(
-	'includes/fn/auth.php' => array('pg_can_open_contact', 'validate_contact_access', 'validate_contacts_access', 'validate_contact_group_access'),
+	'includes/fn/auth.php' => array('pg_contact_group_rights_kept', 'pg_contact_group_rights_drop', 'pg_contact_group_rights_of', 'pg_can_open_contact', 'validate_contact_access', 'validate_contacts_access', 'validate_contact_group_access'),
 	'includes/fn/forms.php' => array('validate_email_address', 'pg_viewer_email_match_sql'),
 	'includes/fn/submitted_form_writes.php' => array('pg_submitted_form_create', 'pg_submitted_form_typed_announce'),
 	'includes/api/resources/forms.php' => array('api_form_author_is_staff', 'api_form_submission_create'),
@@ -212,7 +212,7 @@ foreach (array(
 	$pg_doors_source = str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $pg_doors_file));
 
 	foreach ($pg_doors_names as $pg_doors_name) {
-		preg_match('/^function ' . $pg_doors_name . '\(.*?^}/ms', $pg_doors_source, $pg_doors_found);
+		preg_match('/^function &?' . $pg_doors_name . '\(.*?^}/ms', $pg_doors_source, $pg_doors_found);
 		eval(str_replace(
 			array('mysqli_fetch_assoc(', 'mysqli_fetch_row(', 'mysqli_num_rows(', 'mysqli_insert_id(db::$con)',
 				"require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');", "include_once(PG_FUNCTIONS_DIR . '/liveform.class.php');"),

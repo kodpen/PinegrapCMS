@@ -1240,6 +1240,10 @@ if (!$_POST) {
                         ? db_item("SELECT inventory, inventory_quantity FROM products WHERE id = '" . (int) $product_id . "'")
                         : null;
 
+                    // Before the row, so the pictures it has are still read
+                    // with their own main one.
+                    $picture_moved = ($picture_position !== false) && pg_products_import_picture_first($product_id, $row[$picture_position]);
+
                     // Update row into products table
                     $query = "
                         UPDATE products 
@@ -1255,7 +1259,7 @@ if (!$_POST) {
 
                     pg_products_on_behalf_untax(array($product_id));
 
-                    if (($picture_position !== false) && pg_products_import_picture_leaves_gallery($product_id, $row[$picture_position])) {
+                    if ($picture_moved) {
                         $row_changed = true;
                     }
 
@@ -2002,6 +2006,12 @@ function convert_column_name($column_name)
         // Customs data (2026.11.0), on the same condition.
         if (($column === 'hs_code') || ($column === 'origin_country')) {
             return pg_product_customs_ready() ? $column : false;
+        }
+
+        if (($column === 'maximum_quantity_scope') || ($column === 'maximum_quantity_days')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
+
+            return pg_customer_quantity_ready() ? $column : false;
         }
 
         if ($column === 'on_behalf') {

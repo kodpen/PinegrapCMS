@@ -231,6 +231,8 @@ function pg_product_placeholder_make($viewer, $title, $code)
         return $fail;
     }
 
+    pg_picture_load();
+
     $added = pg_image_editor_canvas_file_add($png, mb_substr(trim((string) $code), 0, 80) . '-placeholder.png', $folder, 'png', (int) $viewer['id']);
 
     if ($added['ok']) {

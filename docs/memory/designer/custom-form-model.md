@@ -12,7 +12,7 @@ description: custom_form widget model: controls are the fields (no field list), 
 | `name` | `name` attribute (panel "Field Name") |
 | `type` | tag + `type` (`_pg_cf_type_by_input()` / `CF_TYPE_BY_INPUT`; any `type` not in the list is a text box) |
 | `required` | `required` attribute |
-| `label` | `<label for>`; in a radio/checkbox group the enclosing `<fieldset>`'s `<legend>`; else `_cf.label`; else placeholder / aria-label; else name |
+| `label` | `<label for>`; in a radio/checkbox group the enclosing `<fieldset>`'s `<legend>` (a lone box beside that question: its own label, `form-field-added-after-field.md`); else `_cf.label`; else placeholder / aria-label; else name |
 | options | `<option>`s; same-named boxes in a group |
 | `default_value` | `value` attribute / textarea text |
 | `validation_regex` | `pattern` attribute |

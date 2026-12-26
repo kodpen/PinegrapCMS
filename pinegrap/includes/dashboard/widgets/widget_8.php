@@ -34,7 +34,7 @@ function pg_dashboard_widget_8($request, $user)
                 $name = $order['name'];
                 $shipped = $order['shipped'];
                 $ship_icon_color = $shipped ? '#10b981' : '#a1a1a1';
-                $ship_title = $shipped ? lang('Shipped') : lang('Not shipped yet');
+                $ship_title = $shipped ? lang('Shipped') : (!empty($order['part_shipped']) ? lang('Partially shipped') : lang('Not shipped yet'));
 
                 $order_canceled = ($order['status'] == 'cancelled');
                 // Shipped and not-shipped are both ordinary states,
@@ -270,11 +270,13 @@ function pg_dashboard_recent_orders($limit)
 
     // Shipped as the orders list's Shipping column says it.
     $sent = array();
+    $part = array();
 
     if ($orders && (ECOMMERCE_SHIPPING == true)) {
         $sent = array_flip(array_map('intval', (array) db_values("SELECT orders.id FROM orders
             WHERE (orders.id IN (" . implode(',', array_map('intval', array_column($orders, 'id'))) . "))
                 AND " . pg_order_list_quick_sql('sent', date('Y-m-d'), false, pg_shipment_rows_ready()))));
+        $part = array_flip(pg_orders_part_shipped(array_diff(array_map('intval', array_column($orders, 'id')), array_keys($sent))));
     }
 
     foreach ($orders as $index => $order) {
@@ -282,6 +284,7 @@ function pg_dashboard_recent_orders($limit)
 
         $orders[$index]['name'] = $name;
         $orders[$index]['shipped'] = isset($sent[(int) $order['id']]);
+        $orders[$index]['part_shipped'] = isset($part[(int) $order['id']]);
     }
 
     return $orders;

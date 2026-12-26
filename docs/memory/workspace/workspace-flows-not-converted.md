@@ -13,6 +13,8 @@ description: The "Not converted · N" group in Flows (PR #8573): refused schedul
 - "Not converted · N" and a help line, then `K.scheduledList()` (workspace.js's list, cards by `scheduledCard()` with their buttons, Run now and History among them; Edit retries the conversion, #2753). Where Flows lists them, the `ws_scheduled_list` action keeps only rows with no `flow` and not cancelled (actions.php), and CSS hides the list's state chips in this group. `scheduledCard()` is not in `PGWsKit`; exporting it would let the group draw cards without the list's wrapper.
 - "Show on canvas" on such a card: `ws_scheduled_get` answers `graph` (pure `ws_scheduled_graph()`); `showAction()` draws it read-only in place of the list (only while the list is shown); Back returns to the list with the group's heading focused; Edit converts it first.
 
+- A row whose step completes a submitted form is always one of them, and may say "Waits for a person" (`workspace-scheduled-ask.md`).
+
 ## When is a refused row tried again?
 - `ws_scheduled_convert()` stamps `ws_scheduled_actions.convert_refused_at` (INT, Unix time; step 11.0.319) when the flow refuses the drawing (`ws_flow_problems()` or no JSON). Nothing visible changes: the action keeps running as it is, and Edit on its card still converts it.
 - `ws_scheduled_convert_due()` reads with `ws_scheduled_convert_due_query()`: never-refused rows first, a refused row only if `updated_at > convert_refused_at` or the stamp is older than one day (`WS_FLOW_CONVERT_RETRY`); pure twins `ws_scheduled_convert_tried()` and `_pick()`. The 200-row read and the 5-second budget are unchanged.

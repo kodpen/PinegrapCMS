@@ -201,7 +201,7 @@ function pg_settings_categories()
             ),
             'keywords' => array(
                 'pgset-analytics' => pg_settings_keywords(lang('visitor, analytics, tracking code, tracking, statistics, google analytics, paid')),
-                'pgset-retention' => pg_settings_keywords(lang('retention, ip address, how long, keep, period, delete, visitor records, daily summary, log, audit trail, firewall log, api log')),
+                'pgset-retention' => pg_settings_keywords(lang('retention, ip address, how long, keep, period, delete, visitor records, daily summary, log, audit trail, firewall log, api log, recycle bin, trash, deleted items')),
                 'pgset-cookies'   => pg_settings_keywords(lang('cookie, cookies, consent, gdpr, kvkk, privacy, cookie policy, banner, notice')),
                 'pgset-interest-score' => pg_settings_keywords(lang('interest score, lead score, hot contacts, lead, scoring, pricing page, half-life')),
                 'pgset-location-database' => pg_settings_keywords(lang('location database, location, country, geo, geolocation, geo ip, ip geolocation, db-ip, geoblocking, visitor location')),
@@ -342,6 +342,7 @@ function pg_settings_categories()
                 'pgset-rewards'   => lang('Rewards'),
                 'pgset-reference-price' => lang('Reference price'),
                 'pgset-proofs'    => lang('Proofs'),
+                'pgset-withdrawal' => lang('Withdrawal online'),
                 'pgset-affiliate' => lang('Affiliate programme'),
                 'pgset-referral'  => lang('Referral programme'),
                 'pgset-feeds'     => lang('Product feeds'),
@@ -356,6 +357,7 @@ function pg_settings_categories()
                 'pgset-rewards'   => pg_settings_keywords(lang('reward, points, goal, loyalty, store credit, membership, reward e-mail')),
                 'pgset-reference-price' => pg_settings_keywords(lang('reference price, price before discount, lowest price, 30 days, 10 days, compare-at price, omnibus, price label')),
                 'pgset-proofs'    => pg_settings_keywords(lang('proof, proofs, approval, approve, reminder, made to order, print, engraving')),
+                'pgset-withdrawal' => pg_settings_keywords(lang('withdrawal, right of withdrawal, withdraw, cancellation, consumer law, eu, terms, returns')),
                 'pgset-affiliate' => pg_settings_keywords(lang('affiliate, commission, referral')),
                 'pgset-referral'  => pg_settings_keywords(lang('referral, refer a friend, friend, invite, store credit, reward')),
                 'pgset-feeds'     => pg_settings_keywords(lang('product feed, feed, merchant center, google shopping, openai, chatgpt, shopping agent, jsonl, csv, tsv, xml, rss')),
@@ -1402,6 +1404,7 @@ function pg_settings_legacy_anchors()
         'visitor_retention_days' => array('privacy', 'pgset-retention'),
         'visitor_ip_days'  => array('privacy',    'pgset-retention'),
         'visitor_summary'  => array('privacy',    'pgset-retention'),
+        'recycle_retention_days' => array('privacy', 'pgset-retention'),
         // The location database's button left Countries and Automatic
         // Language Redirect for a row of its own.
         'geo_db_refresh'   => array('privacy',    'pgset-location-database'),

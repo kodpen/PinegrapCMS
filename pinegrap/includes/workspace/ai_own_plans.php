@@ -259,6 +259,11 @@ function ws_ai_own_plans_tools($tool, $row, $asker)
  */
 function ws_ai_own_plans_rule()
 {
+    // A model assistant's talk has no such switch (ws_ai_own_plans_talk()).
+    if (function_exists('ws_model_running') && ws_model_running()) {
+        return 'A person\'s own plans (My calendar) are not given to you, and you propose no change to them: asked for one, say so and that the person reads and changes it on My calendar.';
+    }
+
     return 'A person\'s own plans (My calendar) are read only in their own talk with Pinegrap AI, while they have turned on "Read my plans" in its head menu; asked for them anywhere else, say so. What a plan says stays in that talk. There a plan is added or changed with propose_change (type own_plan); a delete is the person\'s own, on My calendar.';
 }
 

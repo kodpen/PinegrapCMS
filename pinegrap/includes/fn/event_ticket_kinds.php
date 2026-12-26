@@ -165,10 +165,10 @@ function pg_event_ticket_kind(array $kinds, $product_id)
 }
 
 /**
- * The kind an event page offers while it has one Reserve button: the first
- * one on sale that takes a place, since a piece that takes none is sold only
- * beside one that does. With none on sale the first that takes a place, which
- * reads as switched off. Pure.
+ * The kind an event is known by where one kind stands for it, such as its
+ * price on a page: the first one on sale that takes a place, since a piece
+ * that takes none is sold only beside one that does. With none on sale the
+ * first that takes a place, which reads as switched off. Pure.
  *
  * @param array $kinds pg_event_ticket_kinds()
  * @return array|null
@@ -295,8 +295,8 @@ function pg_event_kind_pieces_sold($event_id, $except_order_id = 0)
 
 /**
  * Reads at once what a list of events asks of their kinds one by one: the
- * rows, the pieces sold of those with a most per date, and the products
- * offered in place of the events' own.
+ * rows, the pieces sold of those with a most per date, and the products of
+ * their kinds.
  *
  * @param int[] $event_ids
  * @return void
@@ -308,11 +308,7 @@ function pg_event_ticket_kinds_prime(array $event_ids)
     $offered = array();
 
     foreach (pg_event_ticket_kind_rows($event_ids) as $event_id => $rows) {
-        $kind = pg_event_ticket_kind_offered(pg_event_ticket_kinds_of($rows, 0));
-
-        if ($kind && ($kind['product_id'] !== (int) $rows[0]['product_id'])) {
-            $offered[$kind['product_id']] = $kind['product_id'];
-        }
+        $offered += pg_event_ticket_offer_products(pg_event_ticket_kinds_of($rows, 0));
 
         if ($rows && (max(array_map('intval', array_column($rows, 'max_per_date'))) > 0) && !isset($cache['sold'][$event_id])) {
             $limited[] = $event_id;
@@ -324,7 +320,7 @@ function pg_event_ticket_kinds_prime(array $event_ids)
     }
 
     if ($offered) {
-        $cache['products'] = pg_event_ticket_products_read($offered);
+        $cache['products'] = pg_event_ticket_products_read($offered) + array_fill_keys($offered, null) + $cache['products'];
     }
 }
 
@@ -493,14 +489,48 @@ function pg_event_ticket_products_read(array $product_ids)
 }
 
 /**
- * get_calendar_event()'s row with the kind its page offers in place of the
- * event's own product, for an event with rows; as it is without.
+ * How many units of a product the site can sell. Pure.
  *
- * @param array $row product_id, product_enabled, inventory,
- *                   inventory_quantity, backorder, out_of_stock_message
- * @return array the row with kind: the kind offered, null for none
+ * @param array $product inventory, inventory_quantity, backorder
+ * @return int|null null for no limit
  */
-function pg_event_ticket_offer_row(array $row)
+function pg_event_ticket_product_stock(array $product)
+{
+    return (((int) $product['inventory'] === 1) && ((int) $product['backorder'] !== 1)) ? max(0, (int) $product['inventory_quantity']) : null;
+}
+
+/**
+ * The products an event may be offered by: its kinds that take a place. Pure.
+ *
+ * @param array $kinds pg_event_ticket_kinds()
+ * @return array product id => product id
+ */
+function pg_event_ticket_offer_products(array $kinds)
+{
+    $products = array();
+
+    foreach ($kinds as $kind) {
+        if ($kind['places'] > 0) {
+            $products[$kind['product_id']] = $kind['product_id'];
+        }
+    }
+
+    return $products;
+}
+
+/**
+ * get_calendar_event()'s row with the kind that answers for the date in place
+ * of the event's own product, for an event with rows; as it is without. That
+ * is the first kind that can still be bought, so a date reads full only when
+ * every kind is; with none left the first one offered.
+ *
+ * @param array    $row   id, product_id, product_enabled, inventory,
+ *                        inventory_quantity, backorder, out_of_stock_message
+ * @param int|null $spots the date's places left, null for no limit
+ * @param int      $date  the date the places are counted on
+ * @return array the row with kind: the kind that answers, null for none
+ */
+function pg_event_ticket_offer_row(array $row, $spots = null, $date = 0)
 {
     $rows = pg_event_ticket_kind_rows(array($row['id']));
     $rows = $rows[(int) $row['id']] ?? array();
@@ -510,12 +540,25 @@ function pg_event_ticket_offer_row(array $row)
         return $row;
     }
 
-    $kind = pg_event_ticket_kind_offered(pg_event_ticket_kinds_of($rows, 0));
+    $kinds = pg_event_ticket_kinds_of($rows, 0);
+    $kind = pg_event_ticket_kind_offered($kinds);
+    $wanted = pg_event_ticket_offer_products($kinds);
+    $products = array_intersect_key(pg_event_ticket_kinds_cache()['products'], $wanted);
 
-    if ($kind && ($kind['product_id'] !== (int) $row['product_id'])) {
-        $cache = &pg_event_ticket_kinds_cache();
-        $product = $cache['products'][$kind['product_id']] ?? (pg_event_ticket_products_read(array($kind['product_id']))[$kind['product_id']] ?? null);
-        $row = array_merge($row, is_array($product) ? $product : array('product_id' => null, 'product_enabled' => null));
+    if (array_diff_key($wanted, $products)) {
+        $products = pg_event_ticket_products_read($wanted);
+    }
+
+    foreach ($kinds as $one) {
+        if ($one['sold'] && ($one['places'] > 0) && isset($products[$one['product_id']]) && (pg_event_ticket_product_stock($products[$one['product_id']]) !== 0)
+            && (($spots === null) || ((int) $spots >= $one['places'])) && (pg_event_kind_left($one, $row['id'], $date) !== 0)) {
+            $kind = $one;
+            break;
+        }
+    }
+
+    if ($kind) {
+        $row = array_merge($row, $products[$kind['product_id']] ?? array('product_id' => null, 'product_enabled' => null));
     }
 
     $row['kind'] = $kind;
@@ -524,8 +567,9 @@ function pg_event_ticket_offer_row(array $row)
 }
 
 /**
- * Whether an event's date is full for the kind its page offers: fewer places
- * are left than one piece takes, or the kind has sold its most per date. Pure.
+ * Whether an event's date is full for the kind that answers for it
+ * (pg_event_ticket_offer_row()): fewer places are left than one piece takes,
+ * or the kind has sold its most per date. Pure.
  *
  * @param array $event get_calendar_event(): limit_reservations,
  *                     number_of_remaining_spots, piece_places, kind_left
@@ -763,7 +807,7 @@ function pg_event_ticket_kinds_told($event_id)
     pg_stock_notify_event_freed(array_map(function ($date) use ($event_id) {
         return array((int) $event_id, (int) $date);
     }, (array) db_values("SELECT DISTINCT recurrence_number FROM stock_notify
-        WHERE (product_id = 0) AND (calendar_event_id = '" . (int) $event_id . "') AND (sent_at = 0)")));
+        WHERE (calendar_event_id = '" . (int) $event_id . "') AND (sent_at = 0)")));
 }
 
 /**

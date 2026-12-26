@@ -23,7 +23,7 @@ description: AI section of robots.txt (Content-Signal, Disallow groups in step w
 - `# name` (organization, else browser title, else host), `> summary` (`pg_llms_txt_summary()`: Web Browser Description, else the home page's; none if both blank), the operator's Markdown, `## Pages` (translated heading), `## Optional` (untranslated: the format's name) with the sitemap link.
 - Pages: sitemap rules (sitemap=1, not noindex, public, not archived, not binned), types of `pg_llms_txt_page_types()` (no cart, order forms, search). A designed page whose widget stands in for a left-out type is dropped, home kept, as in the sitemap (`pg_llms_txt_drop_pages()`).
 - Home first, then views of the last 30 days (`visitor_content_hourly`), then newest change; at most 50. Title = page title, else the browser title (home) or the page name. The home entry (`home` mark) keeps its own description.
-- #15561: no `>` line (llmstxt.org wants one) when only home had a description.
+- The page list is kept: `llms-pages-kept.md`.
 - `text/plain; charset=utf-8`, `X-Robots-Tag: noindex`. Default language only; `/en/llms.txt` is redirected to the root like robots.txt.
 
 ## How is llms.txt routed?

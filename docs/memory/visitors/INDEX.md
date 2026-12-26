@@ -32,6 +32,7 @@
 - lead-touch-hunt.md: Bug hunt of the first and last touch (lead_touch.php, its save paths) and the Lead sources screen (PR #16393): what was fixed, what read clean, what was left and why
 - lead-touch-repair-step.md: Upgrade step 11.0.336 writes the lead and customer rows of the contacts passed over before #16460 and #16487: which act, its moment, the indexed reads, the walk and its pauses, safe to run twice
 - lead-touch-save-paths.md: The save paths that call pg_lead_became(): form, site order, payment callback, counter sale, marketplace order, booking, deposit booking, paid invoice
+- llms-pages-kept.md: The page list of llms.txt kept an hour in data/cache/llms-pages.txt: what makes it again, who makes it, what the others get meanwhile, what is never kept, figures
 - page-canonical-robots-directives.md: A page's own canonical address and noarchive / max-snippet (page.canonical_url, noarchive, max_snippet; 11.0.22, #802): storage, where it applies, languages, editors, PHP/JS twin.
 - page-clicks-designer-layer.md: The designer's Clicks layer (part clicks #10056, wired #10715): View menu row, palette row and panel, the read page_clicks, sdDesign.clicks, badges, tenth lines, side list, empty state [decision: here]
 - page-clicks-hunt.md: Bug hunt of Visitors › Clicks and scrolling (2026-12-18, #16504): section, Turn on button, script, page_clicks.php, the API route; what was fixed, read clean, left
@@ -108,6 +109,7 @@
 - visitor-rollup-backfill-runtime.md: Backfill runtime rules for visitor rollups: MySQL time zone sync, interruptible steps split across versions, ceiling read order, rollup_ready recheck.
 - visitor-rollup-consistency.md: Keeping the two visitor summary tables consistent: both must SUM(page_views), running-total race with backfill, and rebuilding derived data (2026.3.8).
 - visitor-rollup-tables.md: The hourly visitor summary tables (visitor_stats_hourly, visitor_content_hourly), bucket_key hashing, and how content items are identified (2026.3.4).
+- visitor-screens-measured-large.md: Seconds of every visitor screen, report and export with a million visits over two years on MariaDB and MySQL (2026-12-26): what was over 1 s, its slowest query, what was mended
 - visitor-statistics-hunt.md: The bug hunt of visitor statistics (2026-12-01): recording a visit, sessions and sources, the Visitors screens, their date ranges, totals and charts; the three faults fixed and what was read clean
 - visitor-table-size-figures.md: Where the visitor card, the System Status line and the shrink/move before-after sizes get their record count and file size, and how each figure says its source
 - visitor-texts-hunt.md: Hunt of the referring address and user agent list (visitor_texts): writer, readers, prune, Database Engine count; what was fixed, what read clean, what was left
@@ -116,6 +118,7 @@
 - visitors-content.md: The content section of visitors.php: most viewed pages with records among them, products and groups from the content rollup, landing pages with the home folded, each with its earlier figure
 - visitors-conversions.md: The conversions section of the Visitors overview (includes/visitors/conversions.php): which tiles, the conversion rate, the funnel, the chart by grain, commerce off, the empty state
 - visitors-google.md: The Google search section of visitors.php: its window ending on the latest day with figures, tiles, top lists, the two opportunity rules, the unlinked card
+- visitors-large-site.md: Visitors and Content review on a site with 50,000 pages and 6.5 million hourly content rows: what took the time, how the views are read now, the figures on MariaDB and MySQL
 - visitors-pages-window.md: The days the Visitors "Pages and Google" table counts: the Google window, its clip to the first downloaded day, the heading over the Google columns and the note [decision: here]
 - visitors-pages.md: The pages section of visitors.php and the visitor_pages module: Google figures joined per page to visits, views, forms, orders and SEO score on pg_visitor_page_key()
 - visitors-places.md: The places and devices section of the Visitors overview (includes/visitors/places.php): country and city top lists, device and first/return split bars, where a place comes from

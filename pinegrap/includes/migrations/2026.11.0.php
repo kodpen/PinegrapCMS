@@ -415,6 +415,10 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_file_version_artifact();  // 11.0.426
 	upgrade_2026_11_0_ai_change_chains();       // 11.0.427
 	upgrade_2026_11_0_delivered_told();         // 11.0.428
+	upgrade_2026_11_0_product_pictures();       // 11.0.429
+	upgrade_2026_11_0_order_staff_note();       // 11.0.430
+	upgrade_2026_11_0_content_date_index();     // 11.0.431
+	upgrade_2026_11_0_order_item_preorder_index(); // 11.0.432
 
 }
 
@@ -15433,5 +15437,104 @@ function upgrade_2026_11_0_delivered_told() {
 	install_ran('ship_tos.delivered_told_at: ' . $filled . ' older delivered address(es) filled with the time of their last arrival');
 
 	install_note(lang('Orders: an order sent in parts is announced as delivered once, when its last goods arrive, and the return period runs from that day. Orders delivered before the upgrade are not announced again.'));
+
+}
+
+// 11.0.429 - A product's pictures have an order and an alt text:
+// products_images_xref.id, sort_order and alt, products.image_alt. A picture
+// already there keeps the place 0 and is read by its id, so the ids have to
+// follow the order the rows are read in today: ALGORITHM=COPY copies them one
+// after another, while MySQL 8 builds the table from several threads at once
+// and numbers some products' pictures in another order. sort_order comes last
+// of the columns: with it there the readers take the others for granted.
+function upgrade_2026_11_0_product_pictures() {
+
+	install_add_column('products_images_xref', 'id', "INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY FIRST, ALGORITHM=COPY");
+	install_add_column('products_images_xref', 'alt', "VARCHAR(255) NOT NULL DEFAULT ''");
+
+	if (install_pass_spent() && !install_column_exists('products', 'image_alt')) {
+
+		install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'products.image_alt')));
+
+	}
+
+	install_add_column('products', 'image_alt', "VARCHAR(255) NOT NULL DEFAULT ''");
+	install_add_column('products_images_xref', 'sort_order', "SMALLINT UNSIGNED NOT NULL DEFAULT 0 AFTER file_name");
+	install_add_index('products_images_xref', 'idx_product_sort', 'INDEX idx_product_sort (product, sort_order)');
+
+}
+
+// 11.0.430 - orders.staff_note, what the staff write on an order for each
+// other; no buyer reads it. orders.return_paid, what a return paid on the order
+// it is exchanged for, in minor units. Both in one ALTER: where the server
+// cannot add them in place, the orders are copied once.
+function upgrade_2026_11_0_order_staff_note() {
+
+	install_add_columns('orders', array(
+		'staff_note'  => "TEXT NULL",
+		'return_paid' => "INT UNSIGNED NOT NULL DEFAULT 0",
+	));
+
+}
+
+// 11.0.431 - The page views per hour and the pages with a stale SEO score, each read
+// through an index of its own. visitor_content_hourly.idx_date_content answers
+// the views of some days by page, record or product from the index alone. It
+// takes the place of idx_date_views, which no read picks: that one goes once
+// the longer index is there, so a run cut off between the two is finished by
+// the next one. page.idx_seo_stale is the twin of products.idx_seo_stale. No
+// column and no row is changed; each ALTER is one statement and waits for the
+// next pass once this one's budget is spent.
+function upgrade_2026_11_0_content_date_index() {
+
+	$indexes = array(
+		array('visitor_content_hourly', 'idx_date_content', 'INDEX idx_date_content (stat_date, item_type, item_id, page_id, stat_hour, views)'),
+		array('page', 'idx_seo_stale', 'INDEX idx_seo_stale (seo_analysis_current, page_timestamp)'),
+	);
+
+	foreach ($indexes as $index) {
+
+		if (!install_table_exists($index[0])) {
+
+			install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => $index[0])));
+
+			continue;
+
+		}
+
+		if (install_pass_spent() && !install_index_exists($index[0], $index[1])) {
+
+			install_pause(lang(array('string' => 'The index {var:1} follows in the next pass', 'vars' => $index[0] . '.' . $index[1])));
+
+		}
+
+		install_add_index($index[0], $index[1], $index[2]);
+
+	}
+
+	if (install_table_exists('visitor_content_hourly') && install_index_exists('visitor_content_hourly', 'idx_date_content')) {
+
+		install_drop_index('visitor_content_hourly', 'idx_date_views');
+
+	}
+
+}
+
+// 11.0.432 - The order lines sold on pre-order are found through an index on
+// their day: the dashboard, the pick waves and the automatic labels ask
+// whether one is out (includes/fn/preorder.php, pg_preorder_lines_out_sql()),
+// and read a year of orders for it. No row is changed. The index is waited
+// for only while it is missing and this pass's budget is spent.
+function upgrade_2026_11_0_order_item_preorder_index() {
+
+	if (install_pass_spent() && !install_index_exists('order_items', 'idx_preorder_date')) {
+
+		install_pause(lang(array('string' => 'The index {var:1} follows in the next pass', 'vars' => 'order_items.idx_preorder_date')));
+
+	}
+
+	install_add_index('order_items', 'idx_preorder_date', 'INDEX idx_preorder_date (preorder_date)');
+
+	install_note(lang('The order lines sold on pre-order are read through an index of their own. No record is changed.'));
 
 }

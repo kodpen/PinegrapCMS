@@ -108,34 +108,21 @@ function pg_product_view_rows_after($rows, $posted, $options, $own)
 }
 
 /**
- * A product's pictures as they are stored: the cover, then the gallery.
+ * Called by the writer of a product's pictures, pg_product_images_write(): an
+ * option bound to a picture that left the list loses it, one whose picture is
+ * kept under another name follows it.
  *
- * @param int $product_id
- * @return string[]
+ * @param int      $product_id
+ * @param string[] $images the product's pictures now
+ * @param array    $moved  old name => the name it is kept under now
+ * @param callable $exec   runs one statement: db(), or api_exec() for the API
  */
-function pg_product_view_own_pictures($product_id)
-{
-    return array_column((array) db_items("SELECT image_name AS picture FROM products WHERE id = '" . (int) $product_id . "'
-        UNION ALL SELECT file_name AS picture FROM products_images_xref WHERE product = '" . (int) $product_id . "'"), 'picture');
-}
-
-/**
- * Called by every writer of a product's whole list of pictures: an option
- * bound to a picture that left the list loses it, one whose picture is kept
- * under another name follows it.
- *
- * @param int           $product_id
- * @param string[]|null $images the product's pictures now, null to read them
- * @param array         $moved  old name => the name it is kept under now
- * @param callable      $exec   runs one statement: db(), or api_exec() for the API
- */
-function pg_product_view_pictures_keep($product_id, $images = null, $moved = array(), $exec = 'db')
+function pg_product_view_pictures_keep($product_id, $images, $moved = array(), $exec = 'db')
 {
     $views = pg_product_attribute_kinds_ready() ? pg_product_attribute_role_ids(PG_ATTRIBUTE_ROLE_VIEW) : array();
 
     foreach ($views ? (array) db_items("SELECT attribute_id, option_id, image_name FROM products_attributes_xref
         WHERE (product_id = '" . (int) $product_id . "') AND (image_name <> '') AND (attribute_id IN (" . implode(',', $views) . "))") : array() as $row) {
-        $images = ($images === null) ? pg_product_view_own_pictures($product_id) : $images;
         $picture = pg_product_view_own_picture($moved[$row['image_name']] ?? $row['image_name'], $images);
         $where = " WHERE (product_id = '" . (int) $product_id . "') AND (attribute_id = '" . (int) $row['attribute_id'] . "') AND (option_id = '" . (int) $row['option_id'] . "')";
 

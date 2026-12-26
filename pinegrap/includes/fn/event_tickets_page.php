@@ -28,6 +28,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_form.php');
+
 /**
  * Whether one address opened tickets pages too often (the firewall's
  * counters, which work with the firewall off): 120 in five minutes.
@@ -325,11 +327,15 @@ function pg_event_tickets_guest_names_from_rows(array $rows)
  *                        number and count (this ticket's place in the order),
  *                        used_on (the check-in's date written out),
  *                        order_cancelled (false: a void ticket was returned),
- *                        gone (its date is no longer on the calendar)
+ *                        gone (its date is no longer on the calendar),
+ *                        admits (how many people it admits, for a ticket of
+ *                        an event that sells several kinds)
  * @return array state, code, show_code, title, when, place, name, number,
  *               count, used_on, void_why (cancelled or returned), over (a
  *               valid ticket whose event has passed), gone (a valid ticket
- *               whose date is no longer on the calendar), ics_url
+ *               whose date is no longer on the calendar), ics_url, kind
+ *               (its kind and how many people it admits, '' where the event
+ *               sells one product)
  */
 function pg_event_ticket_view(array $row, $key, array $context)
 {
@@ -348,6 +354,7 @@ function pg_event_ticket_view(array $row, $key, array $context)
         'show_code' => $matches && ($state !== 'void'),
         'title'     => ((string) ($event['name'] ?? '') !== '') ? (string) $event['name'] : $product,
         'when'      => (string) ($event['when'] ?? ''),
+        'kind'      => (($context['admits'] ?? '') === '') ? '' : (($product !== '') ? $product . ' · ' : '') . $context['admits'],
         'place'     => (string) ($event['place'] ?? ''),
         'name'      => ($guest !== '') ? $guest : trim((string) ($context['buyer'] ?? '')),
         'number'    => (int) ($context['number'] ?? 1),
@@ -585,6 +592,7 @@ function pg_event_tickets_page_views(array $order, $base_url)
             'gone'    => $gone[$pair] ?? false,
             'guest'   => $guests[(int) $row['order_item_id']][(int) $row['unit']] ?? '',
             'buyer'   => $buyer,
+            'admits'  => (($event_id > 0) && pg_event_ticket_form_on($event_id)) ? pg_event_ticket_admits_text($row) : '',
             'number'  => $i + 1,
             'count'   => $count,
             'used_on' => ((int) $row['used_at'] > 0) ? date($date_format, (int) $row['used_at']) : '',
@@ -697,6 +705,7 @@ function pg_event_ticket_card_html(array $view)
         . '<dl class="mb-0">';
 
     $facts = array(
+        lang('Ticket') => $view['kind'] ?? '',
         lang('Date')  => $view['when'],
         lang('Place') => $view['place'],
         lang('Name')  => $view['name'],

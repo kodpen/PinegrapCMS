@@ -593,7 +593,7 @@ function pg_tr_visitor_scripts()
         'my_account.php', 'my_account_profile.php', 'account_security.php', 'email_preferences.php', 'update_address_book.php',
         'confirm_email_address.php', 'confirm_membership.php', 'confirm_sign_up.php', 'confirm_subscription.php', 'privacy_request.php', 'booking_manage.php', 'tickets.php',
         'open_paid_form.php',
-        'track_shipment.php', 'legal_document.php', 'support_request.php', 'volunteer.php', 'certificate.php', 'queue.php', 'book_with.php', 'proof.php',
+        'track_shipment.php', 'withdraw.php', 'legal_document.php', 'support_request.php', 'volunteer.php', 'certificate.php', 'queue.php', 'book_with.php', 'proof.php',
         'remove_item_from_cart.php', 'remove_gift_card_from_order.php', 'remove_recipient.php',
         'order_history_reorder.php', 'order_history_retrieve_order.php', 'order_history_delete_order.php', 'order_invoice_print.php',
     );
@@ -831,6 +831,9 @@ function pg_tr_owner_auto_saved($owner_type, $owner_id, $user_id = 0)
     }
 
     $auto = pg_tr_auto_languages();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
     $pictures = pg_picture_tr_item_type($owner_type) && pg_picture_tr_item_ready($user_id);
 
     if (!$auto && !$pictures) {
@@ -906,6 +909,9 @@ function pg_tr_records_saved($form_page_id, $user_id = 0)
     }
 
     $auto = pg_tr_auto_languages();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
     $pictures = pg_picture_tr_item_ready($user_id);
 
     if (!$auto && !$pictures) {

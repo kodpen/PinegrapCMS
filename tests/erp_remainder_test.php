@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
 require_once(__DIR__ . '/helpers/php_run.php');
 
 if (!defined('PG_ERP_ENTRY')) {
@@ -31,10 +32,11 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/settlement.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/remainder.php');
 
 // Runs $steps (PHP) against one account 3 with invoice 5 and hands back what
-// was posted, allocated and answered.
+// was posted, allocated and answered. An entry dated today reads 'today', so
+// the entry and that word are of one day.
 function erp_remainder_test_run($case, $steps)
 {
-	return pg_test_php_run('$case = ' . var_export($case + array(
+	$script = '$case = ' . var_export($case + array(
 		'limit' => 500, 'direction' => 'sales', 'currency' => 'USD', 'rate' => 1, 'total' => 49995, 'total_base' => 49995,
 		'paid' => array(49992), 'paid_base' => array(49992), 'locked' => '', 'fail' => '',
 	), true) . ";\n" . <<<'PHP'
@@ -127,8 +129,11 @@ foreach ($GLOBALS['ledger'] as $m) {
 	$entries[] = implode(' ', array($m['kind'], $m['doc_type'], $m['doc_id'], $m['direction'], $m['amount'], $m['currency'], $m['amount_base'], ($m['doc_date'] === date('Y-m-d')) ? 'today' : $m['doc_date'], (int) ($m['reverses'] ?? 0)));
 }
 echo json_encode(array('answers' => $answers, 'ledger' => $entries, 'settled' => paid(), 'log' => count($GLOBALS['log']), 'rolled' => $GLOBALS['rolled']));
-PHP
-	);
+PHP;
+
+	return pg_test_in_one(PG_TEST_ONE_DAY, function () use ($script) {
+		return pg_test_php_run($script);
+	});
 }
 
 function test_erp_remainder_limit_is_read_as_its_currency_writes_it()

@@ -1034,7 +1034,9 @@ function pg_tr_extract_pictures()
 {
     $summary = array('owners' => 0, 'segments' => 0);
 
-    if (!function_exists('pg_picture_tr_ready') || !pg_picture_tr_ready() || !pg_picture_tr_store_ready()) {
+    pg_picture_load();
+
+    if (!pg_picture_tr_ready() || !pg_picture_tr_store_ready()) {
         return $summary;
     }
 

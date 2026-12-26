@@ -6740,7 +6740,10 @@ body.toolbar {
 .pg-assistant-think-wrap {
   display: inline-flex;
 }
-/* An answer's foot "Thought deeply". */
+/* An answer's foot "Thought deeply", and the one naming its model. */
+.pg-assistant-model {
+  overflow-wrap: anywhere;
+}
 .pg-assistant-thought {
   display: flex;
   align-items: center;
@@ -16523,6 +16526,10 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
 .ws-agset-section > .alert {
   margin-top: 12px;
 }
+/* The link beside a new agent's Kind stands level with its field. */
+.ws-agset-start {
+  align-self: end;
+}
 /* The ability test's card (model_test_card.php). */
 .ws-agset-test {
   display: grid;
@@ -19772,7 +19779,9 @@ html[data-bs-theme="dark"] .ws-group-icon {
   min-width: 0;
 }
 /* A mark longer than the column (the client a message came through, an
-   MCP agent's mark) is cut with an ellipsis; its whole text is its title. */
+   MCP agent's mark, an answer's model) is cut with an ellipsis; its whole
+   text is its title. */
+.ws-msg-meta > .ws-msg-model,
 .ws-msg-meta > .badge {
   max-width: 100%;
   overflow: hidden;
@@ -21051,6 +21060,20 @@ textarea.pg-input.ws-words {
 }
 .ws-qs-host:empty {
   display: none;
+}
+/* In a talk with an assistant, and in the sheet at the end of the page, the
+   Workspace's own names are not set (body.workspace, .ws-app). */
+.pg-assistant-foot .ws-qs-host,
+.pg-assistant-log .ws-answered,
+.ws-qs-sheet {
+  --ws-accent: var(--workspace-color);
+  --ws-accent-rgb: 94, 53, 177;
+  --ws-radius-xs: .45rem;
+  --ws-radius-sm: .65rem;
+}
+html[data-bs-theme="dark"] :is(.pg-assistant-foot .ws-qs-host, .pg-assistant-log .ws-answered, .ws-qs-sheet) {
+  --ws-accent: var(--workspace-color-highlight);
+  --ws-accent-rgb: 179, 157, 219;
 }
 .ws-qs {
   --ws-card-tone: var(--pg-tone-amber);
@@ -45225,6 +45248,21 @@ body.pg-measure-edit main .card .form-control:is(:focus, .form-adorn:focus-withi
   font-size: var(--pg-text-2);
   color: var(--pg-fg-2);
 }
+/* A switch at the start of its label stands in every settings pane as Design
+   examples' Fields draws it, whatever gap and help class the markup carries:
+   8 px between them, and each help line under them is the look's field help.
+   A warning keeps its colour. !important, for @layer utilities (gap-5,
+   fg-secondary) beats @layer custom. */
+.gap-5:has(> .pg-switch + label) {
+  gap: 8px !important;
+}
+:is(.pg-sm-body, .pg-settings-body) :is(.gap-3, .gap-5):has(> .pg-switch + label) ~ :is(.form-text, .pg-field-help) {
+  margin-top: 6px;
+  font-size: var(--pg-text-meta);
+}
+:is(.pg-sm-body, .pg-settings-body) :is(.gap-3, .gap-5):has(> .pg-switch + label) ~ :is(.form-text, .pg-field-help):is(.fg-secondary, :not([class*="fg-"], .pg-field-error)) {
+  color: var(--pg-fg-3) !important;
+}
 /* The page: each card on the look card, 22 px inside it. */
 #pg_settings_sections > .pg-set-card > .card {
   padding: 22px;
@@ -45857,6 +45895,23 @@ body.erp_aging .pg-report-table th[scope="row"] {
 .pg-report-table > tbody:last-child > tr:last-child > *,
 .pg-report-table > tfoot > tr:last-child > * {
   border-bottom: 0;
+}
+/* The orders of the Order Report that are not listed yet: the button under a
+   group's last listed order, or in the row of a group none of whose are. */
+.pg-report-table tr.pg-report-detail:focus {
+  outline: 0;
+}
+.pg-report-table tr.pg-report-detail:focus > * {
+  background: var(--pg-hover);
+}
+@media print {
+  .pg-report-table [data-pg-report-orders] {
+    display: none;
+  }
+  .pg-report-part {
+    margin: 0;
+    padding: 6px 18px;
+  }
 }
 /* The shipping report's day columns: fourteen of them fit at 1440 px;
    a longer period scrolls inside the frame. */

@@ -4747,6 +4747,7 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
                 form_data.data,
                 form_data.name      AS data_name,
                 form_data.file_id   AS data_file_id,
+                form_data.form_field_id AS field_id,
                 form_fields.name    AS field_name,
                 form_fields.label   AS field_label,
                 form_fields.type    AS field_type,
@@ -4772,6 +4773,11 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
         // Preview drawn for a signed-in visitor.
         if (pg_preview_as_viewer()['signed_in'] && pg_preview_as_viewer()['preview']) {
             $data_rows = pg_preview_as_mask_rows((array)$data_rows);
+        }
+        // An e-mail prints a chosen option's text where a reader reads it.
+        if ($email_record_id > 0) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_mail_options.php');
+            $data_rows = pg_form_mail_option_rows($data_rows, $custom_form_page_id);
         }
         // The rows of the lists inside the record, drawn by the finish pass;
         // the record is this page's own words ('own').
@@ -4841,7 +4847,16 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
         $extra += array_map('h', $_fiv_entity);
         // The record is the page's record (page_facts.php), with its public
         // fields by name for the elements outside the widget.
-        pg_page_record_publish('form_record', $_fiv_entity + pg_sw_entity_field_values($data_rows, $custom), $data_rows);
+        $record_values = $_fiv_entity + pg_sw_entity_field_values($data_rows, $custom);
+        if ($email_record_id > 0) {
+            $texts = pg_form_mail_option_values($data_rows, $email_record_id, $custom, array_diff_key(array_intersect_key(pg_sw_standard_fields(), $form_row),
+                array_filter(array_flip(array_keys($custom)), 'pg_sw_form_field_wins', ARRAY_FILTER_USE_KEY)) + $extra);
+            $custom += $texts['custom'];
+            $record_values += $texts['fields'];
+            $loop_template = pg_form_mail_option_tokens($loop_template, $texts['names']);
+            $static_html   = pg_form_mail_option_tokens($static_html, $texts['names']);
+        }
+        pg_page_record_publish('form_record', $record_values, $data_rows);
 
         // Optional label tokens: {field}__label beside the value, when toggled on.
         if ($show_field_labels && is_array($data_rows)) {
@@ -10699,8 +10714,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         );
     }
     if ($shipment_steps['shipped']['ts'] > 0) {
+        $_ov_part = !$shipment_steps['shipped']['estimate'] && pg_orders_part_shipped(array($order['id']));
         $timeline_events[] = array(
-            'label'    => $shipment_steps['shipped']['estimate'] ? lang('Estimated shipping') : lang('Shipped'),
+            'label'    => $shipment_steps['shipped']['estimate'] ? lang('Estimated shipping') : ($_ov_part ? lang('Partially shipped') : lang('Shipped')),
             'ts'       => $_fmt_ts($shipment_steps['shipped']['ts'], false),
             'kind'     => 'shipped',
             'estimate' => $shipment_steps['shipped']['estimate'],
@@ -12564,17 +12580,20 @@ function _render_system_widget_calendar_event_view($tree_json, $widget_id, $cfg 
         // Reservation — the same gates the legacy page applies.
         if ((int)$event['reservations'] === 1 && (string)$event['product_id'] !== ''
             && (int)$event['product_enabled'] === 1 && $end_ts >= time()) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_form.php');
             $has_spots = empty($event['sale_closed']) && !pg_event_date_full($event);
             $in_stock  = ((int)$event['inventory'] === 0 || (int)$event['inventory_quantity'] > 0 || (int)$event['backorder'] === 1);
             if ($has_spots && $in_stock) {
+                // Several kinds of ticket: the form lists them.
+                $reserve_form = pg_event_ticket_form($event, $recurrence, pg_sw_drawn_page_id(), get_request_uri());
                 $label = ((string)$event['reserve_button_label'] !== '') ? (string)$event['reserve_button_label'] : lang('Reserve');
-                $reserve_form = pg_sw_calendar_reserve_form_html(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/reserve_calendar_event.php',
+                if ($reserve_form === '') $reserve_form = pg_sw_calendar_reserve_form_html(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/reserve_calendar_event.php',
                     get_token_field(), get_request_uri(), pg_sw_drawn_page_id(), $event_id, $recurrence, $label);
             } else {
                 $values['__reservation_message'] = pg_sw_calendar_event_closed_message($event);
                 // A full date offers its waiting list in the reserve form's place.
-                $reserve_form = pg_stock_notify_event_line($event, (int)$recurrence, pg_sw_drawn_page_id(), get_request_uri());
+                $reserve_form = empty($event['sale_closed']) ? pg_event_ticket_form($event, $recurrence, pg_sw_drawn_page_id(), get_request_uri()) : '';
+                if ($reserve_form === '') $reserve_form = pg_stock_notify_event_line($event, (int)$recurrence, pg_sw_drawn_page_id(), get_request_uri());
             }
         }
     }

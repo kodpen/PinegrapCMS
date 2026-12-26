@@ -168,7 +168,8 @@
 
     /**
      * Builds a picker: the chosen one as a chip, the kinds as a segmented
-     * control, the search, the rows. opts: column (its name and kinds),
+     * control, the search, the rows. opts: column (its name, its kinds
+     * and a note where it names none the site has),
      * person (the team instead of records), value and label (the chosen
      * one), choose(value, label), close(). The list waits in box.list;
      * the caller places the box.
@@ -260,7 +261,7 @@
         function draw(found) {
             rows = found;
             list.textContent = '';
-            status.textContent = found.length ? '' : (texts.nothing || '');
+            status.textContent = found.length ? '' : (column.note || texts.nothing || '');
 
             found.forEach(function (row, place) {
                 var item = make('li', 'menu-item ws-wt-pick-row');

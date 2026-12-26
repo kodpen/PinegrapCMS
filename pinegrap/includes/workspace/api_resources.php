@@ -5584,7 +5584,7 @@ function ws_api_approval_present($viewer, $row, $asked = null)
         // What an approval has to carry in its note (decide), while open.
         'answer'            => $asks['answer'],
         'answer_label'      => ($asks['label'] !== '') ? $asks['label'] : null,
-        'record'            => ((string) $row['record_type'] !== '') ? array('type' => (string) $row['record_type'], 'id' => (int) $row['record_id']) : null,
+        'record'            => (((string) $row['record_type'] !== '') && !ws_approval_scheduled($row)) ? array('type' => (string) $row['record_type'], 'id' => (int) $row['record_id']) : null,
         // The task it is about, as record names it, for a filter by task.
         'task_id'           => ws_api_approval_task_id($row),
         'people'            => $people,
@@ -5903,6 +5903,11 @@ function ws_api_approvals_decide($params)
     // what it asked for in the person's name.
     if (ws_message_app_id($approval['message_id']) > 0) {
         ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can answer an approval request an application made; an application key or an OAuth connection cannot, whichever application made it.'));
+    }
+
+    // So is a flow's or a scheduled action's request to complete a submission.
+    if (ws_step_change_asks_person($approval)) {
+        ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can apply or set aside this change; an application key or an OAuth connection cannot.'));
     }
 
     // The checks ws_approval_decide() makes, made first so that a dry run
@@ -8387,9 +8392,16 @@ function ws_api_change_refused($result, $change = null)
  */
 function ws_api_proposal_decision_gate($change)
 {
+    // A field asked every time is a person's press too (agent_tiers.php).
+    if (ws_change_row_asks_always($change)) {
+        ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can apply or set aside this change; an application key or an OAuth connection cannot.'));
+    }
+
     // A kind a person presses every time takes no connection either,
     // whoever proposed it.
-    if (ws_change_person_only((string) $change['record_type'])) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
+
+    if (ws_change_person_only((string) $change['record_type']) || ws_change_form_row_finishes($change)) {
         ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can apply or set aside this change; an application key or an OAuth connection cannot.'));
     }
 

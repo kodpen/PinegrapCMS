@@ -107,6 +107,8 @@ function test_workspace_scheduled_convert_wiring()
 	pg_assert_contains('ws_change_viewer_for_id($owner)', $drawing, 'drawn as its creator sees it');
 	pg_assert_contains('ws_flow_graph_from_scheduled(ws_scheduled_form_data($viewer, $row), ws_scheduled_money_metrics(), (int) $row[\'id\'])', $drawing);
 	pg_assert_contains('ws_flow_problems($graph)', $drawing);
+	pg_assert_contains('ws_scheduled_completes_any($row)', $drawing, 'a step that completes a submission keeps the action as it is');
+	pg_assert_contains('ws_change_form_scheduled_refusal()', $drawing, 'and Edit says why');
 
 	$due = ws_scheduled_convert_test_source('ws_scheduled_convert_due_query');
 

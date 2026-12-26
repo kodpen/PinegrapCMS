@@ -148,6 +148,8 @@ function pg_file_rotate_quarter($file, $left, $user_id)
         pg_audit_record('update', 'files', $file_id, $audit_before);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
     // The languages' pictures were drawn from the picture before the turn.
     pg_picture_tr_forget($file_id);
 

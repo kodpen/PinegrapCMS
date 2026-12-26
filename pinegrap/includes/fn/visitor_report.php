@@ -362,3 +362,56 @@ function pg_visitor_report_group_compare($x, $y)
         str_replace('ı', "i\x7f", pg_visitor_report_group_key($y))
     );
 }
+
+/**
+ * The totals of a report grouped by year, month and day alone, read in two
+ * steps: the visits are added up by quarter of an hour, a whole number, and
+ * the date is worked out once a quarter instead of three times a visit. The
+ * offsets and clock changes of a zone fall on a quarter, so a day never cuts
+ * one; a window with a change that does not (St John's changed its clocks at
+ * 00:01 until 2011) is left to the plain query. The caller adds GROUP BY and ORDER BY over sb1 to sb3. Pure
+ * apart from the zone.
+ *
+ * @param array    $expressions the grouping expressions over
+ *                              visitors.start_timestamp
+ * @param array    $groupings   their names (year, month, day)
+ * @param string   $totals      the select list of the totals, each with AS
+ * @param string   $from_visits FROM, joins and WHERE
+ * @param int|null $from        first timestamp of the window
+ * @param int|null $to          last timestamp of the window
+ * @param string|null $zone     time zone name; the site's when null
+ * @return string '' when another grouping is among them, or an offset is not
+ *                a whole number of quarters
+ */
+function pg_visitor_report_date_groups_sql($expressions, $groupings, $totals, $from_visits, $from, $to, $zone = null)
+{
+    if ((count($expressions) === 0) || (count($expressions) !== count($groupings)) || array_diff($groupings, array('year', 'month', 'day'))) {
+        return '';
+    }
+
+    if ((pg_site_session_offset() % 900) !== 0) {
+        return '';
+    }
+
+    foreach (pg_site_time_shifts($from, $to, $zone) as $segment) {
+        if ((($segment['shift'] % 900) !== 0) || (((int) $segment['until'] % 900) !== 0)) {
+            return '';
+        }
+    }
+
+    $select = array();
+
+    foreach (array_values($expressions) as $index => $expression) {
+        $select[] = str_replace('visitors.start_timestamp', 'quarters.quarter', $expression) . ' AS sb' . ($index + 1);
+    }
+
+    preg_match_all('/ AS (\w+)/', $totals, $names);
+
+    foreach ($names[1] as $name) {
+        $select[] = 'SUM(quarters.' . $name . ') AS ' . $name;
+    }
+
+    return 'SELECT ' . implode(', ', $select)
+        . ' FROM (SELECT MIN(visitors.start_timestamp) AS quarter, ' . $totals . ' ' . $from_visits
+        . ' GROUP BY visitors.start_timestamp DIV 900) AS quarters';
+}

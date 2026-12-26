@@ -590,9 +590,12 @@ function ws_agent_waited_row($row)
  *
  * @param array $row   ws_ai_requests
  * @param array $asker the viewer the words are read as
+ * @param array|null $refs the tags of these messages as that viewer sees
+ *                         them (ws_refs_resolve()), when read for a list
+ * @param array|null $apps id => name of the applications, likewise
  * @return array[] message_id, message, writer, time, text, item
  */
-function ws_agent_waited_messages($row, $asker)
+function ws_agent_waited_messages($row, $asker, $refs = null, $apps = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
     $entries = array();
@@ -604,13 +607,13 @@ function ws_agent_waited_messages($row, $asker)
             continue;
         }
 
-        $app = ws_agent_request_asker_app(array('message_id' => (int) $message['id']));
+        $app = ws_agent_request_asker_app(array('message_id' => (int) $message['id']), $apps);
         $entries[] = array(
             'message_id' => (int) $message['id'],
             'message'    => $message,
             'writer'     => $app ? ws_agent_brief_asker_name($app) : ws_ai_author($message),
             'time'       => date('Y-m-d H:i', (int) $message['created_at']),
-            'text'       => ws_ai_heard_text($asker, $message, 4000),
+            'text'       => ws_ai_heard_text($asker, $message, 4000, $refs),
             'item'       => ws_request_item_open($waited['item'], $asker),
         );
     }
@@ -657,12 +660,17 @@ function ws_agent_waited_brief_lines($entries)
  * @param array $present ws_api_claude_request_present()
  * @param bool|null $open whether its place is open to the person who asked
  *                        (request_place.php), read here when not given
+ * @param array|null $refs the tags of these messages as that viewer sees
+ *                         them (ws_refs_resolve()), when read for a list
+ * @param array|null $apps id => name of the applications, likewise
  * @return array
  */
-function ws_agent_waited_present($viewer, $row, $present, $open = null)
+function ws_agent_waited_present($viewer, $row, $present, $open = null, $refs = null, $apps = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
-    $entries = ws_agent_waited_messages($row, $viewer);
+
+    // A closed place gives no words.
+    $entries = ($open === false) ? array() : ws_agent_waited_messages($row, $viewer, $refs, $apps);
 
     if (!empty($entries) && ($open ?? ws_request_place($row)['ok'])) {
         $present['message']['text'] = implode("\n\n", array_map(function ($entry) {
