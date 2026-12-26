@@ -1488,6 +1488,8 @@ function erp_invoice_from_order_locked($order_id, $options = array())
         return $fail(($key !== '') ? $key : $numbered['error']);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/india_papers.php');
+
     $totals = $built['totals'];
     $sale = erp_order_sale_fields($order);
     $issued = erp_invoice_issue_state((int) $totals['grand_total'], $issue_date, $sale['payment_date']);
@@ -1560,7 +1562,7 @@ function erp_invoice_from_order_locked($order_id, $options = array())
                 discount_amount = '" . (int) $line['discount_amount'] . "',
                 tax_rate = '" . escape((string) $line['tax_rate']) . "',
                 tax_total = '" . (int) $line['tax_total'] . "',
-                vat_exemption_code = '" . escape(erp_vat_line_exemption_code($line)) . "',
+                " . erp_india_line_hs_code_sql($line) . "vat_exemption_code = '" . escape(erp_vat_line_exemption_code($line)) . "',
                 line_total = '" . (int) $line['line_total'] . "'");
 
         // A bundle line keeps the components the order sold it with; the

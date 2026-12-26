@@ -689,6 +689,7 @@
     "Goes to {var:1}. A refund of all that is left cancels the order, and the cancellation e-mail goes instead.": "{var:1} adresine gider. Kalan tutarın tamamı iade edilirse sipariş iptal olur ve bunun yerine iptal e-postası gider.",
     "Goes with the submission": "Gönderimle birlikte gider",
     "Going live": "Yayına alma",
+    "Going on deletes the rows of these {var:1} tables of the site. The backup does not have them:": "Devam ederseniz sitenin şu {var:1} tablosundaki satırlar silinir. Bu tablolar yedekte yok:",
     "Going on the site": "Siteye gidenler",
     "Going on where it stopped...": "Kaldığı yerden devam ediliyor...",
     "Going on with the installation replaces it: its pages, content, users and settings are deleted. To keep the site, go back to the control panel.": "Kuruluma devam ederseniz bu sitenin yerini yenisi alır: sayfaları, içeriği, kullanıcıları ve ayarları silinir. Siteyi korumak için kontrol paneline dönün.",

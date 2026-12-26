@@ -857,6 +857,7 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/india_papers.php');
     $line_no = 0;
 
     foreach ($built['lines'] as $line) {
@@ -877,7 +878,7 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
                 discount_amount = '" . (int) $line['discount_amount'] . "',
                 tax_rate = '" . escape(number_format($line['tax_rate'], 3, '.', '')) . "',
                 tax_total = '" . (int) $line['tax_total'] . "'," . erp_tax2_line_sql($line) . "
-                vat_exemption_code = '" . escape(erp_vat_line_exemption_code($line)) . "',
+                " . erp_india_line_hs_code_sql($line) . "vat_exemption_code = '" . escape(erp_vat_line_exemption_code($line)) . "',
                 withholding_code = '" . escape($line['withholding_code']) . "',
                 withholding_rate = '" . escape(number_format($line['withholding_rate'], 3, '.', '')) . "',"
                 . (erp_invoice_lines_have_withholding() ? "
@@ -1167,6 +1168,8 @@ function erp_invoice_issue($invoice_id, $created_by = 0)
         return $fail($error);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/india_papers.php');
+
     // The stored per-line figures are rewritten from the same computation
     // the totals came from, so a line never disagrees with its document.
     foreach ($built['lines'] as $index => $line) {
@@ -1181,11 +1184,14 @@ function erp_invoice_issue($invoice_id, $created_by = 0)
             'product_id' => $line['product_id'],
             'vat_exemption_code' => (string) ($rows[$index]['vat_exemption_code'] ?? ''),
         ));
+        // And its product's HS code, unless the draft holds one.
+        $hs_code = trim((string) ($rows[$index]['gtip'] ?? ''));
+        $hs_code_sql = erp_india_line_hs_code_sql(array('product_id' => $line['product_id']) + (($hs_code !== '') ? array('gtip' => $hs_code) : array()));
 
         $ok = erp_query("UPDATE erp_invoice_items SET
                 discount_amount = '" . (int) $line['discount_amount'] . "',
                 tax_total = '" . (int) $line['tax_total'] . "'," . erp_tax2_line_sql($line) . "
-                vat_exemption_code = '" . escape($exemption) . "',
+                " . $hs_code_sql . "vat_exemption_code = '" . escape($exemption) . "',
                 withholding_rate = '" . escape(number_format($line['withholding_rate'], 3, '.', '')) . "',"
                 . (erp_invoice_lines_have_withholding() ? "
                 withholding_amount = '" . (int) $line['withholding_amount'] . "'," : "") . "
