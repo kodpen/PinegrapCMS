@@ -130,6 +130,14 @@ function test_assistant_studio_own_plans_tool()
 	pg_assert_same(array('answer', 'page_set', 'read_my_plans', 'load_tools'), $names, 'no page request without it is longer');
 	pg_assert_contains('Read my plans', ws_ai_studio_rule(), 'told where the switch is');
 	pg_assert_contains('under Context', ws_ai_studio_rule());
+
+	// A model assistant is given no plans, so it is told of no switch.
+	if (!function_exists('asopm_ws_ai_studio_rule')) {
+		eval('function asopm_ws_model_running() { return array("id" => 2); } ' . preg_replace('/(?<![A-Za-z0-9_])(ws_ai_studio_rule|ws_ai_own_plans_rule|ws_model_running)\(/', 'asopm_$1(', pg_test_function_source('ws_ai_studio_rule') . pg_test_function_source('ws_ai_own_plans_rule')));
+	}
+
+	pg_assert_contains('are not given to you', asopm_ws_ai_studio_rule());
+	pg_assert_false(strpos(asopm_ws_ai_studio_rule(), 'under Context') !== false, 'no switch to name');
 }
 
 function test_assistant_studio_own_plans_switch()
