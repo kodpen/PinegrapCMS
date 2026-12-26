@@ -786,6 +786,62 @@ function erp_stock_average_replayed($average, $count, $purchase, array $since, $
 }
 
 /**
+ * The average a product had before a return to the supplier, and the units it
+ * ran over, for the cancellation of that return: both stand on the return's
+ * move. Only where no other purchase, return of one or cancellation of either
+ * stands between the two: one that was undone in between does not. A sale
+ * and a stock count never move the average and are not asked. Of two returns
+ * cancelled in either order the last cancellation finds the average
+ * from before both.
+ *
+ * @param int $product_id
+ * @param int $return_id  the move of the return
+ * @param int $move_id    the move of its cancellation
+ * @return array|null  average (millionths), units; null where another move
+ *                     stands, or for a return made before the columns
+ */
+function erp_stock_average_before($product_id, $return_id, $move_id)
+{
+    if (((int) $return_id <= 0) || !pg_schema_has('erp_stock_moves', 'average_before_fine')) {
+        return null;
+    }
+
+    $undone = array((int) $return_id => true);
+
+    do {
+        $from = min(array_keys($undone));
+        $undone = array((int) $return_id => true);
+
+        foreach ((array) db_items("SELECT m.id, m.reverses_id, m.average_before_fine, m.average_before_units
+            FROM erp_stock_moves m
+            LEFT JOIN erp_stock_moves undone ON undone.id = m.reverses_id
+            WHERE m.product_id = '" . (int) $product_id . "' AND m.id >= '" . $from . "' AND m.id < '" . (int) $move_id . "'
+              AND (m.kind IN ('purchase', 'purchase_return') OR undone.kind IN ('purchase', 'purchase_return'))
+            ORDER BY m.id DESC") as $row) {
+            if ((int) $row['reverses_id'] > 0) {
+                $undone[(int) $row['reverses_id']] = true;
+                continue;
+            }
+
+            if (!isset($undone[(int) $row['id']])) {
+                return null;
+            }
+
+            unset($undone[(int) $row['id']]);
+
+            if (!$undone) {
+                return ($row['average_before_fine'] === null) || ($row['average_before_units'] === null) ? null
+                    : array('average' => $row['average_before_fine'] + 0, 'units' => (float) $row['average_before_units']);
+            }
+        }
+
+        // What was undone in between is older than the return: read from there.
+    } while (min(array_keys($undone)) < $from);
+
+    return null;
+}
+
+/**
  * Write one movement and move the product's cost with it. Runs inside the
  * caller's transaction; the stock count itself changes later, in
  * erp_stock_apply_pending().
@@ -855,6 +911,15 @@ function erp_stock_record($move)
     $wanted = !empty($move['stock_wanted']) ? 1 : 0;
     $doc_date = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($move['doc_date'] ?? '')) ? (string) $move['doc_date'] : date('Y-m-d');
     $tracked = ((int) $product['inventory'] === 1);
+    $before_sql = '';
+
+    // What a return to the supplier finds is kept on its move, for the day it
+    // is cancelled (erp_stock_average_before()).
+    if (((string) $move['kind'] === 'purchase_return') && pg_schema_has('erp_stock_moves', 'average_before_fine')) {
+        $before_sql = "
+            average_before_fine = '" . number_format($cost['avg_cost'], 0, '.', '') . "',
+            average_before_units = '" . number_format((float) $cost['costed_quantity'], 4, '.', '') . "',";
+    }
 
     $ok = erp_query("INSERT IGNORE INTO erp_stock_moves SET
             product_id = '" . $product_id . "',
@@ -864,7 +929,7 @@ function erp_stock_record($move)
             direction = '" . ($in ? 'in' : 'out') . "',
             quantity = '" . number_format($quantity, 4, '.', '') . "',
             cost_total = '" . $cost_total . "',
-            " . erp_stock_cost_set_sql('unit_cost', $unit_cost) . ",
+            " . erp_stock_cost_set_sql('unit_cost', $unit_cost) . "," . $before_sql . "
             stock_wanted = '" . $wanted . "',
             stock_applied = 0,
             reverses_id = '" . (int) ($move['reverses_id'] ?? 0) . "',
@@ -908,7 +973,14 @@ function erp_stock_record($move)
         ? (int) $purchase['cost_total'] * 10000 * ($quantity / (float) $purchase['quantity'])
         : $cost_total * 10000;
 
-    if ($purchase !== null) {
+    // A cost typed in Opening costs since the return took the row away stays.
+    $before = ($in && ((string) $move['kind'] === 'cancel') && (($average <= 0) || ((int) $cost['last_move_id'] !== 0)))
+        ? erp_stock_average_before($product_id, (int) ($move['reverses_id'] ?? 0), $move_id) : null;
+
+    if ($before !== null) {
+        $average = $before['average'];
+        $after = $before['units'];
+    } elseif ($purchase !== null) {
         $signed = $in ? -$quantity : $quantity;
         $after = $basis - $signed;
 

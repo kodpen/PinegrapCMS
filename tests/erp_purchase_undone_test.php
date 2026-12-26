@@ -436,6 +436,84 @@ function test_erp_purchase_undone_of_a_suppliers_product_whatever_documents_do_t
 	pg_assert_same(array(10000, 20000, 30000, 30000), array_slice($out, 1), 'no feed');
 }
 
+function test_erp_cancelled_return_puts_the_average_back()
+{
+	$buys = array(
+		array('buy', 1, array(10 => array(1, 10, 100000))),
+		array('buy', 2, array(20 => array(1, 5, 100000))),
+		array('buy', 3, array(30 => array(1, 4, 120000))),
+	);
+	$last = function ($out) {
+		return end($out);
+	};
+
+	// Nothing in stock, documents do not change it.
+	$back = array(array('switch', 0), $buys[0], $buys[1], $buys[2], array('give back', 9, array(20 => 5)));
+	$out = erp_purchase_undone_averages(0, array_merge($back, array(array('cancel', 9))));
+	pg_assert_same(array(30000, 30000, 30000), array_slice($out, 3));
+
+	// They change it, and all that was bought is sold.
+	$out = erp_purchase_undone_averages(0, array(
+		array('buy', 1, array(10 => array(1, 3, 45030))), array('sell', 7, array(70 => array(1, 2))),
+		array('buy', 2, array(20 => array(1, 6, 62520))), array('sell', 8, array(80 => array(1, 7))),
+		array('give back', 9, array(10 => 3)), array('cancel', 9),
+	));
+	pg_assert_same(array(11076, 10420, 11076), array_slice($out, 3));
+
+	// What does not stand in the way.
+	foreach (array(
+		'a sale' => array(array('sell', 7, array(70 => array(1, 2)))),
+		'a stock count' => array(array('count', 1, 33)),
+		'both' => array(array('sell', 7, array(70 => array(1, 1))), array('count', 1, 2)),
+		'a purchase cancelled in between' => array(array('buy', 4, array(40 => array(1, 7, 350000))), array('cancel', 4)),
+		'another return cancelled in between' => array(array('give back', 8, array(10 => 4)), array('cancel', 8)),
+	) as $case => $between) {
+		foreach (array(0, 1) as $setting) {
+			$before = erp_purchase_undone_averages(20, array(array('switch', $setting), $buys[0], $buys[1], $buys[2]))[3];
+			$out = erp_purchase_undone_averages(20, array_merge(array(array('switch', $setting)), $buys, array(array('give back', 9, array(20 => 3))), $between, array(array('cancel', 9))));
+			pg_assert_same($before, $last($out), $case . ', ' . $setting);
+		}
+	}
+
+	// What does: worked out as on a store without the columns.
+	$steps = array_merge($back, array(array('buy', 4, array(40 => array(1, 6, 240000))), array('cancel', 9)));
+	pg_assert_same(erp_purchase_undone_averages(0, $steps, array('no_before' => 1)), erp_purchase_undone_averages(0, $steps), 'a purchase that stands');
+	pg_assert_same(20000, $last(erp_purchase_undone_averages(0, array_merge($back, array(array('cancel', 9))), array('no_before' => 1))), 'before the columns');
+
+	// Two returns of one purchase, cancelled in either order.
+	foreach (array(array(8, 9), array(9, 8)) as $order) {
+		$out = erp_purchase_undone_averages(0, array_merge(array(array('switch', 0)), $buys, array(
+			array('give back', 8, array(20 => 2)), array('give back', 9, array(20 => 3)), array('cancel', $order[0]), array('cancel', $order[1]))));
+		pg_assert_same(30000, $last($out), json_encode($order));
+	}
+
+	// Parts of a unit, a supplier's product, and the only purchase, whose cost went with it.
+	$parts = array(erp_purchase_undone_opening(20000), array('buy', 1, array(10 => array(1, 24.35, 511350))), array('sell', 7, array(70 => array(1, 30))),
+		array('buy', 2, array(20 => array(1, 10.5, 315000))), array('give back', 9, array(10 => 4.35)), array('cancel', 9));
+	$out = erp_purchase_undone_averages(40, $parts);
+	pg_assert_same($out[3], $out[5], 'parts of a unit');
+	$out = erp_purchase_undone_averages(900, array_merge(array(array('sql', 'INSERT INTO supplier_feed_items (product_id) VALUES (1)'), array('switch', 0)), $buys,
+		array(array('sell', 7, array(70 => array(1, 19))), array('give back', 9, array(20 => 5)), array('cancel', 9))));
+	pg_assert_same(array(16842, 16842), array($out[4], $last($out)), 'a supplier feed');
+
+	$only = array($buys[1], array('give back', 9, array(20 => 5)));
+	pg_assert_same(array(20000, null, 20000), erp_purchase_undone_averages(0, array_merge($only, array(array('cancel', 9)))));
+	$typed = erp_purchase_undone_averages(8, array_merge($only, array(erp_purchase_undone_opening(5000), array('cancel', 9))));
+	pg_assert_same($last(erp_purchase_undone_averages(8, array_merge($only, array(erp_purchase_undone_opening(5000), array('cancel', 9))), array('no_before' => 1))), $last($typed), 'a cost typed since stays in');
+}
+
+function test_erp_average_before_stands_on_returns_to_the_supplier_alone()
+{
+	$out = erp_purchase_undone_counted(array(
+		array('buy', 1, array(10 => array(1, 10, 100000))), array('buy', 2, array(20 => array(1, 2.5, 100000))),
+		array('sell', 7, array(70 => array(1, 1))), array('give back', 9, array(20 => 1.25)), array('cancel', 9),
+	), array(1 => array('stock' => 0)), array('whole' => 1));
+	$kept = array_map(function ($move) {
+		return array($move['kind'], ($move['average_before_fine'] === null) ? null : (int) $move['average_before_fine'], ($move['average_before_units'] === null) ? null : (float) $move['average_before_units']);
+	}, end($out)['moves']);
+	pg_assert_same(array(array('purchase', null, null), array('purchase', null, null), array('sale', null, null), array('purchase_return', 160000000, 12.5), array('cancel', null, null)), $kept);
+}
+
 function test_erp_average_without_parts_stays_between_the_known_costs()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock.php');

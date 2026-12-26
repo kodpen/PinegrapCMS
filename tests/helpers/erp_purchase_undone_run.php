@@ -14,7 +14,8 @@
  *   array('history', seed, moves, most units a purchase brings): product 1
  *     bought and sold at random, nothing undone
  * With 'whole' every step gives the cost rows and the moves as they are stored;
- * with 'old' the columns of a cost finer than a hundredth are not there.
+ * with 'old' the columns of a cost finer than a hundredth are not there; with
+ * 'no_before' those of the average from before a return.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -60,6 +61,10 @@ foreach (array(
 
 foreach (array('avg_cost_fine' => 'erp_product_costs', 'last_cost_fine' => 'erp_product_costs', 'unit_cost_fine' => 'erp_stock_moves') as $column => $table) {
     $pdo->exec('ALTER TABLE ' . $table . ' ADD COLUMN ' . $column . ' INTEGER DEFAULT 0');
+}
+
+foreach (array('average_before_fine', 'average_before_units') as $column) {
+    $pdo->exec('ALTER TABLE erp_stock_moves ADD COLUMN ' . $column . ' DEFAULT NULL');
 }
 
 $changed = 0;
@@ -117,6 +122,10 @@ function waf_table_has_column() { return true; }
 function pg_schema_has($table, $column = '')
 {
     global $shop;
+
+    if (($column === 'average_before_fine') && !empty($shop['no_before'])) {
+        return false;
+    }
 
     return ($table !== 'erp_order_profit') && (empty($shop['old']) || (substr($column, -5) !== '_fine'));
 }

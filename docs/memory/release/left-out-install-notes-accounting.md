@@ -14,5 +14,6 @@ description: Update screen notes of accounting, cash and bank that 2026.11.0 lef
 - #20636: "ERP: money paid on the customer's behalf can be marked on products, invoice lines and expenses. Nothing already there is marked."
 - #20906: "Accounting: an invoice made from an order now names each of its taxes. The invoices you already have stay as they are."
 - #21690: "Accounting: while a deposit is held, the reconciliation letter asks for the debt and for each deposit by itself. A letter template you saved tells both in its sentence but keeps its one reply row; reset it to get a reply for each."
+- #21803: "Accounting: cancelling a return to a supplier brings the average cost back to where it stood before the return. For returns made before this update it is worked out as before."
 
 Related: docs/memory/release/left-out-install-notes.md
