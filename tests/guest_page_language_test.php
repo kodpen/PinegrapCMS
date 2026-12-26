@@ -38,6 +38,7 @@ function guest_page_language_test_pages()
 		'erp_quote.php'               => 'first',
 		'feedback.php'                => 'first',
 		'launch_summary.php'          => 'first',
+		'open_paid_form.php'          => 'first',
 		'privacy_download.php'        => 'first',
 		'proof.php'                   => 'first',
 		'subscription_card.php'       => 'first',
@@ -256,6 +257,7 @@ function guest_page_language_test_secure_pages()
 		'erp_invoice.php',
 		'feedback.php',
 		'launch_summary.php',
+		'open_paid_form.php',
 		'privacy_download.php',
 		'subscription_card.php',
 	);

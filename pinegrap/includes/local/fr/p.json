@@ -364,6 +364,7 @@
     "Paid on": "Payé le",
     "Paid on delivery, on the road": "Payées à la livraison, en route",
     "Paid on {var:1} from {var:2}. The amount and the date are what left the till; to change them, cancel the expense and record it again.": "Payé le {var:1} depuis {var:2}. Le montant et la date sont ceux de la sortie de caisse ; pour les changer, annulez la dépense et enregistrez-la à nouveau.",
+    "Paid on {var:2}, waits for the sender's sign-in: the form was sent without signing in, and {var:1} already has an account. The link in the e-mail to that address gives what the form gives. You can also give it by hand once you know that the account is the sender's.": "Payé le {var:2}, en attente de la connexion de l’expéditeur : le formulaire a été envoyé sans connexion et {var:1} a déjà un compte. Le lien de l’e-mail à cette adresse donne ce que le formulaire donne. Vous pouvez aussi le donner à la main une fois que vous savez que le compte est celui de l’expéditeur.",
     "Paid per delivery and charged again each time until you stop it under My Account; we agree the address and the day with you after the order.": "Payé par livraison et facturé de nouveau à chaque fois jusqu’à ce que vous l’arrêtiez dans Mon compte ; nous convenons de l’adresse et du jour avec vous après la commande.",
     "Paid tracking code mark": "Marque du code de suivi payant",
     "Paid with": "Payé avec",

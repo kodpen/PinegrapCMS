@@ -434,6 +434,7 @@ function test_form_account_paid_form_waits_for_the_account()
 		'not paid'                      => array('', array('paid_at' => 0), array()),
 		'refunded'                      => array('', array('fee_ended' => 'refunded'), array()),
 		'cancelled'                     => array('', array('fee_ended' => 'cancelled'), array()),
+		'its payment taken back'        => array('', array('taken_back' => 1), array()),
 		'no fee'                        => array('', array('order_id' => 0), array()),
 		'sent by an account'            => array('', array('user_id' => 5), array()),
 		'a form that opens no accounts' => array('', array('auto_registration' => 0), array()),
@@ -450,7 +451,99 @@ function test_form_account_paid_form_waits_for_the_account()
 
 	$mail = _form_account_known(array('forms' => array(), 'fee' => $fee))['mails'][0];
 	pg_assert_same('k@example.com', $mail['to']);
-	pg_assert_false(strpos($mail['body'], 'http'), 'no link');
+	pg_assert_false(strpos($mail['body'], 'http'), 'no link while nothing is kept for the account');
+
+	// What was kept at the send counts, not the form's settings of today.
+	$kept = json_encode(array('folder' => 4, 'folder_days' => 0, 'for_account' => 1));
+	$run = _form_account_known(array('forms' => array(), 'fee' => array('private' => 0, 'auto_registration' => 0) + $fee, 'kept' => $kept));
+	pg_assert_same('k@example.com', $run['waits']);
+	pg_assert_contains('https://shop.example.com/pinegrap/open_paid_form.php?f=8&s=', $run['mails'][0]['body'], 'the signed link');
+	pg_assert_contains('by hand', $run['staff']);
+	pg_assert_contains('link', $run['staff'], 'staff read that the e-mail has it');
+	pg_assert_false(strpos($run['mails'][0]['body'], 'have not begun'), 'no days to count');
+
+	$run = _form_account_known(array('forms' => array(), 'fee' => $fee, 'kept' => json_encode(array('folder' => 4, 'folder_days' => 60, 'for_account' => 1))));
+	pg_assert_contains('have not begun', $run['mails'][0]['body'], 'the days count from the opening');
+
+	pg_assert_same(0, count(_form_account_known(array('forms' => array(), 'fee' => $fee, 'kept' => $kept, 'folder' => ''))['mails']), 'the folder deleted since');
+
+	$kept = json_encode(array('member_days' => 30, 'for_account' => 1));
+
+	foreach (array('no member' => array(1, '', ''), 'a membership that ended' => array(1, 'M1', '2020-01-01'), 'a later end' => array(0, 'M1', '2999-01-01'), 'no end' => array(0, 'M1', '0000-00-00')) as $what => $case) {
+		pg_assert_same($case[0], count(_form_account_known(array('forms' => array(), 'fee' => array('paid_at' => time()) + $fee, 'kept' => $kept, 'member' => $case[1], 'member_end' => $case[2]))['mails']), $what);
+	}
+}
+
+// What staff gave by hand since the payment uses the link up, also once it
+// has ended. Each part by itself; fewer days than were paid do not.
+function test_form_account_given_by_hand_uses_the_link_up()
+{
+	pg_assert_true(pg_form_account_given_since('2026-03-02', 60, '2026-01-01'), 'the paid days, ended since or not');
+	pg_assert_true(pg_form_account_given_since('2026-03-09', 60, '2026-01-01'), 'more');
+	pg_assert_false(pg_form_account_given_since('2026-03-01', 60, '2026-01-01'), 'a day less');
+
+	foreach (array('', '0000-00-00') as $end) {
+		pg_assert_false(pg_form_account_given_since($end, 60, '2026-01-01'), 'no end date');
+	}
+
+	pg_assert_false(pg_form_account_given_since('2026-03-09', 0, '2026-01-01'), 'paid without an end');
+
+	$paid_at = time() - 100 * 86400;
+	$day = function ($days) use ($paid_at) { return pg_cf_private_expiry_date(date('Y-m-d', $paid_at), $days); };
+	$fee = array('auto_registration' => 1, 'user_id' => 0, 'order_id' => 9, 'paid_at' => $paid_at, 'private' => 1, 'private_folder_id' => 4, 'private_days' => 60,
+		'membership' => 0, 'membership_days' => 0, 'quiz' => 0, 'quiz_pass_percentage' => 0, 'quiz_score' => null);
+	$folder = array('folder' => 4, 'folder_days' => 60, 'for_account' => 1);
+	$member = array('member_days' => 30, 'for_account' => 1);
+
+	foreach (array(
+		'the folder, ended since'                  => array('given', $folder, array('folder_end' => $day(60))),
+		'fewer days, ended since'                  => array('give', $folder, array('folder_end' => $day(59))),
+		'access from before the payment, ended'    => array('give', $folder, array('folder_end' => $day(-5))),
+		'the folder without an end'                => array('given', $folder, array('folder_end' => '0000-00-00', 'access' => true)),
+		'the membership, ended since'              => array('given', $member, array('member' => 'M1', 'member_end' => $day(30))),
+		'the number taken away again'              => array('give', $member, array('member' => '', 'member_end' => $day(30))),
+		'the folder by hand, the membership waits' => array('give', $folder + $member, array('folder_end' => $day(60))),
+		'the membership by hand, the folder waits' => array('give', $folder + $member, array('member' => 'M1', 'member_end' => $day(30))),
+		'both by hand'                             => array('given', $folder + $member, array('member' => 'M1', 'member_end' => $day(30), 'folder_end' => $day(60))),
+	) as $what => $case) {
+		$run = _form_account_known(array('forms' => array(), 'fee' => $fee, 'kept' => json_encode($case[1])) + $case[2]);
+		pg_assert_same($case[0], $run['signed'], $what);
+		pg_assert_same(($case[0] === 'give') ? 'k@example.com' : '', $run['waits'], $what);
+		pg_assert_contains(($case[0] === 'give') ? $day(0) : 'gives nothing more', $run['staff'], $what . ', what staff read');
+
+		if (strpos($what, ' by hand, the ')) {
+			pg_assert_same(strpos($what, 'the folder') !== 0, isset($run['gives']['folder']), $what . ': only the other part is given');
+			pg_assert_same(strpos($what, 'the folder') === 0, isset($run['gives']['member_days']), $what);
+		}
+	}
+
+	$run = _form_account_known(array('forms' => array(), 'fee' => $fee, 'kept' => json_encode($folder), 'enabled' => false));
+	pg_assert_same('', $run['staff'], 'a disabled account that has nothing is not said to have it');
+}
+
+// Staff read what the payment or the link had to leave out, and why.
+function test_form_account_staff_read_what_was_not_given()
+{
+	$fee = array('auto_registration' => 1, 'user_id' => 5, 'order_id' => 9, 'paid_at' => time(), 'private' => 0, 'private_folder_id' => 0, 'private_days' => 0,
+		'membership' => 0, 'membership_days' => 0, 'quiz' => 0, 'quiz_pass_percentage' => 0, 'quiz_score' => null);
+	$staff = function (array $kept, array $case = array(), array $change = array()) use ($fee) {
+		return _form_account_known(array('forms' => array(), 'fee' => $change + $fee, 'kept' => json_encode($kept + array('at' => 5))) + $case)['staff'];
+	};
+
+	pg_assert_contains('the offer SPRING of this form was switched off or over', $staff(array('offer_off' => 3)));
+	pg_assert_contains('deleted note or conversation', $staff(array('folder_left' => 4)));
+	pg_assert_false(strpos($staff(array('folder_left' => 4)), 'Give it by hand'), 'nobody can');
+	pg_assert_same('', $staff(array('offer_off' => 3), array('offer' => '')), 'an offer deleted since has no name to tell');
+	pg_assert_same('', $staff(array('offer_off' => 3, 'folder_left' => 4), array(), array('fee_ended' => 'refunded')), 'the payment went back');
+
+	$folder = array('folder' => 4, 'folder_days' => 0, 'for_account' => 1);
+	$signed_out = array('user_id' => 0);
+	pg_assert_contains('deleted note or conversation', $staff($folder, array('left' => true), $signed_out), 'told while it still waits for the account');
+	pg_assert_false(strpos($staff($folder, array(), $signed_out), 'deleted note'), 'an ordinary folder');
+
+	$both = $staff($folder + array('offer_off' => 3), array(), $signed_out);
+	pg_assert_contains('waits for the sender', $both);
+	pg_assert_contains('SPRING', $both, 'both in one text');
 }
 
 function test_form_account_staff_line_goes_inside_the_page()

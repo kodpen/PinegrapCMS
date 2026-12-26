@@ -556,6 +556,20 @@ function pg_form_payment_ended_sql($table = 'forms')
 }
 
 /**
+ * The condition that is true while the payment of a record's fee order is
+ * taken back (pg_order_unmark_paid()). forms.paid_at stays then, so whatever
+ * is still to be given for the payment asks the order too. Pure; the caller
+ * checks pg_form_payment_ready() first.
+ *
+ * @param  string $table the forms table's name or alias in the query
+ * @return string SQL
+ */
+function pg_form_payment_taken_back_sql($table = 'forms')
+{
+    return "EXISTS (SELECT 1 FROM orders WHERE (orders.id = " . $table . ".order_id) AND (orders.paid_at = 0))";
+}
+
+/**
  * The condition that keeps the records whose fee order is not yet paid; a
  * cancelled order waits for no payment. Pure; the caller checks pg_form_payment_ready() first.
  *
