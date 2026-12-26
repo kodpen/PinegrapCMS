@@ -3700,10 +3700,11 @@ function ws_note_claude_ask($viewer, $note, $text)
     }
 
     $model = (ws_talk_model_id($agent) > 0) ? ws_model_agent_row(ws_talk_model_id($agent)) : null;
-    $missing = $model ? ws_model_agent_missing($model) : '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_setup.php');
+    $missing = $model ? ws_setup_sentence($model) : '';
 
     if ($missing !== '') {
-        return array('ok' => false, 'error' => lang(array('string' => '{var:1} cannot answer yet: {var:2}', 'vars' => array((string) $model['name'], $missing))), 'request_id' => 0);
+        return array('ok' => false, 'error' => $missing, 'request_id' => 0);
     }
 
     $existing = (int) db_value("SELECT id FROM ws_ai_requests

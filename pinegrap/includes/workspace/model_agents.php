@@ -1330,6 +1330,87 @@ function ws_model_hold($agent, $error)
 }
 
 /**
+ * What ws_model_agent_lack() reads of many assistants, read once: a key a
+ * provider's connection holds and every application's status, so a list
+ * costs no query for each assistant.
+ *
+ * @param array[] $agents raw rows
+ * @return array keys (provider => string), apps (application id => status)
+ */
+function ws_model_agents_read($agents)
+{
+    $read = array('keys' => array(), 'apps' => array());
+    $ids = array();
+
+    foreach ($agents as $agent) {
+        $id = (string) $agent['provider'];
+
+        if (!isset($read['keys'][$id])) {
+            $read['keys'][$id] = ws_model_agent_key(array('provider' => $id));
+        }
+        if ((int) $agent['app_id'] > 0) {
+            $ids[] = (int) $agent['app_id'];
+        }
+    }
+
+    if ($ids) {
+        foreach ((array) db_items("SELECT id, status FROM api_apps WHERE id IN (" . implode(', ', array_unique($ids)) . ")") as $row) {
+            $read['apps'][(int) $row['id']] = (string) $row['status'];
+        }
+    }
+
+    return $read;
+}
+
+/**
+ * The first thing a model assistant lacks before it can answer, as a word
+ * for code: paused | provider | address | key | app | app_off, '' for
+ * nothing.
+ *
+ * @param array      $agent the raw row
+ * @param array|null $read  ws_model_agents_read() for a list, null reads for this one
+ * @return string
+ */
+function ws_model_agent_lack($agent, $read = null)
+{
+    $read = $read ?: ws_model_agents_read(array($agent));
+    $providers = ws_model_providers();
+    $provider = $providers[(string) $agent['provider']] ?? null;
+
+    if ((string) $agent['status'] !== 'active') {
+        return 'paused';
+    }
+
+    if (!$provider) {
+        return 'provider';
+    }
+
+    if (ws_model_base_problem((string) $agent['provider'], (string) $agent['door_url']) !== '') {
+        return 'address';
+    }
+
+    // Its own key first (without a provider no connection is read), then the
+    // connection's, as ws_model_agent_key() takes them.
+    $key = ws_model_agent_key(array('provider' => '') + $agent);
+
+    if (($key === '') && !isset($agent['key_plain'])) {
+        $key = $read['keys'][(string) $agent['provider']] ?? '';
+    }
+
+    if ($provider['key'] && ($key === '')) {
+        return 'key';
+    }
+
+    $app = $read['apps'][(int) $agent['app_id']] ?? null;
+
+    if ($app === null) {
+        return 'app';
+    }
+
+    return ($app === 'active') ? '' : 'app_off';
+}
+
+/**
  * What a model assistant still lacks before it can answer: '' when nothing.
  *
  * @param array $agent the raw row
@@ -1337,33 +1418,19 @@ function ws_model_hold($agent, $error)
  */
 function ws_model_agent_missing($agent)
 {
-    $providers = ws_model_providers();
-    $provider = $providers[(string) $agent['provider']] ?? null;
-
-    if ((string) $agent['status'] !== 'active') {
-        return lang('It is paused.');
-    }
-
-    if (!$provider) {
-        return lang('Choose the service that answers.');
-    }
-
-    if (ws_model_base_problem((string) $agent['provider'], (string) $agent['door_url']) !== '') {
-        return lang('Its chat API address is missing.');
-    }
-
-    if ($provider['key'] && (ws_model_agent_key($agent) === '')) {
-        return lang('Its key is missing or cannot be read on this server any more: paste it again.');
-    }
-
-    $app = ((int) $agent['app_id'] > 0) ? ws_claude_app((int) $agent['app_id']) : null;
-
-    if (!$app) {
-        return lang('It has no application to write through: choose one on its card.');
-    }
-
-    if ((string) ($app['status'] ?? '') !== 'active') {
-        return lang('The application it writes through is not active.');
+    switch (ws_model_agent_lack($agent)) {
+        case 'paused':
+            return lang('It is paused.');
+        case 'provider':
+            return lang('Choose the service that answers.');
+        case 'address':
+            return lang('Its chat API address is missing.');
+        case 'key':
+            return lang('Its key is missing or cannot be read on this server any more: paste it again.');
+        case 'app':
+            return lang('It has no application to write through: choose one on its card.');
+        case 'app_off':
+            return lang('The application it writes through is not active.');
     }
 
     return '';

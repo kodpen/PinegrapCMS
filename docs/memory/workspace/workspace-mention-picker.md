@@ -9,6 +9,8 @@ description: The @ and # lists of Workspace writing boxes (drawPicker()): which 
 - `refSearchField()` (a kind select and a search box) draws its own `.ws-picker` under its input; not this list.
 - An agent's role, state dot and usage mark in the list: `agent-state-marks.md`.
 
+- An assistant that is not set up is a row of the `@` list too: `assistant-setup-card.md`.
+
 ## Where does a list open?
 - A formatted box (`richField()` sets `caretPicker: true`, the notes screen `notesMode`): at the caret. `placePicker()` adds `.ws-picker-caret` (fixed, `width: min(26rem, 100vw - 1rem)`), measures it, asks `pickerPlace(caret, field, view, size)` and sets left, top and width inline, max-height only when the room is shorter than the list (a cap at its own height rounded down drew a row scrollbar for a pixel).
 - `pickerPlace()` (pure): under the caret line (6px gap) unless the list fits only above it or above has more room; height cut to that room, 96px at least; left edge at the caret, moved left so the right edge stays in; kept to the field's column when that is 240px wide or more (narrowed to it), else to the window; 8px from the view's edges. Positions are measured from the fixed box's own corner, so a drawer that still moves cannot shift it.

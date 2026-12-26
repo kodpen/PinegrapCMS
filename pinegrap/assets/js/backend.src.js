@@ -15898,6 +15898,11 @@ var pgSettingsModal = (function () {
             // An old card id whose card moved inside this pane (Courses and
             // Tickets onto the Modules board) lands where it went.
             var moved = anchors[section] ? String(anchors[section]).split('|') : null;
+
+            if (jumpDrawer(section)) {
+                return;
+            }
+
             var card = byId(section) || ((moved && (moved[0] === pane) && moved[1]) ? byId(moved[1]) : null);
 
             if (!card) {
@@ -15942,6 +15947,53 @@ var pgSettingsModal = (function () {
                 }
             }
         });
+    }
+
+
+    /**
+     * An address that names an agent's drawer opens it: pgset-ws-agent-5, or
+     * pgset-ws-agent-0-openai for Add an agent with the provider after the
+     * number chosen (assistant_setup.php). A provider the form does not
+     * offer leaves the drawer as it is.
+     */
+    function jumpDrawer(section) {
+
+        var hit = String(section).match(/^(pgset-ws-agent-\d+)(?:-([a-z]+))?$/);
+        var sheet = hit ? byId(hit[1]) : null;
+
+        if (!sheet) {
+            return false;
+        }
+
+        reopen({ drawer: hit[1], drawerScroll: 0 });
+
+        var provider = hit[2] ? sheet.querySelector('select[data-ws-agent-field="provider"]') : null;
+
+        if (provider && provider.querySelector('option[value="' + hit[2] + '"]')) {
+            var kind = sheet.querySelector('select[data-ws-agent-field="kind"]');
+
+            if (kind) {
+                kind.value = 'model';
+            }
+
+            provider.value = hit[2];
+
+            // The address chose these two, not a password manager's fill:
+            // sweep() holds them as they are now.
+            (held || []).forEach(function (entry) {
+                if ((entry[0] === kind) || (entry[0] === provider)) {
+                    entry[1] = valueOf(entry[0]);
+                }
+            });
+
+            [kind, provider].forEach(function (control) {
+                if (control) {
+                    control.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+            });
+        }
+
+        return true;
     }
 
 
