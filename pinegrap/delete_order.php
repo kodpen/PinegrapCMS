@@ -134,6 +134,11 @@ function delete_order_locked($order_id, $put_stock_back) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
     pg_order_proofs_delete_for_order($order['id']);
 
+    // The statements a buyer made to withdraw from it, with their name and
+    // address.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
+    pg_withdrawals_delete_for_order($order['id']);
+
     // The order's event tickets: a row left behind would still pass at the
     // door.
     pg_event_tickets_delete_for_order($order['id']);

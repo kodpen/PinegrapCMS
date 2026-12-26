@@ -70,6 +70,7 @@ function pg_return_stock_fields_html(array $lines, array $locations, callable $v
 {
     $html = '';
     $asked = false;
+    $places_asked = false;
 
     foreach ($lines as $id => $line) {
         if ($line['state'] === 'none') {
@@ -88,14 +89,35 @@ function pg_return_stock_fields_html(array $lines, array $locations, callable $v
         }
 
         $asked = true;
-        $said = ($line['fit_quantity'] !== null);
+        $said = $line['said'];
+
+        // Nothing of the set goes into stock: only what was kept is asked.
+        if (!pg_return_stock_tracked($line)) {
+            $html .= '
+                        <div class="border-top py-5">' . $head . '
+                            <div class="form-text">' . h(pg_return_stock_contents_text($line)) . '. ' . h(lang('The stock of its parts is not tracked. Enter how many units of each the buyer kept, 0 when everything came back; leave the boxes empty while it is not known.')) . '</div>
+                            <div class="row g-5 mt-0 align-items-end">' . pg_return_stock_kept_html($line, function ($name, $default) use ($line, $value) {
+                return $value($name, $line['said'] ? $default : '');
+            }) . '
+                            </div>
+                        </div>';
+            continue;
+        }
+
+        $places_asked = true;
         $boxes = '';
         $units = 0;
 
         foreach ($line['parts'] as $product_id => $part) {
+            $kept = 'kept_' . $id . '_' . $product_id;
+
             if (!$part['asks']) {
                 $boxes .= $line['bundle'] ? '
-                                <div class="col-12 small fg-secondary text-break">' . h($part['name']) . ': ' . h(($part['why'] === 'gone') ? lang('The product was deleted, so it has no stock.') : (($part['why'] === 'recycled') ? lang('The product is in the Recycle Bin, so its stock stays as it is.') : lang('The stock of this product is not tracked.'))) . '</div>' : '';
+                                <div class="col-12 md:col-8 small fg-secondary text-break">' . h($part['name']) . ' × ' . h(pg_format_number($part['units'], 0)) . ': ' . h(($part['why'] === 'gone') ? lang('The product was deleted, so it has no stock.') : (($part['why'] === 'recycled') ? lang('The product is in the Recycle Bin, so its stock stays as it is.') : lang('The stock of this product is not tracked.'))) . '</div>
+                                <div class="col-12 md:col-4">
+                                    <label for="' . $kept . '" class="form-label text-break">' . h(lang('Kept by the buyer')) . '<span class="visually-hidden">: ' . h($part['name']) . '</span></label>
+                                    ' . pg_return_stock_box_html($kept, $value($kept, ($part['kept'] > 0) ? (string) $part['kept'] : ''), $part['units']) . '
+                                </div>' : '';
                 continue;
             }
 
@@ -107,13 +129,12 @@ function pg_return_stock_fields_html(array $lines, array $locations, callable $v
             $boxes .= '
                                 <div class="col-12 ' . ($line['bundle'] ? 'md:col-8' : 'md:col-4') . '">
                                     <label for="' . $name . '" class="form-label text-break">' . h($label) . '</label>
-                                    ' . pg_return_stock_box_html($name, $value($name, $said ? (string) array_sum($part['fit']) : ''), $part['units'], ' data-pg-fit') . '
+                                    ' . pg_return_stock_box_html($name, $value($name, ($said && (($part['kept'] === null) || ($part['fit_said'] !== null))) ? (string) array_sum($part['fit']) : ''), $part['units'], ' data-pg-fit') . '
                                 </div>';
 
             // The parts of a set come back one by one; of a single product
             // the units kept are not in the return at all.
             if ($line['bundle']) {
-                $kept = 'kept_' . $id . '_' . $product_id;
                 $boxes .= '
                                 <div class="col-12 md:col-4">
                                     <label for="' . $kept . '" class="form-label text-break">' . h(lang('Kept by the buyer')) . '<span class="visually-hidden">: ' . h($part['name']) . '</span></label>
@@ -159,10 +180,36 @@ function pg_return_stock_fields_html(array $lines, array $locations, callable $v
     }
 
     return '
-                        <div class="form-text mt-0 mb-5">' . h($locations
+                        <div class="form-text mt-0 mb-5">' . h(!$places_asked ? lang('What the buyer kept of a set is written down with the return.') : ($locations
             ? lang('How many units can be sold again, and where they go. Leave a box empty to change no stock. The others can be kept at a location closed to sale.')
-            : lang('How many units can be sold again: they are added to the stock. Leave a box empty to change no stock.')) . '</div>' . $html
+            : lang('How many units can be sold again: they are added to the stock. Leave a box empty to change no stock.'))) . '</div>' . $html
         . pg_return_stock_script($locations ? pg_stock_default_location() : 0);
+}
+
+/**
+ * A box a part of a set for the units the buyer kept. The page's script
+ * counts none of them: they are of a set that moves no stock, or of a form
+ * without the count.
+ *
+ * @param array    $line  one of pg_return_stock_lines(), a set
+ * @param callable $value function ($field, $default): what to show
+ * @param string   $more  further attributes, escaped
+ * @return string HTML
+ */
+function pg_return_stock_kept_html(array $line, callable $value, $more = '')
+{
+    $html = '';
+
+    foreach ($line['parts'] as $product_id => $part) {
+        $name = 'kept_' . $line['order_item_id'] . '_' . $product_id;
+        $html .= '
+                                <div class="col-12 md:col-6">
+                                    <label for="' . $name . '" class="form-label text-break">' . h(lang(array('string' => '{var:1}: kept by the buyer, of {var:2}', 'vars' => array($part['name'], $part['units'])))) . '</label>
+                                    ' . pg_return_stock_box_html($name, $value($name, (string) (int) $part['kept']), $part['units'], $more) . '
+                                </div>';
+    }
+
+    return $html;
 }
 
 /**
@@ -286,9 +333,11 @@ function pg_return_stock_card_html(array $lines, array $locations, callable $val
     $stands = '';
     $asks = false;
     $said = false;
+    $tracked = false;
 
     foreach ($lines as $line) {
         $asks = $asks || ($line['state'] === 'ask');
+        $tracked = $tracked || ($line['state'] !== 'ask') || pg_return_stock_tracked($line);
         $text = pg_return_stock_line_text($line);
 
         if ($text !== '') {
@@ -305,9 +354,9 @@ function pg_return_stock_card_html(array $lines, array $locations, callable $val
                 </div>
                 <div class="card-body">
                     ' . ($said ? '<ul class="list-unstyled mb-5">' . $stands . '
-                    </ul>' : '<p class="small fg-secondary">' . h(lang('Nobody has said where these goods went, so they changed no stock.')) . '</p>') . '
+                    </ul>' : '<p class="small fg-secondary">' . h($tracked ? lang('Nobody has said where these goods went, so they changed no stock.') : lang('Nobody has said yet whether the buyer kept a part.')) . '</p>') . '
                     ' . ($asks ? '<details' . ($open ? ' open' : '') . '>
-                        <summary class="mb-5">' . h($said ? lang('Put it right') : lang('Say where they went')) . '</summary>
+                        <summary class="mb-5">' . h($said ? lang('Put it right') : ($tracked ? lang('Say where they went') : lang('Say what came back'))) . '</summary>
                         <form method="post" action="view_return.php">
                             ' . $form_keys . '
                             <input type="hidden" name="stock_seen" value="' . h(pg_return_stock_seen($lines)) . '" autocomplete="off">' . $fields . '
@@ -319,7 +368,8 @@ function pg_return_stock_card_html(array $lines, array $locations, callable $val
 }
 
 /**
- * The short form for a counter sale: the card under the items to return.
+ * The short form for a counter sale: the card under the items to return. A
+ * set's parts have a box each for what the buyer kept, its fit units one.
  *
  * @param array    $lines     pg_return_stock_lines() of the lines with
  *                            something left
@@ -330,9 +380,32 @@ function pg_return_stock_card_html(array $lines, array $locations, callable $val
 function pg_return_stock_short_html(array $lines, array $locations, callable $value)
 {
     $boxes = '';
+    $kept = '';
 
     foreach ($lines as $id => $line) {
         if ($line['state'] !== 'ask') {
+            continue;
+        }
+
+        $tracked = pg_return_stock_tracked($line);
+
+        // Asked in the open: what stands under the fold is not read by who
+        // finds everything fit.
+        if ($line['bundle']) {
+            $kept .= '
+                        <div class="border-top py-5">
+                            <div class="fw-semibold text-break">' . h($line['name']) . '</div>
+                            <div class="form-text">' . h($tracked
+                ? lang('Units of a part the buyer kept go into no stock.')
+                : lang('Enter 0 when everything came back; leave the boxes empty while it is not known.')) . '</div>
+                            <div class="row g-5 mt-0 align-items-end">' . pg_return_stock_kept_html($line, function ($name) use ($value) {
+                return $value($name, '');
+            }, $tracked ? ' placeholder="' . h(lang('None')) . '"' : '') . '
+                            </div>
+                        </div>';
+        }
+
+        if (!$tracked) {
             continue;
         }
 
@@ -344,7 +417,14 @@ function pg_return_stock_short_html(array $lines, array $locations, callable $va
     }
 
     if ($boxes === '') {
-        return '';
+        return ($kept === '') ? '' : '
+                <div class="card mb-7">
+                    <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center">
+                        <span>' . h(lang('Kept by the buyer')) . '</span>
+                    </div>
+                    <div class="card-body">' . $kept . '
+                    </div>
+                </div>';
     }
 
     $places = $locations ? pg_return_stock_places($locations, true) : array('stock' => lang('Into the stock'));
@@ -364,7 +444,9 @@ function pg_return_stock_short_html(array $lines, array $locations, callable $va
                         <div class="pg-field-span-6">
                             <label for="fit_into" class="form-label">' . h(lang('The units fit for sale go into')) . '</label>
                             <select class="form-control" name="fit_into" id="fit_into">' . pg_return_stock_options(array('' => lang('Not into stock')) + $places, $value('fit_into', '')) . '</select>
-                        </div>
+                        </div>' . (($kept === '') ? '' : '
+                        <div class="mt-5">' . $kept . '
+                        </div>') . '
                         <details class="mt-5"' . ($open ? ' open' : '') . '>
                             <summary class="mb-5">' . h(lang('Some are not fit for sale')) . '</summary>
                             <div class="row g-5 align-items-end">' . $boxes . '

@@ -194,6 +194,25 @@ function test_api_product_fields_proof_required()
 	api_product_fields_test_refused('proof_required', array('proof_required' => true), array(), $before);
 }
 
+// Empty for a product that has the right, which is every new one; null is the
+// word GET says it with.
+function test_api_product_fields_withdrawal_exempt()
+{
+	$ready = array('withdrawal_ready' => true);
+
+	pg_assert_same(array(), api_product_fields_test_read(array('withdrawal_exempt' => null), array(), $ready)['columns']);
+	pg_assert_same(array('withdrawal_exempt' => 'dated'), api_product_fields_test_read(array('withdrawal_exempt' => 'dated'), array(), $ready)['columns']);
+	pg_assert_same(array('withdrawal_exempt' => ''), api_product_fields_test_read(array('withdrawal_exempt' => null), array('withdrawal_exempt' => 'dated'), $ready)['columns']);
+	pg_assert_same(null, api_product_fields_present(api_product_field_defaults())['withdrawal_exempt']);
+	pg_assert_same('dated', api_product_fields_present(array('withdrawal_exempt' => 'dated') + api_product_field_defaults())['withdrawal_exempt']);
+	api_product_fields_test_refused('withdrawal_exempt', array('withdrawal_exempt' => 'custom'), array(), $ready);
+
+	$before = array('withdrawal_ready' => false);
+
+	pg_assert_same(array(), api_product_fields_test_read(array('withdrawal_exempt' => ''), array(), $before)['columns']);
+	api_product_fields_test_refused('withdrawal_exempt', array('withdrawal_exempt' => 'dated'), array(), $before);
+}
+
 // A field the screen hides says which setting it needs.
 function test_api_product_fields_hidden_by_a_setting()
 {

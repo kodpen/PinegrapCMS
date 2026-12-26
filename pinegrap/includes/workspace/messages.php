@@ -758,6 +758,8 @@ function ws_message_payload($viewer, $row, $refs, $people, $task_cards, $extra =
                 $voice = isset($extra['voices']) ? ($extra['voices'][(int) $row['file_id']] ?? null) : ws_voice_panel_present((int) $row['file_id']);
             }
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/office.php');
+
             $payload['file'] = array(
                 // The file's own id: a poll option's picture names it.
                 'id'       => (int) $row['file_id'],
@@ -801,7 +803,7 @@ function ws_message_payload($viewer, $row, $refs, $people, $task_cards, $extra =
                 // A Word or Excel file opens in the preview window, read on
                 // the server (ws_file_office); a .csv or .tsv too, as a
                 // sheet only looked at, beside its text window.
-                'office'   => function_exists('pg_office_preview_kind') && (pg_office_preview_kind($row['file_name']) !== ''),
+                'office'   => (pg_office_preview_kind($row['file_name']) !== ''),
                 'message_id' => (int) $id,
                 'versions' => (int) ($extra['versions'][$id] ?? 0),
                 // A recording's length, waveform and transcript (voice.php).

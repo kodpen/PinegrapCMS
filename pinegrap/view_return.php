@@ -424,7 +424,7 @@ $stock_read = pg_return_stock_lines($return);
 
 foreach ($return_lines as $item) {
     $output_pieces = '';
-    $contents_text = isset($stock_read[(int) $item['order_item_id']]) ? pg_return_stock_contents_text($stock_read[(int) $item['order_item_id']]) : '';
+    $contents_text = isset($stock_read[(int) $item['order_item_id']]) ? pg_return_stock_contents_text($stock_read[(int) $item['order_item_id']], true) : '';
 
     if ($contents_text !== '') {
         $output_pieces .= '<div class="small fg-secondary">' . h($contents_text) . '</div>';
@@ -711,8 +711,8 @@ if (in_array('shipped', $actions, true) || in_array('received', $actions, true))
 $output_forms .= $without_goods ? '' : $output_goods_card;
 
 if ($stock_open) {
-    $stock_refused = (bool) array_filter(array_keys($stock_lines), function ($id) use ($liveform) {
-        return $liveform->field_in_session('unfit_reason_' . $id);
+    $stock_refused = (bool) array_filter(array_keys($stock_lines), function ($id) use ($liveform, $stock_lines) {
+        return $liveform->field_in_session('unfit_reason_' . $id) || $liveform->field_in_session('kept_' . $id . '_' . key($stock_lines[$id]['parts']));
     });
     $output_forms .= pg_return_stock_card_html($stock_lines, $stock_locations, $field_value, $form_keys, $stock_refused);
 }
