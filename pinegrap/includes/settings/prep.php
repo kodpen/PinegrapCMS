@@ -887,7 +887,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         '<option value="do not use" ' . $parasut_tc_in_field_option_1_selected . '>' . lang('Do Not Use') . '</option>' .
         '<option value="custom_field_1" '  . $parasut_tc_in_field_option_2_selected . '>custom_field_1</option>' .
         '<option value="custom_field_2" '  . $parasut_tc_in_field_option_3_selected . '>custom_field_2</option>' .
-        '<option value="tax_number" '       . $parasut_tc_in_field_option_4_selected . '>contacts.tax_number (' . lang('VKN / TCKN') . ')</option>';
+        '<option value="tax_number" '       . $parasut_tc_in_field_option_4_selected . '>' . lang('Tax number of the order') . ' (' . lang('VKN / TCKN') . ')</option>';
 
 
 

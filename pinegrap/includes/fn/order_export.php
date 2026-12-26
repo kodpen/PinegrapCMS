@@ -28,6 +28,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
@@ -278,7 +279,8 @@ function pg_order_export_ids(array $filter, $order)
  *               (whether there is a recipient), currency (whether the file
  *               names each order's currency), include_tax (whether an order's
  *               prices hold their tax, so the file says which), key_code
- *               (whether an order names its key code), refunded
+ *               (whether an order names its key code), tax_number (whether
+ *               one goes by a tax number or a tax office), refunded
  *               (whether units were refunded before they were sent), portions
  */
 function pg_order_export_look(array $filter, array $ids)
@@ -289,6 +291,7 @@ function pg_order_export_look(array $filter, array $ids)
     $ship_tos = false;
     $include_tax = false;
     $key_code = false;
+    $tax_number = false;
     $refunded = false;
     $currency = pg_order_page_list_export_currency_on(array(), BASE_CURRENCY_CODE, ECOMMERCE_MULTICURRENCY === true);
 
@@ -328,6 +331,14 @@ function pg_order_export_look(array $filter, array $ids)
             $key_code = (bool) array_filter(array_column(db_items("SELECT id, key_code FROM orders WHERE id" . $in . " AND key_code <> '' LIMIT 1"), 'key_code'), 'strlen');
         }
 
+        // Any order that goes by a number or an office (pg_order_tax_joined()).
+        if (!$tax_number) {
+            $tax_number = (bool) array_filter(db_items("SELECT orders.id, " . pg_order_tax_columns_sql() . " FROM orders
+                LEFT JOIN contacts ON orders.contact_id = contacts.id WHERE orders.id" . $in), function ($order) {
+                return implode('', pg_order_tax_joined($order)) !== '';
+            });
+        }
+
         $refunded = $refunded || (bool) pg_order_export_refunded($portion);
     }
 
@@ -338,6 +349,7 @@ function pg_order_export_look(array $filter, array $ids)
         'currency' => $currency,
         'include_tax' => $include_tax,
         'key_code' => $key_code,
+        'tax_number' => $tax_number,
         'refunded' => $refunded,
         'portions' => pg_order_export_portions($ids, $lines, $limits),
     );
@@ -460,6 +472,10 @@ function pg_order_export_orders(array $filter, array $ids)
             $columns[] = $column;
         }
     }
+
+    // The tax number the order goes by: the contact's columns follow one of
+    // the order's own.
+    $columns[] = 'contact_id, ' . pg_order_tax_columns_sql();
 
     $orders = array_fill_keys($ids, null);
 
@@ -711,8 +727,9 @@ function pg_order_export_provider(array $order)
 
 /**
  * The headings of an order's row. The provider, the buyer's note, whether
- * the prices hold their tax and the key code stand after the custom fields,
- * so every other column keeps its place in the file.
+ * the prices hold their tax, the key code and the tax number with its office
+ * stand after the custom fields, so every other column keeps its place in
+ * the file.
  *
  * @param array $look pg_order_export_look()
  * @return array
@@ -732,7 +749,8 @@ function pg_order_export_order_headings(array $look)
         array_map('csv_cell', $look['billing']),
         array('payment_provider', 'order_note'),
         !empty($look['include_tax']) ? array('prices_include_tax') : array(),
-        !empty($look['key_code']) ? array('key_code') : array());
+        !empty($look['key_code']) ? array('key_code') : array(),
+        !empty($look['tax_number']) ? array('tax_number', 'tax_office') : array());
 }
 
 /**
@@ -813,7 +831,8 @@ function pg_order_export_order_cells(array $order, array $answers, array $look, 
 
     return array_merge($cells, pg_order_export_custom_cells($look['billing'], $answers), array(csv_cell(pg_order_export_provider($order)), csv_cell($order['notes'])),
         !empty($look['include_tax']) ? array($order['prices_include_tax'] ? 'yes' : 'no') : array(),
-        !empty($look['key_code']) ? array(csv_cell($order['key_code'])) : array());
+        !empty($look['key_code']) ? array(csv_cell($order['key_code'])) : array(),
+        !empty($look['tax_number']) ? array_map('csv_cell', array_values(pg_order_tax_joined($order))) : array());
 }
 
 /**

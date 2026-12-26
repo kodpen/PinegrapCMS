@@ -7669,6 +7669,7 @@
     "The order has been retrieved.": "Sipariş geri alındı.",
     "The order has been saved.": "Sipariş kaydedildi.",
     "The order has items": "Siparişte ürün var",
+    "The order has no VKN/TCKN and neither does its contact. Add a tax number to the order before creating a document.": "Siparişte VKN/TCKN yok, carisinde de yok. Belge oluşturmadan önce siparişe vergi numarası ekleyin.",
     "The order has no account. Give the access by hand to the buyer's account.": "Siparişin hesabı yok. Erişimi alıcının hesabına elle verin.",
     "The order has no currency to declare its goods in.": "Siparişin, mallarını beyan edecek bir para birimi yok.",
     "The order has no e-mail address, so the buyer cannot be told by e-mail.": "Siparişte e-posta adresi yok; alıcıya e-postayla haber verilemez.",

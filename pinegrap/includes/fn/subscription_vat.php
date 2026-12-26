@@ -144,7 +144,9 @@ function pg_subscription_tax_free_reason(array $order, $state)
 /**
  * The first order with the tax columns of a reason
  * (pg_subscription_tax_free_reason()): the VAT id with its last confirmation
- * for the reverse charge, none of them for a taxed one. Pure.
+ * for the reverse charge, none of them for a taxed one. An order sold under
+ * another id than its first one names that id as its tax number too: one
+ * paper never shows two companies' numbers. Pure.
  *
  * @param array      $order
  * @param array|null $state
@@ -158,6 +160,12 @@ function pg_subscription_tax_order(array $order, $state, $reason)
     }
 
     $free = $reason === 'reverse_charge';
+
+    if ($free && array_key_exists('tax_number', $order) && ($state['id'] !== trim((string) ($order['vat_id'] ?? '')))
+        && (pg_vat_id_clean($order['tax_number'], (string) ($order['billing_country'] ?? ''))['id'] !== $state['id'])) {
+        $order['tax_number'] = $state['id'];
+        $order['tax_office'] = '';
+    }
 
     return array_merge($order, array(
         'tax_exempt'     => $free ? '1' : '0',
@@ -359,8 +367,9 @@ function pg_subscription_notice_reason_code($reason)
 
 /**
  * The running subscriptions sold under the reverse charge whose next charge
- * is inside the window, the nearest first, with the latest answer and the
- * tax number the customer's contact holds now. A donation keeps the giver's
+ * is inside the window, the nearest first, with the latest answer, the tax
+ * number the order keeps (order_tax_number) and the one the customer's
+ * contact holds now (tax_number). A donation keeps the giver's
  * amount and is left out. Placeholder: the window's last second.
  *
  * @return string
@@ -368,6 +377,7 @@ function pg_subscription_notice_reason_code($reason)
 function pg_subscription_vat_rows_sql()
 {
     return "SELECT s.id, s.next_charge_at, o.tax_exempt, o.vat_id, o.vat_checked_at, o.vat_request_id, o.billing_country,
+            " . (pg_schema_has('orders', 'tax_number') ? 'o.tax_number' : "''") . " AS order_tax_number,
             COALESCE(NULLIF(uc.tax_number, ''), oc.tax_number, '') AS tax_number,
             (SELECT e.detail FROM subscription_events AS e
                 WHERE (e.subscription_id = s.id) AND (e.kind = 'vat_check')
@@ -399,29 +409,33 @@ function pg_subscription_vat_asked_now(array $state, $next_charge_at)
 }
 
 /**
- * The ids to ask about, in this order: the one the subscription runs on and
- * the customer's present tax number when it is another id of the same member
- * state. Once the first has ended, the customer's comes first. Pure.
+ * The ids to ask about, in this order: the one the subscription runs on, the
+ * order's own tax number and the customer's present one, each when it is
+ * another id of the same member state. The order's stands before the card's:
+ * a buyer with two companies is asked about as the one that bought. The
+ * card's is still asked, as a customer gives a new id there. Once the first
+ * has ended, it comes last. Pure.
  *
  * @param array $state           pg_subscription_vat_state()
- * @param mixed $tax_number      the contact's
+ * @param array $tax_numbers     the order's own, the contact's
  * @param string $billing_country ISO code of the first order
  * @return string[] cleaned ids
  */
-function pg_subscription_vat_candidates(array $state, $tax_number, $billing_country)
+function pg_subscription_vat_candidates(array $state, array $tax_numbers, $billing_country)
 {
-    $own = pg_vat_id_clean($tax_number, $billing_country);
-    $ids = array($state['id']);
+    $others = array();
 
-    if (($own['error'] === '') && ($own['id'] !== $state['id']) && ($own['country'] === pg_vat_vies_prefix($billing_country))) {
-        if ($state['status'] === 'ended') {
-            array_unshift($ids, $own['id']);
-        } else {
-            $ids[] = $own['id'];
+    foreach ($tax_numbers as $tax_number) {
+        $own = pg_vat_id_clean($tax_number, $billing_country);
+
+        if (($own['error'] === '') && ($own['id'] !== $state['id']) && ($own['country'] === pg_vat_vies_prefix($billing_country))) {
+            $others[] = $own['id'];
         }
     }
 
-    return $ids;
+    $others = array_values(array_unique($others));
+
+    return ($state['status'] === 'ended') ? array_merge($others, array($state['id'])) : array_merge(array($state['id']), $others);
 }
 
 /**
@@ -610,7 +624,7 @@ function pg_subscription_vat_run($now, array $io, array $vat_io, $seconds)
     foreach (array_merge($first, $again) as $row) {
         $state = $row['state'];
         $country = (string) $row['billing_country'];
-        $new = pg_subscription_vat_answered($state, pg_subscription_vat_candidates($state, $row['tax_number'], $country), $country, $site_country,
+        $new = pg_subscription_vat_answered($state, pg_subscription_vat_candidates($state, array($row['order_tax_number'] ?? '', $row['tax_number']), $country), $country, $site_country,
             function ($id) use ($ask, $country) {
                 return call_user_func($ask, $id, $country);
             });
