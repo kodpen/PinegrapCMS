@@ -108,7 +108,8 @@ function ws_flow_member_kinds()
  * Does a change box of this owner's flow propose its change instead of
  * writing it? A role-3 member's does: the box asks its owner to approve the
  * change in a channel and writes it only once approved (steps.php,
- * ws_step_change_ask()). Staff's change boxes write as publishing decided.
+ * ws_step_change_ask()). Staff's change boxes write as publishing decided,
+ * but for one that completes a submission (ws_step_check()).
  * Asked with the owner as they stand now, so a flow built on the staff takes
  * this path once its owner is role 3. Pure.
  *

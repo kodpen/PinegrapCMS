@@ -2,11 +2,10 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * A product's pictures and its options written whole: the first picture is
- * products.image_name, the rest the rows of products_images_xref; the options
- * are the rows of products_attributes_xref, one option per attribute in the
- * order given. The external API's product update and a change applied in the
- * Workspace write them through these, so both leave the same rows.
+ * A product's options written whole: the rows of products_attributes_xref,
+ * one option per attribute in the order given. The external API's product
+ * update and a change applied in the Workspace write them through these, so
+ * both leave the same rows. Its pictures: product_pictures_write.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -16,31 +15,6 @@
 
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
-}
-
-/**
- * The statements that rewrite a product's pictures: the main picture on the
- * row, the gallery rewritten (an empty list takes every picture off). Pure
- * but for the escaping.
- *
- * @param int      $product_id
- * @param string[] $images file names, the main picture first
- * @return string[]
- */
-function pg_product_images_statements($product_id, $images)
-{
-    $product_id = (int) $product_id;
-    $images = array_values(array_map('strval', (array) $images));
-    $out = array(
-        "UPDATE products SET image_name = '" . e($images ? $images[0] : '') . "' WHERE id = '" . $product_id . "' LIMIT 1",
-        "DELETE FROM products_images_xref WHERE product = '" . $product_id . "'",
-    );
-
-    foreach (array_slice($images, 1) as $image) {
-        $out[] = "INSERT INTO products_images_xref (product, file_name) VALUES ('" . $product_id . "', '" . e($image) . "')";
-    }
-
-    return $out;
 }
 
 /**
@@ -66,25 +40,6 @@ function pg_product_options_statements($product_id, $pairs)
     }
 
     return $out;
-}
-
-/**
- * Rewrites a product's pictures; an option bound to one that is gone loses
- * it (product_view_pictures.php).
- *
- * @param int      $product_id
- * @param string[] $images
- * @param callable $exec  runs one statement: db(), or api_exec() for the API
- * @param array    $moved old name => the name a picture is kept under now
- */
-function pg_product_images_write($product_id, $images, $exec = 'db', $moved = array())
-{
-    foreach (pg_product_images_statements($product_id, $images) as $sql) {
-        call_user_func($exec, $sql);
-    }
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_view_pictures.php');
-    pg_product_view_pictures_keep($product_id, $images, $moved, $exec);
 }
 
 /**

@@ -42,8 +42,9 @@ function ws_change_tier3_types()
  * The fields that make a change of their kind irreversible: an order's
  * status (a cancellation, a completed order) and its reason; a product's
  * stock count, stock tracking and backorder, which buyers meet at once (sold
- * out, or sold past what is on the shelf); and a contact's membership link
- * and expiry, which open or end a person's access to member pages. Pure.
+ * out, or sold past what is on the shelf); a contact's membership link and
+ * expiry, which open or end a person's access to member pages; and a
+ * submission's status, whose completion writes to people. Pure.
  *
  * @return array kind => field names
  */
@@ -55,6 +56,7 @@ function ws_change_tier3_fields()
         'product' => array('track_stock', 'backorder'),
         'product_new' => array('track_stock', 'backorder'),
         'contact' => array('member_id', 'expiration_date'),
+        'form'    => array('complete'),
     );
 }
 
@@ -71,7 +73,7 @@ function ws_change_money_kinds()
 
 /**
  * The tier of one record change. A deletion, any money field, a field of
- * ws_change_tier3_fields() (an order's status, stock, a membership) and every change of the kinds of
+ * ws_change_tier3_fields() (an order's status, stock, a membership, a submission's status) and every change of the kinds of
  * ws_change_tier3_types() are tier 3; any other change of a known kind is
  * tier 2, but for a field its kind lists under tier3. An unknown kind or
  * action counts as tier 3, so nothing new runs
@@ -241,6 +243,15 @@ function ws_agent_applies_at_once($rows, $allowed, $types = null)
         // So does a new product put on sale.
         if (function_exists('ws_assist_rn_on_sale') && ws_assist_rn_on_sale($row['record_type'] ?? '', $row['action'] ?? 'update', ws_assist_change_fields($row))) {
             return false;
+        }
+
+        // And a submission made complete, which writes to people.
+        if ((string) ($row['record_type'] ?? '') === 'form') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
+
+            if (ws_change_form_row_finishes($row)) {
+                return false;
+            }
         }
     }
 
@@ -784,6 +795,11 @@ function ws_agent_change_undo($viewer, $change_id)
         if ($dates_back !== null) {
             $values['__dates_back'] = $dates_back;
         }
+    }
+
+    // The pictures put back get their alt texts back.
+    if (($type === 'product') && ($reverse['action'] !== 'delete')) {
+        $values['__alts_back'] = ws_pr_alts_back(json_decode((string) $change['fields'], true)) ?? array();
     }
 
     ws_change_open_load();

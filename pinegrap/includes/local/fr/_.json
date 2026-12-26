@@ -657,6 +657,7 @@
     "{1} font(s) replaced.": "{1} police(s) remplacée(s).",
     "{1} hidden columns": "{1} colonnes masquées",
     "{1} hidden rows": "{1} lignes masquées",
+    "{1} models. The one you choose is written into Model.": "{1} modèles. Celui que vous choisissez est inscrit dans Modèle.",
     "{1} of the selected cells hold text that is not a date: this format shows on dates.": "{1} des cellules sélectionnées contiennent un texte qui n’est pas une date : ce format s’affiche sur les dates.",
     "{1} of the selected cells hold text that is not a number: this format shows on numbers.": "{1} des cellules sélectionnées contiennent un texte qui n’est pas un nombre : ce format s’affiche sur les nombres.",
     "{1} of {2}": "{1} sur {2}",

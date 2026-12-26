@@ -77,6 +77,7 @@ $user = validate_user();
 header('Content-Type: application/json; charset=utf-8');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+pg_picture_load();
 
 /**
  * Answers with an error and stops. Every answer is JSON: the editor shows

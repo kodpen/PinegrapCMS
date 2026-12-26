@@ -1284,6 +1284,8 @@ function ws_screen_config($viewer, $mode, $extra = array())
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/office_format.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/office_formula.php');
 
+    pg_picture_load();
+
     return array_merge(array(
         'mode'         => (string) $mode,
         'api_url'      => $base . 'api.php',
@@ -1481,6 +1483,8 @@ function ws_screen_assets($viewer, $mode, $extra = array())
 
     // The panel's picture viewer, for the pictures in a conversation.
     $lightbox = function_exists('_pg_lightbox_assets_once') ? _pg_lightbox_assets_once() : '';
+
+    pg_picture_load();
 
     // The image editor's loader: its files are fetched the first time a
     // picture is edited or a canvas drawn (assets/js/workspace.js).

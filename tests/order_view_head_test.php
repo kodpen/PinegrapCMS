@@ -40,7 +40,7 @@ function order_view_head_test_address(array $over = array())
 	return array_merge(array(
 		'ship_date' => '0000-00-00',
 		'delivery_date' => '0000-00-00',
-		'lines' => array(array('quantity' => 2, 'shipped_quantity' => 0, 'show_shipped_quantity' => 1)),
+		'lines' => array(array('quantity' => 2, 'shipped_quantity' => 0, 'show_shipped_quantity' => 0)),
 		'parcels' => array(),
 	), $over);
 }
@@ -113,7 +113,10 @@ function test_order_view_address_shipping_state()
 
 	pg_assert_same('delivered', $state(array('parcels' => array('delivered', 'delivered'), 'lines' => array($line(2, 2)))), 'every parcel delivered, nothing left to ship');
 	pg_assert_same('delivered', $state(array('parcels' => array('delivered'), 'lines' => array($line(2, 0, 0)))), 'a line with no quantity typed went with the parcel');
-	pg_assert_same('shipped', $state(array('parcels' => array('delivered'), 'lines' => array($line(2, 1)))), 'a unit is left to ship: not delivered');
+	pg_assert_same('partial', $state(array('parcels' => array('delivered'), 'lines' => array($line(2, 1)))), 'a unit is left to ship: not delivered');
+	pg_assert_same('partial', $state(array('parcels' => array('in_transit'), 'lines' => array($line(60, 36)))), 'a recorded quantity below the line\'s wins over the parcel');
+	pg_assert_same('partial', $state(array('parcels' => array('in_transit'), 'lines' => array($line(2, 0)))), 'a typed 0 too');
+	pg_assert_same('partial', $state(array('parcels' => array('label'), 'lines' => array($line(60, 36)))), 'and beside a label that did not move');
 	pg_assert_same('shipped', $state(array('parcels' => array('delivered', 'in_transit'), 'lines' => array($line(2, 2)))), 'a parcel exists, one not delivered');
 	pg_assert_same('returned', $state(array('parcels' => array('returned', 'returned'), 'lines' => array($line(2, 1)))), 'every parcel came back');
 

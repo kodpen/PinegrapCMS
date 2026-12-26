@@ -165,6 +165,8 @@ function ws_page_versions_pruned($rows)
  */
 function ws_page_versions($file_id)
 {
+    pg_picture_load();
+
     if (((int) $file_id <= 0) || !pg_file_versions_ready()) {
         return array();
     }
@@ -183,6 +185,8 @@ function ws_page_versions($file_id)
  */
 function ws_page_is_page($file_id)
 {
+    pg_picture_load();
+
     return ((int) $file_id > 0) && pg_file_versions_ready()
         && ((int) db_value("SELECT COUNT(*) FROM file_versions WHERE file_id = '" . (int) $file_id . "' AND format = 'html'") > 0);
 }
@@ -200,6 +204,8 @@ function ws_page_is_page($file_id)
  */
 function ws_page_version_add($file_id, $html, $agent, $user_id, $libraries = array(), $source = 'agent')
 {
+    pg_picture_load();
+
     $dir = pg_file_versions_dir();
 
     if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
@@ -239,6 +245,8 @@ function ws_page_versions_prune($file_id)
 {
     $rows = ws_page_versions($file_id);
     $ids = ws_page_versions_pruned($rows);
+
+    pg_picture_load();
 
     foreach ($rows as $row) {
         if (in_array((int) $row['version_id'], $ids, true)) {

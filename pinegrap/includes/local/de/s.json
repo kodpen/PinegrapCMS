@@ -788,6 +788,7 @@
     "Scheduled action": "Geplante Aktion",
     "Scheduled action to start": "Zu startende geplante Aktion",
     "Scheduled action “{var:1}” failed: {var:2}": "Geplante Aktion „{var:1}“ ist fehlgeschlagen: {var:2}",
+    "Scheduled action “{var:1}” proposes this change and waits for {var:2} to approve it. It is made with their rights.": "Geplante Aktion „{var:1}“ schlägt diese Änderung vor und wartet auf die Freigabe durch {var:2}. Sie wird mit dessen Rechten vorgenommen.",
     "Scheduled action “{var:1}” ran: {var:2}": "Geplante Aktion „{var:1}“ wurde ausgeführt: {var:2}",
     "Scheduled action “{var:1}” was skipped: {var:2}": "Geplante Aktion „{var:1}“ wurde übersprungen: {var:2}",
     "Scheduled actions": "Geplante Aktionen",

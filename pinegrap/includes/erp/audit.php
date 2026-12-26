@@ -510,7 +510,7 @@ function erp_audit_where($filters)
     $search = trim((string) ($filters['search'] ?? ''));
 
     if ($search !== '') {
-        $like = "'%" . escape(addcslashes($search, '%_\\')) . "%'";
+        $like = erp_audit_like($search);
         $where[] = "(label LIKE " . $like . " OR description LIKE " . $like . " OR username LIKE " . $like . " OR ip LIKE " . $like . ")";
     }
 
@@ -518,11 +518,37 @@ function erp_audit_where($filters)
 }
 
 /**
+ * The screen's search as a LIKE value.
+ *
+ * @param string $search
+ * @return string
+ */
+function erp_audit_like($search)
+{
+    return "'%" . escape(addcslashes(trim((string) $search), '%_\\')) . "%'";
+}
+
+/**
+ * Which part of a line a search found it by, as columns of the row
+ * (erp_audit_found_by_shown()).
+ *
+ * @param string $search
+ * @return string
+ */
+function erp_audit_found_sql($search)
+{
+    $like = erp_audit_like($search);
+
+    return "(username LIKE " . $like . " OR ip LIKE " . $like . ") AS found_who, (label LIKE " . $like . ") AS found_label, (COALESCE(description, '') LIKE " . $like . ") AS found_text";
+}
+
+/**
  * One page of the trail, one entry per request, newest first.
  *
  * A filter picks the requests that have a matching line; each is then shown
  * with all of its lines, so an invoice found by its number still shows the
- * log line its screen wrote.
+ * log line its screen wrote. Every line is given as its reader may see it
+ * (includes/erp/audit_reader.php), and a search finds none by the rest.
  *
  * @param array $filters
  * @param int   $before  Show requests whose last line is older than this id
@@ -535,8 +561,10 @@ function erp_audit_entries($filters, $before = 0, $limit = 100)
         return array('entries' => array(), 'next' => 0);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/audit_reader.php');
+
     $limit = max(1, min(500, (int) $limit));
-    $groups = db_items(
+    $groups = (!erp_can_open_receipt() && (trim((string) ($filters['search'] ?? '')) !== '')) ? erp_audit_found_groups($filters, $before, $limit + 1) : db_items(
         "SELECT request_id, MAX(id) AS last_id
         FROM erp_audit_log
         WHERE " . erp_audit_where($filters) . "
@@ -564,7 +592,7 @@ function erp_audit_entries($filters, $before = 0, $limit = 100)
 
     $by_request = array();
     foreach ((array) db_items("SELECT * FROM erp_audit_log WHERE request_id IN (" . implode(', ', $ids) . ") ORDER BY id ASC") as $row) {
-        $by_request[(string) $row['request_id']][] = $row;
+        $by_request[(string) $row['request_id']][] = erp_audit_row_for_reader($row);
     }
 
     $entries = array();
@@ -631,6 +659,8 @@ function erp_audit_lines($read, $slice = 1000)
  */
 function erp_audit_csv($filters)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/audit_reader.php');
+
     $out = fopen('php://output', 'w');
     $delimiter = erp_csv_delimiter();
     fwrite($out, "\xEF\xBB\xBF");
@@ -642,8 +672,10 @@ function erp_audit_csv($filters)
     $sources = erp_audit_sources();
     $types = erp_audit_object_types();
     $where = erp_audit_where($filters);
-    $read = function ($last, $count) use ($where) {
-        return db_items("SELECT * FROM erp_audit_log WHERE " . $where . (($last > 0) ? " AND id < '" . (int) $last . "'" : "") . " ORDER BY id DESC LIMIT " . (int) $count);
+    $searched = (trim((string) ($filters['search'] ?? '')) !== '');
+    $columns = '*' . ($searched ? ', ' . erp_audit_found_sql((string) $filters['search']) : '');
+    $read = function ($last, $count) use ($where, $columns) {
+        return db_items("SELECT " . $columns . " FROM erp_audit_log WHERE " . $where . (($last > 0) ? " AND id < '" . (int) $last . "'" : "") . " ORDER BY id DESC LIMIT " . (int) $count);
     };
 
     // A trail of many years takes longer than a page may.
@@ -653,6 +685,13 @@ function erp_audit_csv($filters)
     // billing name, a log line) is guarded against formula injection;
     // the date, ids and the amount stay as they are.
     foreach (erp_audit_lines($read) as $row) {
+        $stored = $row;
+        $row = erp_audit_row_for_reader($row);
+
+        if ($searched && !erp_audit_found_by_shown($stored, $row)) {
+            continue;
+        }
+
         $is_log = ((string) $row['event'] === 'log');
         fputcsv($out, array(
             date('Y-m-d H:i:s', (int) $row['created_at']),
@@ -663,7 +702,7 @@ function erp_audit_csv($filters)
             $is_log ? '' : ($types[(string) $row['object_type']][0] ?? (string) $row['object_type']),
             $is_log ? '' : (int) $row['object_id'],
             pg_csv_formula_guard((string) $row['label']),
-            $is_log ? '' : number_format(((int) $row['amount']) / 100, 2, '.', ''),
+            ($is_log || ($row['amount'] === null)) ? '' : number_format(((int) $row['amount']) / 100, 2, '.', ''),
             (string) $row['currency'],
             $is_log ? '' : pg_csv_formula_guard((string) $row['detail']),
         ), $delimiter, '"', pg_csv_escape_char());

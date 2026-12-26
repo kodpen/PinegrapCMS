@@ -1300,6 +1300,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         if ($mode == 'edit') {
             // The image editor's loader, for the edit buttons on the pictures
             // (includes/fn/content.php, frontend.src.js).
+            pg_picture_load();
             $output_edit_region_code .= pg_image_editor_includes();
             $output_edit_region_code .=
                 '<link rel="stylesheet" type="text/css" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/lib/Jquery/ui/jquery-ui.theme.' . ENVIRONMENT_SUFFIX . '.css" />

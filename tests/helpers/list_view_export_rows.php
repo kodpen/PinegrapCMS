@@ -232,6 +232,22 @@ function list_view_export_rows_orders()
 	return array('columns' => pg_order_page_list_columns(true, array()), 'cells' => pg_order_page_list_row($order, $context)['cells']);
 }
 
+function list_view_export_rows_orders_for_contact()
+{
+	$order = array(
+		'id' => '7', 'status' => 'complete', 'order_number' => '1007', 'total' => '125050', 'order_date' => (string) list_view_export_rows_time(),
+		'type' => 'online', 'payment_method' => '', 'transaction_id' => '', 'paid_at' => '0', 'parasut_exported' => '0', 'parasut_invoice_id' => '',
+	);
+	$columns = array(
+		'order_number' => array('heading' => 'Order Number'),
+		'total' => array('heading' => 'Total', 'kind' => 'money'),
+		'status' => array('heading' => 'Status', 'kind' => 'badge'),
+		'order_date' => array('heading' => 'Order Date', 'kind' => 'date'),
+	);
+
+	return array('columns' => $columns, 'cells' => pg_contact_order_list_row($order, false, array(), '/view_orders_for_contact.php?id=3')['cells']);
+}
+
 function list_view_export_rows_gift_cards()
 {
 	$gift_card = array(
@@ -408,6 +424,7 @@ function list_view_export_rows_builders()
 		'view_products' => 'list_view_export_rows_products',
 		'duplicate_products' => 'list_view_export_rows_duplicate_products',
 		'view_orders' => 'list_view_export_rows_orders',
+		'view_orders_for_contact' => 'list_view_export_rows_orders_for_contact',
 		'view_gift_cards' => 'list_view_export_rows_gift_cards',
 		'view_key_codes' => 'list_view_export_rows_key_codes',
 		'view_verified_shipping_addresses' => 'list_view_export_rows_verified_addresses',
