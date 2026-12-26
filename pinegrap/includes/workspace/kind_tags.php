@@ -101,8 +101,9 @@ function ws_answer_record_name($viewer, $type, $id)
     // A kind that function does not name: whoever may change the record
     // reads its name, never a customer's.
     if (($name === '') && !ws_change_decision_private($type) && !ws_change_decision_kept($type) && ws_change_allowed($viewer, $type, $id)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
         $record = ws_change_record($type, $id);
-        $name = is_array($record) ? ws_change_record_name($type, $record) : '';
+        $name = is_array($record) ? ws_change_card_name($type, $record) : '';
     }
 
     return $name;

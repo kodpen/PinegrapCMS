@@ -537,7 +537,7 @@ function ws_ai_new_cards($proposals)
 
 /**
  * What a proposal is called to the person: its kind and the name it gives the
- * record. Pure but for ws_change_types().
+ * record.
  *
  * @param array $change
  * @return string
@@ -560,7 +560,8 @@ function ws_ai_new_called($change)
     }
 
     $label = (string) ($kind['label'] ?? $change['type']);
-    $name = $names ? ws_change_record_name((string) $change['type'], $names) : '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
+    $name = ws_change_card_name((string) $change['type'], ws_change_is_submission($change['type']) ? $names + (array) ($change['fields'] ?? array()) : $names);
 
     return ($name !== '') ? $label . ' “' . mb_substr($name, 0, 80) . '”' : $label;
 }
@@ -644,8 +645,10 @@ function ws_ai_new_line($said, $settled, $refused, $over)
 
     if (($cards === 0) && ($lines || (($said !== null) ? ((int) $said > 0) : $refused))) {
         array_unshift($lines, lang('No proposal stands under this answer.'));
-    } elseif (($cards > 0) && ($said !== null) && ((int) $said > $cards)) {
-        array_unshift($lines, lang(array('string' => 'Proposals under this answer: {var:1}', 'vars' => $cards)));
+    } elseif (($cards > 0) && ($said !== null) && !$lines && ((int) $said > $cards + (int) ($settled['twins'] ?? 0))) {
+        // What is not kept has no name here: the words are not to be taken
+        // for the cards, and the cards are counted by whoever sees them.
+        $lines[] = lang('Not everything this answer names stands under it.');
     }
 
     if ((int) $over > 0) {

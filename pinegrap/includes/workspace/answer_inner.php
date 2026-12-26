@@ -344,7 +344,8 @@ function ws_answer_inner_card($asker, $channel, $handle)
         }
     }
 
-    $name = $names ? ws_change_record_name($type, $names) : '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
+    $name = ws_change_card_name($type, ws_change_is_submission($type) ? $names + $values : $names);
 
     return ($name !== '') ? mb_substr($name, 0, 80) : $label;
 }
