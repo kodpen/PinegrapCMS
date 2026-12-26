@@ -403,7 +403,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_return_item_parts();      // 11.0.414
 	upgrade_2026_11_0_ws_time_rates();          // 11.0.415
 	upgrade_2026_11_0_list_reader_indexes();    // 11.0.416
-	upgrade_2026_11_0_file_version_artifact();  // 11.0.417
+	upgrade_2026_11_0_file_version_artifact();  // 11.0.426
 
 }
 
@@ -14470,7 +14470,7 @@ function upgrade_2026_11_0_list_reader_indexes() {
 
 }
 
-// 11.0.417 - The versions made in the Artifact Canvas: file_versions.artifact
+// 11.0.426 - The versions made in the Artifact Canvas: file_versions.artifact
 // and its index. A database made since has both from the table's own step;
 // one that ran the earlier shape gets them here. The rows already there take
 // their mark from their documents.
