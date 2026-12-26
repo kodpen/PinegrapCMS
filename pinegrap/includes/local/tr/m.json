@@ -372,6 +372,7 @@
     "Makes the application Claude signs in with; it writes only in the Workspace and the Tasks.": "Claude'un oturum açtığı uygulamayı oluşturur; yalnızca Çalışma Alanı'na ve Görevler'e yazar.",
     "Makes the application Pinegrap AI writes through; it writes only in the Workspace and the Tasks.": "Pinegrap AI'ın yazdığı uygulamayı oluşturur; yalnızca Çalışma Alanı'na ve Görevler'e yazar.",
     "Makes the region a shared component its content editors edit in the designer; its tag draws the component on every page, and front-end inline editing of the region ends. This page places the component.": "Bölgeyi, içerik düzenleyicilerinin tasarımcıda düzenlediği bir paylaşılan bileşene çevirir; etiketi her sayfada bileşeni çizer ve bölgenin sitede satır içi düzenlenmesi sona erer. Bu sayfa bileşeni yerleştirir.",
+    "Makes these {var:1} new records at once.": "Bu {var:1} yeni kaydı birden oluşturur.",
     "Makes this an agent channel (on) or a team channel again (off): an agent channel's decisions stay apart from the other channels' decisions. A channel manager switches it; nothing after it says the state.": "Bu kanalı ajan kanalı (on) ya da yeniden ekip kanalı (off) yapar: ajan kanalının kararları diğer kanalların kararlarından ayrı tutulur. Kanal yöneticisi değiştirir; ardından bir şey yazılmazsa durumu söyler.",
     "Making a gel manicure last three weeks": "Kalıcı manikürü üç hafta korumak",
     "Making coffee": "Kahve yapmak",
