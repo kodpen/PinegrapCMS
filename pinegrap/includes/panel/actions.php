@@ -133,6 +133,8 @@ function pg_panel_actions()
         'assistant_talk_filled' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_filled', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_screen' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_screen', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_piece' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_piece', 'exempt' => true, 'token' => true, 'write' => true),
+        // The open canvas takes an assistant's operations and says how they went.
+        'assistant_talk_canvas' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_canvas', 'exempt' => true, 'token' => true, 'write' => true),
         // The assistants an @ list names that are not set up on the site.
         'assistant_setup' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_setup', 'exempt' => true, 'token' => true, 'write' => false),
         // An assistant's pieces and "Draw again" in a channel.
